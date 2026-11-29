@@ -5,7 +5,7 @@ import type { MediaItem } from "../media/types"
 export interface Attachment {
   /** Unique within the composer: the library id, or the file path. */
   key: string
-  kind: "image" | "video" | "audio" | "folder" | "link" | "file"
+  kind: "image" | "video" | "audio" | "folder" | "link" | "file" | "whatsapp"
   title: string
   /** The CDN url or the absolute local path, as the message cites it. */
   ref: string
@@ -44,6 +44,14 @@ export const fromFolder = (path: string): Attachment => ({
   kind: "folder",
   title: path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path,
   ref: path,
+})
+
+/** A WhatsApp chat on this computer: the message cites its row id, which the support scripts read. */
+export const fromWhatsApp = (chat: { id: number; name: string }): Attachment => ({
+  key: `whatsapp:${chat.id}`,
+  kind: "whatsapp",
+  title: chat.name,
+  ref: `WhatsApp chat #${chat.id} on this computer (read it with scripts/support/wa-read.sh <school> ${chat.id})`,
 })
 
 /** A pasted web address; null when it is not one. */

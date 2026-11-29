@@ -42,16 +42,15 @@ export function Tile({
   className?: string
 }) {
   return (
-    <li
-      className={cn(
-        "group relative flex w-28 flex-col items-center gap-1.5 rounded-xl p-2 transition-colors",
-        "hover:bg-foreground/[0.06] focus-within:bg-foreground/[0.06]",
-        className,
-      )}
-    >
-      <Link href={href} className="flex flex-col items-center gap-1.5 outline-none after:absolute after:inset-0 after:rounded-xl">
+    <li className={cn("group relative flex w-16 flex-col items-center gap-1.5 py-2", className)}>
+      {/* No side padding: the tile is exactly the icon's width, so the first icon lines up with Back. The
+          hover wash and the label reach past it on both sides. */}
+      <Link
+        href={href}
+        className="flex flex-col items-center gap-1.5 outline-none after:absolute after:-inset-x-4 after:inset-y-0 after:-z-10 after:rounded-xl after:transition-colors group-hover:after:bg-foreground/[0.06] group-focus-within:after:bg-foreground/[0.06]"
+      >
         {icon}
-        <span dir="ltr" className="line-clamp-2 w-full break-all text-center text-xs leading-tight font-medium">
+        <span dir="ltr" className="-mx-4 line-clamp-2 w-24 break-all text-center text-xs leading-tight font-medium">
           {name}
         </span>
         {sub && <span className="text-muted-foreground -mt-1 text-[11px] leading-none">{sub}</span>}
@@ -66,5 +65,6 @@ export function Tile({
 }
 
 export function TileGrid({ children }: { children: React.ReactNode }) {
-  return <ul className="flex flex-wrap content-start gap-x-2 gap-y-3">{children}</ul>
+  // gap-x-10: room for the labels that reach 16px past each icon.
+  return <ul className="isolate flex flex-wrap content-start gap-x-10 gap-y-3">{children}</ul>
 }

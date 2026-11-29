@@ -76,6 +76,15 @@ lanes: Array<LaneScore>, };
 export type SupportState = { cases: CaseList, bench: BenchView, kb: KbView, runs: Array<JobRun>, };
 
 /**
+ * One WhatsApp chat on this computer, for the composer's + → WhatsApp picker.
+ */
+export type WaChat = { 
+/**
+ * The chat's row id in WhatsApp's `ChatStorage.sqlite` (`Z_PK`), what `wa-read.sh` takes.
+ */
+id: number, name: string, group: boolean, };
+
+/**
  * One week of the trial.
  */
 export type Week = { 

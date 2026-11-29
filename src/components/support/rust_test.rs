@@ -298,3 +298,16 @@ fn the_result_line_is_the_last_json_object() {
     assert_eq!(last_json_line("{not json}\n[1]\nplain"), None);
     assert_eq!(last_json_line(""), None);
 }
+
+#[test]
+fn whatsapp_rows_become_chats_and_junk_is_skipped() {
+    let out = "6\u{1f}مدرسة الابداع\u{1f}1\n118\u{1f}د. سمية\u{1f}0\nx\u{1f}bad\u{1f}1\n7\u{1f}\u{1f}1\n";
+    let chats = parse_wa_chats(out);
+    assert_eq!(
+        chats,
+        vec![
+            WaChat { id: 6, name: "مدرسة الابداع".into(), group: true },
+            WaChat { id: 118, name: "د. سمية".into(), group: false },
+        ]
+    );
+}

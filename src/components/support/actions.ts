@@ -2,7 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { parseOutcome, type Closer, type Mark, type Outcome } from "./pure"
-import type { GuideSlug, Scorecard, SupportState } from "./types"
+import type { GuideSlug, Scorecard, SupportState, WaChat } from "./types"
 
 export const emptyState: SupportState = {
   cases: { updated: null, cases: [] },
@@ -64,6 +64,12 @@ export async function guideSlugs(): Promise<GuideSlug[]> {
   }
 }
 /** The scorecard on disk; empty outside the app, before the first compute, or on any failure. */
+/** This Mac's WhatsApp chats (most recent first) for the + → WhatsApp picker; empty outside the app. */
+export async function waChats(): Promise<WaChat[]> {
+  if (!isTauri()) return []
+  return invoke<WaChat[]>("plugin:support|support_wa_chats")
+}
+
 export async function scorecard(): Promise<Scorecard> {
   if (!isTauri()) return emptyScorecard
   try {

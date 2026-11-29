@@ -11,7 +11,11 @@ import {
   ImageIcon,
   LinkIcon,
   LoaderIcon,
+  MessageCircleIcon,
   MusicIcon,
+  SearchIcon,
+  UsersIcon,
+  ChevronLeftIcon,
   PlusIcon,
   SquareIcon,
   XIcon,
@@ -26,11 +30,15 @@ import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { VoiceButton } from "../voice/content";
 import { pickLocalFiles } from "../media/actions";
+import { waChats } from "../support/actions";
+import type { WaChat } from "../support/types";
+import { isTauri } from "@tauri-apps/api/core";
 import type { PickKind } from "../media/kinds";
 import {
   type Attachment,
   fromPath,
   mergeAttachments,
+  fromWhatsApp,
   withReferences,
 } from "./attach";
 import { copy, tr } from "./config";
@@ -130,7 +138,20 @@ export function Composer({
   const isAr = lang === "ar";
   const t = tr(isAr);
   const [text, setText] = useState(initialText ?? "");
-  const [plus, setPlus] = useState(false);
+  const [plus, setPlusRaw] = useState(false);
+  /** + → WhatsApp: the chat list replaces the menu's rows; null until loaded, a string when the read failed. */
+  const [wa, setWa] = useState<{ open: boolean; chats: WaChat[] | null; failed: boolean; query: string }>({ open: false, chats: null, failed: false, query: "" });
+  const setPlus = (o: boolean) => {
+    setPlusRaw(o);
+    if (!o) setWa((w) => ({ ...w, open: false, query: "" }));
+  };
+  const openWhatsApp = () => {
+    setWa((w) => ({ ...w, open: true }));
+    waChats().then(
+      (chats) => setWa((w) => ({ ...w, chats, failed: false })),
+      () => setWa((w) => ({ ...w, chats: [], failed: true })),
+    );
+  };
   /** `+` is one flat attach menu; "Link" turns its row into an input in place. */
   const [attached, setAttached] = useState<Attachment[]>([]);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -331,6 +352,7 @@ export function Composer({
     if (paths.length) add(paths.map(fromPath));
     if (kind === "video" && paths[0]) onAttachVideo?.(paths[0]);
   };
+  const inApp = typeof window !== "undefined" && isTauri();
   const pickers: { kind: PickKind; label: keyof typeof copy; Icon: typeof FileIcon }[] = [
     { kind: "image", label: "attachImages", Icon: ImageIcon },
     { kind: "video", label: "attachVideos", Icon: ClapperboardIcon },
@@ -433,6 +455,8 @@ export function Composer({
                     <FolderIcon className="size-5" aria-hidden />
                   ) : a.kind === "link" ? (
                     <LinkIcon className="size-5" aria-hidden />
+                  ) : a.kind === "whatsapp" ? (
+                    <MessageCircleIcon className="size-5" aria-hidden />
                   ) : (
                     <FileIcon className="size-5" aria-hidden />
                   )}
@@ -488,17 +512,72 @@ export function Composer({
               dir={isAr ? "rtl" : "ltr"}
               className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5"
             >
-              {pickers.map(({ kind, label, Icon }) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => void addFiles(kind)}
-                  className={row}
-                >
-                  <Icon className="size-4 text-muted-foreground" aria-hidden />
-                  {t(copy[label])}
-                </button>
-              ))}
+              {wa.open ? (
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => setWa((w) => ({ ...w, open: false, query: "" }))} aria-label={t(copy.back)} className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-muted">
+                      <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
+                    </button>
+                    <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 focus-within:border-foreground/40">
+                      <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                      <input
+                        autoFocus
+                        value={wa.query}
+                        onChange={(e) => setWa((w) => ({ ...w, query: e.target.value }))}
+                        placeholder={t(copy.searchChats)}
+                        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                      />
+                    </label>
+                  </div>
+                  {wa.chats === null ? (
+                    <p className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground"><LoaderIcon className="size-4 animate-spin" aria-hidden /></p>
+                  ) : wa.failed ? (
+                    <p className="px-3 py-2 text-sm text-muted-foreground">{t(copy.chatsDenied)}</p>
+                  ) : (
+                    <ul className="max-h-72 overflow-y-auto">
+                      {wa.chats
+                        .filter((c) => !wa.query.trim() || c.name.toLowerCase().includes(wa.query.trim().toLowerCase()))
+                        .slice(0, 80)
+                        .map((c) => (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                add([fromWhatsApp(c)]);
+                                setPlus(false);
+                              }}
+                              className={row}
+                            >
+                              {c.group ? <UsersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden /> : <MessageCircleIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+                              <span dir="auto" className="min-w-0 flex-1 truncate">{c.name}</span>
+                            </button>
+                          </li>
+                        ))}
+                      {wa.chats.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{t(copy.noChats)}</li>}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {pickers.map(({ kind, label, Icon }) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      onClick={() => void addFiles(kind)}
+                      className={row}
+                    >
+                      <Icon className="size-4 text-muted-foreground" aria-hidden />
+                      {t(copy[label])}
+                    </button>
+                  ))}
+                  {inApp && (
+                    <button type="button" onClick={openWhatsApp} className={row}>
+                      <MessageCircleIcon className="size-4 text-muted-foreground" aria-hidden />
+                      {t(copy.attachWhatsApp)}
+                    </button>
+                  )}
+                </>
+              )}
             </PopoverContent>
           </Popover>
 

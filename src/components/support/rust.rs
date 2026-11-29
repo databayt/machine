@@ -899,13 +899,72 @@ async fn support_scorecard_compute() -> Result<Scorecard, SupportError> {
     Ok(support_scorecard())
 }
 
+/// One WhatsApp chat on this computer, for the composer's + → WhatsApp picker.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+pub struct WaChat {
+    /// The chat's row id in WhatsApp's `ChatStorage.sqlite` (`Z_PK`), what `wa-read.sh` takes.
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: String,
+    pub group: bool,
+}
+
+/// sqlite3 rows `id\x1fname\x1fsessionType` → chats; rows without an id or a name are skipped.
+#[must_use]
+pub fn parse_wa_chats(out: &str) -> Vec<WaChat> {
+    out.lines()
+        .filter_map(|line| {
+            let mut parts = line.split('\u{1f}');
+            let id = parts.next()?.trim().parse().ok()?;
+            let name = parts.next()?.trim().to_owned();
+            let group = parts.next().is_some_and(|k| k.trim() == "1");
+            (!name.is_empty()).then_some(WaChat { id, name, group })
+        })
+        .collect()
+}
+
+/// `support_wa_chats` — this Mac's WhatsApp chats, most recent first, read-only from WhatsApp Desktop's
+/// local database. Empty off macOS or when WhatsApp Desktop is not here; an error when macOS refuses
+/// the read (Kun then needs Full Disk Access).
+#[tauri::command]
+async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
+    if !cfg!(target_os = "macos") {
+        return Ok(Vec::new());
+    }
+    let Some(home) = dirs::home_dir() else {
+        return Ok(Vec::new());
+    };
+    let db = home.join("Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite");
+    if !db.is_file() {
+        return Ok(Vec::new());
+    }
+    let uri = format!("file:{}?mode=ro", db.display());
+    let out = Command::new("/usr/bin/sqlite3")
+        .args([
+            "-separator",
+            "\u{1f}",
+            &uri,
+            "SELECT Z_PK, ZPARTNERNAME, ZSESSIONTYPE FROM ZWACHATSESSION WHERE ZPARTNERNAME IS NOT NULL AND ZPARTNERNAME != '' AND ZSESSIONTYPE IN (0, 1) ORDER BY ZLASTMESSAGEDATE DESC LIMIT 300;",
+        ])
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output()
+        .await
+        .map_err(|e| SupportError::Run(format!("sqlite3: {e}")))?;
+    if !out.status.success() {
+        return Err(SupportError::Run(String::from_utf8_lossy(&out.stderr).trim().chars().take(300).collect()));
+    }
+    Ok(parse_wa_chats(&String::from_utf8_lossy(&out.stdout)))
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("support")
         .invoke_handler(tauri::generate_handler![
             support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_edit,
             support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard,
-            support_scorecard_compute
+            support_scorecard_compute, support_wa_chats
         ])
         .build()
 }

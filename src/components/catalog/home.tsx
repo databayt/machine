@@ -42,6 +42,9 @@ export default function Home({ lang }: { lang: Locale }) {
         {AGENT_DIRS.map((d) => (
           <Tile key={d} href={agentHref(d)} icon={<FolderIcon />} name={d} />
         ))}
+      </TileGrid>
+      {repos.length > 0 && <hr className="border-foreground/10" />}
+      <TileGrid>
         {repos.map((r) => (
           <Tile
             key={r.name}

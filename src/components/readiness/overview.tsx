@@ -119,16 +119,28 @@ export default function Overview({ lang }: { lang: Locale }) {
             </div>
           </div>
 
-          {view?.gate && (
-            <DoctorCard lang={lang} gate={view.gate} steps={steps} busy={r.busy} running={r.running} onRun={r.doctor} onFix={r.doctorFix} />
-          )}
+          {/* The second row: the doctor on one half, the four Settings pages people need most on the other. */}
+          <div className="grid gap-3 lg:grid-cols-2">
+            {view?.gate && (
+              <DoctorCard lang={lang} gate={view.gate} steps={steps} busy={r.busy} running={r.running} onRun={r.doctor} onFix={r.doctorFix} />
+            )}
+            <ul className="grid content-start gap-3 sm:grid-cols-2">
+              {settingsChildren(true, engine)
+                .filter((c) => TOP.includes(c.id))
+                .map((c) => (
+                  <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
+                ))}
+            </ul>
+          </div>
 
           <Messages error={r.error} notice={r.notice} />
 
           <CardGrid>
-            {settingsChildren(true, engine).map((c) => (
-              <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
-            ))}
+            {settingsChildren(true, engine)
+              .filter((c) => !TOP.includes(c.id))
+              .map((c) => (
+                <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
+              ))}
             <NavCard
               href={`/${lang}/plugins/`}
               name={t(appsCopy.title)}
@@ -172,6 +184,9 @@ export default function Overview({ lang }: { lang: Locale }) {
 }
 
 const settingsTitle = { en: "Settings", ar: "الإعدادات" }
+
+/** The Settings pages shown beside the doctor (the rest stay in the grid below). */
+const TOP = ["general", "model", "agents", "config"]
 
 /** Where a step lives: Plugins owns the app stages, Setup the rest. */
 export function stepHref(lang: string, step: { id: string; stage: string } | undefined, id: string): string {

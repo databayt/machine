@@ -107,7 +107,7 @@ test("tree: the terminal is an app-only parent whose children are the brainstorm
   const seats = [{ id: "claude", name: "Claude" }, { id: "grok", name: "Grok" }]
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [], seats }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "terminal", "plugins", "root", "registry", "support", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "terminal", "plugins", "root", "registry", "settings"])
   assert.equal(tree[2].href("ar"), "/ar/terminal/")
   assert.deepEqual(tree[2].children?.map((c) => [c.id, c.label, c.href("en")]), [
     ["claude", "Claude", "/en/brainstorm/?item=claude"],
@@ -125,7 +125,7 @@ test("brainstorm: an open seat is the terminal's child; back goes to the termina
   assert.equal(backHref("/ar/brainstorm/", q("")), "/ar/")
 })
 
-test("support: the view is the child, the case is the leaf, and the tree has it only inside the app", () => {
+test("support: the view is the child, the case is the leaf, and it is not in the tree", () => {
   assert.deepEqual(trail("/en/support/"), { parent: "support", child: null, leaf: null })
   assert.deepEqual(trail("/ar/support/", "view=waiting"), { parent: "support", child: "waiting", leaf: null })
   assert.deepEqual(trail("/en/support/", "view=open&item=alabidae-1"), { parent: "support", child: "open", leaf: "alabidae-1" })
@@ -134,17 +134,9 @@ test("support: the view is the child, the case is the leaf, and the tree has it 
   assert.equal(backHref("/en/support/", q("view=open&item=alabidae-1")), "/en/support/?view=open")
   assert.equal(backHref("/en/support/", q("view=open")), "/en/support/")
   assert.equal(backHref("/en/support/", q("")), "/en/")
+  // Support lives behind the gear in the chat box: never a sidebar parent.
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [] }
-  const kids = buildTree(input).find((n) => n.id === "support")?.children ?? []
-  assert.deepEqual(kids.map((k) => [k.id, k.href("ar")]), [
-    ["open", "/ar/support/?view=open"],
-    ["waiting", "/ar/support/?view=waiting"],
-    ["knowledge", "/ar/support/?view=knowledge"],
-    ["lanes", "/ar/support/?view=lanes"],
-    ["jobs", "/ar/support/?view=jobs"],
-    ["trial", "/ar/support/?view=trial"],
-  ])
-  assert.ok(!buildTree({ ...input, inApp: false }).some((n) => n.id === "support"))
+  assert.ok(!buildTree(input).some((n) => n.id === "support"))
 })
 
 test("app stages are Plugins', every app step sits in one, and the hidden checks are not apps", () => {

@@ -27,6 +27,7 @@ import type { Message } from "./message";
 import { type Family, familyOf } from "./model-pure";
 import { Composer, type Fill } from "./composer";
 import { ProductionStrip } from "../production/content";
+import { SupportPanel } from "../support/panel";
 import { filmData, lockStage, savePlan } from "../production/actions";
 import { PlanCard } from "../production/plan-card";
 import { fillSlots, stageFormula } from "../production/pure";
@@ -788,7 +789,10 @@ export default function ChatContent({
           onStart: () => void startComposed(),
           onDraftComposed: draftComposed,
         }
-      : undefined
+      : ctx.dept === "support"
+        ? // The Support place lives behind the gear: waiting drafts, open cases, knowledge, lanes, run now, trial.
+          { available: true, open: settingsOpen, onToggle: toggleSettings, panel: <SupportPanel lang={lang} />, composed: null }
+        : undefined
 
   return (
     <div className="flex h-full flex-col overflow-x-clip">

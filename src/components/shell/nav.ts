@@ -4,8 +4,7 @@ import type { Copy } from "../chat/config.ts"
 import { APP_STAGES, APPS } from "../apps/registry.ts"
 import { copy } from "../menu/config.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
-import { copy as supportCopy } from "../support/config.ts"
-import { VIEWS as SUPPORT_VIEWS, viewOf as supportView } from "../support/pure.ts"
+import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
 export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings"
@@ -220,17 +219,7 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
     // Its children are the machines on the network, known only to the page: the one open on the
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
     { id: "registry", label: copy.registry, href: (l) => `/${l}/registry/`, children: [] },
-    // Support reads the loop's files on this computer: the entry exists only inside the app. Its children are the five views; a case is a leaf on the address.
-    ...(inApp
-      ? [
-          {
-            id: "support",
-            label: copy.support,
-            href: (l: string) => `/${l}/support/`,
-            children: SUPPORT_VIEWS.map((v) => ({ id: v, label: supportCopy[v], href: (l: string) => `/${l}/support/?view=${v}` })),
-          },
-        ]
-      : []),
+    // Support lives behind the gear in the chat box (the Support department), not in the sidebar.
     // Settings holds Setup: its own pages, then the readiness stages Plugins does not own.
     {
       id: "settings",
