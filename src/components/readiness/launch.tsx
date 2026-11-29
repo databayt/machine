@@ -1,13 +1,16 @@
 "use client"
 
-// On launch: show Readiness first until a check has ever reached 100%, and check for an app update
-// (now and every 24 hours). Renders only a small link when an update is waiting.
+// On launch: the chat home (the menu closed) unless the machine is out of order — the doctor's level is
+// red (a core step missing) — then Setup. The verdict is read from the last state and from the doctor
+// that runs by itself at launch. Also checks for an app update (now and every 24 hours); renders only
+// a small link when an update is waiting.
 import { useEffect } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { isTauri } from "@tauri-apps/api/core"
 
 import type { Locale } from "@/components/local/config"
+import type { GateView } from "./types"
 
 import { useUpdateCheck } from "../update/content"
 import { readinessState } from "./actions"
@@ -21,12 +24,31 @@ export function LaunchGate({ lang }: { lang: Locale }) {
   useEffect(() => {
     if (!isTauri() || sessionStorage.getItem(SEEN)) return
     sessionStorage.setItem(SEEN, "1")
+    let moved = false
+    let off: (() => void) | undefined
+    let live = true
+    const toSetup = (gate: GateView | null | undefined) => {
+      if (moved || gate?.level !== "red") return
+      // Only from home: a person who already went elsewhere is not pulled away.
+      if (window.location.pathname.replace(/\/+$/, "") !== `/${lang}`) return
+      moved = true
+      router.replace(`/${lang}/setup/`)
+    }
     readinessState()
-      .then((v) => {
-        // No state file, or below 100%: this computer is not done. No catalog: nothing to show.
-        if (v && v.catalogFound && (!v.hasState || v.percent < 100)) router.replace(`/${lang}/setup/`)
-      })
+      .then((v) => v?.catalogFound && toSetup(v.gate))
       .catch(() => null)
+    // The launch doctor's verdict (a fresh install has no state until it runs).
+    import("@tauri-apps/api/event")
+      .then((m) => m.listen<GateView>("readiness:gate", (e) => toSetup(e.payload)))
+      .then((f) => (live ? (off = f) : f()))
+      .catch(() => {})
+    // Listen for the first minute only: later verdicts show on the Setup dot, they do not move the page.
+    const stop = setTimeout(() => off?.(), 60_000)
+    return () => {
+      live = false
+      clearTimeout(stop)
+      off?.()
+    }
   }, [lang, router])
 
   if (!update) return null
