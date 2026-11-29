@@ -52,6 +52,21 @@
   --claude: #D77757; /* Claude's terracotta: the status line glyph and verb */
   --cli-accent: #4F5BD5; /* the Claude Code CLI wizard's blue: the header chip and the selected row */
   --cli-dim: #8A8F98; /* its dim footer and rules */
+  /* The Claude app's question card, sampled from its screenshots (iOS, light). */
+  --ask-card: #F8F8F7; /* card fill */
+  --ask-edge: #FFFFFF; /* the 1pt inner stroke */
+  --ask-ring: #EEEEEC; /* the soft outline around the card */
+  --ask-ink: #0B0B0B; /* question, option labels, answers */
+  --ask-muted: #52514E; /* count, descriptions, placeholder, the summary's questions */
+  --ask-dim: #C6C5C4; /* a chevron with nowhere to go */
+  --ask-close: #EFEFEE; /* the round close button */
+  --ask-divider: #E2E2E0; /* the hairline between options (the 1px device line, averaged to a css px) */
+  --ask-button: #4C4C4C; /* Next / Submit before anything is picked */
+  --ask-button-fg: #CDCDCC;
+  --ask-button-ready: #0B0B0B;
+  --ask-button-ready-fg: #FFFFFF;
+  --ask-summary: #FFFFFF; /* the "Questions" card left in the transcript */
+  --ask-summary-border: #E6E6E6;
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -76,6 +91,20 @@
   --claude: #E58F70;
   --cli-accent: #7D87F0;
   --cli-dim: #8B909A;
+  --ask-card: #1F1F1E;
+  --ask-edge: #2C2C2B;
+  --ask-ring: #000000;
+  --ask-ink: #F5F5F4;
+  --ask-muted: #A8A7A3;
+  --ask-dim: #55544F;
+  --ask-close: #2C2C2B;
+  --ask-divider: #3A3A38;
+  --ask-button: #3A3A38;
+  --ask-button-fg: #8E8D89;
+  --ask-button-ready: #F5F5F4;
+  --ask-button-ready-fg: #0B0B0B;
+  --ask-summary: #1F1F1E;
+  --ask-summary-border: #2C2C2B;
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);

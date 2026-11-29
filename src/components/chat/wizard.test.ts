@@ -114,3 +114,32 @@ test("the first highlight can open on Chat about this", () => {
   assert.equal(run(initState([single], "chat"), { type: "enter" }).done, "chat")
   assert.equal(initState([single]).cursor, 0)
 })
+
+test("question card: select never advances, Next needs an answer, Submit is the last Next", () => {
+  const s = initState([single, multi])
+  const picked = run(s, { type: "select", option: 1 })
+  assert.equal(picked.tab, 0)
+  assert.equal(run(s, { type: "next" }).tab, 0)
+  assert.equal(run(picked, { type: "next" }).tab, 1)
+  // Submit on the last question: nothing answered anywhere stays; any answer sends.
+  assert.equal(run(s, { type: "step", delta: 1 }, { type: "next" }).done, null)
+  const sent = run(picked, { type: "next" }, { type: "select", option: 0 }, { type: "select", option: 2 }, { type: "next" })
+  assert.equal(sent.done, "submit")
+  assert.deepEqual(collect(sent).map((a) => a.answer), ["Teachers", "Facebook, YouTube"])
+  // A skipped first question is fine when the last one is answered.
+  assert.equal(collect(run(s, { type: "step", delta: 1 }, { type: "select", option: 1 }, { type: "next" })).length, 1)
+})
+
+test("question card: a pick and typed text replace each other (single), chevrons clamp", () => {
+  const s = run(initState([single]), { type: "select", option: 0 }, { type: "text", text: "Investors" })
+  assert.equal(s.picks[0], null)
+  assert.equal(collect(s)[0]!.answer, "Investors")
+  const back = run(s, { type: "select", option: 2 })
+  assert.equal(back.typed[0], "")
+  assert.equal(collect(back)[0]!.answer, "Parents")
+  assert.equal(run(initState([single, multi]), { type: "step", delta: -1 }).tab, 0)
+  assert.equal(run(initState([single, multi]), { type: "step", delta: 1 }, { type: "step", delta: 1 }).tab, 1)
+  // Multi-select keeps its ticks when text is typed.
+  const m = run(initState([multi]), { type: "select", option: 0 }, { type: "text", text: "Snap" })
+  assert.equal(collect(m)[0]!.answer, "Facebook, Snap")
+})

@@ -42,20 +42,29 @@ export const UserTurn = memo(function UserTurn({ text, first = false, isAr = fal
 })
 
 /**
- * The wizard's answers in the transcript, as Claude Code lists them: `⎿  · <header> → <answer>`, one line each,
- * in place of a user bubble.
+ * The answered questions in the transcript, as the Claude app leaves them: one white card headed "Questions", each
+ * question in full in grey with the answer under it in black, in place of a user bubble.
  */
-export function AnswerBlock({ lines }: { lines: readonly { header: string; answer: string }[] }) {
+export function AnswerBlock({ lines, isAr = false }: { lines: readonly { question: string; answer: string }[]; isAr?: boolean }) {
+  const t = tr(isAr)
   return (
-    <li className="min-w-0 font-mono text-[13px] leading-6 text-foreground/75">
-      {lines.map((l, i) => (
-        <p key={i} dir="auto" className="flex items-baseline gap-[1ch] text-start">
-          <span aria-hidden dir="ltr" className="w-[2ch] shrink-0 text-[color:var(--cli-dim)]">{i === 0 ? "⎿" : ""}</span>
-          <span className="min-w-0 break-words">
-            · {l.header} → {l.answer}
-          </span>
-        </p>
-      ))}
+    <li
+      dir={isAr ? "rtl" : "ltr"}
+      className="min-w-0 rounded-[20px] border border-[color:var(--ask-summary-border)] bg-[color:var(--ask-summary)] px-4 pb-2.5 pt-3 text-start font-sans"
+    >
+      <p className="mb-2.5 text-[15px] leading-5 text-[color:var(--ask-muted)]">{t(copy.wizQuestions)}</p>
+      <div className="space-y-2">
+        {lines.map((l, i) => (
+          <div key={i}>
+            <p dir="auto" className="break-words text-[17px] leading-6 text-[color:var(--ask-muted)]">
+              {l.question}
+            </p>
+            <p dir="auto" className="mt-1 break-words text-[17px] leading-6 text-[color:var(--ask-ink)]">
+              {l.answer}
+            </p>
+          </div>
+        ))}
+      </div>
     </li>
   )
 }

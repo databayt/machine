@@ -17,7 +17,6 @@ export function StageTurn({
   view,
   active,
   isAr,
-  title,
   onAnswer,
   onDiscuss,
 }: {
@@ -25,11 +24,9 @@ export function StageTurn({
   /** The latest turn, nothing running: the only time the wizard or the button shows. */
   active: boolean
   isAr: boolean
-  /** The wizard's bottom-rule title. */
-  title: string
   /** The wizard submitted: the picks and anything typed (a pick locks the stage by script, typed text opens the discussion). */
   onAnswer: (answers: Answered[]) => void
-  /** "Chat about this" or Discuss: the agent opens the stage discussion (typed text is handled by `onAnswer`). */
+  /** Discuss: the agent opens the stage discussion (typed text is handled by `onAnswer`). */
   onDiscuss: () => void
 }) {
   const t = tr(isAr)
@@ -52,11 +49,8 @@ export function StageTurn({
         <Wizard
           questions={view.questions}
           isAr={isAr}
-          title={title}
-          startOnChat={view.ask === "agent"}
           onSubmit={onAnswer}
           onCancel={() => setClosed(true)}
-          onChat={onDiscuss}
         />
       )}
       {active && !wizard && (

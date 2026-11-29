@@ -734,20 +734,14 @@ export default function ChatContent({
   /** A held work order's Submit: clear the box, or put the caret in it to ask for the summary line. */
   const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
   const askSummary = () => setFill({ text: draft.current, focus: true, n: ++fillN.current });
-  /** The title at the end of the wizard's bottom rule: the chat's own (resumed), else the opening line. */
-  const firstUser = messages.find((m) => m.role === "user");
-  const chatTitle = (resumed || (firstUser?.text.split("\n")[0] ?? "").trim().slice(0, 40) || t(copy.wizTitleFallback)).trim();
+  /** The question card docks in the composer's slot while the last turn is asking. */
+  const openQuestions = last?.role === "assistant" && !!last.asked && !busy && !last.streaming ? last.asked : null;
   /** The route the wizard's reply runs on: the turn that asked (the plan route), so the session carries on. */
   const asking = last?.route ?? chosen?.id ?? null;
   /** Submit: the answers go back into the same session at once. */
   const answerWizard = (items: Answered[]) => void send(answersMessage(items), undefined, asking, { answers: items });
   /** Cancel / Esc: the run is told to go on with sensible defaults. */
   const declineWizard = () => void send(DECLINED_MESSAGE, undefined, asking, { declined: true });
-  /** "Chat about this": the wizard closes and the composer takes the focus; the reply goes as a normal message. */
-  const chatAboutIt = () => {
-    patchLast((m) => ({ ...m, asked: null }));
-    setFill({ text: draft.current, focus: true, n: ++fillN.current });
-  };
   const contextLine = (
     <ContextLine
       lang={lang}
@@ -859,7 +853,7 @@ export default function ChatContent({
               {messages.map((m, i) => {
                 if (m.role === "user" && m.declined) return <DeclinedLine key={i} text={t(copy.wizDeclined)} />;
                 if (m.role === "user" && (m.answers?.length || isAnswersMessage(m.text)))
-                  return <AnswerBlock key={i} lines={m.answers?.length ? m.answers : parseAnswers(m.text)} />;
+                  return <AnswerBlock key={i} isAr={isAr} lines={m.answers?.length ? m.answers : parseAnswers(m.text)} />;
                 if (m.role === "user" && m.card) return <RequestLine key={i} sentence={m.card.sentence} prompt={m.text} isAr={isAr} />;
                 if (m.role === "assistant" && m.stage) {
                   const view = m.stage;
@@ -869,7 +863,6 @@ export default function ChatContent({
                       view={view}
                       active={i === messages.length - 1 && !busy}
                       isAr={isAr}
-                      title={chatTitle}
                       onAnswer={(items) => void answerStage(i, view, items)}
                       onDiscuss={() => void askStage(view.film, view.stage, null, view.fallback)}
                     />
@@ -909,17 +902,6 @@ export default function ChatContent({
                           </button>
                         )}
                       </p>
-                    )}
-                    {m.asked && i === messages.length - 1 && !busy && !m.streaming && (
-                      <Wizard
-                        key={`${i}.${m.text.length}`}
-                        questions={m.asked}
-                        isAr={isAr}
-                        title={chatTitle}
-                        onSubmit={answerWizard}
-                        onCancel={declineWizard}
-                        onChat={chatAboutIt}
-                      />
                     )}
                     {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} onStop={() => jobId && void stop(jobId)} />}
                     {m.planBlock && !m.streaming && <PlanCard plan={m.planBlock} isAr={isAr} />}
@@ -964,6 +946,13 @@ export default function ChatContent({
 
       {!empty && (
         <div className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
+          {openQuestions && (
+            <div className="pb-1 max-sm:-mx-2">
+              <Wizard key={`${messages.length}.${last?.text.length}`} questions={openQuestions} isAr={isAr} onSubmit={answerWizard} onCancel={declineWizard} />
+            </div>
+          )}
+          {/* The composer stays mounted (its draft survives) but out of sight while the card is open. */}
+          <div className={openQuestions ? "hidden" : undefined}>
           {away && (
             <button
               type="button"
@@ -998,6 +987,7 @@ export default function ChatContent({
             <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
           )}
           <div className="h-3" aria-hidden />
+          </div>
         </div>
       )}
     </div>

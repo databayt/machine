@@ -31,6 +31,14 @@ export type WAction =
   | { type: "goto"; tab: number }
   /** A mouse click: the row is highlighted and chosen. */
   | { type: "row"; row: number }
+  /** The question card: an option is picked (or ticked) and the card stays on the question. */
+  | { type: "select"; option: number }
+  /** The question card: text typed in the free-text row (a single-select pick gives way to it). */
+  | { type: "text"; text: string }
+  /** The question card: the chevrons, clamped to the questions (no wrap, no review). */
+  | { type: "step"; delta: number }
+  /** The question card: Next, or Submit on the last question. Needs an answer on this question; Submit needs one anywhere. */
+  | { type: "next" }
 
 /** True when answering alone ends the wizard (one single-select question: no review). */
 export const direct = (qs: readonly AskQuestion[]): boolean => qs.length === 1 && !qs[0]!.multiSelect
@@ -136,6 +144,10 @@ function toggle(s: WState, row: number): WState {
 /** One input event to the next state. Never mutates. */
 export function reduce(s: WState, a: WAction): WState {
   if (s.done) return s
+  if (a.type === "select") return select(s, a.option)
+  if (a.type === "text") return setText(s, a.text)
+  if (a.type === "step") return stepTab(s, a.delta)
+  if (a.type === "next") return nextCard(s)
   if (a.type === "type") {
     if (!s.typing) return s
     const typed = s.typed.slice()
@@ -200,4 +212,41 @@ export function tabDelta(key: string, isAr: boolean): number {
   if (key === "ArrowRight") return isAr ? -1 : 1
   if (key === "ArrowLeft") return isAr ? 1 : -1
   return 0
+}
+
+/** The question card's pick: a single-select option replaces the typed text, a multi-select option toggles. Never advances. */
+function select(s: WState, option: number): WState {
+  const q = s.questions[s.tab]
+  if (!q || option < 0 || option >= q.options.length) return s
+  if (q.multiSelect) return toggle({ ...s, cursor: option }, option)
+  const picks = s.picks.slice()
+  picks[s.tab] = option
+  const typed = s.typed.slice()
+  typed[s.tab] = ""
+  return { ...s, picks, typed, cursor: option }
+}
+
+/** The free-text row: text becomes the single-select answer (the pick is dropped); multi-select keeps its ticks. */
+function setText(s: WState, text: string): WState {
+  const q = s.questions[s.tab]
+  if (!q) return s
+  const typed = s.typed.slice()
+  typed[s.tab] = text
+  if (q.multiSelect || !text.trim()) return { ...s, typed }
+  const picks = s.picks.slice()
+  picks[s.tab] = null
+  return { ...s, typed, picks }
+}
+
+/** Chevrons: one question at a time, clamped. */
+function stepTab(s: WState, delta: number): WState {
+  const t = Math.min(Math.max(s.tab + delta, 0), s.questions.length - 1)
+  return t === s.tab ? s : { ...s, tab: t, typing: false }
+}
+
+/** Next moves on when this question is answered; on the last question it submits when anything is answered. */
+function nextCard(s: WState): WState {
+  const last = s.tab >= s.questions.length - 1
+  if (last) return collect(s).length ? { ...s, done: "submit" } : s
+  return isAnswered(s, s.tab) ? stepTab(s, 1) : s
 }
