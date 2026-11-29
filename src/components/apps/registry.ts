@@ -39,12 +39,12 @@ export const APPS: AppMeta[] = [
   { id: "jq", name: "jq", logo: "/logos/jq.svg", blurb: b("Read JSON in the terminal", "قراءة JSON في الطرفية") },
   { id: "uv", name: "uv", logo: "/logos/uv.svg", blurb: b("Python tools, fast", "أدوات بايثون السريعة") },
   { id: "ffmpeg", name: "FFmpeg", logo: "/logos/ffmpeg.svg", blurb: b("Convert audio and video", "تحويل الصوت والفيديو") },
-  { id: "tesseract", name: "Tesseract", blurb: b("Read text from images", "قراءة النص من الصور") },
+  { id: "tesseract", name: "Tesseract", logo: "/logos/tesseract.png", blurb: b("Read text from images", "قراءة النص من الصور") },
   { id: "tmux", name: "tmux", logo: "/logos/tmux.svg", blurb: b("Keep terminal sessions alive", "إبقاء جلسات الطرفية حيّة") },
   { id: "node", name: "Node.js", logo: "/logos/nodejs.svg", blurb: b("JavaScript runtime", "بيئة تشغيل جافاسكربت") },
   { id: "pnpm", name: "pnpm", logo: "/logos/pnpm.svg", blurb: b("The package manager for projects", "مدير حزم المشاريع") },
   { id: "chrome", name: "Chrome", logo: "/logos/chrome.svg", blurb: b("The browser the agents drive", "المتصفح الذي يقوده الوكلاء") },
-  { id: "colima", name: "Colima", blurb: b("Containers without Docker Desktop", "حاويات بلا دوكر ديسكتوب") },
+  { id: "colima", name: "Colima", logo: "/logos/colima.png", blurb: b("Containers without Docker Desktop", "حاويات بلا دوكر ديسكتوب") },
   // Agents
   { id: "claude.cli", name: "Claude Code", logo: "/logos/claude-code.svg", blurb: b("The coding agent in the terminal", "وكيل البرمجة في الطرفية") },
   { id: "claude.desktop", name: "Claude Desktop", logo: "/logos/claude.svg", blurb: b("Claude as a desktop app", "كلود كتطبيق مكتبي") },
@@ -54,7 +54,7 @@ export const APPS: AppMeta[] = [
   { id: "hermes.cli", name: "Hermes", logo: "/logos/hermes.png", blurb: b("A chat-app agent gateway", "بوابة وكلاء إلى تطبيقات المحادثة") },
   // Tools
   { id: "tool.blender", name: "Blender", logo: "/logos/blender.svg", blurb: b("3D scenes and renders", "مشاهد ثلاثية الأبعاد") },
-  { id: "tool.filmcraft", name: "FilmCraft", blurb: b("Edit video by command", "مونتاج الفيديو بالأوامر") },
+  { id: "tool.filmcraft", name: "FilmCraft", logo: "/logos/filmcraft.png", blurb: b("Edit video by command", "مونتاج الفيديو بالأوامر") },
   { id: "tool.whisper-cli", name: "Whisper", logo: "/logos/openai.svg", blurb: b("Speech to text, offline", "تحويل الكلام إلى نص دون إنترنت") },
   { id: "tool.obs", name: "OBS Studio", logo: "/logos/obs.svg", blurb: b("Record and stream the screen", "تسجيل الشاشة والبث") },
   { id: "tool.comfyui", name: "ComfyUI", logo: "/logos/comfyui.svg", blurb: b("Image generation workflows", "مسارات توليد الصور") },

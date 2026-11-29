@@ -87,6 +87,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "filmcraft",
     name: "FilmCraft",
+    logo: "/logos/filmcraft.png",
     kind: "local",
     departments: ["video"],
     blurb: { en: "Edit video by command", ar: "مونتاج الفيديو بالأوامر" },
@@ -155,6 +156,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "hyperframes",
     name: "HyperFrames",
+    logo: "/logos/hyperframes.png",
     kind: "plugin",
     departments: ["video", "marketing"],
     blurb: {
@@ -168,6 +170,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "video-use",
     name: "video-use",
+    logo: "/logos/video-use.png",
     // A user-level skill (~/.claude/skills/video-use, a link to ~/oss/video-use): no kind fits, so `plugin`.
     kind: "plugin",
     departments: ["video"],
@@ -178,6 +181,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "elevenlabs",
     name: "ElevenLabs",
+    logo: "/logos/elevenlabs.svg",
     kind: "connector",
     departments: ["video", "image", "marketing"],
     blurb: { en: "Voice in Arabic and English, dubbing, sound effects, music", ar: "صوت بالعربية والإنجليزية ودبلجة ومؤثرات وموسيقى" },
@@ -188,6 +192,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "fal",
     name: "fal",
+    logo: "/logos/fal.png",
     kind: "connector",
     departments: ["video", "image", "marketing"],
     blurb: { en: "Seedance, Kling, Veo and Flux under one account", ar: "Seedance وKling وVeo وFlux تحت حساب واحد" },
@@ -199,6 +204,7 @@ export const CONNECTORS: Connector[] = [
     id: "google-genmedia",
     setup: "veo-api",
     name: "Google GenMedia",
+    logo: "/logos/google-genmedia.svg",
     kind: "local",
     departments: ["video", "image"],
     blurb: { en: "Veo, Imagen, Lyria and Chirp 3 HD servers", ar: "خوادم Veo وImagen وLyria وChirp 3 HD" },
@@ -210,6 +216,7 @@ export const CONNECTORS: Connector[] = [
     id: "epidemic-sound",
     setup: "epidemic",
     name: "Epidemic Sound",
+    logo: "/logos/epidemic-sound.png",
     kind: "connector",
     departments: ["video"],
     blurb: { en: "Licensed music and sound effects", ar: "موسيقى ومؤثرات صوتية مرخصة" },
@@ -220,6 +227,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "runway",
     name: "Runway",
+    logo: "/logos/runway.png",
     kind: "plugin",
     departments: ["video"],
     blurb: { en: "Generated video", ar: "فيديو مولّد" },
@@ -230,6 +238,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "minimax",
     name: "MiniMax",
+    logo: "/logos/minimax.svg",
     kind: "local",
     departments: ["video", "image"],
     blurb: { en: "Voice, image and video", ar: "صوت وصورة وفيديو" },
@@ -240,6 +249,7 @@ export const CONNECTORS: Connector[] = [
   {
     id: "davinci-resolve",
     name: "DaVinci Resolve",
+    logo: "/logos/davinci-resolve.svg",
     kind: "local",
     departments: ["video"],
     blurb: { en: "Grading and finishing", ar: "تدرّج لوني وإنهاء" },
