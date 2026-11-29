@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ActivityIcon, CogIcon, FolderGit2Icon, LanguagesIcon, SquarePenIcon } from "lucide-react";
+import { BellIcon, FolderGit2Icon, LanguagesIcon, SquarePenIcon } from "lucide-react";
 
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
@@ -12,14 +12,15 @@ import type { HealthReport } from "./data";
 import { levelWords } from "../readiness/level";
 import type { GateView } from "../readiness/types";
 import { Dot } from "./ui";
+import { useUnread } from "./unread";
 
 const button =
   "relative inline-flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:bg-background focus-visible:text-foreground";
 
 /**
  * The menu's last row on large screens (it replaces the footer line there): four outline icons —
- * New chat, Repos, Engine (or the health check where Engine is not allowed) and the language switch.
- * The machine's health rides on the Engine icon as a small dot.
+ * New chat, Repos, Notifications and the language switch. The machine's health rides on the bell as
+ * a small dot; unread messages show as a count. (Engine lives in Settings.)
  */
 export function Tools({
   lang,
@@ -47,6 +48,7 @@ export function Tools({
   const hText = level !== "unknown" ? levelWords(gate!, isAr) : t(!health ? copy.healthUnknown : bad.length ? copy.healthBad : copy.healthOk);
   const healthTitle = `${t(copy.health)}: ${hText}${bad.length ? ` — ${bad.map((i) => i.key).join(", ")}` : ""}`;
   const icon = "size-5";
+  const unread = useUnread(inApp);
 
   return (
     <div className="flex items-center gap-1 lg:-ms-3">
@@ -64,18 +66,22 @@ export function Tools({
           <FolderGit2Icon className={icon} strokeWidth={1.75} aria-hidden />
         </Link>
       )}
-      {showEngine ? (
-        <Link href={`/${lang}/engine/`} aria-label={healthTitle} title={`${t(copy.engine)} · ${healthTitle}`} className={button}>
-          <CogIcon className={icon} strokeWidth={1.75} aria-hidden />
-          {inApp && <Dot kind={hKind} className="absolute end-2 top-2" />}
-        </Link>
-      ) : (
-        inApp && (
-          <span role="img" aria-label={healthTitle} title={healthTitle} className={button}>
-            <ActivityIcon className={icon} strokeWidth={1.75} aria-hidden />
+      {inApp && (
+        <Link
+          href={`/${lang}/notifications/`}
+          aria-label={`${t(copy.notifications)}${unread ? ` (${unread})` : ""} · ${healthTitle}`}
+          title={`${t(copy.notifications)} · ${healthTitle}`}
+          className={button}
+        >
+          <BellIcon className={icon} strokeWidth={1.75} aria-hidden />
+          {unread > 0 ? (
+            <span className="absolute end-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white tabular-nums">
+              {unread > 9 ? "9+" : unread}
+            </span>
+          ) : (
             <Dot kind={hKind} className="absolute end-2 top-2" />
-          </span>
-        )
+          )}
+        </Link>
       )}
       <button
         type="button"

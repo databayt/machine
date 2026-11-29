@@ -12,16 +12,11 @@ import { SHELL_GRID, SHELL_TOP } from "../shell/grid";
 import { AppSidebar } from "../shell/sidebar";
 import { getProfile, type MachineProfile } from "../profile/actions";
 import { copy } from "./config";
-import { useDepartment } from "./use-department";
-import { loadHealth, loadTasks, type TasksView } from "./data";
+import { loadHealth } from "./data";
 import { Footer } from "./footer";
-import { Keywords } from "./keywords";
 import { MorphButton } from "./morph-button";
-import { Issues, upcoming } from "./issues";
-import { Banner } from "./banner";
-import { rankSpotlight } from "./spotlight";
-import { workflowsFor, Workflows } from "./workflows";
-import { quiet } from "./ui";
+import { MenuHome } from "./home";
+import { useUnread } from "./unread";
 
 const MS = 200;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -43,10 +38,7 @@ export function MachineMenu({ lang }: { lang: Locale }) {
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
   const [profile, setProfile] = useState<MachineProfile | null>(null);
-  const [tasks, setTasks] = useState<TasksView | null>(null);
-  const [tasksLoading, setTasksLoading] = useState(false);
   const [health, setHealth] = useState<HealthReport | null>(null);
-  const [unread, setUnread] = useState(0);
 
   const open = useCallback(() => {
     clearTimeout(timer.current);
@@ -77,6 +69,8 @@ export function MachineMenu({ lang }: { lang: Locale }) {
     [router, lang],
   );
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Start the one unread listener early, so the count is known before the menu or the bell asks.
+  useUnread(inApp === true);
 
   // The Brainstorm seats are native webviews above the page: they hide while the menu is over them.
   useEffect(() => {
@@ -95,42 +89,10 @@ export function MachineMenu({ lang }: { lang: Locale }) {
     getProfile().then(setProfile).catch(() => setProfile(null));
   }, [inApp]);
 
-  const { dept } = useDepartment();
-
   useEffect(() => {
     if (!visible || !inApp) return;
     loadHealth().then(setHealth);
   }, [visible, inApp]);
-
-  useEffect(() => {
-    if (!visible || !inApp || !dept) return;
-    let live = true;
-    setTasks(null);
-    setTasksLoading(true);
-    loadTasks(dept).then((v) => {
-      if (!live) return;
-      setTasks(v);
-      setTasksLoading(false);
-    });
-    return () => {
-      live = false;
-    };
-  }, [visible, inApp, dept]);
-
-  // Unread CEO notes: the network plugin emits `network:unread` after each heartbeat.
-  useEffect(() => {
-    if (!inApp) return;
-    let off: (() => void) | undefined;
-    let live = true;
-    import("@tauri-apps/api/event")
-      .then((m) => m.listen<{ count: number }>("network:unread", (e) => setUnread(e.payload?.count ?? 0)))
-      .then((f) => (live ? (off = f) : f()))
-      .catch(() => {});
-    return () => {
-      live = false;
-      off?.();
-    };
-  }, [inApp]);
 
   // Focus into the dialog on open — once, onto the dialog itself, so no item is lit.
   useEffect(() => {
@@ -157,31 +119,6 @@ export function MachineMenu({ lang }: { lang: Locale }) {
   }, [mounted, close]);
 
   const showEngine = inApp === true && (!profile || profile.access.engine);
-  const current = profile?.departments.find((d) => d.name === dept);
-  const queue = useMemo(() => upcoming(tasks, profile?.login), [tasks, profile?.login]);
-  const workflows = useMemo(
-    () => workflowsFor({ lang, dept: current, hidden: profile?.hidden ?? [] }),
-    [lang, current, profile?.hidden],
-  );
-  const spotlight = useMemo(
-    () =>
-      rankSpotlight({
-        lang,
-        view: tasks,
-        tasks: queue,
-        login: profile?.login,
-        unread,
-        health,
-        lanes: (current?.quick_actions ?? []).map((q) => ({
-          label: lang === "ar" ? q.label_ar : q.label_en,
-          prompt: q.prompt,
-          detail: (lang === "ar" ? q.description_ar : q.description_en) || "",
-        })),
-        department: (lang === "ar" && current?.title_ar) || current?.title || "",
-      }),
-    [lang, tasks, queue, profile?.login, unread, health, current],
-  );
-
   return (
     <>
       <MorphButton
@@ -218,17 +155,8 @@ export function MachineMenu({ lang }: { lang: Locale }) {
               SHELL_TOP,
             )}
           >
-            <AppSidebar lang={lang} className="lg:self-auto lg:pt-0" />
-            {inApp && profile && profile.departments.length > 0 ? (
-              <div className="flex min-w-0 flex-col gap-10">
-                <Banner items={spotlight} lang={lang} onNavigate={() => close()} />
-                <Workflows lang={lang} workflows={workflows} />
-                <Keywords lang={lang} department={current} />
-                <Issues lang={lang} view={tasks} tasks={queue} login={profile.login} loading={tasksLoading} onStarted={() => close()} />
-              </div>
-            ) : (
-              <p className={quiet}>{inApp ? t(copy.noDept) : t(copy.appOnly)}</p>
-            )}
+            <AppSidebar lang={lang} current="issues" className="lg:self-auto lg:pt-0" />
+            <MenuHome lang={lang} active={visible} onNavigate={() => close()} />
           </nav>
           <Footer lang={lang} inApp={inApp === true} showEngine={showEngine} health={health} />
         </div>

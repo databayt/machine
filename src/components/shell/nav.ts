@@ -8,7 +8,7 @@ import { copy as supportCopy } from "../support/config.ts"
 import { VIEWS as SUPPORT_VIEWS, viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings"
 
 export interface NavNode {
   id: string
@@ -74,6 +74,7 @@ const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": 
 export function trailOf(pathname: string, params: Params): Trail {
   const { rest } = splitPath(pathname)
   const none: Trail = { parent: null, child: null, leaf: null }
+  if (rest === "/issues") return { ...none, parent: "issues" }
   if (rest === "/sessions") return { ...none, parent: "sessions" }
   if (rest === "/terminal") return { ...none, parent: "terminal" }
   // The Brainstorm seats live on the Terminal page: an open seat is Terminal's child.
@@ -102,6 +103,7 @@ export function trailOf(pathname: string, params: Params): Trail {
 }
 
 const PARENT_HREF: Record<ParentId, string> = {
+  issues: "/issues/",
   sessions: "/sessions/",
   terminal: "/terminal/",
   plugins: "/plugins/",
@@ -183,6 +185,8 @@ export interface TreeInput {
 export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: TreeInput): NavNode[] {
   const counts = stageCounts(steps)
   return [
+    // The work area the mega menu opens on: the banner, workflows and the upcoming issues.
+    { id: "issues", label: copy.issues, href: (l) => `/${l}/issues/` },
     { id: "sessions", label: copy.sessions, href: (l) => `/${l}/sessions/` },
     // A pty and the seats' native webviews need the app: the entry exists only inside it. Its children are
     // the Brainstorm seats, listed on the Terminal page beside the code agents.

@@ -10,7 +10,7 @@ import { Tools } from "../menu/tools";
 import { levelDot, levelWords, needsAttention } from "../readiness/level";
 import { useEffect, useState } from "react";
 import { SHELL_TOP } from "./grid";
-import { isStage, itemName, STAGE, stageId, type NavNode } from "./nav";
+import { isStage, itemName, STAGE, stageId, type NavNode, type ParentId } from "./nav";
 import { useNav } from "./use-nav";
 
 /**
@@ -22,10 +22,21 @@ import { useNav } from "./use-nav";
  * address (`useSearchParams`), so it needs a `<Suspense>` above it. Large screens only; below `lg` the
  * menu's footer carries the seven parents.
  */
-export function AppSidebar({ lang, className }: { lang: Locale; className?: string }): React.JSX.Element {
+export function AppSidebar({
+  lang,
+  current,
+  className,
+}: {
+  lang: Locale;
+  /** A parent to show as the current place instead of the address (the mega menu shows Issues). */
+  current?: ParentId;
+  className?: string;
+}): React.JSX.Element {
   const isAr = lang === "ar";
   const t = tr(isAr);
-  const { inApp, engine, view, tree, trail } = useNav(lang);
+  const nav = useNav(lang);
+  const { inApp, engine, view, tree } = nav;
+  const trail = current ? { parent: current, child: null, leaf: null } : nav.trail;
   const [health, setHealth] = useState<HealthReport | null>(null);
 
   useEffect(() => {

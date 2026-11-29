@@ -1,7 +1,13 @@
 // network — the TS face of rust.rs (IPC to the local Rust plugin). Null outside the machine app.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { HealthReport, TeamResponse } from "./types"
+import type { HealthReport, MessagesResponse, TeamResponse } from "./types"
+
+/** The inbox (unread first): notes, jobs and nudges sent to this login. Reading marks them read. Null outside the app. */
+export async function getMessages(): Promise<MessagesResponse | null> {
+  if (!isTauri()) return null
+  return invoke<MessagesResponse>("plugin:network|messages")
+}
 
 /** The last health report, or null before the first check (and outside the app). */
 export async function getHealth(): Promise<HealthReport | null> {
