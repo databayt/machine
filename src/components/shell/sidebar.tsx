@@ -69,7 +69,7 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
       kids = [...kids, { id, label: stageId(id), href: (l) => `/${l}/setup/?stage=${encodeURIComponent(stageId(id))}` }];
     }
     // A seat kun does not list (yet) still shows, by its id.
-    if (open && node.id === "brainstorm" && trail.child && !kids.some((k) => k.id === trail.child)) {
+    if (open && node.id === "terminal" && trail.child && !kids.some((k) => k.id === trail.child)) {
       const id = trail.child;
       kids = [...kids, { id, label: id, href: (l) => `/${l}/brainstorm/?item=${encodeURIComponent(id)}` }];
     }
@@ -89,7 +89,7 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
           return {
             href: k.href(lang),
             label: text(k),
-            ltr: node.id === "root" || node.id === "plugins" || node.id === "registry" || node.id === "brainstorm",
+            ltr: node.id === "root" || node.id === "plugins" || node.id === "registry" || node.id === "terminal",
             active: on,
             mark: on && !leaf,
             current: on && !leaf,

@@ -1,6 +1,6 @@
 "use client"
 
-// Brainstorm — `/brainstorm/` lists the seats (ChatGPT, DeepSeek, GLM, Gemini); `?item=<id>` is the live
+// Brainstorm — the seats (Claude, ChatGPT, DeepSeek, GLM, Gemini, Grok) are listed on the Terminal page; `?item=<id>` is the live
 // site itself, a native webview laid over this page's content box, with one small control to send the
 // conversation on. Read in the client (static export). Outside the app there are no webviews, so it
 // says "open in Kun", like the Terminal.
@@ -14,7 +14,6 @@ import { tr } from "../chat/config"
 import { promptHref } from "../menu/config"
 import { loadTasks } from "../menu/data"
 import { useDepartment } from "../menu/use-department"
-import { CardGrid, NavCard } from "../shell/cards"
 import { BackButton } from "../shell/back"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { SHELL_TOP } from "../shell/grid"
@@ -44,20 +43,14 @@ export default function Brainstorm({ lang }: { lang: Locale }) {
       </PageShell>
     )
   if (item) return <Live key={item} lang={lang} id={item} name={list?.seats.find((s) => s.id === item)?.name ?? item} />
-  return (
-    <PageShell title={t(copy.title)}>
-      {list &&
-        (list.seats.length > 0 ? (
-          <CardGrid>
-            {list.seats.map((s) => (
-              <NavCard key={s.id} href={`/${lang}/brainstorm/?item=${encodeURIComponent(s.id)}`} name={s.name} ltr />
-            ))}
-          </CardGrid>
-        ) : (
-          <p className="text-muted-foreground">{t(copy.noSeats)}</p>
-        ))}
-    </PageShell>
-  )
+  // The seats are listed on the Terminal page now, beside the code agents.
+  return <ToTerminal lang={lang} />
+}
+
+function ToTerminal({ lang }: { lang: Locale }) {
+  const router = useRouter()
+  useEffect(() => router.replace(`/${lang}/terminal/`), [router, lang])
+  return null
 }
 
 const same = (a: Rect | null, b: Rect) => !!a && ["x", "y", "width", "height"].every((k) => Math.abs(a[k as keyof Rect] - b[k as keyof Rect]) < 0.5)

@@ -8,7 +8,7 @@ import { copy as supportCopy } from "../support/config.ts"
 import { VIEWS as SUPPORT_VIEWS, viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "root" | "registry" | "support" | "settings"
+export type ParentId = "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings"
 
 export interface NavNode {
   id: string
@@ -76,7 +76,8 @@ export function trailOf(pathname: string, params: Params): Trail {
   const none: Trail = { parent: null, child: null, leaf: null }
   if (rest === "/sessions") return { ...none, parent: "sessions" }
   if (rest === "/terminal") return { ...none, parent: "terminal" }
-  if (rest === "/brainstorm") return { ...none, parent: "brainstorm", child: params.get("item") || null }
+  // The Brainstorm seats live on the Terminal page: an open seat is Terminal's child.
+  if (rest === "/brainstorm") return { ...none, parent: "terminal", child: params.get("item") || null }
   if (rest === "/setup") {
     const stage = params.get("stage") || null
     // Setup lives inside Settings: a stage is a child (prefixed, as `agents` and `engine` are also Settings pages), a step its leaf.
@@ -103,7 +104,6 @@ export function trailOf(pathname: string, params: Params): Trail {
 const PARENT_HREF: Record<ParentId, string> = {
   sessions: "/sessions/",
   terminal: "/terminal/",
-  brainstorm: "/brainstorm/",
   plugins: "/plugins/",
   root: "/root/",
   registry: "/registry/",
@@ -175,24 +175,23 @@ export interface TreeInput {
   engine: boolean
   stages: Stage[]
   steps: { stage: string; status: StepStatus }[]
-  /** The web seats kun ships (Brainstorm's children); known only to the app. */
+  /** The web seats kun ships (Terminal's children: the Brainstorm seats); known only to the app. */
   seats?: { id: string; name: string }[]
 }
 
-/** The tree, in the order a person works: Sessions, Terminal and Brainstorm (inside the app only), Plugins (plugins and apps), Root, Registry, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
+/** The tree, in the order a person works: Sessions, Terminal (inside the app only; its children are the Brainstorm seats), Plugins (plugins and apps), Root, Registry, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
 export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: TreeInput): NavNode[] {
   const counts = stageCounts(steps)
   return [
     { id: "sessions", label: copy.sessions, href: (l) => `/${l}/sessions/` },
-    // A pty needs the app: the entry exists only inside it.
-    ...(inApp ? [{ id: "terminal", label: copy.terminal, href: (l: string) => `/${l}/terminal/` }] : []),
-    // The seats are native webviews of the app window: the entry exists only inside it, one child per seat.
+    // A pty and the seats' native webviews need the app: the entry exists only inside it. Its children are
+    // the Brainstorm seats, listed on the Terminal page beside the code agents.
     ...(inApp
       ? [
           {
-            id: "brainstorm",
-            label: copy.brainstorm,
-            href: (l: string) => `/${l}/brainstorm/`,
+            id: "terminal",
+            label: copy.terminal,
+            href: (l: string) => `/${l}/terminal/`,
             children: seats.map((c) => ({ id: c.id, label: c.name, href: (l: string) => `/${l}/brainstorm/?item=${encodeURIComponent(c.id)}` })),
           },
         ]

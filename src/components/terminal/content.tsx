@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -31,6 +32,8 @@ import {
   type TerminalList,
 } from "./actions"
 import { copy } from "./config"
+import { webSeats } from "../web/actions"
+import type { SeatInfo } from "../web/types"
 import { freshPart } from "./pure"
 
 import "@fontsource-variable/jetbrains-mono"
@@ -252,6 +255,18 @@ const LOGOS: Record<string, string> = {
   f: "/logos/claude-code.svg",
 }
 const logoOf = (lane: string): string | undefined => LOGOS[lane]
+
+/** The Brainstorm seats' marks (the chat sites that open inside Kun), by seat id. */
+const SEAT_LOGOS: Record<string, string> = {
+  claude: "/logos/claude.svg",
+  chatgpt: "/logos/openai.svg",
+  deepseek: "/logos/deepseek.svg",
+  glm: "/logos/glm.svg",
+  gemini: "/logos/gemini.svg",
+  grok: "/logos/grok.png",
+}
+/** "chatgpt.com" from "https://chatgpt.com/". */
+const host = (url: string): string => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
 const NO_BLURB = { en: "", ar: "" }
 
 /**
@@ -418,17 +433,26 @@ function TerminalTool({ lang, onClose }: { lang: Locale; onClose: () => void }) 
   )
 }
 
-/** The Terminal page: a card per launcher. Pressing one opens its terminal full screen. */
+/**
+ * The Terminal page: the code agents (a card per launcher; pressing one opens its terminal full
+ * screen), a vertical divider, then the Brainstorm seats in the same card style (each opens the chat
+ * site inside Kun at `/brainstorm/?item=<id>`).
+ */
 export default function TerminalContent({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const inApp = useInMachine()
   const list = useSessions(inApp === true)
   const [lanes, setLanes] = useState<TerminalLane[] | null>(null)
+  const [seats, setSeats] = useState<SeatInfo[] | null>(null)
   const [full, setFull] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (inApp) terminalLanes().then(setLanes).catch(() => setLanes([]))
+    if (!inApp) return
+    terminalLanes().then(setLanes).catch(() => setLanes([]))
+    webSeats()
+      .then((l) => setSeats(l.seats))
+      .catch(() => setSeats([]))
   }, [inApp])
 
   const enter = useCallback(() => {
@@ -472,7 +496,9 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           SHELL_TOP,
         )}
       >
-        <div className="flex max-w-md flex-col gap-2">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch lg:gap-8">
+        <div className="flex w-full max-w-md flex-col gap-6">
+        <div className="flex flex-col gap-2">
           {lanes === null && <p className="text-muted-foreground">{t(copy.loading)}</p>}
           {lanes?.length === 0 && <p className="text-muted-foreground">{t(copy.noLanes)}</p>}
           {cards.map((l) => (
@@ -517,6 +543,31 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
             ))}
           </div>
         )}
+        </div>
+
+        {seats && seats.length > 0 && (
+          <>
+            <div aria-hidden className="bg-border h-px w-full max-w-md shrink-0 lg:h-auto lg:w-px lg:max-w-none" />
+            <div className="flex w-full max-w-md flex-col gap-2">
+              {seats.map((s) => (
+                <Link
+                  key={s.id}
+                  href={`/${lang}/brainstorm/?item=${encodeURIComponent(s.id)}`}
+                  className="bg-background hover:bg-background/60 flex items-center gap-3 rounded-2xl p-4 text-start transition-colors"
+                >
+                  <Logo c={{ id: s.id, name: s.name, logo: SEAT_LOGOS[s.id], blurb: NO_BLURB }} />
+                  <span className="min-w-0 flex-1 truncate font-semibold">
+                    <bdi>{s.name}</bdi>
+                  </span>
+                  <span dir="ltr" className="text-muted-foreground truncate text-sm">
+                    {host(s.url)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
+        </div>
       </div>
 
       {full && (
