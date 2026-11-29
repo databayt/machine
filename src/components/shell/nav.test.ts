@@ -27,11 +27,12 @@ test("setup: stage and step ride on the query", () => {
   assert.equal(trail("/en/setup/", "step=all").leaf, null)
 })
 
-test("library: only the five folders count, and an item needs its folder", () => {
-  assert.deepEqual(trail("/en/library/"), { parent: "library", child: null, leaf: null })
-  assert.deepEqual(trail("/en/library/", "dir=skills"), { parent: "library", child: "skills", leaf: null })
-  assert.deepEqual(trail("/en/library/", "dir=skills&item=skill:funnel"), { parent: "library", child: "skills", leaf: "skill:funnel" })
-  assert.deepEqual(trail("/en/library/", "dir=bogus&item=skill:funnel"), { parent: "library", child: null, leaf: null })
+test("root: .claude is the child, its five folders the leaf; anything else is root alone", () => {
+  assert.deepEqual(trail("/en/root/"), { parent: "root", child: null, leaf: null })
+  assert.deepEqual(trail("/en/root/", "dir=.claude"), { parent: "root", child: ".claude", leaf: null })
+  assert.deepEqual(trail("/en/root/", "dir=skills"), { parent: "root", child: ".claude", leaf: "skills" })
+  assert.deepEqual(trail("/en/root/", "dir=skills&item=skill:funnel"), { parent: "root", child: ".claude", leaf: "skills" })
+  assert.deepEqual(trail("/en/root/", "dir=bogus&item=skill:funnel"), { parent: "root", child: null, leaf: null })
 })
 
 test("plugins: the item rides on the query and is the child", () => {
@@ -81,13 +82,13 @@ test("tree: gating, and setup's children without the app stages", () => {
   assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "model", "agents", "config", "health"])
   assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "model", "agents", "config", "health", "engine"])
   assert.deepEqual(ids(buildTree(input), "setup"), ["identity", "repos"])
-  assert.deepEqual(ids(buildTree(input), "library"), ["skills", "agents", "rules", "hooks", "departments"])
+  assert.deepEqual(ids(buildTree(input), "root"), [".claude"])
 })
 
 test("tree: the six parents in the order a person works", () => {
   const input = { isAr: false, inApp: false, engine: false, stages: [], steps: [] }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["sessions", "plugins", "library", "machines", "setup", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["sessions", "plugins", "root", "machines", "setup", "settings"])
   const kids = (p: string) => tree.find((n) => n.id === p)?.children ?? []
   assert.ok(kids("plugins").some((k) => k.id === "blender" && k.href("en") === "/en/plugins/?item=blender"))
   assert.ok(kids("plugins").some((k) => k.id === "claude.cli" && k.href("en") === "/en/plugins/?item=claude.cli"))
@@ -100,7 +101,7 @@ test("tree: the terminal and brainstorm are app-only parents, brainstorm's child
   const seats = [{ id: "chatgpt", name: "ChatGPT" }, { id: "gemini", name: "Gemini" }]
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [], seats }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["sessions", "terminal", "brainstorm", "plugins", "library", "machines", "support", "setup", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["sessions", "terminal", "brainstorm", "plugins", "root", "machines", "support", "setup", "settings"])
   assert.equal(tree[1].href("ar"), "/ar/terminal/")
   assert.equal(tree[2].href("ar"), "/ar/brainstorm/")
   assert.deepEqual(tree[2].children?.map((c) => [c.id, c.label, c.href("en")]), [
@@ -158,8 +159,9 @@ test("back goes one level up the breadcrumb, and from a parent to the chat", () 
   assert.equal(back("/en/setup/", "stage=core&step=git"), "/en/setup/?stage=core")
   assert.equal(back("/en/setup/", "stage=core"), "/en/setup/")
   assert.equal(back("/en/setup/"), "/en/")
-  assert.equal(back("/ar/library/", "dir=skills&item=skill:funnel"), "/ar/library/?dir=skills")
-  assert.equal(back("/ar/library/", "dir=skills"), "/ar/library/")
+  assert.equal(back("/ar/root/", "dir=skills&item=skill:funnel"), "/ar/root/?dir=skills")
+  assert.equal(back("/ar/root/", "dir=skills"), "/ar/root/?dir=.claude")
+  assert.equal(back("/ar/root/", "dir=.claude"), "/ar/root/")
   assert.equal(back("/ar/plugins/", "item=blender"), "/ar/plugins/")
   assert.equal(back("/ar/plugins/"), "/ar/")
   assert.equal(back("/ar/machines/", "item=moed"), "/ar/machines/")

@@ -7,12 +7,13 @@ import type { Locale } from "@/components/local/config"
 import Folder from "./folder"
 import Item from "./item"
 import Mcp from "./mcp"
-import Root from "./root"
+import ClaudeDir from "./claude"
+import Home from "./home"
 import { useTree } from "./use-tree"
 
 const DIRS = ["skills", "agents", "rules", "hooks", "departments"]
 
-/** `/library/` → `?dir=<dir>` → `?dir=<dir>&item=<id>`; read in the client (static export). */
+/** `/root/` (home) → `?dir=.claude` → `?dir=<dir>` → `?dir=<dir>&item=<id>`; read in the client (static export). */
 export default function CatalogRoute({ lang }: { lang: Locale }) {
   const params = useSearchParams()
   const dir = params.get("dir") ?? ""
@@ -22,5 +23,6 @@ export default function CatalogRoute({ lang }: { lang: Locale }) {
   if (dir === "mcp") return <Mcp lang={lang} name={id?.startsWith("mcp:") ? id.slice(4) : undefined} />
   if (id) return <Item lang={lang} id={id} state={state} />
   if (DIRS.includes(dir)) return <Folder lang={lang} dir={dir} state={state} />
-  return <Root lang={lang} state={state} />
+  if (dir === ".claude") return <ClaudeDir lang={lang} state={state} />
+  return <Home lang={lang} />
 }

@@ -30,7 +30,7 @@ export const copy = {
   general: { en: "General", ar: "عام" },
   catalog: { en: "Catalog", ar: "الكتالوج" },
   setup: { en: "Setup", ar: "الإعداد" },
-  library: { en: "Library", ar: "المكتبة" },
+  root: { en: "Root", ar: "الجذر" },
   machines: { en: "Machines", ar: "الأجهزة" },
   support: { en: "Support", ar: "الدعم" },
   terminal: { en: "Terminal", ar: "الطرفية" },

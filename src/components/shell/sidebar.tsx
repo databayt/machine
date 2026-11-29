@@ -14,7 +14,7 @@ import { itemName, type NavNode } from "./nav";
 import { useNav } from "./use-nav";
 
 /**
- * The one sidebar of the app, in the menu's item style: six parents (Sessions, Plugins, Library,
+ * The one sidebar of the app, in the menu's item style: six parents (Sessions, Plugins, Root,
  * Machines, Setup, Settings), then Docs and Mathematics, then the tools row. It is the breadcrumb: under the active
  * parent it lists only the path taken (the card opened on its page, then the step or item under it),
  * nothing before a card is opened; every line above the deepest is a link back up. One white mark, on the deepest listed
@@ -49,11 +49,15 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
             ? t(copy.defaultAgent)
             : (step && (isAr ? step.title.ar : step.title.en)) || leaf;
       href = `${child.href(lang)}&step=${encodeURIComponent(leaf)}`;
+    } else if (parent.id === "root") {
+      // The open `.claude` folder (an item under it keeps the folder line).
+      label = leaf;
+      href = `/${lang}/root/?dir=${encodeURIComponent(leaf)}`;
     } else {
       label = itemName(leaf);
       href = `${child.href(lang)}&item=${encodeURIComponent(leaf)}`;
     }
-    return { href, label, active: true, mark: true, current: true, ltr: parent.id === "library" || parent.id === "support" };
+    return { href, label, active: true, mark: true, current: true, ltr: parent.id === "root" || parent.id === "support" };
   };
 
   const parents: NavLink[] = tree.map((node) => {
@@ -85,7 +89,7 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
           return {
             href: k.href(lang),
             label: text(k),
-            ltr: node.id === "library" || node.id === "plugins" || node.id === "machines" || node.id === "brainstorm",
+            ltr: node.id === "root" || node.id === "plugins" || node.id === "machines" || node.id === "brainstorm",
             active: on,
             mark: on && !leaf,
             current: on && !leaf,
@@ -100,7 +104,7 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
       active: open,
       mark: here,
       current: here,
-      ltr: node.id === "library",
+      ltr: node.id === "root",
       // The doctor is orange or red: the Setup link carries a dot in that colour (none when green or unknown).
       alert: node.id === "setup" && view?.gate && needsAttention(view.gate.level) ? levelWords(view.gate, isAr) : undefined,
       alertClass: node.id === "setup" && view?.gate && needsAttention(view.gate.level) ? levelDot[view.gate.level] : undefined,

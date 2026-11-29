@@ -4,10 +4,10 @@ import CatalogRoute from "@/components/catalog/route"
 import { type Locale } from "@/components/local/config"
 
 export const metadata = {
-  title: "Library",
+  title: "Root",
 }
 
-export default async function CatalogPage({ params }: { params: Promise<{ lang: string }> }) {
+export default async function RootPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params
   return (
     <Suspense fallback={null}>

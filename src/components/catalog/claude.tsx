@@ -18,8 +18,8 @@ const FILES = [
   { name: ".env", glyph: "env" },
 ] as const
 
-/** `/library/`: the five folders of `~/.claude`, then its three loose files. */
-export default function Root({ lang, state }: { lang: Locale; state: TreeState }) {
+/** `/root/?dir=.claude`: the five folders of `~/.claude`, then its three loose files. */
+export default function ClaudeDir({ lang, state }: { lang: Locale; state: TreeState }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const inApp = useInMachine()
@@ -31,11 +31,11 @@ export default function Root({ lang, state }: { lang: Locale; state: TreeState }
   }
 
   return (
-    <PageShell title="Library">
+    <PageShell title=".claude">
       {error && <p className="text-destructive text-sm">{error}</p>}
       <TileGrid>
         {CLAUDE_DIRS.map((d) => (
-          <Tile key={d} href={`/${lang}/library/?dir=${d}`} icon={<FolderIcon />} name={d} sub={count(d)} />
+          <Tile key={d} href={`/${lang}/root/?dir=${d}`} icon={<FolderIcon />} name={d} sub={count(d)} />
         ))}
         {inApp &&
           FILES.map((f) => <Tile key={f.name} href={`/${lang}/config/`} icon={<DocIcon glyph={f.glyph} />} name={f.name} />)}

@@ -8,7 +8,7 @@ import { copy as supportCopy } from "../support/config.ts"
 import { VIEWS as SUPPORT_VIEWS, viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "library" | "machines" | "support" | "setup" | "settings"
+export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "root" | "machines" | "support" | "setup" | "settings"
 
 export interface NavNode {
   id: string
@@ -28,8 +28,11 @@ export interface Trail {
   leaf: string | null
 }
 
-/** The `.claude` folders the Library lists, in order (`mcp` is Plugins now). */
+/** The `.claude` folders Root lists inside `.claude`, in order (`mcp` is Plugins now). */
 export const CLAUDE_DIRS = ["skills", "agents", "rules", "hooks", "departments"] as const
+
+/** The home folders of the native agents, as Root shows them (the terminal's agents, in its order). */
+export const AGENT_DIRS = [".claude", ".codex", ".gemini", ".opencode", ".hermes"] as const
 export type ClaudeDir = (typeof CLAUDE_DIRS)[number]
 
 /** The registry type each folder shows. */
@@ -73,10 +76,12 @@ export function trailOf(pathname: string, params: Params): Trail {
     const stage = params.get("stage") || null
     return { parent: "setup", child: stage, leaf: stage ? params.get("step") || null : null }
   }
-  if (rest === "/library") {
+  if (rest === "/root") {
     const dir = params.get("dir")
-    const child = (CLAUDE_DIRS as readonly string[]).includes(dir ?? "") ? dir : null
-    return { parent: "library", child, leaf: child ? params.get("item") || null : null }
+    if (dir === ".claude") return { ...none, parent: "root", child: ".claude" }
+    // A `.claude` folder: `.claude` is the child, the folder the leaf (an item open under it keeps the folder).
+    const known = (CLAUDE_DIRS as readonly string[]).includes(dir ?? "") ? dir : null
+    return { parent: "root", child: known ? ".claude" : null, leaf: known }
   }
   if (rest === "/plugins") return { ...none, parent: "plugins", child: params.get("item") || null }
   if (rest === "/machines") return { ...none, parent: "machines", child: params.get("item") || null }
@@ -94,7 +99,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   terminal: "/terminal/",
   brainstorm: "/brainstorm/",
   plugins: "/plugins/",
-  library: "/library/",
+  root: "/root/",
   machines: "/machines/",
   support: "/support/",
   setup: "/setup/",
@@ -109,7 +114,10 @@ export function backHref(pathname: string, params: Params): string {
   if (!parent) return home
   if (leaf && child) {
     if (parent === "setup") return `/${lang}/setup/?stage=${encodeURIComponent(child)}`
-    if (parent === "library") return `/${lang}/library/?dir=${encodeURIComponent(child)}`
+    if (parent === "root") {
+      // An item goes back to its folder, a folder to `.claude`.
+      return params.get("item") ? `/${lang}/root/?dir=${encodeURIComponent(leaf)}` : `/${lang}/root/?dir=.claude`
+    }
     if (parent === "support") return `/${lang}/support/?view=${encodeURIComponent(child)}`
   }
   if (child) return `/${lang}${PARENT_HREF[parent]}`
@@ -166,7 +174,7 @@ export interface TreeInput {
   seats?: { id: string; name: string }[]
 }
 
-/** The tree, in the order a person works: Sessions, Terminal and Brainstorm (inside the app only), Plugins (plugins and apps), Library, Machines, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
+/** The tree, in the order a person works: Sessions, Terminal and Brainstorm (inside the app only), Plugins (plugins and apps), Root, Machines, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
 export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: TreeInput): NavNode[] {
   const counts = stageCounts(steps)
   return [
@@ -196,10 +204,10 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
       })),
     },
     {
-      id: "library",
-      label: copy.library,
-      href: (l) => `/${l}/library/`,
-      children: CLAUDE_DIRS.map((d) => ({ id: d, label: d, href: (l: string) => `/${l}/library/?dir=${d}` })),
+      id: "root",
+      label: copy.root,
+      href: (l) => `/${l}/root/`,
+      children: [{ id: ".claude", label: ".claude", href: (l: string) => `/${l}/root/?dir=.claude` }],
     },
     // Its children are the machines on the network, known only to the page: the one open on the
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
