@@ -871,3 +871,103 @@ fn prepended_dirs_come_first_once_and_only_if_they_exist() {
     assert_eq!(parts.len(), 4);
     assert!(parts[2].to_string_lossy().contains("System32"));
 }
+
+fn ack_catalog() -> Catalog {
+    catalog::parse(
+        r#"{"version":1,"stages":["s"],"steps":[
+            {"id":"read.rules","stage":"s","fix":{"kind":"ack"},
+             "guide":{"en":"Read **the rules**","ar":"اقرأ القواعد","doc":"https://example.org/rules"}},
+            {"id":"brew","stage":"s","fix":{"kind":"auto"}}
+        ]}"#,
+    )
+    .unwrap()
+}
+
+#[test]
+fn guide_and_ack_kind_parse_and_old_catalogs_still_do() {
+    let c = ack_catalog();
+    let s = &c.steps[0];
+    assert_eq!(s.fix.as_ref().unwrap().kind, FixKind::Ack);
+    let g = s.guide.as_ref().unwrap();
+    assert_eq!(g.ar, "اقرأ القواعد");
+    assert_eq!(g.doc.as_deref(), Some("https://example.org/rules"));
+    assert!(g.video.is_none());
+    // No guide anywhere in the shipped fixture: still parses, guide is None.
+    assert!(catalog_fixture().steps.iter().all(|s| s.guide.is_none()));
+}
+
+#[test]
+fn ack_writes_the_file_and_is_idempotent() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = ack_catalog();
+    fix::ack(dir.path(), &c, "read.rules", 1_700_000_000).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("acks.json")).unwrap();
+    // The catalog's probe: grep -q '"<id>"' acks.json.
+    assert!(text.contains("\"read.rules\""), "{text}");
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(v["read.rules"], catalog::iso(1_700_000_000));
+    fix::ack(dir.path(), &c, "read.rules", 1_700_000_100).unwrap();
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.path().join("acks.json")).unwrap())
+            .unwrap();
+    assert_eq!(v.as_object().unwrap().len(), 1);
+    assert_eq!(v["read.rules"], catalog::iso(1_700_000_100));
+}
+
+#[test]
+fn ack_keeps_other_confirmations_and_survives_a_damaged_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = ack_catalog();
+    c.steps.push(
+        serde_json::from_str(r#"{"id":"read.more","stage":"s","fix":{"kind":"ack"}}"#).unwrap(),
+    );
+    fix::ack(dir.path(), &c, "read.rules", 10).unwrap();
+    fix::ack(dir.path(), &c, "read.more", 20).unwrap();
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.path().join("acks.json")).unwrap())
+            .unwrap();
+    assert_eq!(v.as_object().unwrap().len(), 2);
+    std::fs::write(dir.path().join("acks.json"), "not json").unwrap();
+    fix::ack(dir.path(), &c, "read.more", 30).unwrap();
+    assert!(
+        std::fs::read_to_string(dir.path().join("acks.json"))
+            .unwrap()
+            .contains("\"read.more\"")
+    );
+}
+
+#[test]
+fn ack_rejects_unknown_unsafe_and_non_ack_ids() {
+    let dir = tempfile::tempdir().unwrap();
+    let c = ack_catalog();
+    assert!(matches!(
+        fix::ack(dir.path(), &c, "nope", 1),
+        Err(ReadinessError::UnknownStep(_))
+    ));
+    for bad in ["", "-x", ".x", "a b", "a\"b", "../x", "a;rm", &"a".repeat(65)] {
+        assert!(
+            matches!(fix::ack(dir.path(), &c, bad, 1), Err(ReadinessError::BadId(_))),
+            "{bad}"
+        );
+    }
+    assert!(matches!(
+        fix::ack(dir.path(), &c, "brew", 1),
+        Err(ReadinessError::NotAck(_))
+    ));
+    assert!(!dir.path().join("acks.json").exists());
+}
+
+#[test]
+fn an_ack_step_is_never_run_or_healed() {
+    let c = ack_catalog();
+    let kun = Path::new("/Users/x/kun");
+    assert!(fix::plan(&c.steps[0], kun).is_err());
+    assert!(heal::is_ack(&c, "read.rules"));
+    assert!(!heal::is_ack(&c, "brew"));
+    let state: ReadinessState = serde_json::from_str(
+        r#"{"failing":["read.rules","brew"],"steps":[]}"#,
+    )
+    .unwrap();
+    let got = heal::candidates(&c, &scope(&[], "member"), &state, &heal::Ledger::default(), 0);
+    assert_eq!(got, ["brew"]);
+}

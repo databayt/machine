@@ -54,6 +54,15 @@ pub(super) fn record(path: &Path, id: &str, now: u64) -> io::Result<()> {
     fs::rename(&tmp, path)
 }
 
+/// Whether the catalog makes `id` a read-and-confirm step: only the person does those, so no
+/// unattended heal ever touches one.
+pub(super) fn is_ack(catalog: &super::model::Catalog, id: &str) -> bool {
+    catalog
+        .steps
+        .iter()
+        .any(|s| s.id == id && s.fix.as_ref().is_some_and(|f| f.kind == super::model::FixKind::Ack))
+}
+
 /// The failing steps the health pass may fix on its own: in the catalog and applicable here,
 /// `fix.kind` auto, not human, and still under the attempt cap. In catalog order.
 pub(super) fn candidates(

@@ -21,7 +21,7 @@ export function actionLabel(step: StepView, removed: boolean, isAr: boolean): st
   if (removed) return null
   const l = (t: { en: string; ar: string }) => (isAr ? t.ar : t.en)
   if (step.status === "update-available") return l(wizard.update)
-  if ((step.status === "fail" || step.status === "blocked" || step.status === "human") && step.fix) return l(fixLabel[step.fix.kind])
+  if ((step.status === "fail" || step.status === "blocked" || step.status === "human") && step.fix && step.fix.kind !== "ack") return l(fixLabel[step.fix.kind])
   return null
 }
 

@@ -9,6 +9,8 @@ import ReposContent from "../repos/content"
 import { OpenInMachine } from "../shell/content"
 import { PageShell, Section } from "../shell/page"
 import AgentsContent from "./agents"
+import { readinessAck } from "./actions"
+import { GuideBlock } from "./guide"
 import { KEYSTONE_INSTALLER, fixLabel, pick, wizard } from "./config"
 import { LogPane, Mark, Messages, Quiet, button, quiet, word } from "./parts"
 import { isPassing, useReadiness } from "./use-readiness"
@@ -28,6 +30,8 @@ function StepDetail({ lang, stage, stepId }: { lang: Locale; stage: string; step
   const t = (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
   const r = useReadiness(isAr)
   const [confirming, setConfirming] = useState(false)
+  const [acking, setAcking] = useState(false)
+  const [ackError, setAckError] = useState<string | null>(null)
   const { view, steps, removed } = r
 
   if (r.inApp === null) return null
@@ -56,17 +60,33 @@ function StepDetail({ lang, stage, stepId }: { lang: Locale; stage: string; step
   const dependents = neededBy.filter((x) => isPassing(x.status))
   const needsFix = s.status === "fail" || s.status === "blocked" || s.status === "human"
 
-  const installLabel = isRemoved ? t(wizard.install) : s.fix && needsFix ? t(fixLabel[s.fix.kind]) : null
+  const isAck = s.fix?.kind === "ack"
+  // A read-and-confirm step has no install: its one button says "I've done this".
+  const installLabel = isRemoved ? t(wizard.install) : s.fix && needsFix && !isAck ? t(fixLabel[s.fix.kind]) : null
+  const ackLabel = !isRemoved && isAck && !isPassing(s.status) ? t(fixLabel.ack) : null
   const updateLabel = !isRemoved && s.update && isPassing(s.status) ? t(wizard.update) : null
   // Only something that is on the computer can be removed from it.
   const canUninstall = !!s.uninstall && !isRemoved && (isPassing(s.status) || s.status === "update-available")
-  const runs = s.fix?.cmd || s.fix?.url || s.fix?.message || null
+  const runs = isAck ? null : s.fix?.cmd || s.fix?.url || s.fix?.message || null
   const everyone = (l: string[]) => l.length === 0 || l.includes("*")
   const applies = [
     !everyone(s.roles) ? `${t(wizard.roles)}: ${s.roles.join(", ")}` : "",
     !everyone(s.departments) ? `${t(wizard.departments)}: ${s.departments.join(", ")}` : "",
     !everyone(s.os) ? `${t(wizard.os)}: ${s.os.join(", ")}` : "",
   ].filter(Boolean)
+
+  async function confirm() {
+    setAcking(true)
+    setAckError(null)
+    try {
+      await readinessAck(s!.id)
+      await r.run("check", [s!.id])
+    } catch (e) {
+      setAckError(String(e))
+    } finally {
+      setAcking(false)
+    }
+  }
 
   function remove() {
     setConfirming(false)
@@ -91,8 +111,19 @@ function StepDetail({ lang, stage, stepId }: { lang: Locale; stage: string; step
           </div>
         </div>
 
+        {!isRemoved && s.guide && (
+          <div className="mt-4">
+            <GuideBlock guide={s.guide} isAr={isAr} />
+          </div>
+        )}
+
         {!confirming && (
           <div className="mt-4 flex flex-wrap gap-2">
+            {ackLabel && (
+              <button className={button} disabled={r.busy || acking} onClick={() => void confirm()}>
+                {ackLabel}
+              </button>
+            )}
             {installLabel && (
               <button className={button} disabled={r.busy} onClick={() => r.act(s)}>
                 {installLabel}
@@ -147,7 +178,7 @@ function StepDetail({ lang, stage, stepId }: { lang: Locale; stage: string; step
         )}
       </div>
 
-      <Messages error={r.error} notice={r.notice} />
+      <Messages error={ackError ?? r.error} notice={r.notice} />
       {r.busy && <LogPane lines={stepLog} />}
 
       {runs && (

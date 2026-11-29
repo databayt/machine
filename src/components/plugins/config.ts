@@ -13,6 +13,7 @@ export const copy = {
   empty: { en: "Nothing matches.", ar: "لا نتائج مطابقة." },
   notFound: { en: "Not found.", ar: "غير موجود." },
   keywords: { en: "Say any of these and the prompt routes here", ar: "اذكر أياً منها فيتجه الطلب إلى هنا" },
+  howToConnect: { en: "How to connect", ar: "كيف تتصل" },
   mcpNames: { en: "MCP names", ar: "أسماء MCP" },
   department: { en: "Department", ar: "القسم" },
   needsDecision: { en: "Paid, optional", ar: "مدفوع، اختياري" },

@@ -6,7 +6,7 @@
 //! (open Terminal, open a link, message an owner). Nothing here probes the computer itself.
 //!
 //! Commands: `readiness_state`, `readiness_run`, `readiness_cancel`, `readiness_fix`,
-//! `readiness_uninstall`, `readiness_uninstall_terminal`, `heal_with_agent`, `readiness_agents_tools`,
+//! `readiness_ack`, `readiness_uninstall`, `readiness_uninstall_terminal`, `heal_with_agent`, `readiness_agents_tools`,
 //! `readiness_doctor`, `readiness_doctor_fix`. The doctor also runs by itself in the background (`auto_doctor`).
 //!
 //! The doctor is the gate: the steps flagged `gate` (`core` or `extra`) that apply to this person's
@@ -108,6 +108,9 @@ pub fn failing_auto_steps() -> Vec<String> {
 pub fn heal_step(id: &str) -> Result<(), String> {
     if !catalog::valid_id(id) {
         return Err(ReadinessError::BadId(id.to_owned()).to_string());
+    }
+    if catalog::load(&crate::engine::kun_dir()).is_ok_and(|c| heal::is_ack(&c, id)) {
+        return Err(format!("step {id} is read-and-confirm: only the person does it"));
     }
     let _guard = run::acquire().map_err(|e| e.to_string())?;
     if let Some(path) = ledger_path() {
@@ -320,6 +323,22 @@ async fn readiness_fix(
     }
 }
 
+/// `readiness_ack` — the person read a read-and-confirm step and says it is done: records it in
+/// `<kun_home>/machine/acks.json`, which the step's probe reads. The page re-checks the step after.
+#[tauri::command]
+async fn readiness_ack(id: String) -> Result<(), ReadinessError> {
+    if !catalog::valid_id(&id) {
+        return Err(ReadinessError::BadId(id));
+    }
+    tokio::task::spawn_blocking(move || {
+        let catalog = catalog::load(&crate::engine::kun_dir())?;
+        let dir = crate::pack::machine_dir().map_err(|e| ReadinessError::Other(e.to_string()))?;
+        fix::ack(&dir, &catalog, &id, now_secs())
+    })
+    .await
+    .map_err(|e| ReadinessError::Other(e.to_string()))?
+}
+
 /// `heal_with_agent` — starts the default driver (Claude) in the kun folder with the provision
 /// skill, streaming the driver's events. Shares the one-run lock with `readiness_run`.
 #[tauri::command]
@@ -332,6 +351,14 @@ async fn heal_with_agent(
     }
     if let Some(bad) = ids.iter().find(|i| !catalog::valid_id(i)) {
         return Err(ReadinessError::BadId(bad.clone()));
+    }
+    // Read-and-confirm steps are the person's: the agent is never asked to do them.
+    let ids: Vec<String> = match catalog::load(&crate::engine::kun_dir()) {
+        Ok(c) => ids.into_iter().filter(|i| !heal::is_ack(&c, i)).collect(),
+        Err(_) => ids,
+    };
+    if ids.is_empty() {
+        return Err(ReadinessError::Invalid("nothing to heal"));
     }
     let _guard = run::acquire()?;
     let job = crate::driver::Job {
@@ -473,6 +500,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             readiness_run,
             readiness_cancel,
             readiness_fix,
+            readiness_ack,
             readiness_uninstall,
             readiness_uninstall_terminal,
             heal_with_agent,

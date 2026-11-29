@@ -21,6 +21,55 @@ pub(super) enum Action {
     Request(String),
 }
 
+/// What `readiness_ack` serialises: step id to the ISO time the person confirmed it.
+type Acks = std::collections::BTreeMap<String, String>;
+
+/// Where confirmations live, under the machine folder.
+pub(super) fn acks_path(dir: &Path) -> std::path::PathBuf {
+    dir.join("acks.json")
+}
+
+/// Serialises writers of `acks.json` inside this process.
+static ACK_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Records that the person confirmed read-and-confirm step `id` in `<dir>/acks.json`. Idempotent:
+/// a second call only refreshes the time. The step must be in the catalog with `fix.kind` ack.
+///
+/// # Errors
+/// On an unsafe id, an id that is not an ack step of the catalog, or when the file cannot be written.
+pub(super) fn ack(
+    dir: &Path,
+    catalog: &super::model::Catalog,
+    id: &str,
+    now: u64,
+) -> Result<(), ReadinessError> {
+    if !super::catalog::valid_id(id) {
+        return Err(ReadinessError::BadId(id.to_owned()));
+    }
+    let step = catalog
+        .steps
+        .iter()
+        .find(|s| s.id == id)
+        .ok_or_else(|| ReadinessError::UnknownStep(id.to_owned()))?;
+    if step.fix.as_ref().is_none_or(|f| f.kind != FixKind::Ack) {
+        return Err(ReadinessError::NotAck(id.to_owned()));
+    }
+    let _lock = ACK_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let path = acks_path(dir);
+    // A missing or damaged file starts over: the person's next confirmation rewrites it.
+    let mut acks: Acks = std::fs::read(&path)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    acks.insert(id.to_owned(), super::catalog::iso(now));
+    let io = |e: std::io::Error| ReadinessError::Other(format!("could not save the confirmation: {e}"));
+    std::fs::create_dir_all(dir).map_err(io)?;
+    let text = serde_json::to_string_pretty(&acks).map_err(|e| ReadinessError::Other(e.to_string()))?;
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(io)?;
+    std::fs::rename(&tmp, &path).map_err(io)
+}
+
 /// Escapes text for an `AppleScript` string literal.
 pub(super) fn applescript_escape(text: &str) -> String {
     text.replace('\\', "\\\\").replace('"', "\\\"")
@@ -130,6 +179,9 @@ pub(super) fn plan(step: &Step, kun: &Path) -> Result<Action, ReadinessError> {
             Some(u) if valid_url(u) => Ok(Action::Link(u.to_owned())),
             _ => Err(ReadinessError::Invalid("the fix has no https link")),
         },
+        FixKind::Ack => Err(ReadinessError::Invalid(
+            "a read-and-confirm step is confirmed by the person, not run",
+        )),
         FixKind::Request => {
             let text = fix
                 .message
@@ -168,9 +220,12 @@ pub(super) async fn open_terminal(line: &str) -> Result<(), ReadinessError> {
     if cfg!(windows) {
         return open_console(line);
     }
+    if cfg!(target_os = "linux") {
+        return open_linux_terminal(line);
+    }
     if !cfg!(target_os = "macos") {
         return Err(ReadinessError::Unsupported(
-            "Terminal fixes need macOS; run the command in your own terminal",
+            "Terminal fixes need macOS, Linux or Windows; run the command in your own terminal",
         ));
     }
     let out = Command::new("/usr/bin/osascript")
@@ -191,6 +246,34 @@ pub(super) async fn open_terminal(line: &str) -> Result<(), ReadinessError> {
                 .collect(),
         ))
     }
+}
+
+/// Linux: the first terminal emulator found runs `line` in a login bash and stays open after it.
+fn open_linux_terminal(line: &str) -> Result<(), ReadinessError> {
+    let script = format!("{line}; echo; exec bash");
+    // (program, args before the command): the Debian alternative first, then the common desktops.
+    let candidates: [(&str, &[&str]); 5] = [
+        ("x-terminal-emulator", &["-e"]),
+        ("gnome-terminal", &["--"]),
+        ("konsole", &["-e"]),
+        ("xfce4-terminal", &["-x"]),
+        ("xterm", &["-e"]),
+    ];
+    for (program, pre) in candidates {
+        let spawned = std::process::Command::new(program)
+            .args(pre)
+            .args(["bash", "-lc", &script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        if spawned.is_ok() {
+            return Ok(());
+        }
+    }
+    Err(ReadinessError::Unsupported(
+        "No terminal emulator found; run the command in your own terminal",
+    ))
 }
 
 /// Opens a page with the system opener.

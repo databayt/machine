@@ -74,6 +74,12 @@ export async function readinessFix(id: string, onEvent?: (e: RunEvent) => void):
   return invoke<FixOutcome>("plugin:readiness|readiness_fix", { id, channel: stream(onEvent) })
 }
 
+/** The person read a read-and-confirm step and says it is done; kun's probe then reads the confirmation. */
+export async function readinessAck(id: string): Promise<void> {
+  need()
+  return invoke<void>("plugin:readiness|readiness_ack", { id })
+}
+
 /** Removes these steps with kun's runner; events stream to `onEvent`. Terminal and keystone uninstalls come back as `handoff`, never run. */
 export async function readinessUninstall(ids: string[], onEvent?: (e: RunEvent) => void): Promise<UninstallOutcome> {
   need()

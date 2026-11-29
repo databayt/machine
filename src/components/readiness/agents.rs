@@ -83,7 +83,7 @@ fn row(
         can_fix: step.is_some_and(|s| {
             s.fix
                 .as_ref()
-                .is_some_and(|f| f.kind != FixKind::Request || f.message.is_some())
+                .is_some_and(|f| f.kind != FixKind::Ack && (f.kind != FixKind::Request || f.message.is_some()))
         }),
         can_update: step.is_some_and(|s| s.update.is_some()),
     }

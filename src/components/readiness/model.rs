@@ -68,6 +68,9 @@ pub enum FixKind {
     Link,
     /// A message to an owner who does it.
     Request,
+    /// Read-and-confirm: the person reads the guide and says it is done (`readiness_ack`). Never
+    /// run by Heal or Install everything.
+    Ack,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -80,6 +83,21 @@ pub struct Fix {
     pub url: Option<String>,
     #[serde(default)]
     pub message: Option<String>,
+}
+
+/// A short "how to do this" for a step, in both languages. `en` and `ar` are Markdown; `doc` and
+/// `video` are optional links to read or watch more.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "readiness/types.ts")]
+pub struct Guide {
+    #[serde(default)]
+    pub en: String,
+    #[serde(default)]
+    pub ar: String,
+    #[serde(default)]
+    pub doc: Option<String>,
+    #[serde(default)]
+    pub video: Option<String>,
 }
 
 /// How a step is taken off a computer.
@@ -173,6 +191,9 @@ pub struct Step {
     pub update: Option<Update>,
     #[serde(default)]
     pub uninstall: Option<Uninstall>,
+    /// How to do the step, shown above its fix. Absent in older catalogs.
+    #[serde(default)]
+    pub guide: Option<Guide>,
     /// The doctor's tier for the step: `core` must pass before this person contributes, `extra`
     /// only turns the level orange. Catalogs written before tiers say `true`, which reads as core.
     #[serde(default, deserialize_with = "tier_or_bool")]
@@ -538,6 +559,8 @@ pub enum ReadinessError {
     UnknownStep(String),
     #[error("step {0} has no fix")]
     NoFix(String),
+    #[error("step {0} is not a read-and-confirm step")]
+    NotAck(String),
     #[error("step {0} has no uninstall to run in Terminal")]
     NoUninstall(String),
     #[error("another readiness run is going; wait or cancel it")]

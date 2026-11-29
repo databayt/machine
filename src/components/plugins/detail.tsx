@@ -26,6 +26,12 @@ export function Detail({ c, actions, t, lang = "en" }: { c: Connector; actions: 
       <div className="bg-background flex flex-col gap-4 rounded-2xl p-4">
         <p className="text-sm leading-relaxed">{t(c.blurb)}</p>
         {c.staged && <p className="text-muted-foreground text-sm">{stagedLine(c, t)}</p>}
+        {c.howTo && (
+          <div className="flex flex-col gap-1">
+            <p className="text-muted-foreground text-xs">{t(copy.howToConnect)}</p>
+            <p className="text-sm leading-relaxed">{t(c.howTo)}</p>
+          </div>
+        )}
         {c.keywords.length > 0 && (
           <div className="flex flex-col gap-2">
             <p className="text-muted-foreground text-xs">{t(copy.keywords)}</p>

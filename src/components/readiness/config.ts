@@ -30,6 +30,7 @@ export const fixLabel: Record<FixKind, Text> = {
   terminal: { en: "Sign in", ar: "سجّل الدخول" },
   link: { en: "Open", ar: "افتح" },
   request: { en: "Ask Abdout", ar: "اطلبه" },
+  ack: { en: "I've done this", ar: "أنجزت ذلك" },
 }
 
 /** The install and uninstall wizard's words. */
@@ -75,6 +76,9 @@ export const wizard = {
     ar: "الطرفية مفتوحة. تنتهي الإزالة هناك.",
   },
   cancelled: { en: "Cancelled.", ar: "أُلغي." },
+  readMore: { en: "Read more", ar: "اقرأ المزيد" },
+  watch: { en: "Watch", ar: "شاهد" },
+  confirmed: { en: "Confirmed.", ar: "تم التأكيد." },
   roles: { en: "Roles", ar: "الأدوار" },
   departments: { en: "Departments", ar: "الأقسام" },
   os: { en: "Systems", ar: "الأنظمة" },

@@ -21,7 +21,7 @@ export type Fix = { kind: FixKind, cmd: string | null, url: string | null, messa
 /**
  * What a person can do about a failing step.
  */
-export type FixKind = "auto" | "terminal" | "link" | "request";
+export type FixKind = "auto" | "terminal" | "link" | "request" | "ack";
 
 /**
  * What `readiness_fix` did.
@@ -68,6 +68,12 @@ steps: Array<string>,
  * When the state was written (ISO); empty when there is no state.
  */
 at: string, };
+
+/**
+ * A short "how to do this" for a step, in both languages. `en` and `ar` are Markdown; `doc` and
+ * `video` are optional links to read or watch more.
+ */
+export type Guide = { en: string, ar: string, doc: string | null, video: string | null, };
 
 /**
  * An uninstall the runner will not run: the person runs `cmd` in Terminal.
@@ -160,6 +166,10 @@ roles: Array<string>, after: Array<string>,
  */
 human: boolean, check: Check | null, fix: Fix | null, update: Update | null, uninstall: Uninstall | null, 
 /**
+ * How to do the step, shown above its fix. Absent in older catalogs.
+ */
+guide: Guide | null, 
+/**
  * The doctor's tier for the step: `core` must pass before this person contributes, `extra`
  * only turns the level orange. Catalogs written before tiers say `true`, which reads as core.
  */
@@ -199,6 +209,10 @@ roles: Array<string>, after: Array<string>,
  * Only a person can do it.
  */
 human: boolean, check: Check | null, fix: Fix | null, update: Update | null, uninstall: Uninstall | null, 
+/**
+ * How to do the step, shown above its fix. Absent in older catalogs.
+ */
+guide: Guide | null, 
 /**
  * The doctor's tier for the step: `core` must pass before this person contributes, `extra`
  * only turns the level orange. Catalogs written before tiers say `true`, which reads as core.
