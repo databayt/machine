@@ -4,11 +4,12 @@
 // "Read more" link when the catalog gives a doc. Links open outside the app, like the rest of it.
 import type { ReactNode } from "react"
 
+import { openExternal } from "../web/actions"
 import { wizard } from "./config"
 import { blocks, guideText, safeUrl, type Inline } from "./guide-pure"
 import type { Guide } from "./types"
 
-const open = (url: string) => window.open(url, "_blank", "noopener,noreferrer")
+const open = (url: string) => void openExternal(url)
 
 function Spans({ spans }: { spans: Inline[] }): ReactNode {
   return spans.map((s, i) => {

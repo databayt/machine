@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { cn } from "@/lib/utils";
 import type { MachineProfile } from "../profile/types";
+import { openExternal } from "../web/actions";
 
 /**
  * The menu's text items. The highlight is thmanyah's hero mark (`thmanyah/src/app/globals.css
@@ -95,9 +96,9 @@ export function NavLinks({ links, depth = 0 }: { links: NavLink[]; depth?: numbe
         return (
           <li key={l.href}>
             {/^https?:\/\//.test(l.href) ? (
-              <a href={l.href} target="_blank" rel="noreferrer" className={cn(item, "text-muted-foreground hover:text-foreground")}>
+              <button type="button" onClick={() => void openExternal(l.href)} className={cn(item, "text-start text-muted-foreground hover:text-foreground")}>
                 {l.label}
-              </a>
+              </button>
             ) : (
               <Link
                 href={l.href}

@@ -162,6 +162,8 @@ pub enum WebError {
     Busy(String),
     #[error("prompt is empty or too large")]
     BadPrompt,
+    #[error("that page cannot be shown here")]
+    BadPage,
     #[error("the page did not answer in time")]
     Timeout,
     #[error("the page went away")]
@@ -387,6 +389,34 @@ pub fn store_id(seat: &str) -> [u8; 16] {
 #[must_use]
 pub fn allowed_navigation(url: &tauri::Url) -> bool {
     url.scheme() == "https" || url.as_str() == "about:blank"
+}
+
+/// The one site the in-app pages (Help, Mathematics) may show.
+const PAGE_HOST: &str = "kun.databayt.org";
+
+/// A page id names a webview label: only the two in-app pages pass.
+#[must_use]
+pub fn valid_page_id(id: &str) -> bool {
+    matches!(id, "help" | "mathematics")
+}
+
+/// An in-app page loads only over https on exactly `kun.databayt.org` (default port, no credentials).
+#[must_use]
+pub fn page_url_ok(url: &tauri::Url) -> bool {
+    url.scheme() == "https" && url.host_str() == Some(PAGE_HOST) && url.port().is_none() && url.username().is_empty() && url.password().is_none()
+}
+
+/// Parses a page address, or says why it is refused.
+///
+/// # Errors
+/// When the text is not an https address on `kun.databayt.org`.
+pub fn parse_page_url(text: &str) -> Result<tauri::Url, WebError> {
+    let url: tauri::Url = text.parse().map_err(|_| WebError::BadPage)?;
+    if page_url_ok(&url) { Ok(url) } else { Err(WebError::BadPage) }
+}
+
+fn page_label(id: &str) -> String {
+    format!("web-page-{id}")
 }
 
 fn webview_err(e: impl std::fmt::Display) -> WebError {
@@ -779,10 +809,62 @@ async fn web_ask<R: Runtime>(app: AppHandle<R>, id: String, prompt: String, chan
     ask_events(&app, &id, &prompt, &mut emit).await;
 }
 
+/// `web_page` — shows an in-app page (Help, Mathematics: kun.databayt.org only) over `rect` and hides the seats.
+/// No adapter, no polling; a link to anywhere else opens in the system browser. Call again to move or resize it.
+#[tauri::command]
+async fn web_page<R: Runtime>(app: AppHandle<R>, id: String, url: String, rect: Rect) -> Result<(), WebError> {
+    if !valid_page_id(&id) {
+        return Err(WebError::UnknownSeat(id));
+    }
+    let url = parse_page_url(&url)?;
+    let name = page_label(&id);
+    for (other, w) in app.webviews() {
+        if other.starts_with("web-") && other != name {
+            let _ = w.hide();
+        }
+    }
+    state().visible = None;
+    let (pos, size) = logical(rect);
+    if app.get_webview(&name).is_none() {
+        let window = app.get_window("main").ok_or(WebError::NoWindow)?;
+        let handle = app.clone();
+        let nav_label = name.clone();
+        let builder = WebviewBuilder::new(&name, WebviewUrl::External(url))
+            .on_navigation(|to| {
+                // The page's own blank frames stay; kun.databayt.org stays; anything else goes to the browser.
+                if page_url_ok(to) || to.scheme() == "about" {
+                    return true;
+                }
+                let _ = crate::brain::providers::open_url(to.as_str());
+                false
+            })
+            .on_new_window(move |to, _features| {
+                if page_url_ok(&to) {
+                    if let Some(w) = handle.get_webview(&nav_label) {
+                        let _ = w.navigate(to);
+                    }
+                } else {
+                    let _ = crate::brain::providers::open_url(to.as_str());
+                }
+                NewWindowResponse::Deny
+            });
+        window.add_child(builder, pos, size).map_err(webview_err)?;
+    }
+    let w = app.get_webview(&name).ok_or(WebError::NotOpen(id))?;
+    w.set_bounds(tauri::Rect { position: Position::Logical(pos), size: Size::Logical(size) }).map_err(webview_err)?;
+    w.show().map_err(webview_err)
+}
+
+/// `web_open_external` — opens an http(s) address in the system browser.
+#[tauri::command]
+async fn web_open_external(url: String) -> Result<(), WebError> {
+    crate::brain::providers::open_url(&url).map_err(WebError::Page)
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("web")
-        .invoke_handler(tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask])
+        .invoke_handler(tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask, web_page, web_open_external])
         .setup(|app, _api| {
             let _ = BACKEND.set(Arc::new(app.clone()));
             Ok(())

@@ -23,6 +23,31 @@ fn the_index_keeps_only_safe_rows() {
 }
 
 #[test]
+fn pages_are_two_ids_on_one_https_host() {
+    assert!(valid_page_id("help") && valid_page_id("mathematics"));
+    for bad in ["", "Help", "chatgpt", "help ", "web-page-help", "../help"] {
+        assert!(!valid_page_id(bad), "{bad:?}");
+    }
+    for ok in ["https://kun.databayt.org/en/docs", "https://kun.databayt.org/ar/docs/mathematics"] {
+        assert!(parse_page_url(ok).is_ok(), "{ok}");
+    }
+    for bad in [
+        "http://kun.databayt.org/en/docs",
+        "https://databayt.org/",
+        "https://evil.kun.databayt.org/",
+        "https://kun.databayt.org.evil.test/",
+        "https://kun.databayt.org@evil.test/",
+        "https://user@kun.databayt.org/",
+        "https://kun.databayt.org:8443/",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "nope",
+    ] {
+        assert!(matches!(parse_page_url(bad), Err(WebError::BadPage)), "{bad}");
+    }
+}
+
+#[test]
 fn seat_ids_are_short_lowercase_words() {
     assert!(valid_seat_id("chatgpt") && valid_seat_id("glm5"));
     for bad in ["", "Chat", "a-b", "../x", "a b", "a/b", &"x".repeat(25)] {

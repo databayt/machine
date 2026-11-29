@@ -5,7 +5,7 @@
 // conversation on. Read in the client (static export). Outside the app there are no webviews, so it
 // says "open in Kun", like the Terminal.
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
@@ -18,9 +18,10 @@ import { BackButton } from "../shell/back"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { SHELL_TOP } from "../shell/grid"
 import { PageShell } from "../shell/page"
-import { webHide, webOpen, webSeats, webStatus, webTranscript, type Rect, type SeatList, type SeatStatus } from "./actions"
+import { webOpen, webSeats, webStatus, webTranscript, type Rect, type SeatList, type SeatStatus } from "./actions"
 import { copy } from "./config"
 import { handoffPrompt, transcriptText, type Next } from "./handoff"
+import { useNativeSlot } from "./slot"
 
 export default function Brainstorm({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
@@ -53,8 +54,6 @@ function ToTerminal({ lang }: { lang: Locale }) {
   return null
 }
 
-const same = (a: Rect | null, b: Rect) => !!a && ["x", "y", "width", "height"].every((k) => Math.abs(a[k as keyof Rect] - b[k as keyof Rect]) < 0.5)
-
 /**
  * One seat: the page is the live site. The content box below the strip is measured and handed to Rust,
  * which lays the seat's native webview exactly over it (and hides it when this page is left or the mega
@@ -62,52 +61,9 @@ const same = (a: Rect | null, b: Rect) => !!a && ["x", "y", "width", "height"].e
  */
 function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
   const t = tr(lang === "ar")
-  const slot = useRef<HTMLDivElement>(null)
-  const last = useRef<Rect | null>(null)
-  const menu = useRef(false)
-  const [failed, setFailed] = useState(false)
   const [status, setStatus] = useState<SeatStatus | null>(null)
-
-  const place = useCallback(() => {
-    const el = slot.current
-    if (!el || menu.current) return
-    const r = el.getBoundingClientRect()
-    const rect: Rect = { x: r.left, y: r.top, width: r.width, height: r.height }
-    if (same(last.current, rect) || rect.width < 2 || rect.height < 2) return
-    last.current = rect
-    webOpen(id, rect).then(
-      () => setFailed(false),
-      () => {
-        last.current = null
-        setFailed(true)
-      },
-    )
-  }, [id])
-
-  useEffect(() => {
-    place()
-    const el = slot.current
-    const ro = new ResizeObserver(place)
-    if (el) ro.observe(el)
-    window.addEventListener("resize", place)
-    // A move without a resize (the sidebar settling, a scrollbar) does not wake the observer.
-    const tick = setInterval(place, 400)
-    const onMenu = (e: Event) => {
-      menu.current = !!(e as CustomEvent<{ open: boolean }>).detail?.open
-      if (menu.current) {
-        last.current = null
-        void webHide()
-      } else place()
-    }
-    window.addEventListener("kun:menu", onMenu)
-    return () => {
-      ro.disconnect()
-      clearInterval(tick)
-      window.removeEventListener("resize", place)
-      window.removeEventListener("kun:menu", onMenu)
-      void webHide()
-    }
-  }, [place])
+  const open = useCallback((rect: Rect) => webOpen(id, rect), [id])
+  const { slot, failed } = useNativeSlot(open)
 
   // What the adapter says about the page: needs a sign-in, or the free limit is reached.
   useEffect(() => {

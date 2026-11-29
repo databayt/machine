@@ -7,7 +7,7 @@ import { CONNECTORS } from "../plugins/registry.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "help" | "mathematics"
 
 export interface NavNode {
   id: string
@@ -76,6 +76,9 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/issues") return { ...none, parent: "issues" }
   if (rest === "/sessions") return { ...none, parent: "sessions" }
   if (rest === "/terminal") return { ...none, parent: "terminal" }
+  // Help and Mathematics are pages (kun.databayt.org inside the window), listed in the sidebar's second column.
+  if (rest === "/help") return { ...none, parent: "help" }
+  if (rest === "/mathematics") return { ...none, parent: "mathematics" }
   // The Brainstorm seats live on the Terminal page: an open seat is Terminal's child.
   if (rest === "/brainstorm") return { ...none, parent: "terminal", child: params.get("item") || null }
   if (rest === "/setup") {
@@ -110,6 +113,8 @@ const PARENT_HREF: Record<ParentId, string> = {
   registry: "/registry/",
   support: "/support/",
   settings: "/settings/",
+  help: "/help/",
+  mathematics: "/mathematics/",
 }
 
 /** One level up from the address: the leaf goes to its child, a child to its parent, a parent to the chat. */

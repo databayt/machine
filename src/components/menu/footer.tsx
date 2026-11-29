@@ -101,7 +101,13 @@ export function Footer({
             {typeof n.label === "string" ? n.label : t(n.label)}
           </Link>
         ))}
-        <a href={`https://kun.databayt.org/${lang}/docs`} target="_blank" rel="noreferrer" className={item}>{t(copy.docs)}</a>
+        <Link
+          href={`/${lang}/help/`}
+          aria-current={trail.parent === "help" ? "page" : undefined}
+          className={`${item} ${trail.parent === "help" ? "font-medium text-foreground" : ""}`}
+        >
+          {t(copy.help)}
+        </Link>
         <button
           type="button"
           lang={other}

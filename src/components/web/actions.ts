@@ -21,6 +21,17 @@ export async function webOpen(id: string, rect: Rect): Promise<void> {
   if (isTauri()) await invoke(`${P}web_open`, { id, rect })
 }
 
+/** Shows an in-app page (id: help | mathematics; an https kun.databayt.org address) over `rect`, hiding the seats. */
+export async function webPage(id: string, url: string, rect: Rect): Promise<void> {
+  if (isTauri()) await invoke(`${P}web_page`, { id, url, rect })
+}
+
+/** Opens an http(s) address in the system browser (the window has no opener of its own). */
+export async function openExternal(url: string): Promise<void> {
+  if (isTauri()) await invoke(`${P}web_open_external`, { url })
+  else window.open(url, "_blank", "noopener,noreferrer")
+}
+
 /** Hides every seat (the page was left, or a menu is over it). Logins and conversations stay. */
 export async function webHide(): Promise<void> {
   if (isTauri()) await invoke(`${P}web_hide`)

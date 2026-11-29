@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
-import { copy, promptHref } from "../menu/config";
+import { copy } from "../menu/config";
 import { loadHealth, type HealthReport } from "../menu/data";
 import { NavLinks, type NavLink } from "../menu/departments";
 import { Tools } from "../menu/tools";
@@ -124,8 +124,8 @@ export function AppSidebar({
   });
 
   const more = [
-    { href: `https://kun.databayt.org/${lang}/docs`, label: t(copy.docs) },
-    { href: promptHref(lang, t(copy.mathematicsStarter)), label: t(copy.mathematics) },
+    { href: `/${lang}/help/`, label: t(copy.help), mark: trail.parent === "help", current: trail.parent === "help" },
+    { href: `/${lang}/mathematics/`, label: t(copy.mathematics), mark: trail.parent === "mathematics", current: trail.parent === "mathematics" },
   ];
   const showEngine = inApp === true && engine;
 

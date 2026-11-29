@@ -899,18 +899,18 @@ async fn support_scorecard_compute() -> Result<Scorecard, SupportError> {
     Ok(support_scorecard())
 }
 
-/// One WhatsApp chat on this computer, for the composer's + → WhatsApp picker.
+/// One `WhatsApp` chat on this computer, for the composer's + → `WhatsApp` picker.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "support/types.ts")]
 pub struct WaChat {
-    /// The chat's row id in WhatsApp's `ChatStorage.sqlite` (`Z_PK`), what `wa-read.sh` takes.
+    /// The chat's row id in `WhatsApp`'s `ChatStorage.sqlite` (`Z_PK`), what `wa-read.sh` takes.
     #[ts(type = "number")]
     pub id: i64,
     pub name: String,
     pub group: bool,
 }
 
-/// sqlite3 rows `id\x1fname\x1fsessionType` → chats; rows without an id or a name are skipped.
+/// `sqlite3` rows `id\x1fname\x1fsessionType` → chats; rows without an id or a name are skipped.
 #[must_use]
 pub fn parse_wa_chats(out: &str) -> Vec<WaChat> {
     out.lines()
@@ -924,8 +924,8 @@ pub fn parse_wa_chats(out: &str) -> Vec<WaChat> {
         .collect()
 }
 
-/// `support_wa_chats` — this Mac's WhatsApp chats, most recent first, read-only from WhatsApp Desktop's
-/// local database. Empty off macOS or when WhatsApp Desktop is not here; an error when macOS refuses
+/// `support_wa_chats` — this Mac's `WhatsApp` chats, most recent first, read-only from `WhatsApp` Desktop's
+/// local database. Empty off macOS or when `WhatsApp` Desktop is not here; an error when macOS refuses
 /// the read (Kun then needs Full Disk Access).
 #[tauri::command]
 async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
