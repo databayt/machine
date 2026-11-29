@@ -14,11 +14,12 @@ import { ClockIcon, InboxIcon, LightbulbIcon, XIcon, type LucideIcon } from "luc
 
 import { OpenInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
-import { CaseCards, CaseDetail, Waiting } from "./cases"
+import { CaseCards, CaseDetail, Refresh, Waiting } from "./cases"
 import { copy } from "./config"
 import { Knowledge } from "./kb"
 import { Jobs, Lanes } from "./lanes"
 import { Muted } from "./parts"
+import { Trial } from "./trial"
 import { caseById, counts, openCases, viewOf, waitingCases } from "./pure"
 import { useSupport } from "./use-support"
 
@@ -60,6 +61,7 @@ export default function Support({ lang }: { lang: Locale }) {
     return (
       <PageShell title={t(copy.open)} className="max-w-6xl">
         <CaseCards cases={openCases(cases)} lang={lang} view="open" now={now} t={t} empty={t(copy.noCases)} />
+        <Refresh t={t} onChange={again} />
       </PageShell>
     )
   if (view === "waiting")
@@ -84,6 +86,13 @@ export default function Support({ lang }: { lang: Locale }) {
     return (
       <PageShell title={t(copy.jobs)} className="max-w-6xl">
         <Jobs runs={state.runs} now={now} isAr={isAr} t={t} onChange={again} />
+      </PageShell>
+    )
+
+  if (view === "trial")
+    return (
+      <PageShell title={t(copy.trial)} className="max-w-6xl">
+        <Trial cases={cases} lang={lang} now={now} t={t} onChange={again} />
       </PageShell>
     )
 

@@ -7,7 +7,8 @@ import { ExternalLink } from "lucide-react"
 import type { Locale } from "@/components/local/config"
 
 import { CardGrid, NavCard } from "../shell/cards"
-import { editDraft, openIssue, readDraft, requestSend } from "./actions"
+import { editDraft, openIssue, pullCases, readDraft, requestSend } from "./actions"
+import { CaseActions } from "./case-actions"
 import { copy } from "./config"
 import { Card, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
 import { ago, slaClock, slaOf } from "./pure"
@@ -37,6 +38,27 @@ export function CaseCards({ cases, lang, view, now, t, empty }: { cases: Case[];
         )
       })}
     </CardGrid>
+  )
+}
+
+/** Pulls the cases from GitHub (so a computer without WhatsApp sees them), then reloads the list. */
+export function Refresh({ t, onChange }: { t: T; onChange: () => void }) {
+  const act = useAction()
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Pill
+        disabled={act.busy}
+        onClick={() =>
+          void act.run(async () => {
+            await pullCases()
+            onChange()
+          })
+        }
+      >
+        {act.busy ? t(copy.refreshing) : t(copy.refresh)}
+      </Pill>
+      <ErrorLine error={act.error} />
+    </div>
   )
 }
 
@@ -167,6 +189,9 @@ export function CaseDetail({ c, lang, now, t, onChange }: { c: Case; lang: Local
           )}
         </div>
         <ErrorLine error={open.error} />
+      </Card>
+      <Card>
+        <CaseActions c={c} lang={lang} t={t} onChange={onChange} />
       </Card>
       {c.waitingOn === "human" && c.stage !== "done" && (
         <Card>

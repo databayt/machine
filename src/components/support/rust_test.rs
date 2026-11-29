@@ -179,3 +179,122 @@ fn the_script_must_live_in_kun_scripts_support() {
     assert!(script(kun.path(), home.path(), "kb.mjs").is_err(), "not installed");
     assert!(script(kun.path(), home.path(), "../../x.mjs").is_err());
 }
+
+const SCORECARD: &str = include_str!("fixtures/scorecard.json");
+
+#[test]
+fn closed_by_and_quality_read_only_known_values() {
+    let list = parse_cases(
+        r#"{"cases":[{"id":"a","closedBy":"ali+agent","quality":"up"},{"id":"b","closedBy":"nobody","quality":"meh"},{"id":"c"}]}"#,
+    );
+    assert_eq!((list.cases[0].closed_by.as_deref(), list.cases[0].quality.as_deref()), (Some("ali+agent"), Some("up")));
+    assert_eq!((list.cases[1].closed_by.clone(), list.cases[1].quality.clone()), (None, None));
+    assert_eq!(list.cases[2].closed_by, None);
+}
+
+#[test]
+fn close_is_validated_and_a_note_rides_after_its_flag() {
+    assert_eq!(close_args("alabidae-1", "ali", None).unwrap(), ["close", "alabidae-1", "ali"]);
+    assert_eq!(close_args("alabidae-1", "ali+agent", Some("  done  ")).unwrap(), ["close", "alabidae-1", "ali+agent", "--note", "done"]);
+    assert_eq!(close_args("a", "abdout", Some("   ")).unwrap().len(), 3, "a blank note is no note");
+    assert!(close_args("alabidae-1", "agent", None).is_err());
+    assert!(close_args("alabidae-1", "ali; rm", None).is_err());
+    assert!(close_args("--help", "ali", None).is_err());
+    assert!(close_args("a b", "ali", None).is_err());
+    assert!(close_args("a", "ali", Some(&"x".repeat(501))).is_err());
+    assert!(close_args("a", "ali", Some("bell\u{7}")).is_err());
+    assert!(close_args("a", "ali", Some("سطر\nثانٍ")).is_ok());
+}
+
+#[test]
+fn mark_is_up_or_down() {
+    assert_eq!(mark_args("c1", "up").unwrap(), ["mark", "c1", "up"]);
+    assert_eq!(mark_args("c1", "down").unwrap(), ["mark", "c1", "down"]);
+    assert!(mark_args("c1", "sideways").is_err());
+    assert!(mark_args("-c1", "up").is_err());
+    assert_eq!(pull_args(), ["pull"]);
+    assert_eq!(scorecard_args(), ["scorecard"]);
+}
+
+#[test]
+fn a_knowledge_input_is_checked_and_shaped() {
+    let kw = vec!["login".to_owned(), " دخول ".to_owned(), String::new()];
+    let v = kb_input(" Teacher cannot sign in ", &kw, "افتح الإعدادات", "Open settings", "login-locked").unwrap();
+    assert_eq!(v["symptom"], "Teacher cannot sign in");
+    assert_eq!(v["keywords"], serde_json::json!(["login", "دخول"]));
+    assert_eq!((v["answerAr"].as_str(), v["guideSlug"].as_str()), (Some("افتح الإعدادات"), Some("login-locked")));
+    let ok = |s: &str, k: &[String], ar: &str, en: &str, g: &str| kb_input(s, k, ar, en, g).is_ok();
+    assert!(!ok("", &kw, "a", "b", "g"));
+    assert!(!ok(&"s".repeat(201), &kw, "a", "b", "g"));
+    assert!(!ok("s", &kw, "", "b", "g"));
+    assert!(!ok("s", &kw, "a", &"e".repeat(501), "g"));
+    assert!(!ok("s", &[], "a", "b", "g"), "no keywords");
+    assert!(!ok("s", &vec!["k".to_owned(); 9], "a", "b", "g"));
+    assert!(!ok("s", &kw, "a", "b", "../x"));
+    assert!(!ok("s", &kw, "a", "b", "free text"));
+}
+
+#[test]
+fn the_kb_file_lives_in_the_support_cache_and_kbdraft_checks_it() {
+    let home = tempfile::tempdir().unwrap();
+    let path = kb_input_path(home.path(), "alabidae-1").unwrap();
+    assert!(path.ends_with(".cache/support/kb-input/alabidae-1.json"));
+    assert!(kb_input_path(home.path(), "../x").is_err());
+    fs::write(&path, "{}").unwrap();
+    let args = kbdraft_args("alabidae-1", &path, home.path()).unwrap();
+    assert_eq!((args[0].as_str(), args[1].as_str(), args[2].as_str()), ("kbdraft", "alabidae-1", "--file"));
+    assert!(args[3].ends_with("alabidae-1.json"));
+    let outside = home.path().join("x.json");
+    fs::write(&outside, "{}").unwrap();
+    assert!(kbdraft_args("alabidae-1", &outside, home.path()).is_err());
+    assert!(kbdraft_args("-x", &path, home.path()).is_err());
+    assert!(kbdraft_args("alabidae-1", Path::new("/etc/hosts"), home.path()).is_err());
+}
+
+#[test]
+fn guides_come_from_the_index_rows_with_a_plain_slug() {
+    let g = parse_guides(r#"[{"slug":"get-started","title":{"ar":"البدء","en":"Getting started"}},{"slug":"bad slug"},{"title":{}},{"slug":"x"}]"#);
+    assert_eq!(g.len(), 2);
+    assert_eq!((g[0].slug.as_str(), g[0].title_en.as_str(), g[0].title_ar.as_str()), ("get-started", "Getting started", "البدء"));
+    assert_eq!(g[1].title_en, "");
+    for bad in ["", "nope", "{}", "null"] {
+        assert!(parse_guides(bad).is_empty(), "{bad}");
+    }
+}
+
+#[test]
+fn the_scorecard_parses_tolerantly() {
+    let s = parse_scorecard(SCORECARD);
+    assert_eq!(s.updated.as_deref(), Some("2026-11-29T18:30:00Z"));
+    assert_eq!((s.baseline.median_first_reply_min, s.baseline.p90_first_reply_min), (Some(49.0), Some(310.0)));
+    assert_eq!(s.weeks.len(), 2, "a week without a date is dropped");
+    let w = &s.weeks[0];
+    assert_eq!((w.cases, w.closed_ali, w.closed_ali_agent, w.escalated, w.open), (10, 4, 3, 2, 1));
+    assert_eq!((w.median_first_reply_min, w.p90_first_reply_min, w.median_close_min), (Some(12.5), Some(40.0), Some(95.0)));
+    assert_eq!((w.quality_up, w.quality_down, w.privacy_blocks), (5, 1, 0));
+    assert_eq!((s.weeks[1].cases, s.weeks[1].median_first_reply_min), (0, None), "a wrong type is zero or none");
+    let g = s.gate.unwrap();
+    assert_eq!((g.closed_share, g.quality_share, g.privacy_incidents, g.pass), (Some(0.7), Some(0.83), 0, false));
+    assert_eq!(g.reasons, ["quality 83% is under 90%"], "a non-text reason is skipped");
+}
+
+#[test]
+fn a_missing_or_broken_scorecard_is_empty() {
+    for bad in ["", "nope", "[]", "null", r#"{"weeks":5,"gate":3,"baseline":"x"}"#] {
+        let s = parse_scorecard(bad);
+        assert!(s.weeks.is_empty() && s.gate.is_none() && s.baseline == Baseline::default(), "{bad}");
+    }
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(read_scorecard(dir.path()), Scorecard::default());
+    fs::create_dir_all(dir.path().join("state/support")).unwrap();
+    fs::write(dir.path().join("state/support/scorecard.json"), SCORECARD).unwrap();
+    assert_eq!(read_scorecard(dir.path()).weeks.len(), 2);
+}
+
+#[test]
+fn the_result_line_is_the_last_json_object() {
+    assert_eq!(last_json_line("noise\n{\"ok\":true,\"posted\":false}\n").as_deref(), Some("{\"ok\":true,\"posted\":false}"));
+    assert_eq!(last_json_line("{\"a\":1}\ntrailing text").as_deref(), Some("{\"a\":1}"));
+    assert_eq!(last_json_line("{not json}\n[1]\nplain"), None);
+    assert_eq!(last_json_line(""), None);
+}

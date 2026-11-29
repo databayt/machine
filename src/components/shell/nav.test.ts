@@ -138,6 +138,7 @@ test("support: the view is the child, the case is the leaf, and the tree has it 
     ["knowledge", "/ar/support/?view=knowledge"],
     ["lanes", "/ar/support/?view=lanes"],
     ["jobs", "/ar/support/?view=jobs"],
+    ["trial", "/ar/support/?view=trial"],
   ])
   assert.ok(!buildTree({ ...input, inApp: false }).some((n) => n.id === "support"))
 })

@@ -1,7 +1,8 @@
 // support — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { SupportState } from "./types"
+import { parseOutcome, type Closer, type Mark, type Outcome } from "./pure"
+import type { GuideSlug, Scorecard, SupportState } from "./types"
 
 export const emptyState: SupportState = {
   cases: { updated: null, cases: [] },
@@ -41,3 +42,38 @@ export const readDraft = (path: string) => call("support_draft", { path })
 export const editDraft = (path: string) => call("support_edit", { path }).then(() => undefined)
 /** Opens a databayt GitHub link in the browser. */
 export const openIssue = (url: string) => call("support_open_issue", { url }).then(() => undefined)
+
+export const emptyScorecard: Scorecard = { updated: null, baseline: { medianFirstReplyMin: null, p90FirstReplyMin: null }, weeks: [], gate: null }
+
+/** Pulls the support issues from GitHub into the cases file (needs gh, never WhatsApp). */
+export const pullCases = () => call("support_pull").then(() => undefined)
+/** Records who closed a case; resolves with what the loop answered (`posted` is true once it reached the issue). */
+export const closeCase = (caseId: string, by: Closer, note?: string) => call("support_close", { caseId, by, note: note ?? null }).then(parseOutcome)
+/** Abdout's quality mark on a closed case. */
+export const markCase = (caseId: string, mark: Mark) => call("support_mark", { caseId, mark }).then(parseOutcome)
+/** A knowledge entry for the loop to scrub into a draft; a refusal comes back as `ok: false` with its reason. */
+export const draftKnowledge = (caseId: string, e: { symptom: string; keywords: string[]; answerAr: string; answerEn: string; guideSlug: string }): Promise<Outcome> =>
+  call("support_kb_draft", { caseId, ...e }).then(parseOutcome)
+/** The guide slugs to pick from (none when hogwarts is not on this computer). */
+export async function guideSlugs(): Promise<GuideSlug[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<GuideSlug[]>("plugin:support|support_guides")
+  } catch {
+    return []
+  }
+}
+/** The scorecard on disk; empty outside the app, before the first compute, or on any failure. */
+export async function scorecard(): Promise<Scorecard> {
+  if (!isTauri()) return emptyScorecard
+  try {
+    return await invoke<Scorecard>("plugin:support|support_scorecard")
+  } catch {
+    return emptyScorecard
+  }
+}
+/** Has the loop compute the scorecard, then reads it. */
+export const computeScorecard = () => {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<Scorecard>("plugin:support|support_scorecard_compute")
+}

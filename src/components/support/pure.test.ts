@@ -2,14 +2,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { ago, atRiskCases, bySla, canRetire, counts, jobTone, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
+import { THRESHOLDS, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, jobTone, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
 import type { Case, JobRun, SupportState } from "./types.ts"
 
 const NOW = Date.parse("2026-11-29T18:00:00Z")
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString()
 const c = (id: string, over: Partial<Case> = {}): Case => ({
   id, school: "alabidae", issue: null, url: null, title: id, topic: "login", stage: "triage", lane: "script", tier: 1,
-  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, ...over,
+  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null, ...over,
 })
 
 test("open and waiting: done cases leave both, waiting means a human", () => {
@@ -97,4 +97,71 @@ test("retire is offered until an entry is retired; the home counts", () => {
     bench: { updated: null, stages: [] }, kb: { date: null, entries: [{ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }] }, runs: [],
   } satisfies SupportState
   assert.deepEqual(counts(state, NOW), { open: 2, waiting: 1, atRisk: 1, kb: 1 })
+})
+
+test("the trial view is a view of the place", () => {
+  assert.equal(viewOf("trial"), "trial")
+})
+
+test("closed cases can be marked, open ones can be closed", () => {
+  const cases = [
+    c("a"),
+    c("b", { closedBy: "ali", updatedAt: at(-2) }),
+    c("d", { stage: "done", updatedAt: at(-1) }),
+    c("e", { closedBy: "abdout", quality: "up" }),
+  ]
+  assert.deepEqual(cases.map(isClosed), [false, true, true, true])
+  assert.deepEqual(cases.map(canClose), [true, false, false, false])
+  assert.deepEqual(toMark(cases).map((x) => x.id), ["d", "b"], "unmarked closed cases, newest first")
+})
+
+test("the diagnose prompt is the fixed school-support line", () => {
+  assert.equal(
+    diagnosePrompt({ id: "alabidae-20261129-001", school: "alabidae" }),
+    "school-support alabidae case alabidae-20261129-001: read the case, diagnose read-only, draft the reply. Never send, never write prod.",
+  )
+  assert.match(diagnosePrompt({ id: "x", school: "bad school; rm" }), /^school-support alabidae case x:/)
+})
+
+test("ids follow the Rust rule", () => {
+  for (const ok of ["alabidae-20261129-001", "kb_7", "a.b"]) assert.ok(validId(ok), ok)
+  for (const bad of ["", "-x", ".x", "a b", "a/b", "a..b", "ا", "x".repeat(81), "--apply"]) assert.ok(!validId(bad), bad)
+  assert.equal(cleanSlug(" get-started "), "get-started")
+  assert.equal(cleanSlug("free text"), null)
+  assert.equal(cleanSlug(""), null)
+})
+
+test("the loop's result line, read tolerantly", () => {
+  assert.deepEqual(parseOutcome('noise\n{"ok":true,"caseId":"a","closedBy":"ali","posted":false}'), { ok: true, posted: false, detail: "" })
+  assert.deepEqual(parseOutcome('{"ok":true,"posted":true}'), { ok: true, posted: true, detail: "" })
+  assert.deepEqual(parseOutcome('{"ok":false,"error":"scrub refused","hits":["phone","email"]}'), { ok: false, posted: false, detail: "scrub refused · phone · email" })
+  assert.deepEqual(parseOutcome('{"ok":false,"hits":[{"kind":"phone"}]}'), { ok: false, posted: false, detail: '{"kind":"phone"}' })
+  assert.deepEqual(parseOutcome("not json at all"), { ok: false, posted: false, detail: "not json at all" })
+  assert.equal(parseOutcome("{broken").ok, false)
+})
+
+test("keywords come from the symptom's words", () => {
+  assert.deepEqual(deriveKeywords("Teacher cannot sign in on the app"), ["teacher", "cannot", "sign"])
+  assert.deepEqual(deriveKeywords("المعلم لا يستطيع الدخول"), ["المعلم", "يستطيع", "الدخول"])
+  assert.equal(deriveKeywords("a b c").length, 0)
+  assert.equal(deriveKeywords("one two three four five six seven eight nine").length, 6)
+})
+
+test("the gate: four thresholds, unknown is neither pass nor fail", () => {
+  const g = { closedShare: 0.7, qualityShare: 0.9, privacyIncidents: 0, medianFirstReplyMin: 14.9, pass: true, reasons: [] }
+  assert.deepEqual(gateChecks(g).map((x) => x.pass), [true, true, true, true])
+  const bad = { ...g, closedShare: 0.69, qualityShare: 0.89, privacyIncidents: 1, medianFirstReplyMin: 15 }
+  assert.deepEqual(gateChecks(bad).map((x) => x.pass), [false, false, false, false])
+  const unknown = { ...g, qualityShare: null, medianFirstReplyMin: null }
+  assert.deepEqual(gateChecks(unknown).map((x) => x.pass), [true, null, true, null])
+  assert.deepEqual(THRESHOLDS, { closedShare: 0.7, qualityShare: 0.9, privacyIncidents: 0, medianFirstReplyMin: 15 })
+})
+
+test("weeks list newest first and times read as spans", () => {
+  const w = (week: string) => ({ week, cases: 0, closedAli: 0, closedAliAgent: 0, escalated: 0, open: 0, medianFirstReplyMin: null, p90FirstReplyMin: null, medianCloseMin: null, qualityUp: 0, qualityDown: 0, privacyBlocks: 0 })
+  const s = { updated: null, baseline: { medianFirstReplyMin: 49, p90FirstReplyMin: null }, weeks: [w("2026-11-16"), w("2026-11-30"), w("2026-11-23")], gate: null }
+  assert.deepEqual(weeksNewestFirst(s).map((x) => x.week), ["2026-11-30", "2026-11-23", "2026-11-16"])
+  assert.equal(minutes(null, false), "—")
+  assert.equal(minutes(49, false), "49 min")
+  assert.equal(minutes(125, false), "2 h")
 })

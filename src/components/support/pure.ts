@@ -1,5 +1,5 @@
 // support — the pure half: what the loop's state means for the screen (no React, no IPC, so node can test it).
-import type { BenchView, Case, JobRun, KbEntry, StageBench, SupportState } from "./types.ts"
+import type { BenchView, Case, Gate, JobRun, KbEntry, Scorecard, StageBench, SupportState, Week } from "./types.ts"
 
 /** The stages of a case, in the order they run (the same list the Rust side checks against). */
 export const STAGES = ["ingest", "triage", "diagnose", "draft", "fix", "review", "send", "kb", "done"] as const
@@ -11,7 +11,7 @@ export const JOBS = ["ingest", "sla", "promote", "digest", "ledger", "bench"] as
 export const PIN_STAGES = STAGES.filter((s) => s !== "done")
 
 /** The views of the place, as the `view` query value. */
-export const VIEWS = ["open", "waiting", "knowledge", "lanes", "jobs"] as const
+export const VIEWS = ["open", "waiting", "knowledge", "lanes", "jobs", "trial"] as const
 export type View = (typeof VIEWS)[number]
 export const viewOf = (v: string | null): View | null => VIEWS.find((x) => x === v) ?? null
 
@@ -121,3 +121,94 @@ export function counts(s: SupportState, now: number): { open: number; waiting: n
     kb: s.kb.entries.length,
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The trial: closing cases, marking them, the knowledge form and the scorecard
+// ---------------------------------------------------------------------------------------------
+
+/** Who can close a case, as the loop names them. */
+export const CLOSERS = ["ali", "ali+agent", "abdout"] as const
+export type Closer = (typeof CLOSERS)[number]
+export const MARKS = ["up", "down"] as const
+export type Mark = (typeof MARKS)[number]
+
+/** The same rule as the Rust side: ASCII letters, digits, . _ -, 1 to 80, not starting with - or . */
+export const validId = (s: string): boolean => /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(s) && !s.includes("..")
+
+/** A case somebody closed (or the loop finished): it can be marked and shows who closed it. */
+export const isClosed = (c: Case): boolean => c.closedBy !== null || c.stage === "done"
+/** A case that can still be closed from here. */
+export const canClose = (c: Case): boolean => !isClosed(c)
+/** Closed cases nobody has marked yet, newest update first (ties by id). */
+export function toMark(cases: Case[]): Case[] {
+  return cases
+    .filter((c) => isClosed(c) && c.quality === null)
+    .sort((a, b) => (time(b.updatedAt) ?? 0) - (time(a.updatedAt) ?? 0) || a.id.localeCompare(b.id))
+}
+
+/** The prompt "Diagnose with agent" opens the chat with. Fixed English: it is an instruction, not UI copy. */
+export function diagnosePrompt(c: Pick<Case, "id" | "school">): string {
+  const school = validId(c.school) ? c.school : "alabidae"
+  return `school-support ${school} case ${c.id}: read the case, diagnose read-only, draft the reply. Never send, never write prod.`
+}
+
+/** What a trial command printed: its one JSON line, read tolerantly. */
+export interface Outcome {
+  ok: boolean
+  posted: boolean
+  /** The loop's own words when it refused (error, reason or the hits it found), if any. */
+  detail: string
+}
+
+const asText = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "")
+
+export function parseOutcome(output: string): Outcome {
+  const line = output.split("\n").map((l) => l.trim()).reverse().find((l) => l.startsWith("{"))
+  if (!line) return { ok: false, posted: false, detail: output.trim() }
+  try {
+    const j = JSON.parse(line) as Record<string, unknown>
+    const hits = Array.isArray(j.hits) ? j.hits.map((h) => (typeof h === "string" ? h : JSON.stringify(h))).filter(Boolean) : []
+    const detail = [asText(j.error) || asText(j.reason), ...hits].filter(Boolean).join(" · ")
+    return { ok: j.ok === true, posted: j.posted === true, detail }
+  } catch {
+    return { ok: false, posted: false, detail: output.trim() }
+  }
+}
+
+/** Up to six keywords from a symptom's words (the form does not ask for them). */
+export function deriveKeywords(symptom: string): string[] {
+  const seen = new Set<string>()
+  for (const w of symptom.toLowerCase().split(/[^\p{L}\p{N}]+/u)) if (w.length > 3 && w.length <= 40) seen.add(w)
+  return [...seen].slice(0, 6)
+}
+
+/** The slug typed or picked: trimmed, and only if it is a plain slug. */
+export const cleanSlug = (s: string): string | null => (validId(s.trim()) ? s.trim() : null)
+
+export const THRESHOLDS = { closedShare: 0.7, qualityShare: 0.9, privacyIncidents: 0, medianFirstReplyMin: 15 } as const
+
+export type GateKey = keyof typeof THRESHOLDS
+export interface GateCheck {
+  key: GateKey
+  /** The measured value; null before there is any data. */
+  value: number | null
+  /** null: not measurable yet (neither pass nor fail). */
+  pass: boolean | null
+}
+
+/** The four thresholds against the gate's numbers (the same limits the loop applies). */
+export function gateChecks(g: Gate): GateCheck[] {
+  const check = (key: GateKey, value: number | null, ok: (v: number) => boolean): GateCheck => ({ key, value, pass: value === null ? null : ok(value) })
+  return [
+    check("closedShare", g.closedShare, (v) => v >= THRESHOLDS.closedShare),
+    check("qualityShare", g.qualityShare, (v) => v >= THRESHOLDS.qualityShare),
+    check("privacyIncidents", g.privacyIncidents, (v) => v === THRESHOLDS.privacyIncidents),
+    check("medianFirstReplyMin", g.medianFirstReplyMin, (v) => v < THRESHOLDS.medianFirstReplyMin),
+  ]
+}
+
+/** Newest week first. */
+export const weeksNewestFirst = (s: Scorecard): Week[] => [...s.weeks].sort((a, b) => b.week.localeCompare(a.week))
+
+/** A time in minutes as a short span ("12 min", "3 h"); unknown reads as a dash. */
+export const minutes = (v: number | null, isAr: boolean): string => (v === null ? "—" : span(v, isAr))

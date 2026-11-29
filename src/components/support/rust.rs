@@ -33,6 +33,11 @@ pub const LANES: [&str; 7] = ["script", "server", "hermes", "free", "haiku", "cl
 /// The support jobs ("support:<job>" in the run ledger).
 pub const JOBS: [&str; 6] = ["ingest", "sla", "promote", "digest", "ledger", "bench"];
 
+/// Who may close a case (`loop.mjs close <id> <by>`).
+pub const CLOSERS: [&str; 3] = ["ali", "ali+agent", "abdout"];
+/// Abdout's quality marks (`loop.mjs mark <id> <mark>`).
+pub const MARKS: [&str; 2] = ["up", "down"];
+
 const LOOP: &str = "loop.mjs";
 const KB: &str = "kb.mjs";
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
@@ -40,6 +45,10 @@ const ACT_TIMEOUT: Duration = Duration::from_secs(60);
 const RUN_TIMEOUT: Duration = Duration::from_secs(600);
 /// The biggest draft the app reads, in bytes.
 const MAX_DRAFT_BYTES: u64 = 64 * 1024;
+/// The longest closing note, in characters.
+const MAX_NOTE: usize = 500;
+/// The biggest guide index the app reads, in bytes.
+const MAX_INDEX_BYTES: u64 = 8 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SupportError {
@@ -85,6 +94,10 @@ pub struct Case {
     pub updated_at: Option<String>,
     /// Set by the loop once `send <caseId>` ran for it (optional in the file).
     pub send_requested: bool,
+    /// Who closed the case: one of [`CLOSERS`]; anything else reads as not closed.
+    pub closed_by: Option<String>,
+    /// Abdout's quality mark: `up` or `down`; anything else reads as unmarked.
+    pub quality: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -211,6 +224,8 @@ pub fn parse_cases(text: &str) -> CaseList {
             draft_path: opt_text(c, "draftPath"),
             updated_at: opt_text(c, "updatedAt"),
             send_requested: c.get("sendRequested").and_then(Value::as_bool).unwrap_or(false),
+            closed_by: opt_text(c, "closedBy").filter(|s| CLOSERS.contains(&s.as_str())),
+            quality: opt_text(c, "quality").filter(|s| MARKS.contains(&s.as_str())),
         })
         .filter(|c| !c.id.is_empty())
         .collect();
@@ -308,6 +323,123 @@ pub fn read_state(claude: &Path) -> SupportState {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Trial: the scorecard the loop computes
+// ---------------------------------------------------------------------------------------------
+
+/// What the replies took before the trial.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Baseline {
+    pub median_first_reply_min: Option<f64>,
+    pub p90_first_reply_min: Option<f64>,
+}
+
+/// One week of the trial.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Week {
+    /// The Monday, `YYYY-MM-DD`.
+    pub week: String,
+    pub cases: u32,
+    pub closed_ali: u32,
+    pub closed_ali_agent: u32,
+    pub escalated: u32,
+    pub open: u32,
+    pub median_first_reply_min: Option<f64>,
+    pub p90_first_reply_min: Option<f64>,
+    pub median_close_min: Option<f64>,
+    pub quality_up: u32,
+    pub quality_down: u32,
+    pub privacy_blocks: u32,
+}
+
+/// The gate the trial must pass: four thresholds and why it does not.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Gate {
+    pub closed_share: Option<f64>,
+    pub quality_share: Option<f64>,
+    pub privacy_incidents: u32,
+    pub median_first_reply_min: Option<f64>,
+    pub pass: bool,
+    pub reasons: Vec<String>,
+}
+
+/// `scorecard.json`; `gate` is empty until the loop has computed one.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Scorecard {
+    pub updated: Option<String>,
+    pub baseline: Baseline,
+    pub weeks: Vec<Week>,
+    pub gate: Option<Gate>,
+}
+
+fn count(v: &Value, key: &str) -> u32 {
+    v.get(key).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0)
+}
+
+fn num(v: &Value, key: &str) -> Option<f64> {
+    v.get(key).and_then(Value::as_f64).filter(|n| n.is_finite())
+}
+
+/// `scorecard.json`: a missing, broken or odd file is an empty scorecard, a wrong-typed field is zero or empty.
+#[must_use]
+pub fn parse_scorecard(text: &str) -> Scorecard {
+    let Some(root) = parse_json(text) else { return Scorecard::default() };
+    let base = root.get("baseline").filter(|b| b.is_object());
+    let weeks = root
+        .get("weeks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|w| w.is_object())
+        .map(|w| Week {
+            week: text_of(w, "week"),
+            cases: count(w, "cases"),
+            closed_ali: count(w, "closedAli"),
+            closed_ali_agent: count(w, "closedAliAgent"),
+            escalated: count(w, "escalated"),
+            open: count(w, "open"),
+            median_first_reply_min: num(w, "medianFirstReplyMin"),
+            p90_first_reply_min: num(w, "p90FirstReplyMin"),
+            median_close_min: num(w, "medianCloseMin"),
+            quality_up: count(w, "qualityUp"),
+            quality_down: count(w, "qualityDown"),
+            privacy_blocks: count(w, "privacyBlocks"),
+        })
+        .filter(|w| !w.week.is_empty())
+        .collect();
+    let gate = root.get("gate").filter(|g| g.is_object()).map(|g| Gate {
+        closed_share: num(g, "closedShare"),
+        quality_share: num(g, "qualityShare"),
+        privacy_incidents: count(g, "privacyIncidents"),
+        median_first_reply_min: num(g, "medianFirstReplyMin"),
+        pass: g.get("pass").and_then(Value::as_bool).unwrap_or(false),
+        reasons: g.get("reasons").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(),
+    });
+    Scorecard {
+        updated: opt_text(&root, "updated"),
+        baseline: Baseline {
+            median_first_reply_min: base.and_then(|b| num(b, "medianFirstReplyMin")),
+            p90_first_reply_min: base.and_then(|b| num(b, "p90FirstReplyMin")),
+        },
+        weeks,
+        gate,
+    }
+}
+
+/// The scorecard on disk under `<claude>/state/support`; none yet is empty.
+#[must_use]
+pub fn read_scorecard(claude: &Path) -> Scorecard {
+    fs::read_to_string(claude.join("state/support/scorecard.json")).map(|t| parse_scorecard(&t)).unwrap_or_default()
+}
+
+// ---------------------------------------------------------------------------------------------
 // Arguments: every name checked before it becomes an argument
 // ---------------------------------------------------------------------------------------------
 
@@ -356,6 +488,131 @@ pub fn retire_args(id: &str) -> Result<Vec<String>, SupportError> {
     Ok(vec!["retire".to_owned(), id.to_owned(), "--apply".to_owned()])
 }
 
+/// `loop.mjs pull` — the cases from GitHub into `cases.json`.
+#[must_use]
+pub fn pull_args() -> Vec<String> {
+    vec!["pull".to_owned()]
+}
+
+/// `loop.mjs scorecard`.
+#[must_use]
+pub fn scorecard_args() -> Vec<String> {
+    vec!["scorecard".to_owned()]
+}
+
+/// `loop.mjs close <caseId> <ali|ali+agent|abdout> [--note <text>]`.
+///
+/// # Errors
+/// On an id that is not a case id, a closer outside [`CLOSERS`], or a note that is too long or has control characters.
+pub fn close_args(case_id: &str, by: &str, note: Option<&str>) -> Result<Vec<String>, SupportError> {
+    if !valid_id(case_id) {
+        return Err(bad("case id is invalid"));
+    }
+    if !CLOSERS.contains(&by) {
+        return Err(SupportError::Bad(format!("unknown closer `{by}`")));
+    }
+    let mut args = vec!["close".to_owned(), case_id.to_owned(), by.to_owned()];
+    if let Some(n) = note.map(str::trim).filter(|n| !n.is_empty()) {
+        if n.chars().count() > MAX_NOTE || n.chars().any(|c| c.is_control() && c != '\n') {
+            return Err(bad("the note is too long or has control characters"));
+        }
+        args.push("--note".to_owned());
+        args.push(n.to_owned());
+    }
+    Ok(args)
+}
+
+/// `loop.mjs mark <caseId> <up|down>`.
+///
+/// # Errors
+/// On an id that is not a case id or a mark outside [`MARKS`].
+pub fn mark_args(case_id: &str, mark: &str) -> Result<Vec<String>, SupportError> {
+    if !valid_id(case_id) {
+        return Err(bad("case id is invalid"));
+    }
+    if !MARKS.contains(&mark) {
+        return Err(SupportError::Bad(format!("unknown mark `{mark}`")));
+    }
+    Ok(vec!["mark".to_owned(), case_id.to_owned(), mark.to_owned()])
+}
+
+/// `loop.mjs kbdraft <caseId> --file <path>`; the file must be under `<home>/.cache/support` ([`draft_in`]).
+///
+/// # Errors
+/// On an id that is not a case id or a file outside the support cache.
+pub fn kbdraft_args(case_id: &str, file: &Path, home: &Path) -> Result<Vec<String>, SupportError> {
+    if !valid_id(case_id) {
+        return Err(bad("case id is invalid"));
+    }
+    let real = draft_in(&file.display().to_string(), home)?;
+    Ok(vec!["kbdraft".to_owned(), case_id.to_owned(), "--file".to_owned(), real.display().to_string()])
+}
+
+/// The knowledge entry a person writes for a closed case, checked and shaped like the loop's own drafts.
+///
+/// # Errors
+/// On an empty or too long field, a slug that is not plain, or keywords outside 1 to 8 phrases of at most 60 characters.
+pub fn kb_input(symptom: &str, keywords: &[String], answer_ar: &str, answer_en: &str, guide_slug: &str) -> Result<Value, SupportError> {
+    let (symptom, answer_ar, answer_en) = (symptom.trim(), answer_ar.trim(), answer_en.trim());
+    let keywords: Vec<&str> = keywords.iter().map(|k| k.trim()).filter(|k| !k.is_empty()).collect();
+    let within = |s: &str, max: usize| !s.is_empty() && s.chars().count() <= max && !s.chars().any(|c| c.is_control() && c != '\n');
+    if !within(symptom, 200) {
+        return Err(bad("the symptom is empty or longer than 200 characters"));
+    }
+    if !within(answer_ar, 500) || !within(answer_en, 500) {
+        return Err(bad("each answer must be filled and at most 500 characters"));
+    }
+    if !(1..=8).contains(&keywords.len()) || !keywords.iter().all(|k| within(k, 60)) {
+        return Err(bad("give 1 to 8 keywords of at most 60 characters"));
+    }
+    if !valid_id(guide_slug) {
+        return Err(bad("the guide slug is invalid"));
+    }
+    Ok(serde_json::json!({
+        "symptom": symptom,
+        "keywords": keywords,
+        "answerAr": answer_ar,
+        "answerEn": answer_en,
+        "guideSlug": guide_slug,
+    }))
+}
+
+/// Where a case's knowledge input is written: `<home>/.cache/support/kb-input/<caseId>.json` (the folder is made).
+///
+/// # Errors
+/// On an id that is not a case id or a folder that cannot be made.
+pub fn kb_input_path(home: &Path, case_id: &str) -> Result<PathBuf, SupportError> {
+    if !valid_id(case_id) {
+        return Err(bad("case id is invalid"));
+    }
+    let dir = home.join(".cache/support/kb-input");
+    fs::create_dir_all(&dir).map_err(|e| SupportError::Run(format!("could not make the folder: {e}")))?;
+    Ok(dir.join(format!("{case_id}.json")))
+}
+
+/// A guide a knowledge entry can point at (a row of the hogwarts `support-index.json`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct GuideSlug {
+    pub slug: String,
+    pub title_en: String,
+    pub title_ar: String,
+}
+
+/// The guides in `support-index.json` (an array of rows with a `slug`); anything else is no guides.
+#[must_use]
+pub fn parse_guides(text: &str) -> Vec<GuideSlug> {
+    let Ok(Value::Array(rows)) = serde_json::from_str::<Value>(text) else { return Vec::new() };
+    let title = |r: &Value, l: &str| r.get("title").and_then(|t| t.get(l)).and_then(Value::as_str).unwrap_or_default().to_owned();
+    rows.iter()
+        .filter_map(|r| {
+            let slug = r.get("slug").and_then(Value::as_str)?;
+            valid_id(slug).then(|| GuideSlug { slug: slug.to_owned(), title_en: title(r, "en"), title_ar: title(r, "ar") })
+        })
+        .collect()
+}
+
 /// The ledger name and the `loop.mjs` subcommand of a job (`support:sla` runs `loop.mjs sla`).
 ///
 /// # Errors
@@ -397,7 +654,13 @@ pub fn valid_issue_url(url: &str) -> bool {
 // Running: no shell, GUI-safe PATH, killed with the app
 // ---------------------------------------------------------------------------------------------
 
-async fn spawn(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Path) -> Result<String, SupportError> {
+struct Done {
+    ok: bool,
+    stdout: String,
+    stderr: String,
+}
+
+async fn exec(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Path) -> Result<Done, SupportError> {
     let dirs = crate::driver::search_dirs();
     let mut cmd = Command::new(program);
     cmd.args(args)
@@ -411,13 +674,37 @@ async fn spawn(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Pa
         .await
         .map_err(|_| SupportError::Run(format!("timed out after {} s", timeout.as_secs())))?
         .map_err(|e| SupportError::Run(format!("could not run: {e}")))?;
-    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-    if out.status.success() {
-        return Ok(stdout);
+    Ok(Done {
+        ok: out.status.success(),
+        stdout: String::from_utf8_lossy(&out.stdout).trim().to_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+    })
+}
+
+/// The last line of a failed run that says what went wrong (stderr first).
+fn failure_line(d: &Done) -> String {
+    d.stderr.lines().rev().chain(d.stdout.lines().rev()).find(|l| !l.trim().is_empty()).unwrap_or("no output").trim().to_owned()
+}
+
+async fn spawn(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Path) -> Result<String, SupportError> {
+    let d = exec(program, args, timeout, home).await?;
+    if d.ok { Ok(d.stdout) } else { Err(SupportError::Run(failure_line(&d))) }
+}
+
+/// The last line of `text` that is a JSON object (the trial commands print one result line).
+#[must_use]
+pub fn last_json_line(text: &str) -> Option<String> {
+    text.lines().rev().map(str::trim).find(|l| l.starts_with('{') && parse_json(l).is_some()).map(str::to_owned)
+}
+
+/// Runs a trial command: its one JSON result line comes back even when the exit code is not zero (`{ok:false}` is an answer,
+/// not a crash); with no such line a failure is the usual error.
+async fn spawn_result(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Path) -> Result<String, SupportError> {
+    let d = exec(program, args, timeout, home).await?;
+    if let Some(line) = last_json_line(&d.stdout) {
+        return Ok(line);
     }
-    let err = String::from_utf8_lossy(&out.stderr);
-    let line = err.lines().rev().chain(stdout.lines().rev()).find(|l| !l.trim().is_empty()).unwrap_or("no output");
-    Err(SupportError::Run(line.trim().to_owned()))
+    if d.ok { Ok(d.stdout) } else { Err(SupportError::Run(failure_line(&d))) }
 }
 
 fn node() -> Result<PathBuf, SupportError> {
@@ -448,6 +735,15 @@ async fn run_node(name: &str, args: Vec<String>, timeout: Duration) -> Result<St
     let mut full = vec![file];
     full.extend(args);
     spawn(node()?, full, timeout, &home).await
+}
+
+/// Like [`run_node`], for the trial commands that answer with one JSON line.
+async fn run_node_result(name: &str, args: Vec<String>, timeout: Duration) -> Result<String, SupportError> {
+    let (kun, home) = env_dirs()?;
+    let file = script(&kun, &home, name)?;
+    let mut full = vec![file];
+    full.extend(args);
+    spawn_result(node()?, full, timeout, &home).await
 }
 
 /// `support_state` — the cases, the bench, today's knowledge and each job's last run.
@@ -543,12 +839,73 @@ fn support_open_issue(url: String) -> Result<(), SupportError> {
     crate::brain::providers::open_url(&url).map_err(SupportError::Run)
 }
 
+fn home() -> Result<PathBuf, SupportError> {
+    dirs::home_dir().ok_or_else(|| SupportError::Run("could not find the home folder".to_owned()))
+}
+
+/// `support_pull` — the cases from GitHub into `cases.json` (works without `WhatsApp`).
+#[tauri::command]
+async fn support_pull() -> Result<String, SupportError> {
+    run_node(LOOP, pull_args(), RUN_TIMEOUT).await
+}
+
+/// `support_close` — records who closed a case; resolves with the loop's one JSON line (`ok`, `posted`).
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_close(case_id: String, by: String, note: Option<String>) -> Result<String, SupportError> {
+    run_node_result(LOOP, close_args(&case_id, &by, note.as_deref())?, ACT_TIMEOUT).await
+}
+
+/// `support_mark` — Abdout's quality mark on a closed case.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_mark(case_id: String, mark: String) -> Result<String, SupportError> {
+    run_node_result(LOOP, mark_args(&case_id, &mark)?, ACT_TIMEOUT).await
+}
+
+/// `support_kb_draft` — writes the entry under `~/.cache/support/kb-input` and has the loop scrub it into a draft (never the DB).
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_kb_draft(case_id: String, symptom: String, keywords: Vec<String>, answer_ar: String, answer_en: String, guide_slug: String) -> Result<String, SupportError> {
+    let entry = kb_input(&symptom, &keywords, &answer_ar, &answer_en, &guide_slug)?;
+    let home = home()?;
+    let path = kb_input_path(&home, &case_id)?;
+    let body = serde_json::to_string_pretty(&entry).map_err(|e| SupportError::Run(e.to_string()))?;
+    fs::write(&path, body).map_err(|e| SupportError::Run(format!("could not write the entry: {e}")))?;
+    let args = kbdraft_args(&case_id, &path, &home)?;
+    run_node_result(LOOP, args, ACT_TIMEOUT).await
+}
+
+/// `support_guides` — the guide slugs a knowledge entry can point at (none when hogwarts is not on this computer).
+#[tauri::command]
+fn support_guides() -> Vec<GuideSlug> {
+    let Some(path) = dirs::home_dir().map(|h| h.join("hogwarts/src/components/chatbot/support-index.json")) else { return Vec::new() };
+    match fs::metadata(&path) {
+        Ok(m) if m.is_file() && m.len() <= MAX_INDEX_BYTES => fs::read_to_string(path).map(|t| parse_guides(&t)).unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+/// `support_scorecard` — the scorecard on disk (empty before the first compute).
+#[tauri::command]
+fn support_scorecard() -> Scorecard {
+    dirs::home_dir().map(|h| read_scorecard(&h.join(".claude"))).unwrap_or_default()
+}
+
+/// `support_scorecard_compute` — has the loop recompute the scorecard, then reads it.
+#[tauri::command]
+async fn support_scorecard_compute() -> Result<Scorecard, SupportError> {
+    run_node(LOOP, scorecard_args(), RUN_TIMEOUT).await?;
+    Ok(support_scorecard())
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("support")
         .invoke_handler(tauri::generate_handler![
             support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_edit,
-            support_open_issue
+            support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard,
+            support_scorecard_compute
         ])
         .build()
 }
