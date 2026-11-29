@@ -95,7 +95,7 @@ export default function Overview({ lang }: { lang: Locale }) {
             </div>
             <p className="mt-3 text-sm text-muted-foreground">{line}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className={cn(button, "bg-foreground/75 hover:bg-foreground/65")} disabled={r.busy} onClick={() => r.run("complete")}>
+              <button className={button} disabled={r.busy} onClick={() => r.run("complete")}>
                 {t(wizard.installAll)}
               </button>
               <button className={quiet} disabled={r.busy} onClick={() => r.run("check")}>
