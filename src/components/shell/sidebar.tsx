@@ -10,7 +10,7 @@ import { Tools } from "../menu/tools";
 import { levelDot, levelWords, needsAttention } from "../readiness/level";
 import { useEffect, useState } from "react";
 import { SHELL_TOP } from "./grid";
-import { itemName, type NavNode } from "./nav";
+import { isStage, itemName, STAGE, stageId, type NavNode } from "./nav";
 import { useNav } from "./use-nav";
 
 /**
@@ -40,12 +40,12 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
     if (!leaf) return null;
     let label: string;
     let href: string;
-    if (parent.id === "setup") {
+    if (parent.id === "settings" && isStage(child.id)) {
       const step = view?.steps.find((s) => s.id === leaf);
       label =
-        child.id === "repos" && leaf === "all"
+        child.id === `${STAGE}repos` && leaf === "all"
           ? t(copy.allRepositories)
-          : child.id === "agents" && leaf === "default"
+          : child.id === `${STAGE}agents` && leaf === "default"
             ? t(copy.defaultAgent)
             : (step && (isAr ? step.title.ar : step.title.en)) || leaf;
       href = `${child.href(lang)}&step=${encodeURIComponent(leaf)}`;
@@ -64,9 +64,9 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
     const open = trail.parent === node.id;
     let kids = node.children ?? [];
     // An open stage the catalog does not list (yet) still shows, by its id.
-    if (open && node.id === "setup" && trail.child && !kids.some((k) => k.id === trail.child)) {
+    if (open && node.id === "settings" && isStage(trail.child) && !kids.some((k) => k.id === trail.child)) {
       const id = trail.child;
-      kids = [...kids, { id, label: id, href: (l) => `/${l}/setup/?stage=${encodeURIComponent(id)}` }];
+      kids = [...kids, { id, label: stageId(id), href: (l) => `/${l}/setup/?stage=${encodeURIComponent(stageId(id))}` }];
     }
     // A seat kun does not list (yet) still shows, by its id.
     if (open && node.id === "brainstorm" && trail.child && !kids.some((k) => k.id === trail.child)) {
@@ -106,8 +106,8 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
       current: here,
       ltr: node.id === "root",
       // The doctor is orange or red: the Setup link carries a dot in that colour (none when green or unknown).
-      alert: node.id === "setup" && view?.gate && needsAttention(view.gate.level) ? levelWords(view.gate, isAr) : undefined,
-      alertClass: node.id === "setup" && view?.gate && needsAttention(view.gate.level) ? levelDot[view.gate.level] : undefined,
+      alert: node.id === "settings" && view?.gate && needsAttention(view.gate.level) ? levelWords(view.gate, isAr) : undefined,
+      alertClass: node.id === "settings" && view?.gate && needsAttention(view.gate.level) ? levelDot[view.gate.level] : undefined,
       children,
     };
   });

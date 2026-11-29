@@ -8,7 +8,7 @@ import { copy as supportCopy } from "../support/config.ts"
 import { VIEWS as SUPPORT_VIEWS, viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "root" | "registry" | "support" | "setup" | "settings"
+export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "root" | "registry" | "support" | "settings"
 
 export interface NavNode {
   id: string
@@ -55,6 +55,11 @@ export function dirOfItem(id: string): ClaudeDir | null {
 /** The part of an item id after the colon. */
 export const itemName = (id: string): string => (id.includes(":") ? id.slice(id.indexOf(":") + 1) : id)
 
+/** A readiness stage's id in the tree and the trail: `stage:repos` (Settings has its own `agents` and `engine`). */
+export const STAGE = "stage:"
+export const isStage = (id: string | null | undefined): id is string => !!id && id.startsWith(STAGE)
+export const stageId = (id: string): string => (isStage(id) ? id.slice(STAGE.length) : id)
+
 /** `/ar/setup/` → { lang: "ar", rest: "/setup" } */
 export function splitPath(pathname: string): { lang: string; rest: string } {
   const [, lang = "", ...more] = pathname.replace(/\/+$/, "").split("/")
@@ -74,7 +79,8 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/brainstorm") return { ...none, parent: "brainstorm", child: params.get("item") || null }
   if (rest === "/setup") {
     const stage = params.get("stage") || null
-    return { parent: "setup", child: stage, leaf: stage ? params.get("step") || null : null }
+    // Setup lives inside Settings: a stage is a child (prefixed, as `agents` and `engine` are also Settings pages), a step its leaf.
+    return { parent: "settings", child: stage ? `${STAGE}${stage}` : null, leaf: stage ? params.get("step") || null : null }
   }
   if (rest === "/root") {
     const dir = params.get("dir")
@@ -102,7 +108,6 @@ const PARENT_HREF: Record<ParentId, string> = {
   root: "/root/",
   registry: "/registry/",
   support: "/support/",
-  setup: "/setup/",
   settings: "/settings/",
 }
 
@@ -113,7 +118,7 @@ export function backHref(pathname: string, params: Params): string {
   const home = `/${lang}/`
   if (!parent) return home
   if (leaf && child) {
-    if (parent === "setup") return `/${lang}/setup/?stage=${encodeURIComponent(child)}`
+    if (parent === "settings" && isStage(child)) return `/${lang}/setup/?stage=${encodeURIComponent(stageId(child))}`
     if (parent === "root") {
       // An item goes back to its folder, a folder to `.claude`.
       return params.get("item") ? `/${lang}/root/?dir=${encodeURIComponent(leaf)}` : `/${lang}/root/?dir=.claude`
@@ -223,24 +228,22 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
           },
         ]
       : []),
-    {
-      id: "setup",
-      label: copy.setup,
-      href: (l) => `/${l}/setup/`,
-      children: stages
-        .filter((s) => !APP_STAGES.includes(s.id))
-        .map((s) => ({
-          id: s.id,
-          label: (s.title && (isAr ? s.title.ar : s.title.en)) || s.id,
-          href: (l: string) => `/${l}/setup/?stage=${encodeURIComponent(s.id)}`,
-          hint: counts[s.id] ? `${counts[s.id].done}/${counts[s.id].total}` : undefined,
-        })),
-    },
+    // Settings holds Setup: its own pages, then the readiness stages Plugins does not own.
     {
       id: "settings",
       label: copy.settings,
       href: (l) => `/${l}/settings/`,
-      children: settingsChildren(inApp, engine).map((c) => ({ id: c.id, label: c.label, href: c.href })),
+      children: [
+        ...settingsChildren(inApp, engine).map((c) => ({ id: c.id, label: c.label, href: c.href })),
+        ...stages
+          .filter((s) => !APP_STAGES.includes(s.id))
+          .map((s) => ({
+            id: `${STAGE}${s.id}`,
+            label: (s.title && (isAr ? s.title.ar : s.title.en)) || s.id,
+            href: (l: string) => `/${l}/setup/?stage=${encodeURIComponent(s.id)}`,
+            hint: counts[s.id] ? `${counts[s.id].done}/${counts[s.id].total}` : undefined,
+          })),
+      ],
     },
   ]
 }

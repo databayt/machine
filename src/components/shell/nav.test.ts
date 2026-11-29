@@ -20,10 +20,12 @@ test("sessions, and places outside the tree", () => {
   assert.deepEqual(trail("/en/nowhere/"), { parent: null, child: null, leaf: null })
 })
 
-test("setup: stage and step ride on the query", () => {
-  assert.deepEqual(trail("/en/setup/"), { parent: "setup", child: null, leaf: null })
-  assert.deepEqual(trail("/en/setup/", "stage=repos"), { parent: "setup", child: "repos", leaf: null })
-  assert.deepEqual(trail("/ar/setup/", "stage=repos&step=all"), { parent: "setup", child: "repos", leaf: "all" })
+test("setup lives in settings: the stage (prefixed) is the child, the step the leaf", () => {
+  assert.deepEqual(trail("/en/setup/"), { parent: "settings", child: null, leaf: null })
+  assert.deepEqual(trail("/en/setup/", "stage=repos"), { parent: "settings", child: "stage:repos", leaf: null })
+  assert.deepEqual(trail("/ar/setup/", "stage=repos&step=all"), { parent: "settings", child: "stage:repos", leaf: "all" })
+  // A stage that shares a Settings page's id stays apart from it.
+  assert.notEqual(trail("/en/setup/", "stage=agents").child, trail("/en/agents/").child)
   assert.equal(trail("/en/setup/", "step=all").leaf, null)
 })
 
@@ -78,17 +80,16 @@ test("tree: gating, and setup's children without the app stages", () => {
   const stages = ["identity", "foundation", "agents", "repos", "tools"].map((id) => ({ id, title: null }))
   const input = { isAr: false, inApp: false, engine: false, stages, steps: [] }
   const ids = (n: ReturnType<typeof buildTree>, p: string) => n.find((x) => x.id === p)?.children?.map((c) => c.id)
-  assert.deepEqual(ids(buildTree(input), "settings"), ["general"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "model", "agents", "config", "health"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "model", "agents", "config", "health", "engine"])
-  assert.deepEqual(ids(buildTree(input), "setup"), ["identity", "repos"])
+  assert.deepEqual(ids(buildTree(input), "settings"), ["general", "stage:identity", "stage:repos"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "model", "agents", "config", "health", "stage:identity", "stage:repos"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "model", "agents", "config", "health", "engine", "stage:identity", "stage:repos"])
   assert.deepEqual(ids(buildTree(input), "root"), [".claude"])
 })
 
 test("tree: the six parents in the order a person works", () => {
   const input = { isAr: false, inApp: false, engine: false, stages: [], steps: [] }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["sessions", "plugins", "root", "registry", "setup", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["sessions", "plugins", "root", "registry", "settings"])
   const kids = (p: string) => tree.find((n) => n.id === p)?.children ?? []
   assert.ok(kids("plugins").some((k) => k.id === "blender" && k.href("en") === "/en/plugins/?item=blender"))
   assert.ok(kids("plugins").some((k) => k.id === "claude.cli" && k.href("en") === "/en/plugins/?item=claude.cli"))
@@ -101,7 +102,7 @@ test("tree: the terminal and brainstorm are app-only parents, brainstorm's child
   const seats = [{ id: "chatgpt", name: "ChatGPT" }, { id: "gemini", name: "Gemini" }]
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [], seats }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["sessions", "terminal", "brainstorm", "plugins", "root", "registry", "support", "setup", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["sessions", "terminal", "brainstorm", "plugins", "root", "registry", "support", "settings"])
   assert.equal(tree[1].href("ar"), "/ar/terminal/")
   assert.equal(tree[2].href("ar"), "/ar/brainstorm/")
   assert.deepEqual(tree[2].children?.map((c) => [c.id, c.label, c.href("en")]), [
@@ -157,7 +158,7 @@ test("an item id names its folder", () => {
 test("back goes one level up the breadcrumb, and from a parent to the chat", () => {
   const back = (path: string, search = "") => backHref(path, q(search))
   assert.equal(back("/en/setup/", "stage=core&step=git"), "/en/setup/?stage=core")
-  assert.equal(back("/en/setup/", "stage=core"), "/en/setup/")
+  assert.equal(back("/en/setup/", "stage=core"), "/en/settings/")
   assert.equal(back("/en/setup/"), "/en/")
   assert.equal(back("/ar/root/", "dir=skills&item=skill:funnel"), "/ar/root/?dir=skills")
   assert.equal(back("/ar/root/", "dir=skills"), "/ar/root/?dir=.claude")

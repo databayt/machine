@@ -6,7 +6,9 @@ import { CardGrid, NavCard } from "../shell/cards"
 import { OpenInMachine } from "../shell/content"
 import { appSteps, APP_STAGES, isInstalledApp } from "../apps/registry"
 import { copy as appsCopy } from "../apps/config"
-import { stageCounts } from "../shell/nav"
+import { settingsChildren, stageCounts } from "../shell/nav"
+import { getProfile } from "../profile/actions"
+import { useEffect, useState } from "react"
 import { PageShell, Section } from "../shell/page"
 import Link from "next/link"
 
@@ -17,17 +19,29 @@ import { levelDot, levelText, levelWords } from "./level"
 import type { GateView, StepView } from "./types"
 import { needsWork, stageList, useReadiness } from "./use-readiness"
 
-/** `/setup/` — one status card, then the stages. */
+/**
+ * `/settings/` (and `/setup/`) — Settings, which holds Setup: the readiness card first (percent, the
+ * line, Install everything / Check / Update / Heal with agent), the doctor, then one grid: the Settings
+ * pages, Plugins, and the readiness stages.
+ */
 export default function Overview({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
   const r = useReadiness(isAr)
   const { view, steps, removed } = r
+  const [engine, setEngine] = useState(false)
+
+  useEffect(() => {
+    if (!r.inApp) return
+    getProfile()
+      .then((p) => setEngine(!p || p.access.engine))
+      .catch(() => setEngine(false))
+  }, [r.inApp])
 
   if (r.inApp === null) return null
   if (r.inApp === false)
     return (
-      <PageShell title={t(wizard.installAll)}>
+      <PageShell title={t(settingsTitle)}>
         <OpenInMachine lang={lang} />
       </PageShell>
     )
@@ -47,9 +61,16 @@ export default function Overview({ lang }: { lang: Locale }) {
           : fill(wizard.needWork, isAr, failing.length)
 
   return (
-    <PageShell title={t(wizard.installAll)}>
+    <PageShell title={t(settingsTitle)}>
       {view && !view.catalogFound ? (
-        <p className="rounded-2xl bg-background p-4 text-sm text-muted-foreground">{t(copy.noCatalog)}</p>
+        <>
+          <p className="rounded-2xl bg-background p-4 text-sm text-muted-foreground">{t(copy.noCatalog)}</p>
+          <CardGrid>
+            {settingsChildren(true, engine).map((c) => (
+              <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
+            ))}
+          </CardGrid>
+        </>
       ) : (
         <>
           <div className="rounded-2xl bg-background p-4">
@@ -74,7 +95,7 @@ export default function Overview({ lang }: { lang: Locale }) {
             </div>
             <p className="mt-3 text-sm text-muted-foreground">{line}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <button className={button} disabled={r.busy} onClick={() => r.run("complete")}>
+              <button className={cn(button, "bg-foreground/75 hover:bg-foreground/65")} disabled={r.busy} onClick={() => r.run("complete")}>
                 {t(wizard.installAll)}
               </button>
               <button className={quiet} disabled={r.busy} onClick={() => r.run("check")}>
@@ -105,6 +126,9 @@ export default function Overview({ lang }: { lang: Locale }) {
           <Messages error={r.error} notice={r.notice} />
 
           <CardGrid>
+            {settingsChildren(true, engine).map((c) => (
+              <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
+            ))}
             <NavCard
               href={`/${lang}/plugins/`}
               name={t(appsCopy.title)}
@@ -146,6 +170,8 @@ export default function Overview({ lang }: { lang: Locale }) {
     </PageShell>
   )
 }
+
+const settingsTitle = { en: "Settings", ar: "الإعدادات" }
 
 /** Where a step lives: Plugins owns the app stages, Setup the rest. */
 export function stepHref(lang: string, step: { id: string; stage: string } | undefined, id: string): string {

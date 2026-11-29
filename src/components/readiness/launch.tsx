@@ -32,7 +32,7 @@ export function LaunchGate({ lang }: { lang: Locale }) {
       // Only from home: a person who already went elsewhere is not pulled away.
       if (window.location.pathname.replace(/\/+$/, "") !== `/${lang}`) return
       moved = true
-      router.replace(`/${lang}/setup/`)
+      router.replace(`/${lang}/settings/`)
     }
     readinessState()
       .then((v) => v?.catalogFound && toSetup(v.gate))
