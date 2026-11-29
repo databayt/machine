@@ -4,10 +4,10 @@ import Machines from "@/components/machines/content"
 import { type Locale } from "@/components/local/config"
 
 export const metadata = {
-  title: "Machines",
+  title: "Registry",
 }
 
-export default async function MachinesPage({ params }: { params: Promise<{ lang: string }> }) {
+export default async function RegistryPage({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params
   return (
     <Suspense fallback={null}>

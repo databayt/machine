@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import type { Copy } from "../chat/config"
 import type { MachineStatus } from "../network/types"
 import { Logo } from "../plugins/card"
-import { OnlineDot, osAndDepartments } from "./card"
+import { OnlineDot, osAndDepartments , osLogo } from "./card"
 import { copy } from "./config"
 import { ago, cpuName, duration, gateLine, gb, gpuName } from "./format"
 
@@ -29,7 +29,7 @@ export function MachineDetail({ m, lang, t, onSend, canSend }: { m: MachineStatu
   return (
     <>
       <div className="flex flex-wrap items-center gap-4">
-        <Logo c={{ id: m.login, name: m.name, blurb: copy.title }} size={64} />
+        <Logo c={{ id: m.login, name: m.name, logo: osLogo(m.os), blurb: copy.title }} size={64} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h2 className="flex items-center gap-2 text-xl font-semibold">
             <bdi className="break-all">{m.name}</bdi>

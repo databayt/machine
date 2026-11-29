@@ -2,7 +2,8 @@
 import type { Copy } from "../chat/config.ts"
 
 export const copy = {
-  title: { en: "Machines", ar: "الأجهزة" },
+  title: { en: "Registry", ar: "السجل" },
+  search: { en: "Search the registry", ar: "ابحث في السجل" },
   empty: { en: "No machines match.", ar: "لا أجهزة مطابقة." },
   loading: { en: "Loading the network…", ar: "جارٍ تحميل الشبكة…" },
   failed: { en: "Could not reach kun. Machines will show when the connection is back.", ar: "تعذّر الوصول إلى كن. ستظهر الأجهزة عند عودة الاتصال." },

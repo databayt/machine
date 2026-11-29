@@ -40,9 +40,9 @@ test("plugins: the item rides on the query and is the child", () => {
   assert.deepEqual(trail("/ar/plugins/", "item=blender"), { parent: "plugins", child: "blender", leaf: null })
 })
 
-test("machines: the item is a login and is the child", () => {
-  assert.deepEqual(trail("/en/machines/"), { parent: "machines", child: null, leaf: null })
-  assert.deepEqual(trail("/ar/machines/", "item=moed"), { parent: "machines", child: "moed", leaf: null })
+test("registry: the item is a login and is the child", () => {
+  assert.deepEqual(trail("/en/registry/"), { parent: "registry", child: null, leaf: null })
+  assert.deepEqual(trail("/ar/registry/", "item=moed"), { parent: "registry", child: "moed", leaf: null })
 })
 
 test("apps live inside plugins: the item is a readiness step id, and /apps is gone", () => {
@@ -88,7 +88,7 @@ test("tree: gating, and setup's children without the app stages", () => {
 test("tree: the six parents in the order a person works", () => {
   const input = { isAr: false, inApp: false, engine: false, stages: [], steps: [] }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["sessions", "plugins", "root", "machines", "setup", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["sessions", "plugins", "root", "registry", "setup", "settings"])
   const kids = (p: string) => tree.find((n) => n.id === p)?.children ?? []
   assert.ok(kids("plugins").some((k) => k.id === "blender" && k.href("en") === "/en/plugins/?item=blender"))
   assert.ok(kids("plugins").some((k) => k.id === "claude.cli" && k.href("en") === "/en/plugins/?item=claude.cli"))
@@ -101,7 +101,7 @@ test("tree: the terminal and brainstorm are app-only parents, brainstorm's child
   const seats = [{ id: "chatgpt", name: "ChatGPT" }, { id: "gemini", name: "Gemini" }]
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [], seats }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["sessions", "terminal", "brainstorm", "plugins", "root", "machines", "support", "setup", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["sessions", "terminal", "brainstorm", "plugins", "root", "registry", "support", "setup", "settings"])
   assert.equal(tree[1].href("ar"), "/ar/terminal/")
   assert.equal(tree[2].href("ar"), "/ar/brainstorm/")
   assert.deepEqual(tree[2].children?.map((c) => [c.id, c.label, c.href("en")]), [
@@ -164,8 +164,8 @@ test("back goes one level up the breadcrumb, and from a parent to the chat", () 
   assert.equal(back("/ar/root/", "dir=.claude"), "/ar/root/")
   assert.equal(back("/ar/plugins/", "item=blender"), "/ar/plugins/")
   assert.equal(back("/ar/plugins/"), "/ar/")
-  assert.equal(back("/ar/machines/", "item=moed"), "/ar/machines/")
-  assert.equal(back("/ar/machines/"), "/ar/")
+  assert.equal(back("/ar/registry/", "item=moed"), "/ar/registry/")
+  assert.equal(back("/ar/registry/"), "/ar/")
   assert.equal(back("/en/config/"), "/en/settings/")
   assert.equal(back("/en/sessions/"), "/en/")
 })

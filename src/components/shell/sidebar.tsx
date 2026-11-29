@@ -15,7 +15,7 @@ import { useNav } from "./use-nav";
 
 /**
  * The one sidebar of the app, in the menu's item style: six parents (Sessions, Plugins, Root,
- * Machines, Setup, Settings), then Docs and Mathematics, then the tools row. It is the breadcrumb: under the active
+ * Registry, Setup, Settings), then Docs and Mathematics, then the tools row. It is the breadcrumb: under the active
  * parent it lists only the path taken (the card opened on its page, then the step or item under it),
  * nothing before a card is opened; every line above the deepest is a link back up. One white mark, on the deepest listed
  * line. The mega menu's first column renders this same component on the same shell grid. It reads the
@@ -74,9 +74,9 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
       kids = [...kids, { id, label: id, href: (l) => `/${l}/brainstorm/?item=${encodeURIComponent(id)}` }];
     }
     // A machine has no list in the tree: the one open on the address is the child.
-    if (open && node.id === "machines" && trail.child) {
+    if (open && node.id === "registry" && trail.child) {
       const id = trail.child;
-      kids = [{ id, label: id, href: (l) => `/${l}/machines/?item=${encodeURIComponent(id)}` }];
+      kids = [{ id, label: `@${id}`, href: (l) => `/${l}/registry/?item=${encodeURIComponent(id)}` }];
     }
     // A breadcrumb, not a menu: nothing under the parent until a card on its page is opened, then
     // only that card (and the step or item open under it).
@@ -89,7 +89,7 @@ export function AppSidebar({ lang, className }: { lang: Locale; className?: stri
           return {
             href: k.href(lang),
             label: text(k),
-            ltr: node.id === "root" || node.id === "plugins" || node.id === "machines" || node.id === "brainstorm",
+            ltr: node.id === "root" || node.id === "plugins" || node.id === "registry" || node.id === "brainstorm",
             active: on,
             mark: on && !leaf,
             current: on && !leaf,

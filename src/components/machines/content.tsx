@@ -1,16 +1,16 @@
 "use client"
 
+import { SearchIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { useMemo, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { Grid } from "../plugins/card"
 import { DeptFilter, useDeptFilter } from "../plugins/filters"
 import { OpenInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
-import { MachineCard } from "./card"
+import { MachineCard, osAndDepartments, RegistryList } from "./card"
 import { copy } from "./config"
 import { MachineDetail } from "./detail"
 import { gb, poolTotals } from "./format"
@@ -19,16 +19,7 @@ import { SendDialog } from "./send"
 import { SharePanel } from "./share"
 import { useMachines } from "./use-machines"
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-background flex min-w-0 flex-col gap-0.5 rounded-2xl p-4">
-      <span className="text-2xl font-semibold tabular-nums">{value}</span>
-      <span className="text-muted-foreground truncate text-xs">{label}</span>
-    </div>
-  )
-}
-
-/** `/machines/` → the team; `?item=<login>` → one machine. Read in the client (static export). */
+/** `/registry/` → the registered machines; `?item=<login>` → one machine. Read in the client (static export). */
 export default function Machines({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const filter = useDeptFilter()
@@ -37,6 +28,7 @@ export default function Machines({ lang }: { lang: Locale }) {
   const item = useSearchParams().get("item")
   const [sendOpen, setSendOpen] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
+  const [query, setQuery] = useState("")
   const openSend = (to: string | null) => {
     setTarget(to)
     setSendOpen(true)
@@ -82,27 +74,45 @@ export default function Machines({ lang }: { lang: Locale }) {
     )
   }
 
-  const shown = machines.filter((x) => (filter.value === "all" || x.departments.includes(filter.value) || (m.me?.login === x.login && x.departments.length === 0)))
+  const q = query.trim().toLowerCase()
+  const shown = machines
+    .filter((x) => filter.value === "all" || x.departments.includes(filter.value) || (m.me?.login === x.login && x.departments.length === 0))
+    .filter((x) => !q || `${x.login} ${x.name} ${osAndDepartments(x, t)}`.toLowerCase().includes(q))
   const totals = poolTotals(machines)
 
   return (
-    <PageShell title={t(copy.title)} className="max-w-6xl">
+    <PageShell title={t(copy.title)} className="max-w-4xl gap-6">
       {banner}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={t(copy.poolOnline)} value={String(totals.online)} />
-        <Stat label={t(copy.poolSharing)} value={String(totals.sharing)} />
-        <Stat label={t(copy.poolRam)} value={gb(totals.ramFree)} />
-        <Stat label={t(copy.poolGpus)} value={String(totals.gpus)} />
-      </div>
-      <div className="flex">
-        <DeptFilter lang={lang} options={filter.options} value={filter.value} onChange={filter.set} />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="bg-background flex h-10 w-full max-w-sm items-center gap-2 rounded-xl px-3 focus-within:ring-2 focus-within:ring-ring">
+            <SearchIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t(copy.search)}
+              aria-label={t(copy.search)}
+              className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
+            />
+          </label>
+          <DeptFilter lang={lang} options={filter.options} value={filter.value} onChange={filter.set} />
+        </div>
+        <p className="text-muted-foreground text-sm">
+          {[
+            `${totals.online} ${t(copy.poolOnline)}`,
+            `${totals.sharing} ${t(copy.poolSharing)}`,
+            `${gb(totals.ramFree)} ${t(copy.poolRam)}`,
+            `${totals.gpus} ${t(copy.poolGpus)}`,
+          ].join(" · ")}
+        </p>
       </div>
       {m.machines === null ? (
         <p className="text-muted-foreground text-sm">{t(m.failed ? copy.failed : copy.loading)}</p>
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t(copy.empty)}</p>
       ) : (
-        <Grid>
+        <RegistryList>
           {shown.map((x) => {
             const self = m.me?.login === x.login
             return (
@@ -117,7 +127,7 @@ export default function Machines({ lang }: { lang: Locale }) {
               />
             )
           })}
-        </Grid>
+        </RegistryList>
       )}
       {jobs}
       {dialog}

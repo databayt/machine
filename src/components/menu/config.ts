@@ -31,7 +31,7 @@ export const copy = {
   catalog: { en: "Catalog", ar: "الكتالوج" },
   setup: { en: "Setup", ar: "الإعداد" },
   root: { en: "Root", ar: "الجذر" },
-  machines: { en: "Machines", ar: "الأجهزة" },
+  registry: { en: "Registry", ar: "السجل" },
   support: { en: "Support", ar: "الدعم" },
   terminal: { en: "Terminal", ar: "الطرفية" },
   brainstorm: { en: "Brainstorm", ar: "العصف الذهني" },

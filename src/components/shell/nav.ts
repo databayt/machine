@@ -8,7 +8,7 @@ import { copy as supportCopy } from "../support/config.ts"
 import { VIEWS as SUPPORT_VIEWS, viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "root" | "machines" | "support" | "setup" | "settings"
+export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "root" | "registry" | "support" | "setup" | "settings"
 
 export interface NavNode {
   id: string
@@ -84,7 +84,7 @@ export function trailOf(pathname: string, params: Params): Trail {
     return { parent: "root", child: known ? ".claude" : null, leaf: known }
   }
   if (rest === "/plugins") return { ...none, parent: "plugins", child: params.get("item") || null }
-  if (rest === "/machines") return { ...none, parent: "machines", child: params.get("item") || null }
+  if (rest === "/registry") return { ...none, parent: "registry", child: params.get("item") || null }
   if (rest === "/support") {
     const view = supportView(params.get("view"))
     return { parent: "support", child: view, leaf: view ? params.get("item") || null : null }
@@ -100,7 +100,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   brainstorm: "/brainstorm/",
   plugins: "/plugins/",
   root: "/root/",
-  machines: "/machines/",
+  registry: "/registry/",
   support: "/support/",
   setup: "/setup/",
   settings: "/settings/",
@@ -174,7 +174,7 @@ export interface TreeInput {
   seats?: { id: string; name: string }[]
 }
 
-/** The tree, in the order a person works: Sessions, Terminal and Brainstorm (inside the app only), Plugins (plugins and apps), Root, Machines, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
+/** The tree, in the order a person works: Sessions, Terminal and Brainstorm (inside the app only), Plugins (plugins and apps), Root, Registry, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
 export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: TreeInput): NavNode[] {
   const counts = stageCounts(steps)
   return [
@@ -211,7 +211,7 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
     },
     // Its children are the machines on the network, known only to the page: the one open on the
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
-    { id: "machines", label: copy.machines, href: (l) => `/${l}/machines/`, children: [] },
+    { id: "registry", label: copy.registry, href: (l) => `/${l}/registry/`, children: [] },
     // Support reads the loop's files on this computer: the entry exists only inside the app. Its children are the five views; a case is a leaf on the address.
     ...(inApp
       ? [

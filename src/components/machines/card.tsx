@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { ChevronRight } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Switch } from "@/components/ui/switch"
@@ -25,6 +26,10 @@ export function OnlineDot({ online, t }: { online: boolean; t: T }) {
 
 const OS: Record<string, string> = { macos: "macOS", darwin: "macOS", windows: "Windows", linux: "Linux" }
 
+/** The OS's own mark for a machine; an unknown OS falls back to the lettered tile. */
+const OS_LOGO: Record<string, string> = { macos: "/logos/apple.svg", darwin: "/logos/apple.svg", windows: "/logos/windows.svg", linux: "/logos/linux.svg" }
+export const osLogo = (os: string): string | undefined => OS_LOGO[os.toLowerCase()]
+
 /** "macOS · Tech, Video" */
 export function osAndDepartments(m: MachineStatus, t: T): string {
   const depts = m.departments.map((d) => {
@@ -34,7 +39,11 @@ export function osAndDepartments(m: MachineStatus, t: T): string {
   return [OS[m.os.toLowerCase()] ?? m.os, depts.join(", ")].filter(Boolean).join(" · ")
 }
 
-/** One machine, in the Plugins card style: the whole card opens the detail; the switch (this machine only) sits above it. */
+/**
+ * One machine as a registry row, after shadcn's registry directory: the mark, `@login` with its
+ * online dot, then the name, OS and departments, then the resources. The whole row opens the detail;
+ * the switch (this machine only) sits above that layer.
+ */
 export function MachineCard({
   m, lang, t, self, sharing, onShare,
 }: {
@@ -47,25 +56,34 @@ export function MachineCard({
 }) {
   const isAr = lang === "ar"
   return (
-    <div className="group bg-background hover:bg-background/60 relative flex min-w-0 items-start gap-3 rounded-2xl p-4 transition-colors">
-      <Logo c={{ id: m.login, name: m.name, blurb: copy.title }} />
+    <li className="hover:bg-muted/50 relative flex min-w-0 items-center gap-4 px-4 py-3.5 transition-colors">
+      <Logo c={{ id: m.login, name: m.name, logo: osLogo(m.os), blurb: copy.title }} />
       <Link
-        href={`/${lang}/machines/?item=${encodeURIComponent(m.login)}`}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        href={`/${lang}/registry/?item=${encodeURIComponent(m.login)}`}
+        className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
       >
-        <span className="flex items-center gap-2 truncate font-semibold">
-          <bdi className="truncate">{m.name}</bdi>
+        <span className="flex min-w-0 items-center gap-2 font-medium">
+          <bdi dir="ltr" className="truncate">@{m.login}</bdi>
           <OnlineDot online={m.online} t={t} />
           {self && <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-normal">{t(copy.thisMachine)}</span>}
         </span>
-        <span className="text-muted-foreground truncate text-sm">{osAndDepartments(m, t)}</span>
-        <span className="text-muted-foreground truncate text-sm">{summary(m.resources, isAr)}</span>
+        <span className="text-muted-foreground truncate text-sm">
+          <bdi>{m.name}</bdi> · {osAndDepartments(m, t)}
+        </span>
+        <span className="text-muted-foreground truncate text-xs">{summary(m.resources, isAr)}</span>
       </Link>
-      {self && onShare && (
-        <span className="relative z-10 flex shrink-0 items-center pt-1" title={t(copy.shareTitle)}>
+      {self && onShare ? (
+        <span className="relative z-10 flex shrink-0 items-center" title={t(copy.shareTitle)}>
           <Switch checked={sharing} onCheckedChange={onShare} aria-label={t(copy.shareTitle)} />
         </span>
+      ) : (
+        <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0 rtl:rotate-180" />
       )}
-    </div>
+    </li>
   )
+}
+
+/** The registry's one list: a single rounded panel, a hairline between rows. */
+export function RegistryList({ children }: { children: React.ReactNode }) {
+  return <ul className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl">{children}</ul>
 }
