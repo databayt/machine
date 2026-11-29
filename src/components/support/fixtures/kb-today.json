@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-29",
+  "entries": [
+    {
+      "id": "kb-0007",
+      "symptom": "Teacher sees 'account locked' after three tries",
+      "guideSlug": "login-locked",
+      "status": "live",
+      "createdAt": "2026-11-29T07:00:00Z"
+    },
+    {
+      "id": 12,
+      "symptom": "Mic permission denied on Android",
+      "guideSlug": "mic-android",
+      "status": "pending",
+      "createdAt": "2026-11-29T07:30:00Z"
+    },
+    {
+      "symptom": "no id"
+    }
+  ]
+}

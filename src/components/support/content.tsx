@@ -1,0 +1,142 @@
+"use client"
+
+// support — the Support place. `/support/` is the home (flat cards); `?view=` swaps in one view (open, waiting, knowledge, lanes,
+// jobs) and `&item=<caseId>` one case. Bare: no title, toolbar or links; the sidebar is the breadcrumb. Read in the
+// client (static export).
+import { useSearchParams } from "next/navigation"
+
+import { tr } from "@/components/chat/config"
+import type { Locale } from "@/components/local/config"
+
+import Link from "next/link"
+import { useState } from "react"
+import { ClockIcon, InboxIcon, LightbulbIcon, XIcon, type LucideIcon } from "lucide-react"
+
+import { OpenInMachine } from "../shell/content"
+import { PageShell } from "../shell/page"
+import { CaseCards, CaseDetail, Waiting } from "./cases"
+import { copy } from "./config"
+import { Knowledge } from "./kb"
+import { Jobs, Lanes } from "./lanes"
+import { Muted } from "./parts"
+import { caseById, counts, openCases, viewOf, waitingCases } from "./pure"
+import { useSupport } from "./use-support"
+
+export default function Support({ lang }: { lang: Locale }) {
+  const t = tr(lang === "ar")
+  const isAr = lang === "ar"
+  const params = useSearchParams()
+  const view = viewOf(params.get("view"))
+  const item = params.get("item")
+  const { inApp, state, failed, now, reload } = useSupport()
+  const again = () => void reload()
+
+  if (inApp === null) return null
+  if (!inApp)
+    return (
+      <PageShell title={t(copy.title)}>
+        <OpenInMachine lang={lang} />
+      </PageShell>
+    )
+  if (!state)
+    return (
+      <PageShell title={t(copy.title)}>
+        <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
+      </PageShell>
+    )
+
+  const cases = state.cases.cases
+
+  if (item) {
+    const c = caseById(cases, item)
+    return (
+      <PageShell title={c?.title ?? t(copy.title)}>
+        {c ? <CaseDetail c={c} lang={lang} now={now} t={t} onChange={again} /> : <Muted>{t(copy.notFound)}</Muted>}
+      </PageShell>
+    )
+  }
+
+  if (view === "open")
+    return (
+      <PageShell title={t(copy.open)} className="max-w-6xl">
+        <CaseCards cases={openCases(cases)} lang={lang} view="open" now={now} t={t} empty={t(copy.noCases)} />
+      </PageShell>
+    )
+  if (view === "waiting")
+    return (
+      <PageShell title={t(copy.waiting)}>
+        <Waiting cases={waitingCases(cases)} lang={lang} now={now} t={t} onChange={again} />
+      </PageShell>
+    )
+  if (view === "knowledge")
+    return (
+      <PageShell title={t(copy.knowledge)} className="max-w-6xl">
+        <Knowledge entries={state.kb.entries} t={t} onChange={again} />
+      </PageShell>
+    )
+  if (view === "lanes")
+    return (
+      <PageShell title={t(copy.lanes)} className="max-w-6xl">
+        <Lanes bench={state.bench} t={t} onChange={again} />
+      </PageShell>
+    )
+  if (view === "jobs")
+    return (
+      <PageShell title={t(copy.jobs)} className="max-w-6xl">
+        <Jobs runs={state.runs} now={now} isAr={isAr} t={t} onChange={again} />
+      </PageShell>
+    )
+
+  const n = counts(state, now)
+  const base = `/${lang}/support/?view=`
+  return (
+    <PageShell title={t(copy.title)}>
+      <HomeOptions
+        options={[
+          { key: "waiting", href: base + "waiting", label: t(copy.waiting), state: String(n.waiting), Icon: InboxIcon },
+          { key: "open", href: base + "open", label: t(copy.open), state: n.atRisk > 0 ? `${n.open} · ${n.atRisk} ${t(copy.atRisk)}` : String(n.open), Icon: ClockIcon },
+          { key: "knowledge", href: base + "knowledge", label: t(copy.knowledge), state: String(n.kb), Icon: LightbulbIcon },
+        ]}
+        clear={t(copy.clear)}
+      />
+    </PageShell>
+  )
+}
+
+interface Option {
+  key: string
+  href: string
+  label: string
+  state: string
+  Icon: LucideIcon
+}
+
+/** The home: a flat list of exactly three (icon, label, count); hovering a row shows a ✕ that clears it for this visit. Lanes and Run now are children of Support in the sidebar. */
+function HomeOptions({ options, clear }: { options: Option[]; clear: string }) {
+  const [cleared, setCleared] = useState<string[]>([])
+  return (
+    <ul className="flex w-full flex-col">
+      {options
+        .filter((o) => !cleared.includes(o.key))
+        .map(({ key, href, label, state, Icon }) => (
+          <li key={key} className="group flex items-center justify-between gap-2">
+            <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 no-underline outline-none focus-visible:ring-2 focus-visible:ring-foreground/40">
+              <Icon aria-hidden className="text-muted-foreground size-5 shrink-0" />
+              <span className="truncate">{label}</span>
+              <span dir="ltr" className="text-muted-foreground ms-auto shrink-0 text-sm tabular-nums">
+                {state}
+              </span>
+            </Link>
+            <button
+              type="button"
+              aria-label={clear}
+              onClick={() => setCleared((c) => [...c, key])}
+              className="text-muted-foreground hover:text-foreground size-6 shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+            >
+              <XIcon aria-hidden className="size-4" />
+            </button>
+          </li>
+        ))}
+    </ul>
+  )
+}

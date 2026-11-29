@@ -1,0 +1,179 @@
+"use client"
+
+// support — the cases: the open list, the draft gate (Send / Edit) and one case's detail.
+import { useEffect, useState } from "react"
+import { ExternalLink } from "lucide-react"
+
+import type { Locale } from "@/components/local/config"
+
+import { CardGrid, NavCard } from "../shell/cards"
+import { editDraft, openIssue, readDraft, requestSend } from "./actions"
+import { copy } from "./config"
+import { Card, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
+import { ago, slaClock, slaOf } from "./pure"
+import type { Case } from "./types"
+
+const href = (lang: Locale, view: string, id: string) => `/${lang}/support/?view=${view}&item=${encodeURIComponent(id)}`
+
+/** One line a case is known by: its title, in the direction its own text reads. */
+const Title = ({ c }: { c: Case }) => <span dir="auto">{c.title || c.id}</span>
+
+/** The open cases as cards: the title, and the deadline on the end. Overdue and at-risk cases read in the warning colour. */
+export function CaseCards({ cases, lang, view, now, t, empty }: { cases: Case[]; lang: Locale; view: string; now: number; t: T; empty: string }) {
+  if (cases.length === 0) return <Muted>{empty}</Muted>
+  const isAr = lang === "ar"
+  return (
+    <CardGrid>
+      {cases.map((c) => {
+        const sla = slaOf(c, now)
+        return (
+          <NavCard
+            key={c.id}
+            href={href(lang, view, c.id)}
+            name={<Title c={c} />}
+            hint={[c.school, word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : ""].filter(Boolean).join(" · ")}
+            state={<span className={sla.atRisk ? "text-destructive" : undefined}>{slaClock(sla, isAr)}</span>}
+          />
+        )
+      })}
+    </CardGrid>
+  )
+}
+
+/** The draft's text with Send and Edit. Send asks the loop for the exact command; it prints it, nothing is sent from here. */
+export function DraftGate({ c, t, onChange }: { c: Case; t: T; onChange: () => void }) {
+  const [text, setText] = useState<string | null>(null)
+  const [readError, setReadError] = useState(false)
+  const [printed, setPrinted] = useState<string | null>(null)
+  const send = useAction()
+  const edit = useAction()
+
+  useEffect(() => {
+    setText(null)
+    setReadError(false)
+    if (!c.draftPath) return
+    let live = true
+    readDraft(c.draftPath).then(
+      (s) => live && setText(s),
+      () => live && setReadError(true),
+    )
+    return () => {
+      live = false
+    }
+  }, [c.draftPath, c.updatedAt])
+
+  return (
+    <div className="flex flex-col gap-3">
+      {!c.draftPath ? (
+        <Muted>{t(copy.noDraft)}</Muted>
+      ) : readError ? (
+        <Muted>{t(copy.draftFailed)}</Muted>
+      ) : text === null ? (
+        <Muted>{t(copy.loading)}</Muted>
+      ) : (
+        <p dir="auto" className="bg-muted/60 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl p-3 text-sm leading-relaxed">
+          {text}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill
+          variant="default"
+          disabled={send.busy || c.sendRequested || !c.draftPath}
+          onClick={() =>
+            void send.run(async () => {
+              setPrinted(await requestSend(c.id))
+              onChange()
+            })
+          }
+        >
+          {c.sendRequested ? t(copy.sendRequested) : t(copy.send)}
+        </Pill>
+        {c.draftPath && (
+          <Pill disabled={edit.busy} onClick={() => void edit.run(() => editDraft(c.draftPath!))}>
+            {t(copy.edit)}
+          </Pill>
+        )}
+      </div>
+      {printed !== null && (
+        <div className="flex flex-col gap-1">
+          <Muted className="text-xs">{t(copy.sendNote)}</Muted>
+          <pre dir="ltr" className="bg-muted/60 overflow-x-auto whitespace-pre-wrap break-all rounded-xl p-3 text-xs select-all">
+            {printed || "—"}
+          </pre>
+        </div>
+      )}
+      <ErrorLine error={send.error ?? edit.error} />
+    </div>
+  )
+}
+
+/** "Waiting on me": each case at the human gate, its draft right there. */
+export function Waiting({ cases, lang, now, t, onChange }: { cases: Case[]; lang: Locale; now: number; t: T; onChange: () => void }) {
+  if (cases.length === 0) return <Muted>{t(copy.noWaiting)}</Muted>
+  return (
+    <ul className="flex flex-col gap-3">
+      {cases.map((c) => {
+        const sla = slaOf(c, now)
+        return (
+          <li key={c.id}>
+            <Card>
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0 font-medium" dir="auto">
+                  {c.title || c.id}
+                </span>
+                <span className={"shrink-0 text-sm tabular-nums " + (sla.atRisk ? "text-destructive" : "text-muted-foreground")}>{slaClock(sla, lang === "ar")}</span>
+              </div>
+              <DraftGate c={c} t={t} onChange={onChange} />
+            </Card>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** One case: stage, lane, tier, the deadline's clock, the issue; and the draft gate when it waits on a person. */
+export function CaseDetail({ c, lang, now, t, onChange }: { c: Case; lang: Locale; now: number; t: T; onChange: () => void }) {
+  const isAr = lang === "ar"
+  const sla = slaOf(c, now)
+  const open = useAction()
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <span className="font-medium" dir="auto">
+          {c.title || c.id}
+        </span>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+          <Field label={t(copy.stage)}>{word(copy.stages, c.stage, t)}</Field>
+          <Field label={t(copy.lane)}>{word(copy.lanesNames, c.lane, t)}</Field>
+          <Field label={t(copy.tier)}>{c.tier ?? "—"}</Field>
+          <Field label={t(copy.sla)}>
+            <span className={sla.atRisk ? "text-destructive" : undefined}>{slaClock(sla, isAr)}</span>
+          </Field>
+          <Field label={t(copy.waitingOn)}>{c.waitingOn === "human" ? t(copy.human) : t(copy.agent)}</Field>
+          <Field label={t(copy.school)}>{c.school || "—"}</Field>
+          <Field label={t(copy.topic)}>{word(copy.topics, c.topic, t)}</Field>
+          <Field label={t(copy.opened)}>{ago(c.openedAt, now, isAr)}</Field>
+          <Field label={t(copy.updated)}>{ago(c.updatedAt, now, isAr)}</Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {c.url ? (
+            <Pill disabled={open.busy} onClick={() => void open.run(() => openIssue(c.url!))}>
+              <ExternalLink aria-hidden />
+              <span dir="ltr">#{c.issue ?? ""}</span> {t(copy.issue)}
+            </Pill>
+          ) : (
+            <Muted className="text-xs">{t(copy.noIssue)}</Muted>
+          )}
+        </div>
+        <ErrorLine error={open.error} />
+      </Card>
+      {c.waitingOn === "human" && c.stage !== "done" && (
+        <Card>
+          <span className="text-muted-foreground text-sm">{t(copy.draft)}</span>
+          <DraftGate c={c} t={t} onChange={onChange} />
+        </Card>
+      )}
+    </div>
+  )
+}

@@ -32,6 +32,7 @@ export const copy = {
   setup: { en: "Setup", ar: "الإعداد" },
   library: { en: "Library", ar: "المكتبة" },
   machines: { en: "Machines", ar: "الأجهزة" },
+  support: { en: "Support", ar: "الدعم" },
   terminal: { en: "Terminal", ar: "الطرفية" },
   brainstorm: { en: "Brainstorm", ar: "العصف الذهني" },
   plugins: { en: "Plugins", ar: "الإضافات" },

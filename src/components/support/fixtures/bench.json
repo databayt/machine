@@ -1,0 +1,39 @@
+{
+  "updated": "2026-11-27T10:00:00Z",
+  "stages": {
+    "draft": {
+      "holder": "claude",
+      "pinned": null,
+      "livePass": 0.92,
+      "lanes": {
+        "haiku": {
+          "score": 71,
+          "n": 12
+        },
+        "claude": {
+          "score": 94,
+          "n": 30
+        }
+      }
+    },
+    "ingest": {
+      "holder": "script",
+      "pinned": "script",
+      "livePass": null,
+      "lanes": {
+        "script": {
+          "score": 100,
+          "n": 50
+        }
+      }
+    },
+    "weird": {
+      "holder": "free",
+      "lanes": {
+        "free": {
+          "score": 40
+        }
+      }
+    }
+  }
+}

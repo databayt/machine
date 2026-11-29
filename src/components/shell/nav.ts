@@ -4,9 +4,11 @@ import type { Copy } from "../chat/config.ts"
 import { APP_STAGES, APPS } from "../apps/registry.ts"
 import { copy } from "../menu/config.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
+import { copy as supportCopy } from "../support/config.ts"
+import { VIEWS as SUPPORT_VIEWS, viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "library" | "machines" | "setup" | "settings"
+export type ParentId = "sessions" | "terminal" | "brainstorm" | "plugins" | "library" | "machines" | "support" | "setup" | "settings"
 
 export interface NavNode {
   id: string
@@ -78,6 +80,10 @@ export function trailOf(pathname: string, params: Params): Trail {
   }
   if (rest === "/plugins") return { ...none, parent: "plugins", child: params.get("item") || null }
   if (rest === "/machines") return { ...none, parent: "machines", child: params.get("item") || null }
+  if (rest === "/support") {
+    const view = supportView(params.get("view"))
+    return { parent: "support", child: view, leaf: view ? params.get("item") || null : null }
+  }
   if (rest === "/settings") return { ...none, parent: "settings", child: params.get("view") === "general" ? "general" : null }
   if (rest in SETTINGS_ROUTES) return { ...none, parent: "settings", child: SETTINGS_ROUTES[rest] }
   return none
@@ -90,6 +96,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   plugins: "/plugins/",
   library: "/library/",
   machines: "/machines/",
+  support: "/support/",
   setup: "/setup/",
   settings: "/settings/",
 }
@@ -103,6 +110,7 @@ export function backHref(pathname: string, params: Params): string {
   if (leaf && child) {
     if (parent === "setup") return `/${lang}/setup/?stage=${encodeURIComponent(child)}`
     if (parent === "library") return `/${lang}/library/?dir=${encodeURIComponent(child)}`
+    if (parent === "support") return `/${lang}/support/?view=${encodeURIComponent(child)}`
   }
   if (child) return `/${lang}${PARENT_HREF[parent]}`
   return home
@@ -196,6 +204,17 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
     // Its children are the machines on the network, known only to the page: the one open on the
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
     { id: "machines", label: copy.machines, href: (l) => `/${l}/machines/`, children: [] },
+    // Support reads the loop's files on this computer: the entry exists only inside the app. Its children are the five views; a case is a leaf on the address.
+    ...(inApp
+      ? [
+          {
+            id: "support",
+            label: copy.support,
+            href: (l: string) => `/${l}/support/`,
+            children: SUPPORT_VIEWS.map((v) => ({ id: v, label: supportCopy[v], href: (l: string) => `/${l}/support/?view=${v}` })),
+          },
+        ]
+      : []),
     {
       id: "setup",
       label: copy.setup,

@@ -1,0 +1,9 @@
+{
+  "job": "support:sla",
+  "status": "fail",
+  "ts": "2026-11-29T18:15:00Z",
+  "started": "2026-11-29T18:14:58Z",
+  "summary": "2 cases past SLA",
+  "needs_human": true,
+  "runs": []
+}
