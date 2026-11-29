@@ -209,20 +209,13 @@ fn task_prompt(task_id: &str, prompt: &str) -> String {
     )
 }
 
-/// The repo a run is limited to. It must be on the repo menu (the department's pack repos and the
-/// profile's, active in kun's registry: [`repo_menu::menu_for`]) and be cloned under `root`.
-fn validate_repo(
-    resolved: &Resolved,
-    department: &str,
-    repo: Option<&str>,
-    root: &Path,
-    kun: &Path,
-) -> Result<Option<String>, ChatError> {
+/// The repo a run is limited to. It must be on the repo menu ([`repo_menu::REPOS`]) and be cloned
+/// under `root`.
+fn validate_repo(repo: Option<&str>, root: &Path) -> Result<Option<String>, ChatError> {
     let Some(repo) = repo.filter(|r| !r.is_empty()) else {
         return Ok(None);
     };
-    let menu = repo_menu::menu_for(kun, &resolved.profile, department)?;
-    if menu.iter().any(|e| e.name == repo) && pack::valid_name(repo) && root.join(repo).is_dir() {
+    if repo_menu::on_menu(repo) && pack::valid_name(repo) && root.join(repo).is_dir() {
         Ok(Some(repo.to_owned()))
     } else {
         Err(ChatError::BadRepo)
@@ -441,7 +434,7 @@ async fn ask(
     let seat = web_seat(kind, seat.as_deref())?;
     let department = profile::effective_department(&resolved.profile, &settings.department);
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
-    let repo = validate_repo(&resolved, &department, repo.as_deref(), &root, &pack::kun_dir()?)?;
+    let repo = validate_repo(repo.as_deref(), &root)?;
     let model = policy_model(settings.model_policy, model);
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, root, route, mode, over: RunOverride { model, effort } };
     let configured = settings.brain;
@@ -904,7 +897,7 @@ async fn refine(prompt: String, repo: Option<String>) -> Result<String, ChatErro
     let resolved = profile::current()?;
     let department = profile::effective_department(&resolved.profile, &settings.department);
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
-    let repo = validate_repo(&resolved, &department, repo.as_deref(), &root, &pack::kun_dir()?)?;
+    let repo = validate_repo(repo.as_deref(), &root)?;
     let for_dept = department.clone();
     let repo_name = repo.clone();
     let brain = settings.brain;
@@ -974,12 +967,11 @@ async fn refine(prompt: String, repo: Option<String>) -> Result<String, ChatErro
     refined_text(&streamed, result.as_deref())
 }
 
-/// `repo_menu` — the repositories the menu offers for a department on this machine, hogwarts first.
+/// `repo_menu` — the repositories the menu offers, hogwarts first; the same in every department.
 #[tauri::command]
-#[allow(clippy::needless_pass_by_value)]
-fn repo_menu(department: String) -> Result<Vec<repo_menu::RepoEntry>, ChatError> {
-    let resolved = profile::current()?;
-    Ok(repo_menu::menu_for(&pack::kun_dir()?, &resolved.profile, &department)?)
+#[allow(clippy::needless_pass_by_value, unused_variables)]
+fn repo_menu(department: String) -> Vec<repo_menu::RepoEntry> {
+    repo_menu::menu()
 }
 
 /// `stop` — cancels a running job. True when it was running.

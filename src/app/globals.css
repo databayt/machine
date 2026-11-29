@@ -26,6 +26,8 @@
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
   --font-rubik: var(--font-rubik);
+  /* The home greeting, as the seek agent's welcome. */
+  --font-display: var(--font-bricolage), var(--font-plex-arabic), system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

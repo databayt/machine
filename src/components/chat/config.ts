@@ -100,6 +100,6 @@ export const words: { en: readonly string[]; ar: readonly string[] } = {
 }
 
 /** Line shown before the first message. */
-export const greeting = (isAr: boolean) => (isAr ? "أهلاً، يوم سعيد" : "Hey happy day")
+export const greeting = (isAr: boolean) => (isAr ? "رحلة عظيمة على وشك أن تبدأ" : "A great journey is about to begin")
 
 export const tr = (isAr: boolean) => (k: Copy) => (isAr ? k.ar : k.en)

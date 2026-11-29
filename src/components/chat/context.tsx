@@ -21,9 +21,9 @@ import type { RepoEntry } from "./types";
 
 /**
  * The working context of a run: the department (from Settings) and the repository, remembered per
- * department in `settings.repo_by_department`. The repository menu is the department's pack repos plus
- * the profile's, active in kun's registry, hogwarts first and the default (`chat/repo_menu.rs`); a repo
- * with a `word` shows it. One that is not cloned here is cloned from github.com/databayt when picked.
+ * department in `settings.repo_by_department`. The repository menu is one fixed list of databayt repos,
+ * hogwarts first and the default (`chat/repo_menu.rs`). One that is not cloned here is cloned from
+ * github.com/databayt when picked.
  */
 export function useWorkingContext(enabled: boolean): {
   profile: MachineProfile | null;

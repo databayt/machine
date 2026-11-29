@@ -9,6 +9,6 @@ export type RepoEntry = {
  */
 name: string, 
 /**
- * The word shown instead of the name when the registry has one.
+ * A word shown instead of the name; none of the fixed repos has one.
  */
 word: string | null, };

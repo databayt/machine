@@ -237,49 +237,26 @@ fn ws_in(root: &Path) -> Workspace {
     }
 }
 
-/// A kun checkout with a registry (kun, mkan, souq, ios-app active; secret planned) and a pack for `video`.
-fn kun_fixture() -> tempfile::TempDir {
-    let kun = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(kun.path().join(".claude/memory")).unwrap();
-    std::fs::write(
-        kun.path().join(".claude/memory/repositories.json"),
-        r#"{"repositories":{"core":[{"id":"kun","status":"active"},{"id":"machine","status":"active"}],
-            "products":[{"id":"hogwarts","status":"active"},{"id":"mkan","status":"active"},{"id":"souq","status":"active"},
-                        {"id":"secret","status":"planned"}],
-            "specialized":[{"id":"ios-app","status":"active"},{"id":"marketing","status":"active","word":"landing"}]}}"#,
-    )
-    .unwrap();
-    let dept = kun.path().join("departments/video");
-    std::fs::create_dir_all(&dept).unwrap();
-    std::fs::write(dept.join("pack.json"), r#"{"repos":["kun","hogwarts","marketing"]}"#).unwrap();
-    kun
-}
-
 #[test]
-fn a_repo_limits_the_run_to_that_repo_and_must_be_known_and_cloned() {
-    let kun = kun_fixture();
+fn a_repo_limits_the_run_to_that_repo_and_must_be_on_the_menu_and_cloned() {
     let root = tempfile::tempdir().unwrap();
     let ws = ws_in(root.path());
     for n in ["kun", "mkan", "secret", "souq"] {
         std::fs::create_dir_all(ws.repos.join(n)).unwrap();
     }
     let r = resolved(DriverKind::Claude, true);
-    let check = |dept: &str, repo: Option<&str>| validate_repo(&r, dept, repo, &ws.repos, kun.path());
+    let check = |repo: Option<&str>| validate_repo(repo, &ws.repos);
     // On the menu and cloned.
-    assert_eq!(check("tech", Some("kun")).unwrap().as_deref(), Some("kun"));
+    assert_eq!(check(Some("kun")).unwrap().as_deref(), Some("kun"));
     // None or empty means all repos.
-    assert_eq!(check("tech", None).unwrap(), None);
-    assert_eq!(check("tech", Some("")).unwrap(), None);
-    // Cloned but not on the menu (planned in the registry, or not the profile's); or on it but not cloned; or unsafe.
+    assert_eq!(check(None).unwrap(), None);
+    assert_eq!(check(Some("")).unwrap(), None);
+    // Cloned but not on the menu; or on it but not cloned; or unsafe.
     for bad in ["secret", "souq", "hogwarts", "../kun"] {
-        assert!(matches!(check("tech", Some(bad)), Err(ChatError::BadRepo)), "{bad}");
+        assert!(matches!(check(Some(bad)), Err(ChatError::BadRepo)), "{bad}");
     }
     std::fs::remove_dir_all(ws.repos.join("mkan")).unwrap();
-    assert!(matches!(check("tech", Some("mkan")), Err(ChatError::BadRepo)));
-    // The department's pack repos join the profile's.
-    std::fs::create_dir_all(ws.repos.join("hogwarts")).unwrap();
-    assert!(check("video", Some("hogwarts")).is_ok());
-    assert!(matches!(check("tech", Some("hogwarts")), Err(ChatError::BadRepo)));
+    assert!(matches!(check(Some("mkan")), Err(ChatError::BadRepo)));
     // The extras: only that repo's --add-dir (not mkan's, though the profile lists it).
     let all = job_extras(DriverKind::Claude, &r.profile.repos, &ws);
     let one = job_extras(DriverKind::Claude, &["kun".to_owned()], &ws);
@@ -299,77 +276,12 @@ fn a_repo_limits_the_run_to_that_repo_and_must_be_known_and_cloned() {
 }
 
 #[test]
-fn the_default_profile_takes_its_repos_from_the_department() {
-    use crate::profile::{Department, RepoTag};
-    let kun = kun_fixture();
-    let root = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(root.path().join("souq")).unwrap();
-    let mut r = resolved(DriverKind::Claude, false);
-    r.profile.repos = Vec::new();
-    r.profile.departments = vec![Department {
-        name: "tech".into(),
-        title: "Tech".into(),
-        title_ar: None,
-        quick_actions: Vec::new(),
-        skills: Vec::new(),
-        cards: Vec::new(),
-        repos: vec![RepoTag { name: "souq".into(), blocks: Vec::new() }],
-    }];
-    assert!(validate_repo(&r, "tech", Some("souq"), root.path(), kun.path()).is_ok());
-    assert!(validate_repo(&r, "sales", Some("souq"), root.path(), kun.path()).is_err());
-}
-
-#[test]
-fn the_menu_is_the_pack_and_profile_repos_that_are_active() {
-    let kun = kun_fixture();
-    let mut r = resolved(DriverKind::Claude, false);
-    r.profile.repos = vec!["mkan".into(), "kun".into(), "secret".into(), "ghost".into(), "../x".into()];
-    let names = |dept: &str| {
-        repo_menu::menu_for(kun.path(), &r.profile, dept)
-            .unwrap()
-            .into_iter()
-            .map(|e| e.name)
-            .collect::<Vec<_>>()
-    };
-    // video: its pack (kun, hogwarts, marketing) then the profile's; hogwarts first; planned, unknown and unsafe are gone.
-    assert_eq!(names("video"), ["hogwarts", "kun", "marketing", "mkan"]);
-    // A department with no pack gets the profile's repos alone.
-    assert_eq!(names("tech"), ["mkan", "kun"]);
-    // The registry's word shows; the name stays.
-    let landing = repo_menu::menu_for(kun.path(), &r.profile, "video").unwrap();
-    let m = landing.iter().find(|e| e.name == "marketing").unwrap();
-    assert_eq!(m.word.as_deref(), Some("landing"));
-    assert!(landing.iter().find(|e| e.name == "kun").unwrap().word.is_none());
-}
-
-#[test]
-fn with_no_registry_the_menu_is_not_filtered() {
-    let mut r = resolved(DriverKind::Claude, false);
-    r.profile.repos = vec!["kun".into(), "mkan".into(), "hogwarts".into()];
-    let none = tempfile::tempdir().unwrap();
-    let menu = repo_menu::menu_for(none.path(), &r.profile, "tech").unwrap();
-    assert_eq!(menu.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), ["hogwarts", "kun", "mkan"]);
-    // A damaged registry reads as none.
-    assert!(repo_menu::parse_registry("not json").is_none());
-    assert!(repo_menu::parse_registry(r#"{"repositories":{"a":[]}}"#).is_none());
-    // A flat array is accepted too.
-    let flat = repo_menu::parse_registry(r#"{"repositories":[{"id":"kun","status":"active"}]}"#).unwrap();
-    assert_eq!(repo_menu::menu(Some(&flat), &["kun".into(), "mkan".into()], &[]).len(), 1);
-}
-
-#[test]
-fn the_real_registry_gives_a_menu_with_hogwarts_first() {
-    let Ok(kun) = pack::kun_dir() else { return };
-    let Some(reg) = repo_menu::read_registry(&kun) else {
-        eprintln!("skipped: no kun clone at {}", kun.display());
-        return;
-    };
-    let all: Vec<String> = ["marketing", "kun", "hogwarts", "sijillee"].map(str::to_owned).to_vec();
-    let menu = repo_menu::menu(Some(&reg), &all, &[]);
-    let names: Vec<_> = menu.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names.first(), Some(&"hogwarts"));
-    assert!(!names.contains(&"sijillee"), "planned in the registry");
-    assert_eq!(menu.iter().find(|e| e.name == "marketing").and_then(|e| e.word.as_deref()), Some("landing"));
+fn the_menu_is_the_fixed_databayt_list_with_hogwarts_first() {
+    let names: Vec<String> = repo_menu::menu().into_iter().map(|e| e.name).collect();
+    assert_eq!(names, ["hogwarts", "mkan", "codebase", "kun", "machine", "marketing", "crm", "catalog"]);
+    assert_eq!(names.first().map(String::as_str), Some(repo_menu::FIRST));
+    assert!(repo_menu::menu().iter().all(|e| e.word.is_none()));
+    assert!(repo_menu::on_menu("crm") && !repo_menu::on_menu("souq"));
 }
 
 #[test]

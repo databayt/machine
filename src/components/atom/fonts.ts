@@ -1,4 +1,4 @@
-import { Geist_Mono as FontMono, Geist as FontSans, Rubik } from "next/font/google"
+import { Bricolage_Grotesque, Geist_Mono as FontMono, Geist as FontSans, IBM_Plex_Sans_Arabic, Rubik } from "next/font/google"
 
 import { cn } from "@/lib/utils"
 
@@ -14,4 +14,20 @@ export const fontRubik = Rubik({
   display: "swap",
 })
 
-export const fontVariables = cn(fontSans.variable, fontMono.variable, fontRubik.variable)
+// The home greeting's face, as the seek agent's welcome: Bricolage Grotesque, IBM Plex Sans Arabic for Arabic.
+export const fontBricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap" })
+
+export const fontPlexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["700"],
+  variable: "--font-plex-arabic",
+  display: "swap",
+})
+
+export const fontVariables = cn(
+  fontSans.variable,
+  fontMono.variable,
+  fontRubik.variable,
+  fontBricolage.variable,
+  fontPlexArabic.variable,
+)
