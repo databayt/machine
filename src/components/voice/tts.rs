@@ -90,7 +90,7 @@ pub async fn availability() -> (bool, Option<String>) {
         let voices = list_voices().await;
         return (true, pick_say_voice(&voices, "ar"));
     }
-    (cfg!(windows) || which_espeak().is_some(), None)
+    (cfg!(windows) || which_espeak().is_some() || which_in_path("spd-say").is_some(), None)
 }
 
 async fn list_voices() -> Vec<SayVoice> {
@@ -105,12 +105,16 @@ async fn list_voices() -> Vec<SayVoice> {
     }
 }
 
-fn which_espeak() -> Option<std::path::PathBuf> {
+fn which_in_path(name: &str) -> Option<std::path::PathBuf> {
     std::env::var_os("PATH")
         .into_iter()
         .flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
-        .map(|d| d.join("espeak-ng"))
+        .map(|d| d.join(name))
         .find(|p| p.is_file())
+}
+
+fn which_espeak() -> Option<std::path::PathBuf> {
+    which_in_path("espeak-ng")
 }
 
 const WIN_SCRIPT: &str = r"Add-Type -AssemblyName System.Speech
@@ -145,6 +149,10 @@ pub async fn speak(text: &str, lang: &str) -> Result<(), VoiceError> {
     } else if let Some(bin) = which_espeak() {
         cmd = Command::new(bin);
         cmd.args(["-v", lang, "--"]).arg(said);
+    } else if let Some(bin) = which_in_path("spd-say") {
+        // speech-dispatcher: `-w` waits until the text is spoken, so `stop` can still kill it.
+        cmd = Command::new(bin);
+        cmd.args(["-w", "-l", lang, "--"]).arg(said);
     } else {
         return Err(VoiceError::Speak("no speech engine on this system".into()));
     }

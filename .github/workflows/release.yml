@@ -1,12 +1,16 @@
 name: release
 
-# A tag `v*` builds the macOS and Windows apps, signs the updater artifacts and publishes ONE
-# release with latest.json (darwin-aarch64 + windows-x86_64), the .app.tar.gz, the .dmg and the
-# .msi (each updater artifact with its .sig). The signing key is a repository secret; the matching
-# public key is in machine/tauri.conf.json.
+# A tag `v*` builds the macOS (universal: Apple Silicon + Intel), Windows and Linux apps, signs the
+# updater artifacts and publishes ONE release with latest.json (darwin-aarch64 and darwin-x86_64
+# both point at the universal .app.tar.gz, windows-x86_64 at the .msi, linux-x86_64 at the
+# .AppImage), plus the .dmg and .deb. Every installer is uploaded under its versioned name AND a
+# version-less copy (Kun-mac.dmg, Kun-windows-x64.msi, Kun-linux-x86_64.AppImage,
+# Kun-linux-amd64.deb) so a download link never changes. The signing key is a repository secret;
+# the matching public key is in machine/tauri.conf.json. Nothing is code-signed or notarized (no
+# paid certificates): macOS needs Privacy & Security > Open Anyway once, Windows SmartScreen "Run anyway".
 #
-# The build jobs only upload workflow artifacts. The `publish` job needs both, creates the release
-# and writes latest.json once, so the two platforms can never race on it.
+# The build jobs only upload workflow artifacts. The `publish` job needs all three, creates the
+# release and writes latest.json once, so the platforms can never race on it.
 on:
   push:
     tags:
@@ -29,22 +33,25 @@ jobs:
           node-version: 22
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
+      - run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: machine
       - run: pnpm install --frozen-lockfile
-      - name: Build the app, .dmg and signed updater archive
+      # One universal binary runs on Apple Silicon and Intel. With --target the bundles land in
+      # machine/target/universal-apple-darwin/release/bundle/.
+      - name: Build the universal app, .dmg and signed updater archive
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm tauri build
+        run: pnpm tauri build --target universal-apple-darwin
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
           path: |
-            machine/target/release/bundle/macos/*.app.tar.gz
-            machine/target/release/bundle/macos/*.app.tar.gz.sig
-            machine/target/release/bundle/dmg/*.dmg
+            machine/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+            machine/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
+            machine/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error
 
   windows:
@@ -98,8 +105,55 @@ jobs:
             machine/target/release/bundle/msi/*_en-US.msi.sig
           if-no-files-found: error
 
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same packages machine.yml installs: Tauri (webkit2gtk) and whisper.cpp (cmake + libclang
+      # for bindgen).
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake clang libclang-dev pkg-config curl wget file \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "machine -> target"
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The updater uses the .AppImage itself (Tauri 2 signs it directly: no tarball), so signing
+      # writes the matching .AppImage.sig. Run from the repo root.
+      - name: Build the signed .AppImage and .deb
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --bundles appimage,deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
+            machine/target/release/bundle/appimage/*.AppImage
+            machine/target/release/bundle/appimage/*.AppImage.sig
+            machine/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
   publish:
-    needs: [macos, windows]
+    needs: [macos, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -120,22 +174,34 @@ jobs:
           find . -mindepth 2 -type f -exec mv {} . \;
           ls -l
           base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}"
-          mac=$(ls ./*.app.tar.gz)
-          win=$(ls ./*_en-US.msi)
-          mac=${mac#./}
-          win=${win#./}
+          mac=$(ls ./*.app.tar.gz); mac=${mac#./}
+          dmg=$(ls ./*.dmg); dmg=${dmg#./}
+          win=$(ls ./*_en-US.msi); win=${win#./}
+          img=$(ls ./*.AppImage); img=${img#./}
+          deb=$(ls ./*.deb); deb=${deb#./}
+          # Version-less copies: a stable download link per platform.
+          cp "$dmg" Kun-mac.dmg
+          cp "$win" Kun-windows-x64.msi
+          cp "$img" Kun-linux-x86_64.AppImage
+          cp "$deb" Kun-linux-amd64.deb
           jq -n \
             --arg version "${TAG#v}" \
             --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --arg macurl "$base/$mac" --arg macsig "$(cat "$mac.sig")" \
             --arg winurl "$base/$win" --arg winsig "$(cat "$win.sig")" \
+            --arg linurl "$base/$img" --arg linsig "$(cat "$img.sig")" \
             '{version: $version, notes: ("Kun " + $version), pub_date: $date,
               platforms: {
                 "darwin-aarch64": {signature: $macsig, url: $macurl},
                 "darwin-aarch64-app": {signature: $macsig, url: $macurl},
+                "darwin-x86_64": {signature: $macsig, url: $macurl},
+                "darwin-x86_64-app": {signature: $macsig, url: $macurl},
                 "windows-x86_64": {signature: $winsig, url: $winurl},
-                "windows-x86_64-msi": {signature: $winsig, url: $winurl}
+                "windows-x86_64-msi": {signature: $winsig, url: $winurl},
+                "linux-x86_64": {signature: $linsig, url: $linurl},
+                "linux-x86_64-appimage": {signature: $linsig, url: $linurl}
               }}' > latest.json
           cat latest.json
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Kun $TAG" --verify-tag \
-            latest.json ./*.dmg "$mac" "$mac.sig" "$win" "$win.sig"
+            latest.json "$dmg" "$mac" "$mac.sig" "$win" "$win.sig" "$img" "$img.sig" "$deb" \
+            Kun-mac.dmg Kun-windows-x64.msi Kun-linux-x86_64.AppImage Kun-linux-amd64.deb

@@ -155,6 +155,7 @@ pub(crate) fn default_cwd(home: &Path) -> PathBuf {
 }
 
 const ZSH: [&str; 3] = ["/bin/zsh", "-l", "-i"];
+const BASH: [&str; 3] = ["/bin/bash", "-l", "-i"];
 
 /// The shell a terminal session (and the other script spawns) runs in. Resolved once by the caller
 /// so [`plan`] stays pure and every shape can be tested on any host.
@@ -162,6 +163,8 @@ const ZSH: [&str; 3] = ["/bin/zsh", "-l", "-i"];
 pub(crate) enum Shell {
     /// `/bin/zsh -l -i`: macOS and Linux.
     Zsh,
+    /// `/bin/bash -l -i`: a Linux computer without zsh.
+    Bash,
     /// Git for Windows' `bash.exe`, as a forward-slash path.
     GitBash(String),
     /// `powershell.exe -NoLogo`: Windows without Git.
@@ -221,6 +224,9 @@ impl Shell {
     pub(crate) fn host() -> Self {
         if cfg!(windows) {
             find_git_bash(&env_git_roots()).map_or(Self::Ps, Self::GitBash)
+        } else if cfg!(target_os = "linux") && !Path::new("/bin/zsh").exists() {
+            // Stock Linux has no zsh: bash is always there.
+            Self::Bash
         } else {
             Self::Zsh
         }
@@ -230,6 +236,7 @@ impl Shell {
     pub(crate) fn login_argv(&self) -> Vec<String> {
         match self {
             Self::Zsh => ZSH.map(String::from).to_vec(),
+            Self::Bash => BASH.map(String::from).to_vec(),
             Self::GitBash(bash) => vec![bash.clone(), "-l".into(), "-i".into()],
             Self::Ps => vec!["powershell.exe".into(), "-NoLogo".into()],
         }
@@ -239,13 +246,14 @@ impl Shell {
     pub(crate) fn launcher_argv(&self, bin: &str, args: &[String]) -> Vec<String> {
         let mut out = self.login_argv();
         match self {
-            Self::Zsh | Self::GitBash(_) => {
+            Self::Zsh | Self::Bash | Self::GitBash(_) => {
                 let cmd = std::iter::once(shell_quote(bin))
                     .chain(args.iter().map(|a| shell_quote(a)))
                     .collect::<Vec<_>>()
                     .join(" ");
                 let again = match self {
                     Self::GitBash(bash) => format!("{} -l -i", shell_quote(bash)),
+                    Self::Bash => BASH.join(" "),
                     _ => ZSH.join(" "),
                 };
                 out.push("-c".into());
