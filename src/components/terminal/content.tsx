@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -270,6 +271,30 @@ const host = (url: string): string => url.replace(/^https?:\/\//, "").replace(/\
 const NO_BLURB = { en: "", ar: "" }
 
 /**
+ * The one way in from another page: `/<lang>/terminal/?open=<lane>&context=<path>` opens a new tab on that
+ * lane, whose agent reads the saved conversation first. It happens once: the two parameters are taken off
+ * the address straight away, so a reload (or Back) does not open it again. Rust re-checks both: the lane
+ * must take an opening prompt, and the path must be a file in the app's handoff folder.
+ */
+function OpenFromLink({ lang, onOpen }: { lang: Locale; onOpen: (lane: string, context: string) => void }) {
+  const router = useRouter()
+  const params = useSearchParams()
+  const lane = params.get("open")
+  const context = params.get("context")
+  const seen = useRef<string | null>(null)
+  useEffect(() => {
+    if (!lane || !context) return
+    // React runs effects twice in development: the same link is opened once.
+    const key = `${lane}\n${context}`
+    if (seen.current === key) return
+    seen.current = key
+    router.replace(`/${lang}/terminal/`)
+    onOpen(lane, context)
+  }, [lane, context, lang, router, onOpen])
+  return null
+}
+
+/**
  * JetBrains' Terminal tool window: header (label, tabs, +, ⌄, ×) over a flush white body. It covers
  * the whole app window; × hands control back to the cards page (sessions keep running).
  */
@@ -475,6 +500,19 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
       setError(String(e instanceof Error ? e.message : e))
     }
   }
+  // A conversation carried over from another page: a new tab on that agent, which reads it first.
+  const openWithContext = useCallback(
+    async (lane: string, context: string) => {
+      setError(null)
+      try {
+        await terminalOpen(lane, lastGrid.cols, lastGrid.rows, undefined, context)
+        enter()
+      } catch (e) {
+        setError(String(e instanceof Error ? e.message : e))
+      }
+    },
+    [enter],
+  )
   const reopen = (id: string) => {
     void terminalSetActive(id).catch(() => {})
     enter()
@@ -490,6 +528,9 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   const sessions = list?.sessions ?? []
   return (
     <>
+      <Suspense fallback={null}>
+        <OpenFromLink lang={lang} onOpen={(lane, context) => void openWithContext(lane, context)} />
+      </Suspense>
       <div
         className={cn(
           "flex h-full min-h-0 min-w-0 flex-col gap-6 overflow-y-auto ps-[26px] pe-6 pb-6 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16",

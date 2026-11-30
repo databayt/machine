@@ -1,6 +1,7 @@
 // web — "send to next step": turns a seat's conversation into the prompt the chat opens with. Pure (no
 // React, no IPC) so node can test it. There is no GitHub plumbing in the app: an idea or a task note
 // becomes a prompt for the same agent that already files issues (the idea skill, `gh`), sent by the person.
+import type { TerminalLane } from "../terminal/types.ts"
 import type { Turn } from "./types.ts"
 
 /** The transcript kept in a prompt: the page URL carries it, so the oldest turns go first when it is long. */
@@ -17,6 +18,28 @@ export function transcriptText(turns: Turn[], seatName: string, max = MAX_TRANSC
   text = text.slice(text.length - max)
   const cut = text.indexOf("\n\n")
   return `[earlier turns trimmed]\n\n${cut >= 0 ? text.slice(cut + 2) : text}`
+}
+
+/** The most characters of a conversation carried into a code agent. Rust keeps the same cap; the file, not a URL, holds it. */
+export const MAX_CONTEXT_CHARS = 200000
+
+/** A code agent a conversation can be carried into: a launcher id and its name. */
+export type Target = { lane: string; name: string }
+
+/**
+ * The agents that can start by reading a conversation: installed, and taking an opening prompt (`seed`).
+ * A private chat is offered Claude Code (`c`, the person's own sign-in) only: private work never goes to a
+ * free model, and `f` is one.
+ */
+export function seedTargets(lanes: TerminalLane[], privateChat = false): Target[] {
+  // The launcher's rank ("(primary)", "(Nous)") is for the Terminal's own list; a target is named by the agent alone.
+  const short = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name
+  return lanes.filter((l) => l.installed && l.seed && (!privateChat || l.id === "c")).map((l) => ({ lane: l.id, name: short(l.name) }))
+}
+
+/** The Terminal page address that opens `lane` on the saved conversation `path`, once. */
+export function carryHref(lang: string, lane: string, path: string): string {
+  return `/${lang}/terminal/?open=${encodeURIComponent(lane)}&context=${encodeURIComponent(path)}`
 }
 
 export type Next = "idea" | "spec" | "chat"

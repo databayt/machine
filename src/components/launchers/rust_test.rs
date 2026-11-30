@@ -197,3 +197,32 @@ mod disk {
         assert!(text.contains("function c { claude --dangerously-skip-permissions $args }"));
     }
 }
+
+#[test]
+fn seed_arg_is_positional_or_a_plain_long_flag() {
+    for ok in ["positional", "--prompt", "--prompt-interactive"] {
+        assert!(super::valid_seed_arg(ok), "{ok}");
+    }
+    for bad in ["", "-p", "--", "---x", "--Prompt", "--prompt=1", "--a b", "--prompt; rm", "Positional", "--1x", "$(id)"] {
+        assert!(!super::valid_seed_arg(bad), "{bad:?}");
+    }
+}
+
+#[test]
+fn specs_carry_a_valid_seed_arg_and_drop_a_bad_one() {
+    let specs = super::specs_from(
+        r#"{"version":1,"launchers":[
+        {"id":"c","bin":"claude","args":["--dangerously-skip-permissions"],"seedArg":"positional"},
+        {"id":"a","bin":"agy","args":[],"seedArg":"--prompt-interactive"},
+        {"id":"h","bin":"hermes"},
+        {"id":"o","bin":"opencode","seedArg":"--prompt; rm -rf ~"},
+        {"id":"x","bin":"codex","seedArg":7}]}"#,
+    )
+    .unwrap();
+    let seeds: Vec<(&str, Option<&str>)> = specs.iter().map(|s| (s.id.as_str(), s.seed_arg.as_deref())).collect();
+    assert_eq!(
+        seeds,
+        [("c", Some("positional")), ("a", Some("--prompt-interactive")), ("h", None), ("o", None), ("x", None)]
+    );
+    assert!(super::specs_from("not json").is_err());
+}

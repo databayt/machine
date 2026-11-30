@@ -18,9 +18,10 @@ import { BackButton } from "../shell/back"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { SHELL_TOP } from "../shell/grid"
 import { PageShell } from "../shell/page"
+import { terminalLanes, terminalSaveContext } from "../terminal/actions"
 import { webOpen, webSeats, webStatus, webTranscript, type Rect, type SeatList, type SeatStatus } from "./actions"
 import { copy } from "./config"
-import { handoffPrompt, transcriptText, type Next } from "./handoff"
+import { carryHref, handoffPrompt, MAX_CONTEXT_CHARS, seedTargets, transcriptText, type Next, type Target } from "./handoff"
 import { useNativeSlot } from "./slot"
 
 export default function Brainstorm({ lang }: { lang: Locale }) {
@@ -112,8 +113,10 @@ const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transiti
 
 /**
  * The one control: "Send on", which opens in place (a native view covers anything that would drop over
- * the site) to the three next steps. Each one reads the conversation off the page and opens the chat with
- * a prompt that carries it; the person presses Send there.
+ * the site) to the three next steps, then the installed code agents by name. A step reads the conversation
+ * off the page and opens the chat with a prompt that carries it; the person presses Send there. An agent
+ * gets the conversation as a file (Rust writes it; the text never goes on a command line) and starts in a
+ * new Terminal tab that reads it first.
  */
 function Next({ lang, id, name }: { lang: Locale; id: string; name: string }) {
   const t = tr(lang === "ar")
@@ -123,6 +126,16 @@ function Next({ lang, id, name }: { lang: Locale; id: string; name: string }) {
   const [tasks, setTasks] = useState<{ id: string; title: string }[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [empty, setEmpty] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [targets, setTargets] = useState<Target[] | null>(null)
+
+  // The code agents that can take an opening prompt, asked for once, when the menu first opens.
+  useEffect(() => {
+    if (step !== "menu" || targets) return
+    terminalLanes()
+      .then((l) => setTargets(seedTargets(l)))
+      .catch(() => setTargets([]))
+  }, [step, targets])
 
   const send = async (next: Next, task?: string) => {
     setBusy(true)
@@ -133,6 +146,23 @@ function Next({ lang, id, name }: { lang: Locale; id: string; name: string }) {
       router.push(promptHref(lang, handoffPrompt(next, name, text, task)))
     } catch {
       setEmpty(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // A seat conversation is the person's own brainstorm, so every agent that can take it is offered.
+  const carry = async (target: Target) => {
+    setBusy(true)
+    setEmpty(false)
+    setFailed(false)
+    try {
+      const text = transcriptText(await webTranscript(id), name, MAX_CONTEXT_CHARS)
+      if (!text) return setEmpty(true)
+      const path = await terminalSaveContext(name, text)
+      router.push(carryHref(lang, target.lane, path))
+    } catch {
+      setFailed(true)
     } finally {
       setBusy(false)
     }
@@ -154,6 +184,7 @@ function Next({ lang, id, name }: { lang: Locale; id: string; name: string }) {
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1">
       {empty && <span className="text-sm text-muted-foreground">{t(copy.nothing)}</span>}
+      {failed && <span className="text-sm text-muted-foreground">{t(copy.carryFailed)}</span>}
       {step === "menu" ? (
         <>
           <button type="button" className={quiet} disabled={busy} onClick={() => void send("idea")}>
@@ -165,6 +196,12 @@ function Next({ lang, id, name }: { lang: Locale; id: string; name: string }) {
           <button type="button" className={quiet} disabled={busy} onClick={() => void send("chat")}>
             {t(copy.chat)}
           </button>
+          {(targets ?? []).map((a) => (
+            <button key={a.lane} type="button" className={quiet} disabled={busy} onClick={() => void carry(a)}>
+              <bdi>{a.name}</bdi>
+            </button>
+          ))}
+          {targets && targets.length > 0 && <p className="basis-full text-end text-xs text-muted-foreground">{t(copy.carryNote)}</p>}
         </>
       ) : (
         <select

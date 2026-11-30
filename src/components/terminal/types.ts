@@ -54,7 +54,11 @@ export type TerminalLane = { id: string, name: string,
 /**
  * The program is on this computer.
  */
-installed: boolean, };
+installed: boolean, 
+/**
+ * It takes an opening prompt, so it can start by reading a carried-over conversation.
+ */
+seed: boolean, };
 
 /**
  * The sessions in tab order, and which one is in front.

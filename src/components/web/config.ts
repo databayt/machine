@@ -16,4 +16,10 @@ export const copy = {
   noTasks: { en: "No open tasks", ar: "لا مهام مفتوحة" },
   nothing: { en: "Nothing to send yet", ar: "لا شيء لإرساله بعد" },
   cancel: { en: "Cancel", ar: "إلغاء" },
+  carryNote: {
+    en: "The agent starts a new session that reads this conversation from a file. This chat stays here.",
+    ar: "يبدأ الوكيل جلسة جديدة تقرأ هذه المحادثة من ملف. وتبقى هذه المحادثة هنا.",
+  },
+  continueIn: { en: "Continue in…", ar: "تابِع في…" },
+  carryFailed: { en: "Could not carry the conversation over", ar: "تعذّر نقل المحادثة" },
 } as const
