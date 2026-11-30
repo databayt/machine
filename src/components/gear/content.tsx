@@ -248,13 +248,15 @@ function GearPanel({
   const current = doc.tabs.find((x) => x.id === tab)
 
   return (
-    <div dir="ltr" className="relative leading-5">
+    // The film strip is English only and pinned left to right; this panel's labels come in both languages, so it follows the app's.
+    <div dir={isAr ? "rtl" : "ltr"} className="relative leading-5">
       <div
         role="region"
         aria-label={t(chatCopy.settings)}
         className={cn("mx-1 mt-2 overflow-y-auto border-t border-border/60 px-2 pb-1 pt-3", current?.source !== "support-panel" && "max-h-[min(50vh,24rem)]")}
       >
-        <Tabs value={tab} onValueChange={onTab} className="gap-3">
+        {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
+        <Tabs value={tab} onValueChange={onTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
           <TabsList className="h-auto w-fit flex-wrap gap-x-4 gap-y-1 rounded-none bg-transparent p-0">
             {doc.tabs.map((x) => (
               <TabsTrigger
