@@ -1,172 +1,22 @@
 // production — the settings panel as data: the tabs and choices `station settings` returns, the request
 // `station compose` writes from them, and the choices hard-coded today as the fallback for an older kun.
 // Pure: no React, no IPC (node --test src/components/production/settings.test.ts).
+// The generic part (types, parsers, option rules) now lives in gear/pure.ts and is re-exported here, so every
+// import of these names keeps working.
 import { copy } from "./config.ts"
+import {
+  type Composed,
+  type L,
+  type SettingGroup,
+  type SettingsDoc,
+  groupsOf,
+} from "../gear/pure.ts"
+export type { Composed, L, SettingGroup, SettingOption, SettingTab, SettingsDoc } from "../gear/pure.ts"
+export { initialPicks, optionFits, parseCompose, parseSettings, visibleOptions, withoutNew } from "../gear/pure.ts"
 import { SETTING_CHOICES, type VideoSettings, defaultSettings, mergeSettings, settingsSlots } from "./pure.ts"
-
-export interface L {
-  en: string
-  ar: string
-}
-
-export interface SettingOption {
-  value: string
-  label: L
-  say: L | null
-  hint: L | null
-  /** `new`: offered with no film selected; `film`: with one; null: both. */
-  when: "new" | "film" | null
-}
-
-export interface SettingGroup {
-  key: string
-  label: L
-  q: L | null
-  /** The stage that owns the choice (changing it on an open film re-locks that stage). */
-  stage: string | null
-  default: string | null
-  /** The film's locked value (or the default). */
-  current: string | null
-  options: SettingOption[]
-}
-
-export interface SettingTab {
-  id: string
-  label: L
-  /** `ledger`: the tab is drawn from the film ledger (the films, the stages), not from choices. */
-  source: string | null
-  groups: SettingGroup[]
-}
-
-export interface SettingsDoc {
-  tabs: SettingTab[]
-  sentence: L | null
-}
-
-type Obj = Record<string, unknown>
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v)
-const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null)
-
-/** `{ en, ar }` (either may be missing: the other fills in) or a plain string. */
-function lab(v: unknown): L | null {
-  if (typeof v === "string") return v.trim() ? { en: v, ar: v } : null
-  if (!isObj(v)) return null
-  const en = str(v.en)
-  const ar = str(v.ar)
-  const one = en ?? ar
-  return one ? { en: en ?? one, ar: ar ?? one } : null
-}
-
-function parseOption(raw: unknown): SettingOption | null {
-  if (!isObj(raw)) return null
-  const value = str(raw.value)
-  if (!value) return null
-  return {
-    value,
-    label: lab(raw.label) ?? { en: value, ar: value },
-    say: lab(raw.say),
-    hint: lab(raw.hint),
-    when: raw.when === "new" || raw.when === "film" ? raw.when : null,
-  }
-}
-
-function parseGroup(raw: unknown): SettingGroup | null {
-  if (!isObj(raw)) return null
-  const key = str(raw.key)
-  if (!key || !Array.isArray(raw.options)) return null
-  const options = raw.options.map(parseOption).filter((o): o is SettingOption => o !== null)
-  if (options.length === 0) return null
-  return { key, label: lab(raw.label) ?? { en: key, ar: key }, q: lab(raw.q), stage: str(raw.stage), default: str(raw.default), current: str(raw.current) ?? str(raw.default), options }
-}
-
-/** The `station settings` JSON. Tolerant: a tab with neither groups nor a source is dropped; null when no tab is left. */
-export function parseSettings(raw: unknown): SettingsDoc | null {
-  if (!isObj(raw) || raw.error || !Array.isArray(raw.tabs)) return null
-  const tabs: SettingTab[] = []
-  for (const t of raw.tabs) {
-    if (!isObj(t)) continue
-    const id = str(t.id)
-    if (!id) continue
-    const groups = Array.isArray(t.groups) ? t.groups.map(parseGroup).filter((g): g is SettingGroup => g !== null) : []
-    const source = str(t.source)
-    if (!source && groups.length === 0) continue
-    tabs.push({ id, label: lab(t.label) ?? { en: id, ar: id }, source, groups })
-  }
-  return tabs.length ? { tabs, sentence: lab(raw.sentence) } : null
-}
-
-/** What `station compose` made of the choices. `formula` is null when they compose no request. */
-export interface Composed {
-  formula: string | null
-  route: string | null
-  record: string | null
-  picks: Record<string, string>
-  /** Formula slots; may hold the reserved `new: "1"`, which only a fill may carry. */
-  set: Record<string, string>
-  sentence: L
-  keywords: string[]
-  tools: string[]
-  workflow: string | null
-  missing: string[]
-}
-
-function strMap(v: unknown): Record<string, string> {
-  const out: Record<string, string> = {}
-  if (isObj(v)) for (const [k, x] of Object.entries(v)) if (typeof x === "string") out[k] = x
-  return out
-}
-
-const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
-
-/** The `station compose` JSON; null on an error answer or anything that is not an object. */
-export function parseCompose(raw: unknown): Composed | null {
-  if (!isObj(raw) || raw.error) return null
-  return {
-    formula: str(raw.formula),
-    route: str(raw.route),
-    record: str(raw.record),
-    picks: strMap(raw.picks),
-    set: strMap(raw.set),
-    sentence: lab(raw.sentence) ?? { en: "", ar: "" },
-    keywords: strs(raw.keywords),
-    tools: strs(raw.tools),
-    workflow: str(raw.workflow),
-    missing: strs(raw.missing),
-  }
-}
-
-/** `new` is reserved: it goes to a fill only, never into the slots every later fill inherits. */
-export function withoutNew(set: Record<string, string>): Record<string, string> {
-  const { new: _n, ...rest } = set
-  return rest
-}
 
 /** Where the choices of a NEW film are kept on this computer (an open film has its own). */
 export const pickKey = (film: string | null): string => `kun.video.settings.${film ?? "_new"}`
-
-/** Whether an option is offered: `new` with no film selected, `film` with one, no `when` always. */
-export const optionFits = (o: Pick<SettingOption, "when">, hasFilm: boolean): boolean => o.when === null || (hasFilm ? o.when === "film" : o.when === "new")
-
-/** The options of a group the person may pick now. */
-export const visibleOptions = (g: SettingGroup, hasFilm: boolean): SettingOption[] => g.options.filter((o) => optionFits(o, hasFilm))
-
-const groupsOf = (doc: SettingsDoc): SettingGroup[] => doc.tabs.flatMap((t) => t.groups)
-
-/**
- * The choices on screen: the film's current values (or the defaults), over which saved picks lie when they are
- * still offered. A kind that does not fit (an open film has none by default) is left out.
- */
-export function initialPicks(doc: SettingsDoc, hasFilm: boolean, saved?: unknown): Record<string, string> {
-  const out: Record<string, string> = {}
-  const mine = isObj(saved) ? saved : {}
-  for (const g of groupsOf(doc)) {
-    const fits = visibleOptions(g, hasFilm)
-    const ok = (v: unknown): v is string => typeof v === "string" && fits.some((o) => o.value === v)
-    const v = ok(mine[g.key]) ? mine[g.key] : ok(g.current) && !(hasFilm && g.key === "kind") ? g.current : ok(g.default) && !hasFilm ? g.default : null
-    if (typeof v === "string") out[g.key] = v
-  }
-  return out
-}
 
 // ---- the fallback: the choices hard-coded today (an older kun has no `station settings`) ----------
 
@@ -210,6 +60,7 @@ export const FALLBACK_SETTINGS: SettingsDoc = {
     { id: "stages", label: copy.stages, source: "ledger", groups: [] },
   ],
   sentence: null,
+  open: null,
 }
 
 /**

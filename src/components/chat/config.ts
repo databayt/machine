@@ -36,6 +36,8 @@ export const copy = {
   attachFolder: { en: "Folder", ar: "مجلد" },
   attachAny: { en: "Any file", ar: "أي ملف" },
   attachLink: { en: "Link", ar: "رابط" },
+  plusCrm: { en: "CRM record", ar: "سجل العميل" },
+  plusDesk: { en: "Desk", ar: "المكتب" },
   attachWhatsApp: { en: "WhatsApp", ar: "واتساب" },
   searchChats: { en: "Search chats", ar: "ابحث في المحادثات" },
   noChats: { en: "No WhatsApp chats on this computer.", ar: "لا محادثات واتساب على هذا الجهاز." },

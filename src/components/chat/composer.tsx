@@ -14,6 +14,7 @@ import {
   MessageCircleIcon,
   MusicIcon,
   SearchIcon,
+  SparklesIcon,
   UsersIcon,
   ChevronLeftIcon,
   PlusIcon,
@@ -34,8 +35,10 @@ import { waChats } from "../support/actions";
 import type { WaChat } from "../support/types";
 import { isTauri } from "@tauri-apps/api/core";
 import type { PickKind } from "../media/kinds";
+import { type PlusRow, usablePlus } from "../gear/pure";
 import {
   type Attachment,
+  fromLink,
   fromPath,
   mergeAttachments,
   fromWhatsApp,
@@ -91,6 +94,8 @@ export function Composer({
   onPickFormula,
   onAttachVideo,
   settings,
+  plus: plusRows,
+  onOpenSource,
 }: {
   lang: Locale;
   /** The /social/publish pattern: a gear beside send that opens the settings panel above the box (the film). */
@@ -134,6 +139,13 @@ export function Composer({
   onPickFormula?: (id: string) => Promise<string | null>;
   /** A video chosen through + → Videos (its absolute path): the film's source for a formula that has the slot. */
   onAttachVideo?: (path: string) => void;
+  /**
+   * The "+" menu's rows as kun sends them (`attach` pickers, `action` formulas, `source` tabs of the gear), in its
+   * order. Null or missing: today's five rows (Images, Videos, Audio, Documents, WhatsApp). A row with no handler is hidden.
+   */
+  plus?: PlusRow[] | null;
+  /** A `source` row was tapped: opens the gear on the tab that draws it. Without it, source rows are hidden. */
+  onOpenSource?: (source: string) => void;
 }) {
   const isAr = lang === "ar";
   const t = tr(isAr);
@@ -141,9 +153,14 @@ export function Composer({
   const [plus, setPlusRaw] = useState(false);
   /** + → WhatsApp: the chat list replaces the menu's rows; null until loaded, a string when the read failed. */
   const [wa, setWa] = useState<{ open: boolean; chats: WaChat[] | null; failed: boolean; query: string }>({ open: false, chats: null, failed: false, query: "" });
+  /** + → Link: the row turns into an input in place; `bad` shows one muted line. */
+  const [link, setLink] = useState({ open: false, value: "", bad: false });
   const setPlus = (o: boolean) => {
     setPlusRaw(o);
-    if (!o) setWa((w) => ({ ...w, open: false, query: "" }));
+    if (!o) {
+      setWa((w) => ({ ...w, open: false, query: "" }));
+      setLink({ open: false, value: "", bad: false });
+    }
   };
   const openWhatsApp = () => {
     setWa((w) => ({ ...w, open: true }));
@@ -359,6 +376,29 @@ export function Composer({
     { kind: "audio", label: "attachAudio", Icon: MusicIcon },
     { kind: "document", label: "attachDocs", Icon: FileTextIcon },
   ];
+  /** An address typed in + → Link: attached as a reference, or one muted line says it is not one. */
+  const addLink = () => {
+    const a = fromLink(link.value);
+    if (!a) return setLink((s) => ({ ...s, bad: true }));
+    add([a]);
+    setPlus(false);
+  };
+  /** + → an action: the same fill a "/" pick makes. It writes the box and never sends. */
+  const runAction = async (id: string) => {
+    setPlus(false);
+    const out = await onPickFormula?.(id).catch(() => null);
+    if (out) writeFilled(out);
+  };
+  const formulaTitle = (id: string) => slashEntries?.find((e) => e.kind === "formula" && e.id === id)?.title;
+  const sourceLabel = (r: PlusRow) => (r.label ? (isAr ? r.label.ar : r.label.en) : r.id === "crm" ? t(copy.plusCrm) : r.id === "support-panel" ? t(copy.plusDesk) : r.id);
+  /** The rows kun asked for that this box can handle; null when it sent none (today's rows). */
+  const plusShown = plusRows
+    ? usablePlus(plusRows, {
+        attach: ["image", "video", "audio", "document", "link", ...(inApp ? ["whatsapp"] : [])],
+        formulas: onPickFormula && slashEntries ? slashEntries.filter((e) => e.kind === "formula").map((e) => e.id) : [],
+        source: !!onOpenSource,
+      })
+    : null;
   const row =
     "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-[15px] transition-colors hover:bg-muted disabled:opacity-50";
   const icon =
@@ -559,22 +599,103 @@ export function Composer({
                 </div>
               ) : (
                 <>
-                  {pickers.map(({ kind, label, Icon }) => (
-                    <button
-                      key={kind}
-                      type="button"
-                      onClick={() => void addFiles(kind)}
-                      className={row}
-                    >
-                      <Icon className="size-4 text-muted-foreground" aria-hidden />
-                      {t(copy[label])}
-                    </button>
-                  ))}
-                  {inApp && (
-                    <button type="button" onClick={openWhatsApp} className={row}>
-                      <MessageCircleIcon className="size-4 text-muted-foreground" aria-hidden />
-                      {t(copy.attachWhatsApp)}
-                    </button>
+                  {plusShown && plusShown.length > 0 ? (
+                    plusShown.map((r, i) => {
+                      // A thin line between the attach rows and the rest.
+                      const gap = i > 0 && plusShown[i - 1]!.kind === "attach" && r.kind !== "attach";
+                      return (
+                        <Fragment key={`${r.kind}:${r.id}`}>
+                          {gap && <div role="separator" className="mx-3 my-1 h-px bg-border/60" />}
+                          {r.kind === "attach" ? (
+                            r.id === "whatsapp" ? (
+                              <button type="button" onClick={openWhatsApp} className={row}>
+                                <MessageCircleIcon className="size-4 text-muted-foreground" aria-hidden />
+                                {t(copy.attachWhatsApp)}
+                              </button>
+                            ) : r.id === "link" ? (
+                              link.open ? (
+                                <div className="flex flex-col gap-1 px-1 py-1">
+                                  <div className="flex items-center gap-1">
+                                    <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 focus-within:border-foreground/40">
+                                      <LinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                                      <input
+                                        autoFocus
+                                        value={link.value}
+                                        onChange={(e) => setLink({ open: true, value: e.target.value, bad: false })}
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addLink();
+                                          }
+                                        }}
+                                        dir="ltr"
+                                        inputMode="url"
+                                        placeholder={t(copy.linkPlaceholder)}
+                                        aria-label={t(copy.attachLink)}
+                                        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                                      />
+                                    </label>
+                                    <button type="button" onClick={addLink} disabled={!link.value.trim()} className="h-9 shrink-0 rounded-lg bg-foreground px-3 text-sm text-background disabled:opacity-40">
+                                      {t(copy.add)}
+                                    </button>
+                                  </div>
+                                  {link.bad && <p className="px-1 text-xs text-muted-foreground">{t(copy.linkInvalid)}</p>}
+                                </div>
+                              ) : (
+                                <button type="button" onClick={() => setLink({ open: true, value: "", bad: false })} className={row}>
+                                  <LinkIcon className="size-4 text-muted-foreground" aria-hidden />
+                                  {t(copy.attachLink)}
+                                </button>
+                              )
+                            ) : (
+                              (() => {
+                                const p = pickers.find((x) => x.kind === r.id);
+                                return p ? (
+                                  <button type="button" onClick={() => void addFiles(p.kind)} className={row}>
+                                    <p.Icon className="size-4 text-muted-foreground" aria-hidden />
+                                    {t(copy[p.label])}
+                                  </button>
+                                ) : null;
+                              })()
+                            )
+                          ) : r.kind === "action" ? (
+                            <button type="button" onClick={() => void runAction(r.id)} className={row}>
+                              <SparklesIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                              <span dir="auto" className="min-w-0 flex-1 truncate">
+                                {r.label ? (isAr ? r.label.ar : r.label.en) : (formulaTitle(r.id) ?? r.id)}
+                              </span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPlus(false);
+                                onOpenSource?.(r.id);
+                              }}
+                              className={row}
+                            >
+                              <SettingsIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                              <span dir="auto" className="min-w-0 flex-1 truncate">{sourceLabel(r)}</span>
+                            </button>
+                          )}
+                        </Fragment>
+                      );
+                    })
+                  ) : (
+                    <>
+                      {pickers.map(({ kind, label, Icon }) => (
+                        <button key={kind} type="button" onClick={() => void addFiles(kind)} className={row}>
+                          <Icon className="size-4 text-muted-foreground" aria-hidden />
+                          {t(copy[label])}
+                        </button>
+                      ))}
+                      {inApp && (
+                        <button type="button" onClick={openWhatsApp} className={row}>
+                          <MessageCircleIcon className="size-4 text-muted-foreground" aria-hidden />
+                          {t(copy.attachWhatsApp)}
+                        </button>
+                      )}
+                    </>
                   )}
                 </>
               )}

@@ -26,12 +26,10 @@ import { type Answered, DECLINED_MESSAGE, answersMessage, isAnswersMessage, pars
 import type { Message } from "./message";
 import { type Family, familyOf } from "./model-pure";
 import { Composer, type Fill } from "./composer";
-import { ProductionStrip } from "../production/content";
-import { SupportPanel } from "../support/panel";
+import { useGear } from "../gear/content";
 import { filmData, lockStage, savePlan } from "../production/actions";
 import { PlanCard } from "../production/plan-card";
 import { fillSlots, stageFormula } from "../production/pure";
-import type { Composed } from "../production/settings-pure";
 import { SpecCard, StageTurn } from "./stage-turn";
 import { type StageView, parseStage, splitAnswers, stageFromStatus, stageSessionKey } from "./stage-pure";
 import { startsFolded } from "./clamp-pure";
@@ -100,13 +98,6 @@ export default function ChatContent({
   const filmRef = useRef<string | null>(null);
   // The settings panel (the /social/publish gear): the film's stages, scenes and brand.
   const [settingsOpen, setSettingsOpen] = useState(false)
-  /** What the panel's choices compose now (null: nothing), and the latest result kept for Accept and the Tab key. */
-  const [composed, setComposed] = useState<Composed | null>(null)
-  const composedRef = useRef<Composed | null>(null)
-  const onCompose = useCallback((c: Composed | null) => {
-    composedRef.current = c
-    setComposed(c)
-  }, [])
   /** The strip re-reads the film when the chat locks a stage by script. */
   const [refresh, setRefresh] = useState(0)
   /** The stage whose discussion this chat is (a chat per film + stage), and whether it was opened without `station stage`. */
@@ -119,10 +110,10 @@ export default function ChatContent({
   }, []);
   /** A video attached through + → Videos, until the next send: formulas with a `source` slot take its path. */
   const sourceRef = useRef<string | null>(null);
-  /** The film's Format/Style settings as slots: every video formula is filled with them. */
-  const videoRef = useRef<Record<string, string> | null>(null);
+  /** The gear's choices as slots (a film's Format/Style, a deal's market and stage): the department's formulas are filled with them. */
+  const slotsRef = useRef<Record<string, string> | null>(null);
   const onSettings = useCallback((slots: Record<string, string> | null) => {
-    videoRef.current = slots;
+    slotsRef.current = slots;
   }, []);
   /** The last fill: what it wrote, so an attached video can refill it while the box is untouched. */
   const lastFill = useRef<{ id: string; set: Record<string, string>; prompt: string } | null>(null);
@@ -413,6 +404,22 @@ export default function ChatContent({
     };
   }, []);
 
+  // One gear for every department, from `station settings`: Video keeps its film strip as the whole panel.
+  // It is a hook, so it sits above the early returns; the stage handler is defined further down.
+  const onStageRef = useRef<(name: string) => void>(() => {});
+  const gear = useGear({
+    dept: ctx.dept,
+    repo: ctx.repo,
+    lang,
+    busy,
+    refresh,
+    open: settingsOpen,
+    onOpenChange: setSettingsOpen,
+    onStage: (name) => onStageRef.current(name),
+    onFilm,
+    onSettings,
+  })
+
   if (inApp === null) return null;
   if (!inApp) return <OpenInMachine lang={lang} />;
 
@@ -439,7 +446,7 @@ export default function ChatContent({
     setRouteId(working.id);
     // The plan block and the panel's picks go to a file first; the accept message names it. An older Rust has no
     // such command: the message is then today's.
-    const picks = composedRef.current?.picks ?? {};
+    const picks = gear.composedRef.current?.picks ?? {};
     const file =
       m.planBlock || Object.keys(picks).length
         ? await savePlan(JSON.stringify(planFile(m.planBlock, picks))).catch(() => null)
@@ -459,10 +466,20 @@ export default function ChatContent({
     setFill({ text, focus: true, n: ++fillN.current });
     if (route) setRouteId(route);
   };
+  /**
+   * The slots a fill gets: the caller's own over the gear's choices (only for a formula of the department the choices
+   * belong to), the selected film as `project` and the attached video as `source`. Video is today's `fillSlots` as it was.
+   */
+  const slotsFor = (id: string, set: Record<string, string>): Record<string, string> => {
+    const mine = slotsRef.current;
+    if (ctx.dept === "video") return fillSlots(id, set, { project: filmRef.current, source: sourceRef.current, video: mine });
+    const own = mine && id.startsWith(`${ctx.dept}.`) ? mine : null;
+    return fillSlots(id, { ...own, ...set }, { project: filmRef.current, source: sourceRef.current });
+  };
   /** One fill through the station, with the selected film and the attached video handed over as slots; remembers it. */
   const fillWith = async (dept: string, id: string, set: Record<string, string> = {}) => {
     tapRef.current = Date.now();
-    const slots = fillSlots(id, set, { project: filmRef.current, source: sourceRef.current, video: videoRef.current });
+    const slots = slotsFor(id, set);
     const f = await fillFormula(dept, id, ctx.repo || null, slots);
     lastFill.current = { id: f.id, set: slots, prompt: f.prompt };
     return f;
@@ -492,7 +509,7 @@ export default function ChatContent({
    * line with the sentence (the full prompt is behind it). A request never continues a stage chat.
    */
   const startComposed = async () => {
-    const c = composedRef.current;
+    const c = gear.composedRef.current;
     if (!c?.formula || busy) return;
     try {
       // `new` is reserved for this fill: it keeps a new-film request off the stage formulas.
@@ -517,7 +534,7 @@ export default function ChatContent({
   };
   /** Tab: the same fill goes into the box for editing (the panel closes); the person sends it. */
   const draftComposed = async (): Promise<string | null> => {
-    const c = composedRef.current;
+    const c = gear.composedRef.current;
     if (!c?.formula) return null;
     try {
       const f = await fillWith(ctx.dept, c.formula, c.set);
@@ -704,7 +721,7 @@ export default function ChatContent({
     const last = lastFill.current;
     if (!last || stationRef.current?.id !== last.id || draft.current !== last.prompt) return;
     try {
-      const f = await fillFormula(ctx.dept, last.id, ctx.repo || null, fillSlots(last.id, { ...last.set, source: path }, { video: videoRef.current }));
+      const f = await fillFormula(ctx.dept, last.id, ctx.repo || null, slotsFor(last.id, { ...last.set, source: path }));
       if (f.prompt === last.prompt) return;
       lastFill.current = { id: f.id, set: { ...last.set, source: path }, prompt: f.prompt };
       setFill({ text: f.prompt, focus: false, n: ++fillN.current });
@@ -759,40 +776,23 @@ export default function ChatContent({
     />
   );
 
-  const strip =
-    ctx.dept === "video" ? (
-      <ProductionStrip
-        isAr={isAr}
-        repo={ctx.repo}
-        busy={busy}
-        onStage={(name) => {
-          setSettingsOpen(false)
-          if (filmRef.current) void openStage(filmRef.current, name)
-        }}
-        onFilm={onFilm}
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        onSettings={onSettings}
-        onCompose={onCompose}
-        refresh={refresh}
-      />
-    ) : null
-  /** The gear is always there in the Video department; with a composed request the round button sends it. */
-  const settingsProp =
-    ctx.dept === "video"
-      ? {
-          available: true,
-          open: settingsOpen,
-          onToggle: toggleSettings,
-          panel: strip,
-          composed: composed?.formula ? { sentence: (isAr ? composed.sentence.ar : composed.sentence.en) || composed.formula } : null,
-          onStart: () => void startComposed(),
-          onDraftComposed: draftComposed,
-        }
-      : ctx.dept === "support"
-        ? // The Support place lives behind the gear: waiting drafts, open cases, knowledge, lanes, run now, trial.
-          { available: true, open: settingsOpen, onToggle: toggleSettings, panel: <SupportPanel lang={lang} />, composed: null }
-        : undefined
+  // A stage card of the film strip: the chat shows that stage (the gear above reaches this through its ref).
+  onStageRef.current = (name) => {
+    setSettingsOpen(false)
+    if (filmRef.current) void openStage(filmRef.current, name)
+  }
+  /** With a composed request the round button sends it, in any department. */
+  const settingsProp = gear.available
+    ? {
+        available: true,
+        open: settingsOpen,
+        onToggle: toggleSettings,
+        panel: gear.panel,
+        composed: gear.composed?.formula ? { sentence: (isAr ? gear.composed.sentence.ar : gear.composed.sentence.en) || gear.composed.formula } : null,
+        onStart: () => void startComposed(),
+        onDraftComposed: draftComposed,
+      }
+    : undefined
 
   return (
     <div className="flex h-full flex-col overflow-x-clip">
@@ -835,6 +835,8 @@ export default function ChatContent({
                   slashEntries={slashEntries}
                   onPickFormula={pickFormula}
                   onAttachVideo={(p) => void attachVideo(p)}
+                  plus={gear.plus}
+                  onOpenSource={gear.openSource}
                   autoFocus
                 />
                 {contextLine}
@@ -984,6 +986,8 @@ export default function ChatContent({
             slashEntries={slashEntries}
             onPickFormula={pickFormula}
             onAttachVideo={(p) => void attachVideo(p)}
+            plus={gear.plus}
+            onOpenSource={gear.openSource}
             autoFocus
           />
           {contextLine}
