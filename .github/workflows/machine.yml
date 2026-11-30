@@ -99,8 +99,13 @@ jobs:
 
       # Unsigned: Windows SmartScreen shows "More info -> Run anyway" once on first launch.
       # Run from the repo root: the Tauri CLI finds machine/tauri.conf.json there.
+      # CI has no TAURI_SIGNING_PRIVATE_KEY (only release.yml signs), so updater artifacts are
+      # switched off here; the .msi itself is the same.
       - name: Build the .msi
-        run: pnpm tauri build --bundles msi
+        shell: pwsh
+        run: |
+          '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath ci-overrides.json -Encoding utf8
+          pnpm tauri build --bundles msi --config ci-overrides.json
 
       - uses: actions/upload-artifact@v4
         with:
