@@ -134,12 +134,15 @@ pub fn heal_step(id: &str) -> Result<(), String> {
     }
 }
 
-/// Opens Terminal.app running `line`; the config feature uses it to load secrets.
+/// Opens a terminal running `line`; the config feature uses it to load secrets.
 ///
 /// # Errors
-/// Off macOS, or when `osascript` fails.
+/// When `osascript` fails on macOS, or when no terminal window can be opened on this computer.
 pub async fn run_in_terminal(line: &str) -> Result<(), String> {
-    fix::open_terminal(line).await.map_err(|e| e.to_string())
+    match fix::open_terminal(line).await.map_err(|e| e.to_string())? {
+        fix::Opened::Window => Ok(()),
+        fix::Opened::TerminalTab => Err("No terminal window could be opened; run the command in the Terminal tab".to_owned()),
+    }
 }
 
 /// Single-quotes text for a POSIX shell.
@@ -229,9 +232,10 @@ async fn readiness_uninstall(
 }
 
 /// `readiness_uninstall_terminal` — opens Terminal on one handoff. The command is the catalog's,
-/// read from disk here; the webview only names the step.
+/// read from disk here; the webview only names the step. `None`: a window opened. `Some(line)`: none
+/// could, and the person runs `line` in the app's Terminal tab.
 #[tauri::command]
-async fn readiness_uninstall_terminal(id: String) -> Result<(), ReadinessError> {
+async fn readiness_uninstall_terminal(id: String) -> Result<Option<String>, ReadinessError> {
     if !catalog::valid_id(&id) {
         return Err(ReadinessError::BadId(id));
     }
@@ -243,7 +247,10 @@ async fn readiness_uninstall_terminal(id: String) -> Result<(), ReadinessError> 
         .find(|s| s.id == id)
         .ok_or(ReadinessError::UnknownStep(id))?;
     let line = fix::uninstall_line(&kun, step)?;
-    fix::open_terminal(&line).await
+    Ok(match fix::open_terminal(&line).await? {
+        fix::Opened::Window => None,
+        fix::Opened::TerminalTab => Some(line),
+    })
 }
 
 /// `readiness_cancel` — stops the run that is going; false when none is.
@@ -274,6 +281,7 @@ async fn readiness_fix(
         kind,
         ok: true,
         message,
+        command: None,
     };
     match fix::plan(step, &kun)? {
         fix::Action::Provision(only) => {
@@ -296,11 +304,13 @@ async fn readiness_fix(
                 kind,
                 ok: !failed && !summary.cancelled,
                 message: failed.then(|| "still failing after the fix".to_owned()),
+                command: None,
             })
         }
         fix::Action::Terminal(line) => {
-            fix::open_terminal(&line).await?;
-            Ok(done(step.fix.as_ref().and_then(|f| f.message.clone())))
+            let opened = fix::open_terminal(&line).await?;
+            let note = step.fix.as_ref().and_then(|f| f.message.clone());
+            Ok(fix::terminal_outcome(kind, note, &line, opened))
         }
         fix::Action::Link(url) => {
             fix::open_link(&url).await?;

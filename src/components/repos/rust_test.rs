@@ -456,11 +456,17 @@ mod root_setting {
     fn the_installer_state_file_sets_the_default_root() {
         let dir = tempfile::tempdir().unwrap();
         let installer = dir.path().join("installer-state.json");
-        fs::write(&installer, INSTALLER).unwrap();
+        // The fixture is what the installer writes; its `reposDir` is a path of the installer's own
+        // system, so it is swapped for one that is absolute on this host (`/Users/teammate` is not
+        // absolute on Windows, where the installer writes `C:\Users\...`). The other keys stay.
+        let teammate = dir.path().join("teammate");
+        let mut state: serde_json::Value = serde_json::from_str(INSTALLER).unwrap();
+        state["reposDir"] = serde_json::Value::String(teammate.display().to_string());
+        fs::write(&installer, state.to_string()).unwrap();
         let setting = dir.path().join("repos-root.json");
-        let default = dir.path().join("Kun/repos");
+        let default = dir.path().join("Kun").join("repos");
         let (r, source) = root::resolve(&setting, Some(&installer), &default);
-        assert_eq!(r, Path::new("/Users/teammate"));
+        assert_eq!(r, teammate);
         assert_eq!(source, RootSource::Installer);
         // A choice made in the app wins over the installer.
         root::save_setting(&setting, &dir.path().join("code")).unwrap();
@@ -473,6 +479,22 @@ mod root_setting {
         // A relative or empty reposDir is not adopted.
         fs::write(&installer, r#"{"reposDir":"relative/dir"}"#).unwrap();
         assert!(root::adopt_from_installer(&installer).is_none());
+    }
+
+    #[test]
+    fn the_installer_state_is_read_where_the_installer_writes_it() {
+        let home = tempfile::tempdir().unwrap();
+        let app_data = home.path().join("AppData").join("Roaming");
+        let got = root::installer_state_path(home.path(), None, Some(&app_data));
+        if cfg!(windows) {
+            // installer.ps1: $env:APPDATA\Databayt\installer-state.json
+            assert_eq!(got, Some(app_data.join("Databayt").join("installer-state.json")));
+            assert_eq!(root::installer_state_path(home.path(), None, None), None);
+        } else if cfg!(target_os = "macos") {
+            assert_eq!(got, Some(home.path().join("Library/Application Support/Databayt/installer-state.json")));
+        } else {
+            assert_eq!(got, Some(home.path().join(".config/databayt/installer-state.json")));
+        }
     }
 
     #[test]
@@ -576,11 +598,22 @@ mod root_setting {
 
     #[test]
     fn a_root_must_be_a_real_absolute_folder() {
-        for bad in ["relative", "/", "/a/../b", "./x"] {
-            assert!(matches!(root::validate(Path::new(bad)), Err(RepoError::BadRoot(_))), "{bad}");
+        // The absolute cases are built from a real temp folder, so they are absolute on this host:
+        // the top of its path is the filesystem root (`/`, or `C:\` on Windows).
+        let base = tempfile::tempdir().unwrap();
+        let top = base.path().ancestors().last().unwrap().to_path_buf();
+        let climbing = base.path().join("a").join("..").join("b");
+        for bad in [Path::new("relative"), top.as_path(), climbing.as_path(), Path::new("./x")] {
+            assert!(matches!(root::validate(bad), Err(RepoError::BadRoot(_))), "{}", bad.display());
         }
+        // each is refused for the reason it names
+        let why = |p: &Path| root::validate(p).unwrap_err().to_string();
+        assert!(why(&top).contains("filesystem root"), "{}", why(&top));
+        assert!(why(&climbing).contains(".."), "{}", why(&climbing));
+        assert!(why(Path::new("relative")).contains("absolute"));
         let file = tempfile::NamedTempFile::new().unwrap();
         assert!(root::validate(file.path()).is_err());
-        assert!(root::validate(Path::new("/tmp/ok-root")).is_ok());
+        let ok_root = base.path().join("ok-root");
+        assert_eq!(root::validate(&ok_root).unwrap(), ok_root);
     }
 }

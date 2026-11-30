@@ -205,7 +205,10 @@ pub fn find_models(dirs: &[PathBuf]) -> Vec<PathBuf> {
 #[must_use]
 pub fn model_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = dirs::home_dir().map(|h| vec![h.join(".cache/whisper"), h.join("models"), h.join(".local/share/whisper"), h.join(".kun/machine/models")]).unwrap_or_default();
-    dirs.extend(["/opt/homebrew/share/whisper-cpp", "/usr/local/share/whisper-cpp"].map(PathBuf::from));
+    // Homebrew's whisper-cpp models; a Windows path like `/usr/local/share` would mean `C:\usr\...`.
+    if !cfg!(windows) {
+        dirs.extend(["/opt/homebrew/share/whisper-cpp", "/usr/local/share/whisper-cpp"].map(PathBuf::from));
+    }
     dirs
 }
 

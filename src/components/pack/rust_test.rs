@@ -389,29 +389,61 @@ fn pack_dirs_expand_home_and_refuse_escapes() {
     let real = home.path().canonicalize().unwrap();
     fs::create_dir_all(real.join("existing")).unwrap();
     let outside = tempfile::tempdir().unwrap();
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(outside.path(), real.join("link")).unwrap();
-    let meta = PackMeta {
-        dirs: [
-            "~/media",
-            "~/existing",
-            "~/existing",
-            "/etc",
-            "~/../x",
-            "relative/dir",
-            "~/",
-            "~",
-            "~/link",
-            "~/missing-parent/child",
-        ]
-        .map(String::from)
-        .to_vec(),
-        ..PackMeta::default()
-    };
+    // A folder that points out of the home folder must be refused on every system. A Unix symlink
+    // does it; on Windows a symlink needs a privilege a teammate may not have, so the link there is a
+    // directory junction (`mklink /J`), which needs none and which `canonicalize` resolves the
+    // same way. If a junction cannot be made at all, the link case is left out rather than faked:
+    // `~/link` would then be created as an ordinary folder and the test would assert nonsense.
+    let linked = link_dir(outside.path(), &home.path().join("link"));
+    assert!(linked || cfg!(windows), "a symlink must be possible here");
+    // An absolute path that is outside `home` on this host (`/etc` is not absolute on Windows).
+    let absolute_elsewhere = outside.path().display().to_string();
+    let mut dirs: Vec<String> = [
+        "~/media",
+        "~/existing",
+        "~/existing",
+        "~/../x",
+        "relative/dir",
+        "~/",
+        "~",
+        "~/missing-parent/child",
+    ]
+    .map(String::from)
+    .to_vec();
+    dirs.push(absolute_elsewhere);
+    if linked {
+        dirs.push("~/link".to_owned());
+    }
+    let meta = PackMeta { dirs, ..PackMeta::default() };
     let got = pack_dirs_in(&meta, home.path());
     assert_eq!(got, [real.join("media"), real.join("existing")]);
     assert!(real.join("media").is_dir());
     assert!(!real.join("missing-parent").exists());
+}
+
+/// Makes `link` a folder that leads to `target`: a symlink on Unix, a directory junction on Windows.
+/// False when the system would not make one.
+fn link_dir(target: &std::path::Path, link: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(target, link).is_ok()
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(link)
+            .arg(target)
+            .output()
+            .is_ok_and(|out| out.status.success())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = (target, link);
+        false
+    }
 }
 
 mod health_tests {
@@ -455,7 +487,8 @@ mod health_tests {
         let f = fx();
         let ok = safe_argv(&argv(&["node", "~/.claude/skills/produce/scripts/p.mjs", "readiness", "--json"]), f.home.path(), f.kun.path()).unwrap();
         assert_eq!(ok[0], "node");
-        assert!(ok[1].ends_with("produce/scripts/p.mjs"));
+        // compared as a path: Windows spells its separators with a backslash
+        assert!(std::path::Path::new(&ok[1]).ends_with("produce/scripts/p.mjs"));
         assert_eq!(&ok[2..], ["readiness", "--json"]);
 
         assert!(safe_argv(&argv(&["/bin/sh", "-c", "id"]), f.home.path(), f.kun.path()).is_err());

@@ -75,6 +75,10 @@ export const wizard = {
     en: "Terminal is open. The removal finishes there.",
     ar: "الطرفية مفتوحة. تنتهي الإزالة هناك.",
   },
+  runInTerminalTab: {
+    en: "No terminal window could open. Open the Terminal tab and run:",
+    ar: "تعذّر فتح نافذة طرفية. افتح تبويب الطرفية ونفّذ:",
+  },
   cancelled: { en: "Cancelled.", ar: "أُلغي." },
   readMore: { en: "Read more", ar: "اقرأ المزيد" },
   watch: { en: "Watch", ar: "شاهد" },

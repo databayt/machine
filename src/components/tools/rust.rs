@@ -59,7 +59,11 @@ fn search_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = dirs::home_dir()
         .map(|h| vec![h.join(".local/bin")])
         .unwrap_or_default();
-    dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
+    dirs.extend(crate::driver::unix_tool_dirs());
+    if cfg!(windows) {
+        // The same Windows installer folders and Git's unix tools the agents are looked for in.
+        dirs.extend(crate::driver::search_dirs());
+    }
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
@@ -67,9 +71,10 @@ fn search_dirs() -> Vec<PathBuf> {
 }
 
 fn locate(spec: &Spec, dirs: &[PathBuf]) -> Option<PathBuf> {
+    // `find_binary` also tries `.exe` and `.cmd` on Windows, where `ffmpeg` is `ffmpeg.exe`.
     spec.bins
         .iter()
-        .find_map(|b| dirs.iter().map(|d| d.join(b)).find(|p| p.is_file()))
+        .find_map(|b| crate::driver::find_binary(b, dirs))
         .or_else(|| spec.apps.iter().map(PathBuf::from).find(|p| p.is_file()))
 }
 

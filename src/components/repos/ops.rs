@@ -75,7 +75,10 @@ pub(super) fn installer_file() -> Option<PathBuf> {
     let xdg = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from);
-    super::root::installer_state_path(&dirs::home_dir()?, xdg.as_deref())
+    let app_data = std::env::var_os("APPDATA")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    super::root::installer_state_path(&dirs::home_dir()?, xdg.as_deref(), app_data.as_deref())
 }
 
 /// The root folder of every clone: the saved choice, else the installer's `reposDir`, else

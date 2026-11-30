@@ -26,7 +26,12 @@ export type FixKind = "auto" | "terminal" | "link" | "request" | "ack";
 /**
  * What `readiness_fix` did.
  */
-export type FixOutcome = { kind: FixKind, ok: boolean, message: string | null, };
+export type FixOutcome = { kind: FixKind, ok: boolean, message: string | null, 
+/**
+ * Set when no terminal window could be opened (no `osascript`, no emulator): the line the
+ * person runs in the app's Terminal tab. `message` already says so in words.
+ */
+command: string | null, };
 
 /**
  * The doctor's level: green (nothing missing), orange (only extras missing), red (a core step

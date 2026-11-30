@@ -28,13 +28,21 @@ pub(super) fn adopt_from_installer(state_file: &Path) -> Option<PathBuf> {
 }
 
 /// Where the installer leaves its state: `~/Library/Application Support/Databayt/` on macOS,
-/// `$XDG_CONFIG_HOME/databayt/` (else `~/.config/databayt/`) on Linux. Windows has no installer file.
-pub(super) fn installer_state_path(home: &Path, xdg_config: Option<&Path>) -> Option<PathBuf> {
+/// `$XDG_CONFIG_HOME/databayt/` (else `~/.config/databayt/`) on Linux, `%APPDATA%\Databayt\` on
+/// Windows (`installer.ps1` writes it there, with the same `reposDir` key). `app_data` is `%APPDATA%`;
+/// without it Windows has no known place, so no file.
+pub(super) fn installer_state_path(
+    home: &Path,
+    xdg_config: Option<&Path>,
+    app_data: Option<&Path>,
+) -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
-        Some(home.join("Library/Application Support/Databayt/installer-state.json"))
+        Some(home.join("Library").join("Application Support").join("Databayt").join("installer-state.json"))
     } else if cfg!(target_os = "linux") {
         let base = xdg_config.map_or_else(|| home.join(".config"), Path::to_path_buf);
-        Some(base.join("databayt/installer-state.json"))
+        Some(base.join("databayt").join("installer-state.json"))
+    } else if cfg!(windows) {
+        app_data.map(|base| base.join("Databayt").join("installer-state.json"))
     } else {
         None
     }

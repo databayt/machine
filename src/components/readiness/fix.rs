@@ -7,7 +7,7 @@ use tokio::process::Command;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt as _;
 
-use super::model::{Fix, FixKind, ReadinessError, Step, UninstallKind};
+use super::model::{Fix, FixKind, FixOutcome, ReadinessError, Step, UninstallKind};
 
 /// What a fix needs done, decided without doing it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -212,21 +212,54 @@ fn open_console(_line: &str) -> Result<(), ReadinessError> {
     Err(ReadinessError::Unsupported("no console on this platform"))
 }
 
-/// Opens Terminal.app running `line`.
+/// Where a terminal fix ended up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Opened {
+    /// A terminal window now runs the line.
+    Window,
+    /// No window could be opened (no `osascript` here, no emulator, no console): the app's own
+    /// Terminal tab is where the person runs it, with the line shown.
+    TerminalTab,
+}
+
+/// What `readiness_fix` answers for a terminal fix, by where the line ended up.
+pub(super) fn terminal_outcome(kind: FixKind, message: Option<String>, line: &str, opened: Opened) -> FixOutcome {
+    match opened {
+        Opened::Window => FixOutcome { kind, ok: true, message, command: None },
+        Opened::TerminalTab => FixOutcome {
+            kind,
+            ok: true,
+            message: Some(terminal_tab_message(message.as_deref(), line)),
+            command: Some(line.to_owned()),
+        },
+    }
+}
+
+/// The words shown when the person has to run `line` in the app's Terminal tab. The step's own note
+/// (what the command is for) comes first, so every screen that prints `message` says it all.
+pub(super) fn terminal_tab_message(note: Option<&str>, line: &str) -> String {
+    let run = format!("Open the Terminal tab and run: {line}");
+    match note.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("{n} {run}"),
+        None => run,
+    }
+}
+
+/// Opens a terminal running `line`: Terminal.app through `osascript` on macOS (exactly as before), a
+/// new `PowerShell` console on Windows, the first terminal emulator on Linux. Where none of those can
+/// be opened it does not fail: it says the app's Terminal tab is the place ([`Opened::TerminalTab`]).
 ///
 /// # Errors
-/// Off macOS and Windows, or when `osascript` or `PowerShell` fails to start.
-pub(super) async fn open_terminal(line: &str) -> Result<(), ReadinessError> {
+/// On macOS, when `osascript` fails to start or reports an error.
+pub(super) async fn open_terminal(line: &str) -> Result<Opened, ReadinessError> {
     if cfg!(windows) {
-        return open_console(line);
+        return Ok(open_console(line).map_or(Opened::TerminalTab, |()| Opened::Window));
     }
     if cfg!(target_os = "linux") {
-        return open_linux_terminal(line);
+        return Ok(open_linux_terminal(line).map_or(Opened::TerminalTab, |()| Opened::Window));
     }
     if !cfg!(target_os = "macos") {
-        return Err(ReadinessError::Unsupported(
-            "Terminal fixes need macOS, Linux or Windows; run the command in your own terminal",
-        ));
+        return Ok(Opened::TerminalTab);
     }
     let out = Command::new("/usr/bin/osascript")
         .args(osascript_args(line))
@@ -236,7 +269,7 @@ pub(super) async fn open_terminal(line: &str) -> Result<(), ReadinessError> {
         .await
         .map_err(|e| ReadinessError::Spawn("osascript", e.to_string()))?;
     if out.status.success() {
-        Ok(())
+        Ok(Opened::Window)
     } else {
         Err(ReadinessError::Other(
             String::from_utf8_lossy(&out.stderr)

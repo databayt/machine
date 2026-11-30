@@ -225,17 +225,51 @@ fn runner_args_are_a_vector_and_reject_bad_ids() {
     assert!(!plain.contains(&"--only".to_owned()) && !plain.contains(&"--departments".to_owned()));
 }
 
+// The three real processes the run tests start, one form per system. Each does the same thing on
+// both: print a file's lines, print to stderr and exit 3, stay alive far longer than any test waits.
+// Windows has no /bin, so it uses what every Windows has (cmd.exe and ping.exe).
+
+/// A process that prints `file` to stdout.
+fn prints(file: &Path) -> (&'static str, Vec<String>) {
+    if cfg!(windows) {
+        ("cmd.exe", vec!["/C".into(), "type".into(), file.display().to_string()])
+    } else {
+        ("/bin/cat", vec![file.display().to_string()])
+    }
+}
+
+/// A process that writes `boom` to stderr and exits 3.
+fn fails_loudly() -> (&'static str, Vec<String>) {
+    if cfg!(windows) {
+        ("cmd.exe", vec!["/C".into(), "echo boom 1>&2 & exit /b 3".into()])
+    } else {
+        ("/bin/sh", vec!["-c".into(), "echo boom >&2; exit 3".into()])
+    }
+}
+
+/// A process that would run for 30 seconds if nobody stopped it. `ping -n 30` takes about 30 s
+/// (one echo a second) and is a single process, so killing it is the whole job.
+fn outlives_the_test() -> (&'static str, Vec<String>) {
+    if cfg!(windows) {
+        ("ping.exe", vec!["-n".into(), "30".into(), "127.0.0.1".into()])
+    } else {
+        ("/bin/sleep", vec!["30".into()])
+    }
+}
+
 #[tokio::test]
 async fn a_real_process_streams_events_and_summarizes_done() {
-    let fixture = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../src/components/readiness/fixtures/stream.ndjson"
-    );
+    // The fixture is written to a temp file so the path has no `..` and no forward slashes for
+    // `type` to mistake for switches.
+    let dir = tempfile::tempdir().unwrap();
+    let fixture = dir.path().join("stream.ndjson");
+    std::fs::write(&fixture, STREAM).unwrap();
+    let (program, args) = prints(&fixture);
     let mut seen = Vec::new();
     let summary = run::stream(
-        Path::new("/bin/cat"),
-        &[fixture.to_owned()],
-        Path::new("/"),
+        Path::new(program),
+        &args,
+        &std::env::temp_dir(),
         Duration::from_secs(10),
         &Notify::new(),
         &mut |e| seen.push(e),
@@ -250,11 +284,12 @@ async fn a_real_process_streams_events_and_summarizes_done() {
 
 #[tokio::test]
 async fn a_failing_process_without_done_is_an_error_event() {
+    let (program, args) = fails_loudly();
     let mut seen = Vec::new();
     let result = run::stream(
-        Path::new("/bin/sh"),
-        &["-c".into(), "echo boom >&2; exit 3".into()],
-        Path::new("/"),
+        Path::new(program),
+        &args,
+        &std::env::temp_dir(),
         Duration::from_secs(10),
         &Notify::new(),
         &mut |e| seen.push(e),
@@ -274,11 +309,12 @@ async fn cancel_kills_the_child_quickly() {
         tokio::time::sleep(Duration::from_millis(200)).await;
         trigger.notify_waiters();
     });
+    let (program, args) = outlives_the_test();
     let started = std::time::Instant::now();
     let summary = run::stream(
-        Path::new("/bin/sleep"),
-        &["30".into()],
-        Path::new("/"),
+        Path::new(program),
+        &args,
+        &std::env::temp_dir(),
         Duration::from_secs(60),
         &cancel,
         &mut |_| {},
@@ -291,10 +327,11 @@ async fn cancel_kills_the_child_quickly() {
 
 #[tokio::test]
 async fn a_timeout_is_an_error() {
+    let (program, args) = outlives_the_test();
     let result = run::stream(
-        Path::new("/bin/sleep"),
-        &["30".into()],
-        Path::new("/"),
+        Path::new(program),
+        &args,
+        &std::env::temp_dir(),
         Duration::from_millis(150),
         &Notify::new(),
         &mut |_| {},
@@ -371,6 +408,19 @@ fn applescript_text_is_escaped() {
         r#"tell application "Terminal" to do script "echo \"a\\b\"""#
     );
     assert_eq!(fix::shell_quote("it's"), r"'it'\''s'");
+}
+
+#[test]
+fn a_terminal_fix_with_no_window_hands_the_line_to_the_terminal_tab() {
+    let line = "cd '/k' && gh auth login";
+    let window = fix::terminal_outcome(FixKind::Terminal, Some("Sign in".into()), line, fix::Opened::Window);
+    assert_eq!((window.ok, window.message.as_deref(), window.command), (true, Some("Sign in"), None));
+    let tab = fix::terminal_outcome(FixKind::Terminal, Some("Sign in.".into()), line, fix::Opened::TerminalTab);
+    assert!(tab.ok);
+    assert_eq!(tab.command.as_deref(), Some(line));
+    assert_eq!(tab.message.as_deref(), Some("Sign in. Open the Terminal tab and run: cd '/k' && gh auth login"));
+    let bare = fix::terminal_outcome(FixKind::Terminal, None, line, fix::Opened::TerminalTab);
+    assert_eq!(bare.message.as_deref(), Some("Open the Terminal tab and run: cd '/k' && gh auth login"));
 }
 
 #[test]

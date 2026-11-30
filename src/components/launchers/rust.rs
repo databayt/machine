@@ -185,11 +185,14 @@ fn real_targets() -> Vec<PathBuf> {
     targets(&home, shell(), dirs::document_dir().as_deref())
 }
 
-fn status_with(launchers: &[Launcher], files: &[PathBuf], installed: impl Fn(&str) -> bool) -> LaunchersView {
+/// The view for `files`, read as `shell` blocks. The shell is a parameter, not `shell()`, because the
+/// files were written in the shell they belong to: a test that writes `.zshrc` files must read them
+/// as Posix on every host, and the real call passes the host's own shell.
+fn status_with(launchers: &[Launcher], files: &[PathBuf], shell: Shell, installed: impl Fn(&str) -> bool) -> LaunchersView {
     let enabled: Vec<String> = files
         .iter()
         .filter_map(|f| fs::read_to_string(f).ok())
-        .flat_map(|t| block::enabled_in(&t, launchers, shell()))
+        .flat_map(|t| block::enabled_in(&t, launchers, shell))
         .collect();
     LaunchersView {
         found: true,
@@ -216,7 +219,7 @@ fn installed(bin: &str) -> bool {
 
 fn view_now() -> LaunchersView {
     match load_launchers() {
-        Ok(l) => status_with(&l, &real_targets(), installed),
+        Ok(l) => status_with(&l, &real_targets(), shell(), installed),
         Err(_) => LaunchersView {
             found: false,
             rows: Vec::new(),

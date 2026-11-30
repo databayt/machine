@@ -86,10 +86,13 @@ export async function readinessUninstall(ids: string[], onEvent?: (e: RunEvent) 
   return invoke<UninstallOutcome>("plugin:readiness|readiness_uninstall", { ids, channel: stream(onEvent) })
 }
 
-/** Opens Terminal on one handoff; the command is read from kun's catalog, never sent from here. */
-export async function readinessUninstallTerminal(id: string): Promise<void> {
+/**
+ * Opens Terminal on one handoff; the command is read from kun's catalog, never sent from here.
+ * Resolves `null` when a terminal window opened, else the command to run in the app's Terminal tab.
+ */
+export async function readinessUninstallTerminal(id: string): Promise<string | null> {
   need()
-  return invoke<void>("plugin:readiness|readiness_uninstall_terminal", { id })
+  return invoke<string | null>("plugin:readiness|readiness_uninstall_terminal", { id })
 }
 
 /** Starts Claude in the kun folder with the provision skill for these steps. */

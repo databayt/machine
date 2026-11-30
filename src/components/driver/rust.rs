@@ -245,9 +245,24 @@ pub(crate) fn search_dirs() -> Vec<PathBuf> {
         // Git for Windows: bash.exe and the unix tools the launcher scripts use.
         dirs.extend(crate::terminal::git_dirs());
     }
-    dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
+    dirs.extend(unix_tool_dirs());
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
+    }
+    dirs
+}
+
+/// Where Homebrew and the system keep their programs: `/opt/homebrew/bin` (Apple silicon),
+/// `/usr/local/bin`, `/usr/bin`, and Linuxbrew on Linux. Windows has none of these folders (a
+/// path like `/usr/bin` there would mean `C:\usr\bin`), so it gets none: its own installers' dirs
+/// are in [`search_dirs`] and Git's unix tools come from `terminal::git_dirs`.
+pub(crate) fn unix_tool_dirs() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        return Vec::new();
+    }
+    let mut dirs: Vec<PathBuf> = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from).to_vec();
+    if cfg!(target_os = "linux") {
+        dirs.push(PathBuf::from("/home/linuxbrew/.linuxbrew/bin"));
     }
     dirs
 }

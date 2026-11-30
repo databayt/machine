@@ -153,7 +153,7 @@ mod disk {
         apply_with(&set(), &ids(&["c"]), &files, Shell::Posix, home.path()).unwrap();
         assert_eq!(before, fs::read_to_string(&bash).unwrap());
 
-        let view = status_with(&set(), &files, |b| b == "claude");
+        let view = status_with(&set(), &files, Shell::Posix, |b| b == "claude");
         let row = |id: &str| view.rows.iter().find(|r| r.id == id).unwrap().clone();
         assert!(row("c").enabled && row("c").installed);
         assert!(!row("a").enabled && !row("a").installed);

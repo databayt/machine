@@ -209,10 +209,15 @@ pub fn clip_tail(text: &str, max: usize) -> String {
 
 fn find_tool(name: &'static str) -> Result<PathBuf, EngineError> {
     // GUI apps start with a minimal PATH, so look in the usual installer dirs first.
-    let mut dirs_: Vec<PathBuf> = ["/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin"]
-        .iter()
-        .map(PathBuf::from)
-        .collect();
+    // (Unix: system first, then Homebrew. Windows has none of these folders: Git's unix tools only.)
+    let mut dirs_: Vec<PathBuf> = if cfg!(windows) {
+        crate::terminal::git_dirs()
+    } else {
+        ["/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin"]
+            .iter()
+            .map(PathBuf::from)
+            .collect()
+    };
     if let Some(path) = std::env::var_os("PATH") {
         dirs_.extend(std::env::split_paths(&path));
     }

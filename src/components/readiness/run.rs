@@ -86,7 +86,13 @@ fn node_dirs() -> Vec<PathBuf> {
         nvm.reverse();
         dirs.extend(nvm);
     }
-    dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
+    dirs.extend(crate::driver::unix_tool_dirs());
+    if cfg!(windows) {
+        // The Node.js installer's folder, in case the app was started with a trimmed PATH.
+        if let Some(program_files) = std::env::var_os("ProgramFiles") {
+            dirs.push(PathBuf::from(program_files).join("nodejs"));
+        }
+    }
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
@@ -167,6 +173,31 @@ pub(super) fn cancel() -> bool {
 /// The run's own cancel handle.
 pub(super) fn cancel_handle() -> &'static Notify {
     &CANCEL
+}
+
+/// Stops `child` and everything it started. `provision.mjs` runs installers (winget, npm, bash) as
+/// children of node, and on Windows killing a process leaves its children running, still holding
+/// the output pipe. `taskkill /T` walks the tree first; `kill` then reaps the direct child either
+/// way. Elsewhere the direct child is all this ever killed, and that stays as it was.
+async fn kill_tree(child: &mut tokio::process::Child) {
+    #[cfg(windows)]
+    {
+        if let Some(pid) = child.id() {
+            // No console window flashes up for taskkill (CREATE_NO_WINDOW).
+            let _ = Command::new("taskkill")
+                .arg("/PID")
+                .arg(pid.to_string())
+                .args(["/T", "/F"])
+                .creation_flags(0x0800_0000)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .kill_on_drop(true)
+                .status()
+                .await;
+        }
+    }
+    let _ = child.kill().await;
 }
 
 enum End {
@@ -263,7 +294,7 @@ pub(super) async fn stream(
             Err(message)
         }
         End::TimedOut => {
-            let _ = child.kill().await;
+            kill_tree(&mut child).await;
             let message = ReadinessError::Failed("a timeout".into());
             emit(RunEvent::Error {
                 message: message.to_string(),
@@ -271,7 +302,7 @@ pub(super) async fn stream(
             Err(message)
         }
         End::Cancelled => {
-            let _ = child.kill().await;
+            kill_tree(&mut child).await;
             summary.cancelled = true;
             Ok(summary)
         }

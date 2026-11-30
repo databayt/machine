@@ -197,8 +197,9 @@ export function useReadiness(isAr: boolean) {
         const bad = [...out.blocked, ...out.failed].map((n) => `${n.id}: ${n.detail}`)
         if (bad.length) setError(bad.join("\n"))
         else if (out.handoff.length) {
-          await readinessUninstallTerminal(id)
-          setNotice(isAr ? wizard.terminalOpen.ar : wizard.terminalOpen.en)
+          const command = await readinessUninstallTerminal(id)
+          if (command) setNotice(`${isAr ? wizard.runInTerminalTab.ar : wizard.runInTerminalTab.en} ${command}`)
+          else setNotice(isAr ? wizard.terminalOpen.ar : wizard.terminalOpen.en)
         } else if (out.cancelled) setNotice(isAr ? wizard.cancelled.ar : wizard.cancelled.en)
         else if (out.removed.length) setNotice(isAr ? wizard.removedOk.ar : wizard.removedOk.en)
         return out

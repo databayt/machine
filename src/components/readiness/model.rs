@@ -473,6 +473,9 @@ pub struct FixOutcome {
     pub kind: FixKind,
     pub ok: bool,
     pub message: Option<String>,
+    /// Set when no terminal window could be opened (no `osascript`, no emulator): the line the
+    /// person runs in the app's Terminal tab. `message` already says so in words.
+    pub command: Option<String>,
 }
 
 /// One step and why it did not come out cleanly.
