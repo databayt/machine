@@ -41,6 +41,31 @@ use readiness::Facts;
 /// The seed's file name, in the working folder.
 pub const SEED_FILE: &str = "TASK.md";
 
+/// Written beside the seed of a task whose issue carries `data:private`, holding its id. The seed's own
+/// header only names the repos, so this is what a later run reads to know the task is private.
+pub const PRIVATE_FILE: &str = "TASK.private";
+
+/// Whether the task started in `dir` is private: its marker names this very id. A task started
+/// before the marker existed has none, so it reads as not private here (the department's and the
+/// formula's class still apply).
+#[must_use]
+pub fn task_is_private(dir: &Path, id: &str) -> bool {
+    fs::read_to_string(dir.join(PRIVATE_FILE)).is_ok_and(|t| t.trim() == id)
+}
+
+/// Keeps the marker in step with the task just started: written when it is private, removed when not,
+/// so a marker left by an earlier task can never apply to this one.
+fn mark_private(dir: &Path, task: &Task) -> std::io::Result<()> {
+    if task.is_private {
+        fs::write(dir.join(PRIVATE_FILE), &task.id)
+    } else {
+        match fs::remove_file(dir.join(PRIVATE_FILE)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum TaskError {
     #[error(transparent)]
@@ -246,6 +271,7 @@ pub async fn start_with_aware(
     let ctx = gather_context(api, &task, aware).await;
     fs::write(dir.join(SEED_FILE), readiness::seed_text_with(&task, &ctx))
         .map_err(|e| TaskError::Local(e.to_string()))?;
+    mark_private(dir, &task).map_err(|e| TaskError::Local(e.to_string()))?;
     Ok(task)
 }
 
@@ -470,3 +496,46 @@ pub fn task_repo_dirs(host: &impl Host, names: &[String]) -> Vec<PathBuf> {
 #[cfg(test)]
 #[path = "rust_test.rs"]
 mod tests;
+
+#[cfg(test)]
+mod private_marker_tests {
+    use super::*;
+
+    fn task(id: &str, private: bool) -> Task {
+        Task {
+            id: id.into(),
+            repo: "kun".into(),
+            number: 1,
+            title: "t".into(),
+            url: String::new(),
+            department: "sales".into(),
+            status: model::TaskStatus::Todo,
+            holder: None,
+            priority: None,
+            sprint: None,
+            order: 0,
+            auto: false,
+            kun: model::KunBlock::default(),
+            after_open: Vec::new(),
+            body: String::new(),
+            updated_at: String::new(),
+            assignee: None,
+            film: None,
+            formula: None,
+            points: None,
+            is_private: private,
+        }
+    }
+
+    #[test]
+    fn the_marker_follows_the_task_started_last() {
+        let dir = tempfile::tempdir().unwrap();
+        mark_private(dir.path(), &task("databayt/kun#1", true)).unwrap();
+        assert!(task_is_private(dir.path(), "databayt/kun#1"));
+        // Starting a task that is not private clears the earlier marker; clearing twice is fine.
+        mark_private(dir.path(), &task("databayt/kun#2", false)).unwrap();
+        assert!(!task_is_private(dir.path(), "databayt/kun#1"));
+        mark_private(dir.path(), &task("databayt/kun#2", false)).unwrap();
+        assert!(!dir.path().join(PRIVATE_FILE).exists());
+    }
+}

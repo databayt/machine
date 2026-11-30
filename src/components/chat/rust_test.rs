@@ -517,13 +517,13 @@ fn gate_flushes_a_run_that_ends_before_deciding() {
 #[test]
 fn fall_back_only_once_and_only_for_claude_on_claude() {
     let why = Unavailable::NotSignedIn;
-    assert!(should_fall_back(DriverKind::Claude, Brain::Claude, 0, Some(&why)));
+    assert!(should_fall_back(DriverKind::Claude, Brain::Claude, 0, Some(&why), false));
     // The fallback run itself failing as unavailable never loops.
-    assert!(!should_fall_back(DriverKind::Claude, Brain::Claude, 1, Some(&why)));
+    assert!(!should_fall_back(DriverKind::Claude, Brain::Claude, 1, Some(&why), false));
     // Another driver, a chosen free route, or an ordinary failure.
-    assert!(!should_fall_back(DriverKind::Codex, Brain::Claude, 0, Some(&why)));
-    assert!(!should_fall_back(DriverKind::Claude, Brain::Nvidia, 0, Some(&why)));
-    assert!(!should_fall_back(DriverKind::Claude, Brain::Claude, 0, None));
+    assert!(!should_fall_back(DriverKind::Codex, Brain::Claude, 0, Some(&why), false));
+    assert!(!should_fall_back(DriverKind::Claude, Brain::Nvidia, 0, Some(&why), false));
+    assert!(!should_fall_back(DriverKind::Claude, Brain::Claude, 0, None, false));
 }
 
 #[test]
@@ -583,4 +583,144 @@ fn a_given_title_replaces_the_prompt_title() {
     // A given title is cut like any other.
     let long = "y".repeat(80);
     assert_eq!(session_title("p", Some(&long)).chars().count(), 61);
+}
+
+// --- the data gate ---
+
+#[test]
+fn private_runs_need_claude_on_the_claude_route_without_a_seat() {
+    assert!(private_allowed(DriverKind::Claude, Brain::Claude, false));
+    // A free route.
+    for free in [Brain::Nvidia, Brain::OpenRouter, Brain::OmniRoute] {
+        assert!(!private_allowed(DriverKind::Claude, free, false), "{free:?}");
+    }
+    // Another code agent, the free driver, a web seat.
+    for kind in [DriverKind::Codex, DriverKind::Opencode, DriverKind::Agy, DriverKind::Hermes, DriverKind::Free] {
+        assert!(!private_allowed(kind, Brain::Claude, false), "{kind:?}");
+    }
+    assert!(!private_allowed(DriverKind::Web, Brain::Claude, true));
+    assert!(!private_allowed(DriverKind::Claude, Brain::Claude, true));
+}
+
+#[test]
+fn the_refusal_names_why_and_what_to_do_in_the_prompts_language() {
+    assert_eq!(
+        private_refusal(false),
+        "This is private work (client data), so it runs only on Claude with your own sign-in. Choose Claude in Settings → Model, or use one of this department's research actions."
+    );
+    let ar = private_refusal(true);
+    assert!(ar.contains("Claude") && ar.contains("الإعدادات"));
+    assert!(is_arabic(&ar));
+}
+
+#[test]
+fn the_class_is_the_task_then_the_formula_then_the_department() {
+    use DataClass::{Own, Private};
+    // The formula says own in a private department: own.
+    assert_eq!(run_class(false, Some(Own), Private), Own);
+    // No formula in a private department: private.
+    assert_eq!(run_class(false, None, Private), Private);
+    // An unknown formula id reads as no formula: the pack's class stands.
+    assert_eq!(run_class(false, None, Own), Own);
+    // A department with no `data` is own (that is the default class).
+    assert_eq!(DataClass::default(), Own);
+    // A formula can make one private action in an own department.
+    assert_eq!(run_class(false, Some(Private), Own), Private);
+    // A private task is private whatever the formula and the department say.
+    assert_eq!(run_class(true, Some(Own), Own), Private);
+}
+
+#[test]
+fn the_class_is_read_from_kun_files() {
+    let kun = tempfile::tempdir().unwrap();
+    let formulas = kun.path().join("departments/sales/formulas");
+    std::fs::create_dir_all(&formulas).unwrap();
+    std::fs::write(formulas.join("sales.research.md"), "---\n{\"data\":\"own\"}\n---\nbody").unwrap();
+    std::fs::write(formulas.join("sales.follow.md"), "---\n{\"title\":\"x\"}\n---\nbody").unwrap();
+    let of = |id: &str| pack::formula_data(kun.path(), "sales", id);
+    assert_eq!(run_class(false, of("sales.research"), DataClass::Private), DataClass::Own);
+    // Declares nothing, or is not a formula at all: the department's class.
+    assert_eq!(run_class(false, of("sales.follow"), DataClass::Private), DataClass::Private);
+    assert_eq!(run_class(false, of("sales.nope"), DataClass::Private), DataClass::Private);
+    assert_eq!(run_class(false, of("../x"), DataClass::Private), DataClass::Private);
+}
+
+#[test]
+fn a_started_tasks_private_flag_is_read_from_its_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(!tasks::task_is_private(dir.path(), "databayt/kun#1"));
+    std::fs::write(dir.path().join(tasks::PRIVATE_FILE), "databayt/kun#1").unwrap();
+    assert!(tasks::task_is_private(dir.path(), "databayt/kun#1"));
+    // A marker left by another task never applies.
+    assert!(!tasks::task_is_private(dir.path(), "databayt/kun#2"));
+}
+
+#[test]
+fn private_work_never_falls_back_but_own_work_still_does() {
+    let why = Unavailable::NotSignedIn;
+    assert!(should_fall_back(DriverKind::Claude, Brain::Claude, 0, Some(&why), false));
+    assert!(!should_fall_back(DriverKind::Claude, Brain::Claude, 0, Some(&why), true));
+}
+
+#[test]
+fn a_private_run_that_cannot_reach_claude_says_it_waits() {
+    let en = private_waits(&Unavailable::UsageLimit { resets_at: Some("5pm".into()) }, false);
+    assert_eq!(
+        en,
+        "Claude isn't available (usage limit, resets 5pm). This is private work, so it waits for Claude instead of moving to a free model."
+    );
+    let ar = private_waits(&Unavailable::NotSignedIn, true);
+    assert!(ar.contains("لم يتم تسجيل الدخول") && ar.contains("ينتظر Claude"));
+    // No free route is named or offered.
+    assert!(!en.contains("Settings") && !ar.contains("الإعدادات"));
+}
+
+#[test]
+fn refine_is_refused_on_a_free_route_in_a_private_department() {
+    assert!(!refine_allowed(DataClass::Private, Brain::Nvidia));
+    assert!(!refine_allowed(DataClass::Private, Brain::OmniRoute));
+    assert!(refine_allowed(DataClass::Private, Brain::Claude));
+    // An own department refines on any route, as before.
+    assert!(refine_allowed(DataClass::Own, Brain::Nvidia));
+    assert!(refine_allowed(DataClass::Own, Brain::Claude));
+    assert!(is_arabic(&refine_refusal(true)) && !is_arabic(&refine_refusal(false)));
+}
+
+// --- the route line ---
+
+#[test]
+fn kuns_hook_is_there_only_with_both_files() {
+    let home = tempfile::tempdir().unwrap();
+    assert!(!hook_installed(home.path()));
+    std::fs::create_dir_all(home.path().join(".claude/hooks")).unwrap();
+    std::fs::write(home.path().join(".claude/hooks/block-context.sh"), "#!/bin/sh").unwrap();
+    assert!(!hook_installed(home.path()));
+    std::fs::write(home.path().join(".claude/kun-index.json"), "{}").unwrap();
+    assert!(hook_installed(home.path()));
+    std::fs::remove_file(home.path().join(".claude/hooks/block-context.sh")).unwrap();
+    assert!(!hook_installed(home.path()));
+}
+
+#[test]
+fn the_route_line_goes_to_agents_without_the_hook() {
+    // Another code agent: always.
+    for kind in [DriverKind::Codex, DriverKind::Opencode, DriverKind::Agy, DriverKind::Hermes, DriverKind::Free] {
+        assert!(wants_route_line(kind, false, false), "{kind:?}");
+        assert!(wants_route_line(kind, false, true), "{kind:?}");
+    }
+    // A web seat gets the person's words only.
+    assert!(!wants_route_line(DriverKind::Web, true, false));
+    assert!(!wants_route_line(DriverKind::Web, false, false));
+    assert!(!wants_route_line(DriverKind::Codex, true, false));
+    // Claude: only when kun's hook is not installed.
+    assert!(wants_route_line(DriverKind::Claude, false, false));
+    assert!(!wants_route_line(DriverKind::Claude, false, true));
+}
+
+#[test]
+fn the_line_is_put_before_the_prompt_when_there_is_one() {
+    let line = "<kun-route>\nskill funnel\n</kun-route>";
+    assert_eq!(with_route_line("do it".into(), line), format!("{line}\n\ndo it"));
+    assert_eq!(with_route_line("do it".into(), ""), "do it");
+    assert_eq!(with_route_line("do it".into(), "  \n"), "do it");
 }

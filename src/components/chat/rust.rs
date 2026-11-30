@@ -28,9 +28,9 @@ use crate::{
     brain::{self, Brain, BrainError},
     driver::{self, DriverError, DriverKind, Event, Job, PermissionMode, Unavailable},
     network::{host::Host, valid_task_id},
-    pack::{self, PackError, Workspace, station::{self, RunClock}},
+    pack::{self, DataClass, PackError, Workspace, station::{self, RunClock}},
     profile::{self, OsStore, ProfileError, Resolved},
-    sessions,
+    route, sessions,
     settings::{self, FallbackPolicy, ModelPolicy, SettingsError},
     tasks::{self, SEED_FILE},
 };
@@ -438,8 +438,31 @@ async fn ask(
     let model = policy_model(settings.model_policy, model);
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, root, route, mode, over: RunOverride { model, effort } };
     let configured = settings.brain;
+    let arabic = is_arabic(&prompt);
+    // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
+    // from kun's files and the started task, never from a flag the webview sends.
+    if !valid_job_id(&job_id) {
+        return Err(ChatError::BadJobId);
+    }
+    let task_private = match inputs.task_id.as_deref() {
+        Some(id) => started_task_is_private(&inputs.resolved, &inputs.department, id).await,
+        None => false,
+    };
+    let class = run_class_in(&inputs.department, timing.formula.as_deref(), task_private).await?;
+    let private = class == DataClass::Private;
+    if private && !private_allowed(kind, configured, seat.is_some()) {
+        let _ = channel.send(Event::Error { message: private_refusal(arabic) });
+        return Ok(());
+    }
+    // The route line for an agent that has no kun hook, from the person's own words, once per ask.
+    let route_line = if wants_route_line(kind, seat.is_some(), hook_installed_here()) {
+        route::preview(&prompt, &inputs.department, inputs.repo.as_deref()).await.map(|r| r.preface).unwrap_or_default()
+    } else {
+        String::new()
+    };
     // A session that already fell back stays on its free route (when it is still ready), only when fallback is automatic.
-    let sticky = if kind == DriverKind::Claude && !configured.is_free() && settings.fallback == FallbackPolicy::Auto {
+    // Private work never rides a sticky fallback: it runs on Claude or not at all.
+    let sticky = if !private && kind == DriverKind::Claude && !configured.is_free() && settings.fallback == FallbackPolicy::Auto {
         match session.as_deref().and_then(brain::fallback_get) {
             Some(b) if ready_routes().await.contains(&b) => Some(b),
             _ => None,
@@ -452,14 +475,17 @@ async fn ask(
     clock.setup = Some(station::now_ms());
     let title = session_title(&prompt, title.as_deref());
     let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), kind };
-    let arabic = is_arabic(&prompt);
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
     let mut notice = sticky.map(|b| still_notice(b, arabic));
     let make_job = |setup: RunSetup| -> Result<Job, ChatError> {
         // A web seat gets the person's words only: no department preface or workspace context leaves the machine.
-        let text = if seat.is_some() { prompt.clone() } else { assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix) };
+        let text = if seat.is_some() {
+            prompt.clone()
+        } else {
+            with_route_line(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), &route_line)
+        };
         let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), setup.extras, setup.env)?;
         job.seat.clone_from(&seat);
         job.timeout_secs = setup.timeout;
@@ -473,9 +499,17 @@ async fn ask(
     // Attempt 0 on the chosen route (held back while it might turn out to be "Claude unavailable").
     let gated = kind == DriverKind::Claude && !first.is_free();
     let mut end = run_job(&job, &mut rx, gated, &ctx, &channel, &mut seen, &mut clock).await;
+    // Private work waits for Claude: it ends here with one line, and `should_fall_back` says no as well.
+    let waiting = match &end {
+        RunEnd::Unavailable(why) if private => Some(private_waits(why, arabic)),
+        _ => None,
+    };
+    if let Some(message) = waiting {
+        end = RunEnd::Failed(message);
+    }
     // Attempt 1, once: Claude was unavailable. Never a loop: the fallback run is not gated or retried.
     end = match end {
-        RunEnd::Unavailable(why) if should_fall_back(kind, configured, 0, Some(&why)) => {
+        RunEnd::Unavailable(why) if should_fall_back(kind, configured, 0, Some(&why), private) => {
             match fallback_stop(settings.fallback, &why, &ready_routes().await, arabic) {
                 Some(message) => RunEnd::Failed(message),
                 None => fall_back(&inputs, &make_job, &why, arabic, &mut rx, &ctx, &channel, &mut seen, &mut clock).await,
@@ -690,9 +724,113 @@ async fn ready_routes() -> Vec<Brain> {
 }
 
 /// Whether a failed run should be re-run on a free route: only a Claude-driver run on the Claude
-/// route, on its first attempt, that failed as "Claude unavailable".
-fn should_fall_back(kind: DriverKind, configured: Brain, attempt: u8, why: Option<&Unavailable>) -> bool {
-    kind == DriverKind::Claude && !configured.is_free() && attempt == 0 && why.is_some()
+/// route, on its first attempt, that failed as "Claude unavailable", and never private work.
+fn should_fall_back(kind: DriverKind, configured: Brain, attempt: u8, why: Option<&Unavailable>, private: bool) -> bool {
+    !private && kind == DriverKind::Claude && !configured.is_free() && attempt == 0 && why.is_some()
+}
+
+/// The class a run is held to: a private task is private; else the formula's own class when it
+/// declares one; else the department's. (A private department with no formula is therefore private.)
+fn run_class(task_private: bool, formula: Option<DataClass>, pack_class: DataClass) -> DataClass {
+    if task_private { DataClass::Private } else { formula.unwrap_or(pack_class) }
+}
+
+/// [`run_class`] read from kun's files for `department` and the formula id the UI names. An id that is
+/// not a formula of the department (or has no class) leaves the department's class standing.
+async fn run_class_in(department: &str, formula: Option<&str>, task_private: bool) -> Result<DataClass, ChatError> {
+    let (department, formula) = (department.to_owned(), formula.map(str::to_owned));
+    tokio::task::spawn_blocking(move || {
+        let kun = pack::kun_dir()?;
+        let meta = pack::meta_in(&kun, &department)?;
+        let own = formula.and_then(|id| pack::formula_data(&kun, &department, &id));
+        Ok::<_, ChatError>(run_class(task_private, own, meta.data))
+    })
+    .await
+    .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?
+}
+
+/// Whether the task started in this run's working folder is private (its `TASK.private` marker).
+/// A task that was not started here reads as not private: `task_setup` refuses it right after.
+async fn started_task_is_private(resolved: &Resolved, department: &str, id: &str) -> bool {
+    let (resolved, department, id) = (resolved.clone(), department.to_owned(), id.to_owned());
+    tokio::task::spawn_blocking(move || {
+        if !valid_task_id(&id) {
+            return false;
+        }
+        let dir = if resolved.explicit {
+            pack::workspace(&resolved.profile).ok().map(|ws| ws.dir)
+        } else {
+            pack::workdir(&department).ok()
+        };
+        dir.is_some_and(|d| tasks::task_is_private(&d, &id))
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// Private work (client data) runs only on Claude with the person's own sign-in: the Claude driver, the
+/// Claude route (not a free one) and no web seat.
+fn private_allowed(kind: DriverKind, route: Brain, has_seat: bool) -> bool {
+    kind == DriverKind::Claude && !route.is_free() && !has_seat
+}
+
+/// The one line a refused private run ends with.
+fn private_refusal(arabic: bool) -> String {
+    if arabic {
+        "هذا عمل خاص (بيانات العملاء)، لذلك يعمل فقط على Claude بتسجيل دخولك الشخصي. اختر Claude من الإعدادات ← النموذج، أو استخدم أحد إجراءات البحث في هذا القسم.".into()
+    } else {
+        "This is private work (client data), so it runs only on Claude with your own sign-in. Choose Claude in Settings → Model, or use one of this department's research actions.".into()
+    }
+}
+
+/// The end line of a private run whose Claude was unavailable: it waits, it does not move to a free model.
+fn private_waits(why: &Unavailable, arabic: bool) -> String {
+    let reason = reason_text(why, arabic);
+    if arabic {
+        format!("Claude غير متاح ({reason}). هذا عمل خاص، لذلك ينتظر Claude ولا ينتقل إلى نموذج مجاني.")
+    } else {
+        format!("Claude isn't available ({reason}). This is private work, so it waits for Claude instead of moving to a free model.")
+    }
+}
+
+/// `refine` rewrites the person's text on `route`: in a private department a free route may not read it.
+fn refine_allowed(pack_class: DataClass, route: Brain) -> bool {
+    pack_class != DataClass::Private || !route.is_free()
+}
+
+/// What `refine` says when it is refused; the UI keeps the person's text as it is.
+fn refine_refusal(arabic: bool) -> String {
+    if arabic {
+        "هذا القسم يعمل على بيانات خاصة، فلا يُحسَّن النص على نموذج مجاني. اختر Claude من الإعدادات ← النموذج لاستخدام التحسين.".into()
+    } else {
+        "This department works on private data, so the brief is not rewritten on a free model. Choose Claude in Settings → Model to use it.".into()
+    }
+}
+
+/// Kun's hook is on this computer when both its files are: the one that injects the route line
+/// (`~/.claude/hooks/block-context.sh`) and the index it reads (`~/.claude/kun-index.json`).
+fn hook_installed(home: &Path) -> bool {
+    home.join(".claude/hooks/block-context.sh").is_file() && home.join(".claude/kun-index.json").is_file()
+}
+
+fn hook_installed_here() -> bool {
+    dirs::home_dir().is_some_and(|h| hook_installed(&h))
+}
+
+/// Whether the run's prompt gets the route line from the app: an agent with no hook (every driver but
+/// Claude) does; Claude only without kun's hook; a web seat gets the person's words only.
+fn wants_route_line(kind: DriverKind, has_seat: bool, hook: bool) -> bool {
+    match kind {
+        DriverKind::Web => false,
+        _ if has_seat => false,
+        DriverKind::Claude => !hook,
+        _ => true,
+    }
+}
+
+/// `{line}\n\n{prompt}`; the prompt unchanged when there is no line.
+fn with_route_line(prompt: String, line: &str) -> String {
+    if line.trim().is_empty() { prompt } else { format!("{line}\n\n{prompt}") }
 }
 
 /// The model a run uses once Settings → Model has its say: a fixed policy (Opus or Sonnet 5.5) overrides the
@@ -901,7 +1039,12 @@ async fn refine(prompt: String, repo: Option<String>) -> Result<String, ChatErro
     let for_dept = department.clone();
     let repo_name = repo.clone();
     let brain = settings.brain;
+    let arabic = is_arabic(&prompt);
     let (cwd, extras, env, routes, gather, template) = tokio::task::spawn_blocking(move || {
+        // Before anything starts (a free route's proxy included): private work is not rewritten on a free model.
+        if !refine_allowed(pack::meta_in(&pack::kun_dir()?, &for_dept)?.data, brain) {
+            return Err(ChatError::Refine(refine_refusal(arabic)));
+        }
         let setup = prepare_run(
             &resolved,
             &for_dept,
