@@ -448,7 +448,7 @@ async fn ask(
         Some(id) => started_task_is_private(&inputs.resolved, &inputs.department, id).await,
         None => false,
     };
-    let class = run_class_in(&inputs.department, timing.formula.as_deref(), task_private).await?;
+    let class = run_class_in(&inputs.department, class_formula(session.is_some(), timing.formula.as_deref()), task_private).await?;
     let private = class == DataClass::Private;
     if private && !private_allowed(kind, configured, seat.is_some()) {
         let _ = channel.send(Event::Error { message: private_refusal(arabic) });
@@ -727,6 +727,13 @@ async fn ready_routes() -> Vec<Brain> {
 /// route, on its first attempt, that failed as "Claude unavailable", and never private work.
 fn should_fall_back(kind: DriverKind, configured: Brain, attempt: u8, why: Option<&Unavailable>, private: bool) -> bool {
     !private && kind == DriverKind::Claude && !configured.is_free() && attempt == 0 && why.is_some()
+}
+
+/// The formula that may speak for a run's class: only the one that opens a session. The UI keeps naming
+/// that formula on every later turn, but a later turn is the person typing, and in a private department
+/// typed text is private whatever opened the chat.
+fn class_formula(resumed: bool, formula: Option<&str>) -> Option<&str> {
+    if resumed { None } else { formula }
 }
 
 /// The class a run is held to: a private task is private; else the formula's own class when it

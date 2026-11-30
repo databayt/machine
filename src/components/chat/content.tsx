@@ -934,14 +934,14 @@ export default function ChatContent({
                     {!m.streaming && m.text && !m.error && (
                       <TurnActions text={m.text} isAr={isAr} />
                     )}
-                    {/* Under the latest answer: carry this chat into a code agent's terminal. A private department offers Claude Code only. */}
+                    {/* Under the latest answer: carry this chat into a code agent's terminal. A private department offers Claude Code only, and so does a department whose pack has not been read yet. */}
                     {i === messages.length - 1 && !busy && !m.streaming && m.text && !m.error && !m.local && (
                       // its own line: the closed control is an inline button and would sit against Accept
                       <div>
                         <ContinueIn
                           lang={lang}
                           turns={messages.filter((x) => !x.local && x.text.trim()).map((x) => ({ role: x.role, text: x.text }))}
-                          privateChat={pack?.data === "private"}
+                          privateChat={pack?.data !== "own"}
                         />
                       </div>
                     )}

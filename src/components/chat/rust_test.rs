@@ -724,3 +724,14 @@ fn the_line_is_put_before_the_prompt_when_there_is_one() {
     assert_eq!(with_route_line("do it".into(), ""), "do it");
     assert_eq!(with_route_line("do it".into(), "  \n"), "do it");
 }
+
+#[test]
+fn only_the_turn_that_opens_a_session_takes_its_class_from_a_formula() {
+    // The opening turn: the formula the person tapped decides (an own-data formula in a private department).
+    assert_eq!(class_formula(false, Some("sales.leads.find")), Some("sales.leads.find"));
+    // A later turn is typed text: the formula the UI still names no longer speaks for it.
+    assert_eq!(class_formula(true, Some("sales.leads.find")), None);
+    assert_eq!(class_formula(false, None), None);
+    // So a follow-up in a private department is private again.
+    assert_eq!(run_class(false, None, DataClass::Private), DataClass::Private);
+}
