@@ -326,7 +326,8 @@ fn handoff_with_file() -> (tempfile::TempDir, PathBuf, String) {
     let home = tempfile::tempdir().unwrap();
     let dir = home.path().join("my 'machine' dir").join("handoff");
     let file = save_context(&dir, "ChatGPT", "You: hi", 1_700_000_000).unwrap();
-    let canon = std::fs::canonicalize(file).unwrap().to_string_lossy().into_owned();
+    // Windows canonicalizes to `\\?\C:\…`; the sentence carries the plain path, so the expectation does too.
+    let canon = std::fs::canonicalize(file).unwrap().to_string_lossy().trim_start_matches(r"\\?\").to_owned();
     (home, dir, canon)
 }
 

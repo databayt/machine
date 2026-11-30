@@ -3,7 +3,9 @@ use super::*;
 #[test]
 fn the_command_is_node_the_ledger_script_summary_json() {
     let argv = summary_argv(Path::new("/k"));
-    assert_eq!(argv, ["node", "/k/.claude/scripts/ledger.mjs", "summary", "--json"]);
+    // Built the way the product builds it, so the separator is the host's.
+    let script = Path::new("/k").join(".claude/scripts/ledger.mjs").display().to_string();
+    assert_eq!(argv, ["node", script.as_str(), "summary", "--json"]);
 }
 
 #[test]
