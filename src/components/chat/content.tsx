@@ -10,6 +10,7 @@ import { board as loadBoard, fill as fillFormula, formulas as loadFormulas, matc
 import type { Board, FormulaMeta, Match, PackInfo } from "../pack/types";
 import type { CatalogItem } from "../catalog/types";
 import { loadCatalog } from "../menu/data";
+import { routePreview } from "../route/actions";
 import { CHAT_DELETED_EVENT, NEW_CHAT_EVENT } from "../menu/config";
 import { useReadAloud } from "../menu/use-read-aloud";
 import { getSession } from "../sessions/actions";
@@ -34,8 +35,9 @@ import { SpecCard, StageTurn } from "./stage-turn";
 import { type StageView, parseStage, splitAnswers, stageFromStatus, stageSessionKey } from "./stage-pure";
 import { startsFolded } from "./clamp-pure";
 import { ContextLine, useWorkingContext } from "./context";
+import { ContinueIn } from "./continue";
 import { copy, greeting, tr } from "./config";
-import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds } from "./keywords";
+import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
 import { type HomeOption, homeOptions, usableMatch } from "./options";
 import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
@@ -680,16 +682,25 @@ export default function ChatContent({
     if (out.route) setRouteId(out.route);
     return out.text;
   };
-  /** The composer's live match: the station's formula when it is sure, else a skill the text names. */
+  /**
+   * The composer's live match: the station's formula when it is sure, else kun's route (its skill, agent
+   * and tools), else a skill the text names. The route is asked in the same breath as the station; a failure
+   * or an older kun (null) just leaves the catalog's chip. Its words ride on any chip so they get underlined.
+   */
   const probe = async (text: string): Promise<Chip | null> => {
     const n = ++probeN.current;
-    const m = await matchText(ctx.dept, text, ctx.repo || null);
+    const [m, route] = await Promise.all([
+      matchText(ctx.dept, text, ctx.repo || null),
+      routePreview(text, ctx.dept, ctx.repo || null).catch(() => null),
+    ]);
     if (n !== probeN.current) return null;
     if (usableMatch(m)) {
       const meta = formulaList.list.find((f) => f.id === m.id);
       const label = (meta && (isAr ? meta.label_ar || meta.label_en : meta.label_en || meta.label_ar)) || m.id;
-      return { kind: "formula", forText: text, id: m.id, label, facts: chipFacts(m.set), match: { ...m, id: m.id } };
+      return { kind: "formula", forText: text, id: m.id, label, facts: chipFacts(m.set), match: { ...m, id: m.id }, words: route?.words };
     }
+    const fromRoute = routeChip(text, route, (name) => t(copy.chipAgent).replace("{name}", name), hidden ?? []);
+    if (fromRoute) return fromRoute;
     const top = skillMatches(text)[0];
     return top ? { kind: "skill", forText: text, name: top.name } : null;
   };
@@ -922,6 +933,17 @@ export default function ChatContent({
                     )}
                     {!m.streaming && m.text && !m.error && (
                       <TurnActions text={m.text} isAr={isAr} />
+                    )}
+                    {/* Under the latest answer: carry this chat into a code agent's terminal. A private department offers Claude Code only. */}
+                    {i === messages.length - 1 && !busy && !m.streaming && m.text && !m.error && !m.local && (
+                      // its own line: the closed control is an inline button and would sit against Accept
+                      <div>
+                        <ContinueIn
+                          lang={lang}
+                          turns={messages.filter((x) => !x.local && x.text.trim()).map((x) => ({ role: x.role, text: x.text }))}
+                          privateChat={pack?.data === "private"}
+                        />
+                      </div>
                     )}
                     {showAccept({
                       ranInPlan: !!m.plan,

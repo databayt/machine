@@ -49,11 +49,11 @@ import {
   type Chip,
   type SkillMatch,
   type SlashEntry,
-  allSpans,
   firstOpenSlot,
   shouldProbe,
   slashContext,
   slashFilter,
+  underlineSpans,
 } from "./keywords";
 import { SlashMenu, slashOptionId } from "./slash";
 
@@ -242,9 +242,11 @@ export function Composer({
   useEffect(() => setSlashIdx(0), [slashKey]);
   const slashAt = Math.min(slashIdx, Math.max(slashItems.length - 1, 0));
   const chipShown = chip && chip.forText === text && !slashOpen && !busy ? chip : null;
+  // The route's words travel on the chip; they count only while the chip still belongs to this text.
+  const routeWords = chip && chip.forText === text ? chip.words : undefined;
   const spans = useMemo(
-    () => (skillMatches && !overflowing && text ? allSpans(skillMatches(text)) : []),
-    [skillMatches, text, overflowing],
+    () => (!overflowing && text ? underlineSpans(skillMatches ? skillMatches(text) : [], text, routeWords) : []),
+    [skillMatches, text, overflowing, routeWords],
   );
 
   /** Caret at the first open slot of a filled prompt (selected, so typing replaces it), else at the end. */
@@ -264,6 +266,8 @@ export function Composer({
     placeCaret(out);
   };
   const acceptChip = async (c: Chip) => {
+    // A route with no skill is only shown: there is nothing to put in the box.
+    if (c.kind === "route") return;
     if (c.kind === "skill") {
       const out = `/${c.name} ${text}`;
       beforeRefine.current = { before: text, after: out };
@@ -445,17 +449,23 @@ export function Composer({
             e.preventDefault();
             void acceptChip(chipShown);
           }}
-          aria-label={t(copy.chipLabel)}
+          aria-label={t(chipShown.kind === "route" ? copy.chipRouteLabel : copy.chipLabel)}
           dir={isAr ? "rtl" : "ltr"}
           className="absolute bottom-full start-5 mb-1.5 flex max-w-[calc(100%-2.5rem)] items-center gap-1.5 text-xs text-muted-foreground/80"
         >
-          <span aria-hidden>⇥</span>
-          <span>{t(copy.chipTab)}</span>
-          <span aria-hidden>·</span>
+          {chipShown.kind !== "route" && (
+            <>
+              <span aria-hidden>⇥</span>
+              <span>{t(copy.chipTab)}</span>
+              <span aria-hidden>·</span>
+            </>
+          )}
           <span className="truncate" dir="auto">
             {chipShown.kind === "skill"
-              ? `/${chipShown.name}`
-              : [chipShown.label, ...chipShown.facts].join(" · ")}
+              ? [`/${chipShown.name}`, ...(chipShown.detail ?? [])].join(" · ")
+              : chipShown.kind === "route"
+                ? chipShown.detail.join(" · ")
+                : [chipShown.label, ...chipShown.facts].join(" · ")}
           </span>
         </button>
       )}
@@ -755,7 +765,7 @@ export function Composer({
                   void draftComposed();
                   return;
                 }
-                if (chipShown && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                if (chipShown && chipShown.kind !== "route" && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
                   e.preventDefault();
                   void acceptChip(chipShown);
                   return;

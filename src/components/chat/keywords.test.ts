@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { type SkillItem, type SlashEntry, allSpans, chipFacts, firstOpenSlot, matchSkills, shouldProbe, slashContext, slashFilter } from "./keywords.ts"
+import { type SkillItem, type SlashEntry, allSpans, chipFacts, firstOpenSlot, matchSkills, routeChip, shouldProbe, slashContext, slashFilter, underlineSpans, wordSpans } from "./keywords.ts"
 
 const item = (name: string, keywords: string[], extra: Partial<SkillItem> = {}): SkillItem => ({
   id: `skill:${name}`,
@@ -99,4 +99,48 @@ test("chip facts are at most three short values; the first open slot is found", 
   assert.deepEqual(chipFacts(null), [])
   assert.deepEqual(firstOpenSlot("a [unfilled: scene] b [unfilled: to]"), [2, 19])
   assert.equal(firstOpenSlot("all filled"), null)
+})
+
+test("a route word is underlined everywhere it occurs, whole and case-insensitive", () => {
+  assert.deepEqual(wordSpans("Table of tables, then a table", ["table"]), [[0, 5], [24, 29]])
+  assert.deepEqual(wordSpans("add a Table and a table", ["table"]), [[6, 11], [18, 23]])
+  assert.deepEqual(wordSpans("follow   up now", ["follow up"]), [[0, 11]])
+  assert.deepEqual(wordSpans("x (table)", ["table"]), [[3, 8]])
+  assert.deepEqual(wordSpans("anything", []), [])
+  assert.deepEqual(wordSpans("anything", null), [])
+  assert.deepEqual(wordSpans("a.b a-b", ["a.b"]), [[0, 3]])
+})
+
+test("route words work in Arabic, and not inside a longer word", () => {
+  assert.deepEqual(wordSpans("أضف جدول ثم جدول آخر", ["جدول"]), [[4, 8], [12, 16]])
+  assert.deepEqual(wordSpans("الجدول", ["جدول"]), [])
+  assert.deepEqual(wordSpans("تابع مع المدرسة", ["تابع"]), [[0, 4]])
+})
+
+test("underlines merge the catalog's spans and the route's without overlap", () => {
+  const m = matchSkills("please rough cut it, a rough cut", items, "video")
+  assert.deepEqual(underlineSpans(m, "please rough cut it, a rough cut", ["rough cut"]), [[7, 16], [23, 32]])
+  // A route word inside the catalog span adds nothing; one that overlaps its edge extends it.
+  assert.deepEqual(underlineSpans(m, "please rough cut it, a rough cut", ["rough"]), [[7, 16], [23, 32]])
+  assert.deepEqual(underlineSpans(m, "please rough cut it, a rough cut", ["cut it"]), [[7, 19], [23, 32]])
+  assert.deepEqual(underlineSpans([], "fix the table now", ["table", "now"]), [[8, 13], [14, 17]])
+})
+
+const agentWord = (n: string) => `${n} agent`
+
+test("the route chip reads skill, then agent, then tools", () => {
+  const funnel = routeChip("follow up the school that replied", { skill: "funnel", agent: "funnel", mcp: [], words: ["follow up"] }, agentWord)
+  assert.deepEqual(funnel, { kind: "skill", forText: "follow up the school that replied", name: "funnel", detail: ["funnel agent"], words: ["follow up"] })
+  const block = routeChip("add a table to mkan listings", { skill: null, agent: "block", mcp: ["shadcn"], words: ["table"] }, agentWord)
+  assert.deepEqual(block, { kind: "route", forText: "add a table to mkan listings", detail: ["block agent", "shadcn"], words: ["table"] })
+})
+
+test("a route that names nothing, or nothing to show, gives no chip", () => {
+  assert.equal(routeChip("x", null, agentWord), null)
+  assert.equal(routeChip("x", { skill: null, agent: null, mcp: [], words: ["x"] }, agentWord), null)
+  // A hidden skill is dropped; with no agent or tools left there is nothing to show.
+  assert.equal(routeChip("x", { skill: "funnel", agent: null, mcp: [], words: [] }, agentWord, ["funnel"]), null)
+  assert.equal(routeChip("x", { skill: "funnel", agent: "lead", mcp: [], words: [] }, agentWord, ["skill:funnel"])?.kind, "route")
+  const tools = routeChip("x", { skill: null, agent: null, mcp: ["a", "b", "c", "d"], words: [] }, agentWord)
+  assert.deepEqual(tools?.kind === "route" ? tools.detail : null, ["a", "b", "c"])
 })

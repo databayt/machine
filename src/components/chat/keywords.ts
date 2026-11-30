@@ -2,6 +2,7 @@
 // Pure: no React, no IPC (node --test src/components/chat/keywords.test.ts).
 import type { CatalogItem } from "../catalog/types.ts"
 import type { Match } from "../pack/types.ts"
+import type { RoutePreview } from "../route/types.ts"
 
 /** The text must have at least this many words before the station is asked about it. */
 export const PROBE_MIN_WORDS = 3
@@ -162,10 +163,65 @@ export function slashFilter(fragment: string, entries: SlashEntry[]): SlashEntry
     .map((x) => x.e)
 }
 
-/** The ghost chip above the box: a formula the station matched, or a skill the text names. */
+/**
+ * The ghost chip above the box: a formula the station matched, a skill (the text names one, or kun's
+ * route does), or a route with no skill (an agent or tools only: display, Tab does nothing).
+ * `detail` is the route's agent and tools, already in words; `words` are the phrases of the text that routed.
+ */
 export type Chip =
-  | { kind: "formula"; forText: string; id: string; label: string; facts: string[]; match: Match & { id: string } }
-  | { kind: "skill"; forText: string; name: string }
+  | { kind: "formula"; forText: string; id: string; label: string; facts: string[]; match: Match & { id: string }; words?: string[] }
+  | { kind: "skill"; forText: string; name: string; detail?: string[]; words?: string[] }
+  | { kind: "route"; forText: string; detail: string[]; words: string[] }
+
+/** The part of kun's route the chip may name: skill, agent and tools (never the lane, a model or a mode). */
+export type RouteLike = Pick<RoutePreview, "skill" | "agent" | "mcp" | "words">
+
+/** Most tools one chip line names, so it stays one quiet line. */
+const CHIP_TOOLS = 3
+
+/**
+ * The chip for kun's route, or null when the route names nothing to show (the catalog chip is used then).
+ * A hidden skill is dropped; an agent or tools alone still make a display-only "route" chip.
+ * `agentWord` says an agent's name in words ("funnel agent").
+ */
+export function routeChip(
+  text: string,
+  route: RouteLike | null | undefined,
+  agentWord: (name: string) => string,
+  hidden: readonly string[] = [],
+): Chip | null {
+  if (!route) return null
+  const skill = route.skill && !hidden.includes(route.skill) && !hidden.includes(`skill:${route.skill}`) ? route.skill : null
+  const detail = [
+    ...(route.agent ? [agentWord(route.agent)] : []),
+    ...route.mcp.filter(Boolean).slice(0, CHIP_TOOLS),
+  ]
+  const words = route.words ?? []
+  if (skill) return { kind: "skill", forText: text, name: skill, detail, words }
+  return detail.length ? { kind: "route", forText: text, detail, words } : null
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/**
+ * Where each of the route's words occurs in the text: case-insensitive, whole occurrences only (a letter,
+ * digit or mark on either side means it is part of a longer word), every occurrence. Spaces inside a
+ * phrase match any run of whitespace. Merged and sorted.
+ */
+export function wordSpans(text: string, words: readonly string[] | null | undefined): [number, number][] {
+  const out: [number, number][] = []
+  for (const w of words ?? []) {
+    const parts = w.trim().split(/\s+/).filter(Boolean)
+    if (!parts.length) continue
+    const re = new RegExp(`(?<![\\p{L}\\p{N}\\p{M}])${parts.map(escapeRe).join("\\s+")}(?![\\p{L}\\p{N}\\p{M}])`, "giu")
+    for (const m of text.matchAll(re)) out.push([m.index, m.index + m[0].length])
+  }
+  return mergeSpans(out)
+}
+
+/** What the composer underlines: the catalog's spans and the route's words, joined so none overlaps. */
+export const underlineSpans = (matches: SkillMatch[], text: string, words: readonly string[] | null | undefined): [number, number][] =>
+  mergeSpans([...allSpans(matches), ...wordSpans(text, words)])
 
 /** Up to three slot values the sentence itself gave, short enough for one quiet line. */
 export function chipFacts(set: Record<string, string> | null | undefined): string[] {
