@@ -363,13 +363,13 @@ fn resolve_program(program: Program, dirs: &[PathBuf]) -> Result<PathBuf, String
 impl Runner for SystemRunner {
     fn run(&self, call: &Call) -> impl Future<Output = Result<RunOut, String>> + Send {
         let call = call.clone();
-        let cwd = self.cwd.clone();
+        let work_dir = self.cwd.clone();
         async move {
             let dirs = crate::driver::search_dirs();
             let program = resolve_program(call.program, &dirs)?;
             let mut cmd = Command::new(program);
             cmd.args(&call.args)
-                .current_dir(&cwd)
+                .current_dir(&work_dir)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())

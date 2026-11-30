@@ -53,10 +53,27 @@ fn kun_with(files: &[(&str, &str)]) -> tempfile::TempDir {
     kun
 }
 
-const MAC_SCRIPT: &str = ".claude/scripts/keepawake-admin.sh";
+/// The tests that need a real kun folder run as the host's own system: a temp folder on Windows has
+/// backslashes in its path, which the macOS and Linux forms rightly refuse.
+const HOST: &str = if cfg!(windows) { "windows" } else { "macos" };
+const HOST_SCRIPT: &str = if cfg!(windows) { ".claude/scripts/server-mode.ps1" } else { ".claude/scripts/keepawake-admin.sh" };
 
-fn script_path(kun: &Path, rel: &str) -> String {
-    format!("{}/{rel}", kun.to_str().unwrap())
+/// The whole argv the app must hand the runner on this host: the fixed leading arguments, the script, then `tail`.
+/// Written out here, not taken from `script_for`, so a change there has to be made twice.
+fn host_argv(kun: &Path, tail: &[&str]) -> Vec<String> {
+    let root = kun.to_str().unwrap();
+    let mut argv: Vec<String> = if cfg!(windows) {
+        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"].into_iter().map(str::to_owned).chain([format!(r"{root}\.claude\scripts\server-mode.ps1")]).collect()
+    } else {
+        vec![format!("{root}/.claude/scripts/keepawake-admin.sh")]
+    };
+    argv.extend(tail.iter().map(|word| (*word).to_owned()));
+    argv
+}
+
+/// The runner script's path as the app builds it: joined, so the separator is the host's.
+fn runner_path(kun: &Path) -> String {
+    kun.join(RUNNER_SCRIPT).to_str().unwrap().to_owned()
 }
 
 fn saved(dir: &Path) -> ServerSettings {
@@ -166,26 +183,28 @@ fn the_change_timeout_leaves_time_for_a_password() {
 
 #[tokio::test]
 async fn status_runs_the_script_with_status_json_and_reads_it() {
-    let kun = kun_with(&[(MAC_SCRIPT, "")]);
+    let kun = kun_with(&[(HOST_SCRIPT, "")]);
     let fake = Fake::with(vec![ok(MAC_STATUS)]);
-    let s = status_with(&fake, "macos", kun.path()).await;
+    let s = status_with(&fake, HOST, kun.path()).await;
     assert!(s.supported && s.applied);
-    assert_eq!(fake.argvs(), [[script_path(kun.path(), MAC_SCRIPT).as_str(), "status", "--json"]]);
+    assert_eq!(fake.argvs(), [host_argv(kun.path(), &["status", "--json"])]);
     assert_eq!(fake.calls.lock().unwrap()[0].timeout, STATUS_TIMEOUT);
 }
 
 #[tokio::test]
 async fn every_status_failure_is_unsupported_with_a_line() {
-    let kun = kun_with(&[(MAC_SCRIPT, "")]);
+    let kun = kun_with(&[(HOST_SCRIPT, "")]);
     for reply in [failed("no sudo here"), Err("the script took more than 15 s".to_owned()), ok("garbage")] {
-        let s = status_with(&Fake::with(vec![reply]), "macos", kun.path()).await;
+        let s = status_with(&Fake::with(vec![reply]), HOST, kun.path()).await;
         assert!(!s.supported && !s.applied && s.error.is_some());
     }
     // No script for this OS, or no script file in this kun: unsupported, and nothing was run.
     let fake = Fake::with(vec![]);
-    assert!(!status_with(&fake, "freebsd", kun.path()).await.supported);
-    assert!(!status_with(&fake, "linux", kun.path()).await.supported);
-    assert_eq!(status_with(&fake, "linux", kun.path()).await.error, None);
+    assert!(!status_with(&fake, "freebsd", Path::new("/home/a/kun")).await.supported);
+    let bare = kun_with(&[]);
+    let without = status_with(&fake, HOST, bare.path()).await;
+    assert!(!without.supported);
+    assert_eq!(without.error, None, "a kun that has no script yet is not an error");
     assert_eq!(fake.count(), 0);
 }
 
@@ -194,14 +213,14 @@ async fn an_unsafe_kun_path_runs_nothing_and_says_why() {
     let base = tempfile::tempdir().unwrap();
     let kun = base.path().join("o'neil");
     fs::create_dir_all(kun.join(".claude/scripts")).unwrap();
-    fs::write(kun.join(MAC_SCRIPT), "").unwrap();
+    fs::write(kun.join(HOST_SCRIPT), "").unwrap();
     let fake = Fake::with(vec![]);
-    let s = status_with(&fake, "macos", &kun).await;
+    let s = status_with(&fake, HOST, &kun).await;
     assert!(!s.supported && s.error.as_deref().is_some_and(|e| e.contains("quote")));
     let dir = tempfile::tempdir().unwrap();
-    let r = apply_with(&fake, "macos", &kun, dir.path(), 15, false).await;
+    let r = apply_with(&fake, HOST, &kun, dir.path(), 15, false).await;
     assert!(matches!(r, Err(ServerError::UnsafePath)));
-    assert!(matches!(rollback_with(&fake, "macos", &kun, dir.path()).await, Err(ServerError::UnsafePath)));
+    assert!(matches!(rollback_with(&fake, HOST, &kun, dir.path()).await, Err(ServerError::UnsafePath)));
     assert_eq!(fake.count(), 0);
     assert!(!dir.path().join("settings.json").exists(), "nothing saved either");
 }
@@ -210,13 +229,12 @@ async fn an_unsafe_kun_path_runs_nothing_and_says_why() {
 
 #[tokio::test]
 async fn apply_saves_the_choice_first_then_runs_apply_with_the_minutes() {
-    let kun = kun_with(&[(MAC_SCRIPT, "")]);
+    let kun = kun_with(&[(HOST_SCRIPT, "")]);
     let dir = tempfile::tempdir().unwrap();
     let fake = Fake::with(vec![ok(""), ok(MAC_STATUS)]);
-    let status = apply_with(&fake, "macos", kun.path(), dir.path(), 15, false).await.unwrap();
+    let status = apply_with(&fake, HOST, kun.path(), dir.path(), 15, false).await.unwrap();
     assert!(status.applied);
-    let script = script_path(kun.path(), MAC_SCRIPT);
-    assert_eq!(fake.argvs(), [vec![script.clone(), "apply".into(), "--minutes".into(), "15".into()], vec![script, "status".into(), "--json".into()]]);
+    assert_eq!(fake.argvs(), [host_argv(kun.path(), &["apply", "--minutes", "15"]), host_argv(kun.path(), &["status", "--json"])]);
     assert_eq!(fake.calls.lock().unwrap()[0].timeout, CHANGE_TIMEOUT);
     let on = saved(dir.path());
     assert_eq!((on.enabled, on.minutes, on.message), (true, 15, false));
@@ -227,40 +245,40 @@ async fn apply_saves_the_choice_first_then_runs_apply_with_the_minutes() {
 
 #[tokio::test]
 async fn apply_adds_the_message_flag_only_when_asked_and_leaves_the_runner_choice_alone() {
-    let kun = kun_with(&[(MAC_SCRIPT, "")]);
+    let kun = kun_with(&[(HOST_SCRIPT, "")]);
     let dir = tempfile::tempdir().unwrap();
     settings::save_in(dir.path(), Settings { server: ServerSettings { take_tasks: true, ..ServerSettings::default() }, ..Settings::default() }).unwrap();
     let fake = Fake::with(vec![]);
-    apply_with(&fake, "macos", kun.path(), dir.path(), 30, true).await.unwrap();
-    assert_eq!(fake.argvs()[0][1..], ["apply", "--minutes", "30", "--message"]);
+    apply_with(&fake, HOST, kun.path(), dir.path(), 30, true).await.unwrap();
+    assert_eq!(fake.argvs()[0], host_argv(kun.path(), &["apply", "--minutes", "30", "--message"]));
     let after = saved(dir.path());
     assert!(after.message && after.take_tasks, "takeTasks is its own choice");
 }
 
 #[tokio::test]
 async fn a_cancelled_apply_puts_the_saved_choice_back() {
-    let kun = kun_with(&[(MAC_SCRIPT, "")]);
+    let kun = kun_with(&[(HOST_SCRIPT, "")]);
     let dir = tempfile::tempdir().unwrap();
     // Off before: stays off and keeps its old time.
     let fake = Fake::with(vec![failed("server mode: cancelled at the password prompt")]);
-    let err = apply_with(&fake, "macos", kun.path(), dir.path(), 30, true).await.unwrap_err();
+    let err = apply_with(&fake, HOST, kun.path(), dir.path(), 30, true).await.unwrap_err();
     assert_eq!(err.to_string(), "server mode: cancelled at the password prompt");
     assert_eq!(saved(dir.path()), ServerSettings::default());
     assert_eq!(fake.count(), 1, "no status read after a failure");
     // On before with 5 minutes: changing the time failed, so it is still on with 5.
     settings::save_in(dir.path(), Settings { server: ServerSettings { enabled: true, minutes: 5, ..ServerSettings::default() }, ..Settings::default() }).unwrap();
-    apply_with(&Fake::with(vec![Err("could not run the script: boom".into())]), "macos", kun.path(), dir.path(), 15, false).await.unwrap_err();
+    apply_with(&Fake::with(vec![Err("could not run the script: boom".into())]), HOST, kun.path(), dir.path(), 15, false).await.unwrap_err();
     let back = saved(dir.path());
     assert_eq!((back.enabled, back.minutes, back.message), (true, 5, false));
 }
 
 #[tokio::test]
 async fn a_time_that_is_not_one_of_the_four_is_refused_before_anything_happens() {
-    let kun = kun_with(&[(MAC_SCRIPT, "")]);
+    let kun = kun_with(&[(HOST_SCRIPT, "")]);
     let dir = tempfile::tempdir().unwrap();
     let fake = Fake::with(vec![]);
     for bad in [0, 1, 7, 20, 60, 180, 181, u32::MAX] {
-        assert!(matches!(apply_with(&fake, "macos", kun.path(), dir.path(), bad, false).await, Err(ServerError::BadMinutes)), "{bad}");
+        assert!(matches!(apply_with(&fake, HOST, kun.path(), dir.path(), bad, false).await, Err(ServerError::BadMinutes)), "{bad}");
         assert!(matches!(choose_with(dir.path(), bad, false), Err(ServerError::BadMinutes)), "{bad}");
     }
     assert_eq!(fake.count(), 0);
@@ -272,8 +290,10 @@ async fn apply_without_a_script_for_this_os_says_to_update_kun() {
     let kun = kun_with(&[]);
     let dir = tempfile::tempdir().unwrap();
     let fake = Fake::with(vec![]);
-    assert!(matches!(apply_with(&fake, "linux", kun.path(), dir.path(), 10, false).await, Err(ServerError::NoScript)));
-    assert!(matches!(apply_with(&fake, "freebsd", kun.path(), dir.path(), 10, false).await, Err(ServerError::NoScript)));
+    // This system's script is not in this kun yet.
+    assert!(matches!(apply_with(&fake, HOST, kun.path(), dir.path(), 10, false).await, Err(ServerError::NoScript)));
+    // A system kun has no script for at all.
+    assert!(matches!(apply_with(&fake, "freebsd", Path::new("/home/a/kun"), dir.path(), 10, false).await, Err(ServerError::NoScript)));
     assert_eq!(fake.count(), 0);
 }
 
@@ -288,17 +308,17 @@ async fn windows_runs_powershell_with_the_fixed_arguments() {
 
 #[tokio::test]
 async fn rollback_runs_the_verb_and_turns_enabled_off_only_after_it_worked() {
-    let kun = kun_with(&[(MAC_SCRIPT, "")]);
+    let kun = kun_with(&[(HOST_SCRIPT, "")]);
     let dir = tempfile::tempdir().unwrap();
     settings::save_in(dir.path(), Settings { server: ServerSettings { enabled: true, minutes: 15, ..ServerSettings::default() }, ..Settings::default() }).unwrap();
     let off = r#"{"os":"mac","supported":true,"applied":false,"presence":false,"saved_before":false}"#;
     let fake = Fake::with(vec![failed("rollback: cancelled")]);
-    assert!(rollback_with(&fake, "macos", kun.path(), dir.path()).await.is_err());
+    assert!(rollback_with(&fake, HOST, kun.path(), dir.path()).await.is_err());
     assert!(saved(dir.path()).enabled, "a failed rollback leaves it on");
     let fake = Fake::with(vec![ok(""), ok(off)]);
-    let status = rollback_with(&fake, "macos", kun.path(), dir.path()).await.unwrap();
+    let status = rollback_with(&fake, HOST, kun.path(), dir.path()).await.unwrap();
     assert!(!status.applied);
-    assert_eq!(fake.argvs()[0][1..], ["rollback"]);
+    assert_eq!(fake.argvs()[0], host_argv(kun.path(), &["rollback"]));
     let after = saved(dir.path());
     assert_eq!((after.enabled, after.minutes), (false, 15), "the chosen time is kept");
 }
@@ -327,7 +347,7 @@ async fn an_older_kun_never_gets_the_runner_script_run_and_reads_as_unavailable(
 async fn the_runner_is_read_and_switched_with_its_own_verbs() {
     let kun = kun_with(&[(RUNNER_SCRIPT, NEW_INSTALL)]);
     let dir = tempfile::tempdir().unwrap();
-    let script = script_path(kun.path(), RUNNER_SCRIPT);
+    let script = runner_path(kun.path());
     let on = r#"{"os":"mac","supported":true,"installed":true,"loaded":true,"label":"x","interval":120}"#;
     let off = r#"{"os":"mac","supported":true,"installed":false,"loaded":false,"label":"x","interval":120}"#;
 
