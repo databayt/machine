@@ -27,6 +27,13 @@ export const settingsSchema = z.object({
     kinds: z.array(z.enum(["transcribe", "render", "encode"])).max(3),
     idleMinutes: z.number().int().min(1).max(1440),
   }),
+  // Server mode (settings/rust.rs `server`); the Server section edits it through its own commands.
+  server: z.object({
+    enabled: z.boolean(),
+    minutes: z.number().int(),
+    message: z.boolean(),
+    takeTasks: z.boolean(),
+  }),
 })
 
 export type SettingsInput = z.infer<typeof settingsSchema>

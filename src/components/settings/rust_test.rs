@@ -173,6 +173,44 @@ fn old_files_load_with_sharing_off_and_share_is_validated() {
 }
 
 #[test]
+fn old_files_read_server_mode_as_off_and_a_stray_time_as_ten() {
+    let old = r#"{"person":"x","autoRun":false}"#;
+    let s: Settings = serde_json::from_str(old).unwrap();
+    assert_eq!(s.server, ServerSettings { enabled: false, minutes: 10, message: false, take_tasks: false });
+    for stray in ["0", "7", "181", "-5", "1.5", "\"15\"", "null"] {
+        let text = format!(r#"{{"server":{{"enabled":true,"minutes":{stray}}}}}"#);
+        let read: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!((read.server.enabled, read.server.minutes), (true, 10), "{stray}");
+    }
+    for ok in SERVER_MINUTES {
+        let read: Settings = serde_json::from_str(&format!(r#"{{"server":{{"minutes":{ok}}}}}"#)).unwrap();
+        assert_eq!(read.server.minutes, ok);
+    }
+    // A page that sends a stray time is not refused: the saved file holds the default.
+    let d = tempfile::tempdir().unwrap();
+    let mut bad = Settings::default();
+    bad.server.minutes = 99;
+    assert_eq!(save_in(d.path(), bad).unwrap().server.minutes, 10);
+}
+
+#[test]
+fn the_saved_file_holds_exactly_the_keys_the_macos_script_reads() {
+    // keepawake-admin.sh reads `.server.minutes` and `.server.message` from this file.
+    let d = tempfile::tempdir().unwrap();
+    let on = Settings { server: ServerSettings { enabled: true, minutes: 15, message: false, take_tasks: true }, ..Settings::default() };
+    save_in(d.path(), on).unwrap();
+    let text = std::fs::read_to_string(d.path().join("settings.json")).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(json["server"]["minutes"], 15);
+    assert_eq!(json["server"]["message"], false);
+    assert_eq!(json["server"], serde_json::json!({"enabled": true, "minutes": 15, "message": false, "takeTasks": true}));
+    // The file is pretty-printed; with the spaces taken out it is the compact form the script's jq reads.
+    let compact: String = text.split_whitespace().collect();
+    assert!(compact.contains(r#""server":{"enabled":true,"minutes":15,"message":false,"takeTasks":true}"#), "{compact}");
+    assert_eq!(load_in(d.path()).unwrap().server.minutes, 15);
+}
+
+#[test]
 fn old_files_read_model_policy_and_fallback_as_automatic_and_both_round_trip() {
     let old = r#"{"person":"x","department":"","repo_by_department":{},"driver":"claude","login":"","autoRun":false,"brain":"claude"}"#;
     let s: Settings = serde_json::from_str(old).unwrap();

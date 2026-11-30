@@ -12,6 +12,27 @@ export type FallbackPolicy = "auto" | "ask" | "off";
  */
 export type ModelPolicy = "auto" | "opus" | "sonnet";
 
+/**
+ * Server mode. `minutes` and `message` are read by kun's script; `enabled` and `takeTasks` are the app's.
+ */
+export type ServerSettings = { 
+/**
+ * What the person last chose: on after a successful apply, off after a rollback.
+ */
+enabled: boolean, 
+/**
+ * Minutes before the screen goes dark: one of 5, 10, 15, 30. Anything else reads as 10.
+ */
+minutes: number, 
+/**
+ * A note on the lock screen. Off by default: the owner does not want one.
+ */
+message: boolean, 
+/**
+ * A separate opt-in: tasks addressed to this computer run by themselves. Never set by `enabled`.
+ */
+takeTasks: boolean, };
+
 export type Settings = { person: string, 
 /**
  * The department chosen in Settings. Empty means the machine's registry default. Saving one
@@ -49,7 +70,13 @@ model_policy: ModelPolicy,
  * What happens when Claude is unavailable: `auto` moves the run to a ready free route, `ask` stops
  * and says so, `off` is the normal error. Missing in older files, which read as `auto`.
  */
-fallback: FallbackPolicy, };
+fallback: FallbackPolicy, 
+/**
+ * Server mode (Settings → General): the screen goes dark after a chosen time while the computer
+ * keeps working. kun's per-OS script reads `server.minutes` and `server.message` from this
+ * very file, so those two keys must keep their names. Missing in older files, which read as off.
+ */
+server: ServerSettings, };
 
 /**
  * The pool opt-in. On the wire (heartbeat `share`) it is kun's `shareSchema`, so it is camelCase.

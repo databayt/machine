@@ -9,6 +9,7 @@ import { loadSettings } from "./actions"
 import { DepartmentSection } from "./department"
 import { SettingsForm } from "./form"
 import { LanguageToggle } from "./language"
+import ServerSection from "../server/content"
 import type { Settings } from "./types"
 
 /** Who you are and which department you work in. The agent, auto tasks and tools moved to Agents & tools. */
@@ -39,6 +40,7 @@ export default function SettingsContent({ lang }: { lang: Locale }) {
           {error && <p className="text-destructive text-sm">{error}</p>}
           {state && <SettingsForm isAr={isAr} initial={state} />}
           <DepartmentSection lang={lang} />
+          <ServerSection isAr={isAr} />
         </>
       )}
     </PageShell>
