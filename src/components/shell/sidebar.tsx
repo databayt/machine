@@ -10,7 +10,7 @@ import { Tools } from "../menu/tools";
 import { levelDot, levelWords, needsAttention } from "../readiness/level";
 import { useEffect, useState } from "react";
 import { SHELL_TOP } from "./grid";
-import { isStage, itemName, STAGE, stageId, type NavNode, type ParentId } from "./nav";
+import { isStage, itemName, MATHEMATICS_CHILDREN, STAGE, stageId, type NavNode, type ParentId } from "./nav";
 import { useNav } from "./use-nav";
 
 /**
@@ -123,9 +123,24 @@ export function AppSidebar({
     };
   });
 
+  // Mathematics is a page, not a tree node: while it is open its children (Points) are listed under it.
+  const mathOpen = trail.parent === "mathematics";
+  const mathKids: NavLink[] | undefined = mathOpen
+    ? MATHEMATICS_CHILDREN.map((k) => {
+        const on = trail.child === k.id;
+        return { href: k.href(lang), label: text(k), active: on, mark: on, current: on };
+      })
+    : undefined;
   const more = [
     { href: `/${lang}/help/`, label: t(copy.help), mark: trail.parent === "help", current: trail.parent === "help" },
-    { href: `/${lang}/mathematics/`, label: t(copy.mathematics), mark: trail.parent === "mathematics", current: trail.parent === "mathematics" },
+    {
+      href: `/${lang}/mathematics/`,
+      label: t(copy.mathematics),
+      active: mathOpen,
+      mark: mathOpen && !trail.child,
+      current: mathOpen && !trail.child,
+      children: mathKids,
+    },
   ];
   const showEngine = inApp === true && engine;
 

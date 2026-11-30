@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { APP_STAGES, APPS, isApp } from "../apps/registry.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
-import { backHref, buildTree, dirOfItem, splitPath, stageCounts, trailOf } from "./nav.ts"
+import { backHref, buildTree, MATHEMATICS_CHILDREN, dirOfItem, splitPath, stageCounts, trailOf } from "./nav.ts"
 
 const q = (s: string) => new URLSearchParams(s)
 const trail = (path: string, search = "") => trailOf(path, q(search))
@@ -30,6 +30,16 @@ test("help and mathematics are places of their own, and back goes home", () => {
   assert.deepEqual(trail("/ar/mathematics/"), { parent: "mathematics", child: null, leaf: null })
   assert.equal(backHref("/en/help/", q("")), "/en/")
   assert.equal(backHref("/ar/mathematics/", q("")), "/ar/")
+})
+
+test("points is mathematics' child: the same page with ?view=points; back goes up to mathematics", () => {
+  assert.deepEqual(trail("/en/mathematics/", "view=points"), { parent: "mathematics", child: "points", leaf: null })
+  assert.deepEqual(trail("/ar/mathematics/", "view=points"), { parent: "mathematics", child: "points", leaf: null })
+  // Any other view is the docs page itself.
+  assert.deepEqual(trail("/en/mathematics/", "view=other"), { parent: "mathematics", child: null, leaf: null })
+  assert.equal(backHref("/en/mathematics/", q("view=points")), "/en/mathematics/")
+  assert.equal(MATHEMATICS_CHILDREN[0].id, "points")
+  assert.equal(MATHEMATICS_CHILDREN[0].href("ar"), "/ar/mathematics/?view=points")
 })
 
 test("setup lives in settings: the stage (prefixed) is the child, the step the leaf", () => {
