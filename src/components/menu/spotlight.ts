@@ -28,7 +28,7 @@ export interface SpotlightItem {
 export interface SpotlightInput {
   lang: "en" | "ar"
   view: TasksView | null
-  /** The upcoming issues in queue order (what the cards show). */
+  /** The issues in queue order (what the cards show). */
   tasks: Task[]
   login: string | undefined
   /** Unread CEO notes (the `network:unread` event); 0 when unknown. */
@@ -58,9 +58,11 @@ const short = (s: string, max = 44) => {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 12)).trim()}…`
 }
 
+// `{pts}` is "3 points, " (or nothing) so a task's size reads inside the same sentence.
 const T = {
-  continue: { en: "**Continue {mark}** — {title}; it's yours this sprint.", ar: "**تابع {mark}** — {title}؛ المهمة لك في هذه الدورة." },
-  start: { en: "**Start {mark}** — {title}; it's next and ready to go.", ar: "**ابدأ {mark}** — {title}؛ هي التالية وجاهزة." },
+  continue: { en: "**Continue {mark}** — {title}; {pts}it's yours this sprint.", ar: "**تابع {mark}** — {title}؛ {pts}المهمة لك في هذه الدورة." },
+  made: { en: "**Start {mark}** — {title}; {pts}it was made for you.", ar: "**ابدأ {mark}** — {title}؛ {pts}المهمة مُسندة إليك." },
+  start: { en: "**Start {mark}** — {title}; {pts}it's next and ready to go.", ar: "**ابدأ {mark}** — {title}؛ {pts}هي التالية وجاهزة." },
   clone: { en: "**Clone {mark}** to start {title}; the task needs this repo here.", ar: "**انسخ {mark}** لتبدأ {title}؛ المهمة تحتاج المستودع هنا." },
   sprint: { en: "**{mark}** is the current sprint; everything here follows its plan.", ar: "**{mark}** هي الدورة الحالية؛ كل ما هنا يتبع خطتها." },
   notes: { en: "**{mark}** from the CEO are waiting; read them before today's work.", ar: "**{mark}** من المدير بانتظارك؛ اقرأها قبل عمل اليوم." },
@@ -72,21 +74,53 @@ const T = {
 const noteCount = (n: number, ar: boolean) =>
   ar ? (n === 1 ? "ملاحظة واحدة" : n === 2 ? "ملاحظتان" : n <= 10 ? `${n} ملاحظات` : `${n} ملاحظة`) : n === 1 ? "1 note" : `${n} notes`
 
+/** "3 points, " in the sentence; Arabic has its own count forms (نقطة واحدة، نقطتان، 3 نقاط، 11 نقطة). */
+export const pointCount = (n: number, ar: boolean) =>
+  ar ? (n === 1 ? "نقطة واحدة" : n === 2 ? "نقطتان" : n >= 3 && n <= 10 ? `${n} نقاط` : `${n} نقطة`) : n === 1 ? "1 point" : `${n} points`
+
 /** Fills `{title}` with as much of `text` as the 80-character sentence has room for. */
 export function fit(template: string, mark: string, text: string): string {
   const rest = template.replace(/\*\*/g, "").replace("{mark}", mark).replace("{title}", "").length
   return template.replace("{title}", () => short(text, SENTENCE_MAX - rest))
 }
 
+type Chosen = { task: Task; kind: "continue" | "made" | "start" | "clone"; repo?: string }
+
+/**
+ * The one task the banner states, and why: the first I hold, else the first made for me (not held by
+ * someone else), else the first free task that is ready (P0 first), else the repo that is missing.
+ */
+function pickTask({ view, tasks, login }: PickInput): Chosen | null {
+  if (!view) return null
+  const byPriority = (a: Task, b: Task) => (a.priority ?? 99) - (b.priority ?? 99)
+  const held = tasks.find((t) => !!login && t.holder === login)
+  if (held) return { task: held, kind: "continue" }
+  const made = tasks.find((t) => !!login && t.assignee === login && (!t.holder || t.holder === login))
+  if (made) return { task: made, kind: "made" }
+  const rest = tasks.filter((t) => !t.holder).sort(byPriority)
+  const ready = rest.find((t) => view.readiness?.[t.id]?.state === "ready" || (!view.readiness?.[t.id] && !t.afterOpen.length))
+  if (ready) return { task: ready, kind: "start" }
+  // Blocked only by a repo that is not on this computer: the way in is to clone it.
+  for (const t of rest) {
+    const r = view.readiness?.[t.id]
+    if (!r || r.state !== "missing") continue
+    const repo = r.missing.find((m) => m.startsWith("repo:"))?.slice(5)
+    if (repo) return { task: t, kind: "clone", repo }
+  }
+  return null
+}
+type PickInput = Pick<SpotlightInput, "view" | "tasks" | "login">
+
+/** The task the banner states (null when it states none), so the menu can draw that task's plan. */
+export function bannerTask(input: SpotlightInput): Task | null {
+  return pickTask(input)?.task ?? null
+}
+
 export function rankSpotlight(input: SpotlightInput): SpotlightItem[] {
-  const { lang, view, tasks, login, unread, health, lanes = [], department = "" } = input
+  const { lang, view, unread, health, lanes = [], department = "" } = input
   const ar = lang === "ar"
   const pick = (k: keyof typeof T) => T[k][lang]
   const num = (t: Task) => `#${t.number}`
-  const mine = (t: Task) => !!login && t.holder === login
-  const free = (t: Task) => !t.holder
-  // Queue order, P0 first; a stable sort keeps the queue order inside one priority.
-  const byPriority = (a: Task, b: Task) => (a.priority ?? 99) - (b.priority ?? 99)
 
   const todo: SpotlightItem[] = []
   const seen = new Set<string>()
@@ -96,46 +130,34 @@ export function rankSpotlight(input: SpotlightInput): SpotlightItem[] {
     list.push(it)
   }
 
-  if (view) {
-    for (const t of tasks.filter(mine))
-      add(todo, {
-        id: `continue:${t.id}`,
+  // A task to act on is the whole banner: one sentence, no rotation.
+  const chosen = pickTask(input)
+  if (chosen) {
+    const { task: t, kind, repo } = chosen
+    if (kind === "clone")
+      return [
+        {
+          id: `clone:${repo}`,
+          side: "do",
+          kind: "clone",
+          template: pick("clone").replace("{title}", () => num(t)),
+          mark: repo ?? "",
+          href: "/setup/?stage=repos&step=all",
+        },
+      ]
+    const pts = t.points != null && t.points > 0 ? `${pointCount(t.points, ar)}${ar ? "، " : ", "}` : ""
+    const opening = kind === "continue" ? "continue" : kind === "made" ? "made" : "start"
+    return [
+      {
+        id: `${kind === "continue" ? "continue" : "start"}:${t.id}`,
         side: "do",
-        kind: "continue",
-        template: fit(pick("continue"), num(t), t.title),
+        kind: kind === "continue" ? "continue" : "start",
+        template: fit(pick(opening).replace("{pts}", pts), num(t), t.title),
         mark: num(t),
         href: `/?task=${encodeURIComponent(t.id)}`,
         taskId: t.id,
-      })
-
-    const rest = tasks.filter((t) => !mine(t) && free(t)).sort(byPriority)
-    for (const t of rest)
-      if (view.readiness?.[t.id]?.state === "ready" || (!view.readiness?.[t.id] && !t.afterOpen.length))
-        add(todo, {
-          id: `start:${t.id}`,
-          side: "do",
-          kind: "start",
-          template: fit(pick("start"), num(t), t.title),
-          mark: num(t),
-          href: `/?task=${encodeURIComponent(t.id)}`,
-          taskId: t.id,
-        })
-
-    // Blocked only by a repo that is not on this computer: the way in is to clone it.
-    for (const t of rest) {
-      const r = view.readiness?.[t.id]
-      if (!r || r.state !== "missing") continue
-      const repo = r.missing.find((m) => m.startsWith("repo:"))?.slice(5)
-      if (!repo) continue
-      add(todo, {
-        id: `clone:${repo}`,
-        side: "do",
-        kind: "clone",
-        template: pick("clone").replace("{title}", () => num(t)),
-        mark: repo,
-        href: "/setup/?stage=repos&step=all",
-      })
-    }
+      },
+    ]
   }
 
   const know: SpotlightItem[] = []

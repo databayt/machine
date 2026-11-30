@@ -3,18 +3,24 @@
 // The Issues view: the work area the mega menu opens on (the banner, the department's workflows, its
 // keywords, then the upcoming issues as cards), also the page at `/issues/`. It loads its own data each
 // time it becomes active.
+//
+// When the banner states one issue, the view is about that issue: banner, its plan, the workflow and
+// keywords narrowed to it, then the queue in two groups.
 import { useEffect, useMemo, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
+import { stationPlan } from "../pack/actions"
 import { getProfile, type MachineProfile } from "../profile/actions"
 import { useInMachine } from "../shell/content"
 import { Banner } from "./banner"
 import { copy } from "./config"
 import { loadHealth, loadTasks, type HealthReport, type TasksView } from "./data"
-import { Issues, upcoming } from "./issues"
+import { groups, Issues, upcoming } from "./issues"
 import { Keywords } from "./keywords"
-import { rankSpotlight } from "./spotlight"
+import { issuePlan, parsePlan, type Plan } from "./plan-pure"
+import { IssuePlanCard } from "./plan"
+import { bannerTask, rankSpotlight, type SpotlightInput } from "./spotlight"
 import { quiet } from "./ui"
 import { useDepartment } from "./use-department"
 import { useUnread } from "./unread"
@@ -67,24 +73,53 @@ export function MenuHome({
 
   const current = profile?.departments.find((d) => d.name === dept)
   const queue = useMemo(() => upcoming(tasks, profile?.login), [tasks, profile?.login])
-  const workflows = useMemo(() => workflowsFor({ lang, dept: current, hidden: profile?.hidden ?? [] }), [lang, current, profile?.hidden])
-  const spotlight = useMemo(
-    () =>
-      rankSpotlight({
-        lang,
-        view: tasks,
-        tasks: queue,
-        login: profile?.login,
-        unread,
-        health,
-        lanes: (current?.quick_actions ?? []).map((q) => ({
-          label: lang === "ar" ? q.label_ar : q.label_en,
-          prompt: q.prompt,
-          detail: (lang === "ar" ? q.description_ar : q.description_en) || "",
-        })),
-        department: (lang === "ar" && current?.title_ar) || current?.title || "",
-      }),
+  const lists = useMemo(() => groups(tasks, profile?.login), [tasks, profile?.login])
+  const input = useMemo<SpotlightInput>(
+    () => ({
+      lang,
+      view: tasks,
+      tasks: queue,
+      login: profile?.login,
+      unread,
+      health,
+      lanes: (current?.quick_actions ?? []).map((q) => ({
+        label: lang === "ar" ? q.label_ar : q.label_en,
+        prompt: q.prompt,
+        detail: (lang === "ar" ? q.description_ar : q.description_en) || "",
+      })),
+      department: (lang === "ar" && current?.title_ar) || current?.title || "",
+    }),
     [lang, tasks, queue, profile?.login, unread, health, current],
+  )
+  const spotlight = useMemo(() => rankSpotlight(input), [input])
+  // The issue the banner states, and kun's plan for the formula it was filled from (none = no call).
+  const issue = useMemo(() => bannerTask(input), [input])
+  const formula = issue?.kun.formula ?? issue?.formula ?? null
+  const issueRepo = issue?.repo ?? null
+  const [plan, setPlan] = useState<Plan | null>(null)
+  useEffect(() => {
+    setPlan(null)
+    if (!formula || !dept) return
+    let live = true
+    stationPlan(dept, formula, issueRepo)
+      .then((raw) => live && setPlan(parsePlan(raw)))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [dept, formula, issueRepo])
+  const view = useMemo(() => (issue ? issuePlan(issue, plan, lang === "ar") : null), [issue, plan, lang])
+  // With a plan to show, the generic rows narrow to the issue; otherwise they are today's.
+  const planned = !!view && !view.empty
+  const workflows = useMemo(
+    () =>
+      workflowsFor({
+        lang,
+        dept: current,
+        hidden: profile?.hidden ?? [],
+        only: planned ? { formula, skills: plan?.skills ?? [] } : undefined,
+      }),
+    [lang, current, profile?.hidden, planned, formula, plan],
   )
 
   if (!(inApp && profile && profile.departments.length > 0))
@@ -93,9 +128,11 @@ export function MenuHome({
   return (
     <div className="flex min-w-0 flex-col gap-10">
       <Banner items={spotlight} lang={lang} onNavigate={done} />
+      {planned && <IssuePlanCard lang={lang} plan={view} issueRef={issue ? `${issue.repo}#${issue.number}` : undefined} />}
       <Workflows lang={lang} workflows={workflows} />
-      <Keywords lang={lang} department={current} />
-      <Issues lang={lang} view={tasks} tasks={queue} login={profile.login} loading={tasksLoading} onStarted={done} />
+      {/* The plan card already lists the issue's keywords; the department's cloud returns when there is no plan. */}
+      {!planned && <Keywords lang={lang} department={current} />}
+      <Issues lang={lang} view={tasks} due={lists.due} queued={lists.queued} login={profile.login} loading={tasksLoading} onStarted={done} />
     </div>
   )
 }
