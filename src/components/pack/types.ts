@@ -4,7 +4,11 @@ import type { DriverKind } from "../driver/types";
 /**
  * The departure board: zero to three options. `error` says why it is empty when it failed.
  */
-export type Board = { department: string, repo: string | null, options: Array<BoardOption>, error: string | null, };
+export type Board = { department: string, repo: string | null, options: Array<BoardOption>, error: string | null, 
+/**
+ * The department's current sprint; none when the station sends none (an older kun) or it is malformed.
+ */
+sprint: BoardSprint | null, };
 
 /**
  * One of the options on the home, already ordered by the script.
@@ -33,7 +37,27 @@ record: string, score: number, why: Array<string>,
 /**
  * The slot values to hand back to `fill`.
  */
-set: { [key in string]: string }, };
+set: { [key in string]: string }, 
+/**
+ * `private` or `own` when the formula says where its data lives; anything else is none.
+ */
+data: string | null, };
+
+/**
+ * The sprint's goal and tasks as the station prints them on the board.
+ */
+export type BoardSprint = { number: number, title: string, 
+/**
+ * First and last day, `YYYY-MM-DD`.
+ */
+start: string, end: string, goal: Words, tasks: Array<SprintTask>, };
+
+/**
+ * Where a department's or a formula's data lives: `own` (the default) is shared work, `private` is client
+ * data or secrets and runs only on Claude with the person's own sign-in: free models, other code agents
+ * and web seats get own-data work only.
+ */
+export type DataClass = "own" | "private";
 
 /**
  * A local reference the formula wants on the CDN: where it is, where it goes and its link.
@@ -55,7 +79,11 @@ model: string | null,
 /**
  * The effort the formula asks for (`low` .. `max`).
  */
-effort: string | null, };
+effort: string | null, 
+/**
+ * `private` or `own` when the formula says where its data lives; anything else is none.
+ */
+data: string | null, };
 
 /**
  * The pack's fixed frame, `formula.en`: the headings every finished prompt uses.
@@ -154,7 +182,11 @@ routes: Array<Route>,
 /**
  * The route the home selector starts on: the pack's choice when it exists, else the first.
  */
-default_route: string | null, };
+default_route: string | null, 
+/**
+ * The pack's data class (`data` in pack.json).
+ */
+data: DataClass, };
 
 /**
  * One slot the formula still wants answered: asked with no model, answered from a list or typed.
@@ -225,6 +257,15 @@ model: string | null, effort: string | null, agent: string | null,
  * Appended to the prompt as `\n\n<suffix>`; empty when none.
  */
 suffix: string, };
+
+/**
+ * One task of the sprint file, with the issue it became once it has one.
+ */
+export type SprintTask = { id: string, title: string, formula: string | null, 
+/**
+ * `databayt/<repo>#<n>`, once the task has an issue.
+ */
+issue: string | null, owner: string | null, points: number | null, due: string | null, state: string | null, };
 
 /**
  * A string in both languages.

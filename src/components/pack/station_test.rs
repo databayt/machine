@@ -365,3 +365,94 @@ fn a_station_error_object_becomes_an_error() {
     assert!(object_of("[1]").is_err());
     assert!(object_of("nothing").is_err());
 }
+
+const SPRINT_BOARD: &str = r#"{
+  "department": "sales", "repo": null,
+  "sprint": {"number": 3, "title": "Sprint 3", "start": "2026-12-06", "end": "2026-12-19",
+    "goal": {"en": "Money in", "ar": "دخل"},
+    "tasks": [
+      {"id": "s3-sales-1", "title": "Follow up", "formula": "sales.followup.today", "issue": null, "owner": null, "points": 2, "due": null, "state": null},
+      {"id": "s3-sales-2", "title": "Quote", "formula": "BAD ID", "issue": "databayt/kun#9", "owner": "ali", "points": 3.0, "due": "2026-12-08", "state": "in-progress"},
+      {"id": "s3-sales-3", "points": "x"},
+      "not an object",
+      {"id": "s3-sales-4", "title": "Odd points", "points": "x"}
+    ]},
+  "options": [
+    {"role":"next","id":"sales.followup.today","label_en":"Who","label_ar":"من","data":"private","route":"plan","record":"none","score":7,"why":[],"set":{}},
+    {"role":"start","id":"sales.quote.school","label_en":"Quote","label_ar":"عرض","data":"cloud","route":"do","record":"none","score":5,"why":[],"set":{}},
+    {"role":"start","id":"sales.leads.find","label_en":"Leads","label_ar":"عملاء","data":"own","record":"none","score":4,"why":[],"set":{}}
+  ]
+}"#;
+
+#[test]
+fn a_board_carries_its_sprint_and_the_data_class() {
+    let b = parse_board(SPRINT_BOARD, "sales", None);
+    let s = b.sprint.expect("sprint");
+    assert_eq!((s.number, s.title.as_str(), s.start.as_str(), s.end.as_str()), (3, "Sprint 3", "2026-12-06", "2026-12-19"));
+    assert_eq!((s.goal.en.as_str(), s.goal.ar.as_str()), ("Money in", "دخل"));
+    // The task without a title and the non-object are skipped; the odd points become none.
+    let ids: Vec<_> = s.tasks.iter().map(|t| t.id.as_str()).collect();
+    assert_eq!(ids, ["s3-sales-1", "s3-sales-2", "s3-sales-4"]);
+    assert_eq!(s.tasks[0].formula.as_deref(), Some("sales.followup.today"));
+    assert_eq!(s.tasks[0].points, Some(2));
+    let second = &s.tasks[1];
+    assert_eq!((second.formula.as_deref(), second.points), (None, Some(3)));
+    assert_eq!((second.issue.as_deref(), second.owner.as_deref()), (Some("databayt/kun#9"), Some("ali")));
+    assert_eq!((second.due.as_deref(), second.state.as_deref()), (Some("2026-12-08"), Some("in-progress")));
+    assert_eq!(s.tasks[2].points, None);
+    // Only "private" and "own" survive as a data class.
+    let data: Vec<_> = b.options.iter().map(|o| o.data.as_deref()).collect();
+    assert_eq!(data, [Some("private"), None, Some("own")]);
+}
+
+#[test]
+fn a_board_without_sprint_or_data_parses_as_before() {
+    let b = parse_board(BOARD, "video", Some("hogwarts"));
+    assert_eq!((b.options.len(), b.sprint), (3, None));
+    assert!(b.options.iter().all(|o| o.data.is_none()));
+}
+
+#[test]
+fn a_malformed_sprint_is_none_and_never_an_error() {
+    for bad in [
+        r#""sprint": 3"#,
+        r#""sprint": null"#,
+        r#""sprint": []"#,
+        r#""sprint": {"title": "S", "tasks": []}"#,
+        r#""sprint": {"number": "three", "title": "S"}"#,
+        r#""sprint": {"number": 3}"#,
+    ] {
+        let b = parse_board(&format!(r#"{{"options":[{{"id":"a.b"}}],{bad}}}"#), "sales", None);
+        assert_eq!((b.sprint, b.error, b.options.len()), (None, None, 1), "{bad}");
+    }
+    // A sprint with no tasks array is still a sprint.
+    let b = parse_board(r#"{"options":[],"sprint":{"number":4,"title":"S4"}}"#, "sales", None);
+    assert_eq!(b.sprint.map(|s| (s.number, s.tasks.len())), Some((4, 0)));
+}
+
+#[test]
+fn a_fill_keeps_a_known_data_class_only() {
+    let f = parse_fill(r#"{"id":"sales.quote.school","prompt":"p","data":"private"}"#).unwrap();
+    assert_eq!(f.data.as_deref(), Some("private"));
+    let f = parse_fill(r#"{"id":"a.b","prompt":"p","data":"own"}"#).unwrap();
+    assert_eq!(f.data.as_deref(), Some("own"));
+    for bad in [r#","data":"cloud""#, r#","data":3"#, r#","data":null"#, ""] {
+        let f = parse_fill(&format!(r#"{{"id":"a.b","prompt":"p"{bad}}}"#)).unwrap();
+        assert_eq!(f.data, None, "{bad}");
+    }
+}
+
+#[test]
+fn plan_args_are_exact_and_refuse_bad_input() {
+    assert_eq!(plan_args("sales", "sales.quote.school", None).unwrap(), ["plan", "sales.quote.school", "--dept", "sales", "--json"]);
+    assert_eq!(
+        plan_args("sales", "sales.quote.school", Some("hogwarts")).unwrap(),
+        ["plan", "sales.quote.school", "--dept", "sales", "--repo", "hogwarts", "--json"]
+    );
+    assert_eq!(plan_args("sales", "a.b", Some("")).unwrap(), ["plan", "a.b", "--dept", "sales", "--json"]);
+    assert!(plan_args("sales", "../x", None).is_err());
+    assert!(plan_args("sales", "--json", None).is_err());
+    assert!(plan_args("sales", "", None).is_err());
+    assert!(matches!(plan_args("../x", "a.b", None), Err(PackError::BadName)));
+    assert!(matches!(plan_args("sales", "a.b", Some("a b")), Err(PackError::BadRepo(_))));
+}

@@ -1,7 +1,7 @@
 //! The wire shapes of the task API in `src/lib/contract.ts`, mirrored with serde in
 //! camelCase, plus the gate's verdict. Keep them in step with the contract.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use crate::network::model::DRIVERS;
@@ -28,7 +28,20 @@ fn known_driver<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>
     }))
 }
 
-/// The parsed `<!-- kun: repos=…; items=…; after=…; driver=…; formula=…; stage=… -->` block of an issue.
+/// A whole number from the API: an integer, or a float with no fraction (`3.0`). Anything else is none.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn whole_points<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
+    let raw = Option::<serde_json::Value>::deserialize(d)?;
+    Ok(raw.and_then(|v| match v.as_u64() {
+        Some(n) => u32::try_from(n).ok(),
+        None => v
+            .as_f64()
+            .filter(|f| f.is_finite() && f.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(f))
+            .map(|f| f as u32),
+    }))
+}
+
+/// The parsed `<!-- kun: repos=…; items=…; after=…; driver=…; formula=…; stage=…; task=…; due=…; crm=… -->` block of an issue.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export, export_to = "tasks/types.ts")]
@@ -47,6 +60,18 @@ pub struct KunBlock {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub stage: Option<String>,
+    /// The sprint-file task the issue belongs to (`task=`); the server has already validated it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task: Option<String>,
+    /// The due date (`due=`), as the server wrote it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub due: Option<String>,
+    /// The CRM record the issue is about (`crm=`): an id, never contact data.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub crm: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -95,6 +120,27 @@ pub struct Task {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub formula: Option<String>,
+    /// The points of the issue (its `rate:<n>` label). The API sends a number or null; a whole float
+    /// counts, anything else is none.
+    #[serde(default, deserialize_with = "whole_points")]
+    pub points: Option<u32>,
+    /// The `data:private` label: the work touches data that stays on the owner's machine. The Rust name
+    /// avoids the keyword; on the wire and in TS it is `private`.
+    #[serde(default, rename = "private")]
+    #[ts(rename = "private")]
+    pub is_private: bool,
+}
+
+/// One goal of a sprint, in both languages.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "tasks/types.ts")]
+pub struct SprintGoal {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub en: String,
+    #[serde(default)]
+    pub ar: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -104,6 +150,14 @@ pub struct Sprint {
     pub title: String,
     pub goal: Option<String>,
     pub ends_at: Option<String>,
+    /// The sprint's number, when the server sends it.
+    #[serde(default)]
+    pub number: Option<u32>,
+    /// The first day, `YYYY-MM-DD`.
+    #[serde(default)]
+    pub start: Option<String>,
+    #[serde(default)]
+    pub goals: Vec<SprintGoal>,
 }
 
 /// GET `/api/machine/tasks?department=<d>`.

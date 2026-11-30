@@ -73,6 +73,37 @@ pub struct BoardOption {
     /// The slot values to hand back to `fill`.
     #[serde(deserialize_with = "lenient_map")]
     pub set: BTreeMap<String, String>,
+    /// `private` or `own` when the formula says where its data lives; anything else is none.
+    #[serde(deserialize_with = "known_data")]
+    pub data: Option<String>,
+}
+
+/// The sprint's goal and tasks as the station prints them on the board.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "pack/types.ts")]
+pub struct BoardSprint {
+    pub number: u32,
+    pub title: String,
+    /// First and last day, `YYYY-MM-DD`.
+    pub start: String,
+    pub end: String,
+    pub goal: Words,
+    pub tasks: Vec<SprintTask>,
+}
+
+/// One task of the sprint file, with the issue it became once it has one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "pack/types.ts")]
+pub struct SprintTask {
+    pub id: String,
+    pub title: String,
+    pub formula: Option<String>,
+    /// `databayt/<repo>#<n>`, once the task has an issue.
+    pub issue: Option<String>,
+    pub owner: Option<String>,
+    pub points: Option<u32>,
+    pub due: Option<String>,
+    pub state: Option<String>,
 }
 
 /// The departure board: zero to three options. `error` says why it is empty when it failed.
@@ -83,6 +114,8 @@ pub struct Board {
     pub repo: Option<String>,
     pub options: Vec<BoardOption>,
     pub error: Option<String>,
+    /// The department's current sprint; none when the station sends none (an older kun) or it is malformed.
+    pub sprint: Option<BoardSprint>,
 }
 
 /// A local reference the formula wants on the CDN: where it is, where it goes and its link.
@@ -112,6 +145,9 @@ pub struct Filled {
     pub model: Option<String>,
     /// The effort the formula asks for (`low` .. `max`).
     pub effort: Option<String>,
+    /// `private` or `own` when the formula says where its data lives; anything else is none.
+    #[serde(deserialize_with = "known_data")]
+    pub data: Option<String>,
 }
 
 /// A string in both languages.
@@ -187,6 +223,25 @@ fn lenient_opt_map<'de, D: Deserializer<'de>>(d: D) -> Result<Option<BTreeMap<St
 
 fn lenient_opt_string<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     Ok(Option::<Value>::deserialize(d)?.and_then(scalar))
+}
+
+/// A formula's data class: only `private` and `own` are kept, so nothing else reaches the UI.
+fn known_data<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    Ok(Option::<Value>::deserialize(d)?
+        .and_then(scalar)
+        .filter(|s| matches!(s.as_str(), "private" | "own")))
+}
+
+/// A whole number from the script: an integer, or a float with no fraction. Anything else is none.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn whole_u32(v: &Value) -> Option<u32> {
+    match v.as_u64() {
+        Some(n) => u32::try_from(n).ok(),
+        None => v
+            .as_f64()
+            .filter(|f| f.is_finite() && f.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(f))
+            .map(|f| f as u32),
+    }
 }
 
 /// The switch's answer for typed text.
@@ -389,6 +444,20 @@ pub fn stage_args(dept: &str, project: &str, stage: &str) -> Result<Vec<String>,
     Ok(a)
 }
 
+/// The arguments of `plan`, after the script path.
+///
+/// # Errors
+/// On a bad formula id, department or repo name.
+pub fn plan_args(dept: &str, id: &str, repo: Option<&str>) -> Result<Vec<String>, PackError> {
+    if !valid_formula_id(id) {
+        return Err(PackError::Station("formula id is invalid".to_owned()));
+    }
+    let mut a = vec!["plan".to_owned(), id.to_owned()];
+    a.extend(common(dept, repo, "")?);
+    a.push("--json".to_owned());
+    Ok(a)
+}
+
 /// The text the switch reads: trimmed, at most [`MAX_TEXT_CHARS`], and without leading dashes so it
 /// can never read as a flag. `None` when nothing is left.
 #[must_use]
@@ -436,6 +505,7 @@ pub fn parse_board(stdout: &str, dept: &str, repo: Option<&str>) -> Board {
         repo: repo.filter(|r| !r.is_empty()).map(str::to_owned),
         options: Vec::new(),
         error,
+        sprint: None,
     };
     let Some(v) = json_of(stdout) else {
         return empty(Some("the station printed something that is not a board".to_owned()));
@@ -451,7 +521,45 @@ pub fn parse_board(stdout: &str, dept: &str, repo: Option<&str>) -> Board {
                 .collect()
         });
     let error = v.get("error").and_then(Value::as_str).map(str::to_owned);
-    Board { options, error, ..empty(None) }
+    Board { options, error, sprint: parse_sprint(v.get("sprint")), ..empty(None) }
+}
+
+/// One task of the sprint; one without an id or a title is skipped.
+fn parse_sprint_task(v: &Value) -> Option<SprintTask> {
+    let o = v.as_object()?;
+    let text = |k: &str| o.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+    let own = |k: &str| text(k).map(str::to_owned);
+    Some(SprintTask {
+        id: own("id")?,
+        title: own("title")?,
+        formula: own("formula").filter(|f| valid_formula_id(f)),
+        issue: own("issue"),
+        owner: own("owner"),
+        points: o.get("points").and_then(whole_u32),
+        due: own("due"),
+        state: own("state"),
+    })
+}
+
+/// The board's sprint, read leniently: anything that is not a sprint (no number, no title) is none.
+fn parse_sprint(v: Option<&Value>) -> Option<BoardSprint> {
+    let o = v?.as_object()?;
+    let text = |k: &str| o.get(k).and_then(Value::as_str).map(str::trim).unwrap_or_default().to_owned();
+    let title = text("title");
+    if title.is_empty() {
+        return None;
+    }
+    Some(BoardSprint {
+        number: o.get("number").and_then(whole_u32)?,
+        title,
+        start: text("start"),
+        end: text("end"),
+        goal: o.get("goal").and_then(|g| serde_json::from_value::<Words>(g.clone()).ok()).unwrap_or_default(),
+        tasks: o
+            .get("tasks")
+            .and_then(Value::as_array)
+            .map_or_else(Vec::new, |a| a.iter().filter_map(parse_sprint_task).collect()),
+    })
 }
 
 /// A filled formula from the script's stdout.
@@ -542,6 +650,7 @@ pub async fn board(dept: &str, repo: Option<&str>, health_level: Option<&str>) -
         repo: repo.filter(|r| !r.is_empty()).map(str::to_owned),
         options: Vec::new(),
         error: Some(why),
+        sprint: None,
     };
     let args = match board_args(dept, repo, &login, health_level) {
         Ok(a) => a,
@@ -624,6 +733,15 @@ pub async fn compose(
 pub async fn stage(dept: &str, project: &str, stage: &str) -> Result<Value, PackError> {
     let args = stage_args(dept, project, stage)?;
     object_of(&run_station(args, BOARD_TIMEOUT).await.map_err(PackError::Station)?)
+}
+
+/// The plan of one formula, passed through. An older kun has no `plan` verb and answers an error.
+///
+/// # Errors
+/// As [`settings`].
+pub async fn plan(dept: &str, id: &str, repo: Option<&str>) -> Result<Value, PackError> {
+    let args = plan_args(dept, id, repo)?;
+    object_of(&run_station(args, FILL_TIMEOUT).await.map_err(PackError::Station)?)
 }
 
 /// Typed text to a formula. Never fails: a failure is "no match".

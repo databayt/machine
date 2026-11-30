@@ -16,9 +16,10 @@ const opt = (over: Partial<BoardOption>): BoardOption => ({
   score: 2,
   why: [],
   set: {},
+  data: null,
   ...over,
 })
-const board = (options: BoardOption[]): Board => ({ department: "video", repo: "hogwarts", options, error: null })
+const board = (options: BoardOption[]): Board => ({ department: "video", repo: "hogwarts", options, error: null, sprint: null })
 const quick = (over: Partial<QuickAction>): QuickAction => ({
   id: null,
   label_ar: "عرض",
@@ -40,6 +41,17 @@ test("board options keep the script's order, at most three, ids once", () => {
     opt({ id: "a.four", label_en: "Four" }),
   ])
   assert.deepEqual(optionsFromBoard(b, false).map((o) => o.label), ["One", "Two", "Three"])
+})
+
+test("a board whose first option carries a sprint why stays first: the board's order is the ranking", () => {
+  const b = board([
+    opt({ id: "sales.quote.school", label_en: "Quote a school", why: ["sprint: s3-sales-1"], score: 1 }),
+    opt({ id: "sales.request.quote", label_en: "Quote a request", score: 9 }),
+    opt({ id: "sales.lead.follow", label_en: "Follow up", score: 5 }),
+  ])
+  const out = homeOptions(b, [], "", false)
+  assert.deepEqual(out.map((o) => o.formula), ["sales.quote.school", "sales.request.quote", "sales.lead.follow"], "a lower score does not move it")
+  assert.equal(out[0]!.refine, false)
 })
 
 test("a board option carries its formula, slots, icon and route; a tap never refines", () => {

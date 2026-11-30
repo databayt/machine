@@ -35,6 +35,9 @@ fn task(id_n: u32) -> Task {
             driver: None,
             formula: None,
             stage: None,
+            task: None,
+            due: None,
+            crm: None,
         },
         after_open: Vec::new(),
         body: "Quote Al-Ibda.".into(),
@@ -42,6 +45,8 @@ fn task(id_n: u32) -> Task {
         assignee: None,
         film: None,
         formula: None,
+        points: None,
+        is_private: false,
     }
 }
 
@@ -644,4 +649,74 @@ async fn the_formula_and_stage_come_from_the_task() {
     assert_eq!(task_labels(&s, "databayt/hogwarts#41").await.0.as_deref(), Some("video.order.blender"));
     s.detail = Err((404, "no".into()));
     assert_eq!(task_labels(&s, "databayt/hogwarts#41").await, (None, None));
+}
+
+#[test]
+fn points_and_private_default_and_read_leniently() {
+    let base = serde_json::to_value(task(9)).unwrap();
+    // The old API: neither key is there.
+    let mut old = base.clone();
+    for k in ["points", "private"] {
+        old.as_object_mut().unwrap().remove(k);
+    }
+    let t: Task = serde_json::from_value(old).unwrap();
+    assert_eq!((t.points, t.is_private), (None, false));
+    // A number, a whole float, null and junk.
+    for (raw, want) in [
+        (serde_json::json!(3), Some(3)),
+        (serde_json::json!(3.0), Some(3)),
+        (serde_json::json!(3.5), None),
+        (serde_json::json!(-2), None),
+        (serde_json::json!("x"), None),
+        (serde_json::json!("3"), None),
+        (serde_json::Value::Null, None),
+    ] {
+        let mut v = base.clone();
+        v["points"] = raw.clone();
+        let t: Task = serde_json::from_value(v).unwrap();
+        assert_eq!(t.points, want, "{raw}");
+    }
+    let mut v = base.clone();
+    v["private"] = true.into();
+    assert!(serde_json::from_value::<Task>(v).unwrap().is_private);
+    // It goes back out under its wire name.
+    let mut t = task(9);
+    t.is_private = true;
+    t.points = Some(2);
+    let out = serde_json::to_value(&t).unwrap();
+    assert_eq!((out["private"].as_bool(), out["points"].as_u64()), (Some(true), Some(2)));
+    assert!(out.get("isPrivate").is_none());
+}
+
+#[test]
+fn a_kun_block_reads_task_due_and_crm() {
+    let k: KunBlock = serde_json::from_value(serde_json::json!({"task":"s3-sales-2","due":"2026-12-08","crm":"abc-123"})).unwrap();
+    assert_eq!((k.task.as_deref(), k.due.as_deref(), k.crm.as_deref()), (Some("s3-sales-2"), Some("2026-12-08"), Some("abc-123")));
+    let k: KunBlock = serde_json::from_str("{}").unwrap();
+    assert_eq!((k.task, k.due, k.crm), (None, None, None));
+    // Absent keys stay absent on the way back out.
+    let out = serde_json::to_value(KunBlock::default()).unwrap();
+    assert!(out.get("task").is_none() && out.get("due").is_none() && out.get("crm").is_none());
+}
+
+#[test]
+fn a_sprint_reads_with_and_without_the_new_fields() {
+    let old: TasksResponse = serde_json::from_value(serde_json::json!({
+        "sprint": {"title": "Sprint 3", "goal": null, "endsAt": null},
+        "mine": [], "board": [], "inProgress": 0, "wipLimit": 1
+    }))
+    .unwrap();
+    let s = old.sprint.unwrap();
+    assert_eq!((s.number, s.start, s.goals.len()), (None, None, 0));
+    let new: TasksResponse = serde_json::from_value(serde_json::json!({
+        "sprint": {"title": "Sprint 3", "goal": "g", "endsAt": "2026-12-19", "number": 3, "start": "2026-12-06",
+                   "goals": [{"id": "g1", "en": "Money in", "ar": "دخل"}, {"id": "g2"}]},
+        "mine": [], "board": [], "inProgress": 0, "wipLimit": 1
+    }))
+    .unwrap();
+    let s = new.sprint.unwrap();
+    assert_eq!((s.number, s.start.as_deref()), (Some(3), Some("2026-12-06")));
+    assert_eq!(s.goals.len(), 2);
+    assert_eq!((s.goals[0].id.as_str(), s.goals[0].en.as_str(), s.goals[0].ar.as_str()), ("g1", "Money in", "دخل"));
+    assert_eq!((s.goals[1].en.as_str(), s.goals[1].ar.as_str()), ("", ""));
 }

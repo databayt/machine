@@ -148,6 +148,25 @@ pub struct Keywords {
     pub ar: Vec<String>,
 }
 
+/// Where a department's or a formula's data lives: `own` (the default) is shared work, `private` is client
+/// data or secrets and runs only on Claude with the person's own sign-in: free models, other code agents
+/// and web seats get own-data work only.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "pack/types.ts")]
+#[serde(rename_all = "lowercase")]
+pub enum DataClass {
+    #[default]
+    Own,
+    Private,
+}
+
+impl DataClass {
+    /// `private` is private; anything else, or nothing, is own.
+    fn from_pack(raw: Option<&str>) -> Self {
+        if raw == Some("private") { Self::Private } else { Self::Own }
+    }
+}
+
 /// What the UI shows about a department's pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "pack/types.ts")]
@@ -173,6 +192,8 @@ pub struct PackInfo {
     pub routes: Vec<Route>,
     /// The route the home selector starts on: the pack's choice when it exists, else the first.
     pub default_route: Option<String>,
+    /// The pack's data class (`data` in pack.json).
+    pub data: DataClass,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -277,6 +298,9 @@ struct RawPack {
     routes: Vec<Value>,
     #[serde(default, rename = "defaultRoute")]
     default_route: Option<String>,
+    /// `private` keeps the department's data on the owner's machine; anything else is `own`.
+    #[serde(default)]
+    data: Option<String>,
 }
 
 /// A department or skill name: lowercase-ish, no separators, no dots at the start.
@@ -784,6 +808,8 @@ pub struct PackMeta {
     pub constraints: Vec<String>,
     /// Things refine reads first; each is one thing to read.
     pub gather: Vec<String>,
+    /// The pack's data class; a formula may say otherwise ([`formula_data`]).
+    pub data: DataClass,
 }
 
 /// The most entries of a pack's `constraints`, `gather` and each `keywords` list.
@@ -893,6 +919,7 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
         parse_routes(&raw.routes, raw.default_route.as_deref(), run.as_ref(), &lanes);
     let name = |v: &Option<String>| v.clone().filter(|n| valid_name(n));
     Ok(PackMeta {
+        data: DataClass::from_pack(raw.data.as_deref()),
         routes,
         default_route,
         lead: name(&raw.lead),
@@ -955,7 +982,31 @@ pub fn info_in(kun: &Path, dept: &str) -> Result<PackInfo, PackError> {
         gather: meta.gather,
         routes: meta.routes,
         default_route: meta.default_route,
+        data: meta.data,
     })
+}
+
+/// The data class a formula declares in its header (`departments/<dept>/formulas/<id>.md`, whose first
+/// block is one JSON object between two `---` lines). None when it declares none or anything fails.
+#[must_use]
+pub fn formula_data(kun: &Path, dept: &str, id: &str) -> Option<DataClass> {
+    if !valid_name(dept) || !station::valid_formula_id(id) {
+        return None;
+    }
+    let text = fs::read_to_string(kun.join("departments").join(dept).join("formulas").join(format!("{id}.md"))).ok()?;
+    let rest = text.trim_start().strip_prefix("---")?;
+    let header = &rest[..rest.find("\n---")?];
+    match serde_json::from_str::<Value>(header).ok()?.get("data")?.as_str()? {
+        "private" => Some(DataClass::Private),
+        "own" => Some(DataClass::Own),
+        _ => None,
+    }
+}
+
+/// The class a run is held to: the formula's own when it has one, else the pack's.
+#[must_use]
+pub fn data_class(meta: &PackMeta, formula: Option<DataClass>) -> DataClass {
+    formula.unwrap_or(meta.data)
 }
 
 /// Departments that ship a pack in this kun checkout, sorted. A missing `departments/` is empty.
@@ -1041,6 +1092,12 @@ async fn station_compose(
 #[tauri::command]
 async fn station_stage(department: String, project: String, stage: String) -> Result<Value, PackError> {
     station::stage(&department, &project, &stage).await
+}
+
+/// `station_plan` — the plan of one formula, read by the script (no model).
+#[tauri::command]
+async fn station_plan(department: String, id: String, repo: Option<String>) -> Result<Value, PackError> {
+    station::plan(&department, &id, repo.as_deref()).await
 }
 
 /// One formula for the slash menu: its words and icon, no body.
@@ -1207,6 +1264,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             station_settings,
             station_compose,
             station_stage,
+            station_plan,
             formulas,
             station_log
         ])

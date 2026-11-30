@@ -902,3 +902,55 @@ fn company_brief_joins_the_folder_only_when_kun_has_one() {
     fs::write(kun.path().join("departments/_shared/company.md"), "  \n").unwrap();
     assert_eq!(company_brief(kun.path()), None);
 }
+
+#[test]
+fn a_pack_data_class_defaults_to_own() {
+    assert_eq!(meta_of("{}").data, DataClass::Own);
+    assert_eq!(meta_of(r#"{"data":"own"}"#).data, DataClass::Own);
+    assert_eq!(meta_of(r#"{"data":"private"}"#).data, DataClass::Private);
+    for odd in [r#"{"data":"Private"}"#, r#"{"data":"cloud"}"#, r#"{"data":3}"#, r#"{"data":null}"#] {
+        // A pack that cannot be read at all is an empty one, which is own.
+        assert_eq!(meta_of(odd).data, DataClass::Own, "{odd}");
+    }
+    let kun = tempfile::tempdir().unwrap();
+    let dept = kun.path().join("departments/sales");
+    fs::create_dir_all(&dept).unwrap();
+    fs::write(dept.join("pack.json"), r#"{"data":"private"}"#).unwrap();
+    assert_eq!(info_in(kun.path(), "sales").unwrap().data, DataClass::Private);
+    assert_eq!(serde_json::to_string(&DataClass::Private).unwrap(), "\"private\"");
+}
+
+#[test]
+fn a_formula_header_gives_its_data_class() {
+    let kun = tempfile::tempdir().unwrap();
+    let dir = kun.path().join("departments/sales/formulas");
+    fs::create_dir_all(&dir).unwrap();
+    let write_formula = |id: &str, header: &str| fs::write(dir.join(format!("{id}.md")), format!("---\n{header}\n---\n\nBody.\n")).unwrap();
+    write_formula("sales.a", r#"{"id":"sales.a","data":"private","route":"do"}"#);
+    write_formula("sales.b", r#"{"id":"sales.b","data":"own"}"#);
+    write_formula("sales.c", r#"{"id":"sales.c"}"#);
+    write_formula("sales.d", r#"{"id":"sales.d","data":"cloud"}"#);
+    fs::write(dir.join("sales.e.md"), "no header\n").unwrap();
+    fs::write(dir.join("sales.f.md"), "---\n{not json\n---\n").unwrap();
+    let read = |id: &str| formula_data(kun.path(), "sales", id);
+    assert_eq!(read("sales.a"), Some(DataClass::Private));
+    assert_eq!(read("sales.b"), Some(DataClass::Own));
+    for id in ["sales.c", "sales.d", "sales.e", "sales.f", "sales.missing"] {
+        assert_eq!(read(id), None, "{id}");
+    }
+    // A bad id or department never builds a path.
+    assert_eq!(read("../sales.a"), None);
+    assert_eq!(read("SALES.A"), None);
+    assert_eq!(formula_data(kun.path(), "../sales", "sales.a"), None);
+    assert_eq!(formula_data(kun.path(), "", "sales.a"), None);
+}
+
+#[test]
+fn the_formula_class_beats_the_pack_class() {
+    let own = PackMeta::default();
+    let private = PackMeta { data: DataClass::Private, ..PackMeta::default() };
+    assert_eq!(data_class(&own, None), DataClass::Own);
+    assert_eq!(data_class(&private, None), DataClass::Private);
+    assert_eq!(data_class(&private, Some(DataClass::Own)), DataClass::Own);
+    assert_eq!(data_class(&own, Some(DataClass::Private)), DataClass::Private);
+}

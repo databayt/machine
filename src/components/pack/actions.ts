@@ -15,7 +15,7 @@ export async function packInfo(department: string): Promise<PackInfo | null> {
  * is an empty board, so the home falls back to the pack's quick actions.
  */
 export async function board(department: string, repo: string | null, healthLevel: string | null): Promise<Board> {
-  const empty: Board = { department, repo, options: [], error: null }
+  const empty: Board = { department, repo, options: [], error: null, sprint: null }
   if (!isTauri()) return empty
   try {
     return await invoke<Board>("plugin:pack|board", { department, repo, healthLevel })
@@ -82,6 +82,16 @@ export async function stationStage(department: string, project: string, stage: s
   if (!isTauri()) return null
   try {
     return await invoke<unknown>("plugin:pack|station_stage", { department, project, stage })
+  } catch {
+    return null
+  }
+}
+
+/** The plan of one formula (`station.mjs plan`). The raw JSON, null on any failure (an older kun has no such verb). */
+export async function stationPlan(department: string, id: string, repo: string | null): Promise<unknown> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<unknown>("plugin:pack|station_plan", { department, id, repo })
   } catch {
     return null
   }
