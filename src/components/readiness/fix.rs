@@ -80,6 +80,26 @@ pub(super) fn shell_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
+/// Which shell reads a terminal line. Everywhere but Windows it is a POSIX shell. On Windows the
+/// window a fix opens is Windows `PowerShell`, which has no `&&` and no `printf`, and the app's own
+/// Terminal tab may be Git Bash: the Windows line uses only what both read the same way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LineShell {
+    Posix,
+    Windows,
+}
+
+impl LineShell {
+    /// The form for the computer the app runs on.
+    pub(super) const fn host() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else {
+            Self::Posix
+        }
+    }
+}
+
 /// Whether a command still has a `<PLACEHOLDER>` the person must fill in.
 pub(super) fn has_placeholder(cmd: &str) -> bool {
     cmd.find('<')
@@ -88,8 +108,9 @@ pub(super) fn has_placeholder(cmd: &str) -> bool {
 
 /// The line Terminal runs for a `terminal` fix: from the kun folder, or, when the command has a
 /// placeholder only the person can fill, a note showing what to run and why.
-pub(super) fn terminal_line(kun: &Path, fix: &Fix) -> Result<String, ReadinessError> {
+pub(super) fn terminal_line(shell: LineShell, kun: &Path, fix: &Fix) -> Result<String, ReadinessError> {
     command_line(
+        shell,
         kun,
         fix.cmd.as_deref(),
         fix.message.as_deref(),
@@ -103,13 +124,14 @@ pub(super) fn terminal_line(kun: &Path, fix: &Fix) -> Result<String, ReadinessEr
 /// # Errors
 /// When the step has no uninstall, it is plain `auto`, or its command is empty or has control
 /// characters.
-pub(super) fn uninstall_line(kun: &Path, step: &Step) -> Result<String, ReadinessError> {
+pub(super) fn uninstall_line(shell: LineShell, kun: &Path, step: &Step) -> Result<String, ReadinessError> {
     let un = step
         .uninstall
         .as_ref()
         .filter(|u| u.kind == UninstallKind::Terminal || u.keystone)
         .ok_or_else(|| ReadinessError::NoUninstall(step.id.clone()))?;
     command_line(
+        shell,
         kun,
         Some(&un.cmd),
         None,
@@ -121,6 +143,7 @@ pub(super) fn uninstall_line(kun: &Path, step: &Step) -> Result<String, Readines
 }
 
 fn command_line(
+    shell: LineShell,
     kun: &Path,
     cmd: Option<&str>,
     message: Option<&str>,
@@ -131,16 +154,25 @@ fn command_line(
     if cmd.chars().any(char::is_control) {
         return Err(ReadinessError::Invalid(errors[1]));
     }
-    let dir = shell_quote(&kun.display().to_string());
-    if has_placeholder(cmd) {
-        let note = message.unwrap_or("Fill in the value, then run:");
-        return Ok(format!(
-            "cd {dir} && printf '%s\\n' {} {}",
+    let folder = kun.display().to_string();
+    let note = message.unwrap_or("Fill in the value, then run:");
+    Ok(match (shell, has_placeholder(cmd)) {
+        (LineShell::Posix, true) => format!(
+            "cd {} && printf '%s\\n' {} {}",
+            shell_quote(&folder),
             shell_quote(note),
             shell_quote(cmd)
-        ));
-    }
-    Ok(format!("cd {dir} && {cmd}"))
+        ),
+        (LineShell::Posix, false) => format!("cd {} && {cmd}", shell_quote(&folder)),
+        // `cd`, `echo`, `;` and a single-quoted string mean the same in Windows PowerShell and in Git Bash.
+        (LineShell::Windows, true) => format!(
+            "cd {}; echo {}; echo {}",
+            crate::terminal::ps_quote(&folder),
+            crate::terminal::ps_quote(note),
+            crate::terminal::ps_quote(cmd)
+        ),
+        (LineShell::Windows, false) => format!("cd {}; {cmd}", crate::terminal::ps_quote(&folder)),
+    })
 }
 
 /// The `osascript` arguments that open a Terminal window running `line`.
@@ -167,14 +199,14 @@ pub(super) fn valid_url(url: &str) -> bool {
 ///
 /// # Errors
 /// When the step has no fix, or the fix lacks what its kind needs.
-pub(super) fn plan(step: &Step, kun: &Path) -> Result<Action, ReadinessError> {
+pub(super) fn plan(shell: LineShell, step: &Step, kun: &Path) -> Result<Action, ReadinessError> {
     let fix = step
         .fix
         .as_ref()
         .ok_or_else(|| ReadinessError::NoFix(step.id.clone()))?;
     match fix.kind {
         FixKind::Auto => Ok(Action::Provision(step.id.clone())),
-        FixKind::Terminal => terminal_line(kun, fix).map(Action::Terminal),
+        FixKind::Terminal => terminal_line(shell, kun, fix).map(Action::Terminal),
         FixKind::Link => match fix.url.as_deref() {
             Some(u) if valid_url(u) => Ok(Action::Link(u.to_owned())),
             _ => Err(ReadinessError::Invalid("the fix has no https link")),

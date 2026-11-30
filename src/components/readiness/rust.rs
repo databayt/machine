@@ -246,7 +246,7 @@ async fn readiness_uninstall_terminal(id: String) -> Result<Option<String>, Read
         .iter()
         .find(|s| s.id == id)
         .ok_or(ReadinessError::UnknownStep(id))?;
-    let line = fix::uninstall_line(&kun, step)?;
+    let line = fix::uninstall_line(fix::LineShell::host(), &kun, step)?;
     Ok(match fix::open_terminal(&line).await? {
         fix::Opened::Window => None,
         fix::Opened::TerminalTab => Some(line),
@@ -283,7 +283,7 @@ async fn readiness_fix(
         message,
         command: None,
     };
-    match fix::plan(step, &kun)? {
+    match fix::plan(fix::LineShell::host(), step, &kun)? {
         fix::Action::Provision(only) => {
             let _guard = run::acquire()?;
             let scope = tokio::task::spawn_blocking(Scope::current)

@@ -357,11 +357,11 @@ fn step(id: &str, fix: &str) -> super::model::Step {
 fn fix_kinds_become_actions() {
     let kun = Path::new("/Users/x/kun");
     assert_eq!(
-        fix::plan(&step("a", r#"{"kind":"auto"}"#), kun).unwrap(),
+        fix::plan(fix::LineShell::Posix, &step("a", r#"{"kind":"auto"}"#), kun).unwrap(),
         fix::Action::Provision("a".into())
     );
     assert_eq!(
-        fix::plan(
+        fix::plan(fix::LineShell::Posix, 
             &step("a", r#"{"kind":"terminal","cmd":"brew install jq"}"#),
             kun
         )
@@ -369,7 +369,7 @@ fn fix_kinds_become_actions() {
         fix::Action::Terminal("cd '/Users/x/kun' && brew install jq".into())
     );
     assert_eq!(
-        fix::plan(
+        fix::plan(fix::LineShell::Posix, 
             &step("a", r#"{"kind":"link","url":"https://brew.sh"}"#),
             kun
         )
@@ -377,7 +377,7 @@ fn fix_kinds_become_actions() {
         fix::Action::Link("https://brew.sh".into())
     );
     assert_eq!(
-        fix::plan(&step("a", r#"{"kind":"request","message":"add me"}"#), kun).unwrap(),
+        fix::plan(fix::LineShell::Posix, &step("a", r#"{"kind":"request","message":"add me"}"#), kun).unwrap(),
         fix::Action::Request("[readiness a] add me".into())
     );
     for bad in [
@@ -386,11 +386,11 @@ fn fix_kinds_become_actions() {
         r#"{"kind":"terminal"}"#,
         r#"{"kind":"request"}"#,
     ] {
-        assert!(fix::plan(&step("a", bad), kun).is_err(), "{bad}");
+        assert!(fix::plan(fix::LineShell::Posix, &step("a", bad), kun).is_err(), "{bad}");
     }
     let nofix: super::model::Step = serde_json::from_str(r#"{"id":"n","stage":"s"}"#).unwrap();
     assert!(matches!(
-        fix::plan(&nofix, kun),
+        fix::plan(fix::LineShell::Posix, &nofix, kun),
         Err(ReadinessError::NoFix(_))
     ));
 }
@@ -424,12 +424,31 @@ fn a_terminal_fix_with_no_window_hands_the_line_to_the_terminal_tab() {
 }
 
 #[test]
+fn the_windows_line_has_nothing_windows_powershell_cannot_read() {
+    // The window a fix opens on Windows is Windows PowerShell 5.1: no `&&`, no `printf`, and a quote doubles.
+    let kun = Path::new(r"C:\Users\o'neil\kun");
+    let run = fix::plan(fix::LineShell::Windows, &step("a", r#"{"kind":"terminal","cmd":"gh auth login"}"#), kun).unwrap();
+    assert_eq!(run, fix::Action::Terminal(r"cd 'C:\Users\o''neil\kun'; gh auth login".into()));
+    let shown: super::model::Fix = serde_json::from_str(
+        r#"{"kind":"terminal","cmd":"bash .claude/scripts/secrets.sh <GIST_ID>","message":"Ask for the id"}"#,
+    )
+    .unwrap();
+    let line = fix::terminal_line(fix::LineShell::Windows, Path::new(r"C:\k"), &shown).unwrap();
+    assert_eq!(line, r"cd 'C:\k'; echo 'Ask for the id'; echo 'bash .claude/scripts/secrets.sh <GIST_ID>'");
+    let gone: super::model::Step =
+        serde_json::from_str(r#"{"id":"b","stage":"s","uninstall":{"kind":"terminal","cmd":"winget uninstall jq"}}"#).unwrap();
+    assert_eq!(fix::uninstall_line(fix::LineShell::Windows, Path::new(r"C:\k"), &gone).unwrap(), r"cd 'C:\k'; winget uninstall jq");
+    // The host's own form is the one the app uses.
+    assert_eq!(fix::LineShell::host() == fix::LineShell::Windows, cfg!(windows));
+}
+
+#[test]
 fn a_placeholder_command_is_shown_not_run() {
     let f: super::model::Fix = serde_json::from_str(
         r#"{"kind":"terminal","cmd":"bash .claude/scripts/secrets.sh <GIST_ID>","message":"Ask for the id"}"#,
     )
     .unwrap();
-    let line = fix::terminal_line(Path::new("/k"), &f).unwrap();
+    let line = fix::terminal_line(fix::LineShell::Posix, Path::new("/k"), &f).unwrap();
     assert!(line.starts_with("cd '/k' && printf"));
     assert!(line.contains("'Ask for the id'"));
     assert!(!fix::has_placeholder("a < b"));
@@ -672,18 +691,18 @@ fn the_uninstall_terminal_line_comes_from_the_catalog() {
     let c = catalog_fixture();
     let get = |id: &str| c.steps.iter().find(|s| s.id == id).unwrap();
     assert_eq!(
-        fix::uninstall_line(kun, get("tool.blender")).unwrap(),
+        fix::uninstall_line(fix::LineShell::Posix, kun, get("tool.blender")).unwrap(),
         "cd '/Users/x/kun' && brew uninstall --cask blender"
     );
     // A keystone is handed over whatever its kind.
-    assert!(fix::uninstall_line(kun, get("brew")).is_ok());
+    assert!(fix::uninstall_line(fix::LineShell::Posix, kun, get("brew")).is_ok());
     // An auto uninstall is the runner's; a step without one has nothing to open.
     assert!(matches!(
-        fix::uninstall_line(kun, get("claude.cli")),
+        fix::uninstall_line(fix::LineShell::Posix, kun, get("claude.cli")),
         Err(ReadinessError::NoUninstall(_))
     ));
     assert!(matches!(
-        fix::uninstall_line(kun, get("node")),
+        fix::uninstall_line(fix::LineShell::Posix, kun, get("node")),
         Err(ReadinessError::NoUninstall(_))
     ));
     let bad: super::model::Step = serde_json::from_str(
@@ -691,12 +710,12 @@ fn the_uninstall_terminal_line_comes_from_the_catalog() {
     )
     .unwrap();
     assert!(matches!(
-        fix::uninstall_line(kun, &bad),
+        fix::uninstall_line(fix::LineShell::Posix, kun, &bad),
         Err(ReadinessError::Invalid(_))
     ));
     let empty: super::model::Step =
         serde_json::from_str(r#"{"id":"b","stage":"s","uninstall":{"kind":"terminal"}}"#).unwrap();
-    assert!(fix::uninstall_line(kun, &empty).is_err());
+    assert!(fix::uninstall_line(fix::LineShell::Posix, kun, &empty).is_err());
 }
 
 fn gate_catalog() -> Catalog {
@@ -1011,7 +1030,7 @@ fn ack_rejects_unknown_unsafe_and_non_ack_ids() {
 fn an_ack_step_is_never_run_or_healed() {
     let c = ack_catalog();
     let kun = Path::new("/Users/x/kun");
-    assert!(fix::plan(&c.steps[0], kun).is_err());
+    assert!(fix::plan(fix::LineShell::Posix, &c.steps[0], kun).is_err());
     assert!(heal::is_ack(&c, "read.rules"));
     assert!(!heal::is_ack(&c, "brew"));
     let state: ReadinessState = serde_json::from_str(
