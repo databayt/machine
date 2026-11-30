@@ -36,7 +36,7 @@ export type ConfigKey = "data" | "repos" | "due" | "points" | "record" | "gate"
 
 export interface IssuePlan {
   steps: Step[]
-  stepsFrom: "issue" | "steps" | "stages" | "deliverable" | null
+  stepsFrom: "issue" | "steps" | "stages" | "deliverable" | "long" | null
   tools: string[]
   skills: string[]
   agents: string[]
@@ -172,6 +172,15 @@ export function issuePlan(task: Task, plan: Plan | null, isAr: boolean): IssuePl
     !plugins.length &&
     config.length === 0
   return out
+}
+
+/**
+ * The plan with a long run's steps in place of its own: the run's checklist is the one that ticks. A run with no
+ * steps yet (its plan is not written) changes nothing, so the card never goes blank while it starts.
+ */
+export function withRunSteps(plan: IssuePlan, run: { steps: { text: string; done: boolean }[] } | null | undefined): IssuePlan {
+  if (!run || run.steps.length === 0) return plan
+  return { ...plan, steps: run.steps.map((s) => ({ text: s.text, done: s.done })), stepsFrom: "long", empty: false }
 }
 
 /** "3 pts" / "3 نقاط" — the short form for an issue card. */

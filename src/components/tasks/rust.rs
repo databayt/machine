@@ -192,6 +192,20 @@ async fn find_task(
     Err(TaskError::NotFound)
 }
 
+/// One task by id, read the way the queue is (the same API, the departments this machine searches). Used by
+/// the long runs, which take the task's own title as the goal instead of a title sent from the page.
+///
+/// # Errors
+/// A bad id, an API failure, or [`TaskError::NotFound`].
+pub async fn task_by_id(id: &str) -> Result<Task, TaskError> {
+    if !valid_task_id(id) {
+        return Err(TaskError::Invalid("task id is invalid"));
+    }
+    let facts = facts_now().await?;
+    let (task, _) = find_task(&HttpApi::from_process()?, &facts, &departments_to_search(), id).await?;
+    Ok(task)
+}
+
 /// The machine-wide state file a run's seed quotes from: `KUN_AWARE`, else `~/.claude/state/aware.md`.
 fn aware_path() -> Option<PathBuf> {
     match std::env::var_os("KUN_AWARE") {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { Task } from "../tasks/types.ts"
-import { dueShort, issuePlan, parsePlan, parseSteps, pointsShort } from "./plan-pure.ts"
+import { dueShort, issuePlan, parsePlan, parseSteps, pointsShort, withRunSteps } from "./plan-pure.ts"
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: "databayt/kun#1",
@@ -128,6 +128,25 @@ test("issuePlan: nothing at all is empty", () => {
   assert.equal(issuePlan(task(), null, false).empty, true)
   assert.equal(issuePlan(task({ body: "## Steps\n- [ ] a" }), null, false).empty, false)
   assert.equal(issuePlan(task(), parsePlan({ id: "x" }), false).empty, true)
+})
+
+test("withRunSteps: a long run's steps replace the plan's and tick; no steps changes nothing", () => {
+  const base = issuePlan(task({ body: "## Steps\n- [ ] mine" }), parsePlan(raw), false)
+  const merged = withRunSteps(base, { steps: [{ text: "a", done: true }, { text: "b", done: false }] })
+  assert.equal(merged.stepsFrom, "long")
+  assert.deepEqual(merged.steps, [{ text: "a", done: true }, { text: "b", done: false }])
+  // The rest of the plan (tools, config) stays as it was, and the input is not changed.
+  assert.deepEqual(merged.skills, base.skills)
+  assert.deepEqual(merged.config, base.config)
+  assert.equal(base.stepsFrom, "issue")
+  // A card with nothing to say is no longer empty once a run gives it steps.
+  const bare = issuePlan(task(), null, false)
+  assert.equal(bare.empty, true)
+  assert.equal(withRunSteps(bare, { steps: [{ text: "x", done: false }] }).empty, false)
+  // No run, or a run whose plan is not written yet: unchanged.
+  assert.equal(withRunSteps(base, null), base)
+  assert.equal(withRunSteps(base, undefined), base)
+  assert.equal(withRunSteps(base, { steps: [] }), base)
 })
 
 test("short forms for the issue card", () => {

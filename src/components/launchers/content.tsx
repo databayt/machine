@@ -10,6 +10,7 @@ import { readinessFix } from "../readiness/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
 import { launchersApply, launchersStatus, type LauncherRow, type LaunchersView } from "./actions"
+import SigninContent from "../signin/content"
 import { copy } from "./config"
 
 const pill = "rounded-full px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-muted disabled:opacity-50"
@@ -142,6 +143,7 @@ export default function LaunchersContent({ lang }: { lang: Locale }) {
               </>
             )
           )}
+          <SigninContent lang={lang} />
         </>
       )}
     </PageShell>

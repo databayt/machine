@@ -6,10 +6,12 @@
 //
 // When the banner states one issue, the view is about that issue: banner, its plan, the workflow and
 // keywords narrowed to it, then the queue in two groups.
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
+import { longResume, longStart, longStatus, longStop, type LongList } from "../long/actions"
+import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
 import { stationPlan } from "../pack/actions"
 import { getProfile, type MachineProfile } from "../profile/actions"
 import { useInMachine } from "../shell/content"
@@ -18,8 +20,8 @@ import { copy } from "./config"
 import { loadHealth, loadTasks, type HealthReport, type TasksView } from "./data"
 import { groups, Issues, upcoming } from "./issues"
 import { Keywords } from "./keywords"
-import { issuePlan, parsePlan, type Plan } from "./plan-pure"
-import { IssuePlanCard } from "./plan"
+import { issuePlan, parsePlan, withRunSteps, type Plan } from "./plan-pure"
+import { IssuePlanCard, type LongControl } from "./plan"
 import { bannerTask, rankSpotlight, type SpotlightInput } from "./spotlight"
 import { quiet } from "./ui"
 import { useDepartment } from "./use-department"
@@ -108,9 +110,74 @@ export function MenuHome({
       live = false
     }
   }, [dept, formula, issueRepo])
-  const view = useMemo(() => (issue ? issuePlan(issue, plan, lang === "ar") : null), [issue, plan, lang])
+  // Long runs: kun's list is read once when the view shows, then every 20 seconds, only while it stays visible and
+  // only when a run exists for the banner's issue or one was just started. An older kun answers "not available".
+  const taskId = issue?.id ?? null
+  const [longList, setLongList] = useState<LongList | null>(null)
+  const [justStarted, setJustStarted] = useState(false)
+  const reading = useRef(false)
+  const readLong = useCallback(async () => {
+    if (reading.current) return
+    reading.current = true
+    try {
+      setLongList(await longStatus())
+    } finally {
+      reading.current = false
+    }
+  }, [])
+  useEffect(() => {
+    if (!active || !inApp) return
+    void readLong()
+  }, [active, inApp, readLong])
+  const run = runForTask(longList, taskId)
+  const polling = shouldPoll({ visible: active && inApp === true, hasRun: run !== null, justStarted })
+  useEffect(() => {
+    if (!polling) return
+    const tick = setInterval(() => {
+      if (document.visibilityState === "visible") void readLong()
+    }, POLL_MS)
+    return () => clearInterval(tick)
+  }, [polling, readLong])
+  // A started run is "pending" until it shows in the list; if it never does, the button comes back after a while.
+  useEffect(() => {
+    if (!justStarted) return
+    if (run) {
+      setJustStarted(false)
+      return
+    }
+    const give = setTimeout(() => setJustStarted(false), 90_000)
+    return () => clearTimeout(give)
+  }, [justStarted, run])
+  useEffect(() => {
+    setJustStarted(false)
+  }, [taskId])
+  const long = useMemo<LongControl | undefined>(() => {
+    const offer = longOffer(longList, taskId)
+    if (!taskId || (offer === "none" && !justStarted)) return undefined
+    return {
+      run,
+      offer: offer === "go" && !justStarted,
+      pending: offer !== "run" && justStarted,
+      onStart: async () => {
+        await longStart(taskId)
+        setJustStarted(true)
+        await readLong()
+      },
+      onStop: async (n) => {
+        await longStop(n)
+        await readLong()
+      },
+      onResume: async (n) => {
+        await longResume(n)
+        await readLong()
+      },
+    }
+  }, [longList, taskId, run, justStarted, readLong])
+  const basePlan = useMemo(() => (issue ? issuePlan(issue, plan, lang === "ar") : null), [issue, plan, lang])
+  // The run's own checklist is the one that ticks; the rest of the plan stays as it was.
+  const view = useMemo(() => (basePlan ? withRunSteps(basePlan, run) : null), [basePlan, run])
   // With a plan to show, the generic rows narrow to the issue; otherwise they are today's.
-  const planned = !!view && !view.empty
+  const planned = !!basePlan && !basePlan.empty
   const workflows = useMemo(
     () =>
       workflowsFor({
@@ -128,7 +195,15 @@ export function MenuHome({
   return (
     <div className="flex min-w-0 flex-col gap-10">
       <Banner items={spotlight} lang={lang} onNavigate={done} />
-      {planned && <IssuePlanCard lang={lang} plan={view} issueRef={issue ? `${issue.repo}#${issue.number}` : undefined} />}
+      {view && (planned || long) && (
+        <IssuePlanCard
+          key={issue?.id}
+          lang={lang}
+          plan={view}
+          issueRef={issue ? `${issue.repo}#${issue.number}` : undefined}
+          long={long}
+        />
+      )}
       <Workflows lang={lang} workflows={workflows} />
       {/* The plan card already lists the issue's keywords; the department's cloud returns when there is no plan. */}
       {!planned && <Keywords lang={lang} department={current} />}
