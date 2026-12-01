@@ -1,0 +1,176 @@
+// help — the guide, as typed data. Short, plain, second person; en + ar. Add a page by adding an object to PAGES.
+
+export interface Text {
+  en: string
+  ar: string
+}
+
+export interface Block {
+  /** A short heading above the lines (optional). */
+  head?: Text
+  /** Paragraphs. */
+  lines?: Text[]
+  /** A list of steps or items; each is one line. */
+  items?: Text[]
+}
+
+export interface Page {
+  id: string
+  title: Text
+  /** One sentence under the title. */
+  lead: Text
+  blocks: Block[]
+}
+
+export const copy = {
+  title: { en: "Help", ar: "المساعدة" },
+  guide: { en: "Guide", ar: "الدليل" },
+} as const
+
+export const PAGES: Page[] = [
+  {
+    id: "start",
+    title: { en: "Start", ar: "البداية" },
+    lead: {
+      en: "Machine is where you drive the databayt organization: take work, ask agents, and see what is healthy.",
+      ar: "الآلة هي المكان الذي تدير منه منظمة databayt: تأخذ العمل، وتسأل الوكلاء، وترى ما هو سليم.",
+    },
+    blocks: [
+      {
+        head: { en: "The sidebar", ar: "الشريط الجانبي" },
+        items: [
+          { en: "Issues: the work waiting for someone. Take one.", ar: "القضايا: العمل الذي ينتظر أحداً. خذ واحدة." },
+          { en: "Sessions: your past and running chats with agents.", ar: "الجلسات: محادثاتك السابقة والجارية مع الوكلاء." },
+          { en: "Terminal: a shell, when you need one.", ar: "الطرفية: سطر أوامر عند الحاجة." },
+          { en: "Plugins: connectors and apps you can sign in to.", ar: "الإضافات: موصّلات وتطبيقات تسجّل الدخول إليها." },
+          { en: "Root: your .claude folder and your repos, in columns.", ar: "الجذر: مجلد .claude ومستودعاتك في أعمدة." },
+          { en: "Machines: the computers in the team.", ar: "الأجهزة: حواسيب الفريق." },
+          { en: "Settings: who you are, your language, your department.", ar: "الإعدادات: من أنت ولغتك وقسمك." },
+          { en: "Help: this guide.", ar: "المساعدة: هذا الدليل." },
+          { en: "Wallet: what you did, what it is worth, what you are owed.", ar: "المحفظة: ما فعلته وقيمته وما تستحقه." },
+        ],
+      },
+      {
+        lines: [{ en: "Start at Issues. Everything else supports it.", ar: "ابدأ من القضايا. وكل شيء آخر يخدمها." }],
+      },
+    ],
+  },
+  {
+    id: "issue",
+    title: { en: "Take an issue and fix it", ar: "خذ قضية وأصلحها" },
+    lead: { en: "From a waiting issue to a closed one, in four moves.", ar: "من قضية تنتظر إلى قضية مغلقة، في أربع خطوات." },
+    blocks: [
+      {
+        items: [
+          { en: "Open Issues and read the banner at the top.", ar: "افتح القضايا واقرأ الشريط في الأعلى." },
+          { en: "Open on GitHub shows the issue in your browser.", ar: "افتح على GitHub يعرض القضية في المتصفح." },
+          { en: "Take assigns the issue to you, so no one else starts it.", ar: "خذ تسند القضية إليك، فلا يبدأها غيرك." },
+          { en: "Reply writes a comment on GitHub, in your name.", ar: "ردّ يكتب تعليقاً على GitHub باسمك." },
+          { en: "Click the issue and the chat opens with the issue already written in it. Send it to an agent.", ar: "اضغط على القضية فتفتح المحادثة وفيها القضية مكتوبة. أرسلها إلى وكيل." },
+        ],
+      },
+      {
+        head: { en: "Workflows and keywords", ar: "المسارات والكلمات" },
+        lines: [
+          {
+            en: "Under the chat box the workflows and keywords follow the issue you picked: the words that fit this work are already there. Click one to add it.",
+            ar: "تحت مربع المحادثة تتبع المسارات والكلمات القضية التي اخترتها: الكلمات المناسبة لهذا العمل موجودة. اضغط على واحدة لإضافتها.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "chat",
+    title: { en: "Drive agents and chat models", ar: "قُد الوكلاء ونماذج المحادثة" },
+    lead: { en: "One chat box, many targets. You pick who answers.", ar: "مربع محادثة واحد وأهداف كثيرة. وأنت تختار من يجيب." },
+    blocks: [
+      {
+        head: { en: "The target picker", ar: "منتقي الهدف" },
+        items: [
+          { en: "Kun: the organization's own agent, with its keywords and skills.", ar: "كن: وكيل المنظمة نفسها بكلماتها ومهاراتها." },
+          { en: "Claude Code, Codex, Antigravity, opencode, Hermes: coding agents that run on this computer.", ar: "Claude Code وCodex وAntigravity وopencode وHermes: وكلاء برمجة تعمل على هذا الحاسوب." },
+          { en: "ChatGPT, Claude, Gemini seats: the chat models, through the seat you are signed in to.", ar: "مقاعد ChatGPT وClaude وGemini: نماذج المحادثة عبر المقعد الذي سجّلت الدخول إليه." },
+        ],
+      },
+      {
+        lines: [
+          { en: "Pick a target, write what you want, send. The answer stays in Sessions.", ar: "اختر هدفاً، واكتب ما تريد، وأرسل. وتبقى الإجابة في الجلسات." },
+          { en: "A target that is not ready says why. Fix it in Health.", ar: "الهدف غير الجاهز يقول السبب. أصلحه من الصحة." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "plugins",
+    title: { en: "Plugins", ar: "الإضافات" },
+    lead: { en: "Connectors and apps the agents can use for you.", ar: "موصّلات وتطبيقات يستخدمها الوكلاء لأجلك." },
+    blocks: [
+      {
+        items: [
+          { en: "Open Plugins and find the card of the service.", ar: "افتح الإضافات وابحث عن بطاقة الخدمة." },
+          { en: "Press Sign in on the card and finish in the window that opens.", ar: "اضغط تسجيل الدخول على البطاقة وأكمل في النافذة التي تفتح." },
+          { en: "The card says when it is connected. Agents can use it from then on.", ar: "تقول البطاقة حين تتصل. ويستطيع الوكلاء استخدامها من حينها." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "root",
+    title: { en: "Root", ar: "الجذر" },
+    lead: { en: "Your .claude folder and your repos, like Finder's columns.", ar: "مجلد .claude ومستودعاتك، مثل أعمدة Finder." },
+    blocks: [
+      {
+        items: [
+          { en: "Click a folder to open the next column.", ar: "اضغط على مجلد لتفتح العمود التالي." },
+          { en: "Click a file to preview it on the right.", ar: "اضغط على ملف لتعاينه على اليمين." },
+          { en: "Use it to read what the agents read: skills, rules, memory.", ar: "استخدمه لتقرأ ما يقرؤه الوكلاء: المهارات والقواعد والذاكرة." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "machines",
+    title: { en: "Machines", ar: "الأجهزة" },
+    lead: { en: "The computers of the team, and the compute they offer.", ar: "حواسيب الفريق، والحوسبة التي تقدّمها." },
+    blocks: [
+      {
+        items: [
+          { en: "Your machine registers itself when you sign in with GitHub. There is nothing to fill in.", ar: "يسجّل جهازك نفسه عند دخولك بـ GitHub. لا شيء لتملأه." },
+          { en: "Machines lists every computer, who it belongs to, and whether it is online.", ar: "تعرض الأجهزة كل حاسوب ولمن هو وهل هو متصل." },
+          { en: "A machine can lend its compute to a task. You see who does what.", ar: "يستطيع الجهاز إعارة حوسبته لمهمة. وترى من يفعل ماذا." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "health",
+    title: { en: "Health", ar: "الصحة" },
+    lead: { en: "Four buttons keep this computer ready.", ar: "أربعة أزرار تُبقي هذا الحاسوب جاهزاً." },
+    blocks: [
+      {
+        items: [
+          { en: "Install: puts what is missing on this computer.", ar: "ثبّت: يضع ما ينقص على هذا الحاسوب." },
+          { en: "Check: reads every step and says which is ready.", ar: "افحص: يقرأ كل خطوة ويقول أيها جاهزة." },
+          { en: "Update: brings the tools and the engine to the latest.", ar: "حدّث: يرفع الأدوات والمحرّك إلى الأحدث." },
+          { en: "Heal: fixes what it safely can and tells you what only you can do.", ar: "أصلح: يعالج ما يستطيعه بأمان ويخبرك بما لا يفعله غيرك." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "wallet",
+    title: { en: "Wallet", ar: "المحفظة" },
+    lead: { en: "Money and credit, in the open.", ar: "المال والتقدير، في العلن." },
+    blocks: [
+      {
+        items: [
+          { en: "What you did: your GitHub contributions, drawn as a year.", ar: "ما فعلته: مساهماتك على GitHub مرسومة كسنة." },
+          { en: "How it is scored: the formula and its weights, written out.", ar: "كيف يُحتسب: المعادلة وأوزانها مكتوبة." },
+          { en: "What you are owed: your points over everyone's points, times the pool.", ar: "ما تستحقه: نقاطك على نقاط الجميع، مضروبة في المال." },
+          { en: "The ledger: every closed task, chained. Press Verify to check it yourself.", ar: "السجلّ: كل مهمة مغلقة، مسلسلة. اضغط تحقّق لتفحصه بنفسك." },
+        ],
+      },
+    ],
+  },
+]

@@ -1,12 +1,11 @@
-import { MathematicsView } from "@/components/points/content"
+import WalletContent from "@/components/wallet/content"
 import type { Locale } from "@/components/local/config"
 
-export const metadata = { title: "Mathematics" }
+export const metadata = { title: "Wallet" }
 
-// kun's docs are English-only routes; the Arabic text of the page is its `.ar` file. `?view=points` shows the Points view instead
-// (read in the client: a static export cannot read the query here).
+// The Wallet: what you did, how it is scored, what you are owed, the ledger, fairness. Built in; no webview. The route keeps its
+// old name so the sidebar and `?view=points` keep working.
 export default async function Page({ params }: { params: Promise<{ lang: string }> }) {
   const { lang } = await params
-  const url = `https://kun.databayt.org/en/docs/mathematics${lang === "ar" ? ".ar" : ""}`
-  return <MathematicsView lang={lang as Locale} url={url} title={lang === "ar" ? "الرياضيات" : "Mathematics"} />
+  return <WalletContent lang={lang as Locale} />
 }
