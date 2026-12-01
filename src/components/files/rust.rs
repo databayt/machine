@@ -125,7 +125,9 @@ fn roots_now() -> Vec<(String, PathBuf)> {
 /// `path` canonicalized, if it has no `..` and ends up under one of `roots` (themselves canonical).
 fn resolve(roots: &[PathBuf], path: &str) -> Result<PathBuf, FilesError> {
     let raw = Path::new(path);
-    if !raw.is_absolute() || raw.components().any(|c| matches!(c, Component::ParentDir)) {
+    // Split on both separators too: a Windows verbatim path (`\\?\D:\…`) does not parse `/` or `..`.
+    let dotdot = path.split(['/', '\\']).any(|seg| seg == "..");
+    if dotdot || !raw.is_absolute() || raw.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(FilesError::Outside(path.to_owned()));
     }
     let real = fs::canonicalize(raw).map_err(io_err(raw))?;
