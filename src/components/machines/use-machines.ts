@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { getTeam, hasMachineToken, registerMachine } from "../network/actions"
 import type { MachineStatus } from "../network/types"
 import { poolJobs, poolStatus, type DonorStatus, type PoolList } from "../pool/actions"
+import { readinessFix } from "../readiness/actions"
 import { getProfile } from "../profile/actions"
 import { loadSettings, saveSettings } from "../settings/actions"
 import type { Settings, ShareSettings } from "../settings/types"
@@ -29,6 +30,7 @@ export function useMachines(departments: string[]) {
   const [failure, setFailure] = useState<Failure | null>(null)
   const [registering, setRegistering] = useState(false)
   const [registerError, setRegisterError] = useState<RegisterCode | "other" | null>(null)
+  const [signInOpened, setSignInOpened] = useState(false)
   const [me, setMe] = useState<Me | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [donor, setDonor] = useState<DonorStatus | null>(null)
@@ -139,6 +141,18 @@ export function useMachines(departments: string[]) {
     }
   }, [loadTeam, loadSelf])
 
+  /** Opens the GitHub sign-in (kun's own `gh.auth` readiness step), then the person registers. */
+  const signIn = useCallback(async () => {
+    setRegisterError(null)
+    try {
+      const out = await readinessFix("gh.auth")
+      if (out.ok) setSignInOpened(true)
+      else setRegisterError("other")
+    } catch {
+      setRegisterError("other")
+    }
+  }, [])
+
   /** Saves the pool opt-in and refreshes the donor state. */
   const saveShare = useCallback(
     async (share: ShareSettings) => {
@@ -152,7 +166,7 @@ export function useMachines(departments: string[]) {
   )
 
   return {
-    inApp, machines: all, failure, registering, registerError, register, me, settings, donor, jobs, finished,
+    inApp, machines: all, failure, registering, registerError, register, signIn, signInOpened, me, settings, donor, jobs, finished,
     dismiss: () => setFinished([]),
     reload: () => Promise.all([loadTeam(), loadMine()]).then(() => undefined),
     reloadJobs: loadMine,

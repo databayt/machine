@@ -20,9 +20,12 @@ pub enum RegisterError {
     /// kun asked GitHub and GitHub refused the token.
     #[error("bad_github_token")]
     BadGithubToken,
-    /// The GitHub login has no machine profile at kun.
-    #[error("no_profile")]
-    NoProfile,
+    /// The login asked for belongs to another GitHub account.
+    #[error("login_taken")]
+    LoginTaken,
+    /// The GitHub account has no databayt repository yet (no invitation accepted).
+    #[error("not_in_databayt")]
+    NotInDatabayt,
     /// kun is down or too busy.
     #[error("unreachable")]
     Unreachable,
@@ -43,8 +46,27 @@ pub trait Registrar: Send + Sync {
 #[serde(rename_all = "camelCase")]
 struct Body<'a> {
     github_token: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    login: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    department: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    name: &'a str,
     host: &'a str,
     os: &'a str,
+}
+
+/// Who this machine says it is: all of it optional, none of it proof (the GitHub token is the proof).
+#[derive(Debug, Default, Clone)]
+pub struct Identity {
+    /// The login saved in settings; empty when there is none.
+    pub login: String,
+    /// The department chosen in settings; empty means the default.
+    pub department: String,
+    /// The display name from settings.
+    pub name: String,
+    pub host: String,
+    pub os: String,
 }
 
 #[derive(Deserialize)]
@@ -53,7 +75,7 @@ struct Registered {
     token: String,
 }
 
-/// `{"error":"no_profile"}` → the code; anything else → `None`.
+/// `{"error":"login_taken"}` → the code; anything else → `None`.
 fn code_of(body: &str) -> Option<String> {
     serde_json::from_str::<serde_json::Value>(body)
         .ok()?
@@ -64,8 +86,11 @@ fn code_of(body: &str) -> Option<String> {
 
 fn classify(e: ApiError) -> RegisterError {
     match e {
-        ApiError::Status { status: 403, body } if code_of(&body).as_deref() == Some("no_profile") => {
-            RegisterError::NoProfile
+        ApiError::Status { status: 409, body } if code_of(&body).as_deref() == Some("login_taken") => {
+            RegisterError::LoginTaken
+        }
+        ApiError::Status { status: 403, body } if code_of(&body).as_deref() == Some("not_in_databayt") => {
+            RegisterError::NotInDatabayt
         }
         ApiError::Status { status: 401 | 403, .. } => RegisterError::BadGithubToken,
         ApiError::Decode(_) => RegisterError::BadAnswer,
@@ -80,11 +105,17 @@ fn classify(e: ApiError) -> RegisterError {
 pub async fn register_with(
     api: &impl Registrar,
     github_token: &str,
-    host: &str,
-    os: &str,
+    who: &Identity,
     keep: impl FnOnce(&str, &str) -> Result<(), String>,
 ) -> Result<String, RegisterError> {
-    let body = serde_json::to_string(&Body { github_token, host, os }).map_err(|_| RegisterError::BadAnswer)?;
+    let body = serde_json::to_string(&Body {
+        github_token,
+        login: &who.login,
+        department: &who.department,
+        name: &who.name,
+        host: &who.host,
+        os: &who.os,
+    }).map_err(|_| RegisterError::BadAnswer)?;
     let text = api.post_register(body).await.map_err(classify)?;
     let got: Registered = serde_json::from_str(&text).map_err(|_| RegisterError::BadAnswer)?;
     keep(&got.login, &got.token).map_err(RegisterError::Store)?;
@@ -134,11 +165,32 @@ fn host_name() -> String {
         .collect()
 }
 
-/// The whole step against the real machine: `gh` token, POST, store the answer under the login saved in settings.
+/// The whole step against the real machine: `gh` token, POST with what settings say, store the
+/// answer. When kun names a different login than settings holds (a new machine, or a name taken
+/// and replaced), the settings keep kun's.
 ///
 /// # Errors
 /// See [`register_with`] and [`gh_token`].
 pub async fn register_real(api: &impl Registrar) -> Result<String, RegisterError> {
     let gh = gh_token().await?;
-    register_with(api, &gh, &host_name(), std::env::consts::OS, |_, token| super::token::save(token)).await
+    let saved = crate::settings::load().unwrap_or_default();
+    let who = Identity {
+        login: saved.login.clone(),
+        department: saved.department.clone(),
+        name: saved.person.clone(),
+        host: host_name(),
+        os: std::env::consts::OS.to_owned(),
+    };
+    let login = register_with(api, &gh, &who, |_, token| super::token::save(token)).await?;
+    if login != saved.login {
+        let mut next = saved;
+        next.login.clone_from(&login);
+        // A failed save only means the next start asks again; the token is already kept.
+        if let Err(e) = crate::settings::machine_dir()
+            .and_then(|d| crate::settings::save_in(&d, next))
+        {
+            tracing::warn!("could not save the registered login: {e}");
+        }
+    }
+    Ok(login)
 }

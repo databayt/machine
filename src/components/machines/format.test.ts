@@ -77,14 +77,14 @@ test("a failed team read is told apart: no token, a refused token, or no connect
   assert.equal(failureOf("anything", false), "no-token")
   assert.equal(failureOf("no machine token: ask Abdout for one and paste it in settings", true), "no-token")
   assert.equal(failureOf('kun answered 401: {"error":"unauthorized"}', true), "auth")
-  assert.equal(failureOf('kun answered 403: {"error":"no_profile"}', null), "auth")
+  assert.equal(failureOf('kun answered 403: {"error":"login_taken"}', null), "auth")
   assert.equal(failureOf("could not reach kun: connection refused", true), "unreachable")
   assert.equal(failureOf('kun answered 503: down', true), "unreachable")
   assert.equal(failureOf(null, null), "unreachable")
 })
 
 test("a registration answer is read as its code", () => {
-  assert.equal(registerCodeOf("no_profile"), "no_profile")
+  assert.equal(registerCodeOf("login_taken"), "login_taken")
   assert.equal(registerCodeOf(new Error("gh_not_signed_in")), "gh_not_signed_in")
   assert.equal(registerCodeOf("bad_github_token"), "bad_github_token")
   assert.equal(registerCodeOf("something odd"), "other")

@@ -38,7 +38,7 @@ export async function hasMachineToken(): Promise<boolean> {
   return invoke<boolean>("plugin:network|has_token")
 }
 
-/** Registers this machine with kun through the signed-in `gh` account and stores its token. Returns the login; rejects with a code (`gh_not_signed_in`, `bad_github_token`, `no_profile`, `unreachable`). */
+/** Registers this machine with kun through the signed-in `gh` account and stores its token. Returns the login; rejects with a code (`gh_not_signed_in`, `bad_github_token`, `login_taken`, `not_in_databayt`, `unreachable`). */
 export async function registerMachine(): Promise<string | null> {
   if (!isTauri()) return null
   return invoke<string>("plugin:network|register")

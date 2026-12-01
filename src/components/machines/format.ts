@@ -153,9 +153,9 @@ export function failureOf(error: string | null | undefined, hasToken: boolean | 
 }
 
 /** The words the registration command answers with (`register.rs`): a code, or "" for something else. */
-export type RegisterCode = "gh_not_signed_in" | "bad_github_token" | "no_profile" | "unreachable" | "bad_answer"
+export type RegisterCode = "gh_not_signed_in" | "bad_github_token" | "login_taken" | "not_in_databayt" | "unreachable" | "bad_answer"
 export function registerCodeOf(error: unknown): RegisterCode | "other" {
   const e = String(error)
-  const codes: RegisterCode[] = ["gh_not_signed_in", "bad_github_token", "no_profile", "unreachable", "bad_answer"]
+  const codes: RegisterCode[] = ["gh_not_signed_in", "bad_github_token", "login_taken", "not_in_databayt", "unreachable", "bad_answer"]
   return codes.find((c) => e.includes(c)) ?? "other"
 }

@@ -432,11 +432,37 @@ impl register::Registrar for Reg {
 
 const GH: &str = "gho_SENTINEL0123456789";
 
+fn who(login: &str, host: &str, os: &str) -> register::Identity {
+    register::Identity { login: login.into(), host: host.into(), os: os.into(), ..Default::default() }
+}
+
+#[tokio::test]
+async fn the_settings_identity_is_sent_and_empty_parts_are_left_out() {
+    let reg = Reg::ok(r#"{"login":"aseel","token":"t"}"#);
+    let me = register::Identity {
+        login: "aseel".into(),
+        department: "video".into(),
+        name: "Ali".into(),
+        host: "pc".into(),
+        os: "windows".into(),
+    };
+    register::register_with(&reg, GH, &me, |_, _| Ok(())).await.unwrap();
+    let blank = Reg::ok(r#"{"login":"x","token":"t"}"#);
+    register::register_with(&blank, GH, &who("", "pc", "windows"), |_, _| Ok(())).await.unwrap();
+    let v: serde_json::Value = serde_json::from_str(&reg.seen.lock().unwrap()[0]).unwrap();
+    assert_eq!(
+        (v["login"].as_str(), v["department"].as_str(), v["name"].as_str()),
+        (Some("aseel"), Some("video"), Some("Ali"))
+    );
+    let v: serde_json::Value = serde_json::from_str(&blank.seen.lock().unwrap()[0]).unwrap();
+    assert!(v.get("login").is_none() && v.get("department").is_none() && v.get("name").is_none());
+}
+
 #[tokio::test]
 async fn registering_posts_the_github_token_once_and_keeps_only_the_machine_token() {
     let reg = Reg::ok(r#"{"login":"abdout","token":"machine-token-1"}"#);
     let kept = Mutex::new(None);
-    let login = register::register_with(&reg, GH, "macbook", "macos", |l, t| {
+    let login = register::register_with(&reg, GH, &who("", "macbook", "macos"), |l, t| {
         *kept.lock().unwrap() = Some((l.to_owned(), t.to_owned()));
         Ok(())
     })
@@ -454,13 +480,15 @@ async fn registering_posts_the_github_token_once_and_keeps_only_the_machine_toke
 async fn a_refusal_becomes_a_code_that_never_carries_the_github_token() {
     let cases = [
         (401, r#"{"error":"bad_github_token"}"#, "bad_github_token"),
-        (403, r#"{"error":"no_profile","login":"stranger"}"#, "no_profile"),
+        (409, r#"{"error":"login_taken","login":"aseel"}"#, "login_taken"),
+        (403, r#"{"error":"not_in_databayt"}"#, "not_in_databayt"),
+        (409, r#"{"error":"other"}"#, "unreachable"),
         (403, r#"{"error":"forbidden"}"#, "bad_github_token"),
         (502, r#"{"error":"github_unreachable"}"#, "unreachable"),
         (429, r#"{"error":"rate_limited"}"#, "unreachable"),
     ];
     for (status, body, code) in cases {
-        let err = register::register_with(&Reg::refuse(status, body), GH, "h", "o", |_, _| Ok(()))
+        let err = register::register_with(&Reg::refuse(status, body), GH, &who("", "h", "o"), |_, _| Ok(()))
             .await
             .unwrap_err();
         assert_eq!(err.to_string(), code);
@@ -470,9 +498,9 @@ async fn a_refusal_becomes_a_code_that_never_carries_the_github_token() {
 
 #[tokio::test]
 async fn a_broken_answer_or_a_full_store_is_not_a_registration() {
-    let bad = register::register_with(&Reg::ok("not json"), GH, "h", "o", |_, _| Ok(())).await;
+    let bad = register::register_with(&Reg::ok("not json"), GH, &who("", "h", "o"), |_, _| Ok(())).await;
     assert_eq!(bad.unwrap_err().to_string(), "bad_answer");
-    let full = register::register_with(&Reg::ok(r#"{"login":"a","token":"t"}"#), GH, "h", "o", |_, _| Err("locked".into())).await;
+    let full = register::register_with(&Reg::ok(r#"{"login":"a","token":"t"}"#), GH, &who("", "h", "o"), |_, _| Err("locked".into())).await;
     assert_eq!(full.unwrap_err().to_string(), "credential store: locked");
 }
 

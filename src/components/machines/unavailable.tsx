@@ -10,13 +10,15 @@ type T = (c: Copy) => string
 
 /** Why the registry is empty, in words that match the cause: not registered (with the button), a refused registration, or no connection. */
 export function Unavailable({
-  failure, t, registering, error, onRegister,
+  failure, t, registering, error, onRegister, onSignIn, signInOpened,
 }: {
   failure: Failure | null
   t: T
   registering: boolean
   error: RegisterCode | "other" | null
   onRegister: () => void
+  onSignIn: () => void
+  signInOpened: boolean
 }) {
   if (!failure) return <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>
   if (failure === "unreachable") return <p className="text-muted-foreground text-sm">{t(copy.failed)}</p>
@@ -27,8 +29,14 @@ export function Unavailable({
         {failure === "no-token" && <p className="text-muted-foreground text-sm">{t(copy.notRegisteredHint)}</p>}
       </div>
       {error && <p className="text-destructive text-sm">{t(copy.registerErrors[error])}</p>}
-      <div>
-        <Button onClick={onRegister} disabled={registering} className="rounded-full">
+      {signInOpened && <p className="text-muted-foreground text-sm">{t(copy.signInOpened)}</p>}
+      <div className="flex flex-wrap gap-2">
+        {error === "gh_not_signed_in" && (
+          <Button onClick={onSignIn} className="rounded-full">
+            {t(copy.signIn)}
+          </Button>
+        )}
+        <Button onClick={onRegister} disabled={registering} variant={error === "gh_not_signed_in" ? "outline" : "default"} className="rounded-full">
           {t(registering ? copy.registering : copy.register)}
         </Button>
       </div>

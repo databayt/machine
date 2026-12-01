@@ -9,6 +9,8 @@ export const copy = {
   failed: { en: "Could not reach kun. Machines will show when the connection is back.", ar: "تعذّر الوصول إلى كن. ستظهر الأجهزة عند عودة الاتصال." },
   notRegistered: { en: "This machine isn't registered", ar: "هذا الجهاز غير مسجّل" },
   notRegisteredHint: { en: "It signs in with your GitHub account (gh) and gets its own key from kun.", ar: "يسجّل الدخول بحساب جيت هب (gh) ويأخذ مفتاحه من كن." },
+  signIn: { en: "Sign in to GitHub", ar: "سجّل الدخول إلى جيت هب" },
+  signInOpened: { en: "Finish signing in in the window that opened, then register.", ar: "أكمل تسجيل الدخول في النافذة التي فُتحت، ثم سجّل الجهاز." },
   register: { en: "Register this machine", ar: "سجّل هذا الجهاز" },
   registering: { en: "Registering…", ar: "جارٍ التسجيل…" },
   registered: { en: "Registered.", ar: "تم التسجيل." },
@@ -16,7 +18,8 @@ export const copy = {
   registerErrors: {
     gh_not_signed_in: { en: "GitHub (gh) is not installed or not signed in on this computer. Sign in under Settings, then try again.", ar: "جيت هب (gh) غير مثبّت أو غير مسجّل الدخول على هذا الجهاز. سجّل الدخول من الإعدادات ثم أعد المحاولة." },
     bad_github_token: { en: "GitHub did not accept the sign-in. Sign in to gh again.", ar: "لم يقبل جيت هب تسجيل الدخول. سجّل الدخول إلى gh من جديد." },
-    no_profile: { en: "This GitHub account has no machine profile at kun. Ask Abdout to add you.", ar: "لا ملف جهاز لهذا الحساب عند كن. اطلب من عبدو إضافتك." },
+    not_in_databayt: { en: "Your GitHub account isn't on any databayt repository yet. Accept the databayt invitation from your GitHub email, then press Register.", ar: "حساب جيت هب الخاص بك ليس في أي مستودع لداتابيت بعد. اقبل دعوة داتابيت من بريدك في جيت هب، ثم اضغط سجّل." },
+    login_taken: { en: "That name is taken by another GitHub account — pick another in Settings → General.", ar: "هذا الاسم مأخوذ بحساب جيت هب آخر — اختر اسماً آخر من الإعدادات ← عام." },
     unreachable: { en: "Could not reach kun. Try again in a minute.", ar: "تعذّر الوصول إلى كن. أعد المحاولة بعد دقيقة." },
     bad_answer: { en: "kun's answer was not understood.", ar: "لم يُفهم رد كن." },
     other: { en: "Registration failed.", ar: "فشل التسجيل." },

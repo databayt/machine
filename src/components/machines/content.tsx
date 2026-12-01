@@ -59,7 +59,7 @@ export default function Machines({ lang }: { lang: Locale }) {
     return (
       <PageShell title={one?.name ?? t(copy.title)}>
         {m.machines === null ? (
-          <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} />
+          <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} onSignIn={() => void m.signIn()} signInOpened={m.signInOpened} />
         ) : one ? (
           <>
             {banner}
@@ -109,7 +109,7 @@ export default function Machines({ lang }: { lang: Locale }) {
         </p>
       </div>
       {m.machines === null ? (
-        <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} />
+        <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} onSignIn={() => void m.signIn()} signInOpened={m.signInOpened} />
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t(copy.empty)}</p>
       ) : (
