@@ -456,6 +456,14 @@ pub trait SecretStore {
     /// # Errors
     /// When the store cannot be read (a missing entry is `Ok(None)`).
     fn get(&self, account: &str) -> Result<Option<String>, String>;
+    /// Forgets an entry (a missing one is fine). Stores that cannot delete blank it, and readers
+    /// treat a blank value as absent.
+    ///
+    /// # Errors
+    /// When the store refuses.
+    fn delete(&self, account: &str) -> Result<(), String> {
+        self.set(account, "")
+    }
 }
 
 /// macOS Keychain, Windows Credential Manager.
@@ -474,6 +482,13 @@ impl SecretStore for OsStore {
         match keyring::Entry::new(SERVICE, account).and_then(|e| e.get_password()) {
             Ok(v) => Ok(Some(v)),
             Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn delete(&self, account: &str) -> Result<(), String> {
+        match keyring::Entry::new(SERVICE, account).and_then(|e| e.delete_credential()) {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.to_string()),
         }
     }

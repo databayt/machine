@@ -57,6 +57,8 @@ export const copy = {
   healthUpdates: { en: "Health", ar: "الصحة" },
   recent: { en: "Recent chats", ar: "آخر المحادثات" },
   language: { en: "Language", ar: "اللغة" },
+  messages: { en: "Messages", ar: "الرسائل" },
+  unreadMail: { en: "unread mail", ar: "بريد غير مقروء" },
   health: { en: "Machine health", ar: "صحة الجهاز" },
   healthOk: { en: "Healthy", ar: "سليم" },
   healthBad: { en: "Needs attention", ar: "يحتاج انتباهاً" },

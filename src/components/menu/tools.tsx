@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { BellIcon, FolderGit2Icon, LanguagesIcon, SquarePenIcon } from "lucide-react";
+import { BellIcon, FolderGit2Icon, MailIcon, SquarePenIcon } from "lucide-react";
 
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
-import { storeLang, swapLocale } from "../shell/lang";
+import { useMailUnread } from "../mail/unread";
 import { copy, NEW_CHAT_EVENT } from "./config";
 import type { HealthReport } from "./data";
 import { levelShort, levelWords } from "../readiness/level";
@@ -19,7 +18,8 @@ const button =
 
 /**
  * The menu's last row on large screens (it replaces the footer line there): four outline icons —
- * New chat, Repos, Notifications and the language switch. The machine's health rides on the bell as
+ * New chat, Repos (the Root Finder at repos), Messages (the company mailboxes, a dot when mail is unread) and
+ * Notifications. The language switch lives in Settings → General. The machine's health rides on the bell as
  * a small dot; unread messages show as a count. (Engine lives in Settings.)
  */
 export function Tools({
@@ -38,9 +38,6 @@ export function Tools({
 }): React.JSX.Element {
   const isAr = lang === "ar";
   const t = tr(isAr);
-  const router = useRouter();
-  const pathname = usePathname();
-  const other: Locale = isAr ? "en" : "ar";
   const bad = health?.items.filter((i) => !i.ok && !i.healed) ?? [];
   // The doctor's level decides the dot once it is known; before that the health report speaks.
   const level = gate?.level ?? "unknown";
@@ -51,6 +48,7 @@ export function Tools({
   const healthTitle = `${t(copy.health)}: ${hText}${bad.length ? ` — ${bad.map((i) => i.key).join(", ")}` : ""}`;
   const icon = "size-5";
   const unread = useUnread(inApp);
+  const mailUnread = useMailUnread(inApp);
 
   return (
     <div className="flex items-center gap-1">
@@ -64,7 +62,7 @@ export function Tools({
         <SquarePenIcon className={icon} strokeWidth={1.75} aria-hidden />
       </Link>
       {inApp && (
-        <Link href={`/${lang}/setup/?stage=repos&step=all`} aria-label={t(copy.repos)} title={t(copy.repos)} className={button}>
+        <Link href={`/${lang}/root/?dir=repos`} aria-label={t(copy.repos)} title={t(copy.repos)} className={button}>
           <FolderGit2Icon className={icon} strokeWidth={1.75} aria-hidden />
         </Link>
       )}
@@ -85,18 +83,17 @@ export function Tools({
           )}
         </Link>
       )}
-      <button
-        type="button"
-        aria-label={`${t(copy.language)}: ${other === "ar" ? "العربية" : "English"}`}
-        title={other === "ar" ? "العربية" : "English"}
-        onClick={() => {
-          storeLang(other);
-          router.replace(swapLocale(pathname, window.location.search, other));
-        }}
-        className={button}
-      >
-        <LanguagesIcon className={icon} strokeWidth={1.75} aria-hidden />
-      </button>
+      {inApp && (
+        <Link
+          href={`/${lang}/messages/`}
+          aria-label={`${t(copy.messages)}${mailUnread ? `, ${t(copy.unreadMail)}` : ""}`}
+          title={t(copy.messages)}
+          className={button}
+        >
+          <MailIcon className={icon} strokeWidth={1.75} aria-hidden />
+          {mailUnread > 0 && <span aria-hidden className="absolute end-2 top-2 size-2 rounded-full bg-sky-500" />}
+        </Link>
+      )}
     </div>
   );
 }

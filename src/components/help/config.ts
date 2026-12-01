@@ -173,4 +173,19 @@ export const PAGES: Page[] = [
       },
     ],
   },
+  {
+    id: "messages",
+    title: { en: "Messages", ar: "الرسائل" },
+    lead: { en: "The company mailboxes, inside the app.", ar: "بريد الشركة داخل التطبيق." },
+    blocks: [
+      {
+        lines: [
+          {
+            en: "Open Messages from the envelope in the sidebar. Choose hi@databayt.org (general and support) or sales@databayt.org, then connect it once with its password: the app checks it with the mail server and keeps it in this computer's secure store, never on screen. Read your Inbox or Sent, press Reply or New message to write, and Send. A dot on the envelope means unread mail. Disconnect (under the list) forgets the password on this computer.",
+            ar: "افتح الرسائل من أيقونة المغلف في الشريط الجانبي. اختر hi@databayt.org (عام ودعم) أو sales@databayt.org، ثم اربطه مرة واحدة بكلمة مروره: يفحصها التطبيق مع خادم البريد ويحفظها في المخزن الآمن لهذا الجهاز دون أن تظهر على الشاشة. اقرأ الوارد أو المرسل، واضغط ردّ أو رسالة جديدة للكتابة ثم أرسل. النقطة على المغلف تعني بريداً غير مقروء. «افصل» (تحت القائمة) تنسى كلمة المرور على هذا الجهاز.",
+          },
+        ],
+      },
+    ],
+  },
 ]
