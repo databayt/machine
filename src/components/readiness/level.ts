@@ -27,6 +27,24 @@ export function levelWords(gate: Pick<GateView, "level" | "coreFailing" | "extra
   return (isAr ? text.ar : text.en).replace("{n}", String(n))
 }
 
+const shortCopy = {
+  green: { en: "Ready", ar: "جاهز" },
+  extraOne: { en: "1 extra missing", ar: "ينقص إضافي واحد" },
+  extra: { en: "{n} extras missing", ar: "تنقص {n} إضافات" },
+  coreOne: { en: "1 core step missing", ar: "تنقص خطوة أساسية واحدة" },
+  core: { en: "{n} core steps missing", ar: "تنقص {n} خطوات أساسية" },
+  unknown: levelCopy.unknown,
+} satisfies Record<string, Text>
+
+/** Just the count, for a tooltip: "Ready", "2 extras missing", "1 core step missing" — no verdict, no dash. */
+export function levelShort(gate: Pick<GateView, "level" | "coreFailing" | "extraFailing">, isAr: boolean): string {
+  const n = levelCount(gate)
+  const key: keyof typeof shortCopy =
+    gate.level === "green" ? "green" : gate.level === "unknown" ? "unknown" : gate.level === "red" ? (n === 1 ? "coreOne" : "core") : n === 1 ? "extraOne" : "extra"
+  const text = shortCopy[key]
+  return (isAr ? text.ar : text.en).replace("{n}", String(n))
+}
+
 /** Tailwind background of the small dot: the quiet palette the machines page already uses. */
 export const levelDot: Record<GateLevel, string> = {
   green: "bg-emerald-500",

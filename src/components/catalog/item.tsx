@@ -132,7 +132,7 @@ export default function Item({ lang, id, state }: { lang: Locale; id: string; st
 }
 
 /** The switch, Install / Update and Uninstall on one row; Uninstall asks inline first. */
-function Controls({
+export function Controls({
   entry,
   isAr,
   pack,

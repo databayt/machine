@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { levelWords, needsAttention } from "./level.ts"
+import { levelShort, levelWords, needsAttention } from "./level.ts"
 
 const gate = (level: "green" | "orange" | "red" | "unknown", core: string[] = [], extra: string[] = []) => ({
   level,
@@ -22,4 +22,17 @@ test("each level has its words, in both languages, with the right count", () => 
 
 test("only orange and red ask for attention", () => {
   assert.deepEqual((["green", "orange", "red", "unknown"] as const).map(needsAttention), [false, true, true, false])
+})
+
+test("the bell says only the count", () => {
+  assert.equal(levelShort(gate("green"), false), "Ready")
+  assert.equal(levelShort(gate("orange", [], ["a", "b"]), false), "2 extras missing")
+  assert.equal(levelShort(gate("orange", [], ["a"]), false), "1 extra missing")
+  assert.equal(levelShort(gate("red", ["x", "y", "z"]), false), "3 core steps missing")
+  assert.equal(levelShort(gate("red", ["x"]), false), "1 core step missing")
+  assert.equal(levelShort(gate("unknown"), false), "Checking…")
+  assert.match(levelShort(gate("orange", [], ["a", "b", "c"]), true), /3/)
+  for (const l of ["green", "orange", "red", "unknown"] as const) {
+    for (const ar of [false, true]) assert.doesNotMatch(levelShort(gate(l, ["x"], ["a"]), ar), /[·—]|Can contribute/)
+  }
 })

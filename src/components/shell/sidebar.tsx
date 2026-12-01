@@ -145,7 +145,7 @@ export function AppSidebar({
   const showEngine = inApp === true && engine;
 
   return (
-    <aside className={cn("hidden min-h-0 min-w-0 overflow-y-auto overscroll-contain lg:block lg:self-stretch", SHELL_TOP, className)}>
+    <aside className={cn("hidden min-h-0 min-w-0 overflow-y-auto overscroll-contain lg:block lg:-ms-3 lg:self-stretch lg:ps-3", SHELL_TOP, className)}>
       <nav aria-label={t(copy.title)} className="lg:w-36">
         <NavLinks links={parents} />
         <hr className="my-4 border-foreground/10" />

@@ -44,10 +44,10 @@ export function Tile({
   return (
     <li className={cn("group relative flex w-16 flex-col items-center gap-1.5 py-2", className)}>
       {/* No side padding: the tile is exactly the icon's width, so the first icon lines up with Back. The
-          hover wash and the label reach past it on both sides. */}
+          label reaches past it on both sides (no hover wash: selection is the only highlight). */}
       <Link
         href={href}
-        className="flex flex-col items-center gap-1.5 outline-none after:absolute after:-inset-x-4 after:inset-y-0 after:-z-10 after:rounded-xl after:transition-colors group-hover:after:bg-foreground/[0.06] group-focus-within:after:bg-foreground/[0.06]"
+        className="flex flex-col items-center gap-1.5 outline-none after:absolute after:-inset-x-4 after:inset-y-0 after:-z-10"
       >
         {icon}
         <span dir="ltr" className="-mx-4 line-clamp-2 w-24 break-all text-center text-xs leading-tight font-medium">
@@ -65,6 +65,8 @@ export function Tile({
 }
 
 export function TileGrid({ children }: { children: React.ReactNode }) {
-  // gap-x-10: room for the labels that reach 16px past each icon.
-  return <ul className="isolate flex flex-wrap content-start gap-x-10 gap-y-3">{children}</ul>
+  // gap-x-10: room for the labels that reach 16px past each icon. lg:ps-4: on large screens the page's
+  // scroller has no start padding, and it clips (overflow) whatever reaches past its edge, so the first
+  // icon's label would be cut; the grid brings its own 16px.
+  return <ul className="isolate flex flex-wrap content-start gap-x-10 gap-y-3 lg:ps-4">{children}</ul>
 }

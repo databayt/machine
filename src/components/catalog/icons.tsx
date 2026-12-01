@@ -4,7 +4,7 @@ import { useId } from "react"
 import { cn } from "@/lib/utils"
 
 /** What the small mark on a document stands for. */
-export type Glyph = "md" | "sh" | "json" | "env" | "mcp"
+export type Glyph = "md" | "sh" | "json" | "env" | "mcp" | "none"
 
 interface IconProps {
   /** Available, not on this computer: reduced opacity and a download badge. */
@@ -145,4 +145,4 @@ export function DocIcon({ glyph = "md", ...props }: IconProps & { glyph?: Glyph 
   )
 }
 
-const glyphText: Record<Exclude<Glyph, "mcp">, string> = { md: ".md", sh: ".sh", json: "{ }", env: ".env" }
+const glyphText: Record<Exclude<Glyph, "mcp">, string> = { md: ".md", sh: ".sh", json: "{ }", env: ".env", none: "" }
