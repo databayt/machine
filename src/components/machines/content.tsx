@@ -17,6 +17,7 @@ import { gb, poolTotals } from "./format"
 import { Jobs } from "./jobs"
 import { SendDialog } from "./send"
 import { SharePanel } from "./share"
+import { Unavailable } from "./unavailable"
 import { useMachines } from "./use-machines"
 
 /** `/registry/` → the registered machines; `?item=<login>` → one machine. Read in the client (static export). */
@@ -58,7 +59,7 @@ export default function Machines({ lang }: { lang: Locale }) {
     return (
       <PageShell title={one?.name ?? t(copy.title)}>
         {m.machines === null ? (
-          <p className="text-muted-foreground text-sm">{t(m.failed ? copy.failed : copy.loading)}</p>
+          <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} />
         ) : one ? (
           <>
             {banner}
@@ -108,7 +109,7 @@ export default function Machines({ lang }: { lang: Locale }) {
         </p>
       </div>
       {m.machines === null ? (
-        <p className="text-muted-foreground text-sm">{t(m.failed ? copy.failed : copy.loading)}</p>
+        <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} />
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t(copy.empty)}</p>
       ) : (

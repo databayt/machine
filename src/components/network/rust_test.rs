@@ -406,3 +406,80 @@ fn the_pool_item_carries_its_light_and_only_red_is_not_ok() {
     let none = health::report_items(&Facts::default(), &Vec::new());
     assert!(none.iter().all(|i| i.key != "pool" && i.level.is_none()));
 }
+
+// ── self-registration ────────────────────────────────────────────────────
+
+struct Reg {
+    seen: Mutex<Vec<String>>,
+    answer: Result<String, (u16, String)>,
+}
+
+impl Reg {
+    fn ok(body: &str) -> Self {
+        Self { seen: Mutex::new(Vec::new()), answer: Ok(body.to_owned()) }
+    }
+    fn refuse(status: u16, body: &str) -> Self {
+        Self { seen: Mutex::new(Vec::new()), answer: Err((status, body.to_owned())) }
+    }
+}
+
+impl register::Registrar for Reg {
+    async fn post_register(&self, body: String) -> Result<String, ApiError> {
+        self.seen.lock().unwrap().push(body);
+        self.answer.clone().map_err(|(status, body)| ApiError::Status { status, body })
+    }
+}
+
+const GH: &str = "gho_SENTINEL0123456789";
+
+#[tokio::test]
+async fn registering_posts_the_github_token_once_and_keeps_only_the_machine_token() {
+    let reg = Reg::ok(r#"{"login":"abdout","token":"machine-token-1"}"#);
+    let kept = Mutex::new(None);
+    let login = register::register_with(&reg, GH, "macbook", "macos", |l, t| {
+        *kept.lock().unwrap() = Some((l.to_owned(), t.to_owned()));
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert_eq!(login, "abdout");
+    assert_eq!(kept.lock().unwrap().clone(), Some(("abdout".into(), "machine-token-1".into())));
+    let seen = reg.seen.lock().unwrap();
+    let v: serde_json::Value = serde_json::from_str(&seen[0]).unwrap();
+    assert_eq!(v["githubToken"], GH);
+    assert_eq!((v["host"].as_str(), v["os"].as_str()), (Some("macbook"), Some("macos")));
+}
+
+#[tokio::test]
+async fn a_refusal_becomes_a_code_that_never_carries_the_github_token() {
+    let cases = [
+        (401, r#"{"error":"bad_github_token"}"#, "bad_github_token"),
+        (403, r#"{"error":"no_profile","login":"stranger"}"#, "no_profile"),
+        (403, r#"{"error":"forbidden"}"#, "bad_github_token"),
+        (502, r#"{"error":"github_unreachable"}"#, "unreachable"),
+        (429, r#"{"error":"rate_limited"}"#, "unreachable"),
+    ];
+    for (status, body, code) in cases {
+        let err = register::register_with(&Reg::refuse(status, body), GH, "h", "o", |_, _| Ok(()))
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), code);
+        assert!(!format!("{err:?}{err}").contains(GH));
+    }
+}
+
+#[tokio::test]
+async fn a_broken_answer_or_a_full_store_is_not_a_registration() {
+    let bad = register::register_with(&Reg::ok("not json"), GH, "h", "o", |_, _| Ok(())).await;
+    assert_eq!(bad.unwrap_err().to_string(), "bad_answer");
+    let full = register::register_with(&Reg::ok(r#"{"login":"a","token":"t"}"#), GH, "h", "o", |_, _| Err("locked".into())).await;
+    assert_eq!(full.unwrap_err().to_string(), "credential store: locked");
+}
+
+#[test]
+fn gh_output_is_one_printable_token_or_nothing() {
+    assert_eq!(register::clean_gh_token("gho_abc123\n").as_deref(), Some("gho_abc123"));
+    assert_eq!(register::clean_gh_token("  \n"), None);
+    assert_eq!(register::clean_gh_token("two words"), None);
+    assert_eq!(register::clean_gh_token(&"x".repeat(501)), None);
+}

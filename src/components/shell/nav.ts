@@ -68,7 +68,8 @@ export function splitPath(pathname: string): { lang: string; rest: string } {
 
 type Params = { get(name: string): string | null }
 
-const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/engine": "engine" }
+/** The Settings pages by address. `/config` is General's, `/engine` is Health's: the old addresses still land in the right child. */
+const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "general", "/health": "health", "/engine": "health" }
 
 /** Where the address is in the tree. Anything outside the six parents (the chat, a typo) is all null. */
 export function trailOf(pathname: string, params: Params): Trail {
@@ -77,7 +78,7 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/issues") return { ...none, parent: "issues" }
   if (rest === "/sessions") return { ...none, parent: "sessions" }
   if (rest === "/terminal") return { ...none, parent: "terminal" }
-  // Help and Mathematics are pages (kun.databayt.org inside the window), listed in the sidebar's second column.
+  // Help (built-in guide) and Wallet (route /mathematics) are pages listed in the sidebar's second column.
   if (rest === "/help") return { ...none, parent: "help" }
   // Points is Mathematics' child: the same page, switched in the client by `?view=points`.
   if (rest === "/mathematics") return { ...none, parent: "mathematics", child: params.get("view") === "points" ? "points" : null }
@@ -91,6 +92,8 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/root") {
     const dir = params.get("dir")
     if (dir === ".claude") return { ...none, parent: "root", child: ".claude" }
+    // Repos: the Finder over the cloned repositories, the second child under Root.
+    if (dir === "repos") return { ...none, parent: "root", child: "repos" }
     // A `.claude` folder: `.claude` is the child, the folder the leaf (an item open under it keeps the folder).
     const known = (CLAUDE_DIRS as readonly string[]).includes(dir ?? "") ? dir : null
     return { parent: "root", child: known ? ".claude" : null, leaf: known }
@@ -165,14 +168,12 @@ export interface SettingsChild {
   engine?: boolean
 }
 
-/** Settings' children: the same six everywhere (sidebar, footer, cards). */
+/** Settings' children: the same four everywhere (sidebar, footer, cards). Config and Engine folded into General and Health. */
 export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "general", label: copy.general, hint: copy.generalHint, href: (l) => `/${l}/settings/?view=general` },
   { id: "model", label: copy.model, hint: copy.modelHint, href: (l) => `/${l}/model/`, app: true },
   { id: "agents", label: copy.agents, hint: copy.agentsHint, href: (l) => `/${l}/agents/`, app: true },
-  { id: "config", label: copy.configuration, hint: copy.configHint, href: (l) => `/${l}/config/`, app: true },
   { id: "health", label: copy.healthUpdates, hint: copy.healthHint, href: (l) => `/${l}/health/`, app: true },
-  { id: "engine", label: copy.engine, hint: copy.engineHint, href: (l) => `/${l}/engine/`, app: true, engine: true },
 ]
 
 export function settingsChildren(inApp: boolean, engine: boolean): SettingsChild[] {
@@ -190,9 +191,10 @@ export interface TreeInput {
   seats?: { id: string; name: string }[]
 }
 
-/** The tree, in the order a person works: Sessions, Terminal (inside the app only; its children are the Brainstorm seats), Plugins (plugins and apps), Root, Registry, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
-export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: TreeInput): NavNode[] {
-  const counts = stageCounts(steps)
+/** The tree, in the order a person works: Sessions, Terminal (inside the app only; its children are the Brainstorm seats), Plugins (plugins and apps), Root, Registry, Settings (General, Model, Agents, Health). */
+export function buildTree({ inApp, engine, steps, seats = [] }: TreeInput): NavNode[] {
+  // Health's quiet hint: every step the machine counts, done over total.
+  const all = Object.values(stageCounts(steps)).reduce((a, c) => ({ done: a.done + c.done, total: a.total + c.total }), { done: 0, total: 0 })
   return [
     // The work area the mega menu opens on: the banner, workflows and the upcoming issues.
     { id: "issues", label: copy.issues, href: (l) => `/${l}/issues/` },
@@ -224,28 +226,27 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
       id: "root",
       label: copy.root,
       href: (l) => `/${l}/root/`,
-      children: [{ id: ".claude", label: ".claude", href: (l: string) => `/${l}/root/?dir=.claude` }],
+      children: [
+        { id: ".claude", label: ".claude", href: (l: string) => `/${l}/root/?dir=.claude` },
+        // The repos stage lives in Root now: a Finder over the cloned repositories.
+        { id: "repos", label: copy.repos, href: (l: string) => `/${l}/root/?dir=repos` },
+      ],
     },
     // Its children are the machines on the network, known only to the page: the one open on the
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
     { id: "registry", label: copy.registry, href: (l) => `/${l}/registry/`, children: [] },
     // Support lives behind the gear in the chat box (the Support department), not in the sidebar.
-    // Settings holds Setup: its own pages, then the readiness stages Plugins does not own.
+    // Settings is four entries: General, Model, Agents, Health. The setup stages are reached from Health, not listed here.
     {
       id: "settings",
       label: copy.settings,
       href: (l) => `/${l}/settings/`,
-      children: [
-        ...settingsChildren(inApp, engine).map((c) => ({ id: c.id, label: c.label, href: c.href })),
-        ...stages
-          .filter((s) => !APP_STAGES.includes(s.id))
-          .map((s) => ({
-            id: `${STAGE}${s.id}`,
-            label: (s.title && (isAr ? s.title.ar : s.title.en)) || s.id,
-            href: (l: string) => `/${l}/setup/?stage=${encodeURIComponent(s.id)}`,
-            hint: counts[s.id] ? `${counts[s.id].done}/${counts[s.id].total}` : undefined,
-          })),
-      ],
+      children: settingsChildren(inApp, engine).map((c) => ({
+        id: c.id,
+        label: c.label,
+        href: c.href,
+        hint: c.id === "health" && all.total > 0 ? `${all.done}/${all.total}` : undefined,
+      })),
     },
   ]
 }

@@ -49,7 +49,7 @@ export function MachineDetail({ m, lang, t, onSend, canSend }: { m: MachineStatu
         )}
       </div>
       <dl className="bg-background divide-border flex flex-col divide-y rounded-2xl px-4 py-2">
-        <Row label={t(copy.cpu)}>{r?.cpu ? <bdi>{`${cpuName(r.cpu.model)} · ${r.cpu.cores}`}</bdi> : unknown}</Row>
+        <Row label={t(copy.cpu)}>{r?.cpu ? <bdi>{`${cpuName(r.cpu.model)} · ${r.cpu.cores} ${t(copy.cores)}`}</bdi> : unknown}</Row>
         <Row label={t(copy.memory)}>{r?.ramTotal !== undefined ? `${gb(r.ramTotal)}${r.ramFree !== undefined ? ` · ${gb(r.ramFree)} ${t(copy.free)}` : ""}` : unknown}</Row>
         <Row label={t(copy.graphics)}>
           {r?.gpu ? (r.gpu.length ? r.gpu.map((g) => <div key={g.name}><bdi>{gpuName(g.name)}{g.cores ? ` · ${g.cores}${t(copy.gpuCores)}` : ""}{g.vramBytes ? ` · ${gb(g.vramBytes)}` : ""}</bdi></div>) : t(copy.none)) : unknown}

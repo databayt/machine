@@ -105,8 +105,12 @@ impl HttpApi {
         let token = super::token::load()
             .map_err(ApiError::Transport)?
             .ok_or(ApiError::NoToken)?;
+        Self::finish(builder.bearer_auth(token)).await
+    }
+
+    /// Sends the request and reads the answer: the body on 2xx, a status error otherwise.
+    async fn finish(builder: reqwest::RequestBuilder) -> Result<String, ApiError> {
         let res = builder
-            .bearer_auth(token)
             .send()
             .await
             .map_err(|e| ApiError::Transport(e.without_url().to_string()))?;
@@ -139,5 +143,18 @@ impl Api for HttpApi {
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(body);
         self.send(req).await
+    }
+}
+
+/// Registering is the one call with no machine token yet: the body carries a GitHub token instead.
+impl super::register::Registrar for HttpApi {
+    async fn post_register(&self, body: String) -> Result<String, ApiError> {
+        Self::finish(
+            self.client
+                .post(format!("{}/api/machine/register", self.base))
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body),
+        )
+        .await
     }
 }

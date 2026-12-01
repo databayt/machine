@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { MachineStatus } from "../network/types.ts"
-import { ago, buildParams, cpuName, DEFAULT_FORM, duration, gateLine, gb, poolTotals, summary } from "./format.ts"
+import { ago, buildParams, cpuName, DEFAULT_FORM, duration, failureOf, gateLine, gb, poolTotals, registerCodeOf, summary } from "./format.ts"
 
 const GIB = 1024 ** 3
 
@@ -27,8 +27,8 @@ test("the card line, in both languages", () => {
     diskFree: 120 * GIB,
     power: { onAc: true },
   }
-  assert.equal(summary(r, false), "M4 Pro · 48 GB · 20-core GPU · 120 GB free · on power")
-  assert.match(summary(r, true), /^M4 Pro · 48 GB · 20 نواة رسومية · 120 GB متاح · على الكهرباء$/)
+  assert.equal(summary(r, false), "M4 Pro · 14 cores · 48 GB RAM · 20-core GPU · 120 GB free · on power")
+  assert.match(summary(r, true), /^M4 Pro · 14 أنوية · 48 GB ذاكرة · 20 نواة رسومية · 120 GB متاح · على الكهرباء$/)
   assert.equal(summary({ power: { onAc: false, batteryPercent: 54 } }, false), "battery 54%")
   assert.equal(summary(null, false), "No readings yet")
   assert.equal(summary({ gpu: [{ name: "NVIDIA GeForce RTX 4090", vramBytes: 24 * GIB }] }, false), "RTX 4090")
@@ -71,4 +71,21 @@ test("job parameters are built and checked with kun's schemas", () => {
   assert.deepEqual(buildParams("render", { ...DEFAULT_FORM, frameStart: "1", frameEnd: "24" }), { engine: "eevee", frameStart: 1, frameEnd: 24, format: "mp4" })
   assert.equal(buildParams("render", { ...DEFAULT_FORM, frameStart: "10", frameEnd: "5" }), null)
   assert.equal(buildParams("render", { ...DEFAULT_FORM, frameStart: "", frameEnd: "x" }), null)
+})
+
+test("a failed team read is told apart: no token, a refused token, or no connection", () => {
+  assert.equal(failureOf("anything", false), "no-token")
+  assert.equal(failureOf("no machine token: ask Abdout for one and paste it in settings", true), "no-token")
+  assert.equal(failureOf('kun answered 401: {"error":"unauthorized"}', true), "auth")
+  assert.equal(failureOf('kun answered 403: {"error":"no_profile"}', null), "auth")
+  assert.equal(failureOf("could not reach kun: connection refused", true), "unreachable")
+  assert.equal(failureOf('kun answered 503: down', true), "unreachable")
+  assert.equal(failureOf(null, null), "unreachable")
+})
+
+test("a registration answer is read as its code", () => {
+  assert.equal(registerCodeOf("no_profile"), "no_profile")
+  assert.equal(registerCodeOf(new Error("gh_not_signed_in")), "gh_not_signed_in")
+  assert.equal(registerCodeOf("bad_github_token"), "bad_github_token")
+  assert.equal(registerCodeOf("something odd"), "other")
 })

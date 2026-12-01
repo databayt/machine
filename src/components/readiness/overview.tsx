@@ -1,47 +1,62 @@
 "use client"
 
-import type { Locale } from "@/components/local/config"
-
-import { CardGrid, NavCard } from "../shell/cards"
-import { OpenInMachine } from "../shell/content"
-import { appSteps, APP_STAGES, isInstalledApp } from "../apps/registry"
-import { copy as appsCopy } from "../apps/config"
-import { settingsChildren, stageCounts } from "../shell/nav"
-import { getProfile } from "../profile/actions"
-import { useEffect, useState } from "react"
-import { PageShell, Section } from "../shell/page"
+import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 
+import type { Locale } from "@/components/local/config"
+
 import { cn } from "@/lib/utils"
+import { APP_STAGES } from "../apps/registry"
+import { engineStatus, engineUpdate } from "../engine/actions"
+import type { EngineStatus } from "../engine/types"
+import { getProfile } from "../profile/actions"
+import { OpenInMachine } from "../shell/content"
+import { CardGrid, NavCard } from "../shell/cards"
+import { stageCounts } from "../shell/nav"
+import { PageShell, Section } from "../shell/page"
+import { updateInstall } from "../update/actions"
+import { useUpdateCheck } from "../update/content"
 import { copy, doctorCopy, fill, pick, wizard } from "./config"
 import { Messages, button, quiet } from "./parts"
 import { levelDot, levelText, levelWords } from "./level"
 import type { GateView, StepView } from "./types"
-import { needsWork, stageList, useReadiness } from "./use-readiness"
+import { stageList, useReadiness } from "./use-readiness"
+
+/** The two stages General shows (who you are, where you are signed in): Health lists the rest. */
+const GENERAL_STAGES = ["identity", "accounts"]
 
 /**
- * `/settings/` (and `/setup/`) — Settings, which holds Setup: the readiness card first (percent, the
- * line, Install everything / Check / Update / Heal with agent), the doctor, then one grid: the Settings
- * pages, Plugins, and the readiness stages.
+ * Health (`/health/`, and `/setup/` with no stage): the readiness card (percent, the line, Install /
+ * Check / Update / Heal), the doctor, one compact line per stage (title + done/total), then this
+ * app and the engine: version, and what is waiting.
  */
 export default function Overview({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
   const r = useReadiness(isAr)
   const { view, steps, removed } = r
-  const [engine, setEngine] = useState(false)
+  const [engine, setEngine] = useState<EngineStatus | null>(null)
+  const [allowEngine, setAllowEngine] = useState(false)
+  const { update: appUpdate } = useUpdateCheck()
+  const [installing, setInstalling] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
+
+  const loadEngine = useCallback(() => {
+    engineStatus().then(setEngine).catch(() => setEngine(null))
+  }, [])
 
   useEffect(() => {
     if (!r.inApp) return
     getProfile()
-      .then((p) => setEngine(!p || p.access.engine))
-      .catch(() => setEngine(false))
-  }, [r.inApp])
+      .then((p) => setAllowEngine(!p || p.access.engine))
+      .catch(() => setAllowEngine(false))
+    loadEngine()
+  }, [r.inApp, loadEngine])
 
   if (r.inApp === null) return null
   if (r.inApp === false)
     return (
-      <PageShell title={t(settingsTitle)}>
+      <PageShell title={t(wizard.health)}>
         <OpenInMachine lang={lang} />
       </PageShell>
     )
@@ -49,7 +64,7 @@ export default function Overview({ lang }: { lang: Locale }) {
   const pct = Math.round(r.percent ?? 0)
   const failing = steps.filter((s) => !removed.includes(s.id) && (s.status === "fail" || s.status === "blocked" || s.status === "human"))
   const counts = stageCounts(steps)
-  const apps = appSteps(steps, removed)
+  const behind = allowEngine && engine?.exists && engine.behind ? engine.behind : 0
   const line = !view
     ? ""
     : !view.hasState
@@ -60,17 +75,34 @@ export default function Overview({ lang }: { lang: Locale }) {
           ? t(wizard.needWorkOne)
           : fill(wizard.needWork, isAr, failing.length)
 
+  /** Update: the engine checkout first when it is behind, then the recurring updates. */
+  async function updateAll() {
+    if (behind) {
+      try {
+        await engineUpdate()
+      } catch (e) {
+        setFailure(String(e))
+      }
+      loadEngine()
+    }
+    await r.run("maintain")
+  }
+
+  async function installApp() {
+    setInstalling(true)
+    setFailure(null)
+    try {
+      await updateInstall()
+    } catch (e) {
+      setFailure(String(e))
+      setInstalling(false)
+    }
+  }
+
   return (
-    <PageShell title={t(settingsTitle)}>
+    <PageShell title={t(wizard.health)}>
       {view && !view.catalogFound ? (
-        <>
-          <p className="rounded-2xl bg-background p-4 text-sm text-muted-foreground">{t(copy.noCatalog)}</p>
-          <CardGrid>
-            {settingsChildren(true, engine).map((c) => (
-              <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
-            ))}
-          </CardGrid>
-        </>
+        <p className="rounded-2xl bg-background p-4 text-sm text-muted-foreground">{t(copy.noCatalog)}</p>
       ) : (
         <>
           <div className="rounded-2xl bg-background p-4">
@@ -98,10 +130,17 @@ export default function Overview({ lang }: { lang: Locale }) {
               <button className={button} disabled={r.busy} onClick={() => r.run("complete")}>
                 {t(wizard.installAll)}
               </button>
-              <button className={quiet} disabled={r.busy} onClick={() => r.run("check")}>
+              <button
+                className={quiet}
+                disabled={r.busy}
+                onClick={() => {
+                  r.run("check")
+                  loadEngine()
+                }}
+              >
                 {t(wizard.check)}
               </button>
-              <button className={quiet} disabled={r.busy} onClick={() => r.run("maintain")}>
+              <button className={quiet} disabled={r.busy} onClick={() => void updateAll()}>
                 {t(wizard.update)}
               </button>
               <button
@@ -119,56 +158,57 @@ export default function Overview({ lang }: { lang: Locale }) {
             </div>
           </div>
 
-          {/* The second row: the doctor on one half, the four Settings pages people need most on the other. */}
-          <div className="grid gap-3 lg:grid-cols-2">
-            {view?.gate && (
-              <DoctorCard lang={lang} gate={view.gate} steps={steps} busy={r.busy} running={r.running} onRun={r.doctor} onFix={r.doctorFix} />
-            )}
-            <ul className="grid content-start gap-3 sm:grid-cols-2">
-              {settingsChildren(true, engine)
-                .filter((c) => TOP.includes(c.id))
-                .map((c) => (
-                  <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
-                ))}
-            </ul>
-          </div>
+          {view?.gate && (
+            <DoctorCard lang={lang} gate={view.gate} steps={steps} busy={r.busy} running={r.running} onRun={r.doctor} onFix={r.doctorFix} />
+          )}
 
-          <Messages error={r.error} notice={r.notice} />
+          <Messages error={r.error ?? failure} notice={r.notice} />
 
           <CardGrid>
-            {settingsChildren(true, engine)
-              .filter((c) => !TOP.includes(c.id))
-              .map((c) => (
-                <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
-              ))}
-            <NavCard
-              href={`/${lang}/plugins/`}
-              name={t(appsCopy.title)}
-              hint={t(appsCopy.hint)}
-              state={`${apps.filter((x) => isInstalledApp(x, removed)).length}/${apps.length}`}
-            />
-            {stageList(view).filter((s) => !APP_STAGES.includes(s.id)).map((s) => {
-              const c = counts[s.id] ?? { done: 0, total: 0 }
-              const inStage = steps.filter((x) => x.stage === s.id && !removed.includes(x.id))
-              const human = inStage.filter((x) => x.status === "human").length
-              const toInstall = inStage.filter((x) => x.status === "fail" || x.status === "blocked").length
-              const unchecked = inStage.length > 0 && inStage.every((x) => x.status === "pending")
-              const hint = unchecked
-                ? t(wizard.hintNotChecked)
-                : [human ? fill(wizard.hintNeedYou, isAr, human) : "", toInstall ? fill(wizard.hintToInstall, isAr, toInstall) : ""]
-                    .filter(Boolean)
-                    .join(" · ") || (inStage.some((x) => needsWork(x.status)) ? "" : t(wizard.hintDone))
-              return (
-                <NavCard
-                  key={s.id}
-                  href={`/${lang}/setup/?stage=${encodeURIComponent(s.id)}`}
-                  name={pick(s.title ?? undefined, isAr, s.id)}
-                  hint={hint}
-                  state={`${c.done}/${c.total}`}
-                />
-              )
-            })}
+            {stageList(view)
+              .filter((s) => !APP_STAGES.includes(s.id) && !GENERAL_STAGES.includes(s.id))
+              .map((s) => {
+                const c = counts[s.id] ?? { done: 0, total: 0 }
+                return (
+                  <NavCard
+                    key={s.id}
+                    href={`/${lang}/setup/?stage=${encodeURIComponent(s.id)}`}
+                    name={pick(s.title ?? undefined, isAr, s.id)}
+                    state={`${c.done}/${c.total}`}
+                  />
+                )
+              })}
           </CardGrid>
+
+          <Section>
+            <ul className="divide-y divide-border rounded-2xl bg-background px-4 text-sm">
+              <li className="flex items-center justify-between gap-3 py-2.5">
+                <span className="font-medium">{t(wizard.appLabel)}</span>
+                <span className="flex items-center gap-3 text-muted-foreground">
+                  {appUpdate ? (
+                    <>
+                      <span dir="ltr">{appUpdate.current} → {appUpdate.version}</span>
+                      <button className={quiet} disabled={installing} onClick={installApp}>
+                        {installing ? t(wizard.installing) : t(wizard.installRestart)}
+                      </button>
+                    </>
+                  ) : (
+                    t(wizard.upToDate)
+                  )}
+                </span>
+              </li>
+              {allowEngine && engine?.exists && (
+                <li className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="font-medium">{t(wizard.engineLabel)}</span>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    <code dir="ltr" className="text-xs">{engine.sha ?? "—"}</code>
+                    {engine.dirty && <span>{t(wizard.localChanges)}</span>}
+                    <span className={behind ? "text-amber-600" : undefined}>{behind ? fill(wizard.behind, isAr, behind) : t(wizard.upToDate)}</span>
+                  </span>
+                </li>
+              )}
+            </ul>
+          </Section>
 
           {r.agentText && (
             <Section title={t(wizard.agentOut)}>
@@ -182,11 +222,6 @@ export default function Overview({ lang }: { lang: Locale }) {
     </PageShell>
   )
 }
-
-const settingsTitle = { en: "Settings", ar: "الإعدادات" }
-
-/** The Settings pages shown beside the doctor (the rest stay in the grid below). */
-const TOP = ["general", "model", "agents", "config"]
 
 /** Where a step lives: Plugins owns the app stages, Setup the rest. */
 export function stepHref(lang: string, step: { id: string; stage: string } | undefined, id: string): string {

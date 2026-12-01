@@ -79,11 +79,13 @@ test("plugin ids and app ids never collide", () => {
   assert.deepEqual(APPS.filter((a) => plugins.has(a.id)).map((a) => a.id), [])
 })
 
-test("settings: the view and the four routes are its children", () => {
+test("settings: General, Model, Agents, Health; the old Config and Engine addresses land in General and Health", () => {
   assert.deepEqual(trail("/en/settings/"), { parent: "settings", child: null, leaf: null })
   assert.equal(trail("/en/settings/", "view=general").child, "general")
   assert.equal(trail("/en/settings/", "view=other").child, null)
-  for (const r of ["model", "agents", "config", "health", "engine"]) assert.deepEqual(trail(`/en/${r}/`), { parent: "settings", child: r, leaf: null })
+  for (const r of ["model", "agents", "health"]) assert.deepEqual(trail(`/en/${r}/`), { parent: "settings", child: r, leaf: null })
+  assert.deepEqual(trail("/en/config/"), { parent: "settings", child: "general", leaf: null })
+  assert.deepEqual(trail("/en/engine/"), { parent: "settings", child: "health", leaf: null })
 })
 
 test("stage counts skip `skip` steps and count pass, fixed, updated as done", () => {
@@ -98,14 +100,23 @@ test("stage counts skip `skip` steps and count pass, fixed, updated as done", ()
   assert.deepEqual(c, { a: { done: 3, total: 4 } })
 })
 
-test("tree: gating, and setup's children without the app stages", () => {
+test("tree: settings is exactly four entries, no setup-stage rows, and root gains Repos", () => {
   const stages = ["identity", "foundation", "agents", "repos", "tools"].map((id) => ({ id, title: null }))
   const input = { isAr: false, inApp: false, engine: false, stages, steps: [] }
   const ids = (n: ReturnType<typeof buildTree>, p: string) => n.find((x) => x.id === p)?.children?.map((c) => c.id)
-  assert.deepEqual(ids(buildTree(input), "settings"), ["general", "stage:identity", "stage:repos"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "model", "agents", "config", "health", "stage:identity", "stage:repos"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "model", "agents", "config", "health", "engine", "stage:identity", "stage:repos"])
-  assert.deepEqual(ids(buildTree(input), "root"), [".claude"])
+  assert.deepEqual(ids(buildTree(input), "settings"), ["general"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "model", "agents", "health"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "model", "agents", "health"])
+  assert.deepEqual(ids(buildTree(input), "root"), [".claude", "repos"])
+  const repos = buildTree(input).find((x) => x.id === "root")?.children?.find((c) => c.id === "repos")
+  assert.equal(repos?.href("ar"), "/ar/root/?dir=repos")
+  assert.deepEqual(trail("/en/root/", "dir=repos"), { parent: "root", child: "repos", leaf: null })
+})
+
+test("tree: health carries one quiet done/total hint", () => {
+  const steps = [{ stage: "a", status: "pass" as const }, { stage: "a", status: "fail" as const }, { stage: "b", status: "skip" as const }]
+  const tree = buildTree({ isAr: false, inApp: true, engine: false, stages: [], steps })
+  assert.equal(tree.find((x) => x.id === "settings")?.children?.find((c) => c.id === "health")?.hint, "1/2")
 })
 
 test("tree: the six parents in the order a person works", () => {
@@ -181,6 +192,7 @@ test("back goes one level up the breadcrumb, and from a parent to the chat", () 
   assert.equal(back("/ar/plugins/"), "/ar/")
   assert.equal(back("/ar/registry/", "item=moed"), "/ar/registry/")
   assert.equal(back("/ar/registry/"), "/ar/")
+  assert.equal(back("/en/health/"), "/en/settings/")
   assert.equal(back("/en/config/"), "/en/settings/")
   assert.equal(back("/en/sessions/"), "/en/")
 })

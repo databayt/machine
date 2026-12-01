@@ -1,7 +1,9 @@
-import HealthContent from "@/components/update/content"
+import { Suspense } from "react"
+
+import HealthRoute from "@/components/settings/health"
 import type { Locale } from "@/components/local/config"
 
-export const metadata = { title: "Health & updates" }
+export const metadata = { title: "Health" }
 
 interface PageProps {
   params: Promise<{ lang: string }>
@@ -9,5 +11,9 @@ interface PageProps {
 
 export default async function Page({ params }: PageProps) {
   const { lang } = await params
-  return <HealthContent lang={lang as Locale} />
+  return (
+    <Suspense fallback={null}>
+      <HealthRoute lang={lang as Locale} />
+    </Suspense>
+  )
 }

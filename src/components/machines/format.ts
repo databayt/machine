@@ -30,17 +30,17 @@ export function gpuName(name: string): string {
 }
 
 const words = {
-  en: { free: "free", onPower: "on power", battery: "battery", core: "-core GPU", none: "No readings yet" },
-  ar: { free: "متاح", onPower: "على الكهرباء", battery: "بطارية", core: " نواة رسومية", none: "لا قراءات بعد" },
+  en: { free: "free", onPower: "on power", battery: "battery", core: "-core GPU", cores: "cores", ram: "RAM", none: "No readings yet" },
+  ar: { free: "متاح", onPower: "على الكهرباء", battery: "بطارية", core: " نواة رسومية", cores: "أنوية", ram: "ذاكرة", none: "لا قراءات بعد" },
 }
 
-/** "M4 Pro · 48 GB · 20-core GPU · 120 GB free · on power" */
+/** "M4 Pro · 14 cores · 48 GB RAM · 20-core GPU · 120 GB free · on power": the compute, in numbers. */
 export function summary(r: Resources | null | undefined, isAr: boolean): string {
   const w = words[isAr ? "ar" : "en"]
   if (!r) return w.none
   const parts: string[] = []
-  if (r.cpu) parts.push(cpuName(r.cpu.model))
-  if (r.ramTotal !== undefined) parts.push(gb(r.ramTotal))
+  if (r.cpu) parts.push(cpuName(r.cpu.model), `${r.cpu.cores} ${w.cores}`)
+  if (r.ramTotal !== undefined) parts.push(`${gb(r.ramTotal)} ${w.ram}`)
   const g = r.gpu?.[0]
   if (g) parts.push(g.cores ? `${g.cores}${w.core}` : gpuName(g.name))
   if (r.diskFree !== undefined) parts.push(`${gb(r.diskFree)} ${w.free}`)
@@ -139,3 +139,23 @@ export function kindEnabled(kind: PoolKind, available: string[] | undefined): bo
 
 export const canCancel = (status: string) => status === "uploading" || status === "queued" || status === "running"
 export const isDone = (status: string) => status === "done"
+
+/** Why the team could not be read: no token yet, kun refused the token, or kun could not be reached. */
+export type Failure = "no-token" | "auth" | "unreachable"
+
+/** Reads the network plugin's error text (`NetError`'s Display) as a [`Failure`]; `hasToken === false` wins. */
+export function failureOf(error: string | null | undefined, hasToken: boolean | null): Failure {
+  if (hasToken === false) return "no-token"
+  const e = (error ?? "").toLowerCase()
+  if (e.includes("no machine token")) return "no-token"
+  if (/kun answered (401|403)\b/.test(e)) return "auth"
+  return "unreachable"
+}
+
+/** The words the registration command answers with (`register.rs`): a code, or "" for something else. */
+export type RegisterCode = "gh_not_signed_in" | "bad_github_token" | "no_profile" | "unreachable" | "bad_answer"
+export function registerCodeOf(error: unknown): RegisterCode | "other" {
+  const e = String(error)
+  const codes: RegisterCode[] = ["gh_not_signed_in", "bad_github_token", "no_profile", "unreachable", "bad_answer"]
+  return codes.find((c) => e.includes(c)) ?? "other"
+}

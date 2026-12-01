@@ -27,6 +27,8 @@ pub mod health;
 pub mod host;
 #[path = "model.rs"]
 pub mod model;
+#[path = "register.rs"]
+pub mod register;
 #[path = "resources.rs"]
 pub mod resources;
 #[path = "token.rs"]
@@ -50,6 +52,8 @@ pub enum NetError {
     Invalid(&'static str),
     #[error("credential store: {0}")]
     Store(String),
+    #[error(transparent)]
+    Register(#[from] register::RegisterError),
     #[error("the check did not finish")]
     Join,
 }
@@ -177,6 +181,13 @@ async fn run_real() -> Result<HealthReport, NetError> {
     let api = HttpApi::from_process()?;
     let unix = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     resources::refresh_speed(unix, &now_iso()).await;
+    // No token yet: register through GitHub first, so the first heartbeat is already known to kun.
+    if matches!(token::load(), Ok(None)) {
+        match register::register_real(&api).await {
+            Ok(login) => tracing::info!("registered with kun as {login}"),
+            Err(e) => tracing::debug!("not registered yet: {e}"),
+        }
+    }
     let cycle = sync_once(&host, &api, &now_iso()).await?;
     resources::note_heartbeat(cycle.unread.is_ok().then_some(cycle.latency_ms), cycle.unread.is_ok());
     match &cycle.unread {
@@ -287,6 +298,13 @@ fn set_token(token: String) -> Result<(), NetError> {
     token::save(&token).map_err(NetError::Store)
 }
 
+/// `register` — gets this machine's token from kun with the signed-in `gh` account. Returns the login.
+#[tauri::command]
+async fn register() -> Result<String, NetError> {
+    let api = HttpApi::from_process()?;
+    Ok(register::register_real(&api).await?)
+}
+
 /// `has_token` — whether a machine token is stored.
 #[tauri::command]
 fn has_token() -> Result<bool, NetError> {
@@ -303,6 +321,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             messages,
             send_message,
             set_token,
+            register,
             has_token
         ])
         .setup(|app, _api| {

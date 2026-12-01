@@ -5,13 +5,14 @@
 // when the network plugin says a message arrived (kun writes one when a job of mine finishes).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { getTeam } from "../network/actions"
+import { getTeam, hasMachineToken, registerMachine } from "../network/actions"
 import type { MachineStatus } from "../network/types"
 import { poolJobs, poolStatus, type DonorStatus, type PoolList } from "../pool/actions"
 import { getProfile } from "../profile/actions"
 import { loadSettings, saveSettings } from "../settings/actions"
 import type { Settings, ShareSettings } from "../settings/types"
 import { useInMachine } from "../shell/content"
+import { failureOf, registerCodeOf, type Failure, type RegisterCode } from "./format"
 
 export interface Me {
   login: string
@@ -25,7 +26,9 @@ const FAST = 5_000
 export function useMachines(departments: string[]) {
   const inApp = useInMachine()
   const [machines, setMachines] = useState<MachineStatus[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<Failure | null>(null)
+  const [registering, setRegistering] = useState(false)
+  const [registerError, setRegisterError] = useState<RegisterCode | "other" | null>(null)
   const [me, setMe] = useState<Me | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [donor, setDonor] = useState<DonorStatus | null>(null)
@@ -36,13 +39,23 @@ export function useMachines(departments: string[]) {
   const key = departments.join(",")
 
   const loadTeam = useCallback(async () => {
-    const answers = await Promise.all(departments.map((d) => getTeam(d).catch(() => null)))
+    let lastError: string | null = null
+    const answers = await Promise.all(
+      departments.map((d) =>
+        getTeam(d).catch((e) => {
+          lastError = String(e)
+          return null
+        }),
+      ),
+    )
     const ok = answers.filter((a) => a !== null)
     if (ok.length === 0) {
-      setFailed(true)
+      // Nothing came back: say why (no token yet, a refused token, or no connection).
+      const has = await hasMachineToken().catch(() => null)
+      setFailure(failureOf(lastError, has))
       return
     }
-    setFailed(false)
+    setFailure(null)
     const byLogin = new Map<string, MachineStatus>()
     for (const a of ok) for (const m of a.machines) byLogin.set(m.login, m)
     setMachines([...byLogin.values()].sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)))
@@ -112,6 +125,20 @@ export function useMachines(departments: string[]) {
     return [self, ...machines]
   }, [machines, me, settings])
 
+  /** Registers this machine through GitHub, then reads the team again. */
+  const register = useCallback(async () => {
+    setRegistering(true)
+    setRegisterError(null)
+    try {
+      await registerMachine()
+      await Promise.all([loadTeam(), loadSelf()])
+    } catch (e) {
+      setRegisterError(registerCodeOf(e))
+    } finally {
+      setRegistering(false)
+    }
+  }, [loadTeam, loadSelf])
+
   /** Saves the pool opt-in and refreshes the donor state. */
   const saveShare = useCallback(
     async (share: ShareSettings) => {
@@ -125,7 +152,7 @@ export function useMachines(departments: string[]) {
   )
 
   return {
-    inApp, machines: all, failed, me, settings, donor, jobs, finished,
+    inApp, machines: all, failure, registering, registerError, register, me, settings, donor, jobs, finished,
     dismiss: () => setFinished([]),
     reload: () => Promise.all([loadTeam(), loadMine()]).then(() => undefined),
     reloadJobs: loadMine,
