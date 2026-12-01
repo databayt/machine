@@ -74,6 +74,9 @@ const VENDOR = {
   "comfyui.svg": ["https://comfy.org/favicon.svg"],
   // Upstash's Context7 icon, from its repository.
   "context7.svg": ["https://raw.githubusercontent.com/upstash/context7/HEAD/public/context7-icon.svg"],
+  // Free Claude Code's and OmniRoute's own app marks, from their repositories.
+  "free-claude-code.svg": ["https://raw.githubusercontent.com/Alishahryar1/free-claude-code/HEAD/src/free_claude_code/assets/app-icon.svg", (s) => s.replace(' width="1024" height="1024"', "")],
+  "omniroute.svg": ["https://raw.githubusercontent.com/cheaper-inference/OmniRoute/HEAD/public/favicon.svg", (s) => s.replace('<svg width="32" height="32"', "<svg")],
   // No SVG from these vendors: their app icons, capped at 64x64 below.
   "vscode.png": ["https://raw.githubusercontent.com/microsoft/vscode/main/resources/linux/code.png"],
   "hermes.png": ["https://raw.githubusercontent.com/NousResearch/hermes-agent/HEAD/apps/bootstrap-installer/src-tauri/icons/128x128.png"],

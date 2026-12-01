@@ -11,7 +11,8 @@ import { pick } from "../readiness/config"
 import type { StepView } from "../readiness/types"
 import type { Readiness } from "../readiness/use-readiness"
 import { copy } from "./config"
-import { appMeta } from "./registry"
+import { appMeta, pendingLogin } from "./registry"
+import { fixLabel } from "../readiness/config"
 
 type T = (c: { en: string; ar: string }) => string
 
@@ -37,8 +38,18 @@ export function AppAction({ s, r, installed, t, className }: { s: StepView; r: R
         <Plus className="size-4" aria-hidden />
       </button>
     )
-  if (!s.uninstall) return null
-  return (
+  const login = pendingLogin(s, r.steps)
+  const signIn = login && (
+    <button
+      type="button"
+      onClick={() => void r.act(login)}
+      className="text-foreground bg-muted hover:bg-muted/70 relative z-10 shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors"
+    >
+      {t(fixLabel[login.fix!.kind])}
+    </button>
+  )
+  if (!s.uninstall) return signIn || null
+  const more = (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" aria-label={`${t(copy.more)} ${name}`} className={cn(iconButton, className, open && "opacity-100")}>
@@ -58,6 +69,14 @@ export function AppAction({ s, r, installed, t, className }: { s: StepView; r: R
         </button>
       </PopoverContent>
     </Popover>
+  )
+  return signIn ? (
+    <span className="flex items-center gap-1">
+      {signIn}
+      {more}
+    </span>
+  ) : (
+    more
   )
 }
 

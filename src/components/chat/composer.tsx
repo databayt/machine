@@ -56,6 +56,7 @@ import {
   underlineSpans,
 } from "./keywords";
 import { SlashMenu, slashOptionId } from "./slash";
+import { TargetPicker } from "./composer-target";
 
 /** A brief an option writes into the box; a new object (`n`) is a new fill. */
 export interface Fill {
@@ -797,6 +798,7 @@ export function Composer({
             />
           </div>
 
+          {!busy && inApp && <TargetPicker isAr={isAr} />}
           {!busy && (
             <span className="contents">
               <VoiceButton

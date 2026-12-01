@@ -19,7 +19,37 @@ export const HIDDEN_STEPS: readonly string[] = [
   "agy.eligible",
   "claude.desktop-mcp",
   "tool.whisper-model",
+  // States, not products: a sign-in shows as "Sign in" on its app's card, the rest is plumbing of the free lane.
+  "codex.login",
+  "hermes.login",
+  "opencode.login",
+  "launcher.x",
+  "launcher.f",
+  "omniroute.service",
+  "pool.ready",
+  "pool.keys",
+  "pool.job",
+  "support.tools",
+  "win.omniroute.service",
+  "win.pool.ready",
+  "win.pool.keys",
+  "win.support.tools",
 ]
+
+/** The sign-in step that belongs to an app's card: shown there as "Sign in", never as a tile of its own. */
+export const LOGIN_OF: Readonly<Record<string, string>> = {
+  "codex.cli": "codex.login",
+  "hermes.cli": "hermes.login",
+  "opencode.cli": "opencode.login",
+}
+
+/** The app's sign-in step when the app is on the machine but not signed in (it has a fix to run); else undefined. */
+export function pendingLogin(app: { id: string; status: string }, steps: StepView[]): StepView | undefined {
+  const id = LOGIN_OF[app.id]
+  if (!id || !(app.status === "pass" || app.status === "fixed" || app.status === "updated" || app.status === "update-available")) return undefined
+  const s = steps.find((x) => x.id === id)
+  return s && (s.status === "fail" || s.status === "blocked" || s.status === "human") && s.fix && s.fix.kind !== "ack" ? s : undefined
+}
 
 export interface AppMeta {
   /** The readiness step id. */
@@ -51,6 +81,9 @@ export const APPS: AppMeta[] = [
   { id: "agy.cli", name: "Antigravity", logo: "/logos/antigravity.svg", blurb: b("Google's coding agent", "وكيل البرمجة من جوجل") },
   { id: "opencode.cli", name: "opencode", logo: "/logos/opencode.svg", blurb: b("An open coding agent", "وكيل برمجة مفتوح") },
   { id: "codex.cli", name: "Codex", logo: "/logos/openai.svg", blurb: b("OpenAI's coding agent", "وكيل البرمجة من أوبن إيه آي") },
+  { id: "fcc.cli", name: "Free Claude Code", logo: "/logos/free-claude-code.svg", blurb: b("Claude Code on free models", "كلود كود على نماذج مجانية") },
+  { id: "omniroute.cli", name: "OmniRoute", logo: "/logos/omniroute.svg", blurb: b("One gateway to many models", "بوابة واحدة إلى نماذج كثيرة") },
+  { id: "win.omniroute.cli", name: "OmniRoute", logo: "/logos/omniroute.svg", blurb: b("One gateway to many models", "بوابة واحدة إلى نماذج كثيرة") },
   { id: "hermes.cli", name: "Hermes", logo: "/logos/hermes.png", blurb: b("A chat-app agent gateway", "بوابة وكلاء إلى تطبيقات المحادثة") },
   // Tools
   { id: "tool.blender", name: "Blender", logo: "/logos/blender.svg", blurb: b("3D scenes and renders", "مشاهد ثلاثية الأبعاد") },
