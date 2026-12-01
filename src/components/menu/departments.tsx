@@ -11,7 +11,7 @@ import { openExternal } from "../web/actions";
  * The menu's text items. The highlight is thmanyah's hero mark (`thmanyah/src/app/globals.css
  * .hero-mark`): a flat highlighter band, no radius, behind the middle of the line (inset ~21% from
  * the top, ~20% from the bottom of the line box). White on the menu's gray. One mark only, under the
- * SELECTED item, and no motion: it simply moves on a click; hover and focus only darken the text.
+ * SELECTED item, and no motion: it simply moves on a click; focus only darkens the text.
  */
 export const item =
   "relative block whitespace-nowrap py-1 text-start text-lg font-semibold leading-tight tracking-tight outline-none transition-colors focus-visible:underline focus-visible:underline-offset-4 lg:text-xl";
@@ -54,7 +54,7 @@ export function DepartmentList({
               role="option"
               aria-selected={on}
               onClick={() => onSelect(d.name)}
-              className={cn(item, on ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+              className={cn(item, on ? "text-foreground" : "text-muted-foreground")}
             >
               <Label on={on}>{(isAr && d.title_ar) || d.title}</Label>
             </button>
@@ -92,11 +92,11 @@ export function NavLinks({ links, depth = 0 }: { links: NavLink[]; depth?: numbe
     <ul className={cn("flex flex-col gap-1", depth > 0 && "mt-1", depth === 1 && "ps-1", depth > 1 && "ps-5")}>
       {links.map((l) => {
         // Only the deepest link of the path is strong; the links above it (the parent too) go quiet.
-        const tone = l.current || l.mark ? "text-foreground" : "text-muted-foreground hover:text-foreground";
+        const tone = l.current || l.mark ? "text-foreground" : "text-muted-foreground";
         return (
           <li key={l.href}>
             {/^https?:\/\//.test(l.href) ? (
-              <button type="button" onClick={() => void openExternal(l.href)} className={cn(item, "text-start text-muted-foreground hover:text-foreground")}>
+              <button type="button" onClick={() => void openExternal(l.href)} className={cn(item, "text-start text-muted-foreground")}>
                 {l.label}
               </button>
             ) : (

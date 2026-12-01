@@ -17,24 +17,17 @@ export function workflowsFor({
   lang,
   dept,
   hidden,
-  only,
 }: {
   lang: Locale
   dept: Department | undefined
   hidden: string[]
-  /**
-   * Narrow to one issue: the quick action that starts its formula, plus the skills its plan names.
-   * Nothing matching = no workflows at all (the home cards are generic, so they never show here).
-   */
-  only?: { formula: string | null; skills: string[] }
 }): Workflow[] {
   if (!dept) return []
-  const skillSet = new Set((only?.skills ?? []).map((s) => s.toLowerCase()))
   const isAr = lang === "ar"
   const category = (isAr ? dept.title_ar : null) ?? dept.title
   // The department's cards are the kun.databayt.org home cards it names (same icon, title and
   // description as the site); a tap asks Kun how to use that piece of the engine for this work.
-  if (!only && dept.cards.length > 0)
+  if (dept.cards.length > 0)
     return dept.cards.map((c) => {
       const ask = isAr
         ? `أرني كيف أستخدم «${c.title}» في عمل قسم ${category} اليوم، خطوة بخطوة.`
@@ -59,13 +52,11 @@ export function workflowsFor({
     out.push(w)
   }
   for (const q of dept.quick_actions) {
-    if (only && (!only.formula || q.id !== only.formula)) continue
     const title = isAr ? q.label_ar : q.label_en
     add({ key: `qa:${q.prompt}`, category, title, description: (isAr ? q.description_ar : q.description_en) || title, href: promptHref(lang, q.prompt), howHref: promptHref(lang, howStarter(title, isAr)) })
   }
   for (const s of dept.skills) {
     if (hidden.includes(`skill:${s.name}`)) continue
-    if (only && !skillSet.has(s.name.toLowerCase())) continue
     add({
       key: `skill:${s.name}`,
       category,

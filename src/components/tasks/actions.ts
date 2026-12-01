@@ -1,6 +1,7 @@
 // tasks — the TS face of rust.rs (IPC to the local Rust plugin). Null outside the machine app.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
+import type { IssuesView, Person } from "./issues"
 import type { Readiness, SubmitEvent, TasksResponse } from "./types"
 
 /** The server's queue and board, plus the local gate verdict for every task id. */
@@ -46,4 +47,26 @@ export async function submitWork(
   const channel = new Channel<SubmitEvent>()
   channel.onmessage = onEvent
   return invoke<string[]>("plugin:tasks|submit_work", { id, paths, summary, next, channel })
+}
+
+/** The open GitHub issues of the org, ranked for the department. Empty with a reason when `gh` is missing or signed out. */
+export async function getIssues(department: string, repos: string[]): Promise<IssuesView> {
+  if (!isTauri()) return { issues: [], reason: null }
+  try {
+    return await invoke<IssuesView>("plugin:tasks|issues", { department, repos })
+  } catch (e) {
+    return { issues: [], reason: String(e) }
+  }
+}
+
+/** Assigns the issue to the signed-in GitHub account; resolves with who is on it now. */
+export async function takeIssue(repo: string, number: number): Promise<Person[]> {
+  if (!isTauri()) return []
+  return invoke<Person[]>("plugin:tasks|take", { repo, number })
+}
+
+/** Comments on the issue. */
+export async function replyIssue(repo: string, number: number, body: string): Promise<void> {
+  if (!isTauri()) return
+  await invoke("plugin:tasks|reply", { repo, number, body })
 }

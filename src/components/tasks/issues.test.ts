@@ -1,0 +1,53 @@
+// node --test (Node strips the types; no runner dependency).
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { mergeIssues, type GhIssue } from "./issues.ts"
+import type { Task } from "./types.ts"
+
+const gh = (repo: string, number: number, extra: Partial<GhIssue> = {}): GhIssue => ({
+  repo,
+  number,
+  title: `gh ${repo}#${number}`,
+  url: `https://github.com/databayt/${repo}/issues/${number}`,
+  labels: ["sales"],
+  assignees: [],
+  updatedAt: "2026-11-30T00:00:00Z",
+  body: "",
+  ...extra,
+})
+const task = (repo: string, number: number, holder: string | null = null) =>
+  ({
+    id: `databayt/${repo}#${number}`,
+    repo,
+    number,
+    title: `kun ${repo}#${number}`,
+    url: "u",
+    department: "sales",
+    holder,
+    priority: 1,
+    updatedAt: "2026-11-01T00:00:00Z",
+    body: "",
+  }) as unknown as Task
+
+test("one entry per repo#number, gh's text wins and kun's id is kept", () => {
+  const out = mergeIssues([gh("kun", 1), gh("hogwarts", 2)], [task("kun", 1), task("mkan", 3, "ali")])
+  assert.deepEqual(
+    out.map((i) => i.key),
+    ["kun#1", "hogwarts#2", "mkan#3"],
+  )
+  assert.equal(out[0].title, "gh kun#1")
+  assert.equal(out[0].taskId, "databayt/kun#1")
+  assert.equal(out[1].taskId, null)
+  assert.equal(out[2].title, "kun mkan#3")
+  assert.equal(out[2].assignees[0].login, "ali")
+})
+
+test("no gh, kun alone still fills the banner; neither is empty", () => {
+  assert.equal(mergeIssues([], [task("kun", 4)]).length, 1)
+  assert.deepEqual(mergeIssues([], []), [])
+})
+
+test("a repeated gh row is dropped", () => {
+  assert.equal(mergeIssues([gh("kun", 1), gh("kun", 1)], []).length, 1)
+})

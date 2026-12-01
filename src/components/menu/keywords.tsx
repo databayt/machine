@@ -9,6 +9,7 @@ import type { CatalogItem } from "../catalog/types";
 import type { Department } from "../profile/types";
 import { promptHref } from "./config";
 import { loadCatalog } from "./data";
+import { rankForIssue, type IssueText } from "./issue-rank";
 import { rankKeywords } from "./keywords-rank";
 
 /** Size and opacity by rank: the strongest words are larger and darker, the tail smaller and fainter. */
@@ -27,7 +28,7 @@ const weight = (rank: number, n: number) => {
 
 /** Plain words, no chips. Every word sits on the same line height, so the cloud clips cleanly at two lines. */
 const tagBase =
-  "inline-flex h-10 items-center rounded-sm outline-none transition-colors hover:text-foreground focus-visible:underline focus-visible:underline-offset-4";
+  "inline-flex h-10 items-center rounded-sm outline-none focus-visible:underline focus-visible:underline-offset-4";
 
 /**
  * The tag cloud under the department's cards, two rows exactly (the rest are cut, not wrapped):
@@ -35,7 +36,16 @@ const tagBase =
  * most relevant keywords (ranked from its pack's catalog items: larger and darker the stronger),
  * then those repositories' feature blocks, small and faint. A tap fills the composer.
  */
-export function Keywords({ lang, department }: { lang: Locale; department: Department | undefined }): React.JSX.Element | null {
+export function Keywords({
+  lang,
+  department,
+  issue,
+}: {
+  lang: Locale;
+  department: Department | undefined;
+  /** The issue the banner shows: the words and blocks closest to it come first, and move when it flips. */
+  issue?: IssueText | null;
+}): React.JSX.Element | null {
   const [catalog, setCatalog] = useState<CatalogItem[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -47,7 +57,10 @@ export function Keywords({ lang, department }: { lang: Locale; department: Depar
 
   const name = department?.name ?? "";
   const repos = department?.repos ?? [];
-  const words = useMemo(() => rankKeywords(catalog ?? [], name), [catalog, name]);
+  const words = useMemo(
+    () => rankForIssue(rankKeywords(catalog ?? [], name), issue, (w) => w.word),
+    [catalog, name, issue],
+  );
   const blocks = useMemo(() => {
     const seen = new Set(words.map((w) => w.word));
     const out: { repo: string; block: string }[] = [];
@@ -60,8 +73,8 @@ export function Keywords({ lang, department }: { lang: Locale; department: Depar
           out.push({ repo: r.name, block });
         }
       }
-    return out;
-  }, [repos, words]);
+    return rankForIssue(out, issue, (b) => `${b.repo} ${b.block}`);
+  }, [repos, words, issue]);
 
   // Mixed, not big-to-small: after the repos, the ranked words and the repos' blocks are dealt from
   // both ends of the ranking — strongest, faintest, next strongest, next faintest… — so large and

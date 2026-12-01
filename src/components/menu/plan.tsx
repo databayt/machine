@@ -21,7 +21,7 @@ import { Dot } from "./ui"
 const MAX_STEPS = 8
 
 const word = "inline-flex min-h-7 items-center rounded-sm text-base text-foreground/80 outline-none transition-colors focus-visible:underline focus-visible:underline-offset-4"
-const link = `${word} hover:text-foreground`
+const link = word
 
 const configLabel: Record<ConfigKey, keyof typeof copy> = {
   data: "cfgData",
@@ -45,7 +45,7 @@ export interface LongControl {
   onResume: (n: number) => Promise<void>
 }
 
-const pill = "inline-flex min-h-8 items-center rounded-full px-3 text-sm font-medium text-primary transition-colors hover:bg-muted disabled:opacity-50"
+const pill = "inline-flex min-h-8 items-center rounded-full px-3 text-sm font-medium text-primary disabled:opacity-50"
 
 /** The long run on this card: a quiet button that asks first, or the run's own state line with Stop or Resume. */
 function LongBar({ lang, long }: { lang: Locale; long: LongControl }) {

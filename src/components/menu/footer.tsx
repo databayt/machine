@@ -15,7 +15,7 @@ import { copy, NEW_CHAT_EVENT } from "./config";
 import { levelWords } from "../readiness/level";
 import { Dot } from "./ui";
 
-const item = "shrink-0 whitespace-nowrap transition-colors hover:text-foreground";
+const item = "shrink-0 whitespace-nowrap";
 
 /** The footer strip: small gray, one row, centred. */
 export function Footer({
@@ -78,7 +78,7 @@ export function Footer({
                         <Link
                           href={`/${lang}/?s=${encodeURIComponent(s.id)}`}
                           dir="auto"
-                          className="block truncate rounded-lg px-2 py-1.5 text-sm text-foreground transition-colors hover:bg-background"
+                          className="block truncate rounded-lg px-2 py-1.5 text-sm text-foreground"
                         >
                           {s.title || t(copy.newChat)}
                         </Link>

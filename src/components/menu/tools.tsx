@@ -9,7 +9,7 @@ import { tr } from "../chat/config";
 import { storeLang, swapLocale } from "../shell/lang";
 import { copy, NEW_CHAT_EVENT } from "./config";
 import type { HealthReport } from "./data";
-import { levelWords } from "../readiness/level";
+import { levelShort, levelWords } from "../readiness/level";
 import type { GateView } from "../readiness/types";
 import { Dot } from "./ui";
 import { useUnread } from "./unread";
@@ -46,12 +46,14 @@ export function Tools({
   const level = gate?.level ?? "unknown";
   const hKind = level !== "unknown" ? level : !health ? "ring" : bad.length ? "bad" : "solid";
   const hText = level !== "unknown" ? levelWords(gate!, isAr) : t(!health ? copy.healthUnknown : bad.length ? copy.healthBad : copy.healthOk);
+  // The bell's tooltip is only the count ("2 extras missing"); before the doctor answers, the plain name.
+  const bellText = level !== "unknown" ? levelShort(gate!, isAr) : "";
   const healthTitle = `${t(copy.health)}: ${hText}${bad.length ? ` — ${bad.map((i) => i.key).join(", ")}` : ""}`;
   const icon = "size-5";
   const unread = useUnread(inApp);
 
   return (
-    <div className="flex items-center gap-1 lg:-ms-3">
+    <div className="flex items-center gap-1">
       <Link
         href={`/${lang}/`}
         onClick={() => window.dispatchEvent(new Event(NEW_CHAT_EVENT))}
@@ -69,8 +71,8 @@ export function Tools({
       {inApp && (
         <Link
           href={`/${lang}/notifications/`}
-          aria-label={`${t(copy.notifications)}${unread ? ` (${unread})` : ""} · ${healthTitle}`}
-          title={`${t(copy.notifications)} · ${healthTitle}`}
+          aria-label={`${t(copy.notifications)}${unread ? ` (${unread})` : ""}${bellText ? `, ${bellText}` : ""}`}
+          title={bellText || t(copy.notifications)}
           className={button}
         >
           <BellIcon className={icon} strokeWidth={1.75} aria-hidden />

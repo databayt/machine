@@ -10,7 +10,10 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
-import { copy } from "./config";
+import { replyIssue, takeIssue } from "../tasks/actions";
+import type { BannerIssue, Person } from "../tasks/issues";
+import { openExternal } from "../web/actions";
+import { copy, promptHref } from "./config";
 import { runStart } from "./data";
 import type { SpotlightItem } from "./spotlight";
 
@@ -93,17 +96,42 @@ function toPieces(template: string | undefined, mark: string): Piece[] {
 
 /** The card shows at most this many — the ranking's own cap. */
 const MAX_VISIBLE = 4;
+/** …and at most this many real issues. */
+const MAX_ISSUES = 8;
+/** The headline fits two lines; a longer title is cut before it is clipped mid-letter. */
+const TITLE_MAX = 90;
+const LABELS_SHOWN = 3;
+const AVATARS_SHOWN = 4;
+
+const short = (text: string, max: number) => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+};
+
+/** The prompt a click on the issue puts in the home chat box. */
+export const issuePrompt = (i: Pick<BannerIssue, "repo" | "number" | "title">) =>
+  `Fix databayt/${i.repo}#${i.number}: ${short(i.title, 160)}`;
 
 export function Banner({
+  issues = [],
   items,
   lang,
+  login,
   onNavigate,
+  onIndexChange,
   className,
 }: {
+  /** The real open issues. While there are any, the banner cycles through them. */
+  issues?: BannerIssue[];
+  /** What the banner states when no issue is known: the spotlight ranking. */
   items: SpotlightItem[];
   lang: Locale;
+  /** The signed-in login, to tell an issue already on me. */
+  login?: string;
   /** Called when a pill takes the reader off the menu (Start closes it). */
   onNavigate?: () => void;
+  /** The issue on show changed (null when the banner states a spotlight item instead). */
+  onIndexChange?: (issue: BannerIssue | null) => void;
   className?: string;
 }) {
   const t = tr(lang === "ar");
@@ -116,17 +144,43 @@ export function Banner({
    * this card for this visit and writes nothing. The next open asks the data again.
    */
   const [dismissed, setDismissed] = useState<string[]>([]);
+  // Issues I took in this visit, and who is on each now (what `gh` answered).
+  const [taken, setTaken] = useState<Record<string, Person[]>>({});
+  const [taking, setTaking] = useState(false);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [note, setNote] = useState<{ kind: "ok" | "bad"; text: string } | null>(null);
 
+  const slides = useMemo(() => issues.slice(0, MAX_ISSUES), [issues]);
   const live = useMemo(
     () => items.filter((x) => !dismissed.includes(x.id)).slice(0, MAX_VISIBLE),
     [items, dismissed],
   );
-  const item = live[index % Math.max(1, live.length)];
+  const issueMode = slides.length > 0;
+  const count = issueMode ? slides.length : live.length;
+  const issue = issueMode ? slides[index % slides.length] : null;
+  const item = issueMode ? undefined : live[index % Math.max(1, live.length)];
+
+  const onIndex = useRef(onIndexChange);
+  onIndex.current = onIndexChange;
+  const issueKey = issue?.key ?? null;
+  useEffect(() => {
+    onIndex.current?.(issue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issueKey]);
+  // A new issue starts with a clean reply box and no leftover note.
+  useEffect(() => {
+    setReplyOpen(false);
+    setReplyText("");
+    setNote(null);
+  }, [issueKey]);
+
   // Keyed on the two STRINGS, not on the objects they came out of: `pieces` feeds an effect that
   // sets state, so an identity that changed every render would restart the scramble on its own
   // output and never settle.
-  const template = item?.template ?? "";
-  const mark = item?.mark ?? "";
+  const template = issue ? `**${issue.repo}#${issue.number}** {mark}` : (item?.template ?? "");
+  const mark = issue ? short(issue.title, TITLE_MAX) : (item?.mark ?? "");
   const pieces = useMemo(
     () => toPieces(template || undefined, mark),
     [template, mark],
@@ -139,9 +193,10 @@ export function Banner({
    * agree on index 0. The clock starts where the sentence finishes arriving: the reader gets the
    * full hold on a line they can actually read. Reduced motion removes the ANIMATION, not the
    * rotation — the copy still changes on the same clock, it simply cuts instead of evaporating.
+   * It stops while a reply is being written: the card must not flip under the reader's hands.
    */
   useEffect(() => {
-    if (live.length < 2) return;
+    if (count < 2 || replyOpen) return;
     if (typeof window === "undefined") return;
 
     const reduce = window.matchMedia(
@@ -169,7 +224,7 @@ export function Banner({
 
         if (!reduce) setLeaving(true);
         advanceTimer = setTimeout(() => {
-          setIndex((i) => (i + 1) % live.length);
+          setIndex((i) => (i + 1) % count);
           setLeaving(false);
         }, leave);
       }, enter + HOLD_MS);
@@ -183,21 +238,21 @@ export function Banner({
       if (onVisible)
         document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [live.length, index, revealMs]);
+  }, [count, index, revealMs, replyOpen]);
 
-  if (!item) return null;
+  if (!item && !issue) return null;
 
   /**
    * The arrows: the same leave as the timer (the line evaporates), then the next or previous
    * sentence sorts itself in. Changing `index` re-arms the hold, so a manual step gets its full 10 s.
    */
   function step(delta: number) {
-    if (live.length < 2) return;
+    if (count < 2) return;
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const go = () => {
-      setIndex((i) => (i + delta + live.length) % live.length);
+      setIndex((i) => (i + delta + count) % count);
       setLeaving(false);
     };
     if (reduce) return go();
@@ -220,6 +275,41 @@ export function Banner({
     }
   }
 
+  const people = issue ? (taken[issue.key] ?? issue.assignees) : [];
+  const onMe = !!issue && (issue.key in taken || (!!login && people.some((p) => p.login === login)));
+
+  /** Assigns the issue to me on GitHub; kun's own claim follows when kun knows the issue. */
+  async function take(i: BannerIssue) {
+    setTaking(true);
+    setNote(null);
+    try {
+      const now = await takeIssue(i.repo, i.number);
+      setTaken((m) => ({ ...m, [i.key]: now }));
+      if (i.taskId) await runStart(i.taskId).catch(() => {});
+    } catch {
+      setNote({ kind: "bad", text: t(copy.issueFailed) });
+    } finally {
+      setTaking(false);
+    }
+  }
+
+  async function send(i: BannerIssue) {
+    const body = replyText.trim();
+    if (!body) return;
+    setSending(true);
+    setNote(null);
+    try {
+      await replyIssue(i.repo, i.number, body);
+      setReplyText("");
+      setReplyOpen(false);
+      setNote({ kind: "ok", text: t(copy.replySent) });
+    } catch {
+      setNote({ kind: "bad", text: t(copy.issueFailed) });
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <section className={cn("flex flex-col", className)}>
       <div className="relative isolate flex flex-1 flex-col justify-center overflow-hidden rounded-[36px] bg-[#00bc6d] px-8 py-12 text-[#050505] sm:px-12 lg:min-h-[259px]">
@@ -231,44 +321,149 @@ export function Banner({
             synthesised and lose the face's own drawing. `h-[2.7em]` is exactly two lines of
             `leading-[1.35]` — the only thing between the copy and a card that changes height on a
             timer. `text-balance` splits those two lines to near equal width. */}
-        <SortingHeadline
-          key={item.id}
-          pieces={pieces}
-          leaving={leaving}
-          locale={lang}
-        />
+        {issue ? (
+          // The title and the labels are one link: it fills the home chat box with a prompt to fix this issue.
+          <Link
+            href={promptHref(lang, issuePrompt(issue))}
+            onClick={() => onNavigate?.()}
+            className="block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-[#050505]/40"
+          >
+            <SortingHeadline key={issue.key} pieces={pieces} leaving={leaving} locale={lang} />
+            <div className="mt-3 flex min-h-7 flex-wrap items-center justify-between gap-3">
+              <ul className="flex flex-wrap items-center gap-1.5" aria-label={t(copy.labels)}>
+                {issue.labels.slice(0, LABELS_SHOWN).map((l) => (
+                  <li key={l} dir="auto" className="rounded-full bg-[#050505]/10 px-2.5 py-0.5 text-xs font-medium">
+                    {l}
+                  </li>
+                ))}
+              </ul>
+              {people.length > 0 && (
+                <ul className="flex items-center" aria-label={t(copy.assignees)}>
+                  {people.slice(0, AVATARS_SHOWN).map((p) => (
+                    <li key={p.login} className="-ms-2 first:ms-0">
+                      {/* GitHub's own avatar file, as the issue page shows it. */}
+                      <img
+                        src={p.avatar}
+                        alt={p.login}
+                        title={p.login}
+                        width={28}
+                        height={28}
+                        draggable={false}
+                        className="size-7 rounded-full bg-white object-cover ring-2 ring-[#00bc6d]"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </Link>
+        ) : (
+          <SortingHeadline key={item!.id} pieces={pieces} leaving={leaving} locale={lang} />
+        )}
 
-        {/* One white pill for the way in, one ghost beside it, both a single word — and, at the far
+        {replyOpen && issue && (
+          <div className="relative mt-4 flex flex-col gap-2">
+            <textarea
+              autoFocus
+              dir="auto"
+              rows={2}
+              value={replyText}
+              maxLength={4000}
+              disabled={sending}
+              placeholder={t(copy.replyPlaceholder)}
+              aria-label={t(copy.reply)}
+              onChange={(e) => setReplyText(e.target.value)}
+              onKeyDown={(e) => {
+                // Esc closes this box, not the menu behind it.
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setReplyOpen(false);
+                } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  void send(issue);
+                }
+              }}
+              className="w-full resize-none rounded-2xl bg-white/90 px-4 py-3 text-sm text-[#050505] outline-none placeholder:text-[#050505]/50 focus-visible:ring-2 focus-visible:ring-[#050505]/40"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={sending || !replyText.trim()}
+                className={pill("default")}
+                onClick={() => void send(issue)}
+              >
+                {t(copy.send)}
+              </button>
+              <button type="button" className={pill("ghost")} onClick={() => setReplyOpen(false)}>
+                {t(copy.cancel)}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {note && (
+          <p role={note.kind === "bad" ? "alert" : "status"} className="relative mt-3 text-sm font-medium">
+            {note.text}
+          </p>
+        )}
+
+        {/* One white pill for the way in, ghosts beside it, each a single word — and, at the far
             end of the same row, the arrows that step through the items by hand. */}
         <div className="relative mt-7 flex items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            {item.kind === "start" && item.taskId ? (
-              <button
-                type="button"
-                disabled={busy}
-                className={pill("default")}
-                onClick={() => void start(item.taskId!)}
-              >
-                {t(copy.start)}
-              </button>
-            ) : item.href ? (
-              <Link className={pill("default")} href={`/${lang}${item.href}`}>
-                {t(item.kind === "continue" ? copy.continue : copy.pillOpen)}
-              </Link>
-            ) : null}
-            <button
-              type="button"
-              className={pill("ghost")}
-              onClick={() => {
-                setDismissed((d) => [...d, item.id]);
-                setIndex(0);
-                setLeaving(false);
-              }}
-            >
-              {t(copy.acknowledge)}
-            </button>
+            {issue ? (
+              <>
+                <button type="button" className={pill("default")} onClick={() => void openExternal(issue.url)}>
+                  {t(copy.pillOpen)}
+                </button>
+                <button
+                  type="button"
+                  disabled={taking || onMe}
+                  className={pill("ghost")}
+                  onClick={() => void take(issue)}
+                >
+                  {t(onMe ? copy.onIt : copy.take)}
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={replyOpen}
+                  className={pill("ghost")}
+                  onClick={() => setReplyOpen((o) => !o)}
+                >
+                  {t(copy.reply)}
+                </button>
+              </>
+            ) : (
+              <>
+                {item!.kind === "start" && item!.taskId ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className={pill("default")}
+                    onClick={() => void start(item!.taskId!)}
+                  >
+                    {t(copy.start)}
+                  </button>
+                ) : item!.href ? (
+                  <Link className={pill("default")} href={`/${lang}${item!.href}`}>
+                    {t(item!.kind === "continue" ? copy.continue : copy.pillOpen)}
+                  </Link>
+                ) : null}
+                <button
+                  type="button"
+                  className={pill("ghost")}
+                  onClick={() => {
+                    setDismissed((d) => [...d, item!.id]);
+                    setIndex(0);
+                    setLeaving(false);
+                  }}
+                >
+                  {t(copy.acknowledge)}
+                </button>
+              </>
+            )}
           </div>
-          {live.length > 1 && (
+          {count > 1 && (
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
@@ -299,18 +494,18 @@ export function Banner({
  * the same in both themes. A token pair would invert in dark mode and lose the contrast the ground
  * was chosen for.
  */
-/** The banner's arrows: round, dark ink on the green, the ghost pill's hover. Pinned like the pills. */
+/** The banner's arrows: round, dark ink on the green, Pinned like the pills. */
 const arrow =
-  "inline-flex size-10 items-center justify-center rounded-full text-[#050505] outline-none transition-colors hover:bg-[#050505]/10 focus-visible:ring-2 focus-visible:ring-[#050505]/40";
+  "inline-flex size-10 items-center justify-center rounded-full text-[#050505] outline-none focus-visible:ring-2 focus-visible:ring-[#050505]/40";
 
 function pill(variant: "default" | "ghost") {
   return cn(
     "inline-flex h-10 items-center justify-center gap-2 rounded-full px-5",
-    "text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-60",
+    "text-sm font-medium whitespace-nowrap disabled:opacity-60",
     "outline-none focus-visible:ring-2 focus-visible:ring-[#050505]/40",
     variant === "default"
-      ? "bg-white text-[#050505] hover:bg-white/90"
-      : "text-[#050505]/75 hover:bg-[#050505]/10 hover:text-[#050505]",
+      ? "bg-white text-[#050505]"
+      : "text-[#050505]/75",
   );
 }
 

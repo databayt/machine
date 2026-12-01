@@ -51,6 +51,7 @@ export function MachineMenu({ lang }: { lang: Locale }) {
    * pathname change closes without redirecting.
    */
   const atHome = (pathname ?? "").replace(/\/+$/, "") === `/${lang}` || !pathname;
+  // Away from home the button is already an X (it leaves for home), and the menu is not what it closes.
   const homeRef = useRef(atHome);
   homeRef.current = atHome;
   const close = useCallback(
@@ -68,6 +69,8 @@ export function MachineMenu({ lang }: { lang: Locale }) {
     },
     [router, lang],
   );
+  /** Not at home and the menu is shut: one click goes straight home. */
+  const goHome = useCallback(() => router.push(`/${lang}/`), [router, lang]);
   useEffect(() => () => clearTimeout(timer.current), []);
   // Start the one unread listener early, so the count is known before the menu or the bell asks.
   useUnread(inApp === true);
@@ -99,6 +102,19 @@ export function MachineMenu({ lang }: { lang: Locale }) {
     if (visible) root.current?.focus({ preventScroll: true });
   }, [visible]);
 
+  // Esc away from home, menu shut: straight home, unless a field, a dialog or another handler has the key.
+  useEffect(() => {
+    if (mounted || atHome) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input,textarea,select,[contenteditable=true]") || document.querySelector("[aria-modal=true]")) return;
+      goHome();
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [mounted, atHome, goHome]);
+
   // Esc closes; Tab stays inside the dialog and the button that closes it.
   useEffect(() => {
     if (!mounted) return;
@@ -123,9 +139,9 @@ export function MachineMenu({ lang }: { lang: Locale }) {
     <>
       <MorphButton
         buttonRef={trigger}
-        open={visible}
-        label={t(visible ? copy.close : copy.open)}
-        onClick={visible ? () => close({ home: true }) : open}
+        open={visible || !atHome}
+        label={t(visible || !atHome ? copy.close : copy.open)}
+        onClick={visible ? () => close({ home: true }) : atHome ? open : goHome}
       />
       {mounted && (
         <div

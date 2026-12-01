@@ -72,12 +72,12 @@ export function WorkflowCard({ w }: { w: Workflow; isAr: boolean }): React.JSX.E
     // The site's own icon file, copied in public/icons/home; it inverts in dark mode as the site does.
     <img src={`/icons/home/${w.image}`} alt="" aria-hidden className="size-12 object-contain dark:invert" draggable={false} />
   ) : (
-    <Glyph aria-hidden weight="fill" className="size-14 text-foreground/85 transition-colors group-hover:text-foreground" />
+    <Glyph aria-hidden weight="fill" className="size-14 text-foreground/85" />
   )
   return (
     <Link
       href={w.href}
-      className="group flex flex-col gap-4 rounded-3xl bg-background p-7 text-start text-foreground outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
+      className="flex flex-col gap-4 rounded-3xl bg-background p-7 text-start text-foreground outline-none transition-transform focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
     >
       {icon}
       <div>

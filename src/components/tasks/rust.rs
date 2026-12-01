@@ -28,6 +28,8 @@ use crate::{
     pack, profile, settings,
 };
 
+#[path = "ghissues.rs"]
+pub mod ghissues;
 #[path = "model.rs"]
 pub mod model;
 #[path = "readiness.rs"]
@@ -488,10 +490,29 @@ async fn submit_work(
     upload::submit_with(&api, &upload::put_client()?, &id, &picked, &notes, on_event).await
 }
 
+/// `issues` — the open GitHub issues of the org, ranked for the department. Empty with a reason when
+/// `gh` is missing or signed out; never an error.
+#[tauri::command]
+async fn issues(department: String, repos: Option<Vec<String>>) -> ghissues::IssuesView {
+    ghissues::issues(&department, repos).await
+}
+
+/// `take` — assigns the issue to the signed-in GitHub account; answers who is on it now.
+#[tauri::command]
+async fn take(repo: String, number: u32) -> Result<Vec<ghissues::Person>, ghissues::IssueError> {
+    ghissues::take(&repo, number).await
+}
+
+/// `reply` — comments on the issue; the text goes to `gh` on stdin.
+#[tauri::command]
+async fn reply(repo: String, number: u32, body: String) -> Result<(), ghissues::IssueError> {
+    ghissues::reply(&repo, number, &body).await
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("tasks")
-        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, submit_work])
+        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, submit_work, issues, take, reply])
         .build()
 }
 
