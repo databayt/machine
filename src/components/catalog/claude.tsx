@@ -34,7 +34,7 @@ export default function ClaudeDir({ lang, state }: { lang: Locale; state: TreeSt
   return (
     <PageShell title=".claude" aside={<ViewToggle lang={lang} />}>
       {error && <p className="text-destructive text-sm">{error}</p>}
-      <TileGrid>
+      <TileGrid flush>
         {CLAUDE_DIRS.map((d) => (
           <Tile key={d} href={`/${lang}/root/?dir=${d}`} icon={<FolderIcon />} name={d} sub={count(d)} />
         ))}

@@ -39,13 +39,13 @@ export default function Home({ lang }: { lang: Locale }) {
 
   return (
     <PageShell title="Root" aside={<ViewToggle lang={lang} />}>
-      <TileGrid>
+      <TileGrid flush>
         {AGENT_DIRS.map((d) => (
           <Tile key={d} href={agentHref(d)} icon={<FolderIcon />} name={d} />
         ))}
       </TileGrid>
       {repos.length > 0 && <hr className="border-foreground/10" />}
-      <TileGrid>
+      <TileGrid flush>
         {repos.map((r) => (
           <Tile
             key={r.name}

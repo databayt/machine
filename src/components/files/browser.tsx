@@ -129,6 +129,7 @@ export function Browser({
   const columns: React.ReactNode[] = [
     <Column
       key="roots"
+      flush
       entries={rootRows}
       selected={sel[0]?.name}
       active={sel.length <= 1}
@@ -192,6 +193,7 @@ export function Browser({
 }
 
 function Column({
+  flush,
   entries,
   ghosts = [],
   header,
@@ -202,6 +204,8 @@ function Column({
   isAr,
   onPick,
 }: {
+  /** The first column: no start padding, so its icons line up under Back (the selection starts at the icon). */
+  flush?: boolean
   entries: FileEntry[]
   ghosts?: string[]
   header?: React.ReactNode
@@ -217,7 +221,7 @@ function Column({
   return (
     <div className="border-foreground/10 flex w-60 shrink-0 flex-col overflow-y-auto border-e last:border-e-0">
       {header && <div className="border-foreground/10 flex flex-col gap-2 border-b p-3">{header}</div>}
-      <ul className="flex flex-col gap-px p-1.5">
+      <ul data-flush={flush || undefined} className={cn("group/col flex flex-col gap-px p-1.5", flush && "ps-0")}>
         {entries.map((e) => (
           <Row key={e.name} entry={e} selected={selected === e.name} active={active} onPick={() => onPick(e)} blockedTitle={t(copy.blocked)} />
         ))}
@@ -268,6 +272,8 @@ function Row({
         onClick={onPick}
         className={cn(
           "flex w-full items-center gap-2 rounded-md px-2 py-1 text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-foreground/30",
+          // Flush column: the icon sits on the column edge; -ms-px takes back the folder art's own sub-pixel inset.
+          "group-data-flush/col:-ms-px group-data-flush/col:ps-0",
           selected && (active ? "bg-foreground/15" : "bg-foreground/[0.07]"),
           (ghost || entry.blocked) && "opacity-50",
         )}
