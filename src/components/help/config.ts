@@ -185,6 +185,10 @@ export const PAGES: Page[] = [
             en: "Open Messages from the envelope in the sidebar. The sidebar lists the mailboxes, General (hi@databayt.org, support too) and Sales (sales@databayt.org), and under the open one its folders. Connect it once with its password: the app checks it with the mail server and keeps it in this computer's secure store, never on screen. Read a folder, press Reply or the pencil (New message) to write, and Send. A dot on the envelope means unread mail. Disconnect (under the list) forgets the password on this computer.",
             ar: "افتح الرسائل من أيقونة المغلف في الشريط الجانبي. يعرض الشريط الجانبي صندوقي «عام» (hi@databayt.org ويشمل الدعم) و«المبيعات» (sales@databayt.org) وتحت المفتوح منهما مجلداته. اربط الصندوق مرة واحدة بكلمة مروره: يفحصها التطبيق مع خادم البريد ويحفظها في المخزن الآمن لهذا الجهاز دون أن تظهر على الشاشة. اقرأ أي مجلد، واضغط ردّ أو القلم (رسالة جديدة) للكتابة ثم أرسل. النقطة على المغلف تعني بريداً غير مقروء. «افصل» (تحت القائمة) تنسى كلمة المرور على هذا الجهاز.",
           },
+          {
+            en: "Addresses autocomplete: type a few letters in To, Cc or a calendar event's guests and the company address books suggest names. Press the arrows and Enter, or click one. On a message from someone new, the small person icon next to the sender adds them to the address book.",
+            ar: "تكتمل العناوين تلقائياً: اكتب بضعة أحرف في «إلى» أو «نسخة» أو في مدعوي حدث التقويم فتقترح دفاتر عناوين الشركة أسماء. استخدم الأسهم وEnter أو اضغط على اقتراح. وعلى رسالة من شخص جديد تضيفه أيقونة الشخص الصغيرة بجانب المرسل إلى دفتر العناوين.",
+          },
         ],
       },
     ],

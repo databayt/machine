@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
 import { tr } from "../chat/config"
+import { SuggestInput } from "../contacts/suggest"
 import { mailAttachPick, mailSend } from "./actions"
 import { copy } from "./config"
 import { errorText, sizeText, splitAddresses } from "./pure"
@@ -80,11 +81,11 @@ export function Composer({
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-muted-foreground">{t(copy.to)}</span>
-        <Input value={to} onChange={(e) => setTo(e.target.value)} dir="ltr" autoComplete="off" spellCheck={false} />
+        <SuggestInput value={to} onChange={setTo} isAr={isAr} dir="ltr" autoComplete="off" spellCheck={false} />
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-muted-foreground">{t(copy.cc)}</span>
-        <Input value={cc} onChange={(e) => setCc(e.target.value)} dir="ltr" autoComplete="off" spellCheck={false} />
+        <SuggestInput value={cc} onChange={setCc} isAr={isAr} dir="ltr" autoComplete="off" spellCheck={false} />
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-muted-foreground">{t(copy.subject)}</span>

@@ -3,7 +3,7 @@
 // One message: header, the cleaned HTML in a sealed iframe (or the plain text), attachments, the other
 // messages of its conversation. Actions are icon buttons: reply, mark unread, archive, trash (delete for
 // good inside Trash). Remote images stay blocked until "Show images".
-import { Archive, Download, Inbox, MailOpen, NotebookPen, Reply, Trash2 } from "lucide-react"
+import { Archive, Download, Inbox, MailOpen, NotebookPen, Reply, Trash2, UserPlus } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 
@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button"
 import type { Locale } from "@/components/local/config"
 
 import { tr } from "../chat/config"
+import { contactsAdd, contactsSearch } from "../contacts/actions"
+import { copy as contactsCopy } from "../contacts/config"
+import { errorText as contactsErrorText } from "../contacts/pure"
 import { mailDelete, mailDownload, mailMove, mailRead, mailSetSeen } from "./actions"
 import { copy, READER_SANDBOX } from "./config"
 import { errorText, folderByRole, folderLabel, readerDoc, roleOf, sizeText, whenShort, who } from "./pure"
@@ -55,6 +58,9 @@ export function Reader({
   // The Message-ID is on the list row (`MailSummary`), not on the opened message: the conversation holds this message's row.
   const messageId = thread.find((m) => m.uid === uid)?.messageId ?? null
   const [linked, setLinked] = useState<NoteFile[]>([])
+  // Whether the sender is already in a company address book: null while it is being asked.
+  const [known, setKnown] = useState<boolean | null>(null)
+  const senderAddr = msg?.from.addr.trim() ?? ""
   const role = roleOf(folders, folder)
   const trash = folderByRole(folders, "trash")
   const archive = folderByRole(folders, "archive")
@@ -66,6 +72,32 @@ export function Reader({
     setError(null)
     setNotice(null)
   }, [address, folder, uid])
+
+  // The "add to contacts" button shows only for a sender the address books do not hold.
+  useEffect(() => {
+    setKnown(null)
+    if (!senderAddr || senderAddr.toLowerCase() === address.toLowerCase()) return setKnown(true)
+    let live = true
+    void contactsSearch(senderAddr).then((found) => {
+      if (live) setKnown(found.some((c) => c.emails.some((e) => e.toLowerCase() === senderAddr.toLowerCase())))
+    })
+    return () => {
+      live = false
+    }
+  }, [address, senderAddr])
+
+  async function addSender() {
+    if (!msg || busy) return
+    setBusy(true)
+    try {
+      await contactsAdd(address, msg.from.name, senderAddr)
+      setKnown(true)
+      setNotice(t(contactsCopy.added))
+    } catch (e) {
+      setNotice(t(contactsErrorText(e)))
+    }
+    setBusy(false)
+  }
 
   useEffect(() => {
     let live = true
@@ -236,7 +268,21 @@ export function Reader({
           </h2>
           <dl className="text-muted-foreground grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
             <dt>{t(copy.from)}</dt>
-            <dd dir="auto" className="min-w-0 break-words">{names([msg.from])}</dd>
+            <dd className="flex min-w-0 items-center gap-1">
+              <span dir="auto" className="min-w-0 break-words">{names([msg.from])}</span>
+              {known === false && (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  disabled={busy}
+                  aria-label={t(contactsCopy.add)}
+                  title={t(contactsCopy.add)}
+                  onClick={() => void addSender()}
+                >
+                  <UserPlus />
+                </Button>
+              )}
+            </dd>
             <dt>{t(copy.to)}</dt>
             <dd dir="auto" className="min-w-0 break-words">{names(msg.to)}</dd>
             {msg.cc.length > 0 && (

@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 
+import { SuggestInput } from "../contacts/suggest"
 import { isMeeting, MEET_LOCATION, meetingHref } from "../meeting/pure"
 import { notesCreate, notesLinked } from "../notes/actions"
 import { NoteTile } from "../notes/tile"
@@ -133,7 +134,7 @@ export function EditorDialog({
           </label>
           <label>
             <span className={label}>{t(copy.guests)}</span>
-            <Input value={form.guests} onChange={(e) => set("guests", e.target.value)} dir="ltr" placeholder="name@example.com, …" />
+            <SuggestInput value={form.guests} onChange={(v) => set("guests", v)} isAr={isAr} dir="ltr" autoComplete="off" spellCheck={false} placeholder="name@example.com, …" />
             <span className="text-muted-foreground mt-1 block text-xs">{t(copy.guestsHint)}</span>
           </label>
           <label>
