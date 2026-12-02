@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { getCurrentWindow } from "@tauri-apps/api/window"
 import { ArrowLeftIcon, ChevronDownIcon, Maximize2Icon, PlusIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -490,18 +491,34 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
       .catch(() => setSeats([]))
   }, [inApp])
 
+  /**
+   * Native full screen is undone only if this page turned it on. A window the person already put in
+   * full screen stays there: opening the Terminal tab, Back, or leaving the page must not pull it out.
+   */
+  const ours = useRef(false)
+  const nativeOn = useCallback(async () => {
+    const already = await getCurrentWindow().isFullscreen().catch(() => true)
+    if (already) return
+    ours.current = true
+    await terminalFullscreen(true).catch(() => {})
+  }, [])
+  const nativeOff = useCallback(() => {
+    if (!ours.current) return
+    ours.current = false
+    void terminalFullscreen(false).catch(() => {})
+  }, [])
   const enter = useCallback(() => {
     setMode("full")
-    void terminalFullscreen(true).catch(() => {})
-  }, [])
+    void nativeOn()
+  }, [nativeOn])
   const windowed = useCallback(() => {
     setMode("windowed")
-    void terminalFullscreen(false).catch(() => {})
-  }, [])
+    nativeOff()
+  }, [nativeOff])
   const cardsPage = useCallback(() => {
     setMode("cards")
-    void terminalFullscreen(false).catch(() => {})
-  }, [])
+    nativeOff()
+  }, [nativeOff])
   // Esc leaves full screen, unless it is typed into the terminal: the agents (Claude Code) need their Esc.
   useEffect(() => {
     if (mode !== "full") return
@@ -514,7 +531,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
     return () => window.removeEventListener("keydown", onKey)
   }, [mode, windowed])
   // Leaving the page leaves native full screen too; the sessions run on.
-  useEffect(() => () => void terminalFullscreen(false).catch(() => {}), [])
+  useEffect(() => () => nativeOff(), [nativeOff])
 
   const start = async (lane: TerminalLane) => {
     setError(null)
