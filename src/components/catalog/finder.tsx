@@ -99,10 +99,9 @@ export default function Finder({ lang, initialRoot, state }: { lang: Locale; ini
     return reveals || null
   }
 
+  // Repos has no tile view, so its Finder carries no toggle.
   return (
-    <PageShell title="Root" className="max-w-none">
-      {/* Repos has no tile view, so its Finder carries no toggle. */}
-      {initialRoot !== "repos" && <ViewToggle lang={lang} />}
+    <PageShell title="Root" className="max-w-none" aside={initialRoot !== "repos" ? <ViewToggle lang={lang} /> : undefined}>
       <Browser lang={lang} initialRoot={initialRoot} ghosts={{ repos: menu }} actions={actions} />
     </PageShell>
   )

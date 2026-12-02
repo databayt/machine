@@ -36,7 +36,7 @@ export function useRootView(): [RootView, (v: RootView) => void] {
   return [view, set]
 }
 
-/** Two quiet icon buttons: tiles or the Finder's columns. */
+/** Two faint icon buttons on Back's line: tiles or the Finder's columns. */
 export function ViewToggle({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const [view, setView] = useRootView()
@@ -46,7 +46,7 @@ export function ViewToggle({ lang }: { lang: Locale }) {
   ] as const
 
   return (
-    <div className="-mb-6 flex justify-end gap-1">
+    <div className="flex items-center gap-0.5">
       {options.map(({ id, label, Icon }) => (
         <button
           key={id}
@@ -56,11 +56,11 @@ export function ViewToggle({ lang }: { lang: Locale }) {
           title={t(label)}
           onClick={() => setView(id)}
           className={cn(
-            "flex size-8 items-center justify-center rounded-md transition-colors hover:bg-foreground/5",
-            view === id ? "text-foreground" : "text-muted-foreground",
+            "flex size-6 items-center justify-center rounded transition-colors hover:text-muted-foreground",
+            view === id ? "text-muted-foreground" : "text-muted-foreground/40",
           )}
         >
-          <Icon className="size-4" />
+          <Icon className="size-3.5" strokeWidth={1.75} />
         </button>
       ))}
     </div>

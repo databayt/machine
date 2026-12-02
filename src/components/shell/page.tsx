@@ -14,11 +14,14 @@ import { SHELL_TOP } from "./grid"
 export function PageShell({
   title,
   className,
+  aside,
   children,
 }: {
   /** The screen's accessible name; never drawn. */
   title: string
   className?: string
+  /** Quiet controls on Back's line, right after it (Root's view toggle). */
+  aside?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
@@ -30,9 +33,18 @@ export function PageShell({
           SHELL_TOP,
         )}
       >
-        <Suspense fallback={<div className="mb-4 h-5" aria-hidden />}>
-          <BackButton />
-        </Suspense>
+        {aside ? (
+          <div className="mb-4 flex items-center gap-3 [&>a]:mb-0">
+            <Suspense fallback={<div className="h-5" aria-hidden />}>
+              <BackButton />
+            </Suspense>
+            {aside}
+          </div>
+        ) : (
+          <Suspense fallback={<div className="mb-4 h-5" aria-hidden />}>
+            <BackButton />
+          </Suspense>
+        )}
         <div className={cn("flex min-w-0 max-w-4xl flex-col gap-10", className)}>{children}</div>
       </div>
     </section>

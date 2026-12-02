@@ -38,8 +38,7 @@ export default function Home({ lang }: { lang: Locale }) {
   const agentHref = (d: string) => (d === ".claude" ? `/${lang}/root/?dir=.claude` : `/${lang}/agents/`)
 
   return (
-    <PageShell title="Root">
-      <ViewToggle lang={lang} />
+    <PageShell title="Root" aside={<ViewToggle lang={lang} />}>
       <TileGrid>
         {AGENT_DIRS.map((d) => (
           <Tile key={d} href={agentHref(d)} icon={<FolderIcon />} name={d} />
