@@ -328,27 +328,27 @@ fn a_saved_department_counts_only_while_it_is_authorized() {
     assert_eq!(effective_department(&p, ""), "sales");
 }
 
-#[cfg(all(target_os = "macos", debug_assertions))]
+#[cfg(target_os = "macos")]
 #[test]
-fn dev_keychain_parses_security_output() {
-    assert_eq!(dev_keychain::parse("keychain: x\npassword: \"nvapi-Abc_1.x\"\n").as_deref(), Some("nvapi-Abc_1.x"));
-    assert_eq!(dev_keychain::parse("password: 0xC3A9 \n").as_deref(), Some("é"));
-    assert_eq!(dev_keychain::parse("password: 0x616222635C64  \"ab\"c\\134d\"\n").as_deref(), Some("ab\"c\\d"));
-    assert_eq!(dev_keychain::parse("password: \n").as_deref(), Some(""));
-    assert_eq!(dev_keychain::parse("no line"), None);
+fn mac_keychain_parses_security_output() {
+    assert_eq!(mac_keychain::parse("keychain: x\npassword: \"nvapi-Abc_1.x\"\n").as_deref(), Some("nvapi-Abc_1.x"));
+    assert_eq!(mac_keychain::parse("password: 0xC3A9 \n").as_deref(), Some("é"));
+    assert_eq!(mac_keychain::parse("password: 0x616222635C64  \"ab\"c\\134d\"\n").as_deref(), Some("ab\"c\\d"));
+    assert_eq!(mac_keychain::parse("password: \n").as_deref(), Some(""));
+    assert_eq!(mac_keychain::parse("no line"), None);
 }
 
 /// Round-trips through the real login Keychain under a throwaway service.
-#[cfg(all(target_os = "macos", debug_assertions))]
+#[cfg(target_os = "macos")]
 #[test]
-fn dev_keychain_round_trips() {
+fn mac_keychain_round_trips() {
     let svc = "org.databayt.kun.machine.test";
     let acct = format!("rt-{}", std::process::id());
     for v in ["plain-key_1", "a b\"c\\d é"] {
-        dev_keychain::set(svc, &acct, v).unwrap();
-        assert_eq!(dev_keychain::get(svc, &acct).unwrap().as_deref(), Some(v));
+        mac_keychain::set(svc, &acct, v).unwrap();
+        assert_eq!(mac_keychain::get(svc, &acct).unwrap().as_deref(), Some(v));
     }
-    dev_keychain::delete(svc, &acct).unwrap();
-    assert_eq!(dev_keychain::get(svc, &acct).unwrap(), None);
-    dev_keychain::delete(svc, &acct).unwrap();
+    mac_keychain::delete(svc, &acct).unwrap();
+    assert_eq!(mac_keychain::get(svc, &acct).unwrap(), None);
+    mac_keychain::delete(svc, &acct).unwrap();
 }

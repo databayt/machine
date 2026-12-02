@@ -474,13 +474,13 @@ pub struct OsStore;
 
 const SERVICE: &str = "org.databayt.kun.machine";
 
-/// macOS debug builds reach the Keychain through `/usr/bin/security`, not the keyring crate.
-/// An unsigned or self-signed binary has no Team ID, so "Always Allow" files it under a
-/// `cdhash:` partition that every rebuild invalidates: the prompt came back after each
-/// `tauri dev` rebuild. `security` sits in the stable `apple-tool:` partition every item
-/// already trusts. Release builds keep the crate (databayt/machine#24, #25).
-#[cfg(all(target_os = "macos", debug_assertions))]
-mod dev_keychain {
+/// On macOS the Keychain is reached through `/usr/bin/security`, not the keyring crate.
+/// Our binaries carry no Team ID (dev: self-signed; release: ad hoc), so "Always Allow"
+/// files the app under a `cdhash:` partition that every rebuild or update invalidates: the
+/// prompt came back after each `tauri dev` rebuild and each Kun.app update. `security` sits in
+/// the stable `apple-tool:` partition, so one Always Allow lasts (databayt/machine#24, #25).
+#[cfg(target_os = "macos")]
+mod mac_keychain {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
@@ -558,22 +558,22 @@ mod dev_keychain {
     }
 }
 
-#[cfg(all(target_os = "macos", debug_assertions))]
+#[cfg(target_os = "macos")]
 impl SecretStore for OsStore {
     fn set(&self, account: &str, value: &str) -> Result<(), String> {
-        dev_keychain::set(SERVICE, account, value)
+        mac_keychain::set(SERVICE, account, value)
     }
 
     fn get(&self, account: &str) -> Result<Option<String>, String> {
-        dev_keychain::get(SERVICE, account)
+        mac_keychain::get(SERVICE, account)
     }
 
     fn delete(&self, account: &str) -> Result<(), String> {
-        dev_keychain::delete(SERVICE, account)
+        mac_keychain::delete(SERVICE, account)
     }
 }
 
-#[cfg(not(all(target_os = "macos", debug_assertions)))]
+#[cfg(not(target_os = "macos"))]
 impl SecretStore for OsStore {
     fn set(&self, account: &str, value: &str) -> Result<(), String> {
         keyring::Entry::new(SERVICE, account)
