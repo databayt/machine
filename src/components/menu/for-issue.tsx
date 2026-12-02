@@ -73,7 +73,7 @@ export function Relevant({
               dir="auto"
               className="block max-w-72 rounded-2xl bg-background px-4 py-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="block truncate text-base font-semibold">{w.title}</span>
+              <span className="block truncate text-lg font-semibold">{w.title}</span>
               <span className="block truncate text-sm text-muted-foreground">{w.description}</span>
             </Link>
           </li>
