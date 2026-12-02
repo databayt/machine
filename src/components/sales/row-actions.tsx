@@ -3,9 +3,11 @@
 // sales — the three hands on a school's row (log a touch, mark replied, mark paid) and the draft viewer. Each locks while it runs,
 // refreshes the view on success and shows a failure inline; nothing is toasted, so no school's name or note leaves the card.
 import { useState } from "react"
+import { MoreHorizontalIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 
 import { ErrorLine, Pill, useAction, type T } from "../support/parts"
@@ -14,7 +16,7 @@ import { copy } from "./config"
 import { NOTE_MAX, cleanNote } from "./pure"
 import type { Draft } from "./types"
 
-export function RowActions({ companyId, t, onChange, size = "pill" }: { companyId: string; t: T; onChange: () => void; size?: "pill" | "small" }) {
+export function RowActions({ companyId, t, onChange, size = "pill" }: { companyId: string; t: T; onChange: () => void; size?: "pill" | "small" | "menu" }) {
   const act = useAction()
   const [noteOpen, setNoteOpen] = useState(false)
   const [paidOpen, setPaidOpen] = useState(false)
@@ -41,12 +43,28 @@ export function RowActions({ companyId, t, onChange, size = "pill" }: { companyI
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        {button(t(copy.logTouch), () => setNoteOpen(true))}
-        {button(t(copy.markReplied), () => record("replied"))}
-        {button(t(copy.markPaid), () => setPaidOpen(true))}
-      </div>
-      <ErrorLine error={noteOpen || paidOpen ? null : act.error} />
+      {size === "menu" ? (
+        // Today's compact row: the three hands fold into one ⋯ (the failure line is the row's to show).
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" size="icon" variant="ghost" className="size-7 rounded-full" disabled={act.busy} aria-label={t(copy.more)} title={t(copy.more)}>
+              <MoreHorizontalIcon className="size-4" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="z-[120]">
+            <DropdownMenuItem onSelect={() => setNoteOpen(true)}>{t(copy.logTouch)}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => record("replied")}>{t(copy.markReplied)}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setPaidOpen(true)}>{t(copy.markPaid)}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {button(t(copy.logTouch), () => setNoteOpen(true))}
+          {button(t(copy.markReplied), () => record("replied"))}
+          {button(t(copy.markPaid), () => setPaidOpen(true))}
+        </div>
+      )}
+      {size !== "menu" && <ErrorLine error={noteOpen || paidOpen ? null : act.error} />}
 
       <Dialog open={noteOpen} onOpenChange={(o) => !act.busy && setNoteOpen(o)}>
         <DialogContent>
@@ -94,8 +112,19 @@ export function RowActions({ companyId, t, onChange, size = "pill" }: { companyI
   )
 }
 
-/** A draft's text, read-only, with a Copy button; opens on click and reads the file only then. */
-export function DraftViewer({ companyId, t }: { companyId: string; t: T }) {
+/**
+ * A draft's text, read-only, with a Copy button; opens on click and reads the file only then. `render` places the
+ * button and the text apart (Today's row keeps the button on its line and the text under it).
+ */
+export function DraftViewer({
+  companyId,
+  t,
+  render,
+}: {
+  companyId: string
+  t: T
+  render: (button: React.ReactNode, panel: React.ReactNode) => React.ReactNode
+}) {
   const load = useAction()
   const [draft, setDraft] = useState<Draft | null | undefined>(undefined)
   const [open, setOpen] = useState(false)
@@ -119,11 +148,13 @@ export function DraftViewer({ companyId, t }: { companyId: string; t: T }) {
     }
   }
 
-  return (
+  const button = (
+    <Button type="button" size="sm" variant="ghost" className="h-7 rounded-full px-3 text-xs" disabled={load.busy} onClick={open ? () => setOpen(false) : show}>
+      {open ? t(copy.close) : t(copy.openDraft)}
+    </Button>
+  )
+  const panel = (
     <>
-      <Pill variant="default" disabled={load.busy} onClick={open ? () => setOpen(false) : show}>
-        {open ? t(copy.close) : t(copy.openDraft)}
-      </Pill>
       <ErrorLine error={load.error} />
       {open && draft === null ? <p className="text-muted-foreground text-xs">{t(copy.noDraft)}</p> : null}
       {open && draft ? (
@@ -139,4 +170,5 @@ export function DraftViewer({ companyId, t }: { companyId: string; t: T }) {
       ) : null}
     </>
   )
+  return <>{render(button, panel)}</>
 }

@@ -15,6 +15,8 @@ export function useSales() {
   const [state, setState] = useState<SalesState | null>(null)
   const [failed, setFailed] = useState(false)
   const [names, setNames] = useState<Record<string, string>>({})
+  // Why the names are missing, said once above the list (rows then never show a record id).
+  const [namesError, setNamesError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     const s = await salesState()
@@ -34,11 +36,17 @@ export function useSales() {
   useEffect(() => {
     if (!key) return
     let live = true
-    void salesNames(key.split(",")).then((list) => live && setNames(nameMap(list)))
+    salesNames(key.split(","))
+      .then((list) => {
+        if (!live) return
+        setNames(nameMap(list))
+        setNamesError(null)
+      })
+      .catch((e: unknown) => live && setNamesError(e instanceof Error ? e.message : String(e)))
     return () => {
       live = false
     }
   }, [key])
 
-  return { inApp, state, failed, names, reload }
+  return { inApp, state, failed, names, namesError, reload }
 }

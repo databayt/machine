@@ -13,12 +13,12 @@ import { FunnelView, PipelineView, TemplatesView, TodayView, WaveView } from "./
 
 export function SalesPanel({ view, lang }: { view: View; lang: Locale }) {
   const t = tr(lang === "ar")
-  const { inApp, state, failed, names, reload } = useSales()
+  const { inApp, state, failed, names, namesError, reload } = useSales()
 
   if (!inApp) return null
   if (view === "pipeline") return <PipelineView lang={lang} />
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
-  if (view === "today") return <TodayView today={state.today} names={names} lang={lang} onChange={() => void reload()} />
+  if (view === "today") return <TodayView today={state.today} names={names} namesError={namesError} lang={lang} onChange={() => void reload()} />
   if (view === "wave") return <WaveView wave={state.wave} names={names} lang={lang} onChange={() => void reload()} />
   if (view === "funnel") return <FunnelView metrics={state.metrics} lang={lang} />
   return <TemplatesView metrics={state.metrics} lang={lang} />

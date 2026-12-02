@@ -263,7 +263,7 @@ function GearPanel({
       >
         {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
         <Tabs value={tab} onValueChange={onTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
-          <TabsList className="h-auto w-fit flex-wrap gap-x-4 gap-y-1 rounded-none bg-transparent p-0">
+          <TabsList className="h-auto w-fit flex-wrap justify-start gap-x-4 gap-y-1 rounded-none bg-transparent p-0">
             {doc.tabs.map((x) => (
               <TabsTrigger
                 key={x.id}

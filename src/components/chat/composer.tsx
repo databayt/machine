@@ -476,26 +476,7 @@ export function Composer({
           onHover={setSlashIdx}
         />
       )}
-      {composedShown && (
-        <button
-          type="button"
-          tabIndex={-1}
-          onMouseDown={(e) => {
-            e.preventDefault();
-            void draftComposed();
-          }}
-          aria-label={t(copy.chipLabel)}
-          dir={isAr ? "rtl" : "ltr"}
-          className="absolute bottom-full start-5 mb-1.5 flex max-w-[calc(100%-2.5rem)] items-center gap-1.5 text-xs text-muted-foreground/80"
-        >
-          <span aria-hidden>⇥</span>
-          <span>{t(copy.chipTab)}</span>
-          <span aria-hidden>·</span>
-          <span className="truncate" dir="auto">
-            {composedShown.sentence}
-          </span>
-        </button>
-      )}
+      {/* The composed sentence is not drawn over the box (Abdout, 2026-12-02): Tab still fills it, silently. */}
       {/* Routing is silent: a route chip (the agent the text would go to) is never shown, only Tab-able skill and formula chips. */}
       {chipShown && chipShown.kind !== "route" && (
         <button
