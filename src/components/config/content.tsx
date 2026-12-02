@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react"
 
-import { Section } from "../shell/page"
+import type { Locale } from "@/components/local/config"
+
+import { departments as listDepartments } from "../pack/actions"
+import { PageShell, Section } from "../shell/page"
+import { OpenInMachine, useInMachine } from "../shell/content"
+import { loadSettings, saveSettings } from "../settings/actions"
+import type { Settings } from "../settings/types"
 import {
   configLoad,
   loadSecrets,
@@ -17,10 +23,14 @@ const link = "text-sm font-medium text-primary rounded-full px-2.5 py-1 transiti
 const field = "h-10 min-w-0 flex-1 rounded-full bg-muted px-4 text-sm outline-none"
 const card = "space-y-3 rounded-2xl bg-background p-4"
 
-/** What General folds in from the old Configuration page: the notify line, personal settings keys (folded away), team secrets. In the app only. */
-export function ConfigSections({ isAr }: { isAr: boolean }) {
+/** The Configuration tab: department, notify line, personal settings keys, secrets. */
+export default function ConfigContent({ lang }: { lang: Locale }) {
+  const isAr = lang === "ar"
   const t = (en: string, ar: string) => (isAr ? ar : en)
+  const inApp = useInMachine()
   const [view, setView] = useState<ConfigView | null>(null)
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [departments, setDepartments] = useState<string[]>([])
   const [notify, setNotifyText] = useState("")
   const [gist, setGist] = useState("")
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
@@ -34,8 +44,11 @@ export function ConfigSections({ isAr }: { isAr: boolean }) {
   }, [])
 
   useEffect(() => {
+    if (!inApp) return
     reload().catch((e) => setMessage({ ok: false, text: String(e) }))
-  }, [reload])
+    loadSettings().then(setSettings).catch(() => null)
+    listDepartments().then(setDepartments).catch(() => null)
+  }, [inApp, reload])
 
   /** Runs a guarded write and says what happened, including a restore after a RED health check. */
   async function write(job: () => Promise<WriteOutcome>) {
@@ -57,9 +70,33 @@ export function ConfigSections({ isAr }: { isAr: boolean }) {
     }
   }
 
+  if (inApp === null) return null
+  if (!inApp)
+    return (
+      <PageShell title={t("Configuration", "التهيئة")}>
+        <OpenInMachine lang={lang} />
+      </PageShell>
+    )
+
   return (
-    <>
+    <PageShell title={t("Configuration", "التهيئة")}>
       {message && <p className={`text-sm ${message.ok ? "text-muted-foreground" : "text-destructive"}`}>{message.text}</p>}
+
+      {settings && (
+        <Section title={t("Department", "القسم")}>
+        <div className={card}>
+          <select
+            value={settings.department}
+            onChange={(e) => saveSettings({ ...settings, department: e.target.value }).then(setSettings).catch((er) => setMessage({ ok: false, text: String(er) }))}
+            className="h-10 w-full rounded-full bg-muted px-4 text-sm"
+          >
+            {(departments.includes(settings.department) ? departments : [settings.department, ...departments]).map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+        </div>
+        </Section>
+      )}
 
       <Section title={t("Notifications line", "سطر الإشعارات")}>
       <div className={card}>
@@ -77,9 +114,8 @@ export function ConfigSections({ isAr }: { isAr: boolean }) {
       </div>
       </Section>
 
-      <details className="group">
-      <summary className="cursor-pointer text-sm text-muted-foreground">{t("Personal settings", "إعدادات شخصية")}</summary>
-      <div className={`${card} mt-3`}>
+      <Section title={t("Personal settings", "إعدادات شخصية")}>
+      <div className={card}>
         <p className="text-xs text-muted-foreground" dir="ltr">~/.claude/settings.json</p>
         <p className="text-xs text-muted-foreground">
           {view?.template_found
@@ -93,7 +129,7 @@ export function ConfigSections({ isAr }: { isAr: boolean }) {
         </ul>
         <NewSetting busy={busy} isAr={isAr} onAdd={(k, v) => write(() => setSetting(k, v))} />
       </div>
-      </details>
+      </Section>
 
       <Section title={t("Team secrets", "أسرار الفريق")}>
       <div className={card}>
@@ -115,7 +151,7 @@ export function ConfigSections({ isAr }: { isAr: boolean }) {
         </form>
       </div>
       </Section>
-    </>
+    </PageShell>
   )
 }
 

@@ -1,13 +1,13 @@
-import { Redirect } from "@/components/settings/redirect"
+import EngineContent from "@/components/engine/content"
+import type { Locale } from "@/components/local/config"
 
-export const metadata = { title: "Health" }
+export const metadata = { title: "Engine" }
 
 interface PageProps {
   params: Promise<{ lang: string }>
 }
 
-/** Folded into Settings: this address still works and lands on its new home. */
-export default async function Page({ params }: PageProps) {
+export default async function EnginePage({ params }: PageProps) {
   const { lang } = await params
-  return <Redirect to={`/${lang}/health/`} />
+  return <EngineContent lang={lang as Locale} />
 }
