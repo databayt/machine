@@ -12,6 +12,8 @@ export const REPO_POINTS = 1
 /** A misroute subtracts this much from the department that got it wrong. */
 export const MISROUTE_POINTS = 3
 /** A pick needs at least this score... */
+/** The most a single learned word may add: phrases carry the learned signal, a lone word only nudges. */
+export const SINGLE_WORD_MAX = 3
 export const PICK_MIN_SCORE = 2
 /** ...and this lead over the second. */
 export const PICK_MIN_MARGIN = 1
@@ -150,7 +152,8 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
     const at = find(toks, bares, w).filter((i) => w.length > 1 || !spent.has(i))
     if (!at.length) continue
     if (w.length > 1) for (const i of at) for (let k = 0; k < w.length; k++) spent.add(i + k)
-    add(p.dept, p.weight, `phrase:${p.phrase}`)
+    // A lone learned word is a weak hint ("report" is a support skill but also a verb); phrases keep their weight.
+    add(p.dept, w.length > 1 ? p.weight : Math.min(p.weight, SINGLE_WORD_MAX), `phrase:${p.phrase}`)
   }
   for (const m of vocab.misroutes) {
     const w = wordsOf(m.phrase)

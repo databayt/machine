@@ -56,7 +56,6 @@ import {
   underlineSpans,
 } from "./keywords";
 import { SlashMenu, slashOptionId } from "./slash";
-import { TargetPicker } from "./composer-target";
 import type { GateSource } from "../gate/types";
 
 /** A brief an option writes into the box; a new object (`n`) is a new fill. */
@@ -481,7 +480,8 @@ export function Composer({
           </span>
         </button>
       )}
-      {chipShown && (
+      {/* Routing is silent: a route chip (the agent the text would go to) is never shown, only Tab-able skill and formula chips. */}
+      {chipShown && chipShown.kind !== "route" && (
         <button
           type="button"
           tabIndex={-1}
@@ -489,23 +489,17 @@ export function Composer({
             e.preventDefault();
             void acceptChip(chipShown);
           }}
-          aria-label={t(chipShown.kind === "route" ? copy.chipRouteLabel : copy.chipLabel)}
+          aria-label={t(copy.chipLabel)}
           dir={isAr ? "rtl" : "ltr"}
           className="absolute bottom-full start-5 mb-1.5 flex max-w-[calc(100%-2.5rem)] items-center gap-1.5 text-xs text-muted-foreground/80"
         >
-          {chipShown.kind !== "route" && (
-            <>
-              <span aria-hidden>⇥</span>
-              <span>{t(copy.chipTab)}</span>
-              <span aria-hidden>·</span>
-            </>
-          )}
+          <span aria-hidden>⇥</span>
+          <span>{t(copy.chipTab)}</span>
+          <span aria-hidden>·</span>
           <span className="truncate" dir="auto">
             {chipShown.kind === "skill"
               ? [`/${chipShown.name}`, ...(chipShown.detail ?? [])].join(" · ")
-              : chipShown.kind === "route"
-                ? chipShown.detail.join(" · ")
-                : [chipShown.label, ...chipShown.facts].join(" · ")}
+              : [chipShown.label, ...chipShown.facts].join(" · ")}
           </span>
         </button>
       )}
@@ -860,7 +854,6 @@ export function Composer({
             />
           </div>
 
-          {!busy && inApp && <TargetPicker isAr={isAr} />}
           {!busy && (
             <span className="contents">
               <VoiceButton

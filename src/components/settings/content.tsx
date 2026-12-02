@@ -7,6 +7,7 @@ import { PageShell } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { loadSettings } from "./actions"
 import { DepartmentSection } from "./department"
+import { TargetPicker } from "../chat/composer-target"
 import { SettingsForm } from "./form"
 import { LanguageToggle } from "./language"
 import ServerSection from "../server/content"
@@ -39,6 +40,11 @@ export default function SettingsContent({ lang }: { lang: Locale }) {
         <>
           {error && <p className="text-destructive text-sm">{error}</p>}
           {state && <SettingsForm isAr={isAr} initial={state} />}
+          {/* Where the home chat sends: kept out of the chat box (bare screens), chosen here. */}
+          <section className="flex items-center justify-between gap-4">
+            <h2 className="text-sm font-medium">{isAr ? "أرسل إلى" : "Send to"}</h2>
+            <TargetPicker isAr={isAr} />
+          </section>
           <DepartmentSection lang={lang} />
           <ServerSection isAr={isAr} />
         </>

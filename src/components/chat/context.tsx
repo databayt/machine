@@ -12,7 +12,7 @@ import { cloneRepo } from "../repos/actions";
 import { useDepartment } from "../menu/use-department";
 import { getProfile, type MachineProfile } from "../profile/actions";
 import { loadSettings, saveSettings } from "../settings/actions";
-import { HealthLight, type DeptHealth } from "../pack/health";
+import type { DeptHealth } from "../pack/health";
 import { repoMenu } from "./actions";
 import { tr } from "./config";
 import { DepartmentSelect, row, trigger } from "./department-select";
@@ -208,7 +208,6 @@ export function ContextLine({
       </Popover>
       )}
 
-      {health && onAsk && <HealthLight lang={lang} dept={dept} state={health} onAsk={onAsk} />}
     </div>
   );
 }
