@@ -34,6 +34,11 @@ export interface AskOptions {
   timing?: { formula?: string | null; tTap?: number | null; tSend?: number | null } | null
   /** The chat's title in Sessions (a composed request is titled by its sentence, not by the long prompt). */
   title?: string | null
+  /**
+   * The main gate's pick for this message (a department the profile authorizes; Rust ignores any other):
+   * it replaces the one chosen in Settings for this run only. A session keeps the department it started in.
+   */
+  department?: string | null
 }
 
 /** Which driver/seat each session was started on: a session never carries over to another target. */
@@ -43,7 +48,7 @@ const targetKey = (driver?: string | null, seat?: string | null) => `${driver ??
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
-  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null }: AskOptions,
+  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null }: AskOptions,
   onEvent: (event: Event) => void
 ): Promise<void> {
   if (!isTauri()) throw new Error("not in the machine app")
@@ -62,16 +67,16 @@ export async function ask(
     if (typeof s === "string" && s && !sessionTarget.has(s)) sessionTarget.set(s, key)
     onEvent(event)
   }
-  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, channel })
+  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, channel })
 }
 
 /**
  * Rewrites rough text as one professional brief for the department. When the pack has routes the
  * answer ends with a `route: <id>` line. One fresh sonnet turn that reads the department's context first (240 s at most); nothing is kept.
  */
-export async function refine(prompt: string, repo: string | null): Promise<string> {
+export async function refine(prompt: string, repo: string | null, department: string | null = null): Promise<string> {
   if (!isTauri()) throw new Error("not in the machine app")
-  return invoke<string>("plugin:chat|refine", { prompt, repo })
+  return invoke<string>("plugin:chat|refine", { prompt, repo, department })
 }
 
 /** Cancels a running job. False when it was not running. */

@@ -57,6 +57,7 @@ import {
 } from "./keywords";
 import { SlashMenu, slashOptionId } from "./slash";
 import { TargetPicker } from "./composer-target";
+import type { GateSource } from "../gate/types";
 
 /** A brief an option writes into the box; a new object (`n`) is a new fill. */
 export interface Fill {
@@ -88,6 +89,7 @@ export function Composer({
   onRefine,
   onDraft,
   onProbe,
+  ghost,
   onAcceptChip,
   onDismissChip,
   skillMatches,
@@ -112,7 +114,8 @@ export function Composer({
     /** Tab: the composed request's filled prompt (the panel closes), to drop into the box for editing; null when it could not be filled. */
     onDraftComposed?: () => Promise<string | null>;
   };
-  onSend: (text: string) => void;
+  /** `voice` when the words were dictated with the mic (and not rewritten since), else `typed`. */
+  onSend: (text: string, source: GateSource) => void;
   onStop: () => void;
   busy: boolean;
   autoFocus?: boolean;
@@ -132,6 +135,8 @@ export function Composer({
   onAcceptChip?: (chip: Extract<Chip, { kind: "formula" }>) => Promise<string | null>;
   /** Esc on a formula chip: the station logs the dismissal. */
   onDismissChip?: (chip: Chip) => void;
+  /** The completion of the line under the caret (the gate's pool), shown as muted ghost text; Tab accepts. Null: none. */
+  ghost?: (prefix: string) => Promise<string | null>;
   /** The skills the text names (underlined inline); pure and cheap, it runs on every change. */
   skillMatches?: (text: string) => SkillMatch[];
   /** The "/" menu's rows: formulas, the pack's skills, the other skills. */
@@ -196,9 +201,38 @@ export function Composer({
     setText(v);
   };
 
+  /** The last dictated piece: the next send is `voice` while the box still holds it. */
+  const dictated = useRef<string | null>(null);
+  /** The completion shown after the caret, for the text it was asked for. */
+  const [ghostText, setGhostText] = useState<{ forText: string; text: string } | null>(null);
+  const ghostSeq = useRef(0);
+  const ghostRef = useRef(ghost);
+  ghostRef.current = ghost;
+
   useEffect(() => {
     onDraft?.(text);
   }, [text, onDraft]);
+
+  // Ghost text: 150 ms after the last key, the pool completes the line under a caret that is at the end. A stale
+  // answer is dropped; a slash command, a long text and an empty box have none.
+  const ghosting = !!ghost;
+  useEffect(() => {
+    const seq = ++ghostSeq.current;
+    const line = text.slice(text.lastIndexOf("\n") + 1);
+    if (!ghosting || caret !== text.length || text.startsWith("/") || line.trim().length < 2 || text.length > 400 || text === skipProbe.current) {
+      setGhostText(null);
+      return;
+    }
+    const h = setTimeout(() => {
+      void ghostRef
+        .current?.(line)
+        .catch(() => null)
+        .then((g) => {
+          if (seq === ghostSeq.current) setGhostText(g ? { forText: text, text: g } : null);
+        });
+    }, 150);
+    return () => clearTimeout(h);
+  }, [text, caret, ghosting]);
 
   // `field-sizing: content` is not in Safari yet.
   useLayoutEffect(() => {
@@ -354,13 +388,18 @@ export function Composer({
   const hasText = !!text.trim();
   /** The open panel composes a request and the box is empty: the chip line shows and the round button sends it. */
   const composedShown = settings?.open && settings.composed && !hasText && !busy ? settings.composed : null;
+  /** The ghost completion: only for the text it was asked for, with the caret at the end, and nothing else open. */
+  const ghostShown =
+    ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy ? ghostText : null;
   const draftComposed = async () => {
     const out = await settings?.onDraftComposed?.().catch(() => null);
     if (out) writeFilled(out);
   };
   const submit = () => {
     if (busy || !hasText) return;
-    onSend(withReferences(text, attached));
+    const voice = dictated.current !== null && text.includes(dictated.current);
+    dictated.current = null;
+    onSend(withReferences(text, attached), voice ? "voice" : "typed");
     dismissed.current = null;
     setText("");
     beforeRefine.current = null;
@@ -723,6 +762,16 @@ export function Composer({
                 {highlight(text, spans)}
               </div>
             )}
+            {ghostShown && (
+              <div
+                aria-hidden
+                dir="auto"
+                className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6 text-transparent"
+              >
+                {text}
+                <span className="text-muted-foreground/60">{ghostShown.text}</span>
+              </div>
+            )}
             <textarea
               ref={ref}
               value={text}
@@ -771,6 +820,19 @@ export function Composer({
                   void acceptChip(chipShown);
                   return;
                 }
+                if (ghostShown && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                  e.preventDefault();
+                  const at = text + ghostShown.text;
+                  setText(at);
+                  setGhostText(null);
+                  requestAnimationFrame(() => {
+                    const el = ref.current;
+                    if (!el) return;
+                    el.setSelectionRange(at.length, at.length);
+                    setCaret(at.length);
+                  });
+                  return;
+                }
                 if (chipShown && e.key === "Escape") {
                   e.preventDefault();
                   e.stopPropagation();
@@ -803,9 +865,10 @@ export function Composer({
             <span className="contents">
               <VoiceButton
                 lang={lang}
-                onTranscript={(v) =>
-                  setText((prev) => (prev.trim() ? `${prev.trim()} ${v}` : v))
-                }
+                onTranscript={(v) => {
+                  dictated.current = v.trim() || dictated.current;
+                  setText((prev) => (prev.trim() ? `${prev.trim()} ${v}` : v));
+                }}
               />
             </span>
           )}

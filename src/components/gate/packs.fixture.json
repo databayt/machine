@@ -1,0 +1,568 @@
+[
+ {
+  "department": "business",
+  "keywords": {
+   "en": [
+    "business",
+    "ceo"
+   ],
+   "ar": [
+    "الأعمال",
+    "أعمال"
+   ]
+  },
+  "items": [
+   "skill:captain",
+   "skill:pricing",
+   "skill:proposal",
+   "skill:canon",
+   "skill:decide",
+   "skill:weekly",
+   "agent:sales",
+   "agent:rnd"
+  ],
+  "repos": [
+   "kun"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "business",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "business",
+    "suffix": ""
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "Cash flow first: when two options tie, the one closer to revenue wins.",
+   "Prices only from the approved pricing; never invent a tier or a discount (a change is a decision).",
+   "A strategy or hiring call surfaces one book from the canon and one operating move, grounded in a principle.",
+   "Nothing is sent in the company's name without the owner's explicit yes."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
+  },
+  "lead": "business"
+ },
+ {
+  "department": "image",
+  "keywords": {
+   "en": [
+    "image",
+    "images",
+    "stills"
+   ],
+   "ar": [
+    "الصور",
+    "صور"
+   ]
+  },
+  "items": [
+   "skill:shoot",
+   "skill:higgs",
+   "skill:carousel",
+   "agent:media-qa"
+  ],
+  "repos": [
+   "kun",
+   "hogwarts"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "image",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "image",
+    "suffix": ""
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "Nothing is published before media-qa passes and a human approval is recorded.",
+   "No real faces, names or data of students or parents in any frame.",
+   "One file per image: overwrite the old one, never branch variants.",
+   "Never commit or redistribute licensed fonts or assets."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
+  },
+  "lead": "image"
+ },
+ {
+  "department": "marketing",
+  "keywords": {
+   "en": [
+    "marketing"
+   ],
+   "ar": [
+    "التسويق",
+    "تسويق"
+   ]
+  },
+  "items": [
+   "skill:draft",
+   "skill:calendar",
+   "skill:social",
+   "skill:carousel",
+   "skill:measure",
+   "skill:approve",
+   "skill:publish"
+  ],
+  "repos": [
+   "kun",
+   "hogwarts",
+   "mkan"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "marketing",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "marketing",
+    "suffix": ""
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "Start from the calendar (topic, brand, day), then the draft: Arabic first, English mirrored.",
+   "Nothing is published before a recorded human yes in the approve queue; delivery goes through the publish skill only.",
+   "No real names, faces or data of students or parents.",
+   "Explain a feature from the code and docs and cite the file; never invent a feature, a number or a date."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for which brand and channel, and the goal.\n\n## Context\nThe brand, the channel, the topic, the repo, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and the gate it stops at. A post is a draft until the owner approves it in the queue."
+  },
+  "lead": "marketing"
+ },
+ {
+  "department": "rnd",
+  "keywords": {
+   "en": [
+    "rnd",
+    "r&d",
+    "research and development"
+   ],
+   "ar": [
+    "البحث والتطوير"
+   ]
+  },
+  "items": [
+   "skill:learn",
+   "skill:bench",
+   "skill:sync",
+   "skill:textbook",
+   "skill:convert",
+   "agent:rnd"
+  ],
+  "repos": [
+   "kun",
+   "catalog",
+   "codebase"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "rnd",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "rnd",
+    "suffix": ""
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "Every claim carries its source or its evidence; no unsourced numbers.",
+   "Textbook twins: never touch a book's pages-md outside the textbook workflow.",
+   "Research output is a reply or an issue comment, never a new markdown report file in a repo.",
+   "Anything adopted into the engine goes through a decision, not a silent edit."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
+  },
+  "lead": "rnd"
+ },
+ {
+  "department": "sales",
+  "keywords": {
+   "en": [
+    "sales",
+    "quote",
+    "leads",
+    "proposal",
+    "follow up",
+    "crm",
+    "wave",
+    "approve wave",
+    "funnel numbers"
+   ],
+   "ar": [
+    "مبيعات",
+    "المبيعات",
+    "عرض سعر",
+    "عملاء",
+    "متابعة",
+    "موجة",
+    "أرقام القمع"
+   ]
+  },
+  "items": [
+   "skill:scrape",
+   "skill:funnel",
+   "skill:proposal",
+   "skill:pricing",
+   "skill:jobs",
+   "agent:lead",
+   "agent:sales"
+  ],
+  "repos": [
+   "kun",
+   "hogwarts",
+   "mkan"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "sales",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "sales",
+    "suffix": ""
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "Prices only from the approved pricing source (content/media/markets.json; terms in hogwarts pricing/rates.ts); never invent a price, a discount or a clause.",
+   "Nothing reaches a school outside an approved wave: one recorded yes per wave covers its recipients and exact message bodies; replies, touches 3+ and anything off-template wait for a person.",
+   "Every contact is logged in the CRM; nothing lives only in the chat.",
+   "No contact details or personal data outside the CRM; an issue or a note carries the CRM record id only."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
+  },
+  "lead": "sales"
+ },
+ {
+  "department": "support",
+  "keywords": {
+   "en": [
+    "support",
+    "customer success"
+   ],
+   "ar": [
+    "الدعم",
+    "دعم العملاء"
+   ]
+  },
+  "items": [
+   "skill:report",
+   "skill:incident",
+   "skill:domains",
+   "skill:monitor",
+   "skill:school-support",
+   "agent:support"
+  ],
+  "repos": [
+   "hogwarts",
+   "kun",
+   "mkan"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "support",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "support",
+    "suffix": ""
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "The paying customer comes first; a school that is down is P0.",
+   "Never work a report a decision-maker has not accepted.",
+   "Answer in the customer's language, calm, with no promise we cannot keep; nothing reaches a person without the owner's explicit yes.",
+   "No student or parent data outside the ticket; a note or an issue carries the case id only."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for which school or case, and the goal.\n\n## Context\nThe school (its config name), the case id (never a name or a number), the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft held at the send gate until the owner says yes."
+  },
+  "lead": "support"
+ },
+ {
+  "department": "tech",
+  "keywords": {
+   "en": [
+    "tech",
+    "engineering"
+   ],
+   "ar": [
+    "التقنية",
+    "الهندسة"
+   ]
+  },
+  "items": [
+   "skill:build",
+   "skill:check",
+   "skill:ship",
+   "skill:watch",
+   "skill:qa",
+   "skill:fix",
+   "skill:test",
+   "agent:tech",
+   "agent:guardian"
+  ],
+  "repos": [
+   "kun",
+   "hogwarts",
+   "codebase",
+   "mkan"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "tech",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "tech",
+    "suffix": ""
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "Work directly on main: no branches, no worktrees, no PRs; commit with explicit paths and push after a green check.",
+   "Never force-push main, never reset a database, never touch prod data outside the agreed window.",
+   "A deploy is verified live (watch) before it counts as done.",
+   "Never print or commit a secret; read keys from the Keychain."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
+  },
+  "lead": "tech"
+ },
+ {
+  "department": "video",
+  "keywords": {
+   "en": [
+    "video"
+   ],
+   "ar": [
+    "فيديو",
+    "الفيديو"
+   ]
+  },
+  "items": [
+   "agent:video",
+   "skill:produce",
+   "skill:edit",
+   "skill:record",
+   "skill:shoot",
+   "skill:blender",
+   "skill:higgs",
+   "skill:carousel",
+   "skill:draft",
+   "skill:approve",
+   "skill:publish",
+   "skill:facebook",
+   "agent:media-qa"
+  ],
+  "repos": [
+   "kun",
+   "hogwarts",
+   "mkan"
+  ],
+  "routes": [
+   {
+    "id": "plan",
+    "mode": "plan",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "video",
+    "suffix": ""
+   },
+   {
+    "id": "do",
+    "mode": "auto",
+    "lane": "work",
+    "model": "opus",
+    "effort": "medium",
+    "agent": "video",
+    "suffix": ""
+   },
+   {
+    "id": "workflow",
+    "mode": "auto",
+    "lane": "judge",
+    "model": "opus",
+    "effort": "high",
+    "agent": "video",
+    "suffix": "Run this as a workflow: use a workflow to fan out one Sonnet agent per version (or per independent piece), verify each result, and stop at the human gates. Never Fable."
+   },
+   {
+    "id": "quick",
+    "mode": "auto",
+    "lane": "research",
+    "model": "sonnet",
+    "effort": "low",
+    "agent": null,
+    "suffix": ""
+   }
+  ],
+  "default_route": "plan",
+  "constraints": [
+   "Claims only from real captures; generated scenes are illustrative.",
+   "No real student or parent data; brand name as the viewer sees it.",
+   "Stop at every human gate (script · look/animatic · version · publish); never approve.",
+   "Never write a banned or wrong file name, not even to forbid it; describe it instead."
+  ],
+  "formula": {
+   "ar": "",
+   "en": "## Task\nOne line: the deliverable, for whom, which version, the goal.\n\n## Context\nThe repo and brand, the project and its stage, the audience, the version (market, language, dialect), the price and currency, the destination.\n\n## References\nEvery link or path the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this piece.\n\n## Deliverable\nWhat comes back, where it goes and the gate it stops at. A plan turn returns the brief, the questions, the journey and the first step."
+  },
+  "lead": "video"
+ }
+]

@@ -1,0 +1,215 @@
+//! gate — the main gate: every message goes through one silent pipeline before it reaches a lead agent.
+//!
+//! The pipeline itself is pure TypeScript (`pure.ts`). This side owns what must live on the Mac:
+//! the vocabulary file (`~/.kun/gate-vocab.json`, cached by modification time), the department packs the
+//! gate scores (the pack loader plus the `items` and `repos` the page needs), the append-only ledger
+//! of prompts (`~/.kun/machine/prompts.jsonl`), the 1-3-gram pool behind ghost text, and a background
+//! loop that uploads the ledger to kun, redacted. Nothing unredacted leaves the computer.
+
+use std::{
+    path::PathBuf,
+    sync::{
+        LazyLock, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
+
+use serde::Serialize;
+use tauri::{
+    Runtime,
+    plugin::{Builder, TauriPlugin},
+};
+
+#[path = "ledger.rs"]
+pub mod ledger;
+#[path = "pool.rs"]
+pub mod pool;
+#[path = "redact.rs"]
+pub mod redact;
+#[path = "sync.rs"]
+pub mod sync;
+#[path = "vocab.rs"]
+pub mod vocab;
+
+use crate::{
+    network::api::{ApiError, HttpApi},
+    pack::{self, PackInfo, station},
+    profile,
+};
+use ledger::{Entry, Line};
+use pool::{Index, PoolEntry};
+use vocab::Vocab;
+
+/// How often the ledger is uploaded while the app runs.
+const INTERVAL: Duration = Duration::from_mins(1);
+/// After a record or a finish, wait this long (more may follow) before uploading.
+const DEBOUNCE: Duration = Duration::from_secs(5);
+const POOL_LIMIT: usize = 200;
+const POOL_MAX: usize = 500;
+
+#[derive(Debug, thiserror::Error)]
+pub enum GateError {
+    #[error("{0}")]
+    Invalid(&'static str),
+    #[error("{0}")]
+    Io(String),
+    #[error(transparent)]
+    Api(#[from] ApiError),
+    #[error("{0}")]
+    Pack(String),
+}
+
+impl Serialize for GateError {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.to_string())
+    }
+}
+
+/// A record or a finish asks for an upload; the loop answers after [`DEBOUNCE`].
+static KICK: LazyLock<tokio::sync::Notify> = LazyLock::new(tokio::sync::Notify::new);
+/// One upload at a time: the timer and a kick never overlap.
+static RUNNING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync::Mutex::new(()));
+/// The pool index, built lazily and rebuilt after the ledger changed.
+static INDEX: Mutex<Option<Index>> = Mutex::new(None);
+static DIRTY: AtomicBool = AtomicBool::new(true);
+
+fn machine() -> Result<PathBuf, GateError> {
+    pack::machine_dir().map_err(|e| GateError::Io(e.to_string()))
+}
+
+fn login() -> String {
+    crate::settings::load().map(|s| s.login).unwrap_or_default()
+}
+
+fn with_index<T>(f: impl FnOnce(&Index) -> T) -> Result<T, GateError> {
+    let machine = machine()?;
+    let mut slot = INDEX.lock().unwrap_or_else(PoisonError::into_inner);
+    if slot.is_none() || DIRTY.swap(false, Ordering::SeqCst) {
+        let ledger = ledger::load(&ledger::path_in(&machine));
+        *slot = Some(Index::build(&ledger, &vocab::cached(&vocab::path_beside(&machine))));
+    }
+    Ok(f(slot.as_ref().unwrap_or(&Index::default())))
+}
+
+async fn upload_now() -> Result<sync::Report, GateError> {
+    let _one_at_a_time = RUNNING.lock().await;
+    let login = login();
+    // The hub recomputes the hash with the token's login: with no login nothing could ever match.
+    if login.is_empty() {
+        return Ok(sync::Report::default());
+    }
+    let api = HttpApi::from_process()?;
+    let cutoff = station::iso_utc_ms(station::now_ms().saturating_sub(sync::PENDING_GRACE_SECS * 1000));
+    sync::run(&api, &ledger::path_in(&machine()?), &login, &cutoff).await
+}
+
+async fn background() {
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    loop {
+        match upload_now().await {
+            Ok(r) if r.sent > 0 => tracing::debug!("gate: sent {}, accepted {}, rejected {}", r.sent, r.accepted, r.rejected),
+            Ok(_) => {}
+            Err(GateError::Api(ApiError::NoToken)) => tracing::debug!("no machine token yet; prompts not uploaded"),
+            Err(e) => tracing::warn!("gate upload failed: {e}"),
+        }
+        tokio::select! {
+            () = tokio::time::sleep(INTERVAL) => {}
+            () = KICK.notified() => tokio::time::sleep(DEBOUNCE).await,
+        }
+    }
+}
+
+/// A department's pack as the gate scores it: what the app already loads, plus `items` and `repos`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct GatePack {
+    #[serde(flatten)]
+    pub info: PackInfo,
+    /// `skill:build`, `agent:tech`, ...
+    pub items: Vec<String>,
+    pub repos: Vec<String>,
+}
+
+fn strings_of(v: &serde_json::Value, key: &str) -> Vec<String> {
+    v.get(key)
+        .and_then(serde_json::Value::as_array)
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
+        .unwrap_or_default()
+}
+
+/// One pack through the loader, with `items` and `repos` read from the same `pack.json`.
+///
+/// # Errors
+/// When the department name is bad.
+pub fn pack_in(kun: &std::path::Path, dept: &str) -> Result<GatePack, GateError> {
+    let info = pack::info_in(kun, dept).map_err(|e| GateError::Pack(e.to_string()))?;
+    let raw = std::fs::read_to_string(kun.join("departments").join(dept).join("pack.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .unwrap_or_default();
+    Ok(GatePack { info, items: strings_of(&raw, "items"), repos: strings_of(&raw, "repos") })
+}
+
+/// `vocab` — the learned vocabulary (empty defaults when the file is missing).
+#[tauri::command]
+async fn vocab() -> Result<Vocab, GateError> {
+    Ok(vocab::cached(&vocab::path_beside(&machine()?)))
+}
+
+/// `packs` — the packs of the departments this machine may use, for scoring.
+#[tauri::command]
+async fn packs() -> Result<Vec<GatePack>, GateError> {
+    let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
+    let allowed: Vec<String> = profile::current()
+        .map(|r| r.profile.departments.into_iter().map(|d| d.name).collect())
+        .unwrap_or_default();
+    Ok(pack::departments_in(&kun)
+        .into_iter()
+        .filter(|d| allowed.contains(d))
+        .filter_map(|d| pack_in(&kun, &d).ok())
+        .collect())
+}
+
+/// `record` — appends one prompt to the ledger. The time and the hash are stamped here.
+#[tauri::command]
+async fn record(line: Line) -> Result<Line, GateError> {
+    let done = ledger::complete(line, &login(), station::iso_utc_ms(station::now_ms()))?;
+    ledger::append(&ledger::path_in(&machine()?), &Entry::Line(done.clone()))?;
+    DIRTY.store(true, Ordering::SeqCst);
+    KICK.notify_one();
+    Ok(done)
+}
+
+/// `finish` — how a prompt's run ended. The reader folds it into the prompt by id.
+#[tauri::command]
+async fn finish(id: String, outcome: String, ms: u64, session_id: Option<String>) -> Result<(), GateError> {
+    if !ledger::valid_outcome(&outcome) {
+        return Err(GateError::Invalid("the outcome is pending, ok, fail or fallback"));
+    }
+    ledger::append(&ledger::path_in(&machine()?), &Entry::Finish { id, outcome, ms, session_id })?;
+    DIRTY.store(true, Ordering::SeqCst);
+    KICK.notify_one();
+    Ok(())
+}
+
+/// `pool` — entries that could complete `prefix`, the department's own first. The page ranks them.
+#[tauri::command]
+async fn pool(prefix: String, dept: String, limit: Option<usize>) -> Result<Vec<PoolEntry>, GateError> {
+    let limit = limit.unwrap_or(POOL_LIMIT).clamp(1, POOL_MAX);
+    with_index(|i| i.candidates(&prefix, &dept, limit))
+}
+
+#[must_use]
+pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("gate")
+        .invoke_handler(tauri::generate_handler![vocab, packs, record, finish, pool])
+        .setup(|_app, _api| {
+            tauri::async_runtime::spawn(background());
+            Ok(())
+        })
+        .build()
+}
+
+#[cfg(test)]
+#[path = "rust_test.rs"]
+mod tests;

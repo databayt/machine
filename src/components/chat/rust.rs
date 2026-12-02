@@ -406,7 +406,9 @@ fn prepare_run(
 /// permission mode, model, effort and agent, and its suffix is appended to the prompt; an unknown id
 /// rejects the call. `mode` (`"plan"` | `"auto"`, anything else is auto) is the older way, used when
 /// `route` is absent: it picks the route called `plan` or `do`. Run-time failures arrive as an
-/// `error` event; only bad arguments reject the call.
+/// `error` event; only bad arguments reject the call. `department` is the main gate's pick for this
+/// message (a department the profile authorizes; anything else is ignored): it replaces the one chosen in
+/// Settings for this run only, and the data-class guard below reads the department it names.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // the IPC surface: one named argument per field the UI sends
 async fn ask(
@@ -423,6 +425,7 @@ async fn ask(
     effort: Option<String>,
     timing: Option<RunTiming>,
     title: Option<String>,
+    department: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     let timing = timing.unwrap_or_default();
@@ -432,7 +435,7 @@ async fn ask(
     let kind = pick_driver(&resolved, driver, settings.driver);
     // A web seat (`driver: "web"` + `seat`) is a free chat site driven inside the app: it needs its seat.
     let seat = web_seat(kind, seat.as_deref())?;
-    let department = profile::effective_department(&resolved.profile, &settings.department);
+    let department = department_for(&resolved.profile, &settings.department, department.as_deref());
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
     let repo = validate_repo(repo.as_deref(), &root)?;
     let model = policy_model(settings.model_policy, model);
@@ -906,6 +909,15 @@ async fn fall_back(
     RunEnd::Failed(no_route_message(why, last_error, arabic))
 }
 
+/// The department a run belongs to: the gate's pick when the profile authorizes it, else the one chosen in
+/// Settings (itself resolved against the profile).
+fn department_for(profile: &profile::MachineProfile, saved: &str, pick: Option<&str>) -> String {
+    match pick {
+        Some(d) if profile.departments.iter().any(|x| x.name == d) => d.to_owned(),
+        _ => profile::effective_department(profile, saved),
+    }
+}
+
 fn is_arabic(text: &str) -> bool {
     text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c))
 }
@@ -1037,10 +1049,10 @@ fn refined_text(streamed: &str, result: Option<&str>) -> Result<String, ChatErro
 /// routes, ends with a `route: <id>` line). One fresh plan-mode Claude turn on sonnet at medium effort,
 /// 240 seconds at most, no session kept.
 #[tauri::command]
-async fn refine(prompt: String, repo: Option<String>) -> Result<String, ChatError> {
+async fn refine(prompt: String, repo: Option<String>, department: Option<String>) -> Result<String, ChatError> {
     let settings = settings::load()?;
     let resolved = profile::current()?;
-    let department = profile::effective_department(&resolved.profile, &settings.department);
+    let department = department_for(&resolved.profile, &settings.department, department.as_deref());
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
     let repo = validate_repo(repo.as_deref(), &root)?;
     let for_dept = department.clone();

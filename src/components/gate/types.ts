@@ -1,0 +1,113 @@
+// gate — shapes shared by the pure pipeline, the IPC wrappers and the page.
+// Hand-written (not ts-rs): the Rust side is gate/rust.rs, gate/ledger.rs and gate/vocab.rs.
+import type { Keywords, Formula, Route } from "../pack/types.ts"
+
+/** Where the words came from: the keyboard, or the microphone. */
+export type GateSource = "typed" | "voice"
+
+/** `~/.kun/gate-vocab.json`, written by the learner. Every part may be empty; the file may be missing. */
+export interface Vocab {
+  version: number
+  /** A typo (whole word) and what it should have been. */
+  dictionary: Record<string, string>
+  /** Words and phrases that mean a department; the weight is added to that department's score. */
+  phrases: { phrase: string; dept: string; weight: number; count: number }[]
+  /** A phrase that was sent to `from` and belonged to `to`: it subtracts from `from`. */
+  misroutes: { phrase: string; from: string; to: string }[]
+  /** Whole sentences people send often, with their department. Feeds the autocomplete pool. */
+  intents: { text: string; dept: string; count: number }[]
+  /** Words the speech recogniser should favour. */
+  hotwords: string[]
+}
+
+/** A department's pack as the gate scores it (`plugin:gate|packs`): the pack loader's data plus `items` and `repos`. */
+export interface GatePack {
+  department: string
+  keywords: Keywords
+  /** `skill:build`, `agent:tech`, ... */
+  items: string[]
+  repos: string[]
+  routes: Route[]
+  default_route: string | null
+  constraints: string[]
+  formula: Formula | null
+  lead: string | null
+}
+
+/** `pending` until the run ends. */
+export type Outcome = "pending" | "ok" | "fail" | "fallback"
+
+/** One prompt in `~/.kun/machine/prompts.jsonl` (see gate/ledger.rs). `ts` and `hash` are stamped by Rust. */
+export interface LedgerLine {
+  id: string
+  ts: string
+  source: GateSource
+  raw: string
+  corrected: string
+  enhanced: string
+  dept: string | null
+  score: number
+  margin: number
+  route: string | null
+  agent: string | null
+  lane: string | null
+  skills: string[]
+  repo: string | null
+  sessionId: string | null
+  outcome: Outcome
+  ms: number
+  synced: boolean
+  /** sha256 hex of author + "\n" + ts + "\n" + raw. */
+  hash: string
+}
+
+/** An entry of the pool index (`plugin:gate|pool`). */
+export interface PoolEntry {
+  text: string
+  /** `prompt`: a whole sentence. `gram`: one to three words. */
+  kind: "prompt" | "gram"
+  dept: string
+  count: number
+  /** ISO time of the latest use; empty for an intent. */
+  last: string
+}
+
+/** The department the words point at, and why. */
+export interface DeptScore {
+  /** The pick: top score at least 2 and ahead of the next by at least 1. Null: the person's own choice stands. */
+  dept: string | null
+  score: number
+  margin: number
+  /** The hits behind the leading department, e.g. `kw:tech`, `skill:fix`, `repo:hogwarts`, `phrase:reel`. */
+  why: string[]
+  /** Every department's score, for tests and the ledger. */
+  scores: Record<string, number>
+}
+
+/** What the pure pipeline knows about one message. */
+export interface Gate {
+  source: GateSource
+  raw: string
+  /** The raw text with the dictionary's whole-word fixes. */
+  corrected: string
+  fixes: { from: string; to: string }[]
+  /** The gate's pick, or null when the selected department stands. */
+  dept: string | null
+  /** The department the message runs in: the pick, else the selected one. */
+  usedDept: string
+  score: number
+  margin: number
+  why: string[]
+  /** The route id inside `usedDept`'s pack, or null when it has none. */
+  route: string | null
+  /** The route's mode: `plan` runs read-only. */
+  mode: string | null
+  agent: string | null
+  lane: string | null
+  skills: string[]
+  repo: string | null
+  /** Fewer than PROBE_MIN_WORDS words, or no department: refine first. */
+  loose: boolean
+  /** The text asked to act now. */
+  act: boolean
+}

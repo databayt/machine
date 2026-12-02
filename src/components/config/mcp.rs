@@ -17,36 +17,10 @@ pub(super) fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | ':'))
 }
 
-/// Whether a word could be a credential: long and mixed, or after a `Bearer`/`key=`.
-fn secret_like(word: &str) -> bool {
-    let w = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
-    w.len() >= 24
-        && w.chars().any(|c| c.is_ascii_digit())
-        && w.chars().any(|c| c.is_ascii_alphabetic())
-        && !w.contains('/')
-}
-
 /// Takes secrets out of a summary line: `KEY=value` pairs and long token-looking words.
+/// The one implementation lives in the gate (`gate/redact.rs`), beside the prompt redactor.
 pub(super) fn redact(text: &str) -> String {
-    text.split(' ')
-        .map(|w| {
-            if let Some((k, _)) = w.split_once('=') {
-                let lower = k.to_ascii_lowercase();
-                if ["key", "token", "secret", "password", "auth"]
-                    .iter()
-                    .any(|s| lower.contains(s))
-                {
-                    return format!("{k}=…");
-                }
-            }
-            if secret_like(w) {
-                "…".to_owned()
-            } else {
-                w.to_owned()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    crate::gate::redact::redact_summary(text)
 }
 
 /// `claude mcp list` lines: `name: command - ✓ Connected`. Anything else is ignored.

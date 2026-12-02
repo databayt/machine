@@ -7,7 +7,7 @@ import { ArrowDownIcon, InfoIcon, RotateCcwIcon } from "lucide-react";
 import type { Locale } from "@/components/local/config";
 import type { Event } from "../driver/types";
 import { board as loadBoard, fill as fillFormula, formulas as loadFormulas, matchText, packInfo, stationLog, stationStage } from "../pack/actions";
-import type { Board, FormulaMeta, Match, PackInfo } from "../pack/types";
+import type { Board, FormulaMeta, Match, PackInfo, Route } from "../pack/types";
 import type { CatalogItem } from "../catalog/types";
 import { loadCatalog } from "../menu/data";
 import { routePreview } from "../route/actions";
@@ -18,6 +18,11 @@ import { OpenInMachine, useInMachine } from "../shell/content";
 import { storedLang, swapLocale } from "../shell/lang";
 import { SubmitWork } from "../tasks/submit-work";
 import { speak } from "../voice/actions";
+import { brainFallbackState } from "../brain/actions";
+import { gateFinish, gatePool, prepare, speakReplyIfAvailable } from "../gate/actions";
+import { complete, topPrompts } from "../gate/pool-pure";
+import { speakSummary } from "../gate/pure";
+import type { GateSource, Outcome, PoolEntry } from "../gate/types";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
 import { FiledCheck } from "./filed-check";
 import { hideBlocks, parseTurn, planFile, specFile } from "./block-pure";
@@ -126,6 +131,14 @@ export default function ChatContent({
   const tapRef = useRef<number | null>(null);
   const speakRef = useRef(false);
   speakRef.current = speakReplies;
+  /**
+   * The department the main gate sent this chat to, when it is not the one selected by hand: its routes (accept and
+   * the follow-ups use them) and the id every later turn of the session passes to Rust. Null: the selected one.
+   */
+  const [pinned, setPinned] = useState<{ dept: string; routes: Route[]; defaultRoute: string | null } | null>(null);
+  const sessionDept = useRef<string | null>(null);
+  /** Sends the person stopped while the gate was still preparing them (refine runs first when the text is loose). */
+  const stoppedRef = useRef(new Set<string>());
 
   // The language chosen in Settings opens the app next time: a stored one that differs from the URL wins.
   useEffect(() => {
@@ -188,7 +201,7 @@ export default function ChatContent({
     return [...formulas, ...skills.sort((a, b) => a.group - b.group || a.name.localeCompare(b.name))];
   }, [formulaList, catalog, ctx.dept, hidden, isAr]);
 
-  const routes = pack?.routes ?? [];
+  const routes = pinned?.routes ?? pack?.routes ?? [];
   const boardKey = `${ctx.dept}|${ctx.repo}`;
   const level = health.health?.level ?? "none";
 
@@ -217,14 +230,51 @@ export default function ChatContent({
     };
   }, [inApp, ctx.dept, ctx.repo, level, isEmpty, boardKey]);
 
+  // The gate's pool: what this department's people send again and again. It feeds the empty box's suggestions
+  // and the ghost text; Rust rebuilds it after every record, so it is read again whenever a new chat opens.
+  const [pool, setPool] = useState<{ dept: string; list: PoolEntry[] }>({ dept: "", list: [] });
+  useEffect(() => {
+    if (!inApp || !ctx.dept || !isEmpty) return;
+    let live = true;
+    void gatePool("", ctx.dept, 200).then((list) => live && setPool({ dept: ctx.dept, list }));
+    return () => {
+      live = false;
+    };
+  }, [inApp, ctx.dept, isEmpty]);
+  /** The completion of the line under the caret (ghost text), from the pool ranked for this department. */
+  const ghost = useCallback(
+    async (prefix: string): Promise<string | null> => {
+      if (!ctx.dept) return null;
+      const list = await gatePool(prefix, ctx.dept, 200);
+      return complete(prefix, list, ctx.dept, Date.now())[0]?.completion ?? null;
+    },
+    [ctx.dept],
+  );
+
   useEffect(() => {
     if (!inApp || !resume) return;
     void getSession(resume)
-      .then((s) => setResumed(s?.title ?? null))
+      .then((s) => {
+        setResumed(s?.title ?? null);
+        // The session keeps the department it started in (the gate may have sent it elsewhere than the one selected now):
+        // later turns ask Rust for it again, and its routes are the ones accept and the follow-ups use.
+        if (s?.department) {
+          sessionDept.current = s.department;
+          void packInfo(s.department)
+            .then((p) => p && setPinned({ dept: s.department, routes: p.routes, defaultRoute: p.default_route }))
+            .catch(() => {});
+        }
+      })
       .catch(() => setResumed(null));
   }, [inApp, resume]);
 
   const busy = jobId !== null;
+  /** Stop: a run is stopped in Rust; a send still being prepared (refine runs first) never starts. */
+  const stopJob = () => {
+    if (!jobId) return;
+    stoppedRef.current.add(jobId);
+    void stop(jobId);
+  };
   const last = messages.at(-1);
   const {
     ref: scrollRef,
@@ -303,6 +353,22 @@ export default function ChatContent({
     [patchLast, isAr, t, rememberStageSession],
   );
 
+  /**
+   * The run ended: the ledger learns how (a session that fell back to a free route counts as `fallback`), and a spoken
+   * message is answered aloud, in at most 300 characters, when the voice feature can (and read-aloud is not already on).
+   */
+  const closeGate = useCallback(
+    async (gateId: string, end: Outcome | null, startedAt: number, sid: string | null, source: GateSource | undefined, finalText: string) => {
+      let outcome: Outcome = end ?? "fail";
+      if (outcome === "ok" && sid && (await brainFallbackState(sid).catch(() => null))) outcome = "fallback";
+      void gateFinish(gateId, outcome, Date.now() - startedAt, sid);
+      if (source === "voice" && outcome !== "fail" && !speakRef.current && finalText.trim()) {
+        void speakReplyIfAvailable(speakSummary(parseTurn(finalText).prose), isAr ? "ar" : "en");
+      }
+    },
+    [isAr],
+  );
+
   const send = useCallback(
     async (
       prompt: string,
@@ -319,6 +385,12 @@ export default function ChatContent({
         /** This run's model and effort (the state cannot be read back in the same tick). */
         model?: Family | null;
         effort?: string | null;
+        /**
+         * The main gate: `full` (a new chat's first message) scores the department, picks the route, refines a loose text
+         * and asks the lead with the playbook prompt; `record` only corrects the text and writes the ledger. The bubble keeps
+         * what the person said; the agent is asked what the gate made of it.
+         */
+        gate?: { source: GateSource; mode: "full" | "record" };
       },
     ) => {
       const text = prompt.trim();
@@ -352,9 +424,62 @@ export default function ChatContent({
         },
       ]);
       requestAnimationFrame(() => scrollToBottom());
+      const startedAt = Date.now();
+      let askText = text;
+      let askRoute = route ?? null;
+      let askDept = sessionDept.current;
+      let gateId = "";
+      let end: Outcome | null = null;
+      let seenSession: string | null = opts?.session !== undefined ? opts.session : session;
+      let finalText = "";
+      const track = (e: Event) => {
+        if (e.kind === "started") seenSession = e.session;
+        else if (e.kind === "text") finalText = finalText ? `${finalText}\n\n${e.text}` : e.text;
+        else if (e.kind === "done") {
+          if (e.session) seenSession = e.session;
+          if (e.result && e.ok) finalText = e.result;
+          end = e.ok ? "ok" : "fail";
+        } else if (e.kind === "error") end = "fail";
+        onEvent(e);
+      };
       try {
-        await ask(text, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title: opts?.title ?? null, taskId: task ?? null, repo: ctx.repo || null, route: route ?? null, model, effort, timing }, onEvent);
+        if (opts?.gate) {
+          try {
+            const g = await prepare({
+              raw: text,
+              source: opts.gate.source,
+              selectedDept: sessionDept.current ?? ctx.dept,
+              repo: ctx.repo || null,
+              lang: isAr ? "ar" : "en",
+              catalog,
+              hidden: hidden ?? [],
+              mode: opts.gate.mode,
+              route: route ?? null,
+              refine: (t, d) => refine(t, ctx.repo || null, d),
+            });
+            askText = g.prompt;
+            gateId = g.id;
+            if (opts.gate.mode === "full") {
+              askRoute = g.route ?? askRoute;
+              if (g.department) {
+                askDept = g.department;
+                sessionDept.current = g.department;
+                setPinned({ dept: g.department, routes: g.pack?.routes ?? [], defaultRoute: g.pack?.default_route ?? null });
+              }
+              patchLast((m) => ({ ...m, route: askRoute, plan: g.plan, record: g.plan ? (stationRef.current?.record ?? null) : null }));
+            }
+          } catch {
+            // the gate never costs a send: the person's own text goes as typed
+          }
+        }
+        if (stoppedRef.current.delete(id)) {
+          track({ kind: "done", session: null, ok: false, result: "stopped" });
+          return;
+        }
+        const title = opts?.title ?? (opts?.gate ? text.replace(/\s+/g, " ").slice(0, 80) : null);
+        await ask(askText, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept }, track);
       } catch (err) {
+        end = "fail";
         patchLast((m) => ({ ...m, streaming: false, error: String(err) }));
       } finally {
         patchLast((m) => ({
@@ -364,9 +489,10 @@ export default function ChatContent({
           live: null,
         }));
         setJobId(null);
+        if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText);
       }
     },
-    [messages, busy, session, task, ctx.repo, routes, onEvent, patchLast, scrollToBottom],
+    [messages, busy, session, task, ctx.repo, ctx.dept, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate],
   );
 
   /** Runs the last prompt again, in place of the failed answer. */
@@ -374,7 +500,8 @@ export default function ChatContent({
     const i = messages.findLastIndex((m) => m.role === "user" && !m.local);
     if (i >= 0) {
       const u = messages[i]!;
-      void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card });
+      const again = !session && i === 0 && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
+      void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, again ? { gate: { source: "typed", mode: "full" } } : undefined);
     }
   };
 
@@ -387,6 +514,8 @@ export default function ChatContent({
     stationRef.current = null;
     sourceRef.current = null;
     lastFill.current = null;
+    sessionDept.current = null;
+    setPinned(null);
     if (resume) router.replace(`/${lang}/`);
   };
 
@@ -429,8 +558,25 @@ export default function ChatContent({
   if (!inApp) return <OpenInMachine lang={lang} />;
 
   const empty = messages.length === 0;
-  const options: HomeOption[] =
+  const boardOptions: HomeOption[] =
     board?.key === boardKey ? homeOptions(board.value, pack?.quick_actions ?? [], ctx.repo, isAr) : [];
+  // The prompts this department keeps sending come first (the same rows, the same three); the board fills the rest.
+  const poolOptions: HomeOption[] =
+    pool.dept === ctx.dept
+      ? topPrompts(pool.list, ctx.dept, Date.now(), 3).map((text) => ({
+          key: `pool:${text}`,
+          formula: null,
+          logId: null,
+          label: text,
+          icon: null,
+          set: {},
+          prompt: text,
+          route: null,
+          refine: false,
+          labelEn: text,
+        }))
+      : [];
+  const options: HomeOption[] = [...poolOptions, ...boardOptions].slice(0, 3);
   const chosen =
     routes.find((r) => r.id === routeId) ??
     routes.find((r) => r.id === pack?.default_route) ??
@@ -439,10 +585,14 @@ export default function ChatContent({
   /** The route that carries work on: the first that is not plan mode. */
   const working = workingRoute(routes);
   /** Sends on the chosen route. A reply to a plan stays on the plan route: it answers or changes the plan. */
-  const sendRouted = (text: string) => {
+  const sendRouted = (text: string, source: GateSource = "typed") => {
     // A filled work order is for someone else: sending it asks the lead to create the issue, not to do the work.
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
-    void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null);
+    // The main gate: a new chat's first message gets the whole pipeline; a reply, a filled formula and a work order are only
+    // corrected and recorded; a task's run and a stage chat are not the gate's.
+    const fresh = messages.length === 0 && !session && !stationRef.current;
+    const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const) };
+    void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null, undefined, gate ? { gate } : undefined);
     const query = order ? filedQuery("issue", null, text) : null;
     if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
     if (order) stationRef.current = null;
@@ -751,7 +901,7 @@ export default function ChatContent({
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
    * anything else, a filled formula and any reply in a running chat send.
    */
-  const submitText = async (text: string) => {
+  const submitText = async (text: string, source: GateSource = "typed") => {
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
@@ -765,7 +915,7 @@ export default function ChatContent({
         }
       }
     }
-    sendRouted(text);
+    sendRouted(text, source);
   };
   /** A held work order's Submit: clear the box, or put the caret in it to ask for the summary line. */
   const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
@@ -838,13 +988,14 @@ export default function ChatContent({
                 <Composer
                   settings={settingsProp}
                   lang={lang}
-                  onSend={(text) => void submitText(text)}
-                  onStop={() => jobId && void stop(jobId)}
+                  onSend={(text, source) => void submitText(text, source)}
+                  onStop={stopJob}
                   busy={busy}
                   initialText={prompt}
                   fill={fill}
                   repo={ctx.repo}
                   onRefine={routes.length ? refineText : undefined}
+                  ghost={ghost}
                   onDraft={onDraft}
                   onProbe={probe}
                   onAcceptChip={acceptChip}
@@ -927,7 +1078,7 @@ export default function ChatContent({
                         )}
                       </p>
                     )}
-                    {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} onStop={() => jobId && void stop(jobId)} />}
+                    {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} onStop={stopJob} />}
                     {m.planBlock && !m.streaming && <PlanCard plan={m.planBlock} isAr={isAr} />}
                     {m.spec && !m.streaming && (
                       <SpecCard
@@ -1011,12 +1162,13 @@ export default function ChatContent({
           <Composer
             settings={settingsProp}
             lang={lang}
-            onSend={(text) => void submitText(text)}
-            onStop={() => jobId && void stop(jobId)}
+            onSend={(text, source) => void submitText(text, source)}
+            onStop={stopJob}
             busy={busy}
             fill={fill}
             repo={ctx.repo}
             onRefine={routes.length ? refineText : undefined}
+                  ghost={ghost}
             onDraft={onDraft}
             onProbe={probe}
             onAcceptChip={acceptChip}

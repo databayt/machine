@@ -1,0 +1,161 @@
+// gate — the TS face of rust.rs (IPC to the local Rust plugin) and the one async step of the pipeline.
+// Not server actions. Outside the machine app every read is empty and every write is a no-op.
+import { invoke, isTauri } from "@tauri-apps/api/core"
+
+import type { SkillItem } from "../chat/keywords.ts"
+import { parseRefined } from "../chat/refine.ts"
+import * as voice from "../voice/actions"
+import { EMPTY_VOCAB, alreadyFormula, enhance, newLine, packFor, runGate, sane, withText } from "./pure.ts"
+import type { Gate, GatePack, GateSource, LedgerLine, Outcome, PoolEntry, Vocab } from "./types.ts"
+
+const TTL_MS = 30_000
+let vocabAt = 0
+let vocabCache: Vocab = EMPTY_VOCAB
+let packsAt = 0
+let packsCache: GatePack[] = []
+
+/** The learned vocabulary (empty defaults when the file is missing); cached for a moment, Rust re-reads on a changed file. */
+export async function gateVocab(): Promise<Vocab> {
+  if (!isTauri()) return EMPTY_VOCAB
+  if (Date.now() - vocabAt < TTL_MS) return vocabCache
+  try {
+    vocabCache = sane(await invoke<Vocab>("plugin:gate|vocab"))
+  } catch {
+    vocabCache = EMPTY_VOCAB
+  }
+  vocabAt = Date.now()
+  return vocabCache
+}
+
+/** The packs of the departments this machine may use, with their items and repos. */
+export async function gatePacks(): Promise<GatePack[]> {
+  if (!isTauri()) return []
+  if (Date.now() - packsAt < TTL_MS * 4 && packsCache.length) return packsCache
+  try {
+    packsCache = await invoke<GatePack[]>("plugin:gate|packs")
+  } catch {
+    packsCache = []
+  }
+  packsAt = Date.now()
+  return packsCache
+}
+
+/** Appends the prompt to the ledger; Rust stamps the time and the hash. Null when it could not (the send goes on). */
+export async function gateRecord(line: LedgerLine): Promise<LedgerLine | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<LedgerLine>("plugin:gate|record", { line })
+  } catch {
+    return null
+  }
+}
+
+/** How a prompt's run ended. Never throws. */
+export async function gateFinish(id: string, outcome: Outcome, ms: number, sessionId: string | null = null): Promise<void> {
+  if (!isTauri()) return
+  try {
+    await invoke("plugin:gate|finish", { id, outcome, ms: Math.max(0, Math.round(ms)), sessionId })
+  } catch {
+    // the ledger is a record, not part of the run
+  }
+}
+
+/** Pool entries that could complete `prefix` (candidates; `pool-pure.ts` ranks them). */
+export async function gatePool(prefix: string, dept: string, limit = 200): Promise<PoolEntry[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<PoolEntry[]>("plugin:gate|pool", { prefix, dept, limit })
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Reads the reply aloud through `speakReply` when the voice feature exports it; a build without it
+ * is silent. The voice feature is owned elsewhere: this only looks the function up.
+ */
+export async function speakReplyIfAvailable(text: string, lang: "ar" | "en"): Promise<boolean> {
+  const fn = (voice as unknown as Record<string, unknown>).speakReply
+  if (typeof fn !== "function" || !text.trim()) return false
+  try {
+    await (fn as (t: string, l: string) => Promise<void>)(text, lang)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export interface PrepareInput {
+  raw: string
+  source: GateSource
+  selectedDept: string
+  repo: string | null
+  lang: "ar" | "en"
+  catalog: SkillItem[]
+  hidden?: readonly string[]
+  /**
+   * `full`: a new chat's first message: score, route, refine when loose, enhance.
+   * `record`: a reply, a filled formula or anything already shaped: corrected and recorded, nothing else changes.
+   */
+  mode: "full" | "record"
+  /** In `record` mode: the route the send already runs on (kept in the ledger). */
+  route?: string | null
+  /** Runs the existing refine once: the refined text and the route ids it may name. Rejects on a refusal or a failure. */
+  refine?: (text: string, dept: string) => Promise<string>
+}
+
+export interface Prepared {
+  gate: Gate
+  /** What the agent is asked. The person's bubble keeps `gate.raw`. */
+  prompt: string
+  /** The department to run in when the gate picked one other than the selected one, else null. */
+  department: string | null
+  /** The route id to run on (full mode), else null: the caller's route stands. */
+  route: string | null
+  plan: boolean
+  pack: GatePack | null
+  /** The ledger id, or null when the ledger could not be written. */
+  id: string
+  line: LedgerLine | null
+  refined: boolean
+}
+
+/** The silent pipeline for one send. Every failure along the way falls back to the plain text: a send is never lost to the gate. */
+export async function prepare(i: PrepareInput): Promise<Prepared> {
+  const [vocab, packs] = await Promise.all([gateVocab(), gatePacks()])
+  let gate = runGate({ raw: i.raw, source: i.source, selectedDept: i.selectedDept, packs, vocab, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
+  const id = crypto.randomUUID()
+  let prompt = gate.corrected
+  let refined = false
+  let route: string | null = null
+  let plan = false
+  let department: string | null = null
+  const pack = packFor(packs, gate.usedDept)
+  if (i.mode === "full") {
+    let text = gate.corrected
+    if (gate.loose && i.refine && !alreadyFormula(text)) {
+      try {
+        const out = parseRefined(await i.refine(text, gate.usedDept), pack?.routes.map((r) => r.id) ?? []).text
+        if (out) {
+          text = out
+          refined = true
+        }
+      } catch {
+        // a refusal or a failure: the unrefined text goes on
+      }
+    }
+    // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in the
+    // pack's own five headings, so a refined brief is already a formula: it goes as it is (the pack's constraints and the gate's
+    // context are appended by Rust's prompt assembly and the route line).
+    prompt = alreadyFormula(text) ? text : enhance(withText(gate, text), pack, i.lang)
+    route = gate.route
+    plan = gate.mode === "plan"
+    department = gate.dept && gate.dept !== i.selectedDept ? gate.dept : null
+  } else {
+    // A filled formula keeps its own words; a reply is corrected.
+    if (alreadyFormula(i.raw)) prompt = i.raw
+    gate = { ...gate, dept: null, usedDept: i.selectedDept, route: i.route ?? null, mode: null, agent: null, lane: null, skills: [] }
+  }
+  const line = await gateRecord(newLine(gate, { id, enhanced: prompt }))
+  return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined }
+}

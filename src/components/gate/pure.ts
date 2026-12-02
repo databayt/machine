@@ -1,0 +1,351 @@
+// gate — the deterministic pipeline: capture → correct → keywords → score → route → enhance → ledger line.
+// Pure: no React, no IPC (node --test src/components/gate/pure.test.ts).
+import { PROBE_MIN_WORDS, matchSkills, normWord, tokenize, type SkillItem } from "../chat/keywords.ts"
+import type { Gate, GatePack, GateSource, LedgerLine, DeptScore, Vocab } from "./types.ts"
+
+/** A keyword of the pack is worth this much. */
+export const KEYWORD_POINTS = 3
+/** A skill or agent of the pack's items named in the text. */
+export const ITEM_POINTS = 2
+/** A repo of the pack named in the text. */
+export const REPO_POINTS = 1
+/** A misroute subtracts this much from the department that got it wrong. */
+export const MISROUTE_POINTS = 3
+/** A pick needs at least this score... */
+export const PICK_MIN_SCORE = 2
+/** ...and this lead over the second. */
+export const PICK_MIN_MARGIN = 1
+
+export const EMPTY_VOCAB: Vocab = { version: 1, dictionary: {}, phrases: [], misroutes: [], intents: [], hotwords: [] }
+
+/** The vocabulary with every part present, whatever the file held. */
+export function sane(v: Partial<Vocab> | null | undefined): Vocab {
+  return {
+    version: 1,
+    dictionary: v?.dictionary && typeof v.dictionary === "object" ? v.dictionary : {},
+    phrases: Array.isArray(v?.phrases) ? v.phrases : [],
+    misroutes: Array.isArray(v?.misroutes) ? v.misroutes : [],
+    intents: Array.isArray(v?.intents) ? v.intents : [],
+    hotwords: Array.isArray(v?.hotwords) ? v.hotwords : [],
+  }
+}
+
+// ---- correct --------------------------------------------------------------------------------------
+
+const folded = new WeakMap<object, Map<string, string>>()
+
+function foldedDictionary(vocab: Vocab): Map<string, string> {
+  let m = folded.get(vocab.dictionary)
+  if (!m) {
+    m = new Map()
+    for (const [typo, fix] of Object.entries(vocab.dictionary)) {
+      const key = tokenize(typo).map((t) => t.norm).join(" ")
+      // Only whole single words: a key with a space or one that folds to the fix itself is no correction.
+      if (key && !key.includes(" ") && typeof fix === "string" && fix.trim()) m.set(key, fix.trim())
+    }
+    folded.set(vocab.dictionary, m)
+  }
+  return m
+}
+
+/** The fix in the case of the word it replaces: "Promt" → "Prompt", "PROMT" → "PROMPT". */
+function inCase(word: string, fix: string): string {
+  if (word.length > 1 && word === word.toUpperCase() && word !== word.toLowerCase()) return fix.toUpperCase()
+  const first = word[0]!
+  if (first !== first.toLowerCase() && first === first.toUpperCase()) return fix[0]!.toUpperCase() + fix.slice(1)
+  return fix
+}
+
+/**
+ * Whole-token fixes from `vocab.dictionary`, matched with the same folding as the keyword matcher
+ * (case, diacritics, alef forms, taa marbuta, the article). Everything between tokens is kept as typed.
+ */
+export function correct(text: string, vocab: Vocab): { text: string; fixes: { from: string; to: string }[] } {
+  const dict = foldedDictionary(vocab)
+  const fixes: { from: string; to: string }[] = []
+  if (!dict.size) return { text, fixes }
+  let out = ""
+  let at = 0
+  for (const tok of tokenize(text)) {
+    const fix = dict.get(tok.norm)
+    if (!fix) continue
+    const word = text.slice(tok.start, tok.end)
+    const to = inCase(word, fix)
+    if (to === word) continue
+    out += text.slice(at, tok.start) + to
+    at = tok.end
+    fixes.push({ from: word, to })
+  }
+  return { text: out + text.slice(at), fixes }
+}
+
+// ---- score ----------------------------------------------------------------------------------------
+
+const PROCLITIC = /^[وبلفك]/
+
+/** An Arabic word with its one-letter prefix (و ب ل ف ك) taken off, folded again; other words unchanged. */
+function bare(norm: string): string {
+  return norm.length >= 5 && PROCLITIC.test(norm) ? normWord(norm.slice(1)) : norm
+}
+
+const wordsOf = (term: string): string[] => tokenize(term).map((t) => t.norm)
+
+/** The token indices where the consecutive words `w` start. A token also matches without its one-letter prefix. */
+function find(toks: string[], bares: string[], w: string[]): number[] {
+  const at: number[] = []
+  if (!w.length) return at
+  for (let i = 0; i + w.length <= toks.length; i++) {
+    if (w.every((x, k) => toks[i + k] === x || bares[i + k] === x)) at.push(i)
+  }
+  return at
+}
+
+/**
+ * Which department the words point at. A pack keyword (English or Arabic) is worth 3, a skill or agent
+ * of its items named in the text 2, a repo of the pack 1; `vocab.phrases` add their weight to their
+ * department (a multi-word phrase first, and a single word inside a matched multi-word phrase does not
+ * count again); `vocab.misroutes` subtract. The pick needs a score of at least 2 and a lead of at least 1
+ * over the next department, otherwise `dept` is null and the person's own choice stands.
+ */
+export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptScore {
+  const toks = tokenize(text).map((t) => t.norm)
+  const bares = toks.map(bare)
+  const scores = new Map<string, number>()
+  const why = new Map<string, string[]>()
+  const known = new Set(packs.map((p) => p.department))
+  const add = (dept: string, pts: number, reason: string) => {
+    scores.set(dept, (scores.get(dept) ?? 0) + pts)
+    const list = why.get(dept) ?? []
+    list.push(reason)
+    why.set(dept, list)
+  }
+  for (const p of packs) {
+    scores.set(p.department, scores.get(p.department) ?? 0)
+    const seen = new Set<string>()
+    for (const term of [...(p.keywords?.en ?? []), ...(p.keywords?.ar ?? [])]) {
+      const w = wordsOf(term)
+      const key = w.join(" ")
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      if (find(toks, bares, w).length) add(p.department, KEYWORD_POINTS, `kw:${term}`)
+    }
+    for (const item of p.items ?? []) {
+      const [kind, name = ""] = item.split(":")
+      const w = wordsOf(name)
+      if (w.length && find(toks, bares, w).length) add(p.department, ITEM_POINTS, `${kind}:${name}`)
+    }
+    for (const repo of p.repos ?? []) {
+      const w = wordsOf(repo)
+      if (w.length && find(toks, bares, w).length) add(p.department, REPO_POINTS, `repo:${repo}`)
+    }
+  }
+  // Learned phrases: the long ones first; a word inside one that matched is spent.
+  const spent = new Set<number>()
+  const phrases = vocab.phrases
+    .filter((p) => known.has(p.dept) && Number.isFinite(p.weight))
+    .map((p) => ({ p, w: wordsOf(p.phrase) }))
+    .filter((x) => x.w.length)
+    .sort((a, b) => b.w.length - a.w.length)
+  for (const { p, w } of phrases) {
+    const at = find(toks, bares, w).filter((i) => w.length > 1 || !spent.has(i))
+    if (!at.length) continue
+    if (w.length > 1) for (const i of at) for (let k = 0; k < w.length; k++) spent.add(i + k)
+    add(p.dept, p.weight, `phrase:${p.phrase}`)
+  }
+  for (const m of vocab.misroutes) {
+    const w = wordsOf(m.phrase)
+    if (known.has(m.from) && w.length && find(toks, bares, w).length) add(m.from, -MISROUTE_POINTS, `misroute:${m.phrase}`)
+  }
+  const ranked = [...scores.entries()].map(([d, s]) => [d, Math.round(s * 100) / 100] as const).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const [top, second] = ranked
+  const score = top?.[1] ?? 0
+  const margin = Math.round((score - (second?.[1] ?? 0)) * 100) / 100
+  const pick = top && score >= PICK_MIN_SCORE && margin >= PICK_MIN_MARGIN ? top[0] : null
+  return { dept: pick, score, margin, why: top ? (why.get(top[0]) ?? []) : [], scores: Object.fromEntries(ranked) }
+}
+
+// ---- route ----------------------------------------------------------------------------------------
+
+const ACT_WORDS = new Set(["now", "asap", "نفذ", "نفذها", "نفذه", "الان"])
+const ACT_PAIRS = ["do it", "go ahead", "right now"]
+
+/** Whether the text asks to act now ("do it", "now", "نفذ", "الآن"). */
+export function asksToAct(text: string): boolean {
+  const w = wordsOf(text)
+  if (w.some((x) => ACT_WORDS.has(x))) return true
+  const joined = ` ${w.join(" ")} `
+  return ACT_PAIRS.some((p) => joined.includes(` ${p} `))
+}
+
+/** The pack's default route; `do` (or its first working route) when the text asks to act now. */
+export function pickRoute(text: string, pack: GatePack | null | undefined): GatePack["routes"][number] | null {
+  if (!pack || !pack.routes?.length) return null
+  const byId = (id: string | null) => (id ? pack.routes.find((r) => r.id === id) : undefined)
+  if (asksToAct(text)) return byId("do") ?? pack.routes.find((r) => r.mode !== "plan") ?? byId(pack.default_route) ?? pack.routes[0]!
+  return byId(pack.default_route) ?? pack.routes[0]!
+}
+
+/** A repo of the pack the text names, else the repo already selected. */
+export function repoOf(text: string, pack: GatePack | null | undefined, selected: string | null): string | null {
+  if (pack) {
+    const toks = tokenize(text).map((t) => t.norm)
+    const bares = toks.map(bare)
+    for (const r of pack.repos ?? []) if (find(toks, bares, wordsOf(r)).length) return r
+  }
+  return selected || null
+}
+
+// ---- the whole gate -------------------------------------------------------------------------------
+
+export interface GateInput {
+  raw: string
+  source: GateSource
+  /** The department picked by hand: the tie-breaker. */
+  selectedDept: string
+  /** The packs this machine may use. */
+  packs: GatePack[]
+  vocab: Vocab
+  /** The catalog the keyword matcher reads (skills). */
+  catalog: SkillItem[]
+  hidden?: readonly string[]
+  /** The repo selected in the chat, if any. */
+  repo?: string | null
+}
+
+export const packFor = (packs: GatePack[], dept: string): GatePack | null => packs.find((p) => p.department === dept) ?? null
+
+/** Fewer than PROBE_MIN_WORDS words, or no department: the text is too loose to route as it is. */
+export const isLoose = (g: Pick<Gate, "corrected" | "dept">): boolean =>
+  g.corrected.trim().split(/\s+/).filter(Boolean).length < PROBE_MIN_WORDS || g.dept === null
+
+/** Capture → correct → keywords → score → route. Deterministic; the same input gives the same gate. */
+export function runGate(i: GateInput): Gate {
+  const vocab = sane(i.vocab)
+  const { text: corrected, fixes } = correct(i.raw, vocab)
+  const s = scoreDepts(corrected, i.packs, vocab)
+  const usedDept = s.dept ?? i.selectedDept
+  const pack = packFor(i.packs, usedDept)
+  const route = pickRoute(corrected, pack)
+  const skills = matchSkills(corrected, i.catalog, usedDept, i.hidden ?? []).slice(0, 3).map((m) => m.name)
+  const g: Gate = {
+    source: i.source,
+    raw: i.raw,
+    corrected,
+    fixes,
+    dept: s.dept,
+    usedDept,
+    score: s.score,
+    margin: s.margin,
+    why: s.why,
+    route: route?.id ?? null,
+    mode: route?.mode ?? null,
+    agent: route?.agent ?? pack?.lead ?? null,
+    lane: route?.lane ?? null,
+    skills,
+    repo: repoOf(corrected, pack, i.repo ?? null),
+    loose: false,
+    act: asksToAct(corrected),
+  }
+  g.loose = isLoose(g)
+  return g
+}
+
+/** The gate for other text (the refined brief), everything else kept. */
+export const withText = (g: Gate, corrected: string): Gate => ({ ...g, corrected })
+
+// ---- enhance --------------------------------------------------------------------------------------
+
+/** The line the playbook prompt ends with. */
+export const RESTATE = "Restate this as the formula, then execute."
+
+const HEADINGS = {
+  en: ["Task", "Context", "References", "Constraints", "Deliverable"],
+  ar: ["المهمة", "السياق", "المراجع", "القيود", "المُخرَج"],
+} as const
+const LABELS = {
+  en: { dept: "Department", route: "Lane", repo: "Repo", skills: "Skills" },
+  ar: { dept: "القسم", route: "المسار", repo: "المستودع", skills: "المهارات" },
+} as const
+
+/** A pack's formula as five headed sections, or null when it is not the five-section shape. */
+export function parseFormula(src: string | null | undefined): { heads: string[]; bodies: string[] } | null {
+  if (!src || !src.trim()) return null
+  const heads: string[] = []
+  const bodies: string[] = []
+  for (const line of src.split("\n")) {
+    const m = /^##\s+(.+?)\s*$/.exec(line)
+    if (m) {
+      heads.push(m[1]!)
+      bodies.push("")
+    } else if (bodies.length) bodies[bodies.length - 1] += (bodies[bodies.length - 1] ? "\n" : "") + line
+  }
+  return heads.length === 5 ? { heads, bodies: bodies.map((b) => b.trim()) } : null
+}
+
+/** A text that is already a filled formula (it starts with a Task heading): never wrapped twice. */
+export const alreadyFormula = (text: string): boolean => /^\s*##\s*(Task|المهمة)\s*$/im.test(text)
+
+/**
+ * The playbook prompt, on the pack's own formula skeleton: the (corrected) text under Task, the detected
+ * repo, skills, department and lane under Context, References as the pack writes them, the pack's
+ * constraints, the Deliverable line; then "Restate this as the formula, then execute." The headings are
+ * Arabic when `lang` is ar and the pack has an Arabic formula.
+ */
+export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" | "en"): string {
+  const ar = lang === "ar" && !!pack?.formula?.ar?.trim()
+  const parsed = parseFormula(ar ? pack?.formula?.ar : pack?.formula?.en) ?? parseFormula(pack?.formula?.en)
+  const heads = parsed?.heads ?? [...HEADINGS[ar ? "ar" : "en"]]
+  const labels = LABELS[lang === "ar" ? "ar" : "en"]
+  const context = [
+    `- ${labels.dept}: ${g.usedDept}`,
+    g.route ? `- ${labels.route}: ${[g.route, g.lane].filter(Boolean).join(" · ")}` : "",
+    g.repo ? `- ${labels.repo}: ${g.repo}` : "",
+    g.skills.length ? `- ${labels.skills}: ${g.skills.join(", ")}` : "",
+  ].filter(Boolean)
+  const constraints = pack?.constraints?.length ? pack.constraints.map((c) => `- ${c}`).join("\n") : (parsed?.bodies[3] ?? "")
+  const sections = [
+    g.corrected.trim(),
+    context.join("\n"),
+    parsed?.bodies[2] ?? "",
+    constraints,
+    parsed?.bodies[4] ?? "",
+  ]
+  const body = heads.map((h, k) => `## ${h}\n${sections[k] ?? ""}`.trimEnd()).join("\n\n")
+  return `${body}\n\n${RESTATE}`
+}
+
+// ---- the ledger line ------------------------------------------------------------------------------
+
+/** The line `record` takes: `ts` and `hash` stay empty, Rust stamps them. */
+export function newLine(g: Gate, o: { id: string; enhanced: string; sessionId?: string | null }): LedgerLine {
+  return {
+    id: o.id,
+    ts: "",
+    source: g.source,
+    raw: g.raw,
+    corrected: g.corrected,
+    enhanced: o.enhanced,
+    dept: g.usedDept || null,
+    score: g.score,
+    margin: g.margin,
+    route: g.route,
+    agent: g.agent,
+    lane: g.lane,
+    skills: g.skills,
+    repo: g.repo,
+    sessionId: o.sessionId ?? null,
+    outcome: "pending",
+    ms: 0,
+    synced: false,
+    hash: "",
+  }
+}
+
+/** The first sentences of a reply, at most `max` characters, for the voice to read. */
+export function speakSummary(prose: string, max = 300): string {
+  const text = prose.replace(/```[\s\S]*?```/g, " ").replace(/[#*`>_]/g, "").replace(/\s+/g, " ").trim()
+  if (text.length <= max) return text
+  const cut = text.slice(0, max)
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("؟ "), cut.lastIndexOf("? "), cut.lastIndexOf("! "))
+  return (stop > max / 3 ? cut.slice(0, stop + 1) : cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : max)).trim()
+}

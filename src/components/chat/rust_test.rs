@@ -88,6 +88,29 @@ fn resolved(driver: DriverKind, locked: bool) -> Resolved {
 }
 
 #[test]
+fn the_gate_may_pick_only_a_department_the_profile_authorizes() {
+    use crate::profile::Department;
+    let dept = |name: &str| Department {
+        name: name.into(),
+        title: name.into(),
+        title_ar: None,
+        quick_actions: Vec::new(),
+        subs: Vec::new(),
+        skills: Vec::new(),
+        cards: Vec::new(),
+        repos: Vec::new(),
+    };
+    let mut r = resolved(DriverKind::Claude, false);
+    r.profile.departments = vec![dept("tech"), dept("sales")];
+    r.profile.department = "tech".into();
+    let p = &r.profile;
+    assert_eq!(department_for(p, "sales", Some("tech")), "tech", "the gate's pick wins over Settings");
+    assert_eq!(department_for(p, "sales", None), "sales", "no pick: Settings");
+    assert_eq!(department_for(p, "sales", Some("video")), "sales", "an unauthorized pick is ignored");
+    assert_eq!(department_for(p, "", Some("../etc")), "tech", "nothing valid: the profile's default");
+}
+
+#[test]
 fn a_locked_profile_fixes_the_driver() {
     let locked = resolved(DriverKind::Claude, true);
     assert_eq!(

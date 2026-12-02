@@ -1,0 +1,345 @@
+// node --test src/components/gate/pure.test.ts
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { test } from "node:test"
+
+import type { SkillItem } from "../chat/keywords.ts"
+import { EMPTY_VOCAB, RESTATE, alreadyFormula, asksToAct, correct, enhance, isLoose, newLine, packFor, parseFormula, pickRoute, repoOf, runGate, scoreDepts, speakSummary, withText } from "./pure.ts"
+import type { GatePack, Vocab } from "./types.ts"
+import { VOCAB } from "./vocab.fixture.ts"
+
+/** The eight real packs, copied from kun/departments/<dept>/pack.json (the fields the gate reads). */
+const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("./packs.fixture.json", import.meta.url), "utf8"))
+const tech = packFor(PACKS, "tech")!
+
+// ---- 50 labelled prompts ---------------------------------------------------------------------------
+
+/** [prompt, the department a person would say it belongs to; null = honestly ambiguous, the picker decides]. */
+const LABELLED: [string, string | null][] = [
+  // tech
+  ["fix the login bug in hogwarts", "tech"],
+  ["run the build and check the types before we ship", "tech"],
+  ["qa the admission block and watch the deploy", "tech"],
+  ["write a test for the invoice action then typecheck it", "tech"],
+  ["اصلح الخطأ في الكود قبل ال ship", "tech"],
+  ["why did the deploy fail on codebase", "tech"],
+  ["اعمل check للمشروع ثم build", "tech"],
+  // sales
+  ["quote for a school with 300 students", "sales"],
+  ["send a proposal to the new lead from sudan", "sales"],
+  ["follow up with Al-Ibda about the unpaid invoice", "sales"],
+  ["كم عرض سعر لمدرسة فيها 500 طالب", "sales"],
+  ["scrape facebook for schools in kenya", "sales"],
+  ["how is the funnel doing this week", "sales"],
+  ["ابعث متابعة للعملاء المتأخرين", "sales"],
+  // video
+  ["make a reel for mkan", "video"],
+  ["edit the intro film and add captions", "video"],
+  ["record a demo video of the admission flow", "video"],
+  ["اعمل فيديو تعريفي عن المدرسة", "video"],
+  ["ريلز جديد لبيت الإيجار في الخرطوم", "video"],
+  ["cut the silences from the rough cut", "video"],
+  // marketing
+  ["write a post about the new school year", "marketing"],
+  ["اكتب منشور عن المدرسة", "marketing"],
+  ["plan the instagram campaign for ramadan", "marketing"],
+  ["measure how the last social post did", "marketing"],
+  ["ما أداء حملة التسويق هذا الأسبوع", "marketing"],
+  ["draft the calendar for next month", "marketing"],
+  // image
+  ["generate a hero image for the landing page", "image"],
+  ["صورة غلاف للصفحة", "image"],
+  ["make a poster with the school logo", "image"],
+  ["take screenshots of the settings page", "image"],
+  ["design a banner and a thumbnail", "image"],
+  // support
+  ["school can't log in to the class", "support"],
+  ["the parent says the app shows a blank screen", "support"],
+  ["المعلم لا يستطيع الدخول للمنصة", "support"],
+  ["open an incident for the outage", "support"],
+  ["check the domains and the mail for bounces", "support"],
+  ["reply to the school support group about the bug", "support"],
+  // business
+  ["should we hire a second salesperson", "business"],
+  ["plan the week and review the runway", "business"],
+  ["ما استراتيجية التسعير للعام القادم", "business"],
+  ["write the weekly report for the ceo", "business"],
+  ["decide on the pricing floor with the canon", "business"],
+  // rnd
+  ["benchmark the skills routing accuracy", "rnd"],
+  ["convert the textbook pdf to markdown", "rnd"],
+  ["what changed upstream in claude code this week", "rnd"],
+  ["research competitors for the pricing page", "rnd"],
+  ["ابحث عن منافسين لمنصة المدارس", "rnd"],
+  // honestly ambiguous: nothing in the words picks a side
+  ["hello", null],
+  ["can you help me with this", null],
+  ["approve and publish the draft", null],
+  ["what is the status", null],
+]
+
+const decide = (text: string, vocab: Vocab) => scoreDepts(correct(text, vocab).text, PACKS, vocab).dept
+
+test("at least 50 labelled prompts, English and Arabic, across all 8 departments", () => {
+  assert.ok(LABELLED.length >= 50)
+  assert.equal(new Set(LABELLED.map(([, d]) => d).filter(Boolean)).size, 8)
+  assert.ok(LABELLED.filter(([t]) => /[؀-ۿ]/.test(t)).length >= 10)
+  assert.ok(LABELLED.filter(([t]) => !/[؀-ۿ]/.test(t)).length >= 35)
+})
+
+test("with the learned vocabulary the gate agrees with the labels on at least 90% of prompts", () => {
+  const wrong = LABELLED.filter(([t, d]) => decide(t, VOCAB) !== d).map(([t, d]) => `${t} → ${decide(t, VOCAB)} (want ${d})`)
+  const accuracy = 1 - wrong.length / LABELLED.length
+  console.log(`# accuracy with vocab: ${(accuracy * 100).toFixed(1)}% (${LABELLED.length - wrong.length}/${LABELLED.length})`, wrong)
+  assert.ok(accuracy >= 0.9, `${(accuracy * 100).toFixed(1)}%: ${wrong.join("; ")}`)
+})
+
+test("on the real packs alone the gate is rarely wrong when it picks, and says null when it cannot", () => {
+  const picked = LABELLED.filter(([t]) => decide(t, EMPTY_VOCAB) !== null)
+  const right = picked.filter(([t, d]) => decide(t, EMPTY_VOCAB) === d)
+  const precision = right.length / picked.length
+  console.log(`# packs only: picked ${picked.length}/${LABELLED.length}, right ${right.length}, precision ${(precision * 100).toFixed(1)}%`)
+  assert.ok(picked.length >= 15, "the packs' own words should settle a good share")
+  assert.ok(precision >= 0.9, `precision ${precision}`)
+  // The honestly ambiguous ones are never forced.
+  for (const [t, d] of LABELLED) if (d === null) assert.equal(decide(t, EMPTY_VOCAB), null, t)
+})
+
+// ---- scoring rules ---------------------------------------------------------------------------------
+
+test("a pack keyword is worth 3, a skill or agent name 2, a repo 1", () => {
+  const solo = (text: string) => scoreDepts(text, [packFor(PACKS, "sales")!], EMPTY_VOCAB)
+  assert.equal(solo("a quote please").score, 3)
+  assert.equal(solo("run the funnel").score, 2)
+  assert.equal(solo("the hogwarts page").score, 1)
+  assert.equal(solo("quote the funnel for hogwarts").score, 6)
+  assert.deepEqual(solo("quote the funnel for hogwarts").why, ["kw:quote", "skill:funnel", "repo:hogwarts"])
+  // Arabic keywords, with the article and a one-letter prefix folded.
+  assert.equal(solo("بالمبيعات").score, 3)
+  assert.equal(solo("عرض سعر").score, 3)
+})
+
+test("a pick needs a score of 2 and a lead of 1", () => {
+  const one = (text: string, vocab = EMPTY_VOCAB) => scoreDepts(text, PACKS, vocab)
+  assert.equal(one("the hogwarts page").dept, null, "1 point is not a pick")
+  assert.equal(one("a quote please").dept, "sales")
+  const tie = one("approve and publish the draft")
+  assert.equal(tie.dept, null)
+  assert.equal(tie.margin, 0)
+  assert.equal(one("a quote please").margin, 3)
+  // A margin of exactly 1 is enough, a margin of 0 is not.
+  const v: Vocab = { ...EMPTY_VOCAB, phrases: [{ phrase: "pricing", dept: "business", weight: 1, count: 1 }] }
+  assert.equal(one("the pricing", v).dept, "business")
+  assert.equal(one("the pricing", EMPTY_VOCAB).dept, null)
+})
+
+test("multi-word phrases count first, and a word inside one does not count again", () => {
+  const v: Vocab = {
+    ...EMPTY_VOCAB,
+    phrases: [
+      { phrase: "prompt pipeline", dept: "tech", weight: 3, count: 1 },
+      { phrase: "prompt", dept: "marketing", weight: 3, count: 1 },
+      { phrase: "pipeline", dept: "sales", weight: 3, count: 1 },
+    ],
+  }
+  const r = scoreDepts("review the prompt pipeline", PACKS, v)
+  assert.equal(r.dept, "tech")
+  assert.equal(r.scores.tech, 3)
+  assert.equal(r.scores.marketing, 0)
+  assert.equal(r.scores.sales, 0)
+  // The single words count when they stand alone.
+  assert.equal(scoreDepts("review the prompt", PACKS, v).scores.marketing, 3)
+  // The fixture vocab: "prompt pipeline" → tech.
+  assert.equal(scoreDepts("improve the prompt pipeline", PACKS, VOCAB).dept, "tech")
+})
+
+test("misroutes subtract from the department that got it wrong", () => {
+  const text = "update the pricing page"
+  const before = scoreDepts(text, PACKS, EMPTY_VOCAB).scores
+  const after = scoreDepts(text, PACKS, { ...EMPTY_VOCAB, misroutes: [{ phrase: "pricing page", from: "sales", to: "marketing" }] }).scores
+  assert.equal(after.sales, before.sales - 3)
+  assert.equal(after.business, before.business)
+})
+
+test("only the departments given are scored; phrases of others are ignored", () => {
+  const only = [packFor(PACKS, "video")!]
+  const r = scoreDepts("make a reel", only, VOCAB)
+  assert.deepEqual(Object.keys(r.scores), ["video"])
+  assert.equal(r.dept, "video")
+  assert.equal(scoreDepts("fix the bug", only, VOCAB).scores.video, 0)
+})
+
+// ---- correct ---------------------------------------------------------------------------------------
+
+test("correct fixes whole tokens only and keeps every span between them", () => {
+  assert.deepEqual(correct("improve the promt  pipline, now", VOCAB), {
+    text: "improve the prompt  pipeline, now",
+    fixes: [
+      { from: "promt", to: "prompt" },
+      { from: "pipline", to: "pipeline" },
+    ],
+  })
+  assert.equal(correct("a promtly reply", VOCAB).text, "a promtly reply", "a longer word is not a typo")
+  assert.equal(correct("Promt and PROMT", VOCAB).text, "Prompt and PROMPT")
+  assert.equal(correct("fix hogwart\nnow", VOCAB).text, "fix hogwarts\nnow")
+  assert.equal(correct("nothing to fix", VOCAB).text, "nothing to fix")
+  assert.equal(correct("promt", EMPTY_VOCAB).text, "promt")
+})
+
+test("correct folds like the keyword matcher: Arabic marks and the article do not hide a typo", () => {
+  const v: Vocab = { ...EMPTY_VOCAB, dictionary: { المدرسه: "المدرسة", شرحه: "شرح" } }
+  assert.equal(correct("اكتب عن المدرسَه الآن", v).text, "اكتب عن المدرسة الآن")
+  assert.equal(correct("اكتب شرحه", v).text, "اكتب شرح")
+  // A key that is more than one word is no correction.
+  assert.equal(correct("log in now", { ...EMPTY_VOCAB, dictionary: { "log in": "login" } }).text, "log in now")
+})
+
+// ---- route, repo, loose ----------------------------------------------------------------------------
+
+test("the route is the pack's default, and do when the text asks to act now", () => {
+  assert.equal(pickRoute("fix the bug", tech)!.id, "plan")
+  assert.equal(pickRoute("do it", tech)!.id, "do")
+  assert.equal(pickRoute("fix the bug now", tech)!.id, "do")
+  assert.equal(pickRoute("نفذ المطلوب", tech)!.id, "do")
+  assert.equal(pickRoute("ابدأ الآن", tech)!.id, "do")
+  assert.equal(pickRoute("we know it", tech)!.id, "plan", "'know' is not 'now'")
+  assert.equal(pickRoute("anything", null), null)
+  assert.equal(pickRoute("do it", { ...tech, routes: tech.routes.filter((r) => r.id !== "do") })!.id, "quick")
+  assert.ok(asksToAct("Do it") && asksToAct("right now") && !asksToAct("the donut"))
+  assert.equal(pickRoute("go", tech)!.agent, "tech")
+})
+
+test("the repo is one of the pack's, else the selected one", () => {
+  assert.equal(repoOf("fix hogwarts login", tech, "mkan"), "hogwarts")
+  assert.equal(repoOf("fix the login", tech, "mkan"), "mkan")
+  assert.equal(repoOf("fix the login", tech, null), null)
+})
+
+test("loose: fewer than three words, or no department", () => {
+  assert.equal(isLoose({ corrected: "fix it", dept: "tech" }), true)
+  assert.equal(isLoose({ corrected: "fix the login bug", dept: "tech" }), false)
+  assert.equal(isLoose({ corrected: "something about the thing", dept: null }), true)
+})
+
+// ---- the whole gate --------------------------------------------------------------------------------
+
+const CATALOG: SkillItem[] = [
+  { id: "skill:fix", name: "fix", title: "Fix", description: "Auto-fix errors. Triggers on: fix the errors", keywords: ["fix"], dependencies: [] },
+  { id: "pack:tech", name: "tech", title: "Tech", description: "", keywords: [], dependencies: ["skill:fix"] },
+]
+
+test("runGate: the department, route, lane, skills and repo of one message", () => {
+  const g = runGate({ raw: "fix the promt pipline in hogwarts now", source: "voice", selectedDept: "sales", packs: PACKS, vocab: VOCAB, catalog: CATALOG, repo: "mkan" })
+  assert.equal(g.dept, "tech")
+  assert.equal(g.usedDept, "tech")
+  assert.equal(g.corrected, "fix the prompt pipeline in hogwarts now")
+  assert.equal(g.raw, "fix the promt pipline in hogwarts now")
+  assert.equal(g.source, "voice")
+  assert.deepEqual([g.route, g.mode, g.agent, g.lane, g.repo, g.act], ["do", "auto", "tech", "work", "hogwarts", true])
+  assert.deepEqual(g.skills, ["fix"])
+  assert.equal(g.loose, false)
+  assert.ok(g.why.includes("skill:fix") && g.why.includes("phrase:prompt pipeline"))
+})
+
+test("runGate: when the words are not enough the selected department stands", () => {
+  const g = runGate({ raw: "help me", source: "typed", selectedDept: "sales", packs: PACKS, vocab: EMPTY_VOCAB, catalog: CATALOG })
+  assert.equal(g.dept, null)
+  assert.equal(g.usedDept, "sales")
+  assert.equal(g.route, "plan")
+  assert.equal(g.agent, "sales")
+  assert.equal(g.loose, true)
+  // A selected department that is not authorized has no pack: no route, nothing invented.
+  const none = runGate({ raw: "help me now", source: "typed", selectedDept: "ghost", packs: PACKS, vocab: EMPTY_VOCAB, catalog: [] })
+  assert.deepEqual([none.route, none.agent, none.lane], [null, null, null])
+})
+
+test("the gate is deterministic", () => {
+  const i = { raw: "make a reel for mkan", source: "typed" as const, selectedDept: "tech", packs: PACKS, vocab: VOCAB, catalog: CATALOG }
+  assert.deepEqual(runGate(i), runGate(i))
+})
+
+// ---- enhance ---------------------------------------------------------------------------------------
+
+const salesPack = packFor(PACKS, "sales")!
+
+test("enhance fills the pack's own formula skeleton", () => {
+  const g = runGate({ raw: "quote for a school with 300 students", source: "typed", selectedDept: "tech", packs: PACKS, vocab: VOCAB, catalog: [], repo: null })
+  const out = enhance(g, salesPack, "en")
+  const parsed = parseFormula(salesPack.formula!.en)!
+  const headings = out.split("\n").filter((l) => l.startsWith("## "))
+  assert.deepEqual(headings, parsed.heads.map((h) => `## ${h}`))
+  assert.deepEqual(headings, ["## Task", "## Context", "## References", "## Constraints", "## Deliverable"])
+  const task = out.slice(out.indexOf("## Task"), out.indexOf("## Context"))
+  assert.match(task, /quote for a school with 300 students/)
+  const context = out.slice(out.indexOf("## Context"), out.indexOf("## References"))
+  assert.match(context, /Department: sales/)
+  assert.match(context, /Lane: plan · judge/)
+  assert.doesNotMatch(context, /Repo:/)
+  // References stay as the pack writes them; constraints are the pack's; the deliverable line is kept.
+  assert.ok(out.includes(`## References\n${parsed.bodies[2]}`))
+  for (const c of salesPack.constraints) assert.ok(out.includes(`- ${c}`), c)
+  assert.ok(out.includes(`## Deliverable\n${parsed.bodies[4]}`))
+  assert.ok(out.endsWith(`\n\n${RESTATE}`))
+  assert.equal(RESTATE, "Restate this as the formula, then execute.")
+})
+
+test("enhance names the repo and the skills it found, and uses the corrected text", () => {
+  const g = runGate({ raw: "fix the promt pipline in hogwarts", source: "typed", selectedDept: "tech", packs: PACKS, vocab: VOCAB, catalog: CATALOG })
+  const out = enhance(g, tech, "en")
+  assert.match(out, /## Task\nfix the prompt pipeline in hogwarts\n/)
+  assert.match(out, /- Repo: hogwarts/)
+  assert.match(out, /- Skills: fix/)
+  assert.doesNotMatch(out, /promt/)
+  assert.equal(enhance(withText(g, "A refined brief."), tech, "en").includes("## Task\nA refined brief.\n"), true)
+})
+
+test("enhance uses Arabic headings when the language is Arabic and the pack has an Arabic formula", () => {
+  const ar = "## المهمة\nسطر\n\n## السياق\nx\n\n## المراجع\nروابط فقط\n\n## القيود\nx\n\n## المُخرَج\nمسودة تنتظر موافقتك"
+  const pack: GatePack = { ...salesPack, formula: { en: salesPack.formula!.en, ar } }
+  const g = runGate({ raw: "اكتب عرض سعر للمدرسة", source: "typed", selectedDept: "sales", packs: [pack], vocab: EMPTY_VOCAB, catalog: [] })
+  const out = enhance(g, pack, "ar")
+  assert.deepEqual(out.split("\n").filter((l) => l.startsWith("## ")), ["## المهمة", "## السياق", "## المراجع", "## القيود", "## المُخرَج"])
+  assert.match(out, /## المراجع\nروابط فقط/)
+  assert.match(out, /- القسم: sales/)
+  assert.match(out, /## المُخرَج\nمسودة تنتظر موافقتك/)
+  // An empty Arabic formula (as every real pack has today) falls back to the English headings.
+  assert.deepEqual(enhance(g, salesPack, "ar").split("\n").filter((l) => l.startsWith("## ")), ["## Task", "## Context", "## References", "## Constraints", "## Deliverable"])
+})
+
+test("enhance copes with a pack that has no formula", () => {
+  const g = runGate({ raw: "fix the login bug", source: "typed", selectedDept: "tech", packs: [], vocab: EMPTY_VOCAB, catalog: [] })
+  const out = enhance(g, null, "en")
+  assert.match(out, /^## Task\nfix the login bug\n\n## Context\n- Department: tech\n\n## References\n\n## Constraints\n\n## Deliverable\n\nRestate/)
+  assert.equal(parseFormula("## A\n## B"), null)
+})
+
+test("a text that is already a formula is recognised", () => {
+  assert.ok(alreadyFormula("## Task\nx\n\n## Context\ny"))
+  assert.ok(alreadyFormula("## المهمة\nx"))
+  assert.ok(!alreadyFormula("fix the Task list"))
+})
+
+// ---- the ledger line and the spoken summary ---------------------------------------------------------
+
+test("newLine carries what the ledger needs and leaves the time and hash to Rust", () => {
+  const g = runGate({ raw: "make a reel for mkan", source: "voice", selectedDept: "tech", packs: PACKS, vocab: VOCAB, catalog: [] })
+  const l = newLine(g, { id: "abc-1", enhanced: "E" })
+  assert.deepEqual(
+    { ...l, skills: [] },
+    {
+      id: "abc-1", ts: "", source: "voice", raw: "make a reel for mkan", corrected: "make a reel for mkan", enhanced: "E",
+      dept: "video", score: l.score, margin: l.margin, route: "plan", agent: "video", lane: "judge", skills: [], repo: "mkan",
+      sessionId: null, outcome: "pending", ms: 0, synced: false, hash: "",
+    },
+  )
+  assert.ok(l.score >= 2 && l.margin >= 1)
+})
+
+test("speakSummary keeps at most 300 characters, ends on a sentence, drops code", () => {
+  assert.equal(speakSummary("Short answer."), "Short answer.")
+  const long = `${"This is a sentence about the plan. ".repeat(20)}`
+  const s = speakSummary(long)
+  assert.ok(s.length <= 300 && s.endsWith("."), s)
+  assert.equal(speakSummary("Before\n```ts\nconst a = 1\n```\nAfter"), "Before After")
+  assert.ok(speakSummary("كلمة ".repeat(200)).length <= 300)
+})
