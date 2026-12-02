@@ -19,8 +19,7 @@ import { useInMachine } from "../shell/content"
 import { Banner } from "./banner"
 import { copy } from "./config"
 import { loadHealth, loadTasks, type HealthReport, type TasksView } from "./data"
-import { rankForIssue } from "./issue-rank"
-import { Keywords } from "./keywords"
+import { Relevant } from "./for-issue"
 import { upcoming } from "./queue"
 import { issuePlan, parsePlan, withRunSteps, type Plan } from "./plan-pure"
 import { IssuePlanCard, type LongControl } from "./plan"
@@ -28,7 +27,7 @@ import { bannerTask, rankSpotlight, type SpotlightInput } from "./spotlight"
 import { quiet } from "./ui"
 import { useDepartment } from "./use-department"
 import { useUnread } from "./unread"
-import { workflowsFor, Workflows } from "./workflows"
+import { workflowsFor } from "./workflows"
 
 export function MenuHome({
   lang,
@@ -203,14 +202,10 @@ export function MenuHome({
           : null,
     [activeIssue, issue],
   )
-  // Four cards, the ones closest to the issue on show; they move when the banner flips.
+  // The department's workflows, whole: the section under the banner picks the few that fit the issue.
   const workflows = useMemo(
-    () =>
-      rankForIssue(workflowsFor({ lang, dept: current, hidden: profile?.hidden ?? [] }), subject, (w) => `${w.title} ${w.description}`).slice(
-        0,
-        4,
-      ),
-    [lang, current, profile?.hidden, subject],
+    () => workflowsFor({ lang, dept: current, hidden: profile?.hidden ?? [] }),
+    [lang, current, profile?.hidden],
   )
 
   if (!(inApp && profile && profile.departments.length > 0))
@@ -228,8 +223,7 @@ export function MenuHome({
           long={long}
         />
       )}
-      <Workflows lang={lang} workflows={workflows} />
-      <Keywords lang={lang} department={current} issue={subject} />
+      <Relevant lang={lang} department={current} workflows={workflows} subject={subject} issue={activeIssue} />
     </div>
   )
 }

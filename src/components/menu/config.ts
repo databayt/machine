@@ -91,6 +91,7 @@ export const copy = {
   acknowledge: { en: "Acknowledge", ar: "اطلعت" },
   howItWorks: { en: "How it works", ar: "كيف تعمل؟" },
   workflows: { en: "Workflows", ar: "المسارات" },
+  forIssue: { en: "For this issue", ar: "لهذه المسألة" },
   doctorFirst: { en: "Run the doctor first", ar: "شغّل الطبيب أولاً" },
   addRepo: { en: "Add repos", ar: "أضف المستودعات" },
   openIssue: { en: "Open on GitHub", ar: "افتح على GitHub" },
