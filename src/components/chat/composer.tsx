@@ -74,7 +74,7 @@ const MAX_HEIGHT_PX = 168;
 /**
  * The chatgpt.com composer: one white pill with a soft shadow. `+` sits inside at the start (the attach
  * menu), the text grows to six lines, then the mic (dictation) and one dark round button at the end:
- * a send arrow (faded until there is text), or a stop square while a turn runs. Enter sends, Shift+Enter breaks a line.
+ * the gear while the box is empty, a send arrow once there is text (never both), or a stop square while a turn runs. Enter sends, Shift+Enter breaks a line.
  */
 export function Composer({
   lang,
@@ -833,6 +833,12 @@ export function Composer({
                   dismissChip(chipShown);
                   return;
                 }
+                // The gear and send never show together, so with text in the box Escape closes the panel.
+                if (settings?.open && e.key === "Escape") {
+                  e.preventDefault();
+                  settings.onToggle();
+                  return;
+                }
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   submit();
@@ -866,23 +872,6 @@ export function Composer({
             </span>
           )}
 
-          {settings?.available && !busy && (hasText || composedShown) && (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={settings.onToggle}
-              aria-label={t(copy.settings)}
-              title={t(copy.settings)}
-              aria-expanded={settings.open}
-              className={cn(
-                icon,
-                "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-                settings.open && "bg-foreground/10 text-foreground",
-              )}
-            >
-              <SettingsIcon className="size-5" aria-hidden />
-            </button>
-          )}
           {busy ? (
             <button
               type="button"
