@@ -20,10 +20,10 @@ import type { SpotlightItem } from "./spotlight";
 /**
  * The menu's banner: the dashboard's green hero object — the same ground, geometry, type and pills
  * as the Hogwarts next-action card. It states ONE item, the most important to do (or to know), and
- * flips to the next on a timer. Ranking is `rankSpotlight`'s; this component only rotates.
+ * steps to the next only when the arrows are pressed. Ranking is `rankSpotlight`'s.
  *
- * A FIXED height. It swaps its sentence every few seconds, and a card that grew and shrank under
- * the reader would shove the rest of the menu up and down on a timer. The headline is pinned to a
+ * A FIXED height. A card that grew and shrank as its sentence changed would shove the rest of the
+ * menu up and down. The headline is pinned to a
  * two-line box, which makes the card's height constant by construction rather than by a magic
  * pixel number, so it survives a change of type size.
  *
@@ -32,9 +32,6 @@ import type { SpotlightItem } from "./spotlight";
  * unreadable. Nothing here may use `primary-foreground`: on this ground that token is white in
  * light mode and black in dark, which is exactly backwards.
  */
-
-/** How long a fully-revealed sentence holds before it leaves. */
-const HOLD_MS = 10_000;
 
 /**
  * The leave — the sentence evaporates: the whole line lifts and goes out of focus while the
@@ -186,78 +183,31 @@ export function Banner({
     [template, mark],
   );
 
-  const revealMs = pieces.length * REVEAL_MS_PER_CHAR;
-
-  /**
-   * The cycle. Index advances only inside an effect, so the server and the first client render
-   * agree on index 0. The clock starts where the sentence finishes arriving: the reader gets the
-   * full hold on a line they can actually read. Reduced motion removes the ANIMATION, not the
-   * rotation — the copy still changes on the same clock, it simply cuts instead of evaporating.
-   * It stops while a reply is being written: the card must not flip under the reader's hands.
-   */
-  useEffect(() => {
-    if (count < 2 || replyOpen) return;
-    if (typeof window === "undefined") return;
-
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const enter = reduce ? 0 : revealMs;
-    const leave = reduce ? 0 : SMOKE_MS;
-
-    let holdTimer: ReturnType<typeof setTimeout> | undefined;
-    let advanceTimer: ReturnType<typeof setTimeout> | undefined;
-    let onVisible: (() => void) | undefined;
-
-    /**
-     * A hidden window still runs timers, and cycling into a page nobody is looking at just lands
-     * the reader on an arbitrary entry. So a hidden window does not flip — it waits for the reader
-     * and then starts the hold OVER.
-     */
-    const arm = () => {
-      holdTimer = setTimeout(() => {
-        if (document.hidden) {
-          onVisible = arm;
-          document.addEventListener("visibilitychange", arm, { once: true });
-          return;
-        }
-
-        if (!reduce) setLeaving(true);
-        advanceTimer = setTimeout(() => {
-          setIndex((i) => (i + 1) % count);
-          setLeaving(false);
-        }, leave);
-      }, enter + HOLD_MS);
-    };
-
-    arm();
-
-    return () => {
-      if (holdTimer) clearTimeout(holdTimer);
-      if (advanceTimer) clearTimeout(advanceTimer);
-      if (onVisible)
-        document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [count, index, revealMs, replyOpen]);
+  // No timer (Abdout, 2026-12-02): the card changes only when the arrows are pressed.
+  const stepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (stepTimer.current) clearTimeout(stepTimer.current);
+  }, []);
 
   if (!item && !issue) return null;
 
   /**
-   * The arrows: the same leave as the timer (the line evaporates), then the next or previous
-   * sentence sorts itself in. Changing `index` re-arms the hold, so a manual step gets its full 10 s.
+   * The arrows: the line evaporates, then the next or previous sentence sorts itself in (the
+   * headline remounts per item, so the scramble runs again). A press during a leave is ignored.
    */
   function step(delta: number) {
-    if (count < 2) return;
+    if (count < 2 || stepTimer.current) return;
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     const go = () => {
+      stepTimer.current = null;
       setIndex((i) => (i + delta + count) % count);
       setLeaving(false);
     };
     if (reduce) return go();
     setLeaving(true);
-    setTimeout(go, SMOKE_MS);
+    stepTimer.current = setTimeout(go, SMOKE_MS);
   }
   const isAr = lang === "ar";
   // In Arabic the visual "previous" arrow points right.
