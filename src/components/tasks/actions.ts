@@ -2,7 +2,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { IssuesView, Person } from "./issues"
-import type { Readiness, SubmitEvent, TasksResponse } from "./types"
+import type { Found, PendingView, Readiness, SubmitEvent, TasksResponse } from "./types"
 
 /** The server's queue and board, plus the local gate verdict for every task id. */
 export type TasksView = TasksResponse & {
@@ -69,4 +69,32 @@ export async function takeIssue(repo: string, number: number): Promise<Person[]>
 export async function replyIssue(repo: string, number: number, body: string): Promise<void> {
   if (!isTauri()) return
   await invoke("plugin:tasks|reply", { repo, number, body })
+}
+
+/** Receipts saved but not yet in kun's hands (offline, a timeout, a refusal); empty outside the machine app. */
+export async function receiptsPending(): Promise<PendingView[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<PendingView[]>("plugin:tasks|receipts_pending")
+  } catch {
+    return []
+  }
+}
+
+/** Tries every pending receipt now; resolves with what is still pending. */
+export async function receiptsRetry(): Promise<PendingView[]> {
+  if (!isTauri()) return []
+  return invoke<PendingView[]>("plugin:tasks|receipts_retry")
+}
+
+/** Forgets one pending receipt; resolves with what is still pending. */
+export async function receiptsDiscard(receiptId: string): Promise<PendingView[]> {
+  if (!isTauri()) return []
+  return invoke<PendingView[]>("plugin:tasks|receipts_discard", { receiptId })
+}
+
+/** Issues of the org that mention `text`, created on or after `since` (YYYY-MM-DD): was the accepted plan's issue filed? */
+export async function findIssueByText(text: string, since: string | null): Promise<Found[]> {
+  if (!isTauri()) return []
+  return invoke<Found[]>("plugin:tasks|find_issue_by_text", { text, since })
 }

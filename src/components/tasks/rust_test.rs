@@ -505,6 +505,7 @@ fn receipt(id: &str) -> Receipt {
         formula: None,
         stage: None,
         hashes: None,
+        receipt_id: None,
     }
 }
 

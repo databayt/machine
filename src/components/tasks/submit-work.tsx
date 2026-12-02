@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { Locale } from "@/components/local/config";
 import { pickLocalFiles } from "../media/actions";
-import { submitWork } from "./actions";
+import { receiptsDiscard, receiptsPending, receiptsRetry, submitWork } from "./actions";
 import { copy } from "./config";
 import { progressLine, splitSummary } from "./submit";
+import type { PendingView } from "./types";
 
 /**
  * The one button of a held work order: Submit («سلّم العمل»). It reads the box as the summary (and a
@@ -36,6 +37,15 @@ export function SubmitWork({
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Receipts saved but not yet in kun's hands: shown until the heartbeat (or Retry) delivers them.
+  const [pending, setPending] = useState<PendingView[]>([]);
+  const refresh = useCallback(() => void receiptsPending().then(setPending), []);
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 30_000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+  const mine = pending.filter((p) => p.task === task);
 
   async function submit() {
     const { summary, next } = splitSummary(draft());
@@ -52,7 +62,10 @@ export function SubmitWork({
     setLine(null);
     try {
       await submitWork(task, paths, summary, next, (e) => setLine(progressLine(e, isAr)));
-      setLine(t(copy.submitDone));
+      const left = await receiptsPending();
+      setPending(left);
+      // The files are up; if the receipt could not be posted it waits in the outbox and the note below says so.
+      setLine(left.some((p) => p.task === task) ? null : t(copy.submitDone));
       onDone();
     } catch (e) {
       setFailed(true);
@@ -72,6 +85,29 @@ export function SubmitWork({
       >
         {t(copy.submit)}
       </button>
+      {mine.length > 0 && (
+        <p role="status" dir="auto" className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+          <span>
+            {mine[0].refused ? `${t(copy.receiptRefused)}: ${mine[0].refused}` : t(copy.receiptPending)}
+          </span>
+          <button
+            type="button"
+            className="underline underline-offset-2"
+            onClick={() => void receiptsRetry().then(setPending).catch(refresh)}
+          >
+            {t(copy.receiptRetry)}
+          </button>
+          {mine[0].refused && (
+            <button
+              type="button"
+              className="underline underline-offset-2"
+              onClick={() => void receiptsDiscard(mine[0].receiptId).then(setPending)}
+            >
+              {t(copy.receiptDiscard)}
+            </button>
+          )}
+        </p>
+      )}
       {line && (
         <p
           role={failed ? "alert" : "status"}

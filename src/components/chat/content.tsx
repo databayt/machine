@@ -18,7 +18,8 @@ import { OpenInMachine, useInMachine } from "../shell/content";
 import { storedLang, swapLocale } from "../shell/lang";
 import { SubmitWork } from "../tasks/submit-work";
 import { speak } from "../voice/actions";
-import { acceptMessage, orderMessage, showAccept, workingRoute } from "./accept";
+import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
+import { FiledCheck } from "./filed-check";
 import { hideBlocks, parseTurn, planFile, specFile } from "./block-pure";
 import { ask, refine, stop } from "./actions";
 import { ActivityRows, ClaudeStatus } from "./activity";
@@ -71,6 +72,8 @@ export default function ChatContent({
   const ctx = useWorkingContext(inApp === true);
   const health = useDeptHealth(inApp === true ? ctx.dept : "");
   const [messages, setMessages] = useState<Message[]>([]);
+  /** An accepted plan that asked the agent to file an issue: what to look for, and since when. */
+  const [filing, setFiling] = useState<{ query: string; since: string; n: number } | null>(null);
   const [session, setSession] = useState<string | null>(resume ?? null);
   const [resumed, setResumed] = useState<string | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -440,6 +443,8 @@ export default function ChatContent({
     // A filled work order is for someone else: sending it asks the lead to create the issue, not to do the work.
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
     void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null);
+    const query = order ? filedQuery("issue", null, text) : null;
+    if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
     if (order) stationRef.current = null;
   };
   /** Accept: the plan becomes work. Only this switches to the working route. */
@@ -454,6 +459,8 @@ export default function ChatContent({
         ? await savePlan(JSON.stringify(planFile(m.planBlock, picks))).catch(() => null)
         : null;
     void send(acceptMessage(m.record, file), undefined, working.id);
+    const query = filedQuery(m.record, filmRef.current, m.text);
+    if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
   };
   /** Writes a filled prompt into the box, caret at the end, nothing sent; the route is set silently. */
   const writeFilled = (
@@ -944,6 +951,16 @@ export default function ChatContent({
                           privateChat={pack?.data !== "own"}
                         />
                       </div>
+                    )}
+                    {i === messages.length - 1 && filing && (
+                      <FiledCheck
+                        key={filing.n}
+                        lang={lang}
+                        query={filing.query}
+                        since={filing.since}
+                        busy={busy}
+                        onAskAgain={() => void send(FILE_AGAIN, undefined, working?.id ?? null)}
+                      />
                     )}
                     {showAccept({
                       ranInPlan: !!m.plan,

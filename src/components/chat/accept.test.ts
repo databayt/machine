@@ -78,3 +78,11 @@ test("without a file (an older Rust) every record keeps today's message", () => 
   assert.equal(acceptMessage("issue", "/x.json"), ACCEPT_ISSUE, "only a film plan uses the file")
   assert.equal(acceptMessage("none", "/x.json"), ACCEPT_STEP)
 })
+
+test("filedQuery names what to look for on GitHub", async () => {
+  const { filedQuery } = await import("./accept.ts")
+  assert.equal(filedQuery("film", "mkan-summer", "ignored"), "mkan-summer")
+  assert.equal(filedQuery("film", null, "x"), null)
+  assert.equal(filedQuery("issue", null, "\n## Draft the pilot proposal\nbody"), "Draft the pilot proposal")
+  assert.equal(filedQuery(null, "f", "# t"), null)
+})

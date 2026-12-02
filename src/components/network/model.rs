@@ -196,6 +196,10 @@ pub struct Receipt {
     /// sha256 (64 lowercase hex characters) of each artifact, in the order of `artifacts`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hashes: Option<Vec<String>>,
+    /// A stable id made once per receipt and kept in the outbox: a retry carries the same one, so kun posts the
+    /// comment once. 8 to 64 letters, digits and hyphens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt_id: Option<String>,
 }
 
 impl Receipt {
@@ -235,6 +239,11 @@ impl Receipt {
             if hashes.len() != self.artifacts.len() || !hashes.iter().all(hex) {
                 return Err("hashes must be sha256 hex, one per artifact");
             }
+        }
+        if let Some(id) = &self.receipt_id
+            && !((8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        {
+            return Err("receipt id must be 8 to 64 letters, digits or hyphens");
         }
         Ok(())
     }

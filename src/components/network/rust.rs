@@ -195,6 +195,11 @@ async fn run_real() -> Result<HealthReport, NetError> {
         Err(ApiError::NoToken) => tracing::debug!("no machine token yet; heartbeat skipped"),
         Err(e) => tracing::warn!("heartbeat failed: {e}"),
     }
+    // Online again: deliver the receipts saved while it was not (and at app start, the first pass).
+    if cycle.unread.is_ok() {
+        let left = crate::tasks::flush_outbox(&api).await;
+        emit("tasks:receipts", serde_json::json!({ "count": left }));
+    }
     *LAST.lock().unwrap_or_else(PoisonError::into_inner) = Some(cycle.report.clone());
     emit(
         "network:health",

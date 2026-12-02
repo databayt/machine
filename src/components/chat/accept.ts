@@ -32,6 +32,28 @@ export const ACCEPT_STEP = "The plan above is accepted: it is the prompt for the
 export const acceptMessage = (record: string | null | undefined, file?: string | null): string =>
   record === "film" && file ? acceptFilmPlan(file) : record === "film" ? ACCEPT_FILM : record === "issue" ? ACCEPT_ISSUE : ACCEPT_STEP
 
+/** Sent when the issue the accepted plan asked for is not on GitHub: the agent files it now. */
+export const FILE_AGAIN =
+  "The issue the plan asked for was not found on GitHub. Create it now as the plan says (the issue, and a work order per piece for another person), reply with the links, then stop."
+
+/**
+ * What to search GitHub for to know the accepted plan's issue was filed: the film's id for a film plan, the first
+ * line of the plan (its title) for a work order; null when accepting creates no issue (the plan just runs).
+ */
+export function filedQuery(
+  record: string | null | undefined,
+  film: string | null | undefined,
+  text: string,
+): string | null {
+  if (record === "film") return film?.trim() || null
+  if (record !== "issue") return null
+  const title = text
+    .split("\n")
+    .map((l) => l.replace(/^[\s#>*_`-]+|[\s*_`]+$/g, ""))
+    .find((l) => l.length > 0)
+  return title ? title.slice(0, 100) : null
+}
+
 /** The route a turn runs on: the one asked for, else the one chosen on screen. */
 export const turnRoute = (asked: string | null | undefined, chosen: string | null | undefined): string | null =>
   asked ?? chosen ?? null

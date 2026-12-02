@@ -91,7 +91,12 @@ stage?: string | null,
 /**
  * sha256 (64 lowercase hex characters) of each artifact, in the order of `artifacts`.
  */
-hashes?: Array<string> | null, };
+hashes?: Array<string> | null, 
+/**
+ * A stable id made once per receipt and kept in the outbox: a retry carries the same one, so kun posts the
+ * comment once. 8 to 64 letters, digits and hyphens.
+ */
+receiptId?: string | null, };
 
 /**
  * Whether a clone is kept or swept when its sprint ends.

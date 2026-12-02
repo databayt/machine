@@ -322,6 +322,8 @@ pub struct Notes {
     pub next: Option<String>,
     pub formula: Option<String>,
     pub stage: Option<String>,
+    /// Short sha and subject of the commits that name the task, from the task's local clones.
+    pub commits: Vec<String>,
 }
 
 /// The receipt for uploaded files: the public links, their hashes in the same order.
@@ -333,13 +335,14 @@ pub fn receipt_for(id: &str, notes: &Notes, artifacts: Vec<String>, hashes: Vec<
         driver: notes.driver.clone(),
         model: notes.model.clone(),
         duration_ms: notes.duration_ms,
-        commits: Vec::new(),
+        commits: notes.commits.iter().take(super::commits::MAX_COMMITS).cloned().collect(),
         artifacts,
         summary: notes.summary.trim().to_owned(),
         next: clean(&notes.next),
         formula: clean(&notes.formula),
         stage: clean(&notes.stage),
         hashes: Some(hashes),
+        receipt_id: None,
     }
 }
 
@@ -352,6 +355,7 @@ pub fn receipt_for(id: &str, notes: &Notes, artifacts: Vec<String>, hashes: Vec<
 pub async fn submit_with(
     api: &impl Api,
     client: &reqwest::Client,
+    outbox_dir: &Path,
     id: &str,
     picked: &[Picked],
     notes: &Notes,
@@ -379,7 +383,9 @@ pub async fn submit_with(
         hashes.push(hash);
     }
     on_event(SubmitEvent::Posting);
-    super::receipt_with(api, &receipt_for(id, notes, urls.clone(), hashes)).await?;
+    // The receipt is saved to the outbox before it is posted: the files are already up, so a failed post keeps
+    // the links and is retried (and told to the person as "receipt pending") instead of being lost.
+    super::outbox::deliver(api, outbox_dir, receipt_for(id, notes, urls.clone(), hashes), super::outbox::now_secs()).await?;
     Ok(urls)
 }
 

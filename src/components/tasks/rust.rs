@@ -28,10 +28,14 @@ use crate::{
     pack, profile, settings,
 };
 
+#[path = "commits.rs"]
+pub mod commits;
 #[path = "ghissues.rs"]
 pub mod ghissues;
 #[path = "model.rs"]
 pub mod model;
+#[path = "outbox.rs"]
+pub mod outbox;
 #[path = "readiness.rs"]
 pub mod readiness;
 #[path = "upload.rs"]
@@ -363,6 +367,35 @@ pub async fn task_labels(api: &impl Api, id: &str) -> (Option<String>, Option<St
     }
 }
 
+/// The commits a run left, best effort: the clones of the task's own repo and of the repos its kun block lists,
+/// searched since the task started here. Blocking (git): call off the async thread.
+fn task_commits(id: &str, repos: &[String], duration_ms: u64) -> Vec<String> {
+    let Some((own, number)) = id.strip_prefix("databayt/").and_then(|r| r.split_once('#')) else {
+        return Vec::new();
+    };
+    let Ok(number) = number.parse::<u32>() else { return Vec::new() };
+    let mut names: Vec<String> = repos.to_vec();
+    if !names.iter().any(|n| n == own) {
+        names.push(own.to_owned());
+    }
+    let dirs: Vec<(PathBuf, bool)> = task_repo_dirs(&RealHost, &names)
+        .into_iter()
+        .map(|p| {
+            let is_own = p.file_name().is_some_and(|n| n.to_string_lossy() == own);
+            (p, is_own)
+        })
+        .collect();
+    commits::collect(&dirs, own, number, duration_ms / 1000 + 120)
+}
+
+/// The kun block's repos of a task, best effort (a failed lookup only means fewer commits found).
+async fn task_repos(api: &impl Api, id: &str) -> Vec<String> {
+    match api::get_json::<TaskDetail>(api, &format!("/api/machine/task?id={}", id.replace('#', "%23"))).await {
+        Ok(d) => d.task.kun.repos,
+        Err(_) => Vec::new(),
+    }
+}
+
 /// The driver this machine runs (the profile's when it fixes one) and the milliseconds since the
 /// task was started here (the seed's age); both best effort.
 /// The longest duration the kun API accepts on a run receipt (`receiptSchema.durationMs`).
@@ -458,7 +491,40 @@ async fn done(id: String, summary: String) -> Result<(), TaskError> {
 /// until `done` or `release`.
 #[tauri::command]
 async fn post_receipt(receipt: Receipt) -> Result<(), TaskError> {
-    receipt_with(&HttpApi::from_process()?, &receipt).await
+    let dir = outbox::dir().ok_or_else(|| TaskError::Local("could not find the machine folder".into()))?;
+    outbox::deliver(&HttpApi::from_process()?, &dir, receipt, outbox::now_secs()).await.map(|_| ())
+}
+
+/// `receipts_pending` — the receipts saved but not yet in kun's hands (offline, a timeout, a refusal).
+#[tauri::command]
+fn receipts_pending() -> Vec<outbox::PendingView> {
+    outbox::dir().map(|d| outbox::views(&d)).unwrap_or_default()
+}
+
+/// `receipts_retry` — tries every pending receipt now, refused ones too. Answers what is still pending.
+#[tauri::command]
+async fn receipts_retry() -> Result<Vec<outbox::PendingView>, TaskError> {
+    let dir = outbox::dir().ok_or_else(|| TaskError::Local("could not find the machine folder".into()))?;
+    outbox::flush(&HttpApi::from_process()?, &dir, outbox::now_secs(), true).await;
+    Ok(outbox::views(&dir))
+}
+
+/// `receipts_discard` — forgets one pending receipt.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
+fn receipts_discard(receipt_id: String) -> Vec<outbox::PendingView> {
+    let Some(dir) = outbox::dir() else { return Vec::new() };
+    outbox::discard(&dir, &receipt_id);
+    outbox::views(&dir)
+}
+
+/// Retries what is due in the outbox; the heartbeat calls it on every tick. Publishes the pending count.
+pub async fn flush_outbox(api: &impl Api) -> usize {
+    let Some(dir) = outbox::dir() else { return 0 };
+    if outbox::list(&dir).is_empty() {
+        return 0;
+    }
+    outbox::flush(api, &dir, outbox::now_secs(), false).await
 }
 
 /// `submit_work` — uploads the chosen files to the CDN through kun's presigned links (progress goes down
@@ -483,11 +549,17 @@ async fn submit_work(
     let (driver, duration_ms) = tokio::task::spawn_blocking(run_facts)
         .await
         .map_err(|e| TaskError::Local(e.to_string()))?;
-    let notes = upload::Notes { driver, model: "human".to_owned(), duration_ms, summary, next, formula, stage };
+    let repos = task_repos(&api, &id).await;
+    let (task_id, repos_owned) = (id.clone(), repos);
+    let commits = tokio::task::spawn_blocking(move || task_commits(&task_id, &repos_owned, duration_ms))
+        .await
+        .unwrap_or_default();
+    let notes = upload::Notes { driver, model: "human".to_owned(), duration_ms, summary, next, formula, stage, commits };
+    let outbox_dir = outbox::dir().ok_or_else(|| TaskError::Local("could not find the machine folder".into()))?;
     let on_event: Arc<dyn Fn(upload::SubmitEvent) + Send + Sync> = Arc::new(move |e| {
         let _ = channel.send(e);
     });
-    upload::submit_with(&api, &upload::put_client()?, &id, &picked, &notes, on_event).await
+    upload::submit_with(&api, &upload::put_client()?, &outbox_dir, &id, &picked, &notes, on_event).await
 }
 
 /// `issues` — the open GitHub issues of the org, ranked for the department. Empty with a reason when
@@ -495,6 +567,13 @@ async fn submit_work(
 #[tauri::command]
 async fn issues(department: String, repos: Option<Vec<String>>) -> ghissues::IssuesView {
     ghissues::issues(&department, repos).await
+}
+
+/// `find_issue_by_text` — issues of the org mentioning `text`, created since `since` (`YYYY-MM-DD`): did the
+/// accepted plan's issue get filed?
+#[tauri::command]
+async fn find_issue_by_text(text: String, since: Option<String>) -> Result<Vec<ghissues::Found>, ghissues::IssueError> {
+    ghissues::find_issue_by_text(&text, since.as_deref()).await
 }
 
 /// `take` — assigns the issue to the signed-in GitHub account; answers who is on it now.
@@ -512,7 +591,7 @@ async fn reply(repo: String, number: u32, body: String) -> Result<(), ghissues::
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("tasks")
-        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, submit_work, issues, take, reply])
+        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_retry, receipts_discard, submit_work, issues, find_issue_by_text, take, reply])
         .build()
 }
 

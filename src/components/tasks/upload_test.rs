@@ -207,6 +207,7 @@ impl Api for Mock {
 
 fn notes() -> Notes {
     Notes {
+        commits: Vec::new(),
         driver: "claude".into(),
         model: "human".into(),
         duration_ms: 1234,
@@ -238,13 +239,14 @@ fn picked_file(dir: &Path, bytes: &[u8]) -> Vec<Picked> {
 
 #[tokio::test]
 async fn a_submission_uploads_then_posts_the_receipt_with_links_and_hashes() {
+    let ob = tempfile::tempdir().unwrap();
     let dir = tempfile::tempdir().unwrap();
     let bytes = b"the finished scene".to_vec();
     let picked = picked_file(dir.path(), &bytes);
     let (url, server) = serve_put(200).await;
     let api = Mock { upload: Ok(upload_answer(&url)), receipt: Ok(r#"{"ok":true}"#.into()), posts: Mutex::new(Vec::new()) };
     let (on_event, log) = events();
-    let urls = submit_with(&api, &put_client().unwrap(), "databayt/hogwarts#7", &picked, &notes(), on_event).await.unwrap();
+    let urls = submit_with(&api, &put_client().unwrap(), ob.path(), "databayt/hogwarts#7", &picked, &notes(), on_event).await.unwrap();
     server.await.unwrap();
     assert_eq!(urls, ["https://cdn.databayt.org/work/f/1/clip.mp4"]);
 
@@ -280,6 +282,7 @@ async fn a_submission_uploads_then_posts_the_receipt_with_links_and_hashes() {
 
 #[tokio::test]
 async fn a_refused_upload_or_receipt_shows_the_servers_reason() {
+    let ob = tempfile::tempdir().unwrap();
     let dir = tempfile::tempdir().unwrap();
     let picked = picked_file(dir.path(), b"x");
     let (on_event, _) = events();
@@ -290,13 +293,13 @@ async fn a_refused_upload_or_receipt_shows_the_servers_reason() {
         receipt: Ok(r#"{"ok":true}"#.into()),
         posts: Mutex::new(Vec::new()),
     };
-    let err = submit_with(&api, &put_client().unwrap(), "databayt/hogwarts#7", &picked, &notes(), on_event.clone()).await.unwrap_err();
+    let err = submit_with(&api, &put_client().unwrap(), ob.path(), "databayt/hogwarts#7", &picked, &notes(), on_event.clone()).await.unwrap_err();
     assert!(matches!(&err, TaskError::Refused(m) if m == "not-holder: you do not hold this order"), "{err}");
     assert_eq!(api.posts.lock().unwrap().len(), 1);
 
     // Another 4xx with a reason reads the same way.
     let api = Mock { upload: Err((403, r#"{"error":"too-large","detail":"over 5 GB"}"#.into())), receipt: Ok(String::new()), posts: Mutex::new(Vec::new()) };
-    let err = submit_with(&api, &put_client().unwrap(), "databayt/hogwarts#7", &picked, &notes(), on_event.clone()).await.unwrap_err();
+    let err = submit_with(&api, &put_client().unwrap(), ob.path(), "databayt/hogwarts#7", &picked, &notes(), on_event.clone()).await.unwrap_err();
     assert!(matches!(&err, TaskError::Refused(m) if m == "too-large: over 5 GB"), "{err}");
 
     // The files go up, then the receipt is refused: the reason shows.
@@ -306,14 +309,14 @@ async fn a_refused_upload_or_receipt_shows_the_servers_reason() {
         receipt: Err((409, r#"{"ok":false,"error":"held","detail":"someone else holds it"}"#.into())),
         posts: Mutex::new(Vec::new()),
     };
-    let err = submit_with(&api, &put_client().unwrap(), "databayt/hogwarts#7", &picked, &notes(), on_event.clone()).await.unwrap_err();
+    let err = submit_with(&api, &put_client().unwrap(), ob.path(), "databayt/hogwarts#7", &picked, &notes(), on_event.clone()).await.unwrap_err();
     server.await.unwrap();
     assert!(matches!(&err, TaskError::Refused(m) if m == "held: someone else holds it"), "{err}");
 
     // A failed PUT stops before the receipt.
     let (url, server) = serve_put(403).await;
     let api = Mock { upload: Ok(upload_answer(&url)), receipt: Ok(r#"{"ok":true}"#.into()), posts: Mutex::new(Vec::new()) };
-    let err = submit_with(&api, &put_client().unwrap(), "databayt/hogwarts#7", &picked, &notes(), on_event).await.unwrap_err();
+    let err = submit_with(&api, &put_client().unwrap(), ob.path(), "databayt/hogwarts#7", &picked, &notes(), on_event).await.unwrap_err();
     server.await.unwrap();
     assert!(err.to_string().contains("403"), "{err}");
     assert_eq!(api.posts.lock().unwrap().len(), 1, "no receipt after a failed upload");
@@ -321,13 +324,14 @@ async fn a_refused_upload_or_receipt_shows_the_servers_reason() {
 
 #[tokio::test]
 async fn no_summary_means_nothing_goes_on_the_wire() {
+    let ob = tempfile::tempdir().unwrap();
     let dir = tempfile::tempdir().unwrap();
     let picked = picked_file(dir.path(), b"x");
     let api = Mock { upload: Ok(String::new()), receipt: Ok(String::new()), posts: Mutex::new(Vec::new()) };
     let (on_event, _) = events();
     let mut n = notes();
     n.summary = "   ".into();
-    let err = submit_with(&api, &put_client().unwrap(), "databayt/hogwarts#7", &picked, &n, on_event).await.unwrap_err();
+    let err = submit_with(&api, &put_client().unwrap(), ob.path(), "databayt/hogwarts#7", &picked, &n, on_event).await.unwrap_err();
     assert!(matches!(err, TaskError::Invalid(_)));
     assert!(api.posts.lock().unwrap().is_empty());
 }

@@ -8,6 +8,7 @@ use std::{process::Stdio, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tokio::{io::AsyncWriteExt, process::Command};
+use ts_rs::TS;
 
 /// The org every issue lives in.
 const OWNER: &str = "databayt";
@@ -348,6 +349,56 @@ pub async fn issues(department: &str, repos: Option<Vec<String>>) -> IssuesView 
     }
 }
 
+/// One hit of [`find_issue_by_text`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "tasks/types.ts")]
+pub struct Found {
+    pub url: String,
+    pub title: String,
+}
+
+/// The argv of the "was it filed?" search: the text is one argument after `--`, so it can never be a flag.
+fn find_args(text: &str, since: Option<&str>) -> Vec<String> {
+    let mut a: Vec<String> = ["search", "issues", "--owner", OWNER, "--limit", "5", "--json", "url,title"]
+        .map(str::to_owned)
+        .to_vec();
+    if let Some(day) = since {
+        a.push("--created".to_owned());
+        a.push(format!(">={day}"));
+    }
+    a.push("--".to_owned());
+    a.push(text.to_owned());
+    a
+}
+
+/// Issues of the org that mention `text` (a film id, a plan title), created on or after `since` (`YYYY-MM-DD`)
+/// when given. Used after an accepted plan to check the agent really filed the issue.
+///
+/// # Errors
+/// When the text is empty or too long, `since` is not a date, or `gh` fails.
+pub async fn find_issue_by_text(text: &str, since: Option<&str>) -> Result<Vec<Found>, IssueError> {
+    let text = text.trim();
+    if text.is_empty() || text.chars().count() > 200 {
+        return Err(IssueError::Invalid("the search text must be 1 to 200 characters"));
+    }
+    if let Some(day) = since {
+        let b = day.as_bytes();
+        let ok = b.len() == 10
+            && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
+        if !ok {
+            return Err(IssueError::Invalid("the date must be YYYY-MM-DD"));
+        }
+    }
+    let json = run(&find_args(text, since), None).await.map_err(IssueError::Gh)?;
+    let rows: Vec<serde_json::Value> = serde_json::from_str(&json).map_err(|e| IssueError::Gh(e.to_string()))?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|v| {
+            Some(Found { url: v.get("url")?.as_str()?.to_owned(), title: v.get("title")?.as_str()?.to_owned() })
+        })
+        .collect())
+}
+
 /// Assigns the issue to the signed-in GitHub account, and returns who is on it now.
 ///
 /// # Errors
@@ -411,6 +462,14 @@ mod tests {
        "labels": [], "assignees": [], "updatedAt": "2026-12-01T10:00:00Z", "body": ""},
       {"nope": true}
     ]"#;
+
+    #[test]
+    fn the_search_text_is_one_argument_after_the_flags() {
+        let a = find_args("-rf hogwarts", Some("2026-12-02"));
+        assert_eq!(a[a.len() - 2], "--");
+        assert_eq!(a[a.len() - 1], "-rf hogwarts");
+        assert!(a.contains(&">=2026-12-02".to_owned()));
+    }
 
     #[test]
     fn parses_rows_and_drops_bad_ones() {

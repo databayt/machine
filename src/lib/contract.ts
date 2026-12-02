@@ -93,7 +93,14 @@ export const doneSchema = z.object({
 
 /** Claim refusals (HTTP 409 `{ error }`). */
 export type ClaimError =
-  "held" | "wip" | "blocked" | "not-found" | "department" | "doctor";
+  | "held"
+  | "wip"
+  | "blocked"
+  | "not-found"
+  | "department"
+  | "doctor"
+  /** No `rate:<n>` label: work that was never priced can never score. */
+  | "unrated";
 
 export type ClaimResponse =
   { ok: true; task: Task } | { ok: false; error: ClaimError; detail?: string };
