@@ -18,6 +18,7 @@ import { withGuestLink } from "../meeting/actions"
 import { MEET_LOCATION, newMeetingUid } from "../meeting/pure"
 import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { OfficeCrumbs } from "../office/crumbs"
 import { PageShell } from "../shell/page"
 import { calCreate, calEvent, calEvents, calCalendars, calRemove, calRsvp, calUpdate } from "./actions"
 import { copy } from "./config"
@@ -185,7 +186,7 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
   const readOnly = (ev: CalEvent) => calendars.find((c) => c.href === ev.calendar)?.readOnly ?? false
 
   return (
-    <PageShell title={t(copy.title)} className="max-w-6xl gap-4">
+    <PageShell crumbs={<OfficeCrumbs lang={lang} />} title={t(copy.title)} className="max-w-6xl gap-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-lg font-medium" aria-live="polite">
           {viewLabel(q.view, q.day, lang, weekStart)}

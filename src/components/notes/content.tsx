@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { OfficeCrumbs } from "../office/crumbs"
 import { PageShell } from "../shell/page"
 import { notesCreate, notesRead, notesRemove, notesSync, notesWrite } from "./actions"
 import { AUTOSAVE_MS, copy } from "./config"
@@ -72,7 +73,7 @@ export default function Notes({ lang }: { lang: Locale }): React.JSX.Element | n
   const meta = path ? notes?.find((n) => n.path === path) ?? null : null
 
   return (
-    <PageShell title={t(copy.title)} className="max-w-3xl flex-1 gap-4">
+    <PageShell crumbs={<OfficeCrumbs lang={lang} />} title={t(copy.title)} className="max-w-3xl flex-1 gap-4">
       <div className="sticky top-0 z-10 -mt-2 flex items-center justify-end gap-0.5">
         {meta?.conflict && (
           <span title={t(copy.conflict)} aria-label={t(copy.conflict)} className="text-amber-600 me-auto inline-flex size-9 items-center justify-center">

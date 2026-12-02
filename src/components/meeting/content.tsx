@@ -17,6 +17,7 @@ import { tr } from "../chat/config"
 import { notesCreate, notesLinked, notesSync } from "../notes/actions"
 import { notesHref } from "../notes/pure"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { OfficeCrumbs } from "../office/crumbs"
 import { PageShell } from "../shell/page"
 import { meetJoin } from "./actions"
 import { CopyGuestLink } from "./copylink"
@@ -152,7 +153,7 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element |
           ? t(error === "" ? copy.failed : joinErrorText(error))
           : t(copy.joining)
     return (
-      <PageShell title={t(copy.title)}>
+      <PageShell title={t(copy.title)} crumbs={<OfficeCrumbs lang={lang} />}>
         <p role={phase === "error" || phase === "unsupported" ? "alert" : "status"} className="text-muted-foreground text-sm" dir="auto">
           {line}
         </p>
@@ -174,7 +175,7 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element |
   const sharing = local.isScreenShareEnabled
 
   return (
-    <PageShell title={t(copy.title)} className="max-w-none pb-24">
+    <PageShell crumbs={<OfficeCrumbs lang={lang} />} title={t(copy.title)} className="max-w-none pb-24">
       <div className={cn("grid gap-2", COLS[gridCols(specs.length)])}>
         {specs.map((s) => (
           <Tile key={s.key} spec={s} you={t(copy.you)} isLocal={s.participant === local} />

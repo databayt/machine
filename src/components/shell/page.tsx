@@ -15,6 +15,8 @@ export function PageShell({
   title,
   className,
   aside,
+  crumbs,
+  flush,
   children,
 }: {
   /** The screen's accessible name; never drawn. */
@@ -22,18 +24,25 @@ export function PageShell({
   className?: string
   /** Quiet controls on Back's line, right after it (Root's view toggle). */
   aside?: React.ReactNode
+  /** A breadcrumb of the screen's own, drawn in place of Back (the office behind the mail icon). */
+  crumbs?: React.ReactNode
+  /** No side padding: the content runs edge to edge (Root's tiles and Finder). */
+  flush?: boolean
   children: React.ReactNode
 }) {
   return (
     <section aria-label={title} className="flex h-full min-h-0 min-w-0 flex-col">
       <div
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overscroll-contain ps-[26px] pe-6 pb-10 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16",
+          "min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:pb-16",
+          flush ? "px-0" : "ps-[26px] pe-6 lg:ps-0 lg:pe-16",
           "flex flex-col",
           SHELL_TOP,
         )}
       >
-        {aside ? (
+        {crumbs ? (
+          <Suspense fallback={<div className="mb-4 h-5" aria-hidden />}>{crumbs}</Suspense>
+        ) : aside ? (
           <div className="mb-4 flex items-center gap-3 [&>a]:mb-0">
             <Suspense fallback={<div className="h-5" aria-hidden />}>
               <BackButton />
