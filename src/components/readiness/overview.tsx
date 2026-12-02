@@ -4,8 +4,7 @@ import type { Locale } from "@/components/local/config"
 
 import { CardGrid, NavCard } from "../shell/cards"
 import { OpenInMachine } from "../shell/content"
-import { appSteps, APP_STAGES, isInstalledApp } from "../apps/registry"
-import { copy as appsCopy } from "../apps/config"
+import { APP_STAGES } from "../apps/registry"
 import { settingsChildren, stageCounts } from "../shell/nav"
 import { getProfile } from "../profile/actions"
 import { useEffect, useState } from "react"
@@ -15,7 +14,8 @@ import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { copy, doctorCopy, fill, pick, wizard } from "./config"
 import { Messages, button, quiet } from "./parts"
-import { levelDot, levelText, levelWords } from "./level"
+import { levelShort, levelText } from "./level"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { GateView, StepView } from "./types"
 import { needsWork, stageList, useReadiness } from "./use-readiness"
 
@@ -49,7 +49,6 @@ export default function Overview({ lang }: { lang: Locale }) {
   const pct = Math.round(r.percent ?? 0)
   const failing = steps.filter((s) => !removed.includes(s.id) && (s.status === "fail" || s.status === "blocked" || s.status === "human"))
   const counts = stageCounts(steps)
-  const apps = appSteps(steps, removed)
   const line = !view
     ? ""
     : !view.hasState
@@ -120,11 +119,12 @@ export default function Overview({ lang }: { lang: Locale }) {
           </div>
 
           {/* The second row: the doctor on one half, the four Settings pages people need most on the other. */}
+          {/* Both halves share one height: the doctor stays short (its list opens in a dialog), the four cards stretch to it. */}
           <div className="grid gap-3 lg:grid-cols-2">
             {view?.gate && (
               <DoctorCard lang={lang} gate={view.gate} steps={steps} busy={r.busy} running={r.running} onRun={r.doctor} onFix={r.doctorFix} />
             )}
-            <ul className="grid content-start gap-3 sm:grid-cols-2">
+            <ul className="grid gap-3 sm:grid-cols-2 sm:grid-rows-2">
               {settingsChildren(true, engine)
                 .filter((c) => TOP.includes(c.id))
                 .map((c) => (
@@ -141,13 +141,8 @@ export default function Overview({ lang }: { lang: Locale }) {
               .map((c) => (
                 <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
               ))}
-            <NavCard
-              href={`/${lang}/plugins/`}
-              name={t(appsCopy.title)}
-              hint={t(appsCopy.hint)}
-              state={`${apps.filter((x) => isInstalledApp(x, removed)).length}/${apps.length}`}
-            />
-            {stageList(view).filter((s) => !APP_STAGES.includes(s.id)).map((s) => {
+            {/* No card for what has its own tab: apps live in Plugins, repos in Root. */}
+            {stageList(view).filter((s) => !APP_STAGES.includes(s.id) && !TABBED.includes(s.id)).map((s) => {
               const c = counts[s.id] ?? { done: 0, total: 0 }
               const inStage = steps.filter((x) => x.stage === s.id && !removed.includes(x.id))
               const human = inStage.filter((x) => x.status === "human").length
@@ -184,9 +179,15 @@ export default function Overview({ lang }: { lang: Locale }) {
 }
 
 const settingsTitle = { en: "Settings", ar: "الإعدادات" }
+const showMore = { en: "Show more", ar: "اعرض المزيد" }
+/** Missing steps listed in the doctor card itself; more open in a dialog. */
+const PREVIEW = 3
 
 /** The Settings pages shown beside the doctor (the rest stay in the grid below). */
 const TOP = ["general", "model", "agents", "config"]
+
+/** Readiness stages that have their own tab in the sidebar, so no card here. */
+const TABBED = ["repos"]
 
 /** Where a step lives: Plugins owns the app stages, Setup the rest. */
 export function stepHref(lang: string, step: { id: string; stage: string } | undefined, id: string): string {
@@ -215,36 +216,33 @@ function DoctorCard({
 }) {
   const isAr = lang === "ar"
   const t = (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
+  const [open, setOpen] = useState(false)
   const n = gate.failing.length
-  const title = levelWords(gate, isAr)
+  // The count alone ("2 extras missing", "Ready"): the verdict words are dropped (Abdout, 2026-12-02).
+  const title = levelShort(gate, isAr)
   const hint = gate.level === "unknown" ? t(doctorCopy.checkingHint) : gate.level === "green" ? t(doctorCopy.readyHint) : gate.level === "orange" ? t(doctorCopy.orangeHint) : t(doctorCopy.leftHint)
   const tag = (id: string) => (gate.coreFailing.includes(id) ? t(doctorCopy.core) : t(doctorCopy.extra))
+  const row = (id: string) => {
+    const step = steps.find((s) => s.id === id)
+    return (
+      <li key={id} className="flex items-center justify-between gap-3 py-2">
+        <Link href={stepHref(lang, step, id)} onClick={() => setOpen(false)} className="min-w-0 truncate underline-offset-4 hover:underline">
+          {step ? pick(step.title, isAr, id) : id}
+        </Link>
+        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          {step?.status === "human" && <span className="text-amber-600">{t(doctorCopy.needsYou)}</span>}
+          {tag(id)}
+        </span>
+      </li>
+    )
+  }
   return (
-    <div className="rounded-2xl bg-background p-4" data-gate={gate.level}>
-      <p className={cn("flex items-center gap-2 text-xl font-semibold", levelText[gate.level])}>
-        <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", levelDot[gate.level])} />
-        {title}
-      </p>
-      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
-      {n > 0 && (
-        <ul className="mt-3 divide-y divide-border text-sm">
-          {gate.failing.map((id) => {
-            const step = steps.find((s) => s.id === id)
-            return (
-              <li key={id} className="flex items-center justify-between gap-3 py-2">
-                <Link href={stepHref(lang, step, id)} className="min-w-0 truncate underline-offset-4 hover:underline">
-                  {step ? pick(step.title, isAr, id) : id}
-                </Link>
-                <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                  {step?.status === "human" && <span className="text-amber-600">{t(doctorCopy.needsYou)}</span>}
-                  {tag(id)}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-      <div className="mt-4 flex flex-wrap gap-2">
+    <div className="flex h-full flex-col rounded-2xl bg-background p-4" data-gate={gate.level}>
+      <p className={cn("text-xl font-semibold", levelText[gate.level])}>{title}</p>
+      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{hint}</p>
+      {/* The first few missing steps in the card; the rest behind Show more. */}
+      {n > 0 && <ul className="mt-3 divide-y divide-border text-sm">{gate.failing.slice(0, PREVIEW).map(row)}</ul>}
+      <div className="mt-auto flex flex-wrap gap-2 pt-4">
         {n > 0 && (
           <button className={button} disabled={busy} onClick={onFix}>
             {running === "doctorFix" ? t(doctorCopy.fixing) : t(doctorCopy.fix)}
@@ -253,7 +251,23 @@ function DoctorCard({
         <button className={quiet} disabled={busy} onClick={onRun}>
           {running === "doctor" ? t(doctorCopy.checking) : t(doctorCopy.run)}
         </button>
+        {n > PREVIEW && (
+          <button className={quiet} onClick={() => setOpen(true)}>
+            {t(showMore)} <span dir="ltr" className="tabular-nums">({n - PREVIEW})</span>
+          </button>
+        )}
       </div>
+
+      {/* The failing steps (core first, then extras), each linking to its page: the detail behind the card. */}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent dir={isAr ? "rtl" : "ltr"}>
+          <DialogTitle className={levelText[gate.level]}>{title}</DialogTitle>
+          <DialogDescription className="text-sm text-muted-foreground">{hint}</DialogDescription>
+          <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto text-sm">
+            {gate.failing.map(row)}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
