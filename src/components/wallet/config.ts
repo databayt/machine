@@ -25,6 +25,7 @@ export type SectionId = (typeof SECTIONS)[number]
 
 export const copy = {
   title: { en: "Wallet", ar: "المحفظة" },
+  index: { en: "Index", ar: "الفهرس" },
   intro: {
     en: "Money, offers and compensation, in the open: what you did, how it is scored, what you are owed, and a ledger anyone can check.",
     ar: "المال والعروض والتعويض في العلن: ما فعلته، وكيف يُحتسب، وما يستحقه كل واحد، وسجلّ يستطيع أي شخص أن يتحقق منه.",

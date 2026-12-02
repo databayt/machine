@@ -1,6 +1,6 @@
 "use client"
 
-// help — the built-in guide: a left list of pages and the page beside it. Typed data (config.ts), no browser, no fetch.
+// help — the built-in guide: an index of pages (blue links), then the page. Typed data (config.ts), no browser, no fetch.
 import { useState } from "react"
 
 import { tr } from "@/components/chat/config"
@@ -12,12 +12,12 @@ import { SplitLayout } from "./layout"
 
 export default function HelpContent({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
-  const [id, setId] = useState(PAGES[0].id)
+  const [id, setId] = useState<string | null>(null)
   const page = PAGES.find((p) => p.id === id) ?? PAGES[0]
 
   return (
     <PageShell title={t(copy.title)} className="max-w-5xl">
-      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title) }))} active={page.id} onPick={setId}>
+      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title) }))} active={id === null ? null : page.id} onPick={setId} indexLabel={t(copy.index)}>
         <article className="flex flex-col gap-6">
           <header className="flex flex-col gap-2">
             <h1 className="text-2xl font-semibold tracking-tight">{t(page.title)}</h1>

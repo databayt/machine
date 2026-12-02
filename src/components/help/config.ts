@@ -25,6 +25,7 @@ export interface Page {
 export const copy = {
   title: { en: "Help", ar: "المساعدة" },
   guide: { en: "Guide", ar: "الدليل" },
+  index: { en: "Index", ar: "الفهرس" },
 } as const
 
 export const PAGES: Page[] = [

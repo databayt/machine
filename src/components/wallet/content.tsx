@@ -36,7 +36,8 @@ function Wallet({ lang }: { lang: Locale }) {
   const inApp = useInMachine()
   // The query is read in the client: a static export cannot read it on the server.
   const view = useSearchParams().get("view")
-  const [section, setSection] = useState<SectionId>(view === "points" ? "owed" : "did")
+  // null: the index. `?view=points` opens straight on what you are owed.
+  const [section, setSection] = useState<SectionId | null>(view === "points" ? "owed" : null)
   useEffect(() => {
     if (view === "points") setSection("owed")
   }, [view])
@@ -68,8 +69,14 @@ function Wallet({ lang }: { lang: Locale }) {
       {!inApp ? (
         <OpenInMachine lang={lang} />
       ) : (
-        <SplitLayout label={t(copy.title)} items={items} active={section} onPick={(id) => setSection(id as SectionId)}>
-          <p className="text-sm text-muted-foreground">{t(copy.intro)}</p>
+        <SplitLayout
+          label={t(copy.title)}
+          items={items}
+          active={section}
+          onPick={(id) => setSection(id as SectionId | null)}
+          indexLabel={t(copy.index)}
+          intro={<p className="text-sm text-muted-foreground">{t(copy.intro)}</p>}
+        >
           {section === "did" && <ContributionGraph isAr={isAr} onData={onData} />}
           {section === "scored" && <Scored isAr={isAr} summary={summary} login={login} activity={activity} />}
           {section === "owed" && <Owed isAr={isAr} summary={summary} login={login} />}

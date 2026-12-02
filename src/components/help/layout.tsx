@@ -1,48 +1,61 @@
 "use client"
 
-// A left list and its content: the layout the Help guide and the Wallet share. Under `md` the list is a row that scrolls sideways.
-import { cn } from "@/lib/utils"
+// An index and its pages: the layout the Help guide and the Wallet share. No side list (Abdout, 2026-12-02):
+// the first page is the index, one blue link per page; a page opens full width with a blue link back to it.
+import { ArrowLeftIcon } from "lucide-react"
 
 export interface Item {
   id: string
   label: string
 }
 
+const blue = "text-blue-600 underline-offset-4 transition-colors hover:underline dark:text-blue-400"
+
 export function SplitLayout({
   label,
   items,
   active,
   onPick,
+  indexLabel,
+  intro,
   children,
 }: {
   label: string
   items: Item[]
-  active: string
-  onPick: (id: string) => void
+  /** The open page; null shows the index. */
+  active: string | null
+  /** A page id, or null for the index. */
+  onPick: (id: string | null) => void
+  /** The link back to the index ("Index" / «الفهرس»). */
+  indexLabel: string
+  /** A line above the index's links. */
+  intro?: React.ReactNode
   children: React.ReactNode
 }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-6 md:flex-row md:gap-10">
-      <nav aria-label={label} className="shrink-0 md:w-52">
-        <ul className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-          {items.map((it) => (
-            <li key={it.id} className="shrink-0">
-              <button
-                type="button"
-                aria-current={it.id === active ? "page" : undefined}
-                onClick={() => onPick(it.id)}
-                className={cn(
-                  "w-full rounded-md px-3 py-1.5 text-start text-sm transition-colors",
-                  it.id === active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                )}
-              >
+  if (active === null)
+    return (
+      <nav aria-label={label} className="flex min-w-0 max-w-2xl flex-col gap-6">
+        {intro}
+        <ol className="flex flex-col gap-3">
+          {items.map((it, i) => (
+            <li key={it.id} className="flex items-baseline gap-3">
+              <span className="w-5 shrink-0 text-sm text-muted-foreground tabular-nums">{i + 1}</span>
+              <button type="button" onClick={() => onPick(it.id)} className={`text-start text-lg ${blue}`}>
                 {it.label}
               </button>
             </li>
           ))}
-        </ul>
+        </ol>
       </nav>
-      <div className="flex min-w-0 max-w-2xl flex-1 flex-col gap-6">{children}</div>
+    )
+
+  return (
+    <div className="flex min-w-0 max-w-2xl flex-col gap-6">
+      <button type="button" onClick={() => onPick(null)} className={`flex w-fit items-center gap-1.5 text-sm ${blue}`}>
+        <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
+        {indexLabel}
+      </button>
+      {children}
     </div>
   )
 }
