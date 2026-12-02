@@ -6,7 +6,7 @@ use mailcraft_time::Zone;
 
 use super::{
     ics::{self, Home},
-    model::{Answer, CalError, Draft},
+    model::{Answer, CalError, Draft, valid_uid},
     service,
     wire::{Req, Resp, Wire},
 };
@@ -156,6 +156,7 @@ fn draft(zone: &str) -> Draft {
         location: "Room 1".into(),
         description: "Agenda; items, \"quoted\"".into(),
         guests: vec!["ada@school.example".into()],
+        uid: None,
     }
 }
 
@@ -387,6 +388,38 @@ async fn create_puts_a_new_resource_and_leaves_the_invitations_to_the_server() {
     let body = flat(&String::from_utf8_lossy(&seen[0].body));
     assert!(body.contains("ATTENDEE") && body.contains("SUMMARY:Planning") && !body.contains("METHOD"), "{body}");
     assert!(got.href == seen[0].url);
+}
+
+#[tokio::test]
+async fn create_uses_the_uid_the_page_chose_and_names_the_resource_after_it() {
+    let cal = format!("https://dav.privateemail.com{HOME}31/");
+    let wire = FakeWire::new(vec![resp_etag(201, "\"new\"", "")]);
+    let uid = "0b9f3c1e-7d2a-4c55-9a1e-3f6d8b2c4e10@databayt.org";
+    let d = Draft { uid: Some(uid.into()), ..draft("") };
+    let got = service::create(&Store::with(HI), &wire, HI, &cal, &d).await.unwrap();
+    assert_eq!(got.uid, uid);
+    let seen = wire.seen();
+    assert!(seen[0].url.ends_with("/0b9f3c1e-7d2a-4c55-9a1e-3f6d8b2c4e10.ics"), "{}", seen[0].url);
+    assert!(flat(&String::from_utf8_lossy(&seen[0].body)).contains(&format!("UID:{uid}")));
+}
+
+#[tokio::test]
+async fn an_unsafe_uid_is_refused_before_any_call() {
+    let cal = format!("https://dav.privateemail.com{HOME}31/");
+    let wire = FakeWire::new(vec![]);
+    for bad in ["", "a b@x", "a/b@x", "../x@x", "a%2Fb@x", "a\nb@x", "@x.org", ".hidden@x", "a#1@x", &"x".repeat(256)] {
+        let d = Draft { uid: Some(bad.into()), ..draft("") };
+        let err = service::create(&Store::with(HI), &wire, HI, &cal, &d).await.unwrap_err();
+        assert_eq!(err, CalError::Invalid, "{bad:?}");
+    }
+    assert!(wire.seen().is_empty());
+}
+
+#[test]
+fn valid_uid_accepts_a_uuid_and_the_generated_form() {
+    assert!(valid_uid("0b9f3c1e-7d2a-4c55-9a1e-3f6d8b2c4e10@databayt.org"));
+    assert!(valid_uid(&ics::new_uid("hi@databayt.org")));
+    assert!(!valid_uid("a@b c"));
 }
 
 #[tokio::test]

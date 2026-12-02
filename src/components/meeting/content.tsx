@@ -19,6 +19,7 @@ import { notesHref } from "../notes/pure"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
 import { meetJoin } from "./actions"
+import { CopyGuestLink } from "./copylink"
 import { copy } from "./config"
 import { gridCols, initialOf, joinErrorText, noteTitleFor } from "./pure"
 
@@ -51,6 +52,7 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element |
   const [phase, setPhase] = useState<Phase>("checking")
   const [error, setError] = useState<unknown>(null)
   const [room, setRoom] = useState<Room | null>(null)
+  const [guestUrl, setGuestUrl] = useState<string | null>(null)
   // Bumped on every room event that changes who is shown or what they send.
   const [, setTick] = useState(0)
   const ending = useRef(false)
@@ -87,6 +89,7 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element |
     ;(async () => {
       try {
         const ticket = await meetJoin(uid)
+        if (!cancelled) setGuestUrl(ticket.guestUrl ?? null)
         const lk = await import("livekit-client")
         if (cancelled) return
         const r = new lk.Room({ adaptiveStream: true, dynacast: true })
@@ -188,6 +191,7 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element |
           <Control label={t(copy.share)} on={sharing} onClick={toggle((v) => local.setScreenShareEnabled(v), sharing)} accent>
             <MonitorUpIcon />
           </Control>
+          {guestUrl && <CopyGuestLink url={guestUrl} isAr={lang === "ar"} size="icon-lg" className="rounded-full" />}
           <Button
             size="icon-lg"
             className="rounded-full bg-red-600 text-white hover:bg-red-600/90"

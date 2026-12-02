@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 
 import { SuggestInput } from "../contacts/suggest"
-import { isMeeting, MEET_LOCATION, meetingHref } from "../meeting/pure"
+import { CopyGuestLink } from "../meeting/copylink"
+import { guestUrlOf, isMeeting, MEET_LOCATION, meetingHref } from "../meeting/pure"
 import { notesCreate, notesLinked } from "../notes/actions"
 import { NoteTile } from "../notes/tile"
 import { notesHref } from "../notes/pure"
@@ -244,6 +245,7 @@ export function DetailsDialog({
                 </Link>
               </Button>
             )}
+            {isMeeting(ev.location) && !ev.cancelled && guestUrlOf(ev.location) && <CopyGuestLink url={guestUrlOf(ev.location)!} isAr={isAr} />}
             <Button
               size="icon"
               variant="ghost"

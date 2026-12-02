@@ -19,7 +19,7 @@ use crate::profile::SecretStore;
 use super::{
     ics::{self, Home},
     model::{
-        Answer, CalError, CalEvent, CalInfo, CALENDARS_HOME, Creds, DAV_ORIGIN, Draft, Invite, MAX_WINDOW_DAYS,
+        Answer, CalError, CalEvent, CalInfo, CALENDARS_HOME, Creds, DAV_ORIGIN, Draft, Invite, MAX_WINDOW_DAYS, valid_uid,
     },
     wire::{Req, Resp, Wire},
 };
@@ -149,7 +149,11 @@ impl<'w, W: Wire> Session<'w, W> {
 
     async fn create(&self, calendar: &str, draft: &Draft) -> Result<CalEvent, CalError> {
         let collection = self.inside_home(calendar)?;
-        let uid = ics::new_uid(&self.me);
+        let uid = match draft.uid.as_deref() {
+            Some(u) if valid_uid(u) => u.to_owned(),
+            Some(_) => return Err(CalError::Invalid),
+            None => ics::new_uid(&self.me),
+        };
         let e = ics::build(draft, &self.me, &uid, None)?;
         let name = uid.split('@').next().unwrap_or("event").to_owned();
         self.put_new(&collection, &name, &e).await

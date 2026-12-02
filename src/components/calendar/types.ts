@@ -78,7 +78,12 @@ zone: string, location: string, description: string,
 /**
  * Invitees' addresses; the server mails the invitations.
  */
-guests: Array<string>, };
+guests: Array<string>, 
+/**
+ * The event's id, when the page needs it before the event exists (a meeting link is derived
+ * from it). A new event only; a change keeps the id it has. Checked by `valid_uid`.
+ */
+uid?: string, };
 
 /**
  * An invited person and their answer.

@@ -39,6 +39,19 @@ pub struct MeetTicket {
     pub room: String,
     /// RFC 3339: when the token stops working.
     pub expires_at: String,
+    /// The public page where an outside guest joins from a browser, when kun gives one.
+    #[serde(default)]
+    #[ts(optional)]
+    pub guest_url: Option<String>,
+}
+
+/// The guest link of one meeting, made before the event exists.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "meeting/types.ts")]
+pub struct MeetLink {
+    pub room: String,
+    pub guest_url: String,
 }
 
 #[derive(Serialize)]
@@ -46,17 +59,43 @@ struct MeetRequest<'a> {
     uid: &'a str,
 }
 
+#[derive(Serialize)]
+struct LinkRequest<'a> {
+    uid: &'a str,
+    lang: &'a str,
+}
+
+fn check_uid(uid: &str) -> Result<(), MeetError> {
+    let n = uid.chars().count();
+    if !(1..=255).contains(&n) || uid.chars().any(char::is_control) {
+        return Err(MeetError::Invalid("the event id must be 1 to 255 characters"));
+    }
+    Ok(())
+}
+
 /// Asks kun for a ticket to the room of the event `uid`; pure over the transport.
 ///
 /// # Errors
 /// On a bad uid, a 503 (kun has no `LiveKit` configured), or a failed call.
 pub async fn join_with(api: &impl Api, uid: &str) -> Result<MeetTicket, MeetError> {
-    let n = uid.chars().count();
-    if !(1..=255).contains(&n) || uid.chars().any(char::is_control) {
-        return Err(MeetError::Invalid("the event id must be 1 to 255 characters"));
-    }
+    check_uid(uid)?;
     match post_json(api, "/api/machine/meet", &MeetRequest { uid }).await {
         Ok(t) => Ok(t),
+        Err(ApiError::Status { status: 503, .. }) => Err(MeetError::NotSetUp),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Asks kun for the guest link of the meeting of event `uid`, before the event is saved; `lang` is
+/// `en` or `ar` (anything else is `en`). Pure over the transport.
+///
+/// # Errors
+/// On a bad uid, a 503 (kun has no `LiveKit` configured), or a failed call.
+pub async fn link_with(api: &impl Api, uid: &str, lang: &str) -> Result<MeetLink, MeetError> {
+    check_uid(uid)?;
+    let lang = if lang == "ar" { "ar" } else { "en" };
+    match post_json(api, "/api/machine/meet/link", &LinkRequest { uid, lang }).await {
+        Ok(l) => Ok(l),
         Err(ApiError::Status { status: 503, .. }) => Err(MeetError::NotSetUp),
         Err(e) => Err(e.into()),
     }
@@ -68,10 +107,16 @@ async fn join(uid: String) -> Result<MeetTicket, MeetError> {
     join_with(&HttpApi::from_process()?, &uid).await
 }
 
+/// `link` — the guest link of the meeting of a calendar event (its UID), `lang` `en` or `ar`.
+#[tauri::command]
+async fn link(uid: String, lang: String) -> Result<MeetLink, MeetError> {
+    link_with(&HttpApi::from_process()?, &uid, &lang).await
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("meeting")
-        .invoke_handler(tauri::generate_handler![join])
+        .invoke_handler(tauri::generate_handler![join, link])
         .build()
 }
 

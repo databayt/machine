@@ -14,6 +14,8 @@ import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
+import { withGuestLink } from "../meeting/actions"
+import { MEET_LOCATION, newMeetingUid } from "../meeting/pure"
 import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
@@ -152,11 +154,17 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
   }
 
   async function save(form: Form) {
-    const draft = formToDraft(form, tz)
-    if (!draft) throw "invalid"
-    if (sheet?.kind === "edit") await calUpdate(address, sheet.base.href, sheet.base.etag ?? "", draft)
-    else {
+    const base = formToDraft(form, tz)
+    if (!base) throw "invalid"
+    if (sheet?.kind === "edit") {
+      // The link is made from the event's own id. An existing event is an update, so the server may mail guests again.
+      const draft = await withGuestLink(base, sheet.base.uid, lang)
+      await calUpdate(address, sheet.base.href, sheet.base.etag ?? "", draft)
+    } else {
       if (!target) throw "forbidden"
+      // A meeting's link must already be in the event when the server mails the invitations, so its id is chosen here.
+      const uid = base.location === MEET_LOCATION ? newMeetingUid() : undefined
+      const draft = uid ? { ...(await withGuestLink(base, uid, lang)), uid } : base
       await calCreate(address, target.href, draft)
     }
     setSheet(null)

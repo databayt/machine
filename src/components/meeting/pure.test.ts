@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { gridCols, initialOf, isMeeting, joinErrorText, MEET_LOCATION, meetingHref, noteTitleFor } from "./pure.ts"
+import { gridCols, guestUrlOf, initialOf, isMeeting, joinErrorText, MEET_LOCATION, meetingHref, meetingLocation, newMeetingUid, noteTitleFor, withGuestLine } from "./pure.ts"
 
 test("the meeting location is the one the switch writes, and isMeeting reads it back", () => {
   assert.equal(MEET_LOCATION, "Kun meeting · اجتماع كن")
@@ -47,4 +47,42 @@ test("joinErrorText: the 503 is translated, other strings pass through, nothing 
   assert.match(joinErrorText("meetings are not set up on kun yet").ar, /[؀-ۿ]/)
   assert.equal(joinErrorText("kun said no").en, "kun said no")
   assert.equal(joinErrorText(undefined).en, "Could not join the meeting. Try again.")
+})
+
+const URL1 = "https://kun.databayt.org/en/meet/machine-0123456789abcdef01234567?k=abcdefghijklmnopqrstuv"
+
+test("meetingLocation: still a meeting, carries the link, fits the calendar's limit", () => {
+  const loc = meetingLocation(URL1)
+  assert.equal(loc, `Kun meeting · اجتماع كن — ${URL1}`)
+  assert.equal(isMeeting(loc), true)
+  assert.ok(loc.length <= 300)
+  assert.equal(guestUrlOf(loc), URL1)
+})
+
+test("meetingLocation: a link that cannot fit is dropped, not cut", () => {
+  const loc = meetingLocation(`https://kun.databayt.org/${"x".repeat(300)}`)
+  assert.equal(loc, MEET_LOCATION)
+  assert.equal(guestUrlOf(loc), null)
+})
+
+test("guestUrlOf: the https link or nothing", () => {
+  assert.equal(guestUrlOf(MEET_LOCATION), null)
+  assert.equal(guestUrlOf(""), null)
+  assert.equal(guestUrlOf(null), null)
+  assert.equal(guestUrlOf("Office"), null)
+  assert.equal(guestUrlOf(`Join from a browser: ${URL1}\nthanks`), URL1)
+  assert.equal(guestUrlOf("http://insecure.example/x"), null)
+})
+
+test("newMeetingUid: a uuid at databayt.org, different each time", () => {
+  const a = newMeetingUid()
+  assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@databayt\.org$/)
+  assert.notEqual(a, newMeetingUid())
+})
+
+test("withGuestLine: one line in each language, once", () => {
+  const d = withGuestLine("Agenda", URL1)
+  assert.equal(d, `Agenda\n\nJoin from a browser: ${URL1}\nللانضمام من المتصفح: ${URL1}`)
+  assert.equal(withGuestLine(d, URL1), d)
+  assert.equal(withGuestLine("", URL1), `Join from a browser: ${URL1}\nللانضمام من المتصفح: ${URL1}`)
 })

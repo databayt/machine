@@ -122,6 +122,24 @@ pub struct Draft {
     pub description: String,
     /// Invitees' addresses; the server mails the invitations.
     pub guests: Vec<String>,
+    /// The event's id, when the page needs it before the event exists (a meeting link is derived
+    /// from it). A new event only; a change keeps the id it has. Checked by `valid_uid`.
+    #[serde(default)]
+    #[ts(optional)]
+    pub uid: Option<String>,
+}
+
+/// Whether `uid` may be the id of a new event: 1 to 255 characters, ASCII letters, digits and
+/// `- _ . @` only, and a part before the first `@` that is safe as the resource's file name
+/// (the same rule the `CalDAV` request builder applies).
+#[must_use]
+pub fn valid_uid(uid: &str) -> bool {
+    let name = uid.split('@').next().unwrap_or("");
+    (1..=255).contains(&uid.len())
+        && uid.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@'))
+        && !name.is_empty()
+        && name.len() <= 100
+        && !name.starts_with('.')
 }
 
 /// An invitation read from an `.ics`, for the card in the mail reader.

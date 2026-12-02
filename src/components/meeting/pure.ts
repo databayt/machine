@@ -4,6 +4,33 @@ import { copy, type Text } from "./config.ts"
 /** The place an event carries when it is a Kun meeting. The calendar's switch writes it; `isMeeting` reads it. */
 export const MEET_LOCATION = "Kun meeting · اجتماع كن"
 
+/** The longest place an event may have (rust's `MAX_LOCATION`). */
+export const MAX_LOCATION = 300
+
+/** The place of a meeting that has a guest link: the switch's words, a dash, the link. */
+export const meetingLocation = (guestUrl: string): string => {
+  const out = `${MEET_LOCATION} — ${guestUrl}`
+  // A link too long to fit is dropped rather than cut: half a link opens nothing.
+  return out.length <= MAX_LOCATION ? out : MEET_LOCATION
+}
+
+/** The guest link inside an event's place (or notes), when there is one: the first `https://` word. */
+export function guestUrlOf(location: string | null | undefined): string | null {
+  const m = /https:\/\/[^\s<>"']+/.exec(location ?? "")
+  return m ? m[0] : null
+}
+
+/** The notes with one bilingual line that carries the guest link, unless the notes already hold it. */
+export function withGuestLine(description: string, guestUrl: string): string {
+  if (description.includes(guestUrl)) return description
+  const line = `${copy.guestLine.en} ${guestUrl}\n${copy.guestLine.ar} ${guestUrl}`
+  const d = description.trim()
+  return d ? `${d}\n\n${line}` : line
+}
+
+/** A fresh id for a new event whose meeting link is made before the event is saved. */
+export const newMeetingUid = (): string => `${crypto.randomUUID()}@databayt.org`
+
 /** An event is a meeting when its location starts with "Kun meeting" (the switch's text, or one typed by hand). */
 export const isMeeting = (location: string | null | undefined): boolean => (location ?? "").trimStart().startsWith("Kun meeting")
 
