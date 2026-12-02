@@ -177,6 +177,22 @@ export function Composer({
   /** `+` is one flat attach menu; "Link" turns its row into an input in place. */
   const [attached, setAttached] = useState<Attachment[]>([]);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const settingsOpen = !!settings?.open;
+  const closeSettings = useRef(settings?.onToggle);
+  closeSettings.current = settings?.onToggle;
+  /** A press anywhere outside the box (and outside a menu it popped up) closes the settings panel. */
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || formRef.current?.contains(target)) return;
+      if (target.closest("[data-radix-popper-content-wrapper],[data-radix-portal],[role='menu'],[role='listbox'],[role='dialog']")) return;
+      closeSettings.current?.();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [settingsOpen]);
   const [refining, setRefining] = useState(false);
   const [refineError, setRefineError] = useState(false);
   /** The text before the last refine, and what refine wrote: ⌘Z swaps back while it is untouched. */
@@ -504,6 +520,7 @@ export function Composer({
         </button>
       )}
       <form
+        ref={formRef}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
