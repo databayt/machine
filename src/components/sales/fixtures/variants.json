@@ -1,0 +1,7 @@
+{
+  "variants": [
+    { "id": "wa-ar@1", "lane": "whatsapp", "lang": "ar", "active": true, "body": ["Hello {school}", "", "Second line"] },
+    { "id": "wa-ar@2", "lane": "whatsapp", "lang": "ar", "active": false, "body": "Challenger body" },
+    { "id": "em-ar@1", "lane": "email", "lang": "ar", "active": true, "subject": "Subject", "body": "Email body" }
+  ]
+}

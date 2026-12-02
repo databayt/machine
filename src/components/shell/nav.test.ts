@@ -159,6 +159,20 @@ test("support: the view is the child, the case is the leaf, and it is not in the
   assert.ok(!buildTree(input).some((n) => n.id === "support"))
 })
 
+test("sales: the view is the child (Today by default), and it is in the tree only for a profile with the department", () => {
+  assert.deepEqual(trail("/en/sales/"), { parent: "sales", child: "today", leaf: null })
+  assert.deepEqual(trail("/ar/sales/", "view=funnel"), { parent: "sales", child: "funnel", leaf: null })
+  assert.equal(trail("/en/sales/", "view=bogus").child, "today")
+  assert.equal(backHref("/en/sales/", q("view=wave")), "/en/sales/")
+  const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [] }
+  assert.ok(!buildTree(input).some((n) => n.id === "sales"))
+  assert.ok(!buildTree({ ...input, departments: ["tech", "support"] }).some((n) => n.id === "sales"))
+  assert.ok(!buildTree({ ...input, inApp: false, departments: ["sales"] }).some((n) => n.id === "sales"))
+  const sales = buildTree({ ...input, departments: ["tech", "sales"] }).find((n) => n.id === "sales")
+  assert.deepEqual(sales?.children?.map((c) => c.id), ["today", "wave", "funnel", "templates", "pipeline"])
+  assert.equal(sales?.children?.[1].href("ar"), "/ar/sales/?view=wave")
+})
+
 test("app stages are Plugins', every app step sits in one, and the hidden checks are not apps", () => {
   assert.deepEqual([...APP_STAGES], ["foundation", "agents", "tools"])
   assert.equal(isApp({ id: "tool.blender", stage: "tools" }), true)

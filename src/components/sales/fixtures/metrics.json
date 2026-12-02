@@ -1,0 +1,20 @@
+{
+  "asOf": "2026-12-02T07:00:00Z",
+  "stages": [
+    { "id": "COLD", "label_en": "Cold", "label_ar": "بارد", "count": 3000, "conv": null },
+    { "id": "WARM", "label_en": "Replied", "label_ar": "ردّ", "count": 12, "conv": { "rate": 0.25, "lo": 0.1, "hi": 0.5, "n": 8 } },
+    { "id": "PILOT", "label_en": "Pilot", "label_ar": "تجربة", "count": 2, "conv": { "rate": 0.5, "lo": 0.1, "hi": 0.9, "n": 4 } }
+  ],
+  "velocity": [{ "from": "WARM", "to": "PILOT", "medianDays": 6.5, "n": 3 }, { "from": "PILOT", "to": "PAID", "medianDays": null, "n": 0 }],
+  "stall": [],
+  "variants": [
+    { "id": "wa-ar@1", "lane": "whatsapp", "active": true, "sent": 40, "replied": 8, "rate": 0.2, "lo": 0.1, "hi": 0.35 },
+    { "id": "wa-ar@2", "lane": "whatsapp", "active": false, "sent": 0, "replied": 0, "rate": null, "lo": null, "hi": null }
+  ],
+  "segments": [],
+  "cash": { "quotedSAR": 12000, "collectedSAR": 1500, "pipelineSAR": 4200.5, "probSource": "prior" },
+  "bottlenecks": [
+    { "stage": "WARM", "conv": 0.25, "prior": 0.4, "score": 1.8, "lever_en": "Follow up within a day", "lever_ar": "تابع خلال يوم", "action": "funnel:followup" },
+    { "stage": "PILOT", "conv": null, "prior": 0.5, "score": 0.4, "lever_en": "Book the demo", "lever_ar": "احجز العرض", "action": "funnel:demo" }
+  ]
+}

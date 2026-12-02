@@ -1,0 +1,9 @@
+{
+  "wave": "w1",
+  "createdAt": "2026-11-20T06:00:00Z",
+  "lane": "whatsapp",
+  "size": 1,
+  "variants": [],
+  "rows": [{ "companyId": "00000000-0000-4000-8000-000000000011", "lane": "whatsapp", "segment": "sd-A", "variantId": "wa-ar@1" }],
+  "approved": { "by": "tester", "at": "2026-11-20T09:00:00Z", "bodyHashes": ["aaaa1111"] }
+}

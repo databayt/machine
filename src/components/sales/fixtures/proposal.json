@@ -1,0 +1,13 @@
+{
+  "wave": "w2",
+  "createdAt": "2026-12-02T06:00:00Z",
+  "lane": "whatsapp",
+  "size": 3,
+  "variants": [{ "id": "wa-ar@1", "bodyHash": "aaaa1111" }],
+  "rows": [
+    { "companyId": "00000000-0000-4000-8000-000000000011", "lane": "whatsapp", "segment": "sd-A", "variantId": "wa-ar@1" },
+    { "companyId": "00000000-0000-4000-8000-000000000012", "lane": "whatsapp", "segment": "sd-B", "variantId": "wa-ar@1" },
+    { "lane": "whatsapp", "segment": "sd-B", "variantId": "wa-ar@1" }
+  ],
+  "approved": null
+}
