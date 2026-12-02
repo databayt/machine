@@ -182,8 +182,23 @@ export const PAGES: Page[] = [
       {
         lines: [
           {
-            en: "Open Messages from the envelope in the sidebar. Choose hi@databayt.org (general and support) or sales@databayt.org, then connect it once with its password: the app checks it with the mail server and keeps it in this computer's secure store, never on screen. Read your Inbox or Sent, press Reply or New message to write, and Send. A dot on the envelope means unread mail. Disconnect (under the list) forgets the password on this computer.",
-            ar: "افتح الرسائل من أيقونة المغلف في الشريط الجانبي. اختر hi@databayt.org (عام ودعم) أو sales@databayt.org، ثم اربطه مرة واحدة بكلمة مروره: يفحصها التطبيق مع خادم البريد ويحفظها في المخزن الآمن لهذا الجهاز دون أن تظهر على الشاشة. اقرأ الوارد أو المرسل، واضغط ردّ أو رسالة جديدة للكتابة ثم أرسل. النقطة على المغلف تعني بريداً غير مقروء. «افصل» (تحت القائمة) تنسى كلمة المرور على هذا الجهاز.",
+            en: "Open Messages from the envelope in the sidebar. The sidebar lists the mailboxes, General (hi@databayt.org, support too) and Sales (sales@databayt.org), and under the open one its folders. Connect it once with its password: the app checks it with the mail server and keeps it in this computer's secure store, never on screen. Read a folder, press Reply or the pencil (New message) to write, and Send. A dot on the envelope means unread mail. Disconnect (under the list) forgets the password on this computer.",
+            ar: "افتح الرسائل من أيقونة المغلف في الشريط الجانبي. يعرض الشريط الجانبي صندوقي «عام» (hi@databayt.org ويشمل الدعم) و«المبيعات» (sales@databayt.org) وتحت المفتوح منهما مجلداته. اربط الصندوق مرة واحدة بكلمة مروره: يفحصها التطبيق مع خادم البريد ويحفظها في المخزن الآمن لهذا الجهاز دون أن تظهر على الشاشة. اقرأ أي مجلد، واضغط ردّ أو القلم (رسالة جديدة) للكتابة ثم أرسل. النقطة على المغلف تعني بريداً غير مقروء. «افصل» (تحت القائمة) تنسى كلمة المرور على هذا الجهاز.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "calendar",
+    title: { en: "Calendar", ar: "التقويم" },
+    lead: { en: "The company mailboxes' calendars, inside the app.", ar: "تقويمات بريد الشركة داخل التطبيق." },
+    blocks: [
+      {
+        lines: [
+          {
+            en: "Open Calendar from the calendar icon in the sidebar. It uses the same login as Messages, so connect the mailbox there first. The sidebar holds the choices: Day, Week or Month, then hi@databayt.org or sales@databayt.org. Click an empty slot to write a new event, or an event to see who is invited and what they answered, then Edit or Delete. Add guests by address and the server emails the invitations for you. An invitation in your mail has Accept, Maybe and Decline: your answer goes back to the organizer from the server. The arrows beside the date move a step; the keys ← → move, T is today and N is a new event.",
+            ar: "افتح التقويم من أيقونة التقويم في الشريط الجانبي. يستخدم تسجيل الدخول نفسه الذي تستخدمه الرسائل، فاربط البريد هناك أولاً. الخيارات في الشريط الجانبي: يوم أو أسبوع أو شهر، ثم hi@databayt.org أو sales@databayt.org. اضغط خانة فارغة لكتابة حدث جديد، أو اضغط حدثاً لترى من دُعي وبماذا ردّ، ثم عدّل أو احذف. أضف المدعوين بعناوينهم ويرسل الخادم الدعوات بالبريد عنك. وفي دعوة وصلتك بالبريد أزرار قبول وربما ورفض: يعود ردّك إلى المنظّم من الخادم. الأسهم بجوار التاريخ تنقلك خطوة، والمفاتيح ← → تنقل، وT لليوم، وN لحدث جديد.",
           },
         ],
       },

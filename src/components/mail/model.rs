@@ -25,6 +25,12 @@ pub const SNIPPET_CHARS: usize = 140;
 pub const MAX_BODY_BYTES: usize = 200_000;
 pub const MAX_SUBJECT_CHARS: usize = 300;
 pub const MAX_RECIPIENTS: usize = 20;
+/// Files attached to one outgoing message: how many, how big each, how big all together (bytes).
+pub const MAX_ATTACHMENTS: usize = 10;
+pub const MAX_ATTACHMENT_BYTES: u64 = 20_000_000;
+pub const MAX_ATTACHMENTS_TOTAL_BYTES: u64 = 25_000_000;
+/// A folder name is one line and not huge.
+const MAX_FOLDER_CHARS: usize = 200;
 const MAX_PASSWORD_CHARS: usize = 256;
 
 /// One of the company's mailboxes.
@@ -69,16 +75,40 @@ pub fn clean_password(raw: &str) -> Result<String, MailError> {
     Ok(p.to_owned())
 }
 
-/// The folders the app shows.
+/// What a folder is for, from its special-use flag or its well-known name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
-pub enum Folder {
-    #[serde(rename = "INBOX")]
-    #[ts(rename = "INBOX")]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "mail/types.ts", rename_all = "lowercase")]
+pub enum FolderRole {
     Inbox,
-    #[serde(rename = "Sent")]
-    #[ts(rename = "Sent")]
     Sent,
+    Drafts,
+    Trash,
+    Archive,
+    Junk,
+    Other,
+}
+
+/// One IMAP folder. `name` is what the server calls it (sent back as-is); `label` is for people.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "mail/types.ts")]
+pub struct MailFolder {
+    pub name: String,
+    pub label: String,
+    pub role: FolderRole,
+}
+
+/// A folder name from the page: one line, not empty, not huge. IMAP quotes it; this keeps the
+/// control characters (line breaks above all) out of the command.
+///
+/// # Errors
+/// `failed` when it cannot be a folder name.
+pub fn clean_folder(raw: &str) -> Result<String, MailError> {
+    let n = raw.trim();
+    if n.is_empty() || n.chars().count() > MAX_FOLDER_CHARS || n.chars().any(char::is_control) {
+        return Err(MailError::Failed);
+    }
+    Ok(n.to_owned())
 }
 
 /// A mailbox and whether this computer holds its password.
@@ -100,6 +130,7 @@ pub struct Party {
 
 /// One row of the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "mail/types.ts")]
 pub struct MailSummary {
     pub uid: u32,
@@ -110,6 +141,11 @@ pub struct MailSummary {
     pub date: Option<String>,
     pub seen: bool,
     pub snippet: String,
+    /// `<id@host>` with brackets, for threading.
+    pub message_id: Option<String>,
+    pub in_reply_to: Option<String>,
+    pub references: Vec<String>,
+    pub has_attachments: bool,
 }
 
 /// A page of the list, newest first.
@@ -123,15 +159,21 @@ pub struct MailPage {
     pub has_more: bool,
 }
 
+/// A file on a message. `part` is its place among the message's attachments (for `download`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "mail/types.ts")]
 pub struct Attachment {
+    pub part: u32,
     pub name: String,
     pub size: u32,
+    pub mime: String,
 }
 
-/// One message, opened. `body` is plain text: HTML is stripped here, never sent to the webview.
+/// One message, opened. `body` is plain text. `html` is the message's HTML after cleaning
+/// (scripts, forms, event handlers and anything that loads from the network removed): the page
+/// only ever shows it inside `<iframe sandbox="" srcdoc>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "mail/types.ts")]
 pub struct MailMessage {
     pub uid: u32,
@@ -141,7 +183,25 @@ pub struct MailMessage {
     pub subject: String,
     pub date: Option<String>,
     pub body: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub html: Option<String>,
+    /// True when remote images were replaced by a placeholder (the page offers "show images").
+    pub remote_blocked: bool,
     pub attachments: Vec<Attachment>,
+    /// The raw `text/calendar` part, when the message carries an invitation. Nothing renders it yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub invite_ics: Option<String>,
+}
+
+/// A file picked for sending (what the picker tells the page).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "mail/types.ts")]
+pub struct Picked {
+    pub path: String,
+    pub name: String,
+    pub size: u32,
 }
 
 /// What `send` tells the page.
@@ -220,4 +280,8 @@ pub struct SendRequest {
     pub subject: String,
     pub body: String,
     pub in_reply_to: Option<u32>,
+    /// The folder `in_reply_to` is in (INBOX when absent).
+    pub in_reply_folder: Option<String>,
+    /// Paths the picker returned (`attach_pick`); anything else is refused.
+    pub attachments: Vec<String>,
 }

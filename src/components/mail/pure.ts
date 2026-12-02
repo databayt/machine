@@ -1,6 +1,6 @@
 // mail — pure helpers (no React, no Tauri): node --test src/components/mail/pure.test.ts
 import { copy, MAILBOXES, type ErrorCode, type Text } from "./config.ts"
-import type { MailMessage, Party } from "./types.ts"
+import type { FolderRole, MailFolder, MailMessage, MailSummary, Party } from "./types.ts"
 
 /** The mailbox a department opens first: sales and business → sales@, everyone else → hi@. */
 export function defaultMailbox(department: string | null | undefined): string {
@@ -71,4 +71,165 @@ export function sizeText(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${Math.round((bytes / (1024 * 1024)) * 10) / 10} MB`
+}
+
+// ---- threads: group the list into conversations --------------------------------------------------
+
+/** A subject without its reply and forward prefixes (Re:, Fwd:, ردّ:, إعادة توجيه:), lower-cased, spaces collapsed. */
+export function normalizeSubject(subject: string): string {
+  let s = subject.trim()
+  for (;;) {
+    const next = s.replace(/^\s*(re|fwd?|fw|رد|ردّ|رد على|إعادة توجيه|اعادة توجيه)\s*(\[\d+\])?\s*[:：]\s*/i, "")
+    if (next === s) break
+    s = next
+  }
+  return s.replace(/\s+/g, " ").trim().toLowerCase()
+}
+
+/** True when the subject starts with a reply or forward prefix. */
+export function hasReplyPrefix(subject: string): boolean {
+  return normalizeSubject(subject) !== subject.replace(/\s+/g, " ").trim().toLowerCase()
+}
+
+export interface Thread {
+  /** Stable for the list: the newest message's uid. */
+  key: number
+  /** Newest first. */
+  items: MailSummary[]
+  /** The newest. */
+  latest: MailSummary
+  unread: number
+  hasAttachments: boolean
+}
+
+function stamp(m: MailSummary): number {
+  const t = m.date ? Date.parse(m.date) : Number.NaN
+  return Number.isNaN(t) ? 0 : t
+}
+
+function newestFirst(a: MailSummary, b: MailSummary): number {
+  return stamp(b) - stamp(a) || b.uid - a.uid
+}
+
+/**
+ * Groups messages into conversations: two messages are one thread when one's Message-ID is the other's
+ * In-Reply-To or in its References (a chain joins everything it touches). A reply that lost its headers
+ * (its subject starts with Re:/Fwd: and it names no parent) joins the messages with the same normalized
+ * subject. Newest conversation first.
+ */
+export function threads(items: MailSummary[]): Thread[] {
+  const parent = items.map((_, i) => i)
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]]
+      i = parent[i]
+    }
+    return i
+  }
+  const union = (a: number, b: number) => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb)
+  }
+  const byId = new Map<string, number>()
+  items.forEach((m, i) => {
+    const ids = [m.messageId, m.inReplyTo, ...m.references].filter((x): x is string => !!x)
+    for (const id of ids) {
+      const seen = byId.get(id)
+      if (seen === undefined) byId.set(id, i)
+      else union(i, seen)
+    }
+  })
+  const bySubject = new Map<string, number>()
+  items.forEach((m, i) => {
+    const key = normalizeSubject(m.subject)
+    if (key) {
+      const first = bySubject.get(key)
+      if (first === undefined) bySubject.set(key, i)
+      else if ((hasReplyPrefix(m.subject) && !m.inReplyTo && m.references.length === 0) || (hasReplyPrefix(items[first].subject) && !items[first].inReplyTo && items[first].references.length === 0)) union(i, first)
+    }
+  })
+  const groups = new Map<number, MailSummary[]>()
+  items.forEach((m, i) => {
+    const r = find(i)
+    groups.set(r, [...(groups.get(r) ?? []), m])
+  })
+  return [...groups.values()]
+    .map((g) => {
+      const sorted = [...g].sort(newestFirst)
+      return {
+        key: sorted[0].uid,
+        items: sorted,
+        latest: sorted[0],
+        unread: sorted.filter((m) => !m.seen).length,
+        hasAttachments: sorted.some((m) => m.hasAttachments),
+      }
+    })
+    .sort((a, b) => newestFirst(a.latest, b.latest))
+}
+
+// ---- folders and the address bar ------------------------------------------------------------------
+
+/** `hi` for hi@databayt.org: the `box` query parameter. */
+export function boxOf(address: string): string {
+  return address.split("@")[0] ?? address
+}
+
+/** The mailbox a `box` parameter names, or null. */
+export function addressOfBox(box: string | null | undefined): string | null {
+  const b = (box ?? "").trim().toLowerCase()
+  return MAILBOXES.find((m) => boxOf(m.address) === b)?.address ?? null
+}
+
+/** The query string for a mailbox and folder: `?box=hi&folder=Archive` (INBOX is the default and left out). */
+export function mailQuery(address: string, folder: string): string {
+  const q = new URLSearchParams({ box: boxOf(address) })
+  if (folder && folder !== "INBOX") q.set("folder", folder)
+  return `?${q.toString()}`
+}
+
+/** The folder a `folder` parameter names among the mailbox's folders; INBOX when absent or unknown. */
+export function folderFromParam(param: string | null | undefined, folders: Pick<MailFolder, "name">[]): string {
+  const p = (param ?? "").trim()
+  return p && folders.some((f) => f.name === p) ? p : "INBOX"
+}
+
+/** The words for a folder: its role's name, else the server's label. */
+export function folderLabel(f: MailFolder, lang: "ar" | "en"): string {
+  const role = f.role === "other" ? null : copy[f.role]
+  if (role) return role[lang]
+  return f.label.split(/[/.]/).pop() || f.label
+}
+
+/** The server's name for the folder with a role. */
+export function folderByRole(folders: MailFolder[], role: FolderRole): string | null {
+  return folders.find((f) => f.role === role)?.name ?? null
+}
+
+/** The folder's role, `other` when unknown. */
+export function roleOf(folders: MailFolder[], name: string): FolderRole {
+  return folders.find((f) => f.name === name)?.role ?? (name === "INBOX" ? "inbox" : "other")
+}
+
+// ---- the reader's iframe --------------------------------------------------------------------------
+
+const READER_CSS =
+  "body{margin:0;padding:12px;font:15px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}" +
+  "img{max-width:100%;height:auto}table{max-width:100%}a{color:#0b57d0}" +
+  "blockquote{margin:0.5em 0;padding-inline-start:.75em;border-inline-start:3px solid #ddd;color:#555}pre{white-space:pre-wrap}"
+
+/**
+ * The document for `<iframe sandbox="" srcdoc>`: the cleaned HTML in a wrapper that picks its own
+ * direction (`dir=auto`, so Arabic mail reads right to left), a CSP that forbids everything but the
+ * message's own styles and images (remote ones only after the user asked), and links that open outside.
+ */
+export function readerDoc(cleanedHtml: string, opts: { allowRemote: boolean }): string {
+  const img = opts.allowRemote ? "data: https: http:" : "data:"
+  const csp = `default-src 'none'; img-src ${img}; style-src 'unsafe-inline'`
+  return (
+    `<!doctype html><html><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="${csp}">` +
+    `<base target="_blank"><style>${READER_CSS}</style></head>` +
+    `<body><div dir="auto">${cleanedHtml}</div></body></html>`
+  )
 }

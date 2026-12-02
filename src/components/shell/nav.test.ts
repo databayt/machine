@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { APP_STAGES, APPS, isApp } from "../apps/registry.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
-import { backHref, buildTree, MATHEMATICS_CHILDREN, dirOfItem, splitPath, stageCounts, trailOf } from "./nav.ts"
+import { backHref, buildTree, CALENDAR_BOXES, CALENDAR_VIEWS, MESSAGES_BOXES, calendarHref, messagesHref, MATHEMATICS_CHILDREN, dirOfItem, splitPath, stageCounts, trailOf } from "./nav.ts"
 
 const q = (s: string) => new URLSearchParams(s)
 const trail = (path: string, search = "") => trailOf(path, q(search))
@@ -186,4 +186,50 @@ test("back goes one level up the breadcrumb, and from a parent to the chat", () 
   assert.equal(back("/ar/registry/"), "/ar/")
   assert.equal(back("/en/config/"), "/en/settings/")
   assert.equal(back("/en/sessions/"), "/en/")
+})
+
+test("calendar: the view is its child, the mailbox its leaf, back goes up one level", () => {
+  assert.deepEqual(trail("/en/calendar/"), { parent: "calendar", child: null, leaf: null })
+  assert.deepEqual(trail("/ar/calendar/", "view=week"), { parent: "calendar", child: "week", leaf: null })
+  assert.deepEqual(trail("/ar/calendar/", "view=month&d=2026-12-20&box=sales"), { parent: "calendar", child: "month", leaf: "sales" })
+  // The sidebar's generic leaf link says `item`.
+  assert.deepEqual(trail("/ar/calendar/", "view=day&item=hi"), { parent: "calendar", child: "day", leaf: "hi" })
+  // A view that is not one, a mailbox that is not one, a mailbox with no view: nothing open there.
+  assert.deepEqual(trail("/en/calendar/", "view=year&box=hi"), { parent: "calendar", child: null, leaf: null })
+  assert.deepEqual(trail("/en/calendar/", "view=day&box=ceo"), { parent: "calendar", child: "day", leaf: null })
+  assert.deepEqual(trail("/en/calendar/", "box=hi"), { parent: "calendar", child: null, leaf: null })
+  assert.equal(backHref("/en/calendar/", q("view=week&box=hi")), "/en/calendar/?view=week")
+  assert.equal(backHref("/en/calendar/", q("view=week")), "/en/calendar/")
+  assert.equal(backHref("/en/calendar/", q("")), "/en/")
+})
+
+test("calendar's levels: three views, two mailboxes, addresses that name what they hold", () => {
+  assert.deepEqual(CALENDAR_VIEWS.map((n) => n.id), ["day", "week", "month"])
+  assert.deepEqual(CALENDAR_BOXES.map((n) => n.id), ["hi", "sales"])
+  assert.equal(CALENDAR_VIEWS[1].href("ar"), "/ar/calendar/?view=week")
+  assert.equal(CALENDAR_BOXES[1].href("en"), "/en/calendar/?box=sales")
+  assert.equal(calendarHref("en"), "/en/calendar/")
+  assert.equal(calendarHref("ar", { view: "day", day: "2026-12-20", box: "hi" }), "/ar/calendar/?view=day&d=2026-12-20&box=hi")
+  // Calendar is a tool-row page: it is not a parent in the tree.
+  assert.ok(!buildTree({ isAr: false, inApp: true, engine: true, stages: [], steps: [] }).some((n) => n.id === "calendar"))
+})
+
+test("messages: the mailbox is its child, the folder its leaf, back goes up one level", () => {
+  assert.deepEqual(trail("/en/messages/"), { parent: "messages", child: null, leaf: null })
+  assert.deepEqual(trail("/ar/messages/", "box=hi"), { parent: "messages", child: "hi", leaf: "INBOX" })
+  assert.deepEqual(trail("/ar/messages/", "box=sales&folder=Archive"), { parent: "messages", child: "sales", leaf: "Archive" })
+  // A mailbox that is not one: nothing open, even with a folder.
+  assert.deepEqual(trail("/en/messages/", "box=ceo&folder=Archive"), { parent: "messages", child: null, leaf: null })
+  assert.equal(backHref("/en/messages/", q("box=hi&folder=Sent")), "/en/messages/?box=hi")
+  assert.equal(backHref("/en/messages/", q("box=hi")), "/en/messages/?box=hi")
+  assert.equal(backHref("/en/messages/", q("")), "/en/")
+})
+
+test("messages' levels: two mailboxes, folder addresses keep the server's name", () => {
+  assert.deepEqual(MESSAGES_BOXES.map((n) => n.id), ["hi", "sales"])
+  assert.equal(MESSAGES_BOXES[1].href("ar"), "/ar/messages/?box=sales")
+  assert.equal(messagesHref("en", "hi", "INBOX"), "/en/messages/?box=hi")
+  assert.equal(messagesHref("en", "hi", "INBOX.Sent Items"), "/en/messages/?box=hi&folder=INBOX.Sent+Items")
+  assert.equal(messagesHref("en"), "/en/messages/")
+  assert.ok(!buildTree({ isAr: false, inApp: true, engine: true, stages: [], steps: [] }).some((n) => n.id === "messages"))
 })

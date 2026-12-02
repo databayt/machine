@@ -13,8 +13,15 @@ export const MAILBOXES = [
 
 export type MailRole = (typeof MAILBOXES)[number]["role"]
 
-/** How often the sidebar dot asks for unread mail (a cheap STATUS per mailbox). */
-export const POLL_MS = 120_000
+/**
+ * The slow fallback for the sidebar dot. New mail arrives as the `mail:new` event (rust holds an IMAP IDLE
+ * connection per mailbox, or polls every two minutes where a server has no IDLE); this poll only covers
+ * a missed event.
+ */
+export const POLL_MS = 600_000
+
+/** The Tauri event rust emits on new mail: `{ address }`. Keep in step with watch.rs. */
+export const NEW_MAIL_EVENT = "mail:new"
 
 /** A list page, as rust returns it. */
 export const PAGE_SIZE = 50
@@ -23,6 +30,28 @@ export const copy = {
   title: { en: "Messages", ar: "الرسائل" },
   inbox: { en: "Inbox", ar: "الوارد" },
   sent: { en: "Sent", ar: "المرسل" },
+  drafts: { en: "Drafts", ar: "المسودات" },
+  archive: { en: "Archive", ar: "الأرشيف" },
+  junk: { en: "Junk", ar: "المزعج" },
+  trash: { en: "Trash", ar: "المحذوفات" },
+  search: { en: "Search mail: from: to: subject: has:attachment after:2026-01-01", ar: "ابحث في البريد: from: to: subject: has:attachment after:2026-01-01" },
+  clearSearch: { en: "Clear search", ar: "امسح البحث" },
+  noResults: { en: "Nothing matches.", ar: "لا شيء يطابق البحث." },
+  markUnread: { en: "Mark unread", ar: "علّم غير مقروءة" },
+  markRead: { en: "Mark read", ar: "علّم مقروءة" },
+  moveTrash: { en: "Move to Trash", ar: "انقل إلى المحذوفات" },
+  moveArchive: { en: "Archive", ar: "أرشفة" },
+  moveInbox: { en: "Move to Inbox", ar: "انقل إلى الوارد" },
+  deleteForever: { en: "Delete forever", ar: "احذف نهائياً" },
+  showImages: { en: "Show images", ar: "أظهر الصور" },
+  imagesBlocked: { en: "Images from the internet are hidden.", ar: "صور الإنترنت مخفية." },
+  download: { en: "Download", ar: "نزّل" },
+  savedTo: { en: "Saved to Downloads:", ar: "حُفظ في التنزيلات:" },
+  attach: { en: "Attach files", ar: "أرفق ملفات" },
+  removeFile: { en: "Remove", ar: "أزل" },
+  messagesInThread: { en: "In this conversation", ar: "في هذه المحادثة" },
+  hasAttachment: { en: "Has attachments", ar: "فيها مرفقات" },
+  newMail: { en: "New mail", ar: "بريد جديد" },
   general: { en: "General", ar: "عام" },
   sales: { en: "Sales", ar: "المبيعات" },
   newMessage: { en: "New message", ar: "رسالة جديدة" },
@@ -69,3 +98,10 @@ export const copy = {
 }
 
 export type ErrorCode = keyof typeof copy.errors
+
+/**
+ * The reader iframe's sandbox. Never `allow-scripts` and never `allow-same-origin`: the message cannot run
+ * code or reach the app. The two popup flags only let a clicked link open the page outside the message
+ * (no popups, and links in the message do nothing). Change in this one place.
+ */
+export const READER_SANDBOX = "allow-popups allow-popups-to-escape-sandbox"

@@ -4,16 +4,23 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use lettre::{Message, message::Mailbox as MailAddr};
+use std::path::{Path, PathBuf};
+
+use lettre::{
+    Message,
+    message::{Attachment as MailFile, Mailbox as MailAddr, MultiPart, SinglePart, header::ContentType},
+};
 
 use crate::profile::SecretStore;
 
 use super::{
+    files::{self, OutFile},
     model::{
-        Creds, Folder, MAILBOXES, MAX_BODY_BYTES, MAX_RECIPIENTS, MAX_SUBJECT_CHARS, MailAccount, MailError, MailMessage,
-        MailPage, MailSummary, PAGE_SIZE, SendOutcome, SendRequest, clean_password, mailbox, secret_account,
+        Creds, FolderRole, MAILBOXES, MAX_BODY_BYTES, MAX_RECIPIENTS, MAX_SUBJECT_CHARS, MailAccount, MailError,
+        MailFolder, MailMessage, MailPage, MailSummary, PAGE_SIZE, SendOutcome, SendRequest, clean_folder,
+        clean_password, mailbox, secret_account,
     },
-    parse,
+    parse, search,
 };
 
 /// One raw message off the server.
@@ -21,6 +28,8 @@ use super::{
 pub struct Raw {
     pub uid: u32,
     pub seen: bool,
+    /// The server's BODYSTRUCTURE says a file is attached (the list cannot tell from the first bytes).
+    pub attach: bool,
     pub bytes: Vec<u8>,
 }
 
@@ -36,12 +45,21 @@ pub struct RawPage {
 pub trait Imap {
     /// LOGIN only: proves the password.
     async fn login(&self, c: &Creds) -> Result<(), MailError>;
-    /// One page of `folder`, newest first, each message's first bytes only.
-    async fn page(&self, c: &Creds, folder: Folder, page: u32) -> Result<RawPage, MailError>;
+    /// Every selectable folder (LIST), with its role.
+    async fn folders(&self, c: &Creds) -> Result<Vec<MailFolder>, MailError>;
+    /// One page of `folder`, newest first, each message's first bytes only. `criteria` is an IMAP
+    /// SEARCH (see `search`); without it the page is the folder in order.
+    async fn page(&self, c: &Creds, folder: &str, page: u32, criteria: Option<&str>) -> Result<RawPage, MailError>;
     /// One whole message; `mark_seen` sets `\Seen`.
-    async fn fetch(&self, c: &Creds, folder: Folder, uid: u32, mark_seen: bool) -> Result<Raw, MailError>;
+    async fn fetch(&self, c: &Creds, folder: &str, uid: u32, mark_seen: bool) -> Result<Raw, MailError>;
     /// `STATUS INBOX (UNSEEN)`.
     async fn unseen(&self, c: &Creds) -> Result<u32, MailError>;
+    /// Sets or clears `\Seen`.
+    async fn set_seen(&self, c: &Creds, folder: &str, uid: u32, seen: bool) -> Result<(), MailError>;
+    /// Moves a message to the folder with `to` (found by LIST): UID MOVE, or COPY then delete.
+    async fn move_to(&self, c: &Creds, folder: &str, uid: u32, to: FolderRole) -> Result<(), MailError>;
+    /// Deletes a message for good (`\Deleted` then EXPUNGE of that uid).
+    async fn remove(&self, c: &Creds, folder: &str, uid: u32) -> Result<(), MailError>;
     /// APPEND a copy to the Sent folder (found by LIST), flagged `\Seen`.
     async fn file_sent(&self, c: &Creds, raw: &[u8]) -> Result<(), MailError>;
 }
@@ -68,7 +86,11 @@ fn password(store: &impl SecretStore, address: &str) -> Option<String> {
     store.get(&secret_account(address)).ok().flatten().filter(|p| !p.is_empty())
 }
 
-fn creds(store: &impl SecretStore, address: &str) -> Result<Creds, MailError> {
+/// The mailbox's login from the credential store.
+///
+/// # Errors
+/// `bad_address`, `not_connected`.
+pub fn creds(store: &impl SecretStore, address: &str) -> Result<Creds, MailError> {
     let m = mailbox(address)?;
     let password = password(store, m.address).ok_or(MailError::NotConnected)?;
     Ok(Creds { address: m.address.to_owned(), password })
@@ -99,7 +121,16 @@ pub fn disconnect(store: &impl SecretStore, address: &str) -> Result<(), MailErr
     store.delete(&secret_account(m.address)).map_err(|_| MailError::Store)
 }
 
-/// A page of a folder, newest first.
+/// Every folder of a mailbox.
+///
+/// # Errors
+/// `not_connected`, `bad_password`, `unreachable`, `failed`.
+pub async fn folders(store: &impl SecretStore, imap: &impl Imap, address: &str) -> Result<Vec<MailFolder>, MailError> {
+    imap.folders(&creds(store, address)?).await
+}
+
+/// A page of a folder, newest first. `query` is the search box; a box that asks for nothing is
+/// the plain folder.
 ///
 /// # Errors
 /// `not_connected`, `bad_password`, `unreachable`, `failed`.
@@ -107,17 +138,20 @@ pub async fn list(
     store: &impl SecretStore,
     imap: &impl Imap,
     address: &str,
-    folder: Folder,
+    folder: &str,
     page: u32,
+    query: Option<&str>,
 ) -> Result<MailPage, MailError> {
     let c = creds(store, address)?;
-    let raw = imap.page(&c, folder, page).await?;
-    let items: Vec<MailSummary> = raw.items.iter().map(|r| parse::summarize(r.uid, r.seen, &r.bytes)).collect();
+    let folder = clean_folder(folder)?;
+    let criteria = query.and_then(search::criteria);
+    let raw = imap.page(&c, &folder, page, criteria.as_deref()).await?;
+    let items: Vec<MailSummary> = raw.items.iter().map(|r| parse::summarize(r.uid, r.seen, r.attach, &r.bytes)).collect();
     let has_more = u64::from(page + 1) * u64::from(PAGE_SIZE) < u64::from(raw.total);
     Ok(MailPage { items, total: raw.total, page, has_more })
 }
 
-/// One message, text only; marks it read.
+/// One message: text, cleaned HTML, attachments; marks it read.
 ///
 /// # Errors
 /// `not_connected`, `bad_password`, `unreachable`, `failed`.
@@ -125,12 +159,74 @@ pub async fn read(
     store: &impl SecretStore,
     imap: &impl Imap,
     address: &str,
-    folder: Folder,
+    folder: &str,
     uid: u32,
+    allow_remote: bool,
 ) -> Result<MailMessage, MailError> {
     let c = creds(store, address)?;
-    let raw = imap.fetch(&c, folder, uid, true).await?;
-    Ok(parse::open(raw.uid, &raw.bytes))
+    let raw = imap.fetch(&c, &clean_folder(folder)?, uid, true).await?;
+    Ok(parse::open(raw.uid, &raw.bytes, allow_remote))
+}
+
+/// Marks a message read or unread.
+///
+/// # Errors
+/// `not_connected`, `bad_password`, `unreachable`, `failed`.
+pub async fn set_seen(
+    store: &impl SecretStore,
+    imap: &impl Imap,
+    address: &str,
+    folder: &str,
+    uid: u32,
+    seen: bool,
+) -> Result<(), MailError> {
+    imap.set_seen(&creds(store, address)?, &clean_folder(folder)?, uid, seen).await
+}
+
+/// Moves a message to Trash, Archive or Junk (or back to the Inbox).
+///
+/// # Errors
+/// `not_connected`, `failed` (no such folder, or `to` is `other`), `bad_password`, `unreachable`.
+pub async fn move_to(
+    store: &impl SecretStore,
+    imap: &impl Imap,
+    address: &str,
+    folder: &str,
+    uid: u32,
+    to: FolderRole,
+) -> Result<(), MailError> {
+    if to == FolderRole::Other {
+        return Err(MailError::Failed);
+    }
+    imap.move_to(&creds(store, address)?, &clean_folder(folder)?, uid, to).await
+}
+
+/// Deletes a message for good.
+///
+/// # Errors
+/// `not_connected`, `bad_password`, `unreachable`, `failed`.
+pub async fn delete(store: &impl SecretStore, imap: &impl Imap, address: &str, folder: &str, uid: u32) -> Result<(), MailError> {
+    imap.remove(&creds(store, address)?, &clean_folder(folder)?, uid).await
+}
+
+/// Saves one attachment into `dir` (the Downloads folder) and says where it went. The bytes go from
+/// the server to the disk in Rust; the page only hears the path.
+///
+/// # Errors
+/// `not_connected`, `bad_password`, `unreachable`, `failed` (no such attachment, or the disk refused).
+pub async fn download(
+    store: &impl SecretStore,
+    imap: &impl Imap,
+    address: &str,
+    folder: &str,
+    uid: u32,
+    part: u32,
+    dir: &Path,
+) -> Result<PathBuf, MailError> {
+    let c = creds(store, address)?;
+    let raw = imap.fetch(&c, &clean_folder(folder)?, uid, false).await?;
+    let (name, bytes) = parse::attachment(&raw.bytes, part).ok_or(MailError::Failed)?;
+    files::save_into(dir, &name, &bytes)
 }
 
 /// Unseen mail across the connected mailboxes; an unreachable one counts 0.
@@ -159,11 +255,16 @@ fn message_id() -> String {
     format!("<{nanos:x}.{:x}@databayt.org>", COUNTER.fetch_add(1, Ordering::Relaxed))
 }
 
-/// Builds the outgoing message. `origin` is the message being answered, if any.
+/// Builds the outgoing message. `origin` is the message being answered, if any; `files` are attached.
 ///
 /// # Errors
 /// `bad_address`, `empty`, `too_large`.
-pub fn build(from: &str, req: &SendRequest, origin: Option<&parse::Origin>) -> Result<Message, MailError> {
+pub fn build(
+    from: &str,
+    req: &SendRequest,
+    origin: Option<&parse::Origin>,
+    files: &[OutFile],
+) -> Result<Message, MailError> {
     let to = recipients(&req.to)?;
     let cc = recipients(&req.cc)?;
     if to.is_empty() {
@@ -177,7 +278,7 @@ pub fn build(from: &str, req: &SendRequest, origin: Option<&parse::Origin>) -> R
     }
     let flat: String = req.subject.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let mut subject = flat.trim().to_owned();
-    if subject.is_empty() && req.body.trim().is_empty() {
+    if subject.is_empty() && req.body.trim().is_empty() && files.is_empty() {
         return Err(MailError::Empty);
     }
     let mut b = Message::builder()
@@ -198,7 +299,18 @@ pub fn build(from: &str, req: &SendRequest, origin: Option<&parse::Origin>) -> R
             b = b.references(refs.join(" "));
         }
     }
-    b.subject(subject).body(req.body.clone()).map_err(|_| MailError::Failed)
+    let b = b.subject(subject);
+    if files.is_empty() {
+        return b.body(req.body.clone()).map_err(|_| MailError::Failed);
+    }
+    let mut parts = MultiPart::mixed().singlepart(SinglePart::plain(req.body.clone()));
+    for f in files {
+        let ty = ContentType::parse(&f.mime)
+            .or_else(|_| ContentType::parse("application/octet-stream"))
+            .map_err(|_| MailError::Failed)?;
+        parts = parts.singlepart(MailFile::new(f.name.clone()).body(f.bytes.clone(), ty));
+    }
+    b.multipart(parts).map_err(|_| MailError::Failed)
 }
 
 /// Sends as the mailbox, then files a copy in Sent.
@@ -210,16 +322,20 @@ pub async fn send(
     imap: &impl Imap,
     smtp: &impl Smtp,
     req: &SendRequest,
+    files: &[OutFile],
 ) -> Result<SendOutcome, MailError> {
     let c = creds(store, &req.address)?;
     let origin = match req.in_reply_to {
-        Some(uid) => Some(parse::origin(&imap.fetch(&c, Folder::Inbox, uid, false).await?.bytes)),
+        Some(uid) => {
+            let folder = clean_folder(req.in_reply_folder.as_deref().unwrap_or("INBOX"))?;
+            Some(parse::origin(&imap.fetch(&c, &folder, uid, false).await?.bytes))
+        }
         None => None,
     };
-    let message = build(&c.address, req, origin.as_ref())?;
+    let message = build(&c.address, req, origin.as_ref(), files)?;
     let copy = message.formatted();
     smtp.send(&c, message).await?;
     // The mail is gone; a failed copy must not look like a failed send.
-    let filed = imap.file_sent(&c, &copy).await.is_ok();
-    Ok(SendOutcome { filed })
+    let copied = imap.file_sent(&c, &copy).await.is_ok();
+    Ok(SendOutcome { filed: copied })
 }

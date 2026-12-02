@@ -9,8 +9,13 @@ import { NavLinks, type NavLink } from "../menu/departments";
 import { Tools } from "../menu/tools";
 import { levelDot, levelWords, needsAttention } from "../readiness/level";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { defaultBox } from "../calendar/pure";
+import { useDepartment } from "../menu/use-department";
+import { useMailFolders } from "../mail/use-folders";
+import { addressOfBox, boxOf, defaultMailbox, folderLabel } from "../mail/pure";
 import { SHELL_TOP } from "./grid";
-import { isStage, itemName, MATHEMATICS_CHILDREN, STAGE, stageId, type NavNode, type ParentId } from "./nav";
+import { CALENDAR_BOXES, CALENDAR_VIEWS, calendarHref, isStage, itemName, MATHEMATICS_CHILDREN, messagesHref, MESSAGES_BOXES, STAGE, stageId, type NavNode, type ParentId } from "./nav";
 import { useNav } from "./use-nav";
 
 /**
@@ -38,6 +43,12 @@ export function AppSidebar({
   const { inApp, engine, view, tree } = nav;
   const trail = current ? { parent: current, child: null, leaf: null } : nav.trail;
   const [health, setHealth] = useState<HealthReport | null>(null);
+  const params = useSearchParams();
+  const { dept } = useDepartment();
+  // Messages' folders are the server's, loaded for the open mailbox (the department's own when the address names none).
+  const mailOpen = trail.parent === "messages";
+  const mailBox = trail.child ?? boxOf(defaultMailbox(dept));
+  const mailFolders = useMailFolders(mailOpen && inApp ? addressOfBox(mailBox) : null);
 
   useEffect(() => {
     if (inApp) loadHealth().then(setHealth);
@@ -131,7 +142,67 @@ export function AppSidebar({
         return { href: k.href(lang), label: text(k), active: on, mark: on, current: on };
       })
     : undefined;
-  const more = [
+  // Messages and Calendar are pages on the tools row: while one is open its levels are listed under it.
+  const mailLink: NavLink[] = mailOpen
+    ? [
+        {
+          href: `/${lang}/messages/`,
+          label: t(copy.messages),
+          active: true,
+          children: MESSAGES_BOXES.map((b) => {
+            const on = b.id === mailBox;
+            const open = trail.leaf && mailFolders?.some((f) => f.name === trail.leaf) ? trail.leaf : "INBOX";
+            return {
+              href: b.href(lang),
+              label: text(b),
+              active: on,
+              children:
+                on && mailFolders
+                  ? mailFolders.map((f) => ({
+                      href: messagesHref(lang, b.id, f.name),
+                      label: folderLabel(f, lang),
+                      active: f.name === open,
+                      mark: f.name === open,
+                      current: f.name === open,
+                    }))
+                  : undefined,
+            };
+          }),
+        },
+      ]
+    : [];
+  // The day rides along when the view or the mailbox changes; no view in the address is the week, no mailbox the department's.
+  const calOpen = trail.parent === "calendar";
+  const calView = trail.child ?? "week";
+  const calBox = trail.leaf ?? defaultBox(dept);
+  const calDay = params.get("d") ?? undefined;
+  const calLink: NavLink[] = calOpen
+    ? [
+        {
+          href: `/${lang}/calendar/`,
+          label: t(copy.calendar),
+          active: true,
+          children: CALENDAR_VIEWS.map((v) => {
+            const on = v.id === calView;
+            return {
+              href: calendarHref(lang, { view: v.id, day: calDay, box: calBox }),
+              label: text(v),
+              active: on,
+              children: on
+                ? CALENDAR_BOXES.map((b) => ({
+                    href: calendarHref(lang, { view: v.id, day: calDay, box: b.id }),
+                    label: text(b),
+                    active: b.id === calBox,
+                    mark: b.id === calBox,
+                    current: b.id === calBox,
+                  }))
+                : undefined,
+            };
+          }),
+        },
+      ]
+    : [];
+  const more: NavLink[] = [
     { href: `/${lang}/help/`, label: t(copy.help), mark: trail.parent === "help", current: trail.parent === "help" },
     {
       href: `/${lang}/mathematics/`,
@@ -141,6 +212,8 @@ export function AppSidebar({
       current: mathOpen && !trail.child,
       children: mathKids,
     },
+    ...mailLink,
+    ...calLink,
   ];
   const showEngine = inApp === true && engine;
 

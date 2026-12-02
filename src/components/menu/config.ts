@@ -58,6 +58,7 @@ export const copy = {
   recent: { en: "Recent chats", ar: "آخر المحادثات" },
   language: { en: "Language", ar: "اللغة" },
   messages: { en: "Messages", ar: "الرسائل" },
+  calendar: { en: "Calendar", ar: "التقويم" },
   unreadMail: { en: "unread mail", ar: "بريد غير مقروء" },
   health: { en: "Machine health", ar: "صحة الجهاز" },
   healthOk: { en: "Healthy", ar: "سليم" },
