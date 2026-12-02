@@ -1,3 +1,8 @@
 # ts-rs writes each feature's generated TS next to its rust.rs.
 [env]
 TS_RS_EXPORT_DIR = { value = "../src/components", relative = true }
+
+# Re-sign the macOS dev binary with a stable identity before it runs, so Keychain
+# "Always Allow" survives rebuilds (databayt/machine#24). Falls through when absent.
+[target.'cfg(target_os = "macos")']
+runner = "scripts/dev-sign-run.sh"
