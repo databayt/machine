@@ -3,8 +3,9 @@
 // One message: header, the cleaned HTML in a sealed iframe (or the plain text), attachments, the other
 // messages of its conversation. Actions are icon buttons: reply, mark unread, archive, trash (delete for
 // good inside Trash). Remote images stay blocked until "Show images".
-import { Archive, Download, Inbox, MailOpen, Reply, Trash2 } from "lucide-react"
+import { Archive, Download, Inbox, MailOpen, NotebookPen, Reply, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import type { Locale } from "@/components/local/config"
@@ -16,6 +17,10 @@ import { errorText, folderByRole, folderLabel, readerDoc, roleOf, sizeText, when
 import type { MailFolder, MailMessage, MailSummary } from "./types"
 import { InviteCard } from "../calendar/invite"
 import { refreshMail } from "./unread"
+import { notesCreate, notesLinked } from "../notes/actions"
+import { notesHref } from "../notes/pure"
+import { NoteTile } from "../notes/tile"
+import type { NoteFile } from "../notes/types"
 
 export function Reader({
   address,
@@ -46,6 +51,10 @@ export function Reader({
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const router = useRouter()
+  // The Message-ID is on the list row (`MailSummary`), not on the opened message: the conversation holds this message's row.
+  const messageId = thread.find((m) => m.uid === uid)?.messageId ?? null
+  const [linked, setLinked] = useState<NoteFile[]>([])
   const role = roleOf(folders, folder)
   const trash = folderByRole(folders, "trash")
   const archive = folderByRole(folders, "archive")
@@ -72,6 +81,31 @@ export function Reader({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, folder, uid, allowRemote])
+
+  useEffect(() => {
+    setLinked([])
+    if (!messageId) return
+    let live = true
+    notesLinked({ mail: messageId, event: null })
+      .then((l) => live && setLinked(l))
+      .catch(() => live && setLinked([]))
+    return () => {
+      live = false
+    }
+  }, [messageId])
+
+  async function newNote() {
+    if (busy || !messageId || !msg) return
+    setBusy(true)
+    setError(null)
+    try {
+      const n = await notesCreate({ title: msg.subject || t(copy.noSubject), mail: messageId, event: null })
+      router.push(notesHref(lang, n.path))
+    } catch (e) {
+      setError(t(errorText(e)))
+      setBusy(false)
+    }
+  }
 
   async function act(run: () => Promise<void>) {
     if (busy) return
@@ -114,6 +148,11 @@ export function Reader({
             {canReply && (
               <Button size="icon" variant="ghost" aria-label={t(copy.reply)} title={t(copy.reply)} onClick={() => onReply(msg)}>
                 <Reply />
+              </Button>
+            )}
+            {messageId && (
+              <Button size="icon" variant="ghost" disabled={busy} aria-label={t(copy.newNote)} title={t(copy.newNote)} onClick={() => void newNote()}>
+                <NotebookPen />
               </Button>
             )}
             <Button
@@ -251,6 +290,16 @@ export function Reader({
                   <Button size="icon-sm" variant="ghost" aria-label={`${t(copy.download)}: ${a.name}`} title={t(copy.download)} onClick={() => void save(a.part)}>
                     <Download />
                   </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {linked.length > 0 && (
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={t(copy.linkedNotes)}>
+              {linked.map((n) => (
+                <li key={n.path}>
+                  <NoteTile lang={lang} note={n} compact />
                 </li>
               ))}
             </ul>

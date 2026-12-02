@@ -14,5 +14,5 @@ test("every guide page has an id, both languages, and something to read", () => 
     }
     assert.ok(p.blocks.length > 0)
   }
-  assert.deepEqual([...ids], ["start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar"])
+  assert.deepEqual([...ids], ["start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "meetings"])
 })

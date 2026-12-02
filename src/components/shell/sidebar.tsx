@@ -13,6 +13,8 @@ import { useSearchParams } from "next/navigation";
 import { defaultBox } from "../calendar/pure";
 import { useDepartment } from "../menu/use-department";
 import { useMailFolders } from "../mail/use-folders";
+import { noteLabel, notesHref } from "../notes/pure";
+import { useNotes } from "../notes/use-notes";
 import { addressOfBox, boxOf, defaultMailbox, folderLabel } from "../mail/pure";
 import { SHELL_TOP } from "./grid";
 import { CALENDAR_BOXES, CALENDAR_VIEWS, calendarHref, isStage, itemName, MATHEMATICS_CHILDREN, messagesHref, MESSAGES_BOXES, STAGE, stageId, type NavNode, type ParentId } from "./nav";
@@ -49,6 +51,10 @@ export function AppSidebar({
   const mailOpen = trail.parent === "messages";
   const mailBox = trail.child ?? boxOf(defaultMailbox(dept));
   const mailFolders = useMailFolders(mailOpen && inApp ? addressOfBox(mailBox) : null);
+
+  // Notes: the notes themselves are the level under it while it is open (the open one marked).
+  const notesOpen = trail.parent === "notes";
+  const { notes } = useNotes(notesOpen && inApp === true);
 
   useEffect(() => {
     if (inApp) loadHealth().then(setHealth);
@@ -202,6 +208,21 @@ export function AppSidebar({
         },
       ]
     : [];
+  const notesLink: NavLink[] = notesOpen
+    ? [
+        {
+          href: notesHref(lang),
+          label: t(copy.notes),
+          active: true,
+          mark: !trail.child,
+          current: !trail.child,
+          children: notes?.map((n) => {
+            const on = trail.child === n.path;
+            return { href: notesHref(lang, n.path), label: noteLabel(n, lang), active: on, mark: on, current: on };
+          }),
+        },
+      ]
+    : [];
   const more: NavLink[] = [
     { href: `/${lang}/help/`, label: t(copy.help), mark: trail.parent === "help", current: trail.parent === "help" },
     {
@@ -214,6 +235,7 @@ export function AppSidebar({
     },
     ...mailLink,
     ...calLink,
+    ...notesLink,
   ];
   const showEngine = inApp === true && engine;
 

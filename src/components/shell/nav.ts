@@ -11,7 +11,7 @@ import { CONNECTORS } from "../plugins/registry.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "help" | "mathematics" | "calendar" | "messages"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "help" | "mathematics" | "calendar" | "messages" | "notes"
 
 export interface NavNode {
   id: string
@@ -97,6 +97,8 @@ export function trailOf(pathname: string, params: Params): Trail {
     const known = MAILBOXES.some((m) => boxOf(m.address) === box) ? box : null
     return { parent: "messages", child: known, leaf: known ? params.get("folder") || "INBOX" : null }
   }
+  // Notes: the open note (`?f=<path>`) is its child. The meeting room (`/meeting`) is reached from an event, not from the tree: no place.
+  if (rest === "/notes") return { ...none, parent: "notes", child: params.get("f") || null }
   if (rest === "/brainstorm") return { ...none, parent: "terminal", child: params.get("item") || null }
   if (rest === "/setup") {
     const stage = params.get("stage") || null
@@ -136,6 +138,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   mathematics: "/mathematics/",
   calendar: "/calendar/",
   messages: "/messages/",
+  notes: "/notes/",
 }
 
 /** Mathematics' children: Points. The sidebar lists them under Mathematics while it is open (Mathematics itself sits in its second column, not in the tree). */

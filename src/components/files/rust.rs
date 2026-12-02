@@ -1,7 +1,7 @@
-//! files — a read-only window onto `~/.claude` and the repos root, for the Root tab's column view.
+//! files — a read-only window onto `~/.claude`, the repos root and the notes folder, for the Root tab's column view.
 //!
 //! The sandbox is the whole point: every path is rejected if it holds `..`, canonicalized (which
-//! follows symlinks), and must then sit under one of the two roots. A symlink that leaves the roots
+//! follows symlinks), and must then sit under one of the roots. A symlink that leaves the roots
 //! is listed as `blocked` and can neither be opened nor read. Nothing here writes; `reveal` only
 //! asks the OS file manager to show a path.
 
@@ -108,7 +108,7 @@ fn io_err(path: &Path) -> impl Fn(std::io::Error) -> FilesError + '_ {
     }
 }
 
-/// The two roots, canonical, that exist.
+/// The roots (`.claude`, `repos`, `notes`), canonical, that exist.
 fn roots_now() -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
     if let Some(home) = dirs::home_dir() {
@@ -116,6 +116,10 @@ fn roots_now() -> Vec<(String, PathBuf)> {
     }
     if let Ok(repos) = crate::repos::repos_root() {
         out.push(("repos".to_owned(), repos));
+    }
+    // Creates the folder on first use, so canonicalize below finds it.
+    if let Ok(notes) = crate::notes::notes_dir() {
+        out.push(("notes".to_owned(), notes));
     }
     out.into_iter()
         .filter_map(|(n, p)| fs::canonicalize(&p).ok().map(|c| (n, c)))

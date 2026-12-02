@@ -2,12 +2,22 @@
 
 // calendar — the small windows: the editor (a new event or a change) and the details of one event.
 // Both are plain dialogs over the page; the page behind them is not a toolbar of anything.
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { NotebookPenIcon, VideoIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
+
+import { isMeeting, MEET_LOCATION, meetingHref } from "../meeting/pure"
+import { notesCreate, notesLinked } from "../notes/actions"
+import { NoteTile } from "../notes/tile"
+import { notesHref } from "../notes/pure"
+import type { NoteFile } from "../notes/types"
 
 import { copy } from "./config"
 import { errorText, statusText, whenText, type Form } from "./pure"
@@ -109,6 +119,14 @@ export function EditorDialog({
               </label>
             )}
           </div>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            {t(copy.meetingSwitch)}
+            <Switch
+              aria-label={t(copy.meetingSwitch)}
+              checked={isMeeting(form.location)}
+              onCheckedChange={(on) => set("location", on ? MEET_LOCATION : "")}
+            />
+          </label>
           <label>
             <span className={label}>{t(copy.location)}</span>
             <Input value={form.location} onChange={(e) => set("location", e.target.value)} dir="auto" maxLength={300} />
@@ -183,6 +201,17 @@ export function DetailsDialog({
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  const router = useRouter()
+  const [linked, setLinked] = useState<NoteFile[]>([])
+  useEffect(() => {
+    let live = true
+    notesLinked({ mail: null, event: ev.uid })
+      .then((l) => live && setLinked(l))
+      .catch(() => live && setLinked([]))
+    return () => {
+      live = false
+    }
+  }, [ev.uid])
   // Answering is for a guest who someone else invited.
   const invited = ev.mine !== null && !!ev.organizer && ev.organizer.addr.toLowerCase() !== address.toLowerCase()
 
@@ -206,6 +235,39 @@ export function DetailsDialog({
         <DialogDescription className="mt-1">{whenText(ev, tz, lang, t(copy.allDay))}</DialogDescription>
         <div className="mt-3 flex flex-col gap-3 text-sm">
           {ev.cancelled && <p className="text-destructive">{t(copy.cancelled)}</p>}
+          <div className="flex items-center gap-1">
+            {isMeeting(ev.location) && !ev.cancelled && (
+              <Button asChild size="icon" variant="secondary" className="rounded-full">
+                <Link href={meetingHref(lang, ev.uid, ev.title)} aria-label={t(copy.joinMeeting)} title={t(copy.joinMeeting)}>
+                  <VideoIcon strokeWidth={1.75} />
+                </Link>
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              disabled={busy}
+              aria-label={t(copy.newNote)}
+              title={t(copy.newNote)}
+              onClick={() =>
+                void run(async () => {
+                  const n = await notesCreate({ title: ev.title, mail: null, event: ev.uid })
+                  router.push(notesHref(lang, n.path))
+                })
+              }
+            >
+              <NotebookPenIcon strokeWidth={1.75} />
+            </Button>
+          </div>
+          {linked.length > 0 && (
+            <ul className="grid grid-cols-2 gap-2" aria-label={t(copy.notes)}>
+              {linked.map((n) => (
+                <li key={n.path}>
+                  <NoteTile lang={lang as "ar" | "en"} note={n} compact />
+                </li>
+              ))}
+            </ul>
+          )}
           {ev.location && (
             <p dir="auto">
               <span className="text-muted-foreground me-2">{t(copy.location)}</span>

@@ -204,4 +204,38 @@ export const PAGES: Page[] = [
       },
     ],
   },
+  {
+    id: "notes",
+    title: { en: "Notes", ar: "الملاحظات" },
+    lead: { en: "Plain notes the whole team shares, kept as files on your computer.", ar: "ملاحظات بسيطة يشاركها الفريق كله، محفوظة كملفات على جهازك." },
+    blocks: [
+      {
+        lines: [
+          {
+            en: "Open Notes from the notebook icon in the sidebar. You see your notes as tiles, newest first. Press the new note icon to start one, then just write: it saves by itself a moment after you stop typing. The sidebar lists your notes while Notes is open, and the one you are in is marked. The refresh icon syncs now; it also syncs on its own, so a teammate's change appears here without you doing anything. If two people edit the same note, the app keeps both: your version and a copy marked with a small split icon. The bin icon deletes a note for everyone.",
+            ar: "افتح الملاحظات من أيقونة الدفتر في الشريط الجانبي. تظهر ملاحظاتك بطاقات، الأحدث أولاً. اضغط أيقونة ملاحظة جديدة لتبدأ واكتب فقط: تُحفظ وحدها بعد توقفك عن الكتابة بلحظة. يعرض الشريط الجانبي ملاحظاتك ما دامت الملاحظات مفتوحة، وتُعلَّم التي أنت فيها. أيقونة التحديث تزامن فوراً، وتزامن الملاحظات وحدها أيضاً، فيظهر هنا تعديل زميلك دون أن تفعل شيئاً. وإذا عدّل شخصان الملاحظة نفسها يحتفظ التطبيق بالنسختين: نسختك ونسخة عليها أيقونة انقسام صغيرة. أيقونة سلة المحذوفات تحذف الملاحظة عند الجميع.",
+          },
+          {
+            en: "A note can belong to a message or to a calendar event. In Messages, the note icon on a message starts a note tied to it; in Calendar, an event has the same icon. Those notes are listed on the message or the event.",
+            ar: "قد تتبع الملاحظة رسالة أو حدثاً في التقويم. في الرسائل تبدأ أيقونة الملاحظة على الرسالة ملاحظة مرتبطة بها، وفي التقويم للحدث الأيقونة نفسها. تظهر هذه الملاحظات على الرسالة أو الحدث.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "meetings",
+    title: { en: "Meetings", ar: "الاجتماعات" },
+    lead: { en: "A video room from any calendar event.", ar: "غرفة فيديو من أي حدث في التقويم." },
+    blocks: [
+      {
+        lines: [
+          {
+            en: "When you write an event in Calendar, turn on Kun meeting. Open the event later and press the video icon to join: your microphone and camera start, and everyone who joins the same event is in the same room. The buttons at the bottom switch the microphone, the camera and screen sharing, and the red one leaves. When you leave, a note for the meeting is made and opened, so you can write what was decided.",
+            ar: "عند كتابة حدث في التقويم فعّل اجتماع كن. افتح الحدث لاحقاً واضغط أيقونة الفيديو للانضمام: يبدأ الميكروفون والكاميرا، ويكون كل من ينضم إلى الحدث نفسه في الغرفة نفسها. الأزرار في الأسفل تبدّل الميكروفون والكاميرا ومشاركة الشاشة، والزر الأحمر للمغادرة. عند المغادرة تُنشأ ملاحظة للاجتماع وتُفتح، لتكتب ما تقرر.",
+          },
+        ],
+      },
+    ],
+  },
 ]

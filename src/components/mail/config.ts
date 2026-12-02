@@ -57,6 +57,8 @@ export const copy = {
   newMessage: { en: "New message", ar: "رسالة جديدة" },
   back: { en: "Back", ar: "رجوع" },
   reply: { en: "Reply", ar: "ردّ" },
+  newNote: { en: "Note on this message", ar: "ملاحظة على هذه الرسالة" },
+  linkedNotes: { en: "Notes", ar: "الملاحظات" },
   to: { en: "To", ar: "إلى" },
   cc: { en: "Cc", ar: "نسخة" },
   from: { en: "From", ar: "من" },

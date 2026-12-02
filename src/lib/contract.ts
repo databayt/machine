@@ -489,3 +489,60 @@ export const poolCancelSchema = poolIdSchema;
 export const poolReadySchema = poolIdSchema;
 /** POST /pool/ready: the requester says every input is PUT. 409 `{ok:false}` when it is not yours or not `uploading`. */
 export type PoolReadyResponse = { ok: true } | { ok: false; error: string };
+
+// ---- notes ---------------------------------------------------------------------------------------
+// Markdown notes, synced as files. `hash` is the lowercase sha256 hex of the body's UTF-8 bytes (no
+// normalisation); a tombstone (`deleted: true`) stays listed so every machine learns of a delete.
+// A path is relative, `/`-separated, each segment starts and ends with a letter, digit, `_` or `-`
+// (inner characters also space and `.`), no `..`, no leading dot, ends in `.md`, at most 200 chars.
+// The body is at most 256 KiB (413 above). The Rust `notes` feature mirrors these with serde.
+
+/** GET /api/machine/notes?since=<iso> lists these; `since` is omitted for everything. */
+export interface NoteMeta {
+  path: string;
+  hash: string;
+  author: string;
+  department: string | null;
+  updatedAt: string;
+  deleted: boolean;
+}
+
+export interface NoteDoc extends NoteMeta {
+  body: string;
+}
+
+/** GET /api/machine/notes?since=<iso> — keep asking while `more`. */
+export interface NotesResponse {
+  notes: NoteMeta[];
+  now: string;
+  more: boolean;
+}
+
+/** GET /api/machine/notes?path=<urlencoded> — 404 when there is no such note. */
+export interface NoteResponse {
+  note: NoteDoc;
+}
+
+/** POST /api/machine/notes — `baseHash` is the hash this edit was made on (null for a new note). */
+export interface PutNote {
+  path: string;
+  body: string;
+  baseHash: string | null;
+  deleted?: boolean;
+}
+
+/** 200 `{ ok: true, note }`; 409 when the server holds a different version than `baseHash`. */
+export interface PutNoteResponse {
+  ok: true;
+  note: NoteMeta;
+}
+
+// ---- meetings ------------------------------------------------------------------------------------
+
+/** POST /api/machine/meet `{ uid }` (a calendar event's UID) — 503 `{ error: "meet_unconfigured" }` when kun has no LiveKit config. */
+export interface MeetResponse {
+  url: string;
+  token: string;
+  room: string;
+  expiresAt: string;
+}

@@ -233,3 +233,12 @@ test("messages' levels: two mailboxes, folder addresses keep the server's name",
   assert.equal(messagesHref("en"), "/en/messages/")
   assert.ok(!buildTree({ isAr: false, inApp: true, engine: true, stages: [], steps: [] }).some((n) => n.id === "messages"))
 })
+
+test("notes: the open note is the child, back goes to the list; the meeting room is no place in the tree", () => {
+  assert.deepEqual(trail("/ar/notes/"), { parent: "notes", child: null, leaf: null })
+  assert.deepEqual(trail("/en/notes/", "f=2026-12-02%20plan.md"), { parent: "notes", child: "2026-12-02 plan.md", leaf: null })
+  assert.equal(backHref("/en/notes/", q("f=a.md")), "/en/notes/")
+  assert.equal(backHref("/en/notes/", q("")), "/en/")
+  assert.deepEqual(trail("/en/meeting/", "uid=x&t=Sync"), { parent: null, child: null, leaf: null })
+  assert.equal(backHref("/ar/meeting/", q("uid=x")), "/ar/")
+})

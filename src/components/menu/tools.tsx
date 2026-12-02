@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BellIcon, CalendarDaysIcon, FolderGit2Icon, MailIcon, SquarePenIcon } from "lucide-react";
+import { BellIcon, CalendarDaysIcon, FolderGit2Icon, MailIcon, NotebookPenIcon, SquarePenIcon } from "lucide-react";
 
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
@@ -19,7 +19,7 @@ const button =
 /**
  * The menu's last row on large screens (it replaces the footer line there): four outline icons —
  * New chat, Repos (the Root Finder at repos), Messages (the company mailboxes, a dot when mail is unread),
- * Calendar (the same mailboxes' calendars) and Notifications. The language switch lives in Settings → General. The machine's health rides on the bell as
+ * Calendar (the same mailboxes' calendars), Notes and Notifications. The language switch lives in Settings → General. The machine's health rides on the bell as
  * a small dot; unread messages show as a count. (Engine lives in Settings.)
  */
 export function Tools({
@@ -97,6 +97,11 @@ export function Tools({
       {inApp && (
         <Link href={`/${lang}/calendar/`} aria-label={t(copy.calendar)} title={t(copy.calendar)} className={button}>
           <CalendarDaysIcon className={icon} strokeWidth={1.75} aria-hidden />
+        </Link>
+      )}
+      {inApp && (
+        <Link href={`/${lang}/notes/`} aria-label={t(copy.notes)} title={t(copy.notes)} className={button}>
+          <NotebookPenIcon className={icon} strokeWidth={1.75} aria-hidden />
         </Link>
       )}
     </div>

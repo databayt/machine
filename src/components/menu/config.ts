@@ -59,6 +59,7 @@ export const copy = {
   language: { en: "Language", ar: "اللغة" },
   messages: { en: "Messages", ar: "الرسائل" },
   calendar: { en: "Calendar", ar: "التقويم" },
+  notes: { en: "Notes", ar: "الملاحظات" },
   unreadMail: { en: "unread mail", ar: "بريد غير مقروء" },
   health: { en: "Machine health", ar: "صحة الجهاز" },
   healthOk: { en: "Healthy", ar: "سليم" },
