@@ -18,6 +18,7 @@ import { copy, kindLine, tr } from "./config"
 import { itemHref } from "./href"
 import { Controls } from "./item"
 import type { TreeState } from "./use-tree"
+import { ViewToggle } from "./view"
 
 const pill = "rounded-full"
 
@@ -100,6 +101,8 @@ export default function Finder({ lang, initialRoot, state }: { lang: Locale; ini
 
   return (
     <PageShell title="Root" className="max-w-none">
+      {/* Repos has no tile view, so its Finder carries no toggle. */}
+      {initialRoot !== "repos" && <ViewToggle lang={lang} />}
       <Browser lang={lang} initialRoot={initialRoot} ghosts={{ repos: menu }} actions={actions} />
     </PageShell>
   )

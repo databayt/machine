@@ -39,6 +39,8 @@ export const copy = {
   loading: { en: "Loading…", ar: "جارٍ التحميل…" },
   empty: { en: "Nothing here.", ar: "لا شيء هنا." },
   notFound: { en: "Nothing here.", ar: "لا شيء هنا." },
+  viewIcons: { en: "Icons", ar: "أيقونات" },
+  viewColumns: { en: "Columns", ar: "أعمدة" },
   getMachine: { en: "Get machine", ar: "حمّل machine" },
   install: { en: "Install", ar: "تثبيت" },
   update: { en: "Update", ar: "تحديث" },

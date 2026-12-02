@@ -184,7 +184,7 @@ export function Browser({
   return (
     <div
       ref={track}
-      className="border-foreground/10 flex h-[min(70dvh,44rem)] min-h-80 w-full min-w-0 overflow-x-auto overflow-y-hidden rounded-xl border"
+      className="flex h-[min(70dvh,44rem)] min-h-80 w-full min-w-0 overflow-x-auto overflow-y-hidden"
     >
       {columns}
     </div>
