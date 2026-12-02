@@ -17,7 +17,7 @@ use super::model::{ConfigError, WriteOutcome};
 const KEEP_BACKUPS: usize = 20;
 
 /// The health script may take a while on a slow disk.
-pub(super) const HEALTH_LIMIT: Duration = Duration::from_secs(120);
+pub(super) const HEALTH_LIMIT: Duration = Duration::from_mins(2);
 
 fn io(path: &Path) -> impl FnOnce(std::io::Error) -> ConfigError + '_ {
     move |e| ConfigError::Io(path.display().to_string(), e)

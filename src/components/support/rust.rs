@@ -41,8 +41,8 @@ pub const MARKS: [&str; 2] = ["up", "down"];
 const LOOP: &str = "loop.mjs";
 const KB: &str = "kb.mjs";
 const STATUS_TIMEOUT: Duration = Duration::from_secs(20);
-const ACT_TIMEOUT: Duration = Duration::from_secs(60);
-const RUN_TIMEOUT: Duration = Duration::from_secs(600);
+const ACT_TIMEOUT: Duration = Duration::from_mins(1);
+const RUN_TIMEOUT: Duration = Duration::from_mins(10);
 /// The biggest draft the app reads, in bytes.
 const MAX_DRAFT_BYTES: u64 = 64 * 1024;
 /// The longest closing note, in characters.

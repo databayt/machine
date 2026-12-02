@@ -20,8 +20,8 @@ use tokio::process::Command;
 use ts_rs::TS;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
-const PULL_TIMEOUT: Duration = Duration::from_secs(120);
-const HEALTH_TIMEOUT: Duration = Duration::from_secs(180);
+const PULL_TIMEOUT: Duration = Duration::from_mins(2);
+const HEALTH_TIMEOUT: Duration = Duration::from_mins(3);
 const MAX_OUTPUT: usize = 64 * 1024;
 
 #[derive(Debug, thiserror::Error)]

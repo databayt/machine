@@ -17,7 +17,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 /// A harvest older than this is stale: the 30-minute job stopped running.
-pub const STALE_AFTER: Duration = Duration::from_secs(2 * 60 * 60);
+pub const STALE_AFTER: Duration = Duration::from_hours(2);
 
 /// A number from JSON that may arrive as a number, a numeric string or null.
 fn num(v: &Value) -> Option<f64> {

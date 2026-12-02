@@ -25,11 +25,11 @@ use crate::{
     profile::SecretStore,
 };
 
-pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(60);
-pub const TEST_TIMEOUT: Duration = Duration::from_secs(60);
-pub const SETUP_TIMEOUT: Duration = Duration::from_secs(180);
+pub const CONNECT_TIMEOUT: Duration = Duration::from_mins(1);
+pub const TEST_TIMEOUT: Duration = Duration::from_mins(1);
+pub const SETUP_TIMEOUT: Duration = Duration::from_mins(3);
 /// `omniroute.sh install` waits up to a minute for the service to answer.
-pub const INSTALL_TIMEOUT: Duration = Duration::from_secs(120);
+pub const INSTALL_TIMEOUT: Duration = Duration::from_mins(2);
 const QUICK_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// A row of the Providers screen is one of these.

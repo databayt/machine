@@ -271,7 +271,7 @@ fn the_ledger_parses_loosely() {
 #[test]
 fn pool_health_is_green_yellow_or_red() {
     use pool::PoolLevel::{Green, Red, Yellow};
-    let fresh = Some(Duration::from_secs(60));
+    let fresh = Some(Duration::from_mins(1));
     let level = |h: Option<&pool::Harvest>, age| pool::health(h, age).level;
     let mut h = harvest();
     // An exhausted enabled free provider: yellow.
@@ -299,7 +299,7 @@ fn pool_health_is_green_yellow_or_red() {
 #[test]
 fn the_view_merges_the_catalog_with_the_ledger() {
     use providers::ProviderMode::{Direct, Paid, Plan, Pool};
-    let view = providers::build_view(&catalog(), Some(&harvest()), Some(Duration::from_secs(60)), true, true);
+    let view = providers::build_view(&catalog(), Some(&harvest()), Some(Duration::from_mins(1)), true, true);
     assert_eq!((view.gateway.as_str(), view.pool_ready, view.stale), ("ok", true, false));
     let by = |id: &str| view.rows.iter().find(|r| r.id == id).unwrap().clone();
     // Catalog order is kept.

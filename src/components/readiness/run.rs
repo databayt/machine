@@ -26,7 +26,7 @@ use super::{
 };
 
 /// The longest a provision run may take.
-pub(super) const RUN_LIMIT: Duration = Duration::from_secs(30 * 60);
+pub(super) const RUN_LIMIT: Duration = Duration::from_mins(30);
 
 /// `<kun>/.claude/skills/provision/scripts/provision.mjs`.
 pub(super) fn script_path(kun: &Path) -> PathBuf {

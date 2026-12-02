@@ -209,7 +209,7 @@ pub async fn ensure(
     let to_mb = |b: u64| u32::try_from(b / 1_048_576).unwrap_or(u32::MAX);
     let outcome: Result<(), VoiceError> = async {
         loop {
-            let chunk = tokio::time::timeout(Duration::from_secs(60), resp.chunk())
+            let chunk = tokio::time::timeout(Duration::from_mins(1), resp.chunk())
                 .await
                 .map_err(|_| fail("the download stalled".into()))?
                 .map_err(|e| fail(e.to_string()))?;

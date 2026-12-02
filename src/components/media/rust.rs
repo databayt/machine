@@ -24,7 +24,7 @@ use walkdir::WalkDir;
 
 const MANIFEST: &str = "media-manifest.json";
 const CDN_INDEX: &str = "https://cdn.databayt.org/video/index.json";
-const TTL: Duration = Duration::from_secs(600);
+const TTL: Duration = Duration::from_mins(10);
 const MAX_DEPTH: usize = 6;
 
 #[derive(Debug, thiserror::Error)]

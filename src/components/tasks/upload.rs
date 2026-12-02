@@ -29,7 +29,7 @@ pub const MAX_FILES: usize = 20;
 /// How much of a file is read at a time.
 const CHUNK: usize = 256 * 1024;
 /// A single upload may run this long (a film's footage is large).
-const PUT_TIMEOUT: Duration = Duration::from_secs(6 * 3600);
+const PUT_TIMEOUT: Duration = Duration::from_hours(6);
 
 /// One file named in the upload request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

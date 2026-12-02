@@ -30,8 +30,8 @@ mod settings;
 use model::{ConfigError, ConfigView, McpView, WriteOutcome};
 
 /// `claude mcp list` health-checks every server, which can take a while.
-const MCP_LIST_LIMIT: Duration = Duration::from_secs(120);
-const MCP_EDIT_LIMIT: Duration = Duration::from_secs(60);
+const MCP_LIST_LIMIT: Duration = Duration::from_mins(2);
+const MCP_EDIT_LIMIT: Duration = Duration::from_mins(1);
 
 fn now_secs() -> u64 {
     std::time::SystemTime::now()

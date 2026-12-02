@@ -123,7 +123,7 @@ fn locked<T>(f: impl FnOnce() -> Result<T, SessionsError>) -> Result<T, Sessions
 /// When the file cannot be read or is damaged.
 pub fn list_in(dir: &Path) -> Result<Vec<Session>, SessionsError> {
     let mut all = locked(|| read(dir))?;
-    all.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    all.sort_by_key(|s| std::cmp::Reverse(s.updated_at));
     Ok(all)
 }
 

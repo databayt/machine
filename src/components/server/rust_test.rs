@@ -176,7 +176,7 @@ fn a_failed_run_shows_the_last_line_and_never_more_than_200_characters() {
 
 #[test]
 fn the_change_timeout_leaves_time_for_a_password() {
-    assert!(CHANGE_TIMEOUT >= Duration::from_secs(300));
+    assert!(CHANGE_TIMEOUT >= Duration::from_mins(5));
 }
 
 // ---------------------------------------------------------------- status

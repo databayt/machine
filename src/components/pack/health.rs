@@ -63,8 +63,8 @@ struct Report {
     rows: Vec<HealthRow>,
 }
 
-pub const CHECK_TIMEOUT: Duration = Duration::from_secs(120);
-pub const FIX_TIMEOUT: Duration = Duration::from_secs(900);
+pub const CHECK_TIMEOUT: Duration = Duration::from_mins(2);
+pub const FIX_TIMEOUT: Duration = Duration::from_mins(15);
 
 fn now() -> u64 {
     SystemTime::now()

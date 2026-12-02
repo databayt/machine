@@ -42,7 +42,7 @@ use model::{
 };
 
 /// How often the machine checks itself while the app runs.
-const INTERVAL: Duration = Duration::from_secs(600);
+const INTERVAL: Duration = Duration::from_mins(10);
 
 #[derive(Debug, thiserror::Error)]
 pub enum NetError {

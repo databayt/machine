@@ -5,7 +5,7 @@ name = "machine"
 version = "0.2.2"
 description = "Kun on every teammate's computer — catalog, chat, voice, dispatch"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.95"
 publish = false
 
 [lib]
@@ -50,6 +50,15 @@ mail-parser = "0.11"
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs"] }
 rustls-platform-verifier = "0.7.1"
 lettre = { version = "0.11", default-features = false, features = ["tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier", "smtp-transport", "builder", "hostname"] }
+# Mail HTML is cleaned before it reaches the sandboxed reader iframe.
+ammonia = "4"
+# Calendar and contacts over CalDAV/CardDAV. MIT OR Apache-2.0, notices in machine/licenses/mailcraft/
+# (pinned tag; they need rustc 1.95). See databayt/machine#15.
+mailcraft-dav = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0" }
+mailcraft-ical = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0" }
+mailcraft-vcard = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0" }
+mailcraft-model = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0" }
+mailcraft-time = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0" }
 
 [target.'cfg(windows)'.dependencies]
 # skill links without admin rights: symlink_dir, then a directory junction, then a copy.

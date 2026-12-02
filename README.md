@@ -24,7 +24,7 @@ pnpm typecheck
 cd machine && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-Rust 1.90, Node 22, pnpm 10.
+Rust 1.95, Node 22, pnpm 10.
 
 ## Routes
 

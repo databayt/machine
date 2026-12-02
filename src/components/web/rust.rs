@@ -64,9 +64,9 @@ pub const MIN_GAP: Duration = Duration::from_secs(45);
 /// An answer must hold still this long (and the seat be idle) before it is the answer.
 pub const STABLE_FOR: Duration = Duration::from_secs(3);
 /// An ask gives up after this long.
-pub const ASK_TIMEOUT: Duration = Duration::from_secs(180);
+pub const ASK_TIMEOUT: Duration = Duration::from_mins(3);
 /// A freshly created seat has this long to load, with its adapter ready, before the ask fails.
-const LOAD_TIMEOUT: Duration = Duration::from_secs(60);
+const LOAD_TIMEOUT: Duration = Duration::from_mins(1);
 const POLL_EVERY: Duration = Duration::from_secs(1);
 /// One evaluation that never calls back (a page still loading) is abandoned after this.
 const EVAL_TIMEOUT: Duration = Duration::from_secs(8);

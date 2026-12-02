@@ -135,8 +135,7 @@ mod tests {
                 .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
                 .args(args)
                 .output()
-                .map(|o| o.status.success())
-                .unwrap_or(false);
+                .is_ok_and(|o| o.status.success());
             assert!(ok, "git {args:?}");
         };
         git(&["init", "-q"]);

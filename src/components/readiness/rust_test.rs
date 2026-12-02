@@ -315,7 +315,7 @@ async fn cancel_kills_the_child_quickly() {
         Path::new(program),
         &args,
         &std::env::temp_dir(),
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         &cancel,
         &mut |_| {},
     )
