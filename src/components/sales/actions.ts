@@ -1,7 +1,7 @@
 // sales — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Approved, Company, SalesState } from "./types"
+import type { Approved, Company, Draft, Logged, Opened, SalesState } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [] },
@@ -35,10 +35,22 @@ export function salesPipeline(): Promise<Company[]> {
   return invoke<Company[]>("plugin:sales|sales_pipeline")
 }
 
-/** Finds the company's phone in the CRM at this click and opens WhatsApp; the number never reaches the screen. */
-export function openWhatsapp(companyId: string): Promise<void> {
+/** Renders the school's wave message, finds its phone in the CRM at this click and opens WhatsApp (with the text when approved); the number never reaches the screen. */
+export function openWhatsapp(companyId: string): Promise<Opened> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
-  return invoke<void>("plugin:sales|sales_open_whatsapp", { companyId })
+  return invoke<Opened>("plugin:sales|sales_open_whatsapp", { companyId })
+}
+
+/** Records one touch (sent, replied, paid or a note) as this machine's login; rejects with the script's reason. */
+export function logTouch(companyId: string, kind: "sent" | "replied" | "paid" | "note", extra: { note?: string; wave?: string; touch?: number | null } = {}): Promise<Logged> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<Logged>("plugin:sales|sales_log", { companyId, kind, note: extra.note ?? null, wave: extra.wave ?? null, touch: extra.touch ?? null })
+}
+
+/** The newest saved draft for a school, read-only; null when there is none. */
+export function salesDraft(companyId: string): Promise<Draft | null> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<Draft | null>("plugin:sales|sales_draft", { companyId })
 }
 
 /** Approves a wave as this machine's login; resolves with what the script printed. */

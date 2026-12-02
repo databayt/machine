@@ -4,14 +4,14 @@
 import { useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
 import { Card, ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
-import { approveWave, openWhatsapp, salesPipeline } from "./actions"
+import { approveWave, logTouch, openWhatsapp, salesPipeline } from "./actions"
 import { copy } from "./config"
-import { asOfText, barWidth, convLine, errorText, groupByStage, money, nameOf, rateLine, sortRows, topBottleneck } from "./pure"
+import { asOfText, barWidth, convLine, errorText, groupByStage, money, nameOf, rateLine, sentTarget, sortRows, topBottleneck } from "./pure"
+import { DraftViewer, RowActions } from "./row-actions"
 import type { Company, Metrics, Today, Wave } from "./types"
 
 const lt = (isAr: boolean) => (en: string, ar: string) => (isAr ? ar : en)
@@ -35,7 +35,7 @@ function AsOf({ iso, t }: { iso: string | null; t: T }) {
 
 // --- today ------------------------------------------------------------------------------------
 
-export function TodayView({ today, names, lang }: { today: Today; names: Record<string, string>; lang: Locale }) {
+export function TodayView({ today, names, lang, onChange }: { today: Today; names: Record<string, string>; lang: Locale; onChange: () => void }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const pick = lt(isAr)
@@ -52,7 +52,9 @@ export function TodayView({ today, names, lang }: { today: Today; names: Record<
               stage={r.stage}
               why={pick(r.whyEn, r.whyAr) || pick(r.whyAr, r.whyEn)}
               companyId={r.companyId}
+              isDraft={r.kind === "draft"}
               t={t}
+              onChange={onChange}
             />
           </li>
         ))}
@@ -62,8 +64,14 @@ export function TodayView({ today, names, lang }: { today: Today; names: Record<
   )
 }
 
-function TodayCard({ name, kind, stage, why, companyId, t }: { name: string; kind: string; stage: string; why: string; companyId: string; t: T }) {
+function TodayCard({ name, kind, stage, why, companyId, isDraft, t, onChange }: { name: string; kind: string; stage: string; why: string; companyId: string; isDraft: boolean; t: T; onChange: () => void }) {
   const wa = useAction()
+  const sent = useAction()
+  // After a wave text was opened, "Mark sent" waits for the person: sending is theirs, the app only records it.
+  const [target, setTarget] = useState<{ wave: string; touch: number | null } | null>(null)
+  const [recorded, setRecorded] = useState(false)
+  const [bare, setBare] = useState(false)
+  const [renderError, setRenderError] = useState<string | null>(null)
   return (
     <Card>
       <div className="flex min-w-0 items-baseline justify-between gap-3">
@@ -81,23 +89,44 @@ function TodayCard({ name, kind, stage, why, companyId, t }: { name: string; kin
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <Pill variant="default" disabled={wa.busy} onClick={() => void wa.run(() => openWhatsapp(companyId))}>
+        <Pill
+          variant={isDraft ? "outline" : "default"}
+          disabled={wa.busy}
+          onClick={() =>
+            void wa.run(async () => {
+              const o = await openWhatsapp(companyId)
+              setTarget(sentTarget(o))
+              setBare(!o.withText)
+              setRenderError(o.renderError)
+              setRecorded(false)
+            })
+          }
+        >
           {t(copy.openWhatsapp)}
         </Pill>
-        {/* TODO(databayt/machine#20): write a Twenty note / stage change through a Rust Twenty client. */}
-        <DisabledPill label={t(copy.logTouch)} reason={t(copy.soon)} />
-        <DisabledPill label={t(copy.markPaid)} reason={t(copy.soon)} />
+        {target ? (
+          <Pill
+            variant="default"
+            disabled={sent.busy}
+            onClick={() =>
+              void sent.run(async () => {
+                await logTouch(companyId, "sent", { wave: target.wave, touch: target.touch })
+                setTarget(null)
+                setRecorded(true)
+                onChange()
+              })
+            }
+          >
+            {t(copy.markSent)}
+          </Pill>
+        ) : null}
+        {recorded ? <span className="text-muted-foreground text-xs">{t(copy.sentRecorded)}</span> : null}
+        {bare && !target && !renderError ? <span className="text-muted-foreground text-xs">{t(copy.openedBare)}</span> : null}
+        {isDraft ? <DraftViewer companyId={companyId} t={t} /> : null}
       </div>
-      <ErrorLine error={wa.error} />
+      <ErrorLine error={wa.error ?? sent.error ?? renderError} />
+      <RowActions companyId={companyId} t={t} onChange={onChange} />
     </Card>
-  )
-}
-
-function DisabledPill({ label, reason }: { label: string; reason: string }) {
-  return (
-    <Button type="button" size="sm" variant="outline" className="rounded-full" disabled title={reason} aria-label={`${label} — ${reason}`}>
-      {label}
-    </Button>
   )
 }
 
@@ -297,16 +326,17 @@ export function PipelineView({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const [companies, setCompanies] = useState<Company[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [round, setRound] = useState(0)
   useEffect(() => {
     let live = true
     salesPipeline().then(
-      (list) => live && setCompanies(list),
+      (list) => live && (setCompanies(list), setError(null)),
       (e) => live && setError(errorText(e)),
     )
     return () => {
       live = false
     }
-  }, [])
+  }, [round])
   if (error) return <ErrorLine error={`${t(copy.crmFailed)} ${error}`} />
   if (!companies) return <Muted>{t(copy.loading)}</Muted>
   if (companies.length === 0) return <Muted>{t(copy.noPipeline)}</Muted>
@@ -321,8 +351,11 @@ export function PipelineView({ lang }: { lang: Locale }) {
             </div>
             <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto text-sm">
               {g.companies.map((c) => (
-                <li key={c.id} dir="auto" className="truncate">
-                  {c.name || c.id.slice(0, 8)}
+                <li key={c.id} className="flex flex-col gap-1 py-1">
+                  <span dir="auto" className="truncate">
+                    {c.name || c.id.slice(0, 8)}
+                  </span>
+                  <RowActions companyId={c.id} t={t} size="small" onChange={() => setRound((n) => n + 1)} />
                 </li>
               ))}
             </ul>

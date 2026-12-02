@@ -12,7 +12,8 @@ const COMPANIES: &str = include_str!("fixtures/twenty-companies.json");
 fn today_keeps_valid_rows_only() {
     let t = parse_today(TODAY);
     assert_eq!(t.as_of.as_deref(), Some("2026-12-02T08:00:00Z"));
-    assert_eq!(t.rows.len(), 3, "no company id and an unknown kind are dropped");
+    assert_eq!(t.rows.len(), 4, "no company id and an unknown kind are dropped");
+    assert!(t.rows.iter().any(|r| r.kind == "draft"));
     assert_eq!(t.rows[1].kind, "reply");
     assert_eq!(t.rows[1].why_ar, "سأل عن السعر");
     assert!((t.rows[1].priority - 90.0).abs() < f64::EPSILON);
@@ -126,4 +127,132 @@ fn ids_and_the_approve_command_are_checked() {
 fn tail_keeps_the_end() {
     assert_eq!(tail("  short  ", 10), "short");
     assert_eq!(tail("abcdefghij", 3), "hij");
+}
+
+const ID: &str = "00000000-0000-4000-8000-000000000001";
+
+fn log(kind: &str, note: Option<&str>, wave: Option<&str>, touch: Option<u32>) -> Result<Vec<String>, SalesError> {
+    log_args(Path::new("/h"), ID, kind, "osman", note, wave, touch)
+}
+
+#[test]
+fn log_args_are_checked_and_one_entry_each() {
+    let a = log("sent", None, Some("w2"), Some(1)).unwrap();
+    assert_eq!(a, ["--dir", "/h", "exec", "tsx", "scripts/funnel/log.ts", &format!("--company={ID}"), "--kind=sent", "--by=osman", "--wave=w2", "--touch=1"]);
+    let note = log("note", Some("  called; \"quote\" $(rm -rf) -x  "), None, None).unwrap();
+    assert_eq!(note.last().unwrap(), "--note=called; \"quote\" $(rm -rf) -x", "trimmed, one argv element, no shell");
+    assert_eq!(log("note", Some("   "), None, None).unwrap().len(), 8, "a blank note is not sent");
+    for kind in LOG_KINDS {
+        assert!(log(kind, None, None, None).is_ok(), "{kind}");
+    }
+    for bad_kind in ["", "Sent", "sent;ls", "approve", "--kind=x"] {
+        assert!(log(bad_kind, None, None, None).is_err(), "{bad_kind}");
+    }
+    assert!(log_args(Path::new("/h"), "../etc", "sent", "osman", None, None, None).is_err());
+    assert!(log_args(Path::new("/h"), ID, "sent", "Bad Login", None, None, None).is_err());
+    assert!(log("note", Some(&"x".repeat(500)), None, None).is_ok());
+    assert!(log("note", Some(&"x".repeat(501)), None, None).is_err());
+    assert!(log("note", Some(&"س".repeat(500)), None, None).is_ok(), "the limit counts characters, not bytes");
+    assert!(log("note", Some("a\0b"), None, None).is_err());
+    assert!(log("note", Some("two\nlines"), None, None).is_ok());
+    assert!(log("sent", None, Some("w2; rm"), None).is_err());
+    assert!(log("sent", None, None, Some(0)).is_err());
+    assert!(log("sent", None, None, Some(100)).is_err());
+}
+
+#[test]
+fn render_args_need_a_company_id() {
+    assert_eq!(render_args(Path::new("/h"), ID).unwrap(), ["--dir", "/h", "exec", "tsx", "scripts/funnel/render.ts", &format!("--company={ID}")]);
+    assert!(render_args(Path::new("/h"), "nope").is_err());
+}
+
+#[test]
+fn the_log_answer_is_one_json_line() {
+    let ok = parse_log(r#"{"ok":true,"wave":"w2","event":"sent","stage":"CONTACTED"}"#).unwrap();
+    assert_eq!((ok.wave.as_deref(), ok.event.as_str(), ok.stage.as_deref()), (Some("w2"), "sent", Some("CONTACTED")));
+    let nulls = parse_log(r#"{"ok":true,"wave":null,"event":"note","stage":null}"#).unwrap();
+    assert_eq!((nulls.wave, nulls.stage), (None, None));
+    let banner = parse_log("\n> hogwarts@ tsx\n{\"ok\":true,\"wave\":null,\"event\":\"paid\",\"stage\":\"PAID\"}\n").unwrap();
+    assert_eq!(banner.event, "paid", "the last JSON line wins over a banner");
+    let no = parse_log(r#"{"ok":false,"error":"no such company"}"#).unwrap_err();
+    assert_eq!(no.to_string(), "no such company");
+    assert!(parse_log(r#"{"ok":false}"#).is_err());
+    for garbage in ["", "boom", "[]", "{", r#"{"event":"sent"}"#, r#"{"ok":"yes"}"#, r#"{"ok":true}"#] {
+        assert!(parse_log(garbage).is_err(), "{garbage}");
+    }
+}
+
+#[test]
+fn the_render_answer_is_not_approved_or_a_text() {
+    let r = parse_render(r#"{"ok":true,"wave":"w2","approved":true,"lane":"whatsapp","variantId":"wa-ar@2","touch":1,"text":"مرحبا مدرسة"}"#).unwrap();
+    assert!(r.approved);
+    assert_eq!((r.wave.as_deref(), r.variant_id.as_deref(), r.touch, r.text.as_deref()), (Some("w2"), Some("wa-ar@2"), Some(1), Some("مرحبا مدرسة")));
+    assert_eq!(parse_render(r#"{"ok":true,"approved":false}"#).unwrap(), Rendered::default());
+    assert!(parse_render(r#"{"ok":false,"error":"bad"}"#).is_err());
+    assert!(parse_render(r#"{"ok":true,"approved":true,"wave":"w2","text":"  "}"#).is_err(), "approved with no text is an error");
+    assert!(parse_render(r#"{"ok":true,"approved":true,"wave":"../x","text":"x"}"#).is_err(), "the wave id is checked");
+    assert_eq!(parse_render(r#"{"ok":true,"approved":true,"wave":"w2","touch":500,"text":"x"}"#).unwrap().touch, None);
+    assert!(parse_render("garbage").is_err());
+}
+
+#[test]
+fn a_failed_run_with_no_json_reads_as_its_own_last_line() {
+    let ran = Ran { ok: false, stdout: String::new(), stderr: "warn\n\nERR_PNPM_NOPE it broke\n".to_owned() };
+    assert_eq!(or_failure(parse_log(&ran.stdout), &ran).unwrap_err().to_string(), "ERR_PNPM_NOPE it broke");
+    let said = Ran { ok: false, stdout: r#"{"ok":false,"error":"no such company"}"#.to_owned(), stderr: "noise".to_owned() };
+    assert_eq!(or_failure(parse_log(&said.stdout), &said).unwrap_err().to_string(), "no such company", "the script's own reason wins");
+}
+
+#[test]
+fn the_text_goes_in_the_link_encoded() {
+    assert_eq!(wa_url_text("249912300000", None).as_deref(), Some("https://wa.me/249912300000"));
+    assert_eq!(wa_url_text("249912300000", Some("  \n")).as_deref(), Some("https://wa.me/249912300000"), "blank text is no text");
+    assert_eq!(wa_url_text("249912300000", Some("hi there&x=1\nok")).as_deref(), Some("https://wa.me/249912300000?text=hi%20there%26x%3D1%0Aok"));
+    assert_eq!(wa_url_text("249912300000", Some("مرحبا")).as_deref(), Some("https://wa.me/249912300000?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7"));
+    assert_eq!(wa_url_text("12", Some("x")), None, "a bad number is no link");
+    assert_eq!(wa_url_text("249912300000", Some(&"x".repeat(4001))), None);
+    assert!(wa_url_text("249912300000", Some(&"س".repeat(4000))).is_some());
+    assert_eq!(pct_encode("a-b_c.d~e f"), "a-b_c.d~e%20f");
+}
+
+#[test]
+fn the_script_path_starts_with_pnpm_10() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path();
+    let p10 = home.join(".cache/cf-build/pnpm10");
+    fs::create_dir_all(&p10).unwrap();
+    fs::write(p10.join("pnpm"), "").unwrap();
+    let other = home.join("bin");
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("pnpm"), "").unwrap();
+    let path = script_path(home, &[other.clone()]);
+    let parts: Vec<_> = std::env::split_paths(&path).collect();
+    assert_eq!(parts, [p10.clone(), other]);
+    assert_eq!(find_pnpm(&path), Some(p10.join("pnpm")), "pnpm 10 is the one found");
+}
+
+#[test]
+fn the_newest_draft_wins_by_time_then_touch() {
+    let other = "00000000-0000-4000-8000-000000000002";
+    let dir = tempfile::tempdir().unwrap();
+    let drafts = dir.path();
+    let put = |wave: &str, name: &str, text: &str, secs: u64| {
+        fs::create_dir_all(drafts.join(wave)).unwrap();
+        let f = fs::File::create(drafts.join(wave).join(name)).unwrap();
+        std::io::Write::write_all(&mut &f, text.as_bytes()).unwrap();
+        f.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(secs)).unwrap();
+    };
+    assert!(newest_draft(drafts, ID).is_none());
+    put("w1", &format!("{ID}-t1.md"), "old", 100);
+    put("w2", &format!("{ID}-t1.md"), "newer wave", 200);
+    put("w2", &format!("{ID}-t2.md"), "same time, later touch", 200);
+    put("w2", &format!("{other}-t9.md"), "someone else", 900);
+    put("w2", &format!("{ID}-tx.md"), "not a touch", 999);
+    put("w2", &format!("{ID}-t3.txt"), "not markdown", 999);
+    put("bad wave", &format!("{ID}-t4.md"), "not a wave dir", 999);
+    let d = newest_draft(drafts, ID).unwrap();
+    assert_eq!((d.wave.as_str(), d.touch, d.text.as_str()), ("w2", 2, "same time, later touch"));
+    assert_eq!(newest_draft(drafts, other).unwrap().text, "someone else");
+    assert!(newest_draft(drafts, "../x").is_none());
+    assert!(newest_draft(&drafts.join("missing"), ID).is_none());
 }

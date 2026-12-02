@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { asOfText, barWidth, convLine, groupByStage, hasMetrics, idsOf, interval, isApproved, money, nameMap, nameOf, pct, rateLine, sortRows, topBottleneck, viewHref, viewOf } from "./pure.ts"
+import { NOTE_MAX, asOfText, barWidth, cleanNote, convLine, groupByStage, hasMetrics, idsOf, interval, isApproved, money, nameMap, nameOf, pct, rateLine, sentTarget, sortRows, topBottleneck, viewHref, viewOf } from "./pure.ts"
 import type { Bottleneck, Company, SalesState, TodayRow } from "./types.ts"
 
 const row = (companyId: string, kind: string, priority: number): TodayRow => ({ kind, companyId, stage: "WARM", whyEn: "", whyAr: "", priority })
@@ -81,4 +81,24 @@ test("state helpers: ids, metrics presence, approval", () => {
   assert.equal(isApproved(state.wave), false)
   assert.equal(isApproved({ ...state.wave, approved: { by: "x", at: "y" } }), true)
   assert.equal(isApproved(null), false)
+})
+
+test("a draft sorts after a stall and before warm", () => {
+  const rows = [row("w", "warm", 5), row("d", "draft", 5), row("s", "stall", 5), row("r", "reply", 5)]
+  assert.deepEqual(sortRows(rows).map((r) => r.kind), ["reply", "stall", "draft", "warm"])
+})
+
+test("a note is trimmed, cut by characters, and blank is none", () => {
+  assert.equal(cleanNote("  called  "), "called")
+  assert.equal(cleanNote("   "), undefined)
+  assert.equal(cleanNote(""), undefined)
+  assert.equal(cleanNote("x".repeat(NOTE_MAX + 20))?.length, NOTE_MAX)
+  assert.equal([...(cleanNote("س".repeat(NOTE_MAX + 5)) ?? "")].length, NOTE_MAX)
+})
+
+test("mark sent exists only after a wave text was opened", () => {
+  assert.deepEqual(sentTarget({ withText: true, wave: "w2", touch: 1 }), { wave: "w2", touch: 1 })
+  assert.deepEqual(sentTarget({ withText: true, wave: "w2", touch: null }), { wave: "w2", touch: null })
+  assert.equal(sentTarget({ withText: false, wave: null, touch: null }), null)
+  assert.equal(sentTarget({ withText: true, wave: null, touch: 1 }), null)
 })

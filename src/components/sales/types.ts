@@ -21,6 +21,16 @@ export type Company = { id: string, name: string, stage: string, };
  */
 export type Conv = { rate: number, lo: number, hi: number, n: number, };
 
+/**
+ * A saved draft, read-only.
+ */
+export type Draft = { wave: string, touch: number, text: string, };
+
+/**
+ * What `log.ts` recorded.
+ */
+export type Logged = { wave: string | null, event: string, stage: string | null, };
+
 export type Metrics = { asOf: string | null, stages: Array<StageStat>, velocity: Array<Velocity>, variants: Array<VariantStat>, cash: Cash | null, 
 /**
  * Worst first (the file's order is kept; the screen sorts by score).
@@ -28,9 +38,23 @@ export type Metrics = { asOf: string | null, stages: Array<StageStat>, velocity:
 bottlenecks: Array<Bottleneck>, };
 
 /**
+ * What opening `WhatsApp` did: whether the wave's text went in, and the wave and touch a "sent" is recorded against.
+ */
+export type Opened = { withText: boolean, wave: string | null, touch: number | null, 
+/**
+ * Why the text is missing when rendering failed (the chat was still opened without it).
+ */
+renderError: string | null, };
+
+/**
  * The message a wave sends: one variant's body, as the sender will see it.
  */
 export type Preview = { variantId: string, lane: string, lang: string, body: string, };
+
+/**
+ * What `render.ts` answered for one school: not approved (no text), or the text of the wave's next touch.
+ */
+export type Rendered = { approved: boolean, wave: string | null, lane: string | null, variantId: string | null, touch: number | null, text: string | null, };
 
 export type SalesState = { today: Today, wave: Wave | null, metrics: Metrics, };
 

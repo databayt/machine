@@ -4,6 +4,7 @@
     { "kind": "warm", "companyId": "00000000-0000-4000-8000-000000000003", "stage": "WARM", "why_en": "Opened the deck twice", "why_ar": "فتح العرض مرتين", "priority": 40 },
     { "kind": "reply", "companyId": "00000000-0000-4000-8000-000000000001", "stage": "WARM", "why_en": "Asked about price", "why_ar": "سأل عن السعر", "priority": 90 },
     { "kind": "payment", "companyId": "00000000-0000-4000-8000-000000000002", "stage": "PILOT", "why_en": "Instalment due", "why_ar": "قسط مستحق", "priority": 70 },
+    { "kind": "draft", "companyId": "00000000-0000-4000-8000-000000000005", "stage": "CONTACTED", "why_en": "Follow-up drafted", "why_ar": "تم تجهيز المتابعة", "priority": 20 },
     { "kind": "stall", "why_en": "no company id: dropped", "priority": 99 },
     { "kind": "bogus", "companyId": "00000000-0000-4000-8000-000000000004", "stage": "WARM", "priority": 10 }
   ]

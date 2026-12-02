@@ -1,5 +1,5 @@
 // sales — the pure half: sorting, percentages, intervals and the view address (no React, no IPC, so node can test it).
-import type { Bottleneck, Company, Conv, SalesState, TodayRow, Wave } from "./types.ts"
+import type { Bottleneck, Company, Conv, Opened, SalesState, TodayRow, Wave } from "./types.ts"
 
 /** The views of the place, as the `view` query value; each is a sidebar child of Sales. */
 export const VIEWS = ["today", "wave", "funnel", "templates", "pipeline"] as const
@@ -9,8 +9,8 @@ export const viewOf = (v: string | null): View | null => VIEWS.find((x) => x ===
 export const DEFAULT_VIEW: View = "today"
 export const viewHref = (lang: string, view: View): string => `/${lang}/sales/?view=${view}`
 
-/** Reply first, then payment, stalled, warm: what costs the most when it waits. */
-export const KIND_ORDER = ["reply", "payment", "stall", "warm"] as const
+/** Reply first, then payment, stalled, a draft to send, warm: what costs the most when it waits. */
+export const KIND_ORDER = ["reply", "payment", "stall", "draft", "warm"] as const
 const kindRank = (k: string): number => {
   const i = (KIND_ORDER as readonly string[]).indexOf(k)
   return i < 0 ? KIND_ORDER.length : i
@@ -109,3 +109,18 @@ export const hasMetrics = (state: SalesState): boolean => state.metrics.stages.l
 
 /** The text of an error a command rejected with. */
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : typeof e === "string" ? e : "error")
+
+
+/** The longest note the app sends (the Rust side refuses more). */
+export const NOTE_MAX = 500
+
+/** A note as it will be sent: trimmed and cut to [`NOTE_MAX`] characters (not bytes); blank → undefined. */
+export function cleanNote(note: string): string | undefined {
+  const t = [...note.trim()].slice(0, NOTE_MAX).join("")
+  return t === "" ? undefined : t
+}
+
+/** What "Mark sent" records after a WhatsApp opened with a wave text: its wave and touch; none when the chat opened bare. */
+export function sentTarget(o: Pick<Opened, "withText" | "wave" | "touch">): { wave: string; touch: number | null } | null {
+  return o.withText && o.wave ? { wave: o.wave, touch: o.touch } : null
+}

@@ -9,8 +9,11 @@
 //! the click of "Open `WhatsApp`". The key (`TWENTY_API_KEY`) comes from the profile's secrets (or the environment) and stays in Rust;
 //! no name, phone or key is logged, stored or returned beyond the one answer asked for.
 //!
-//! The one command that acts runs `pnpm --dir <hogwarts> exec tsx scripts/funnel/next-wave.ts --approve <wave> --by <login>`
-//! with no shell, every argument one vector entry, the wave id checked against a strict pattern first.
+//! The commands that act run a hogwarts funnel script, `pnpm --dir <hogwarts> exec tsx scripts/funnel/<script>.ts ...`:
+//! `next-wave.ts --approve <wave> --by <login>`, `log.ts --company=<id> --kind=<k> ...` and `render.ts --company=<id>`.
+//! No shell, every argument one vector entry, every id, kind and length checked first; PATH starts with
+//! `$HOME/.cache/cf-build/pnpm10` (hogwarts refuses pnpm 12). Sending stays the person's act: the app opens `WhatsApp` with the
+//! rendered text and only records "sent" when they say so.
 
 use std::{
     fs,
@@ -33,13 +36,24 @@ use crate::profile::{self, OsStore};
 const DEFAULT_TWENTY: &str = "https://crm-api.databayt.org";
 const KEY_NAME: &str = "TWENTY_API_KEY";
 const APPROVE_TIMEOUT: Duration = Duration::from_mins(2);
+const SCRIPT_TIMEOUT: Duration = Duration::from_secs(90);
+/// Where the pnpm 10 wrapper lives under the home folder.
+const PNPM10: &str = ".cache/cf-build/pnpm10";
+/// The kinds `log.ts` records.
+pub const LOG_KINDS: [&str; 4] = ["sent", "replied", "paid", "note"];
+/// The longest note, in characters.
+pub const MAX_NOTE: usize = 500;
+/// The longest message text put into a `wa.me` link, in characters.
+pub const MAX_TEXT: usize = 4000;
+/// The highest touch number accepted.
+pub const MAX_TOUCH: u32 = 99;
 const HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 /// The most pages of 200 companies one read follows.
 const MAX_PAGES: usize = 40;
 /// The biggest state file the app reads, in bytes.
 const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 /// The kinds a row of today can be.
-pub const KINDS: [&str; 4] = ["reply", "stall", "payment", "warm"];
+pub const KINDS: [&str; 5] = ["reply", "stall", "payment", "warm", "draft"];
 
 #[derive(Debug, thiserror::Error)]
 pub enum SalesError {
@@ -504,10 +518,27 @@ pub fn phone_digits(text: &str) -> String {
     if number.starts_with(&code) && number.len() > 10 { number } else { format!("{code}{number}") }
 }
 
+/// Percent-encodes every byte that is not unreserved (UTF-8 bytes of Arabic included).
+#[must_use]
+pub fn pct_encode(text: &str) -> String {
+    text.bytes().map(|b| if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
 /// The `https://wa.me/<digits>` address; none for fewer than 7 or more than 15 digits (the E.164 range).
 #[must_use]
 pub fn wa_url(digits: &str) -> Option<String> {
     (digits.len() >= 7 && digits.len() <= 15 && digits.chars().all(|c| c.is_ascii_digit())).then(|| format!("https://wa.me/{digits}"))
+}
+
+/// [`wa_url`] with `?text=<encoded>` when there is text; none for a blank or over-long text.
+#[must_use]
+pub fn wa_url_text(digits: &str, text: Option<&str>) -> Option<String> {
+    let base = wa_url(digits)?;
+    match text.map(str::trim_end) {
+        None | Some("") => Some(base),
+        Some(t) if t.chars().count() > MAX_TEXT => None,
+        Some(t) => Some(format!("{base}?text={}", pct_encode(t))),
+    }
 }
 
 fn twenty_base() -> String {
@@ -550,7 +581,7 @@ async fn all_companies() -> Result<Vec<Company>, SalesError> {
         if let Some(c) = &cursor {
             // Cursors are opaque (base64): encode what is not unreserved.
             path.push_str("&starting_after=");
-            path.extend(c.bytes().map(|b| if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') { (b as char).to_string() } else { format!("%{b:02X}") }));
+            path.push_str(&pct_encode(c));
         }
         let (rows, next) = parse_companies(&twenty_get(&http, &key, &path).await?);
         out.extend(rows);
@@ -563,10 +594,17 @@ async fn all_companies() -> Result<Vec<Company>, SalesError> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Approving a wave: no shell, GUI-safe PATH
+// The funnel scripts: no shell, GUI-safe PATH with pnpm 10 first
 // ---------------------------------------------------------------------------------------------
 
-/// The argument vector after `pnpm`: `--dir <hogwarts> exec tsx scripts/funnel/next-wave.ts --approve <wave> --by <login>`.
+/// The argument vector after `pnpm`: `--dir <hogwarts> exec tsx scripts/funnel/<script>.ts <rest...>`.
+fn funnel_args(hogwarts: &Path, script: &str, rest: &[String]) -> Vec<String> {
+    let mut args: Vec<String> = ["--dir", &hogwarts.display().to_string(), "exec", "tsx", &format!("scripts/funnel/{script}.ts")].map(str::to_owned).to_vec();
+    args.extend(rest.iter().cloned());
+    args
+}
+
+/// The argument vector for approving: `... next-wave.ts --approve <wave> --by <login>`.
 ///
 /// # Errors
 /// When the wave id or the login is not a plain name.
@@ -577,7 +615,57 @@ pub fn approve_args(hogwarts: &Path, wave: &str, login: &str) -> Result<Vec<Stri
     if !profile::valid_login(login) {
         return Err(bad("this machine has no valid login to approve with"));
     }
-    Ok(["--dir", &hogwarts.display().to_string(), "exec", "tsx", "scripts/funnel/next-wave.ts", "--approve", wave, "--by", login].map(str::to_owned).to_vec())
+    Ok(funnel_args(hogwarts, "next-wave", &["--approve".to_owned(), wave.to_owned(), "--by".to_owned(), login.to_owned()]))
+}
+
+/// What the log script takes, checked; every value is one vector entry (`--note=<text>` so a leading dash is only text).
+///
+/// # Errors
+/// When the company id, kind, login, note, wave or touch is not acceptable.
+pub fn log_args(hogwarts: &Path, company_id: &str, kind: &str, login: &str, note: Option<&str>, wave: Option<&str>, touch: Option<u32>) -> Result<Vec<String>, SalesError> {
+    if !valid_company_id(company_id) {
+        return Err(bad("not a company id"));
+    }
+    if !LOG_KINDS.contains(&kind) {
+        return Err(bad("not a kind of touch"));
+    }
+    if !profile::valid_login(login) {
+        return Err(bad("this machine has no valid login to record with"));
+    }
+    let mut rest = vec![format!("--company={company_id}"), format!("--kind={kind}"), format!("--by={login}")];
+    if let Some(n) = note.map(str::trim).filter(|n| !n.is_empty()) {
+        if n.chars().count() > MAX_NOTE {
+            return Err(bad("the note is too long (500 characters at most)"));
+        }
+        if n.chars().any(|c| c == '\0' || (c.is_control() && c != '\n' && c != '\t')) {
+            return Err(bad("the note has a character that cannot be saved"));
+        }
+        rest.push(format!("--note={n}"));
+    }
+    if let Some(w) = wave {
+        if !valid_wave(w) {
+            return Err(bad("not a wave id"));
+        }
+        rest.push(format!("--wave={w}"));
+    }
+    if let Some(t) = touch {
+        if !(1..=MAX_TOUCH).contains(&t) {
+            return Err(bad("not a touch number"));
+        }
+        rest.push(format!("--touch={t}"));
+    }
+    Ok(funnel_args(hogwarts, "log", &rest))
+}
+
+/// The argument vector for rendering a school's next message.
+///
+/// # Errors
+/// When the company id is not a UUID.
+pub fn render_args(hogwarts: &Path, company_id: &str) -> Result<Vec<String>, SalesError> {
+    if !valid_company_id(company_id) {
+        return Err(bad("not a company id"));
+    }
+    Ok(funnel_args(hogwarts, "render", &[format!("--company={company_id}")]))
 }
 
 /// What an approval printed: its exit was zero, or `sales_approve` would have failed.
@@ -585,6 +673,51 @@ pub fn approve_args(hogwarts: &Path, wave: &str, login: &str) -> Result<Vec<Stri
 #[ts(export, export_to = "sales/types.ts")]
 pub struct Approved {
     pub stdout: String,
+}
+
+/// What `log.ts` recorded.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Logged {
+    pub wave: Option<String>,
+    pub event: String,
+    pub stage: Option<String>,
+}
+
+/// What `render.ts` answered for one school: not approved (no text), or the text of the wave's next touch.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Rendered {
+    pub approved: bool,
+    pub wave: Option<String>,
+    pub lane: Option<String>,
+    pub variant_id: Option<String>,
+    pub touch: Option<u32>,
+    pub text: Option<String>,
+}
+
+/// What opening `WhatsApp` did: whether the wave's text went in, and the wave and touch a "sent" is recorded against.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Opened {
+    pub with_text: bool,
+    pub wave: Option<String>,
+    pub touch: Option<u32>,
+    /// Why the text is missing when rendering failed (the chat was still opened without it).
+    pub render_error: Option<String>,
+}
+
+/// A saved draft, read-only.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Draft {
+    pub wave: String,
+    pub touch: u32,
+    pub text: String,
 }
 
 /// The last `max` characters of a run's output (the end is where the answer is).
@@ -595,8 +728,149 @@ pub fn tail(text: &str, max: usize) -> String {
     if n <= max { t.to_owned() } else { t.chars().skip(n - max).collect() }
 }
 
-fn pnpm() -> Result<PathBuf, SalesError> {
-    crate::driver::search_dirs().iter().map(|d| d.join("pnpm")).find(|p| p.is_file()).ok_or_else(|| SalesError::Run("pnpm was not found on this computer".to_owned()))
+/// The last line of stdout that is a JSON object (a package manager may print a banner before it).
+fn last_json_line(text: &str) -> Option<Value> {
+    text.lines().rev().map(str::trim).filter(|l| l.starts_with('{')).find_map(parse_json)
+}
+
+/// The answer object of a script that prints one JSON line: `{"ok":true,...}` is returned; `{"ok":false,"error":..}` and anything else is an error.
+fn script_answer(text: &str, what: &str) -> Result<Value, SalesError> {
+    let Some(v) = last_json_line(text) else { return Err(SalesError::Run(format!("the {what} script printed no answer"))) };
+    match v.get("ok").and_then(Value::as_bool) {
+        Some(true) => Ok(v),
+        Some(false) => Err(SalesError::Run(opt_text(&v, "error").map_or_else(|| format!("the {what} script failed"), |e| tail(&e, 300)))),
+        None => Err(SalesError::Run(format!("the {what} script printed no answer"))),
+    }
+}
+
+/// `log.ts`'s one JSON line.
+///
+/// # Errors
+/// When it said `ok: false` or printed nothing usable.
+pub fn parse_log(text: &str) -> Result<Logged, SalesError> {
+    let v = script_answer(text, "log")?;
+    let event = text_of(&v, "event");
+    if event.is_empty() {
+        return Err(SalesError::Run("the log script printed no answer".to_owned()));
+    }
+    Ok(Logged { wave: opt_text(&v, "wave").filter(|w| valid_wave(w)), event, stage: opt_text(&v, "stage") })
+}
+
+/// `render.ts`'s one JSON line.
+///
+/// # Errors
+/// When it said `ok: false`, printed nothing usable, or approved a message with no text.
+pub fn parse_render(text: &str) -> Result<Rendered, SalesError> {
+    let v = script_answer(text, "render")?;
+    if v.get("approved").and_then(Value::as_bool) != Some(true) {
+        return Ok(Rendered::default());
+    }
+    let body = opt_text(&v, "text").filter(|t| !t.trim().is_empty()).ok_or_else(|| SalesError::Run("the render script returned no text".to_owned()))?;
+    let wave = opt_text(&v, "wave").filter(|w| valid_wave(w)).ok_or_else(|| SalesError::Run("the render script returned no wave".to_owned()))?;
+    let touch = v.get("touch").and_then(Value::as_u64).and_then(|t| u32::try_from(t).ok()).filter(|t| (1..=MAX_TOUCH).contains(t));
+    Ok(Rendered { approved: true, wave: Some(wave), lane: opt_text(&v, "lane"), variant_id: opt_text(&v, "variantId"), touch, text: Some(body) })
+}
+
+/// The newest draft of a company under `drafts/<wave>/<companyId>-t<n>.md`: by modified time, then touch, then wave name.
+#[must_use]
+pub fn newest_draft(drafts: &Path, company_id: &str) -> Option<Draft> {
+    if !valid_company_id(company_id) {
+        return None;
+    }
+    let prefix = format!("{company_id}-t");
+    let mut found: Vec<(std::time::SystemTime, u32, String, PathBuf)> = Vec::new();
+    for dir in fs::read_dir(drafts).ok()?.filter_map(Result::ok) {
+        let wave = dir.file_name().to_string_lossy().into_owned();
+        if !valid_wave(&wave) || !dir.path().is_dir() {
+            continue;
+        }
+        for f in fs::read_dir(dir.path()).into_iter().flatten().filter_map(Result::ok) {
+            let name = f.file_name().to_string_lossy().into_owned();
+            let Some(n) = name.strip_prefix(&prefix).and_then(|r| r.strip_suffix(".md")) else { continue };
+            let Some(touch) = n.parse::<u32>().ok().filter(|_| n.chars().all(|c| c.is_ascii_digit())) else { continue };
+            let Ok(modified) = f.metadata().and_then(|m| m.modified()) else { continue };
+            found.push((modified, touch, wave.clone(), f.path()));
+        }
+    }
+    found.sort();
+    while let Some((_, touch, wave, path)) = found.pop() {
+        if let Some(text) = read_small(&path) {
+            return Some(Draft { wave, touch, text });
+        }
+    }
+    None
+}
+
+/// The PATH the scripts run with: pnpm 10's folder first, then the usual tool folders.
+#[must_use]
+pub fn script_path(home: &Path, dirs: &[PathBuf]) -> std::ffi::OsString {
+    let mut all = vec![home.join(PNPM10)];
+    all.extend(dirs.iter().cloned());
+    crate::driver::run_path(&all)
+}
+
+/// The first `pnpm` file along a PATH.
+#[must_use]
+pub fn find_pnpm(path: &std::ffi::OsStr) -> Option<PathBuf> {
+    std::env::split_paths(path).map(|d| d.join("pnpm")).find(|p| p.is_file())
+}
+
+/// A finished script: its exit status and what it printed.
+struct Ran {
+    ok: bool,
+    stdout: String,
+    stderr: String,
+}
+
+/// The home folder and the hogwarts checkout, which must hold `scripts/funnel/<script>.ts`.
+fn checkout(script: &str) -> Result<(PathBuf, PathBuf), SalesError> {
+    let home = dirs::home_dir().ok_or_else(|| SalesError::Run("could not find the home folder".to_owned()))?;
+    let hogwarts = hogwarts_dir(&home);
+    if !hogwarts.join(format!("scripts/funnel/{script}.ts")).is_file() {
+        return Err(SalesError::Run("the hogwarts checkout was not found (HOGWARTS_DIR)".to_owned()));
+    }
+    Ok((home, hogwarts))
+}
+
+/// Runs `pnpm <args>` (built by `approve_args`, `log_args` or `render_args`) in the checkout with no shell.
+async fn run_pnpm(home: &Path, hogwarts: &Path, args: Vec<String>, timeout: Duration) -> Result<Ran, SalesError> {
+    let path = script_path(home, &crate::driver::search_dirs());
+    let pnpm = find_pnpm(&path).ok_or_else(|| SalesError::Run("pnpm was not found on this computer".to_owned()))?;
+    let out = tokio::time::timeout(
+        timeout,
+        Command::new(pnpm)
+            .args(args)
+            .current_dir(hogwarts)
+            .env("PATH", path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await
+    .map_err(|_| SalesError::Run(format!("timed out after {} s", timeout.as_secs())))?
+    .map_err(|e| SalesError::Run(format!("could not run: {e}")))?;
+    Ok(Ran { ok: out.status.success(), stdout: String::from_utf8_lossy(&out.stdout).into_owned(), stderr: String::from_utf8_lossy(&out.stderr).into_owned() })
+}
+
+/// The line that says why a run failed: the last non-empty line of stderr, else of stdout.
+fn failure_line(ran: &Ran) -> String {
+    let line = ran.stderr.lines().rev().chain(ran.stdout.lines().rev()).find(|l| !l.trim().is_empty()).unwrap_or("no output");
+    tail(line, 300)
+}
+
+/// A failed parse of a failed run that printed no JSON at all reads as the run's own failure line.
+fn or_failure<T>(parsed: Result<T, SalesError>, ran: &Ran) -> Result<T, SalesError> {
+    match parsed {
+        Err(_) if !ran.ok && last_json_line(&ran.stdout).is_none() => Err(SalesError::Run(failure_line(ran))),
+        other => other,
+    }
+}
+
+/// The current profile's login.
+fn login() -> Result<String, SalesError> {
+    Ok(profile::current().map_err(|e| SalesError::Run(e.to_string()))?.profile.login)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -626,57 +900,83 @@ async fn sales_pipeline() -> Result<Vec<Company>, SalesError> {
     Ok(all_companies().await?.into_iter().filter(|c| is_open_stage(&c.stage)).collect())
 }
 
-/// `sales_open_whatsapp` — finds the company's phone in Twenty at this click and opens `wa.me/<digits>`. The number is not returned or kept.
+/// `sales_open_whatsapp` — renders the school's next wave message, finds the phone in Twenty at this click and opens
+/// `wa.me/<digits>` (with `?text=` when the wave is approved for it). The number is not returned or kept; sending stays the person's act.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-async fn sales_open_whatsapp(company_id: String) -> Result<(), SalesError> {
+async fn sales_open_whatsapp(company_id: String) -> Result<Opened, SalesError> {
     if !valid_company_id(&company_id) {
         return Err(bad("not a company id"));
     }
-    let text = twenty_get(&client()?, &twenty_key()?, &format!("companies/{company_id}")).await?;
-    let url = wa_url(&phone_digits(&text)).ok_or_else(|| bad("this school has no phone in the CRM"))?;
-    crate::brain::providers::open_url(&url).map_err(SalesError::Run)
+    // A render that fails must not stop a warm school's chat from opening: the chat opens bare and says why.
+    let (rendered, render_error) = match render_for(&company_id).await {
+        Ok(r) => (r, None),
+        Err(e) => (Rendered::default(), Some(e.to_string())),
+    };
+    let text = rendered.text.as_deref().filter(|t| t.chars().count() <= MAX_TEXT);
+    let too_long = rendered.text.is_some() && text.is_none();
+    let phone = twenty_get(&client()?, &twenty_key()?, &format!("companies/{company_id}")).await?;
+    let url = wa_url_text(&phone_digits(&phone), text).ok_or_else(|| bad("this school has no phone in the CRM"))?;
+    crate::brain::providers::open_url(&url).map_err(SalesError::Run)?;
+    Ok(Opened {
+        with_text: text.is_some(),
+        wave: rendered.wave.filter(|_| text.is_some()),
+        touch: rendered.touch.filter(|_| text.is_some()),
+        render_error: render_error.or_else(|| too_long.then(|| "the message is too long to put in a link; copy it from the draft".to_owned())),
+    })
+}
+
+async fn render_for(company_id: &str) -> Result<Rendered, SalesError> {
+    let (home, hogwarts) = checkout("render")?;
+    let args = render_args(&hogwarts, company_id)?;
+    let ran = run_pnpm(&home, &hogwarts, args, SCRIPT_TIMEOUT).await?;
+    or_failure(parse_render(&ran.stdout), &ran)
+}
+
+/// `sales_render` — what the approved wave would send this school (its text and touch), or "not approved".
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_render(company_id: String) -> Result<Rendered, SalesError> {
+    render_for(&company_id).await
+}
+
+/// `sales_log` — records one touch (`sent`, `replied`, `paid` or `note`) as this machine's login by running the hogwarts script.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_log(company_id: String, kind: String, note: Option<String>, wave: Option<String>, touch: Option<u32>) -> Result<Logged, SalesError> {
+    let (home, hogwarts) = checkout("log")?;
+    let args = log_args(&hogwarts, &company_id, &kind, &login()?, note.as_deref(), wave.as_deref(), touch)?;
+    let ran = run_pnpm(&home, &hogwarts, args, SCRIPT_TIMEOUT).await?;
+    or_failure(parse_log(&ran.stdout), &ran)
+}
+
+/// `sales_draft` — the newest saved draft for a school, read-only; none when there is none.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn sales_draft(company_id: String) -> Result<Option<Draft>, SalesError> {
+    if !valid_company_id(&company_id) {
+        return Err(bad("not a company id"));
+    }
+    let home = dirs::home_dir().ok_or_else(|| SalesError::Run("could not find the home folder".to_owned()))?;
+    Ok(newest_draft(&hogwarts_dir(&home).join("scripts/crm/.data/drafts"), &company_id))
 }
 
 /// `sales_approve` — approves a wave as this machine's login by running the hogwarts script; resolves with what it printed.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 async fn sales_approve(wave: String) -> Result<Approved, SalesError> {
-    let home = dirs::home_dir().ok_or_else(|| SalesError::Run("could not find the home folder".to_owned()))?;
-    let hogwarts = hogwarts_dir(&home);
-    if !hogwarts.join("scripts/funnel/next-wave.ts").is_file() {
-        return Err(SalesError::Run("the hogwarts checkout was not found (HOGWARTS_DIR)".to_owned()));
+    let (home, hogwarts) = checkout("next-wave")?;
+    let args = approve_args(&hogwarts, &wave, &login()?)?;
+    let ran = run_pnpm(&home, &hogwarts, args, APPROVE_TIMEOUT).await?;
+    if ran.ok {
+        return Ok(Approved { stdout: tail(&ran.stdout, 2000) });
     }
-    let login = profile::current().map_err(|e| SalesError::Run(e.to_string()))?.profile.login;
-    let args = approve_args(&hogwarts, &wave, &login)?;
-    let dirs = crate::driver::search_dirs();
-    let out = tokio::time::timeout(
-        APPROVE_TIMEOUT,
-        Command::new(pnpm()?)
-            .args(args)
-            .current_dir(&hogwarts)
-            .env("PATH", crate::driver::run_path(&dirs))
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true)
-            .output(),
-    )
-    .await
-    .map_err(|_| SalesError::Run(format!("timed out after {} s", APPROVE_TIMEOUT.as_secs())))?
-    .map_err(|e| SalesError::Run(format!("could not run: {e}")))?;
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    if out.status.success() {
-        return Ok(Approved { stdout: tail(&stdout, 2000) });
-    }
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    let line = stderr.lines().rev().chain(stdout.lines().rev()).find(|l| !l.trim().is_empty()).unwrap_or("no output");
-    Err(SalesError::Run(tail(line, 300)))
+    Err(SalesError::Run(failure_line(&ran)))
 }
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_names, sales_pipeline, sales_open_whatsapp, sales_approve]).build()
+    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve]).build()
 }
 
 #[cfg(test)]

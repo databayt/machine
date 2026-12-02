@@ -42,7 +42,7 @@ export default function Sales({ lang }: { lang: Locale }) {
     )
   return (
     <PageShell title={t(copy[view])} className="max-w-6xl">
-      {view === "today" && <TodayView today={state.today} names={names} lang={lang} />}
+      {view === "today" && <TodayView today={state.today} names={names} lang={lang} onChange={() => void reload()} />}
       {view === "wave" && <WaveView wave={state.wave} names={names} lang={lang} onChange={() => void reload()} />}
       {view === "funnel" && <FunnelView metrics={state.metrics} lang={lang} />}
       {view === "templates" && <TemplatesView metrics={state.metrics} lang={lang} />}
