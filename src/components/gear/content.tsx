@@ -3,7 +3,7 @@
 // gear — the settings panel above the chat box, for every department. Kun sends it as data (`station settings`:
 // the tabs and the choices, and the "+" menu's `plus` list). Video keeps its film strip as the WHOLE panel (the
 // "ledger" entry of the registry below); every other department gets the same tab row and chips, with a tab's
-// source drawn from the registry: the support desk, a CRM record field. A source nobody draws yet hides its tab.
+// source drawn from the registry: the support desk, a CRM record field, the Sales views. A source nobody draws yet hides its tab.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
 import { ProductionStrip } from "../production/content"
+import { SalesPanel } from "../sales/panel"
+import { viewOfSource } from "../sales/pure"
 import { SupportPanel } from "../support/panel"
 import { copy as chatCopy, tr } from "../chat/config"
 import {
@@ -253,7 +255,11 @@ function GearPanel({
       <div
         role="region"
         aria-label={t(chatCopy.settings)}
-        className={cn("mx-1 mt-2 overflow-y-auto border-t border-border/60 px-2 pb-1 pt-3", current?.source !== "support-panel" && "max-h-[min(50vh,24rem)]")}
+        className={cn(
+          "mx-1 mt-2 overflow-y-auto border-t border-border/60 px-2 pb-1 pt-3",
+          // The desk sizes itself; a Sales view (rows, numbers, the pipeline) gets more room than a row of chips.
+          current?.source === "support-panel" ? null : viewOfSource(current?.source ?? null) ? "max-h-[min(70vh,36rem)] overflow-x-auto" : "max-h-[min(50vh,24rem)]",
+        )}
       >
         {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
         <Tabs value={tab} onValueChange={onTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
@@ -278,6 +284,8 @@ function GearPanel({
             <TabsContent key={x.id} value={x.id} className="m-0">
               {x.source === "support-panel" ? (
                 <SupportPanel lang={lang} />
+              ) : viewOfSource(x.source) ? (
+                <SalesPanel view={viewOfSource(x.source)!} lang={lang} />
               ) : x.source === "crm" ? (
                 <div className="space-y-1.5 font-sans">
                   <input

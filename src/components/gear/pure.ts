@@ -183,7 +183,16 @@ export function firstTab(doc: SettingsDoc): string | null {
 /** A tab drawn from the film ledger: the department keeps the film strip as its whole panel. */
 export const LEDGER = "ledger"
 /** The sources the generic panel can draw. Any other source ("schools", "calendar", …) hides its tab for now. */
-export const GEAR_SOURCES: readonly string[] = ["support-panel", "crm"]
+export const GEAR_SOURCES: readonly string[] = [
+  "support-panel",
+  "crm",
+  // Sales: each view (Today, Wave, Funnel, Templates, Pipeline) is a tab of the gear, not a page of the sidebar.
+  "sales-today",
+  "sales-wave",
+  "sales-funnel",
+  "sales-templates",
+  "sales-pipeline",
+]
 
 /** Whether the document draws from the film ledger. */
 export const isLedgerDoc = (doc: SettingsDoc): boolean => doc.tabs.some((t) => t.source === LEDGER)

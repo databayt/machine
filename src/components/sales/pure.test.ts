@@ -2,18 +2,22 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { NOTE_MAX, asOfText, barWidth, cleanNote, convLine, groupByStage, hasMetrics, idsOf, interval, isApproved, money, nameMap, nameOf, pct, rateLine, sentTarget, sortRows, topBottleneck, viewHref, viewOf } from "./pure.ts"
+import { NOTE_MAX, asOfText, barWidth, cleanNote, convLine, groupByStage, hasMetrics, idsOf, interval, isApproved, money, nameMap, nameOf, pct, rateLine, sentTarget, sortRows, sourceOf, topBottleneck, viewOf, viewOfSource } from "./pure.ts"
 import type { Bottleneck, Company, SalesState, TodayRow } from "./types.ts"
 
 const row = (companyId: string, kind: string, priority: number): TodayRow => ({ kind, companyId, stage: "WARM", whyEn: "", whyAr: "", priority })
 const co = (id: string, name: string, stage: string): Company => ({ id, name, stage })
 const bn = (stage: string, score: number): Bottleneck => ({ stage, conv: null, prior: null, score, leverEn: "", leverAr: "", action: "" })
 
-test("the view is the query value, anything else is none", () => {
+test("a view is a known name, and a gear source sales-<view> draws it", () => {
   assert.equal(viewOf("wave"), "wave")
   assert.equal(viewOf("bogus"), null)
   assert.equal(viewOf(null), null)
-  assert.equal(viewHref("ar", "funnel"), "/ar/sales/?view=funnel")
+  assert.equal(sourceOf("funnel"), "sales-funnel")
+  assert.equal(viewOfSource("sales-wave"), "wave")
+  assert.equal(viewOfSource("sales-bogus"), null)
+  assert.equal(viewOfSource("crm"), null)
+  assert.equal(viewOfSource(null), null)
 })
 
 test("rows sort by priority, then kind, then id; the input is untouched", () => {

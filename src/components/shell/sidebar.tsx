@@ -108,10 +108,9 @@ export function AppSidebar({
     }
     // A breadcrumb, not a menu: nothing under the parent until a card on its page is opened, then
     // only that card (and the step or item open under it).
-    // Support and Sales are the exception: their views stay listed while they are open (Lanes and Run now are only reachable from here).
-    const listsAll = node.id === "support" || node.id === "sales";
-    const listed = listsAll ? kids : kids.filter((k) => k.id === trail.child);
-    const children: NavLink[] | undefined = open && (trail.child || listsAll)
+    // Support is the exception: its five views stay listed while it is open (Lanes and Run now are only reachable from here).
+    const listed = node.id === "support" ? kids : kids.filter((k) => k.id === trail.child);
+    const children: NavLink[] | undefined = open && (trail.child || node.id === "support")
       ? listed.map((k) => {
           const on = trail.child === k.id;
           const leaf = on ? leafLink(node, k) : null;

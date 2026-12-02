@@ -8,12 +8,10 @@ import { MAILBOXES, copy as mailCopy } from "../mail/config.ts"
 import { boxOf, mailQuery } from "../mail/pure.ts"
 import { copy as pointsCopy } from "../points/config.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
-import { DEFAULT_VIEW as SALES_DEFAULT, VIEWS as SALES_VIEWS, viewOf as salesView, viewHref as salesViewHref } from "../sales/pure.ts"
-import { copy as salesCopy } from "../sales/config.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "sales" | "settings" | "help" | "mathematics" | "calendar" | "messages" | "notes"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "help" | "mathematics" | "calendar" | "messages" | "notes"
 
 export interface NavNode {
   id: string
@@ -122,8 +120,6 @@ export function trailOf(pathname: string, params: Params): Trail {
     const view = supportView(params.get("view"))
     return { parent: "support", child: view, leaf: view ? params.get("item") || null : null }
   }
-  // Sales: the view is the child (`?view=today|wave|funnel|templates|pipeline`); the bare address is Today.
-  if (rest === "/sales") return { ...none, parent: "sales", child: salesView(params.get("view")) ?? SALES_DEFAULT }
   if (rest === "/settings") return { ...none, parent: "settings", child: params.get("view") === "general" ? "general" : null }
   if (rest in SETTINGS_ROUTES) return { ...none, parent: "settings", child: SETTINGS_ROUTES[rest] }
   return none
@@ -137,7 +133,6 @@ const PARENT_HREF: Record<ParentId, string> = {
   root: "/root/",
   registry: "/registry/",
   support: "/support/",
-  sales: "/sales/",
   settings: "/settings/",
   help: "/help/",
   mathematics: "/mathematics/",
@@ -245,12 +240,10 @@ export interface TreeInput {
   steps: { stage: string; status: StepStatus }[]
   /** The web seats kun ships (Terminal's children: the Brainstorm seats); known only to the app. */
   seats?: { id: string; name: string }[]
-  /** The names of the departments the profile works in; Sales is in the tree only when `sales` is one of them. */
-  departments?: string[]
 }
 
 /** The tree, in the order a person works: Sessions, Terminal (inside the app only; its children are the Brainstorm seats), Plugins (plugins and apps), Root, Registry, Setup, Settings. Setup's children are the readiness stages Plugins does not own, each with its `done/total`. */
-export function buildTree({ isAr, inApp, engine, stages, steps, seats = [], departments = [] }: TreeInput): NavNode[] {
+export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: TreeInput): NavNode[] {
   const counts = stageCounts(steps)
   return [
     // The work area the mega menu opens on: the banner, workflows and the upcoming issues.
@@ -293,17 +286,6 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [], depa
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
     { id: "registry", label: copy.registry, href: (l) => `/${l}/registry/`, children: [] },
     // Support lives behind the gear in the chat box (the Support department), not in the sidebar.
-    // Sales is the one department that is: its five views are its children, listed while it is open.
-    ...(inApp && departments.includes("sales")
-      ? [
-          {
-            id: "sales",
-            label: salesCopy.title,
-            href: (l: string) => `/${l}/sales/`,
-            children: SALES_VIEWS.map((v) => ({ id: v, label: salesCopy[v], href: (l: string) => salesViewHref(l, v) })),
-          },
-        ]
-      : []),
     // Settings holds Setup: its own pages, then the readiness stages Plugins does not own.
     {
       id: "settings",

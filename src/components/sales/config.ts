@@ -1,11 +1,11 @@
-// sales — every string the Sales place shows, ar + en.
+// sales — every string the Sales views in the home page gear show, ar + en.
 import type { Copy } from "../chat/config.ts"
 
 export const copy = {
   title: { en: "Sales", ar: "المبيعات" },
   loading: { en: "Loading…", ar: "جارٍ التحميل…" },
   failed: { en: "Could not read the sales state.", ar: "تعذّرت قراءة حالة المبيعات." },
-  // the views (sidebar children)
+  // the views (the gear's Sales tabs)
   today: { en: "Today", ar: "اليوم" },
   wave: { en: "Wave", ar: "الموجة" },
   funnel: { en: "Funnel", ar: "القمع" },

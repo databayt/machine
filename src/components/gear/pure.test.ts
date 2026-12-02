@@ -98,3 +98,19 @@ test("usablePlus hides rows with no handler and keeps the order", () => {
   assert.deepEqual(usablePlus(rows, have).map((r) => r.id), ["link", "sales.quote.school", "image", "crm"])
   assert.deepEqual(usablePlus(rows, { ...have, source: false }).map((r) => r.id), ["link", "sales.quote.school", "image"])
 })
+
+test("the Sales views are gear tabs: each sales-<view> source is drawn, a bogus one is hidden", () => {
+  const d = parseSettings({
+    open: "today",
+    tabs: [
+      { id: "today", label: { en: "Today", ar: "اليوم" }, source: "sales-today" },
+      { id: "wave", label: { en: "Wave", ar: "الموجة" }, source: "sales-wave" },
+      { id: "pipeline", label: { en: "Pipeline", ar: "المسار" }, source: "sales-pipeline" },
+      { id: "soon", label: { en: "Soon", ar: "قريبا" }, source: "sales-bogus" },
+    ],
+  })
+  assert.ok(d)
+  assert.deepEqual(shownTabs(d).map((t) => t.id), ["today", "wave", "pipeline"])
+  assert.equal(firstTab({ ...d, tabs: shownTabs(d) }), "today")
+  assert.equal(tabForSource(d, "sales-wave")?.id, "wave")
+})

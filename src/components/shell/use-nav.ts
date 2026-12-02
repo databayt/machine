@@ -28,17 +28,13 @@ export function useNav(lang: Locale): NavState {
   const pathname = usePathname() ?? ""
   const params = useSearchParams()
   const [engine, setEngine] = useState(false)
-  const [departments, setDepartments] = useState<string[]>([])
   const [view, setView] = useState<ReadinessView | null>(null)
   const [seats, setSeats] = useState<{ id: string; name: string }[]>([])
 
   useEffect(() => {
     if (!inApp) return
     getProfile()
-      .then((p) => {
-        setEngine(!p || p.access.engine)
-        setDepartments(p ? p.departments.map((d) => d.name) : [])
-      })
+      .then((p) => setEngine(!p || p.access.engine))
       .catch(() => setEngine(false))
     const reload = () =>
       readinessState()
@@ -65,8 +61,8 @@ export function useNav(lang: Locale): NavState {
   }, [inApp])
 
   const tree = useMemo(
-    () => buildTree({ isAr: lang === "ar", inApp: inApp === true, engine, stages: view?.stages ?? [], steps: view?.steps ?? [], seats, departments }),
-    [lang, inApp, engine, view, seats, departments],
+    () => buildTree({ isAr: lang === "ar", inApp: inApp === true, engine, stages: view?.stages ?? [], steps: view?.steps ?? [], seats }),
+    [lang, inApp, engine, view, seats],
   )
   const trail = trailOf(pathname, params)
   const readyPct = view && view.hasState ? Math.round(view.percent) : null
