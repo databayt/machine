@@ -1,15 +1,20 @@
 "use client";
 
-// copy of hogwarts next-action-client.tsx — change both together.
-// (hogwarts/src/components/school-dashboard/dashboard/next-action-client.tsx)
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
+import { Markdown } from "../files/markdown";
 import { replyIssue, takeIssue } from "../tasks/actions";
 import type { BannerIssue, Person } from "../tasks/issues";
 import { openExternal } from "../web/actions";
@@ -18,19 +23,19 @@ import { runStart } from "./data";
 import type { SpotlightItem } from "./spotlight";
 
 /**
- * The menu's banner: the dashboard's green hero object — the same ground, geometry, type and pills
- * as the Hogwarts next-action card. It states ONE item, the most important to do (or to know), and
- * steps to the next only when the arrows are pressed. Ranking is `rankSpotlight`'s.
+ * The menu's banner: it mirrors the opening comment of a GitHub issue page. The issue title sits
+ * above in a large heading (with `repo#number` muted after it, like "Title #123"), then the card —
+ * a 6px-radius box whose light-blue header carries the author, "opened 2d ago", the association
+ * pill and a `⋯` menu; whose body is the issue's markdown; and whose footer holds the actions
+ * (Open, Take, Reply) with the prev/next arrows at the far end. Labels and assignees sit in a quiet
+ * row above the footer. Arrows are manual only: there is no auto-flip timer.
  *
- * A FIXED height. A card that grew and shrank as its sentence changed would shove the rest of the
- * menu up and down. The headline is pinned to a
- * two-line box, which makes the card's height constant by construction rather than by a magic
- * pixel number, so it survives a change of type size.
+ * The body scrolls inside a capped height so flipping between issues does not jump the page. The
+ * blue header uses GitHub's own light hexes with a translucent dark equivalent; everything else is
+ * theme tokens, so it works in light and dark.
  *
- * Literal hexes on purpose. This is a brand ground, not a themed surface: it does NOT invert, and
- * every piece of ink on it is pinned DARK — white on `#00bc6d` measures about 2.5:1 and is
- * unreadable. Nothing here may use `primary-foreground`: on this ground that token is white in
- * light mode and black in dark, which is exactly backwards.
+ * With no issues, the same card states ONE spotlight item (`rankSpotlight`'s ranking) with its
+ * Start / Continue / Acknowledge pills and no author.
  */
 
 /**
@@ -176,12 +181,14 @@ export function Banner({
   // Keyed on the two STRINGS, not on the objects they came out of: `pieces` feeds an effect that
   // sets state, so an identity that changed every render would restart the scramble on its own
   // output and never settle.
-  const template = issue ? `**${issue.repo}#${issue.number}** {mark}` : (item?.template ?? "");
+  const template = issue ? "" : (item?.template ?? "");
   const mark = issue ? short(issue.title, TITLE_MAX) : (item?.mark ?? "");
-  const pieces = useMemo(
-    () => toPieces(template || undefined, mark),
-    [template, mark],
-  );
+  const isIssue = issueKey !== null;
+  const pieces = useMemo(() => {
+    const p = toPieces(template || undefined, mark);
+    // An issue title is one weight; only the spotlight sentence carries emphasis.
+    return isIssue ? p.map((x) => ({ ...x, bold: false })) : p;
+  }, [template, mark, isIssue]);
 
   // No timer (Abdout, 2026-12-02): the card changes only when the arrows are pressed.
   const stepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -260,63 +267,180 @@ export function Banner({
     }
   }
 
-  return (
-    <section className={cn("flex flex-col", className)}>
-      <div className="relative isolate flex flex-1 flex-col justify-center overflow-hidden rounded-[36px] bg-[#00bc6d] px-8 py-12 text-[#050505] sm:px-12 lg:min-h-[259px]">
-        {/* No art here (Abdout, 2026-11-17): the headline takes the full width instead. */}
+  const assoc = issue ? copy.assoc[issue.authorAssociation] : undefined;
+  const actions = issue ? (
+    <>
+      <button type="button" className={btn} onClick={() => void openExternal(issue.url)}>
+        {t(copy.pillOpen)}
+      </button>
+      <button type="button" disabled={taking || onMe} className={btn} onClick={() => void take(issue)}>
+        {t(onMe ? copy.onIt : copy.take)}
+      </button>
+      <button type="button" aria-expanded={replyOpen} className={btn} onClick={() => setReplyOpen((o) => !o)}>
+        {t(copy.reply)}
+      </button>
+    </>
+  ) : (
+    <>
+      {item!.kind === "start" && item!.taskId ? (
+        <button type="button" disabled={busy} className={btn} onClick={() => void start(item!.taskId!)}>
+          {t(copy.start)}
+        </button>
+      ) : item!.href ? (
+        <Link className={btn} href={`/${lang}${item!.href}`}>
+          {t(item!.kind === "continue" ? copy.continue : copy.pillOpen)}
+        </Link>
+      ) : null}
+      <button
+        type="button"
+        className={btn}
+        onClick={() => {
+          setDismissed((d) => [...d, item!.id]);
+          setIndex(0);
+          setLeaving(false);
+        }}
+      >
+        {t(copy.acknowledge)}
+      </button>
+    </>
+  );
 
-        {/* ~7 words over two lines in a ~16ch measure, the emphasis carried by WEIGHT inside an
-            otherwise light line rather than by a highlight. thmanyah sans ships 300 and 700 here
-            (fetched, see scripts/fetch-thmanyah.mjs); a weight the family lacks would be
-            synthesised and lose the face's own drawing. `h-[2.7em]` is exactly two lines of
-            `leading-[1.35]` — the only thing between the copy and a card that changes height on a
-            timer. `text-balance` splits those two lines to near equal width. */}
-        {issue ? (
-          // The title and the labels are one link: it fills the home chat box with a prompt to fix this issue.
-          <Link
-            href={promptHref(lang, issuePrompt(issue))}
-            onClick={() => onNavigate?.()}
-            className="block rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-[#050505]/40"
-          >
-            <SortingHeadline key={issue.key} pieces={pieces} leaving={leaving} locale={lang} />
-            <div className="mt-3 flex min-h-7 flex-wrap items-center justify-between gap-3">
-              <ul className="flex flex-wrap items-center gap-1.5" aria-label={t(copy.labels)}>
-                {issue.labels.slice(0, LABELS_SHOWN).map((l) => (
-                  <li key={l} dir="auto" className="rounded-full bg-[#050505]/10 px-2.5 py-0.5 text-xs font-medium">
-                    {l}
+  return (
+    <section className={cn("flex flex-col gap-3", className)}>
+      {issue && (
+        // The title is a link: it fills the home chat box with a prompt to fix this issue.
+        <Link
+          href={promptHref(lang, issuePrompt(issue))}
+          onClick={() => onNavigate?.()}
+          className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <SortingHeadline
+            key={issue.key}
+            pieces={pieces}
+            leaving={leaving}
+            locale={lang}
+            suffix={`${issue.repo}#${issue.number}`}
+            title
+          />
+        </Link>
+      )}
+
+      <div className="overflow-hidden rounded-md border border-[#54aeff66] bg-background">
+        {issue && (
+          <div className="flex items-center gap-2 border-b border-[#54aeff66] bg-[#ddf4ff] px-4 py-2 text-sm dark:bg-[#0c2d6b]/40">
+            {issue.author ? (
+              <>
+                {/* GitHub's own avatar file, as the issue page shows it. */}
+                <img
+                  src={issue.author.avatar}
+                  alt={issue.author.login}
+                  width={28}
+                  height={28}
+                  draggable={false}
+                  className="size-7 shrink-0 rounded-full bg-muted object-cover"
+                />
+                <span className="truncate font-semibold">{issue.author.login}</span>
+              </>
+            ) : null}
+            <span className="truncate text-muted-foreground">
+              {t(copy.openedAgo)} {ago(issue.createdAt, lang)}
+            </span>
+            <div className="ms-auto flex shrink-0 items-center gap-2">
+              {assoc && (
+                <span className="rounded-full border border-foreground/20 px-2 py-0.5 text-xs text-muted-foreground">
+                  {t(assoc)}
+                </span>
+              )}
+              <DropdownMenu dir={isAr ? "rtl" : "ltr"}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={t(copy.more)}
+                    title={t(copy.more)}
+                    className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <MoreHorizontalIcon className="size-4" aria-hidden />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="z-[120]">
+                  <DropdownMenuItem onSelect={() => void openExternal(issue.url)}>{t(copy.openIssue)}</DropdownMenuItem>
+                  <DropdownMenuItem disabled={taking || onMe} onSelect={() => void take(issue)}>
+                    {t(onMe ? copy.onIt : copy.take)}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setReplyOpen((o) => !o)}>{t(copy.reply)}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        )}
+
+        {/* The body: markdown, capped so flipping between issues does not jump the page. */}
+        <div dir="auto" className="max-h-72 overflow-y-auto p-4">
+          {issue ? (
+            issue.body.trim() ? (
+              <Markdown source={issue.body} />
+            ) : (
+              <p className="text-sm text-muted-foreground italic">{t(copy.noDescription)}</p>
+            )
+          ) : (
+            <SortingHeadline key={item!.id} pieces={pieces} leaving={leaving} locale={lang} />
+          )}
+        </div>
+
+        {issue && (issue.labels.length > 0 || people.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3">
+            <ul className="flex flex-wrap items-center gap-1.5" aria-label={t(copy.labels)}>
+              {issue.labels.slice(0, LABELS_SHOWN).map((l) => (
+                <li
+                  key={l}
+                  dir="auto"
+                  className="rounded-full border border-foreground/20 px-2 py-0.5 text-xs font-medium"
+                >
+                  {l}
+                </li>
+              ))}
+            </ul>
+            {people.length > 0 && (
+              <ul className="flex items-center" aria-label={t(copy.assignees)}>
+                {people.slice(0, AVATARS_SHOWN).map((p) => (
+                  <li key={p.login} className="-ms-2 first:ms-0">
+                    <img
+                      src={p.avatar}
+                      alt={p.login}
+                      title={p.login}
+                      width={24}
+                      height={24}
+                      draggable={false}
+                      className="size-6 rounded-full bg-muted object-cover ring-2 ring-background"
+                    />
                   </li>
                 ))}
               </ul>
-              {people.length > 0 && (
-                <ul className="flex items-center" aria-label={t(copy.assignees)}>
-                  {people.slice(0, AVATARS_SHOWN).map((p) => (
-                    <li key={p.login} className="-ms-2 first:ms-0">
-                      {/* GitHub's own avatar file, as the issue page shows it. */}
-                      <img
-                        src={p.avatar}
-                        alt={p.login}
-                        title={p.login}
-                        width={28}
-                        height={28}
-                        draggable={false}
-                        className="size-7 rounded-full bg-white object-cover ring-2 ring-[#00bc6d]"
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Link>
-        ) : (
-          <SortingHeadline key={item!.id} pieces={pieces} leaving={leaving} locale={lang} />
+            )}
+          </div>
         )}
 
+        {/* The footer: GitHub-style buttons, and at the far end the arrows that step by hand. */}
+        <div className="flex items-center justify-between gap-3 px-4 pb-4">
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+          {count > 1 && (
+            <div className="flex shrink-0 items-center gap-1">
+              <button type="button" aria-label={t(copy.prevItem)} className={arrow} onClick={() => step(-1)}>
+                <PrevIcon className="size-4" strokeWidth={2} aria-hidden />
+              </button>
+              <button type="button" aria-label={t(copy.nextItem)} className={arrow} onClick={() => step(1)}>
+                <NextIcon className="size-4" strokeWidth={2} aria-hidden />
+              </button>
+            </div>
+          )}
+        </div>
+
         {replyOpen && issue && (
-          <div className="relative mt-4 flex flex-col gap-2">
+          <div className="flex flex-col gap-2 border-t bg-muted/30 p-3">
             <textarea
               autoFocus
               dir="auto"
-              rows={2}
+              rows={3}
               value={replyText}
               maxLength={4000}
               disabled={sending}
@@ -333,130 +457,66 @@ export function Banner({
                   void send(issue);
                 }
               }}
-              className="w-full resize-none rounded-2xl bg-white/90 px-4 py-3 text-sm text-[#050505] outline-none placeholder:text-[#050505]/50 focus-visible:ring-2 focus-visible:ring-[#050505]/40"
+              className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" className={btn} onClick={() => setReplyOpen(false)}>
+                {t(copy.cancel)}
+              </button>
               <button
                 type="button"
                 disabled={sending || !replyText.trim()}
-                className={pill("default")}
+                className={cn(btn, "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}
                 onClick={() => void send(issue)}
               >
                 {t(copy.send)}
-              </button>
-              <button type="button" className={pill("ghost")} onClick={() => setReplyOpen(false)}>
-                {t(copy.cancel)}
               </button>
             </div>
           </div>
         )}
 
         {note && (
-          <p role={note.kind === "bad" ? "alert" : "status"} className="relative mt-3 text-sm font-medium">
+          <p
+            role={note.kind === "bad" ? "alert" : "status"}
+            className="border-t px-4 py-2 text-sm font-medium"
+          >
             {note.text}
           </p>
         )}
-
-        {/* One white pill for the way in, ghosts beside it, each a single word — and, at the far
-            end of the same row, the arrows that step through the items by hand. */}
-        <div className="relative mt-7 flex items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {issue ? (
-              <>
-                <button type="button" className={pill("default")} onClick={() => void openExternal(issue.url)}>
-                  {t(copy.pillOpen)}
-                </button>
-                <button
-                  type="button"
-                  disabled={taking || onMe}
-                  className={pill("ghost")}
-                  onClick={() => void take(issue)}
-                >
-                  {t(onMe ? copy.onIt : copy.take)}
-                </button>
-                <button
-                  type="button"
-                  aria-expanded={replyOpen}
-                  className={pill("ghost")}
-                  onClick={() => setReplyOpen((o) => !o)}
-                >
-                  {t(copy.reply)}
-                </button>
-              </>
-            ) : (
-              <>
-                {item!.kind === "start" && item!.taskId ? (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className={pill("default")}
-                    onClick={() => void start(item!.taskId!)}
-                  >
-                    {t(copy.start)}
-                  </button>
-                ) : item!.href ? (
-                  <Link className={pill("default")} href={`/${lang}${item!.href}`}>
-                    {t(item!.kind === "continue" ? copy.continue : copy.pillOpen)}
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  className={pill("ghost")}
-                  onClick={() => {
-                    setDismissed((d) => [...d, item!.id]);
-                    setIndex(0);
-                    setLeaving(false);
-                  }}
-                >
-                  {t(copy.acknowledge)}
-                </button>
-              </>
-            )}
-          </div>
-          {count > 1 && (
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                aria-label={t(copy.prevItem)}
-                className={arrow}
-                onClick={() => step(-1)}
-              >
-                <PrevIcon className="size-5" strokeWidth={2} aria-hidden />
-              </button>
-              <button
-                type="button"
-                aria-label={t(copy.nextItem)}
-                className={arrow}
-                onClick={() => step(1)}
-              >
-                <NextIcon className="size-5" strokeWidth={2} aria-hidden />
-              </button>
-            </div>
-          )}
-        </div>
       </div>
     </section>
   );
 }
 
-/**
- * White with dark ink on the green ground, pinned like everything else on this banner so it reads
- * the same in both themes. A token pair would invert in dark mode and lose the contrast the ground
- * was chosen for.
- */
-/** The banner's arrows: round, dark ink on the green, Pinned like the pills. */
-const arrow =
-  "inline-flex size-10 items-center justify-center rounded-full text-[#050505] outline-none focus-visible:ring-2 focus-visible:ring-[#050505]/40";
+/** GitHub's small bordered button: 32px, 6px radius, a muted fill. */
+const btn = cn(
+  "inline-flex h-8 items-center justify-center rounded-md border bg-muted/40 px-3 text-sm font-medium",
+  "whitespace-nowrap outline-none hover:bg-muted disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring",
+);
 
-function pill(variant: "default" | "ghost") {
-  return cn(
-    "inline-flex h-10 items-center justify-center gap-2 rounded-full px-5",
-    "text-sm font-medium whitespace-nowrap disabled:opacity-60",
-    "outline-none focus-visible:ring-2 focus-visible:ring-[#050505]/40",
-    variant === "default"
-      ? "bg-white text-[#050505]"
-      : "text-[#050505]/75",
-  );
+/** The banner's arrows: square-ish and quiet, beside the footer buttons. */
+const arrow =
+  "inline-flex size-8 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
+
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 31_536_000],
+  ["month", 2_592_000],
+  ["week", 604_800],
+  ["day", 86_400],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+/** "2d ago" / "قبل يومين": the relative time since an ISO date, in the locale. */
+function ago(iso: string, lang: string): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return "";
+  const secs = Math.round((then - Date.now()) / 1000);
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "narrow" });
+  for (const [unit, size] of UNITS) {
+    if (Math.abs(secs) >= size) return rtf.format(Math.trunc(secs / size), unit);
+  }
+  return rtf.format(0, "second");
 }
 
 /**
@@ -472,10 +532,16 @@ function SortingHeadline({
   pieces,
   leaving,
   locale,
+  suffix,
+  title,
 }: {
   pieces: Piece[];
   leaving: boolean;
   locale: string;
+  /** Muted text after the sentence, like GitHub's `#123` (not scrambled). */
+  suffix?: string;
+  /** The issue title above the card: heading size and weight instead of the light spotlight line. */
+  title?: boolean;
 }) {
   const charset = locale === "en" ? LATIN_CHARSET : ARABIC_CHARSET;
   const plain = pieces.map((p) => p.ch).join("");
@@ -535,7 +601,10 @@ function SortingHeadline({
     <h2
       aria-label={plain}
       className={cn(
-        "relative h-[2.7em] max-w-[30ch] overflow-hidden text-3xl leading-[1.35] font-light text-balance sm:text-4xl lg:max-w-[46ch] lg:text-[38px]",
+        "relative overflow-hidden leading-[1.35] text-balance",
+        title
+          ? "h-[2.7em] text-2xl font-semibold"
+          : "h-[2.7em] max-w-[30ch] text-2xl font-light sm:text-3xl lg:max-w-[46ch]",
         // `translate`, not `transform` — Tailwind v4 sets the standalone CSS property, so a
         // transition list naming `transform` animates the blur and snaps the lift.
         "transition-[filter,translate] duration-500 ease-out motion-reduce:transition-none",
@@ -561,6 +630,11 @@ function SortingHeadline({
           </span>
         ))}
       </span>
+      {suffix && (
+        <span aria-hidden="true" className="ms-2 font-light text-muted-foreground">
+          {suffix}
+        </span>
+      )}
     </h2>
   );
 }

@@ -17,6 +17,11 @@ export interface GhIssue {
   assignees: Person[]
   updatedAt: string
   body: string
+  /** Who opened it; null for kun's own tasks, which carry no author. */
+  author: Person | null
+  createdAt: string
+  /** GitHub's authorAssociation (OWNER, MEMBER, CONTRIBUTOR, NONE …); "" when unknown. */
+  authorAssociation: string
 }
 
 /** What `plugin:tasks|issues` answers: the list, and why it is empty when `gh` could not say. */
@@ -49,6 +54,9 @@ export function fromTask(t: Task): BannerIssue {
     assignees: logins.map(avatarOf),
     updatedAt: t.updatedAt,
     body: t.body,
+    author: null,
+    createdAt: t.updatedAt,
+    authorAssociation: "",
   }
 }
 

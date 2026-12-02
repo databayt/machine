@@ -37,6 +37,11 @@ pub struct Issue {
     pub assignees: Vec<Person>,
     pub updated_at: String,
     pub body: String,
+    /// Who opened it (none when GitHub's account is gone or not a valid login).
+    pub author: Option<Person>,
+    pub created_at: String,
+    /// GitHub's `authorAssociation`: OWNER, MEMBER, CONTRIBUTOR, NONE …
+    pub author_association: String,
 }
 
 /// What `issues` answers: the list, and why it is empty when `gh` could not say.
@@ -98,6 +103,12 @@ struct RawIssue {
     updated_at: String,
     #[serde(default)]
     body: Option<String>,
+    #[serde(default)]
+    author: Option<RawPerson>,
+    #[serde(default, rename = "createdAt")]
+    created_at: String,
+    #[serde(default, rename = "authorAssociation")]
+    author_association: String,
 }
 
 /// A GitHub repository name: letters, digits, `.`, `_`, `-`; never empty, never a flag, never `.`/`..`.
@@ -159,6 +170,9 @@ pub fn parse(json: &str) -> Result<Vec<Issue>, String> {
                     .collect(),
                 updated_at: r.updated_at,
                 body: r.body.unwrap_or_default(),
+                author: r.author.and_then(|p| person(p.login)),
+                created_at: r.created_at,
+                author_association: r.author_association,
             })
         })
         .collect())
@@ -263,7 +277,7 @@ fn search_args() -> Vec<String> {
         "--limit",
         "50",
         "--json",
-        "number,title,url,repository,labels,assignees,updatedAt,body",
+        "number,title,url,repository,labels,assignees,updatedAt,body,author,createdAt,authorAssociation",
     ]
     .map(str::to_owned)
     .to_vec()
@@ -389,7 +403,8 @@ mod tests {
        "repository": {"name": "hogwarts", "nameWithOwner": "databayt/hogwarts"},
        "labels": [{"name": "sales"}, {"name": "P1"}],
        "assignees": [{"login": "abdout"}, {"login": "bad login"}],
-       "updatedAt": "2026-11-30T10:00:00Z", "body": null},
+       "updatedAt": "2026-11-30T10:00:00Z", "body": null,
+       "author": {"login": "osman"}, "createdAt": "2026-11-28T09:00:00Z", "authorAssociation": "MEMBER"},
       {"number": 3, "title": "Old", "url": "u", "repository": {"nameWithOwner": "databayt/kun"},
        "labels": [], "assignees": [], "updatedAt": "2026-10-01T10:00:00Z", "body": "text"},
       {"number": 9, "title": "Newer, other repo", "url": "u", "repository": {"name": "souq"},
@@ -412,6 +427,11 @@ mod tests {
             all[0].assignees[0].avatar,
             "https://github.com/abdout.png?size=64"
         );
+        assert_eq!(all[0].author.as_ref().unwrap().login, "osman");
+        assert_eq!(all[0].created_at, "2026-11-28T09:00:00Z");
+        assert_eq!(all[0].author_association, "MEMBER");
+        assert!(all[1].author.is_none(), "a row without an author still parses");
+        assert_eq!(all[1].author_association, "");
         assert_eq!(all[1].repo, "kun", "falls back to nameWithOwner");
         assert!(parse("not json").is_err());
     }

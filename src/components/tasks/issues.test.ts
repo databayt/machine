@@ -14,6 +14,9 @@ const gh = (repo: string, number: number, extra: Partial<GhIssue> = {}): GhIssue
   assignees: [],
   updatedAt: "2026-11-30T00:00:00Z",
   body: "",
+  author: null,
+  createdAt: "2026-11-29T00:00:00Z",
+  authorAssociation: "",
   ...extra,
 })
 const task = (repo: string, number: number, holder: string | null = null) =>
