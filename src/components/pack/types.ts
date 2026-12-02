@@ -268,6 +268,11 @@ export type SprintTask = { id: string, title: string, formula: string | null,
 issue: string | null, owner: string | null, points: number | null, due: string | null, state: string | null, };
 
 /**
+ * A sub-department: it sits under one of the eight departments (`subs` in the parent's pack.json).
+ */
+export type Sub = { name: string, title: string, title_ar: string | null, };
+
+/**
  * A string in both languages.
  */
 export type Words = { en: string, ar: string, };

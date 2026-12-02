@@ -4,6 +4,7 @@ import { CornerDownRight } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
+import type { Sub } from "../pack/types";
 import type { MachineProfile } from "../profile/types";
 import { openExternal } from "../web/actions";
 
@@ -62,6 +63,17 @@ export function DepartmentList({
         );
       })}
     </ul>
+  );
+}
+
+/** The department's sub-departments as one quiet line: ↳ then the titles, joined with " · ". Nothing when it has none. */
+export function SubsLine({ isAr, subs }: { isAr: boolean; subs: Sub[] }): React.JSX.Element | null {
+  if (subs.length === 0) return null;
+  return (
+    <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+      <CornerDownRight aria-hidden className="mt-0.5 size-3.5 shrink-0 text-foreground/30 rtl:-scale-x-100" />
+      <span>{subs.map((s) => (isAr && s.title_ar) || s.title).join(" · ")}</span>
+    </p>
   );
 }
 

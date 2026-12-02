@@ -167,6 +167,25 @@ impl DataClass {
     }
 }
 
+/// A sub-department: it sits under one of the eight departments (`subs` in the parent's pack.json).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "pack/types.ts")]
+pub struct Sub {
+    pub name: String,
+    pub title: String,
+    pub title_ar: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct RawSub {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    title_ar: Option<String>,
+}
+
 /// What the UI shows about a department's pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "pack/types.ts")]
@@ -259,6 +278,9 @@ struct RawPack {
     default_driver: Option<DriverKind>,
     #[serde(default, rename = "quickActions")]
     quick_actions: Vec<RawQuick>,
+    /// Sub-departments under this one; a pack without `subs` has none.
+    #[serde(default)]
+    subs: Vec<RawSub>,
     /// The frame for a finished prompt `{ar, en}` ([`parse_formula`]).
     #[serde(default)]
     formula: Option<Value>,
@@ -781,6 +803,8 @@ pub struct PackMeta {
     pub title_ar: Option<String>,
     pub title_en: Option<String>,
     pub quick_actions: Vec<QuickAction>,
+    /// The sub-departments, in the pack's order.
+    pub subs: Vec<Sub>,
     pub skills: Vec<String>,
     pub default_driver: Option<DriverKind>,
     /// Home card ids, in the pack's order.
@@ -940,6 +964,16 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
         timeout_secs: raw
             .timeout_secs
             .map(|t| t.clamp(MIN_TIMEOUT_SECS, MAX_TIMEOUT_SECS)),
+        subs: raw
+            .subs
+            .into_iter()
+            .filter(|s| valid_name(&s.name) && !s.title.trim().is_empty())
+            .map(|s| Sub {
+                name: s.name,
+                title: s.title.trim().to_owned(),
+                title_ar: s.title_ar.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()),
+            })
+            .collect(),
         quick_actions: raw
             .quick_actions
             .into_iter()

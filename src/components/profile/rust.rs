@@ -21,7 +21,7 @@ use ts_rs::TS;
 
 use crate::{
     driver::DriverKind,
-    pack::{self, PackError, QuickAction},
+    pack::{self, PackError, QuickAction, Sub},
     settings::{self, SettingsError},
 };
 
@@ -96,6 +96,8 @@ pub struct Department {
     pub title: String,
     pub title_ar: Option<String>,
     pub quick_actions: Vec<QuickAction>,
+    /// Sub-departments under this one (`subs` in its pack.json); empty when it has none.
+    pub subs: Vec<Sub>,
     pub skills: Vec<SkillRef>,
     /// The kun.databayt.org home cards this department shows — same title, description and icon.
     pub cards: Vec<HomeCard>,
@@ -314,6 +316,7 @@ fn department(kun: &Path, name: &str, hidden: &[String]) -> Result<Department, P
         title: meta.title_en.unwrap_or_else(|| name.to_owned()),
         title_ar: meta.title_ar,
         quick_actions: meta.quick_actions,
+        subs: meta.subs,
         skills: meta
             .skills
             .iter()

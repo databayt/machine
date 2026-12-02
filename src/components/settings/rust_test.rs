@@ -102,6 +102,7 @@ fn profile_of(names: &[&str]) -> MachineProfile {
                 title: (*n).into(),
                 title_ar: None,
                 quick_actions: Vec::new(),
+                subs: Vec::new(),
                 skills: Vec::new(),
                 cards: Vec::new(),
                 repos: Vec::new(),

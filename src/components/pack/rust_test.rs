@@ -160,6 +160,7 @@ fn profile(code: CodeAccess) -> MachineProfile {
                 title: d.into(),
                 title_ar: None,
                 quick_actions: Vec::new(),
+                subs: Vec::new(),
                 skills: Vec::new(),
                 cards: Vec::new(),
                 repos: Vec::new(),
@@ -986,4 +987,20 @@ fn the_formula_class_beats_the_pack_class() {
     assert_eq!(data_class(&private, None), DataClass::Private);
     assert_eq!(data_class(&private, Some(DataClass::Own)), DataClass::Own);
     assert_eq!(data_class(&own, Some(DataClass::Private)), DataClass::Private);
+}
+
+#[test]
+fn subs_parse_and_default_empty() {
+    let with = meta_of(
+        r#"{"subs":[{"name":"voiceover","title":"Voiceover","title_ar":"التعليق الصوتي","keywords":{"en":["narration"]}},
+                    {"name":"../evil","title":"Bad"},{"name":"blank","title":" "},{"name":"plain","title":"Plain"}]}"#,
+    );
+    assert_eq!(
+        with.subs,
+        vec![
+            Sub { name: "voiceover".into(), title: "Voiceover".into(), title_ar: Some("التعليق الصوتي".into()) },
+            Sub { name: "plain".into(), title: "Plain".into(), title_ar: None },
+        ]
+    );
+    assert!(meta_of(r#"{"title":"Video"}"#).subs.is_empty());
 }

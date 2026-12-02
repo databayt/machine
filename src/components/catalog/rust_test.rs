@@ -329,6 +329,7 @@ fn profile_for(depts: &[&str], catalog: CatalogAccess) -> MachineProfile {
                 title: (*d).into(),
                 title_ar: None,
                 quick_actions: Vec::new(),
+                subs: Vec::new(),
                 skills: Vec::new(),
                 cards: Vec::new(),
                 repos: Vec::new(),

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
 import { copy } from "../menu/config"
-import { DepartmentList } from "../menu/departments"
+import { DepartmentList, SubsLine } from "../menu/departments"
 import { useDepartment } from "../menu/use-department"
 import { getProfile, type MachineProfile } from "../profile/actions"
 import { Section } from "../shell/page"
@@ -33,6 +33,7 @@ export function DepartmentSection({ lang }: { lang: Locale }) {
       {only ? (
         <>
           <p className="text-lg font-semibold tracking-tight">{(isAr && only.title_ar) || only.title}</p>
+          <SubsLine isAr={isAr} subs={only.subs} />
           <p className="text-sm text-muted-foreground">{t(copy.departmentSetBy)}</p>
         </>
       ) : (
@@ -44,6 +45,7 @@ export function DepartmentSection({ lang }: { lang: Locale }) {
             label={t(copy.department)}
             onSelect={(name) => void choose(name)}
           />
+          <SubsLine isAr={isAr} subs={profile.departments.find((d) => d.name === dept)?.subs ?? []} />
           <p className="text-sm text-muted-foreground">{t(copy.departmentPick)}</p>
         </>
       )}
