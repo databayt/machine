@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
-import { notesCreate } from "../notes/actions"
+import { notesCreate, notesLinked, notesSync } from "../notes/actions"
 import { notesHref } from "../notes/pure"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
@@ -59,7 +59,11 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element |
     if (ending.current) return
     ending.current = true
     try {
-      const n = await notesCreate({ title: noteTitleFor(title, lang), mail: null, event: uid })
+      // Everyone in the call lands on the same note: take the event's note if a teammate already
+      // made it (after a sync pulls it in), and make one only when there is none.
+      await notesSync().catch(() => undefined)
+      const [have] = await notesLinked({ mail: null, event: uid }).catch(() => [])
+      const n = have ?? (await notesCreate({ title: noteTitleFor(title, lang), mail: null, event: uid }))
       router.push(notesHref(lang, n.path))
     } catch {
       router.push(notesHref(lang))

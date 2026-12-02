@@ -501,3 +501,41 @@ fn the_query_encoding_keeps_arabic_and_slashes_safe() {
     assert_eq!(encode("2026-12-02T10:29:00Z"), "2026-12-02T10%3A29%3A00Z");
     assert_eq!(encode("ب"), "%D8%A8");
 }
+
+// ---- live (manual) -------------------------------------------------------------------------------
+
+/// Two folders sync through the real kun: an edit travels, a clash keeps both, a delete travels.
+/// Manual: `KUN_API=https://kun.databayt.org cargo test notes_live -- --ignored` (uses this
+/// machine's token; writes and then deletes `live-test/…` notes on the team server).
+#[tokio::test]
+#[ignore = "talks to the real kun"]
+async fn notes_live_round_trip() {
+    let api = crate::network::api::HttpApi::from_process().expect("client");
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let path = format!("live-test/ملاحظة {stamp}.md");
+    let now = "2026-12-02T12:00:00Z";
+
+    fs::create_dir_all(a.path().join("live-test")).unwrap();
+    fs::write(store::file_of(a.path(), &path), "one").unwrap();
+    sync::run(&api, a.path(), "live", now).await.expect("a push");
+    sync::run(&api, b.path(), "live", now).await.expect("b pull");
+    assert_eq!(fs::read_to_string(store::file_of(b.path(), &path)).unwrap(), "one");
+
+    // Both edit: b pushes first, a's next sync keeps its text beside the server's.
+    fs::write(store::file_of(b.path(), &path), "from b").unwrap();
+    fs::write(store::file_of(a.path(), &path), "from a").unwrap();
+    sync::run(&api, b.path(), "live", now).await.expect("b push");
+    let rep = sync::run(&api, a.path(), "live", now).await.expect("a clash");
+    assert_eq!(rep.conflicts.len(), 1, "{rep:?}");
+    assert_eq!(fs::read_to_string(store::file_of(a.path(), &path)).unwrap(), "from b");
+    let copy = rep.conflicts[0].clone();
+    assert_eq!(fs::read_to_string(store::file_of(a.path(), &copy)).unwrap(), "from a");
+
+    // a deletes both; b sees the note go.
+    fs::remove_file(store::file_of(a.path(), &path)).unwrap();
+    fs::remove_file(store::file_of(a.path(), &copy)).unwrap();
+    sync::run(&api, a.path(), "live", now).await.expect("a delete");
+    sync::run(&api, b.path(), "live", now).await.expect("b pull delete");
+    assert!(!store::file_of(b.path(), &path).exists());
+}
