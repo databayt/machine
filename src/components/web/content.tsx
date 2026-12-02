@@ -5,7 +5,7 @@
 // conversation on. Read in the client (static export). Outside the app there are no webviews, so it
 // says "open in Kun", like the Terminal.
 import { useRouter, useSearchParams } from "next/navigation"
-import { Minimize2Icon } from "lucide-react"
+import { ArrowLeftIcon, Maximize2Icon } from "lucide-react"
 import { Suspense, useCallback, useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
@@ -65,9 +65,16 @@ function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
   const t = tr(lang === "ar")
   const [status, setStatus] = useState<SeatStatus | null>(null)
   const open = useCallback((rect: Rect) => webOpen(id, rect), [id])
-  const { slot, failed } = useNativeSlot(open)
-  // A seat opens filling the window (the Terminal's `full` pattern); Esc or the control below restores the page.
+  // A seat opens filling the window (the Terminal's `full` pattern); Back or Esc leaves for the windowed page,
+  // Full screen comes back. The layer animates in, so the native view is placed only once it has settled.
   const [full, setFull] = useState(true)
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    setSettled(false)
+    const done = setTimeout(() => setSettled(true), 220)
+    return () => clearTimeout(done)
+  }, [full])
+  const { slot, failed } = useNativeSlot(open, settled)
   useEffect(() => {
     if (!full) return
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFull(false)
@@ -100,15 +107,15 @@ function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
       className={cn(
         "flex min-h-0 min-w-0 flex-col",
         full
-          ? "fixed inset-0 z-[100] bg-background pt-[env(safe-area-inset-top)]"
+          ? "machine-pop fixed inset-0 z-[100] bg-background pt-[env(safe-area-inset-top)]"
           : `h-full ps-[26px] pe-6 pb-6 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16 ${SHELL_TOP}`,
       )}
     >
       <div className={cn("flex min-h-9 items-center gap-4 pb-3", full && "px-4 pt-2")}>
         {full ? (
-          <button type="button" onClick={() => setFull(false)} className={cn(quiet, "flex items-center gap-1.5")} aria-label={t(copy.exitFull)} title={`${t(copy.exitFull)} (Esc)`}>
-            <Minimize2Icon className="size-4" aria-hidden />
-            {t(copy.exitFull)}
+          <button type="button" onClick={() => setFull(false)} className={cn(quiet, "flex items-center gap-1.5")} aria-label={t(copy.back)} title={`${t(copy.back)} (Esc)`}>
+            <ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
+            {t(copy.back)}
           </button>
         ) : (
           <div className="[&_a]:mb-0">
@@ -120,6 +127,12 @@ function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
         <p role="status" className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {note}
         </p>
+        {!full && (
+          <button type="button" onClick={() => setFull(true)} className={cn(quiet, "flex items-center gap-1.5")} aria-label={t(copy.fullScreen)} title={t(copy.fullScreen)}>
+            <Maximize2Icon className="size-4" aria-hidden />
+            {t(copy.fullScreen)}
+          </button>
+        )}
         <Next lang={lang} id={id} name={name} />
       </div>
       <div ref={slot} className="min-h-0 flex-1 bg-background" />

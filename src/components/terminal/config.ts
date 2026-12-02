@@ -14,5 +14,7 @@ export const copy = {
     en: "kun has no launchers list on this computer yet. Update the kun checkout, then open this page again.",
     ar: "لا توجد قائمة أوامر من kun على هذا الجهاز بعد. حدّث نسخة kun ثم افتح الصفحة مجدداً.",
   },
+  back: { en: "Back", ar: "رجوع" },
+  fullScreen: { en: "Full screen", ar: "ملء الشاشة" },
   ended: { en: "Process ended", ar: "انتهت العملية" },
 } as const

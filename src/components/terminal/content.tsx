@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ChevronDownIcon, PlusIcon, XIcon } from "lucide-react"
+import { ArrowLeftIcon, ChevronDownIcon, Maximize2Icon, PlusIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
@@ -295,10 +295,12 @@ function OpenFromLink({ lang, onOpen }: { lang: Locale; onOpen: (lane: string, c
 }
 
 /**
- * JetBrains' Terminal tool window: header (label, tabs, +, ⌄, ×) over a flush white body. It covers
- * the whole app window; × hands control back to the cards page (sessions keep running).
+ * JetBrains' Terminal tool window: header (label, tabs, +, ⌄, then Back or Full screen) over a flush white
+ * body. Full, it covers the whole app window and Back drops it into the page (windowed); windowed, Full
+ * screen covers the window again. Sessions live in Rust, so switching never touches them: the xterms
+ * remount and re-attach, replaying the scrollback.
  */
-function TerminalTool({ lang, onClose }: { lang: Locale; onClose: () => void }) {
+function TerminalTool({ lang, full, onBack, onFull, onEmpty }: { lang: Locale; full: boolean; onBack: () => void; onFull: () => void; onEmpty: () => void }) {
   const t = tr(lang === "ar")
   const list = useSessions(true)
   const [lanes, setLanes] = useState<TerminalLane[] | null>(null)
@@ -326,10 +328,10 @@ function TerminalTool({ lang, onClose }: { lang: Locale; onClose: () => void }) 
   const sessions = list?.sessions ?? []
   const active = list?.active ?? null
 
-  // The last session closed: nothing to show full screen.
+  // The last session closed: nothing left to show, back to the cards.
   useEffect(() => {
-    if (list && list.sessions.length === 0) onClose()
-  }, [list, onClose])
+    if (list && list.sessions.length === 0) onEmpty()
+  }, [list, onEmpty])
 
   const open = useCallback(async (lane: string | null) => {
     setError(null)
@@ -418,9 +420,16 @@ function TerminalTool({ lang, onClose }: { lang: Locale; onClose: () => void }) 
           </DropdownMenu>
         </div>
         <div className="ms-auto flex items-center ps-3">
-          <Icon label={t(copy.close)} onClick={onClose}>
-            <XIcon className="size-4" />
-          </Icon>
+          <button
+            type="button"
+            onClick={full ? onBack : onFull}
+            title={full ? `${t(copy.back)} (Esc)` : t(copy.fullScreen)}
+            className="flex h-7 items-center gap-1.5 rounded-md px-2 text-[14px] hover:bg-black/5"
+            style={{ color: MUTED }}
+          >
+            {full ? <ArrowLeftIcon className={cn("size-4", lang === "ar" && "rotate-180")} /> : <Maximize2Icon className="size-4" />}
+            {full ? t(copy.back) : t(copy.fullScreen)}
+          </button>
         </div>
       </header>
 
@@ -469,7 +478,8 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   const list = useSessions(inApp === true)
   const [lanes, setLanes] = useState<TerminalLane[] | null>(null)
   const [seats, setSeats] = useState<SeatInfo[] | null>(null)
-  const [full, setFull] = useState(false)
+  // cards: the launchers; windowed: the terminal inside the page; full: the terminal over the whole window.
+  const [mode, setMode] = useState<"cards" | "windowed" | "full">("cards")
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -481,13 +491,28 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   }, [inApp])
 
   const enter = useCallback(() => {
-    setFull(true)
+    setMode("full")
     void terminalFullscreen(true).catch(() => {})
   }, [])
-  const leave = useCallback(() => {
-    setFull(false)
+  const windowed = useCallback(() => {
+    setMode("windowed")
     void terminalFullscreen(false).catch(() => {})
   }, [])
+  const cardsPage = useCallback(() => {
+    setMode("cards")
+    void terminalFullscreen(false).catch(() => {})
+  }, [])
+  // Esc leaves full screen, unless it is typed into the terminal: the agents (Claude Code) need their Esc.
+  useEffect(() => {
+    if (mode !== "full") return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return
+      if ((e.target as HTMLElement | null)?.closest?.(".kun-terminal")) return
+      windowed()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [mode, windowed])
   // Leaving the page leaves native full screen too; the sessions run on.
   useEffect(() => () => void terminalFullscreen(false).catch(() => {}), [])
 
@@ -526,13 +551,26 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
     return i(x) - i(y)
   })
   const sessions = list?.sessions ?? []
+  const box = "ps-[26px] pe-6 pb-6 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16"
   return (
     <>
       <Suspense fallback={null}>
         <OpenFromLink lang={lang} onOpen={(lane, context) => void openWithContext(lane, context)} />
       </Suspense>
+      {mode === "windowed" && (
+        <div className={cn("flex h-full min-h-0 min-w-0 flex-col", box, SHELL_TOP)}>
+          {/* Not BackButton: it climbs the address, and /terminal is a parent page. This one returns to the cards. */}
+          <button type="button" onClick={cardsPage} className="mb-4 self-start text-sm text-muted-foreground transition-colors hover:text-foreground">
+            {t(copy.back)}
+          </button>
+          <div className="min-h-0 flex-1 overflow-hidden rounded-xl border">
+            <TerminalTool lang={lang} full={false} onBack={windowed} onFull={enter} onEmpty={cardsPage} />
+          </div>
+        </div>
+      )}
       <div
         className={cn(
+          mode === "windowed" && "hidden",
           "flex h-full min-h-0 min-w-0 flex-col gap-6 overflow-y-auto ps-[26px] pe-6 pb-6 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16",
           SHELL_TOP,
         )}
@@ -611,9 +649,9 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
         </div>
       </div>
 
-      {full && (
-        <div className="fixed inset-0 z-[100] bg-white">
-          <TerminalTool lang={lang} onClose={leave} />
+      {mode === "full" && (
+        <div className="machine-pop fixed inset-0 z-[100] bg-white">
+          <TerminalTool lang={lang} full onBack={windowed} onFull={enter} onEmpty={cardsPage} />
         </div>
       )}
     </>
