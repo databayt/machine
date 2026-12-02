@@ -6,12 +6,14 @@
 
 #[path = "audio.rs"]
 pub mod audio;
+#[path = "engine.rs"]
+pub mod engine;
+#[path = "hotwords.rs"]
+pub mod hotwords;
 #[path = "model.rs"]
 pub mod model;
 #[path = "tts.rs"]
 pub mod tts;
-
-use std::time::Instant;
 
 use serde::Serialize;
 use tauri::{
@@ -128,107 +130,6 @@ pub fn clean_transcript(raw: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-#[cfg(feature = "voice")]
-mod engine {
-    use std::{
-        path::{Path, PathBuf},
-        sync::{Arc, Mutex},
-    };
-
-    use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
-
-    use super::{VoiceError, clean_transcript, needs_rerun};
-
-    /// The loaded context and the file it came from, so switching models reloads.
-    static CTX: Mutex<Option<(PathBuf, Arc<WhisperContext>)>> = Mutex::new(None);
-
-    fn context(path: &Path) -> Result<Arc<WhisperContext>, VoiceError> {
-        let mut guard = CTX
-            .lock()
-            .map_err(|_| VoiceError::Whisper("lock poisoned".into()))?;
-        if let Some((loaded, c)) = guard.as_ref()
-            && loaded == path
-        {
-            return Ok(Arc::clone(c));
-        }
-        let name = path.to_str().ok_or(VoiceError::Invalid("model path"))?;
-        let ctx = WhisperContext::new_with_params(name, WhisperContextParameters::default())
-            .map_err(|e| VoiceError::Whisper(e.to_string()))?;
-        let ctx = Arc::new(ctx);
-        *guard = Some((path.to_path_buf(), Arc::clone(&ctx)));
-        Ok(ctx)
-    }
-
-    fn run(
-        ctx: &WhisperContext,
-        pcm: &[f32],
-        language: Option<&str>,
-    ) -> Result<(String, String), VoiceError> {
-        let mut state = ctx
-            .create_state()
-            .map_err(|e| VoiceError::Whisper(e.to_string()))?;
-        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        let threads = std::thread::available_parallelism()
-            .map_or(4, std::num::NonZero::get)
-            .min(8);
-        params.set_n_threads(i32::try_from(threads).unwrap_or(4));
-        params.set_language(language);
-        params.set_translate(false);
-        params.set_no_context(true);
-        params.set_print_progress(false);
-        params.set_print_realtime(false);
-        params.set_print_special(false);
-        params.set_print_timestamps(false);
-        params.set_suppress_blank(true);
-        params.set_suppress_nst(true);
-        state
-            .full(params, pcm)
-            .map_err(|e| VoiceError::Whisper(e.to_string()))?;
-        let mut text = String::new();
-        for i in 0..state.full_n_segments() {
-            if let Some(seg) = state.get_segment(i) {
-                text.push_str(
-                    &seg.to_str_lossy()
-                        .map_err(|e| VoiceError::Whisper(e.to_string()))?,
-                );
-            }
-        }
-        let lang = whisper_rs::get_lang_str(state.full_lang_id_from_state())
-            .unwrap_or("auto")
-            .to_string();
-        Ok((clean_transcript(&text), lang))
-    }
-
-    /// Blocking: transcribe `pcm` (16 kHz mono). With a hint, a wrong-language detection is re-run forced.
-    pub(super) fn transcribe(
-        path: &Path,
-        pcm: &[f32],
-        hint: Option<&str>,
-    ) -> Result<(String, String), VoiceError> {
-        let ctx = context(path)?;
-        let (text, lang) = run(&ctx, pcm, None)?;
-        if needs_rerun(&lang, hint) {
-            return run(&ctx, pcm, hint);
-        }
-        Ok((text, lang))
-    }
-}
-
-#[cfg(not(feature = "voice"))]
-mod engine {
-    use std::path::Path;
-
-    use super::VoiceError;
-
-    pub(super) fn transcribe(
-        _: &Path,
-        _: &[f32],
-        _: Option<&str>,
-    ) -> Result<(String, String), VoiceError> {
-        Err(VoiceError::NotBuilt)
-    }
-}
-
 fn header<'a>(request: &'a Request<'_>, name: &str) -> Option<&'a str> {
     request.headers().get(name).and_then(|v| v.to_str().ok())
 }
@@ -286,7 +187,8 @@ async fn download_model(
 }
 
 /// `transcribe` — raw body: little-endian f32 mono samples. Headers: `x-rate` (Hz of the
-/// samples), `x-lang` (`ar` / `en` / `auto`) and optional `x-model` (`base` default / `small`).
+/// samples), `x-lang` (`ar` / `en` / `auto`), optional `x-model` (`base` default / `small`) and
+/// optional `x-dept` (the department whose phrases become the first hotwords).
 #[tauri::command]
 async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
     let InvokeBody::Raw(bytes) = request.body() else {
@@ -305,16 +207,38 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
     if !model::is_ready(&path, model) {
         return Err(VoiceError::NoModel);
     }
-    let started = Instant::now();
-    let (text, language) =
-        tokio::task::spawn_blocking(move || engine::transcribe(&path, &pcm, hint))
-            .await
-            .map_err(|e| VoiceError::Whisper(e.to_string()))??;
-    Ok(Transcript {
-        text,
-        language,
-        millis: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX),
-    })
+    let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
+    let words = hotwords::hotword_list(&vocab, header(&request, "x-dept"));
+    let cfg = engine::load_config();
+    let local = engine::WhisperLocal { path };
+    let remote = if engine::wants_vibevoice(cfg, pcm.len()) {
+        engine::VibeVoiceRemote::from_process().ok()
+    } else {
+        None
+    };
+    engine::with_fallback(remote.as_ref(), &local, &pcm, hint, &words).await
+}
+
+/// `voice_engine` — the saved `voice.engine`: `auto`, `whisper` or `vibevoice`.
+#[tauri::command]
+fn voice_engine() -> engine::EngineSetting {
+    engine::load_config().engine
+}
+
+/// `set_voice_engine` — save `voice.engine`.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn set_voice_engine(engine: String) -> Result<(), VoiceError> {
+    let setting = engine::EngineSetting::parse(&engine).ok_or(VoiceError::Invalid("engine must be auto, whisper or vibevoice"))?;
+    engine::save_engine(setting)
+}
+
+/// `~/.kun` (the vocabulary file lives beside the machine folder).
+fn kun_home() -> Option<std::path::PathBuf> {
+    match std::env::var_os("KUN_HOME") {
+        Some(p) if !p.is_empty() => Some(std::path::PathBuf::from(p)),
+        _ => dirs::home_dir().map(|h| h.join(".kun")),
+    }
 }
 
 /// `speak` — read `text` aloud in `lang` (`ar` or `en`) with the OS voice.
@@ -337,6 +261,8 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             voice_status,
             download_model,
             transcribe,
+            voice_engine,
+            set_voice_engine,
             speak,
             stop_speaking
         ])

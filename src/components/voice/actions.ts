@@ -3,6 +3,7 @@
 // native rate); Rust resamples to 16 kHz and runs whisper. Nothing leaves the computer.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
+import { spokenText } from "./speech"
 import type { ModelEvent, Transcript, VoiceStatus } from "./types"
 
 export type VoiceLang = "ar" | "en" | "auto"
@@ -27,10 +28,17 @@ export async function transcribe(
   sampleRate: number,
   lang: VoiceLang,
   model?: VoiceModel,
+  /** Optional: the department whose phrases lead the hotwords. */
+  department?: string,
 ): Promise<Transcript> {
   const body = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)
   return invoke<Transcript>("plugin:voice|transcribe", body, {
-    headers: { "x-rate": String(sampleRate), "x-lang": lang, ...(model ? { "x-model": model } : {}) },
+    headers: {
+      "x-rate": String(sampleRate),
+      "x-lang": lang,
+      ...(model ? { "x-model": model } : {}),
+      ...(department ? { "x-dept": department } : {}),
+    },
   })
 }
 
@@ -39,9 +47,28 @@ export async function speak(text: string, lang: "ar" | "en"): Promise<void> {
   await invoke("plugin:voice|speak", { text, lang })
 }
 
+/** Reads the start of a reply aloud: markdown, code and links dropped, the first two sentences (≤ 300 chars). */
+export async function speakReply(text: string, lang: string): Promise<void> {
+  const said = spokenText(text)
+  if (!said) return
+  await speak(said, lang === "ar" ? "ar" : "en")
+}
+
 export async function stopSpeaking(): Promise<void> {
   if (!isTauri()) return
   await invoke("plugin:voice|stop_speaking")
+}
+
+export type VoiceEngine = "auto" | "whisper" | "vibevoice"
+
+export async function voiceEngine(): Promise<VoiceEngine> {
+  if (!isTauri()) return "auto"
+  return invoke<VoiceEngine>("plugin:voice|voice_engine")
+}
+
+export async function setVoiceEngine(engine: VoiceEngine): Promise<void> {
+  if (!isTauri()) return
+  await invoke("plugin:voice|set_voice_engine", { engine })
 }
 
 // Collects mono samples; the worklet is inlined as a Blob so no extra file is served.
