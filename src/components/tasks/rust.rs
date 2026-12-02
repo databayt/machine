@@ -582,6 +582,18 @@ async fn take(repo: String, number: u32) -> Result<Vec<ghissues::Person>, ghissu
     ghissues::take(&repo, number).await
 }
 
+/// `assignees` — who can be assigned on `databayt/<repo>`, sorted by login.
+#[tauri::command]
+async fn assignees(repo: String) -> Result<Vec<ghissues::Person>, ghissues::IssueError> {
+    ghissues::assignees(&repo).await
+}
+
+/// `assign` — assigns the issue to the given GitHub login; answers who is on it now.
+#[tauri::command]
+async fn assign(repo: String, number: u32, login: String) -> Result<Vec<ghissues::Person>, ghissues::IssueError> {
+    ghissues::assign(&repo, number, &login).await
+}
+
 /// `reply` — comments on the issue; the text goes to `gh` on stdin.
 #[tauri::command]
 async fn reply(repo: String, number: u32, body: String) -> Result<(), ghissues::IssueError> {
@@ -591,7 +603,7 @@ async fn reply(repo: String, number: u32, body: String) -> Result<(), ghissues::
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("tasks")
-        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_retry, receipts_discard, submit_work, issues, find_issue_by_text, take, reply])
+        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_retry, receipts_discard, submit_work, issues, find_issue_by_text, take, reply, assignees, assign])
         .build()
 }
 

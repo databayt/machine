@@ -44,10 +44,10 @@ export interface SpotlightInput {
 const clean = (s: string) => s.replace(/[*{}]/g, "").replace(/\s+/g, " ").trim()
 
 /**
- * Two lines of the banner's headline hold about this many characters at its width; every sentence
- * is fitted to it, so the fixed two-line box never clips a third line.
+ * The headline runs the card's full width (Abdout, 2026-12-02: more of the issue in view), so a sentence
+ * may be this long; on a narrow window the box grows a line instead of clipping it.
  */
-export const SENTENCE_MAX = 80
+export const SENTENCE_MAX = 120
 
 /** A title cut at a word near `max` characters, so the banner's two lines are never clipped. */
 const short = (s: string, max = 44) => {

@@ -65,6 +65,18 @@ export async function takeIssue(repo: string, number: number): Promise<Person[]>
   return invoke<Person[]>("plugin:tasks|take", { repo, number })
 }
 
+/** Who can be assigned on `databayt/<repo>`, sorted by login; empty outside the machine app. */
+export async function issueAssignees(repo: string): Promise<Person[]> {
+  if (!isTauri()) return []
+  return invoke<Person[]>("plugin:tasks|assignees", { repo })
+}
+
+/** Assigns the issue to the given GitHub login; resolves with who is on it now. */
+export async function assignIssue(repo: string, number: number, login: string): Promise<Person[]> {
+  if (!isTauri()) return []
+  return invoke<Person[]>("plugin:tasks|assign", { repo, number, login })
+}
+
 /** Comments on the issue. */
 export async function replyIssue(repo: string, number: number, body: string): Promise<void> {
   if (!isTauri()) return

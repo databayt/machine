@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
@@ -15,8 +15,8 @@ import {
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
 import { Markdown } from "../files/markdown";
-import { replyIssue, takeIssue } from "../tasks/actions";
-import type { BannerIssue, Person } from "../tasks/issues";
+import { assignIssue, issueAssignees, replyIssue, takeIssue } from "../tasks/actions";
+import { issueKey, type BannerIssue, type Person } from "../tasks/issues";
 import { openExternal } from "../web/actions";
 import { copy, promptHref } from "./config";
 import { runStart } from "./data";
@@ -148,6 +148,10 @@ export function Banner({
   const [dismissed, setDismissed] = useState<string[]>([]);
   // Issues I took in this visit, and who is on each now (what `gh` answered).
   const [taken, setTaken] = useState<Record<string, Person[]>>({});
+  // Who is on an issue after I assigned it to a teammate (not me: `taken` is only my own takes).
+  const [assigned, setAssigned] = useState<Record<string, Person[]>>({});
+  // The repo's assignable people, read once per repo when the Assign menu first opens.
+  const [team, setTeam] = useState<Record<string, Person[] | "loading">>({});
   const [taking, setTaking] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
@@ -232,11 +236,14 @@ export function Banner({
     }
   }
 
-  const people = issue ? (taken[issue.key] ?? issue.assignees) : [];
-  const onMe = !!issue && (issue.key in taken || (!!login && people.some((p) => p.login === login)));
+  // The GitHub issue under a spotlight item: its task id is `databayt/<repo>#<number>`, so the card can act on the
+  // issue itself (open, take, assign, reply) the way GitHub's own issue page does.
+  const ref = issue ?? refOf(item?.taskId);
+  const people = ref ? (taken[ref.key] ?? assigned[ref.key] ?? ("assignees" in ref ? ref.assignees : [])) : [];
+  const onMe = !!ref && (ref.key in taken || (!!login && people.some((p) => p.login === login)));
 
   /** Assigns the issue to me on GitHub; kun's own claim follows when kun knows the issue. */
-  async function take(i: BannerIssue) {
+  async function take(i: IssueRef) {
     setTaking(true);
     setNote(null);
     try {
@@ -250,7 +257,7 @@ export function Banner({
     }
   }
 
-  async function send(i: BannerIssue) {
+  async function send(i: IssueRef) {
     const body = replyText.trim();
     if (!body) return;
     setSending(true);
@@ -267,30 +274,83 @@ export function Banner({
     }
   }
 
+  async function loadTeam(repo: string) {
+    if (team[repo]) return;
+    setTeam((m) => ({ ...m, [repo]: "loading" }));
+    const list = await issueAssignees(repo).catch(() => [] as Person[]);
+    setTeam((m) => ({ ...m, [repo]: list }));
+  }
+
+  async function assignTo(i: IssueRef, who: string) {
+    setTaking(true);
+    setNote(null);
+    try {
+      const now = await assignIssue(i.repo, i.number, who);
+      setAssigned((m) => ({ ...m, [i.key]: now }));
+      setNote({ kind: "ok", text: `${t(copy.assignedTo)} ${who}` });
+    } catch {
+      setNote({ kind: "bad", text: t(copy.issueFailed) });
+    } finally {
+      setTaking(false);
+    }
+  }
+
+  /** GitHub's issue actions, for the banner's issue and a spotlight item's alike: open, take, assign, reply. */
+  const issueButtons = (i: IssueRef) => {
+    const list = team[i.repo];
+    return (
+      <>
+        <button type="button" className={btn} onClick={() => void openExternal(i.url)}>
+          {t(copy.openIssue)}
+        </button>
+        <button type="button" disabled={taking || onMe} className={btn} onClick={() => void take(i)}>
+          {t(onMe ? copy.onIt : copy.take)}
+        </button>
+        <DropdownMenu dir={isAr ? "rtl" : "ltr"} onOpenChange={(o) => o && void loadTeam(i.repo)}>
+          <DropdownMenuTrigger asChild>
+            <button type="button" disabled={taking} className={btn}>
+              {t(copy.assign)}
+              <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="z-[120] max-h-72 min-w-48 overflow-y-auto">
+            {list === "loading" || list === undefined ? (
+              <DropdownMenuItem disabled>{t(copy.loadingTeam)}</DropdownMenuItem>
+            ) : list.length === 0 ? (
+              <DropdownMenuItem disabled>{t(copy.noTeam)}</DropdownMenuItem>
+            ) : (
+              list.map((p) => (
+                <DropdownMenuItem key={p.login} onSelect={() => void assignTo(i, p.login)} className="gap-2">
+                  <img src={p.avatar} alt="" width={20} height={20} draggable={false} className="size-5 rounded-full bg-muted object-cover" />
+                  <span dir="ltr" className="truncate">{p.login}</span>
+                  {people.some((x) => x.login === p.login) && <CheckIcon className="ms-auto size-3.5" aria-hidden />}
+                </DropdownMenuItem>
+              ))
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <button type="button" aria-expanded={replyOpen} className={btn} onClick={() => setReplyOpen((o) => !o)}>
+          {t(copy.reply)}
+        </button>
+      </>
+    );
+  };
+
   const assoc = issue ? copy.assoc[issue.authorAssociation] : undefined;
   const actions = issue ? (
-    <>
-      <button type="button" className={btn} onClick={() => void openExternal(issue.url)}>
-        {t(copy.pillOpen)}
-      </button>
-      <button type="button" disabled={taking || onMe} className={btn} onClick={() => void take(issue)}>
-        {t(onMe ? copy.onIt : copy.take)}
-      </button>
-      <button type="button" aria-expanded={replyOpen} className={btn} onClick={() => setReplyOpen((o) => !o)}>
-        {t(copy.reply)}
-      </button>
-    </>
+    issueButtons(issue)
   ) : (
     <>
       {item!.kind === "start" && item!.taskId ? (
-        <button type="button" disabled={busy} className={btn} onClick={() => void start(item!.taskId!)}>
+        <button type="button" disabled={busy} className={btnPrimary} onClick={() => void start(item!.taskId!)}>
           {t(copy.start)}
         </button>
       ) : item!.href ? (
-        <Link className={btn} href={`/${lang}${item!.href}`}>
+        <Link className={btnPrimary} href={`/${lang}${item!.href}`}>
           {t(item!.kind === "continue" ? copy.continue : copy.pillOpen)}
         </Link>
       ) : null}
+      {ref && issueButtons(ref)}
       <button
         type="button"
         className={btn}
@@ -435,7 +495,7 @@ export function Banner({
           )}
         </div>
 
-        {replyOpen && issue && (
+        {replyOpen && ref && (
           <div className="flex flex-col gap-2 border-t bg-muted/30 p-3">
             <textarea
               autoFocus
@@ -454,7 +514,7 @@ export function Banner({
                   setReplyOpen(false);
                 } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                   e.preventDefault();
-                  void send(issue);
+                  void send(ref);
                 }
               }}
               className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
@@ -467,7 +527,7 @@ export function Banner({
                 type="button"
                 disabled={sending || !replyText.trim()}
                 className={cn(btn, "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}
-                onClick={() => void send(issue)}
+                onClick={() => void send(ref)}
               >
                 {t(copy.send)}
               </button>
@@ -488,15 +548,34 @@ export function Banner({
   );
 }
 
+/** What the issue actions need: the banner's issue, or the one behind a spotlight item's task. */
+type IssueRef = Pick<BannerIssue, "key" | "repo" | "number" | "url" | "taskId"> & { assignees?: Person[] };
+
+/** `databayt/<repo>#<number>` → the issue it names (null for anything else). */
+function refOf(taskId: string | undefined): IssueRef | null {
+  const m = taskId ? /^databayt\/([\w.-]+)#(\d+)$/.exec(taskId) : null;
+  if (!m) return null;
+  const number = Number(m[2]);
+  return { key: issueKey(m[1], number), repo: m[1], number, url: `https://github.com/databayt/${m[1]}/issues/${number}`, taskId: taskId! };
+}
+
 /** GitHub's small bordered button: 32px, 6px radius, a muted fill. */
+// GitHub's own buttons (Primer): a grey default with its hairline border and 1px shadow, and the green primary the
+// issue page uses for its main action. Their light hexes, with Primer's dark equivalents.
 const btn = cn(
-  "inline-flex h-8 items-center justify-center rounded-md border bg-muted/40 px-3 text-sm font-medium",
-  "whitespace-nowrap outline-none hover:bg-muted disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-ring",
+  "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-medium leading-5 whitespace-nowrap",
+  "border-[#d1d9e0] bg-[#f6f8fa] text-[#25292e] shadow-[0_1px_0_0_#1f23280a] hover:border-[#d1d9e0] hover:bg-[#eff2f5]",
+  "dark:border-[#3d444d] dark:bg-[#212830] dark:text-[#f0f6fc] dark:shadow-none dark:hover:bg-[#262c36]",
+  "outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[#0969da]",
+);
+const btnPrimary = cn(
+  btn,
+  "border-[#1f883d26] bg-[#1f883d] text-white shadow-[0_1px_0_0_#1f23281a] hover:border-[#1f883d26] hover:bg-[#1c8139]",
+  "dark:border-[#f0f6fc1a] dark:bg-[#238636] dark:text-white dark:hover:bg-[#29903b]",
 );
 
 /** The banner's arrows: square-ish and quiet, beside the footer buttons. */
-const arrow =
-  "inline-flex size-8 items-center justify-center rounded-md border bg-muted/40 text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
+const arrow = cn(btn, "w-8 px-0 text-[#59636e] dark:text-[#9198a1]");
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 31_536_000],
@@ -604,7 +683,7 @@ function SortingHeadline({
         "relative overflow-hidden leading-[1.35] text-balance",
         title
           ? "h-[2.7em] text-2xl font-semibold"
-          : "h-[2.7em] max-w-[30ch] text-2xl font-light sm:text-3xl lg:max-w-[46ch]",
+          : "min-h-[2.7em] text-xl font-light sm:text-2xl",
         // `translate`, not `transform` — Tailwind v4 sets the standalone CSS property, so a
         // transition list naming `transform` animates the blur and snaps the lift.
         "transition-[filter,translate] duration-500 ease-out motion-reduce:transition-none",

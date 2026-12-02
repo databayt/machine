@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { Task } from "../tasks/types.ts"
-import { bannerTask, pointCount, rankSpotlight, type SpotlightInput } from "./spotlight.ts"
+import { bannerTask, pointCount, rankSpotlight, SENTENCE_MAX, type SpotlightInput } from "./spotlight.ts"
 
 const task = (n: number, over: Partial<Task> = {}): Task => ({
   id: `databayt/kun#${n}`,
@@ -196,11 +196,11 @@ test("every sentence fits the banner's two lines", () => {
       const v = view([t], { [t.id]: { state: "ready", missing: [] } })
       for (const i of rankSpotlight(base({ lang, view: v, tasks: [t] }))) {
         const sentence = i.template.replace(/\*\*/g, "").replace("{mark}", i.mark)
-        assert.ok(sentence.length <= 80, `${sentence.length}: ${sentence}`)
+        assert.ok(sentence.length <= SENTENCE_MAX, `${sentence.length}: ${sentence}`)
       }
     }
   for (const i of items) {
     const sentence = i.template.replace(/\*\*/g, "").replace("{mark}", i.mark)
-    assert.ok(sentence.length <= 80, `${sentence.length}: ${sentence}`)
+    assert.ok(sentence.length <= SENTENCE_MAX, `${sentence.length}: ${sentence}`)
   }
 })

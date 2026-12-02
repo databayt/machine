@@ -129,6 +129,7 @@ pub fn valid_repo(name: &str) -> bool {
 fn valid_login(login: &str) -> bool {
     !login.is_empty()
         && login.len() <= 39
+        && !login.starts_with('-')
         && login.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
@@ -299,6 +300,34 @@ fn take_args(repo: &str, number: u32) -> Vec<String> {
     .to_vec()
 }
 
+/// The argv of `gh issue edit … --add-assignee <login>`; the login is one argument, validated by the caller.
+fn assign_args(repo: &str, number: u32, login: &str) -> Vec<String> {
+    [
+        "issue",
+        "edit",
+        &number.to_string(),
+        "-R",
+        &format!("{OWNER}/{repo}"),
+        "--add-assignee",
+        login,
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+/// The argv of `gh api repos/<owner>/<repo>/assignees --paginate --jq …`: one login per line.
+fn assignees_args(repo: &str) -> Vec<String> {
+    [
+        "api",
+        &format!("repos/{OWNER}/{repo}/assignees"),
+        "--paginate",
+        "--jq",
+        ".[].login",
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
 /// The argv of `gh issue comment … --body-file -` (the body comes on stdin).
 fn reply_args(repo: &str, number: u32) -> Vec<String> {
     [
@@ -408,6 +437,46 @@ pub async fn take(repo: &str, number: u32) -> Result<Vec<Person>, IssueError> {
     run(&take_args(repo, number), None)
         .await
         .map_err(IssueError::Gh)?;
+    assignees_of(repo, number).await
+}
+
+/// Assigns the issue to `login`, and returns who is on it now.
+///
+/// # Errors
+/// When the repo, number or login is invalid, or `gh` refuses.
+pub async fn assign(repo: &str, number: u32, login: &str) -> Result<Vec<Person>, IssueError> {
+    check(repo, number)?;
+    if !valid_login(login) {
+        return Err(IssueError::Invalid("login is invalid"));
+    }
+    run(&assign_args(repo, number, login), None)
+        .await
+        .map_err(IssueError::Gh)?;
+    assignees_of(repo, number).await
+}
+
+/// The users who can be assigned on `databayt/<repo>`, sorted by login.
+///
+/// # Errors
+/// When the repo is invalid, or `gh` refuses.
+pub async fn assignees(repo: &str) -> Result<Vec<Person>, IssueError> {
+    if !valid_repo(repo) {
+        return Err(IssueError::Invalid("repository name is invalid"));
+    }
+    let out = run(&assignees_args(repo), None)
+        .await
+        .map_err(IssueError::Gh)?;
+    let mut logins: Vec<&str> = out.lines().map(str::trim).collect();
+    logins.sort_unstable();
+    logins.dedup();
+    Ok(logins
+        .into_iter()
+        .filter_map(|l| person(l.to_owned()))
+        .collect())
+}
+
+/// Reads back who is on the issue.
+async fn assignees_of(repo: &str, number: u32) -> Result<Vec<Person>, IssueError> {
     let view = vec![
         "issue".to_owned(),
         "view".to_owned(),
@@ -553,6 +622,35 @@ mod tests {
             ]
         );
         assert!(search_args().contains(&"--owner".to_owned()));
+    }
+
+    #[test]
+    fn assign_carries_the_login_as_one_argument() {
+        assert_eq!(
+            assign_args("kun", 12, "abdout"),
+            [
+                "issue",
+                "edit",
+                "12",
+                "-R",
+                "databayt/kun",
+                "--add-assignee",
+                "abdout"
+            ]
+        );
+        assert_eq!(
+            assignees_args("kun"),
+            ["api", "repos/databayt/kun/assignees", "--paginate", "--jq", ".[].login"]
+        );
+    }
+
+    #[test]
+    fn a_login_is_strict() {
+        assert!(valid_login("abdout") && valid_login("a-b-1") && valid_login(&"a".repeat(39)));
+        for bad in ["", "-rf", "a b", "a;b", "a/b", "a[bot]", "x\n", "@me"] {
+            assert!(!valid_login(bad), "{bad:?}");
+        }
+        assert!(!valid_login(&"a".repeat(40)));
     }
 
     #[test]

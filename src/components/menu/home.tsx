@@ -3,8 +3,9 @@
 // The Issues view: the work area the mega menu opens on (the banner, the department's workflows, its
 // keywords), also the page at `/issues/`. It loads its own data each time it becomes active.
 //
-// The banner cycles the real open issues (GitHub's through `gh`, merged with kun's tasks). The issue on
-// show is the view's subject: its plan, and the workflows and keywords, re-rank against it on every flip.
+// The banner is the simple spotlight card, and it stays that card (Abdout, 2026-12-02): it no longer swaps to
+// the GitHub-style issue card once `gh` answers. The spotlight's task is the view's subject: its plan, and the
+// workflows and keywords, rank against it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
@@ -12,8 +13,6 @@ import { tr } from "../chat/config"
 import { longResume, longStart, longStatus, longStop, type LongList } from "../long/actions"
 import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
 import { stationPlan } from "../pack/actions"
-import { getIssues } from "../tasks/actions"
-import { mergeIssues, type BannerIssue, type GhIssue } from "../tasks/issues"
 import { getProfile, type MachineProfile } from "../profile/actions"
 import { useInMachine } from "../shell/content"
 import { Banner } from "./banner"
@@ -46,8 +45,6 @@ export function MenuHome({
   const unread = useUnread(inApp === true)
   const [profile, setProfile] = useState<MachineProfile | null>(null)
   const [tasks, setTasks] = useState<TasksView | null>(null)
-  const [ghIssues, setGhIssues] = useState<GhIssue[]>([])
-  const [activeIssue, setActiveIssue] = useState<BannerIssue | null>(null)
   const [health, setHealth] = useState<HealthReport | null>(null)
 
   useEffect(() => {
@@ -71,21 +68,8 @@ export function MenuHome({
   }, [active, inApp, dept])
 
   const current = profile?.departments.find((d) => d.name === dept)
-  const repoNames = useMemo(() => (current?.repos ?? []).map((r) => r.name), [current])
-  const repoKey = repoNames.join(",")
 
-  // GitHub's open issues through `gh`, ranked to the department's repos. Empty (never an error) when gh is missing.
-  useEffect(() => {
-    if (!active || !inApp || !dept) return
-    let live = true
-    void getIssues(dept, repoKey ? repoKey.split(",") : []).then((v) => live && setGhIssues(v.issues))
-    return () => {
-      live = false
-    }
-  }, [active, inApp, dept, repoKey])
   const queue = useMemo(() => upcoming(tasks, profile?.login), [tasks, profile?.login])
-  // Both sources, one entry per repo#number: `gh`'s ranked list, then the kun tasks it did not list.
-  const issues = useMemo(() => mergeIssues(ghIssues, [...(tasks?.mine ?? []), ...(tasks?.board ?? [])]), [ghIssues, tasks])
   const input = useMemo<SpotlightInput>(
     () => ({
       lang,
@@ -104,13 +88,8 @@ export function MenuHome({
     [lang, tasks, queue, profile?.login, unread, health, current],
   )
   const spotlight = useMemo(() => rankSpotlight(input), [input])
-  // The issue the banner states, and kun's plan for the formula it was filled from (none = no call).
-  // With real issues on the banner it is the one on show (when kun has it as a task); else the spotlight's.
-  const issue = useMemo(() => {
-    if (issues.length === 0) return bannerTask(input)
-    const id = activeIssue?.taskId
-    return (id && [...(tasks?.mine ?? []), ...(tasks?.board ?? [])].find((t) => t.id === id)) || null
-  }, [input, issues.length, activeIssue, tasks])
+  // The task the spotlight states, and kun's plan for the formula it was filled from (none = no call).
+  const issue = useMemo(() => bannerTask(input), [input])
   const formula = issue?.kun.formula ?? issue?.formula ?? null
   const issueRepo = issue?.repo ?? null
   const [plan, setPlan] = useState<Plan | null>(null)
@@ -192,15 +171,10 @@ export function MenuHome({
   // The run's own checklist is the one that ticks; the rest of the plan stays as it was.
   const view = useMemo(() => (basePlan ? withRunSteps(basePlan, run) : null), [basePlan, run])
   const planned = !!basePlan && !basePlan.empty
-  // What the ranking reads of the issue on show: the banner's, or (spotlight) the task the plan is for.
+  // What the ranking reads: the task the spotlight (and the plan) is for.
   const subject = useMemo(
-    () =>
-      activeIssue
-        ? { title: activeIssue.title, labels: activeIssue.labels, body: activeIssue.body }
-        : issue
-          ? { title: issue.title, labels: [issue.department], body: issue.body }
-          : null,
-    [activeIssue, issue],
+    () => (issue ? { title: issue.title, labels: [issue.department], body: issue.body } : null),
+    [issue],
   )
   // The department's workflows, whole: the section under the banner picks the few that fit the issue.
   const workflows = useMemo(
@@ -213,7 +187,7 @@ export function MenuHome({
   const done = () => onNavigate?.()
   return (
     <div className="flex min-w-0 flex-col gap-10">
-      <Banner issues={issues} items={spotlight} lang={lang} login={profile.login} onNavigate={done} onIndexChange={setActiveIssue} />
+      <Banner items={spotlight} lang={lang} login={profile.login} onNavigate={done} />
       {view && (planned || long) && (
         <IssuePlanCard
           key={issue?.id}
@@ -223,7 +197,7 @@ export function MenuHome({
           long={long}
         />
       )}
-      <Relevant lang={lang} department={current} workflows={workflows} subject={subject} issue={activeIssue} />
+      <Relevant lang={lang} department={current} workflows={workflows} subject={subject} issue={null} />
     </div>
   )
 }
