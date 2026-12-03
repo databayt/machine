@@ -31,7 +31,7 @@ export function NavCard({
         href={href}
         className="flex h-full min-w-0 items-start justify-between gap-3 rounded-2xl bg-background p-4 no-underline outline-none transition-colors hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-foreground/40"
       >
-        <span className="min-w-0">
+        <span className="min-w-0 flex-1">
           <span dir={ltr ? "ltr" : undefined} className="block truncate font-medium">
             {name}
           </span>
