@@ -85,7 +85,7 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
           <ChevronDownIcon className="size-3.5" aria-hidden />
         </button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="end" sideOffset={10} className="w-52 rounded-2xl p-1.5">
+      <PopoverContent side="top" align="end" sideOffset={10} className="max-h-[var(--radix-popover-content-available-height)] w-52 overflow-y-auto rounded-2xl p-1.5">
         <button type="button" onClick={() => pick(KUN)} className={cn(item, target === KUN && "bg-muted")}>
           {kunName}
         </button>
