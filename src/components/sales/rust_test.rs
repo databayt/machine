@@ -225,7 +225,7 @@ fn the_script_path_starts_with_pnpm_10() {
     let other = home.join("bin");
     fs::create_dir_all(&other).unwrap();
     fs::write(other.join("pnpm"), "").unwrap();
-    let path = script_path(home, &[other.clone()]);
+    let path = script_path(home, std::slice::from_ref(&other));
     let parts: Vec<_> = std::env::split_paths(&path).collect();
     assert_eq!(parts, [p10.clone(), other]);
     assert_eq!(find_pnpm(&path), Some(p10.join("pnpm")), "pnpm 10 is the one found");
@@ -260,7 +260,7 @@ fn the_newest_draft_wins_by_time_then_touch() {
 #[test]
 fn ids_filters_chunk_valid_ids_only() {
     let id = |n: usize| format!("{n:08}-0000-0000-0000-000000000000");
-    let ids: Vec<String> = (0..IDS_PER_FILTER + 1).map(id).chain(["nope".to_owned()]).collect();
+    let ids: Vec<String> = (0..=IDS_PER_FILTER).map(id).chain(["nope".to_owned()]).collect();
     let f = ids_filters(&ids);
     assert_eq!(f.len(), 2);
     assert!(f[0].starts_with("id[in]:[00000000-0000-0000-0000-000000000000,"));
