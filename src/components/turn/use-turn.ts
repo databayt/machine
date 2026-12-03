@@ -4,10 +4,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { loadTasks } from "../menu/data"
+import { hasMachineToken } from "../network/actions"
 import { getProfile } from "../profile/actions"
 import { readinessState } from "../readiness/actions"
 import { salesState } from "../sales/actions"
 import { supportState } from "../support/actions"
+import { updateCheck } from "../update/actions"
 import { buildTurn, type TurnInput, type TurnItem } from "./pure"
 
 export interface Turn {
@@ -38,6 +40,8 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
       cases: null,
       sales: null,
       view: null,
+      update: null,
+      linked: null,
     }
     const show = () => n === seq.current && setTurn(buildTurn({ ...input, now: Date.now() }))
     show()
@@ -47,6 +51,8 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
         show()
       }, () => {})
     void part(readinessState(), (v) => (input.gate = v?.gate ?? null))
+    void part(updateCheck(), (v) => (input.update = v))
+    void part(hasMachineToken(), (v) => (input.linked = v))
     if (depts.includes("support")) void part(supportState(), (v) => (input.cases = v?.cases.cases ?? null))
     if (depts.includes("sales")) void part(salesState(), (v) => (input.sales = v))
     if (profile.department) void part(loadTasks(profile.department), (v) => (input.view = v))

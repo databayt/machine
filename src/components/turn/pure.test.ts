@@ -13,7 +13,7 @@ const kase = (id: string, dueH: number | null, waitingOn = "human") =>
 const task = (n: number, department: string, over: Record<string, unknown> = {}) =>
   ({ id: `databayt/kun#${n}`, number: n, title: `t${n}`, department, holder: null, assignee: undefined, kun: {}, ...over }) as never
 
-const base: TurnInput = { isAr: false, now: NOW, login: "ali", name: "Ali Hassan", depts: ["support", "sales", "tech"], gate: null, cases: null, sales: null, view: null }
+const base: TurnInput = { isAr: false, now: NOW, login: "ali", name: "Ali Hassan", depts: ["support", "sales", "tech"], gate: null, cases: null, sales: null, view: null, update: null, linked: true }
 const wave = (approved: unknown) => ({ today: { asOf: null, rows: [] }, wave: { wave: "w7", size: 40, approved }, metrics: {} }) as never
 
 test("an overdue support case comes first, then at risk, then the rest", () => {
@@ -92,7 +92,16 @@ test("greeting: time of day, first name, count; Arabic too", () => {
 test("an overdue open case shows even when the agent still holds it", () => {
   const now = Date.parse("2026-12-03T12:00:00Z")
   const c = { id: "c1", school: "alabidae", issue: null, url: null, title: "mic", topic: "other", stage: "draft", lane: "claude", tier: null, openedAt: null, slaDueAt: "2026-12-02T06:00:00Z", waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null } as unknown as Case
-  const r = buildTurn({ isAr: false, now, login: "a", name: "A", depts: ["support"], gate: null, cases: [c], sales: null, view: null })
+  const r = buildTurn({ isAr: false, now, login: "a", name: "A", depts: ["support"], gate: null, cases: [c], sales: null, view: null, update: null, linked: true })
   assert.equal(r.items[0]?.id, "support:c1")
   assert.equal(r.items[0]?.rank, 1)
+})
+
+test("an unlinked machine leads, then the update; a staged update asks only for a restart", () => {
+  const r = buildTurn({ ...base, linked: false, update: { staged: true, version: "0.3.1", current: "0.3.0", notes: null }, cases: [kase("c1", 40)] })
+  assert.deepEqual(r.items.map((x) => x.kind), ["link", "update", "support"])
+  assert.equal(r.items[1].title, "Restart to finish Kun 0.3.1")
+  const install = buildTurn({ ...base, update: { staged: false, version: "0.3.1", current: "0.3.0", notes: null } })
+  assert.equal(install.items[0].title, "Install Kun 0.3.1")
+  assert.equal(buildTurn({ ...base, linked: null }).items.length, 0)
 })

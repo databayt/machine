@@ -3,9 +3,10 @@ import type { Task } from "../tasks/types.ts"
 import type { GateView } from "../readiness/types.ts"
 import type { Case } from "../support/types.ts"
 import type { SalesState } from "../sales/types.ts"
+import type { UpdateInfo } from "../update/types.ts"
 import { atRiskCases, slaClock, slaOf, waitingCases } from "../support/pure.ts"
 
-export type TurnKind = "setup" | "support" | "sales" | "issue" | "name"
+export type TurnKind = "setup" | "support" | "sales" | "issue" | "name" | "update" | "link"
 
 export interface TurnItem {
   id: string
@@ -17,8 +18,10 @@ export interface TurnItem {
   /** 0 is most urgent; the card colours by it (<= 1 bad, 2 at risk, else quiet). */
   rank: number
   due: string | null
-  /** What the composer is filled with; empty for the name item. */
+  /** What the composer is filled with; empty for the name, link and update items. */
   prompt: string
+  /** Update items only: true when the new version is installed and a restart finishes it. */
+  restart?: boolean
 }
 
 export interface TurnInput {
@@ -32,6 +35,10 @@ export interface TurnInput {
   cases: Case[] | null
   sales: SalesState | null
   view: { mine: Task[]; board: Task[] } | null
+  /** A newer app version (staged = already installed, a restart finishes it); null when current or unknown. */
+  update: UpdateInfo | null
+  /** Whether this machine holds a kun token; false means it is not on the team's network. Null while unknown. */
+  linked: boolean | null
 }
 
 export const MAX_ITEMS = 3
@@ -68,6 +75,35 @@ export function buildTurn(i: TurnInput): { greeting: string; items: TurnItem[]; 
       prompt: "Help me finish my machine setup: check what is failing and walk me through fixing it.",
     })
   }
+
+  // Not on the team's network: no heartbeat, no tasks, no Sales from kun. Fixing it is one click (registration via gh).
+  if (i.linked === false)
+    all.push({
+      id: "link",
+      kind: "link",
+      dept: "",
+      title: w("Connect Kun to the team", "اربط كن بالفريق"),
+      why: w("your computer is not on the team's network yet", "جهازك ليس على شبكة الفريق بعد"),
+      rank: 0,
+      due: null,
+      prompt: "",
+    })
+
+  // Old builds miss every fix; an update leads unless something is on fire.
+  if (i.update)
+    all.push({
+      id: `update:${i.update.version}`,
+      kind: "update",
+      dept: "",
+      title: i.update.staged
+        ? w(`Restart to finish Kun ${i.update.version}`, `أعد التشغيل لإكمال كن ${i.update.version}`)
+        : w(`Install Kun ${i.update.version}`, `ثبّت كن ${i.update.version}`),
+      why: w(`you have ${i.update.current}`, `لديك ${i.update.current}`),
+      rank: 2,
+      due: null,
+      prompt: "",
+      restart: i.update.staged,
+    })
 
   if (i.name !== null && i.name.trim() === "")
     all.push({ id: "name", kind: "name", dept: "", title: w("Tell Kun your name", "عرّف كن باسمك"), why: "", rank: 6, due: null, prompt: "" })

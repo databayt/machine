@@ -49,6 +49,8 @@ import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
 import type { TurnItem } from "../turn/pure";
 import { useTurn } from "../turn/use-turn";
+import { checkNow, registerMachine } from "../network/actions";
+import { updateInstall, updateRestart } from "../update/actions";
 import { useDeptHealth } from "../pack/health";
 import { AgentTurn, AnswerBlock, DeclinedLine, Prose, RequestLine, TurnActions, UserTurn } from "./turn";
 import { Wizard } from "./wizard";
@@ -559,6 +561,20 @@ export default function ChatContent({
 
   /** A "Your turn" row: switch to its department, put the prepared prompt in the box, open the gear. */
   const pickTurn = async (item: TurnItem) => {
+    if (item.kind === "update") {
+      // Staged (macOS/Linux): only the restart is left. Otherwise download, install and restart now.
+      await (item.restart ? updateRestart() : updateInstall()).catch(() =>
+        router.push(`/${lang}/settings/`),
+      );
+      return;
+    }
+    if (item.kind === "link") {
+      // Registration through the signed-in gh account; when gh is missing or signed out, Settings walks them through it.
+      const ok = await registerMachine().then(Boolean, () => false);
+      if (ok) await checkNow().catch(() => null);
+      else router.push(`/${lang}/settings/`);
+      return;
+    }
     if (item.kind === "name" || !item.dept) {
       router.push(`/${lang}/settings/`);
       return;

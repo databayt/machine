@@ -1,9 +1,18 @@
 //! update — Machine updates itself from GitHub releases.
 //!
 //! The endpoint (`latest.json` of the newest release) and the minisign public key live in
-//! `tauri.conf.json`; the private key signs releases in CI and never enters the repo. The page
-//! checks on launch and every 24 hours, shows the new version, and installs only when the person
-//! confirms; then the app restarts.
+//! `tauri.conf.json`; the private key signs releases in CI and never enters the repo.
+//!
+//! On macOS and Linux a new version installs itself in the background (a minute after launch, then
+//! every 6 hours): the bundle on disk is replaced and the running app keeps going, so the next launch
+//! is the new version, and "For you" offers a restart meanwhile. On Windows the installer replaces a
+//! running app by closing it, so there the update waits for the person's click (databayt/machine#31).
+//! Teammates who never opened the update link stayed on old builds for days.
+
+use std::{
+    sync::{Mutex, PoisonError},
+    time::Duration,
+};
 
 use serde::Serialize;
 use tauri::{
@@ -17,6 +26,8 @@ use ts_rs::TS;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "update/types.ts")]
 pub struct UpdateInfo {
+    /// True when this version is already installed on disk and only a restart is missing.
+    pub staged: bool,
     pub version: String,
     pub current: String,
     pub notes: Option<String>,
@@ -49,6 +60,7 @@ async fn update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<UpdateInfo
         .await
         .map_err(|e| UpdaterError::Check(e.to_string()))?;
     Ok(found.map(|u| UpdateInfo {
+        staged: is_staged(&u.version),
         version: u.version,
         current: u.current_version,
         notes: u.body,
@@ -74,10 +86,74 @@ async fn update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), UpdaterErro
     app.restart()
 }
 
+/// The version installed in the background this run, waiting for a restart.
+static STAGED: Mutex<Option<String>> = Mutex::new(None);
+
+fn is_staged(version: &str) -> bool {
+    STAGED.lock().unwrap_or_else(PoisonError::into_inner).as_deref() == Some(version)
+}
+
+/// Whether this platform installs in the background (the bundle can be swapped under a running app).
+#[must_use]
+pub const fn installs_in_background() -> bool {
+    !cfg!(target_os = "windows")
+}
+
+/// One background pass: install a newer version unless it is already staged. Returns what was staged.
+async fn stage<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, UpdaterError> {
+    let updater = app
+        .updater()
+        .map_err(|e| UpdaterError::Check(e.to_string()))?;
+    let Some(update) = updater
+        .check()
+        .await
+        .map_err(|e| UpdaterError::Check(e.to_string()))?
+    else {
+        return Ok(None);
+    };
+    if is_staged(&update.version) {
+        return Ok(None);
+    }
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| UpdaterError::Install(e.to_string()))?;
+    *STAGED.lock().unwrap_or_else(PoisonError::into_inner) = Some(update.version.clone());
+    Ok(Some(update.version))
+}
+
+/// `update_restart` — restarts into the version staged on disk.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn update_restart<R: Runtime>(app: AppHandle<R>) {
+    app.restart();
+}
+
+const FIRST_PASS: Duration = Duration::from_secs(60);
+const EVERY: Duration = Duration::from_hours(6);
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("update")
-        .invoke_handler(tauri::generate_handler![update_check, update_install])
+        .invoke_handler(tauri::generate_handler![update_check, update_install, update_restart])
+        .setup(|app, _| {
+            // Debug builds (tauri dev) never replace themselves with a release bundle.
+            if installs_in_background() && !cfg!(debug_assertions) {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(FIRST_PASS).await;
+                    loop {
+                        match stage(&app).await {
+                            Ok(Some(v)) => tracing::info!("update {v} installed; it runs from the next launch"),
+                            Ok(None) => {}
+                            Err(e) => tracing::warn!("background update: {e}"),
+                        }
+                        tokio::time::sleep(EVERY).await;
+                    }
+                });
+            }
+            Ok(())
+        })
         .build()
 }
 

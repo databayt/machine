@@ -3,4 +3,8 @@
 /**
  * A newer version that is ready to install.
  */
-export type UpdateInfo = { version: string, current: string, notes: string | null, };
+export type UpdateInfo = { 
+/**
+ * True when this version is already installed on disk and only a restart is missing.
+ */
+staged: boolean, version: string, current: string, notes: string | null, };

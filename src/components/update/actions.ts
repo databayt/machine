@@ -16,3 +16,9 @@ export async function updateInstall(): Promise<void> {
   if (!isTauri()) throw new Error("updates need the machine app")
   return invoke<void>("plugin:update|update_install")
 }
+
+/** Restarts into the version already installed in the background (macOS, Linux). */
+export async function updateRestart(): Promise<void> {
+  if (!isTauri()) return
+  return invoke<void>("plugin:update|update_restart")
+}
