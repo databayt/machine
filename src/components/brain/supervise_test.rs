@@ -36,13 +36,22 @@ fn an_open_port_is_adopted_and_never_owned() {
 
 #[test]
 fn a_closed_port_with_a_missing_program_is_a_spawn_error() {
-    let l = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = l.local_addr().unwrap().port();
-    drop(l);
-    let d = tempfile::tempdir().unwrap();
-    let sup = Supervisor::default();
-    let s = spec(port, "/nonexistent/never-run", &[], d.path().join("x.log"));
-    assert!(matches!(sup.ensure(&s, Duration::from_millis(200)), Err(SuperviseError::Spawn(..))));
+    // A port freed here can be taken by another process before ensure() probes it (seen on CI):
+    // that is adoption, not this case, so try again on a fresh port.
+    for _ in 0..5 {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = l.local_addr().unwrap().port();
+        drop(l);
+        let d = tempfile::tempdir().unwrap();
+        let sup = Supervisor::default();
+        let s = spec(port, "/nonexistent/never-run", &[], d.path().join("x.log"));
+        match sup.ensure(&s, Duration::from_millis(200)) {
+            Err(SuperviseError::Spawn(..)) => return,
+            Ok(Outcome::Adopted) => {}
+            other => panic!("expected a spawn error, got {other:?}"),
+        }
+    }
+    panic!("every freed port was taken before the probe");
 }
 
 #[cfg(unix)]
