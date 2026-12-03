@@ -9,6 +9,9 @@
 //! the click of "Open `WhatsApp`". The key (`TWENTY_API_KEY`) comes from the profile's secrets (or the environment) and stays in Rust;
 //! no name, phone or key is logged, stored or returned beyond the one answer asked for.
 //!
+//! A computer with no `<hogwarts>/scripts/crm/.data` (a teammate's laptop) reads the same state from kun and acts through
+//! kun's routes instead, which write to Twenty with the key only kun holds (see `remote.rs`); the Mac keeps all of the above.
+//!
 //! The commands that act run a hogwarts funnel script, `pnpm --dir <hogwarts> exec tsx scripts/funnel/<script>.ts ...`:
 //! `next-wave.ts --approve <wave> --by <login>`, `log.ts --company=<id> --kind=<k> ...` and `render.ts --company=<id>`.
 //! No shell, every argument one vector entry, every id, kind and length checked first; PATH starts with
@@ -31,7 +34,11 @@ use tauri::{
 use tokio::process::Command;
 use ts_rs::TS;
 
+use crate::network::api::HttpApi;
 use crate::profile::{self, OsStore};
+
+#[path = "remote.rs"]
+pub mod remote;
 
 const DEFAULT_TWENTY: &str = "https://crm-api.databayt.org";
 const KEY_NAME: &str = "TWENTY_API_KEY";
@@ -883,6 +890,15 @@ fn or_failure<T>(parsed: Result<T, SalesError>, ran: &Ran) -> Result<T, SalesErr
     }
 }
 
+/// Whether this computer has no sales files of its own, so kun answers instead.
+fn remote() -> bool {
+    dirs::home_dir().is_none_or(|h| remote::is_remote(&hogwarts_dir(&h)))
+}
+
+fn kun() -> Result<HttpApi, SalesError> {
+    HttpApi::from_process().map_err(|e| SalesError::Run(remote::api_message(&e)))
+}
+
 /// The current profile's login.
 fn login() -> Result<String, SalesError> {
     Ok(profile::current().map_err(|e| SalesError::Run(e.to_string()))?.profile.login)
@@ -894,14 +910,20 @@ fn login() -> Result<String, SalesError> {
 
 /// `sales_state` — today, the newest wave proposal with its message, and the funnel numbers.
 #[tauri::command]
-fn sales_state() -> SalesState {
-    dirs::home_dir().map(|h| read_state(&h.join(".claude"), &hogwarts_dir(&h))).unwrap_or_default()
+async fn sales_state() -> Result<SalesState, SalesError> {
+    if remote() {
+        return remote::state(&kun()?).await;
+    }
+    Ok(dirs::home_dir().map(|h| read_state(&h.join(".claude"), &hogwarts_dir(&h))).unwrap_or_default())
 }
 
 /// `sales_names` — the names (and stages) of the given companies, read from Twenty now; nothing is stored.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 async fn sales_names(ids: Vec<String>) -> Result<Vec<Company>, SalesError> {
+    if remote() {
+        return remote::names(&kun()?, &ids).await;
+    }
     let mut out = Vec::new();
     for filter in ids_filters(&ids) {
         out.extend(companies_where(&filter).await?);
@@ -912,6 +934,9 @@ async fn sales_names(ids: Vec<String>) -> Result<Vec<Company>, SalesError> {
 /// `sales_pipeline` — the open companies (not cold, not lost) with their stage, read from Twenty now.
 #[tauri::command]
 async fn sales_pipeline() -> Result<Vec<Company>, SalesError> {
+    if remote() {
+        return remote::pipeline(&kun()?).await;
+    }
     Ok(companies_where(OPEN_FILTER).await?.into_iter().filter(|c| is_open_stage(&c.stage)).collect())
 }
 
@@ -922,6 +947,12 @@ async fn sales_pipeline() -> Result<Vec<Company>, SalesError> {
 async fn sales_open_whatsapp(company_id: String) -> Result<Opened, SalesError> {
     if !valid_company_id(&company_id) {
         return Err(bad("not a company id"));
+    }
+    if remote() {
+        // No wave text without the Mac's files: the phone comes from kun and the chat opens bare.
+        let url = remote::whatsapp_url(&remote::phone(&kun()?, &company_id).await?)?;
+        crate::brain::providers::open_url(&url).map_err(SalesError::Run)?;
+        return Ok(Opened { with_text: false, wave: None, touch: None, render_error: Some("the message text comes from the Mac; the chat opened empty".to_owned()) });
     }
     // A render that fails must not stop a warm school's chat from opening: the chat opens bare and says why.
     let (rendered, render_error) = match render_for(&company_id).await {
@@ -952,6 +983,9 @@ async fn render_for(company_id: &str) -> Result<Rendered, SalesError> {
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 async fn sales_render(company_id: String) -> Result<Rendered, SalesError> {
+    if remote() {
+        return Err(SalesError::Run("the message text is rendered on the Mac".to_owned()));
+    }
     render_for(&company_id).await
 }
 
@@ -959,6 +993,9 @@ async fn sales_render(company_id: String) -> Result<Rendered, SalesError> {
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 async fn sales_log(company_id: String, kind: String, note: Option<String>, wave: Option<String>, touch: Option<u32>) -> Result<Logged, SalesError> {
+    if remote() {
+        return remote::log(&kun()?, &company_id, &kind, note.as_deref(), touch).await;
+    }
     let (home, hogwarts) = checkout("log")?;
     let args = log_args(&hogwarts, &company_id, &kind, &login()?, note.as_deref(), wave.as_deref(), touch)?;
     let ran = run_pnpm(&home, &hogwarts, args, SCRIPT_TIMEOUT).await?;
@@ -972,6 +1009,9 @@ fn sales_draft(company_id: String) -> Result<Option<Draft>, SalesError> {
     if !valid_company_id(&company_id) {
         return Err(bad("not a company id"));
     }
+    if remote() {
+        return Ok(None);
+    }
     let home = dirs::home_dir().ok_or_else(|| SalesError::Run("could not find the home folder".to_owned()))?;
     Ok(newest_draft(&hogwarts_dir(&home).join("scripts/crm/.data/drafts"), &company_id))
 }
@@ -980,6 +1020,9 @@ fn sales_draft(company_id: String) -> Result<Option<Draft>, SalesError> {
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 async fn sales_approve(wave: String) -> Result<Approved, SalesError> {
+    if remote() {
+        return remote::approve(&kun()?, &wave).await;
+    }
     let (home, hogwarts) = checkout("next-wave")?;
     let args = approve_args(&hogwarts, &wave, &login()?)?;
     let ran = run_pnpm(&home, &hogwarts, args, APPROVE_TIMEOUT).await?;
