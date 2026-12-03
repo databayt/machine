@@ -1,7 +1,7 @@
 //! contacts — the company mailboxes' address books inside the app, over `CardDAV` on Namecheap
-//! Private Email (`SabreDAV` at dav.privateemail.com). There is no contacts screen: the books feed
-//! the autocomplete of the mail composer and of the calendar's guests, and "add to contacts" in the
-//! mail reader writes to them.
+//! Private Email (`SabreDAV` at dav.privateemail.com). The Contacts screen (office breadcrumb)
+//! lists, adds and removes them, and the same books feed the autocomplete of the mail composer and
+//! of the calendar's guests; "add to contacts" in the mail reader writes to them.
 //!
 //! No password lives here: the mailbox's own login is read from the OS credential store, where the
 //! mail feature keeps it (`mail/<address>`), and never reaches JS. Each mailbox's contacts are kept
@@ -57,9 +57,18 @@ async fn add(address: String, name: String, email: String) -> Result<Contact, Co
     service::add(&OsStore, &RealWire, &CACHE, &address, &name, &email).await
 }
 
+/// Deletes a contact's card from its address book (the contact is the one `list` returned).
+///
+/// # Errors
+/// The connection codes.
+#[tauri::command]
+async fn remove(contact: Contact) -> Result<(), ConError> {
+    service::remove(&OsStore, &RealWire, &CACHE, &contact).await
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("contacts").invoke_handler(tauri::generate_handler![list, search, add]).build()
+    Builder::new("contacts").invoke_handler(tauri::generate_handler![list, search, add, remove]).build()
 }
 
 #[cfg(test)]

@@ -26,3 +26,8 @@ export async function contactsSearch(query: string, limit: number = SUGGEST_LIMI
 export async function contactsAdd(address: string, name: string, email: string): Promise<Contact> {
   return invoke<Contact>("plugin:contacts|add", { address, name, email })
 }
+
+/** Removes the contact's card from its address book, for everyone. Rejects with a code. */
+export async function contactsRemove(c: Contact): Promise<void> {
+  await invoke<void>("plugin:contacts|remove", { contact: c })
+}

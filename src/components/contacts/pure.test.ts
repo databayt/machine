@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { splitAddresses } from "../mail/pure.ts"
-import { alreadyListed, errorCode, errorText, replaceToken, stepIndex, tokenAt } from "./pure.ts"
+import { alreadyListed, errorCode, errorText, filterContacts, replaceToken, sortContacts, stepIndex, tokenAt } from "./pure.ts"
+import type { Contact } from "./types.ts"
 
 test("tokenAt finds the address the caret is in or just after", () => {
   const line = "ada@x.example, gra"
@@ -61,4 +62,24 @@ test("errors are stable codes with words in both languages", () => {
   const t = errorText("not_connected")
   assert.ok(t.en.length > 0 && t.ar.length > 0)
   assert.equal(errorText("nope"), errorText("failed"))
+})
+
+const person = (name: string, emails: string[], org: string | null = null): Contact => ({ uid: name, name, emails, org, book: "/b/", mailbox: "hi@x.example" })
+
+test("filterContacts matches name, any email and organisation, ignoring case and accents", () => {
+  const list = [person("Zoë Adler", ["zoe@a.example"], "Acme"), person("Omar", ["omar@b.example", "o2@c.example"]), person("سمية", ["s@d.example"])]
+  assert.equal(filterContacts(list, "").length, 3)
+  assert.equal(filterContacts(list, "  ").length, 3)
+  assert.deepEqual(filterContacts(list, "ZOE").map((c) => c.name), ["Zoë Adler"])
+  assert.deepEqual(filterContacts(list, "c.example").map((c) => c.name), ["Omar"])
+  assert.deepEqual(filterContacts(list, "acme").map((c) => c.name), ["Zoë Adler"])
+  assert.deepEqual(filterContacts(list, "سمية").map((c) => c.name), ["سمية"])
+  assert.deepEqual(filterContacts(list, "nobody"), [])
+})
+
+test("sortContacts orders by name, nameless last, and does not mutate", () => {
+  const list = [person("bob", ["b@x.example"]), person("", ["a@x.example"]), person("Alice", ["a2@x.example"])]
+  assert.deepEqual(sortContacts(list, "en").map((c) => c.name), ["Alice", "bob", ""])
+  assert.equal(list[0]!.name, "bob")
+  assert.deepEqual(sortContacts([person("ب", []), person("أ", [])], "ar").map((c) => c.name), ["أ", "ب"])
 })

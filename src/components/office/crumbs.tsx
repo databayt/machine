@@ -1,6 +1,6 @@
 "use client"
 
-// The office's own breadcrumb: mail, calendar, notes and meetings are one place behind the mail icon on
+// The office's own breadcrumb: mail, calendar, notes, contacts and meetings are one place behind the mail icon on
 // the tools row, so they never touch the sidebar. The line sits where Back sits on other screens and
 // is the only way across: every level opens on its siblings (Messages ▾ › General ▾ › Inbox ▾).
 import Link from "next/link"
@@ -44,7 +44,7 @@ export function OfficeCrumbs({ lang }: { lang: Locale }): React.JSX.Element {
   const params = useSearchParams()
   const { dept } = useDepartment()
   const { rest } = splitPath(pathname)
-  const section = rest === "/calendar" || rest === "/meeting" ? "calendar" : rest === "/notes" ? "notes" : "messages"
+  const section = rest === "/calendar" || rest === "/meeting" ? "calendar" : rest === "/notes" ? "notes" : rest === "/contacts" ? "contacts" : "messages"
 
   const mailBox = params.get("box") && MESSAGES_BOXES.some((b) => b.id === params.get("box")) ? params.get("box")! : boxOf(defaultMailbox(dept))
   const folders = useMailFolders(section === "messages" ? addressOfBox(mailBox) : null)
@@ -54,6 +54,7 @@ export function OfficeCrumbs({ lang }: { lang: Locale }): React.JSX.Element {
     { key: "messages", label: t(copy.messages), href: `/${lang}/messages/` },
     { key: "calendar", label: t(copy.calendar), href: `/${lang}/calendar/` },
     { key: "notes", label: t(copy.notes), href: `/${lang}/notes/` },
+    { key: "contacts", label: t(copy.contacts), href: `/${lang}/contacts/` },
   ]
   const crumbs: Crumb[] = [{ label: sections.find((s) => s.key === section)!.label, options: sections, current: section }]
   const text = (l: { en: string; ar: string } | string) => (typeof l === "string" ? l : t(l))
@@ -72,6 +73,12 @@ export function OfficeCrumbs({ lang }: { lang: Locale }): React.JSX.Element {
         options: folders.map((x) => ({ key: x.name, label: folderLabel(x, lang), href: messagesHref(lang, mailBox, x.name) })),
         current: folder,
       })
+  } else if (rest === "/contacts") {
+    crumbs.push({
+      label: text(MESSAGES_BOXES.find((b) => b.id === mailBox)?.label ?? mailBox),
+      options: MESSAGES_BOXES.map((b) => ({ key: b.id, label: text(b.label), href: `/${lang}/contacts/?box=${b.id}` })),
+      current: mailBox,
+    })
   } else if (rest === "/calendar") {
     const v = params.get("view")
     const view = CALENDAR_VIEWS.some((x) => x.id === v) ? v! : "week"

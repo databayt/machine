@@ -60,6 +60,7 @@ export const copy = {
   messages: { en: "Messages", ar: "الرسائل" },
   calendar: { en: "Calendar", ar: "التقويم" },
   notes: { en: "Notes", ar: "الملاحظات" },
+  contacts: { en: "Contacts", ar: "جهات الاتصال" },
   unreadMail: { en: "unread mail", ar: "بريد غير مقروء" },
   health: { en: "Machine health", ar: "صحة الجهاز" },
   healthOk: { en: "Healthy", ar: "سليم" },

@@ -1,6 +1,7 @@
 // contacts — the pure parts: the token under the caret in a comma-separated address line, and the
 // words for an error. No DOM, no IPC, so `node --test` runs them.
 import { copy, type ErrorCode, type Text } from "./config.ts"
+import type { Contact } from "./types.ts"
 
 /**
  * What separates addresses: the same characters `splitAddresses` in mail/pure.ts splits on (commas,
@@ -65,4 +66,31 @@ export function stepIndex(current: number, count: number, dir: 1 | -1): number {
   if (count <= 0) return -1
   if (current < 0) return dir === 1 ? 0 : count - 1
   return (current + dir + count) % count
+}
+
+/** Lowercase, accents and Arabic diacritics folded away, so a filter ignores them. */
+function fold(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670]/g, "")
+    .toLowerCase()
+}
+
+/** The contacts whose name, any email or organisation contains `q` (case- and accent-insensitive). An empty `q` keeps all. */
+export function filterContacts(list: Contact[], q: string): Contact[] {
+  const needle = fold(q.trim())
+  if (!needle) return list
+  return list.filter((c) => fold([c.name, ...c.emails, c.org ?? ""].join("\n")).includes(needle))
+}
+
+/** A copy of `list` ordered by name in the language's own collation; an empty name sorts last, by its first email. */
+export function sortContacts(list: Contact[], lang: string): Contact[] {
+  const key = (c: Contact) => c.name.trim() || c.emails[0] || ""
+  const collator = new Intl.Collator(lang === "ar" ? "ar" : "en", { sensitivity: "base", numeric: true })
+  return [...list].sort((a, b) => {
+    const an = a.name.trim() === ""
+    const bn = b.name.trim() === ""
+    if (an !== bn) return an ? 1 : -1
+    return collator.compare(key(a), key(b))
+  })
 }

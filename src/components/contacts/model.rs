@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Namecheap Private Email: `SabreDAV`, no `.well-known`.
@@ -29,7 +29,7 @@ pub const PRODID: &str = "-//Databayt//Kun Machine//EN";
 /// One person in a company address book.
 ///
 /// A `search` result narrows `emails` to the one address being suggested.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "contacts/types.ts")]
 pub struct Contact {

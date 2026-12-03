@@ -216,12 +216,31 @@ export const PAGES: Page[] = [
       {
         lines: [
           {
-            en: "Open Notes from the notebook icon in the sidebar. You see your notes as tiles, newest first. Press the new note icon to start one, then just write: it saves by itself a moment after you stop typing. The sidebar lists your notes while Notes is open, and the one you are in is marked. The refresh icon syncs now; it also syncs on its own, so a teammate's change appears here without you doing anything. If two people edit the same note, the app keeps both: your version and a copy marked with a small split icon. The bin icon deletes a note for everyone.",
-            ar: "افتح الملاحظات من أيقونة الدفتر في الشريط الجانبي. تظهر ملاحظاتك بطاقات، الأحدث أولاً. اضغط أيقونة ملاحظة جديدة لتبدأ واكتب فقط: تُحفظ وحدها بعد توقفك عن الكتابة بلحظة. يعرض الشريط الجانبي ملاحظاتك ما دامت الملاحظات مفتوحة، وتُعلَّم التي أنت فيها. أيقونة التحديث تزامن فوراً، وتزامن الملاحظات وحدها أيضاً، فيظهر هنا تعديل زميلك دون أن تفعل شيئاً. وإذا عدّل شخصان الملاحظة نفسها يحتفظ التطبيق بالنسختين: نسختك ونسخة عليها أيقونة انقسام صغيرة. أيقونة سلة المحذوفات تحذف الملاحظة عند الجميع.",
+            en: "Open Notes from the mail icon: the first menu in the line at the top (Messages, Calendar, Notes, Contacts) switches between them. You see your notes as tiles, newest first. Press the new note icon to start one, then just write: it saves by itself a moment after you stop typing. The sidebar lists your notes while Notes is open, and the one you are in is marked. The refresh icon syncs now; it also syncs on its own, so a teammate's change appears here without you doing anything. If two people edit the same note, the app keeps both: your version and a copy marked with a small split icon. The bin icon deletes a note for everyone.",
+            ar: "افتح الملاحظات من أيقونة البريد: القائمة الأولى في السطر العلوي (الرسائل، التقويم، الملاحظات، جهات الاتصال) تنقلك بينها. تظهر ملاحظاتك بطاقات، الأحدث أولاً. اضغط أيقونة ملاحظة جديدة لتبدأ واكتب فقط: تُحفظ وحدها بعد توقفك عن الكتابة بلحظة. يعرض الشريط الجانبي ملاحظاتك ما دامت الملاحظات مفتوحة، وتُعلَّم التي أنت فيها. أيقونة التحديث تزامن فوراً، وتزامن الملاحظات وحدها أيضاً، فيظهر هنا تعديل زميلك دون أن تفعل شيئاً. وإذا عدّل شخصان الملاحظة نفسها يحتفظ التطبيق بالنسختين: نسختك ونسخة عليها أيقونة انقسام صغيرة. أيقونة سلة المحذوفات تحذف الملاحظة عند الجميع.",
           },
           {
             en: "A note can belong to a message or to a calendar event. In Messages, the note icon on a message starts a note tied to it; in Calendar, an event has the same icon. Those notes are listed on the message or the event.",
             ar: "قد تتبع الملاحظة رسالة أو حدثاً في التقويم. في الرسائل تبدأ أيقونة الملاحظة على الرسالة ملاحظة مرتبطة بها، وفي التقويم للحدث الأيقونة نفسها. تظهر هذه الملاحظات على الرسالة أو الحدث.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "contacts",
+    title: { en: "Contacts", ar: "جهات الاتصال" },
+    lead: { en: "The company address books, one list per mailbox.", ar: "دفاتر عناوين الشركة، قائمة لكل بريد." },
+    blocks: [
+      {
+        lines: [
+          {
+            en: "Open Contacts from the mail icon, then the first menu in the line at the top and choose Contacts. The second menu picks the mailbox (General or Sales). You see its people by name; type in the box at the top to filter by name, email or company. The plus icon adds a person with a name and an email, the refresh icon reads the list again, and the bin icon beside a person removes them from the address book for everyone.",
+            ar: "افتح جهات الاتصال من أيقونة البريد، ثم القائمة الأولى في السطر العلوي واختر جهات الاتصال. القائمة الثانية تختار البريد (العام أو المبيعات). تظهر أسماء الأشخاص مرتبة؛ اكتب في الخانة العلوية للتصفية بالاسم أو البريد أو الشركة. أيقونة الزائد تضيف شخصاً باسم وبريد، وأيقونة التحديث تقرأ القائمة من جديد، وأيقونة سلة المحذوفات بجانب الشخص تزيله من دفتر العناوين عند الجميع.",
+          },
+          {
+            en: "The same contacts are suggested while you type in To when writing a message, and in a meeting's guests.",
+            ar: "تُقترح جهات الاتصال نفسها وأنت تكتب في خانة «إلى» عند كتابة رسالة، وفي ضيوف الاجتماع.",
           },
         ],
       },

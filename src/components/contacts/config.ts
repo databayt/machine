@@ -1,6 +1,6 @@
 // contacts — copy (en + ar) and the autocomplete's limits. The books, the server and the cache
-// live in rust (model.rs); there is no contacts screen, so this is only what the suggestion list
-// and the reader's button say.
+// live in rust (model.rs); this is what the Contacts screen, the suggestion list and the reader's
+// button say.
 
 export interface Text {
   en: string
@@ -15,6 +15,23 @@ export const SUGGEST_DELAY = 150
 export const SUGGEST_MIN = 1
 
 export const copy = {
+  /** The screen (reached from the office breadcrumb). */
+  title: { en: "Contacts", ar: "جهات الاتصال" },
+  empty: { en: "No contacts yet.", ar: "لا توجد جهات اتصال بعد." },
+  noMatch: { en: "No one matches.", ar: "لا أحد يطابق البحث." },
+  loading: { en: "Loading…", ar: "جارٍ التحميل…" },
+  filter: { en: "Filter by name, email or company", ar: "تصفية بالاسم أو البريد أو الشركة" },
+  refresh: { en: "Refresh", ar: "تحديث" },
+  newContact: { en: "New contact", ar: "جهة اتصال جديدة" },
+  name: { en: "Name", ar: "الاسم" },
+  email: { en: "Email", ar: "البريد الإلكتروني" },
+  save: { en: "Save", ar: "حفظ" },
+  saving: { en: "Saving…", ar: "جارٍ الحفظ…" },
+  cancel: { en: "Cancel", ar: "إلغاء" },
+  remove: { en: "Remove contact", ar: "إزالة جهة الاتصال" },
+  removing: { en: "Removing…", ar: "جارٍ الإزالة…" },
+  confirmRemove: { en: "Remove this person from the address book? It is removed for everyone who shares it.", ar: "إزالة هذا الشخص من دفتر العناوين؟ ستُزال عند كل من يشاركه." },
+  yes: { en: "Yes, remove", ar: "نعم، أزل" },
   /** The suggestion list's accessible name. */
   suggestions: { en: "Suggested contacts", ar: "جهات الاتصال المقترحة" },
   /** The reader's button. */

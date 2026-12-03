@@ -218,7 +218,6 @@ impl<'w, W: Wire> Session<'w, W> {
         self.call(Ok(Req::of(&req))).await.map(|_| ())
     }
 
-    #[cfg(test)]
     async fn remove_card(&self, book: &Book, name: &str) -> Result<(), ConError> {
         let url = self.ep.resolve(&book.href).map_err(|_| ConError::Invalid)?;
         let card = format!("{}/{name}.vcf", url.trim_end_matches('/'));
@@ -456,11 +455,11 @@ pub async fn books(store: &impl SecretStore, wire: &impl Wire, address: &str) ->
     Session::open(store, wire, address)?.books().await
 }
 
-/// Takes the card `add` made back out of its book (the live test cleans up after itself).
+/// Takes a contact's card out of its address book and forgets the mailbox's cached list, so the next
+/// read sees it gone.
 ///
 /// # Errors
-/// The connection codes.
-#[cfg(test)]
+/// The connection codes, `not_found` when the card is gone, `forbidden` when the book is read-only.
 pub async fn remove(store: &impl SecretStore, wire: &impl Wire, cache: &Cache, c: &Contact) -> Result<(), ConError> {
     let session = Session::open(store, wire, &c.mailbox)?;
     let book = Book { href: c.book.clone(), read_only: false, v4: true };
