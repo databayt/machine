@@ -129,7 +129,7 @@ fn update_restart<R: Runtime>(app: AppHandle<R>) {
     app.restart();
 }
 
-const FIRST_PASS: Duration = Duration::from_secs(60);
+const FIRST_PASS: Duration = Duration::from_mins(1);
 const EVERY: Duration = Duration::from_hours(6);
 
 #[must_use]
