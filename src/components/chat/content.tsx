@@ -37,6 +37,7 @@ import { useGear } from "../gear/content";
 import { filmData, lockStage, savePlan } from "../production/actions";
 import { PlanCard } from "../production/plan-card";
 import { fillSlots, stageFormula } from "../production/pure";
+import { RememberCard } from "./remember-card";
 import { SpecCard, StageTurn } from "./stage-turn";
 import { type StageView, parseStage, splitAnswers, stageFromStatus, stageSessionKey } from "./stage-pure";
 import { startsFolded } from "./clamp-pure";
@@ -332,8 +333,8 @@ export default function ChatContent({
           patchLast((m) => {
             const failed = !e.ok && e.result !== "stopped";
             // A finished turn that ends with a block: questions show the wizard, a plan the plan card, a spec the spec card.
-            const { prose, questions, plan, spec } = failed
-              ? { prose: m.text || e.result || "", questions: null, plan: null, spec: null }
+            const { prose, questions, plan, spec, remember } = failed
+              ? { prose: m.text || e.result || "", questions: null, plan: null, spec: null, remember: null }
               : parseTurn(m.text || e.result || "");
             return {
               ...settle(m),
@@ -342,6 +343,7 @@ export default function ChatContent({
               asked: questions,
               planBlock: plan,
               spec,
+              remember,
               error: failed ? t(copy.runError) : undefined,
             };
           });
@@ -1127,6 +1129,7 @@ export default function ChatContent({
                     )}
                     {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} onStop={stopJob} />}
                     {m.planBlock && !m.streaming && <PlanCard plan={m.planBlock} isAr={isAr} />}
+                    {m.remember && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}
                     {m.spec && !m.streaming && (
                       <SpecCard
                         spec={m.spec}

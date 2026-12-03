@@ -376,6 +376,22 @@ pub fn ask_protocol(kun: &Path) -> String {
         .unwrap_or_else(|| ASK_FALLBACK.to_owned())
 }
 
+/// The built-in copy of the brain rule, used when kun has no `departments/_shared/brain.md`.
+/// `<kun>` is replaced by the real checkout path.
+pub const BRAIN_FALLBACK: &str = "## The company brain — الذاكرة المشتركة\n\nThe company's shared memory is `<kun>/.claude/memory` (facts/, decisions/, the state JSON). Before you answer anything about databayt — products, clients, prices, people, decisions, processes — read the matching file there (KNOWLEDGE.md maps it) and cite its path. If the brain does not have it, say so; never invent.\n\nWhen the person tells you a new durable fact the company should remember (a decision, a client detail, a process, a price), end your reply with one fenced block ```kun-remember holding JSON {\"title\": \"...\", \"slug\": \"kebab-case\", \"type\": \"project|reference|feedback|user\", \"body\": \"one fact, a bold one-line TL;DR first\"}. One fact per block, at most one block per reply. Never put keys, passwords, tokens or private personal data in it: the brain is public. The person decides whether to propose it.";
+
+/// The brain rule every workspace `CLAUDE.md` / `AGENTS.md` carries: kun's own text
+/// (`departments/_shared/brain.md`), else [`BRAIN_FALLBACK`], with `<kun>` set to the checkout.
+#[must_use]
+pub fn brain_rule(kun: &Path) -> String {
+    let text = fs::read_to_string(kun.join("departments/_shared/brain.md"))
+        .ok()
+        .map(|t| t.trim().to_owned())
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| BRAIN_FALLBACK.to_owned());
+    text.replace("<kun>", &kun.display().to_string())
+}
+
 /// The company brief every department's workspace `CLAUDE.md` may carry: kun's `departments/_shared/company.md`
 /// (the Drive, the North Star, the sprint, the pilot). `None` when kun has none yet, so older checkouts are unchanged.
 #[must_use]
@@ -754,7 +770,7 @@ pub fn ensure_in(kun: &Path, machine: &Path, dept: &str) -> Result<PathBuf, Pack
     let rules = kun.join("CLAUDE.md");
     let body = prompt.trim_end();
     let ask = ask_protocol(kun);
-    let company = company_section(kun);
+    let company = format!("{}\n---\n\n{}\n", company_section(kun), brain_rule(kun));
     write_if_changed(
         &dir.join("CLAUDE.md"),
         &format!(

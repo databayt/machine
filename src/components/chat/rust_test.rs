@@ -164,6 +164,38 @@ fn the_job_sees_only_the_cloned_repos_and_the_settings_file() {
 }
 
 #[test]
+fn a_run_reads_the_company_brain_when_kun_has_one() {
+    let kun = tempfile::tempdir().unwrap();
+    // No folders, nothing added.
+    assert_eq!(brain_extras(DriverKind::Claude, &[], kun.path()), Vec::<String>::new());
+    std::fs::create_dir_all(kun.path().join(".claude/memory")).unwrap();
+    std::fs::create_dir_all(kun.path().join("content/docs")).unwrap();
+    let have = vec![
+        "--add-dir".to_owned(),
+        kun.path().join("content/docs").display().to_string(),
+    ];
+    // The docs folder is already there: only the memory folder is new.
+    assert_eq!(
+        brain_extras(DriverKind::Claude, &have, kun.path()),
+        ["--add-dir".to_owned(), kun.path().join(".claude/memory").display().to_string()]
+    );
+    let both = brain_extras(DriverKind::Claude, &[], kun.path());
+    assert_eq!(both.len(), 4);
+    assert!(both.contains(&kun.path().join(".claude/memory").display().to_string()));
+    assert_eq!(brain_extras(DriverKind::Codex, &[], kun.path()), Vec::<String>::new());
+    // It stays inside the driver's allowlist.
+    assert!(
+        build_job("j", DriverKind::Claude, "hi".into(), ".".into(), None, both, Vec::new())
+            .is_ok_and(|job| driver::args_for(&job).is_ok())
+    );
+    // And never past the cap.
+    let full: Vec<String> = (0..MAX_EXTRA_PAIRS)
+        .flat_map(|i| ["--add-dir".to_owned(), format!("/r/{i}")])
+        .collect();
+    assert_eq!(brain_extras(DriverKind::Claude, &full, kun.path()), Vec::<String>::new());
+}
+
+#[test]
 fn a_task_run_adds_its_repos_once_and_only_for_claude() {
     let dirs = [
         PathBuf::from("/w/repos/hogwarts"),

@@ -537,6 +537,57 @@ export interface PutNoteResponse {
   note: NoteMeta;
 }
 
+// ---- brain proposals -----------------------------------------------------------------------------
+// The chat may propose a new fact for the company brain (`<kun>/.claude/memory`, public on GitHub). kun keeps the
+// proposal; someone who may decide accepts or rejects it, and an accepted one is applied to the repo. The Rust
+// `memory` feature mirrors these with serde (`src/components/memory/rust.rs`). `slug` is kebab-case
+// (`^[a-z0-9]+(-[a-z0-9]+)*$`, at most 64), `title` at most 120 characters, `body` at most 8192.
+
+export type BrainProposalType = "user" | "feedback" | "project" | "reference";
+export type BrainProposalStatus = "pending" | "accepted" | "rejected" | "applied";
+
+export type BrainProposal = {
+  id: string;
+  author: string;
+  department: string | null;
+  slug: string;
+  title: string;
+  type: BrainProposalType;
+  body: string;
+  status: BrainProposalStatus;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  reason: string | null;
+  appliedSha: string | null;
+  createdAt: string;
+  /** Whether the caller may accept or reject it. */
+  canDecide: boolean;
+};
+
+/** POST /api/machine/brain/proposals — 201 `{ proposal }`. */
+export interface BrainProposeRequest {
+  title: string;
+  slug: string;
+  type: BrainProposalType;
+  body: string;
+  department?: string;
+}
+export interface BrainProposalResponse {
+  proposal: BrainProposal;
+}
+
+/** GET /api/machine/brain/proposals — the caller's own and those they may decide, newest first. */
+export interface BrainProposalsResponse {
+  proposals: BrainProposal[];
+}
+
+/** POST /api/machine/brain/decide — `{ proposal }`; 403 when the caller may not decide. */
+export interface BrainDecideRequest {
+  id: string;
+  decision: "accept" | "reject";
+  reason?: string;
+}
+
 // ---- meetings ------------------------------------------------------------------------------------
 
 /** POST /api/machine/meet `{ uid }` (a calendar event's UID) — 503 `{ error: "meet_unconfigured" }` when kun has no LiveKit config. */

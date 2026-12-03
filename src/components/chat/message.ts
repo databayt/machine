@@ -1,6 +1,7 @@
 // chat — one turn of the transcript. Pure types: no React, no IPC.
 import type { AskQuestion } from "./ask-pure.ts"
 import type { PlanView, SpecView } from "./block-pure.ts"
+import type { Remember } from "./remember-pure.ts"
 import type { StageView } from "./stage-pure.ts"
 
 /** One answered question, as the `⎿` block lists it. */
@@ -39,6 +40,8 @@ export interface Message {
   planBlock?: PlanView | null
   /** The turn ended with a `kun-spec` block: drawn as a spec summary with Lock. */
   spec?: SpecView | null
+  /** The turn ended with a `kun-remember` block: drawn as a card the person may propose to the company brain. */
+  remember?: Remember | null
   /** A turn written locally, no model: one stage of a film. */
   stage?: StageView | null
   /** Never retried, no turn actions. */

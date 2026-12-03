@@ -25,7 +25,7 @@ test("each block is read when it is the last thing in the turn", () => {
 
 test("a block that is not last is ignored, and bad JSON leaves the text exactly as it came", () => {
   const notLast = `${fence("kun-plan", plan)}\n\nOne more thing.`
-  assert.deepEqual(parseTurn(notLast), { prose: notLast, questions: null, plan: null, spec: null })
+  assert.deepEqual(parseTurn(notLast), { prose: notLast, questions: null, plan: null, spec: null, remember: null })
   const bad = "Text\n\n```kun-spec\n{ not json\n```"
   assert.equal(parseTurn(bad).prose, bad)
   assert.equal(trailingBlock(bad, "kun-spec").found, false)

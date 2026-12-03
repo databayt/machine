@@ -914,7 +914,7 @@ fn workspace_claude_md_carries_kuns_question_protocol_else_the_built_in_copy() {
     fs::write(shared.join("ask.md"), "## Ask like this\n\nUse ```kun-questions```.\n").unwrap();
     let dir = ensure_in(kun.path(), home.path(), "sales").unwrap();
     let claude = fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert!(claude.ends_with("## Ask like this\n\nUse ```kun-questions```.\n"));
+    assert!(claude.contains("## Ask like this\n\nUse ```kun-questions```.\n"));
     assert!(!claude.contains(ASK_FALLBACK));
     assert!(fs::read_to_string(dir.join("AGENTS.md")).unwrap().contains("## Ask like this"));
 }
@@ -930,7 +930,7 @@ fn company_brief_joins_the_folder_only_when_kun_has_one() {
     fs::write(kun.path().join("departments/_shared/company.md"), "## Company\nThe Drive: cash flow first.\n").unwrap();
     let dir = ensure_in(kun.path(), home.path(), "sales").unwrap();
     let claude = fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-    assert!(claude.trim_end().ends_with("The Drive: cash flow first."));
+    assert!(claude.contains("The Drive: cash flow first."));
     assert!(fs::read_to_string(dir.join("AGENTS.md")).unwrap().contains("The Drive: cash flow first."));
     // An empty file is the same as none.
     fs::write(kun.path().join("departments/_shared/company.md"), "  \n").unwrap();
@@ -1003,4 +1003,76 @@ fn subs_parse_and_default_empty() {
         ]
     );
     assert!(meta_of(r#"{"title":"Video"}"#).subs.is_empty());
+}
+
+fn brain_kun() -> tempfile::TempDir {
+    let kun = kun_fixture();
+    let mem = kun.path().join(".claude/memory");
+    fs::create_dir_all(mem.join("facts")).unwrap();
+    fs::create_dir_all(mem.join("decisions")).unwrap();
+    fs::write(
+        mem.join("facts/MEMORY.md"),
+        "# Org Facts Index\n\n> note\n\n- [Pilot price](pilot-price.md) \u{2014} 24 SAR a student\n(no facts yet)\n",
+    )
+    .unwrap();
+    fs::write(mem.join("decisions/2026-11-26-old.md"), "---\ntitle: Old call\n---\nbody\n").unwrap();
+    fs::write(mem.join("decisions/2026-12-01-new.md"), "# The new call\n").unwrap();
+    fs::write(mem.join("team.json"), "{}").unwrap();
+    fs::write(mem.join("skill-scores.json"), "{}").unwrap();
+    kun
+}
+
+#[test]
+fn the_knowledge_map_opens_with_the_company_brain() {
+    let kun = brain_kun();
+    let root = tempfile::tempdir().unwrap();
+    let p = profile(CodeAccess::Read);
+    let k = workspace::knowledge_md(kun.path(), &root.path().join("repos"), &p);
+    let brain = k.find("## Company brain").unwrap();
+    assert!(brain < k.find("## kun").unwrap());
+    let facts = kun.path().join(".claude/memory/facts/pilot-price.md");
+    assert!(k.contains(&format!("- [Pilot price]({}) \u{2014} 24 SAR a student", facts.display())));
+    assert!(!k.contains("(no facts yet)"));
+    // Newest decision first, titled from the heading or the frontmatter.
+    let new = k.find("2026-12-01 \u{2014} **The new call**").unwrap();
+    let old = k.find("2026-11-26 \u{2014} **Old call**").unwrap();
+    assert!(new < old);
+    assert!(k.contains("memory/team.json"));
+    assert!(!k.contains("skill-scores.json"));
+}
+
+#[test]
+fn the_knowledge_map_notes_a_missing_brain() {
+    let kun = kun_fixture();
+    let root = tempfile::tempdir().unwrap();
+    let k = workspace::knowledge_md(kun.path(), &root.path().join("repos"), &profile(CodeAccess::Read));
+    assert!(k.contains("## Company brain"));
+    assert!(k.contains("No company brain found"));
+}
+
+#[test]
+fn the_brain_rule_rides_in_every_generator_and_kun_can_override_it() {
+    let kun = kun_fixture();
+    let home = tempfile::tempdir().unwrap();
+    let rule = brain_rule(kun.path());
+    assert!(rule.contains(&format!("{}/.claude/memory", kun.path().display())));
+    assert!(rule.contains("```kun-remember"));
+    assert!(!rule.contains("<kun>"));
+    let dir = ensure_in(kun.path(), home.path(), "sales").unwrap();
+    for f in ["CLAUDE.md", "AGENTS.md"] {
+        assert!(fs::read_to_string(dir.join(f)).unwrap().contains(&rule), "{f}");
+    }
+    let root = tempfile::tempdir().unwrap();
+    let ws = ensure_workspace_in(kun.path(), root.path(), &profile(CodeAccess::Read)).unwrap();
+    for f in ["CLAUDE.md", "AGENTS.md"] {
+        assert!(fs::read_to_string(ws.dir.join(f)).unwrap().contains(&rule), "{f}");
+    }
+    // kun's own text wins; an empty file falls back.
+    fs::create_dir_all(kun.path().join("departments/_shared")).unwrap();
+    fs::write(kun.path().join("departments/_shared/brain.md"), "  ## Brain\nRead <kun>/x.\n \n").unwrap();
+    assert_eq!(brain_rule(kun.path()), format!("## Brain\nRead {}/x.", kun.path().display()));
+    let dir = ensure_in(kun.path(), home.path(), "sales").unwrap();
+    assert!(fs::read_to_string(dir.join("CLAUDE.md")).unwrap().contains("## Brain"));
+    fs::write(kun.path().join("departments/_shared/brain.md"), "\n").unwrap();
+    assert_eq!(brain_rule(kun.path()), rule);
 }

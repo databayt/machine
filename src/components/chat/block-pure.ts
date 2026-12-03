@@ -1,13 +1,14 @@
-// chat — the machine-read blocks an agent turn may end with: `kun-questions`, `kun-plan`, `kun-spec`.
-// One reader for all three (the block must be the last thing in the turn). Pure: no React, no IPC
+// chat — the machine-read blocks an agent turn may end with: `kun-questions`, `kun-plan`, `kun-spec`, `kun-remember`.
+// One reader for all four (the block must be the last thing in the turn). Pure: no React, no IPC
 // (node --test src/components/chat/block.test.ts).
 import { type AskQuestion, parseQuestionsJson } from "./ask-pure.ts"
+import { type Remember, parseRemember } from "./remember-pure.ts"
 
 /** The line's 14 stages, in order (the same list as `production/pure.ts`; kept here so chat has no dependency on it). */
 export const PLAN_STAGES = ["request", "research", "brief", "script", "storyboard", "assets", "visual", "audio", "edit", "render", "qa", "approval", "cdn", "publish"] as const
 
 const FENCE = "```"
-export const BLOCKS = ["kun-questions", "kun-plan", "kun-spec"] as const
+export const BLOCKS = ["kun-questions", "kun-plan", "kun-spec", "kun-remember"] as const
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v)
@@ -85,17 +86,21 @@ export interface TurnBlocks {
   questions: AskQuestion[] | null
   plan: PlanView | null
   spec: SpecView | null
+  /** A fact the agent suggests the company brain keep; the person decides to propose it. */
+  remember: Remember | null
 }
 
-/** A finished turn's trailing block, tried as questions, then plan, then spec. */
+/** A finished turn's trailing block, tried as questions, then plan, then spec, then a fact to remember. */
 export function parseTurn(text: string): TurnBlocks {
-  const none = { questions: null, plan: null, spec: null }
+  const none = { questions: null, plan: null, spec: null, remember: null }
   const q = trailingBlock(text, "kun-questions")
   if (q.found) return { ...none, prose: q.prose, questions: parseQuestionsJson(q.json) }
   const p = trailingBlock(text, "kun-plan")
   if (p.found) return { ...none, prose: p.prose, plan: parsePlan(p.json) }
   const s = trailingBlock(text, "kun-spec")
   if (s.found) return { ...none, prose: s.prose, spec: parseSpec(s.json) }
+  const r = trailingBlock(text, "kun-remember")
+  if (r.found) return { ...none, prose: r.prose, remember: parseRemember(r.json) }
   return { ...none, prose: text }
 }
 

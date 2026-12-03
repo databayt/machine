@@ -181,6 +181,17 @@ fn task_extras(kind: DriverKind, extras: &[String], repo_dirs: &[PathBuf]) -> Ve
     out
 }
 
+/// The company brain's folders a run may read: kun's `.claude/memory` and `content/docs`, the
+/// ones that exist. Only claude takes them (`--add-dir`), and never past [`MAX_EXTRA_PAIRS`].
+fn brain_extras(kind: DriverKind, extras: &[String], kun: &Path) -> Vec<String> {
+    let dirs: Vec<PathBuf> = [".claude/memory", "content/docs"]
+        .iter()
+        .map(|d| kun.join(d))
+        .filter(|d| d.is_dir())
+        .collect();
+    task_extras(kind, extras, &dirs)
+}
+
 /// What a task run adds: its repos as `--add-dir`, read from the `TASK.md` that `start` wrote
 /// into the working folder. Refuses a task that was not started here.
 fn task_setup(
@@ -373,7 +384,11 @@ fn prepare_run(
         )
     };
     // The department's own world: extra folders (a longer timeout rides along).
-    let meta = pack::meta_in(&pack::kun_dir()?, department)?;
+    let kun = pack::kun_dir()?;
+    // The company brain, with or without a profile.
+    let brain_dirs = brain_extras(kind, &extras, &kun);
+    extras.extend(brain_dirs);
+    let meta = pack::meta_in(&kun, department)?;
     let dirs = task_extras(kind, &extras, &pack::pack_dirs(&meta));
     extras.extend(dirs);
     let (permission, flags, suffix) = resolve_turn(&meta, kind, route, mode, brain.is_free())?;
