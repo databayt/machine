@@ -47,6 +47,8 @@ import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip 
 import { type HomeOption, homeOptions, usableMatch } from "./options";
 import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
+import type { TurnItem } from "../turn/pure";
+import { useTurn } from "../turn/use-turn";
 import { useDeptHealth } from "../pack/health";
 import { AgentTurn, AnswerBlock, DeclinedLine, Prose, RequestLine, TurnActions, UserTurn } from "./turn";
 import { Wizard } from "./wizard";
@@ -76,6 +78,7 @@ export default function ChatContent({
   const [pack, setPack] = useState<PackInfo | null>(null);
   const ctx = useWorkingContext(inApp === true);
   const health = useDeptHealth(inApp === true ? ctx.dept : "");
+  const turn = useTurn(inApp === true, isAr);
   const [messages, setMessages] = useState<Message[]>([]);
   /** An accepted plan that asked the agent to file an issue: what to look for, and since when. */
   const [filing, setFiling] = useState<{ query: string; since: string; n: number } | null>(null);
@@ -554,6 +557,17 @@ export default function ChatContent({
     onSettings,
   })
 
+  /** A "Your turn" row: switch to its department, put the prepared prompt in the box, open the gear. */
+  const pickTurn = async (item: TurnItem) => {
+    if (item.kind === "name" || !item.dept) {
+      router.push(`/${lang}/settings/`);
+      return;
+    }
+    if (item.dept !== ctx.dept) await ctx.chooseDept(item.dept);
+    setFill({ text: item.prompt, focus: true, n: ++fillN.current });
+    setSettingsOpen(true);
+  };
+
   if (inApp === null) return null;
   if (!inApp) return <OpenInMachine lang={lang} />;
 
@@ -576,7 +590,21 @@ export default function ChatContent({
           labelEn: text,
         }))
       : [];
-  const options: HomeOption[] = [...poolOptions, ...boardOptions].slice(0, 3);
+  // "For you" leads the quick actions: what only this person can unblock now (machine#28), then the usual rows.
+  const turnOptions: HomeOption[] = (turn?.items ?? []).map((it) => ({
+    key: `turn:${it.id}`,
+    formula: null,
+    logId: null,
+    label: it.why ? `${it.title} · ${it.why}` : it.title,
+    icon: null,
+    set: {},
+    prompt: it.prompt,
+    route: null,
+    refine: false,
+    labelEn: it.title,
+  }));
+  const turnByKey = new Map<string, TurnItem>((turn?.items ?? []).map((it) => [`turn:${it.id}`, it]));
+  const options: HomeOption[] = [...turnOptions, ...poolOptions, ...boardOptions].slice(0, 3);
   const chosen =
     routes.find((r) => r.id === routeId) ??
     routes.find((r) => r.id === pack?.default_route) ??
@@ -1017,7 +1045,10 @@ export default function ChatContent({
               <Suggestions
                 options={options}
                 isAr={isAr}
-                onPick={(o) => void pickOption(o)}
+                onPick={(o) => {
+                  const item = turnByKey.get(o.key);
+                  void (item ? pickTurn(item) : pickOption(o));
+                }}
                 onDismiss={dismissOption}
                 disabled={busy}
               />
