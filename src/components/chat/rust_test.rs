@@ -758,3 +758,128 @@ fn only_the_turn_that_opens_a_session_takes_its_class_from_a_formula() {
     // So a follow-up in a private department is private again.
     assert_eq!(run_class(false, None, DataClass::Private), DataClass::Private);
 }
+
+fn seat(id: &str, adapter: bool) -> web::SeatInfo {
+    web::SeatInfo { id: id.into(), name: id.to_uppercase(), url: format!("https://{id}.example"), open: false, adapter }
+}
+
+#[test]
+fn the_ladder_runs_routes_then_agents_then_seats_in_order() {
+    let seats = [seat("glm", true), seat("chatgpt", true), seat("gemini", true), seat("deepseek", true), seat("grok", true)];
+    let rungs = ladder(
+        false,
+        &[Brain::OmniRoute, Brain::Nvidia],
+        &[DriverKind::Hermes, DriverKind::Opencode, DriverKind::Codex, DriverKind::Agy],
+        &seats,
+    );
+    assert_eq!(
+        rungs,
+        vec![
+            Rung::Route(Brain::OmniRoute),
+            Rung::Route(Brain::Nvidia),
+            Rung::Agent(DriverKind::Codex),
+            Rung::Agent(DriverKind::Agy),
+            Rung::Agent(DriverKind::Opencode),
+            Rung::Agent(DriverKind::Hermes),
+            Rung::Seat("gemini".into()),
+            Rung::Seat("chatgpt".into()),
+            Rung::Seat("deepseek".into()),
+            Rung::Seat("glm".into()),
+            Rung::Seat("grok".into()),
+        ]
+    );
+}
+
+#[test]
+fn the_ladder_skips_what_is_not_installed_and_never_lists_claude_free_or_web() {
+    let rungs = ladder(
+        false,
+        &[],
+        &[DriverKind::Claude, DriverKind::Free, DriverKind::Web, DriverKind::Opencode],
+        &[],
+    );
+    assert_eq!(rungs, vec![Rung::Agent(DriverKind::Opencode)]);
+    assert_eq!(ladder(false, &[Brain::Claude], &[], &[]), Vec::<Rung>::new(), "Claude is not a fallback for itself");
+    assert_eq!(ladder(false, &[], &[], &[]), Vec::<Rung>::new());
+}
+
+#[test]
+fn the_ladder_lists_only_seats_with_an_adapter_once_each() {
+    let seats = [seat("chatgpt", false), seat("gemini", true), seat("gemini", true), seat("bad id", true), seat("grok", false)];
+    assert_eq!(ladder(false, &[], &[], &seats), vec![Rung::Seat("gemini".into())]);
+}
+
+#[test]
+fn the_ladder_is_empty_for_private_work() {
+    let seats = [seat("gemini", true)];
+    assert_eq!(ladder(true, &[Brain::OmniRoute], &[DriverKind::Codex], &seats), Vec::<Rung>::new());
+}
+
+#[test]
+fn a_rung_gate_hides_a_run_that_fails_before_answering() {
+    let mut gate = RungGate::default();
+    let mut shown = gate.push(Event::Started { session: "s".into() });
+    shown.extend(gate.push(text("  ")));
+    shown.extend(gate.push(Event::Error { message: "limit hit".into() }));
+    assert_eq!(shown.len(), 0);
+    assert_eq!(gate.finish(), Err("limit hit".into()));
+    // A failed result with no text is the same.
+    let mut gate = RungGate::default();
+    assert_eq!(gate.push(Event::Done { session: None, ok: false, result: None }).len(), 0);
+    assert_eq!(gate.finish(), Err(String::new()));
+}
+
+#[test]
+fn a_rung_gate_owns_the_answer_once_text_was_shown() {
+    let mut gate = RungGate::default();
+    let mut shown = gate.push(Event::Started { session: "s".into() });
+    shown.extend(gate.push(text("hello")));
+    shown.extend(gate.push(Event::Error { message: "late".into() }));
+    assert_eq!(shown.len(), 3);
+    assert_eq!(shown[1], text("hello"));
+    assert_eq!(gate.finish(), Ok(Vec::new()), "a late failure is never a second answer");
+}
+
+#[test]
+fn a_rung_gate_flushes_a_clean_empty_finish_and_commits_on_tools() {
+    let mut gate = RungGate::default();
+    assert_eq!(gate.push(Event::Started { session: "s".into() }).len(), 0);
+    assert_eq!(gate.push(Event::Done { session: Some("s".into()), ok: true, result: Some("ok".into()) }).len(), 0);
+    assert_eq!(gate.finish().map(|v| v.len()), Ok(2));
+    let mut gate = RungGate::default();
+    assert_eq!(gate.push(Event::Tool { name: "Read".into() }).len(), 1);
+    assert!(gate.committed);
+}
+
+#[test]
+fn hop_notices_name_the_rung_and_the_caveat() {
+    let why = Unavailable::UsageLimit { resets_at: None };
+    let agent = hop_notice(&why, &Rung::Agent(DriverKind::Codex), "Codex", false);
+    assert_eq!(agent, "Note: Claude isn't available (usage limit). Trying Codex.");
+    let site = hop_notice(&why, &Rung::Seat("gemini".into()), "Gemini", false);
+    assert!(site.contains("Trying Gemini") && site.contains("a chat site you're signed in to; it can read what it sends"));
+    let route = hop_notice(&why, &Rung::Route(Brain::Nvidia), "NVIDIA", false);
+    assert_eq!(route, fallback_notice(&why, Brain::Nvidia, false));
+    let ar = hop_notice(&why, &Rung::Agent(DriverKind::Agy), "Agy", true);
+    assert!(ar.contains("Agy") && ar.contains("غير متاح"));
+}
+
+#[test]
+fn the_final_failure_names_everything_tried() {
+    let why = Unavailable::NotSignedIn;
+    let tried = vec![("OmniRoute".to_owned(), "no answer".to_owned()), ("Codex".to_owned(), "codex is not installed".to_owned())];
+    let m = ladder_failure(&why, &tried, false);
+    assert!(m.contains("OmniRoute (no answer)") && m.contains("Codex (codex is not installed)") && m.contains("not signed in"));
+    assert_eq!(ladder_failure(&why, &[], false), no_route_message(&why, None, false));
+}
+
+#[test]
+fn a_foreign_run_never_hands_its_session_to_the_chat() {
+    use crate::driver::Event;
+    assert_eq!(super::sessionless(Event::Started { session: "codex-1".into() }), None);
+    assert_eq!(
+        super::sessionless(Event::Done { session: Some("codex-1".into()), ok: true, result: Some("hi".into()) }),
+        Some(Event::Done { session: None, ok: true, result: Some("hi".into()) })
+    );
+    assert_eq!(super::sessionless(Event::Text { text: "a".into() }), Some(Event::Text { text: "a".into() }));
+}

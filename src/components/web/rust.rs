@@ -698,6 +698,20 @@ pub async fn run_seat(id: &str, prompt: &str, mut emit: impl FnMut(Event) + Send
 
 // ----------------------------------------------------------------------------- commands
 
+/// The seats kun lists, with whether it ships each one's adapter. Nothing is opened: `open` is false.
+/// Blocking (reads kun's folder). Empty when kun has no index here.
+#[must_use]
+pub fn seat_infos() -> Vec<SeatInfo> {
+    let dir = adapters_dir(&crate::engine::kun_dir());
+    load_index(&dir)
+        .map(|rows| {
+            rows.into_iter()
+                .map(|s| SeatInfo { open: false, adapter: read_adapter(&dir, &s.id).is_some(), id: s.id, name: s.name, url: s.url })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// `web_seats` — kun's seats and which are open here.
 #[tauri::command]
 async fn web_seats<R: Runtime>(app: AppHandle<R>) -> SeatList {
