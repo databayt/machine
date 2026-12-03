@@ -16,6 +16,7 @@ import {
   readinessUninstall,
   readinessUninstallTerminal,
 } from "./actions"
+import type { Event as DriverEvent } from "../driver/types"
 import { wizard } from "./config"
 import type { ReadinessView, RunEvent, Stage, StepStatus, StepView } from "./types"
 
@@ -91,6 +92,39 @@ export function useReadiness(isAr: boolean) {
       .catch(() => {})
     return () => {
       live = false
+      offs.forEach((f) => f())
+    }
+  }, [inApp, load])
+
+  // The first-run auto action (complete, then the agent) shows as a heal in progress.
+  const [auto, setAuto] = useState(false)
+  useEffect(() => {
+    if (!inApp) return
+    let offs: Array<() => void> = []
+    let alive = true
+    import("@tauri-apps/api/event")
+      .then(async (m) => [
+        await m.listen<{ phase: string }>("readiness:autoheal", (e) => {
+          if (e.payload.phase === "start") {
+            setAuto(true)
+            setRunning("heal")
+            setError(null)
+            setAgentText("")
+          } else {
+            setAuto(false)
+            setRunning(null)
+            setLive({})
+            void load()
+          }
+        }),
+        await m.listen<DriverEvent>("readiness:heal-event", (e) => {
+          if (e.payload.kind === "text") setAgentText((t) => t + (e.payload as { text: string }).text)
+        }),
+      ])
+      .then((fs) => (alive ? (offs = fs) : fs.forEach((f) => f())))
+      .catch(() => {})
+    return () => {
+      alive = false
       offs.forEach((f) => f())
     }
   }, [inApp, load])
@@ -223,6 +257,7 @@ export function useReadiness(isAr: boolean) {
     percent,
     running,
     busy: running !== null,
+    auto,
     progress,
     error,
     notice,

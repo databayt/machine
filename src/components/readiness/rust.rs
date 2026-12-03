@@ -387,6 +387,17 @@ async fn heal_with_agent(
         return Err(ReadinessError::Invalid("nothing to heal"));
     }
     let _guard = run::acquire()?;
+    heal_run(&ids, |e| {
+        let _ = channel.send(e);
+    })
+    .await
+}
+
+/// Runs the default driver (Claude) with the provision skill over `ids`. The caller holds the lock.
+async fn heal_run(
+    ids: &[String],
+    emit: impl FnMut(crate::driver::Event) + Send,
+) -> Result<(), ReadinessError> {
     let job = crate::driver::Job {
         job_id: format!("heal-{}", now_secs()),
         driver: crate::driver::DriverKind::Claude,
@@ -399,11 +410,109 @@ async fn heal_with_agent(
         permission_mode: crate::driver::PermissionMode::Auto,
         seat: None,
     };
-    crate::driver::run(&job, |e| {
-        let _ = channel.send(e);
+    crate::driver::run(&job, emit)
+        .await
+        .map_err(|e| ReadinessError::Other(e.to_string()))
+}
+
+/// Whether Claude is signed in here: `claude auth status --json`, 15 seconds at most. Any failure
+/// (not installed, no answer) is "no".
+async fn claude_signed_in() -> bool {
+    let dirs = crate::driver::search_dirs();
+    let Some(bin) = crate::driver::find_driver(crate::driver::DriverKind::Claude, &dirs) else {
+        return false;
+    };
+    let mut cmd = crate::quiet::hidden(tokio::process::Command::new(bin));
+    cmd.args(["auth", "status", "--json"])
+        .env("PATH", crate::driver::run_path(&dirs))
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    match tokio::time::timeout(Duration::from_secs(15), cmd.output()).await {
+        Ok(Ok(out)) => heal::parse_logged_in(&String::from_utf8_lossy(&out.stdout)),
+        _ => false,
+    }
+}
+
+/// Eligible failing steps now, with the gate level.
+async fn first_run_view(scope: Scope) -> Option<(GateLevel, Vec<String>)> {
+    tokio::task::spawn_blocking(move || {
+        let (catalog, state) = load_all();
+        let catalog = catalog?;
+        let level = catalog::gate_view(state.as_ref(), &catalog, &scope).level;
+        let ids = state
+            .as_ref()
+            .map(|s| heal::first_run_steps(&catalog, &scope, s))
+            .unwrap_or_default();
+        Some((level, ids))
     })
     .await
-    .map_err(|e| ReadinessError::Other(e.to_string()))
+    .ok()
+    .flatten()
+}
+
+/// After the launch doctor, once per install: when kun is here and the gate is not green, run the
+/// deterministic complete over the person's failing non-human steps (no model, no account), then,
+/// if steps still fail and Claude is signed in, let the agent finish them. Each phase writes its
+/// marker first, so a crash never loops it. Tells the webview with `readiness:autoheal`
+/// (`start`/`end`), the runner's events on `readiness:event` and the agent's on `readiness:heal-event`.
+async fn first_run<R: Runtime>(app: &AppHandle<R>, scope: &Scope, fresh: bool) {
+    let Ok(dir) = crate::pack::machine_dir() else { return };
+    let marker = heal::first_marker_path(&dir);
+    // Later launches only finish a first run that began (the agent phase after a sign-in).
+    if !fresh && !marker.exists() {
+        return;
+    }
+    let mut started = false;
+    for _ in 0..2 {
+        let done = heal::read_first_marker(&marker);
+        let Some((gate, ids)) = first_run_view(scope.clone()).await else { break };
+        let signed = if done.complete && !done.heal { claude_signed_in().await } else { false };
+        let plan = heal::first_plan(&heal::FirstRun {
+            catalog_present: true,
+            gate,
+            done,
+            claude_signed_in: signed,
+            steps: ids.len(),
+        });
+        if plan == heal::FirstPlan::Nothing {
+            break;
+        }
+        let phase = if plan == heal::FirstPlan::Complete { "complete" } else { "heal" };
+        let Ok(_guard) = run::acquire() else { break };
+        if heal::write_first_marker(&marker, phase, &ids, now_secs()).is_err() {
+            break;
+        }
+        if !started {
+            started = true;
+            let _ = app.emit("readiness:autoheal", serde_json::json!({ "phase": "start", "ids": ids }));
+        }
+        if plan == heal::FirstPlan::Complete {
+            let sink = app.clone();
+            let result = run::provision(&crate::engine::kun_dir(), Mode::Complete, &ids, scope, &mut |e| {
+                let _ = sink.emit("readiness:event", e);
+            })
+            .await;
+            if let Err(e) = result {
+                tracing::debug!("the first complete run failed: {e}");
+            }
+        } else {
+            let sink = app.clone();
+            if let Err(e) = heal_run(&ids, |e| {
+                let _ = sink.emit("readiness:heal-event", e);
+            })
+            .await
+            {
+                tracing::debug!("the first agent run failed: {e}");
+            }
+        }
+    }
+    if started {
+        if let Ok(g) = gate_now(scope.clone()).await {
+            let _ = app.emit("readiness:gate", g);
+        }
+        let _ = app.emit("readiness:autoheal", serde_json::json!({ "phase": "end" }));
+    }
 }
 
 /// `readiness_agents_tools` — drivers and tools merged with their catalog steps.
@@ -487,6 +596,8 @@ async fn auto_doctor<R: Runtime>(app: AppHandle<R>) {
     let version = app.package_info().version.to_string();
     let marker = crate::pack::machine_dir().ok().map(|d| catalog::doctor_marker_path(&d));
     let last = marker.as_deref().and_then(catalog::read_doctor_marker);
+    // A fresh install has never run the doctor; an existing one is never touched unattended.
+    let fresh = last.is_none();
     let Ok((scope, Some(catalog), state)) = tokio::task::spawn_blocking(|| {
         let (catalog, state) = load_all();
         (Scope::current(), catalog, state)
@@ -495,27 +606,28 @@ async fn auto_doctor<R: Runtime>(app: AppHandle<R>) {
     else {
         return;
     };
-    if !catalog::needs_doctor(state.as_ref(), &catalog, last.as_deref(), &version) {
-        return;
-    }
-    let ids = catalog::gate_ids(&catalog, &scope);
-    if !ids.is_empty() {
-        let Ok(_guard) = run::acquire() else { return };
-        let sink = app.clone();
-        let result = run::provision(&crate::engine::kun_dir(), Mode::Check, &ids, &scope, &mut |e| {
-            let _ = sink.emit("readiness:event", e);
-        })
-        .await;
-        if let Err(e) = result {
-            tracing::debug!("the automatic doctor did not run: {e}");
+    if catalog::needs_doctor(state.as_ref(), &catalog, last.as_deref(), &version) {
+        let ids = catalog::gate_ids(&catalog, &scope);
+        if !ids.is_empty()
+            && let Ok(_guard) = run::acquire()
+        {
+            let sink = app.clone();
+            let result = run::provision(&crate::engine::kun_dir(), Mode::Check, &ids, &scope, &mut |e| {
+                let _ = sink.emit("readiness:event", e);
+            })
+            .await;
+            if let Err(e) = result {
+                tracing::debug!("the automatic doctor did not run: {e}");
+            }
+        }
+        if let Some(m) = &marker {
+            let _ = catalog::write_doctor_marker(m, &version);
+        }
+        if let Ok(g) = gate_now(scope.clone()).await {
+            let _ = app.emit("readiness:gate", g);
         }
     }
-    if let Some(m) = &marker {
-        let _ = catalog::write_doctor_marker(m, &version);
-    }
-    if let Ok(g) = gate_now(scope).await {
-        let _ = app.emit("readiness:gate", g);
-    }
+    first_run(&app, &scope, fresh).await;
 }
 
 #[must_use]

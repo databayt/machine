@@ -132,7 +132,7 @@ export default function Overview({ lang }: { lang: Locale }) {
             >
               <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">{summary}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{r.auto ? t(wizard.finishing) : summary}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button className={button} disabled={r.busy} onClick={() => r.run("complete")}>
                 {t(wizard.installAll)}

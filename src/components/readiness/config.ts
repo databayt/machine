@@ -48,6 +48,7 @@ export const wizard = {
   check: { en: "Check", ar: "افحص" },
   update: { en: "Update", ar: "حدّث" },
   heal: { en: "Heal with agent", ar: "عالج بالوكيل" },
+  finishing: { en: "Kun is finishing the setup", ar: "كُن يُكمل التجهيز" },
   cancel: { en: "Cancel", ar: "إلغاء" },
   install: { en: "Install", ar: "ثبّت" },
   requiredSigned: { en: "Required {n} · signed in {m}", ar: "مطلوب {n} · مسجّل {m}" },

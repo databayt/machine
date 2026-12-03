@@ -43,12 +43,20 @@ export function LaunchGate({ lang }: { lang: Locale }) {
       .then((m) => m.listen<GateView>("readiness:gate", (e) => toSetup(e.payload)))
       .then((f) => (live ? (off = f) : f()))
       .catch(() => {})
+    // The first-run auto setup began: show it on Setup (from home only, as above). No time limit:
+    // it starts after the doctor, which can take a while on a fresh computer.
+    let offAuto: (() => void) | undefined
+    import("@tauri-apps/api/event")
+      .then((m) => m.listen<{ phase: string }>("readiness:autoheal", (e) => e.payload.phase === "start" && toSetup(null, true)))
+      .then((f) => (live ? (offAuto = f) : f()))
+      .catch(() => {})
     // Listen for the first minute only: later verdicts show on the Setup dot, they do not move the page.
     const stop = setTimeout(() => off?.(), 60_000)
     return () => {
       live = false
       clearTimeout(stop)
       off?.()
+      offAuto?.()
     }
   }, [lang, router])
 

@@ -1072,3 +1072,78 @@ fn the_bootstrap_line_is_the_keystone_installer_per_os() {
     let args = fix::osascript_args(unix);
     assert!(args.iter().any(|a| a.contains("kun.databayt.org/install")));
 }
+
+fn first_run(gate: GateLevel, done: heal::FirstDone, signed: bool, steps: usize) -> heal::FirstPlan {
+    heal::first_plan(&heal::FirstRun {
+        catalog_present: true,
+        gate,
+        done,
+        claude_signed_in: signed,
+        steps,
+    })
+}
+
+#[test]
+fn first_run_completes_without_any_login_then_heals_once() {
+    use heal::{FirstDone, FirstPlan};
+    let none = FirstDone::default();
+    let completed = FirstDone { complete: true, heal: false };
+    let both = FirstDone { complete: true, heal: true };
+    // Fresh computer, no Claude account: the deterministic complete runs.
+    assert_eq!(first_run(GateLevel::Red, none, false, 3), FirstPlan::Complete);
+    assert_eq!(first_run(GateLevel::Orange, none, true, 1), FirstPlan::Complete);
+    // After it: the agent only with a login, only once.
+    assert_eq!(first_run(GateLevel::Red, completed, true, 2), FirstPlan::Heal);
+    assert_eq!(first_run(GateLevel::Red, completed, false, 2), FirstPlan::Nothing);
+    assert_eq!(first_run(GateLevel::Red, both, true, 2), FirstPlan::Nothing);
+    // Green, unknown, nothing eligible left, or no catalog: nothing.
+    assert_eq!(first_run(GateLevel::Green, none, true, 3), FirstPlan::Nothing);
+    assert_eq!(first_run(GateLevel::Unknown, none, true, 3), FirstPlan::Nothing);
+    assert_eq!(first_run(GateLevel::Red, completed, true, 0), FirstPlan::Nothing);
+    let no_catalog = heal::FirstRun {
+        catalog_present: false,
+        gate: GateLevel::Red,
+        done: none,
+        claude_signed_in: true,
+        steps: 3,
+    };
+    assert_eq!(heal::first_plan(&no_catalog), FirstPlan::Nothing);
+}
+
+#[test]
+fn first_run_steps_skip_human_ack_and_removed() {
+    let c = catalog_fixture();
+    let mut s = state_fixture();
+    s.failing = vec![
+        "claude.cli".into(),
+        "github.org".into(),
+        "node".into(),
+        "tool.blender".into(),
+    ];
+    // github.org is human; tool.blender was removed by the person.
+    assert_eq!(
+        heal::first_run_steps(&c, &scope(&[], "member"), &s),
+        ["node", "claude.cli"]
+    );
+}
+
+#[test]
+fn first_marker_records_each_phase() {
+    let dir = std::env::temp_dir().join(format!("first-heal-{}", std::process::id()));
+    let path = heal::first_marker_path(&dir);
+    assert_eq!(heal::read_first_marker(&path), heal::FirstDone::default());
+    heal::write_first_marker(&path, "complete", &["node".into()], 5).unwrap();
+    assert!(heal::read_first_marker(&path).complete);
+    assert!(!heal::read_first_marker(&path).heal);
+    heal::write_first_marker(&path, "heal", &[], 6).unwrap();
+    assert!(heal::read_first_marker(&path).heal);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn claude_auth_status_is_read_from_logged_in() {
+    assert!(heal::parse_logged_in(r#"{"loggedIn":true,"authMethod":"oauth"}"#));
+    assert!(!heal::parse_logged_in(r#"{"loggedIn":false}"#));
+    assert!(!heal::parse_logged_in("not json"));
+    assert!(!heal::parse_logged_in(""));
+}
