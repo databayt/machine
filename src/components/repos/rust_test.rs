@@ -444,6 +444,9 @@ mod root_setting {
     use std::{fs, path::Path};
 
     use super::{cloned, git, origin, state};
+    use std::future::Future;
+
+    use crate::{network::api::ApiError, repos::org_with};
     use crate::repos::{
         model::{RepoError, RepoMode, RootSource},
         ops::{self, SyncState},
@@ -615,5 +618,44 @@ mod root_setting {
         assert!(root::validate(file.path()).is_err());
         let ok_root = base.path().join("ok-root");
         assert_eq!(root::validate(&ok_root).unwrap(), ok_root);
+    }
+
+    /// A canned kun: answers every GET with `body` and remembers the path asked.
+    struct Canned {
+        body: &'static str,
+        asked: std::sync::Mutex<Vec<String>>,
+    }
+
+    impl crate::network::api::Api for Canned {
+        fn get(&self, path: &str) -> impl Future<Output = Result<String, ApiError>> {
+            self.asked.lock().unwrap().push(path.to_owned());
+            std::future::ready(Ok(self.body.to_owned()))
+        }
+        fn post(&self, _: &str, _: String) -> impl Future<Output = Result<String, ApiError>> {
+            std::future::ready(Err(ApiError::NoToken))
+        }
+    }
+
+    #[tokio::test]
+    async fn org_reads_kuns_list_and_an_older_kun_has_no_references() {
+        let old = Canned { body: r#"{"repos":[{"name":"hogwarts"}]}"#, asked: std::sync::Mutex::default() };
+        let got = org_with(&old).await.unwrap();
+        assert_eq!(old.asked.lock().unwrap().as_slice(), ["/api/machine/repos"]);
+        assert_eq!(got["repos"][0]["name"], "hogwarts");
+        assert_eq!(got["references"], serde_json::json!([]));
+
+        let new = Canned {
+            body: r#"{"repos":[],"references":[{"repo":"shadcn-ui/ui","url":"u","note":{"en":"e","ar":"a"}}]}"#,
+            asked: std::sync::Mutex::default(),
+        };
+        assert_eq!(org_with(&new).await.unwrap()["references"][0]["repo"], "shadcn-ui/ui");
+    }
+
+    #[tokio::test]
+    async fn org_failure_is_a_typed_api_error() {
+        let bad = Canned { body: "not json", asked: std::sync::Mutex::default() };
+        let e = org_with(&bad).await.unwrap_err();
+        assert!(matches!(e, RepoError::Api(_)));
+        assert_eq!(e.failure().code, "api");
     }
 }

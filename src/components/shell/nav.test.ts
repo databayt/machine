@@ -234,6 +234,12 @@ test("messages' levels: two mailboxes, folder addresses keep the server's name",
   assert.ok(!buildTree({ isAr: false, inApp: true, engine: true, stages: [], steps: [] }).some((n) => n.id === "messages"))
 })
 
+test("repositories: a parent with no child; back goes to the chat; not in the tree", () => {
+  assert.deepEqual(trail("/en/repositories/", ""), { parent: "repositories", child: null, leaf: null })
+  assert.equal(backHref("/en/repositories/", q("")), "/en/")
+  assert.ok(!buildTree({ isAr: false, inApp: true, engine: true, stages: [], steps: [] }).some((n) => n.id === "repositories"))
+})
+
 test("contacts: a parent with no child; back goes to the chat; not in the tree", () => {
   assert.deepEqual(trail("/en/contacts/", "box=sales"), { parent: "contacts", child: null, leaf: null })
   assert.equal(backHref("/en/contacts/", q("box=sales")), "/en/")

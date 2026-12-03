@@ -262,9 +262,19 @@ export interface OrgRepo {
   departments: Department[];
 }
 
-/** GET /api/machine/repos — the org repos this login's profile may see. */
+/** An outside repo we reference (a pattern source, a library we learn from), with a one-line note per language. */
+export interface Reference {
+  /** owner/name. */
+  repo: string;
+  url: string;
+  note: { en: string; ar: string };
+}
+
+/** GET /api/machine/repos — the org repos this login's profile may see, and the outside repos we reference. */
 export interface ReposResponse {
   repos: OrgRepo[];
+  /** Absent from an older kun: read it as none. */
+  references?: Reference[];
 }
 
 // ---- messages ------------------------------------------------------------------------------------

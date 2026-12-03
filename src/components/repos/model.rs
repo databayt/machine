@@ -128,6 +128,8 @@ pub enum RepoError {
     BadRoot(String),
     #[error("move refused: it would lose work or collide in {}", .0.join(", "))]
     MoveRefused(Vec<String>),
+    #[error("{0}")]
+    Api(String),
 }
 
 /// The serialized form of a [`RepoError`].
@@ -153,6 +155,7 @@ impl RepoError {
             Self::Profile(_) => "profile",
             Self::BadRoot(_) => "bad_root",
             Self::MoveRefused(_) => "move_refused",
+            Self::Api(_) => "api",
         }
     }
 

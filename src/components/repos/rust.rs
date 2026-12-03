@@ -15,6 +15,8 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
+use crate::network::api::{self, Api, HttpApi};
+
 #[path = "git.rs"]
 mod git;
 #[path = "model.rs"]
@@ -67,6 +69,28 @@ async fn list(org: Vec<OrgRepoArg>, fetch: Option<bool>) -> Result<Vec<RepoRow>,
         ))
     })
     .await
+}
+
+/// The path of kun's org list: the repos this login may see and the outside repos we reference.
+const ORG_PATH: &str = "/api/machine/repos";
+
+/// kun's `GET /api/machine/repos`, passed through as it came. An older kun has no `references`; the
+/// answer always carries one (empty), so the page never branches on it.
+async fn org_with(api: &impl Api) -> Result<serde_json::Value, RepoError> {
+    let mut answer: serde_json::Value = api::get_json(api, ORG_PATH)
+        .await
+        .map_err(|e| RepoError::Api(e.to_string()))?;
+    if let Some(map) = answer.as_object_mut() {
+        map.entry("repos").or_insert_with(|| serde_json::json!([]));
+        map.entry("references").or_insert_with(|| serde_json::json!([]));
+    }
+    Ok(answer)
+}
+
+/// `org` — the org repos and our references, live from kun (the Repos tab; `list` merges disk state in).
+#[tauri::command]
+async fn org() -> Result<serde_json::Value, RepoError> {
+    org_with(&HttpApi::from_process().map_err(|e| RepoError::Api(e.to_string()))?).await
 }
 
 /// `clone` — `depth` is 50 when omitted, `0` for the full history. Progress streams over `channel`.
@@ -174,6 +198,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("repos")
         .invoke_handler(tauri::generate_handler![
             list,
+            org,
             clone,
             pull,
             set_mode,

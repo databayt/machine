@@ -30,6 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { VoiceButton } from "../voice/content";
+import { usePickedRepos } from "../repositories/picked";
 import { pickLocalFiles } from "../media/actions";
 import { waChats } from "../support/actions";
 import type { WaChat } from "../support/types";
@@ -40,6 +41,7 @@ import {
   type Attachment,
   fromLink,
   fromPath,
+  fromRepo,
   mergeAttachments,
   fromWhatsApp,
   withReferences,
@@ -176,6 +178,9 @@ export function Composer({
   };
   /** `+` is one flat attach menu; "Link" turns its row into an input in place. */
   const [attached, setAttached] = useState<Attachment[]>([]);
+  /** Repos picked on the Repos tab: they ride every message until unpicked there or here. */
+  const { picked, remove: unpick } = usePickedRepos();
+  const repoChips = useMemo(() => picked.map(fromRepo), [picked]);
   const ref = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const settingsOpen = !!settings?.open;
@@ -414,7 +419,7 @@ export function Composer({
     if (busy || !hasText) return;
     const voice = dictated.current !== null && text.includes(dictated.current);
     dictated.current = null;
-    onSend(withReferences(text, attached), voice ? "voice" : "typed");
+    onSend(withReferences(text, [...repoChips, ...attached]), voice ? "voice" : "typed");
     dismissed.current = null;
     setText("");
     beforeRefine.current = null;
@@ -508,12 +513,12 @@ export function Composer({
         }}
         className="flex min-h-[60px] w-full flex-col rounded-[30px] border border-border/60 bg-background p-2 shadow-[0_4px_16px_-10px_rgb(0_0_0/0.10)] transition-shadow focus-within:shadow-[0_4px_18px_-10px_rgb(0_0_0/0.14)]"
       >
-        {attached.length > 0 && (
+        {repoChips.length + attached.length > 0 && (
           <ul
             dir={isAr ? "rtl" : "ltr"}
             className="flex flex-wrap gap-2 px-2 pb-1 pt-1"
           >
-            {attached.map((a) => (
+            {[...repoChips, ...attached].map((a) => (
               <li
                 key={a.key}
                 className="flex max-w-48 items-center gap-2 rounded-xl bg-muted/60 p-1 pe-1.5"
@@ -533,7 +538,7 @@ export function Composer({
                     <ImageIcon className="size-5" aria-hidden />
                   ) : a.kind === "audio" ? (
                     <MusicIcon className="size-5" aria-hidden />
-                  ) : a.kind === "folder" ? (
+                  ) : a.kind === "folder" || a.kind === "repo" ? (
                     <FolderIcon className="size-5" aria-hidden />
                   ) : a.kind === "link" ? (
                     <LinkIcon className="size-5" aria-hidden />
@@ -549,7 +554,9 @@ export function Composer({
                 <button
                   type="button"
                   onClick={() =>
-                    setAttached((all) => all.filter((x) => x.key !== a.key))
+                    a.kind === "repo"
+                      ? unpick(a.key.slice("repo:".length))
+                      : setAttached((all) => all.filter((x) => x.key !== a.key))
                   }
                   aria-label={`${t(copy.remove)}: ${a.title}`}
                   className="flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground"

@@ -2,7 +2,7 @@
 // machine app there are no clones, so reads return nothing and writes throw.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { OrgRepo } from "@/lib/contract"
+import type { OrgRepo, Reference } from "@/lib/contract"
 
 import type { MoveBlock, RepoFailure, RepoMode, RepoRow, RootInfo, SweepReport, SyncEvent } from "./types"
 
@@ -17,6 +17,16 @@ export async function listRepos(org: OrgRepo[] = [], fetch = false): Promise<Rep
   if (!isTauri()) return []
   const slim = org.map((o) => ({ name: o.name, description: o.description, private: o.private }))
   return invoke<RepoRow[]>("plugin:repos|list", { org: slim, fetch })
+}
+
+/**
+ * kun's org list, live: the repos this login may see and the outside repos we reference (an older kun
+ * has none). Outside the machine app: both empty. Rejects when kun cannot be reached.
+ */
+export async function orgRepos(): Promise<{ repos: OrgRepo[]; references: Reference[] }> {
+  if (!isTauri()) return { repos: [], references: [] }
+  const got = await invoke<{ repos?: OrgRepo[]; references?: Reference[] }>("plugin:repos|org")
+  return { repos: got.repos ?? [], references: got.references ?? [] }
 }
 
 function need() {

@@ -1,11 +1,12 @@
 // chat — what the composer carries besides text: attachments and the references block they become.
-import { PICK_EXTENSIONS } from "../media/kinds"
+import { PICK_EXTENSIONS } from "../media/kinds.ts"
 import type { MediaItem } from "../media/types"
+import type { PickedRepo } from "../repositories/pure"
 
 export interface Attachment {
   /** Unique within the composer: the library id, or the file path. */
   key: string
-  kind: "image" | "video" | "audio" | "folder" | "link" | "file" | "whatsapp"
+  kind: "image" | "video" | "audio" | "folder" | "link" | "file" | "whatsapp" | "repo"
   title: string
   /** The CDN url or the absolute local path, as the message cites it. */
   ref: string
@@ -52,6 +53,14 @@ export const fromWhatsApp = (chat: { id: number; name: string }): Attachment => 
   kind: "whatsapp",
   title: chat.name,
   ref: `WhatsApp chat #${chat.id} on this computer (read it with scripts/support/wa-read.sh <school> ${chat.id})`,
+})
+
+/** A repo picked on the Repos tab: the message cites its GitHub address, and the clone's folder when it is on this computer. */
+export const fromRepo = (p: PickedRepo): Attachment => ({
+  key: `repo:${p.key}`,
+  kind: "repo",
+  title: p.title,
+  ref: p.url + (p.local ? ` (local: ${p.local})` : ""),
 })
 
 /** A pasted web address; null when it is not one. */

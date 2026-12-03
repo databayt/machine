@@ -18,7 +18,7 @@ const button =
 
 /**
  * The menu's last row on large screens (it replaces the footer line there): four outline icons —
- * New chat, Repos (the Root Finder at repos), Messages (the company mailboxes, a dot when mail is unread),
+ * New chat, Repos (its own tab: the org and our references), Messages (the company mailboxes, a dot when mail is unread),
  * and Notifications. Messages is the office's one door: mail, calendar, meetings and notes live behind it, with their own breadcrumb. The language switch lives in Settings → General. The machine's health rides on the bell as
  * a small dot; unread messages show as a count. (Engine lives in Settings.)
  */
@@ -62,7 +62,7 @@ export function Tools({
         <SquarePenIcon className={icon} strokeWidth={1.75} aria-hidden />
       </Link>
       {inApp && (
-        <Link href={`/${lang}/root/?dir=repos`} aria-label={t(copy.repos)} title={t(copy.repos)} className={button}>
+        <Link href={`/${lang}/repositories/`} aria-label={t(copy.repos)} title={t(copy.repos)} className={button}>
           <FolderGit2Icon className={icon} strokeWidth={1.75} aria-hidden />
         </Link>
       )}
