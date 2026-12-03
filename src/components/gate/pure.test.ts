@@ -4,13 +4,15 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import type { SkillItem } from "../chat/keywords.ts"
-import { EMPTY_VOCAB, RESTATE, alreadyFormula, asksToAct, correct, enhance, isLoose, newLine, packFor, parseFormula, pickRoute, repoOf, runGate, scoreDepts, speakSummary, withText } from "./pure.ts"
+import { EMPTY_VOCAB, FORMULA_POINTS, RESTATE, alreadyFormula, asksToAct, correct, enhance, isLoose, matchFormula, newLine, packFor, parseFormula, pickRoute, repoOf, runGate, scoreDepts, speakSummary, withText } from "./pure.ts"
 import type { GatePack, Vocab } from "./types.ts"
 import { VOCAB } from "./vocab.fixture.ts"
 
 /** The eight real packs, copied from kun/departments/<dept>/pack.json (the fields the gate reads). */
 const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("./packs.fixture.json", import.meta.url), "utf8"))
 const tech = packFor(PACKS, "tech")!
+/** The same packs without their formulas: the scoring rules of keywords, items and repos alone. */
+const PLAIN: GatePack[] = PACKS.map((p) => ({ ...p, formulas: [] }))
 
 // ---- 50 labelled prompts ---------------------------------------------------------------------------
 
@@ -99,8 +101,9 @@ test("on the real packs alone the gate is rarely wrong when it picks, and says n
   const right = picked.filter(([t, d]) => decide(t, EMPTY_VOCAB) === d)
   const precision = right.length / picked.length
   console.log(`# packs only: picked ${picked.length}/${LABELLED.length}, right ${right.length}, precision ${(precision * 100).toFixed(1)}%`)
-  assert.ok(picked.length >= 15, "the packs' own words should settle a good share")
-  assert.ok(precision >= 0.9, `precision ${precision}`)
+  // Formula triggers lifted this from 24/51 (keywords, items and repos alone) to 32/51, still without a wrong pick.
+  assert.ok(picked.length >= 32, "the packs' own words and the formulas' triggers should settle a good share")
+  assert.ok(precision >= 0.95, `precision ${precision}`)
   // The honestly ambiguous ones are never forced.
   for (const [t, d] of LABELLED) if (d === null) assert.equal(decide(t, EMPTY_VOCAB), null, t)
 })
@@ -108,7 +111,7 @@ test("on the real packs alone the gate is rarely wrong when it picks, and says n
 // ---- scoring rules ---------------------------------------------------------------------------------
 
 test("a pack keyword is worth 3, a skill or agent name 2, a repo 1", () => {
-  const solo = (text: string) => scoreDepts(text, [packFor(PACKS, "sales")!], EMPTY_VOCAB)
+  const solo = (text: string) => scoreDepts(text, [packFor(PLAIN, "sales")!], EMPTY_VOCAB)
   assert.equal(solo("a quote please").score, 3)
   assert.equal(solo("run the funnel").score, 2)
   assert.equal(solo("the hogwarts page").score, 1)
@@ -295,7 +298,7 @@ test("enhance names the repo and the skills it found, and uses the corrected tex
 
 test("enhance uses Arabic headings when the language is Arabic and the pack has an Arabic formula", () => {
   const ar = "## المهمة\nسطر\n\n## السياق\nx\n\n## المراجع\nروابط فقط\n\n## القيود\nx\n\n## المُخرَج\nمسودة تنتظر موافقتك"
-  const pack: GatePack = { ...salesPack, formula: { en: salesPack.formula!.en, ar } }
+  const pack: GatePack = { ...salesPack, formulas: [], formula: { en: salesPack.formula!.en, ar } }
   const g = runGate({ raw: "اكتب عرض سعر للمدرسة", source: "typed", selectedDept: "sales", packs: [pack], vocab: EMPTY_VOCAB, catalog: [] })
   const out = enhance(g, pack, "ar")
   assert.deepEqual(out.split("\n").filter((l) => l.startsWith("## ")), ["## المهمة", "## السياق", "## المراجع", "## القيود", "## المُخرَج"])
@@ -303,7 +306,7 @@ test("enhance uses Arabic headings when the language is Arabic and the pack has 
   assert.match(out, /- القسم: sales/)
   assert.match(out, /## المُخرَج\nمسودة تنتظر موافقتك/)
   // An empty Arabic formula (as every real pack has today) falls back to the English headings.
-  assert.deepEqual(enhance(g, salesPack, "ar").split("\n").filter((l) => l.startsWith("## ")), ["## Task", "## Context", "## References", "## Constraints", "## Deliverable"])
+  assert.deepEqual(enhance(g, { ...salesPack, formulas: [] }, "ar").split("\n").filter((l) => l.startsWith("## ")), ["## Task", "## Context", "## References", "## Constraints", "## Deliverable"])
 })
 
 test("enhance copes with a pack that has no formula", () => {
@@ -328,7 +331,7 @@ test("newLine carries what the ledger needs and leaves the time and hash to Rust
     { ...l, skills: [] },
     {
       id: "abc-1", ts: "", source: "voice", raw: "make a reel for mkan", corrected: "make a reel for mkan", enhanced: "E",
-      dept: "video", score: l.score, margin: l.margin, route: "plan", agent: "video", lane: "judge", skills: [], repo: "mkan",
+      dept: "video", score: l.score, margin: l.margin, route: "do", agent: "video", lane: "work", skills: [], repo: "mkan", formula: "video.reel.footage",
       sessionId: null, outcome: "pending", ms: 0, synced: false, hash: "",
     },
   )
@@ -342,4 +345,99 @@ test("speakSummary keeps at most 300 characters, ends on a sentence, drops code"
   assert.ok(s.length <= 300 && s.endsWith("."), s)
   assert.equal(speakSummary("Before\n```ts\nconst a = 1\n```\nAfter"), "Before After")
   assert.ok(speakSummary("كلمة ".repeat(200)).length <= 300)
+})
+
+// ---- formulas --------------------------------------------------------------------------------------
+
+type Formula = NonNullable<GatePack["formulas"]>[number]
+const F = (id: string, en: string[], ar: string[], route: string | null = null, body = ""): Formula => ({ id, route, triggers: { en, ar }, body })
+const BODY = "## Task\nDo {{what}} for {{who}}.\n\n## Context\n- Order: {{issue_url}}\n\n## References\n- The order, in full: {{issue_url}}\n\n## Constraints\n- Only what the order says.\n\n## Deliverable\n- The work, checked."
+const BODY_AR = "## المهمة\nنفذ {{what}}.\n\n## السياق\n- الطلب: {{issue_url}}\n\n## المراجع\n- الطلب كاملا\n\n## القيود\n- ما في الطلب فقط\n\n## المُخرَج\n- العمل منجز"
+/** The packs with the video pack's formulas replaced, keywords of every pack as they are. */
+const WITH = (formulas: Formula[]): GatePack[] => PLAIN.map((p) => (p.department === "video" ? { ...p, formulas } : p))
+
+test("a formula trigger phrase is worth 3 to its department, once per formula", () => {
+  assert.equal(FORMULA_POINTS, 3)
+  const packs = WITH([F("video.reel.x", ["cut a reel", "short clip"], ["ريلز"])])
+  const s = scoreDepts("please cut a reel and a short clip", packs, EMPTY_VOCAB)
+  assert.equal(s.dept, "video")
+  assert.equal(s.score, 3)
+  assert.deepEqual(s.why, ["formula:video.reel.x"])
+  assert.equal(scoreDepts("بدنا ريلز", packs, EMPTY_VOCAB).score, 3)
+  assert.equal(scoreDepts("nothing here", packs, EMPTY_VOCAB).score, 0)
+})
+
+test("formula triggers fold like keywords (case, marks, article, prefix) and long phrases spend their words", () => {
+  const packs = WITH([F("video.a", ["intro film"], ["فيديو تعريفي"]), F("video.b", ["film"], [])])
+  assert.deepEqual(scoreDepts("Make the INTRO Film", packs, EMPTY_VOCAB).why, ["formula:video.a"])
+  assert.ok(scoreDepts("اعمل الفِيديو التعريفي", packs, EMPTY_VOCAB).why.includes("formula:video.a"))
+  assert.ok(scoreDepts("وفيديو تعريفي", packs, EMPTY_VOCAB).why.includes("formula:video.a"))
+})
+
+test("the gate carries the best-matching formula: the longest phrase wins, ties break by id", () => {
+  const packs = WITH([F("video.b", ["reel"], []), F("video.a", ["cut a reel"], []), F("video.c", ["cut a reel"], [])])
+  const video = packFor(packs, "video")!
+  assert.equal(matchFormula("cut a reel for mkan", video)?.id, "video.a")
+  assert.equal(matchFormula("a reel", video)?.id, "video.b")
+  assert.equal(matchFormula("nothing", video), null)
+  const g = runGate({ raw: "cut a reel for mkan", source: "typed", selectedDept: "tech", packs, vocab: EMPTY_VOCAB, catalog: [] })
+  assert.equal(g.usedDept, "video")
+  assert.equal(g.formula, "video.a")
+  assert.equal(runGate({ raw: "hello there my friend", source: "typed", selectedDept: "tech", packs, vocab: EMPTY_VOCAB, catalog: [] }).formula, null)
+  assert.equal(newLine(g, { id: "x", enhanced: "E" }).formula, "video.a")
+})
+
+test("the matched formula's route wins; an unknown route falls back to the pack's default", () => {
+  const run = (route: string | null, raw = "cut a reel for mkan") =>
+    runGate({ raw, source: "typed", selectedDept: "video", packs: WITH([F("video.a", ["cut a reel"], [], route)]), vocab: EMPTY_VOCAB, catalog: [] })
+  assert.equal(run(null).route, "plan")
+  assert.equal(run("do").route, "do")
+  assert.equal(run("do").mode, "auto")
+  assert.equal(run("nope").route, "plan")
+  // Without a formula match the usual rule stays: do when the text asks to act now, else the default.
+  assert.equal(run("do", "make a film now").route, "do")
+  assert.equal(run("do", "make a film").route, "plan")
+})
+
+test("enhance fills the matched formula's own headings; slots stay readable", () => {
+  const packs = WITH([F("video.a", ["cut a reel"], [], null, BODY)])
+  const g = runGate({ raw: "cut a reel for mkan", source: "typed", selectedDept: "video", packs, vocab: EMPTY_VOCAB, catalog: [] })
+  const out = enhance(g, packFor(packs, "video"), "en")
+  assert.deepEqual(out.split("\n").filter((l) => l.startsWith("## ")), ["## Task", "## Context", "## References", "## Constraints", "## Deliverable"])
+  assert.match(out, /## Task\ncut a reel for mkan\n/)
+  assert.match(out, /- Department: video/)
+  assert.match(out, /- Repo: mkan/)
+  assert.match(out, /- Order: \[issue_url\]/)
+  assert.match(out, /## References\n- The order, in full: \[issue_url\]/)
+  assert.match(out, /## Constraints\n- Only what the order says\./)
+  assert.match(out, /## Deliverable\n- The work, checked\./)
+  assert.doesNotMatch(out, /\{\{/)
+  assert.ok(out.endsWith(`\n\n${RESTATE}`))
+})
+
+test("enhance fills an Arabic formula with Arabic headings and labels", () => {
+  const packs = WITH([F("video.a", [], ["ريلز"], null, BODY_AR)])
+  const g = runGate({ raw: "اعمل ريلز لمكان", source: "typed", selectedDept: "video", packs, vocab: EMPTY_VOCAB, catalog: [] })
+  assert.equal(g.formula, "video.a")
+  const out = enhance(g, packFor(packs, "video"), "ar")
+  assert.deepEqual(out.split("\n").filter((l) => l.startsWith("## ")), ["## المهمة", "## السياق", "## المراجع", "## القيود", "## المُخرَج"])
+  assert.match(out, /## المهمة\nاعمل ريلز لمكان\n/)
+  assert.match(out, /- القسم: video/)
+  assert.match(out, /- الطلب: \[issue_url\]/)
+})
+
+test("a formula whose body is missing or not five sections leaves enhance as it was", () => {
+  const packs = WITH([F("video.a", ["cut a reel"], [], null, "")])
+  const g = runGate({ raw: "cut a reel for mkan", source: "typed", selectedDept: "video", packs, vocab: EMPTY_VOCAB, catalog: [] })
+  assert.equal(g.formula, "video.a")
+  const video = packFor(packs, "video")!
+  assert.equal(enhance(g, video, "en"), enhance({ ...g, formula: null }, video, "en"))
+})
+
+test("the real formulas: a trigger phrase of a real formula file names it", () => {
+  const g = runGate({ raw: "start my tech order", source: "typed", selectedDept: "video", packs: PACKS, vocab: EMPTY_VOCAB, catalog: [] })
+  assert.equal(g.formula, "tech.order.pickup")
+  assert.equal(g.usedDept, "tech")
+  assert.equal(g.route, "do")
+  assert.match(enhance(g, packFor(PACKS, "tech"), "en"), /- Assignee: \[login\]/)
 })

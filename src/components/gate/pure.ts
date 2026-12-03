@@ -1,7 +1,7 @@
 // gate — the deterministic pipeline: capture → correct → keywords → score → route → enhance → ledger line.
 // Pure: no React, no IPC (node --test src/components/gate/pure.test.ts).
 import { PROBE_MIN_WORDS, matchSkills, normWord, tokenize, type SkillItem } from "../chat/keywords.ts"
-import type { Gate, GatePack, GateSource, LedgerLine, DeptScore, Vocab } from "./types.ts"
+import type { Gate, GateFormula, GatePack, GateSource, LedgerLine, DeptScore, Vocab } from "./types.ts"
 
 /** A keyword of the pack is worth this much. */
 export const KEYWORD_POINTS = 3
@@ -9,6 +9,8 @@ export const KEYWORD_POINTS = 3
 export const ITEM_POINTS = 2
 /** A repo of the pack named in the text. */
 export const REPO_POINTS = 1
+/** A formula trigger phrase of the pack named in the text (once per formula). */
+export const FORMULA_POINTS = 3
 /** A misroute subtracts this much from the department that got it wrong. */
 export const MISROUTE_POINTS = 3
 /** A pick needs at least this score... */
@@ -141,6 +143,20 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
       if (w.length && find(toks, bares, w).length) add(p.department, REPO_POINTS, `repo:${repo}`)
     }
   }
+  // Formula triggers: the long phrases first, a word inside a matched one is spent; one hit per formula.
+  const spentF = new Set<number>()
+  const triggers = packs
+    .flatMap((p) => (p.formulas ?? []).flatMap((f) => triggerWords(f).map((w) => ({ dept: p.department, id: f.id, w }))))
+    .sort((a, b) => b.w.length - a.w.length || a.id.localeCompare(b.id))
+  const hit = new Set<string>()
+  for (const { dept, id, w } of triggers) {
+    if (hit.has(id)) continue
+    const at = find(toks, bares, w).filter((i) => w.some((_, k) => !spentF.has(i + k)))
+    if (!at.length) continue
+    for (const i of at) for (let k = 0; k < w.length; k++) spentF.add(i + k)
+    hit.add(id)
+    add(dept, FORMULA_POINTS, `formula:${id}`)
+  }
   // Learned phrases: the long ones first; a word inside one that matched is spent.
   const spent = new Set<number>()
   const phrases = vocab.phrases
@@ -165,6 +181,30 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
   const margin = Math.round((score - (second?.[1] ?? 0)) * 100) / 100
   const pick = top && score >= PICK_MIN_SCORE && margin >= PICK_MIN_MARGIN ? top[0] : null
   return { dept: pick, score, margin, why: top ? (why.get(top[0]) ?? []) : [], scores: Object.fromEntries(ranked) }
+}
+
+/** The folded word lists of a formula's trigger phrases, English and Arabic, empty ones dropped. */
+function triggerWords(f: GateFormula): string[][] {
+  return [...(f.triggers?.en ?? []), ...(f.triggers?.ar ?? [])].map(wordsOf).filter((w) => w.length)
+}
+
+/**
+ * The formula of `pack` the text names: the one with the longest trigger phrase found (words, then
+ * characters), ties by id so the same text always gives the same formula. Null when none.
+ */
+export function matchFormula(text: string, pack: GatePack | null | undefined): GateFormula | null {
+  if (!pack?.formulas?.length) return null
+  const toks = tokenize(text).map((t) => t.norm)
+  const bares = toks.map(bare)
+  let best: { f: GateFormula; words: number; chars: number } | null = null
+  for (const f of pack.formulas) {
+    for (const w of triggerWords(f)) {
+      if (!find(toks, bares, w).length) continue
+      const cand = { f, words: w.length, chars: w.join(" ").length }
+      if (!best || cand.words > best.words || (cand.words === best.words && (cand.chars > best.chars || (cand.chars === best.chars && f.id < best.f.id)))) best = cand
+    }
+  }
+  return best?.f ?? null
 }
 
 // ---- route ----------------------------------------------------------------------------------------
@@ -228,7 +268,9 @@ export function runGate(i: GateInput): Gate {
   const s = scoreDepts(corrected, i.packs, vocab)
   const usedDept = s.dept ?? i.selectedDept
   const pack = packFor(i.packs, usedDept)
-  const route = pickRoute(corrected, pack)
+  const formula = matchFormula(corrected, pack)
+  const named = formula?.route ? pack?.routes?.find((r) => r.id === formula.route) : undefined
+  const route = named ?? pickRoute(corrected, pack)
   const skills = matchSkills(corrected, i.catalog, usedDept, i.hidden ?? []).slice(0, 3).map((m) => m.name)
   const g: Gate = {
     source: i.source,
@@ -246,6 +288,7 @@ export function runGate(i: GateInput): Gate {
     lane: route?.lane ?? null,
     skills,
     repo: repoOf(corrected, pack, i.repo ?? null),
+    formula: formula?.id ?? null,
     loose: false,
     act: asksToAct(corrected),
   }
@@ -295,6 +338,9 @@ export const alreadyFormula = (text: string): boolean => /^\s*##\s*(Task|الم�
  * Arabic when `lang` is ar and the pack has an Arabic formula.
  */
 export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" | "en"): string {
+  const matched = g.formula ? pack?.formulas?.find((f) => f.id === g.formula) : undefined
+  const own = matched ? parseFormula(slotNames(matched.body)) : null
+  if (matched && own) return fill(g, pack, own, lang)
   const ar = lang === "ar" && !!pack?.formula?.ar?.trim()
   const parsed = parseFormula(ar ? pack?.formula?.ar : pack?.formula?.en) ?? parseFormula(pack?.formula?.en)
   const heads = parsed?.heads ?? [...HEADINGS[ar ? "ar" : "en"]]
@@ -317,6 +363,29 @@ export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" |
   return `${body}\n\n${RESTATE}`
 }
 
+/** `{{slot}}` placeholders stay readable: `[slot]`. */
+const slotNames = (src: string): string => src.replace(/\{\{\s*([^}]*?)\s*\}\}/g, "[$1]")
+
+/** The matched formula's own headings filled: the text under Task, what was detected added to its Context. */
+function fill(g: Gate, pack: GatePack | null | undefined, own: { heads: string[]; bodies: string[] }, lang: "ar" | "en"): string {
+  const labels = LABELS[lang === "ar" ? "ar" : "en"]
+  const detected = [
+    `- ${labels.dept}: ${g.usedDept}`,
+    g.route ? `- ${labels.route}: ${[g.route, g.lane].filter(Boolean).join(" · ")}` : "",
+    g.repo ? `- ${labels.repo}: ${g.repo}` : "",
+    g.skills.length ? `- ${labels.skills}: ${g.skills.join(", ")}` : "",
+  ].filter(Boolean)
+  const sections = [
+    g.corrected.trim(),
+    [...detected, own.bodies[1] ?? ""].filter(Boolean).join("\n"),
+    own.bodies[2] ?? "",
+    own.bodies[3] || (pack?.constraints?.length ? pack.constraints.map((c) => `- ${c}`).join("\n") : ""),
+    own.bodies[4] ?? "",
+  ]
+  const body = own.heads.map((h, k) => `## ${h}\n${sections[k] ?? ""}`.trimEnd()).join("\n\n")
+  return `${body}\n\n${RESTATE}`
+}
+
 // ---- the ledger line ------------------------------------------------------------------------------
 
 /** The line `record` takes: `ts` and `hash` stay empty, Rust stamps them. */
@@ -336,6 +405,7 @@ export function newLine(g: Gate, o: { id: string; enhanced: string; sessionId?: 
     lane: g.lane,
     skills: g.skills,
     repo: g.repo,
+    formula: g.formula,
     sessionId: o.sessionId ?? null,
     outcome: "pending",
     ms: 0,

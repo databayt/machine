@@ -20,6 +20,16 @@ export interface Vocab {
   hotwords: string[]
 }
 
+/** One formula of a department as the gate reads it (`departments/<dept>/formulas/<id>.md`). */
+export interface GateFormula {
+  id: string
+  /** The route id the formula runs in, when the header names one. */
+  route: string | null
+  triggers: { en: string[]; ar: string[] }
+  /** The text after the header: `## Task` ... with `{{slot}}` placeholders. */
+  body: string
+}
+
 /** A department's pack as the gate scores it (`plugin:gate|packs`): the pack loader's data plus `items` and `repos`. */
 export interface GatePack {
   department: string
@@ -32,6 +42,8 @@ export interface GatePack {
   constraints: string[]
   formula: Formula | null
   lead: string | null
+  /** The department's formulas: their trigger phrases score, the best match is carried through. */
+  formulas?: GateFormula[]
 }
 
 /** `pending` until the run ends. */
@@ -59,6 +71,8 @@ export interface LedgerLine {
   synced: boolean
   /** sha256 hex of author + "\n" + ts + "\n" + raw. */
   hash: string
+  /** The formula id the gate matched, when one did. Older lines have none. */
+  formula?: string | null
 }
 
 /** An entry of the pool index (`plugin:gate|pool`). */
@@ -106,6 +120,8 @@ export interface Gate {
   lane: string | null
   skills: string[]
   repo: string | null
+  /** The best-matching formula of `usedDept`, or null. Its route wins over the pack's default. */
+  formula: string | null
   /** Fewer than PROBE_MIN_WORDS words, or no department: refine first. */
   loose: boolean
   /** The text asked to act now. */

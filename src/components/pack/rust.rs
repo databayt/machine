@@ -1165,7 +1165,8 @@ pub struct FormulaMeta {
 }
 
 /// The header of a formula file: the JSON between the leading `---` fences.
-fn formula_header(raw: &str) -> Option<Value> {
+#[must_use]
+pub fn formula_header(raw: &str) -> Option<Value> {
     let rest = raw.strip_prefix("---")?.trim_start_matches(['\r', '\n']);
     let end = rest.find("\n---")?;
     serde_json::from_str(&rest[..end]).ok()

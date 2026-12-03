@@ -51,6 +51,8 @@ pub struct Line {
     pub lane: Option<String>,
     pub skills: Vec<String>,
     pub repo: Option<String>,
+    /// The formula id the gate matched; old lines have none.
+    pub formula: Option<String>,
     pub session_id: Option<String>,
     /// `pending` | `ok` | `fail` | `fallback`.
     pub outcome: String,

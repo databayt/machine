@@ -64,7 +64,68 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
-  "lead": "business"
+  "lead": "business",
+  "formulas": [
+   {
+    "id": "business.company.brief",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "what should i do next",
+      "company status",
+      "brief me",
+      "where do i spend this week"
+     ],
+     "ar": [
+      "ماذا أعمل بعد",
+      "حالة الشركة",
+      "لخّص لي"
+     ]
+    },
+    "body": "## Task\nBrief the state of the company and name the one action this week that moves cash flow.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The captain skill: `~/.claude/skills/captain/SKILL.md`\n- The north star: https://github.com/databayt/kun/blob/main/docs/NORTH-STAR.md\n\n## Constraints\n- Read-only: recommend, decide nothing.\n- One action, tied to the paying-school number.\n\n## Deliverable\nA five-line brief and the single next action, with the reason."
+   },
+   {
+    "id": "business.lane.plan",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "log a decision",
+      "premortem",
+      "price a school",
+      "weekly plan",
+      "plan the week",
+      "record a decision",
+      "price for a school",
+      "pre-mortem"
+     ],
+     "ar": [
+      "خطة الأسبوع",
+      "سجّل قراراً",
+      "سعّر مدرسة",
+      "ما قبل الفشل",
+      "مهمة مكتب"
+     ]
+    },
+    "body": "## Task\nPlan a new {{lane}} job for {{repo}} in two turns: first ask the questions that change the work, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo: {{repo}}\n- Subject: {{subject}}\n- The drive: {{why}}\n- Today: {{today}}\n- The request's settings were already chosen in the app and are given above. Do not ask about them again.\n- The lane (this lane's recipe: the tools, model lanes, effort and gates it was built for; the plan follows it, and a step it leaves out is left out):\n\n{{recipe}}\n\n## References\n- The CEO canon: `docs/CANON.md` (ten books, one operating move).\n- The north star metric: `docs/NORTH-STAR.md` (active paying schools).\n- The approved price: content/media/markets.json (terms in hogwarts pricing/rates.ts).\n\n## Constraints\n- Plan only: write nothing to the journal or the CRM yet.\n- Name the paying-school number the work moves; if it moves none, say so.\n- List every action that needs the person's yes, each with its exact command.\n- Gather read-only first and say in one line what you read.\n- Reply in English; write the plan in your reply only, not in a file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read, then end the turn with a `kun-questions` block in the format of `departments/_shared/ask.md`: at most three questions in all that change the work (what the decision or plan is and what it must move), each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nLane questions come first and replace any generic question about the same choice, so the total stays at three; with none listed above, ask only what the request does not already say.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the work, ask it the same way. Otherwise write a short plan:\n- The brief in one line: what, for whom, where it lands.\n- Steps as a numbered list: step → tool → model lane → gate (tools and lanes from the recipe above).\n- The actions that need the person's yes, each with its exact command.\n- The first step and what it produces, ending with the question \"Shall I start with ...?\". Then stop."
+   },
+   {
+    "id": "business.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my business order",
+      "start the business order",
+      "my desk task"
+     ],
+     "ar": [
+      "طلب الأعمال",
+      "ابدأ طلب الأعمال",
+      "مهمة المكتب"
+     ]
+    },
+    "body": "## Task\nDo the business work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The CEO canon: {{canon_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
+   }
+  ]
  },
  {
   "department": "image",
@@ -129,7 +190,73 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
-  "lead": "image"
+  "lead": "image",
+  "formulas": [
+   {
+    "id": "image.lane.plan",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "brand kit",
+      "carousel",
+      "hero image",
+      "lifestyle image",
+      "mockup",
+      "og image",
+      "screenshots",
+      "new image",
+      "image pack"
+     ],
+     "ar": [
+      "صورة جديدة",
+      "حزمة صور",
+      "صورة رئيسية",
+      "كاروسيل",
+      "لقطات شاشة",
+      "طقم الهوية",
+      "صورة المشاركة",
+      "مجسّم",
+      "صورة حياتية"
+     ]
+    },
+    "body": "## Task\nPlan a new {{lane}} job for {{repo}} in two turns: first ask the questions that change the work, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}}\n- Subject: {{subject}}\n- Shape and destination: {{ratio}} · {{platform}}\n- Today: {{today}}\n- The request's settings were already chosen in the app and are given above. Do not ask about them again.\n- The lane (this lane's recipe: the tools, model lanes, effort and gates it was built for; the plan follows it, and a step it leaves out is left out):\n\n{{recipe}}\n\n## References\n- Brand kit (identity): https://github.com/databayt/kun/blob/main/content/media/brand-kit.json\n- Real captures: look in ~/media/{{repo}}/ before generating anything.\n- The image skills: `higgs` (generate), `shoot` (real stills), `carousel` (text-bearing formats); `media-qa` checks every set.\n\n## Constraints\n- Real captures first; generate only what a capture cannot show.\n- Plan only: no render, no spend, no write.\n- List every action that needs the person's yes, each with its exact command.\n- Gather read-only first and say in one line what you read.\n- Reply in English; write the plan in your reply only, not in a file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read, then end the turn with a `kun-questions` block in the format of `departments/_shared/ask.md`: at most three questions in all that change the work (what picture, for which brand and where it is posted), each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nLane questions come first and replace any generic question about the same choice, so the total stays at three; with none listed above, ask only what the request does not already say.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the work, ask it the same way. Otherwise write a short plan:\n- The brief in one line: what, for whom, where it lands.\n- Steps as a numbered list: step → tool → model lane → gate (tools and lanes from the recipe above).\n- The actions that need the person's yes, each with its exact command.\n- The first step and what it produces, ending with the question \"Shall I start with ...?\". Then stop."
+   },
+   {
+    "id": "image.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my image order",
+      "start the image order",
+      "my image task"
+     ],
+     "ar": [
+      "طلب الصور",
+      "ابدأ طلب الصور",
+      "مهمة الصور"
+     ]
+    },
+    "body": "## Task\nDo the image work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The brand kit: {{brand_kit_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
+   },
+   {
+    "id": "image.pack.review",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "review the images",
+      "qa the images",
+      "check the images",
+      "review the pack"
+     ],
+     "ar": [
+      "راجع الصور",
+      "فحص الصور",
+      "راجع المجموعة"
+     ]
+    },
+    "body": "## Task\nRun media-qa over {{set}} and report pass or the exact fixes.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n- Input: {{set}}\n\n## References\n- The set: {{set}}\n- Brand kit: https://github.com/databayt/kun/blob/main/content/media/brand-kit.json\n\n## Constraints\n- Read-only: do not edit pixels; report findings.\n- Check Arabic shaping, RTL, brand, PII and safe areas.\n\n## Deliverable\nA pass or a numbered fix list, one line per file, and the verdict: ready or blocked."
+   }
+  ]
  },
  {
   "department": "marketing",
@@ -196,7 +323,283 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for which brand and channel, and the goal.\n\n## Context\nThe brand, the channel, the topic, the repo, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and the gate it stops at. A post is a draft until the owner approves it in the queue."
   },
-  "lead": "marketing"
+  "lead": "marketing",
+  "formulas": [
+   {
+    "id": "marketing.carousel.make",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "carousel",
+      "make a carousel",
+      "build a carousel",
+      "multi-slide post",
+      "slides for instagram",
+      "swipe post"
+     ],
+     "ar": [
+      "كاروسيل",
+      "اعمل كاروسيل",
+      "صمم كاروسيل",
+      "منشور متعدد الشرائح",
+      "سلايدات للانستغرام",
+      "كاروسيل لعلامة"
+     ]
+    },
+    "body": "## Task\nBuild a carousel for brand {{brand}} that explains: {{topic}}. Write the deck, then render the slides at the platform sizes.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; repo: {{repo}}; today: {{today}}\n- Arabic first, English mirrored; one idea per slide.\n\n## References\n- Follow the carousel skill: the deck, the exact slide sizes, the checks.\n- The brand and voice doctrine: https://github.com/databayt/kun/blob/main/content/docs/brand.mdx\n\n## Constraints\n- Use the carousel skill and stop at the review queue; approval is the owner's.\n- Claims only from what the product does; read the code and docs for the feature first and cite the file.\n- No real names, faces or data of students or parents. No invented number or date.\n\n## Deliverable\n- The slides and the deck text, marked DRAFT: not approved.\n- The files you read for any claim, and a question to the owner: ready for the queue?"
+   },
+   {
+    "id": "marketing.case.study",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "case study",
+      "success story",
+      "al-ibda case study",
+      "client story",
+      "proof for outreach",
+      "testimonial kit"
+     ],
+     "ar": [
+      "قصة نجاح",
+      "دراسة حالة",
+      "قصة مدرسة الإبداع",
+      "قصة عميل",
+      "دليل نجاح للتسويق",
+      "شهادة عميل"
+     ]
+    },
+    "body": "## Task\nTurn the paying school {{school}} into a Balqalam case study kit for outreach to schools we have never messaged: one {{channel}} message, one post, and a 5-slide carousel outline. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: Balqalam (school-facing name; never \"Hogwarts\" in the copy). Repo: {{repo}}. Today: {{today}}.\n- The reader is a school owner or principal in Sudan or Saudi Arabia who has never heard of us.\n- The kit feeds sales outreach (the never-messaged schools in the CRM), so the call to action is a free one-month trial.\n\n## References\n- The school's record: what it uses, since when, how many students. Take facts from the org memory and the production data, never from guesses.\n- The price comes from the pricing skill; quote it only if the message needs it, never restate tiers.\n- Follow the draft skill for copy rules and the carousel skill for the slide outline.\n\n## Constraints\n- Only facts the school would confirm: usage, start date, what changed for them. No invented quote, number or result.\n- No real names, faces or data of students or parents. Staff names only with their consent on record.\n- The school must approve the wording before any of it is used. Mark every piece DRAFT until the owner records that yes.\n- It stops at a draft; approval and publishing are separate steps.\n\n## Deliverable\n- The {{channel}} message (short, one call to action), the post, and the 5-slide outline, each Arabic first with the English mirror.\n- The source of every fact, and one question to the owner: send the wording to {{school}} for approval?"
+   },
+   {
+    "id": "marketing.draft.approve",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "review the drafts",
+      "drafts waiting",
+      "review queue",
+      "approve the next draft",
+      "what waits for approval",
+      "stage for review"
+     ],
+     "ar": [
+      "راجع المسودات",
+      "المسودات المنتظرة",
+      "طابور المراجعة",
+      "اعتمد المسودة",
+      "ما ينتظر الاعتماد",
+      "أرسل للمراجعة"
+     ]
+    },
+    "body": "## Task\nBring the drafts of brand {{brand}} that wait for a human yes to the review queue, and read each one to the owner.\n\n## Context\n- Brand: {{brand}}; today: {{today}}\n- A draft is full: Arabic first, English mirrored, with its media.\n\n## References\n- Follow the approve skill: the review queue and the signed link.\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Use the approve skill and stop at its gate. You stage drafts; only the owner records a yes or a no.\n- Never approve for the owner and never edit a draft after it is approved.\n- No real names, faces or data of students or parents in any draft.\n\n## Deliverable\n- A numbered list: draft, channel, one-line summary, and any check it fails against the copy rules.\n- A question to the owner: which to approve, change or drop."
+   },
+   {
+    "id": "marketing.draft.write",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "draft a post",
+      "write a post",
+      "write the copy",
+      "write the caption",
+      "post about",
+      "draft the copy"
+     ],
+     "ar": [
+      "اكتب منشورا",
+      "اكتب منشور",
+      "اكتب منشوراً",
+      "صياغة منشور",
+      "مسودة منشور",
+      "اكتب الكابشن"
+     ]
+    },
+    "body": "## Task\nWrite a {{format}} for brand {{brand}} on {{channel}} about: {{topic}}. Arabic first, English mirrored.\n\n## Context\n- Brand: {{brand}}; channel: {{channel}}; repo: {{repo}}; today: {{today}}\n- Voice: {{voice_line}}.\n- Each channel gets its own native shape, not a pasted copy.\n\n## References\n- Follow the draft skill: the copy rules and the media brief.\n- The brand and voice doctrine: https://github.com/databayt/kun/blob/main/content/docs/brand.mdx\n\n## Constraints\n- Use the draft skill. It drafts only: no topic picking, no media rendering, no approval, no publishing.\n- Claims only from what the product does; if the topic names a feature, read its code and docs first and cite the file.\n- No real names, faces or data of students or parents. No invented number, price or date.\n\n## Deliverable\n- The draft: Arabic first, English mirrored, with the media brief, marked DRAFT: not approved.\n- The files you read for any claim, and one line: ready for the review queue."
+   },
+   {
+    "id": "marketing.feature.post",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "post about a feature",
+      "feature post",
+      "write a post about a feature",
+      "announce a feature",
+      "post about the feature",
+      "feature announcement"
+     ],
+     "ar": [
+      "منشور عن ميزة",
+      "اكتب منشورا عن ميزة",
+      "منشور عن الميزة",
+      "أعلن عن ميزة",
+      "إعلان ميزة",
+      "منشور ميزة جديدة"
+     ]
+    },
+    "body": "## Task\nWrite a {{channel}} post for brand {{brand}} about the feature: {{topic}}. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; repo: {{repo}}; channel: {{channel}}; today: {{today}}\n- The reader is the person the feature helps, not a developer, unless the brand is Databayt.\n\n## References\n- Read the feature's code and docs in repo {{repo}} before you write a word, and keep the file names.\n- Follow the draft skill: the copy rules and the media brief.\n\n## Constraints\n- Use the draft skill. Claims only from what the product does today; if you cannot find it in the code or docs, leave it out.\n- No real names, faces or data of students or parents. No invented number, price or date.\n- It stops at a draft; approval and publishing are separate steps.\n\n## Deliverable\n- The draft, Arabic first, English mirrored, marked DRAFT: not approved.\n- The files that back each claim, and a question to the owner: ready for the review queue?"
+   },
+   {
+    "id": "marketing.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my work order",
+      "start my work order",
+      "start the work order",
+      "my task",
+      "my order"
+     ],
+     "ar": [
+      "طلب العمل",
+      "ابدأ طلب العمل",
+      "مهمتي",
+      "طلبي",
+      "ابدأ مهمتي"
+     ]
+    },
+    "body": "## Task\nDo the work order assigned to {{login}}: read it, claim it, do what it asks, log the result and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- No names, numbers or personal data on the issue; they stay where the department keeps them.\n- Anything addressed to a person is a draft that waits for the owner's explicit yes.\n\n## Deliverable\n- The result logged where the order says.\n- Reply on this issue with one line for the next person: what you did, where it stands, what is left."
+   },
+   {
+    "id": "marketing.page.connect",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "connect a facebook page",
+      "connect the facebook page",
+      "add my brand page",
+      "facebook token expired",
+      "wire up facebook",
+      "new brand page"
+     ],
+     "ar": [
+      "اربط صفحة فيسبوك",
+      "اربط الصفحة",
+      "أضف صفحة العلامة",
+      "انتهى توكن فيسبوك",
+      "وصل فيسبوك",
+      "صفحة علامة جديدة"
+     ]
+    },
+    "body": "## Task\nConnect the Facebook Page of brand {{brand}} to the publishing pipeline, or repair the connection if it is broken.\n\n## Context\n- Brand: {{brand}}; today: {{today}}\n- This is connection work, not content.\n\n## References\n- Follow the facebook skill: the Page, the token and the permissions.\n\n## Constraints\n- Use the facebook skill and stop at its gates. Where a person must sign in or approve a dialog, stop and say exactly what to do.\n- Never print a token or a key; they stay in the Keychain.\n- Post nothing to test the connection unless the owner says yes.\n\n## Deliverable\n- The state of the connection: connected, expired or missing a permission, and the date the token runs out.\n- What the owner must do next, if anything."
+   },
+   {
+    "id": "marketing.post.measure",
+    "route": "quick",
+    "triggers": {
+     "en": [
+      "how did the posts do",
+      "post performance",
+      "social metrics",
+      "reach and engagement",
+      "did anyone see it",
+      "how did the post do"
+     ],
+     "ar": [
+      "أداء المنشورات",
+      "كيف كان أداء المنشورات",
+      "أرقام المنشورات",
+      "الوصول والتفاعل",
+      "هل شاهدها أحد",
+      "أرقام المنشور"
+     ]
+    },
+    "body": "## Task\nRead back how the latest posts of brand {{brand}} did on {{channel}}: reach, engagement and visits.\n\n## Context\n- Brand: {{brand}}; channel: {{channel}}; today: {{today}}\n\n## References\n- Follow the measure skill: the numbers per post and per channel, and the kill criteria.\n\n## Constraints\n- Use the measure skill. Numbers only: write no copy and publish nothing.\n- Do not judge a post before the data is enough; say \"too early\" when it is.\n- Report only numbers the channel gave; never round up or guess.\n\n## Deliverable\n- A table: post, reach, engagement, visits.\n- What to do more of and what to stop, only where the data supports it."
+   },
+   {
+    "id": "marketing.post.publish",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "publish the approved posts",
+      "publish the approved",
+      "post the approved",
+      "send out the approved",
+      "publish the post",
+      "deliver the approved posts"
+     ],
+     "ar": [
+      "انشر المعتمد",
+      "انشر المنشورات المعتمدة",
+      "انشر المنشور",
+      "ابعت المعتمد",
+      "أرسل المنشورات المعتمدة",
+      "نشر المعتمد"
+     ]
+    },
+    "body": "## Task\nPublish the approved drafts of brand {{brand}} to their channels, now or on the schedule each one carries.\n\n## Context\n- Brand: {{brand}}; today: {{today}}\n- Only a draft with a recorded yes may go.\n\n## References\n- Follow the publish skill: verify the gate, then deliver.\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Use the publish skill. It refuses without a recorded yes; if a draft has none, skip it and say so.\n- Publish nothing that was changed after its approval.\n- Delivery goes through the publish skill only, never by hand.\n\n## Deliverable\n- A table: draft, channel, published or skipped, and the reason for a skip.\n- The link of each live post."
+   },
+   {
+    "id": "marketing.share.kit",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "share kit",
+      "something the team can forward",
+      "whatsapp message to forward",
+      "message for the team to share",
+      "forwardable post",
+      "share on whatsapp"
+     ],
+     "ar": [
+      "حزمة مشاركة",
+      "رسالة للفريق ينشرها",
+      "رسالة واتساب للمشاركة",
+      "شيء نعيد توجيهه",
+      "منشور للمشاركة",
+      "انشروا على واتساب"
+     ]
+    },
+    "body": "## Task\nMake one WhatsApp share kit for brand {{brand}} about: {{topic}} — a short message and one image brief that every teammate forwards from their own WhatsApp to the schools and groups they know. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; repo: {{repo}}; today: {{today}}.\n- Our brand pages have almost no followers; reach comes from people forwarding. The message must read well as a forward from a person, not as an ad.\n\n## References\n- Read the code and docs behind every claim in repo {{repo}} and keep the file names.\n- Follow the draft skill (WhatsApp copy-out shape) and the higgs or carousel skill for the image brief.\n\n## Constraints\n- Under 60 words, one link with UTM tags, one call to action.\n- No real names, faces or data of students or parents. No invented number, price or date.\n- Never post into a group we do not run (the Al-Ibda parents group is read-only). Each teammate decides where they forward.\n- It stops at a draft; the owner approves before anyone forwards it.\n\n## Deliverable\n- The message (Arabic, then English), the image brief, and the UTM link.\n- A one-line note for the team on who to forward it to, and a question to the owner: approve for the team?"
+   },
+   {
+    "id": "marketing.social.run",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "a post start to finish",
+      "social post",
+      "run a social post",
+      "post about the topic from start to finish",
+      "full social post",
+      "social automation"
+     ],
+     "ar": [
+      "منشور من البداية للنهاية",
+      "منشور تواصل",
+      "شغل منشور تواصل",
+      "منشور كامل",
+      "انشر عن موضوع",
+      "أتمتة المنشور"
+     ]
+    },
+    "body": "## Task\nTake one post for brand {{brand}} on {{channel}} about \"{{topic}}\" through the social steps: slot, copy, media, then the approval gate.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; channel: {{channel}}; repo: {{repo}}; today: {{today}}\n- Arabic first, English mirrored.\n\n## References\n- Follow the social skill, which chains the calendar, draft, media and approve steps.\n- If the topic is a feature, read its code and docs in {{repo}} and keep the file names.\n\n## Constraints\n- Use the social skill and stop at its approval gate. Nothing is published before a recorded human yes, and delivery goes through the publish skill only.\n- Claims only from what the product does. No real names, faces or data of students or parents. No invented number, price or date.\n\n## Deliverable\n- The draft with its media in the review queue, marked DRAFT: not approved.\n- The slot you chose and why, and the question to the owner: approve, change or drop?"
+   },
+   {
+    "id": "marketing.week.plan",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "this week's calendar",
+      "week calendar",
+      "what do we publish this week",
+      "plan the week",
+      "content calendar",
+      "which brand is due"
+     ],
+     "ar": [
+      "تقويم الأسبوع",
+      "تقويم هذا الأسبوع",
+      "ماذا ننشر هذا الأسبوع",
+      "خطة الأسبوع",
+      "تقويم المحتوى",
+      "أي علامة عليها دور"
+     ]
+    },
+    "body": "## Task\nPlan what brand {{brand}} publishes this week: the topic, the channel and the day of each slot.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; today: {{today}}\n- What was already published and what slipped come from the calendar itself.\n\n## References\n- Follow the calendar skill: slots per brand, shipped against planned.\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Use the calendar skill. It plans; it writes no copy, renders no media and publishes nothing.\n- A topic comes from something real: a feature that ships, a result, a question people ask. Never invent a number or a date.\n- Fewer, better slots beat a full week.\n\n## Deliverable\n- A table for the week: day, brand, channel, topic, and what it needs (copy, media, a check).\n- What slipped from last week, and the one question for the owner."
+   }
+  ]
  },
  {
   "department": "rnd",
@@ -263,7 +666,67 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
-  "lead": "rnd"
+  "lead": "rnd",
+  "formulas": [
+   {
+    "id": "rnd.engine.sweep",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "what's new",
+      "release sweep",
+      "sync self",
+      "refresh the engine"
+     ],
+     "ar": [
+      "ما الجديد",
+      "مسح الإصدارات",
+      "حدّث المحرك"
+     ]
+    },
+    "body": "## Task\nSweep the latest Anthropic and stack releases against the engine and list what to adopt now.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The sync skill: `~/.claude/skills/sync/SKILL.md`\n- Stack floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n\n## Constraints\n- Read-only: propose, adopt nothing.\n- Every item cites the release note it came from.\n\n## Deliverable\nA short list: adopt now, propose, ignore, each with its source."
+   },
+   {
+    "id": "rnd.lane.plan",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "competitor teardown",
+      "market research",
+      "mine patterns",
+      "textbook twin",
+      "teardown",
+      "new research",
+      "mine the patterns"
+     ],
+     "ar": [
+      "تفكيك منافس",
+      "بحث السوق",
+      "نسخة الكتاب",
+      "استخرج الأنماط",
+      "بحث جديد"
+     ]
+    },
+    "body": "## Task\nPlan a new {{lane}} job for {{repo}} in two turns: first ask the questions that change the work, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo: {{repo}}\n- Subject: {{subject}}\n- Today: {{today}}\n- The request's settings were already chosen in the app and are given above. Do not ask about them again.\n- The lane (this lane's recipe: the tools, model lanes, effort and gates it was built for; the plan follows it, and a step it leaves out is left out):\n\n{{recipe}}\n\n## References\n- Memory index: ~/.claude/projects/-Users-abdout-kun/memory/MEMORY.md (read before researching a topic we already know).\n- The research skills: `reverse`, `learn`, `textbook`, `sync`; the `rnd` agent for market work.\n\n## Constraints\n- Plan only: no crawl, no write, no conversion run.\n- Use the free lanes first; a paid source needs the person's yes.\n- List every action that needs the person's yes, each with its exact command.\n- Gather read-only first and say in one line what you read.\n- Reply in English; write the plan in your reply only, not in a file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read, then end the turn with a `kun-questions` block in the format of `departments/_shared/ask.md`: at most three questions in all that change the work (what exactly to find out and how deep), each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nLane questions come first and replace any generic question about the same choice, so the total stays at three; with none listed above, ask only what the request does not already say.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the work, ask it the same way. Otherwise write a short plan:\n- The brief in one line: what, for whom, where it lands.\n- Steps as a numbered list: step → tool → model lane → gate (tools and lanes from the recipe above).\n- The actions that need the person's yes, each with its exact command.\n- The first step and what it produces, ending with the question \"Shall I start with ...?\". Then stop."
+   },
+   {
+    "id": "rnd.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my research order",
+      "start the research order",
+      "my rnd task"
+     ],
+     "ar": [
+      "طلب البحث",
+      "ابدأ طلب البحث",
+      "مهمة البحث"
+     ]
+    },
+    "body": "## Task\nDo the rnd work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The org memory: {{memory_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
+   }
+  ]
  },
  {
   "department": "sales",
@@ -343,7 +806,289 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
-  "lead": "sales"
+  "lead": "sales",
+  "formulas": [
+   {
+    "id": "sales.followup.today",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "who to follow up",
+      "follow up today",
+      "who should i follow up",
+      "stalled leads",
+      "who replied",
+      "follow up"
+     ],
+     "ar": [
+      "من أتابع اليوم",
+      "من اتابع اليوم",
+      "العملاء الذين يجب أن أتابعهم",
+      "متابعة اليوم",
+      "من ينتظر ردي",
+      "العملاء المتأخرين"
+     ]
+    },
+    "body": "## Task\nTell {{login}} who to follow up today: at most {{limit}} leads, ranked, each with what to say. Read only; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Today: {{today}} · repo {{repo}}\n- A reply beats a cold lead; a reply left unanswered for more than two days is the first thing on the list.\n- The CRM is Twenty (crm-api.databayt.org). Read it through the funnel agent: gate state, the last touch and its date, the next-follow-up date.\n\n## References\n- The funnel: gates, the stall clock and the follow-up drain: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Order: leads that replied and stalled first (longest wait first), then leads whose next-follow-up date has come, then the rest by gate, closest to payment first.\n- Never propose a second touch to a lead that has not replied inside the cadence; a lead past four touches is DORMANT, not a follow-up.\n- A WhatsApp touch only to a verified mobile number. Prefer the channel the lead last answered on.\n- Do not send, schedule or edit anything. The list is the deliverable.\n\n## Deliverable\n- A numbered table of at most {{limit}} rows: CRM record id · gate · days since the last touch · why it is on the list · the channel · one line of what to say (Arabic first).\n- Under the table: the biggest stall in the funnel, in one line, and the single move that unsticks it.\n- End with the question \"Shall I draft these for your approval?\". Drafts wait for the owner's yes."
+   },
+   {
+    "id": "sales.funnel.why",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "why is it slow",
+      "funnel numbers",
+      "funnel bottleneck",
+      "where is the funnel stuck",
+      "conversion numbers"
+     ],
+     "ar": [
+      "لماذا التباطؤ",
+      "أرقام القمع",
+      "أين يتعطل القمع"
+     ]
+    },
+    "body": "## Task\nTell {{login}} why the funnel is slow: the top bottleneck, its lever and one action. Read only.\n\n## Context\n- Today: {{today}}\n- The numbers are in `~/hogwarts/scripts/crm/.data/sales-metrics.json` (refresh: `pnpm crm:funnel-metrics` in hogwarts): stage counts with Wilson 95% intervals, velocity, the stall clock, variant and segment reply rates, cash (quoted, collected, pipeline) and the ranked bottlenecks, each with a lever.\n\n## References\n- Formulas, lever table and the journey: {{metrics_doc_url}}\n\n## Constraints\n- Quote every rate with its count and interval. At fewer than 10 sends per arm report counts and intervals only; name no winner.\n- Do not send, schedule or edit anything.\n\n## Deliverable\n- The top bottleneck in one line with its numbers, the lever the file names for it, and one action for this week.\n- One more line: the second bottleneck, if its score is close."
+   },
+   {
+    "id": "sales.lead.qualify",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "qualify a reply",
+      "qualify the lead",
+      "qualify a lead",
+      "score the reply",
+      "is the lead ready",
+      "qualify the school"
+     ],
+     "ar": [
+      "أهّل الرد",
+      "أهل الرد",
+      "أهل العميل",
+      "تأهيل العميل",
+      "هل العميل جاهز",
+      "قيّم الرد"
+     ]
+    },
+    "body": "## Task\nQualify the reply on CRM record {{record_id}}: where the lead stands, what it needs next and what to say. Draft only; send nothing.\n\n## Context\n- Lead: CRM record {{record_id}}. Read its name, stage, notes and history from the CRM; never copy them elsewhere.\n- Stage as the owner sees it: {{stage}} · last touch: {{touch}} · today: {{today}}\n\n## References\n- Follow the funnel skill: the gate ladder, the segments, the stall clock.\n- The funnel: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Use the funnel skill and stop at its gate: advance the gate only when the reply supports it, and a drafted touch never sends without a recorded human yes.\n- Never invent a price, a discount, a date or a promise. If the lead asks for one, write it as a question for the owner.\n- No contact details or personal data outside the CRM.\n\n## Deliverable\n- The verdict in two lines: the gate now, and the one thing that would move it.\n- A drafted answer in the lead's language, marked DRAFT: not sent.\n- The CRM note you would write on record {{record_id}}, and the question \"Shall I log it and send?\"."
+   },
+   {
+    "id": "sales.leads.find",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "find leads",
+      "new leads",
+      "new schools",
+      "schools to contact",
+      "prospect schools",
+      "who should we contact"
+     ],
+     "ar": [
+      "عملاء جدد",
+      "عملاء محتملين",
+      "مدارس جديدة",
+      "اقترح مدارس",
+      "مدارس نتواصل معها"
+     ]
+    },
+    "body": "## Task\nPropose {{count}} new schools in {{market_name}} worth contacting this week, each with the reason it fits. Contact gap first, discovery last. Read only; change nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Today: {{today}} · repo {{repo}}\n- The constraint is contactability, not discovery: measure the contact gap before looking for anything new.\n- Order of sources: schools already in the CRM that we can reach and have never messaged (CONTACTABLE); then schools whose contact can be enriched cheaply (a Facebook page or a website, not yet read); raw discovery only if the first two cannot fill the list, and then say so.\n\n## References\n- Lead acquisition, the contact gap and the lanes: {{scrape_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Start with the contact-gap numbers from the CRM (lane counts), stated in one line; do not quote numbers from memory.\n- Exclude every school that already has a touch, a reply or a stage past COLD.\n- A school fits when it is in the target market, has a way to reach it today, and shows a need the product answers; give that evidence, not a guess.\n- Do not run discovery or enrichment that writes to the CRM; propose it with its measured yield and wait for the owner's yes.\n\n## Deliverable\n- One line: the contact gap now, and how many of the {{count}} come from each source.\n- A table of {{count}} rows (fewer, if the sources run out, and say so): CRM record id · source lane · channel and whether it is verified · why it fits · the first touch to make.\n- The one next action that would add the most reachable schools, with its expected yield."
+   },
+   {
+    "id": "sales.order.call",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "call order",
+      "visit order",
+      "give the call to",
+      "ask someone to call",
+      "send someone to visit"
+     ],
+     "ar": [
+      "اطلب اتصال",
+      "اطلب زيارة",
+      "اعط المكالمة",
+      "كلف احدا بالاتصال",
+      "زيارة مدرسة"
+     ]
+    },
+    "body": "## Task\nMake a {{action}} to one school to {{purpose}}, {{by}}, and log the result in the CRM.\n\n## Context\n- Work order: {{action}} to the school, for {{to}} · ordered by {{login}}\n- School: CRM record {{record_id}}. Read the name, the contact and the history there; they are deliberately not on this issue.\n- Purpose: {{purpose}} · market {{market_name}} · repo {{repo}}\n- Ordered on {{today}}; do it {{by}}.\n- If prices come up, the only price is {{price}} {{currency}} per student per year, with a free first month. Do not promise anything else.\n\n## References\n- The CRM and how to reach it: {{crm_doc_url}}\n- The funnel, gates and what each asks: {{funnel_doc_url}}\n- Approved prices: {{markets_url}}\n\n## Constraints\n- Ask for nothing the CRM record already has. Open with value, not a price.\n- Offer no discount, no extra month and no feature that is not already in the product; say \"I will check and come back\" and put it on the issue.\n- Do not copy a phone number, a name or an agreed figure onto this issue; the CRM record is the only place for them.\n- Send nothing in the company's name that the owner has not approved; the call itself is the work.\n\n## Deliverable\n- Log the result on CRM record {{record_id}}: the date, the channel, what was agreed and the next step with its date.\n- Ask these and note the answers: who decides and when; how many students; what they use today; what would make them start this month; what stops them.\n- Reply on this issue with one line for the next person: what you did, the gate you moved the lead to, what is left. Do not put contact details or figures in the reply.\n- Reply on this issue within the time given; if you are blocked, say so there instead of widening the work."
+   },
+   {
+    "id": "sales.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my sales order",
+      "start the sales order",
+      "my call order",
+      "my task"
+     ],
+     "ar": [
+      "طلب المبيعات",
+      "ابدأ طلب المبيعات",
+      "مهمة المبيعات",
+      "مهمتي"
+     ]
+    },
+    "body": "## Task\nDo the sales work order assigned to {{login}}: read it, claim it, do the call or visit, log the result in the CRM and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- No contact details or agreed figures on the issue; they live in the CRM record.\n\n## Deliverable\n- The result logged on the CRM record named in the order.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
+   },
+   {
+    "id": "sales.payment.collect",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "collect a payment",
+      "who owes us",
+      "payments due",
+      "instalment due",
+      "did they pay",
+      "invoice reminder",
+      "collections"
+     ],
+     "ar": [
+      "تحصيل دفعة",
+      "من عليه دفعة",
+      "الدفعات المستحقة",
+      "القسط المستحق",
+      "هل دفعوا",
+      "تذكير بالدفع"
+     ]
+    },
+    "body": "## Task\nFor {{login}}: list every school instalment that is late or falls due in the next {{window}} days, and draft one reminder for each. Read only; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Today: {{today}} · repo {{repo}}\n- Terms: {{terms}}\n- There is no in-app billing yet: `trialEndsAt` is never set and invoices go out by hand (WhatsApp or email). The contract dates and amounts on each deal in the CRM are the only schedule, so read them, never a remembered figure.\n- A school at the PILOT, TRIAL or PAID gate with a signed contract is in scope. Read each deal's contract start, yearly total, the instalments logged as paid, and the last payment note.\n\n## References\n- The price and instalment rules, in code: {{rates_url}}\n- The funnel gates (a first collected payment moves a school to PAID): {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Amounts come only from the contract on the deal. Never invent an amount, a late fee, a discount or a new date. If the deal holds no contract total, say UNKNOWN and ask the owner.\n- A payment counts as collected only when the owner confirms the money arrived. A promise, a screenshot or \"sent\" is logged as a promise, not as paid.\n- Reminders are polite and short, and go in Arabic first on the school's own channel (per school, e.g. Al-Ibda only in its «مدرسة الابداع» group). No reminder before the due date unless the school asked for one.\n- Change nothing in the CRM and send nothing. The table and the drafts are the deliverable.\n\n## Deliverable\n- A table: CRM record id · school · instalment n of 4 · amount and currency · due date · status (late by N days, due in N days, promised, paid) · the last payment note.\n- Under it, one DRAFT: not sent reminder per late or due row.\n- One line with the cash total due in the window and the total already late.\n- End with the questions \"Which of these was paid?\" (to log in the CRM as collected) and \"Shall I send the reminders?\". Each waits for the owner's yes."
+   },
+   {
+    "id": "sales.proposal.write",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "write a proposal",
+      "client proposal",
+      "draft the offer",
+      "school proposal",
+      "proposal for a school"
+     ],
+     "ar": [
+      "اكتب عرضا",
+      "عرض تجاري",
+      "عرض لمدرسة",
+      "صياغة العرض",
+      "جهز عرضا"
+     ]
+    },
+    "body": "## Task\nWrite the proposal for one school ({{students}} students, {{market_name}}): the challenge, the solution, the price, the timeline and why databayt. Draft for the owner's review; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: CRM record {{record_id}}. Read its name, contact, stage and any notes from the CRM; never copy them elsewhere.\n- Brand: {{brand}} (the name the school sees) · repo {{repo}}\n- Language: {{language}}\n- Price: {{price}} {{currency}} per student per year · total for the year {{total}} {{currency}} for {{students}} students (never below the yearly minimum)\n- Yearly minimum: {{minimum}} {{currency}} (covers up to {{minimum_students}} students) · students × price: {{subtotal}} {{currency}}\n- Payment: four equal instalments of {{instalment}} {{currency}} on the last day of four consecutive months, starting the month billing starts (after the free month)\n- Terms: {{terms}}\n- Today: {{today}}\n\n## References\n- Approved price and currency per market: {{markets_url}}\n- Where the terms come from: {{rates_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- The price and terms above are the only commercial content. Never invent a discount, a clause or a feature the product does not have.\n- The challenge section uses only what the CRM record or the school itself has said; mark any inference as one.\n- Value before payment: the solution section shows one small real result before the price.\n- Log the proposal as drafted, not sent, on CRM record {{record_id}}.\n\n## Deliverable\n- The proposal in Markdown, ready for PDF or Notion: the school's challenge · the solution and the features it uses · the price and payment schedule · the timeline from the free first month to go-live · why databayt.\n- The two-line message that would carry it, marked DRAFT: not sent.\n- One line stating the CRM note written, and the question \"Shall I send it?\". It goes only after the owner's explicit yes."
+   },
+   {
+    "id": "sales.quote.school",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "quote a school",
+      "price a school",
+      "school quote",
+      "build a quote",
+      "how much for a school"
+     ],
+     "ar": [
+      "عرض سعر لمدرسة",
+      "عرض سعر",
+      "سعر المدرسة",
+      "كم السعر لمدرسة",
+      "جهز عرض سعر"
+     ]
+    },
+    "body": "## Task\nPrepare a quote for one school: {{students}} students in {{market_name}}, priced from the approved pricing, ready for the owner to review. Draft only; send nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: CRM record {{record_id}}. Read its name, contact and stage from the CRM; never copy them anywhere else.\n- Brand: {{brand}} (the name the school sees) · repo {{repo}}\n- Students: {{students}}\n- Market: {{market_name}} · price {{price}} {{currency}} per student per year\n- Total for the year: {{total}} {{currency}} (the larger of the minimum and students × price)\n- Yearly minimum: {{minimum}} {{currency}} (covers up to {{minimum_students}} students) · students × price: {{subtotal}} {{currency}}\n- Payment: four equal instalments of {{instalment}} {{currency}} on the last day of four consecutive months, starting the month billing starts (after the free month)\n- Terms: {{terms}}\n- Today: {{today}}\n\n## References\n- Approved price and currency per market: {{markets_url}}\n- Where the terms come from (the pricing decision, in code): {{rates_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Use only the price and terms above. Do not round, discount or add a clause the pricing source does not state; if the school asks for something else, write it as a question for the owner.\n- Value before payment: open with one concrete result the school gets in its first month, then the price.\n- Read the CRM through the lead or funnel agent; the key stays in the Keychain and is never printed.\n- Log that a quote was drafted, with the total, on CRM record {{record_id}}. Do not log it as sent.\n\n## Deliverable\n- The quote in Arabic first, English mirrored: one result the school gets, the students and the per-student price, the total, the payment schedule and the free first month, and one line saying what the school does next.\n- The same quote as a two-line message ready to send, marked DRAFT: not sent. It goes out only after the owner's explicit yes.\n- One line stating the CRM note you wrote on record {{record_id}}."
+   },
+   {
+    "id": "sales.reply.log",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "log a reply",
+      "school replied",
+      "they replied",
+      "record the reply",
+      "log the answer"
+     ],
+     "ar": [
+      "سجل رد",
+      "ردت المدرسة",
+      "ردوا علينا",
+      "سجل الرد",
+      "رد العميل"
+     ]
+    },
+    "body": "## Task\nRecord the reply from the school on CRM record {{record_id}} and set its next step, so nothing about it lives only in this chat.\n\n## Context\n- School: CRM record {{record_id}}, replied on {{channel}} · logged by {{login}} on {{today}}\n- What they said: {{reply}}\n- The gate ladder is COLD, PROSPECT, SHORTLISTED, CONTACTED, WARM, DISCOVERY, DEMO, TRIAL, PILOT, PAID, plus DORMANT and LOST. A reply moves a lead to WARM at least.\n\n## References\n- The funnel: gates, what each gate asks, the stall clock: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Write through the funnel agent, dry run first and then apply. Use only stage options that already exist; never add a new one.\n- Advance the gate only when the reply supports it; otherwise keep the gate and say why. A reply freezes the touch cadence.\n- Record what was said as a short note and the date and channel; no contact details or personal data in the note.\n- Do not answer the school. A reply message is drafted for the owner and waits for his yes.\n\n## Deliverable\n- The CRM record updated: gate (old to new), last-reply date and channel, a note, and the next step with its date (a reply is never left more than two days).\n- A one-line summary: the gate now, the next step and who owns it.\n- A drafted answer in the school's language, marked DRAFT: not sent."
+   },
+   {
+    "id": "sales.request.quote",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "quote a request",
+      "quote a client request",
+      "price a request",
+      "request for a quote",
+      "website request quote",
+      "quote a mobile app"
+     ],
+     "ar": [
+      "عرض سعر لطلب",
+      "عرض سعر لطلب عميل",
+      "سعّر طلبا",
+      "طلب عرض سعر",
+      "عرض سعر موقع",
+      "عرض سعر تطبيق"
+     ]
+    },
+    "body": "## Task\nScope the request on CRM record {{record_id}} ({{kind}}) and draft the proposal for the owner's review. Send nothing.\n\n## Context\n- Request: CRM record {{record_id}}, which arrived through databayt.org. Read the client and the details from the CRM; never copy them elsewhere.\n- Kind: {{kind}}\n- What the client asked for: {{brief}}\n- Today: {{today}}\n\n## References\n- Follow the proposal skill for the structure, and the pricing skill for the price.\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Price only from an approved rate that the pricing skill or a file in this repo states. If there is none for this kind, give the scope and the effort and write the price as a question for the owner.\n- Never invent a price, a date, a discount or a promise. Mark every assumption as one.\n- Nothing is sent: the proposal is a draft until the owner says yes.\n- No contact details or personal data outside the CRM.\n\n## Deliverable\n- The scope: what is in, what is out, and the effort in plain terms.\n- The proposal draft in Arabic first, English mirrored, marked DRAFT: not sent.\n- The price line, or the question for the owner where no approved rate exists.\n- One line stating the CRM note written on record {{record_id}}, and the question \"Shall I send it?\"."
+   },
+   {
+    "id": "sales.sprint.close",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "close a sprint deal",
+      "close the deal",
+      "sprint deal",
+      "close the sprint task",
+      "move the deal forward",
+      "close the sale"
+     ],
+     "ar": [
+      "أغلق صفقة الدورة",
+      "أغلق الصفقة",
+      "صفقة الدورة",
+      "أغلق مهمة الدورة",
+      "حرك الصفقة",
+      "أتم البيع"
+     ]
+    },
+    "body": "## Task\nFor {{login}}: take the sprint task on CRM record {{record_id}} to its close. Say where the deal stands, what the next touch is and when, and whether a quote is due.\n\n## Context\n- Deal: CRM record {{record_id}}. Read its stage, notes and history from the CRM; never copy them elsewhere.\n- Today: {{today}}\n\n## References\n- Follow the funnel skill first: the gate, the stall clock, the next touch.\n- If a quote is due, then the quote step: approved price per market: {{markets_url}}\n- The funnel: {{funnel_doc_url}} · the CRM: {{crm_doc_url}}\n\n## Constraints\n- Use the funnel skill and stop at its gate. Read and propose; change nothing in the CRM and send nothing.\n- Quote only from the approved pricing source; never invent a price, a discount, a clause or a date. Anything else is a question for the owner.\n- No contact details or personal data outside the CRM.\n\n## Deliverable\n- Where it stands, the next touch with its date, and whether the quote is due, in a few lines.\n- A drafted touch, marked DRAFT: not sent, and the quote draft if one is due.\n- The question to the owner: what to log and what to send."
+   },
+   {
+    "id": "sales.wave.approve",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "approve the wave",
+      "approve wave",
+      "wave proposal",
+      "next wave",
+      "the wave"
+     ],
+     "ar": [
+      "اعتمد الموجة",
+      "اعتماد الموجة",
+      "الموجة القادمة",
+      "موجة"
+     ]
+    },
+    "body": "## Task\nShow {{login}} the pending wave proposal and record the one yes that covers it. Nothing is approved without that yes.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- The proposal is the open issue titled \"Wave N proposal — approve?\" (made by `pnpm crm:funnel-weekly`). One yes covers its recipients and its exact message bodies; after it the loop sends touches 1 and 2 on its own.\n- Warm schools are never in a wave: people work them, and they sit on the Today list.\n\n## References\n- The sales journey, gates and safety rules: {{funnel_doc_url}}\n\n## Constraints\n- Show recipients as CRM record ids only: no names, numbers or addresses in the issue or the chat.\n- Show every message body exactly as it will be sent, with its hash. If a body changes after the yes, the hash no longer matches and tick refuses to send it.\n- Show the send caps for the wave (the ramp) and the variant arms with their counts.\n- Record the yes only when {{login}} says it in this conversation: `next-wave.ts --approve <wave> --by <login>`. Never approve on someone's behalf.\n\n## Deliverable\n- A short table: wave number, recipient count, segments, variants, caps, body hash.\n- The question \"Approve wave N?\". On a yes, run the approve command and reply on the proposal issue with the result."
+   }
+  ]
  },
  {
   "department": "support",
@@ -410,7 +1155,260 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for which school or case, and the goal.\n\n## Context\nThe school (its config name), the case id (never a name or a number), the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft held at the send gate until the owner says yes."
   },
-  "lead": "support"
+  "lead": "support",
+  "formulas": [
+   {
+    "id": "support.case.diagnose",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "diagnose a case",
+      "diagnose the case",
+      "find the cause",
+      "why can the user not log in",
+      "reproduce the problem",
+      "check the case"
+     ],
+     "ar": [
+      "شخّص حالة",
+      "شخص حالة",
+      "شخّص الحالة",
+      "اعرف السبب",
+      "أعد إنتاج المشكلة",
+      "افحص الحالة"
+     ]
+    },
+    "body": "## Task\nFind the cause of case {{case_id}} ({{case_kind}}) for school {{school}} and say what fixes it.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: {{school}}; case {{case_id}} in the support ledger. Read the rest of the case from the ledger, never from this chat.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the per-case loop and its hard rules.\n- The school's config in scripts/support/schools.\n\n## Constraints\n- Use the school-support skill. Reproduce the problem on the demo tenant first.\n- Production is read-only: a read is fine, a write needs the owner to say apply, and a backup comes first.\n- No deploys or heavy reads during the school day, and never re-issue a working PIN.\n- No names, numbers or PINs in any note; use the case id.\n\n## Deliverable\n- The cause in two lines, what you reproduced, and the fix with its risk.\n- If the fix needs a prod write or a code change, say so as a question for the owner. Write nothing."
+   },
+   {
+    "id": "support.case.reply",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "send the waiting replies",
+      "waiting replies",
+      "answer the school",
+      "reply to the school",
+      "draft the replies",
+      "answer the waiting cases"
+     ],
+     "ar": [
+      "أرسل الردود المنتظرة",
+      "الردود المنتظرة",
+      "رد على المدرسة",
+      "صغ الردود",
+      "أجب عن الحالات",
+      "ردود الدعم"
+     ]
+    },
+    "body": "## Task\nDraft the replies for the open cases of school {{school}} that wait for an answer, each one ready for the owner to read.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: {{school}}; its config is the file of that name in scripts/support/schools. One school per run.\n- Language and tone: {{reply_language}}; calm, short, no promise of a date we do not own.\n- Send rule: {{gate_rule}}.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the per-case loop and its hard rules.\n- The support department and the loop: {{support_doc_url}} and {{loop_doc_url}}\n- Answers come from the knowledge base first; a case with no answer there is marked \"needs a person\".\n\n## Constraints\n- Stop at the school-support send gate. Write each reply to the draft folder the skill names; send nothing.\n- A reply goes only to the school's reply chat, never to a person in a direct message.\n- No names, phone numbers, PINs or message text in any issue, note or file in this repo; a case is named by its case id.\n- Nothing is sent until the owner says yes to that reply, one by one.\n\n## Deliverable\n- A numbered list of drafts, each marked DRAFT: not sent, with its case id and the one-line reason for the answer.\n- The cases that have no answer yet, as questions for the owner.\n- One line saying where the drafts are held."
+   },
+   {
+    "id": "support.deploy.sweep",
+    "route": "quick",
+    "triggers": {
+     "en": [
+      "deploy sweep",
+      "sweep the deploys",
+      "are the deploys green",
+      "uptime check",
+      "production status",
+      "check the deploys"
+     ],
+     "ar": [
+      "فحص النشر",
+      "افحص النشر",
+      "هل النشر سليم",
+      "فحص التوفر",
+      "حالة الإنتاج",
+      "تحقق من النشر"
+     ]
+    },
+    "body": "## Task\nSweep the deploys, uptime and spend of the databayt products once, and say what is red.\n\n## Context\n- Today: {{today}}\n- The products are the repos in the department's repo list.\n\n## References\n- Follow the monitor skill: one sweep, then escalate anything red.\n\n## Constraints\n- Use the monitor skill. This is a read; deploy, restart and change nothing.\n- A red item is handed to the incident skill as a question for the owner, not opened on your own.\n\n## Deliverable\n- A table: product, deploy, uptime, spend, with a green or red mark.\n- The red ones first, each with the one thing to check next."
+   },
+   {
+    "id": "support.domain.check",
+    "route": "quick",
+    "triggers": {
+     "en": [
+      "domain health",
+      "check the domains",
+      "domain expiry",
+      "dns check",
+      "mail health",
+      "which domains need renewing"
+     ],
+     "ar": [
+      "صحة النطاقات",
+      "افحص النطاقات",
+      "انتهاء النطاقات",
+      "فحص DNS",
+      "صحة البريد",
+      "أي نطاق يحتاج تجديدا"
+     ]
+    },
+    "body": "## Task\nCheck the company domains once: expiry, renewal, DNS and mail records, and say what needs renewing first.\n\n## Context\n- Today: {{today}}\n\n## References\n- Follow the domains skill: expiry, auto-renew, DNS and the inbox checks.\n\n## Constraints\n- Use the domains skill and stop at its gate. This is a read; renew, buy and change nothing.\n- Never print a key or a password.\n\n## Deliverable\n- A table: domain, expiry date, auto-renew, mail records, with a green or red mark.\n- What needs renewing or fixing first, as a question for the owner."
+   },
+   {
+    "id": "support.group.read",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "read the school groups",
+      "read the groups",
+      "read the whatsapp groups",
+      "new cases",
+      "school groups",
+      "what is new in the groups"
+     ],
+     "ar": [
+      "اقرأ مجموعات المدرسة",
+      "اقرأ المجموعات",
+      "اقرأ مجموعات واتساب",
+      "الحالات الجديدة",
+      "مجموعات المدرسة",
+      "ما الجديد في المجموعات"
+     ]
+    },
+    "body": "## Task\nRead the WhatsApp groups of school {{school}} since the last run and list the new cases in one numbered table, by priority.\n\n## Context\n- School: {{school}}; its config is the file of that name in scripts/support/schools. One school per run.\n- Read-only chats stay read-only; only the reply chat may ever receive a message, and not in this run.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: reading the groups and voice notes, then triage.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Use the school-support skill. This run reads and sorts; it sends nothing and writes nothing to production.\n- No message text, names, phone numbers or PINs go into this repo, an issue or a note; a case is named by its case id.\n- A school that is down is P0 and goes first.\n\n## Deliverable\n- The table: case id, kind (login, mic and camera, accounts, timetable, other), priority, and whether the knowledge base already has an answer.\n- One line for the owner: what needs a decision first."
+   },
+   {
+    "id": "support.incident.open",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "open an incident",
+      "production is down",
+      "there is an outage",
+      "users cannot log in",
+      "start an incident",
+      "incident response"
+     ],
+     "ar": [
+      "افتح حادثة",
+      "الإنتاج متوقف",
+      "هناك انقطاع",
+      "المستخدمون لا يستطيعون الدخول",
+      "ابدأ حادثة",
+      "استجابة للحادثة"
+     ]
+    },
+    "body": "## Task\nOpen an incident for repo {{repo}}: {{what}}. Start at severity {{severity}} and confirm it.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Repo: {{repo}}; today: {{today}}\n- A school that is down is P0.\n\n## References\n- Follow the incident skill: classify, diagnose with the traces and logs, fix or roll back, verify, write the postmortem.\n\n## Constraints\n- Use the incident skill and stop at its gates. A rollback or a production change waits for the owner's yes.\n- No names or personal data in the incident issue.\n- Say plainly what you do not know yet; give no time to recovery that you cannot back.\n\n## Deliverable\n- The severity you confirm, the cause so far, and the next step with its risk.\n- The postmortem draft once recovery is verified, as a question for the owner before it is posted."
+   },
+   {
+    "id": "support.kb.record",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "record the answer",
+      "add to the knowledge base",
+      "save the answer",
+      "knowledge base entry",
+      "write the kb entry",
+      "record the fix"
+     ],
+     "ar": [
+      "سجّل الإجابة في قاعدة المعرفة",
+      "سجل الإجابة",
+      "أضف إلى قاعدة المعرفة",
+      "احفظ الإجابة",
+      "مدخل قاعدة المعرفة",
+      "سجل الحل"
+     ]
+    },
+    "body": "## Task\nTurn the solved case {{case_id}} ({{case_kind}}) into one entry of the support knowledge base, so the next case like it is answered at once.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: {{school}}; case {{case_id}}. Read what was solved from the ledger.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the knowledge-base step and its tool.\n- The knowledge base is public to the repo, so the entry must stand alone.\n\n## Constraints\n- The entry holds no personal data: no names, numbers, PINs, school names or message text. Say \"the user\" and \"the school\".\n- Write the question the way people ask it, then the short answer, then the steps.\n- Never promise a date or a result the product does not give.\n\n## Deliverable\n- The entry in the knowledge base, with its kind, in Arabic first and English mirrored.\n- One line stating which case id it came from."
+   },
+   {
+    "id": "support.ledger.log",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "log the case",
+      "log the case in the ledger",
+      "support ledger",
+      "write to the ledger",
+      "close the case",
+      "record the outcome"
+     ],
+     "ar": [
+      "سجّل الحالة في الدفتر",
+      "سجل الحالة",
+      "دفتر الدعم",
+      "اكتب في الدفتر",
+      "أغلق الحالة",
+      "سجل النتيجة"
+     ]
+    },
+    "body": "## Task\nLog the outcome of case {{case_id}} for school {{school}} in the support ledger, so nothing about it lives only in this chat.\n\n## Context\n- School: {{school}}; case {{case_id}}.\n- Outcome, as given: {{outcome}}\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the ledger step and its tool.\n- The support department: https://github.com/databayt/kun/blob/main/content/docs/support.mdx\n\n## Constraints\n- Use the school-support ledger tool; write the stage, the date and the outcome, nothing else.\n- No names, numbers, PINs or message text in the ledger line.\n- Do not mark a reply as sent; a send needs the owner's yes.\n\n## Deliverable\n- The ledger updated: stage (old to new), date, outcome.\n- One line saying what is still open on the case."
+   },
+   {
+    "id": "support.loop.run",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "run the support loop",
+      "support loop",
+      "run support",
+      "one pass of support",
+      "start the support loop",
+      "run the loop"
+     ],
+     "ar": [
+      "شغّل حلقة الدعم",
+      "حلقة الدعم",
+      "شغل الدعم",
+      "دورة دعم",
+      "ابدأ حلقة الدعم",
+      "شغل الحلقة"
+     ]
+    },
+    "body": "## Task\nRun one pass of the support loop for school {{school}}: read the groups, triage, diagnose, draft the replies and log each case. Stop at the send gate.\n\n## Context\n- School: {{school}}; its config is the file of that name in scripts/support/schools. One school per run.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the per-case loop and its hard rules.\n- The support department and the loop: {{support_doc_url}} and {{loop_doc_url}}\n\n## Constraints\n- Use the school-support skill and stop at its send gate: drafts are held, nothing is sent, and production stays read-only.\n- One school, one pass. A school that is down is P0 and goes first.\n- No names, phone numbers, PINs or message text in any issue, note or file; a case is named by its case id.\n- Anything that needs a prod write or a code change is written as a question for the owner.\n\n## Deliverable\n- A table of the cases touched: case id, kind, priority, stage now.\n- The drafts held at the send gate, each marked DRAFT: not sent.\n- What needs the owner's decision first, in one line."
+   },
+   {
+    "id": "support.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my work order",
+      "start my work order",
+      "start the work order",
+      "my task",
+      "my order"
+     ],
+     "ar": [
+      "طلب العمل",
+      "ابدأ طلب العمل",
+      "مهمتي",
+      "طلبي",
+      "ابدأ مهمتي"
+     ]
+    },
+    "body": "## Task\nDo the work order assigned to {{login}}: read it, claim it, do what it asks, log the result and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- No names, numbers or personal data on the issue; they stay where the department keeps them.\n- Anything addressed to a person is a draft that waits for the owner's explicit yes.\n\n## Deliverable\n- The result logged where the order says.\n- Reply on this issue with one line for the next person: what you did, where it stands, what is left."
+   },
+   {
+    "id": "support.report.decide",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "take or reject the reports",
+      "open reports",
+      "what did the team report",
+      "list the reports",
+      "show the reports",
+      "decide the reports"
+     ],
+     "ar": [
+      "اقبل أو ارفض البلاغات",
+      "البلاغات المفتوحة",
+      "اعرض البلاغات",
+      "ماذا بلغ الفريق",
+      "قائمة البلاغات",
+      "البلاغات"
+     ]
+    },
+    "body": "## Task\nShow {{login}} the open user reports in one numbered table, so each can be taken or rejected. Change nothing yet.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- The report queue is the GitHub issues labelled report across the databayt repos.\n- Order: accepted first, then verified, team, needs a person, low confidence, old ones last.\n- Today: {{today}}\n\n## References\n- Follow the report skill: the table, the take and reject choices, the fix step.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Use the report skill and stop at its decision gate: a report is worked only after the owner has accepted it.\n- A rejection is a close as not planned, with a one-line reason for the reporter; never close without one.\n- No names or personal data in the table beyond the issue link.\n\n## Deliverable\n- The numbered table: issue link, repo, one-line problem, lane, and your recommendation (take or reject, with the reason).\n- A question to the owner: which numbers to take and which to reject."
+   }
+  ]
  },
  {
   "department": "tech",
@@ -481,7 +1479,75 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
-  "lead": "tech"
+  "lead": "tech",
+  "formulas": [
+   {
+    "id": "tech.lane.plan",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "build a feature",
+      "deploy",
+      "fix a bug",
+      "qa a block",
+      "security audit",
+      "speed audit",
+      "new bug",
+      "report a bug",
+      "new feature",
+      "qa this block",
+      "deploy this repo",
+      "performance audit",
+      "audit security"
+     ],
+     "ar": [
+      "أصلح خطأ",
+      "ابنِ ميزة",
+      "افحص كتلة",
+      "انشر",
+      "تدقيق السرعة",
+      "تدقيق الأمان",
+      "مهمة هندسية"
+     ]
+    },
+    "body": "## Task\nPlan a new {{lane}} job for {{repo}} in two turns: first ask the questions that change the work, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo: {{repo}}\n- Subject: {{subject}}\n- Environment (deploys): {{env}}\n- Today: {{today}}\n- The request's settings were already chosen in the app and are given above. Do not ask about them again.\n- The lane (this lane's recipe: the tools, model lanes, effort and gates it was built for; the plan follows it, and a step it leaves out is left out):\n\n{{recipe}}\n\n## References\n- Stack versions and the security floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n- The repo's own `.claude/CLAUDE.md` and rules: read them before proposing edits.\n- Reference patterns: /Users/abdout/codebase (check before inventing).\n\n## Constraints\n- Plan only: no edit, no commit, no deploy.\n- Read the repo's CLAUDE.md first; Next.js here has breaking changes, so read `node_modules/next/dist/docs/` before proposing code.\n- List every action that needs the person's yes, each with its exact command.\n- Gather read-only first and say in one line what you read.\n- Reply in English; write the plan in your reply only, not in a file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read, then end the turn with a `kun-questions` block in the format of `departments/_shared/ask.md`: at most three questions in all that change the work (which repo and route, and how severe), each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nLane questions come first and replace any generic question about the same choice, so the total stays at three; with none listed above, ask only what the request does not already say.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the work, ask it the same way. Otherwise write a short plan:\n- The brief in one line: what, for whom, where it lands.\n- Steps as a numbered list: step → tool → model lane → gate (tools and lanes from the recipe above).\n- The actions that need the person's yes, each with its exact command.\n- The first step and what it produces, ending with the question \"Shall I start with ...?\". Then stop."
+   },
+   {
+    "id": "tech.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my tech order",
+      "start the tech order",
+      "my engineering task"
+     ],
+     "ar": [
+      "طلب التقنية",
+      "ابدأ طلب التقنية",
+      "مهمة التقنية"
+     ]
+    },
+    "body": "## Task\nDo the tech work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The stack and security floor: {{stack_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
+   },
+   {
+    "id": "tech.repo.check",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "pre-ship check",
+      "is it green",
+      "check the repo",
+      "ready to ship"
+     ],
+     "ar": [
+      "افحص قبل الشحن",
+      "هل هو سليم",
+      "فحص المستودع"
+     ]
+    },
+    "body": "## Task\nRun the pre-ship gate on {{repo}}: typecheck, build, tests; report ready or blocked with the reason.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The check skill: `~/.claude/skills/check/SKILL.md`\n- Stack floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n\n## Constraints\n- Fix only mechanical errors the gate names; anything larger becomes an issue.\n- Never commit from this order.\n\n## Deliverable\nREADY TO SHIP or BLOCKED, with the first failing command and its error."
+   }
+  ]
  },
  {
   "department": "video",
@@ -563,6 +1629,708 @@
    "ar": "",
    "en": "## Task\nOne line: the deliverable, for whom, which version, the goal.\n\n## Context\nThe repo and brand, the project and its stage, the audience, the version (market, language, dialect), the price and currency, the destination.\n\n## References\nEvery link or path the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this piece.\n\n## Deliverable\nWhat comes back, where it goes and the gate it stops at. A plan turn returns the brief, the questions, the journey and the first step."
   },
-  "lead": "video"
+  "lead": "video",
+  "formulas": [
+   {
+    "id": "video.film.continue",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "continue production",
+      "continue the film",
+      "next step",
+      "where are we",
+      "carry on"
+     ],
+     "ar": [
+      "متابعة الانتاج",
+      "كمل الفيديو",
+      "الخطوة التالية",
+      "وين وصلنا",
+      "اكمل الفيلم"
+     ]
+    },
+    "body": "## Task\nContinue the open {{repo}} video production at its current stage ({{stage_now}}): report where it stands, then work that one stage.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Current stage: {{stage_now}}\n\n## References\n- Ledger: `node ~/.claude/skills/produce/scripts/produce.mjs status {{project}}`\n- Predicted public address: {{video_url}}\n\n## Constraints\n- Read `produce list --json --repo {{repo}}` and `status {{project}}`: stages done, the waiting gate, the predicted CDN addresses.\n- Work one stage, then stop at its gate; never approve.\n\n## Deliverable\n- Where we stand in one line · what needs the person's decision · the next step with its tool and what it produces."
+   },
+   {
+    "id": "video.film.plan",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "intro film",
+      "new film",
+      "new video",
+      "make a video",
+      "promo video",
+      "promo film",
+      "tutorial video",
+      "feature film",
+      "explainer video",
+      "plan a film",
+      "plan a video",
+      "introduction film",
+      "tech support video",
+      "support video",
+      "pitch video",
+      "testimonial video",
+      "announcement video",
+      "listing video",
+      "product film",
+      "case study video",
+      "spotlight video",
+      "course video",
+      "academy video",
+      "what's new video"
+     ],
+     "ar": [
+      "فيديو تعريفي",
+      "فيلم تعريفي",
+      "فيديو جديد",
+      "فيلم جديد",
+      "فيديو ترويجي",
+      "فيلم ترويجي",
+      "فيديو تعليمي",
+      "فيلم روائي",
+      "انتاج فيديو",
+      "فيديو شرح",
+      "خطط فيديو",
+      "فيلم عن ميزة",
+      "فيديو دعم فني",
+      "فيديو عرض",
+      "فيديو شهادة عميل",
+      "فيديو إعلان",
+      "فيديو عقار",
+      "فيلم منتج",
+      "فيديو قصة نجاح",
+      "فيديو ميزة",
+      "فيديو درس",
+      "فيديو تدريب",
+      "فيديو ما الجديد",
+      "فيديو دعم"
+     ]
+    },
+    "body": "## Task\nPlan a new {{film_label}} for {{brand}} ({{repo}}) in two turns: first ask the questions that change the film, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Audience: {{audience}}\n- Goal: {{goal}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}} · {{length}}\n- Video settings: {{settings}}\n- Source video: {{source}}\n- Open projects ({{line}} line): {{projects}}\n- Why this film: {{why}}\n- The request's settings (kind, audience, version, platform, shape, length, look, voice, captions, music) were already chosen in the app and are given above. Do not ask about them again: turn 1 asks only what still changes the film.\n- The lane (this film type's recipe: the tools, model lanes, effort and gates it was built for; the journey follows it, and a step it skips is left out):\n\n{{recipe}}\n\n- Today: {{today}}. If an open project above matches this film type, say so and propose continuing it instead.\n\n## References\n- Open projects: already listed in Context, so do not run `produce list`. For a match, run `node ~/.claude/skills/produce/scripts/produce.mjs status <ID> --json` and read its project folder (reference video, transcript, script, asset manifest).\n- If a source video is given, it is the script and the voiceover; plan the picture over its timing.\n- Brand kit (identity): {{brand_kit_url}}\n- Markets (price, currency, dialect): {{markets_url}}\n- Real captures: look in ~/media/{{repo}}/ before proposing any new capture.\n- Reference film (only when no source video is given): the latest video the team approved in the WhatsApp group «المدرسة 2.0», raised to a cinematic level with 3D characters. A WhatsApp video is pulled with `wa-pull.py` and seeded with `produce from-reference <ID> <video>`; both are actions that need the person's yes first.\n\n## Constraints\n- Gather read-only first and say in one line what you read. Do not create a project, render, or call any tool that writes.\n- List every action that needs the person's yes under \"actions I need your OK for\", each with its exact command.\n- Reply in English; the film's version language applies only to the film's own words.\n- Write the plan in your reply only; do not write a plan file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read and what you found (an existing project, the reference status), then end the turn with a `kun-questions` block (the protocol in CLAUDE.md): up to three questions in all that change the film, each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No brief, no journey and no plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nA lane question replaces any generic question about the same choice (audience, goal, destination, shape, length), so the total stays at three; with none listed above, ask only the generic ones.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the film, ask it the same way. Otherwise write the plan:\n- The brief in one line: what · for whom · which version · the goal · the destination.\n- The journey as a numbered list: stage → tool → lane → gate → what is reused. Stages run request, research, brief, script, storyboard, assets, visual, audio, edit, render, qa, approval, cdn, publish; gates are script · look · version · publish.\n- The actions that need the person's yes, each with its exact command. If a source video is given (not `none`), the first step is `node ~/.claude/skills/produce/scripts/produce.mjs init --brand {{line}} --identity {{identity}} --category {{film_type}} --subject <slug> --lang {{lang}} --markets {{market}}`, then `node ~/.claude/skills/produce/scripts/produce.mjs from-reference <ID> {{source}} --voiceover`.\n- The first step and what it produces, ending with the question \"Shall I start with …?\".\n- After the journey and the first step, the turn ENDS with one fenced block with the info string `kun-plan`: JSON only, the last thing in the turn, nothing after it. List all 14 stages (request, research, brief, script, storyboard, assets, visual, audio, edit, render, qa, approval, cdn, publish); a stage with nothing special carries only its tool. Tool ids come from `departments/video/stages.json`, cheapest rung first. Free tools are the default. A paid tool is used only when the person has set it up on this machine (`node ~/kun/.claude/scripts/video-tools.mjs status <tool>` says ready); otherwise take the next free rung and never ask anyone to pay. Accepting the plan locks every stage from this block.\n\n```kun-plan\n{ \"film\": { \"category\": \"<category>\", \"subject\": \"<slug>\", \"slug\": \"<slug>\", \"langs\": [\"<lang>\"], \"markets\": [\"<market>\"] },\n  \"stages\": { \"<stage key>\": { \"decisions\": { \"<choice key>\": \"<value>\" }, \"tool\": \"<tool id>\", \"notes\": \"<one line>\" } },\n  \"cost\": [\"<one line per capped resource, e.g. 9 stills in 1 Gemini window>\", \"$0\"] }\n```"
+   },
+   {
+    "id": "video.film.run",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "run the plan",
+      "run the line",
+      "run the locked plan",
+      "execute the plan"
+     ],
+     "ar": [
+      "شغل الخطة",
+      "شغل الخط",
+      "نفذ الخطة"
+     ]
+    },
+    "body": "## Task\nRun the locked plan of the open {{repo}} film from the next stage that is not done ({{stage_now}}), stage by stage, and stop at the next human gate or at the first failure.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Next stage: {{stage_now}}\n- This formula is reached through \"Continue production\" once every stage is locked.\n\n## References\n- The plan: `{{project_dir}}/00-plan/plan.md` (and `plan.json`, the same steps as data)\n- One spec per stage: `{{project_dir}}/00-plan/<NN>-<stage>.spec.md`\n- The tool ladder: `~/kun/departments/video/stages.json` (cheapest rung first)\n- Ledger: `node ~/.claude/skills/produce/scripts/produce.mjs status {{project}} --json`\n\n## Constraints\n- For each stage, read its spec first and work only from it. If a spec is missing, stop and say so.\n- Each piece (a scene, a still, a clip, a card, a voice track) goes to a Sonnet sub-agent. Its brief is not written by hand: it is the filled order formula, for example `node ~/kun/.claude/scripts/station.mjs fill video.order.<kind> --dept video --project {{project}} --set scene=<scene id>`, with `<kind>` one of blender, capture, still, image, clip, motion, voice, filmcraft, review.\n- Independent pieces run in parallel, each sub-agent writing only inside its own folder.\n- Scripts (voice, encode, mirror, ship) are run directly: they cost nothing and need no sub-agent.\n- Free tools are the default. A paid tool is used only when the person has set it up on this machine (`node ~/kun/.claude/scripts/video-tools.mjs status <tool>` says ready); otherwise take the next free rung and never ask anyone to pay. A piece meant for a person becomes a work order (`produce order …`), not a sub-agent.\n- After each stage run `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} <stage> --file <its file>`.\n- Never approve a gate (script, look, version, publish). Sub-agents run on sonnet or haiku only.\n- Append anything that slowed you down to `09-quality/friction.md` in the project.\n\n## Deliverable\n- Where the run stopped and why: a gate that needs the person's yes (name it and show the files by path), or a failure (the stage, the piece, the error).\n- The stages finished in this run, one line each, and the next step with its tool."
+   },
+   {
+    "id": "video.gate.look",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "review the look",
+      "look approval",
+      "review the animatic"
+     ],
+     "ar": [
+      "راجع الشكل",
+      "اعتماد الشكل",
+      "راجع الانيماتيك"
+     ]
+    },
+    "body": "## Task\nWalk {{login}} through the look gate of the film: present the look (cast, sets, camera and the animatic), answer questions, and record the decision. The decision is the person's; you never make it.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Gate: look (human only)\n- Reviewer: {{login}}\n\n## References\n- Deliverable under review: `{{project_dir}}/06-production/visual-manifest.json`\n- Brand kit: {{brand_kit_url}}\n- Predicted public address: {{video_url}}\n\n## Constraints\n- Read `produce status {{project}}` first and confirm the gate really is waiting; if it is not, say so and stop.\n- Summarise in plain words: what the person is approving, what changed since the last version, and the risks you see. Do not soften a problem.\n- Never run `produce approve`. The person runs it, or tells you \"approved\" in chat, in which case you show the command and let them run it.\n\n## Deliverable\n- A one-screen review: what is here · what I checked · what worries me · my recommendation.\n- The exact command to approve: `node ~/.claude/skills/produce/scripts/produce.mjs approve {{project}} --gate look --version {{version}} --by {{login}}`.\n- If the person asks for changes: list them as work for the owning stage and name the stage's formula."
+   },
+   {
+    "id": "video.gate.publish",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "approve publishing",
+      "publish approval"
+     ],
+     "ar": [
+      "اعتمد النشر",
+      "اعتماد النشر"
+     ]
+    },
+    "body": "## Task\nWalk {{login}} through the publish gate of the film: present the publishing package and its destination, answer questions, and record the decision. The decision is the person's; you never make it.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Gate: publish (human only)\n- Reviewer: {{login}}\n\n## References\n- Deliverable under review: `{{project_dir}}/10-publishing/publishing-record.md`\n- Brand kit: {{brand_kit_url}}\n- Predicted public address: {{video_url}}\n\n## Constraints\n- Read `produce status {{project}}` first and confirm the gate really is waiting; if it is not, say so and stop.\n- Summarise in plain words: what the person is approving, what changed since the last version, and the risks you see. Do not soften a problem.\n- Never run `produce approve`. The person runs it, or tells you \"approved\" in chat, in which case you show the command and let them run it.\n\n## Deliverable\n- A one-screen review: what is here · what I checked · what worries me · my recommendation.\n- The exact command to approve: `node ~/.claude/skills/produce/scripts/produce.mjs approve {{project}} --gate publish --version {{version}} --destination {{platform}} --by {{login}}`.\n- If the person asks for changes: list them as work for the owning stage and name the stage's formula."
+   },
+   {
+    "id": "video.gate.script",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "review the script",
+      "script approval",
+      "sign the script"
+     ],
+     "ar": [
+      "راجع السكربت",
+      "اعتماد السكربت",
+      "وقّع السكربت"
+     ]
+    },
+    "body": "## Task\nWalk {{login}} through the script gate of the film: present the script (the words, the scenes and the claims), answer questions, and record the decision. The decision is the person's; you never make it.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Gate: script (human only)\n- Reviewer: {{login}}\n\n## References\n- Deliverable under review: `{{project_dir}}/03-script/script.md`\n- Brand kit: {{brand_kit_url}}\n- Predicted public address: {{video_url}}\n\n## Constraints\n- Read `produce status {{project}}` first and confirm the gate really is waiting; if it is not, say so and stop.\n- Summarise in plain words: what the person is approving, what changed since the last version, and the risks you see. Do not soften a problem.\n- Never run `produce approve`. The person runs it, or tells you \"approved\" in chat, in which case you show the command and let them run it.\n\n## Deliverable\n- A one-screen review: what is here · what I checked · what worries me · my recommendation.\n- The exact command to approve: `node ~/.claude/skills/produce/scripts/produce.mjs approve {{project}} --gate script --version {{version}} --by {{login}}`.\n- If the person asks for changes: list them as work for the owning stage and name the stage's formula."
+   },
+   {
+    "id": "video.gate.version",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "approve the version",
+      "version approval"
+     ],
+     "ar": [
+      "اعتمد النسخة",
+      "اعتماد النسخة"
+     ]
+    },
+    "body": "## Task\nWalk {{login}} through the version gate of the film: present this exact version of the master, answer questions, and record the decision. The decision is the person's; you never make it.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Gate: version (human only)\n- Reviewer: {{login}}\n\n## References\n- Deliverable under review: `{{project_dir}}/08-render/masters/master.mp4`\n- Brand kit: {{brand_kit_url}}\n- Predicted public address: {{video_url}}\n\n## Constraints\n- Read `produce status {{project}}` first and confirm the gate really is waiting; if it is not, say so and stop.\n- Summarise in plain words: what the person is approving, what changed since the last version, and the risks you see. Do not soften a problem.\n- Never run `produce approve`. The person runs it, or tells you \"approved\" in chat, in which case you show the command and let them run it.\n\n## Deliverable\n- A one-screen review: what is here · what I checked · what worries me · my recommendation.\n- The exact command to approve: `node ~/.claude/skills/produce/scripts/produce.mjs approve {{project}} --gate version --version {{version}} --variant {{variant}} --by {{login}}`.\n- If the person asks for changes: list them as work for the owning stage and name the stage's formula."
+   },
+   {
+    "id": "video.order.blender",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "blender order",
+      "give the scene to",
+      "build the scene in blender",
+      "blender scene"
+     ],
+     "ar": [
+      "اطلب بلندر",
+      "مشهد بلندر",
+      "اعط المشهد",
+      "ابني المشهد في بلندر"
+     ]
+    },
+    "body": "## Task\nBuild {{scene}} in Blender from the shot list and render a preview, on your own machine.\n\n## Context\n- Work order: Blender scene, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Format: vertical 9:16, 1080×1920, 30 fps\n- Look: {{direction}}\n- Palette: {{palette}}\n- Type: {{fonts}}\n- Logo: {{logo}}\n\n## References\n- Script: {{script_url}}\n- Shot list: {{shotlist_url}}\n- Brand kit: {{brand_kit_url}}\n- Product look to match: {{product_domain}}\n\n## Constraints\n- Match the shot list for this scene: camera, timing, props and characters; phone and laptop screens show real captures only, supplied on the issue.\n- Characters and places are illustrative: mark them so in the file's notes.\n- Per shot, set the camera, the lens (mm) and the light from the shot list, and write them in the file's notes. Colour every material from the palette above, by hex; use no other colour. Type follows the fonts above; never a licensed font that is not already in the kit.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- The .blend file `{{scene_slug}}.blend` (packed textures, no absolute paths) and a preview render `{{scene_slug}}-preview.mp4`.\n- Note in the reply the Blender version and any add-on you used, and a table with one row per shot: camera, lens, light, palette colours used.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, what is left, anything they must know."
+   },
+   {
+    "id": "video.order.capture",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "capture order",
+      "give the capture to",
+      "record the flow",
+      "screen capture order"
+     ],
+     "ar": [
+      "اطلب تصوير",
+      "تصوير الشاشة",
+      "سجل التدفق",
+      "اعط التصوير"
+     ]
+    },
+    "body": "## Task\nCapture the product flow \"{{flow}}\" as real screen footage for the film.\n\n## Context\n- Work order: Product capture, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Flow: {{flow}} (file name `{{flow_slug}}`)\n- Format: vertical 9:16 phone frame, Arabic interface, 60 fps if you can\n\n## References\n- Script: {{script_url}}\n- Shot list: {{shotlist_url}}\n- Brand kit: {{brand_kit_url}}\n- Product to capture: {{product_domain}}\n- Assets list: {{assets_url}}\n\n## Constraints\n- Use a demo school and demo data only: no real student, parent or staff name, photo or phone number appears on any frame.\n- Never the real camera: fake devices, camera and microphone permissions denied.\n- Walk the flow once cleanly with no cursor jitter, then once slowly for editing.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- `{{flow_slug}}-ar.mp4` and, if the flow has a result screen, a still `{{flow_slug}}-ar.png`.\n- A two-line note listing the steps in order.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, what is left, anything they must know."
+   },
+   {
+    "id": "video.order.clip",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "clip order",
+      "give the clip to",
+      "generate the clip",
+      "veo clip",
+      "generated clip"
+     ],
+     "ar": [
+      "اطلب مقطع",
+      "اعط المقطع",
+      "ولد المقطع",
+      "مقطع فيو"
+     ]
+    },
+    "body": "## Task\nMake one generated clip for {{scene}} in the Gemini app seat (Veo), from the prompt below, and save it as `{{scene_slug}}.mp4`.\n\n## Context\n- Work order: Generated clip, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Renderer: the Gemini app seat (Veo), human-in-the-loop: a person pastes the prompt and saves the file. The paid routes (Veo by API, fal) are each person's own choice: use one only when `video-tools.mjs status <tool>` says ready; otherwise stay on the seat and never ask anyone to pay.\n- Format: vertical 9:16, 8 seconds at most.\n- First frame: the approved hero still of this scene, {{still_url}}, attached to the prompt.\n\n## References\n- Hero still (first frame): {{still_url}}\n- Shot list: {{shotlist_url}} (when the scene carries a `shot` object, take its size, lens, move, light, mood, beats, audio and refs from there)\n- Script: {{script_url}}\n- Brand kit: {{brand_kit_url}}\n- Look: {{direction}}\n\n## Constraints\n- Open the Gemini app, attach the hero still as the first frame, paste the prompt below as one message, and ask for 9:16 and 8 seconds. Do not edit the prompt.\n- The prompt follows the shot formula, in this order: Style · Camera (shot size, lens, move) · Subject (+ reference) · Action (timed beats) · Place · Light and mood · Sound (dialogue in quotes, `SFX:`, `Ambient:`) · Constraints, stated positively.\n- Action is timed in beats (`0–3s: …`), each beat one visible action. Sound is labelled: dialogue in quotes, `SFX:` for effects, `Ambient:` for the room.\n- State every constraint positively. The clip holds no text, no letters and no logo: they are placed afterwards. If the clip shows any, regenerate.\n- The clip is illustrative: no real student, parent or staff face, no real school name, and no product claim. Mark it illustrative in the reply.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- The prompt to paste:\n\n```\nStyle: {{direction}}, matching the attached first frame.\nCamera: <shot size>, <lens in mm>, <move>; 9:16, 8 seconds at most.\nSubject: <who or what, as in the attached first frame>.\nAction: 0–3s: <beat>. 3–6s: <beat>. 6–8s: <beat>.\nPlace: <the room or street, as in the first frame>.\nLight and mood: <light and feeling>, in the palette {{palette}}.\nSound: \"<the spoken line, if any>\" SFX: <effects>. Ambient: <the room's sound>.\nThe frame holds only the scene: steady faces and hands, clean surfaces, no writing of any kind.\n```\n\n- `{{scene_slug}}.mp4`, 9:16, 8 seconds at most. When the film takes it in, it is saved as `05-assets/generated-video/{{scene_slug}}.mp4`, marked illustrative.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, how many tries it took, anything they must know."
+   },
+   {
+    "id": "video.order.filmcraft",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "filmcraft order",
+      "assemble the film",
+      "give the assembly to",
+      "assemble in filmcraft",
+      "filmcraft assembly"
+     ],
+     "ar": [
+      "اطلب تجميع",
+      "تجميع الفيلم",
+      "اعط التجميع",
+      "جمع الفيلم في فيلم كرافت"
+     ]
+    },
+    "body": "## Task\nAssemble {{scene}} in FilmCraft from the shot list, over the source voiceover, and render a preview, on your own machine.\n\n## Context\n- Work order: FilmCraft assembly, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}} · version {{variant}}\n- Format: vertical 9:16, 1080×1920, 30 fps\n- Voice: {{voice}}\n- Palette: {{palette}}\n- Type: {{fonts}}\n- Logo: {{logo}}\n\n## References\n- Voiceover (the timing master): {{voice_url}}\n- Shot list: {{shotlist_url}}\n- Assets list: {{assets_url}}\n- Script: {{script_url}}\n- Brand kit: {{brand_kit_url}}\n\n## Constraints\n- Drive FilmCraft through the `filmcraft` MCP: `command_list` for the ids, `command_run` or `command_batch` for every edit, `render_preview` to check. Never edit the project file by hand.\n- The voiceover is the timing master: lay it on audio track 1 first and never stretch or cut it. Every shot starts and ends on the shot list's times against that audio.\n- Use only assets named in the assets list. A shot whose asset is missing stays a labelled placeholder; say which on the issue.\n- Captions and end card use the fonts and palette above; no other font or colour.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- The FilmCraft project `{{scene_slug}}-filmcraft.zip` (project file plus media references) and a preview render `{{scene_slug}}-preview.mp4`.\n- A short note: the track layout, the shots that are still placeholders, and the total duration against the voiceover's.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, what is left, anything they must know."
+   },
+   {
+    "id": "video.order.image",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "image order",
+      "give the image to",
+      "chatgpt image",
+      "image for chatgpt",
+      "generate the image for"
+     ],
+     "ar": [
+      "اطلب صورة",
+      "اعط الصورة",
+      "صورة عبر شات جي بي تي",
+      "ولد الصورة"
+     ]
+    },
+    "body": "## Task\nMake one image for {{scene}} with the ChatGPT seat, from the prompt below, and save it as `{{scene_slug}}.png`.\n\n## Context\n- Work order: Generated image, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Renderer: the ChatGPT seat (chatgpt.com). It is human-in-the-loop: there is no API key, so a person pastes the prompt and saves the file.\n- Format: vertical 9:16, generated at 1088×1920 (both edges divide by 16), cropped to 1080×1920 afterwards.\n\n## References\n- Shot list: {{shotlist_url}}\n- Script: {{script_url}}\n- Brand kit: {{brand_kit_url}}\n- Logo to attach as a reference image: {{logo}}\n- Look: {{direction}}\n\n## Constraints\n- Open chatgpt.com, attach the logo file as a reference image, paste the prompt below as one message, and ask for 1088×1920. Do not edit the prompt.\n- The model never draws the logo or any type: both are placed afterwards. If the picture shows letters or a logo, regenerate.\n- Characters and places are illustrative: no real student, parent or staff face, and no real school name.\n- One accent colour per image. If the palette drifts, regenerate rather than fix it by hand.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- The prompt to paste:\n\n```\nCreate a vertical image, 1088×1920, for a film about a school management product.\nScene: {{scene}}. Match the scene's shot in the attached shot list when one exists.\nStyle: {{style_prompt}}\nPalette (use these hex values): {{palette}}. One accent only; no gradients, no glow, no neon.\nNo text, no letters, no logo anywhere in the image. Leave a clear area at the bottom-start corner for a logo to be placed later.\nUse the attached image only as a reference for how much room the logo needs.\n```\n\n- `{{scene_slug}}.png`, cropped to 1080×1920. When the film takes it in, it is saved as `05-assets/images/{{scene_slug}}.png`.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, how many tries it took, anything they must know."
+   },
+   {
+    "id": "video.order.motion",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "motion order",
+      "give the motion graphic to",
+      "motion graphic order",
+      "title card order",
+      "end card order"
+     ],
+     "ar": [
+      "اطلب رسم متحرك",
+      "اعط الرسم المتحرك",
+      "بطاقة العنوان",
+      "بطاقة النهاية"
+     ]
+    },
+    "body": "## Task\nBuild {{scene}} as a motion-graphics piece with HyperFrames and render it, on your own machine.\n\n## Context\n- Work order: Motion graphic, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}} (a title card, counter, price card or end card)\n- Tool: HyperFrames, through `hf.sh` of the kun repo's edit skill (`.claude/skills/edit/scripts/hf.sh`: `check`, then `render`)\n- Format: vertical 9:16, 1080×1920, 30 fps; transparent, or on the brand canvas when the shot list says so\n- Look: {{direction}}\n- Palette: {{palette}}\n- Type: {{fonts}}\n- Logo: {{logo}}\n\n## References\n- Script: {{script_url}} (the real copy of this piece comes from here, word for word)\n- Shot list: {{shotlist_url}} (timing and place in the film)\n- Brand kit: {{brand_kit_url}}\n\n## Constraints\n- Copy is the script's, never invented. Numbers, price and currency match the market in the script.\n- Colour every element from the palette above, by hex; type follows the fonts above; never a licensed font that is not already in the kit.\n- Arabic is shaped and checked right-to-left on every frame: connected letters, the right reading order, numerals as the script writes them.\n- Run `hf.sh check` before `hf.sh render`, and look at frames of the render, not only the composition.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- The render and its project folder `{{scene_slug}}/` (composition, assets, `renders/`), saved by the film under the folder `graphics/{{scene_slug}}/` of its assets.\n- A short note: duration, transparent or on canvas, fonts used, and the frames you checked for Arabic shaping.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, how many tries it took, anything they must know."
+   },
+   {
+    "id": "video.order.pickup",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "my work order",
+      "start the order",
+      "pick up the order",
+      "my task"
+     ],
+     "ar": [
+      "طلب العمل",
+      "ابدأ الطلب",
+      "مهمتي"
+     ]
+    },
+    "body": "## Task\nDo the work order assigned to {{login}}: read it, claim it, build the piece, submit it and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- Brand kit: {{brand_kit_url}}\n\n## Constraints\n- The issue is the specification. Read every link in it before you start; ask on the issue if one does not open.\n- Do only what the order asks; if a decision is needed, ask on the issue and wait.\n- If this computer lacks a tool the order names (the order's kun block lists them), say so first instead of improvising.\n\n## Deliverable\n- The files the order names, submitted through the Kun app's Submit, and a one-line reply on the issue for the next person."
+   },
+   {
+    "id": "video.order.review",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "review order",
+      "give the review to",
+      "review the version for someone"
+     ],
+     "ar": [
+      "اطلب مراجعة",
+      "اعط المراجعة",
+      "راجع النسخة لشخص"
+     ]
+    },
+    "body": "## Task\nReview {{scene}} of the film against the checklist and report what passes and what does not. You approve nothing.\n\n## Context\n- Work order: Review of a version, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Version under review: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price on screen must read: {{price}} {{currency}}\n\n## References\n- Script: {{script_url}}\n- Shot list: {{shotlist_url}}\n- Brand kit: {{brand_kit_url}}\n- The version to watch: {{video_url}}\n- Captions: {{captions_url}}\n\n## Constraints\n- Check: Arabic shaping and text direction, captions in sync, brand name and colours, safe areas, the price and currency, claims shown only from real captures, and that no real student or parent appears.\n- Report every problem with its timecode; do not rewrite the film.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- `review-{{scene_slug}}.md`: a table of check · pass or fail · timecode · note, then your recommendation (ready for approval, or the stage to redo).\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, what is left, anything they must know."
+   },
+   {
+    "id": "video.order.script",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "script order",
+      "give the script to",
+      "write the script for someone"
+     ],
+     "ar": [
+      "اطلب سكربت",
+      "اعط السكربت",
+      "اكتب السكربت لشخص"
+     ]
+    },
+    "body": "## Task\nWrite the script for {{scene}}, in {{language}} ({{dialect}} dialect) for the {{market_name}} version, and return it for review.\n\n## Context\n- Work order: Script writing, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price, if spoken: {{price}} {{currency}} per student per year\n\n## References\n- Script: {{script_url}}\n- Shot list: {{shotlist_url}}\n- Brand kit: {{brand_kit_url}}\n- Brief: {{brief_url}}\n- Markets: {{markets_url}}\n\n## Constraints\n- Follow the brief and the shot list; keep to the time the shot list gives this piece.\n- Write for the ear: short sentences, numbers and currency as the viewer says them.\n- State for every line whether its picture is a real capture or illustrative.\n- Name the cast before the first beat (each person: role, gender, name if any) and keep every person the same in every beat.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- `{{scene_slug}}-script.md`: a table of time · picture · voiceover, then the call to action.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, what is left, anything they must know."
+   },
+   {
+    "id": "video.order.still",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "still order",
+      "give the still to",
+      "generate the still",
+      "nano banana still",
+      "hero still"
+     ],
+     "ar": [
+      "اطلب لقطة ثابتة",
+      "اعط اللقطة الثابتة",
+      "ولد اللقطة الثابتة",
+      "صورة نانو بنانا"
+     ]
+    },
+    "body": "## Task\nMake one still for {{scene}} with Nano Banana in the Gemini app seat, from the prompt below, and save it as `{{scene_slug}}.png`.\n\n## Context\n- Work order: Generated still, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Renderer: Nano Banana in the Gemini app seat, run automatically: `node scripts/gemini-web.mjs <pack dir>` in the kun repo (about 9 images per window, $0). The worker is an agent or a teammate running the pack; nobody pastes by hand.\n- Format: vertical 9:16, generated at 1088×1920 (both edges divide by 16), then cropped to 1080×1920.\n\n## References\n- Shot list: {{shotlist_url}} (when the scene carries a `shot` object, take its size, lens, move, light, mood, beats and refs from there)\n- Script: {{script_url}}\n- Brand kit: {{brand_kit_url}}\n- Logo, to size the empty corner only: {{logo}}\n- Look: {{direction}}\n\n## Constraints\n- The prompt follows the shot formula, in this order: Style · Camera (shot size, lens, move) · Subject (+ reference) · Action (timed beats) · Place · Light and mood · Sound (dialogue in quotes, `SFX:`, `Ambient:`) · Constraints, stated positively.\n- Result first: say the subject, what the picture is used for, and the composition before any detail. Then visible details, then the people and what they do.\n- State every constraint positively (what the picture holds), never as a list of what to avoid. When fixing a result, write \"change only X, keep everything else the same\" and name X.\n- The picture holds no text, no letters and no logo: they are placed afterwards. If the result shows any, regenerate with the corner left empty.\n- Characters and places are illustrative: no real student, parent or staff face, and no real school name.\n- One accent colour per image, from the palette. If the palette drifts, regenerate rather than fix it by hand.\n- The order is one piece. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- The prompt to run (one pack entry):\n\n```\nResult: a vertical still, 1088×1920, for a film about a school management product, used as a keyframe of the scene \"{{scene}}\". Composition: one clear subject with room at the bottom-start corner.\nStyle: {{style_prompt}}\nCamera: <shot size>, <lens in mm>, <move or locked-off>; take them from the shot list.\nSubject: <who or what is in frame, with the reference image attached when the shot list names one>.\nAction: <the moment held in the frame, as one or two beats>.\nPlace: <the room or street, with the visible details that make it real>.\nLight and mood: <the light and the feeling, in the palette's warm neutrals>. Palette (use these hex values): {{palette}}. One accent only.\nSound: none (a still).\nThe picture holds only the scene: clean surfaces, an empty bottom-start corner, no writing of any kind.\n```\n\n- `{{scene_slug}}.png`, cropped to 1080×1920. When the film takes it in, it is saved as `05-assets/images/{{scene_slug}}.png`.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, how many tries it took, anything they must know."
+   },
+   {
+    "id": "video.order.storyboard",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "storyboard order",
+      "give the storyboard to",
+      "write the shot list for someone"
+     ],
+     "ar": [
+      "اطلب قصة مصورة",
+      "اعط القصة المصورة",
+      "اكتب قائمة اللقطات لشخص"
+     ]
+    },
+    "body": "## Task\nDraft the shot list for {{scene}} from the approved script, as a `shot-list.json` that passes the schema, and return it for review.\n\n## Context\n- Work order: Storyboard writing, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- The storyboard is a shared stage: one shot list for every version of the film, never one per version.\n\n## References\n- Script (the approved one): {{script_url}}\n- Existing shot list, if any: {{shotlist_url}}\n- Brief: {{brief_url}}\n- Brand kit: {{brand_kit_url}}\n- Shot-list schema: {{schema_url}}\n\n## Constraints\n- Follow the approved script; every scene's words come from it. If the script looks wrong, say so on the issue and do not change it.\n- A scene that makes a product claim must have `source.type = capture` (real product UI); a generated or 3D scene must set `illustrative: true`.\n- Name only captures that exist; never name a banned file, even to forbid it.\n- Use demo-tenant data only, no real student or parent names or photos.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- `{{scene_slug}}-shot-list.json`: the scenes with source, timing and words, valid against the schema.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, what is left, anything they must know."
+   },
+   {
+    "id": "video.order.voice",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "voice order",
+      "give the voiceover to",
+      "record the narration"
+     ],
+     "ar": [
+      "اطلب تعليق صوتي",
+      "سجل التعليق",
+      "اعط التعليق الصوتي"
+     ]
+    },
+    "body": "## Task\nRecord the narration for {{scene}} in {{language}} with a {{dialect}} dialect, from the approved script.\n\n## Context\n- Work order: Voiceover, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Voice: {{voice_style}}\n\n## References\n- Script: {{script_url}}\n- Shot list: {{shotlist_url}}\n- Brand kit: {{brand_kit_url}}\n- Voice style: {{voice_style}}\n\n## Constraints\n- Read the approved script exactly; ask on the issue before changing a word.\n- Clean room, no background noise, same distance from the microphone for the whole take.\n- Never a voice that imitates a real, identifiable person.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- `{{scene_slug}}-voice-{{lang}}.wav` (48 kHz, mono, no processing) and the timing of each line in a short note.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, what is left, anything they must know."
+   },
+   {
+    "id": "video.reel.footage",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "reel",
+      "cut a reel",
+      "short clip",
+      "cut the video",
+      "captions on a video"
+     ],
+     "ar": [
+      "ريلز",
+      "قص الفيديو",
+      "اقطع فيديو",
+      "مقطع قصير",
+      "ترجمة الفيديو"
+     ]
+    },
+    "body": "## Task\nCut a reel of about {{reel_length}} from the latest video in the work folder, with Arabic captions.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Source: the latest video in the work folder, `{{latest_video}}`\n- Output: {{platform}} · {{format}} · {{reel_length}}\n- Video settings: {{settings}}\n- Today: {{today}}\n\n## References\n- Source video: `{{latest_video}}`\n- Brand kit: {{brand_kit_url}}\n- Tools: the `edit` skill (FilmCraft, `media.sh`, whisper for the transcript)\n\n## Constraints\n- Transcribe first and choose the cut from the transcript: {{moment}}, silences removed.\n- Arabic captions, RTL shaping checked; burn them in only at export.\n- No real student or parent faces or names; blur or skip the shot.\n\n## Deliverable\n- The reel under ~/media/ next to the source, named `<source>-reel-ar.mp4`, overwriting any earlier reel of the same source.\n- A short note: the time range cut, why that moment, and what was checked."
+   },
+   {
+    "id": "video.script.only",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "video script",
+      "write a script",
+      "script only",
+      "script for a video",
+      "voiceover script"
+     ],
+     "ar": [
+      "سكربت فيديو",
+      "اكتب سكربت",
+      "سكربت فقط",
+      "سكربت ٦٠ ثانية"
+     ]
+    },
+    "body": "## Task\nWrite a 60-second video script for one {{repo}} feature: the idea, the shots and the voiceover.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Audience: {{audience}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price, if the script mentions it: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}}\n- Video settings: {{settings}}\n\n## References\n- Brand kit: {{brand_kit_url}}\n- Markets: {{markets_url}}\n- Product: {{product_domain}} and the product docs in the {{repo}} repo; real captures in ~/media/{{repo}}/\n\n## Constraints\n- Pick one feature the product really has and say which doc or capture proves it.\n- Write for the ear, in {{language}}, in the market's dialect.\n- This is a script only: do not create a production project.\n\n## Deliverable\n- The idea in one line · a shot table (time · what is shown · real capture or illustrative) · the voiceover, line by line · the call to action."
+   },
+   {
+    "id": "video.spec.stage",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "discuss the stage",
+      "revise the stage spec",
+      "change the stage spec",
+      "stage spec"
+     ],
+     "ar": [
+      "ناقش المرحلة",
+      "عدل مواصفات المرحلة"
+     ]
+    },
+    "body": "## Task\nDiscuss or revise the spec of ONE stage ({{stage}}) of the {{repo}} film {{project}}, changing nothing.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}}\n- Stage: {{stage}}\n- The spec is the stage's decisions written down; the person locks it in the app.\n\n## References\n- The stage view (read-only: its locked decisions, standard choices and tool): `node ~/kun/.claude/scripts/station.mjs stage {{stage}} --dept video --project {{project}} --json`\n- The spec files: `{{project_dir}}/00-plan/` (this stage's `<NN>-{{stage}}.spec.md`, and `plan.md` for the whole line)\n- The tool ladder: `~/kun/departments/video/stages.json`\n- The stage's inputs, as the spec names them.\n\n## Constraints\n- Read-only: write no file, run no command that writes.\n- Ask with a `kun-questions` block only when an answer would change the spec: one to three questions, and never what the spec already states.\n- Pick tools only from this stage's ladder in `stages.json`. Free tools are the default. A paid tool is used only when the person has set it up on this machine (`node ~/kun/.claude/scripts/video-tools.mjs status <tool>` says ready); otherwise take the next free rung and never ask anyone to pay.\n- Keep the reply short.\n\n## Deliverable\n- Two to six lines: what changes in the spec and why.\n- Then the turn ENDS with one fenced block with the info string `kun-spec`, JSON only, the last thing in the turn:\n\n```kun-spec\n{ \"stage\": \"{{stage}}\", \"decisions\": { \"<choice key>\": \"<value>\" }, \"tool\": \"<tool id>\", \"notes\": \"<one or two lines the worker must know>\" }\n```\n\n- Say that the person presses Lock to record it; never write the spec file yourself."
+   },
+   {
+    "id": "video.stage.approval",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "approval stage",
+      "prepare the version approval"
+     ],
+     "ar": [
+      "مرحلة الاعتماد",
+      "جهّز اعتماد النسخة"
+     ]
+    },
+    "body": "## Task\nPrepare the exact version of one variant for the person's approval, and stop at the version gate.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Stage: 12 approval (per variant). Gate: version\n\n## References\n- QA report: `{{project_dir}}/09-quality/qa-report.md`\n- Master: {{video_url}}\n- Locked spec: `{{project_dir}}/00-plan/12-approval.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- The approval is for one exact version of the file. Do not proceed if the QA verdict is not pass.\n- Never run `produce approve`.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- A review package: the master, its poster, the captions, the QA verdict and what changed since the last version.\n- Give the exact command the person would run: `produce approve {{project}} --gate version --version {{version}} --variant {{variant}} --by <login>`. Stop."
+   },
+   {
+    "id": "video.stage.assets",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "assets stage",
+      "gather the assets"
+     ],
+     "ar": [
+      "مرحلة الأصول",
+      "جهّز الأصول"
+     ]
+    },
+    "body": "## Task\nGather every asset the shot list needs: real captures, graphics, stills and sounds, each with its source and licence.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Stage: 06 assets\n\n## References\n- Shot list: `{{project_dir}}/04-storyboard/shot-list.json`\n- Existing captures: ~/media/{{repo}}/ (reuse before you capture)\n- Product: {{product_domain}}\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/06-assets.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Real captures use the `shoot` and `record` skills with demo data only: fake devices, camera permission denied, no real student or parent data.\n- Licensed fonts and assets are never committed or rehosted.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/05-assets/asset-manifest.json`.\n- Every asset is listed with its path, source, licence and the scene that uses it. Anything missing is listed as a request, with the order formula that would cover it (capture, Blender, voice).\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} assets --file <05-assets/asset-manifest.json>`."
+   },
+   {
+    "id": "video.stage.audio",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "audio stage",
+      "voice and music"
+     ],
+     "ar": [
+      "مرحلة الصوت",
+      "الصوت والموسيقى"
+     ]
+    },
+    "body": "## Task\nProduce the audio package for one version: narration in the market's dialect, the music bed and the effects.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Voice: {{voice_style}}\n- Stage: 08 audio (per variant)\n\n## References\n- Script: `{{project_dir}}/03-script/script.md`\n- Markets: {{markets_url}}\n- Locked spec: `{{project_dir}}/00-plan/08-audio.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Narration through `voice.mjs --dialect {{dialect}}`; never a voice that imitates a real person.\n- Music and effects only from sources whose licence is recorded in the manifest.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/07-audio/audio-package.json`.\n- Voiceover in `07-audio/voiceover/`, music in `07-audio/music/`, effects in `07-audio/sound-effects/`, and the package JSON describing the timing.\n- Advance with the variant flag (below).\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} audio --file <07-audio/audio-package.json> --variant {{variant}}`."
+   },
+   {
+    "id": "video.stage.brief",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "brief stage",
+      "creative brief"
+     ],
+     "ar": [
+      "مرحلة الملخص",
+      "الملخص الإبداعي"
+     ]
+    },
+    "body": "## Task\nWrite the creative brief that the script and every later stage will follow.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Audience: {{audience}} · goal: {{goal}}\n- Destination: {{platform}} · {{format}} · {{length}}\n- Video settings: {{settings}}\n- Stage: 03 brief (shared by every variant)\n\n## References\n- Research: `{{project_dir}}/02-research/product-research.md`\n- Brand kit: {{brand_kit_url}}\n- Markets: {{markets_url}}\n- Locked spec: `{{project_dir}}/00-plan/03-brief.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- One message, one call to action. Anything that does not serve the goal is cut.\n- Tone from the brand kit; the viewer sees the brand name exactly as written there.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/01-brief/creative-brief.md`.\n- Sections: the one message · the viewer and what they do after · structure (for example problem → proof → call to action) · tone and visual language · must-show and must-not-show · length and destination · the versions (markets and languages) with price and currency.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} brief --file <01-brief/creative-brief.md>`."
+   },
+   {
+    "id": "video.stage.cdn",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "cdn stage",
+      "ship to the cdn",
+      "upload the master"
+     ],
+     "ar": [
+      "مرحلة الرفع",
+      "ارفع إلى السي دي ان"
+     ]
+    },
+    "body": "## Task\nShip the approved version of one variant to the CDN and verify the public address.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Stage: 13 cdn (per variant)\n\n## References\n- Public address after shipping: {{video_url}}\n- Poster: {{poster_url}} · captions: {{captions_url}}\n- Locked spec: `{{project_dir}}/00-plan/13-cdn.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Only after the version gate is approved for this exact version; `produce status {{project}}` shows it. If it is not, stop.\n- Run `produce ship {{project}} --variant {{variant}} --dry-run` first, then without the flag.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Open the public address and confirm the file plays, the poster loads and the captions load; report the three links and the archive link ({{archive_url}}).\n- `ship` records the stage; do not call `advance` by hand."
+   },
+   {
+    "id": "video.stage.edit",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "edit stage",
+      "assemble the edit"
+     ],
+     "ar": [
+      "مرحلة المونتاج",
+      "ركّب المونتاج"
+     ]
+    },
+    "body": "## Task\nAssemble the edit of one version from the visuals, captures, audio and captions.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}} · {{length}}\n- Video settings: {{settings}}\n- Stage: 09 edit (per variant)\n\n## References\n- Visuals: `{{project_dir}}/06-production/visual-manifest.json`\n- Audio: `{{project_dir}}/07-audio/audio-package.json`\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/09-edit.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Edit with FilmCraft (`fc/assemble.mjs` or the `filmcraft` MCP); `produce build {{project}} --variant {{variant}}` runs piece then assemble.\n- Captions in the version's language, RTL shaping checked on every frame.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/06-production/editing/edit-project.json`.\n- The edit project and the per-variant editing files under `06-production/editing/`.\n- Advance with the variant flag (below).\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} edit --file <06-production/editing/edit-project.json> --variant {{variant}}`."
+   },
+   {
+    "id": "video.stage.publish",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "publish stage",
+      "prepare the publishing package"
+     ],
+     "ar": [
+      "مرحلة النشر",
+      "جهّز حزمة النشر"
+     ]
+    },
+    "body": "## Task\nPrepare the publishing package of one variant for the destination and stop at the publish gate. Do not post.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}}\n- Video settings: {{settings}}\n- Stage: 14 publish (per variant). Gate: publish\n\n## References\n- Public video: {{video_url}}\n- Poster: {{poster_url}} · captions: {{captions_url}}\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/14-publish.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Nothing is posted without a recorded publish approval naming the destination.\n- Caption, hashtags and link follow the brand kit; the price and currency match the market.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/10-publishing/publishing-record.md`.\n- The caption in the version's language, the hashtags, the link and the schedule suggestion.\n- Stop at the publish gate: give the exact command the person would run: `produce approve {{project}} --gate publish --version {{version}} --destination {{platform}} --by <login>`. Never run it, and never post.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} publish --file <10-publishing/publishing-record.md> --variant {{variant}}`."
+   },
+   {
+    "id": "video.stage.qa",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "qa stage",
+      "quality check",
+      "run media qa"
+     ],
+     "ar": [
+      "مرحلة الفحص",
+      "فحص الجودة"
+     ]
+    },
+    "body": "## Task\nCheck the rendered master of one version against the numbers and by eye, and write the QA report.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Stage: 11 qa (per variant)\n\n## References\n- Master: `{{project_dir}}/08-render/masters/master.mp4`\n- Brand kit: {{brand_kit_url}}\n- Markets: {{markets_url}}\n- Locked spec: `{{project_dir}}/00-plan/11-qa.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Hand the check to the `media-qa` agent; it never edits pixels, and neither do you.\n- Check Arabic shaping, text direction, brand, safe areas, the price and currency, and that no real student or parent appears.\n- A fail is recorded as a fail, with the frame and the timecode.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/09-quality/qa-report.md`.\n- The report lists every check with pass or fail and evidence.\n- Advance with `--verdict pass` or `--verdict fail` and the variant flag (below). On a fail, name the stage to redo.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} qa --file <09-quality/qa-report.md> --variant {{variant}}`."
+   },
+   {
+    "id": "video.stage.render",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "render stage",
+      "render the master"
+     ],
+     "ar": [
+      "مرحلة الإخراج",
+      "اخرج النسخة"
+     ]
+    },
+    "body": "## Task\nRender the master of one version and confirm it plays.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}}\n- Video settings: {{settings}}\n- Stage: 10 render (per variant)\n\n## References\n- Edit project: `{{project_dir}}/06-production/editing/edit-project.json`\n- Predicted CDN address: {{video_url}}\n- Locked spec: `{{project_dir}}/00-plan/10-render.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Overwrite the version's file on re-render; never leave a second copy next to it.\n- Check the duration, the aspect, the audio levels and the captions on the rendered file, not the project.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/08-render/masters/master.mp4`.\n- The master under `08-render/masters/` and the delivery file under `08-render/delivery/`, with the checks you ran and their numbers.\n- Advance with the variant flag (below).\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} render --file <08-render/masters/master.mp4> --variant {{variant}}`."
+   },
+   {
+    "id": "video.stage.request",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "request stage",
+      "open the project",
+      "create the project"
+     ],
+     "ar": [
+      "مرحلة الطلب",
+      "افتح المشروع",
+      "انشئ المشروع"
+     ]
+    },
+    "body": "## Task\nOpen the production project for the {{film_label}} of {{brand}}: create it with `produce init` so the 14-stage ledger exists before any work starts.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Production line: {{line}} · category: {{film_type}} · subject: {{subject}}\n- Audience: {{audience}}\n- Goal: {{goal}}\n- Markets: {{markets}} · languages: ar, en\n- Stage: 01 request, the first of 14\n\n## References\n- Ledger: `~/.claude/skills/produce/scripts/produce.mjs` (its header lists every command)\n- Markets: {{markets_url}}\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/01-request.spec.md` (once the line is locked; the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Run `produce list --json --repo {{line}}` first. If an open project already covers this category and subject, stop and report it; never create a second one.\n- One project per film. Market versions are variants inside it, not separate projects.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- The locked spec exists only once the line is locked (accepting the plan, or `produce lock <ID> --all`); when it is there, follow it. Do not stop for its absence.\n\n## Deliverable\n- Run `node ~/.claude/skills/produce/scripts/produce.mjs init --brand {{line}} --category {{film_type}} --subject {{subject}} --lang ar,en --markets {{markets}} --audience \"{{audience}}\" --objective \"{{goal}}\"`.\n- Deliverable: `01-brief/request.json` in the new project folder under ~/media/_projects/; `init` marks the stage done.\n- Report the project ID and the predicted CDN URLs (`produce url <ID>`). No gate on this stage."
+   },
+   {
+    "id": "video.stage.research",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "research stage",
+      "product research"
+     ],
+     "ar": [
+      "مرحلة البحث",
+      "بحث المنتج"
+     ]
+    },
+    "body": "## Task\nWrite the product research for the film: what the product really does, what the viewer already believes, and which claims are safe.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Audience: {{audience}} · goal: {{goal}}\n- Stage: 02 research (shared by every variant)\n\n## References\n- Project folder: {{project_dir}} (read `01-brief/request.json` and any `02-research/reference/`)\n- Product: {{product_domain}} and the product docs in the {{repo}} repo\n- Real captures: ~/media/{{repo}}/\n- Markets: {{markets_url}}\n- Locked spec: `{{project_dir}}/00-plan/02-research.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Product claims come only from real captures or the product docs; mark each claim with its source.\n- Competitor and reference material is read, never copied.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/02-research/product-research.md`.\n- Sections: the product in plain words · the viewer's problem · claims that are safe and their sources · claims to avoid · references worth following · open questions.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} research --file <02-research/product-research.md>`."
+   },
+   {
+    "id": "video.stage.script",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "script stage",
+      "write the script"
+     ],
+     "ar": [
+      "مرحلة السكربت",
+      "اكتب السكربت"
+     ]
+    },
+    "body": "## Task\nWrite the film's script from the approved brief, in the language of the focus version, ready for the person's sign-off.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}} · {{length}}\n- Video settings: {{settings}}\n- Stage: 04 script. Gate: script\n\n## References\n- Brief: `{{project_dir}}/01-brief/creative-brief.md`\n- Research: `{{project_dir}}/02-research/product-research.md`\n- Reference transcript, if any: `{{project_dir}}/02-research/reference/`\n- Markets: {{markets_url}}\n- Locked spec: `{{project_dir}}/00-plan/04-script.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Write for the ear: short sentences, the market's dialect, numbers and currency as the viewer says them.\n- Each scene states what is shown and whether it is a real capture or an illustrative generated scene.\n- Name the cast before the first beat (each person: role, gender, name if any) and keep every person the same in every beat.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/03-script/script.md`.\n- Make the script a Claude Doc so the team can comment: run `produce doc {{project}} script --json`; if `existing` is set edit that doc, else Docs `batch` with `birth`, one `update` per `fills` item in order, then the `record` command with the URL. If the Docs tools are unavailable, say so and keep the Markdown file.\n- Stop at the script gate: tell the person the script is ready and give the exact command they would run to sign it (`produce approve {{project}} --gate script --version {{version}} --by <login>`). Never run it.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} script --file <03-script/script.md>`."
+   },
+   {
+    "id": "video.stage.storyboard",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "storyboard stage",
+      "write the storyboard"
+     ],
+     "ar": [
+      "مرحلة القصة المصورة",
+      "اكتب القصة المصورة"
+     ]
+    },
+    "body": "## Task\nTurn the approved script into the shot list: every scene, its source, its timing and its words.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}}\n- Destination: {{platform}} · {{format}} · {{length}}\n- Video settings: {{settings}}\n- Stage: 05 storyboard\n\n## References\n- Script: `{{project_dir}}/03-script/script.md`\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/05-storyboard.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- A scene that makes a product claim must have `source.type = capture` (real product UI).\n- A generated or 3D scene must set `illustrative: true`.\n- Check the script is signed (`produce status {{project}}`) before writing; the heavy stages after this one depend on it.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/04-storyboard/shot-list.json`.\n- Each scene MAY carry the optional structured `shot` object: `{ \"size\", \"lens\", \"move\", \"light\", \"mood\", \"beats\": [{ \"at\", \"action\" }], \"audio\": { \"line\", \"sfx\", \"ambient\" }, \"refs\": [] }`. The rig lives in those fields and the prose prompt carries only the scene. The still, clip and Blender orders (`video.order.still`, `video.order.clip`, `video.order.blender`) read it.\n- Validate the file with `node ~/.claude/skills/produce/scripts/produce.mjs validate {{project_dir}}/04-storyboard/shot-list.json` and fix every error.\n- Make the storyboard a Claude Doc so the team can comment: run `produce doc {{project}} storyboard --json`; if `existing` is set edit that doc, else Docs `batch` with `birth`, one `update` per `fills` item in order, then the `record` command with the URL. If the Docs tools are unavailable, say so and keep the Markdown file.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} storyboard --file <04-storyboard/shot-list.json>`."
+   },
+   {
+    "id": "video.stage.visual",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "visual stage",
+      "build the visuals",
+      "blender scenes"
+     ],
+     "ar": [
+      "مرحلة المرئيات",
+      "ابني المرئيات",
+      "مشاهد بلندر"
+     ]
+    },
+    "body": "## Task\nProduce the look of the film: cast, sets, camera moves and the keyframes or animatic, ready for the look review.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Destination: {{platform}} · {{format}} · {{length}}\n- Video settings: {{settings}}\n- Stage: 07 visual. Gate: look\n- This is an expensive stage: the script must be signed first.\n\n## References\n- Shot list: `{{project_dir}}/04-storyboard/shot-list.json`\n- Asset manifest: `{{project_dir}}/05-assets/asset-manifest.json`\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/07-visual.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Confirm the script is signed with `produce status {{project}}`; if not, stop.\n- Blender work runs through `blender.sh` and the `blender` or `blender-lab` MCP; HyperFrames for motion type. Hand independent scenes to a sub-agent or a work order with a written brief.\n- A cheap still before costly motion: the look gate is signed on hero stills (keyframes) of each key scene before any clip is generated or any full 3D render runs. Motion and renders follow only after the look is approved.\n- Phone screens show real captures only.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/06-production/visual-manifest.json`.\n- Keyframes or an animatic with temporary voice under `{{project_dir}}/06-production/`, and the manifest listing every piece.\n- Stop at the look gate: show the frames by path and ask the person for a clear yes. The person records it with `produce approve {{project}} --gate look --version {{version}} --by <login>`; never run it yourself.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} visual --file <06-production/visual-manifest.json>`."
+   },
+   {
+    "id": "video.tools.check",
+    "route": "quick",
+    "triggers": {
+     "en": [
+      "tools check",
+      "check the tools",
+      "is blender working",
+      "readiness",
+      "check the video line"
+     ],
+     "ar": [
+      "فحص الأدوات",
+      "افحص الأدوات",
+      "هل الأدوات تعمل",
+      "جاهزية الأدوات"
+     ]
+    },
+    "body": "## Task\nCheck that the video line is ready on this computer, and say exactly what to fix. Do not produce the video.\n\n## Context\n- Computer readiness is one command: `produce readiness`, which tests ffmpeg, Blender, FilmCraft, the speech model, the recording browsers, disk space, power, the Kun app, the Blender and FilmCraft connections and the Gemini key.\n- Today: {{today}}\n\n## References\n- Check: `node ~/.claude/skills/produce/scripts/produce.mjs readiness --json`\n- Repair: the same command with `--fix` (up to 15 minutes)\n- Proof folder: ~/media/_projects/_checks/{{today}}/\n\n## Constraints\n- Run readiness, then confirm that Blender, FilmCraft and Claude actually respond, not only that they are installed. Leave the proof in the proof folder.\n- Do not run `--fix` unless the person says yes.\n\n## Deliverable\n- A ✓/✗ table per tool with the evidence, then what needs fixing and the exact command for each."
+   },
+   {
+    "id": "video.versions.fanout",
+    "route": "workflow",
+    "triggers": {
+     "en": [
+      "all versions",
+      "every version",
+      "fan out",
+      "versions in parallel",
+      "all markets"
+     ],
+     "ar": [
+      "كل النسخ",
+      "جميع النسخ",
+      "كل الاسواق",
+      "نسخ بالتوازي"
+     ]
+    },
+    "body": "## Task\nRun the {{stage_now}} stage for every version of the film in parallel: one agent per version, each result verified, stopping at the human gates.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Stage: {{stage_now}}\n- Versions: {{variants}}\n\n## References\n- Ledger: `node ~/.claude/skills/produce/scripts/produce.mjs status {{project}}`\n- Markets: {{markets_url}}\n\n## Constraints\n- Use a workflow: fan out one sonnet agent per version (or per independent piece), each with a written brief naming the variant, the market's language, dialect, price and currency, and the exact files in scope.\n- Verify every result yourself before recording it with `produce advance {{project}} {{stage_now}} --variant <v>`.\n- A version that fails verification is reported, not retried silently.\n\n## Deliverable\n- A table: version · deliverable path · checks · verdict. Then stop at the next gate; never approve."
+   }
+  ]
  }
 ]

@@ -471,3 +471,37 @@ fn an_upload_never_carries_null_and_always_a_department() {
     assert!(!obj.contains_key("agent") && !obj.contains_key("lane"));
     assert_eq!(v["department"], sync::UNROUTED);
 }
+
+#[test]
+fn a_pack_carries_its_formulas_with_triggers_route_and_body() {
+    let kun = tempfile::tempdir().unwrap();
+    let dir = kun.path().join("departments/tech");
+    fs::create_dir_all(dir.join("formulas")).unwrap();
+    fs::write(dir.join("prompt.md"), "tech").unwrap();
+    fs::write(dir.join("pack.json"), json!({"name":"tech","items":[],"repos":[]}).to_string()).unwrap();
+    fs::write(
+        dir.join("formulas/tech.order.pickup.md"),
+        "---\n{\"id\":\"tech.order.pickup\",\"route\":\"do\",\"triggers\":{\"en\":[\"my tech order\"],\"ar\":[\"طلب التقنية\"]}}\n---\n\n## Task\nDo {{login}}'s order.\n",
+    )
+    .unwrap();
+    fs::write(dir.join("formulas/tech.bare.md"), "---\n{\"id\":\"tech.bare\"}\n---\n").unwrap();
+    fs::write(dir.join("formulas/broken.md"), "no header").unwrap();
+    let p = pack_in(kun.path(), "tech").unwrap();
+    assert_eq!(p.formulas.iter().map(|f| f.id.as_str()).collect::<Vec<_>>(), ["tech.bare", "tech.order.pickup"]);
+    let f = &p.formulas[1];
+    assert_eq!(f.route.as_deref(), Some("do"));
+    assert_eq!(f.triggers.en, ["my tech order"]);
+    assert_eq!(f.triggers.ar, ["طلب التقنية"]);
+    assert_eq!(f.body, "## Task\nDo {{login}}'s order.");
+    assert!(p.formulas[0].route.is_none() && p.formulas[0].triggers.en.is_empty() && p.formulas[0].body.is_empty());
+    assert!(serde_json::to_value(&p).unwrap()["formulas"].is_array());
+}
+
+#[test]
+fn a_ledger_line_carries_the_formula_and_an_old_line_still_parses() {
+    let old: Line = serde_json::from_str(r#"{"id":"a","raw":"x","outcome":"pending"}"#).unwrap();
+    assert_eq!(old.formula, None);
+    let new = Line { formula: Some("tech.order.pickup".into()), ..old };
+    let back: Line = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+    assert_eq!(back.formula.as_deref(), Some("tech.order.pickup"));
+}

@@ -128,6 +128,59 @@ pub struct GatePack {
     /// `skill:build`, `agent:tech`, ...
     pub items: Vec<String>,
     pub repos: Vec<String>,
+    /// The department's formulas: their trigger phrases score, the best match is carried to the prompt.
+    pub formulas: Vec<GateFormula>,
+}
+
+/// The trigger phrases of one formula, English and Arabic.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Triggers {
+    pub en: Vec<String>,
+    pub ar: Vec<String>,
+}
+
+/// One formula as the gate reads it: the header's id, route and triggers, and the body after the header.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GateFormula {
+    pub id: String,
+    pub route: Option<String>,
+    pub triggers: Triggers,
+    /// `## Task` ... with `{{slot}}` placeholders; the page fills the headings.
+    pub body: String,
+}
+
+/// A department's formulas from `departments/<dept>/formulas/*.md`, ordered by id. Reads each file's header
+/// with the pack's own parser ([`pack::formula_header`]); files that do not parse are skipped.
+#[must_use]
+pub fn formulas_of(kun: &std::path::Path, dept: &str) -> Vec<GateFormula> {
+    if !pack::valid_name(dept) {
+        return Vec::new();
+    }
+    let Ok(rd) = std::fs::read_dir(kun.join("departments").join(dept).join("formulas")) else {
+        return Vec::new();
+    };
+    let mut out: Vec<GateFormula> = rd
+        .filter_map(Result::ok)
+        .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
+        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+        .filter_map(|raw| {
+            let header = pack::formula_header(&raw)?;
+            let id = header.get("id")?.as_str()?.trim().to_owned();
+            if !pack::valid_name(&id) {
+                return None;
+            }
+            let rest = raw.strip_prefix("---")?;
+            let body = rest.find("\n---").map(|at| rest[at + 4..].trim().to_owned()).unwrap_or_default();
+            Some(GateFormula {
+                route: header.get("route").and_then(serde_json::Value::as_str).map(str::to_owned).filter(|r| !r.is_empty()),
+                triggers: Triggers { en: strings_of(&header["triggers"], "en"), ar: strings_of(&header["triggers"], "ar") },
+                body,
+                id,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out
 }
 
 fn strings_of(v: &serde_json::Value, key: &str) -> Vec<String> {
@@ -137,7 +190,7 @@ fn strings_of(v: &serde_json::Value, key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// One pack through the loader, with `items` and `repos` read from the same `pack.json`.
+/// One pack through the loader, with `items` and `repos` read from the same `pack.json` and the department's formulas.
 ///
 /// # Errors
 /// When the department name is bad.
@@ -147,7 +200,7 @@ pub fn pack_in(kun: &std::path::Path, dept: &str) -> Result<GatePack, GateError>
         .ok()
         .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
         .unwrap_or_default();
-    Ok(GatePack { info, items: strings_of(&raw, "items"), repos: strings_of(&raw, "repos") })
+    Ok(GatePack { info, items: strings_of(&raw, "items"), repos: strings_of(&raw, "repos"), formulas: formulas_of(kun, dept) })
 }
 
 /// `vocab` — the learned vocabulary (empty defaults when the file is missing).
