@@ -129,7 +129,7 @@ export const doctorCopy = {
 export const needsBootstrap = (message: string | null | undefined): boolean =>
   !!message && (message.includes("the provision script is missing") || message.includes("node is not installed"))
 
-export const KEYSTONE_INSTALLER = "curl -fsSL https://kun.databayt.org/install | bash"
+export const KEYSTONE_INSTALLER = "curl -fsSL https://kun.databayt.org/install | KUN_NO_APP=1 bash"
 
 export const fill = (t: Text, isAr: boolean, n: number): string => (isAr ? t.ar : t.en).replace("{n}", String(n))
 

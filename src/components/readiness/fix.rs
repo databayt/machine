@@ -245,9 +245,11 @@ fn open_console(_line: &str) -> Result<(), ReadinessError> {
 }
 
 /// The keystone installer on macOS and Linux: it puts kun, node, git, gh and claude on a fresh computer.
-const BOOTSTRAP_UNIX: &str = "curl -fsSL https://kun.databayt.org/install | bash";
+// KUN_NO_APP=1: run from inside the app, so the installer stays in the terminal; without it an app-first
+// one-liner would only open this app again.
+const BOOTSTRAP_UNIX: &str = "curl -fsSL https://kun.databayt.org/install | KUN_NO_APP=1 bash";
 /// The same installer for Windows (run in `PowerShell`).
-const BOOTSTRAP_WINDOWS: &str = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"iwr -useb https://kun.databayt.org/install.ps1 | iex\"";
+const BOOTSTRAP_WINDOWS: &str = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$env:KUN_NO_APP='1'; iwr -useb https://kun.databayt.org/install.ps1 | iex\"";
 
 /// The one-liner that sets a fresh computer up, for Windows or not. Pure, so it tests without a spawn.
 pub(super) const fn bootstrap_line(windows: bool) -> &'static str {

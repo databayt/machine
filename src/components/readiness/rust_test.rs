@@ -1063,10 +1063,11 @@ fn a_folder_without_a_catalog_fails_to_load() {
 #[test]
 fn the_bootstrap_line_is_the_keystone_installer_per_os() {
     let unix = fix::bootstrap_line(false);
-    assert_eq!(unix, "curl -fsSL https://kun.databayt.org/install | bash");
+    assert_eq!(unix, "curl -fsSL https://kun.databayt.org/install | KUN_NO_APP=1 bash");
     let win = fix::bootstrap_line(true);
     assert!(win.starts_with("powershell -NoProfile -ExecutionPolicy Bypass -Command"));
     assert!(win.contains("iwr -useb https://kun.databayt.org/install.ps1 | iex"));
+    assert!(win.contains("$env:KUN_NO_APP='1'"));
     assert!(!win.contains("curl"));
     // It opens a terminal the same way every terminal fix does.
     let args = fix::osascript_args(unix);
