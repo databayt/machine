@@ -244,6 +244,23 @@ fn open_console(_line: &str) -> Result<(), ReadinessError> {
     Err(ReadinessError::Unsupported("no console on this platform"))
 }
 
+/// The keystone installer on macOS and Linux: it puts kun, node, git, gh and claude on a fresh computer.
+const BOOTSTRAP_UNIX: &str = "curl -fsSL https://kun.databayt.org/install | bash";
+/// The same installer for Windows (run in `PowerShell`).
+const BOOTSTRAP_WINDOWS: &str = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"iwr -useb https://kun.databayt.org/install.ps1 | iex\"";
+
+/// The one-liner that sets a fresh computer up, for Windows or not. Pure, so it tests without a spawn.
+pub(super) const fn bootstrap_line(windows: bool) -> &'static str {
+    if windows { BOOTSTRAP_WINDOWS } else { BOOTSTRAP_UNIX }
+}
+
+/// What `readiness_bootstrap` answers: the installer opened in a terminal, or the line for the Terminal tab.
+pub(super) async fn bootstrap() -> Result<FixOutcome, ReadinessError> {
+    let line = bootstrap_line(cfg!(windows));
+    let opened = open_terminal(line).await?;
+    Ok(terminal_outcome(FixKind::Terminal, None, line, opened))
+}
+
 /// Where a terminal fix ended up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Opened {

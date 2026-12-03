@@ -12,8 +12,9 @@ import { PageShell, Section } from "../shell/page"
 import Link from "next/link"
 
 import { cn } from "@/lib/utils"
+import { readinessBootstrapLine, readinessState } from "./actions"
 import { copy, doctorCopy, fill, pick, wizard } from "./config"
-import { Messages, button, quiet } from "./parts"
+import { Messages, SetupButton, button, quiet } from "./parts"
 import { levelShort, levelText } from "./level"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { GateView, StepView } from "./types"
@@ -30,6 +31,34 @@ export default function Overview({ lang }: { lang: Locale }) {
   const r = useReadiness(isAr)
   const { view, steps, removed } = r
   const [engine, setEngine] = useState(false)
+  const [waiting, setWaiting] = useState(false)
+  const [line, setLine] = useState("")
+  const noCatalog = !!view && !view.catalogFound
+  const { load, doctor } = r
+
+  useEffect(() => {
+    if (r.inApp && noCatalog) readinessBootstrapLine().then(setLine).catch(() => setLine(""))
+  }, [r.inApp, noCatalog])
+
+  // After "Set up this computer": look for kun's catalog every 5 seconds (30 minutes at most); when it
+  // lands, run the doctor and let the page re-render with the real overview.
+  useEffect(() => {
+    if (!waiting) return
+    const until = Date.now() + 30 * 60_000
+    let live = true
+    const timer = setInterval(async () => {
+      if (Date.now() > until) return setWaiting(false)
+      const v = await readinessState().catch(() => null)
+      if (!live || !v?.catalogFound) return
+      setWaiting(false)
+      await load().catch(() => null)
+      void doctor()
+    }, 5000)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [waiting, load, doctor])
 
   useEffect(() => {
     if (!r.inApp) return
@@ -49,7 +78,7 @@ export default function Overview({ lang }: { lang: Locale }) {
   const pct = Math.round(r.percent ?? 0)
   const failing = steps.filter((s) => !removed.includes(s.id) && (s.status === "fail" || s.status === "blocked" || s.status === "human"))
   const counts = stageCounts(steps)
-  const line = !view
+  const summary = !view
     ? ""
     : !view.hasState
       ? t(wizard.neverRun)
@@ -63,7 +92,18 @@ export default function Overview({ lang }: { lang: Locale }) {
     <PageShell title={t(settingsTitle)}>
       {view && !view.catalogFound ? (
         <>
-          <p className="rounded-2xl bg-background p-4 text-sm text-muted-foreground">{t(copy.noCatalog)}</p>
+          <div className="flex flex-col items-start gap-3 rounded-2xl bg-background p-4">
+            <p className="text-sm text-muted-foreground">{t(copy.noCatalog)}</p>
+            <SetupButton isAr={isAr} onStarted={() => setWaiting(true)} />
+            {line && (
+              <>
+                <p className="text-sm text-muted-foreground">{t(copy.setUpManual)}</p>
+                <code className="max-w-full select-all overflow-auto rounded-xl bg-muted p-3 font-mono text-xs" dir="ltr">
+                  {line}
+                </code>
+              </>
+            )}
+          </div>
           <CardGrid>
             {settingsChildren(true, engine).map((c) => (
               <NavCard key={c.id} href={c.href(lang)} name={t(c.label)} hint={t(c.hint)} />
@@ -92,7 +132,7 @@ export default function Overview({ lang }: { lang: Locale }) {
             >
               <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
             </div>
-            <p className="mt-3 text-sm text-muted-foreground">{line}</p>
+            <p className="mt-3 text-sm text-muted-foreground">{summary}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button className={button} disabled={r.busy} onClick={() => r.run("complete")}>
                 {t(wizard.installAll)}
@@ -133,7 +173,7 @@ export default function Overview({ lang }: { lang: Locale }) {
             </ul>
           </div>
 
-          <Messages error={r.error} notice={r.notice} />
+          <Messages error={r.error} notice={r.notice} isAr={isAr} />
 
           <CardGrid>
             {settingsChildren(true, engine)

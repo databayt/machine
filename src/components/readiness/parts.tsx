@@ -1,9 +1,10 @@
 "use client"
 
 // readiness — small pieces the three install screens share.
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 
-import { statusMark, statusWord, tone } from "./config"
+import { readinessBootstrap } from "./actions"
+import { copy, needsBootstrap, statusMark, statusWord, tone } from "./config"
 import type { StepStatus } from "./types"
 
 export const button =
@@ -26,11 +27,49 @@ export function Quiet({ children }: { children: ReactNode }) {
   return <p className="rounded-2xl bg-background p-4 text-sm text-muted-foreground">{children}</p>
 }
 
-/** The error and notice lines every screen shows. */
-export function Messages({ error, notice }: { error: string | null; notice: string | null }) {
+/**
+ * "Set up this computer": opens the keystone installer in a terminal. `onStarted` fires once it opened,
+ * so a screen can start waiting for kun to appear. `command` (no window could open) is shown to paste.
+ */
+export function SetupButton({ isAr, onStarted }: { isAr: boolean; onStarted?: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [command, setCommand] = useState<string | null>(null)
+  const click = async () => {
+    setBusy(true)
+    setNote(null)
+    try {
+      const out = await readinessBootstrap()
+      setCommand(out.command)
+      setNote(out.command ? (out.message ?? null) : isAr ? copy.setUpOpened.ar : copy.setUpOpened.en)
+      onStarted?.()
+    } catch (e) {
+      setNote(String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <button className={button} disabled={busy} onClick={click}>
+        {isAr ? copy.setUp.ar : copy.setUp.en}
+      </button>
+      {note && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{note}</p>}
+      {command && (
+        <pre className="max-w-full overflow-auto rounded-xl bg-muted p-3 font-mono text-xs" dir="ltr">
+          {command}
+        </pre>
+      )}
+    </div>
+  )
+}
+
+/** The error and notice lines every screen shows; a run that failed for want of kun or node offers the setup button. */
+export function Messages({ error, notice, isAr = false }: { error: string | null; notice: string | null; isAr?: boolean }) {
   return (
     <>
       {error && <p className="whitespace-pre-wrap text-sm text-destructive">{error}</p>}
+      {needsBootstrap(error) && <SetupButton isAr={isAr} />}
       {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
     </>
   )

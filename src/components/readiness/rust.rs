@@ -6,7 +6,7 @@
 //! (open Terminal, open a link, message an owner). Nothing here probes the computer itself.
 //!
 //! Commands: `readiness_state`, `readiness_run`, `readiness_cancel`, `readiness_fix`,
-//! `readiness_ack`, `readiness_uninstall`, `readiness_uninstall_terminal`, `heal_with_agent`, `readiness_agents_tools`,
+//! `readiness_ack`, `readiness_bootstrap`, `readiness_bootstrap_line`, `readiness_uninstall`, `readiness_uninstall_terminal`, `heal_with_agent`, `readiness_agents_tools`,
 //! `readiness_doctor`, `readiness_doctor_fix`. The doctor also runs by itself in the background (`auto_doctor`).
 //!
 //! The doctor is the gate: the steps flagged `gate` (`core` or `extra`) that apply to this person's
@@ -82,9 +82,12 @@ pub fn beat() -> Option<ReadinessBeat> {
 #[must_use]
 pub fn gate() -> GateView {
     let (catalog, state) = load_all();
-    catalog
-        .map(|c| catalog::gate_view(state.as_ref(), &c, &Scope::current()))
-        .unwrap_or_default()
+    gate_of(catalog.as_ref(), state.as_ref(), &Scope::current())
+}
+
+/// [`gate`] over what was loaded: no catalog is unknown, never red (the setup screen leads from there).
+fn gate_of(catalog: Option<&Catalog>, state: Option<&ReadinessState>, scope: &Scope) -> GateView {
+    catalog.map_or_else(GateView::default, |c| catalog::gate_view(state, c, scope))
 }
 
 /// Failing catalog steps the health pass may fix by itself (auto, under the attempt cap).
@@ -333,6 +336,19 @@ async fn readiness_fix(
     }
 }
 
+/// `readiness_bootstrap` — a computer with no kun checkout: opens the keystone installer in a terminal
+/// (or hands back the line for the Terminal tab). The line is fixed here, never sent from the page.
+#[tauri::command]
+async fn readiness_bootstrap() -> Result<FixOutcome, ReadinessError> {
+    fix::bootstrap().await
+}
+
+/// `readiness_bootstrap_line` — the installer one-liner for this computer's OS, to show and copy.
+#[tauri::command]
+fn readiness_bootstrap_line() -> &'static str {
+    fix::bootstrap_line(cfg!(windows))
+}
+
 /// `readiness_ack` — the person read a read-and-confirm step and says it is done: records it in
 /// `<kun_home>/machine/acks.json`, which the step's probe reads. The page re-checks the step after.
 #[tauri::command]
@@ -511,6 +527,8 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             readiness_cancel,
             readiness_fix,
             readiness_ack,
+            readiness_bootstrap,
+            readiness_bootstrap_line,
             readiness_uninstall,
             readiness_uninstall_terminal,
             heal_with_agent,

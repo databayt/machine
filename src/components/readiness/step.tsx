@@ -178,7 +178,7 @@ function StepDetail({ lang, stage, stepId }: { lang: Locale; stage: string; step
         )}
       </div>
 
-      <Messages error={ackError ?? r.error} notice={r.notice} />
+      <Messages error={ackError ?? r.error} notice={r.notice} isAr={isAr} />
       {r.busy && <LogPane lines={stepLog} />}
 
       {runs && (

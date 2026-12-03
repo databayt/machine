@@ -1040,3 +1040,35 @@ fn an_ack_step_is_never_run_or_healed() {
     let got = heal::candidates(&c, &scope(&[], "member"), &state, &heal::Ledger::default(), 0);
     assert_eq!(got, ["brew"]);
 }
+
+#[test]
+fn no_catalog_gates_as_unknown_never_red() {
+    let g = super::gate_of(None, None, &scope(&[], "member"));
+    assert_eq!(g.level, GateLevel::Unknown);
+    assert!(g.failing.is_empty());
+    // A state file without a catalog changes nothing.
+    let state = state_fixture();
+    assert_eq!(
+        super::gate_of(None, Some(&state), &scope(&[], "member")).level,
+        GateLevel::Unknown
+    );
+}
+
+#[test]
+fn a_folder_without_a_catalog_fails_to_load() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(catalog::load(dir.path()).is_err());
+}
+
+#[test]
+fn the_bootstrap_line_is_the_keystone_installer_per_os() {
+    let unix = fix::bootstrap_line(false);
+    assert_eq!(unix, "curl -fsSL https://kun.databayt.org/install | bash");
+    let win = fix::bootstrap_line(true);
+    assert!(win.starts_with("powershell -NoProfile -ExecutionPolicy Bypass -Command"));
+    assert!(win.contains("iwr -useb https://kun.databayt.org/install.ps1 | iex"));
+    assert!(!win.contains("curl"));
+    // It opens a terminal the same way every terminal fix does.
+    let args = fix::osascript_args(unix);
+    assert!(args.iter().any(|a| a.contains("kun.databayt.org/install")));
+}

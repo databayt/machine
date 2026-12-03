@@ -16,8 +16,17 @@ export const copy = {
   cancel: { en: "Cancel", ar: "إلغاء" },
   running: { en: "Running…", ar: "جارٍ التشغيل…" },
   noCatalog: {
-    en: "kun has no readiness catalog on this computer yet. Update the kun checkout, then check again.",
-    ar: "لا يوجد كتالوج جاهزية من kun على هذا الجهاز بعد. حدّث نسخة kun ثم افحص مجدداً.",
+    en: "This computer isn't set up yet.",
+    ar: "هذا الجهاز لم يُجهَّز بعد.",
+  },
+  setUp: { en: "Set up this computer", ar: "جهّز هذا الجهاز" },
+  setUpOpened: {
+    en: "Terminal is open. This page continues by itself when it finishes.",
+    ar: "الطرفية مفتوحة. تكمل هذه الصفحة تلقائياً عندما تنتهي.",
+  },
+  setUpManual: {
+    en: "Or paste this in a terminal:",
+    ar: "أو الصق هذا في طرفية:",
   },
   neverRun: { en: "No check has run yet.", ar: "لم يُجرَ أي فحص بعد." },
   done: { en: "ready", ar: "جاهز" },
@@ -114,6 +123,10 @@ export const doctorCopy = {
   checking: { en: "Checking…", ar: "جارٍ الفحص…" },
   needsYou: { en: "needs you", ar: "يحتاجك" },
 } satisfies Record<string, Text>
+
+/** A failed run whose cause is a computer with no kun (no provision script, no node): the setup button belongs beside it. */
+export const needsBootstrap = (message: string | null | undefined): boolean =>
+  !!message && (message.includes("the provision script is missing") || message.includes("node is not installed"))
 
 export const KEYSTONE_INSTALLER = "curl -fsSL https://kun.databayt.org/install | bash"
 

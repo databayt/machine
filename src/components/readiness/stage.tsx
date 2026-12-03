@@ -108,7 +108,7 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
         </div>
       </div>
 
-      <Messages error={r.error} notice={r.notice} />
+      <Messages error={r.error} notice={r.notice} isAr={isAr} />
       {r.busy && <LogPane lines={r.log.map((l) => (l.id ? `${l.id}  ${l.text}` : l.text))} />}
 
       <CardGrid>

@@ -1,7 +1,7 @@
 "use client"
 
 // On launch: the chat home (the menu closed) unless the machine is out of order — the doctor's level is
-// red (a core step missing) — then Setup. The verdict is read from the last state and from the doctor
+// red (a core step missing), or kun is not on this computer at all — then Setup. The verdict is read from the last state and from the doctor
 // that runs by itself at launch. Also checks for an app update (now and every 24 hours); renders only
 // a small link when an update is waiting.
 import { useEffect } from "react"
@@ -27,15 +27,16 @@ export function LaunchGate({ lang }: { lang: Locale }) {
     let moved = false
     let off: (() => void) | undefined
     let live = true
-    const toSetup = (gate: GateView | null | undefined) => {
-      if (moved || gate?.level !== "red") return
+    const toSetup = (gate: GateView | null | undefined, unset = false) => {
+      // `unset`: kun has no readiness catalog on this computer, so chat cannot work; Setup leads from there.
+      if (moved || (!unset && gate?.level !== "red")) return
       // Only from home: a person who already went elsewhere is not pulled away.
       if (window.location.pathname.replace(/\/+$/, "") !== `/${lang}`) return
       moved = true
       router.replace(`/${lang}/settings/`)
     }
     readinessState()
-      .then((v) => v?.catalogFound && toSetup(v.gate))
+      .then((v) => v && (v.catalogFound ? toSetup(v.gate) : toSetup(null, true)))
       .catch(() => null)
     // The launch doctor's verdict (a fresh install has no state until it runs).
     import("@tauri-apps/api/event")

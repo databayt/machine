@@ -105,3 +105,15 @@ export async function agentsTools(): Promise<AgentToolRow[]> {
   if (!isTauri()) return []
   return invoke<AgentToolRow[]>("plugin:readiness|readiness_agents_tools")
 }
+
+/** Opens the keystone installer in a terminal (the line is fixed in Rust). Resolves with where it ended up; `command` is set when the person runs it in the Terminal tab. */
+export async function readinessBootstrap(): Promise<FixOutcome> {
+  need()
+  return invoke<FixOutcome>("plugin:readiness|readiness_bootstrap")
+}
+
+/** The installer one-liner for this computer's OS, to show and copy; empty outside the app. */
+export async function readinessBootstrapLine(): Promise<string> {
+  if (!isTauri()) return ""
+  return invoke<string>("plugin:readiness|readiness_bootstrap_line")
+}
