@@ -572,12 +572,14 @@ fn client() -> Result<reqwest::Client, SalesError> {
     reqwest::Client::builder().timeout(HTTP_TIMEOUT).build().map_err(|_| SalesError::Run("could not start the network client".to_owned()))
 }
 
-async fn all_companies() -> Result<Vec<Company>, SalesError> {
+/// The companies Twenty returns for one REST `filter`, every page of them. The filter runs on the
+/// server: reading all ~4,000 companies to keep a handful took about a minute and timed out the names.
+async fn companies_where(filter: &str) -> Result<Vec<Company>, SalesError> {
     let (key, http) = (twenty_key()?, client()?);
     let mut out = Vec::new();
     let mut cursor: Option<String> = None;
     for _ in 0..MAX_PAGES {
-        let mut path = "companies?limit=200&depth=0".to_owned();
+        let mut path = format!("companies?limit=200&depth=0&filter={}", pct_encode(filter));
         if let Some(c) = &cursor {
             // Cursors are opaque (base64): encode what is not unreserved.
             path.push_str("&starting_after=");
@@ -592,6 +594,19 @@ async fn all_companies() -> Result<Vec<Company>, SalesError> {
     }
     Ok(out)
 }
+
+/// The most ids one `id[in]` filter carries (it rides in the query string).
+pub const IDS_PER_FILTER: usize = 50;
+
+/// `id[in]:[a,b]` for each run of at most [`IDS_PER_FILTER`] valid ids; none for none.
+#[must_use]
+pub fn ids_filters(ids: &[String]) -> Vec<String> {
+    let valid: Vec<&str> = ids.iter().map(String::as_str).filter(|i| valid_company_id(i)).collect();
+    valid.chunks(IDS_PER_FILTER).map(|c| format!("id[in]:[{}]", c.join(","))).collect()
+}
+
+/// The open stages, as Twenty filters them (REST has no `nin`).
+pub const OPEN_FILTER: &str = "and(stage[neq]:COLD,stage[neq]:LOST)";
 
 // ---------------------------------------------------------------------------------------------
 // The funnel scripts: no shell, GUI-safe PATH with pnpm 10 first
@@ -887,17 +902,17 @@ fn sales_state() -> SalesState {
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 async fn sales_names(ids: Vec<String>) -> Result<Vec<Company>, SalesError> {
-    let ids: Vec<String> = ids.into_iter().filter(|i| valid_company_id(i)).collect();
-    if ids.is_empty() {
-        return Ok(Vec::new());
+    let mut out = Vec::new();
+    for filter in ids_filters(&ids) {
+        out.extend(companies_where(&filter).await?);
     }
-    Ok(all_companies().await?.into_iter().filter(|c| ids.contains(&c.id)).collect())
+    Ok(out)
 }
 
 /// `sales_pipeline` — the open companies (not cold, not lost) with their stage, read from Twenty now.
 #[tauri::command]
 async fn sales_pipeline() -> Result<Vec<Company>, SalesError> {
-    Ok(all_companies().await?.into_iter().filter(|c| is_open_stage(&c.stage)).collect())
+    Ok(companies_where(OPEN_FILTER).await?.into_iter().filter(|c| is_open_stage(&c.stage)).collect())
 }
 
 /// `sales_open_whatsapp` — renders the school's next wave message, finds the phone in Twenty at this click and opens

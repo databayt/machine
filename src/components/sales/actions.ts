@@ -19,14 +19,10 @@ export async function salesState(): Promise<SalesState | null> {
   }
 }
 
-/** The names of these companies, read from the CRM now (nothing is stored); empty on any failure. */
+/** The names of these companies, read from the CRM now (nothing is stored); rejects with the reason, so the view can say it. */
 export async function salesNames(ids: string[]): Promise<Company[]> {
   if (!isTauri() || ids.length === 0) return []
-  try {
-    return await invoke<Company[]>("plugin:sales|sales_names", { ids })
-  } catch {
-    return []
-  }
+  return invoke<Company[]>("plugin:sales|sales_names", { ids })
 }
 
 /** The open companies, read from the CRM now; rejects with the reason when it cannot. */

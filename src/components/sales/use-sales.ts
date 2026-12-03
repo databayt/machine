@@ -33,6 +33,8 @@ export function useSales() {
 
   // One lookup per set of ids; the names are held in memory only, never written anywhere.
   const key = useMemo(() => (state ? idsOf(state).sort().join(",") : ""), [state])
+  // A failed lookup is tried again on the next minute's reload, not only when the ids change.
+  const retry = namesError ? state : null
   useEffect(() => {
     if (!key) return
     let live = true
@@ -46,7 +48,7 @@ export function useSales() {
     return () => {
       live = false
     }
-  }, [key])
+  }, [key, retry])
 
   return { inApp, state, failed, names, namesError, reload }
 }

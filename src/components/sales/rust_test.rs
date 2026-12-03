@@ -256,3 +256,20 @@ fn the_newest_draft_wins_by_time_then_touch() {
     assert!(newest_draft(drafts, "../x").is_none());
     assert!(newest_draft(&drafts.join("missing"), ID).is_none());
 }
+
+#[test]
+fn ids_filters_chunk_valid_ids_only() {
+    let id = |n: usize| format!("{n:08}-0000-0000-0000-000000000000");
+    let ids: Vec<String> = (0..IDS_PER_FILTER + 1).map(id).chain(["nope".to_owned()]).collect();
+    let f = ids_filters(&ids);
+    assert_eq!(f.len(), 2);
+    assert!(f[0].starts_with("id[in]:[00000000-0000-0000-0000-000000000000,"));
+    assert_eq!(f[1], format!("id[in]:[{}]", id(IDS_PER_FILTER)));
+    assert_eq!(ids_filters(&["x".to_owned()]), Vec::<String>::new());
+}
+
+#[test]
+fn open_filter_excludes_cold_and_lost() {
+    assert_eq!(OPEN_FILTER, "and(stage[neq]:COLD,stage[neq]:LOST)");
+    assert_eq!(pct_encode("id[in]:[a]"), "id%5Bin%5D%3A%5Ba%5D");
+}
