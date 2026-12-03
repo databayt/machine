@@ -145,7 +145,7 @@ export function Trial({ cases, lang, now, t, onChange }: { cases: Case[]; lang: 
       <ErrorLine error={compute.error} />
       <section className="flex flex-col gap-3">
         <span className="text-muted-foreground text-sm">{t(copy.toMark)}</span>
-        <CaseCards cases={marking} lang={lang} view="trial" now={now} t={t} empty={t(copy.noToMark)} />
+        <CaseCards cases={marking} lang={lang} view="trial" now={now} t={t} empty={t(copy.noToMark)} column />
       </section>
     </div>
   )

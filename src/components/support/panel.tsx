@@ -68,7 +68,7 @@ export function SupportPanel({ lang }: { lang: Locale }): React.JSX.Element {
         {tab === "waiting" && <Waiting cases={waitingCases(cases)} lang={lang} now={now} t={t} onChange={again} />}
         {tab === "open" && (
           <div className="flex flex-col gap-3">
-            <CaseCards cases={openCases(cases)} lang={lang} view="open" now={now} t={t} empty={t(copy.noCases)} />
+            <CaseCards cases={openCases(cases)} lang={lang} view="open" now={now} t={t} empty={t(copy.noCases)} column />
             <Refresh t={t} onChange={again} />
           </div>
         )}

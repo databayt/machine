@@ -20,11 +20,13 @@ const href = (lang: Locale, view: string, id: string) => `/${lang}/support/?view
 const Title = ({ c }: { c: Case }) => <span dir="auto">{c.title || c.id}</span>
 
 /** The open cases as cards: the title, and the deadline on the end. Overdue and at-risk cases read in the warning colour. */
-export function CaseCards({ cases, lang, view, now, t, empty }: { cases: Case[]; lang: Locale; view: string; now: number; t: T; empty: string }) {
+export function CaseCards({ cases, lang, view, now, t, empty, column }: { cases: Case[]; lang: Locale; view: string; now: number; t: T; empty: string; column?: boolean }) {
   if (cases.length === 0) return <Muted>{empty}</Muted>
   const isAr = lang === "ar"
   return (
-    <CardGrid>
+    // `column`: one card per row, for a narrow host (the panel in the chat box) where the window-wide
+    // breakpoints would still split the list in two and leave each title a few letters.
+    <CardGrid className={column ? "sm:grid-cols-1 xl:grid-cols-1" : undefined}>
       {cases.map((c) => {
         const sla = slaOf(c, now)
         return (
