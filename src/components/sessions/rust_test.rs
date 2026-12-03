@@ -115,3 +115,72 @@ fn a_session_stores_its_repo_and_keeps_it() {
     .unwrap();
     assert_eq!(get_in(d.path(), "o").unwrap().repo, None);
 }
+
+#[test]
+fn the_cli_folder_is_the_path_with_dashes() {
+    assert_eq!(project_slug(Path::new("/Users/abdout/kun")), "-Users-abdout-kun");
+    assert_eq!(
+        project_slug(Path::new("/Users/abdout/.kun/machine/business")),
+        "-Users-abdout--kun-machine-business"
+    );
+}
+
+fn transcript(dir: &Path, id: &str, lines: &[&str], age_secs: u64) {
+    let path = dir.join(format!("{id}.jsonl"));
+    std::fs::write(&path, lines.join("\n")).unwrap();
+    let at = SystemTime::now() - std::time::Duration::from_secs(age_secs);
+    std::fs::File::options().write(true).open(&path).unwrap().set_modified(at).unwrap();
+}
+
+#[test]
+fn cli_sessions_list_newest_first_with_the_first_typed_prompt() {
+    let projects = tempfile::tempdir().unwrap();
+    let cwd = Path::new("/Users/x/hogwarts");
+    let dir = projects.path().join("-Users-x-hogwarts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let hook = r#"{"type":"attachment","attachment":{"type":"hook_success","content":"x"}}"#;
+    let caveat = r#"{"type":"user","isMeta":true,"message":{"role":"user","content":"<local-command-caveat>c</local-command-caveat>"}}"#;
+    let wrapper = r#"{"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"}}"#;
+    let typed = r#"{"type":"user","message":{"role":"user","content":"  fix the\n login   page "}}"#;
+    let parts = r#"{"type":"user","message":{"role":"user","content":[{"type":"text","text":"اكتب عرض سعر"}]}}"#;
+    transcript(&dir, "old-1", &[hook, caveat, wrapper, typed], 300);
+    transcript(&dir, "new-2", &[hook, parts], 10);
+    std::fs::write(dir.join("notes.txt"), "x").unwrap();
+    std::fs::write(dir.join("bad id.jsonl"), "x").unwrap();
+    let out = cli_sessions_in(projects.path(), cwd);
+    assert_eq!(out.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["new-2", "old-1"]);
+    assert_eq!(out[0].title, "اكتب عرض سعر");
+    assert_eq!(out[1].title, "fix the login page");
+    assert!(out[0].updated_at > out[1].updated_at);
+    // Another folder, or none at all, lists nothing.
+    assert!(cli_sessions_in(projects.path(), Path::new("/Users/x/mkan")).is_empty());
+}
+
+#[test]
+fn cli_titles_are_cut_and_the_list_is_capped() {
+    let projects = tempfile::tempdir().unwrap();
+    let dir = projects.path().join("-r");
+    std::fs::create_dir_all(&dir).unwrap();
+    let long = format!(r#"{{"type":"user","message":{{"role":"user","content":"{}"}}}}"#, "w".repeat(200));
+    for i in 0_u64..35 {
+        transcript(&dir, &format!("s{i:02}"), &[&long], i * 5);
+    }
+    transcript(&dir, "empty", &[r#"{"type":"mode"}"#], 1000);
+    let out = cli_sessions_in(projects.path(), Path::new("/r"));
+    assert_eq!(out.len(), 30);
+    assert_eq!(out[0].id, "s00");
+    assert_eq!(out[0].title.chars().count(), 80);
+    assert!(out[0].title.ends_with('…'));
+}
+
+#[test]
+fn a_session_resumes_only_where_the_cli_kept_it() {
+    let projects = tempfile::tempdir().unwrap();
+    let dir = projects.path().join("-Users-x-kun");
+    std::fs::create_dir_all(&dir).unwrap();
+    transcript(&dir, "s1", &["{}"], 1);
+    assert!(cli_has_in(projects.path(), Path::new("/Users/x/kun"), "s1"));
+    assert!(!cli_has_in(projects.path(), Path::new("/Users/x/kun"), "s2"));
+    assert!(!cli_has_in(projects.path(), Path::new("/Users/x/mkan"), "s1"));
+    assert!(!cli_has_in(projects.path(), Path::new("/Users/x/kun"), "../s1"));
+}

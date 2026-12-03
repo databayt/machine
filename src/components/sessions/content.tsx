@@ -7,9 +7,11 @@ import { Trash2Icon } from "lucide-react"
 import type { Locale } from "@/components/local/config"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
-import { listSessions, removeSession } from "./actions"
+import { useWorkingContext } from "../chat/context"
+import { listCliSessions, listSessions, removeSession } from "./actions"
+import { cliHref, terminalOnly } from "./cli-pure"
 import { groupSessions, type DayGroup } from "./group"
-import type { Session } from "./types"
+import type { CliSession, Session } from "./types"
 
 const COPY = {
   title: { en: "Sessions", ar: "الجلسات" },
@@ -19,6 +21,7 @@ const COPY = {
   sure: { en: "Delete this session?", ar: "حذف هذه الجلسة؟" },
   yes: { en: "Delete", ar: "احذف" },
   no: { en: "Keep", ar: "أبقِ" },
+  terminal: { en: "From the terminal", ar: "من الطرفية" },
   groups: {
     today: { en: "Today", ar: "اليوم" },
     yesterday: { en: "Yesterday", ar: "أمس" },
@@ -34,10 +37,24 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const inApp = useInMachine()
   const [sessions, setSessions] = useState<Session[] | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)
+  const { repo } = useWorkingContext(inApp === true)
+  const [cli, setCli] = useState<CliSession[]>([])
 
   useEffect(() => {
     if (inApp) void listSessions().then(setSessions).catch(() => setSessions([]))
   }, [inApp])
+
+  // The terminal's own sessions in this repo's clone: listed only when a chat here would run in code mode.
+  useEffect(() => {
+    if (!inApp || !repo) return
+    let live = true
+    void listCliSessions(repo)
+      .then((rows) => live && setCli(rows))
+      .catch(() => live && setCli([]))
+    return () => {
+      live = false
+    }
+  }, [inApp, repo])
 
   if (inApp === null) return null
   if (!inApp)
@@ -55,7 +72,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
 
   return (
     <PageShell title={t(COPY.title)}>
-      {sessions?.length === 0 && <p className="text-muted-foreground">{t(COPY.empty)}</p>}
+      {sessions?.length === 0 && cli.length === 0 && <p className="text-muted-foreground">{t(COPY.empty)}</p>}
       {sessions === null && (
         <ul aria-hidden className="space-y-2">
           {[0, 1, 2].map((i) => (
@@ -101,6 +118,22 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
             </ul>
           </Section>
         ))}
+      {terminalOnly(cli, sessions ?? []).length > 0 && (
+        <Section title={t(COPY.terminal)}>
+          <ul className="space-y-2">
+            {terminalOnly(cli, sessions ?? []).map((s) => (
+              <li key={s.id} className="flex min-h-14 items-center rounded-2xl bg-background px-4">
+                <Link href={cliHref(lang, s)} className="min-w-0 flex-1 truncate py-3 font-medium">
+                  <span dir="auto">{s.title || t(COPY.untitled)}</span>
+                  <span dir="ltr" className="block truncate text-xs font-normal text-muted-foreground">
+                    {repo}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
     </PageShell>
   )
 }

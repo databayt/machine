@@ -65,11 +65,14 @@ import { useStickToBottom } from "./use-stick-to-bottom";
 export default function ChatContent({
   lang,
   session: resume,
+  title: resumeTitle,
   prompt,
   task,
 }: {
   lang: Locale;
   session?: string;
+  /** What a session the app does not remember (one begun in a terminal) is called: its first prompt. */
+  title?: string;
   prompt?: string;
   /** A started task (`databayt/<repo>#<n>`): its runs get TASK.md and the task's repos. */
   task?: string;
@@ -86,7 +89,7 @@ export default function ChatContent({
   /** An accepted plan that asked the agent to file an issue: what to look for, and since when. */
   const [filing, setFiling] = useState<{ query: string; since: string; n: number } | null>(null);
   const [session, setSession] = useState<string | null>(resume ?? null);
-  const [resumed, setResumed] = useState<string | null>(null);
+  const [resumed, setResumed] = useState<string | null>(resumeTitle ?? null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [speakReplies] = useReadAloud();
   /** The brief an option or ✨ writes into the home composer. */
@@ -261,7 +264,7 @@ export default function ChatContent({
     if (!inApp || !resume) return;
     void getSession(resume)
       .then((s) => {
-        setResumed(s?.title ?? null);
+        setResumed(s?.title ?? resumeTitle ?? null);
         // The session keeps the department it started in (the gate may have sent it elsewhere than the one selected now):
         // later turns ask Rust for it again, and its routes are the ones accept and the follow-ups use.
         if (s?.department) {
@@ -271,7 +274,8 @@ export default function ChatContent({
             .catch(() => {});
         }
       })
-      .catch(() => setResumed(null));
+      .catch(() => setResumed(resumeTitle ?? null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the title only names a session the app has no record of
   }, [inApp, resume]);
 
   const busy = jobId !== null;

@@ -932,3 +932,82 @@ fn a_foreign_run_never_hands_its_session_to_the_chat() {
     );
     assert_eq!(super::sessionless(Event::Text { text: "a".into() }), Some(Event::Text { text: "a".into() }));
 }
+
+/// A fake clone: a `.git/config` whose origin is `url`.
+fn clone_with_origin(dir: &Path, url: &str) {
+    std::fs::create_dir_all(dir.join(".git")).unwrap();
+    std::fs::write(
+        dir.join(".git/config"),
+        format!("[core]\n\tbare = false\n[remote \"origin\"]\n\turl = {url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn code_mode_starts_in_the_real_clone_for_a_writer_on_claude() {
+    let t = tempfile::tempdir().unwrap();
+    let (repos, home, kun) = (t.path().join("Kun/repos"), t.path().join("home"), t.path().join("home/kun"));
+    clone_with_origin(&repos.join("mkan"), "https://github.com/databayt/mkan.git");
+    clone_with_origin(&home.join("hogwarts"), "git@github.com:databayt/hogwarts.git");
+    clone_with_origin(&kun, "https://github.com/databayt/kun.git");
+    let at = |kind, access, repo: Option<&str>, task| code_cwd(kind, access, repo, task, &repos, &home, &kun);
+    let (claude, write) = (DriverKind::Claude, CodeAccess::Write);
+    // The workspace's clone first, then the home folder's.
+    assert_eq!(at(claude, write, Some("mkan"), false), Some(repos.join("mkan")));
+    assert_eq!(at(claude, write, Some("hogwarts"), false), Some(home.join("hogwarts")));
+    assert_eq!(at(claude, write, Some("kun"), false), Some(kun.clone()));
+    // A read-only profile, another driver, no repo, a task run: the generated folder, as before.
+    assert_eq!(at(claude, CodeAccess::Read, Some("mkan"), false), None);
+    assert_eq!(at(DriverKind::Codex, write, Some("mkan"), false), None);
+    assert_eq!(at(DriverKind::Free, write, Some("mkan"), false), None);
+    assert_eq!(at(claude, write, None, false), None);
+    assert_eq!(at(claude, write, Some("mkan"), true), None);
+    // No clone, or not a databayt one, or a name that is no folder name.
+    assert_eq!(at(claude, write, Some("catalog"), false), None);
+    clone_with_origin(&home.join("crm"), "https://github.com/someone-else/crm");
+    assert_eq!(at(claude, write, Some("crm"), false), None);
+    std::fs::create_dir_all(home.join("marketing")).unwrap();
+    assert_eq!(at(claude, write, Some("marketing"), false), None);
+    assert_eq!(at(claude, write, Some("../home/hogwarts"), false), None);
+}
+
+#[test]
+fn only_a_databayt_origin_makes_a_checkout_the_repo() {
+    for ok in [
+        "https://github.com/databayt/kun",
+        "https://github.com/databayt/kun.git",
+        "git@github.com:databayt/kun.git",
+        "ssh://git@github.com/databayt/kun",
+        "https://github.com/databayt/kun/",
+    ] {
+        assert!(databayt_url(ok, "kun"), "{ok}");
+    }
+    for bad in [
+        "https://github.com/databayt/kunx",
+        "https://github.com/databayt/kun-fork",
+        "https://github.com/other/kun",
+        "https://evilgithub.com/databayt/kun",
+        "https://gitlab.com/databayt/kun",
+        "",
+    ] {
+        assert!(!databayt_url(bad, "kun"), "{bad}");
+    }
+}
+
+#[test]
+fn a_code_run_keeps_the_brain_not_the_deny_settings_and_loads_added_claude_md() {
+    let kun = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(kun.path().join(".claude/memory")).unwrap();
+    std::fs::create_dir_all(kun.path().join("content/docs")).unwrap();
+    let extras = code_extras(DriverKind::Claude, "hogwarts", kun.path());
+    assert_eq!(extras.iter().filter(|a| *a == "--add-dir").count(), 2);
+    assert!(!extras.iter().any(|a| a == "--settings"), "the workspace settings file denies commit and push");
+    // kun itself is the folder already: nothing to add.
+    assert!(code_extras(DriverKind::Claude, "kun", kun.path()).is_empty());
+    let env = code_env();
+    assert_eq!(env, vec![("CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD".to_owned(), "1".to_owned())]);
+    // The driver lets both through.
+    let job = build_job("j", DriverKind::Claude, "hi".into(), ".".into(), None, extras, env).unwrap();
+    assert!(driver::args_for(&job).is_ok());
+    assert_eq!(code_note("hogwarts"), "Note: في المستودع hogwarts \u{2014} in repo hogwarts");
+}

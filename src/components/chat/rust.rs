@@ -29,7 +29,7 @@ use crate::{
     driver::{self, DriverError, DriverKind, Event, Job, PermissionMode, Unavailable},
     network::{host::Host, valid_task_id},
     pack::{self, DataClass, PackError, Workspace, station::{self, RunClock}},
-    profile::{self, OsStore, ProfileError, Resolved},
+    profile::{self, CodeAccess, OsStore, ProfileError, Resolved},
     route, sessions,
     web,
     settings::{self, FallbackPolicy, ModelPolicy, SettingsError},
@@ -302,6 +302,8 @@ struct RunSetup {
     timeout: Option<u32>,
     permission: PermissionMode,
     suffix: String,
+    /// The repo this run is in as code mode (its folder is the clone), else none.
+    code_repo: Option<String>,
 }
 
 /// What a turn runs as: the pack's route for it, or (old callers) the one the `mode` names.
@@ -349,6 +351,110 @@ fn with_suffix(prompt: String, suffix: &str) -> String {
     }
 }
 
+/// Set on a code-mode run so the CLAUDE.md files of its `--add-dir` folders load too (the CLI reads them
+/// only with this on): the company brain's and the department pack's rules ride along the repo's own.
+const ADDITIONAL_CLAUDE_MD: &str = "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD";
+
+/// True when `url` is the GitHub address of `databayt/<name>`, over https or ssh, with or without `.git`.
+fn databayt_url(url: &str, name: &str) -> bool {
+    let url = url.trim().trim_end_matches('/');
+    let url = url.strip_suffix(".git").unwrap_or(url);
+    let Some((host, path)) = url.split_once("github.com") else {
+        return false;
+    };
+    let host_ok = host.is_empty() || host.ends_with("//") || host.ends_with('@') || host.ends_with("://");
+    host_ok && path.trim_start_matches([':', '/']) == format!("databayt/{name}")
+}
+
+/// Whether `dir` is a git checkout whose `origin` is github.com/databayt/`name`, read from `.git/config`
+/// (no process). A worktree or a checkout without that origin is not one.
+fn is_databayt_checkout(dir: &Path, name: &str) -> bool {
+    let Ok(config) = std::fs::read_to_string(dir.join(".git/config")) else {
+        return false;
+    };
+    let mut in_origin = false;
+    for line in config.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_origin = line.replace(' ', "") == "[remote\"origin\"]";
+        } else if in_origin
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim() == "url"
+        {
+            return databayt_url(value, name);
+        }
+    }
+    false
+}
+
+/// The folder a code-mode run starts in: the real clone of the turn's one repo, so the repo's own CLAUDE.md,
+/// `.claude/settings.json` hooks, project skills and `.mcp.json` load as they do when it is typed in a terminal.
+///
+/// Only when the driver is Claude, the turn names a repo, the profile may write code and the turn is not a
+/// task's (a task run reads its `TASK.md` from the workspace folder). The clone is `repos/<name>` (the
+/// workspace's), else kun's own checkout for `kun`, else `~/<name>`; each must be a git checkout of
+/// databayt/<name>. `None` leaves the run in its generated folder.
+fn code_cwd(
+    kind: DriverKind,
+    access: CodeAccess,
+    repo: Option<&str>,
+    is_task: bool,
+    repos: &Path,
+    home: &Path,
+    kun: &Path,
+) -> Option<PathBuf> {
+    if kind != DriverKind::Claude || access != CodeAccess::Write || is_task {
+        return None;
+    }
+    let name = repo.filter(|r| pack::valid_name(r))?;
+    let mut candidates = vec![repos.join(name)];
+    if name == "kun" {
+        candidates.push(kun.to_path_buf());
+    }
+    candidates.push(home.join(name));
+    candidates.into_iter().find(|d| is_databayt_checkout(d, name))
+}
+
+/// [`code_cwd`] on this computer: the profile, the repos folder, the home folder and kun's checkout.
+fn code_clone(resolved: &Resolved, kind: DriverKind, repo: Option<&str>, is_task: bool, root: &Path) -> Option<PathBuf> {
+    let home = dirs::home_dir()?;
+    let kun = pack::kun_dir().ok()?;
+    let repos = if resolved.explicit {
+        pack::workspace(&resolved.profile).ok()?.repos
+    } else {
+        root.to_path_buf()
+    };
+    code_cwd(kind, resolved.profile.access.code, repo, is_task, &repos, &home, &kun)
+}
+
+/// Whether a run may be a code-mode one: a chat turn may (resuming `session`, which only works from the folder it
+/// began in); a rewrite of the person's brief never starts in the repo.
+#[derive(Clone, Copy)]
+enum CodeWish<'a> {
+    Off,
+    On { session: Option<&'a str> },
+}
+
+/// What a code-mode run adds on top of its folder: the company brain (unless the repo is kun itself, which
+/// is the folder already), and never the workspace's `--settings` file, whose deny rules would stop the
+/// commits and pushes the repo's own hooks and the person's request may need.
+fn code_extras(kind: DriverKind, repo: &str, kun: &Path) -> Vec<String> {
+    if repo == "kun" {
+        Vec::new()
+    } else {
+        brain_extras(kind, &[], kun)
+    }
+}
+
+/// The environment of a code-mode run.
+fn code_env() -> Vec<(String, String)> {
+    vec![(ADDITIONAL_CLAUDE_MD.to_owned(), "1".to_owned())]
+}
+
+/// The line a code-mode turn opens with, in the note's slot: where it is running.
+fn code_note(repo: &str) -> String {
+    format!("Note: في المستودع {repo} \u{2014} in repo {repo}")
+}
+
 #[allow(clippy::too_many_arguments)] // one named input per thing a run depends on
 fn prepare_run(
     resolved: &Resolved,
@@ -356,13 +462,29 @@ fn prepare_run(
     kind: DriverKind,
     task_id: Option<&str>,
     repo: Option<&str>,
+    code: CodeWish,
     root: &Path,
     route: Option<&str>,
     mode: Option<&str>,
     brain: Brain,
     over: &RunOverride,
 ) -> Result<RunSetup, ChatError> {
-    let (cwd, mut extras, mut env) = if resolved.explicit {
+    let kun = pack::kun_dir()?;
+    // Code mode: the run starts in the repo's own clone (see `code_cwd`).
+    // A session resumes only from the folder it began in: one from the generated folder stays there.
+    let code = match code {
+        CodeWish::Off => None,
+        CodeWish::On { session } => code_clone(resolved, kind, repo, task_id.is_some(), root)
+            .filter(|dir| session.is_none_or(|id| sessions::cli_has(dir, id))),
+    };
+    let (cwd, mut extras, mut env) = if let Some(dir) = &code {
+        let env = if resolved.explicit {
+            profile::secret_env(&OsStore, resolved)?
+        } else {
+            Vec::new()
+        };
+        (dir.display().to_string(), Vec::new(), env)
+    } else if resolved.explicit {
         let ws = pack::workspace(&resolved.profile)?;
         let names = repo.map_or_else(|| resolved.profile.repos.clone(), |r| vec![r.to_owned()]);
         (
@@ -383,10 +505,15 @@ fn prepare_run(
             Vec::new(),
         )
     };
-    // The department's own world: extra folders (a longer timeout rides along).
-    let kun = pack::kun_dir()?;
+    let code_repo = code.as_ref().and(repo).map(str::to_owned);
+    if code_repo.is_some() {
+        env.extend(code_env());
+    }
     // The company brain, with or without a profile.
-    let brain_dirs = brain_extras(kind, &extras, &kun);
+    let brain_dirs = match &code_repo {
+        Some(r) => code_extras(kind, r, &kun),
+        None => brain_extras(kind, &extras, &kun),
+    };
     extras.extend(brain_dirs);
     let meta = pack::meta_in(&kun, department)?;
     let dirs = task_extras(kind, &extras, &pack::pack_dirs(&meta));
@@ -411,6 +538,7 @@ fn prepare_run(
         timeout: meta.timeout_secs,
         permission,
         suffix,
+        code_repo,
     })
 }
 
@@ -455,7 +583,7 @@ async fn ask(
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
     let repo = validate_repo(repo.as_deref(), &root)?;
     let model = policy_model(settings.model_policy, model);
-    let inputs = SetupInputs { resolved, department, kind, task_id, repo, root, route, mode, over: RunOverride { model, effort } };
+    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort } };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
     // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
@@ -526,7 +654,11 @@ async fn ask(
         job.permission_mode = setup.permission;
         Ok(job)
     };
+    let code_line = setup.code_repo.as_deref().map(code_note);
     let job = make_job(setup)?;
+    if let Some(line) = code_line {
+        let _ = channel.send(Event::Text { text: line });
+    }
     if let Some(n) = notice.take() {
         let _ = channel.send(Event::Text { text: n });
     }
@@ -590,6 +722,7 @@ struct SetupInputs {
     kind: DriverKind,
     task_id: Option<String>,
     repo: Option<String>,
+    session: Option<String>,
     root: PathBuf,
     route: Option<String>,
     mode: Option<String>,
@@ -603,18 +736,19 @@ impl SetupInputs {
 
     /// The same run prepared for another driver (a rung of the fallback ladder).
     async fn setup_as(&self, kind: DriverKind, brain: Brain) -> Result<RunSetup, ChatError> {
-        let (resolved, department, task_id, repo, root, route, mode, over) = (
+        let (resolved, department, task_id, repo, session, root, route, mode, over) = (
             self.resolved.clone(),
             self.department.clone(),
             self.task_id.clone(),
             self.repo.clone(),
+            self.session.clone(),
             self.root.clone(),
             self.route.clone(),
             self.mode.clone(),
             self.over.clone(),
         );
         tokio::task::spawn_blocking(move || {
-            prepare_run(&resolved, &department, kind, task_id.as_deref(), repo.as_deref(), &root, route.as_deref(), mode.as_deref(), brain, &over)
+            prepare_run(&resolved, &department, kind, task_id.as_deref(), repo.as_deref(), CodeWish::On { session: session.as_deref() }, &root, route.as_deref(), mode.as_deref(), brain, &over)
         })
         .await
         .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?
@@ -1329,6 +1463,7 @@ async fn refine(prompt: String, repo: Option<String>, department: Option<String>
             DriverKind::Claude,
             None,
             repo.as_deref(),
+            CodeWish::Off,
             &root,
             None,
             None,
@@ -1396,6 +1531,27 @@ fn repo_menu(department: String) -> Vec<repo_menu::RepoEntry> {
     repo_menu::menu()
 }
 
+/// `cli_sessions` — the Claude CLI's own conversations in `repo`'s clone, newest first (at most 30), so a
+/// session begun in a terminal can be picked up here. Empty unless a run for this repo would be in code
+/// mode (same driver, profile and clone test as `ask`). Read only.
+#[tauri::command]
+async fn cli_sessions(repo: String) -> Result<Vec<sessions::CliSession>, ChatError> {
+    tokio::task::spawn_blocking(move || {
+        let settings = settings::load()?;
+        let resolved = profile::current()?;
+        let kind = pick_driver(&resolved, None, settings.driver);
+        let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
+        let Some(repo) = validate_repo(Some(&repo), &root)? else {
+            return Ok(Vec::new());
+        };
+        Ok(code_clone(&resolved, kind, Some(&repo), false, &root)
+            .map(|dir| sessions::cli_sessions(&dir))
+            .unwrap_or_default())
+    })
+    .await
+    .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?
+}
+
 /// `stop` — cancels a running job. True when it was running.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
@@ -1406,7 +1562,7 @@ fn stop(job_id: String) -> bool {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("chat")
-        .invoke_handler(tauri::generate_handler![ask, refine, stop, repo_menu])
+        .invoke_handler(tauri::generate_handler![ask, refine, stop, repo_menu, cli_sessions])
         .build()
 }
 

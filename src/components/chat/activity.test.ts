@@ -41,6 +41,7 @@ test("the old helpers still work", () => {
 
 test("a leading Note paragraph splits off the answer", () => {
   assert.deepEqual(splitNote("Note: it moved.\n\nHere you go."), { note: "it moved.", rest: "Here you go." })
+  assert.deepEqual(splitNote("Note: في المستودع hogwarts \u2014 in repo hogwarts\n\nHi"), { note: "في المستودع hogwarts \u2014 in repo hogwarts", rest: "Hi" })
   assert.deepEqual(splitNote("Note: only this"), { note: "only this", rest: "" })
   assert.deepEqual(splitNote("Hello\n\nNote: later"), { note: null, rest: "Hello\n\nNote: later" })
 })

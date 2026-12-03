@@ -1,7 +1,7 @@
 // sessions — the TS face of rust.rs (IPC to the local Rust plugin).
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Session } from "./types"
+import type { CliSession, Session } from "./types"
 
 export async function listSessions(): Promise<Session[]> {
   if (!isTauri()) return []
@@ -19,4 +19,10 @@ export async function renameSession(id: string, title: string): Promise<Session>
 
 export async function removeSession(id: string): Promise<void> {
   return invoke<void>("plugin:sessions|remove", { id })
+}
+
+/** The Claude CLI's own sessions in the repo's clone, newest first; empty unless a chat there runs in code mode. */
+export async function listCliSessions(repo: string): Promise<CliSession[]> {
+  if (!isTauri() || !repo) return []
+  return invoke<CliSession[]>("plugin:chat|cli_sessions", { repo })
 }

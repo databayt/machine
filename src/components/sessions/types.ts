@@ -2,6 +2,20 @@
 import type { DriverKind } from "../driver/types";
 
 /**
+ * One conversation of the Claude CLI itself, as its transcript folder lists it: the sessions a
+ * person started in a terminal inside the repo, which the app can pick up again.
+ */
+export type CliSession = { id: string, 
+/**
+ * The first thing the person typed, one line, at most 80 characters (empty when it is not in the head of the file).
+ */
+title: string, 
+/**
+ * The transcript's last write, in seconds since the epoch.
+ */
+updatedAt: number, };
+
+/**
  * One remembered conversation.
  */
 export type Session = { id: string, title: string, department: string, 
