@@ -21,21 +21,29 @@ pub const BATCH: usize = 200;
 /// A prompt still `pending` is held back this long: its outcome usually arrives first.
 pub const PENDING_GRACE_SECS: u64 = 600;
 pub const ENDPOINT: &str = "/api/machine/prompts";
+/// The department of a prompt the gate never routed (kun requires one).
+pub const UNROUTED: &str = "unrouted";
 
-/// One prompt as kun takes it.
+/// One prompt as kun takes it. kun's schema takes an absent optional field, never `null`: one `null`
+/// (`agent` when the gate had no lead) failed the whole batch with 400, and every prompt after it stayed
+/// unsynced. Absent values are left out; a prompt without a department is filed as `unrouted`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Upload {
     pub hash: String,
     pub created_at: String,
-    pub department: Option<String>,
+    pub department: String,
     pub source: String,
     pub raw: String,
     pub enhanced: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub route: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub lane: Option<String>,
     pub skills: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
     pub outcome: String,
     pub score: f64,
@@ -80,7 +88,7 @@ pub fn upload_of(line: &Line, login: &str) -> Upload {
     Upload {
         hash: ledger::hash_of(login, &line.ts, &raw),
         created_at: line.ts.clone(),
-        department: line.dept.clone(),
+        department: line.dept.clone().filter(|d| !d.is_empty()).unwrap_or_else(|| UNROUTED.to_owned()),
         source: line.source.clone(),
         raw,
         enhanced,

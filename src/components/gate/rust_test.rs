@@ -460,3 +460,14 @@ fn a_pack_carries_its_items_and_repos_beside_what_the_loader_reads() {
     assert!(v["items"].is_array() && v["default_route"] == "plan", "{v}");
     assert!(pack_in(kun.path(), "../x").is_err());
 }
+
+#[test]
+fn an_upload_never_carries_null_and_always_a_department() {
+    // The gate had no lead (agent/lane none) and no department: kun's schema refuses `null` for the whole batch.
+    let l = done("a", "status?", "2026-12-03T09:23:27.150Z");
+    let v = serde_json::to_value(sync::upload_of(&l, "abdout")).unwrap();
+    let obj = v.as_object().unwrap();
+    assert!(obj.values().all(|x| !x.is_null()), "no null field: {v}");
+    assert!(!obj.contains_key("agent") && !obj.contains_key("lane"));
+    assert_eq!(v["department"], sync::UNROUTED);
+}
