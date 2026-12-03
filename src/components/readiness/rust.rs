@@ -593,6 +593,17 @@ async fn readiness_doctor_fix(channel: Channel<RunEvent>) -> Result<GateView, Re
 async fn auto_doctor<R: Runtime>(app: AppHandle<R>) {
     // Let the window come up first.
     tokio::time::sleep(Duration::from_secs(4)).await;
+    doctor_then_first_run(app).await;
+}
+
+/// The Install screen finished: kun and its catalog are on this computer now, and the launch doctor
+/// (which ran before the catalog existed and found nothing) never runs again, so run the same path once:
+/// the doctor, then the first-run auto setup.
+pub async fn after_install<R: Runtime>(app: AppHandle<R>) {
+    doctor_then_first_run(app).await;
+}
+
+async fn doctor_then_first_run<R: Runtime>(app: AppHandle<R>) {
     let version = app.package_info().version.to_string();
     let marker = crate::pack::machine_dir().ok().map(|d| catalog::doctor_marker_path(&d));
     let last = marker.as_deref().and_then(catalog::read_doctor_marker);

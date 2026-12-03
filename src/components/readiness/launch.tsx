@@ -1,7 +1,7 @@
 "use client"
 
 // On launch: the chat home (the menu closed) unless the machine is out of order — the doctor's level is
-// red (a core step missing), or kun is not on this computer at all — then Setup. The verdict is read from the last state and from the doctor
+// red (a core step missing) — then Setup; or kun is not on this computer at all — then Install. The verdict is read from the last state and from the doctor
 // that runs by itself at launch. Also checks for an app update (now and every 24 hours); renders only
 // a small link when an update is waiting.
 import { useEffect } from "react"
@@ -13,6 +13,7 @@ import type { Locale } from "@/components/local/config"
 import type { GateView } from "./types"
 
 import { useUpdateCheck } from "../update/content"
+import { launchTarget } from "../install/pure"
 import { readinessState } from "./actions"
 
 const SEEN = "machine.readiness.launch"
@@ -27,16 +28,25 @@ export function LaunchGate({ lang }: { lang: Locale }) {
     let moved = false
     let off: (() => void) | undefined
     let live = true
-    const toSetup = (gate: GateView | null | undefined, unset = false) => {
-      // `unset`: kun has no readiness catalog on this computer, so chat cannot work; Setup leads from there.
-      if (moved || (!unset && gate?.level !== "red")) return
+    const go = (path: "install" | "settings") => {
+      if (moved) return
       // Only from home: a person who already went elsewhere is not pulled away.
       if (window.location.pathname.replace(/\/+$/, "") !== `/${lang}`) return
       moved = true
-      router.replace(`/${lang}/settings/`)
+      router.replace(`/${lang}/${path}/`)
     }
+    const toSetup = (gate: GateView | null | undefined, unset = false) => {
+      // `unset`: the first-run auto setup began, so kun is here; a red doctor sends to Setup too.
+      const target = launchTarget({ catalogFound: true, level: unset ? "red" : gate?.level })
+      if (target) go(target)
+    }
+    // No readiness catalog means kun is not on this computer: the Install screen installs it (machine#39).
     readinessState()
-      .then((v) => v && (v.catalogFound ? toSetup(v.gate) : toSetup(null, true)))
+      .then((v) => {
+        if (!v) return
+        const target = launchTarget({ catalogFound: v.catalogFound, level: v.gate?.level })
+        if (target) go(target)
+      })
       .catch(() => null)
     // The launch doctor's verdict (a fresh install has no state until it runs).
     import("@tauri-apps/api/event")

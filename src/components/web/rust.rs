@@ -427,42 +427,48 @@ fn logical(rect: Rect) -> (LogicalPosition<f64>, LogicalSize<f64>) {
     (LogicalPosition::new(rect.x, rect.y), LogicalSize::new(rect.width.max(1.0), rect.height.max(1.0)))
 }
 
+/// Creates a child webview of the `main` window for a seat or a task page: https only, a sign-in popup loads in
+/// the webview itself, and the login survives restarts (a macOS persistent store keyed by `store_key`, else a
+/// data directory `<machine dir>/web/<store_key>`). `visible: false` parks it off-screen and hides it.
+fn create_child<R: Runtime>(app: &AppHandle<R>, name: &str, url: tauri::Url, init: &str, store_key: &str, rect: Rect, visible: bool) -> Result<(), WebError> {
+    let window = app.get_window("main").ok_or(WebError::NoWindow)?;
+    let handle = app.clone();
+    let nav_label = name.to_owned();
+    let mut builder = WebviewBuilder::new(name, WebviewUrl::External(url))
+        .initialization_script(init)
+        .focused(visible)
+        .on_navigation(allowed_navigation)
+        // A sign-in popup (`window.open`) loads in the webview itself, so the flow stays in one webview.
+        .on_new_window(move |url, _features| {
+            if allowed_navigation(&url)
+                && let Some(w) = handle.get_webview(&nav_label)
+            {
+                let _ = w.navigate(url);
+            }
+            NewWindowResponse::Deny
+        });
+    if cfg!(target_os = "macos") {
+        builder = builder.user_agent(SAFARI_UA).data_store_identifier(store_id(store_key));
+    } else if let Ok(dir) = crate::pack::machine_dir() {
+        builder = builder.data_directory(dir.join("web").join(store_key));
+    }
+    let start = if visible { rect } else { PARKED };
+    let (pos, size) = logical(start);
+    let webview = window.add_child(builder, pos, size).map_err(webview_err)?;
+    if !visible {
+        webview.hide().map_err(webview_err)?;
+    }
+    Ok(())
+}
+
 impl<R: Runtime> Backend for AppHandle<R> {
     fn seat_exists(&self, id: &str) -> bool {
         self.get_webview(&label(id)).is_some()
     }
 
     fn create_seat(&self, seat: &Seat, init: &str, rect: Rect, visible: bool) -> Result<(), WebError> {
-        let window = self.get_window("main").ok_or(WebError::NoWindow)?;
         let url: tauri::Url = seat.url.parse().map_err(webview_err)?;
-        let name = label(&seat.id);
-        let app = self.clone();
-        let nav_label = name.clone();
-        let mut builder = WebviewBuilder::new(&name, WebviewUrl::External(url))
-            .initialization_script(init)
-            .focused(visible)
-            .on_navigation(allowed_navigation)
-            // A sign-in popup (`window.open`) loads in the seat itself, so the flow stays in one webview.
-            .on_new_window(move |url, _features| {
-                if allowed_navigation(&url)
-                    && let Some(w) = app.get_webview(&nav_label)
-                {
-                    let _ = w.navigate(url);
-                }
-                NewWindowResponse::Deny
-            });
-        if cfg!(target_os = "macos") {
-            builder = builder.user_agent(SAFARI_UA).data_store_identifier(store_id(&seat.id));
-        } else if let Ok(dir) = crate::pack::machine_dir() {
-            builder = builder.data_directory(dir.join("web").join(&seat.id));
-        }
-        let start = if visible { rect } else { PARKED };
-        let (pos, size) = logical(start);
-        let webview = window.add_child(builder, pos, size).map_err(webview_err)?;
-        if !visible {
-            webview.hide().map_err(webview_err)?;
-        }
-        Ok(())
+        create_child(self, &label(&seat.id), url, init, &seat.id, rect, visible)
     }
 
     fn place_seat(&self, id: &str, rect: Rect, focus: bool) -> Result<(), WebError> {
@@ -563,17 +569,18 @@ fn backend() -> Result<Arc<dyn Backend>, WebError> {
 // ----------------------------------------------------------------------------- evaluation helpers
 
 async fn eval_value(b: &dyn Backend, id: &str, js: String) -> Result<Value, WebError> {
+    eval_via(|done| b.eval_seat(id, js, done)).await
+}
+
+/// Starts an evaluation with `start` (which hands the page's answer to the callback) and decodes the answer.
+async fn eval_via(start: impl FnOnce(Box<dyn Fn(String) + Send>) -> Result<(), WebError>) -> Result<Value, WebError> {
     let (tx, rx) = oneshot::channel::<String>();
     let tx = Mutex::new(Some(tx));
-    b.eval_seat(
-        id,
-        js,
-        Box::new(move |raw| {
-            if let Some(tx) = tx.lock().unwrap_or_else(PoisonError::into_inner).take() {
-                let _ = tx.send(raw);
-            }
-        }),
-    )?;
+    start(Box::new(move |raw| {
+        if let Some(tx) = tx.lock().unwrap_or_else(PoisonError::into_inner).take() {
+            let _ = tx.send(raw);
+        }
+    }))?;
     let raw = tokio::time::timeout(EVAL_TIMEOUT, rx)
         .await
         .map_err(|_| WebError::Timeout)?
@@ -873,6 +880,109 @@ async fn web_page<R: Runtime>(app: AppHandle<R>, id: String, url: String, rect: 
 #[tauri::command]
 async fn web_open_external(url: String) -> Result<(), WebError> {
     crate::brain::providers::open_url(&url).map_err(WebError::Page)
+}
+
+// ----------------------------------------------------------------------------- task pages (the Install screen)
+
+/// A task page: a sign-in page the app drives (kun's `scripts/web/tasks/index.json`: `{id, url}`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct TaskPage {
+    pub id: String,
+    pub url: String,
+}
+
+/// A task id is a short lowercase word with dashes (`github-device`): it names a file and a webview label.
+#[must_use]
+pub fn valid_task_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 32 && !id.starts_with('-') && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// Parses the tasks `index.json`: rows with a valid id and an https url; anything else is dropped.
+///
+/// # Errors
+/// When the text is not a JSON array of task pages.
+pub fn parse_task_index(text: &str) -> Result<Vec<TaskPage>, WebError> {
+    let rows: Vec<TaskPage> = serde_json::from_str(text).map_err(|_| WebError::NoIndex)?;
+    Ok(rows.into_iter().filter(|t| valid_task_id(&t.id) && t.url.starts_with("https://")).collect())
+}
+
+/// The webview label of a task page. It starts with `web-`, so hiding the seats hides it too.
+#[must_use]
+pub fn task_label(id: &str) -> String {
+    format!("web-task-{id}")
+}
+
+/// The script that reads a task page's state: `{state, detail}` (`loading` while the adapter is not there yet).
+pub const TASK_STATE_SCRIPT: &str = "(function () { try { var t = window.__kunTask; if (!t) return JSON.stringify({ state: 'loading', detail: '' }); return JSON.stringify(t.state()); } catch (e) { return JSON.stringify({ state: 'error', detail: String(e && e.message || e) }); } })()";
+
+/// The script that makes the adapter's next automatic move with `input` (JSON), then reads the state.
+#[must_use]
+pub fn task_step_script(input: &Value) -> String {
+    let input = serde_json::to_string(input).unwrap_or_else(|_| "{}".into());
+    format!("(function () {{ try {{ var t = window.__kunTask; if (!t) return JSON.stringify({{ state: 'loading', detail: '' }}); var r = t.step({input}); return JSON.stringify(r && r.state ? r : t.state()); }} catch (e) {{ return JSON.stringify({{ state: 'error', detail: String(e && e.message || e) }}); }} }})()")
+}
+
+/// Opens a task page's webview, parked and hidden, with its adapter as an initialization script.
+///
+/// # Errors
+/// When the window is gone, the address is not https, or the webview cannot be made.
+pub fn open_task<R: Runtime>(app: &AppHandle<R>, page: &TaskPage, adapter: &str) -> Result<(), WebError> {
+    if !valid_task_id(&page.id) {
+        return Err(WebError::UnknownSeat(page.id.clone()));
+    }
+    let name = task_label(&page.id);
+    if app.get_webview(&name).is_some() {
+        return Ok(());
+    }
+    let url: tauri::Url = page.url.parse().map_err(webview_err)?;
+    if !allowed_navigation(&url) {
+        return Err(WebError::BadPage);
+    }
+    create_child(app, &name, url, &init_script(adapter), &format!("task-{}", page.id), PARKED, false)
+}
+
+/// Lays a task page over `rect` and gives it focus.
+///
+/// # Errors
+/// When the task page is not open.
+pub fn place_task<R: Runtime>(app: &AppHandle<R>, id: &str, rect: Rect) -> Result<(), WebError> {
+    let w = app.get_webview(&task_label(id)).ok_or_else(|| WebError::NotOpen(id.to_owned()))?;
+    let (pos, size) = logical(rect);
+    w.set_bounds(tauri::Rect { position: Position::Logical(pos), size: Size::Logical(size) }).map_err(webview_err)?;
+    w.show().map_err(webview_err)?;
+    w.set_focus().map_err(webview_err)
+}
+
+/// Hides a task page (it keeps running).
+pub fn hide_task<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    if let Some(w) = app.get_webview(&task_label(id)) {
+        let _ = w.hide();
+    }
+}
+
+/// Destroys a task page's webview; its login stays on disk.
+pub fn close_task<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    if let Some(w) = app.get_webview(&task_label(id)) {
+        let _ = w.close();
+    }
+}
+
+/// Evaluates `js` in a task page and decodes its JSON answer.
+///
+/// # Errors
+/// When the page is not open, does not answer in time, or answers something unreadable.
+pub async fn eval_task<R: Runtime>(app: &AppHandle<R>, id: &str, js: String) -> Result<Value, WebError> {
+    let w = app.get_webview(&task_label(id)).ok_or_else(|| WebError::NotOpen(id.to_owned()))?;
+    eval_via(|done| w.eval_with_callback(js, done).map_err(webview_err)).await
+}
+
+/// Brings the app window forward (a person must act in a task page).
+pub fn bring_to_front<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(w) = app.get_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
 }
 
 #[must_use]
