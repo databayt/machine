@@ -181,7 +181,12 @@ pub async fn register_real(api: &impl Registrar) -> Result<String, RegisterError
         host: host_name(),
         os: std::env::consts::OS.to_owned(),
     };
-    let login = register_with(api, &gh, &who, |_, token| super::token::save(token)).await?;
+    // Kept under the login kun answered with, not the one settings held: on a first run settings
+    // hold none yet, and the heartbeat reads the token of the login saved just below (machine#32).
+    let login = register_with(api, &gh, &who, |login, token| {
+        super::token::store(&crate::profile::OsStore, login, token)
+    })
+    .await?;
     if login != saved.login {
         let mut next = saved;
         next.login.clone_from(&login);

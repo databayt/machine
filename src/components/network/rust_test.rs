@@ -359,6 +359,10 @@ fn the_token_is_trimmed_validated_and_kept_per_login() {
     }
     token::store(&m, "", "dev").unwrap();
     assert_eq!(token::read(&m, "").unwrap().as_deref(), Some("dev"));
+    // machine#32: a first run left the token under `_`; the registered login still finds it, and keeps a copy.
+    assert_eq!(token::read_for(&m, "aseel").unwrap().as_deref(), Some("dev"));
+    assert_eq!(token::read(&m, "aseel").unwrap().as_deref(), Some("dev"));
+    assert_eq!(token::read_for(&m, "ali").unwrap().as_deref(), Some("abc123"));
 }
 
 #[test]

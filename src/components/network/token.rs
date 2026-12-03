@@ -44,6 +44,26 @@ pub fn read(store: &impl SecretStore, login: &str) -> Result<Option<String>, Str
     store.get(&account(login))
 }
 
+/// The token for `login`, falling back to the no-login account (`_`). Before databayt/machine#32 the
+/// first registration stored the token under `_` and only then saved the login kun named, so the
+/// heartbeat looked under the new login and found nothing. A token found under `_` is copied to
+/// the login's own account, so the next read is direct.
+///
+/// # Errors
+/// When the store cannot be read.
+pub fn read_for(store: &impl SecretStore, login: &str) -> Result<Option<String>, String> {
+    let own = read(store, login)?;
+    if own.is_some() || login.is_empty() {
+        return Ok(own);
+    }
+    let orphan = read(store, "")?;
+    if let Some(t) = &orphan {
+        // A failed copy only means the fallback runs again next time.
+        let _ = store.set(&account(login), t);
+    }
+    Ok(orphan)
+}
+
 /// The token of the login saved in settings; `KUN_MACHINE_TOKEN` in the environment wins (dev).
 ///
 /// # Errors
@@ -55,7 +75,7 @@ pub fn load() -> Result<Option<String>, String> {
     {
         return Ok(Some(t));
     }
-    read(&OsStore, &login())
+    read_for(&OsStore, &login())
 }
 
 /// Stores the token for the login saved in settings.
