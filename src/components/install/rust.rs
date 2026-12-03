@@ -356,18 +356,36 @@ fn privileged_url(os: Os) -> Option<String> {
     }
 }
 
+/// Where the root run logs: a folder that must not exist yet (root creates it), under the temp dir.
+#[must_use]
+pub fn privileged_log_path(tmp: &Path, nonce: &str) -> PathBuf {
+    tmp.join(format!("kun-priv-{nonce}")).join("out.log")
+}
+
+/// A hard-to-guess suffix for the root log folder. Guessing it only lets someone make the install fail
+/// (`mkdir` refuses), never steer root; so time and pid are enough, no RNG crate needed.
+fn nonce() -> String {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    format!("{:x}{:x}", nanos, std::process::id())
+}
+
 /// The one command root runs: fetch the script over https into a root-owned temporary folder, run it for
 /// `user` with its output in `log` (the app tails it), remove the folder, and exit with the script's status.
 /// `None` when the user name is not valid or the log path holds a control character.
 #[must_use]
 pub fn privileged_shell(os: Os, user: &str, log: &Path) -> Option<String> {
     let url = privileged_url(os)?;
+    let dir = log.parent()?.to_str()?;
     let log = log.to_str()?;
-    if !valid_user(user) || log.chars().any(char::is_control) {
+    if !valid_user(user) || log.chars().any(char::is_control) || dir.is_empty() {
         return None;
     }
+    // Root creates the log's folder itself, fresh (`mkdir` refuses a path that exists, a planted symlink
+    // included), readable by the person and writable only by root: the redirect can never be steered onto a
+    // file of root's.
     Some(format!(
-        "t=$(mktemp -d /var/root/kun.XXXX 2>/dev/null || mktemp -d); curl -fsSL {url} -o \"$t/p.sh\" && /bin/bash \"$t/p.sh\" {user} > {log} 2>&1; rc=$?; rm -rf \"$t\"; exit $rc",
+        "mkdir -m 755 {dir} || exit 97; t=$(mktemp -d /var/root/kun.XXXX 2>/dev/null || mktemp -d); curl -fsSL {url} -o \"$t/p.sh\" && /bin/bash \"$t/p.sh\" {user} > {log} 2>&1; rc=$?; rm -rf \"$t\"; exit $rc",
+        dir = crate::readiness::shell_quote(dir),
         log = crate::readiness::shell_quote(log),
     ))
 }
@@ -710,16 +728,12 @@ async fn install_run<R: Runtime>(app: AppHandle<R>) {
     }
 
     if let Some(user) = current_user()
-        && let log = root.join("privileged.log")
+        && let log = privileged_log_path(&std::env::temp_dir(), &nonce())
         && let Some((program, args)) = privileged_command(os, &user, &log)
     {
         publish(&app, &InstallEvent::Stage { stage: Stage::Privileged });
-        // The log belongs to the person (root writes into it, ownership stays): the app tails it for live lines
-        // while the password dialog's command blocks, since `osascript` answers only at the end.
-        if tokio::fs::create_dir_all(&root).await.is_err() || tokio::fs::write(&log, b"").await.is_err() {
-            publish(&app, &InstallEvent::Failed { message: "Could not prepare the install folder.".to_owned() });
-            return;
-        }
+        // Root writes the log into a folder it creates fresh (see `privileged_shell`); the app only reads it,
+        // tailing it for live lines while the password dialog's command blocks (`osascript` answers at the end).
         let done = Arc::new(AtomicBool::new(false));
         let tailer = tokio::spawn(tail_log(app.clone(), log.clone(), done.clone()));
         let ended = tokio::time::timeout(PRIVILEGED_LIMIT, run_lines(&program, &args, |_| false)).await;

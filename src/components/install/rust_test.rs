@@ -92,7 +92,7 @@ fn the_snapshot_follows_the_events() {
 fn root_fetches_its_own_script_and_logs_to_the_app() {
     let log = Path::new("/Users/ali/.kun/machine/bootstrap/privileged.log");
     let sh = privileged_shell(Os::Mac, "ali", log).unwrap();
-    assert!(sh.starts_with("t=$(mktemp -d /var/root/kun.XXXX 2>/dev/null || mktemp -d); curl -fsSL https://raw.githubusercontent.com/databayt/kun/main/.claude/scripts/bootstrap/privileged-mac.sh -o \"$t/p.sh\" && /bin/bash \"$t/p.sh\" ali > '/Users/ali/.kun/machine/bootstrap/privileged.log' 2>&1;"), "{sh}");
+    assert!(sh.starts_with("mkdir -m 755 '/Users/ali/.kun/machine/bootstrap' || exit 97; t=$(mktemp -d /var/root/kun.XXXX 2>/dev/null || mktemp -d); curl -fsSL https://raw.githubusercontent.com/databayt/kun/main/.claude/scripts/bootstrap/privileged-mac.sh -o \"$t/p.sh\" && /bin/bash \"$t/p.sh\" ali > '/Users/ali/.kun/machine/bootstrap/privileged.log' 2>&1;"), "{sh}");
     assert!(sh.ends_with("rm -rf \"$t\"; exit $rc"), "{sh}");
     // Root never runs anything from the user-writable bootstrap folder.
     assert!(!sh.contains("bash '/Users"), "{sh}");
@@ -112,6 +112,16 @@ fn root_fetches_its_own_script_and_logs_to_the_app() {
         assert!(valid_user(user), "{user:?}");
     }
     assert!(privileged_shell(Os::Mac, "ali", Path::new("/tmp/a\nb.log")).is_none());
+}
+
+#[test]
+fn root_logs_into_a_folder_it_creates_fresh() {
+    let log = privileged_log_path(Path::new("/private/tmp"), "ab12");
+    assert_eq!(log, Path::new("/private/tmp/kun-priv-ab12/out.log"));
+    let sh = privileged_shell(Os::Mac, "ali", &log).unwrap();
+    // mkdir first, and the run stops if the folder (or a symlink planted there) already exists.
+    assert!(sh.starts_with("mkdir -m 755 '/private/tmp/kun-priv-ab12' || exit 97;"), "{sh}");
+    assert!(sh.contains("> '/private/tmp/kun-priv-ab12/out.log' 2>&1"), "{sh}");
 }
 
 #[test]
