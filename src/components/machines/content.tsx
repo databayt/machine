@@ -2,11 +2,12 @@
 
 import { SearchIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
+import { getProfile } from "../profile/actions"
 import { DeptFilter, useDeptFilter } from "../plugins/filters"
 import { OpenInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
@@ -30,6 +31,13 @@ export default function Machines({ lang }: { lang: Locale }) {
   const [sendOpen, setSendOpen] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
   const [query, setQuery] = useState("")
+  // Adoption numbers are for the engine profile only (same gate as Settings → Engine).
+  const [engine, setEngine] = useState(false)
+  useEffect(() => {
+    getProfile()
+      .then((p) => setEngine(!p || p.access.engine))
+      .catch(() => setEngine(false))
+  }, [])
   const openSend = (to: string | null) => {
     setTarget(to)
     setSendOpen(true)
@@ -124,6 +132,7 @@ export default function Machines({ lang }: { lang: Locale }) {
                 t={t}
                 self={self}
                 sharing={self ? (m.settings?.share.enabled ?? false) : !!x.share?.enabled}
+                showAdoption={engine}
                 onShare={self && m.settings ? (on) => void m.saveShare({ ...m.settings!.share, enabled: on }).catch(() => {}) : undefined}
               />
             )

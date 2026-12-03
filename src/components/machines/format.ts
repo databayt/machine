@@ -159,3 +159,12 @@ export function registerCodeOf(error: unknown): RegisterCode | "other" {
   const codes: RegisterCode[] = ["gh_not_signed_in", "bad_github_token", "login_taken", "not_in_databayt", "unreachable", "bad_answer"]
   return codes.find((c) => e.includes(c)) ?? "other"
 }
+
+/** "5/7 days · 23 prompts": a teammate's adoption over the last week; null when kun sent no counts. */
+export function adoption(m: Pick<MachineStatus, "activeDays7" | "prompts7">, isAr: boolean): string | null {
+  if (m.activeDays7 == null && m.prompts7 == null) return null
+  const parts: string[] = []
+  if (m.activeDays7 != null) parts.push(isAr ? `${m.activeDays7}/7 أيام` : `${m.activeDays7}/7 days`)
+  if (m.prompts7 != null) parts.push(isAr ? `${m.prompts7} ${m.prompts7 === 1 ? "طلب" : "طلبات"}` : `${m.prompts7} ${m.prompts7 === 1 ? "prompt" : "prompts"}`)
+  return parts.join(" · ")
+}

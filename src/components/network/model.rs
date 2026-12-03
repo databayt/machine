@@ -141,6 +141,17 @@ pub struct MachineStatus {
     /// The contributor gate: whether it may share its compute, and what it still fails.
     #[serde(default)]
     pub gate: Option<Gate>,
+    /// Adoption (kun): days in the last 7 / 30 with a heartbeat, and prompts uploaded in the last 7.
+    /// Absent from older servers, or when kun cannot count them.
+    #[serde(default)]
+    #[ts(optional)]
+    pub active_days7: Option<u32>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub active_days30: Option<u32>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub prompts7: Option<u32>,
 }
 
 /// The contributor gate kun evaluates from the readiness a machine reports.

@@ -11,7 +11,7 @@ import type { MachineStatus } from "../network/types"
 import { Logo } from "../plugins/card"
 import { DEPARTMENTS } from "../plugins/registry"
 import { copy } from "./config"
-import { summary } from "./format"
+import { adoption, summary } from "./format"
 
 type T = (c: Copy) => string
 
@@ -45,7 +45,7 @@ export function osAndDepartments(m: MachineStatus, t: T): string {
  * the switch (this machine only) sits above that layer.
  */
 export function MachineCard({
-  m, lang, t, self, sharing, onShare,
+  m, lang, t, self, sharing, onShare, showAdoption = false,
 }: {
   m: MachineStatus
   lang: string
@@ -53,8 +53,11 @@ export function MachineCard({
   self: boolean
   sharing: boolean
   onShare?: (on: boolean) => void
+  /** The engine profile only: one line of 7-day adoption under the resources. */
+  showAdoption?: boolean
 }) {
   const isAr = lang === "ar"
+  const used = showAdoption ? adoption(m, isAr) : null
   return (
     <li className="hover:bg-muted/50 relative flex min-w-0 items-center gap-4 px-4 py-3.5 transition-colors">
       <Logo c={{ id: m.login, name: m.name, logo: osLogo(m.os), blurb: copy.title }} />
@@ -71,6 +74,7 @@ export function MachineCard({
           <bdi>{m.name}</bdi> · {osAndDepartments(m, t)}
         </span>
         <span className="text-muted-foreground truncate text-xs">{summary(m.resources, isAr)}</span>
+        {used && <span className="text-muted-foreground truncate text-xs">{used}</span>}
       </Link>
       {self && onShare ? (
         <span className="relative z-10 flex shrink-0 items-center" title={t(copy.shareTitle)}>

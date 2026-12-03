@@ -61,7 +61,12 @@ readinessPercent: number | null,
 /**
  * The contributor gate: whether it may share its compute, and what it still fails.
  */
-gate: Gate | null, };
+gate: Gate | null, 
+/**
+ * Adoption (kun): days in the last 7 / 30 with a heartbeat, and prompts uploaded in the last 7.
+ * Absent from older servers, or when kun cannot count them.
+ */
+activeDays7?: number, activeDays30?: number, prompts7?: number, };
 
 export type MessageBody = { text: string, taskId?: string, };
 
