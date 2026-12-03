@@ -460,6 +460,9 @@ fn the_refined_text_prefers_the_result() {
     assert_eq!(refined_text(" streamed ", None).unwrap(), "streamed");
     assert_eq!(refined_text("s", Some("  ")).unwrap(), "s");
     assert!(refined_text(" ", None).is_err());
+    // Claude signed out answers the brief with its sign-in line (seen 12-03): never a brief.
+    assert!(refined_text("", Some("Not logged in · Please run /login")).is_err());
+    assert!(refined_text("API Error: 400 Ambiguous model", None).is_err());
 }
 
 #[test]
@@ -827,6 +830,20 @@ fn a_rung_gate_hides_a_run_that_fails_before_answering() {
     let mut gate = RungGate::default();
     assert_eq!(gate.push(Event::Done { session: None, ok: false, result: None }).len(), 0);
     assert_eq!(gate.finish(), Err(String::new()));
+}
+
+#[test]
+fn a_rung_gate_treats_an_api_error_line_as_the_rung_failing() {
+    // Seen live 12-03: the free route answered "API Error: 400 Ambiguous model …" as assistant text.
+    let mut gate = RungGate::default();
+    let line = "API Error: 400 Ambiguous model 'claude-opus-5-5'.";
+    let mut shown = gate.push(Event::Started { session: "s".into() });
+    shown.extend(gate.push(text(line)));
+    shown.extend(gate.push(Event::Done { session: None, ok: false, result: Some(line.into()) }));
+    assert_eq!(shown.len(), 0);
+    assert_eq!(gate.finish(), Err(line.into()));
+    assert!(rung_error_text("Not logged in · Please run /login"));
+    assert!(!rung_error_text("The capital of Ghana is Accra."));
 }
 
 #[test]

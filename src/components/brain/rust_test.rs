@@ -82,6 +82,8 @@ fn the_env_per_route() {
             ("ANTHROPIC_BASE_URL", "http://localhost:20128"),
             ("ANTHROPIC_AUTH_TOKEN", "sk-omni"),
             ("ANTHROPIC_MODEL", "code"),
+            ("ANTHROPIC_DEFAULT_OPUS_MODEL", "code"),
+            ("ANTHROPIC_DEFAULT_SONNET_MODEL", "code"),
             ("ANTHROPIC_DEFAULT_HAIKU_MODEL", "fast"),
             ("CLAUDE_CODE_SUBAGENT_MODEL", "fast"),
         ])

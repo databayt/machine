@@ -362,6 +362,10 @@ pub fn route_env(brain: Brain, omniroute_key: Option<&str>) -> Vec<(String, Stri
         Proxy::OmniRoute => {
             env.push(("ANTHROPIC_AUTH_TOKEN".into(), omniroute_key.unwrap_or_default().to_owned()));
             env.push(("ANTHROPIC_MODEL".into(), OMNIROUTE_MODEL.into()));
+            // A route's agent names its model as an alias (`model: opus` in its frontmatter), which
+            // would reach the gateway as claude-opus-* and be refused there: map the aliases too.
+            env.push(("ANTHROPIC_DEFAULT_OPUS_MODEL".into(), OMNIROUTE_MODEL.into()));
+            env.push(("ANTHROPIC_DEFAULT_SONNET_MODEL".into(), OMNIROUTE_MODEL.into()));
             env.push(("ANTHROPIC_DEFAULT_HAIKU_MODEL".into(), OMNIROUTE_FAST_MODEL.into()));
             env.push(("CLAUDE_CODE_SUBAGENT_MODEL".into(), OMNIROUTE_FAST_MODEL.into()));
         }

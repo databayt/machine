@@ -952,6 +952,12 @@ fn rung_label(rung: &Rung, seats: &[web::SeatInfo]) -> String {
     }
 }
 
+/// An assistant line that is really the run failing: a gateway error or Claude being unavailable. Pure.
+fn rung_error_text(text: &str) -> bool {
+    let t = text.trim_start();
+    t.starts_with("API Error") || driver::classify_unavailable(t).is_some()
+}
+
 /// Holds a ladder rung's opening events until it is clear the rung is answering: a run that ends
 /// before any text or tool use, with an error (or a failed result), failed, and nothing of it is shown, so the
 /// next rung can try. Once something is shown the rung owns the answer: a later failure is the final one,
@@ -970,6 +976,13 @@ impl RungGate {
             return vec![event];
         }
         match &event {
+            // The CLI reports a gateway or sign-in failure as an assistant line ("API Error: 400 …"):
+            // that is the rung failing, not its answer.
+            Event::Text { text } if rung_error_text(text) => {
+                self.failure = Some(text.trim().to_owned());
+                self.held.push(event);
+                return Vec::new();
+            }
             Event::Text { text } if !text.trim().is_empty() => {}
             Event::Tool { .. } => {}
             Event::Error { message } => {
@@ -1268,6 +1281,9 @@ fn refined_text(streamed: &str, result: Option<&str>) -> Result<String, ChatErro
         .trim();
     if text.is_empty() {
         Err(ChatError::Driver(DriverError::Invalid("empty answer")))
+    } else if rung_error_text(text) {
+        // Claude signed out or a gateway refusal comes back as the "answer": never a brief.
+        Err(ChatError::Refine(text.to_owned()))
     } else {
         Ok(text.to_owned())
     }
@@ -1337,6 +1353,7 @@ async fn refine(prompt: String, repo: Option<String>, department: Option<String>
     let outcome = {
         let emit = |event: Event| match event {
             Event::Text { text } => streamed.push_str(&text),
+            Event::Done { ok: false, result: r, .. } => failure = Some(r.unwrap_or_else(|| "the brief failed".into())),
             Event::Done { result: r, .. } => result = r,
             Event::Error { message } => failure = Some(message),
             _ => {}
