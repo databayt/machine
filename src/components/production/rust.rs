@@ -130,7 +130,7 @@ async fn run_produce_with(extra: Vec<String>, timeout: Duration, kun_first: bool
         .map(|d| d.join("node"))
         .find(|p| p.is_file())
         .ok_or_else(|| ProductionError::Run("node was not found on this computer".to_owned()))?;
-    let mut cmd = Command::new(node);
+    let mut cmd = crate::quiet::hidden(Command::new(node));
     cmd.args(&checked[1..])
         .current_dir(&home)
         .env("PATH", crate::driver::run_path(&dirs))

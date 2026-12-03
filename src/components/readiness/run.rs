@@ -184,7 +184,7 @@ async fn kill_tree(child: &mut tokio::process::Child) {
     {
         if let Some(pid) = child.id() {
             // No console window flashes up for taskkill (CREATE_NO_WINDOW).
-            let _ = Command::new("taskkill")
+            let _ = crate::quiet::hidden(Command::new("taskkill"))
                 .arg("/PID")
                 .arg(pid.to_string())
                 .args(["/T", "/F"])
@@ -218,7 +218,7 @@ pub(super) async fn stream(
     cancel: &Notify,
     emit: &mut (impl FnMut(RunEvent) + Send),
 ) -> Result<RunSummary, ReadinessError> {
-    let mut command = Command::new(program);
+    let mut command = crate::quiet::hidden(Command::new(program));
     command.args(args).current_dir(cwd);
     if let Some(path) = provision_path() {
         command.env("PATH", path);

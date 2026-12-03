@@ -143,7 +143,7 @@ fn last_line(err: &[u8]) -> String {
 async fn run(year: i32) -> Result<String, WalletError> {
     let dirs = crate::driver::search_dirs();
     let gh = crate::driver::find_binary("gh", &dirs).ok_or(WalletError::NoGh)?;
-    let mut cmd = Command::new(gh);
+    let mut cmd = crate::quiet::hidden(Command::new(gh));
     cmd.args(argv(year)).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     if let Ok(path) = std::env::join_paths(&dirs) {
         cmd.env("PATH", path);

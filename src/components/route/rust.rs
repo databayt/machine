@@ -140,7 +140,7 @@ async fn run_script(kun: &Path, home: &Path, args: Vec<String>) -> Option<String
     let checked = health::safe_argv_under(&full, home, &[kun.join(SCRIPTS_DIR)]).ok()?;
     let dirs = crate::driver::search_dirs();
     let node = dirs.iter().map(|d| d.join("node")).find(|p| p.is_file())?;
-    let mut cmd = Command::new(node);
+    let mut cmd = crate::quiet::hidden(Command::new(node));
     cmd.args(&checked[1..])
         .current_dir(home)
         .stdin(Stdio::null())

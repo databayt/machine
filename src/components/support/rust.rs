@@ -662,7 +662,7 @@ struct Done {
 
 async fn exec(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Path) -> Result<Done, SupportError> {
     let dirs = crate::driver::search_dirs();
-    let mut cmd = Command::new(program);
+    let mut cmd = crate::quiet::hidden(Command::new(program));
     cmd.args(args)
         .current_dir(home)
         .env("PATH", crate::driver::run_path(&dirs))
@@ -817,13 +817,13 @@ fn support_edit(path: String) -> Result<(), SupportError> {
     let home = dirs::home_dir().ok_or_else(|| SupportError::Run("could not find the home folder".to_owned()))?;
     let real = draft_in(&path, &home)?;
     let mut cmd = if cfg!(target_os = "macos") {
-        std::process::Command::new("/usr/bin/open")
+        crate::quiet::hidden(std::process::Command::new("/usr/bin/open"))
     } else if cfg!(windows) {
-        let mut c = std::process::Command::new("cmd");
+        let mut c = crate::quiet::hidden(std::process::Command::new("cmd"));
         c.args(["/C", "start", ""]);
         c
     } else {
-        std::process::Command::new("xdg-open")
+        crate::quiet::hidden(std::process::Command::new("xdg-open"))
     };
     cmd.arg(real).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     cmd.spawn().map(|_| ()).map_err(|e| SupportError::Run(format!("could not open the editor: {e}")))
@@ -940,7 +940,7 @@ async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
         return Ok(Vec::new());
     }
     let uri = format!("file:{}?mode=ro", db.display());
-    let out = Command::new("/usr/bin/sqlite3")
+    let out = crate::quiet::hidden(Command::new("/usr/bin/sqlite3"))
         .args([
             "-separator",
             "\u{1f}",

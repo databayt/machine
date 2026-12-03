@@ -136,7 +136,7 @@ pub fn clean_gh_token(out: &str) -> Option<String> {
 pub async fn gh_token() -> Result<String, RegisterError> {
     let dirs = crate::driver::search_dirs();
     let bin = crate::driver::find_binary("gh", &dirs).ok_or(RegisterError::NoGh)?;
-    let mut cmd = tokio::process::Command::new(bin);
+    let mut cmd = crate::quiet::hidden(tokio::process::Command::new(bin));
     cmd.args(["auth", "token"])
         .env("PATH", crate::driver::run_path(&dirs))
         .env("GH_PROMPT_DISABLED", "1")

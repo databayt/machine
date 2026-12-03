@@ -70,7 +70,7 @@ pub(super) async fn health_verdict(kun: &Path) -> Verdict {
     let Some(bash) = crate::terminal::bash_program() else {
         return Verdict::Unknown;
     };
-    let run = Command::new(bash)
+    let run = crate::quiet::hidden(Command::new(bash))
         .arg(&script)
         .arg("--json")
         .current_dir(kun)

@@ -266,7 +266,7 @@ async fn run_capture(
 }
 
 async fn git(dir: &Path, args: &[&str], limit: Duration) -> Result<Captured, EngineError> {
-    let mut cmd = Command::new(find_tool("git")?);
+    let mut cmd = crate::quiet::hidden(Command::new(find_tool("git")?));
     cmd.arg("-C").arg(dir).args(args);
     run_capture("git", cmd, limit).await
 }
@@ -381,10 +381,10 @@ pub async fn run_health(dir: &Path) -> Result<HealthReport, EngineError> {
     }
     let mut cmd;
     if cfg!(windows) {
-        cmd = Command::new("powershell.exe");
+        cmd = crate::quiet::hidden(Command::new("powershell.exe"));
         cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script);
     } else {
-        cmd = Command::new(find_tool("bash")?);
+        cmd = crate::quiet::hidden(Command::new(find_tool("bash")?));
         cmd.arg(&script);
     }
     cmd.current_dir(dir);

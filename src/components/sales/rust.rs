@@ -853,7 +853,7 @@ async fn run_pnpm(home: &Path, hogwarts: &Path, args: Vec<String>, timeout: Dura
     let pnpm = find_pnpm(&path).ok_or_else(|| SalesError::Run("pnpm was not found on this computer".to_owned()))?;
     let out = tokio::time::timeout(
         timeout,
-        Command::new(pnpm)
+        crate::quiet::hidden(Command::new(pnpm))
             .args(args)
             .current_dir(hogwarts)
             .env("PATH", path)

@@ -161,7 +161,7 @@ impl Probe for RealProbe {
     }
 
     fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Option<String> {
-        let mut cmd = Command::new(program);
+        let mut cmd = crate::quiet::hidden(Command::new(program));
         cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
         #[cfg(windows)]
         {

@@ -97,7 +97,7 @@ fn first_line(out: &str) -> Option<String> {
 }
 
 async fn version_of(path: &Path, arg: &str) -> Option<String> {
-    let child = Command::new(path)
+    let child = crate::quiet::hidden(Command::new(path))
         .arg(arg)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

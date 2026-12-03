@@ -367,7 +367,7 @@ impl Runner for SystemRunner {
         async move {
             let dirs = crate::driver::search_dirs();
             let program = resolve_program(call.program, &dirs)?;
-            let mut cmd = Command::new(program);
+            let mut cmd = crate::quiet::hidden(Command::new(program));
             cmd.args(&call.args)
                 .current_dir(&work_dir)
                 .stdin(Stdio::null())

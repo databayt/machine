@@ -236,15 +236,15 @@ fn read_in(roots: &[PathBuf], path: &str) -> Result<FileData, FilesError> {
 fn reveal_in(roots: &[PathBuf], path: &str) -> Result<(), FilesError> {
     let real = resolve(roots, path)?;
     let mut cmd = if cfg!(target_os = "macos") {
-        let mut c = Command::new("open");
+        let mut c = crate::quiet::hidden(Command::new("open"));
         c.arg("-R").arg(&real);
         c
     } else if cfg!(windows) {
-        let mut c = Command::new("explorer");
+        let mut c = crate::quiet::hidden(Command::new("explorer"));
         c.arg(format!("/select,{}", real.display()));
         c
     } else {
-        let mut c = Command::new("xdg-open");
+        let mut c = crate::quiet::hidden(Command::new("xdg-open"));
         c.arg(real.parent().unwrap_or(&real));
         c
     };

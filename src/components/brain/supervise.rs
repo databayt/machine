@@ -194,7 +194,7 @@ fn open_log(path: &PathBuf) -> std::io::Result<File> {
 fn spawn(spec: &Spec) -> Result<Child, String> {
     let log = open_log(&spec.log).map_err(|e| e.to_string())?;
     let err = log.try_clone().map_err(|e| e.to_string())?;
-    let mut cmd = Command::new(&spec.program);
+    let mut cmd = crate::quiet::hidden(Command::new(&spec.program));
     if let Some(dir) = &spec.cwd {
         cmd.current_dir(dir);
     }

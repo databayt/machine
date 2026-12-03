@@ -293,7 +293,7 @@ pub(super) async fn open_terminal(line: &str) -> Result<Opened, ReadinessError> 
     if !cfg!(target_os = "macos") {
         return Ok(Opened::TerminalTab);
     }
-    let out = Command::new("/usr/bin/osascript")
+    let out = crate::quiet::hidden(Command::new("/usr/bin/osascript"))
         .args(osascript_args(line))
         .stdin(Stdio::null())
         .kill_on_drop(true)
@@ -325,7 +325,7 @@ fn open_linux_terminal(line: &str) -> Result<(), ReadinessError> {
         ("xterm", &["-e"]),
     ];
     for (program, pre) in candidates {
-        let spawned = std::process::Command::new(program)
+        let spawned = crate::quiet::hidden(std::process::Command::new(program))
             .args(pre)
             .args(["bash", "-lc", &script])
             .stdin(Stdio::null())
@@ -350,13 +350,13 @@ pub(super) async fn open_link(url: &str) -> Result<(), ReadinessError> {
         return Err(ReadinessError::Invalid("not an http(s) link"));
     }
     let mut cmd = if cfg!(target_os = "macos") {
-        Command::new("/usr/bin/open")
+        crate::quiet::hidden(Command::new("/usr/bin/open"))
     } else if cfg!(windows) {
-        let mut c = Command::new("rundll32");
+        let mut c = crate::quiet::hidden(Command::new("rundll32"));
         c.arg("url.dll,FileProtocolHandler");
         c
     } else {
-        Command::new("xdg-open")
+        crate::quiet::hidden(Command::new("xdg-open"))
     };
     let status = cmd
         .arg(url)

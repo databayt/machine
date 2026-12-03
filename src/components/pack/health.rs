@@ -174,7 +174,7 @@ pub(super) async fn run(argv: &[String], timeout: Duration, home: &Path) -> Resu
         .map(|d| d.join("node"))
         .find(|p| p.is_file())
         .ok_or_else(|| "node was not found on this computer".to_owned())?;
-    let mut cmd = Command::new(node);
+    let mut cmd = crate::quiet::hidden(Command::new(node));
     cmd.args(&argv[1..])
         .current_dir(home)
         .stdin(Stdio::null())

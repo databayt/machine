@@ -293,11 +293,11 @@ async fn pool_cancel(id: String) -> Result<(), PoolError> {
 /// Opens the folder that holds `file` with the file selected where the system can.
 fn reveal(file: &std::path::Path) {
     let _ = if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg("-R").arg(file).spawn()
+        crate::quiet::hidden(std::process::Command::new("open")).arg("-R").arg(file).spawn()
     } else if cfg!(windows) {
-        std::process::Command::new("explorer").arg(format!("/select,{}", file.display())).spawn()
+        crate::quiet::hidden(std::process::Command::new("explorer")).arg(format!("/select,{}", file.display())).spawn()
     } else {
-        std::process::Command::new("xdg-open").arg(file.parent().unwrap_or(file)).spawn()
+        crate::quiet::hidden(std::process::Command::new("xdg-open")).arg(file.parent().unwrap_or(file)).spawn()
     };
 }
 

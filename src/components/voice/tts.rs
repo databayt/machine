@@ -94,7 +94,7 @@ pub async fn availability() -> (bool, Option<String>) {
 }
 
 async fn list_voices() -> Vec<SayVoice> {
-    match Command::new("/usr/bin/say")
+    match crate::quiet::hidden(Command::new("/usr/bin/say"))
         .args(["-v", "?"])
         .stdin(Stdio::null())
         .output()
@@ -135,23 +135,23 @@ pub async fn speak(text: &str, lang: &str) -> Result<(), VoiceError> {
     let mut cmd;
     let mut stdin_text = None;
     if cfg!(target_os = "macos") {
-        cmd = Command::new("/usr/bin/say");
+        cmd = crate::quiet::hidden(Command::new("/usr/bin/say"));
         if let Some(voice) = pick_say_voice(&list_voices().await, lang) {
             cmd.args(["-v", &voice]);
         }
         cmd.args(["-f", "-"]);
         stdin_text = Some(said);
     } else if cfg!(windows) {
-        cmd = Command::new("powershell");
+        cmd = crate::quiet::hidden(Command::new("powershell"));
         cmd.args(["-NoProfile", "-NonInteractive", "-Command", WIN_SCRIPT])
             .env("KUN_SAY", said)
             .env("KUN_LANG", lang);
     } else if let Some(bin) = which_espeak() {
-        cmd = Command::new(bin);
+        cmd = crate::quiet::hidden(Command::new(bin));
         cmd.args(["-v", lang, "--"]).arg(said);
     } else if let Some(bin) = which_in_path("spd-say") {
         // speech-dispatcher: `-w` waits until the text is spoken, so `stop` can still kill it.
-        cmd = Command::new(bin);
+        cmd = crate::quiet::hidden(Command::new(bin));
         cmd.args(["-w", "-l", lang, "--"]).arg(said);
     } else {
         return Err(VoiceError::Speak("no speech engine on this system".into()));

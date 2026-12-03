@@ -226,7 +226,7 @@ fn reason_of(stderr: &str) -> String {
 fn gh_command() -> Option<Command> {
     let dirs = crate::driver::search_dirs();
     let bin = crate::driver::find_binary("gh", &dirs)?;
-    let mut cmd = Command::new(bin);
+    let mut cmd = crate::quiet::hidden(Command::new(bin));
     cmd.env("PATH", crate::driver::run_path(&dirs))
         .env("GH_PROMPT_DISABLED", "1")
         .env("GH_NO_UPDATE_NOTIFIER", "1")

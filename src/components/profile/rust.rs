@@ -508,7 +508,7 @@ mod mac_keychain {
 
     pub(super) fn set(service: &str, account: &str, value: &str) -> Result<(), String> {
         // The value goes over stdin (`security -i`), never argv, so `ps` cannot see it.
-        let mut child = Command::new("/usr/bin/security")
+        let mut child = crate::quiet::hidden(Command::new("/usr/bin/security"))
             .arg("-i")
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
@@ -532,7 +532,7 @@ mod mac_keychain {
     }
 
     pub(super) fn get(service: &str, account: &str) -> Result<Option<String>, String> {
-        let out = Command::new("/usr/bin/security")
+        let out = crate::quiet::hidden(Command::new("/usr/bin/security"))
             .args(["find-generic-password", "-s", service, "-a", account, "-g"])
             .stdout(Stdio::null())
             .output()
@@ -547,7 +547,7 @@ mod mac_keychain {
     }
 
     pub(super) fn delete(service: &str, account: &str) -> Result<(), String> {
-        let out = Command::new("/usr/bin/security")
+        let out = crate::quiet::hidden(Command::new("/usr/bin/security"))
             .args(["delete-generic-password", "-s", service, "-a", account])
             .output()
             .map_err(|e| e.to_string())?;

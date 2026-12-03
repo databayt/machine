@@ -277,7 +277,7 @@ impl Runner for KunRunner {
         let mut path_dirs = dirs;
         path_dirs.dedup();
         let path_env = std::env::join_paths(path_dirs).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-        let mut child = Command::new(program)
+        let mut child = crate::quiet::hidden(Command::new(program))
             .arg(&path)
             .args(args)
             .current_dir(&self.kun)
@@ -445,13 +445,13 @@ pub fn open_url(url: &str) -> Result<(), String> {
         return Err("not a web address".to_owned());
     }
     let mut cmd = if cfg!(target_os = "macos") {
-        Command::new("/usr/bin/open")
+        crate::quiet::hidden(Command::new("/usr/bin/open"))
     } else if cfg!(windows) {
-        let mut c = Command::new("rundll32");
+        let mut c = crate::quiet::hidden(Command::new("rundll32"));
         c.arg("url.dll,FileProtocolHandler");
         c
     } else {
-        Command::new("xdg-open")
+        crate::quiet::hidden(Command::new("xdg-open"))
     };
     let status = cmd
         .arg(url)

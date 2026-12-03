@@ -643,7 +643,7 @@ pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), Dr
     if !Path::new(&job.cwd).is_dir() {
         return Err(DriverError::Invalid("cwd is not a folder"));
     }
-    let mut cmd = Command::new(bin);
+    let mut cmd = crate::quiet::hidden(Command::new(bin));
     for key in inherited_to_remove(job, std::env::vars_os().filter_map(|(k, _)| k.into_string().ok())) {
         cmd.env_remove(key);
     }

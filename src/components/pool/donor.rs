@@ -334,7 +334,7 @@ async fn pump(pipe: impl tokio::io::AsyncRead + Unpin, tx: mpsc::UnboundedSender
 /// [`RunError::Aborted`] on a cancel, [`RunError::Failed`] when it cannot start or exits non-zero.
 pub async fn exec(cmd: &Cmd, ctl: &Ctl, mut on_line: impl FnMut(&str) + Send) -> Result<(), RunError> {
     let low = lowered(cmd);
-    let mut c = Command::new(&low.program);
+    let mut c = crate::quiet::hidden(Command::new(&low.program));
     c.args(&low.args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     c.creation_flags(0x0000_4000 | 0x0800_0000); // BELOW_NORMAL_PRIORITY_CLASS | CREATE_NO_WINDOW

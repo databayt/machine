@@ -12,7 +12,7 @@ use tokio::{io::AsyncReadExt, process::Command};
 use super::model::{Loss, LossKind, RepoError};
 
 fn std_git(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = StdCommand::new("git")
+    let out = crate::quiet::hidden(StdCommand::new("git"))
         .args(args)
         .current_dir(dir)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -113,7 +113,7 @@ pub(super) async fn run(
     cwd: Option<&Path>,
     on_line: &mut impl FnMut(&str),
 ) -> Result<(), String> {
-    let mut git = Command::new("git");
+    let mut git = crate::quiet::hidden(Command::new("git"));
     git.args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())

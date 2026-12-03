@@ -58,7 +58,7 @@ fn parse(out: &str) -> Vec<(String, String, String)> {
 }
 
 fn log(dir: &Path, number: u32, since_secs: u64) -> Option<String> {
-    let out = Command::new("git")
+    let out = crate::quiet::hidden(Command::new("git"))
         .arg("-C")
         .arg(dir)
         .args(["log", "--all", "--no-merges", "--fixed-strings"])
@@ -129,7 +129,7 @@ mod tests {
     fn collects_from_a_real_repo_and_dedupes() {
         let dir = tempfile::tempdir().unwrap();
         let git = |args: &[&str]| {
-            let ok = Command::new("git")
+            let ok = crate::quiet::hidden(Command::new("git"))
                 .arg("-C")
                 .arg(dir.path())
                 .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
