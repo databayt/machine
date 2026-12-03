@@ -416,3 +416,12 @@ async fn a_web_job_needs_a_valid_seat_and_a_prompt() {
     j.extra_args = vec!["--model".into(), "x".into()];
     assert!(run(&j, |_| {}).await.is_err(), "a web seat takes no CLI flags");
 }
+
+#[test]
+fn session_markers_drop_only_a_parent_sessions_markers() {
+    let inherited = ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_USE_BEDROCK", "PATH"].map(str::to_owned);
+    assert_eq!(
+        session_markers(inherited.into_iter()),
+        ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_MESSAGING_TOKEN"].map(str::to_owned).to_vec()
+    );
+}

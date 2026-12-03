@@ -853,6 +853,9 @@ async fn terminal_open<R: Runtime>(
     command.cwd(&plan.cwd);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    for key in crate::driver::own_session_markers() {
+        command.env_remove(key);
+    }
     // A Finder launch has a bare PATH; start from the dirs the CLIs are found in (zsh -l adds its own).
     command.env("PATH", crate::driver::run_path(&crate::driver::search_dirs()));
     let mut child = pty.slave.spawn_command(command).map_err(|e| TerminalError::Pty(e.to_string()))?;

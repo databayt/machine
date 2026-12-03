@@ -221,6 +221,36 @@ const PROTECTED_ENV: [&str; 6] = [
     "CLAUDE_CONFIG_DIR",
 ];
 
+/// The markers a running Claude Code session puts in its children's environment. When the app is
+/// started from inside one (a terminal, the provision one-liner, an updater relaunch), every agent it
+/// spawned inherited them: the agent took itself for a child session (transcript saving off) and was
+/// handed the parent's messaging socket and token. No run of the app is anyone's child session.
+const SESSION_MARKERS: [&str; 13] = [
+    "CLAUDECODE",
+    "CLAUDE_PID",
+    "CLAUDE_EFFORT",
+    "CLAUDE_CLIENT_PRESENCE_FILE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ATTENDED",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_CHILD_NOTES_DIR",
+    "CLAUDE_CODE_BRIDGE_SESSION_ID",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+];
+
+/// The inherited names that are a parent session's markers, to drop from every spawned agent.
+pub(crate) fn session_markers(inherited: impl Iterator<Item = String>) -> Vec<String> {
+    inherited.filter(|k| SESSION_MARKERS.contains(&k.as_str())).collect()
+}
+
+/// The [`session_markers`] of this process's own environment.
+pub(crate) fn own_session_markers() -> Vec<String> {
+    session_markers(std::env::vars_os().filter_map(|(k, _)| k.into_string().ok()))
+}
+
 /// Apps launched from the Finder or Start menu get a minimal PATH, so look where
 /// the CLIs' own installers put them before falling back to PATH.
 pub(crate) fn search_dirs() -> Vec<PathBuf> {
@@ -615,6 +645,9 @@ pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), Dr
     }
     let mut cmd = Command::new(bin);
     for key in inherited_to_remove(job, std::env::vars_os().filter_map(|(k, _)| k.into_string().ok())) {
+        cmd.env_remove(key);
+    }
+    for key in own_session_markers() {
         cmd.env_remove(key);
     }
     // A Finder launch hands the app a bare PATH (`/usr/bin:/bin:…`), so the run's own tools (node,
