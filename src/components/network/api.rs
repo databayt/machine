@@ -39,6 +39,23 @@ pub trait Api: Send + Sync {
         path: &str,
         body: String,
     ) -> impl Future<Output = Result<String, ApiError>> + Send;
+    /// POST one file as `multipart/form-data` (the report block's voice note). A provided method, so a
+    /// transport that never uploads (a test double) needs nothing; only [`HttpApi`] sends.
+    ///
+    /// # Errors
+    /// As [`Api::get`]; a transport without multipart answers [`ApiError::Transport`].
+    fn post_multipart(
+        &self,
+        _path: &str,
+        _field: &str,
+        _filename: &str,
+        _mime: &str,
+        _bytes: Vec<u8>,
+    ) -> impl Future<Output = Result<String, ApiError>> + Send {
+        std::future::ready(Err(ApiError::Transport(
+            "this transport cannot send multipart".to_owned(),
+        )))
+    }
 }
 
 /// GET and decode.
@@ -143,6 +160,23 @@ impl Api for HttpApi {
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(body);
         self.send(req).await
+    }
+
+    async fn post_multipart(
+        &self,
+        path: &str,
+        field: &str,
+        filename: &str,
+        mime: &str,
+        bytes: Vec<u8>,
+    ) -> Result<String, ApiError> {
+        let part = reqwest::multipart::Part::bytes(bytes)
+            .file_name(filename.to_owned())
+            .mime_str(mime)
+            .map_err(|e| ApiError::Transport(e.to_string()))?;
+        let form = reqwest::multipart::Form::new().part(field.to_owned(), part);
+        self.send(self.client.post(format!("{}{path}", self.base)).multipart(form))
+            .await
     }
 }
 

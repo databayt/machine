@@ -29,6 +29,8 @@ pub mod host;
 pub mod model;
 #[path = "register.rs"]
 pub mod register;
+#[path = "report.rs"]
+pub mod report;
 #[path = "requests.rs"]
 pub mod requests;
 #[path = "resources.rs"]
@@ -313,6 +315,24 @@ async fn requests_mine() -> Result<Vec<requests::MachineRequest>, NetError> {
     requests::mine(&HttpApi::from_process()?).await
 }
 
+/// `report_submit` — files a report from the report block (`POST /api/machine/report`).
+#[tauri::command]
+async fn report_submit(payload: serde_json::Value) -> Result<serde_json::Value, NetError> {
+    report::submit(&HttpApi::from_process()?, payload).await
+}
+
+/// `report_mine` — this login's own reports, newest first.
+#[tauri::command]
+async fn report_mine() -> Result<serde_json::Value, NetError> {
+    report::mine(&HttpApi::from_process()?).await
+}
+
+/// `report_upload` — one voice note for a report; returns the key to put in the payload.
+#[tauri::command]
+async fn report_upload(bytes: Vec<u8>, filename: String, mime: String) -> Result<String, NetError> {
+    report::upload(&HttpApi::from_process()?, bytes, &filename, &mime).await
+}
+
 /// `request_decide` — a lead approves or declines a pending request; a login that may not gets "forbidden".
 #[tauri::command]
 async fn request_decide(id: String, decision: String, note: Option<String>) -> Result<requests::MachineRequest, NetError> {
@@ -351,6 +371,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             request_create,
             requests_mine,
             request_decide,
+            report_submit,
+            report_mine,
+            report_upload,
             set_token,
             register,
             has_token

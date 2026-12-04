@@ -34,6 +34,16 @@ function DialogContent({
   )
 }
 
+function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-header"
+      className={cn("flex flex-col gap-1.5 text-center sm:text-start", className)}
+      {...props}
+    />
+  )
+}
+
 function DialogTitle({
   className,
   ...props
@@ -60,4 +70,4 @@ function DialogDescription({
   )
 }
 
-export { Dialog, DialogContent, DialogTitle, DialogDescription }
+export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription }

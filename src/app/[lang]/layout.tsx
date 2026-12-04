@@ -3,6 +3,7 @@ import { Suspense } from "react"
 import { i18n, type Locale } from "@/components/local/config"
 import { MachineMenu } from "@/components/menu/content"
 import { InstallBanner } from "@/components/install/banner"
+import { ReportMount } from "@/components/report/mount"
 import { LangDir } from "@/components/shell/lang-dir"
 import { ShellFrame } from "@/components/shell/frame"
 
@@ -31,6 +32,7 @@ export default async function MachineLayout({
         <MachineMenu lang={lang as Locale} />
       </Suspense>
       <InstallBanner lang={lang as Locale} />
+      <ReportMount lang={lang === "ar" ? "ar" : "en"} />
     </main>
   )
 }

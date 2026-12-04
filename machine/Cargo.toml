@@ -35,7 +35,7 @@ keyring = "4.2"
 # cmake; a builder without cmake uses `--no-default-features` and gets a "not built" message.
 whisper-rs = { version = "=0.16.0", optional = true }
 # reqwest: the network feature talks to kun.databayt.org; voice reuses it for model downloads.
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json", "multipart"] }
 # streams a file as a request body (work submissions): `stream::unfold` over a reader.
 futures-util = { version = "0.3", default-features = false }
 # free disk space, portable (network health check).
