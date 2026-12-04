@@ -1,5 +1,5 @@
 // docs/order — pure data and geometry for "The order chain" page (no React, no IPC): the seven stations, the gate's
-// scoring examples, the departments, Jibril's plan as a graph, the variant grid and the scorecard. Plain relative
+// scoring examples, the departments, Gabriel's plan as a graph, the variant grid and the scorecard. Plain relative
 // imports with extensions so `node --test` runs it. Every user-facing string is { en, ar }.
 
 export interface T {
@@ -13,7 +13,7 @@ export const STATIONS: { id: string; name: T; note: T; hot?: boolean }[] = [
   { id: "doors", name: { en: "Doors", ar: "الأبواب" }, note: { en: "chat · terminal · Slack · issue · voice", ar: "محادثة · طرفية · Slack · قضية · صوت" } },
   { id: "gate", name: { en: "Gate", ar: "البوابة" }, note: { en: "fix typos, score 8 packs, pick formula", ar: "تصحيح الأخطاء، تقييم 8 حزم، اختيار الصيغة" } },
   { id: "prompt", name: { en: "Prompt", ar: "الطلب" }, note: { en: "fill the formula in ar or en", ar: "ملء الصيغة بالعربية أو الإنجليزية" } },
-  { id: "jibril", name: { en: "Jibril", ar: "جبريل" }, note: { en: "split into steps, approval rule", ar: "تقسيم إلى خطوات وقاعدة الموافقة" }, hot: true },
+  { id: "jibril", name: { en: "Gabriel", ar: "جبريل" }, note: { en: "split into steps, approval rule", ar: "تقسيم إلى خطوات وقاعدة الموافقة" }, hot: true },
   { id: "department", name: { en: "Department", ar: "القسم" }, note: { en: "lead agent on its lane", ar: "الوكيل القائد على مساره" } },
   { id: "steps", name: { en: "Steps", ar: "الخطوات" }, note: { en: "GitHub sub-issues with evidence", ar: "قضايا فرعية على GitHub مع الدليل" } },
   { id: "ledger", name: { en: "Ledger", ar: "السجل" }, note: { en: "accept, score, learn", ar: "قبول، تقييم، تعلّم" } },
@@ -172,7 +172,7 @@ export function formulaPct(n: number): number {
   return (n / FORMULA_MAX) * 100
 }
 
-// ---- Jibril's plan ----
+// ---- Gabriel's plan ----
 
 export type Lane = "research" | "free" | "build" | "mechanical"
 
@@ -349,7 +349,7 @@ export const FIGURES: { n: string; text: T; alarm?: boolean }[] = [
 export const REPO_URL = "https://github.com/databayt/kun/issues/"
 
 export const ISSUES: { n: number; title: T; status: "open" | "built" | "owed" }[] = [
-  { n: 249, title: { en: "Order epic: gate → prompt → Jibril → department → steps", ar: "ملحمة الترتيب: البوابة ← الطلب ← جبريل ← القسم ← الخطوات" }, status: "open" },
+  { n: 249, title: { en: "Order epic: gate → prompt → Gabriel → department → steps", ar: "ملحمة الترتيب: البوابة ← الطلب ← جبريل ← القسم ← الخطوات" }, status: "open" },
   { n: 250, title: { en: "Gate routes to formulas, Arabic formulas, more keywords", ar: "البوابة توجّه إلى الصيغ، صيغ عربية، كلمات أكثر" }, status: "built" },
   { n: 251, title: { en: "Sub-departments in every pack", ar: "أقسام فرعية في كل حزمة" }, status: "built" },
   { n: 252, title: { en: "gabriel plan: an ask becomes a parent and sub-issues", ar: "gabriel plan: الطلب يصبح قضية أم وقضايا فرعية" }, status: "built" },

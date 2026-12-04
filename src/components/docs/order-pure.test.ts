@@ -48,7 +48,7 @@ test("eight departments, nineteen subs, 86 formulas", () => {
   assert.equal(Math.max(...DEPTS.map((d) => d.formulas)), FORMULA_MAX)
 })
 
-test("Jibril's plan: five columns, no loops, exactly one owner step and it is last", () => {
+test("Gabriel's plan: five columns, no loops, exactly one owner step and it is last", () => {
   const depth = depthOf(STEPS)
   assert.equal(Math.max(...depth.values()), 4)
   const cols = columnsOf(STEPS)

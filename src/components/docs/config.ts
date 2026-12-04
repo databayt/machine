@@ -20,6 +20,10 @@ export interface Page {
   /** One sentence under the title. */
   lead: Text
   blocks: Block[]
+  /** The banner's own title, when it differs from the index title. */
+  heading?: Text
+  /** The epic issue (databayt/kun) linked at the end of the lead. */
+  epic?: number
   /** A drawn view rendered in place of `blocks` (the order chain). */
   view?: "order"
 }
@@ -266,10 +270,12 @@ export const PAGES: Page[] = [
   {
     id: "order",
     title: { en: "The order chain", ar: "سلسلة الترتيب" },
+    heading: { en: "One message in, tracked work out", ar: "رسالة تدخل، وعمل متتبَّع يخرج" },
     lead: {
-      en: "How one message becomes a department's tracked work: the gate, the prompt, Jibril, the departments and the GitHub steps. Built and measured on 4 December 2026.",
-      ar: "كيف تصبح رسالة واحدة عملاً متتبَّعاً في قسم: البوابة والطلب وجبريل والأقسام وخطوات GitHub. بُني وقيس في 4 ديسمبر 2026.",
+      en: "How kun and machine turn a first message into a department's work: the gate, the prompt, Gabriel (جبريل), the eight departments and the GitHub steps. Built and measured on 4 December 2026,",
+      ar: "كيف يحوّل kun وmachine أول رسالة إلى عمل قسم: البوابة والطلب وجبريل والأقسام الثمانية وخطوات GitHub. بُني وقيس في 4 ديسمبر 2026،",
     },
+    epic: 249,
     blocks: [],
     view: "order",
   },

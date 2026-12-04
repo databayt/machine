@@ -37,7 +37,7 @@ const copy = {
     en: "Every door uses the same gate. The ledger at the end teaches the gate new words, so the chain gets better the more it is used.",
     ar: "كل باب يستخدم البوابة نفسها. والسجل في النهاية يعلّم البوابة كلمات جديدة، فتتحسن السلسلة كلما استُخدمت.",
   },
-  chainAlt: { en: "The chain: doors, gate, prompt, Jibril, department, steps, ledger, with the ledger feeding back into the gate", ar: "السلسلة: الأبواب، البوابة، الطلب، جبريل، القسم، الخطوات، السجل، والسجل يعود إلى البوابة" },
+  chainAlt: { en: "The chain: doors, gate, prompt, Gabriel, department, steps, ledger, with the ledger feeding back into the gate", ar: "السلسلة: الأبواب، البوابة، الطلب، جبريل، القسم، الخطوات، السجل، والسجل يعود إلى البوابة" },
   chainCap: {
     en: "A message (the moving dot) passes each station once. The dashed return line is the learning loop: misroutes and new phrases go back into the gate's vocabulary.",
     ar: "تمر الرسالة (النقطة المتحركة) بكل محطة مرة واحدة. الخط المتقطع هو حلقة التعلم: الأخطاء في التوجيه والعبارات الجديدة تعود إلى مفردات البوابة.",
@@ -63,8 +63,8 @@ const copy = {
     ar: "القسم الفرعي بيانات داخل حزمة أمّه: كلماته وصيغه ومهاراته ومستودعاته. وليس وكيلاً جديداً أبداً. ذكر اسمه يوجّه إلى أمّه. والشريط تحت كل اسم يبيّن عدد صيغ القسم (قوالب المهام) من أصل 86.",
   },
   formulas: { en: "formulas", ar: "صيغة" },
-  jibrilHead: { en: "Jibril splits an ask into ordered sub-issues", ar: "جبريل يقسّم الطلب إلى قضايا فرعية مرتبة" },
-  jibrilLead: {
+  gabrielHead: { en: "Gabriel splits an ask into ordered sub-issues", ar: "جبريل يقسّم الطلب إلى قضايا فرعية مرتبة" },
+  gabrielLead: {
     en: "One Opus call splits the ask. Then rules check every step: the department and formula must exist, the graph must have no loops, and any publish, deploy, spending or outside message waits for your yes. Each step becomes a GitHub sub-issue under one parent. Below is the real plan it made for one test ask (a dry run, nothing opened).",
     ar: "نداء واحد إلى Opus يقسّم الطلب. ثم تفحص القواعد كل خطوة: يجب أن يوجد القسم والصيغة، وألا يكون في الرسم حلقات، وأن ينتظر أي نشر أو إطلاق أو إنفاق أو رسالة خارجية موافقتك. وتصبح كل خطوة قضية فرعية على GitHub تحت قضية أم واحدة. وفيما يلي الخطة الحقيقية لطلب تجريبي (تشغيل تجريبي، لم يُفتح شيء).",
   },
@@ -115,6 +115,15 @@ const copy = {
     open: { en: "open", ar: "مفتوحة" },
     built: { en: "built", ar: "مبنية" },
     owed: { en: "owed", ar: "متبقية" },
+  },
+  nav: {
+    chain: { en: "The chain", ar: "السلسلة" },
+    gate: { en: "Gate", ar: "البوابة" },
+    depts: { en: "Departments", ar: "الأقسام" },
+    gabriel: { en: "Gabriel", ar: "جبريل" },
+    variants: { en: "Variants", ar: "التنويعات" },
+    score: { en: "Scorecard", ar: "بطاقة الأداء" },
+    next: { en: "What's left", ar: "ما بقي" },
   },
   epic: { en: "epic", ar: "الملحمة" },
 } as const
@@ -261,7 +270,7 @@ function Gate({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const ar = lang === "ar"
   return (
-    <section className="flex flex-col gap-4">
+    <section id="order-gate" className="flex scroll-mt-16 flex-col gap-4">
       <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.gateHead)}</h2>
       <p className="leading-relaxed">{t(copy.gateLead)}</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -340,7 +349,7 @@ function Departments({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const ar = lang === "ar"
   return (
-    <section className="flex flex-col gap-4">
+    <section id="order-depts" className="flex scroll-mt-16 flex-col gap-4">
       <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.deptHead)}</h2>
       <p className="leading-relaxed">{t(copy.deptLead)}</p>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -370,12 +379,12 @@ function Departments({ lang }: { lang: Locale }) {
   )
 }
 
-function Jibril({ lang }: { lang: Locale }) {
+function Gabriel({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.jibrilHead)}</h2>
-      <p className="leading-relaxed">{t(copy.jibrilLead)}</p>
+    <section id="order-gabriel" className="flex scroll-mt-16 flex-col gap-4">
+      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.gabrielHead)}</h2>
+      <p className="leading-relaxed">{t(copy.gabrielLead)}</p>
       <p className="font-semibold">“{t(ASK)}”</p>
       <Figure label={t(copy.dagAlt)} heights={[430, 760]} caption={t(copy.dagCap)}>
         {(w, h) => {
@@ -437,7 +446,7 @@ function Variants({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const lit = litSet()
   return (
-    <section className="flex flex-col gap-4">
+    <section id="order-variants" className="flex scroll-mt-16 flex-col gap-4">
       <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.varHead)}</h2>
       <p className="leading-relaxed">{t(copy.varA)}</p>
       <p className="leading-relaxed">{t(copy.varB)}</p>
@@ -471,7 +480,7 @@ function Scorecard({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const th = "px-1.5 py-2 text-start text-sm font-semibold text-muted-foreground"
   return (
-    <section className="flex flex-col gap-4">
+    <section id="order-score" className="flex scroll-mt-16 flex-col gap-4">
       <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.scoreHead)}</h2>
       <p className="leading-relaxed">{t(copy.scoreLead)}</p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -524,7 +533,7 @@ function Scorecard({ lang }: { lang: Locale }) {
 function Next({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   return (
-    <section className="flex flex-col gap-4">
+    <section id="order-next" className="flex scroll-mt-16 flex-col gap-4">
       <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.nextHead)}</h2>
       <p className="leading-relaxed">{t(copy.nextLead)}</p>
       <p className="text-sm text-muted-foreground">{t(copy.owed)}</p>
@@ -545,7 +554,7 @@ function Next({ lang }: { lang: Locale }) {
 
 /** A pale cobalt band, as the artifact alternates its sections; cards inside sit on the page colour. */
 function Zone({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl bg-[#eef2ff] p-5 sm:p-8 dark:bg-[#131a33] [&_.rounded-lg]:bg-background">{children}</div>
+  return <div className="bg-[#eef2ff] p-5 sm:p-8 dark:bg-[#131a33] [&_.rounded-lg]:bg-background">{children}</div>
 }
 
 /** The body of the docs page "The order chain": the page's own title and lead come from the guide's header. */
@@ -553,7 +562,22 @@ export default function OrderView({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   return (
     <div className="flex flex-col gap-12">
-      <section className="flex flex-col gap-4">
+      <nav aria-label={lang === "ar" ? "الأقسام" : "Sections"} className="-mt-8 flex gap-x-5 gap-y-1.5 overflow-x-auto border-b bg-muted py-3 text-sm">
+        {(Object.keys(copy.nav) as (keyof typeof copy.nav)[]).map((k) => (
+          <a
+            key={k}
+            href={`#order-${k}`}
+            className="flex-none text-muted-foreground transition-colors hover:text-primary"
+            onClick={(e) => {
+              e.preventDefault()
+              document.getElementById(`order-${k}`)?.scrollIntoView({ behavior: "smooth" })
+            }}
+          >
+            {t(copy.nav[k])}
+          </a>
+        ))}
+      </nav>
+      <section id="order-chain" className="flex scroll-mt-16 flex-col gap-4">
         <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.chainHead)}</h2>
         <p className="leading-relaxed">{t(copy.chainLead)}</p>
         <Chain lang={lang} />
@@ -563,7 +587,7 @@ export default function OrderView({ lang }: { lang: Locale }) {
       </Zone>
       <Departments lang={lang} />
       <Zone>
-        <Jibril lang={lang} />
+        <Gabriel lang={lang} />
       </Zone>
       <Variants lang={lang} />
       <Zone>
