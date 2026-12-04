@@ -306,7 +306,7 @@ pub(super) fn terminal_tab_message(note: Option<&str>, line: &str) -> String {
 /// sequence of clicks, retries or events can flood the desktop with windows.
 pub(super) const MAX_OPENED: usize = 3;
 /// How far back those windows, and a repeat of the same line, are remembered for.
-pub(super) const OPEN_WINDOW: Duration = Duration::from_secs(600);
+pub(super) const OPEN_WINDOW: Duration = Duration::from_mins(10);
 
 /// What a request to open a terminal does, decided before anything is spawned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

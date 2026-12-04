@@ -64,7 +64,7 @@ const MAX_FILE_BYTES: usize = 512 * 1024;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 /// Each phase may take this long (a Command Line Tools download alone can take a quarter of an hour).
 const PRIVILEGED_LIMIT: Duration = Duration::from_mins(25);
-const BOOTSTRAP_LIMIT: Duration = Duration::from_mins(60);
+const BOOTSTRAP_LIMIT: Duration = Duration::from_hours(1);
 /// The brain's sign-in may wait fifteen minutes for the person; the script itself gives up then.
 const BRAIN_LIMIT: Duration = Duration::from_mins(20);
 /// The last lines the repair brain is shown.

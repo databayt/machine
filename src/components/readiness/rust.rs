@@ -773,7 +773,7 @@ async fn doctor_then_first_run<R: Runtime>(app: AppHandle<R>) {
         if !ids.is_empty() {
             // Another run is going: wait for it to end instead of marking the doctor as done. A marker
             // written now would make the next launch skip the doctor and the first-run auto setup.
-            let Some(_guard) = acquire_within(Duration::from_secs(600), Duration::from_secs(5)).await else {
+            let Some(_guard) = acquire_within(Duration::from_mins(10), Duration::from_secs(5)).await else {
                 return;
             };
             let sink = app.clone();
