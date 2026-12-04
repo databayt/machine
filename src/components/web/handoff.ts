@@ -37,9 +37,9 @@ export function seedTargets(lanes: TerminalLane[], privateChat = false): Target[
   return lanes.filter((l) => l.installed && l.seed && (!privateChat || l.id === "c")).map((l) => ({ lane: l.id, name: short(l.name) }))
 }
 
-/** The Terminal page address that opens `lane` on the saved conversation `path`, once. */
-export function carryHref(lang: string, lane: string, path: string): string {
-  return `/${lang}/terminal/?open=${encodeURIComponent(lane)}&context=${encodeURIComponent(path)}`
+/** The Terminal page address that opens `lane` on the saved conversation `path`, once; `from` is the chat session it came from. */
+export function carryHref(lang: string, lane: string, path: string, from?: string | null): string {
+  return `/${lang}/terminal/?open=${encodeURIComponent(lane)}&context=${encodeURIComponent(path)}${from ? `&from=${encodeURIComponent(from)}` : ""}`
 }
 
 export type Next = "idea" | "spec" | "chat"

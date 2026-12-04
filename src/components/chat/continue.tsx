@@ -21,10 +21,13 @@ export function ContinueIn({
   lang,
   turns,
   privateChat,
+  session,
 }: {
   lang: Locale
   turns: { role: "user" | "assistant"; text: string }[]
   privateChat: boolean
+  /** The chat's session id: the terminal opened from here links back to it. */
+  session?: string | null
 }) {
   const t = tr(lang === "ar")
   const router = useRouter()
@@ -53,7 +56,7 @@ export function ContinueIn({
       const text = transcriptText(turns, "Kun", MAX_CONTEXT_CHARS)
       if (!text) return
       const path = await terminalSaveContext("Kun", text)
-      router.push(carryHref(lang, target.lane, path))
+      router.push(carryHref(lang, target.lane, path, session))
     } catch {
       setFailed(true)
     } finally {

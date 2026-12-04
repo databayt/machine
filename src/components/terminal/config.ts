@@ -15,6 +15,11 @@ export const copy = {
     ar: "لا توجد قائمة أوامر من kun على هذا الجهاز بعد. حدّث نسخة kun ثم افتح الصفحة مجدداً.",
   },
   back: { en: "Back", ar: "رجوع" },
+  openTerminal: { en: "Open terminal", ar: "افتح طرفية" },
+  chatWith: { en: "Chat with it", ar: "تحدّث معه" },
+  openTerminals: { en: "Open terminals", ar: "الطرفيات المفتوحة" },
+  recentChats: { en: "Recent chats", ar: "المحادثات الأخيرة" },
+  fromChat: { en: "from a chat", ar: "من محادثة" },
   fullScreen: { en: "Full screen", ar: "ملء الشاشة" },
   ended: { en: "Process ended", ar: "انتهت العملية" },
 } as const

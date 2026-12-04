@@ -384,6 +384,7 @@ export function runGate(i: GateInput): Gate {
     sub: pickSub(corrected, i.packs, usedDept, formula?.id ?? null),
     loose: false,
     act: asksToAct(corrected),
+    scores: s.scores,
   }
   g.loose = isLoose(g)
   return g

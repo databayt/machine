@@ -30,9 +30,9 @@ export function onTerminalSessions(fn: (list: TerminalList) => void): Promise<()
  * Opens a shell: `lane` null is the person's own login zsh ("Local"); a launcher id runs that
  * launcher inside a shell. Resolves with the new session's id; it is also the active one.
  */
-export async function terminalOpen(lane: string | null, cols: number, rows: number, cwd?: string, context?: string): Promise<string> {
+export async function terminalOpen(lane: string | null, cols: number, rows: number, cwd?: string, context?: string, origin?: string, task?: string): Promise<string> {
   if (!isTauri()) throw new Error("the terminal needs the machine app")
-  return invoke<string>(`${P}terminal_open`, { lane, cwd: cwd ?? null, cols, rows, id: null, context: context ?? null })
+  return invoke<string>(`${P}terminal_open`, { lane, cwd: cwd ?? null, cols, rows, id: null, context: context ?? null, origin: origin ?? null, task: task ?? null })
 }
 
 /**

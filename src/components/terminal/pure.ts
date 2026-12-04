@@ -10,3 +10,29 @@ export function freshPart(chunk: TerminalChunk, bytes: Uint8Array, seen: number)
   const start = chunk.end - bytes.length
   return { bytes: start >= seen ? bytes : bytes.subarray(seen - start), seen: chunk.end }
 }
+
+import type { DriverKind } from "../driver/types.ts"
+import type { Session } from "../sessions/types.ts"
+import type { SessionInfo } from "./types.ts"
+
+/** The launcher letter's driver: what a chat with that agent runs on. */
+const LANE_DRIVER: Record<string, DriverKind> = { c: "claude", x: "codex", a: "agy", o: "opencode", h: "hermes", f: "free" }
+export const laneDriver = (lane: string): DriverKind | null => LANE_DRIVER[lane] ?? null
+
+/** A session id fit to travel as a terminal's origin (Rust takes `[A-Za-z0-9_.#:/-]`, 128 at most); anything else is dropped. */
+export const safeOrigin = (raw: string | null | undefined): string | undefined => (raw && raw.length <= 128 && /^[A-Za-z0-9_.#:/-]+$/.test(raw) ? raw : undefined)
+
+/** The terminals open on one launcher, in the list's order. */
+export function workerSessions(sessions: SessionInfo[], lane: string): SessionInfo[] {
+  return sessions.filter((s) => s.lane === lane)
+}
+
+/** The chats a launcher's driver ran, newest first, at most `limit` (8). */
+export function workerChats(chats: Session[], lane: string, limit = 8): Session[] {
+  const driver = laneDriver(lane)
+  if (!driver) return []
+  return chats
+    .filter((c) => c.driver === driver)
+    .sort((a, b) => b.updated_at - a.updated_at)
+    .slice(0, limit)
+}

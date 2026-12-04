@@ -43,6 +43,11 @@ import { type StageView, parseStage, splitAnswers, stageFromStatus, stageSession
 import { startsFolded } from "./clamp-pure";
 import { ContextLine, useWorkingContext } from "./context";
 import { ContinueIn } from "./continue";
+import { PlanCard as SplitPlanCard } from "../gabriel/plan-card";
+import { copy as gabrielCopy } from "../gabriel/config";
+import { planWorthy } from "../gabriel/pure";
+import { mentionTarget, readTarget, writeTarget } from "./target-pure";
+import { useTargetRows } from "./use-target-rows";
 import { copy, greeting, tr } from "./config";
 import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
 import { type HomeOption, homeOptions, usableMatch } from "./options";
@@ -90,6 +95,11 @@ export default function ChatContent({
   /** An accepted plan that asked the agent to file an issue: what to look for, and since when. */
   const [filing, setFiling] = useState<{ query: string; since: string; n: number } | null>(null);
   const [session, setSession] = useState<string | null>(resume ?? null);
+  /** The gate's department scores for the chat's first message, and whether its "Split into steps" card is open. */
+  const [firstScores, setFirstScores] = useState<Record<string, number> | null>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  /** Agents installed here and the chat seats, for "ask Codex to…" at the start of a first message. */
+  const targetRows = useTargetRows(inApp === true);
   const [resumed, setResumed] = useState<string | null>(resumeTitle ?? null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [speakReplies] = useReadAloud();
@@ -472,6 +482,7 @@ export default function ChatContent({
             askText = g.prompt;
             gateId = g.id;
             if (opts.gate.mode === "full") {
+              setFirstScores(g.gate.scores ?? null);
               askRoute = g.route ?? askRoute;
               if (g.department) {
                 askDept = g.department;
@@ -643,6 +654,12 @@ export default function ChatContent({
     // corrected and recorded; a task's run and a stage chat are not the gate's.
     const fresh = messages.length === 0 && !session && !stationRef.current;
     const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const) };
+    // Delegation by name: a first message that starts "ask Codex to…" moves the target (and the picker) to that agent.
+    // The gate still runs as ever; rows not loaded yet means no mention, never a wait.
+    if (fresh && gate && targetRows) {
+      const to = mentionTarget(text, targetRows);
+      if (to && to !== readTarget()) writeTarget(to);
+    }
     void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null, undefined, gate ? { gate } : undefined);
     const query = order ? filedQuery("issue", null, text) : null;
     if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
@@ -1013,6 +1030,10 @@ export default function ChatContent({
       }
     : undefined
 
+  /** The chat's first message and the answer to it: a split plan is about the first and sits under the second. */
+  const firstUserText = messages.find((x) => x.role === "user" && !x.local)?.text.trim() ?? "";
+  const firstAnswerIndex = messages.findIndex((x) => x.role === "assistant" && !x.local);
+
   return (
     <div className="flex h-full flex-col overflow-x-clip">
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1156,8 +1177,22 @@ export default function ChatContent({
                           lang={lang}
                           turns={messages.filter((x) => !x.local && x.text.trim()).map((x) => ({ role: x.role, text: x.text }))}
                           privateChat={pack?.data !== "own"}
+                          session={session}
                         />
+                        {/* A plan becomes GitHub issues: a private chat (customers, money, people) is never offered it. */}
+                        {i === messages.length - 1 && pack?.data === "own" && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
+                          <button
+                            type="button"
+                            className="ms-4 shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
+                            onClick={() => setSplitOpen(true)}
+                          >
+                            {isAr ? gabrielCopy.split.ar : gabrielCopy.split.en}
+                          </button>
+                        )}
                       </div>
+                    )}
+                    {i === firstAnswerIndex && !m.streaming && splitOpen && pack?.data === "own" && firstUserText && (
+                      <SplitPlanCard ask={firstUserText} repo={ctx.repo || null} lang={lang} onCancel={() => setSplitOpen(false)} />
                     )}
                     {i === messages.length - 1 && filing && (
                       <FiledCheck

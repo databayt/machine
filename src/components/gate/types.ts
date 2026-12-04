@@ -162,6 +162,8 @@ export interface Gate {
   loose: boolean
   /** The text asked to act now. */
   act: boolean
+  /** Every department's score for the text (what `dept` was picked from). */
+  scores?: Record<string, number>
 }
 
 // ---- prompt intelligence: the structured task -------------------------------------------------------

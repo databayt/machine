@@ -36,7 +36,8 @@ import {
 import { copy } from "./config"
 import { webSeats } from "../web/actions"
 import type { SeatInfo } from "../web/types"
-import { freshPart } from "./pure"
+import { freshPart, safeOrigin } from "./pure"
+import { Worker } from "./worker"
 
 import "@fontsource-variable/jetbrains-mono"
 import "@xterm/xterm/css/xterm.css"
@@ -279,25 +280,26 @@ const NO_BLURB = { en: "", ar: "" }
 
 /**
  * The one way in from another page: `/<lang>/terminal/?open=<lane>&context=<path>` opens a new tab on that
- * lane, whose agent reads the saved conversation first. It happens once: the two parameters are taken off
- * the address straight away, so a reload (or Back) does not open it again. Rust re-checks both: the lane
+ * lane, whose agent reads the saved conversation first. It happens once: the parameters (and `from`, the chat it
+ * came from, kept as the terminal's origin) are taken off the address straight away, so a reload (or Back) does not open it again. Rust re-checks both: the lane
  * must take an opening prompt, and the path must be a file in the app's handoff folder.
  */
-function OpenFromLink({ lang, onOpen }: { lang: Locale; onOpen: (lane: string, context: string) => void }) {
+function OpenFromLink({ lang, onOpen }: { lang: Locale; onOpen: (lane: string, context: string, origin?: string) => void }) {
   const router = useRouter()
   const params = useSearchParams()
   const lane = params.get("open")
   const context = params.get("context")
+  const from = params.get("from")
   const seen = useRef<string | null>(null)
   useEffect(() => {
     if (!lane || !context) return
     // React runs effects twice in development: the same link is opened once.
-    const key = `${lane}\n${context}`
+    const key = `${lane}\n${context}\n${from ?? ""}`
     if (seen.current === key) return
     seen.current = key
     router.replace(`/${lang}/terminal/`)
-    onOpen(lane, context)
-  }, [lane, context, lang, router, onOpen])
+    onOpen(lane, context, safeOrigin(from))
+  }, [lane, context, from, lang, router, onOpen])
   return null
 }
 
@@ -488,6 +490,8 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   // cards: the launchers; windowed: the terminal inside the page; full: the terminal over the whole window.
   const [mode, setMode] = useState<"cards" | "windowed" | "full">("cards")
   const [error, setError] = useState<string | null>(null)
+  // The launcher whose workspace is on the page (null: the cards).
+  const [workerId, setWorkerId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!inApp) return
@@ -550,10 +554,10 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   }
   // A conversation carried over from another page: a new tab on that agent, which reads it first.
   const openWithContext = useCallback(
-    async (lane: string, context: string) => {
+    async (lane: string, context: string, origin?: string) => {
       setError(null)
       try {
-        await terminalOpen(lane, lastGrid.cols, lastGrid.rows, undefined, context)
+        await terminalOpen(lane, lastGrid.cols, lastGrid.rows, undefined, context, origin)
         enter()
       } catch (e) {
         setError(String(e instanceof Error ? e.message : e))
@@ -574,11 +578,12 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
     return i(x) - i(y)
   })
   const sessions = list?.sessions ?? []
+  const worker = workerId ? (cards.find((l) => l.id === workerId) ?? null) : null
   const box = "ps-[26px] pe-6 pb-6 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16"
   return (
     <>
       <Suspense fallback={null}>
-        <OpenFromLink lang={lang} onOpen={(lane, context) => void openWithContext(lane, context)} />
+        <OpenFromLink lang={lang} onOpen={(lane, context, origin) => void openWithContext(lane, context, origin)} />
       </Suspense>
       {mode === "windowed" && (
         <div className={cn("flex h-full min-h-0 min-w-0 flex-col", box, SHELL_TOP)}>
@@ -598,6 +603,20 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           SHELL_TOP,
         )}
       >
+        {worker ? (
+          <div className="flex flex-col gap-3">
+            <Worker
+              lang={lang}
+              lane={worker}
+              logo={logoOf(worker.id)}
+              sessions={sessions}
+              onOpen={() => void start(worker)}
+              onReopen={reopen}
+              onBack={() => setWorkerId(null)}
+            />
+            {error && <p className="text-destructive text-sm">{error}</p>}
+          </div>
+        ) : (
         <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch lg:gap-8">
         <div className="flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col gap-2">
@@ -606,9 +625,8 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           {cards.map((l) => (
             <button
               key={l.id}
-              disabled={!l.installed}
-              onClick={() => void start(l)}
-              className="bg-background hover:bg-background/60 flex items-center gap-3 rounded-2xl p-4 text-start transition-colors disabled:opacity-50"
+              onClick={() => setWorkerId(l.id)}
+              className={cn("bg-background hover:bg-background/60 flex items-center gap-3 rounded-2xl p-4 text-start transition-colors", !l.installed && "opacity-50")}
             >
               <Logo c={{ id: l.id, name: l.name, logo: logoOf(l.id), blurb: NO_BLURB }} />
               <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -631,17 +649,20 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           <div className="flex max-w-md flex-col gap-1">
             <h2 className="text-muted-foreground px-1 text-sm">{t(copy.openSessions)}</h2>
             {sessions.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => reopen(s.id)}
-                className="hover:bg-background/60 flex items-center gap-3 rounded-xl px-2 py-1.5 text-start transition-colors"
-              >
-                <Logo c={{ id: s.lane, name: s.name, logo: logoOf(s.lane), blurb: NO_BLURB }} size={28} />
-                <span className="min-w-0 flex-1 truncate">
-                  <bdi>{s.name}</bdi>
-                </span>
-                {!s.alive && <span className="text-muted-foreground text-xs">{t(copy.ended)}</span>}
-              </button>
+              <div key={s.id} className="hover:bg-background/60 flex items-center gap-3 rounded-xl px-2 py-1.5 transition-colors">
+                <button type="button" onClick={() => reopen(s.id)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
+                  <Logo c={{ id: s.lane, name: s.name, logo: logoOf(s.lane), blurb: NO_BLURB }} size={28} />
+                  <span className="min-w-0 flex-1 truncate">
+                    <bdi>{s.name}</bdi>
+                  </span>
+                  {!s.alive && <span className="text-muted-foreground text-xs">{t(copy.ended)}</span>}
+                </button>
+                {s.origin && (
+                  <Link href={`/${lang}/?s=${encodeURIComponent(s.origin)}`} className="text-muted-foreground hover:text-foreground shrink-0 text-xs transition-colors">
+                    {t(copy.fromChat)}
+                  </Link>
+                )}
+              </div>
             ))}
           </div>
         )}
@@ -670,6 +691,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           </>
         )}
         </div>
+        )}
       </div>
 
       {mode === "full" && (

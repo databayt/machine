@@ -61,5 +61,12 @@ test("the Terminal address carries the lane and the file path, encoded", () => {
   assert.equal(u.pathname, "/ar/terminal/")
   assert.equal(u.searchParams.get("open"), "c")
   assert.equal(u.searchParams.get("context"), "/Users/a b/.kun/machine/handoff/20261130-101500-it's.md")
+  assert.equal(u.searchParams.get("from"), null)
   assert.ok(MAX_CONTEXT_CHARS > MAX_TRANSCRIPT_CHARS)
+})
+
+test("the Terminal address names the chat it came from, when there is one", () => {
+  const u = new URL(carryHref("en", "x", "/p/a.md", "sess 1"), "http://x")
+  assert.equal(u.searchParams.get("from"), "sess 1")
+  assert.equal(new URL(carryHref("en", "x", "/p/a.md", null), "http://x").searchParams.has("from"), false)
 })
