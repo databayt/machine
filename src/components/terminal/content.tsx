@@ -37,6 +37,8 @@ import { copy } from "./config"
 import { webSeats } from "../web/actions"
 import type { SeatInfo } from "../web/types"
 import { freshPart, safeOrigin } from "./pure"
+import { dotClass, dotTitle, setupHref, type Health } from "./health"
+import { readinessCards } from "../readiness/actions"
 import { Worker } from "./worker"
 
 import "@fontsource-variable/jetbrains-mono"
@@ -481,6 +483,13 @@ function TerminalTool({ lang, full, onBack, onFull, onEmpty }: { lang: Locale; f
  * screen), a vertical divider, then the Brainstorm seats in the same card style (each opens the chat
  * site inside Kun at `/brainstorm/?item=<id>`).
  */
+/** A card's quiet health dot; nothing when the card has no reading. */
+function HealthDot({ h, isAr }: { h: Health | undefined; isAr: boolean }) {
+  if (!h) return null
+  const title = dotTitle(h, isAr)
+  return <span role="img" title={title} aria-label={title} className={dotClass(h.level)} />
+}
+
 export default function TerminalContent({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const inApp = useInMachine()
@@ -492,6 +501,20 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   const [error, setError] = useState<string | null>(null)
   // The launcher whose workspace is on the page (null: the cards).
   const [workerId, setWorkerId] = useState<string | null>(null)
+  // Each card's health, by id. No entry (or a failed read) means no dot.
+  const [health, setHealth] = useState<Record<string, Health>>({})
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!inApp) return
+    const load = () =>
+      readinessCards()
+        .then((cs) => setHealth(Object.fromEntries(cs.map((c) => [`${c.kind}:${c.id}`, c as Health]))))
+        .catch(() => {})
+    load()
+    window.addEventListener("focus", load)
+    return () => window.removeEventListener("focus", load)
+  }, [inApp])
 
   useEffect(() => {
     if (!inApp) return
@@ -625,7 +648,11 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           {cards.map((l) => (
             <button
               key={l.id}
-              onClick={() => setWorkerId(l.id)}
+              onClick={() => {
+                const go = setupHref(health[`lane:${l.id}`], lang)
+                if (go) router.push(go)
+                else setWorkerId(l.id)
+              }}
               className={cn("bg-background hover:bg-background/60 flex items-center gap-3 rounded-2xl p-4 text-start transition-colors", !l.installed && "opacity-50")}
             >
               <Logo c={{ id: l.id, name: l.name, logo: logoOf(l.id), blurb: NO_BLURB }} />
@@ -640,6 +667,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
               ) : (
                 <span className="text-muted-foreground text-sm">{t(copy.notInstalled)}</span>
               )}
+              <HealthDot h={health[`lane:${l.id}`]} isAr={lang === "ar"} />
             </button>
           ))}
           {error && <p className="text-destructive text-sm">{error}</p>}
@@ -672,21 +700,30 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           <>
             <div aria-hidden className="bg-border h-px w-full max-w-md shrink-0 lg:h-auto lg:w-px lg:max-w-none" />
             <div className="flex w-full max-w-md flex-col gap-2">
-              {seats.map((s) => (
-                <Link
-                  key={s.id}
-                  href={`/${lang}/brainstorm/?item=${encodeURIComponent(s.id)}`}
-                  className="bg-background hover:bg-background/60 flex items-center gap-3 rounded-2xl p-4 text-start transition-colors"
-                >
-                  <Logo c={{ id: s.id, name: s.name, logo: SEAT_LOGOS[s.id], blurb: NO_BLURB }} />
-                  <span className="min-w-0 flex-1 truncate font-semibold">
-                    <bdi>{s.name}</bdi>
-                  </span>
-                  <span dir="ltr" className="text-muted-foreground truncate text-sm">
-                    {host(s.url)}
-                  </span>
-                </Link>
-              ))}
+              {seats.map((s) => {
+                const h = health[`seat:${s.id}`]
+                const fix = setupHref(h, lang)
+                return (
+                  <div key={s.id} className="bg-background hover:bg-background/60 flex items-center gap-3 rounded-2xl p-4 text-start transition-colors">
+                    <Link href={`/${lang}/brainstorm/?item=${encodeURIComponent(s.id)}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <Logo c={{ id: s.id, name: s.name, logo: SEAT_LOGOS[s.id], blurb: NO_BLURB }} />
+                      <span className="min-w-0 flex-1 truncate font-semibold">
+                        <bdi>{s.name}</bdi>
+                      </span>
+                      <span dir="ltr" className="text-muted-foreground truncate text-sm">
+                        {host(s.url)}
+                      </span>
+                    </Link>
+                    {fix ? (
+                      <Link href={fix} title={h ? dotTitle(h, lang === "ar") : undefined} aria-label={h ? dotTitle(h, lang === "ar") : undefined} className="flex shrink-0 items-center p-1">
+                        <HealthDot h={h} isAr={lang === "ar"} />
+                      </Link>
+                    ) : (
+                      <HealthDot h={h} isAr={lang === "ar"} />
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </>
         )}

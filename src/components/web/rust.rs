@@ -59,6 +59,9 @@ use ts_rs::TS;
 
 use crate::driver::Event;
 
+#[path = "seats.rs"]
+pub mod seats;
+
 /// At least this long between the starts of two asks on one seat.
 pub const MIN_GAP: Duration = Duration::from_secs(45);
 /// An answer must hold still this long (and the seat be idle) before it is the answer.
@@ -70,7 +73,8 @@ const LOAD_TIMEOUT: Duration = Duration::from_mins(1);
 const POLL_EVERY: Duration = Duration::from_secs(1);
 /// One evaluation that never calls back (a page still loading) is abandoned after this.
 const EVAL_TIMEOUT: Duration = Duration::from_secs(8);
-const MAX_PROMPT_BYTES: usize = 64 * 1024;
+/// The largest prompt a seat is given (the door checks the same limit).
+pub const MAX_PROMPT_BYTES: usize = 64 * 1024;
 const MAX_ADAPTER_BYTES: u64 = 256 * 1024;
 /// Where a background seat lives while it is hidden: off-screen, so creating it never flashes.
 const PARKED: Rect = Rect { x: -5000.0, y: -5000.0, width: 1100.0, height: 760.0 };
@@ -370,6 +374,10 @@ trait Backend: Send + Sync {
     fn hide_all_seats(&self);
     fn close_seat(&self, id: &str);
     fn eval_seat(&self, id: &str, js: String, done: Box<dyn Fn(String) + Send>) -> Result<(), WebError>;
+    /// The seat's `<id>-config` page is open in the seat's own data store: no second webview may use it.
+    fn config_page_open(&self, _id: &str) -> bool {
+        false
+    }
 }
 
 fn label(id: &str) -> String {
@@ -507,6 +515,10 @@ impl<R: Runtime> Backend for AppHandle<R> {
         let w = self.get_webview(&label(id)).ok_or_else(|| WebError::NotOpen(id.to_owned()))?;
         w.eval_with_callback(js, done).map_err(webview_err)
     }
+
+    fn config_page_open(&self, id: &str) -> bool {
+        self.get_webview(&task_label(&format!("{id}-config"))).is_some()
+    }
 }
 
 // ----------------------------------------------------------------------------- shared state
@@ -598,10 +610,73 @@ fn ensure(b: &dyn Backend, id: &str, show: Option<Rect>) -> Result<(), WebError>
     if b.seat_exists(id) {
         return Ok(());
     }
+    if b.config_page_open(id) {
+        return Err(WebError::Page(format!("{id} is being set up: finish or close its setup page first")));
+    }
     let dir = adapters_dir(&crate::engine::kun_dir());
     let seat = find_seat(&dir, id)?;
     let init = init_script(&read_adapter(&dir, id).unwrap_or_default());
     b.create_seat(&seat, &init, show.unwrap_or(PARKED), show.is_some())
+}
+
+// ----------------------------------------------------------------------------- the account cache
+
+/// The adapter's `account()`, read once and synchronously: `{signedIn, plan}`, or null when the adapter has none.
+const ACCOUNT_BODY: &str = "return JSON.stringify(typeof w.account === 'function' ? (w.account() || null) : null);";
+
+/// The script that reads the adapter's account (re-injecting the adapter when the page lost it).
+#[must_use]
+pub fn account_script(adapter: &str) -> String {
+    guarded(adapter, ACCOUNT_BODY)
+}
+
+static ACCOUNT_AT: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
+
+/// Takes the seat's account-read slot: true at most once per [`seats::ACCOUNT_EVERY`].
+fn take_account_slot(id: &str) -> bool {
+    let now = Instant::now();
+    let mut at = ACCOUNT_AT.lock().unwrap_or_else(PoisonError::into_inner);
+    if !seats::account_due(at.get(id).copied(), now) {
+        return false;
+    }
+    at.insert(id.to_owned(), now);
+    true
+}
+
+/// Reads the seat's account, merges it into the cache file and re-checks the seat's readiness steps.
+async fn refresh_account(b: &dyn Backend, id: &str, adapter: &str) {
+    let Ok(v) = eval_value(b, id, account_script(adapter)).await else { return };
+    let Some(account) = seats::parse_account(&v) else { return };
+    let Some(dir) = seats::cache_dir() else { return };
+    let seat = id.to_owned();
+    let now = crate::readiness::iso_now();
+    let wrote = tokio::task::spawn_blocking(move || {
+        let prev = seats::read_cache(&dir, &seat);
+        let changed = prev.as_ref().is_none_or(|p| p.signed_in != account.signed_in || p.plan != account.plan);
+        seats::update(&dir, &seat, |prev| seats::merge_account(prev, &account, &now)).map(|_| changed)
+    })
+    .await;
+    match wrote {
+        // Only a changed answer is worth another look at the steps: the page is asked every minute.
+        Ok(Ok(true)) => crate::readiness::recheck_seat(id),
+        Ok(Ok(false)) => {}
+        Ok(Err(e)) => tracing::warn!("seat cache {id}: {e}"),
+        Err(e) => tracing::warn!("seat cache {id}: {e}"),
+    }
+}
+
+/// After a status that found the adapter: asks the account in the background, at most once a minute per
+/// seat, so a poll or an ask never waits for it. Does nothing before the app window backend exists.
+fn note_account(id: &str) {
+    let Ok(b) = backend() else { return };
+    if !take_account_slot(id) {
+        return;
+    }
+    let id = id.to_owned();
+    tauri::async_runtime::spawn(async move {
+        let adapter = adapter_text(&id);
+        refresh_account(b.as_ref(), &id, &adapter).await;
+    });
 }
 
 // ----------------------------------------------------------------------------- the ask
@@ -622,10 +697,12 @@ async fn wait_ready(b: &dyn Backend, id: &str, adapter: &str, name: &str) -> Res
                 return Err(WebError::Page(format!("limit: {limit}")));
             }
             if st.adapter && st.ready && !st.needs_login {
+                note_account(id);
                 return Ok(());
             }
             login_polls = if st.adapter && st.needs_login { login_polls + 1 } else { 0 };
             if login_polls >= 3 {
+                note_account(id);
                 return Err(WebError::Page(format!("login: {name} needs you to sign in: open Brainstorm, {name}, and sign in once")));
             }
         }
@@ -794,6 +871,9 @@ async fn web_status<R: Runtime>(app: AppHandle<R>, id: String) -> Result<SeatSta
     let v = eval_value(&app, &id, status_script(&adapter_text(&id))).await?;
     let status = status_from(&v);
     tracing::debug!("web_status {id}: {status:?}");
+    if status.adapter {
+        note_account(&id);
+    }
     Ok(status)
 }
 
@@ -927,6 +1007,49 @@ pub fn task_step_script(input: &Value) -> String {
 /// # Errors
 /// When the window is gone, the address is not https, or the webview cannot be made.
 pub fn open_task<R: Runtime>(app: &AppHandle<R>, page: &TaskPage, adapter: &str) -> Result<(), WebError> {
+    open_task_in(app, page, adapter, &format!("task-{}", page.id))
+}
+
+/// The ids of the seats kun lists (known to this app, adapter or not).
+#[must_use]
+pub fn known_seat_ids() -> Vec<String> {
+    load_index(&adapters_dir(&crate::engine::kun_dir())).map(|rows| rows.into_iter().map(|s| s.id).collect()).unwrap_or_default()
+}
+
+/// Whether a seat has an ask running.
+#[must_use]
+pub fn seat_busy(id: &str) -> bool {
+    state().seats.get(id).is_some_and(|r| r.busy)
+}
+
+/// Opens a task page in the data store its id calls for: a `<seat>-config` task of a seat kun lists opens in
+/// that seat's own store (the signed-in account), any other task in a store of its own. A config task is
+/// refused while the seat has an ask running, and the seat's own webview is closed first so two webviews
+/// never share one store; the seat comes back by itself on its next ask.
+///
+/// # Errors
+/// [`WebError::Busy`] when the seat is mid-ask, or anything [`open_task_in`] refuses.
+pub fn open_task_for<R: Runtime>(app: &AppHandle<R>, page: &TaskPage, adapter: &str) -> Result<(), WebError> {
+    let known = known_seat_ids();
+    let key = seats::task_store_key(&page.id, &known);
+    if valid_task_id(&page.id) && app.get_webview(&task_label(&page.id)).is_none() && !key.starts_with("task-") {
+        if seat_busy(&key) {
+            return Err(WebError::Busy(key));
+        }
+        app.close_seat(&key);
+        let mut s = state();
+        if s.visible.as_deref() == Some(key.as_str()) {
+            s.visible = None;
+        }
+    }
+    open_task_in(app, page, adapter, &key)
+}
+
+/// [`open_task`] with the data-store key named: a seat id shares that seat's login, a `task-…` key is private to the page.
+///
+/// # Errors
+/// When the window is gone, the address is not https, or the webview cannot be made.
+pub fn open_task_in<R: Runtime>(app: &AppHandle<R>, page: &TaskPage, adapter: &str, store_key: &str) -> Result<(), WebError> {
     if !valid_task_id(&page.id) {
         return Err(WebError::UnknownSeat(page.id.clone()));
     }
@@ -938,7 +1061,7 @@ pub fn open_task<R: Runtime>(app: &AppHandle<R>, page: &TaskPage, adapter: &str)
     if !allowed_navigation(&url) {
         return Err(WebError::BadPage);
     }
-    create_child(app, &name, url, &init_script(adapter), &format!("task-{}", page.id), PARKED, false)
+    create_child(app, &name, url, &init_script(adapter), store_key, PARKED, false)
 }
 
 /// Lays a task page over `rect` and gives it focus.

@@ -3,9 +3,10 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { Event as DriverEvent } from "../driver/types"
-import type { Rect } from "../web/types"
+import type { ConfigInput, Rect } from "../web/types"
 import type {
   AgentToolRow,
+  CardHealth,
   FixOutcome,
   GateView,
   Handoff,
@@ -20,6 +21,8 @@ import type {
 
 export type {
   AgentToolRow,
+  CardHealth,
+  ConfigInput,
   FixOutcome,
   GateView,
   Handoff,
@@ -152,4 +155,16 @@ export async function conciergeTaskClose(task: string): Promise<void> {
 export async function conciergeOpen(step: string): Promise<void> {
   need()
   return invoke<void>("plugin:readiness|concierge_open", { step })
+}
+
+/** How ready each launcher lane and web seat is, from the latest state alone (no probe runs); empty outside the app. */
+export async function readinessCards(): Promise<CardHealth[]> {
+  if (!isTauri()) return []
+  return invoke<CardHealth[]>("plugin:readiness|readiness_cards")
+}
+
+/** What a seat's config step is given: the compiled instructions and their marker (rejects when not compiled yet). */
+export async function conciergeTaskInput(stepId: string): Promise<ConfigInput> {
+  need()
+  return invoke<ConfigInput>("plugin:readiness|concierge_task_input", { stepId })
 }

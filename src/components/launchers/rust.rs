@@ -152,6 +152,36 @@ pub(crate) fn launcher_specs() -> Result<Vec<LauncherSpec>, String> {
     specs_from(&text)
 }
 
+/// Each launcher's `ready` list (the readiness steps that make its card green) in a `launchers.json`
+/// text, in catalog order. A launcher with no `ready` field has an empty list; a damaged file has none.
+pub(crate) fn ready_lists(text: &str) -> Vec<(String, Vec<String>)> {
+    let Ok(file) = serde_json::from_str::<serde_json::Value>(text) else {
+        return Vec::new();
+    };
+    file.get("launchers")
+        .and_then(|l| l.as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|l| {
+            let id = l.get("id")?.as_str()?.to_owned();
+            let ready = l
+                .get("ready")
+                .and_then(|r| r.as_array())
+                .into_iter()
+                .flatten()
+                .filter_map(|s| s.as_str().map(str::to_owned))
+                .collect();
+            Some((id, ready))
+        })
+        .collect()
+}
+
+/// The `ready` lists of kun's launchers on this computer; empty when kun has no launchers file here.
+/// Blocking (reads a file).
+pub(crate) fn lanes_ready() -> Vec<(String, Vec<String>)> {
+    fs::read_to_string(catalog_path(&crate::engine::kun_dir())).map(|t| ready_lists(&t)).unwrap_or_default()
+}
+
 fn shell() -> Shell {
     if cfg!(windows) { Shell::PowerShell } else { Shell::Posix }
 }

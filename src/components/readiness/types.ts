@@ -9,6 +9,30 @@ export type AgentToolRow = { id: string,
  */
 kind: string, label: string, installed: boolean, path: string | null, version: string | null, needs_key: boolean, step_id: string | null, status: StepStatus | null, detail: string, can_fix: boolean, can_update: boolean, };
 
+/**
+ * One card's health, from the latest readiness state alone (no probe runs).
+ */
+export type CardHealth = { id: string, kind: CardKind, level: CardLevel, 
+/**
+ * The steps that do not pass, failing or not looked at yet, in catalog order.
+ */
+missing: Array<CardMissing>, };
+
+/**
+ * What a card (a launcher lane or a web seat) draws: how ready it is.
+ */
+export type CardKind = "lane" | "seat";
+
+/**
+ * A card's level: the worst thing its steps say.
+ */
+export type CardLevel = "green" | "orange" | "red" | "unknown";
+
+/**
+ * A step a card still waits on.
+ */
+export type CardMissing = { id: string, title: Localized, stage: string, };
+
 export type Catalog = { version: string | number | null, stages: Array<Stage>, steps: Array<Step>, };
 
 /**

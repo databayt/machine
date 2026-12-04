@@ -126,6 +126,17 @@ pub(super) fn index_url(index_text: &str, task: &str) -> Option<String> {
 /// The script that asks the adapter for its key: a string, or null (no adapter, no `key`, nothing to give).
 pub(super) const KEY_SCRIPT: &str = "(function () { try { var t = window.__kunTask; if (!t || typeof t.key !== 'function') return JSON.stringify(null); var k = t.key(); return JSON.stringify(typeof k === 'string' ? k : null); } catch (e) { return JSON.stringify(null); } })()";
 
+/// One line for the person once a seat's config task is done: the plan and what was applied.
+#[must_use]
+pub(super) fn config_summary(d: &crate::web::seats::ConfigDetail) -> String {
+    let applied: Vec<&str> = [("instructions", d.applied.instructions), ("memory", d.applied.memory), ("project", d.applied.project)]
+        .into_iter()
+        .filter_map(|(name, on)| on.then_some(name))
+        .collect();
+    let plan = d.plan.as_deref().unwrap_or("plan unknown");
+    if applied.is_empty() { format!("{plan}: nothing applied") } else { format!("{plan}: applied {}", applied.join(", ")) }
+}
+
 #[cfg(test)]
 #[path = "concierge_test.rs"]
 mod tests;

@@ -7,7 +7,7 @@
 //!
 //! Commands: `readiness_state`, `readiness_run`, `readiness_cancel`, `readiness_fix`,
 //! `readiness_ack`, `readiness_bootstrap`, `readiness_bootstrap_line`, `readiness_uninstall`, `readiness_uninstall_terminal`, `heal_with_agent`, `readiness_agents_tools`,
-//! `readiness_doctor`, `readiness_doctor_fix`. The doctor also runs by itself in the background (`auto_doctor`).
+//! `readiness_doctor`, `readiness_doctor_fix`, `readiness_cards`, `concierge_task_input`. The doctor also runs by itself in the background (`auto_doctor`).
 //!
 //! The doctor is the gate: the steps flagged `gate` (`core` or `extra`) that apply to this person's
 //! departments. Its level (green, orange, red or unknown) is computed from the latest state
@@ -54,6 +54,31 @@ fn now_secs() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
+}
+
+/// Now as `YYYY-MM-DDTHH:MM:SSZ`.
+#[must_use]
+pub fn iso_now() -> String {
+    catalog::iso(now_secs())
+}
+
+/// Re-checks only `seat.<seat>.*` in the background (`--check --only …`), after the seat's cache file
+/// changed. Waits up to a minute for a run that is going; never blocks the caller and never raises.
+pub fn recheck_seat(seat: &str) {
+    let seat = seat.to_owned();
+    tauri::async_runtime::spawn(async move {
+        let Ok((scope, Some(catalog))) = tokio::task::spawn_blocking(|| (Scope::current(), catalog::load(&crate::engine::kun_dir()).ok())).await else {
+            return;
+        };
+        let ids = catalog::seat_step_ids(&catalog, &scope, &seat);
+        if ids.is_empty() {
+            return;
+        }
+        let Some(_guard) = acquire_within(Duration::from_mins(1), Duration::from_secs(5)).await else { return };
+        if let Err(e) = run::provision(&crate::engine::kun_dir(), Mode::Check, &ids, &scope, &mut |_| {}).await {
+            tracing::debug!("the {seat} re-check did not run: {e}");
+        }
+    });
 }
 
 fn ledger_path() -> Option<PathBuf> {
@@ -166,6 +191,23 @@ async fn readiness_state() -> Result<ReadinessView, ReadinessError> {
     })
     .await
     .map_err(|e| ReadinessError::Other(e.to_string()))
+}
+
+/// `readiness_cards` — how ready each launcher lane and each web seat is, from the latest state alone
+/// (no probe runs). Lanes are kun's launchers with their `ready` lists (a launcher with none is unknown);
+/// seats are the ones with an adapter.
+#[tauri::command]
+async fn readiness_cards() -> Result<Vec<model::CardHealth>, ReadinessError> {
+    tokio::task::spawn_blocking(|| {
+        let (catalog, state) = load_all();
+        let Some(catalog) = catalog else {
+            return Ok(Vec::new());
+        };
+        let seats: Vec<String> = crate::web::seat_infos().into_iter().filter(|s| s.adapter).map(|s| s.id).collect();
+        Ok(catalog::card_view(&catalog, state.as_ref(), &Scope::current(), &crate::launchers::lanes_ready(), &seats))
+    })
+    .await
+    .map_err(|e| ReadinessError::Other(e.to_string()))?
 }
 
 /// `readiness_run` — runs the provision script in `mode`, streaming its events over `channel`.
@@ -848,7 +890,7 @@ async fn concierge_task_open<R: Runtime>(
         (page_task_id(&step.id), step_url(&step).map(str::to_owned), String::new())
     };
     let url = url.ok_or(ReadinessError::Invalid("this page has no address yet"))?;
-    crate::web::open_task(&app, &crate::web::TaskPage { id: id.clone(), url }, &adapter).map_err(web_err)?;
+    crate::web::open_task_for(&app, &crate::web::TaskPage { id: id.clone(), url }, &adapter).map_err(web_err)?;
     Ok(id)
 }
 
@@ -868,15 +910,51 @@ async fn concierge_task_poll<R: Runtime>(app: AppHandle<R>, task: String) -> Res
     if !crate::web::valid_task_id(&task) {
         return Err(ReadinessError::Invalid("not a task id"));
     }
+    let known = crate::web::known_seat_ids();
+    let config_seat = crate::web::seats::config_seat(&task).filter(|s| known.iter().any(|k| k == s)).map(str::to_owned);
     let seen = crate::web::eval_task(&app, &task, crate::web::TASK_STATE_SCRIPT.to_owned()).await.map_err(web_err)?;
     let mut status = state_of(&seen);
+    // The page's own words, whole: `state_of` clips them, and a config task's result is JSON.
+    let mut raw = seen;
     match status.state {
         TaskState::NeedsInput => {
-            let after = crate::web::eval_task(&app, &task, crate::web::task_step_script(&serde_json::json!({}))).await.map_err(web_err)?;
+            // A config task is handed the compiled text for its seat; any other task gets nothing.
+            let input = match &config_seat {
+                Some(seat) => match crate::web::seats::kun_home().ok_or_else(|| "no home folder".to_owned()).and_then(|h| crate::web::seats::read_config_input(&h, seat, &known)) {
+                    Ok(i) => serde_json::json!({ "text": i.text, "marker": i.marker }),
+                    Err(e) => return Ok(TaskStatus::new(TaskState::Error, e)),
+                },
+                None => serde_json::json!({}),
+            };
+            let after = crate::web::eval_task(&app, &task, crate::web::task_step_script(&input)).await.map_err(web_err)?;
             status = state_of(&after);
+            raw = after;
         }
         TaskState::YourTurn => crate::web::bring_to_front(&app),
         _ => {}
+    }
+    if status.state == TaskState::Done
+        && let Some(seat) = &config_seat
+    {
+        let detail = raw.get("detail").and_then(serde_json::Value::as_str).unwrap_or_default();
+        let Some(parsed) = crate::web::seats::parse_config_detail(detail) else {
+            return Ok(TaskStatus::new(TaskState::Error, "the setup page finished but its result could not be read"));
+        };
+        let (dir, now, seat_id) = (crate::web::seats::cache_dir(), iso_now(), seat.clone());
+        let wrote = tokio::task::spawn_blocking({
+            let parsed = parsed.clone();
+            move || match dir {
+                Some(d) => crate::web::seats::update(&d, &seat_id, |prev| crate::web::seats::merge_config(prev, &parsed, &now)).map(|_| ()),
+                None => Err(std::io::Error::other("no home folder")),
+            }
+        })
+        .await
+        .map_err(|e| ReadinessError::Other(e.to_string()))?;
+        if let Err(e) = wrote {
+            return Ok(TaskStatus::new(TaskState::Error, format!("the result could not be saved: {e}")));
+        }
+        recheck_seat(seat);
+        status.detail = concierge::config_summary(&parsed);
     }
     if status.state == TaskState::Done {
         if let Some(provider) = key_provider(&task) {
@@ -897,6 +975,29 @@ async fn concierge_task_poll<R: Runtime>(app: AppHandle<R>, task: String) -> Res
         crate::web::close_task(&app, &task);
     }
     Ok(status)
+}
+
+/// `concierge_task_input` — what a seat's config task is given: the compiled instructions and their marker,
+/// read from `~/.kun/seats/<seat>/` and nothing else. The step names the task (`<seat>-config`); JavaScript
+/// never names a path.
+///
+/// # Errors
+/// An unknown step, a step with no config task, an unknown seat, or text that is missing
+/// (`kun compile --only seats`), too large or not a plain file.
+#[tauri::command]
+async fn concierge_task_input(step_id: String) -> Result<crate::web::seats::ConfigInput, ReadinessError> {
+    let step = find_step(&step_id)?;
+    let seat = concierge::step_tasks(&step)
+        .into_iter()
+        .find_map(crate::web::seats::config_seat)
+        .map(str::to_owned)
+        .ok_or(ReadinessError::Invalid("this step has no config page"))?;
+    tokio::task::spawn_blocking(move || {
+        let home = crate::web::seats::kun_home().ok_or_else(|| ReadinessError::Other("no home folder".to_owned()))?;
+        crate::web::seats::read_config_input(&home, &seat, &crate::web::known_seat_ids()).map_err(ReadinessError::Other)
+    })
+    .await
+    .map_err(|e| ReadinessError::Other(e.to_string()))?
 }
 
 /// `concierge_task_place` — lays the page over `rect` (the card's box) and gives it focus.
@@ -938,6 +1039,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("readiness")
         .invoke_handler(tauri::generate_handler![
             readiness_state,
+            readiness_cards,
             readiness_run,
             readiness_cancel,
             readiness_fix,
@@ -952,6 +1054,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             readiness_doctor_fix,
             concierge_task_open,
             concierge_task_poll,
+            concierge_task_input,
             concierge_task_place,
             concierge_task_close,
             concierge_open

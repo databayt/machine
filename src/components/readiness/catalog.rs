@@ -9,7 +9,7 @@ use std::{
 };
 
 use super::model::{
-    Catalog, GateBeat, GateLevel, GateTier, GateView, ReadinessBeat, ReadinessError, ReadinessState, ReadinessView,
+    Catalog, CardHealth, CardKind, CardLevel, CardMissing, GateBeat, GateLevel, GateTier, GateView, ReadinessBeat, ReadinessError, ReadinessState, ReadinessView,
     Step, StepStatus, StepView,
 };
 
@@ -250,6 +250,91 @@ pub(super) fn gate_view(
         steps,
         at: state.at.as_str().unwrap_or_default().to_owned(),
     }
+}
+
+/// How a failing step weighs on its card: installing and signing in (`.cli`, `.login`, `.signin`,
+/// `.eligible`, `launcher.*`) are red, the rest (plan, config, compile, allow) orange.
+fn blocks_card(id: &str) -> bool {
+    id.starts_with("launcher.") || [".cli", ".login", ".signin", ".eligible"].iter().any(|s| id.ends_with(s))
+}
+
+/// What one step says to its card.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Say {
+    Pass,
+    Unknown,
+    Orange,
+    Red,
+}
+
+fn say(step_id: &str, state: Option<&ReadinessState>) -> Say {
+    let status = state
+        .and_then(|s| s.steps.iter().find(|x| x.id == step_id))
+        .map_or(StepStatus::Pending, |x| x.status);
+    match status {
+        StepStatus::Pass | StepStatus::Skip | StepStatus::Fixed | StepStatus::Updated | StepStatus::UpdateAvailable => Say::Pass,
+        StepStatus::Pending | StepStatus::Unknown | StepStatus::Fixing | StepStatus::Removing => Say::Unknown,
+        StepStatus::Fail | StepStatus::Blocked | StepStatus::Human | StepStatus::Removed => {
+            if blocks_card(step_id) { Say::Red } else { Say::Orange }
+        }
+    }
+}
+
+/// The ids of a seat's steps (`seat.<id>.*`) that apply to this person, in catalog order.
+pub(super) fn seat_step_ids(catalog: &Catalog, scope: &Scope, seat: &str) -> Vec<String> {
+    let prefix = format!("seat.{seat}.");
+    ordered(catalog, scope).into_iter().filter(|s| s.id.starts_with(&prefix)).map(|s| s.id).collect()
+}
+
+/// The health of one card from the steps it owns.
+fn card_of(id: &str, kind: CardKind, steps: &[Step], state: Option<&ReadinessState>) -> CardHealth {
+    let mut worst = Say::Pass;
+    let mut missing = Vec::new();
+    for step in steps {
+        let said = say(&step.id, state);
+        if said == Say::Pass {
+            continue;
+        }
+        worst = match (worst, said) {
+            (Say::Red, _) | (_, Say::Red) => Say::Red,
+            (Say::Orange, _) | (_, Say::Orange) => Say::Orange,
+            _ => Say::Unknown,
+        };
+        missing.push(CardMissing { id: step.id.clone(), title: step.title.clone(), stage: step.stage.clone() });
+    }
+    // A card with no steps has nothing to say: unknown, not green.
+    let level = match worst {
+        _ if steps.is_empty() => CardLevel::Unknown,
+        Say::Pass => CardLevel::Green,
+        Say::Unknown => CardLevel::Unknown,
+        Say::Orange => CardLevel::Orange,
+        Say::Red => CardLevel::Red,
+    };
+    CardHealth { id: id.to_owned(), kind, level, missing }
+}
+
+/// The health of every launcher lane and web seat from the latest state alone: no probe runs. A lane's
+/// steps are its `ready` list, a seat's are every step named `seat.<id>.*`; both keep only the steps
+/// that apply to this computer and person. A step not run yet counts as unknown, `skip` as a pass; the
+/// worst card level wins (red, orange, unknown, green). Lanes first, then seats, each in the order given.
+pub(super) fn card_view(
+    catalog: &Catalog,
+    state: Option<&ReadinessState>,
+    scope: &Scope,
+    lanes_ready: &[(String, Vec<String>)],
+    seat_ids: &[String],
+) -> Vec<CardHealth> {
+    let applicable = ordered(catalog, scope);
+    let lanes = lanes_ready.iter().map(|(lane, ready)| {
+        let steps: Vec<Step> = applicable.iter().filter(|s| ready.contains(&s.id)).cloned().collect();
+        card_of(lane, CardKind::Lane, &steps, state)
+    });
+    let seats = seat_ids.iter().map(|seat| {
+        let prefix = format!("seat.{seat}.");
+        let steps: Vec<Step> = applicable.iter().filter(|s| s.id.starts_with(&prefix)).cloned().collect();
+        card_of(seat, CardKind::Seat, &steps, state)
+    });
+    lanes.chain(seats).collect()
 }
 
 fn gate_step_ok(state: Option<&ReadinessState>, id: &str) -> bool {

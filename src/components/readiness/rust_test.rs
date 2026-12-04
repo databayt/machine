@@ -1282,3 +1282,128 @@ async fn the_doctor_waits_for_a_busy_run_and_gives_up_after_the_limit() {
     let never = super::retry_until(|| None::<()>, Duration::from_secs(20), Duration::from_secs(5)).await;
     assert!(never.is_none());
 }
+
+// ----------------------------------------------------------------------------- cards
+
+fn card_catalog() -> Catalog {
+    catalog::parse(
+        r#"{"version":1,"stages":["agents","seats"],"steps":[
+        {"id":"claude.cli","stage":"agents","title":{"en":"Claude","ar":"Claude"}},
+        {"id":"launcher.c","stage":"agents"},
+        {"id":"anthropic.plan","stage":"seats"},
+        {"id":"winonly.thing","stage":"agents","os":["win"]},
+        {"id":"seat.chatgpt.signin","stage":"seats","title":{"en":"Sign in to ChatGPT","ar":"x"}},
+        {"id":"seat.chatgpt.plan","stage":"seats"},
+        {"id":"seat.chatgpt.config","stage":"seats"},
+        {"id":"seat.glm.signin","stage":"seats"},
+        {"id":"seat.glm.winonly","stage":"seats","os":["win"]}]}"#,
+    )
+    .unwrap()
+}
+
+fn card_state(rows: &[(&str, StepStatus)]) -> ReadinessState {
+    ReadinessState {
+        steps: rows
+            .iter()
+            .map(|(id, status)| super::model::StateStep { id: (*id).to_owned(), status: *status, detail: String::new(), at: serde_json::Value::Null })
+            .collect(),
+        ..ReadinessState::default()
+    }
+}
+
+fn lane(id: &str, ready: &[&str]) -> (String, Vec<String>) {
+    (id.to_owned(), ready.iter().map(|s| (*s).to_owned()).collect())
+}
+
+fn level_of(cards: &[super::model::CardHealth], id: &str) -> super::model::CardLevel {
+    cards.iter().find(|c| c.id == id).unwrap().level
+}
+
+#[test]
+fn a_card_is_green_when_every_step_passes_and_skip_counts_as_a_pass() {
+    use super::model::CardLevel::Green;
+    let state = card_state(&[("claude.cli", StepStatus::Pass), ("launcher.c", StepStatus::Fixed), ("anthropic.plan", StepStatus::Skip)]);
+    let cards = catalog::card_view(&card_catalog(), Some(&state), &scope(&[], "member"), &[lane("c", &["claude.cli", "launcher.c", "anthropic.plan"])], &[]);
+    assert_eq!(cards.len(), 1);
+    assert_eq!(cards[0].level, Green);
+    assert_eq!(cards[0].missing, Vec::new());
+    assert_eq!(cards[0].kind, super::model::CardKind::Lane);
+}
+
+#[test]
+fn a_failing_install_or_sign_in_is_red_and_any_other_failure_orange() {
+    use super::model::CardLevel::{Orange, Red};
+    let c = card_catalog();
+    let sc = scope(&[], "member");
+    let lanes = [lane("c", &["claude.cli", "anthropic.plan"]), lane("p", &["anthropic.plan"]), lane("l", &["launcher.c"])];
+    let state = card_state(&[("claude.cli", StepStatus::Fail), ("anthropic.plan", StepStatus::Fail), ("launcher.c", StepStatus::Blocked)]);
+    let cards = catalog::card_view(&c, Some(&state), &sc, &lanes, &[]);
+    assert_eq!(level_of(&cards, "c"), Red, "red beats orange");
+    assert_eq!(level_of(&cards, "p"), Orange);
+    assert_eq!(level_of(&cards, "l"), Red, "launcher.* is red");
+    let seats = catalog::card_view(
+        &c,
+        Some(&card_state(&[("seat.chatgpt.signin", StepStatus::Fail), ("seat.chatgpt.plan", StepStatus::Pass), ("seat.chatgpt.config", StepStatus::Pass)])),
+        &sc,
+        &[],
+        &["chatgpt".to_owned()],
+    );
+    assert_eq!(seats[0].level, Red);
+    assert_eq!(seats[0].kind, super::model::CardKind::Seat);
+    let ids: Vec<&str> = seats[0].missing.iter().map(|m| m.id.as_str()).collect();
+    assert_eq!(ids, ["seat.chatgpt.signin"]);
+    assert_eq!(seats[0].missing[0].title.en, "Sign in to ChatGPT");
+    assert_eq!(seats[0].missing[0].stage, "seats");
+}
+
+#[test]
+fn a_config_failure_is_orange_and_a_step_never_run_is_unknown() {
+    use super::model::CardLevel::{Green, Orange, Unknown};
+    let c = card_catalog();
+    let sc = scope(&[], "member");
+    let seats = ["chatgpt".to_owned()];
+    let orange = card_state(&[("seat.chatgpt.signin", StepStatus::Pass), ("seat.chatgpt.plan", StepStatus::Pass), ("seat.chatgpt.config", StepStatus::Fail)]);
+    assert_eq!(catalog::card_view(&c, Some(&orange), &sc, &[], &seats)[0].level, Orange);
+    // Orange outranks unknown; unknown outranks green.
+    let mixed = card_state(&[("seat.chatgpt.signin", StepStatus::Pass), ("seat.chatgpt.config", StepStatus::Fail)]);
+    assert_eq!(catalog::card_view(&c, Some(&mixed), &sc, &[], &seats)[0].level, Orange);
+    let partly = card_state(&[("seat.chatgpt.signin", StepStatus::Pass), ("seat.chatgpt.plan", StepStatus::Pass)]);
+    let cards = catalog::card_view(&c, Some(&partly), &sc, &[], &seats);
+    assert_eq!(cards[0].level, Unknown);
+    assert_eq!(cards[0].missing.len(), 1, "config has not been looked at");
+    // Never run at all: every step unknown, with or without a state file.
+    assert_eq!(catalog::card_view(&c, None, &sc, &[], &seats)[0].level, Unknown);
+    assert_eq!(catalog::card_view(&c, Some(&card_state(&[])), &sc, &[], &seats)[0].level, Unknown);
+    let ok = card_state(&[("seat.chatgpt.signin", StepStatus::Pass), ("seat.chatgpt.plan", StepStatus::Updated), ("seat.chatgpt.config", StepStatus::UpdateAvailable)]);
+    assert_eq!(catalog::card_view(&c, Some(&ok), &sc, &[], &seats)[0].level, Green);
+}
+
+#[test]
+fn steps_for_another_os_do_not_count() {
+    use super::model::CardLevel::Green;
+    let c = card_catalog();
+    let state = card_state(&[("seat.glm.signin", StepStatus::Pass)]);
+    // seat.glm.winonly is windows-only: on a Mac it is not asked, so the card is green.
+    let cards = catalog::card_view(&c, Some(&state), &scope(&[], "member"), &[lane("w", &["winonly.thing"])], &["glm".to_owned()]);
+    assert_eq!(level_of(&cards, "glm"), Green);
+    assert_eq!(level_of(&cards, "w"), super::model::CardLevel::Unknown, "a lane with no applicable step is unknown");
+}
+
+#[test]
+fn a_lane_with_no_ready_list_is_unknown_and_an_unlisted_step_is_ignored() {
+    use super::model::CardLevel::Unknown;
+    let c = card_catalog();
+    let state = card_state(&[("claude.cli", StepStatus::Fail)]);
+    let cards = catalog::card_view(&c, Some(&state), &scope(&[], "member"), &[lane("h", &[]), lane("z", &["not.in.catalog"])], &[]);
+    assert_eq!(level_of(&cards, "h"), Unknown, "no ready field: nothing to judge");
+    assert_eq!(level_of(&cards, "z"), Unknown);
+    assert!(cards.iter().all(|c| c.missing.is_empty()));
+}
+
+#[test]
+fn a_seats_steps_are_found_by_prefix() {
+    let ids = catalog::seat_step_ids(&card_catalog(), &scope(&[], "member"), "chatgpt");
+    assert_eq!(ids, ["seat.chatgpt.signin", "seat.chatgpt.plan", "seat.chatgpt.config"]);
+    assert_eq!(catalog::seat_step_ids(&card_catalog(), &scope(&[], "member"), "glm"), ["seat.glm.signin"], "windows-only step filtered");
+    assert!(catalog::seat_step_ids(&card_catalog(), &scope(&[], "member"), "chat").is_empty(), "prefix is the whole id plus a dot");
+}

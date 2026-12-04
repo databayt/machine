@@ -275,3 +275,147 @@ fn without_a_backend_the_driver_door_says_so() {
     // No app is running in a unit test: one error event, no panic.
     assert_eq!(got, vec![Event::Error { message: WebError::NoBackend.to_string() }]);
 }
+
+// ----------------------------------------------------------------------------- seat cache + config tasks
+
+mod cache {
+    use super::*;
+    use crate::web::seats::{
+        Account, Applied, ConfigDetail, Features, SeatCache, account_due, config_seat, merge_account, merge_config, parse_account,
+        parse_config_detail, read_cache, read_config_input, task_store_key, update,
+    };
+
+    fn known() -> Vec<String> {
+        vec!["chatgpt".to_owned(), "glm".to_owned()]
+    }
+
+    #[test]
+    fn the_account_read_is_a_script_and_an_object_with_signed_in() {
+        assert!(account_script("").contains("w.account"));
+        let v = serde_json::json!({ "signedIn": true, "plan": "  Plus " });
+        assert_eq!(parse_account(&v), Some(Account { signed_in: true, plan: Some("Plus".to_owned()) }));
+        assert_eq!(parse_account(&serde_json::json!({ "signedIn": false, "plan": null })), Some(Account { signed_in: false, plan: None }));
+        for none in [serde_json::Value::Null, serde_json::json!({ "adapter": false }), serde_json::json!({ "signedIn": "yes" }), serde_json::json!(true)] {
+            assert_eq!(parse_account(&none), None, "{none}");
+        }
+    }
+
+    #[test]
+    fn an_account_write_keeps_features_and_applied_and_a_config_write_replaces_them() {
+        let prev = SeatCache {
+            checked_at: "2026-12-01T00:00:00Z".into(),
+            signed_in: true,
+            plan: Some("Free".into()),
+            features: Features { instructions: true, memory: false, projects: true },
+            applied: Applied { instructions: true, memory: false, project: true, marker: Some("m1".into()) },
+            ..SeatCache::default()
+        };
+        let acct = Account { signed_in: false, plan: None };
+        let merged = merge_account(Some(prev.clone()), &acct, "2026-12-05T10:00:00Z");
+        assert_eq!((merged.signed_in, merged.plan.as_deref(), merged.checked_at.as_str(), merged.via.as_str()), (false, None, "2026-12-05T10:00:00Z", "machine"));
+        assert_eq!((merged.features, merged.applied.clone()), (prev.features, prev.applied.clone()));
+        assert_eq!(merge_account(None, &acct, "t").features, Features::default(), "no file yet: empty features");
+
+        let detail = ConfigDetail { plan: Some("Plus".into()), features: Features { instructions: true, memory: true, projects: true }, applied: Applied { instructions: true, memory: true, project: true, marker: Some("m2".into()) } };
+        let cfg = merge_config(Some(merged.clone()), &detail, "2026-12-05T11:00:00Z");
+        assert_eq!((cfg.signed_in, cfg.plan.as_deref(), cfg.applied.marker.as_deref()), (true, Some("Plus"), Some("m2")));
+        assert!(cfg.features.memory);
+        let no_plan = ConfigDetail { plan: None, ..detail };
+        assert_eq!(merge_config(Some(cfg), &no_plan, "t").plan.as_deref(), Some("Plus"), "an unread plan keeps the old one");
+    }
+
+    #[test]
+    fn the_file_has_the_contract_s_keys_and_survives_a_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(read_cache(dir.path(), "chatgpt").is_none());
+        let written = update(dir.path(), "chatgpt", |p| merge_account(p, &Account { signed_in: true, plan: Some("Plus".into()) }, "2026-12-05T10:00:00Z")).unwrap();
+        let raw: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.path().join("chatgpt.json")).unwrap()).unwrap();
+        assert_eq!(
+            raw,
+            serde_json::json!({
+                "via": "machine", "checked_at": "2026-12-05T10:00:00Z", "signedIn": true, "plan": "Plus",
+                "features": { "instructions": false, "memory": false, "projects": false },
+                "applied": { "instructions": false, "memory": false, "project": false, "marker": null }
+            })
+        );
+        assert_eq!(read_cache(dir.path(), "chatgpt"), Some(written));
+        assert!(update(dir.path(), "../x", Option::unwrap_or_default).is_err(), "a seat id names the file, nothing else");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            assert_eq!(std::fs::metadata(dir.path().join("chatgpt.json")).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+    }
+
+    #[test]
+    fn the_account_is_read_at_most_once_a_minute() {
+        let t0 = Instant::now();
+        assert!(account_due(None, t0));
+        assert!(!account_due(Some(t0), t0 + Duration::from_secs(59)));
+        assert!(account_due(Some(t0), t0 + Duration::from_secs(60)));
+    }
+
+    #[test]
+    fn a_config_task_of_a_known_seat_opens_in_that_seats_store() {
+        assert_eq!(config_seat("chatgpt-config"), Some("chatgpt"));
+        assert_eq!(config_seat("github-device"), None);
+        assert_eq!(config_seat("-config"), None);
+        assert_eq!(config_seat("Bad Id-config"), None);
+        assert_eq!(task_store_key("chatgpt-config", &known()), "chatgpt");
+        assert_eq!(task_store_key("grok-config", &known()), "task-grok-config", "an unknown seat gets a store of its own");
+        assert_eq!(task_store_key("github-device", &known()), "task-github-device");
+        assert_eq!(task_store_key("chatgpt", &known()), "task-chatgpt");
+    }
+
+    #[test]
+    fn the_done_detail_is_json_and_junk_is_refused() {
+        let d = parse_config_detail(r#"{"plan":" Plus ","features":{"instructions":true,"memory":false,"projects":true},"applied":{"instructions":true,"memory":false,"project":true,"marker":"abc"}}"#).unwrap();
+        assert_eq!(d.plan.as_deref(), Some("Plus"));
+        assert!(d.features.projects && !d.features.memory);
+        assert_eq!(d.applied.marker.as_deref(), Some("abc"));
+        let sparse = parse_config_detail("{}").unwrap();
+        assert_eq!((sparse.plan, sparse.features, sparse.applied), (None, Features::default(), Applied::default()));
+        for bad in ["", "done", "[1]", "{\"plan\": 3}"] {
+            assert!(parse_config_detail(bad).is_none(), "{bad:?}");
+        }
+    }
+
+    fn compiled(home: &Path, seat: &str, text: &str, marker: &str) {
+        let dir = home.join("seats").join(seat);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("instructions.txt"), text).unwrap();
+        std::fs::write(dir.join("marker"), marker).unwrap();
+    }
+
+    #[test]
+    fn the_config_input_is_read_from_one_seats_folder_only() {
+        let home = tempfile::tempdir().unwrap();
+        compiled(home.path(), "chatgpt", "Be brief.\n", "m-1\n");
+        let input = read_config_input(home.path(), "chatgpt", &known()).unwrap();
+        assert_eq!((input.text.as_str(), input.marker.as_str()), ("Be brief.\n", "m-1"));
+        for bad in ["../chatgpt", "chatgpt/../glm", "..", "", "grok", "CHATGPT", "chat gpt"] {
+            assert!(read_config_input(home.path(), bad, &known()).is_err(), "{bad:?}");
+        }
+        // A listed seat with nothing compiled says what to run.
+        let missing = read_config_input(home.path(), "glm", &known()).unwrap_err();
+        assert!(missing.contains("kun compile --only seats"), "{missing}");
+        // Too large.
+        compiled(home.path(), "glm", &"x".repeat(16 * 1024 + 1), "m");
+        assert!(read_config_input(home.path(), "glm", &known()).unwrap_err().contains("larger"));
+        compiled(home.path(), "glm", &"x".repeat(16 * 1024), "m");
+        assert!(read_config_input(home.path(), "glm", &known()).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_place_of_the_file_is_refused() {
+        let home = tempfile::tempdir().unwrap();
+        compiled(home.path(), "chatgpt", "ok", "m");
+        let secret = home.path().join("secret.txt");
+        std::fs::write(&secret, "do not read").unwrap();
+        let file = home.path().join("seats/chatgpt/instructions.txt");
+        std::fs::remove_file(&file).unwrap();
+        std::os::unix::fs::symlink(&secret, &file).unwrap();
+        assert!(read_config_input(home.path(), "chatgpt", &known()).is_err());
+    }
+}

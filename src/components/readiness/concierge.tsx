@@ -10,7 +10,7 @@ import type { Locale } from "@/components/local/config"
 
 import { requestCreate, requestsMine } from "../network/actions"
 import { useNativeSlot } from "../web/slot"
-import { conciergeOpen, conciergeTaskClose, conciergeTaskOpen, conciergeTaskPlace, conciergeTaskPoll, readinessRun } from "./actions"
+import { conciergeOpen, conciergeTaskClose, conciergeTaskInput, conciergeTaskOpen, conciergeTaskPlace, conciergeTaskPoll, readinessRun } from "./actions"
 import {
   PROBE_EVERY_MS,
   REQUEST_EVERY_MS,
@@ -26,6 +26,7 @@ import {
   requestLine,
   type CardAction,
 } from "./concierge-pure"
+import { isSeatConfigStep } from "../terminal/health"
 import { pick } from "./config"
 import { button, quiet } from "./parts"
 import type { Readiness } from "./use-readiness"
@@ -44,6 +45,9 @@ const words = {
   opening: { en: "Opening...", ar: "جارٍ الفتح..." },
   noPage: { en: "This page can't open here yet; showing the usual way.", ar: "لا تفتح هذه الصفحة هنا بعد؛ نعرض الطريقة المعتادة." },
   failed: { en: "It did not work", ar: "لم ينجح" },
+  copyText: { en: "Copy text", ar: "انسخ النص" },
+  copied: { en: "Copied — paste into the seat's settings, then Save", ar: "نُسخ النص — الصقه في إعدادات المقعد ثم احفظ" },
+  copyFailed: { en: "Could not copy the text yet.", ar: "تعذّر نسخ النص الآن." },
 }
 const fill = (t: { en: string; ar: string }, isAr: boolean, vars: Record<string, number>) =>
   Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), isAr ? t.ar : t.en)
@@ -214,6 +218,27 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
     }
   }
 
+  // A seat's config step: the compiled instructions go to the clipboard, the person pastes and saves.
+  const seatConfig = isSeatConfigStep(step.id)
+  const copyInstructions = async () => {
+    try {
+      const { text } = await conciergeTaskInput(step.id)
+      await navigator.clipboard.writeText(text)
+      setNote(t(words.copied))
+    } catch {
+      setNote(t(words.copyFailed))
+    }
+  }
+  const copiedOnce = useRef(false)
+  useEffect(() => {
+    // The page asks for the person: copy once, so the paste is ready before they reach the field.
+    if (seatConfig && task && pageState === "your-turn" && !copiedOnce.current) {
+      copiedOnce.current = true
+      void copyInstructions()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seatConfig, task, pageState])
+
   const go = async () => {
     setNote("")
     try {
@@ -248,6 +273,11 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
         {!task && !asked && (
           <button className={button} onClick={() => void go()} disabled={busy}>
             {moreKeys ? t(words.next) : buttonLabel(action, isAr)}
+          </button>
+        )}
+        {seatConfig && task && (
+          <button className={quiet} onClick={() => void copyInstructions()}>
+            {t(words.copyText)}
           </button>
         )}
         {task && (

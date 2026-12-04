@@ -530,6 +530,46 @@ impl Default for GateView {
     }
 }
 
+/// What a card (a launcher lane or a web seat) draws: how ready it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "readiness/types.ts")]
+pub enum CardKind {
+    Lane,
+    Seat,
+}
+
+/// A card's level: the worst thing its steps say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "readiness/types.ts")]
+pub enum CardLevel {
+    Green,
+    Orange,
+    Red,
+    Unknown,
+}
+
+/// A step a card still waits on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "readiness/types.ts")]
+pub struct CardMissing {
+    pub id: String,
+    pub title: Localized,
+    pub stage: String,
+}
+
+/// One card's health, from the latest readiness state alone (no probe runs).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "readiness/types.ts")]
+pub struct CardHealth {
+    pub id: String,
+    pub kind: CardKind,
+    pub level: CardLevel,
+    /// The steps that do not pass, failing or not looked at yet, in catalog order.
+    pub missing: Vec<CardMissing>,
+}
+
 /// What `readiness_fix` did.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "readiness/types.ts")]

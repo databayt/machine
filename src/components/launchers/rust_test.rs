@@ -226,3 +226,23 @@ fn specs_carry_a_valid_seed_arg_and_drop_a_bad_one() {
     );
     assert!(super::specs_from("not json").is_err());
 }
+
+#[test]
+fn ready_lists_come_from_the_file_and_a_missing_field_is_empty() {
+    let lists = super::ready_lists(
+        r#"{"launchers":[
+        {"id":"c","bin":"claude","ready":["claude.cli","launcher.c"]},
+        {"id":"h","bin":"hermes"},
+        {"id":"o","bin":"opencode","ready":"nope"},
+        {"bin":"no-id"}]}"#,
+    );
+    assert_eq!(
+        lists,
+        [
+            ("c".to_owned(), vec!["claude.cli".to_owned(), "launcher.c".to_owned()]),
+            ("h".to_owned(), vec![]),
+            ("o".to_owned(), vec![])
+        ]
+    );
+    assert_eq!(super::ready_lists("not json"), Vec::new());
+}
