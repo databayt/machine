@@ -93,6 +93,16 @@ export interface LedgerLine {
   repoNamed?: string | null
   /** The request was rewritten by refine before it reached the agent. */
   refined?: boolean
+  /** Whole milliseconds per step of `prepare()`; absent on older lines. Not `ms`, which is the run's duration. */
+  stages?: Stages
+}
+
+/** How long each step of one send took, in whole milliseconds (`refine` only when it ran). */
+export interface Stages {
+  load: number
+  gate: number
+  refine?: number
+  enhance: number
 }
 
 /** An entry of the pool index (`plugin:gate|pool`). */
@@ -184,9 +194,9 @@ export interface CategoryFile {
 
 /** Where one fact of the task came from, and how sure it is. */
 export interface TaskSource {
-  kind: "typed" | "voice" | "department" | "repo" | "repo-mention" | "formula" | "refine"
+  kind: "typed" | "voice" | "department" | "repo" | "repo-mention" | "formula" | "refine" | "attachment"
   value?: string
-  authority: "explicit" | "selected" | "inferred"
+  authority: "explicit" | "selected" | "inferred" | "provided"
 }
 
 /** The versioned structured task behind one send. Recorded, never shown. */

@@ -35,6 +35,30 @@ pub fn path_in(machine: &Path) -> PathBuf {
     machine.join("prompts.jsonl")
 }
 
+/// The longest a stage may take, in ms: a larger value is a bug or a clock jump, not a stage.
+pub const MAX_STAGE_MS: u64 = 600_000;
+
+/// How long each stage before the send took, in whole ms. Local only: it never reaches the hub.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Stages {
+    pub load: u64,
+    pub gate: u64,
+    /// Absent when the text was not refined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub refine: Option<u64>,
+    pub enhance: u64,
+}
+
+impl Stages {
+    /// Each value held to [`MAX_STAGE_MS`].
+    #[must_use]
+    pub fn clamped(self) -> Self {
+        let c = |v: u64| v.min(MAX_STAGE_MS);
+        Self { load: c(self.load), gate: c(self.gate), refine: self.refine.map(c), enhance: c(self.enhance) }
+    }
+}
+
 /// One prompt as the page sees it and as the ledger keeps it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -71,6 +95,9 @@ pub struct Line {
     /// `pending` | `ok` | `fail` | `fallback`.
     pub outcome: String,
     pub ms: u64,
+    /// Per-stage timing before the send (the run's own time is `ms`); local only, old lines have none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stages: Option<Stages>,
     pub synced: bool,
     /// sha256 of author + "\n" + ts + "\n" + raw.
     pub hash: String,
@@ -247,6 +274,7 @@ pub fn complete(mut line: Line, author: &str, ts: String) -> Result<Line, GateEr
     for a in &mut line.assumptions {
         cut(a, MAX_ASSUMPTION);
     }
+    line.stages = line.stages.take().map(Stages::clamped);
     line.hash = hash_of(author, &ts, &line.raw);
     line.ts = ts;
     line.synced = false;

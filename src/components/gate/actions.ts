@@ -3,11 +3,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { SkillItem } from "../chat/keywords.ts"
+import { rowTitle, splitReferences } from "../chat/attach.ts"
 import { parseRefined } from "../chat/refine.ts"
 import * as voice from "../voice/actions"
 import { EMPTY_VOCAB, alreadyFormula, enhance, newLine, packFor, runGate, sane, withText } from "./pure.ts"
 import { EMPTY_CATEGORIES, buildTask, classify, saneCategories } from "./task.ts"
-import type { CategoryFile, Gate, GatePack, GateSource, LedgerLine, Outcome, PoolEntry, TaskSpec, Vocab } from "./types.ts"
+import type { CategoryFile, Gate, GatePack, GateSource, LedgerLine, Outcome, PoolEntry, Stages, TaskSpec, Vocab } from "./types.ts"
 
 const TTL_MS = 30_000
 let vocabAt = 0
@@ -136,24 +137,38 @@ export interface Prepared {
   refined: boolean
   /** The structured task of this send (recorded, never shown). */
   task: TaskSpec
+  /** Whole milliseconds per step; `refine` only when it ran; `record` is the ledger write (it is not on the ledger line itself). */
+  stages: Stages & { record: number }
 }
 
 /** The silent pipeline for one send. Every failure along the way falls back to the plain text: a send is never lost to the gate. */
 export async function prepare(i: PrepareInput): Promise<Prepared> {
+  const t0 = performance.now()
   const [vocab, packs, categories] = await Promise.all([gateVocab(), gatePacks(), gateCategories()])
-  let gate = runGate({ raw: i.raw, source: i.source, selectedDept: i.selectedDept, packs, vocab, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
+  const t1 = performance.now()
+  // The references block is material, not the person's words: the gate scores and classifies the body only. The ledger keeps the
+  // whole original as `raw` (its hash is unchanged) and the block goes back on the prompt as it was written.
+  const split = splitReferences(i.raw)
+  const block = split?.block ?? ""
+  const attachments = split ? split.rows.map(rowTitle) : undefined
+  let gate = runGate({ raw: split?.body ?? i.raw, source: i.source, selectedDept: i.selectedDept, packs, vocab, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
+  if (split) gate = { ...gate, raw: i.raw }
+  const t2 = performance.now()
   const id = crypto.randomUUID()
-  let prompt = gate.corrected
+  let prompt = gate.corrected + block
   let refined = false
   let refinedText: string | null = null
   let route: string | null = null
   let plan = false
   let department: string | null = null
   const pack = packFor(packs, gate.usedDept)
-  let task: TaskSpec = buildTask(gate, { id, refined: null, categories, selectedDept: i.selectedDept })
+  let task: TaskSpec = buildTask(gate, { id, refined: null, categories, selectedDept: i.selectedDept, attachments })
+  let refineMs: number | undefined
+  let t3 = performance.now()
   if (i.mode === "full") {
     let text = gate.corrected
     if (gate.loose && i.refine && !alreadyFormula(text)) {
+      const r0 = performance.now()
       try {
         const out = parseRefined(await i.refine(text, gate.usedDept), pack?.routes.map((r) => r.id) ?? []).text
         if (out) {
@@ -164,22 +179,31 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
       } catch {
         // a refusal or a failure: the unrefined text goes on
       }
+      t3 = performance.now()
+      refineMs = t3 - r0
     }
     // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in the
     // pack's own five headings, so a refined brief is already a formula: it goes as it is (the pack's constraints and the gate's
-    // context are appended by Rust's prompt assembly and the route line).
-    task = buildTask(gate, { id, refined: refinedText, categories, selectedDept: i.selectedDept })
-    prompt = alreadyFormula(text) ? text : enhance(withText(gate, text), pack, i.lang, task, classify(gate.corrected, categories))
+    // context are appended by Rust's prompt assembly and the route line), with the references block after it.
+    task = buildTask(gate, { id, refined: refinedText, categories, selectedDept: i.selectedDept, attachments })
+    prompt = alreadyFormula(text) ? text + block : enhance(withText(gate, text), pack, i.lang, task, classify(gate.corrected, categories), split?.rows ?? [])
     route = gate.route
     plan = gate.mode === "plan"
     department = gate.dept && gate.dept !== i.selectedDept ? gate.dept : null
   } else {
-    // A filled formula keeps its own words; a reply is corrected.
+    // A filled formula keeps its own words (the block is already in it); a reply is corrected.
     if (alreadyFormula(i.raw)) prompt = i.raw
     gate = { ...gate, dept: null, usedDept: i.selectedDept, route: i.route ?? null, mode: null, agent: null, lane: null, skills: [] }
   }
   // A reply or a filled formula is not a new task: no category, no assumptions (they would only be noise on the ledger).
-  if (i.mode !== "full") task = { ...buildTask(gate, { id, refined: null, categories: EMPTY_CATEGORIES, selectedDept: i.selectedDept }), category: null, assumptions: [], missing: [] }
-  const line = await gateRecord(newLine(gate, { id, enhanced: prompt, category: task.category?.id ?? null, assumptions: task.assumptions, refined }))
-  return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined, task }
+  if (i.mode !== "full") task = { ...buildTask(gate, { id, refined: null, categories: EMPTY_CATEGORIES, selectedDept: i.selectedDept, attachments }), category: null, assumptions: [], missing: [] }
+  const t4 = performance.now()
+  const stages: Stages = {
+    load: Math.round(t1 - t0),
+    gate: Math.round(t2 - t1),
+    ...(refineMs !== undefined ? { refine: Math.round(refineMs) } : {}),
+    enhance: Math.round(t4 - t3),
+  }
+  const line = await gateRecord(newLine(gate, { id, enhanced: prompt, category: task.category?.id ?? null, assumptions: task.assumptions, refined, stages }))
+  return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined, task, stages: { ...stages, record: Math.round(performance.now() - t4) } }
 }

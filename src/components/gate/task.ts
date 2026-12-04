@@ -75,13 +75,21 @@ export function classify(text: string, file: CategoryFile): GateCategory | null 
   return file.categories.find((c) => c.id === file.fallback) ?? null
 }
 
-/** What the category needs and the text (or the selected repo) does not give. Labels in English: prompts are English. */
-export function missingInfo(text: string, cat: GateCategory | null | undefined, ctx: { repo: string | null }): { id: string; label: string }[] {
+/**
+ * The `requires` ids an attached file, folder, link or repo genuinely satisfies: it IS the thing to work on.
+ * `where` (implementation: a file or page), `target` (review: a file, diff or PR), `data` (analysis: the data).
+ * Never `symptom`, `audience`, `trigger` or `recipient`: a file does not say who it is for or when it runs.
+ */
+export const ATTACHMENT_SATISFIES: ReadonlySet<string> = new Set(["where", "target", "data"])
+
+/** What the category needs and the text (or the selected repo, or an attachment) does not give. Labels in English: prompts are English. */
+export function missingInfo(text: string, cat: GateCategory | null | undefined, ctx: { repo: string | null; attachments?: boolean }): { id: string; label: string }[] {
   if (!cat) return []
   const { toks, bares } = foldText(text)
   const out: { id: string; label: string }[] = []
   for (const r of cat.requires ?? []) {
     if (r.context === "repo" && ctx.repo) continue
+    if (ctx.attachments && ATTACHMENT_SATISFIES.has(r.id)) continue
     const terms = [...(r.any?.en ?? []), ...(r.any?.ar ?? [])]
     if (terms.some((t) => find(toks, bares, wordsOf(t)).length)) continue
     out.push({ id: r.id, label: r.label.en })
@@ -90,7 +98,7 @@ export function missingInfo(text: string, cat: GateCategory | null | undefined, 
 }
 
 /** The structured task of one send, from the gate's result. */
-export function buildTask(g: Gate, o: { id: string; refined: string | null; categories: CategoryFile; selectedDept: string }): TaskSpec {
+export function buildTask(g: Gate, o: { id: string; refined: string | null; categories: CategoryFile; selectedDept: string; attachments?: string[] }): TaskSpec {
   const cat = classify(g.corrected, o.categories)
   const workRepo = g.workRepo ?? null
   const named = g.repoNamed ?? null
@@ -106,6 +114,7 @@ export function buildTask(g: Gate, o: { id: string; refined: string | null; cate
   if (named) sources.push({ kind: "repo-mention", value: named, authority: "inferred" })
   if (g.formula) sources.push({ kind: "formula", value: g.formula, authority: "inferred" })
   if (o.refined) sources.push({ kind: "refine", authority: "inferred" })
+  for (const title of o.attachments ?? []) sources.push({ kind: "attachment", value: title, authority: "provided" })
   return {
     version: 1,
     id: o.id,
@@ -118,7 +127,7 @@ export function buildTask(g: Gate, o: { id: string; refined: string | null; cate
     category: cat ? { id: cat.id, version: cat.version } : null,
     formula: { id: g.formula, by: g.formula ? "department" : "pack" },
     assumptions,
-    missing: missingInfo(g.corrected, cat, { repo: workRepo ?? named }),
+    missing: missingInfo(g.corrected, cat, { repo: workRepo ?? named, attachments: !!o.attachments?.length }),
     act: g.act,
   }
 }

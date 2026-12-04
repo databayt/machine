@@ -645,3 +645,39 @@ fn an_assumption_secret_is_redacted_and_counted() {
     assert!(!up.assumptions[0].contains(secret) && up.assumptions[0].contains(MASK), "{:?}", up.assumptions);
     assert_eq!(up.redactions, 1);
 }
+
+#[test]
+fn stages_round_trip_through_the_ledger_and_old_lines_still_parse() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = ledger::path_in(tmp.path());
+    let stages = ledger::Stages { load: 120, gate: 45, refine: None, enhance: 900 };
+    let a = ledger::complete(Line { stages: Some(stages.clone()), ..line("a", "one") }, "abdout", "2026-12-04T10:00:00.000Z".into()).unwrap();
+    ledger::append(&path, &Entry::Line(a)).unwrap();
+    ledger::append(&path, &Entry::Line(done("b", "two", "2026-12-04T10:01:00.000Z"))).unwrap();
+    let folded = ledger::load(&path);
+    assert_eq!(folded[0].line.stages, Some(stages));
+    assert_eq!(folded[1].line.stages, None, "a line without timing stays without");
+    // An absent refine is left out of the file, camelCase on the wire.
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.contains(r#""stages":{"load":120,"gate":45,"enhance":900}"#), "{text}");
+    // A line written before stages existed still parses.
+    let old: Line = serde_json::from_str(r#"{"id":"o","raw":"x","outcome":"pending","ms":5}"#).unwrap();
+    assert_eq!(old.stages, None);
+    // A refined line keeps its refine time.
+    let with: Line = serde_json::from_str(r#"{"id":"r","stages":{"load":1,"gate":2,"refine":3,"enhance":4}}"#).unwrap();
+    assert_eq!(with.stages, Some(ledger::Stages { load: 1, gate: 2, refine: Some(3), enhance: 4 }));
+}
+
+#[test]
+fn stages_stay_local_and_an_absurd_one_is_clamped() {
+    let l = ledger::complete(
+        Line { stages: Some(ledger::Stages { load: u64::MAX, gate: 5, refine: Some(9_999_999), enhance: 600_000 }), ..line("a", "one") },
+        "abdout",
+        "2026-12-04T10:00:00.000Z".into(),
+    )
+    .unwrap();
+    let max = ledger::MAX_STAGE_MS;
+    assert_eq!(l.stages, Some(ledger::Stages { load: max, gate: 5, refine: Some(max), enhance: max }));
+    let up = serde_json::to_value(sync::upload_of(&l, "abdout")).unwrap();
+    assert!(up.get("stages").is_none(), "timing is never uploaded: {up}");
+}

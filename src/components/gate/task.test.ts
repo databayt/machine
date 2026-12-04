@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
+import { rowTitle, splitReferences, withReferences } from "../chat/attach.ts"
 import { EMPTY_VOCAB, RESTATE, enhance, newLine, packFor, runGate } from "./pure.ts"
 import { buildTask, classify, missingInfo, saneCategories } from "./task.ts"
 import type { GatePack } from "./types.ts"
@@ -188,4 +189,45 @@ test("the labelled category cases stay at or above 90% (gate:eval prints the mis
   const cases: { text: string; category: string }[] = JSON.parse(readFileSync(new URL("./categories.cases.json", import.meta.url), "utf8"))
   const right = cases.filter((c) => classify(c.text, CATS)?.id === c.category).length
   assert.ok(right / cases.length >= 0.9, `${right}/${cases.length}`)
+})
+
+// ---- attachments as sources --------------------------------------------------------------------------
+
+test("attachments are sources with authority provided, one per title", () => {
+  const g = gate("fix the login page")
+  const t = buildTask(g, { id: "t", refined: null, categories: CATS, selectedDept: "tech", attachments: ["shot.png", "spec.pdf"] })
+  assert.deepEqual(t.sources.filter((s) => s.kind === "attachment"), [
+    { kind: "attachment", value: "shot.png", authority: "provided" },
+    { kind: "attachment", value: "spec.pdf", authority: "provided" },
+  ])
+  assert.equal(buildTask(g, { id: "t", refined: null, categories: CATS, selectedDept: "tech" }).sources.some((s) => s.kind === "attachment"), false)
+})
+
+test("the category of a text with references equals the category of its body", () => {
+  const body = "the login page shows an error after I sign in"
+  const withRefs = withReferences(body, [{ key: "k", kind: "file", title: "write a post about the new term for parents.png", ref: "/x/y.png" }])
+  const s = splitReferences(withRefs)!
+  assert.equal(classify(s.body, CATS)?.id, "debugging")
+  assert.equal(buildTask(gate(s.body), { id: "t", refined: null, categories: CATS, selectedDept: "tech", attachments: s.rows.map(rowTitle) }).category?.id, "debugging")
+  // scored on the whole text, the attachment's title would pull it elsewhere: that is what the split prevents
+  assert.notEqual(classify(withRefs, CATS)?.id, "debugging")
+})
+
+test("an attached file satisfies where / target / data, never symptom or audience", () => {
+  const impl = CATS.categories.find((c) => c.requires.some((r) => r.id === "where"))!
+  const text = "do something unrelated xyz"
+  assert.ok(missingInfo(text, impl, { repo: null }).some((m) => m.id === "where"))
+  assert.equal(missingInfo(text, impl, { repo: null, attachments: true }).some((m) => m.id === "where"), false)
+  const dbg = CATS.categories.find((c) => c.requires.some((r) => r.id === "symptom"))!
+  assert.ok(missingInfo(text, dbg, { repo: null, attachments: true }).some((m) => m.id === "symptom"))
+  const content = CATS.categories.find((c) => c.requires.some((r) => r.id === "audience"))!
+  assert.ok(missingInfo(text, content, { repo: null, attachments: true }).some((m) => m.id === "audience"))
+})
+
+test("no references: enhance output is byte-equal with and without the refs argument", () => {
+  const g = gate("fix the login page")
+  const t = buildTask(g, { id: "t", refined: null, categories: CATS, selectedDept: "tech" })
+  const cat = classify(g.corrected, CATS)
+  const p = packFor(PACKS, g.usedDept)
+  assert.equal(enhance(g, p, "en", t, cat, []), enhance(g, p, "en", t, cat))
 })

@@ -75,11 +75,37 @@ export function fromLink(raw: string): Attachment | null {
   }
 }
 
+/** The heading of the references block that `withReferences` appends. */
+export const REF_HEAD = "مراجع / References:"
+
 /** The text plus a trailing references block; the text alone when nothing is attached. */
 export function withReferences(text: string, items: Attachment[]): string {
   if (!items.length) return text
   const rows = items.map((a) => `- ${a.title} — ${a.ref}`).join("\n")
-  return `${text}\n\nمراجع / References:\n${rows}`
+  return `${text}\n\n${REF_HEAD}\n${rows}`
+}
+
+/**
+ * The exact inverse of `withReferences`: the person's words, the "- title — ref" rows, and the block as sent
+ * (`body + block === text`). Null when there is no block, or nothing but a block (the words would be empty).
+ * Retry re-sends the whole text, so attachments are recovered from the text, never from a second field.
+ */
+export function splitReferences(text: string): { body: string; rows: string[]; block: string } | null {
+  const at = text.lastIndexOf(`\n\n${REF_HEAD}\n`)
+  if (at < 0) return null
+  const body = text.slice(0, at)
+  if (!body.trim()) return null
+  const block = text.slice(at)
+  const rows = block.split("\n").slice(3).filter((l) => l.startsWith("- "))
+  if (!rows.length) return null
+  return { body, rows, block }
+}
+
+/** The title of one references row (`- title — ref`). */
+export const rowTitle = (row: string): string => {
+  const t = row.replace(/^- /, "")
+  const k = t.indexOf(" — ")
+  return (k > 0 ? t.slice(0, k) : t).trim()
 }
 
 /** Adds `more`, skipping keys already attached. */
