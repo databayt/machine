@@ -22,9 +22,9 @@ import type { GateView, StepView } from "./types"
 import { needsWork, stageList, useReadiness } from "./use-readiness"
 
 /**
- * `/settings/` (and `/setup/`) — Settings, which holds Setup: the readiness card first (percent, the
- * line, Install everything / Check / Update / Heal with agent), the doctor, then one grid: the Settings
- * pages, Plugins, and the readiness stages.
+ * `/settings/` (and `/setup/`) — Settings, which holds Setup: one readiness card first (the big percent,
+ * the line, "Your turn", then Fix everything / Check / Update), the doctor's list, then one grid: the
+ * Settings pages, Plugins, and the readiness stages.
  */
 export default function Overview({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
@@ -113,56 +113,40 @@ export default function Overview({ lang }: { lang: Locale }) {
         </>
       ) : (
         <>
-          <Concierge lang={lang} r={r} />
-          {/* The readiness card, on taxonomy's pricing card: the work on one side, the big number on the other. */}
-          <div className="grid items-start gap-6 rounded-2xl bg-background p-6 md:grid-cols-[1fr_200px] md:gap-10">
-            <div className="grid gap-4">
-              <h3 className="text-xl font-semibold">{r.auto ? t(wizard.finishing) : summary}</h3>
-              <div
-                className="h-2 overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-                aria-valuenow={pct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
-              </div>
-              {r.progress && (
-                <p className="truncate text-sm text-muted-foreground" dir="ltr">
-                  {r.progress}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <button className={quiet} disabled={r.busy} onClick={() => r.run("check")}>
-                  {t(wizard.check)}
-                </button>
-                <button className={quiet} disabled={r.busy} onClick={() => r.run("maintain")}>
-                  {t(wizard.update)}
-                </button>
-                <button
-                  className={quiet}
-                  disabled={r.busy || failing.length === 0}
-                  onClick={() => r.heal(failing.map((s) => s.id))}
-                >
-                  {t(wizard.heal)}
-                </button>
-                {(r.running === "check" || r.running === "complete" || r.running === "maintain") && (
-                  <button className={quiet} onClick={() => r.cancel()}>
-                    {t(wizard.cancel)}
-                  </button>
+          {/* One readiness card: the big number first, then "Your turn" (the one step only this person can
+              finish), then the actions. Fix everything escalates: install, the doctor's fixes, then an agent. */}
+          <div className="flex flex-col gap-5 rounded-2xl bg-background p-6">
+            <div className="flex items-center gap-6">
+              <p className="shrink-0 text-7xl font-bold tabular-nums" dir="ltr">
+                {view?.hasState === false ? "–" : `${pct}%`}
+              </p>
+              <div className="min-w-0">
+                <h3 className="text-xl font-semibold">{r.auto ? t(wizard.finishing) : summary}</h3>
+                {r.progress && (
+                  <p className="mt-1 truncate text-sm text-muted-foreground" dir="auto">
+                    {r.progress}
+                  </p>
                 )}
               </div>
             </div>
-            <div className="flex flex-col gap-4 text-center">
-              <div>
-                <p className="text-7xl font-bold tabular-nums" dir="ltr">
-                  {view?.hasState === false ? "–" : `${pct}%`}
-                </p>
-                <p className="text-sm font-medium text-muted-foreground">{t(readinessLabel)}</p>
-              </div>
-              <button className={cn(button, "justify-center")} disabled={r.busy} onClick={() => r.run("complete")}>
-                {t(wizard.installAll)}
+            <div className="border-t border-border pt-5 empty:hidden">
+              <Concierge lang={lang} r={r} />
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-border pt-5">
+              <button className={button} disabled={r.busy} onClick={() => r.fixAll()}>
+                {t(wizard.fixAll)}
               </button>
+              <button className={quiet} disabled={r.busy} onClick={() => r.checkAll()}>
+                {t(wizard.check)}
+              </button>
+              <button className={quiet} disabled={r.busy} onClick={() => r.run("maintain")}>
+                {t(wizard.update)}
+              </button>
+              {(r.running === "check" || r.running === "complete" || r.running === "maintain") && (
+                <button className={quiet} onClick={() => r.cancel()}>
+                  {t(wizard.cancel)}
+                </button>
+              )}
             </div>
           </div>
 
@@ -170,7 +154,7 @@ export default function Overview({ lang }: { lang: Locale }) {
           {/* Both halves share one height: the doctor stays short (its list opens in a dialog), the four cards stretch to it. */}
           <div className="grid gap-3 lg:grid-cols-2">
             {view?.gate && (
-              <DoctorCard lang={lang} gate={view.gate} steps={steps} busy={r.busy} running={r.running} onRun={r.doctor} onFix={r.doctorFix} />
+              <DoctorCard lang={lang} gate={view.gate} steps={steps} />
             )}
             <ul className="grid gap-3 sm:grid-cols-2 sm:grid-rows-2">
               {settingsChildren(true, engine)
@@ -227,7 +211,6 @@ export default function Overview({ lang }: { lang: Locale }) {
 }
 
 const settingsTitle = { en: "Settings", ar: "الإعدادات" }
-const readinessLabel = { en: "Ready", ar: "جاهز" }
 const showMore = { en: "Show more", ar: "اعرض المزيد" }
 /** Missing steps listed in the doctor card itself; more open in a dialog. */
 const PREVIEW = 3
@@ -250,18 +233,10 @@ function DoctorCard({
   lang,
   gate,
   steps,
-  busy,
-  running,
-  onRun,
-  onFix,
 }: {
   lang: Locale
   gate: GateView
   steps: StepView[]
-  busy: boolean
-  running: string | null
-  onRun: () => void
-  onFix: () => void
 }) {
   const isAr = lang === "ar"
   const t = (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
@@ -291,21 +266,13 @@ function DoctorCard({
       <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{hint}</p>
       {/* The first few missing steps in the card; the rest behind Show more. */}
       {n > 0 && <ul className="mt-3 divide-y divide-border text-sm">{gate.failing.slice(0, PREVIEW).map(row)}</ul>}
-      <div className="mt-auto flex flex-wrap gap-2 pt-4">
-        {n > 0 && (
-          <button className={button} disabled={busy} onClick={onFix}>
-            {running === "doctorFix" ? t(doctorCopy.fixing) : t(doctorCopy.fix)}
-          </button>
-        )}
-        <button className={quiet} disabled={busy} onClick={onRun}>
-          {running === "doctor" ? t(doctorCopy.checking) : t(doctorCopy.run)}
-        </button>
-        {n > PREVIEW && (
+      {n > PREVIEW && (
+        <div className="mt-auto pt-4">
           <button className={quiet} onClick={() => setOpen(true)}>
             {t(showMore)} <span dir="ltr" className="tabular-nums">({n - PREVIEW})</span>
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* The failing steps (core first, then extras), each linking to its page: the detail behind the card. */}
       <Dialog open={open} onOpenChange={setOpen}>

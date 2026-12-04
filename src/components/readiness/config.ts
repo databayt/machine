@@ -45,6 +45,11 @@ export const fixLabel: Record<FixKind, Text> = {
 /** The install and uninstall wizard's words. */
 export const wizard = {
   installAll: { en: "Install everything", ar: "ثبّت كل شيء" },
+  fixAll: { en: "Fix everything", ar: "أصلح كل شيء" },
+  phaseInstall: { en: "Installing what is missing…", ar: "جارٍ تثبيت الناقص…" },
+  phaseDoctor: { en: "The doctor is fixing the rest…", ar: "الطبيب يصلح الباقي…" },
+  phaseAgent: { en: "An agent is fixing what is left…", ar: "وكيل يصلح ما تبقّى…" },
+  phaseCheck: { en: "Checking this computer…", ar: "جارٍ فحص الجهاز…" },
   check: { en: "Check", ar: "افحص" },
   update: { en: "Update", ar: "حدّث" },
   heal: { en: "Heal with agent", ar: "عالج بالوكيل" },

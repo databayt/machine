@@ -1,6 +1,6 @@
 "use client"
 
-// readiness — "Your turn": ONE card at a time at the top of Setup, for the next step only this person can finish.
+// readiness — "Your turn": ONE step at a time inside the readiness card at the top of Setup, for the next step only this person can finish.
 // A sign-in page opens inside the app, an errand goes to Abdout, an OS prompt or download opens its own pane. The
 // card re-checks its one step by itself, so it ticks and the next card comes without a Done button.
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
@@ -63,7 +63,7 @@ export default function Concierge({ lang, r }: { lang: Locale; r: Readiness }) {
   const waiting = all.filter((s) => later.includes(s.id)).length
   if (!card)
     return (
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-background p-4 text-sm text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
         <span>{fill(words.laterCount, isAr, { n: waiting })}</span>
         <button className={quiet} onClick={() => setLater([])}>
           {t(words.again)}
@@ -71,7 +71,7 @@ export default function Concierge({ lang, r }: { lang: Locale; r: Readiness }) {
       </div>
     )
   return (
-    <section className="flex flex-col gap-3 rounded-2xl bg-background p-4" aria-label={t(words.title)}>
+    <section className="flex flex-col gap-3" aria-label={t(words.title)}>
       <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
         <span className="font-medium text-foreground">{t(words.title)}</span>
         <span dir="ltr" className="tabular-nums">

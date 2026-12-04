@@ -176,6 +176,53 @@ export function useReadiness(isAr: boolean) {
   /** The doctor's automatic fixes for the failing gate steps. */
   const doctorFix = useCallback(() => guarded("doctorFix", () => readinessDoctorFix(onEvent)), [guarded, onEvent])
 
+  /**
+   * Fix everything, one button that escalates: install what is missing, then the doctor's own fixes for
+   * the gate, then an agent for whatever still fails. Steps that need the person stay for "Your turn".
+   * A cancelled install stops the chain.
+   */
+  const fixAll = useCallback(
+    () =>
+      guarded("complete", async () => {
+        const say = (k: { en: string; ar: string }) => setProgress(isAr ? k.ar : k.en)
+        setAgentText("")
+        say(wizard.phaseInstall)
+        const out = await readinessRun("complete", onEvent)
+        if (out.cancelled) return
+        let v = await readinessState()
+        if (v?.gate && v.gate.failing.length > 0) {
+          setRunning("doctorFix")
+          say(wizard.phaseDoctor)
+          await readinessDoctorFix(onEvent)
+          v = await readinessState()
+        }
+        const removed = v?.removed ?? []
+        const left = (v?.steps ?? []).filter((s) => !removed.includes(s.id) && (s.status === "fail" || s.status === "blocked")).map((s) => s.id)
+        if (left.length === 0) return
+        setRunning("heal")
+        say(wizard.phaseAgent)
+        await healWithAgent(left, (e) => {
+          if (e.kind === "text") setAgentText((t) => t + e.text)
+          else if (e.kind === "error") setError(e.message)
+        })
+      }),
+    [guarded, onEvent, isAr],
+  )
+
+  /** Check: every step, then the doctor's verdict on the gate, so the number and the list agree. */
+  const checkAll = useCallback(
+    () =>
+      guarded("check", async () => {
+        setProgress(isAr ? wizard.phaseCheck.ar : wizard.phaseCheck.en)
+        const out = await readinessRun("check", onEvent)
+        if (!out.cancelled) {
+          setRunning("doctor")
+          await readinessDoctor(onEvent)
+        }
+      }),
+    [guarded, onEvent, isAr],
+  )
+
   const fix = useCallback(
     (id: string) =>
       guarded("fix", async () => {
@@ -267,6 +314,8 @@ export function useReadiness(isAr: boolean) {
     run,
     doctor,
     doctorFix,
+    fixAll,
+    checkAll,
     fix,
     act,
     heal,
