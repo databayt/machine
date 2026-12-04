@@ -98,6 +98,16 @@ pub struct MailFolder {
     pub role: FolderRole,
 }
 
+/// How many messages a folder holds and how many of them are unread (`STATUS (MESSAGES UNSEEN)`).
+/// `name` is the server's folder name, as in `MailFolder.name`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "mail/types.ts")]
+pub struct FolderCount {
+    pub name: String,
+    pub total: u32,
+    pub unseen: u32,
+}
+
 /// A folder name from the page: one line, not empty, not huge. IMAP quotes it; this keeps the
 /// control characters (line breaks above all) out of the command.
 ///

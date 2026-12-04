@@ -34,7 +34,7 @@ pub mod watch;
 use crate::profile::OsStore;
 use imap::RealImap;
 use model::{
-    FolderRole, MailAccount, MailError, MailFolder, MailMessage, MailPage, Picked, SendOutcome, SendRequest, clean_folder,
+    FolderCount, FolderRole, MailAccount, MailError, MailFolder, MailMessage, MailPage, Picked, SendOutcome, SendRequest, clean_folder,
 };
 use smtp::RealSmtp;
 
@@ -181,11 +181,20 @@ pub async fn unread() -> u32 {
     service::unread(&OsStore, &RealImap).await
 }
 
+/// Message and unread counts for every folder of one mailbox, for the sidebar badges.
+///
+/// # Errors
+/// `not_connected`, `bad_password`, `unreachable`, `failed`.
+#[tauri::command]
+pub async fn counts(address: String) -> Result<Vec<FolderCount>, MailError> {
+    service::counts(&OsStore, &RealImap, &address).await
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("mail")
         .invoke_handler(tauri::generate_handler![
-            accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread
+            accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread, counts
         ])
         .setup(|app, _api| {
             let handle = app.clone();

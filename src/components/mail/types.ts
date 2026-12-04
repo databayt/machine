@@ -6,6 +6,12 @@
 export type Attachment = { part: number, name: string, size: number, mime: string, };
 
 /**
+ * How many messages a folder holds and how many of them are unread (`STATUS (MESSAGES UNSEEN)`).
+ * `name` is the server's folder name, as in `MailFolder.name`.
+ */
+export type FolderCount = { name: string, total: number, unseen: number, };
+
+/**
  * What a folder is for, from its special-use flag or its well-known name.
  */
 export type FolderRole = "inbox" | "sent" | "drafts" | "trash" | "archive" | "junk" | "other";

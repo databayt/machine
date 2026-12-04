@@ -17,6 +17,7 @@ export function PageShell({
   aside,
   crumbs,
   flush,
+  fill,
   children,
 }: {
   /** The screen's accessible name; never drawn. */
@@ -28,8 +29,16 @@ export function PageShell({
   crumbs?: React.ReactNode
   /** No side padding: the content runs edge to edge (Root's tiles and Finder). */
   flush?: boolean
+  /** A whole-screen app (Mail): no Back, no bottom padding, the panes inside scroll on their own. */
+  fill?: boolean
   children: React.ReactNode
 }) {
+  if (fill)
+    return (
+      <section aria-label={title} className={cn("flex h-full min-h-0 min-w-0 flex-col pt-[max(3.5rem,calc(env(safe-area-inset-top)+2.75rem))]", SHELL_TOP)}>
+        <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", className)}>{children}</div>
+      </section>
+    )
   return (
     <section aria-label={title} className="flex h-full min-h-0 min-w-0 flex-col">
       <div

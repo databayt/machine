@@ -2,7 +2,7 @@
 // Errors are stable codes (see pure.ts errorText). A password goes in, never comes back.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { FolderRole, MailAccount, MailFolder, MailMessage, MailPage, Picked, SendOutcome } from "./types"
+import type { FolderCount, FolderRole, MailAccount, MailFolder, MailMessage, MailPage, Picked, SendOutcome } from "./types"
 
 export async function mailAccounts(): Promise<MailAccount[]> {
   if (!isTauri()) return []
@@ -21,6 +21,11 @@ export async function mailDisconnect(address: string): Promise<void> {
 /** Every folder of a mailbox, INBOX first. */
 export async function mailFolders(address: string): Promise<MailFolder[]> {
   return invoke<MailFolder[]>("plugin:mail|folders", { address })
+}
+
+/** Total and unseen per folder of a mailbox (IMAP STATUS), for the mailbox pane. */
+export async function mailCounts(address: string): Promise<FolderCount[]> {
+  return invoke<FolderCount[]>("plugin:mail|counts", { address })
 }
 
 /** One page (50) of a folder, newest first. `query` is the search box (from: to: subject: has:attachment after: before: and words). */

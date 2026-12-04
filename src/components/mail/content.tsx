@@ -1,16 +1,17 @@
 "use client"
 
-// `/messages/` — the company mailboxes in the app. Bare: no title, no toolbar. The sidebar tree holds the
-// mailbox (hi@ / sales@) and its folders; this page is a searchable list of conversations; a message opens in the
-// same place (Back returns), the composer swaps in for a reply or a new message. The mailbox and the
-// folder live in the address: `?box=hi&folder=Archive`. A mailbox that is not connected shows a small
-// connect form instead (the password is checked with the mail server and kept in the OS store; it never
-// comes back to this page). New mail arrives as an event from rust's IDLE watcher. Subjects and bodies
-// render dir="auto" so Arabic reads right-to-left.
-import { useSearchParams } from "next/navigation"
-import { SquarePen } from "lucide-react"
+// `/messages/` — the company mailboxes in the app, laid out like Apple Mail: the mailbox pane (Favorites,
+// each account's folders with unread counts, and the Office: Calendar, Notes, Contacts, today's events),
+// the list, and the reader with its toolbar. The mailbox and folder live in the address
+// (`?box=hi&folder=Archive`, or `?box=all&folder=sent` for the merged lists) and so does the open message
+// (`&uid=5`), so a refresh keeps it. Below `lg` one pane shows at a time. A mailbox that is not connected
+// shows a small connect form (the password is checked with the mail server and kept in the OS store; it
+// never comes back to this page). New mail arrives as an event from rust's IDLE watcher. Subjects and
+// bodies render dir="auto" so Arabic reads right-to-left.
+import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { Locale } from "@/components/local/config"
@@ -18,21 +19,49 @@ import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
 import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
-import { OfficeCrumbs } from "../office/crumbs"
 import { PageShell } from "../shell/page"
-import { mailAccounts, mailConnect, mailDisconnect, mailFolders } from "./actions"
+import { mailAccounts, mailConnect, mailDisconnect } from "./actions"
 import { Composer } from "./composer"
 import { copy } from "./config"
-import { MailList } from "./list"
-import { addressOfBox, defaultMailbox, errorCode, errorText, folderFromParam, replyDraft, roleOf } from "./pure"
-import { Reader } from "./reader"
-import type { MailAccount, MailFolder, MailSummary } from "./types"
+import { MailList, type Source } from "./list"
+import { Mailboxes, useMailboxes } from "./mailboxes"
+import {
+  addressOfBox,
+  allFolderOf,
+  allQuery,
+  boxOf,
+  countLine,
+  countOf,
+  defaultMailbox,
+  type Draft,
+  errorCode,
+  errorText,
+  folderByRole,
+  folderFromParam,
+  folderLabel,
+  forwardDraft,
+  isAllBox,
+  mailQuery,
+  type MailRow,
+  replyAllDraft,
+  replyDraft,
+  rowKey,
+  type Selection,
+  selectionOf,
+  type Thread,
+} from "./pure"
+import { type DraftKind, Reader } from "./reader"
+import { Toolbar, type SearchProps } from "./toolbar"
+import type { MailAccount, MailFolder, MailMessage } from "./types"
 import { onNewMail, refreshMail } from "./unread"
 
-type View =
-  | { kind: "list" }
-  | { kind: "read"; uid: number; thread: MailSummary[] }
-  | { kind: "compose"; draft: { to: string; subject: string; body: string }; inReplyTo?: number; inReplyFolder?: string }
+interface Compose {
+  id: number
+  address: string
+  draft: Draft
+  inReplyTo?: number
+  inReplyFolder?: string
+}
 
 const INBOX_ONLY: MailFolder[] = [{ name: "INBOX", label: "INBOX", role: "inbox" }]
 
@@ -42,43 +71,58 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const inApp = useInMachine()
   const { dept } = useDepartment()
   const params = useSearchParams()
+  const router = useRouter()
   const [accounts, setAccounts] = useState<MailAccount[] | null>(null)
-  const [folders, setFolders] = useState<MailFolder[] | null>(null)
-  const [view, setView] = useState<View>({ kind: "list" })
+  const [compose, setCompose] = useState<Compose | null>(null)
+  const [connecting, setConnecting] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
+  const [typed, setTyped] = useState("")
+  const [query, setQuery] = useState("")
+  const [loaded, setLoaded] = useState<Thread<MailRow>[]>([])
+  // The mailbox pane: collapsible on `lg`; below it, one pane at a time.
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileBoxes, setMobileBoxes] = useState(false)
 
-  const address = addressOfBox(params.get("box")) ?? defaultMailbox(dept)
-  const folder = folders ? folderFromParam(params.get("folder"), folders) : params.get("folder")?.trim() || "INBOX"
+  const allBox = isAllBox(params.get("box"))
+  const allFolder = allBox ? allFolderOf(params.get("folder")) : null
+  const address = allBox ? null : (addressOfBox(params.get("box")) ?? defaultMailbox(dept))
+  const { folders: foldersMap, counts } = useMailboxes(accounts, tick)
+  const myFolders = address ? (foldersMap[address] ?? null) : null
+  const folder = address ? (myFolders ? folderFromParam(params.get("folder"), myFolders) : params.get("folder")?.trim() || "INBOX") : ""
   const account = accounts?.find((a) => a.address === address)
   const connected = !!account?.connected
+  const connectedList = (accounts ?? []).filter((a) => a.connected).map((a) => a.address)
 
   const loadAccounts = useCallback(() => mailAccounts().then(setAccounts).catch(() => setAccounts([])), [])
   useEffect(() => {
     if (inApp) void loadAccounts()
   }, [inApp, loadAccounts])
 
-  // The folders of the open mailbox.
+  // The sidebar or the mailbox pane picked another mailbox or folder: a fresh list.
   useEffect(() => {
-    if (!inApp || !connected) return
-    let live = true
-    setFolders(null)
-    mailFolders(address)
-      .then((f) => live && setFolders(f.length ? f : INBOX_ONLY))
-      .catch(() => live && setFolders(INBOX_ONLY))
-    return () => {
-      live = false
-    }
-  }, [inApp, connected, address])
-
-  // The sidebar picked another mailbox or folder: back to its list.
-  useEffect(() => {
-    setView({ kind: "list" })
+    setCompose(null)
+    setConnecting(null)
     setNotice(null)
-  }, [address, folder])
+    setTyped("")
+    setQuery("")
+    setMobileBoxes(false)
+  }, [address, folder, allFolder])
 
-  // New mail in the open mailbox: the list asks again.
-  useEffect(() => onNewMail((a) => (!a || a === address) && setTick((n) => n + 1)), [address])
+  // New mail in any mailbox: the list and the counts ask again.
+  useEffect(() => onNewMail(() => setTick((n) => n + 1)), [])
+
+  // What the address says is open.
+  const sel = selectionOf(params)
+  const selAddress = allBox ? addressOfBox(sel?.box) : address
+  const selFolder = allBox ? (sel?.folder ?? null) : folder
+  const selected = sel && selAddress && selFolder ? { address: selAddress, folder: selFolder, uid: sel.uid } : null
+  const thread = selected ? (loaded.find((th) => th.items.some((m) => rowKey(m.address, m.folder, m.uid) === rowKey(selected.address, selected.folder, selected.uid)))?.items ?? []) : []
+
+  const hrefFor = (s: Selection | null) => `/${lang}/messages/${allBox ? allQuery(allFolder, s) : mailQuery(address!, folder, s)}`
+  const selection = (a: string, f: string, uid: number): Selection => (allBox ? { uid, box: boxOf(a), folder: f } : { uid })
+  const close = () => router.replace(hrefFor(null))
+  const changed = useCallback(() => setTick((n) => n + 1), [])
 
   if (inApp === null) return null
   if (!inApp)
@@ -88,68 +132,176 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
       </PageShell>
     )
 
-  const role = roleOf(folders ?? INBOX_ONLY, folder)
+  // Which mailbox a new message leaves from: the open one, else the first connected.
+  const sender = address && connected ? address : (connectedList[0] ?? null)
+  const startCompose = (draft: Draft, from: string, reply?: { uid: number; folder: string }) => {
+    setNotice(null)
+    setCompose({ id: Date.now(), address: from, draft, inReplyTo: reply?.uid, inReplyFolder: reply?.folder })
+  }
+  const newMessage = () => (sender ? startCompose({ to: "", subject: "", body: "" }, sender) : setConnecting(address ?? defaultMailbox(dept)))
+  const draftFrom = (kind: DraftKind, m: MailMessage) => {
+    if (!selected) return
+    const draft = kind === "reply" ? replyDraft(m) : kind === "replyAll" ? replyAllDraft(m, selected.address) : forwardDraft(m)
+    startCompose(draft, selected.address, kind === "forward" ? undefined : { uid: selected.uid, folder: selected.folder })
+  }
+
+  const search: SearchProps = {
+    typed,
+    active: !!query,
+    onTyped: setTyped,
+    onSubmit: () => setQuery(typed.trim()),
+    onClear: () => {
+      setTyped("")
+      setQuery("")
+    },
+  }
+
+  const sources: Source[] = !accounts
+    ? []
+    : allBox
+      ? connectedList.flatMap((a) => {
+          const name = foldersMap[a] && folderByRole(foldersMap[a], allFolder!)
+          return name ? [{ address: a, folder: name }] : []
+        })
+      : connected
+        ? [{ address: address!, folder }]
+        : []
+  const sum = sources.reduce(
+    (n, s) => {
+      const c = countOf(counts[s.address], s.folder)
+      return c ? { total: n.total + c.total, unseen: n.unseen + c.unseen, any: true } : n
+    },
+    { total: 0, unseen: 0, any: false },
+  )
+  const here = (myFolders ?? INBOX_ONLY).find((f) => f.name === folder)
+  const role = here?.role ?? "other"
+  const title = allBox ? t(allFolder === "sent" ? copy.allSent : allFolder === "drafts" ? copy.allDrafts : copy.allInboxes) : here ? folderLabel(here, lang) : folder
+  const connectFor = connecting ?? (!allBox && accounts && !connected ? address : null)
+  const reading = !!compose || !!selected || !!connecting
+
+  function back() {
+    if (compose) setCompose(null)
+    else if (connecting) setConnecting(null)
+    else close()
+  }
+
   return (
-    <PageShell crumbs={<OfficeCrumbs lang={lang} />} title={t(copy.title)} className="max-w-3xl gap-4">
-      {connected && view.kind === "list" && (
-        <div className="flex justify-end">
-          <Button size="icon" variant="ghost" aria-label={t(copy.newMessage)} title={t(copy.newMessage)} onClick={() => setView({ kind: "compose", draft: { to: "", subject: "", body: "" } })}>
-            <SquarePen />
-          </Button>
-        </div>
-      )}
-
-      {notice && view.kind === "list" && (
-        <p role="status" className="text-muted-foreground text-sm">
-          {notice}
-        </p>
-      )}
-
-      {accounts === null ? (
-        <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>
-      ) : !connected ? (
-        <ConnectForm key={address} address={address} isAr={isAr} onDone={loadAccounts} />
-      ) : view.kind === "compose" ? (
-        <Composer
-          key={`${address}:${view.inReplyTo ?? "new"}`}
-          address={address}
-          isAr={isAr}
-          draft={view.draft}
-          inReplyTo={view.inReplyTo}
-          inReplyFolder={view.inReplyFolder}
-          onClose={(filed) => {
-            setNotice(filed === undefined ? null : t(filed ? copy.sentOk : copy.notFiled))
-            setView({ kind: "list" })
-          }}
-        />
-      ) : view.kind === "read" ? (
-        <Reader
-          address={address}
-          folder={folder}
-          folders={folders ?? INBOX_ONLY}
-          uid={view.uid}
-          thread={view.thread}
-          lang={lang}
-          onBack={() => {
-            setView({ kind: "list" })
-            setTick((n) => n + 1)
-          }}
-          onReply={(m) => setView({ kind: "compose", draft: replyDraft(m), inReplyTo: m.uid, inReplyFolder: folder })}
-          onOpen={(uid) => setView({ ...view, uid })}
-        />
-      ) : (
-        <>
-          <MailList
-            address={address}
-            folder={folder}
-            isSent={role === "sent" || role === "drafts"}
+    <PageShell fill title={t(copy.title)}>
+      <div className="border-border/60 flex min-h-0 flex-1 overflow-hidden lg:border-t">
+        <aside className={cn("bg-muted/40 border-border/60 min-h-0 w-full shrink-0 flex-col border-e lg:w-58", mobileBoxes ? "flex" : "hidden", collapsed ? "lg:hidden" : "lg:flex")}>
+          <Mailboxes
             lang={lang}
-            tick={tick}
-            onOpen={(uid, thread) => setView({ kind: "read", uid, thread })}
-            onDisconnect={() => void mailDisconnect(address).finally(() => { refreshMail(); void loadAccounts() })}
+            accounts={accounts}
+            folders={foldersMap}
+            counts={counts}
+            current={{ all: allFolder, address, folder }}
+            onBack={() => setMobileBoxes(false)}
+            onConnect={setConnecting}
+            onDisconnect={(a) => void mailDisconnect(a).finally(() => { refreshMail(); void loadAccounts() })}
           />
-        </>
-      )}
+        </aside>
+
+        <section aria-label={title} className={cn("border-border/60 min-h-0 w-full shrink-0 flex-col border-e lg:flex lg:w-[380px]", mobileBoxes || reading ? "hidden" : "flex")}>
+          <MailList
+            lang={lang}
+            sources={sources}
+            query={query}
+            tick={tick}
+            title={title}
+            countText={sum.any ? countLine(sum.total, sum.unseen, lang) : null}
+            isSent={allBox ? allFolder !== "inbox" : role === "sent" || role === "drafts"}
+            showBox={allBox}
+            selected={selected}
+            notice={notice}
+            placeholder={
+              accounts && !allBox && !connected ? (
+                <div className="flex flex-col items-start gap-2 px-4 py-4">
+                  <p className="text-muted-foreground text-sm">{t(copy.notConnected)}</p>
+                  <Button size="sm" onClick={() => setConnecting(address)}>
+                    {t(copy.connect)}
+                  </Button>
+                </div>
+              ) : accounts === null ? (
+                <p className="text-muted-foreground px-4 py-3 text-sm">{t(copy.loading)}</p>
+              ) : undefined
+            }
+            search={search}
+            onToggleBoxes={() => {
+              setCollapsed((c) => !c)
+              setMobileBoxes(true)
+            }}
+            onCompose={newMessage}
+            onOpen={(row) => {
+              setCompose(null)
+              router.push(hrefFor(selection(row.address, row.folder, row.uid)))
+            }}
+            onThreads={setLoaded}
+          />
+        </section>
+
+        <section aria-label={t(copy.title)} className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", reading ? "flex" : "hidden")}>
+          {compose ? (
+            <>
+              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} />
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+                <Composer
+                  key={compose.id}
+                  address={compose.address}
+                  isAr={isAr}
+                  draft={compose.draft}
+                  inReplyTo={compose.inReplyTo}
+                  inReplyFolder={compose.inReplyFolder}
+                  onClose={(filed) => {
+                    setNotice(filed === undefined ? null : t(filed ? copy.sentOk : copy.notFiled))
+                    setCompose(null)
+                    changed()
+                  }}
+                />
+              </div>
+            </>
+          ) : connectFor ? (
+            <>
+              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} />
+              <div className="px-5 py-4">
+                <ConnectForm
+                  key={connectFor}
+                  address={connectFor}
+                  isAr={isAr}
+                  onDone={() => {
+                    setConnecting(null)
+                    void loadAccounts()
+                  }}
+                />
+              </div>
+            </>
+          ) : selected && foldersMap[selected.address] ? (
+            <Reader
+              key={rowKey(selected.address, selected.folder, selected.uid)}
+              address={selected.address}
+              folder={selected.folder}
+              folders={foldersMap[selected.address]}
+              uid={selected.uid}
+              thread={thread}
+              lang={lang}
+              search={search}
+              onBack={back}
+              onCompose={newMessage}
+              onClose={() => {
+                changed()
+                close()
+              }}
+              onChanged={changed}
+              onDraft={draftFrom}
+              onOpen={(uid) => router.push(hrefFor(selection(selected.address, selected.folder, uid)))}
+            />
+          ) : (
+            <>
+              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} />
+              <p className="text-muted-foreground m-auto text-sm">{selected ? t(copy.loading) : t(copy.noMessage)}</p>
+            </>
+          )}
+        </section>
+      </div>
     </PageShell>
   )
 }

@@ -16,7 +16,7 @@ use crate::profile::SecretStore;
 use super::{
     files::{self, OutFile},
     model::{
-        Creds, FolderRole, MAILBOXES, MAX_BODY_BYTES, MAX_RECIPIENTS, MAX_SUBJECT_CHARS, MailAccount, MailError,
+        Creds, FolderCount, FolderRole, MAILBOXES, MAX_BODY_BYTES, MAX_RECIPIENTS, MAX_SUBJECT_CHARS, MailAccount, MailError,
         MailFolder, MailMessage, MailPage, MailSummary, PAGE_SIZE, SendOutcome, SendRequest, clean_folder,
         clean_password, mailbox, secret_account,
     },
@@ -40,6 +40,9 @@ pub struct RawPage {
     pub items: Vec<Raw>,
 }
 
+/// One folder's `(total, unseen)`, or why its STATUS failed.
+pub type FolderStatus = (String, Result<(u32, u32), MailError>);
+
 /// The IMAP wire. Each call opens, does one job, and closes; each is bounded by a timeout.
 #[allow(async_fn_in_trait)]
 pub trait Imap {
@@ -52,6 +55,9 @@ pub trait Imap {
     async fn page(&self, c: &Creds, folder: &str, page: u32, criteria: Option<&str>) -> Result<RawPage, MailError>;
     /// One whole message; `mark_seen` sets `\Seen`.
     async fn fetch(&self, c: &Creds, folder: &str, uid: u32, mark_seen: bool) -> Result<Raw, MailError>;
+    /// One session: LIST the folders, then `STATUS (MESSAGES UNSEEN)` each. A folder whose STATUS
+    /// fails comes back as its error, so the caller can skip it. Rows are `(name, (total, unseen))`.
+    async fn counts(&self, c: &Creds) -> Result<Vec<FolderStatus>, MailError>;
     /// `STATUS INBOX (UNSEEN)`.
     async fn unseen(&self, c: &Creds) -> Result<u32, MailError>;
     /// Sets or clears `\Seen`.
@@ -127,6 +133,19 @@ pub fn disconnect(store: &impl SecretStore, address: &str) -> Result<(), MailErr
 /// `not_connected`, `bad_password`, `unreachable`, `failed`.
 pub async fn folders(store: &impl SecretStore, imap: &impl Imap, address: &str) -> Result<Vec<MailFolder>, MailError> {
     imap.folders(&creds(store, address)?).await
+}
+
+/// Message and unread counts per folder, in the server's LIST order. A folder that cannot be
+/// counted (a `\Noselect` parent, say) is left out rather than failing the lot.
+///
+/// # Errors
+/// `not_connected`, `bad_password`, `unreachable`, `failed`.
+pub async fn counts(store: &impl SecretStore, imap: &impl Imap, address: &str) -> Result<Vec<FolderCount>, MailError> {
+    let rows = imap.counts(&creds(store, address)?).await?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|(name, r)| r.ok().map(|(total, unseen)| FolderCount { name, total, unseen }))
+        .collect())
 }
 
 /// A page of a folder, newest first. `query` is the search box; a box that asks for nothing is

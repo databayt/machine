@@ -5,7 +5,7 @@ import { APP_STAGES, APPS } from "../apps/registry.ts"
 import { BOXES as CALENDAR_BOX_LIST, copy as calendarCopy, VIEWS as CALENDAR_VIEW_LIST } from "../calendar/config.ts"
 import { copy } from "../menu/config.ts"
 import { MAILBOXES, copy as mailCopy } from "../mail/config.ts"
-import { boxOf, mailQuery } from "../mail/pure.ts"
+import { allFolderOf, allQuery, boxOf, isAllBox, mailQuery } from "../mail/pure.ts"
 import { copy as pointsCopy } from "../points/config.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
 import { viewOf as supportView } from "../support/pure.ts"
@@ -91,9 +91,11 @@ export function trailOf(pathname: string, params: Params): Trail {
     const box = params.get("box") ?? params.get("item")
     return { parent: "calendar", child: view, leaf: view && CALENDAR_BOX_LIST.some((b) => b.id === box) ? box : null }
   }
-  // Messages: the mailbox is its child (`?box=hi|sales`), the folder (the server's name) its leaf.
+  // Messages: the mailbox is its child (`?box=hi|sales|all`), the folder (the server's name; a role for `all`) its leaf.
   if (rest === "/messages") {
     const box = params.get("box")
+    // All Inboxes / All Sent / All Drafts: `?box=all&folder=inbox|sent|drafts`.
+    if (isAllBox(box)) return { parent: "messages", child: "all", leaf: allFolderOf(params.get("folder")) }
     const known = MAILBOXES.some((m) => boxOf(m.address) === box) ? box : null
     return { parent: "messages", child: known, leaf: known ? params.get("folder") || "INBOX" : null }
   }
@@ -165,8 +167,9 @@ export function calendarHref(lang: string, q: { view?: string; day?: string; box
 export const CALENDAR_VIEWS: NavNode[] = CALENDAR_VIEW_LIST.map((v) => ({ id: v, label: calendarCopy[v], href: (l: string) => calendarHref(l, { view: v }) }))
 export const CALENDAR_BOXES: NavNode[] = CALENDAR_BOX_LIST.map((b) => ({ id: b.id, label: calendarCopy[b.id], href: (l: string) => calendarHref(l, { box: b.id }) }))
 
-/** The messages address: `/messages/?box=hi&folder=Archive` (INBOX is the default and left out; no box means the department's own). */
+/** The messages address: `/messages/?box=hi&folder=Archive` (INBOX is the default and left out; no box means the department's own; `all` spans the mailboxes by role). */
 export function messagesHref(lang: string, box?: string, folder?: string): string {
+  if (isAllBox(box)) return `/${lang}/messages/${allQuery(folder)}`
   const m = MAILBOXES.find((x) => boxOf(x.address) === box)
   return `/${lang}/messages/${m ? mailQuery(m.address, folder ?? "INBOX") : ""}`
 }

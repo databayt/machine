@@ -21,7 +21,7 @@ use tokio_rustls::{
 use super::{
     model::{Creds, FolderRole, IMAP_HOST, IMAP_PORT, MailError, MailFolder, PAGE_SIZE, SNIPPET_FETCH_BYTES, TIMEOUT_SECS},
     parse::{folders_of, pick_role},
-    service::{Imap, Raw, RawPage},
+    service::{FolderStatus, Imap, Raw, RawPage},
 };
 
 pub struct RealImap;
@@ -238,6 +238,23 @@ impl Imap for RealImap {
             }
             let _ = s.logout().await;
             Ok(Raw { seen: mark_seen || raw.seen, ..raw })
+        })
+        .await
+    }
+
+    async fn counts(&self, c: &Creds) -> Result<Vec<FolderStatus>, MailError> {
+        bounded(async {
+            let mut s = open(c).await?;
+            let mut rows = Vec::new();
+            for f in list_folders(&mut s).await? {
+                let r = match s.status(&f.name, "(MESSAGES UNSEEN)").await {
+                    Ok(st) => Ok((st.exists, st.unseen.unwrap_or(0))),
+                    Err(e) => Err(command_error(&e)),
+                };
+                rows.push((f.name, r));
+            }
+            let _ = s.logout().await;
+            Ok(rows)
         })
         .await
     }

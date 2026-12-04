@@ -8,11 +8,11 @@ use super::{
     clean,
     files::{self, Allowed, OutFile},
     model::{
-        Creds, FolderRole, IMAP_HOST, IMAP_PORT, MailError, MailFolder, PAGE_SIZE, SMTP_HOST, SMTP_PORT, SendRequest,
+        Creds, FolderCount, FolderRole, IMAP_HOST, IMAP_PORT, MailError, MailFolder, PAGE_SIZE, SMTP_HOST, SMTP_PORT, SendRequest,
         clean_folder, clean_password, mailbox, secret_account,
     },
     parse, search,
-    service::{self, Imap, Raw, RawPage, Smtp},
+    service::{self, FolderStatus, Imap, Raw, RawPage, Smtp},
     watch,
 };
 use crate::profile::SecretStore;
@@ -52,6 +52,7 @@ struct FakeImap {
     folders: Vec<MailFolder>,
     page: Mutex<RawPage>,
     unseen: HashMap<String, Result<u32, MailError>>,
+    counts: Vec<FolderStatus>,
     filing_fails: bool,
     calls: Mutex<Vec<String>>,
     filed: Mutex<Vec<Vec<u8>>>,
@@ -83,6 +84,10 @@ impl Imap for FakeImap {
         self.log(format!("fetch {folder} {uid} seen={mark_seen}"));
         let bytes = self.inbox.get(&uid).cloned().ok_or(MailError::Failed)?;
         Ok(Raw { uid, seen: mark_seen, attach: false, bytes })
+    }
+    async fn counts(&self, _: &Creds) -> Result<Vec<FolderStatus>, MailError> {
+        self.log("counts");
+        Ok(self.counts.clone())
     }
     async fn unseen(&self, c: &Creds) -> Result<u32, MailError> {
         self.unseen.get(&c.address).copied().unwrap_or(Ok(0))
@@ -389,6 +394,35 @@ fn unread_adds_up_the_connected_mailboxes_and_ignores_a_broken_one() {
     };
     assert_eq!(run(service::unread(&store, &imap)), 3);
     assert_eq!(run(service::unread(&Store::default(), &imap)), 0);
+}
+
+#[test]
+fn counts_list_each_folder_and_skip_one_whose_status_fails() {
+    let store = Store::with(HI);
+    let imap = FakeImap {
+        counts: vec![
+            ("INBOX".to_owned(), Ok((12, 3))),
+            ("Parent".to_owned(), Err(MailError::Failed)),
+            ("Sent".to_owned(), Ok((5, 0))),
+        ],
+        ..FakeImap::default()
+    };
+    let got = run(service::counts(&store, &imap, HI)).unwrap();
+    assert_eq!(
+        got,
+        vec![
+            FolderCount { name: "INBOX".to_owned(), total: 12, unseen: 3 },
+            FolderCount { name: "Sent".to_owned(), total: 5, unseen: 0 },
+        ]
+    );
+    assert_eq!(imap.calls(), vec!["counts"]);
+}
+
+#[test]
+fn counts_need_a_connected_mailbox() {
+    let imap = FakeImap::default();
+    assert_eq!(run(service::counts(&Store::default(), &imap, HI)).unwrap_err(), MailError::NotConnected);
+    assert_eq!(imap.calls(), Vec::<String>::new());
 }
 
 #[test]

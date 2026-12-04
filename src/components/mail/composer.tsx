@@ -1,7 +1,8 @@
 "use client"
 
 // The composer: To, Cc, Subject, body, and files. Files come from rust's picker (the page holds only
-// their paths and sizes, never their bytes). A reply names the folder its original is in.
+// their paths and sizes, never their bytes). A reply names the folder its original is in; reply all and
+// forward arrive as drafts (Cc filled, quoted text).
 import { Paperclip, X } from "lucide-react"
 import { useState } from "react"
 
@@ -13,7 +14,7 @@ import { tr } from "../chat/config"
 import { SuggestInput } from "../contacts/suggest"
 import { mailAttachPick, mailSend } from "./actions"
 import { copy } from "./config"
-import { errorText, sizeText, splitAddresses } from "./pure"
+import { errorText, type Draft, sizeText, splitAddresses } from "./pure"
 import { field } from "./styles"
 import type { Picked } from "./types"
 import { refreshMail } from "./unread"
@@ -28,7 +29,7 @@ export function Composer({
 }: {
   address: string
   isAr: boolean
-  draft: { to: string; subject: string; body: string }
+  draft: Draft
   inReplyTo?: number
   inReplyFolder?: string
   /** `filed` is set after a send; absent when the draft is discarded. */
@@ -36,7 +37,7 @@ export function Composer({
 }) {
   const t = tr(isAr)
   const [to, setTo] = useState(draft.to)
-  const [cc, setCc] = useState("")
+  const [cc, setCc] = useState(draft.cc ?? "")
   const [subject, setSubject] = useState(draft.subject)
   const [body, setBody] = useState(draft.body)
   const [files, setFiles] = useState<Picked[]>([])

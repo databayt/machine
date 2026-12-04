@@ -3,6 +3,17 @@ import { test } from "node:test"
 
 import { copy, MAILBOXES, READER_SANDBOX } from "./config.ts"
 import {
+  allFolderOf,
+  allQuery,
+  countLine,
+  countOf,
+  forwardDraft,
+  forwardSubject,
+  isAllBox,
+  mergePages,
+  replyAllDraft,
+  selectionOf,
+  threadsAcross,
   addressOfBox,
   boxOf,
   defaultMailbox,
@@ -202,4 +213,127 @@ test("every new word has both languages", () => {
 
 test("the reader sandbox can never run scripts or reach the app", () => {
   assert.doesNotMatch(READER_SANDBOX, /allow-scripts|allow-same-origin|allow-top-navigation|allow-forms|allow-modals/)
+})
+
+// ---- the three-pane screen ----
+
+const sum = (uid: number, date: string, over: Partial<MailSummary> = {}): MailSummary => ({
+  uid,
+  from: { name: "A", addr: "a@x.org" },
+  to: [],
+  subject: `s${uid}`,
+  date,
+  seen: false,
+  snippet: "",
+  messageId: `<${uid}@x>`,
+  inReplyTo: null,
+  references: [],
+  hasAttachments: false,
+  ...over,
+})
+
+test("the merged boxes: all names no mailbox, the role defaults to inbox, the query round-trips", () => {
+  assert.equal(isAllBox(" ALL "), true)
+  assert.equal(isAllBox("hi"), false)
+  assert.equal(addressOfBox("all"), null)
+  assert.equal(allFolderOf("sent"), "sent")
+  assert.equal(allFolderOf("Drafts"), "drafts")
+  assert.equal(allFolderOf("junk"), "inbox")
+  assert.equal(allFolderOf(null), "inbox")
+  assert.equal(allQuery("inbox"), "?box=all")
+  assert.equal(allQuery("sent"), "?box=all&folder=sent")
+  assert.equal(allQuery("drafts", { uid: 7, box: "hi", folder: "Drafts" }), "?box=all&folder=drafts&uid=7&a=hi&f=Drafts")
+  assert.equal(mailQuery("hi@databayt.org", "Archive", { uid: 5 }), "?box=hi&folder=Archive&uid=5")
+  assert.equal(mailQuery("sales@databayt.org", "INBOX", { uid: 5 }), "?box=sales&uid=5")
+  assert.deepEqual(selectionOf(new URLSearchParams("box=all&uid=7&a=hi&f=INBOX.Sent")), { uid: 7, box: "hi", folder: "INBOX.Sent" })
+  assert.deepEqual(selectionOf(new URLSearchParams("box=hi&uid=7")), { uid: 7, box: undefined, folder: undefined })
+  assert.equal(selectionOf(new URLSearchParams("box=hi&uid=x")), null)
+  assert.equal(selectionOf(new URLSearchParams("box=hi")), null)
+  assert.equal(selectionOf(new URLSearchParams("uid=0")), null)
+})
+
+test("mergePages: page N of each mailbox, newest first, each row remembers its mailbox and folder", () => {
+  const hi = { items: [sum(9, "2026-12-05T10:00:00Z"), sum(3, "2026-12-01T10:00:00Z")], total: 40, page: 0, hasMore: false }
+  const sales = { items: [sum(9, "2026-12-04T10:00:00Z"), sum(2, "2026-12-06T08:00:00Z")], total: 12, page: 0, hasMore: true }
+  const out = mergePages([
+    { address: "hi@databayt.org", folder: "INBOX", page: hi },
+    { address: "sales@databayt.org", folder: "INBOX.Sent", page: sales },
+  ])
+  assert.deepEqual(
+    out.items.map((r) => [r.address, r.folder, r.uid]),
+    [
+      ["sales@databayt.org", "INBOX.Sent", 2],
+      ["hi@databayt.org", "INBOX", 9],
+      ["sales@databayt.org", "INBOX.Sent", 9],
+      ["hi@databayt.org", "INBOX", 3],
+    ],
+  )
+  assert.equal(out.total, 52)
+  assert.equal(out.hasMore, true)
+  assert.deepEqual(mergePages([]), { items: [], total: 0, hasMore: false })
+})
+
+test("threadsAcross: equal uids in two mailboxes stay two conversations", () => {
+  const rows = mergePages([
+    { address: "hi@databayt.org", folder: "INBOX", page: { items: [sum(1, "2026-12-05T10:00:00Z", { messageId: "<a>" })], total: 1, page: 0, hasMore: false } },
+    { address: "sales@databayt.org", folder: "INBOX", page: { items: [sum(1, "2026-12-05T09:00:00Z", { messageId: "<a>" })], total: 1, page: 0, hasMore: false } },
+  ]).items
+  const ts = threadsAcross(rows)
+  assert.equal(ts.length, 2)
+  assert.deepEqual(ts.map((t) => t.latest.address), ["hi@databayt.org", "sales@databayt.org"])
+})
+
+const full = {
+  from: { name: "Sara", addr: "sara@x.org" },
+  to: [
+    { name: "", addr: "hi@databayt.org" },
+    { name: "Omar", addr: "Omar@x.org" },
+  ],
+  cc: [
+    { name: "", addr: "omar@x.org" },
+    { name: "", addr: "lina@x.org" },
+  ],
+  subject: "Plan",
+  body: "line1\nline2",
+  date: "2026-12-05T10:00:00Z",
+}
+
+test("replyAllDraft: sender in To, the rest on Cc, never the own address, nobody twice", () => {
+  const d = replyAllDraft(full, "HI@databayt.org")
+  assert.equal(d.to, "sara@x.org")
+  assert.equal(d.cc, "Omar@x.org, lina@x.org")
+  assert.equal(d.subject, "Re: Plan")
+  assert.ok(d.body.includes("> line1\n> line2"))
+  // Answering a message the own address sent goes to its recipients.
+  const mine = replyAllDraft({ ...full, from: { name: "", addr: "hi@databayt.org" } }, "hi@databayt.org")
+  assert.equal(mine.to, "Omar@x.org")
+  assert.equal(mine.cc, "lina@x.org")
+})
+
+test("forwardDraft: Fwd: once, nobody in To, a quoted header then the original", () => {
+  assert.equal(forwardSubject("Plan"), "Fwd: Plan")
+  assert.equal(forwardSubject("Fwd: Plan"), "Fwd: Plan")
+  assert.equal(forwardSubject("FW: Plan"), "FW: Plan")
+  const d = forwardDraft(full)
+  assert.equal(d.to, "")
+  assert.equal(d.subject, "Fwd: Plan")
+  assert.ok(d.body.includes("---------- Forwarded message ----------"))
+  assert.ok(d.body.includes("From: Sara <sara@x.org>"))
+  assert.ok(d.body.includes("Subject: Plan"))
+  assert.ok(d.body.includes("To: hi@databayt.org, Omar <Omar@x.org>"))
+  assert.ok(d.body.includes("Cc: omar@x.org, lina@x.org"))
+  assert.ok(d.body.endsWith("\n\nline1\nline2"))
+  assert.equal(forwardDraft({ ...full, cc: [], date: null }).body.includes("Cc:"), false)
+})
+
+test("counts: a folder's numbers by server name, and the line under the title", () => {
+  const counts = [
+    { name: "INBOX", total: 15456, unseen: 15195 },
+    { name: "Archive", total: 3, unseen: 0 },
+  ]
+  assert.deepEqual(countOf(counts, "Archive"), { name: "Archive", total: 3, unseen: 0 })
+  assert.equal(countOf(counts, "Nope"), null)
+  assert.equal(countOf(undefined, "INBOX"), null)
+  assert.equal(countLine(15456, 15195, "en"), "15,456 messages, 15,195 unread")
+  assert.ok(countLine(2, 1, "ar").includes("رسالة"))
 })
