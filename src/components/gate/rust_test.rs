@@ -505,3 +505,37 @@ fn a_ledger_line_carries_the_formula_and_an_old_line_still_parses() {
     let back: Line = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
     assert_eq!(back.formula.as_deref(), Some("tech.order.pickup"));
 }
+
+#[test]
+fn a_pack_carries_its_subs_and_a_pack_without_any_still_loads() {
+    let tmp = tempfile::tempdir().unwrap();
+    let kun = tmp.path().to_path_buf();
+    let dir = kun.join("departments/tech");
+    fs::create_dir_all(dir.join("formulas")).unwrap();
+    fs::write(dir.join("prompt.md"), "x").unwrap();
+    fs::write(
+        dir.join("pack.json"),
+        r#"{"name":"tech","title":"Tech","title_ar":"التقنية","subs":[
+            {"name":"web","title":"Web","keywords":{"en":["website"],"ar":["الويب"]},"formulas":["tech.repo.check"],"lane":"build"},
+            {"name":"Bad Name","title":"x"},
+            {"name":"mobile","title":"Mobile"}]}"#,
+    )
+    .unwrap();
+    let p = pack_in(&kun, "tech").unwrap();
+    assert_eq!(p.sub_rules.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["web", "mobile"]);
+    assert_eq!(p.sub_rules[0].keywords.en, ["website"]);
+    assert_eq!(p.sub_rules[0].formulas, ["tech.repo.check"]);
+    assert!(p.sub_rules[1].keywords.en.is_empty() && p.sub_rules[1].formulas.is_empty());
+    assert!(serde_json::to_value(&p).unwrap()["sub_rules"].is_array());
+    fs::write(dir.join("pack.json"), r#"{"name":"tech","title":"Tech"}"#).unwrap();
+    assert!(pack_in(&kun, "tech").unwrap().sub_rules.is_empty());
+}
+
+#[test]
+fn a_ledger_line_carries_the_sub_and_an_old_line_still_parses() {
+    let old: Line = serde_json::from_str(r#"{"id":"a","raw":"x","outcome":"pending"}"#).unwrap();
+    assert_eq!(old.sub, None);
+    let new = Line { sub: Some("web".into()), ..old };
+    let back: Line = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+    assert_eq!(back.sub.as_deref(), Some("web"));
+}

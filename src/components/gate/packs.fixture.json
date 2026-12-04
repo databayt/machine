@@ -150,6 +150,38 @@
     },
     "body": "## Task\nDo the business work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The CEO canon: {{canon_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
    }
+  ],
+  "sub_rules": [
+   {
+    "name": "vision",
+    "keywords": {
+     "en": [
+      "vision",
+      "visionary"
+     ],
+     "ar": [
+      "الرؤية"
+     ]
+    },
+    "formulas": [
+     "business.company.brief",
+     "business.lane.plan"
+    ]
+   },
+   {
+    "name": "coordination",
+    "keywords": {
+     "en": [
+      "coordination"
+     ],
+     "ar": [
+      "التنسيق"
+     ]
+    },
+    "formulas": [
+     "business.order.pickup"
+    ]
+   }
   ]
  },
  {
@@ -306,6 +338,48 @@
      ]
     },
     "body": "## Task\nRun media-qa over {{set}} and report pass or the exact fixes.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n- Input: {{set}}\n\n## References\n- The set: {{set}}\n- Brand kit: https://github.com/databayt/kun/blob/main/content/media/brand-kit.json\n\n## Constraints\n- Read-only: do not edit pixels; report findings.\n- Check Arabic shaping, RTL, brand, PII and safe areas.\n\n## Deliverable\nA pass or a numbered fix list, one line per file, and the verdict: ready or blocked."
+   }
+  ],
+  "sub_rules": [
+   {
+    "name": "graphics",
+    "keywords": {
+     "en": [
+      "graphics",
+      "graphic design",
+      "brand kit",
+      "moodboard",
+      "infographic",
+      "poster"
+     ],
+     "ar": [
+      "التصميم الجرافيكي",
+      "هوية بصرية",
+      "إنفوجرافيك"
+     ]
+    },
+    "formulas": [
+     "image.lane.plan"
+    ]
+   },
+   {
+    "name": "screenshots",
+    "keywords": {
+     "en": [
+      "screenshots",
+      "screenshot",
+      "shoot the page",
+      "page capture"
+     ],
+     "ar": [
+      "لقطات الشاشة",
+      "لقطة شاشة",
+      "تصوير الصفحة"
+     ]
+    },
+    "formulas": [
+     "image.pack.review"
+    ]
    }
   ]
  },
@@ -675,6 +749,62 @@
     },
     "body": "## Task\nPlan what brand {{brand}} publishes this week: the topic, the channel and the day of each slot.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; today: {{today}}\n- What was already published and what slipped come from the calendar itself.\n\n## References\n- Follow the calendar skill: slots per brand, shipped against planned.\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Use the calendar skill. It plans; it writes no copy, renders no media and publishes nothing.\n- A topic comes from something real: a feature that ships, a result, a question people ask. Never invent a number or a date.\n- Fewer, better slots beat a full week.\n\n## Deliverable\n- A table for the week: day, brand, channel, topic, and what it needs (copy, media, a check).\n- What slipped from last week, and the one question for the owner."
    }
+  ],
+  "sub_rules": [
+   {
+    "name": "copywriting",
+    "keywords": {
+     "en": [
+      "copywriting",
+      "copywriter"
+     ],
+     "ar": [
+      "كتابة المحتوى",
+      "كتابة إعلانية"
+     ]
+    },
+    "formulas": [
+     "marketing.draft.write",
+     "marketing.feature.post",
+     "marketing.case.study",
+     "marketing.draft.approve",
+     "marketing.post.publish"
+    ]
+   },
+   {
+    "name": "translation",
+    "keywords": {
+     "en": [
+      "translation"
+     ],
+     "ar": [
+      "الترجمة",
+      "ترجمة"
+     ]
+    },
+    "formulas": [
+     "marketing.share.kit"
+    ]
+   },
+   {
+    "name": "relations",
+    "keywords": {
+     "en": [
+      "relations",
+      "public relations"
+     ],
+     "ar": [
+      "العلاقات العامة"
+     ]
+    },
+    "formulas": [
+     "marketing.page.connect",
+     "marketing.post.measure",
+     "marketing.week.plan",
+     "marketing.social.run",
+     "marketing.carousel.make"
+    ]
+   }
   ]
  },
  {
@@ -826,6 +956,45 @@
      ]
     },
     "body": "## Task\nDo the rnd work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The org memory: {{memory_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
+   }
+  ],
+  "sub_rules": [
+   {
+    "name": "research",
+    "keywords": {
+     "en": [
+      "research",
+      "market research",
+      "teardown",
+      "competitors"
+     ],
+     "ar": [
+      "البحث",
+      "بحث",
+      "تحليل السوق"
+     ]
+    },
+    "formulas": [
+     "rnd.lane.plan"
+    ]
+   },
+   {
+    "name": "benchmark",
+    "keywords": {
+     "en": [
+      "benchmark",
+      "bench",
+      "release sweep",
+      "sync self"
+     ],
+     "ar": [
+      "القياس",
+      "مقارنة الأداء"
+     ]
+    },
+    "formulas": [
+     "rnd.engine.sweep"
+    ]
    }
   ]
  },
@@ -1210,6 +1379,58 @@
     },
     "body": "## Task\nShow {{login}} the pending wave proposal and record the one yes that covers it. Nothing is approved without that yes.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- The proposal is the open issue titled \"Wave N proposal — approve?\" (made by `pnpm crm:funnel-weekly`). One yes covers its recipients and its exact message bodies; after it the loop sends touches 1 and 2 on its own.\n- Warm schools are never in a wave: people work them, and they sit on the Today list.\n\n## References\n- The sales journey, gates and safety rules: {{funnel_doc_url}}\n\n## Constraints\n- Show recipients as CRM record ids only: no names, numbers or addresses in the issue or the chat.\n- Show every message body exactly as it will be sent, with its hash. If a body changes after the yes, the hash no longer matches and tick refuses to send it.\n- Show the send caps for the wave (the ramp) and the variant arms with their counts.\n- Record the yes only when {{login}} says it in this conversation: `next-wave.ts --approve <wave> --by <login>`. Never approve on someone's behalf.\n\n## Deliverable\n- A short table: wave number, recipient count, segments, variants, caps, body hash.\n- The question \"Approve wave N?\". On a yes, run the approve command and reply on the proposal issue with the result."
    }
+  ],
+  "sub_rules": [
+   {
+    "name": "leads",
+    "keywords": {
+     "en": [
+      "leads",
+      "lead generation",
+      "scrape",
+      "enrich",
+      "contact gap",
+      "cold outreach"
+     ],
+     "ar": [
+      "العملاء المحتملون",
+      "عملاء محتملين",
+      "جمع العملاء"
+     ]
+    },
+    "formulas": [
+     "sales.leads.find",
+     "sales.lead.qualify",
+     "sales.reply.log",
+     "sales.followup.today",
+     "sales.funnel.why"
+    ]
+   },
+   {
+    "name": "deals",
+    "keywords": {
+     "en": [
+      "deals",
+      "negotiation",
+      "closing",
+      "close the deal"
+     ],
+     "ar": [
+      "الصفقات",
+      "التفاوض",
+      "إغلاق الصفقة"
+     ]
+    },
+    "formulas": [
+     "sales.quote.school",
+     "sales.request.quote",
+     "sales.proposal.write",
+     "sales.payment.collect",
+     "sales.sprint.close",
+     "sales.wave.approve",
+     "sales.order.call"
+    ]
+   }
   ]
  },
  {
@@ -1557,6 +1778,56 @@
     },
     "body": "## Task\nShow {{login}} the open user reports in one numbered table, so each can be taken or rejected. Change nothing yet.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- The report queue is the GitHub issues labelled report across the databayt repos.\n- Order: accepted first, then verified, team, needs a person, low confidence, old ones last.\n- Today: {{today}}\n\n## References\n- Follow the report skill: the table, the take and reject choices, the fix step.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Use the report skill and stop at its decision gate: a report is worked only after the owner has accepted it.\n- A rejection is a close as not planned, with a one-line reason for the reporter; never close without one.\n- No names or personal data in the table beyond the issue link.\n\n## Deliverable\n- The numbered table: issue link, repo, one-line problem, lane, and your recommendation (take or reject, with the reason).\n- A question to the owner: which numbers to take and which to reject."
    }
+  ],
+  "sub_rules": [
+   {
+    "name": "desk",
+    "keywords": {
+     "en": [
+      "desk",
+      "help desk",
+      "support desk",
+      "ticket",
+      "school groups"
+     ],
+     "ar": [
+      "مكتب الدعم",
+      "تذكرة",
+      "مجموعات المدارس"
+     ]
+    },
+    "formulas": [
+     "support.case.diagnose",
+     "support.case.reply",
+     "support.group.read",
+     "support.kb.record",
+     "support.ledger.log",
+     "support.loop.run",
+     "support.report.decide"
+    ]
+   },
+   {
+    "name": "incidents",
+    "keywords": {
+     "en": [
+      "incidents",
+      "incident",
+      "outage",
+      "downtime",
+      "postmortem"
+     ],
+     "ar": [
+      "الحوادث",
+      "حادث",
+      "انقطاع الخدمة"
+     ]
+    },
+    "formulas": [
+     "support.incident.open",
+     "support.deploy.sweep",
+     "support.domain.check"
+    ]
+   }
   ]
  },
  {
@@ -1730,6 +2001,67 @@
      ]
     },
     "body": "## Task\nRun the pre-ship gate on {{repo}}: typecheck, build, tests; report ready or blocked with the reason.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The check skill: `~/.claude/skills/check/SKILL.md`\n- Stack floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n\n## Constraints\n- Fix only mechanical errors the gate names; anything larger becomes an issue.\n- Never commit from this order.\n\n## Deliverable\nREADY TO SHIP or BLOCKED, with the first failing command and its error."
+   }
+  ],
+  "sub_rules": [
+   {
+    "name": "web",
+    "keywords": {
+     "en": [
+      "web",
+      "website",
+      "web app",
+      "frontend",
+      "nextjs"
+     ],
+     "ar": [
+      "الويب",
+      "تطبيق ويب",
+      "الواجهة الأمامية"
+     ]
+    },
+    "formulas": []
+   },
+   {
+    "name": "mobile",
+    "keywords": {
+     "en": [
+      "mobile",
+      "mobile app",
+      "ios",
+      "android",
+      "swift",
+      "app store"
+     ],
+     "ar": [
+      "تطبيق الجوال",
+      "أندرويد",
+      "آيفون",
+      "متجر التطبيقات"
+     ]
+    },
+    "formulas": []
+   },
+   {
+    "name": "infra",
+    "keywords": {
+     "en": [
+      "infra",
+      "infrastructure",
+      "cloudflare",
+      "wrangler",
+      "dns",
+      "hosting"
+     ],
+     "ar": [
+      "البنية التحتية",
+      "كلاودفلير",
+      "الاستضافة"
+     ]
+    },
+    "formulas": [
+     "tech.repo.check"
+    ]
    }
   ]
  },
@@ -2537,6 +2869,72 @@
      ]
     },
     "body": "## Task\nRun the {{stage_now}} stage for every version of the film in parallel: one agent per version, each result verified, stopping at the human gates.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Stage: {{stage_now}}\n- Versions: {{variants}}\n\n## References\n- Ledger: `node ~/.claude/skills/produce/scripts/produce.mjs status {{project}}`\n- Markets: {{markets_url}}\n\n## Constraints\n- Use a workflow: fan out one sonnet agent per version (or per independent piece), each with a written brief naming the variant, the market's language, dialect, price and currency, and the exact files in scope.\n- Verify every result yourself before recording it with `produce advance {{project}} {{stage_now}} --variant <v>`.\n- A version that fails verification is reported, not retried silently.\n\n## Deliverable\n- A table: version · deliverable path · checks · verdict. Then stop at the next gate; never approve."
+   }
+  ],
+  "sub_rules": [
+   {
+    "name": "voiceover",
+    "keywords": {
+     "en": [
+      "voiceover",
+      "voice over"
+     ],
+     "ar": [
+      "التعليق الصوتي",
+      "تعليق صوتي"
+     ]
+    },
+    "formulas": [
+     "video.order.voice",
+     "video.stage.audio"
+    ]
+   },
+   {
+    "name": "edit",
+    "keywords": {
+     "en": [
+      "edit",
+      "editing",
+      "rough cut",
+      "timeline",
+      "filmcraft",
+      "montage",
+      "captions",
+      "subtitles"
+     ],
+     "ar": [
+      "المونتاج",
+      "مونتاج",
+      "قص الفيديو"
+     ]
+    },
+    "formulas": [
+     "video.order.filmcraft",
+     "video.stage.edit",
+     "video.stage.render",
+     "video.reel.footage",
+     "video.order.motion"
+    ]
+   },
+   {
+    "name": "capture",
+    "keywords": {
+     "en": [
+      "capture",
+      "screen recording",
+      "record the flow",
+      "footage"
+     ],
+     "ar": [
+      "التصوير",
+      "تسجيل الشاشة",
+      "تصوير المنتج"
+     ]
+    },
+    "formulas": [
+     "video.order.capture",
+     "video.stage.assets"
+    ]
    }
   ]
  }

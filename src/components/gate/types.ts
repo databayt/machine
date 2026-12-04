@@ -30,6 +30,14 @@ export interface GateFormula {
   body: string
 }
 
+/** One sub-department as the gate reads it (`subs` in the department's pack.json). Every field but the name may be empty. */
+export interface GateSub {
+  name: string
+  keywords: { en: string[]; ar: string[] }
+  /** Formula ids of the department that belong to this sub. */
+  formulas: string[]
+}
+
 /** A department's pack as the gate scores it (`plugin:gate|packs`): the pack loader's data plus `items` and `repos`. */
 export interface GatePack {
   department: string
@@ -44,6 +52,8 @@ export interface GatePack {
   lead: string | null
   /** The department's formulas: their trigger phrases score, the best match is carried through. */
   formulas?: GateFormula[]
+  /** The sub-departments: their words count toward this department, and the best one is reported (`Gate.sub`). */
+  sub_rules?: GateSub[]
 }
 
 /** `pending` until the run ends. */
@@ -73,6 +83,8 @@ export interface LedgerLine {
   hash: string
   /** The formula id the gate matched, when one did. Older lines have none. */
   formula?: string | null
+  /** The sub-department of `dept` the gate picked. Older lines have none. */
+  sub?: string | null
 }
 
 /** An entry of the pool index (`plugin:gate|pool`). */
@@ -122,6 +134,8 @@ export interface Gate {
   repo: string | null
   /** The best-matching formula of `usedDept`, or null. Its route wins over the pack's default. */
   formula: string | null
+  /** The sub-department of `usedDept` the words or the matched formula point at, or null. */
+  sub: string | null
   /** Fewer than PROBE_MIN_WORDS words, or no department: refine first. */
   loose: boolean
   /** The text asked to act now. */

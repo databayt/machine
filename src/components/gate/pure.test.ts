@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import type { SkillItem } from "../chat/keywords.ts"
-import { EMPTY_VOCAB, FORMULA_POINTS, RESTATE, alreadyFormula, asksToAct, correct, enhance, isLoose, matchFormula, newLine, packFor, parseFormula, pickRoute, repoOf, runGate, scoreDepts, speakSummary, withText } from "./pure.ts"
+import { EMPTY_VOCAB, FORMULA_POINTS, KEYWORD_POINTS, pickSub, RESTATE, alreadyFormula, asksToAct, correct, enhance, isLoose, matchFormula, newLine, packFor, parseFormula, pickRoute, repoOf, runGate, scoreDepts, speakSummary, withText } from "./pure.ts"
 import type { GatePack, Vocab } from "./types.ts"
 import { VOCAB } from "./vocab.fixture.ts"
 
@@ -385,7 +385,7 @@ test("newLine carries what the ledger needs and leaves the time and hash to Rust
     { ...l, skills: [] },
     {
       id: "abc-1", ts: "", source: "voice", raw: "make a reel for mkan", corrected: "make a reel for mkan", enhanced: "E",
-      dept: "video", score: l.score, margin: l.margin, route: "do", agent: "video", lane: "work", skills: [], repo: "mkan", formula: "video.reel.footage",
+      dept: "video", score: l.score, margin: l.margin, route: "do", agent: "video", lane: "work", skills: [], repo: "mkan", formula: "video.reel.footage", sub: l.sub,
       sessionId: null, outcome: "pending", ms: 0, synced: false, hash: "",
     },
   )
@@ -495,4 +495,72 @@ test("the real formulas: a trigger phrase of a real formula file names it", () =
   assert.equal(g.usedDept, "tech")
   assert.equal(g.route, "do")
   assert.match(enhance(g, packFor(PACKS, "tech"), "en"), /- Assignee: \[login\]/)
+})
+
+// ---- sub-departments -------------------------------------------------------------------------------
+
+const subOf = (raw: string, selectedDept = "business") => runGate({ raw, source: "typed", selectedDept, packs: PACKS, vocab: EMPTY_VOCAB, catalog: [] })
+
+test("every real pack carries 2-3 subs with words, and the fixture reads them", () => {
+  for (const p of PACKS) {
+    const n = p.sub_rules?.length ?? 0
+    assert.ok(n >= 2 && n <= 3, `${p.department} has ${n} subs`)
+    for (const s of p.sub_rules ?? []) assert.ok(s.keywords.en.length + s.keywords.ar.length > 0, `${s.name} has words`)
+  }
+  const names = PACKS.flatMap((p) => (p.sub_rules ?? []).map((s) => s.name))
+  assert.equal(new Set(names).size, names.length, "sub names are unique across departments")
+  for (const p of PACKS) for (const s of p.sub_rules ?? []) for (const f of s.formulas) assert.ok(p.formulas?.some((x) => x.id === f), `${s.name}: ${f} is a formula of ${p.department}`)
+})
+
+test("the gate picks the sub of the used department, English and Arabic", () => {
+  assert.equal(subOf("tighten the website frontend").sub, "web")
+  assert.equal(subOf("move the dns to cloudflare").sub, "infra")
+  assert.equal(subOf("ship the ios app to the app store").sub, "mobile")
+  assert.equal(subOf("enrich the leads and scrape").sub, "leads")
+  assert.equal(subOf("the voice over for the film").sub, "voiceover")
+  assert.equal(subOf("add subtitles to the walkthrough video").sub, "edit", "a word the parent also owns still names the sub")
+  assert.equal(subOf("قص الفيديو وتركيب التعليق الصوتي").sub, "edit")
+  assert.equal(subOf("اكتب كتابة إعلانية للحملة").sub, "copywriting")
+  assert.equal(subOf("الحوادث والانقطاع في المنصة").sub, "incidents")
+  assert.equal(subOf("حدد التفاوض على الصفقات").sub, "deals")
+})
+
+test("a matched formula of a sub names the sub, and a formula adds to its sub's keyword points", () => {
+  const g = subOf("who owes us a payment")
+  assert.equal(g.formula, "sales.payment.collect")
+  assert.equal(g.sub, "deals")
+  assert.equal(pickSub("nothing here", PACKS, "sales", "sales.payment.collect"), "deals")
+  assert.equal(pickSub("scrape the leads", PACKS, "sales", "sales.payment.collect"), "leads", "two keyword hits beat one formula")
+  assert.equal(KEYWORD_POINTS, 3)
+})
+
+test("no sub word and no formula of a sub: the sub is null", () => {
+  assert.equal(subOf("help me now").sub, null)
+  assert.equal(subOf("the hogwarts page").sub, null)
+  assert.equal(subOf("rewrite this", "ghost").sub, null, "an unknown department has no subs")
+  assert.equal(newLine(subOf("help me now"), { id: "a", enhanced: "" }).sub, null)
+})
+
+test("a sub's word routes to its parent department at the keyword weight", () => {
+  const s = scoreDepts("the benchmark", PACKS, EMPTY_VOCAB)
+  assert.equal(s.dept, "rnd")
+  const dns = scoreDepts("move the dns", PACKS, EMPTY_VOCAB)
+  assert.equal(dns.dept, "tech")
+  assert.equal(dns.score, KEYWORD_POINTS)
+  assert.deepEqual(dns.why, ["sub:infra:dns"])
+  // A sub word that is also a parent keyword scores once, not twice.
+  assert.equal(scoreDepts("a voiceover", PACKS, EMPTY_VOCAB).score, KEYWORD_POINTS)
+  // The sub is carried through a pick by the sub's own word, with the department chosen by hand standing otherwise.
+  assert.equal(subOf("move the dns", "sales").usedDept, "tech")
+})
+
+test("a sub word inside a longer keyword or formula trigger is not counted again", () => {
+  // "ترجمة الفيديو" is video's keyword; marketing's translation sub must not tie it.
+  const g = subOf("ترجمة الفيديو للعربية")
+  assert.equal(g.dept, "video")
+  assert.ok(!g.why.some((w) => w.startsWith("sub:translation")), g.why.join(","))
+  // "my desk task" is a business formula trigger; support's desk sub must not claim it.
+  const b = subOf("my desk task", "support")
+  assert.equal(b.dept, "business")
+  assert.equal(b.sub, "coordination")
 })

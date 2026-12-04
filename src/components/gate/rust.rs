@@ -130,6 +130,38 @@ pub struct GatePack {
     pub repos: Vec<String>,
     /// The department's formulas: their trigger phrases score, the best match is carried to the prompt.
     pub formulas: Vec<GateFormula>,
+    /// The sub-departments with the words and formulas the gate picks them by (`subs` in the pack.json).
+    pub sub_rules: Vec<GateSub>,
+}
+
+/// One sub-department as the gate scores it: its words, and the formula ids that belong to it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GateSub {
+    pub name: String,
+    pub keywords: Triggers,
+    pub formulas: Vec<String>,
+}
+
+/// The valid subs of a pack's raw JSON; a sub with a bad name is skipped, every other field is optional.
+fn subs_of(raw: &serde_json::Value) -> Vec<GateSub> {
+    raw.get("subs")
+        .and_then(serde_json::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| {
+                    let name = s.get("name")?.as_str()?.trim().to_owned();
+                    if !pack::valid_name(&name) {
+                        return None;
+                    }
+                    Some(GateSub {
+                        keywords: Triggers { en: strings_of(&s["keywords"], "en"), ar: strings_of(&s["keywords"], "ar") },
+                        formulas: s.get("formulas").and_then(serde_json::Value::as_array).map(|f| f.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default(),
+                        name,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The trigger phrases of one formula, English and Arabic.
@@ -200,7 +232,7 @@ pub fn pack_in(kun: &std::path::Path, dept: &str) -> Result<GatePack, GateError>
         .ok()
         .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
         .unwrap_or_default();
-    Ok(GatePack { info, items: strings_of(&raw, "items"), repos: strings_of(&raw, "repos"), formulas: formulas_of(kun, dept) })
+    Ok(GatePack { info, items: strings_of(&raw, "items"), repos: strings_of(&raw, "repos"), formulas: formulas_of(kun, dept), sub_rules: subs_of(&raw) })
 }
 
 /// `vocab` — the learned vocabulary (empty defaults when the file is missing).

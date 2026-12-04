@@ -1,7 +1,7 @@
 // gate — the deterministic pipeline: capture → correct → keywords → score → route → enhance → ledger line.
 // Pure: no React, no IPC (node --test src/components/gate/pure.test.ts).
 import { PROBE_MIN_WORDS, matchSkills, normWord, tokenize, type SkillItem } from "../chat/keywords.ts"
-import type { Gate, GateFormula, GatePack, GateSource, LedgerLine, DeptScore, Vocab } from "./types.ts"
+import type { Gate, GateFormula, GatePack, GateSub, GateSource, LedgerLine, DeptScore, Vocab } from "./types.ts"
 
 /** A keyword of the pack is worth this much. */
 export const KEYWORD_POINTS = 3
@@ -104,6 +104,82 @@ function find(toks: string[], bares: string[], w: string[]): number[] {
   return at
 }
 
+/** One hit of a sub-department's word in the text. */
+export interface SubHit {
+  dept: string
+  sub: string
+  term: string
+  /** The same words are already a keyword of the parent: it scores there once, but still names the sub. */
+  parent: boolean
+}
+
+const spanOf = (toks: string[], bares: string[], w: string[]): { at: number; len: number }[] => find(toks, bares, w).map((at) => ({ at, len: w.length }))
+
+/**
+ * The words of every sub-department found in the text. A sub's name and keywords count; a word that a
+ * parent keyword already spends (same words) scores once, at the parent, and a hit inside a longer parent keyword,
+ * formula trigger or other sub word is dropped ("ترجمة الفيديو" is video's, not marketing's translation).
+ */
+export function subHits(text: string, packs: GatePack[]): SubHit[] {
+  const toks = tokenize(text).map((t) => t.norm)
+  const bares = toks.map(bare)
+  return subHitsIn(toks, bares, packs)
+}
+
+function subHitsIn(toks: string[], bares: string[], packs: GatePack[]): SubHit[] {
+  const parentKeys = new Set<string>()
+  const longer: { at: number; len: number }[] = []
+  const cands: (SubHit & { at: number; len: number })[] = []
+  for (const p of packs) {
+    for (const term of [...(p.keywords?.en ?? []), ...(p.keywords?.ar ?? [])]) {
+      const w = wordsOf(term)
+      if (!w.length) continue
+      parentKeys.add(`${p.department}:${w.join(" ")}`)
+      longer.push(...spanOf(toks, bares, w))
+    }
+    for (const f of p.formulas ?? []) for (const w of triggerWords(f)) longer.push(...spanOf(toks, bares, w))
+  }
+  const seen = new Set<string>()
+  for (const p of packs) {
+    for (const s of p.sub_rules ?? []) {
+      for (const term of [s.name, ...(s.keywords?.en ?? []), ...(s.keywords?.ar ?? [])]) {
+        const w = wordsOf(term)
+        const key = `${p.department}:${w.join(" ")}`
+        if (!w.length || seen.has(`${s.name}:${key}`)) continue
+        seen.add(`${s.name}:${key}`)
+        for (const sp of spanOf(toks, bares, w)) cands.push({ dept: p.department, sub: s.name, term, parent: parentKeys.has(key), ...sp })
+      }
+    }
+  }
+  const all = [...longer, ...cands.map(({ at, len }) => ({ at, len }))]
+  const kept = cands.filter((c) => !all.some((o) => o.len > c.len && o.at <= c.at && o.at + o.len >= c.at + c.len))
+  // One hit per sub word, however often it was said.
+  const once = new Set<string>()
+  return kept
+    .filter((c) => {
+      const k = `${c.dept}:${c.sub}:${wordsOf(c.term).join(" ")}`
+      if (once.has(k)) return false
+      once.add(k)
+      return true
+    })
+    .map(({ dept, sub, term, parent }) => ({ dept, sub, term, parent }))
+}
+
+/**
+ * The sub-department of `pack` the text points at: the sub with the most points (a keyword hit is 3, the matched
+ * formula belonging to it 3). Null when nothing hits, or when two subs tie.
+ */
+export function pickSub(text: string, packs: GatePack[], dept: string, formulaId: string | null): string | null {
+  const pack = packFor(packs, dept)
+  if (!pack?.sub_rules?.length) return null
+  const points = new Map<string, number>()
+  for (const h of subHits(text, packs)) if (h.dept === dept) points.set(h.sub, (points.get(h.sub) ?? 0) + KEYWORD_POINTS)
+  if (formulaId) for (const s of pack.sub_rules as GateSub[]) if (s.formulas?.includes(formulaId)) points.set(s.name, (points.get(s.name) ?? 0) + FORMULA_POINTS)
+  const ranked = [...points.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const [top, next] = ranked
+  return top && top[1] > (next?.[1] ?? 0) ? top[0] : null
+}
+
 /**
  * Which department the words point at. A pack keyword (English or Arabic) is worth 3, a skill or agent
  * of its items named in the text 2, a repo of the pack 1; `vocab.phrases` add their weight to their
@@ -143,6 +219,8 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
       if (w.length && find(toks, bares, w).length) add(p.department, REPO_POINTS, `repo:${repo}`)
     }
   }
+  // A sub-department's word routes to its parent at the keyword weight.
+  for (const h of subHitsIn(toks, bares, packs)) if (!h.parent) add(h.dept, KEYWORD_POINTS, `sub:${h.sub}:${h.term}`)
   // Formula triggers: the long phrases first, a word inside a matched one is spent; one hit per formula.
   const spentF = new Set<number>()
   const triggers = packs
@@ -289,6 +367,7 @@ export function runGate(i: GateInput): Gate {
     skills,
     repo: repoOf(corrected, pack, i.repo ?? null),
     formula: formula?.id ?? null,
+    sub: pickSub(corrected, i.packs, usedDept, formula?.id ?? null),
     loose: false,
     act: asksToAct(corrected),
   }
@@ -406,6 +485,7 @@ export function newLine(g: Gate, o: { id: string; enhanced: string; sessionId?: 
     skills: g.skills,
     repo: g.repo,
     formula: g.formula,
+    sub: g.sub,
     sessionId: o.sessionId ?? null,
     outcome: "pending",
     ms: 0,
