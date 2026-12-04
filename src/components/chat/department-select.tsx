@@ -32,7 +32,7 @@ const DEPT_ICONS: Record<string, LucideIcon> = {
   support: LifeBuoyIcon,
   rnd: FlaskConicalIcon,
 };
-const deptIcon = (name: string): LucideIcon => DEPT_ICONS[name] ?? BriefcaseIcon;
+export const deptIcon = (name: string): LucideIcon => DEPT_ICONS[name] ?? BriefcaseIcon;
 
 /** A trigger in the row under the composer: icon, label, chevron; tinted while its menu is open. */
 export const trigger =
