@@ -11,6 +11,7 @@
 //! Keys live in the OS credential store; the UI only learns "set / not set". A chosen route that is
 //! not ready fails the run with one line naming the missing step; it never falls back to Claude.
 
+pub mod ladder;
 pub mod pool;
 pub mod providers;
 pub mod supervise;
@@ -715,6 +716,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             brain_apply,
             brain_fallback_state,
             brain_mint_key,
+            ladder::brain_ladder,
             providers_status,
             providers_save,
             providers_test,

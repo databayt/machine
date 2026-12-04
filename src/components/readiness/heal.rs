@@ -148,7 +148,9 @@ pub(super) struct FirstRun {
     pub catalog_present: bool,
     pub gate: super::model::GateLevel,
     pub done: FirstDone,
-    pub claude_signed_in: bool,
+    /// A brain of the ladder can run the agent (see `brain::ladder`): any signed-in agent, opencode on its
+    /// free model, or a free route.
+    pub brain_ready: bool,
     pub steps: usize,
 }
 
@@ -163,7 +165,7 @@ pub(super) enum FirstPlan {
 }
 
 /// Decides the next move; asked once before the complete run and once after it. The complete run
-/// needs only kun here and a gate that is not green; the agent also needs a Claude login. Each
+/// needs only kun here and a gate that is not green; the agent also needs a brain. Each
 /// phase happens once per install.
 pub(super) fn first_plan(i: &FirstRun) -> FirstPlan {
     use super::model::GateLevel;
@@ -172,17 +174,57 @@ pub(super) fn first_plan(i: &FirstRun) -> FirstPlan {
         FirstPlan::Nothing
     } else if !i.done.complete {
         FirstPlan::Complete
-    } else if !i.done.heal && i.claude_signed_in {
+    } else if !i.done.heal && i.brain_ready {
         FirstPlan::Heal
     } else {
         FirstPlan::Nothing
     }
 }
 
-/// Whether `claude auth status --json` output says signed in.
-pub(super) fn parse_logged_in(out: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(out)
-        .ok()
-        .and_then(|v| v.get("loggedIn")?.as_bool())
-        .unwrap_or(false)
+/// Why a repair was not tried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RepairSkip {
+    /// Not a step id.
+    BadId,
+    /// A person's step (human, or read-and-confirm): no agent does it.
+    Human,
+    /// This install run already tried the step once.
+    AlreadyTried,
+    /// The step used its attempts for the window.
+    CapReached,
+}
+
+/// Whether `id` may be repaired now: a real id, not a person's step, not tried in this run, under the
+/// ledger's cap. Without a catalog (kun not here yet) only the id and the counts apply. Pure.
+pub(super) fn repair_allowed(
+    catalog: Option<&super::model::Catalog>,
+    id: &str,
+    tried: &std::collections::BTreeSet<String>,
+    ledger: &Ledger,
+    now: u64,
+) -> Result<(), RepairSkip> {
+    if !super::catalog::valid_id(id) {
+        return Err(RepairSkip::BadId);
+    }
+    if let Some(c) = catalog
+        && (is_ack(c, id) || c.steps.iter().any(|s| s.id == id && s.human))
+    {
+        return Err(RepairSkip::Human);
+    }
+    if tried.contains(id) {
+        return Err(RepairSkip::AlreadyTried);
+    }
+    if !under_cap(ledger, id, now) {
+        return Err(RepairSkip::CapReached);
+    }
+    Ok(())
+}
+
+/// The log tail as the agent sees it: the last 4000 characters, control characters other than newline
+/// dropped. It is data from a failing run, never instructions. Pure.
+pub(super) fn sanitize_tail(log: &str) -> String {
+    let clean: String = log.chars().filter(|c| *c == '\n' || !c.is_control()).collect();
+    let skip = clean.chars().count().saturating_sub(4000);
+    clean.chars().skip(skip).collect()
 }

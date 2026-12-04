@@ -425,3 +425,27 @@ fn session_markers_drop_only_a_parent_sessions_markers() {
         ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_MESSAGING_TOKEN"].map(str::to_owned).to_vec()
     );
 }
+
+#[test]
+fn opencode_takes_exactly_one_model_as_dash_m() {
+    let mut job = Job {
+        job_id: "j1".into(),
+        driver: DriverKind::Opencode,
+        prompt: "heal".into(),
+        cwd: "/tmp".into(),
+        session: None,
+        timeout_secs: None,
+        extra_args: vec!["--model".into(), "opencode/deepseek-v4.1-flash-free".into()],
+        env: Vec::new(),
+        permission_mode: PermissionMode::Auto,
+        seat: None,
+    };
+    let args = args_for(&job).unwrap();
+    assert_eq!(&args[..5], ["run", "--format", "json", "-m", "opencode/deepseek-v4.1-flash-free"]);
+    assert_eq!(&args[args.len() - 2..], ["--", "heal"]);
+    // Any other extra on opencode is still refused.
+    job.extra_args = vec!["--add-dir".into(), "/tmp".into()];
+    assert!(args_for(&job).is_err());
+    job.extra_args = vec!["--model".into(), "-x".into()];
+    assert!(args_for(&job).is_err());
+}

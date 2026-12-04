@@ -1011,3 +1011,27 @@ fn a_code_run_keeps_the_brain_not_the_deny_settings_and_loads_added_claude_md() 
     assert!(driver::args_for(&job).is_ok());
     assert_eq!(code_note("hogwarts"), "Note: في المستودع hogwarts \u{2014} in repo hogwarts");
 }
+
+#[test]
+fn another_driver_failing_leaves_a_ladder_without_itself_that_includes_claude() {
+    let rungs = ladder_after(DriverKind::Codex, false, &[Brain::Nvidia], &[DriverKind::Claude, DriverKind::Codex, DriverKind::Opencode], &[seat("gemini", true)]);
+    assert_eq!(
+        rungs,
+        vec![Rung::Route(Brain::Nvidia), Rung::Agent(DriverKind::Claude), Rung::Agent(DriverKind::Opencode), Rung::Seat("gemini".into())]
+    );
+    assert_eq!(ladder_after(DriverKind::Codex, true, &[Brain::Nvidia], &[DriverKind::Claude], &[]), Vec::<Rung>::new());
+}
+
+#[test]
+fn a_failed_driver_cause_names_it_and_closes_with_what_was_tried() {
+    let cause = Cause::Failed { driver: DriverKind::Codex, message: "not logged in".into() };
+    assert_eq!(cause.driver(), DriverKind::Codex);
+    assert_eq!(cause.hop_notice(&Rung::Agent(DriverKind::Claude), "Claude", false), "Note: Codex didn't answer (not logged in). Trying Claude.");
+    assert!(cause.hop_notice(&Rung::Seat("gemini".into()), "Gemini", false).contains("a chat site"));
+    assert_eq!(cause.failure(&[], false), "Codex didn't answer (not logged in).");
+    let closing = cause.failure(&[("Claude".into(), "limit".into())], false);
+    assert!(closing.contains("Tried: Claude (limit)"), "{closing}");
+    let why = Unavailable::NotSignedIn;
+    assert_eq!(Cause::Unavailable(why.clone()).driver(), DriverKind::Claude);
+    assert_eq!(Cause::Unavailable(why.clone()).hop_notice(&Rung::Agent(DriverKind::Codex), "Codex", false), hop_notice(&why, &Rung::Agent(DriverKind::Codex), "Codex", false));
+}

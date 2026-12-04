@@ -2,9 +2,9 @@
 // "set / not set". Outside the machine app every read is empty and every write throws.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Brain, BrainView, ProviderRow, ProvidersView, RouteStatus, TestResult } from "./types"
+import type { Brain, BrainView, ProviderRow, ProvidersView, RouteStatus, RungView, TestResult } from "./types"
 
-export type { Brain, BrainView, ProviderRow, ProvidersView, RouteStatus, TestResult }
+export type { Brain, BrainView, ProviderRow, ProvidersView, RouteStatus, RungView, TestResult }
 
 /** The saved route and where each one stands; null outside the app. */
 export async function brainStatus(): Promise<BrainView | null> {
@@ -16,6 +16,12 @@ export async function brainStatus(): Promise<BrainView | null> {
 export async function brainApply(route: Brain): Promise<BrainView> {
   if (!isTauri()) throw new Error("the model needs the machine app")
   return invoke<BrainView>("plugin:brain|brain_apply", { route })
+}
+
+/** The brains this computer would try for a heal or an install repair, in order; empty = the scripts alone. */
+export async function brainLadder(): Promise<RungView[]> {
+  if (!isTauri()) return []
+  return invoke<RungView[]>("plugin:brain|brain_ladder")
 }
 
 /**

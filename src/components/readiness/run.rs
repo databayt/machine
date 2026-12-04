@@ -113,21 +113,28 @@ pub(super) fn prepend_path(prefix: &[PathBuf], inherited: Option<std::ffi::OsStr
     std::env::join_paths(dirs).unwrap_or_default()
 }
 
-/// The PATH the provision script runs with. On Windows, Git for Windows' `bin` and `usr\bin` come
-/// first so a plain `bash` is Git Bash, never `System32\bash.exe` (WSL), then the npm and `.local`
-/// installer folders. Elsewhere `None`: the inherited PATH is already right.
-fn provision_path() -> Option<std::ffi::OsString> {
-    if !cfg!(windows) {
-        return None;
-    }
-    let mut prefix = crate::terminal::git_dirs();
-    if let Some(p) = std::env::var_os("APPDATA") {
-        prefix.push(PathBuf::from(p).join("npm"));
+/// The PATH the provision script runs with. A Finder-launched app inherits only `/usr/bin:/bin:…`, so the
+/// installers' folders (Homebrew, `/usr/local/bin`, the CLIs' own `.local/bin`) always come first. On Windows,
+/// Git for Windows' `bin` and `usr\bin` come first so a plain `bash` is Git Bash, never `System32\bash.exe`
+/// (WSL), then the npm and `.local` installer folders.
+pub(super) fn provision_path() -> std::ffi::OsString {
+    prepend_path(&provision_prefix(), std::env::var_os("PATH"))
+}
+
+/// The folders [`provision_path`] puts first, before the inherited PATH.
+fn provision_prefix() -> Vec<PathBuf> {
+    let mut prefix: Vec<PathBuf> = Vec::new();
+    if cfg!(windows) {
+        prefix.extend(crate::terminal::git_dirs());
+        if let Some(p) = std::env::var_os("APPDATA") {
+            prefix.push(PathBuf::from(p).join("npm"));
+        }
     }
     if let Some(h) = dirs::home_dir() {
         prefix.push(h.join(".local").join("bin"));
     }
-    Some(prepend_path(&prefix, std::env::var_os("PATH")))
+    prefix.extend(crate::driver::unix_tool_dirs());
+    prefix
 }
 
 /// The `node` binary, if there is one.
@@ -220,9 +227,7 @@ pub(super) async fn stream(
 ) -> Result<RunSummary, ReadinessError> {
     let mut command = crate::quiet::hidden(Command::new(program));
     command.args(args).current_dir(cwd);
-    if let Some(path) = provision_path() {
-        command.env("PATH", path);
-    }
+    command.env("PATH", provision_path());
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

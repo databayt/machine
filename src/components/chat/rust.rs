@@ -25,7 +25,10 @@ use tauri::{
 use tokio::sync::oneshot;
 
 use crate::{
-    brain::{self, Brain, BrainError},
+    brain::{
+        self, Brain, BrainError,
+        ladder::{self, Rung, RungGate, rung_error_text},
+    },
     driver::{self, DriverError, DriverKind, Event, Job, PermissionMode, Unavailable},
     network::{host::Host, valid_task_id},
     pack::{self, DataClass, PackError, Workspace, station::{self, RunClock}},
@@ -664,7 +667,14 @@ async fn ask(
     }
     // Attempt 0 on the chosen route (held back while it might turn out to be "Claude unavailable").
     let gated = kind == DriverKind::Claude && !first.is_free();
-    let mut end = run_job(&job, &mut rx, gated, &ctx, &channel, &mut seen, &mut clock).await;
+    // Any other driver (Codex, Opencode, Agy, Hermes, Free) is held the same way: one that ends before
+    // answering falls to the next rung when the fallback is automatic. A web seat is the person's own pick.
+    let rung_gated = !private && settings.fallback == FallbackPolicy::Auto && !matches!(kind, DriverKind::Claude | DriverKind::Web) && seat.is_none();
+    let mut end = if rung_gated {
+        run_rung(&job, true, &mut rx, &ctx, &channel, &mut seen, &mut clock).await
+    } else {
+        run_job(&job, &mut rx, gated, &ctx, &channel, &mut seen, &mut clock).await
+    };
     // Private work waits for Claude: it ends here with one line, and `should_fall_back` says no as well.
     let waiting = match &end {
         RunEnd::Unavailable(why) if private => Some(private_waits(why, arabic)),
@@ -678,8 +688,11 @@ async fn ask(
         RunEnd::Unavailable(why) if should_fall_back(kind, configured, 0, Some(&why), private) => {
             match fallback_stop(settings.fallback, &why, &ready_routes().await, arabic) {
                 Some(message) => RunEnd::Failed(message),
-                None => climb(&inputs, &make_job, &make_alt_job, &why, arabic, &mut rx, &ctx, &channel, &mut seen, &mut clock).await,
+                None => climb(&inputs, &make_job, &make_alt_job, &Cause::Unavailable(why), arabic, &mut rx, &ctx, &channel, &mut seen, &mut clock).await,
             }
+        }
+        RunEnd::Failed(message) if rung_gated => {
+            climb(&inputs, &make_job, &make_alt_job, &Cause::Failed { driver: kind, message }, arabic, &mut rx, &ctx, &channel, &mut seen, &mut clock).await
         }
         other => other,
     };
@@ -888,11 +901,9 @@ async fn run_job(
     outcome.map_or(RunEnd::Stopped, RunEnd::Finished)
 }
 
-/// Routes that are installed with a key, in fallback order. Blocking work off the async thread.
+/// Routes that are installed with a key, in fallback order (see `brain::ladder`).
 async fn ready_routes() -> Vec<Brain> {
-    tokio::task::spawn_blocking(|| brain::view(&OsStore).map(|v| brain::ready_fallbacks(&v.routes, brain::pool_usable())).unwrap_or_default())
-        .await
-        .unwrap_or_default()
+    ladder::ready_routes().await
 }
 
 /// Whether a failed run should be re-run on a free route: only a Claude-driver run on the Claude
@@ -1039,27 +1050,13 @@ fn fallback_stop(policy: FallbackPolicy, why: &Unavailable, ready: &[Brain], ara
     }
 }
 
-/// One step down the fallback ladder.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Rung {
-    /// A free route: Claude Code's CLI pointed at the route's proxy.
-    Route(Brain),
-    /// Another installed code agent.
-    Agent(DriverKind),
-    /// A signed-in chat site with an adapter (its seat id).
-    Seat(String),
-}
-
-/// Agents tried after the free routes, in order. Claude is the one that failed; Free is a route; Web is a seat.
-const AGENT_ORDER: [DriverKind; 4] = [DriverKind::Codex, DriverKind::Agy, DriverKind::Opencode, DriverKind::Hermes];
-
 /// Seats tried first, in order; any other seat with an adapter follows in catalog order.
 const SEAT_ORDER: [&str; 4] = ["gemini", "chatgpt", "deepseek", "glm"];
 
-/// What to try, in order, when Claude is unavailable: ready free routes, then installed agents
-/// (Codex, Agy, Opencode, Hermes), then web seats that have an adapter. Empty for private work, which
-/// never leaves Claude. At most one rung per route, agent and seat. Pure.
-fn ladder(private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[web::SeatInfo]) -> Vec<Rung> {
+/// What to try, in order, when `failed` (the driver the person chose) is unavailable: ready free routes, then
+/// the other installed agents (the shared order in `brain::ladder`), then web seats that have an adapter.
+/// Empty for private work, which never leaves Claude. At most one rung per route, agent and seat. Pure.
+fn ladder_after(failed: DriverKind, private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[web::SeatInfo]) -> Vec<Rung> {
     if private {
         return Vec::new();
     }
@@ -1070,7 +1067,7 @@ fn ladder(private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[we
             out.push(rung);
         }
     }
-    out.extend(AGENT_ORDER.into_iter().filter(|k| installed.contains(k)).map(Rung::Agent));
+    out.extend(ladder::agent_rungs(installed, failed));
     let usable = |s: &&web::SeatInfo| s.adapter && web::valid_seat_id(&s.id);
     let preferred = SEAT_ORDER.iter().filter_map(|id| seats.iter().filter(usable).find(|s| s.id == *id));
     let others = seats.iter().filter(usable).filter(|s| !SEAT_ORDER.contains(&s.id.as_str()));
@@ -1083,88 +1080,17 @@ fn ladder(private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[we
     out
 }
 
+/// [`ladder_after`] for Claude failing, the usual case.
+#[cfg(test)]
+fn ladder(private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[web::SeatInfo]) -> Vec<Rung> {
+    ladder_after(DriverKind::Claude, private, routes, installed, seats)
+}
+
 /// What a rung is called in notices and in the closing message.
 fn rung_label(rung: &Rung, seats: &[web::SeatInfo]) -> String {
     match rung {
-        Rung::Route(b) => b.label().to_owned(),
-        Rung::Agent(k) => match k {
-            DriverKind::Codex => "Codex",
-            DriverKind::Agy => "Agy",
-            DriverKind::Opencode => "Opencode",
-            DriverKind::Hermes => "Hermes",
-            DriverKind::Claude => "Claude",
-            DriverKind::Free => "Free",
-            DriverKind::Web => "Web",
-        }
-        .to_owned(),
         Rung::Seat(id) => seats.iter().find(|s| s.id == *id).map_or_else(|| id.clone(), |s| s.name.clone()),
-    }
-}
-
-/// An assistant line that is really the run failing: a gateway error or Claude being unavailable. Pure.
-fn rung_error_text(text: &str) -> bool {
-    let t = text.trim_start();
-    t.starts_with("API Error") || driver::classify_unavailable(t).is_some()
-}
-
-/// Holds a ladder rung's opening events until it is clear the rung is answering: a run that ends
-/// before any text or tool use, with an error (or a failed result), failed, and nothing of it is shown, so the
-/// next rung can try. Once something is shown the rung owns the answer: a later failure is the final one,
-/// never a second answer. Pure.
-#[derive(Debug, Default)]
-struct RungGate {
-    held: Vec<Event>,
-    committed: bool,
-    failure: Option<String>,
-}
-
-impl RungGate {
-    /// Takes one event; returns what may be shown now.
-    fn push(&mut self, event: Event) -> Vec<Event> {
-        if self.committed {
-            return vec![event];
-        }
-        match &event {
-            // The CLI reports a gateway or sign-in failure as an assistant line ("API Error: 400 …"):
-            // that is the rung failing, not its answer.
-            Event::Text { text } if rung_error_text(text) => {
-                self.failure = Some(text.trim().to_owned());
-                self.held.push(event);
-                return Vec::new();
-            }
-            Event::Text { text } if !text.trim().is_empty() => {}
-            Event::Tool { .. } => {}
-            Event::Error { message } => {
-                self.failure = Some(message.clone());
-                self.held.push(event);
-                return Vec::new();
-            }
-            Event::Done { ok: false, result, .. } => {
-                self.failure.get_or_insert_with(|| result.clone().unwrap_or_default());
-                self.held.push(event);
-                return Vec::new();
-            }
-            _ => {
-                self.held.push(event);
-                return Vec::new();
-            }
-        }
-        self.committed = true;
-        let mut out = std::mem::take(&mut self.held);
-        out.push(event);
-        out
-    }
-
-    /// The run is over. `Err(message)` when it failed before showing anything (the held events are
-    /// dropped); `Ok(events)` is whatever was still held back.
-    fn finish(&mut self) -> Result<Vec<Event>, String> {
-        match self.failure.take() {
-            Some(message) if !self.committed => {
-                self.held.clear();
-                Err(message)
-            }
-            _ => Ok(std::mem::take(&mut self.held)),
-        }
+        other => ladder::rung_name(other),
     }
 }
 
@@ -1217,10 +1143,62 @@ fn hop_notice(why: &Unavailable, rung: &Rung, label: &str, arabic: bool) -> Stri
     let reason = reason_text(why, arabic);
     match (rung, arabic) {
         (Rung::Route(b), _) => fallback_notice(why, *b, arabic),
-        (Rung::Agent(_), false) => format!("Note: Claude isn't available ({reason}). Trying {label}."),
-        (Rung::Agent(_), true) => format!("ملاحظة: Claude غير متاح ({reason}). تجربة {label}."),
+        (Rung::Agent(_) | Rung::OpencodeFree(_), false) => format!("Note: Claude isn't available ({reason}). Trying {label}."),
+        (Rung::Agent(_) | Rung::OpencodeFree(_), true) => format!("ملاحظة: Claude غير متاح ({reason}). تجربة {label}."),
         (Rung::Seat(_), false) => format!("Note: Claude isn't available ({reason}). Trying {label}, a chat site you're signed in to; it can read what it sends."),
         (Rung::Seat(_), true) => format!("ملاحظة: Claude غير متاح ({reason}). تجربة {label}، موقع محادثة سجّلتَ الدخول إليه، ويستطيع قراءة ما يُرسل إليه."),
+    }
+}
+
+/// Why the ladder is being climbed: Claude was unavailable (its own words), or another driver failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Cause {
+    Unavailable(Unavailable),
+    /// A driver other than Claude ended before it answered.
+    Failed { driver: DriverKind, message: String },
+}
+
+impl Cause {
+    /// The driver that failed, which the ladder leaves out.
+    fn driver(&self) -> DriverKind {
+        match self {
+            Self::Unavailable(_) => DriverKind::Claude,
+            Self::Failed { driver, .. } => *driver,
+        }
+    }
+
+    /// The line before a hop.
+    fn hop_notice(&self, rung: &Rung, label: &str, arabic: bool) -> String {
+        match self {
+            Self::Unavailable(why) => hop_notice(why, rung, label, arabic),
+            Self::Failed { driver, message } => {
+                let name = ladder::rung_name(&Rung::Agent(*driver));
+                let message = message.trim();
+                match (rung, arabic) {
+                    (Rung::Seat(_), false) => format!("Note: {name} didn't answer ({message}). Trying {label}, a chat site you're signed in to; it can read what it sends."),
+                    (Rung::Seat(_), true) => format!("ملاحظة: {name} لم يُجب ({message}). تجربة {label}، موقع محادثة سجّلتَ الدخول إليه، ويستطيع قراءة ما يُرسل إليه."),
+                    (_, false) => format!("Note: {name} didn't answer ({message}). Trying {label}."),
+                    (_, true) => format!("ملاحظة: {name} لم يُجب ({message}). تجربة {label}."),
+                }
+            }
+        }
+    }
+
+    /// The closing error when every rung failed.
+    fn failure(&self, tried: &[(String, String)], arabic: bool) -> String {
+        match self {
+            Self::Unavailable(why) => ladder_failure(why, tried, arabic),
+            Self::Failed { driver, message } => {
+                let name = ladder::rung_name(&Rung::Agent(*driver));
+                let list = tried.iter().map(|(n, e)| format!("{n} ({})", e.trim())).collect::<Vec<_>>().join(if arabic { "، " } else { "; " });
+                match (tried.is_empty(), arabic) {
+                    (true, false) => format!("{name} didn't answer ({}).", message.trim()),
+                    (true, true) => format!("{name} لم يُجب ({}).", message.trim()),
+                    (false, false) => format!("{name} didn't answer ({}). Tried: {list}. None of them answered. Check Settings → Model.", message.trim()),
+                    (false, true) => format!("{name} لم يُجب ({}). جرّبتُ: {list}. لم يُجب أيٌّ منها. راجع الإعدادات ← النموذج.", message.trim()),
+                }
+            }
+        }
     }
 }
 
@@ -1258,7 +1236,7 @@ async fn climb(
     inputs: &SetupInputs,
     make_job: &impl Fn(RunSetup) -> Result<Job, ChatError>,
     make_alt_job: &impl Fn(RunSetup, DriverKind, Option<&str>) -> Result<Job, ChatError>,
-    why: &Unavailable,
+    cause: &Cause,
     arabic: bool,
     rx: &mut oneshot::Receiver<()>,
     ctx: &RunCtx,
@@ -1267,13 +1245,17 @@ async fn climb(
     clock: &mut RunClock,
 ) -> RunEnd {
     let (routes, installed, seats) = ladder_inputs().await;
-    let rungs = ladder(false, &routes, &installed, &seats);
+    let rungs = ladder_after(cause.driver(), false, &routes, &installed, &seats);
     let mut tried: Vec<(String, String)> = Vec::new();
     for rung in rungs {
         let label = rung_label(&rung, &seats);
         let prepared = match &rung {
             Rung::Route(b) => inputs.setup(*b).await.and_then(make_job),
             Rung::Agent(k) => inputs.setup_as(*k, Brain::Claude).await.and_then(|s| make_alt_job(s, *k, None)),
+            Rung::OpencodeFree(model) => inputs.setup_as(DriverKind::Opencode, Brain::Claude).await.and_then(|s| make_alt_job(s, DriverKind::Opencode, None)).map(|mut j| {
+                j.extra_args = vec!["--model".to_owned(), model.clone()];
+                j
+            }),
             Rung::Seat(id) => inputs.setup_as(DriverKind::Web, Brain::Claude).await.and_then(|s| make_alt_job(s, DriverKind::Web, Some(id))),
         };
         let job = match prepared {
@@ -1283,7 +1265,7 @@ async fn climb(
                 continue;
             }
         };
-        let _ = channel.send(Event::Text { text: hop_notice(why, &rung, &label, arabic) });
+        let _ = channel.send(Event::Text { text: cause.hop_notice(&rung, &label, arabic) });
         let end = run_rung(&job, matches!(rung, Rung::Route(_)), rx, ctx, channel, seen, clock).await;
         match end {
             RunEnd::Failed(message) => tried.push((label, message)),
@@ -1296,7 +1278,7 @@ async fn climb(
             }
         }
     }
-    RunEnd::Failed(ladder_failure(why, &tried, arabic))
+    RunEnd::Failed(cause.failure(&tried, arabic))
 }
 
 /// The department a run belongs to: the gate's pick when the profile authorizes it, else the one chosen in

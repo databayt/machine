@@ -13,7 +13,8 @@ export const settingsSchema = z.object({
   department: z.union([z.literal(""), z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/).refine((s) => !s.includes(".."))]),
   // The composer's repository per department; carried through untouched by the settings form.
   repo_by_department: z.record(z.string(), z.string()),
-  driver: z.enum(["claude", "codex", "opencode"]),
+  // Every driver the app can run as a CLI (driver/rust.rs `DriverKind`; `web` is a seat, picked in the chat, not saved here).
+  driver: z.enum(["claude", "codex", "opencode", "agy", "hermes", "free"]),
   // Opt-in pickup of `run:auto` tasks (settings/rust.rs `auto_run`, serialized as autoRun).
   autoRun: z.boolean(),
   // The model route (brain/rust.rs); chosen on the Model page, carried through untouched here.

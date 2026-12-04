@@ -371,7 +371,11 @@ fn validate_extras(job: &Job) -> Result<(), DriverError> {
     }
     if !job.extra_args.is_empty() {
         let tame = |a: &String| a.len() <= 4096 && !a.chars().any(char::is_control);
-        if !job.driver.claude_like() {
+        // Opencode takes exactly one model (`--model <id>` becomes `-m <id>`): the ladder's free model.
+        let opencode_model = job.driver == DriverKind::Opencode
+            && job.extra_args.len() == 2
+            && job.extra_args[0] == "--model";
+        if !job.driver.claude_like() && !opencode_model {
             return Err(DriverError::Invalid("extra args are claude-only"));
         }
         if job.extra_args.len() > MAX_EXTRA_ARGS
@@ -480,6 +484,9 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
             .to_vec(),
         DriverKind::Opencode => {
             let mut a = vec!["run".to_string(), "--format".into(), "json".into()];
+            if let Some(model) = job.extra_args.get(1) {
+                a.extend(["-m".to_string(), model.clone()]);
+            }
             if job.session.is_some() {
                 a.push("--session".into());
             }
