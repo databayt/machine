@@ -41,6 +41,7 @@ import { RememberCard } from "./remember-card";
 import { SpecCard, StageTurn } from "./stage-turn";
 import { type StageView, parseStage, splitAnswers, stageFromStatus, stageSessionKey } from "./stage-pure";
 import { startsFolded } from "./clamp-pure";
+import { detectBlock, shortTitle } from "./block-name";
 import { ContextLine, useWorkingContext } from "./context";
 import { ContinueIn } from "./continue";
 import { PlanCard as SplitPlanCard } from "../gabriel/plan-card";
@@ -160,6 +161,8 @@ export default function ChatContent({
    */
   const [pinned, setPinned] = useState<{ dept: string; routes: Route[]; defaultRoute: string | null } | null>(null);
   const sessionDept = useRef<string | null>(null);
+  /** The sub-department and block a resumed chat was filed under; its follow-up turns keep them. */
+  const sessionCtx = useRef<{ sub: string; block: string } | null>(null);
   /** Sends the person stopped while the gate was still preparing them (refine runs first when the text is loose). */
   const stoppedRef = useRef(new Set<string>());
 
@@ -292,6 +295,7 @@ export default function ChatContent({
         setResumed(s?.title ?? resumeTitle ?? null);
         // The session keeps the department it started in (the gate may have sent it elsewhere than the one selected now):
         // later turns ask Rust for it again, and its routes are the ones accept and the follow-ups use.
+        sessionCtx.current = s && (s.sub || s.block) ? { sub: s.sub ?? "", block: s.block ?? "" } : null;
         if (s?.department) {
           sessionDept.current = s.department;
           void packInfo(s.department)
@@ -514,8 +518,12 @@ export default function ChatContent({
           track({ kind: "done", session: null, ok: false, result: "stopped" });
           return;
         }
-        const title = opts?.title ?? (opts?.gate ? text.replace(/\s+/g, " ").slice(0, 80) : null);
-        await ask(askText, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept }, track);
+        // A resumed chat keeps its own sub/block; otherwise the picks (or the block the text names) apply.
+        const resumedCtx = sessionCtx.current;
+        const askBlock = resumedCtx ? resumedCtx.block : ctx.block || detectBlock(text, ctx.blocks.map((b) => b.name));
+        const askSub = resumedCtx ? resumedCtx.sub : ctx.sub;
+        const title = opts?.title ?? (opts?.gate ? shortTitle(text, askBlock) : null);
+        await ask(askText, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null }, track);
       } catch (err) {
         end = "fail";
         patchLast((m) => ({ ...m, streaming: false, error: String(err) }));
@@ -530,7 +538,7 @@ export default function ChatContent({
         if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText);
       }
     },
-    [messages, busy, session, task, ctx.repo, ctx.dept, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate],
+    [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate],
   );
 
   /** Runs the last prompt again, in place of the failed answer. */
@@ -553,6 +561,7 @@ export default function ChatContent({
     sourceRef.current = null;
     lastFill.current = null;
     sessionDept.current = null;
+    sessionCtx.current = null;
     setPinned(null);
     if (resume) router.replace(`/${lang}/`);
   };
@@ -1021,6 +1030,11 @@ export default function ChatContent({
       local={ctx.local}
       repo={ctx.repo}
       onRepo={ctx.setRepo}
+      sub={ctx.sub}
+      onSub={ctx.setSub}
+      blocks={ctx.blocks}
+      block={ctx.block}
+      onBlock={ctx.setBlock}
       health={health}
       onAsk={(p) => void send(p, undefined, working?.id ?? null)}
       disabled={busy}

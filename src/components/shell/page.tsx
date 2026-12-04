@@ -67,7 +67,7 @@ export function Section({
   className,
   children,
 }: {
-  title?: string
+  title?: React.ReactNode
   action?: React.ReactNode
   className?: string
   children: React.ReactNode

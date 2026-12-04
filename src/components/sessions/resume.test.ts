@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { filterSessions, isFailure, relativeTime, runQueue } from "./resume-pure.ts"
+import { applyFilter, blockOf, chipRows, filterSessions, groupBy, isFailure, relativeTime, runQueue } from "./resume-pure.ts"
+import type { Session } from "./types.ts"
 
 test("relative time reads in the person's language", () => {
   assert.equal(relativeTime(1000 - 300, 1000, false), "5 minutes ago")
@@ -54,4 +55,65 @@ test("cancelling drops the queued items and returns them", async () => {
   }, () => stop)
   assert.deepEqual(ran, [1, 2])
   assert.deepEqual(left, [3, 4])
+})
+
+const mk = (id: string, o: Partial<Session> & { at: number }): Session =>
+  ({ id, title: id, department: "tech", repo: null, driver: "claude", created_at: o.at, updated_at: o.at, ...o }) as Session
+
+const NAMES = { hogwarts: ["admission", "finance"], mkan: ["booking"] }
+const NOW = 1_800_000_000
+const rows: Session[] = [
+  mk("a", { at: NOW - 10, repo: "hogwarts", block: "admission", department: "tech", sub: "backend" }),
+  mk("b", { at: NOW - 20, repo: "hogwarts", title: "Fix finance report", department: "tech" }),
+  mk("c", { at: NOW - 30, repo: "hogwarts", title: "random", department: "sales", sub: "outreach" }),
+  mk("d", { at: NOW - 5, repo: "mkan", title: "booking flow", department: "tech", sub: "backend" }),
+  mk("e", { at: NOW - 1, department: "video" }),
+  mk("f", { at: NOW - 40, repo: "hogwarts", block: "admission", department: "tech" }),
+]
+
+test("blockOf prefers the saved block, else infers it from the title", () => {
+  assert.equal(blockOf(rows[0]!, NAMES), "admission")
+  assert.equal(blockOf(rows[1]!, NAMES), "finance")
+  assert.equal(blockOf(rows[2]!, NAMES), null)
+  assert.equal(blockOf(rows[4]!, NAMES), null)
+})
+
+test("block view groups by repo › block, newest group first, newest row first", () => {
+  const g = groupBy("block", rows, NAMES, NOW)
+  assert.deepEqual(g.map((x) => x.key), ["", "mkan›booking", "hogwarts›admission", "hogwarts›finance", "hogwarts›"])
+  assert.deepEqual(g[2]!.rows.map((s) => s.id), ["a", "f"])
+  assert.equal(g[0]!.repo, null)
+  assert.equal(g[4]!.block, null)
+})
+
+test("department view groups by department › sub", () => {
+  const g = groupBy("department", rows, NAMES, NOW)
+  assert.deepEqual(g.map((x) => x.key), ["video›", "tech›backend", "tech›", "sales›outreach"])
+  assert.deepEqual(g[1]!.rows.map((s) => s.id), ["d", "a"])
+})
+
+test("day view is the day grouping", () => {
+  const g = groupBy("day", rows, NAMES, NOW)
+  assert.ok(g.length >= 1)
+  assert.equal(g.flatMap((x) => x.rows).length, rows.length)
+  assert.ok(g.every((x) => x.day))
+})
+
+test("chips count sessions per repo, then per block of the active repo", () => {
+  const c = chipRows("block", rows, { primary: null, secondary: null }, NAMES)
+  assert.deepEqual(c.primary, [{ key: "hogwarts", count: 4 }, { key: "mkan", count: 1 }])
+  assert.deepEqual(c.secondary, [])
+  const h = chipRows("block", rows, { primary: "hogwarts", secondary: null }, NAMES)
+  assert.deepEqual(h.secondary, [{ key: "admission", count: 2 }, { key: "finance", count: 1 }])
+  assert.deepEqual(chipRows("day", rows, { primary: null, secondary: null }), { primary: [], secondary: [] })
+  const d = chipRows("department", rows, { primary: "tech", secondary: null }, NAMES)
+  assert.deepEqual(d.primary[0], { key: "tech", count: 4 })
+  assert.deepEqual(d.secondary, [{ key: "backend", count: 2 }])
+})
+
+test("the active chips narrow the list", () => {
+  assert.equal(applyFilter("block", rows, { primary: null, secondary: null }, NAMES).length, 6)
+  assert.deepEqual(applyFilter("block", rows, { primary: "hogwarts", secondary: "finance" }, NAMES).map((s) => s.id), ["b"])
+  assert.deepEqual(applyFilter("department", rows, { primary: "tech", secondary: "backend" }, NAMES).map((s) => s.id), ["a", "d"])
+  assert.equal(applyFilter("day", rows, { primary: "x", secondary: null }).length, 6)
 })

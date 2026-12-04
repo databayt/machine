@@ -2,23 +2,25 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { CheckIcon, Loader2, MoreHorizontal, PlayIcon, SearchIcon, TerminalIcon, XIcon, type LucideIcon } from "lucide-react"
+import { CheckIcon, Loader2, PencilIcon, PlayIcon, SearchIcon, TerminalIcon, Trash2Icon, XIcon, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Locale } from "@/components/local/config"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { useWorkingContext } from "../chat/context"
-import { ask, stop } from "../chat/actions"
+import { ask, listBlocks, stop } from "../chat/actions"
 import { deptIcon } from "../chat/department-select"
 import { FolderIcon } from "../catalog/icons"
-import { hoverAction, iconButton } from "../plugins/card"
+import { iconButton } from "../plugins/card"
 import { DEPARTMENTS } from "../plugins/registry"
-import { listCliSessions, listSessions, removeSession } from "./actions"
+import { listCliSessions, listSessions, removeSession, renameSession } from "./actions"
 import { cliHref, terminalOnly } from "./cli-pure"
-import { groupSessions, type DayGroup } from "./group"
-import { filterSessions, isFailure, relativeTime, RESUME_PROMPT, runQueue } from "./resume-pure"
+import type { DayGroup } from "./group"
+import {
+  applyFilter, blockOf, chipRows, filterSessions, groupBy, isFailure, NO_FILTER, relativeTime, RESUME_PROMPT, runQueue, VIEWS,
+  type BlockNames, type Chip, type Filter, type Group, type View,
+} from "./resume-pure"
 import type { CliSession, Session } from "./types"
 
 const COPY = {
@@ -31,7 +33,14 @@ const COPY = {
   no: { en: "Keep", ar: "أبقِ" },
   terminal: { en: "From the terminal", ar: "من الطرفية" },
   resume: { en: "Resume", ar: "استئناف" },
-  more: { en: "More", ar: "المزيد" },
+  rename: { en: "Rename", ar: "إعادة تسمية" },
+  view: { en: "Group by", ar: "تجميع حسب" },
+  views: {
+    block: { en: "Block", ar: "الكتلة" },
+    department: { en: "Department", ar: "القسم" },
+    day: { en: "Day", ar: "اليوم" },
+  } satisfies Record<View, { en: string; ar: string }>,
+  noRepo: { en: "No repository", ar: "بلا مستودع" },
   search: { en: "Search sessions", ar: "ابحث في الجلسات" },
   noMatch: { en: "No session matches.", ar: "لا جلسة مطابقة." },
   resumeAll: { en: "Resume all", ar: "استئناف الكل" },
@@ -55,6 +64,29 @@ type RunState = { state: "queued" | "running" | "done" | "failed"; error?: strin
 
 const CONCURRENCY = 2
 const pill = "rounded-full px-3 py-1 text-sm font-medium"
+const VIEW_KEY = "kun.sessions.view"
+const chipBase = "shrink-0 rounded-full px-3 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+
+/** A horizontally scrollable row of filter chips with counts; the active one is solid. Clicking it again clears it. */
+function Chips({ chips, active, onPick, label }: { chips: Chip[]; active: string | null; onPick: (key: string | null) => void; label: (key: string) => string }) {
+  if (chips.length === 0) return null
+  return (
+    <div className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1">
+      {chips.map((c) => (
+        <button
+          key={c.key}
+          type="button"
+          aria-pressed={active === c.key}
+          onClick={() => onPick(active === c.key ? null : c.key)}
+          className={cn(chipBase, active === c.key ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}
+        >
+          {label(c.key)} <span className="opacity-60">{c.count}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 const quiet = "text-muted-foreground hover:text-foreground rounded-full px-2 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
 /** The 40px tile: a lucide mark, with the repo's folder at its bottom-end corner when there is one. */
@@ -73,31 +105,44 @@ function Tile({ icon: Icon, repo }: { icon: LucideIcon; repo?: string | null }) 
 
 /** One session as a registry row (after MachineCard): tile, the link layer, then the actions above it. */
 function Row({
-  icon, repo, title, href, meta, chip, actions, status,
+  icon, repo, title, href, meta, chip, actions, status, editor,
 }: {
   icon: LucideIcon
   repo?: string | null
-  title: string
+  title: React.ReactNode
   href: string
   meta: React.ReactNode
   chip?: string
   actions?: React.ReactNode
   /** Replaces the actions while a resume-all run reports on this row. */
   status?: React.ReactNode
+  /** The inline rename input: replaces the link layer while the title is being edited. */
+  editor?: React.ReactNode
 }) {
   return (
     <li className="group hover:bg-muted/50 relative flex min-w-0 items-center gap-4 px-4 py-3.5 transition-colors">
       <Tile icon={icon} repo={repo} />
-      <Link
-        href={href}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-      >
-        <span dir="auto" className="truncate font-medium">{title}</span>
-        <span className="text-muted-foreground flex min-w-0 items-center gap-2 truncate text-sm">
-          <span className="truncate">{meta}</span>
-          {chip && <bdi dir="ltr" className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-xs">{chip}</bdi>}
-        </span>
-      </Link>
+      {(() => {
+        const lines = (
+          <>
+            {editor ?? <span dir="auto" className="truncate font-medium">{title}</span>}
+            <span className="text-muted-foreground flex min-w-0 items-center gap-2 truncate text-sm">
+              <span className="truncate">{meta}</span>
+              {chip && <bdi dir="ltr" className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-xs">{chip}</bdi>}
+            </span>
+          </>
+        )
+        return editor ? (
+          <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-0.5">{lines}</div>
+        ) : (
+          <Link
+            href={href}
+            className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+          >
+            {lines}
+          </Link>
+        )
+      })()}
       {status ?? actions}
     </li>
   )
@@ -114,16 +159,49 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const inApp = useInMachine()
   const [sessions, setSessions] = useState<Session[] | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)
-  const { repo } = useWorkingContext(inApp === true)
+  const { repo, profile } = useWorkingContext(inApp === true)
   const [cli, setCli] = useState<CliSession[]>([])
   const [query, setQuery] = useState("")
-  const [menu, setMenu] = useState<string | null>(null)
-  // Resume all: which day group asks to confirm, which one runs, each row's state and the live job ids.
-  const [askAll, setAskAll] = useState<DayGroup | null>(null)
-  const [runGroup, setRunGroup] = useState<DayGroup | null>(null)
+  const [view, setViewState] = useState<View>("block")
+  const [filter, setFilter] = useState<Filter>(NO_FILTER)
+  // Block names per repo (kun's index), loaded once per repo that appears in the list.
+  const [names, setNames] = useState<BlockNames>({})
+  const asked = useRef(new Set<string>())
+  // The row being renamed, its draft, and whether the edit already ended (Enter / Esc before the blur).
+  const [renaming, setRenaming] = useState<{ id: string; draft: string } | null>(null)
+  const editDone = useRef(false)
+  // Resume all: which group asks to confirm, which one runs, each row's state and the live job ids.
+  const [askAll, setAskAll] = useState<string | null>(null)
+  const [runGroup, setRunGroup] = useState<string | null>(null)
   const [runs, setRuns] = useState<Record<string, RunState>>({})
   const jobs = useRef(new Map<string, string>())
   const cancelled = useRef(false)
+
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(VIEW_KEY)
+      if (VIEWS.includes(v as View)) setViewState(v as View)
+    } catch {}
+  }, [])
+
+  const setView = (v: View) => {
+    setViewState(v)
+    setFilter(NO_FILTER)
+    try {
+      localStorage.setItem(VIEW_KEY, v)
+    } catch {}
+  }
+
+  useEffect(() => {
+    if (!inApp || !sessions) return
+    for (const r of new Set(sessions.map((s) => s.repo).filter((x): x is string => !!x))) {
+      if (asked.current.has(r)) continue
+      asked.current.add(r)
+      void listBlocks(r)
+        .then((list) => setNames((all) => ({ ...all, [r]: list.map((b) => b.name) })))
+        .catch(() => {})
+    }
+  }, [inApp, sessions])
 
   useEffect(() => {
     if (inApp) void listSessions().then(setSessions).catch(() => setSessions([]))
@@ -144,10 +222,16 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const total = (sessions?.length ?? 0) + cli.length
   const shown = useMemo(() => filterSessions(sessions ?? [], query), [sessions, query])
   const cliOnly = useMemo(() => filterSessions(terminalOnly(cli, sessions ?? []), query), [cli, sessions, query])
-  const groups = useMemo(() => groupSessions(shown), [shown])
+  const chips = useMemo(() => chipRows(view, shown, filter, names), [view, shown, filter, names])
+  const kept = useMemo(() => applyFilter(view, shown, filter, names), [view, shown, filter, names])
+  const groups = useMemo(() => groupBy(view, kept, names), [view, kept, names])
   const deptTitle = (name: string) => {
     const d = DEPARTMENTS.find((x) => x.name === name)
     return d ? t(d.title) : name
+  }
+  const subTitle = (dept: string, sub: string) => {
+    const x = profile?.departments.find((d) => d.name === dept)?.subs?.find((y) => y.name === sub)
+    return x ? (isAr && x.title_ar) || x.title : sub
   }
 
   if (inApp === null) return null
@@ -170,7 +254,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
       return r ? { ...rest, [id]: r } : rest
     })
 
-  const resumeAll = async (group: DayGroup, rows: Session[]) => {
+  const resumeAll = async (group: string, rows: Session[]) => {
     setAskAll(null)
     setRunGroup(group)
     cancelled.current = false
@@ -186,7 +270,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
         try {
           await ask(
             RESUME_PROMPT,
-            { jobId, session: s.id, driver: s.driver, repo: s.repo, department: s.department, title: s.title, taskId: s.task ?? null },
+            { jobId, session: s.id, driver: s.driver, repo: s.repo, department: s.department, title: s.title, taskId: s.task ?? null, sub: s.sub ?? null, block: s.block ?? null },
             (e) => {
               if (isFailure(e) && !failure) failure = e.kind === "error" ? e.message : e.kind === "done" ? e.result || "failed" : "failed"
             },
@@ -223,6 +307,22 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     )
   }
 
+  const startRename = (s: Session) => {
+    editDone.current = false
+    setConfirm(null)
+    setRenaming({ id: s.id, draft: s.title })
+  }
+
+  const finishRename = async (s: Session, save: boolean) => {
+    if (editDone.current) return
+    editDone.current = true
+    const draft = (renaming?.draft ?? "").trim()
+    setRenaming(null)
+    if (!save || draft.length < 1 || draft.length > 120 || draft === s.title) return
+    const next = await renameSession(s.id, draft).catch(() => null)
+    if (next) setSessions((all) => (all ?? []).map((x) => (x.id === s.id ? { ...x, title: next.title } : x)))
+  }
+
   const actions = (s: Session, href: string, name: string) => {
     if (confirm === s.id)
       return (
@@ -234,29 +334,15 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
       )
     return (
       <span className="relative z-10 flex shrink-0 items-center gap-1">
-        <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={cn(iconButton, hoverAction)}>
+        <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={iconButton}>
           <PlayIcon className="size-4 rtl:rotate-180" aria-hidden />
         </Link>
-        <Popover open={menu === s.id} onOpenChange={(o) => setMenu(o ? s.id : null)}>
-          <PopoverTrigger asChild>
-            <button type="button" aria-label={`${t(COPY.more)}: ${name}`} className={cn(iconButton, hoverAction, menu === s.id && "opacity-100")}>
-              <MoreHorizontal className="size-4" aria-hidden />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-40 rounded-xl p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null)
-                setConfirm(s.id)
-              }}
-              aria-label={`${t(COPY.remove)}: ${name}`}
-              className="hover:bg-muted text-destructive flex w-full items-center rounded-md px-2 py-1.5 text-start text-sm transition-colors"
-            >
-              {t(COPY.remove)}
-            </button>
-          </PopoverContent>
-        </Popover>
+        <button type="button" onClick={() => startRename(s)} aria-label={`${t(COPY.rename)}: ${name}`} title={t(COPY.rename)} className={iconButton}>
+          <PencilIcon className="size-4" aria-hidden />
+        </button>
+        <button type="button" onClick={() => setConfirm(s.id)} aria-label={`${t(COPY.remove)}: ${name}`} title={t(COPY.remove)} className={iconButton}>
+          <Trash2Icon className="size-4" aria-hidden />
+        </button>
       </span>
     )
   }
@@ -264,7 +350,29 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const now = Date.now() / 1000
   const busy = runGroup !== null
 
-  const groupAction = (group: DayGroup, rows: Session[]) => {
+  /** A group's header: the day, `repo › block` with the repo's folder, or `department › sub` with its icon. */
+  const groupTitle = (g: Group): React.ReactNode => {
+    if (g.day) return t(COPY.groups[g.day])
+    if (view === "department") {
+      const Icon = deptIcon(g.department ?? "")
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <Icon className="size-4" aria-hidden />
+          {deptTitle(g.department ?? "")}
+          {g.sub && <> › {subTitle(g.department ?? "", g.sub)}</>}
+        </span>
+      )
+    }
+    if (!g.repo) return t(COPY.noRepo)
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <FolderIcon className="size-4" />
+        <bdi dir="ltr">{g.repo}{g.block && <> › {g.block}</>}</bdi>
+      </span>
+    )
+  }
+
+  const groupAction = (group: string, rows: Session[]) => {
     if (runGroup === group)
       return (
         <button type="button" onClick={stopAll} className={quiet}>{t(COPY.stopAll)}</button>
@@ -285,18 +393,49 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   return (
     <PageShell title={t(COPY.title)}>
       {sessions?.length === 0 && cli.length === 0 && <p className="text-muted-foreground">{t(COPY.empty)}</p>}
-      {total > 5 && (
-        <label className="bg-background flex items-center gap-2 rounded-2xl px-4 py-2.5">
-          <SearchIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t(COPY.search)}
-            aria-label={t(COPY.search)}
-            className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
+      {sessions !== null && sessions.length > 0 && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div role="group" aria-label={t(COPY.view)} className="bg-muted flex shrink-0 rounded-full p-0.5">
+              {VIEWS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={cn("rounded-full px-3 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
+                >
+                  {t(COPY.views[v])}
+                </button>
+              ))}
+            </div>
+            {total > 5 && (
+              <label className="bg-background ms-auto flex min-w-40 flex-1 items-center gap-2 rounded-full px-3 py-1.5 sm:max-w-64">
+                <SearchIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t(COPY.search)}
+                  aria-label={t(COPY.search)}
+                  className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
+                />
+              </label>
+            )}
+          </div>
+          <Chips
+            chips={chips.primary}
+            active={filter.primary}
+            onPick={(k) => setFilter({ primary: k, secondary: null })}
+            label={(k) => (view === "department" ? deptTitle(k) : k)}
           />
-        </label>
+          <Chips
+            chips={chips.secondary}
+            active={filter.secondary}
+            onPick={(k) => setFilter((f) => ({ ...f, secondary: k }))}
+            label={(k) => (view === "department" && filter.primary ? subTitle(filter.primary, k) : k)}
+          />
+        </div>
       )}
       {sessions === null && (
         <Panel>
@@ -312,23 +451,50 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
         </Panel>
       )}
       {query && total > 0 && groups.length === 0 && cliOnly.length === 0 && <p className="text-muted-foreground">{t(COPY.noMatch)}</p>}
-      {groups.map(({ group, rows }) => (
-        <Section key={group} title={t(COPY.groups[group])} action={groupAction(group, rows)}>
+      {groups.map((g) => (
+        <Section key={g.key} title={groupTitle(g)} action={groupAction(g.key, g.rows)}>
           <Panel>
-            {rows.map((s) => {
+            {g.rows.map((s) => {
               const name = s.title || t(COPY.untitled)
               const href = `/${lang}/?s=${encodeURIComponent(s.id)}`
+              const block = blockOf(s, names)
+              const editing = renaming?.id === s.id
               return (
                 <Row
                   key={s.id}
                   icon={deptIcon(s.department)}
                   repo={s.repo}
-                  title={name}
+                  title={
+                    <>
+                      {block && <><strong dir="ltr" className="font-semibold">{block}</strong>{" "}</>}
+                      {name}
+                    </>
+                  }
                   href={href}
                   chip={s.task ?? undefined}
+                  editor={
+                    editing ? (
+                      <input
+                        autoFocus
+                        dir="auto"
+                        maxLength={120}
+                        value={renaming.draft}
+                        aria-label={`${t(COPY.rename)}: ${name}`}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => setRenaming({ id: s.id, draft: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") void finishRename(s, true)
+                          else if (e.key === "Escape") void finishRename(s, false)
+                        }}
+                        onBlur={() => void finishRename(s, true)}
+                        className="border-border focus:border-foreground/40 bg-background w-full min-w-0 rounded-md border px-2 py-0.5 font-medium outline-none"
+                      />
+                    ) : undefined
+                  }
                   meta={
                     <>
                       {deptTitle(s.department)}
+                      {s.sub && <> › {subTitle(s.department, s.sub)}</>}
                       {s.repo && <> · <bdi dir="ltr">{s.repo}</bdi></>} · {relativeTime(s.updated_at, now, isAr)}
                     </>
                   }
@@ -360,7 +526,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
                     </>
                   }
                   actions={
-                    <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={cn(iconButton, hoverAction)}>
+                    <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={iconButton}>
                       <PlayIcon className="size-4 rtl:rotate-180" aria-hidden />
                     </Link>
                   }
