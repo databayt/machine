@@ -85,6 +85,14 @@ export interface LedgerLine {
   formula?: string | null
   /** The sub-department of `dept` the gate picked. Older lines have none. */
   sub?: string | null
+  /** The task category id (`categories.json`). Older lines have none. */
+  category?: string | null
+  /** What the gate assumed instead of asking. */
+  assumptions?: string[]
+  /** A repo the text named that is not the working repo. */
+  repoNamed?: string | null
+  /** The request was rewritten by refine before it reached the agent. */
+  refined?: boolean
 }
 
 /** An entry of the pool index (`plugin:gate|pool`). */
@@ -132,6 +140,10 @@ export interface Gate {
   lane: string | null
   skills: string[]
   repo: string | null
+  /** The repo selected in the chat (where the run executes), or null. */
+  workRepo: string | null
+  /** A repo of the pack named in the text, whatever is selected. */
+  repoNamed: string | null
   /** The best-matching formula of `usedDept`, or null. Its route wins over the pack's default. */
   formula: string | null
   /** The sub-department of `usedDept` the words or the matched formula point at, or null. */
@@ -139,5 +151,59 @@ export interface Gate {
   /** Fewer than PROBE_MIN_WORDS words, or no department: refine first. */
   loose: boolean
   /** The text asked to act now. */
+  act: boolean
+}
+
+// ---- prompt intelligence: the structured task -------------------------------------------------------
+
+/** One task category (`kun/departments/_shared/categories.json`). */
+export interface GateCategory {
+  id: string
+  version: number
+  name?: { en?: string; ar?: string }
+  triggers: { en: string[]; ar: string[] }
+  requires: GateRequire[]
+  deliverable: string[]
+  acceptance: string[]
+}
+
+/** A piece of information a category needs. Satisfied by any of `any` in the text, or (`context: "repo"`) by a repo. */
+export interface GateRequire {
+  id: string
+  label: { en: string; ar?: string }
+  any?: { en: string[]; ar: string[] }
+  context?: "repo"
+}
+
+export interface CategoryFile {
+  version: number
+  /** The category used when no trigger hits (general), or null. */
+  fallback: string | null
+  categories: GateCategory[]
+}
+
+/** Where one fact of the task came from, and how sure it is. */
+export interface TaskSource {
+  kind: "typed" | "voice" | "department" | "repo" | "repo-mention" | "formula" | "refine"
+  value?: string
+  authority: "explicit" | "selected" | "inferred"
+}
+
+/** The versioned structured task behind one send. Recorded, never shown. */
+export interface TaskSpec {
+  version: 1
+  id: string
+  /** The raw text as typed or spoken. */
+  original: string
+  corrected: string
+  refined: string | null
+  sources: TaskSource[]
+  department: { id: string; sub: string | null; by: "words" | "selected" }
+  repo: { working: string | null; named: string | null; mismatch: boolean }
+  category: { id: string; version: number } | null
+  /** `department`: a department formula matched; `pack`: the pack's generic formula. */
+  formula: { id: string | null; by: "department" | "pack" }
+  assumptions: string[]
+  missing: { id: string; label: string }[]
   act: boolean
 }

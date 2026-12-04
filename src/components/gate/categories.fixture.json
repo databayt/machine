@@ -1,0 +1,525 @@
+{
+  "$comment": "Task categories: the kind of work a request is, across every department. Read by the Machine app's gate (gate|categories). A department's own formula always wins; a category only adds its deliverable and acceptance lines when the department has no formula for the request, and names the information that, when missing, the agent must ask about or state as an assumption. Triggers are whole words or phrases, matched with the gate's folding (case, diacritics, alef forms, the Arabic article). Bump a category's version when its lines change: the ledger records category ids, the eval reads them.",
+  "version": 1,
+  "fallback": "general",
+  "categories": [
+    {
+      "id": "implementation",
+      "version": 1,
+      "name": { "en": "Code implementation", "ar": "تنفيذ برمجي" },
+      "triggers": {
+        "en": [
+          "implement",
+          "build",
+          "add a feature",
+          "new feature",
+          "create a page",
+          "add a page",
+          "add a button",
+          "wire",
+          "refactor",
+          "migrate",
+          "endpoint",
+          "component"
+        ],
+        "ar": [
+          "نفذ ميزة",
+          "ابن",
+          "اضف ميزة",
+          "ميزة جديدة",
+          "صفحة جديدة",
+          "اضف صفحة",
+          "اضف زر",
+          "اعادة هيكلة"
+        ]
+      },
+      "requires": [
+        {
+          "id": "where",
+          "label": {
+            "en": "where it goes (repo, page or file)",
+            "ar": "مكانه (المستودع أو الصفحة أو الملف)"
+          },
+          "context": "repo"
+        }
+      ],
+      "deliverable": [
+        "The change, committed on main with its issue reference",
+        "What changed and why, in two or three lines"
+      ],
+      "acceptance": [
+        "Typecheck and the existing tests pass",
+        "The new behaviour is shown working, not only described"
+      ]
+    },
+    {
+      "id": "review",
+      "version": 1,
+      "name": { "en": "Code review", "ar": "مراجعة الكود" },
+      "triggers": {
+        "en": [
+          "review",
+          "code review",
+          "audit the code",
+          "look over",
+          "check the diff",
+          "review the diff"
+        ],
+        "ar": ["راجع", "مراجعة", "راجع الكود", "دقق"]
+      },
+      "requires": [
+        {
+          "id": "target",
+          "label": {
+            "en": "what to review (diff, file, PR or block)",
+            "ar": "ما الذي يراجع (تغيير أو ملف أو كتلة)"
+          },
+          "any": {
+            "en": [
+              "diff",
+              "file",
+              "commit",
+              "block",
+              "pr",
+              "branch",
+              "change",
+              "changes"
+            ],
+            "ar": ["ملف", "تغيير", "التغييرات", "كتلة"]
+          }
+        }
+      ],
+      "deliverable": [
+        "Findings ranked by severity, each with file:line and a failure scenario"
+      ],
+      "acceptance": [
+        "Every finding is verified against the code, none guessed",
+        "No edits unless asked"
+      ]
+    },
+    {
+      "id": "debugging",
+      "version": 1,
+      "name": { "en": "Debugging", "ar": "إصلاح عطل" },
+      "triggers": {
+        "en": [
+          "bug",
+          "error",
+          "broken",
+          "not working",
+          "doesn't work",
+          "does not work",
+          "fails",
+          "failing",
+          "crash",
+          "crashes",
+          "exception",
+          "fix"
+        ],
+        "ar": [
+          "خطا",
+          "مشكلة",
+          "لا يعمل",
+          "ما شغال",
+          "عطل",
+          "اصلح",
+          "تعطل",
+          "ما قادر"
+        ]
+      },
+      "requires": [
+        {
+          "id": "symptom",
+          "label": {
+            "en": "what fails and how it shows (error text, page, steps)",
+            "ar": "ما الذي يفشل وكيف يظهر (نص الخطأ، الصفحة، الخطوات)"
+          },
+          "any": {
+            "en": [
+              "error",
+              "message",
+              "shows",
+              "when",
+              "after",
+              "page",
+              "screen",
+              "steps",
+              "log",
+              "says"
+            ],
+            "ar": [
+              "رسالة",
+              "يظهر",
+              "عندما",
+              "بعد",
+              "صفحة",
+              "الشاشة",
+              "خطوات",
+              "عند"
+            ]
+          }
+        }
+      ],
+      "deliverable": [
+        "The root cause, with the evidence that proves it",
+        "The fix, and a test that fails without it"
+      ],
+      "acceptance": [
+        "The failing case is reproduced before the fix and passes after it",
+        "Nothing else regresses: the existing tests pass"
+      ]
+    },
+    {
+      "id": "research",
+      "version": 1,
+      "name": { "en": "Research", "ar": "بحث" },
+      "triggers": {
+        "en": [
+          "research",
+          "find out",
+          "look into",
+          "investigate",
+          "compare",
+          "what are the options",
+          "who are",
+          "competitors",
+          "market"
+        ],
+        "ar": [
+          "ابحث",
+          "بحث",
+          "قارن",
+          "ما هي الخيارات",
+          "المنافسين",
+          "السوق",
+          "استقص"
+        ]
+      },
+      "requires": [],
+      "deliverable": [
+        "Findings with a source for each claim",
+        "A short recommendation, or why there is none"
+      ],
+      "acceptance": [
+        "Every fact is cited or marked as unverified",
+        "Nothing is published or sent"
+      ]
+    },
+    {
+      "id": "planning",
+      "version": 1,
+      "name": { "en": "Planning", "ar": "تخطيط" },
+      "triggers": {
+        "en": [
+          "plan",
+          "roadmap",
+          "break it down",
+          "steps to",
+          "how should we",
+          "strategy",
+          "milestones",
+          "prioritize"
+        ],
+        "ar": [
+          "خطة",
+          "خطط",
+          "قسمها",
+          "خطوات",
+          "كيف نبدأ",
+          "استراتيجية",
+          "اولويات"
+        ]
+      },
+      "requires": [],
+      "deliverable": [
+        "Ordered steps, each with an owner and a check that proves it done",
+        "The risks and the first step to take today"
+      ],
+      "acceptance": [
+        "Each step is small enough to finish in a day",
+        "Nothing is executed until the plan is accepted"
+      ]
+    },
+    {
+      "id": "analysis",
+      "version": 1,
+      "name": { "en": "Analysis", "ar": "تحليل" },
+      "triggers": {
+        "en": [
+          "analyze",
+          "analyse",
+          "analysis",
+          "numbers",
+          "metrics",
+          "why did",
+          "breakdown",
+          "trend",
+          "how many",
+          "how much"
+        ],
+        "ar": ["حلل", "تحليل", "الارقام", "المؤشرات", "لماذا", "كم عدد", "كم"]
+      },
+      "requires": [
+        {
+          "id": "data",
+          "label": { "en": "which data or period", "ar": "أي بيانات أو فترة" },
+          "any": {
+            "en": [
+              "data",
+              "week",
+              "month",
+              "today",
+              "yesterday",
+              "since",
+              "last",
+              "period",
+              "report",
+              "sheet",
+              "table"
+            ],
+            "ar": [
+              "بيانات",
+              "اسبوع",
+              "شهر",
+              "اليوم",
+              "امس",
+              "منذ",
+              "الماضي",
+              "فترة",
+              "جدول"
+            ]
+          }
+        }
+      ],
+      "deliverable": [
+        "The numbers, the source they came from, and what they mean",
+        "One decision they support"
+      ],
+      "acceptance": [
+        "Every number is read from a named source, none estimated without saying so"
+      ]
+    },
+    {
+      "id": "content",
+      "version": 1,
+      "name": { "en": "Content creation", "ar": "صناعة محتوى" },
+      "triggers": {
+        "en": [
+          "write a post",
+          "post about",
+          "caption",
+          "copy",
+          "article",
+          "script",
+          "carousel",
+          "reel",
+          "headline",
+          "blog"
+        ],
+        "ar": [
+          "اكتب منشور",
+          "منشور",
+          "تعليق",
+          "مقال",
+          "سكربت",
+          "نص",
+          "عنوان",
+          "محتوى"
+        ]
+      },
+      "requires": [
+        {
+          "id": "audience",
+          "label": {
+            "en": "who it is for (brand, audience or channel)",
+            "ar": "لمن (العلامة أو الجمهور أو القناة)"
+          },
+          "any": {
+            "en": [
+              "for",
+              "audience",
+              "parents",
+              "schools",
+              "brand",
+              "facebook",
+              "instagram",
+              "linkedin",
+              "tiktok",
+              "whatsapp"
+            ],
+            "ar": [
+              "ل",
+              "الجمهور",
+              "اولياء",
+              "المدارس",
+              "فيسبوك",
+              "انستغرام",
+              "تيك توك",
+              "واتساب"
+            ]
+          }
+        }
+      ],
+      "deliverable": [
+        "The draft, Arabic first with the English mirrored",
+        "Where it goes and when"
+      ],
+      "acceptance": ["Nothing is published without a recorded approval"]
+    },
+    {
+      "id": "documentation",
+      "version": 1,
+      "name": { "en": "Documentation", "ar": "توثيق" },
+      "triggers": {
+        "en": [
+          "document",
+          "docs",
+          "documentation",
+          "readme",
+          "write up",
+          "explain how",
+          "guide"
+        ],
+        "ar": ["وثق", "توثيق", "دليل", "اشرح كيف", "الوثائق"]
+      },
+      "requires": [],
+      "deliverable": [
+        "The page in content/docs (MDX), not a chat answer",
+        "Links to the code it describes"
+      ],
+      "acceptance": ["Every claim matches the code as it is today"]
+    },
+    {
+      "id": "automation",
+      "version": 1,
+      "name": { "en": "Automation", "ar": "أتمتة" },
+      "triggers": {
+        "en": [
+          "automate",
+          "automation",
+          "every day",
+          "every week",
+          "schedule",
+          "cron",
+          "workflow",
+          "recurring",
+          "job"
+        ],
+        "ar": ["اتمتة", "كل يوم", "كل اسبوع", "جدولة", "تلقائيا", "مهمة متكررة"]
+      },
+      "requires": [
+        {
+          "id": "trigger",
+          "label": {
+            "en": "when it runs and what starts it",
+            "ar": "متى تعمل وما الذي يبدأها"
+          },
+          "any": {
+            "en": ["every", "daily", "weekly", "when", "after", "at", "on"],
+            "ar": ["كل", "يوميا", "اسبوعيا", "عندما", "بعد", "الساعة"]
+          }
+        }
+      ],
+      "deliverable": [
+        "The job, its schedule, and where its run log lives",
+        "How to stop it"
+      ],
+      "acceptance": [
+        "One real run is shown with its evidence",
+        "It fails loudly, never silently"
+      ]
+    },
+    {
+      "id": "testing",
+      "version": 1,
+      "name": { "en": "Testing", "ar": "اختبار" },
+      "triggers": {
+        "en": [
+          "test",
+          "tests",
+          "qa",
+          "e2e",
+          "coverage",
+          "verify",
+          "check it works",
+          "smoke test"
+        ],
+        "ar": ["اختبر", "اختبار", "تحقق", "تأكد انه يعمل", "فحص"]
+      },
+      "requires": [],
+      "deliverable": [
+        "The tests, or the verification steps run, with their output"
+      ],
+      "acceptance": ["Results are reported as they came out, failures included"]
+    },
+    {
+      "id": "communication",
+      "version": 1,
+      "name": { "en": "Communication", "ar": "تواصل" },
+      "triggers": {
+        "en": [
+          "email",
+          "message",
+          "reply to",
+          "write to",
+          "tell them",
+          "follow up",
+          "proposal",
+          "letter",
+          "announce"
+        ],
+        "ar": [
+          "ايميل",
+          "رسالة",
+          "رد على",
+          "اكتب ل",
+          "تابع",
+          "عرض",
+          "خطاب",
+          "اعلان"
+        ]
+      },
+      "requires": [
+        {
+          "id": "recipient",
+          "label": { "en": "who receives it", "ar": "من يستلمها" },
+          "any": {
+            "en": [
+              "to",
+              "for",
+              "him",
+              "her",
+              "them",
+              "school",
+              "client",
+              "team"
+            ],
+            "ar": [
+              "الى",
+              "ل",
+              "له",
+              "لها",
+              "لهم",
+              "المدرسة",
+              "العميل",
+              "الفريق"
+            ]
+          }
+        }
+      ],
+      "deliverable": [
+        "The message, ready to send, in the recipient's language"
+      ],
+      "acceptance": ["Nothing is sent without the person's yes"]
+    },
+    {
+      "id": "general",
+      "version": 1,
+      "name": { "en": "General task", "ar": "مهمة عامة" },
+      "triggers": { "en": [], "ar": [] },
+      "requires": [],
+      "deliverable": [],
+      "acceptance": []
+    }
+  ]
+}

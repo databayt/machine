@@ -1,7 +1,7 @@
 // gate — the deterministic pipeline: capture → correct → keywords → score → route → enhance → ledger line.
 // Pure: no React, no IPC (node --test src/components/gate/pure.test.ts).
 import { PROBE_MIN_WORDS, matchSkills, normWord, tokenize, type SkillItem } from "../chat/keywords.ts"
-import type { Gate, GateFormula, GatePack, GateSub, GateSource, LedgerLine, DeptScore, Vocab } from "./types.ts"
+import type { Gate, GateCategory, GateFormula, GatePack, GateSub, GateSource, LedgerLine, DeptScore, TaskSpec, Vocab } from "./types.ts"
 
 /** A keyword of the pack is worth this much. */
 export const KEYWORD_POINTS = 3
@@ -88,20 +88,32 @@ export function correct(text: string, vocab: Vocab): { text: string; fixes: { fr
 const PROCLITIC = /^[وبلفك]/
 
 /** An Arabic word with its one-letter prefix (و ب ل ف ك) taken off, folded again; other words unchanged. */
-function bare(norm: string): string {
+export function bare(norm: string): string {
   return norm.length >= 5 && PROCLITIC.test(norm) ? normWord(norm.slice(1)) : norm
 }
 
-const wordsOf = (term: string): string[] => tokenize(term).map((t) => t.norm)
+export const wordsOf = (term: string): string[] => tokenize(term).map((t) => t.norm)
 
 /** The token indices where the consecutive words `w` start. A token also matches without its one-letter prefix. */
-function find(toks: string[], bares: string[], w: string[]): number[] {
+export function find(toks: string[], bares: string[], w: string[]): number[] {
   const at: number[] = []
   if (!w.length) return at
   for (let i = 0; i + w.length <= toks.length; i++) {
     if (w.every((x, k) => toks[i + k] === x || bares[i + k] === x)) at.push(i)
   }
   return at
+}
+
+/** The folded tokens of a text and their prefix-less forms, as `find` reads them. */
+export function foldText(text: string): { toks: string[]; bares: string[] } {
+  const toks = tokenize(text).map((t) => t.norm)
+  return { toks, bares: toks.map(bare) }
+}
+
+/** Whether the folded words of `term` appear in the text. */
+export function hasTerm(text: string, term: string): boolean {
+  const { toks, bares } = foldText(text)
+  return find(toks, bares, wordsOf(term)).length > 0
 }
 
 /** One hit of a sub-department's word in the text. */
@@ -366,6 +378,8 @@ export function runGate(i: GateInput): Gate {
     lane: route?.lane ?? null,
     skills,
     repo: repoOf(corrected, pack, i.repo ?? null),
+    workRepo: i.repo || null,
+    repoNamed: repoOf(corrected, pack, null),
     formula: formula?.id ?? null,
     sub: pickSub(corrected, i.packs, usedDept, formula?.id ?? null),
     loose: false,
@@ -388,9 +402,40 @@ const HEADINGS = {
   ar: ["المهمة", "السياق", "المراجع", "القيود", "المُخرَج"],
 } as const
 const LABELS = {
-  en: { dept: "Department", route: "Lane", repo: "Repo", skills: "Skills" },
-  ar: { dept: "القسم", route: "المسار", repo: "المستودع", skills: "المهارات" },
+  en: { dept: "Department", route: "Lane", repo: "Repo", skills: "Skills", mentioned: "Mentioned", assumed: "Assumed", missing: "Missing" },
+  ar: { dept: "القسم", route: "المسار", repo: "المستودع", skills: "المهارات", mentioned: "مذكور", assumed: "افتراض", missing: "ناقص" },
 } as const
+
+type Labels = (typeof LABELS)[keyof typeof LABELS]
+
+/** The repo lines of Context: the working repo (the one the run executes in), and a mismatch note for another one named. */
+function repoLines(g: Gate, labels: Labels, lang: "ar" | "en"): string[] {
+  const work = g.workRepo === undefined ? g.repo : g.workRepo
+  const named = g.repoNamed ?? null
+  if (!work) return g.repo ? [`- ${labels.repo}: ${g.repo}`] : []
+  const out = [`- ${labels.repo}: ${work}`]
+  if (named && named !== work) {
+    out.push(
+      lang === "ar"
+        ? `- ${labels.mentioned}: ${named} — ليس مستودع العمل (${work})؛ أكد قبل تغيير ${named}`
+        : `- ${labels.mentioned}: ${named} — not the working repo (${work}); confirm before changing ${named}`,
+    )
+  }
+  return out
+}
+
+/** The assumptions and missing information of the task, as Context lines. */
+function taskLines(task: TaskSpec | undefined, labels: Labels, lang: "ar" | "en"): string[] {
+  if (!task) return []
+  const ask = lang === "ar" ? "اسأل قبل التخمين إن غيّر ذلك النتيجة" : "ask before guessing if it changes the result"
+  return [...task.assumptions.map((a) => `- ${labels.assumed}: ${a}`), ...task.missing.map((m) => `- ${labels.missing}: ${m.label} — ${ask}`)]
+}
+
+/** The category's deliverable and acceptance lines as bullets. */
+function categoryLines(category: GateCategory | null | undefined): string {
+  if (!category) return ""
+  return [...(category.deliverable ?? []).map((d) => `- ${d}`), ...(category.acceptance ?? []).map((a) => `- Done when: ${a}`)].join("\n")
+}
 
 /** A pack's formula as five headed sections, or null when it is not the five-section shape. */
 export function parseFormula(src: string | null | undefined): { heads: string[]; bodies: string[] } | null {
@@ -416,10 +461,10 @@ export const alreadyFormula = (text: string): boolean => /^\s*##\s*(Task|الم�
  * constraints, the Deliverable line; then "Restate this as the formula, then execute." The headings are
  * Arabic when `lang` is ar and the pack has an Arabic formula.
  */
-export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" | "en"): string {
+export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" | "en", task?: TaskSpec, category?: GateCategory | null): string {
   const matched = g.formula ? pack?.formulas?.find((f) => f.id === g.formula) : undefined
   const own = matched ? parseFormula(slotNames(matched.body)) : null
-  if (matched && own) return fill(g, pack, own, lang)
+  if (matched && own) return fill(g, pack, own, lang, task)
   const ar = lang === "ar" && !!pack?.formula?.ar?.trim()
   const parsed = parseFormula(ar ? pack?.formula?.ar : pack?.formula?.en) ?? parseFormula(pack?.formula?.en)
   const heads = parsed?.heads ?? [...HEADINGS[ar ? "ar" : "en"]]
@@ -427,8 +472,9 @@ export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" |
   const context = [
     `- ${labels.dept}: ${g.usedDept}`,
     g.route ? `- ${labels.route}: ${[g.route, g.lane].filter(Boolean).join(" · ")}` : "",
-    g.repo ? `- ${labels.repo}: ${g.repo}` : "",
+    ...repoLines(g, labels, lang),
     g.skills.length ? `- ${labels.skills}: ${g.skills.join(", ")}` : "",
+    ...taskLines(task, labels, lang),
   ].filter(Boolean)
   const constraints = pack?.constraints?.length ? pack.constraints.map((c) => `- ${c}`).join("\n") : (parsed?.bodies[3] ?? "")
   const sections = [
@@ -436,7 +482,7 @@ export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" |
     context.join("\n"),
     parsed?.bodies[2] ?? "",
     constraints,
-    parsed?.bodies[4] ?? "",
+    [parsed?.bodies[4] ?? "", categoryLines(category)].filter(Boolean).join("\n"),
   ]
   const body = heads.map((h, k) => `## ${h}\n${sections[k] ?? ""}`.trimEnd()).join("\n\n")
   return `${body}\n\n${RESTATE}`
@@ -446,17 +492,17 @@ export function enhance(g: Gate, pack: GatePack | null | undefined, lang: "ar" |
 const slotNames = (src: string): string => src.replace(/\{\{\s*([^}]*?)\s*\}\}/g, "[$1]")
 
 /** The matched formula's own headings filled: the text under Task, what was detected added to its Context. */
-function fill(g: Gate, pack: GatePack | null | undefined, own: { heads: string[]; bodies: string[] }, lang: "ar" | "en"): string {
+function fill(g: Gate, pack: GatePack | null | undefined, own: { heads: string[]; bodies: string[] }, lang: "ar" | "en", task?: TaskSpec): string {
   const labels = LABELS[lang === "ar" ? "ar" : "en"]
   const detected = [
     `- ${labels.dept}: ${g.usedDept}`,
     g.route ? `- ${labels.route}: ${[g.route, g.lane].filter(Boolean).join(" · ")}` : "",
-    g.repo ? `- ${labels.repo}: ${g.repo}` : "",
+    ...repoLines(g, labels, lang),
     g.skills.length ? `- ${labels.skills}: ${g.skills.join(", ")}` : "",
   ].filter(Boolean)
   const sections = [
     g.corrected.trim(),
-    [...detected, own.bodies[1] ?? ""].filter(Boolean).join("\n"),
+    [...detected, own.bodies[1] ?? "", ...taskLines(task, labels, lang)].filter(Boolean).join("\n"),
     own.bodies[2] ?? "",
     own.bodies[3] || (pack?.constraints?.length ? pack.constraints.map((c) => `- ${c}`).join("\n") : ""),
     own.bodies[4] ?? "",
@@ -468,7 +514,11 @@ function fill(g: Gate, pack: GatePack | null | undefined, own: { heads: string[]
 // ---- the ledger line ------------------------------------------------------------------------------
 
 /** The line `record` takes: `ts` and `hash` stay empty, Rust stamps them. */
-export function newLine(g: Gate, o: { id: string; enhanced: string; sessionId?: string | null }): LedgerLine {
+export function newLine(
+  g: Gate,
+  o: { id: string; enhanced: string; sessionId?: string | null; category?: string | null; assumptions?: string[]; refined?: boolean },
+): LedgerLine {
+  const mismatch = !!(g.workRepo && g.repoNamed && g.repoNamed !== g.workRepo)
   return {
     id: o.id,
     ts: "",
@@ -491,6 +541,11 @@ export function newLine(g: Gate, o: { id: string; enhanced: string; sessionId?: 
     ms: 0,
     synced: false,
     hash: "",
+    // Prompt-intelligence fields: only present when they carry something.
+    ...(o.category !== undefined ? { category: o.category } : {}),
+    ...(o.assumptions?.length ? { assumptions: o.assumptions } : {}),
+    ...(mismatch ? { repoNamed: g.repoNamed } : {}),
+    ...(o.refined ? { refined: true } : {}),
   }
 }
 

@@ -25,6 +25,10 @@ use super::GateError;
 /// The longest prompt `record` takes, in bytes.
 pub const MAX_RAW: usize = 20_000;
 
+/// How many assumptions a line keeps, and the longest one in bytes.
+pub const MAX_ASSUMPTIONS: usize = 8;
+pub const MAX_ASSUMPTION: usize = 300;
+
 /// The ledger file in a machine folder.
 #[must_use]
 pub fn path_in(machine: &Path) -> PathBuf {
@@ -56,6 +60,14 @@ pub struct Line {
     /// The sub-department of the used department the gate picked; old lines have none.
     pub sub: Option<String>,
     pub session_id: Option<String>,
+    /// The category the gate matched; old lines have none. Local only: never uploaded.
+    pub category: Option<String>,
+    /// What the gate assumed to fill the gaps (at most 8, 300 bytes each); old lines have none.
+    pub assumptions: Vec<String>,
+    /// A repo the person named in the prompt; wire name `repoNamed`.
+    pub repo_named: Option<String>,
+    /// The text was rewritten by refine (the model) before the send; old lines have none.
+    pub refined: bool,
     /// `pending` | `ok` | `fail` | `fallback`.
     pub outcome: String,
     pub ms: u64,
@@ -231,6 +243,10 @@ pub fn complete(mut line: Line, author: &str, ts: String) -> Result<Line, GateEr
     }
     cut(&mut line.corrected, MAX_RAW);
     cut(&mut line.enhanced, MAX_RAW * 2);
+    line.assumptions.truncate(MAX_ASSUMPTIONS);
+    for a in &mut line.assumptions {
+        cut(a, MAX_ASSUMPTION);
+    }
     line.hash = hash_of(author, &ts, &line.raw);
     line.ts = ts;
     line.synced = false;

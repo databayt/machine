@@ -255,6 +255,41 @@ async fn packs() -> Result<Vec<GatePack>, GateError> {
         .collect())
 }
 
+/// The most `categories.json` may weigh: a bigger file is refused.
+const CATEGORIES_MAX: u64 = 256 * 1024;
+
+/// The shared category file of `kun`, parsed. A missing file is an empty list, never an error.
+///
+/// # Errors
+/// When the file is too big, unreadable, not JSON, or not an object with a `categories` array.
+pub fn categories_in(kun: &std::path::Path) -> Result<serde_json::Value, GateError> {
+    let path = kun.join("departments").join("_shared").join("categories.json");
+    let meta = match std::fs::metadata(&path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(serde_json::json!({ "version": 1, "fallback": null, "categories": [] }));
+        }
+        Err(e) => return Err(GateError::Pack(format!("categories.json: {e}"))),
+    };
+    if meta.len() > CATEGORIES_MAX {
+        return Err(GateError::Pack("categories.json is over 256 KiB".into()));
+    }
+    let text = std::fs::read_to_string(&path).map_err(|e| GateError::Pack(format!("categories.json: {e}")))?;
+    let value: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| GateError::Pack(format!("categories.json is not JSON: {e}")))?;
+    if !value.get("categories").is_some_and(serde_json::Value::is_array) {
+        return Err(GateError::Pack("categories.json needs a categories array".into()));
+    }
+    Ok(value)
+}
+
+/// `categories` — the shared category file the gate matches a prompt against.
+#[tauri::command]
+async fn categories() -> Result<serde_json::Value, GateError> {
+    let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
+    categories_in(&kun)
+}
+
 /// `record` — appends one prompt to the ledger. The time and the hash are stamped here.
 #[tauri::command]
 async fn record(line: Line) -> Result<Line, GateError> {
@@ -287,7 +322,7 @@ async fn pool(prefix: String, dept: String, limit: Option<usize>) -> Result<Vec<
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("gate")
-        .invoke_handler(tauri::generate_handler![vocab, packs, record, finish, pool])
+        .invoke_handler(tauri::generate_handler![vocab, packs, categories, record, finish, pool])
         .setup(|_app, _api| {
             tauri::async_runtime::spawn(background());
             Ok(())

@@ -6,13 +6,16 @@ import type { SkillItem } from "../chat/keywords.ts"
 import { parseRefined } from "../chat/refine.ts"
 import * as voice from "../voice/actions"
 import { EMPTY_VOCAB, alreadyFormula, enhance, newLine, packFor, runGate, sane, withText } from "./pure.ts"
-import type { Gate, GatePack, GateSource, LedgerLine, Outcome, PoolEntry, Vocab } from "./types.ts"
+import { EMPTY_CATEGORIES, buildTask, classify, saneCategories } from "./task.ts"
+import type { CategoryFile, Gate, GatePack, GateSource, LedgerLine, Outcome, PoolEntry, TaskSpec, Vocab } from "./types.ts"
 
 const TTL_MS = 30_000
 let vocabAt = 0
 let vocabCache: Vocab = EMPTY_VOCAB
 let packsAt = 0
 let packsCache: GatePack[] = []
+let categoriesAt = 0
+let categoriesCache: CategoryFile = EMPTY_CATEGORIES
 
 /** The learned vocabulary (empty defaults when the file is missing); cached for a moment, Rust re-reads on a changed file. */
 export async function gateVocab(): Promise<Vocab> {
@@ -38,6 +41,19 @@ export async function gatePacks(): Promise<GatePack[]> {
   }
   packsAt = Date.now()
   return packsCache
+}
+
+/** The task category library (empty when missing or outside the app); cached for a moment. */
+export async function gateCategories(): Promise<CategoryFile> {
+  if (!isTauri()) return EMPTY_CATEGORIES
+  if (Date.now() - categoriesAt < TTL_MS * 4 && categoriesCache.categories.length) return categoriesCache
+  try {
+    categoriesCache = saneCategories(await invoke<unknown>("plugin:gate|categories"))
+  } catch {
+    categoriesCache = EMPTY_CATEGORIES
+  }
+  categoriesAt = Date.now()
+  return categoriesCache
 }
 
 /** Appends the prompt to the ledger; Rust stamps the time and the hash. Null when it could not (the send goes on). */
@@ -118,19 +134,23 @@ export interface Prepared {
   id: string
   line: LedgerLine | null
   refined: boolean
+  /** The structured task of this send (recorded, never shown). */
+  task: TaskSpec
 }
 
 /** The silent pipeline for one send. Every failure along the way falls back to the plain text: a send is never lost to the gate. */
 export async function prepare(i: PrepareInput): Promise<Prepared> {
-  const [vocab, packs] = await Promise.all([gateVocab(), gatePacks()])
+  const [vocab, packs, categories] = await Promise.all([gateVocab(), gatePacks(), gateCategories()])
   let gate = runGate({ raw: i.raw, source: i.source, selectedDept: i.selectedDept, packs, vocab, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
   const id = crypto.randomUUID()
   let prompt = gate.corrected
   let refined = false
+  let refinedText: string | null = null
   let route: string | null = null
   let plan = false
   let department: string | null = null
   const pack = packFor(packs, gate.usedDept)
+  let task: TaskSpec = buildTask(gate, { id, refined: null, categories, selectedDept: i.selectedDept })
   if (i.mode === "full") {
     let text = gate.corrected
     if (gate.loose && i.refine && !alreadyFormula(text)) {
@@ -139,6 +159,7 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
         if (out) {
           text = out
           refined = true
+          refinedText = out
         }
       } catch {
         // a refusal or a failure: the unrefined text goes on
@@ -147,7 +168,8 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
     // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in the
     // pack's own five headings, so a refined brief is already a formula: it goes as it is (the pack's constraints and the gate's
     // context are appended by Rust's prompt assembly and the route line).
-    prompt = alreadyFormula(text) ? text : enhance(withText(gate, text), pack, i.lang)
+    task = buildTask(gate, { id, refined: refinedText, categories, selectedDept: i.selectedDept })
+    prompt = alreadyFormula(text) ? text : enhance(withText(gate, text), pack, i.lang, task, classify(gate.corrected, categories))
     route = gate.route
     plan = gate.mode === "plan"
     department = gate.dept && gate.dept !== i.selectedDept ? gate.dept : null
@@ -156,6 +178,7 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
     if (alreadyFormula(i.raw)) prompt = i.raw
     gate = { ...gate, dept: null, usedDept: i.selectedDept, route: i.route ?? null, mode: null, agent: null, lane: null, skills: [] }
   }
-  const line = await gateRecord(newLine(gate, { id, enhanced: prompt }))
-  return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined }
+  if (i.mode !== "full") task = buildTask(gate, { id, refined: null, categories, selectedDept: i.selectedDept })
+  const line = await gateRecord(newLine(gate, { id, enhanced: prompt, category: task.category?.id ?? null, assumptions: task.assumptions, refined }))
+  return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined, task }
 }

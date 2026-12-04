@@ -539,3 +539,73 @@ fn a_ledger_line_carries_the_sub_and_an_old_line_still_parses() {
     let back: Line = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
     assert_eq!(back.sub.as_deref(), Some("web"));
 }
+
+// ---- categories + the optional ledger fields -----------------------------------------------------
+
+fn categories_file(dir: &std::path::Path, body: &str) {
+    let d = dir.join("departments").join("_shared");
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("categories.json"), body).unwrap();
+}
+
+#[test]
+fn categories_missing_file_is_empty_not_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(categories_in(dir.path()).unwrap(), json!({ "version": 1, "fallback": null, "categories": [] }));
+}
+
+#[test]
+fn categories_valid_file_comes_back_parsed() {
+    let dir = tempfile::tempdir().unwrap();
+    categories_file(dir.path(), r#"{"version":2,"fallback":"x","categories":[{"id":"a"}]}"#);
+    let v = categories_in(dir.path()).unwrap();
+    assert_eq!(v["version"], 2);
+    assert_eq!(v["categories"][0]["id"], "a");
+}
+
+#[test]
+fn categories_bad_files_are_pack_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    for body in ["{ not json", "[]", r#"{"categories":"nope"}"#, r#"{"version":1}"#] {
+        categories_file(dir.path(), body);
+        assert!(matches!(categories_in(dir.path()), Err(GateError::Pack(_))), "{body}");
+    }
+    categories_file(dir.path(), &format!(r#"{{"categories":[],"pad":"{}"}}"#, "x".repeat(257 * 1024)));
+    assert!(matches!(categories_in(dir.path()), Err(GateError::Pack(_))));
+}
+
+#[test]
+fn an_old_ledger_line_has_none_of_the_new_fields() {
+    let old = r#"{"k":"line","id":"a","ts":"t","source":"typed","raw":"r","outcome":"ok","sessionId":"s"}"#;
+    let Entry::Line(l) = serde_json::from_str::<Entry>(old).unwrap() else { panic!("not a line") };
+    assert!(l.category.is_none() && l.assumptions.is_empty() && l.repo_named.is_none() && !l.refined);
+}
+
+#[test]
+fn the_new_ledger_fields_round_trip_under_camel_case() {
+    let l = Line {
+        category: Some("bug".into()),
+        assumptions: vec!["the web repo".into()],
+        repo_named: Some("hogwarts".into()),
+        refined: true,
+        ..line("n1", "fix it")
+    };
+    let wire = serde_json::to_string(&Entry::Line(l.clone())).unwrap();
+    assert!(wire.contains(r#""repoNamed":"hogwarts""#), "{wire}");
+    let Entry::Line(back) = serde_json::from_str::<Entry>(&wire).unwrap() else { panic!("not a line") };
+    assert_eq!(back, l);
+}
+
+#[test]
+fn the_new_fields_do_not_change_the_hash_and_are_capped() {
+    let plain = ledger::complete(line("h1", "same"), "me", "2026-01-01T00:00:00.000Z".into()).unwrap();
+    let rich = ledger::complete(
+        Line { category: Some("c".into()), refined: true, assumptions: vec!["a".repeat(400); 12], ..line("h1", "same") },
+        "me",
+        "2026-01-01T00:00:00.000Z".into(),
+    )
+    .unwrap();
+    assert_eq!(plain.hash, rich.hash);
+    assert_eq!(rich.assumptions.len(), 8);
+    assert!(rich.assumptions.iter().all(|a| a.len() == 300));
+}
