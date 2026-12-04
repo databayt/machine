@@ -4,11 +4,36 @@
   "keywords": {
    "en": [
     "business",
-    "ceo"
+    "ceo",
+    "hire",
+    "hiring",
+    "runway",
+    "strategy",
+    "revenue",
+    "burn rate",
+    "budget",
+    "investor",
+    "fundraising",
+    "payroll",
+    "cash flow",
+    "break-even",
+    "board meeting",
+    "okr"
    ],
    "ar": [
     "الأعمال",
-    "أعمال"
+    "أعمال",
+    "توظيف",
+    "نوظف",
+    "استراتيجية",
+    "الاستراتيجية",
+    "التدفق النقدي",
+    "الميزانية",
+    "الإيرادات",
+    "المستثمرين",
+    "تمويل",
+    "الرواتب",
+    "نقطة التعادل"
    ]
   },
   "items": [
@@ -61,7 +86,7 @@
    "Nothing is sent in the company's name without the owner's explicit yes."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولأي مدرسة أو عميل محتمل، والهدف.\n\n## السياق\nمعرّف سجل CRM (لا اسمًا ولا رقمًا)، والسوق، والسعر والعملة من التسعير المعتمد، والتاريخ.\n\n## المراجع\nكل رابط يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه المهمة.\n\n## المُخرَج\nما يعود وأين يُسجَّل. أي شيء موجّه إلى شخص يبقى مسودة تنتظر موافقة المالك.",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
   "lead": "business",
@@ -133,11 +158,37 @@
    "en": [
     "image",
     "images",
-    "stills"
+    "stills",
+    "poster",
+    "banner",
+    "thumbnail",
+    "logo",
+    "cover image",
+    "hero image",
+    "og image",
+    "mockup",
+    "illustration",
+    "picture",
+    "pictures",
+    "photo",
+    "photos",
+    "screenshot",
+    "screenshots",
+    "nano banana",
+    "infographic"
    ],
    "ar": [
     "الصور",
-    "صور"
+    "صور",
+    "صورة",
+    "ملصق",
+    "شعار",
+    "بانر",
+    "غلاف",
+    "لقطة شاشة",
+    "لقطات الشاشة",
+    "إنفوجرافيك",
+    "رسم توضيحي"
    ]
   },
   "items": [
@@ -187,7 +238,7 @@
    "Never commit or redistribute licensed fonts or assets."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولأي مدرسة أو عميل محتمل، والهدف.\n\n## السياق\nمعرّف سجل CRM (لا اسمًا ولا رقمًا)، والسوق، والسعر والعملة من التسعير المعتمد، والتاريخ.\n\n## المراجع\nكل رابط يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه المهمة.\n\n## المُخرَج\nما يعود وأين يُسجَّل. أي شيء موجّه إلى شخص يبقى مسودة تنتظر موافقة المالك.",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
   "lead": "image",
@@ -262,11 +313,36 @@
   "department": "marketing",
   "keywords": {
    "en": [
-    "marketing"
+    "marketing",
+    "social post",
+    "social media",
+    "campaign",
+    "campaigns",
+    "instagram",
+    "linkedin",
+    "seo",
+    "newsletter",
+    "content calendar",
+    "engagement",
+    "hashtag",
+    "ad copy",
+    "announcement",
+    "followers"
    ],
    "ar": [
     "التسويق",
-    "تسويق"
+    "تسويق",
+    "منشور",
+    "منشورات",
+    "حملة",
+    "حملات",
+    "إنستغرام",
+    "فيسبوك",
+    "محتوى",
+    "إعلان",
+    "إعلانات",
+    "وسائل التواصل",
+    "السوشيال"
    ]
   },
   "items": [
@@ -320,7 +396,7 @@
    "Explain a feature from the code and docs and cite the file; never invent a feature, a number or a date."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولأي علامة وقناة، والهدف.\n\n## السياق\nالعلامة، والقناة، والموضوع، والمستودع، والتاريخ.\n\n## المراجع\nكل رابط يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه المهمة.\n\n## المُخرَج\nما يعود والبوابة التي يتوقف عندها. المنشور مسودة حتى يعتمده المالك في الطابور.",
    "en": "## Task\nOne line: the deliverable, for which brand and channel, and the goal.\n\n## Context\nThe brand, the channel, the topic, the repo, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and the gate it stops at. A post is a draft until the owner approves it in the queue."
   },
   "lead": "marketing",
@@ -607,10 +683,35 @@
    "en": [
     "rnd",
     "r&d",
-    "research and development"
+    "research and development",
+    "claude code",
+    "upstream",
+    "anthropic",
+    "benchmark",
+    "research",
+    "textbook",
+    "textbooks",
+    "markdown",
+    "competitor",
+    "competitors",
+    "release notes",
+    "changelog",
+    "what's new",
+    "market research",
+    "churn"
    ],
    "ar": [
-    "البحث والتطوير"
+    "البحث والتطوير",
+    "كلود كود",
+    "أنثروبيك",
+    "بحث",
+    "منافسين",
+    "المنافسين",
+    "منافس",
+    "الكتب المدرسية",
+    "كتاب مدرسي",
+    "تحليل السوق",
+    "مقارنة السوق"
    ]
   },
   "items": [
@@ -663,7 +764,7 @@
    "Anything adopted into the engine goes through a decision, not a silent edit."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولأي مدرسة أو عميل محتمل، والهدف.\n\n## السياق\nمعرّف سجل CRM (لا اسمًا ولا رقمًا)، والسوق، والسعر والعملة من التسعير المعتمد، والتاريخ.\n\n## المراجع\nكل رابط يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه المهمة.\n\n## المُخرَج\nما يعود وأين يُسجَّل. أي شيء موجّه إلى شخص يبقى مسودة تنتظر موافقة المالك.",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
   "lead": "rnd",
@@ -740,7 +841,20 @@
     "crm",
     "wave",
     "approve wave",
-    "funnel numbers"
+    "funnel numbers",
+    "contract",
+    "invoice",
+    "deal",
+    "deals",
+    "prospect",
+    "outreach",
+    "commission",
+    "renewal",
+    "instalment",
+    "instalments",
+    "discount",
+    "unpaid",
+    "lead"
    ],
    "ar": [
     "مبيعات",
@@ -749,7 +863,15 @@
     "عملاء",
     "متابعة",
     "موجة",
-    "أرقام القمع"
+    "أرقام القمع",
+    "عقد",
+    "فاتورة",
+    "صفقة",
+    "عميل",
+    "خصم",
+    "تجديد الاشتراك",
+    "أقساط",
+    "تحصيل"
    ]
   },
   "items": [
@@ -803,7 +925,7 @@
    "No contact details or personal data outside the CRM; an issue or a note carries the CRM record id only."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولأي مدرسة أو عميل محتمل، والهدف.\n\n## السياق\nمعرّف سجل CRM (لا اسمًا ولا رقمًا)، والسوق، والسعر والعملة من التسعير المعتمد، والتاريخ.\n\n## المراجع\nكل رابط يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه المهمة.\n\n## المُخرَج\nما يعود وأين يُسجَّل. أي شيء موجّه إلى شخص يبقى مسودة تنتظر موافقة المالك.",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
   "lead": "sales",
@@ -1095,11 +1217,38 @@
   "keywords": {
    "en": [
     "support",
-    "customer success"
+    "customer success",
+    "log in",
+    "login problem",
+    "sign in",
+    "password",
+    "blank screen",
+    "outage",
+    "incident",
+    "bounce",
+    "bounces",
+    "won't load",
+    "not loading",
+    "ticket",
+    "complaint",
+    "knowledge base",
+    "support group"
    ],
    "ar": [
     "الدعم",
-    "دعم العملاء"
+    "دعم العملاء",
+    "الدخول",
+    "تسجيل الدخول",
+    "كلمة المرور",
+    "كلمة السر",
+    "لا يستطيع",
+    "لا يعمل",
+    "لا تعمل",
+    "لا يفتح",
+    "شاشة بيضاء",
+    "انقطاع",
+    "بلاغ",
+    "شكوى"
    ]
   },
   "items": [
@@ -1152,7 +1301,7 @@
    "No student or parent data outside the ticket; a note or an issue carries the case id only."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولأي مدرسة أو حالة، والهدف.\n\n## السياق\nالمدرسة (اسمها في الإعدادات)، ومعرّف الحالة (لا اسمًا ولا رقمًا)، والتاريخ.\n\n## المراجع\nكل رابط يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه المهمة.\n\n## المُخرَج\nما يعود وأين يُسجَّل. أي شيء موجّه إلى شخص يبقى مسودة محجوزة عند بوابة الإرسال حتى يقول المالك نعم.",
    "en": "## Task\nOne line: the deliverable, for which school or case, and the goal.\n\n## Context\nThe school (its config name), the case id (never a name or a number), the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft held at the send gate until the owner says yes."
   },
   "lead": "support",
@@ -1415,11 +1564,46 @@
   "keywords": {
    "en": [
     "tech",
-    "engineering"
+    "engineering",
+    "code",
+    "bug",
+    "build",
+    "deploy",
+    "api",
+    "database",
+    "schema",
+    "component",
+    "login",
+    "typescript",
+    "error",
+    "typecheck",
+    "migration",
+    "prisma",
+    "endpoint",
+    "server action",
+    "refactor",
+    "lint",
+    "commit",
+    "pull request",
+    "stack trace",
+    "500 error",
+    "typescript error"
    ],
    "ar": [
     "التقنية",
-    "الهندسة"
+    "الهندسة",
+    "كود",
+    "برمجة",
+    "خطأ",
+    "قاعدة البيانات",
+    "نشر",
+    "الكود",
+    "الخطأ البرمجي",
+    "ترحيل قاعدة البيانات",
+    "واجهة برمجية",
+    "السيرفر",
+    "الخادم",
+    "خطأ 500"
    ]
   },
   "items": [
@@ -1476,7 +1660,7 @@
    "Never print or commit a secret; read keys from the Keychain."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولأي مدرسة أو عميل محتمل، والهدف.\n\n## السياق\nمعرّف سجل CRM (لا اسمًا ولا رقمًا)، والسوق، والسعر والعملة من التسعير المعتمد، والتاريخ.\n\n## المراجع\nكل رابط يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه المهمة.\n\n## المُخرَج\nما يعود وأين يُسجَّل. أي شيء موجّه إلى شخص يبقى مسودة تنتظر موافقة المالك.",
    "en": "## Task\nOne line: the deliverable, for which school or lead, and the goal.\n\n## Context\nThe CRM record id (never a name or a number), the market, the price and currency from the approved pricing, the date.\n\n## References\nEvery link the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this task.\n\n## Deliverable\nWhat comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes."
   },
   "lead": "tech",
@@ -1553,11 +1737,34 @@
   "department": "video",
   "keywords": {
    "en": [
-    "video"
+    "video",
+    "reel",
+    "reels",
+    "film",
+    "footage",
+    "captions",
+    "subtitles",
+    "rough cut",
+    "storyboard",
+    "clip",
+    "montage",
+    "screen recording",
+    "demo video",
+    "walkthrough",
+    "voiceover"
    ],
    "ar": [
     "فيديو",
-    "الفيديو"
+    "الفيديو",
+    "ريلز",
+    "ريل",
+    "فيلم",
+    "مونتاج",
+    "لقطات الفيديو",
+    "ترجمة الفيديو",
+    "تعليق صوتي",
+    "التعليق الصوتي",
+    "سكربت الفيديو"
    ]
   },
   "items": [
@@ -1626,7 +1833,7 @@
    "Never write a banned or wrong file name, not even to forbid it; describe it instead."
   ],
   "formula": {
-   "ar": "",
+   "ar": "## المهمة\nسطر واحد: المخرَج المطلوب، ولمن، وأي نسخة، والهدف.\n\n## السياق\nالمستودع والعلامة، والمشروع ومرحلته، والجمهور، والنسخة (السوق واللغة واللهجة)، والسعر والعملة، والوجهة.\n\n## المراجع\nكل رابط أو مسار يحتاجه المنفّذ، مع بيان ما هو. أمر العمل يحمل الروابط فقط، ولا يحمل مسارًا محليًا.\n\n## القيود\nما يجب أن يبقى صحيحًا: قواعد القسم (تُضاف تلقائيًا) وأي قيد خاص بهذه القطعة.\n\n## المُخرَج\nما يعود وأين يذهب والبوابة التي يتوقف عندها. دورة التخطيط تُرجع الموجز والأسئلة والرحلة والخطوة الأولى.",
    "en": "## Task\nOne line: the deliverable, for whom, which version, the goal.\n\n## Context\nThe repo and brand, the project and its stage, the audience, the version (market, language, dialect), the price and currency, the destination.\n\n## References\nEvery link or path the worker needs, each with what it is. A work order carries links only, never a local path.\n\n## Constraints\nWhat must hold: the department's rules (appended automatically) and anything specific to this piece.\n\n## Deliverable\nWhat comes back, where it goes and the gate it stops at. A plan turn returns the brief, the questions, the journey and the first step."
   },
   "lead": "video",

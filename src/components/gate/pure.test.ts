@@ -8,7 +8,7 @@ import { EMPTY_VOCAB, FORMULA_POINTS, RESTATE, alreadyFormula, asksToAct, correc
 import type { GatePack, Vocab } from "./types.ts"
 import { VOCAB } from "./vocab.fixture.ts"
 
-/** The eight real packs, copied from kun/departments/<dept>/pack.json (the fields the gate reads). */
+/** The eight real packs, regenerated from kun/departments/<dept> by `pnpm gate:fixture` (the fields the gate reads). */
 const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("./packs.fixture.json", import.meta.url), "utf8"))
 const tech = packFor(PACKS, "tech")!
 /** The same packs without their formulas: the scoring rules of keywords, items and repos alone. */
@@ -101,11 +101,65 @@ test("on the real packs alone the gate is rarely wrong when it picks, and says n
   const right = picked.filter(([t, d]) => decide(t, EMPTY_VOCAB) === d)
   const precision = right.length / picked.length
   console.log(`# packs only: picked ${picked.length}/${LABELLED.length}, right ${right.length}, precision ${(precision * 100).toFixed(1)}%`)
-  // Formula triggers lifted this from 24/51 (keywords, items and repos alone) to 32/51, still without a wrong pick.
-  assert.ok(picked.length >= 32, "the packs' own words and the formulas' triggers should settle a good share")
+  // Formula triggers lifted this from 24/51 (keywords, items and repos alone) to 32/51; the live packs (fixture from
+  // `pnpm gate:fixture`) with their department vocabulary reach 46/51 with no wrong pick (databayt/kun#250).
+  assert.ok(picked.length >= 44, "the packs' own words and the formulas' triggers should settle a good share")
   assert.ok(precision >= 0.95, `precision ${precision}`)
   // The honestly ambiguous ones are never forced.
   for (const [t, d] of LABELLED) if (d === null) assert.equal(decide(t, EMPTY_VOCAB), null, t)
+})
+
+// ---- hold-out: 24 prompts written before any keyword was tuned, never tuned against -------------------
+
+/** [prompt, department]. Written first, then the packs were enriched; do not add words to a pack to fix one of these. */
+const HOLDOUT: [string, string][] = [
+  // tech
+  ["the prisma migration fails on the staging database", "tech"],
+  ["add a typescript endpoint for the attendance page", "tech"],
+  ["الموقع يعطي خطأ 500 بعد آخر نشر", "tech"],
+  // sales
+  ["draft the contract for the school in khartoum", "sales"],
+  ["who replied to our whatsapp outreach yesterday", "sales"],
+  ["جهز عرض سعر لمدرسة عندها 400 طالب", "sales"],
+  // video
+  ["storyboard a 60 second film about booking a flat", "video"],
+  ["add arabic subtitles to the walkthrough video", "video"],
+  ["مونتاج فيديو الترحيب بالمعلمين", "video"],
+  // marketing
+  ["schedule the facebook posts for next week", "marketing"],
+  ["what did our last campaign reach on instagram", "marketing"],
+  ["اكتب نص إعلان لموسم التسجيل", "marketing"],
+  // image
+  ["i need a logo variation for the mkan app icon", "image"],
+  ["generate three cover pictures for the blog", "image"],
+  ["صمم ملصق للمعرض", "image"],
+  // support
+  ["a teacher forgot the password and cannot sign in", "support"],
+  ["parents say the fees page will not load", "support"],
+  ["الطالب لا يستطيع فتح الواجب من الجوال", "support"],
+  // business
+  ["how many months of runway do we have left", "business"],
+  ["should we open a Kenya office this year", "business"],
+  ["هل نوظف مطورا جديدا هذا الشهر", "business"],
+  // rnd
+  ["compare how other school platforms charge per student", "rnd"],
+  ["what is new in the latest anthropic release", "rnd"],
+  ["قارن بين نماذج التحويل للكتب المدرسية", "rnd"],
+]
+
+test("hold-out: packs alone on 24 unseen prompts (reported, never tuned against)", () => {
+  assert.equal(HOLDOUT.length, 24)
+  assert.equal(new Set(HOLDOUT.map(([, d]) => d)).size, 8)
+  for (const dept of new Set(HOLDOUT.map(([, d]) => d))) {
+    assert.ok(HOLDOUT.filter(([t, d]) => d === dept && /[؀-ۿ]/.test(t)).length >= 1, `${dept} has an Arabic hold-out prompt`)
+  }
+  const picked = HOLDOUT.filter(([t]) => decide(t, EMPTY_VOCAB) !== null)
+  const right = picked.filter(([t, d]) => decide(t, EMPTY_VOCAB) === d)
+  const wrong = picked.filter(([t, d]) => decide(t, EMPTY_VOCAB) !== d).map(([t]) => `${t} → ${decide(t, EMPTY_VOCAB)}`)
+  console.log(`# hold-out packs only: picked ${picked.length}/${HOLDOUT.length}, right ${right.length}, precision ${((right.length / Math.max(picked.length, 1)) * 100).toFixed(1)}%`, wrong)
+  // Before the keywords were enriched: 8/24 picked, 7 right (87.5%). After: 20/24 picked, 19 right (95%).
+  assert.ok(picked.length >= 16, `picked ${picked.length}`)
+  assert.ok(right.length / picked.length >= 0.9, `precision ${right.length}/${picked.length}`)
 })
 
 // ---- scoring rules ---------------------------------------------------------------------------------
@@ -305,8 +359,8 @@ test("enhance uses Arabic headings when the language is Arabic and the pack has 
   assert.match(out, /## المراجع\nروابط فقط/)
   assert.match(out, /- القسم: sales/)
   assert.match(out, /## المُخرَج\nمسودة تنتظر موافقتك/)
-  // An empty Arabic formula (as every real pack has today) falls back to the English headings.
-  assert.deepEqual(enhance(g, { ...salesPack, formulas: [] }, "ar").split("\n").filter((l) => l.startsWith("## ")), ["## Task", "## Context", "## References", "## Constraints", "## Deliverable"])
+  // An empty Arabic formula falls back to the English headings.
+  assert.deepEqual(enhance(g, { ...salesPack, formulas: [], formula: { en: salesPack.formula!.en, ar: "" } }, "ar").split("\n").filter((l) => l.startsWith("## ")), ["## Task", "## Context", "## References", "## Constraints", "## Deliverable"])
 })
 
 test("enhance copes with a pack that has no formula", () => {
@@ -353,8 +407,9 @@ type Formula = NonNullable<GatePack["formulas"]>[number]
 const F = (id: string, en: string[], ar: string[], route: string | null = null, body = ""): Formula => ({ id, route, triggers: { en, ar }, body })
 const BODY = "## Task\nDo {{what}} for {{who}}.\n\n## Context\n- Order: {{issue_url}}\n\n## References\n- The order, in full: {{issue_url}}\n\n## Constraints\n- Only what the order says.\n\n## Deliverable\n- The work, checked."
 const BODY_AR = "## المهمة\nنفذ {{what}}.\n\n## السياق\n- الطلب: {{issue_url}}\n\n## المراجع\n- الطلب كاملا\n\n## القيود\n- ما في الطلب فقط\n\n## المُخرَج\n- العمل منجز"
-/** The packs with the video pack's formulas replaced, keywords of every pack as they are. */
-const WITH = (formulas: Formula[]): GatePack[] => PLAIN.map((p) => (p.department === "video" ? { ...p, formulas } : p))
+/** The packs with the video pack's formulas replaced and its keywords cut to the bare name, so these mechanics tests do not move when the live vocabulary grows. */
+const WITH = (formulas: Formula[]): GatePack[] =>
+  PLAIN.map((p) => (p.department === "video" ? { ...p, keywords: { en: ["video"], ar: ["فيديو", "الفيديو"] }, formulas } : p))
 
 test("a formula trigger phrase is worth 3 to its department, once per formula", () => {
   assert.equal(FORMULA_POINTS, 3)
