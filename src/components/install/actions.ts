@@ -2,9 +2,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { Rect } from "../web/types"
-import type { InstallEvent, InstallSnapshot } from "./types"
+import type { InstallEvent, InstallSnapshot, Pick } from "./types"
 
-export type { InstallEvent, InstallSnapshot } from "./types"
+export type { InstallEvent, InstallSnapshot, Pick } from "./types"
 
 const P = "plugin:install|"
 
@@ -14,9 +14,12 @@ export async function installState(): Promise<InstallSnapshot | null> {
   return invoke<InstallSnapshot>(`${P}install_state`)
 }
 
-/** Starts the install; progress arrives as `install:event`. Rejects while one is already running. */
-export async function installStart(): Promise<void> {
-  if (isTauri()) await invoke(`${P}install_start`)
+/**
+ * Starts the install; progress arrives as `install:event`. `pick` is the answer to "Which AI do you use?"
+ * (omit it to use the saved one). Rejects while one is already running, or when there is no answer yet.
+ */
+export async function installStart(pick?: Pick): Promise<void> {
+  if (isTauri()) await invoke(`${P}install_start`, { pick: pick ?? null })
 }
 
 /** Stops the run that is going. */
@@ -24,9 +27,9 @@ export async function installCancel(): Promise<boolean> {
   return isTauri() ? invoke<boolean>(`${P}install_cancel`) : false
 }
 
-/** Lays the sign-in page over `rect` while a person must act. */
-export async function installTaskPlace(rect: Rect): Promise<void> {
-  if (isTauri()) await invoke(`${P}install_task_place`, { rect })
+/** Lays the sign-in page `id` over `rect` while a person must act. */
+export async function installTaskPlace(id: string, rect: Rect): Promise<void> {
+  if (isTauri()) await invoke(`${P}install_task_place`, { id, rect })
 }
 
 /** Calls `onEvent` for every `install:event`; returns the unsubscribe. */

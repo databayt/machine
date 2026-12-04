@@ -5,8 +5,17 @@ use super::*;
 #[test]
 fn every_contract_line_parses() {
     let cases = [
-        ("PROGRESS:2:Installing Homebrew", InstallEvent::Progress { phase: 2, label: "Installing Homebrew".into() }),
-        ("PROGRESS:3:A: label with a colon", InstallEvent::Progress { phase: 3, label: "A: label with a colon".into() }),
+        ("PROGRESS:foundation:Installing Homebrew", InstallEvent::Progress { phase: "foundation".into(), label: "Installing Homebrew".into() }),
+        ("PROGRESS:github:A: label with a colon", InstallEvent::Progress { phase: "github".into(), label: "A: label with a colon".into() }),
+        ("PROGRESS:brain:opencode", InstallEvent::Progress { phase: "brain".into(), label: "opencode".into() }),
+        // A numeric phase from an old script is the foundation.
+        ("PROGRESS:2:Installing Homebrew", InstallEvent::Progress { phase: "foundation".into(), label: "Installing Homebrew".into() }),
+        ("BRAIN_READY:opencode", InstallEvent::BrainReady { driver: "opencode".into() }),
+        ("BRAIN_READY:codex", InstallEvent::BrainReady { driver: "codex".into() }),
+        ("AUTH:codex-device:https://auth.openai.com/codex/device:ABCD-12345", InstallEvent::Auth { task: "codex-device".into(), url: "https://auth.openai.com/codex/device".into(), code: Some("ABCD-12345".into()) }),
+        ("AUTH:claude-login:https://claude.ai/oauth/authorize?code=true&client_id=x:", InstallEvent::Auth { task: "claude-login".into(), url: "https://claude.ai/oauth/authorize?code=true&client_id=x".into(), code: None }),
+        ("AUTH:claude-login:https://claude.ai/login", InstallEvent::Auth { task: "claude-login".into(), url: "https://claude.ai/login".into(), code: None }),
+        ("AUTH:agy-login:https://accounts.example.com:8443/x:", InstallEvent::Auth { task: "agy-login".into(), url: "https://accounts.example.com:8443/x".into(), code: None }),
         ("STEP_OK:claude.cli", InstallEvent::StepOk { id: "claude.cli".into() }),
         ("STEP_FAIL:brew:no network: timed out", InstallEvent::StepFail { id: "brew".into(), message: "no network: timed out".into() }),
         ("STEP_FAIL:gh", InstallEvent::StepFail { id: "gh".into(), message: String::new() }),
@@ -31,6 +40,14 @@ fn anything_else_is_log() {
         "",
         "==> Downloading Homebrew",
         "PROGRESS:x:bad number",
+        "PROGRESS::empty phase",
+        "BRAIN_READY:",
+        "BRAIN_READY:gemini",
+        "AUTH:github-device:https://x.test:",
+        "AUTH:claude-login:http://plain.test/x:",
+        "AUTH:claude-login:https://x.test/a b:",
+        "AUTH:claude-login:https://x.test/x:bad code",
+        "AUTH:claude-login:",
         "PROGRESS:2",
         "STEP_OK:",
         "STEP_OK:has space",
@@ -62,26 +79,26 @@ fn the_snapshot_follows_the_events() {
     let mut s = InstallSnapshot { running: true, ..InstallSnapshot::default() };
     for e in [
         InstallEvent::Stage { stage: Stage::Bootstrap },
-        InstallEvent::Progress { phase: 1, label: "Tools".into() },
+        InstallEvent::Progress { phase: "foundation".into(), label: "Tools".into() },
         InstallEvent::StepOk { id: "brew".into() },
         InstallEvent::StepFail { id: "gh".into(), message: "boom".into() },
         InstallEvent::Touch { label: "a".into() },
         InstallEvent::Touch { label: "b".into() },
         InstallEvent::GhCode { code: "AB12-CD34".into() },
-        InstallEvent::Task { state: TaskKind::YourTurn, detail: "Type your password".into() },
+        InstallEvent::Task { id: "github-device".into(), state: TaskKind::YourTurn, detail: "Type your password".into() },
     ] {
         s.apply(&e);
     }
-    assert_eq!((s.phase, s.label.as_str(), s.touches), (1, "Tools", 2));
+    assert_eq!((s.phase.as_str(), s.label.as_str(), s.touches), ("foundation", "Tools", 2));
     assert_eq!(s.code.as_deref(), Some("AB12-CD34"));
-    assert_eq!(s.task.as_ref().map(|t| t.detail.as_str()), Some("Type your password"));
+    assert_eq!(s.tasks.first().map(|t| t.detail.as_str()), Some("Type your password"));
     // A retried step replaces its row instead of adding one.
     s.apply(&InstallEvent::StepOk { id: "gh".into() });
     assert_eq!(s.items.len(), 2);
     assert!(s.items.iter().all(|i| i.ok));
     // gh signed in: the code and the page's line are gone.
     s.apply(&InstallEvent::GhDone { login: "abdout".into() });
-    assert!(s.code.is_none() && s.task.is_none());
+    assert!(s.code.is_none() && s.tasks.is_empty());
     s.apply(&InstallEvent::Done);
     assert_eq!((s.stage, s.running), (Stage::Done, false));
     s.apply(&InstallEvent::Failed { message: "late".into() });
@@ -187,6 +204,9 @@ fn the_fetch_plan_follows_the_contract() {
         "https://raw.githubusercontent.com/databayt/kun/main/scripts/web/tasks/index.json",
         "https://raw.githubusercontent.com/databayt/kun/main/scripts/web/tasks/github-device.js",
         "https://raw.githubusercontent.com/databayt/kun/main/scripts/web/tasks/claude-login.js",
+        "https://raw.githubusercontent.com/databayt/kun/main/scripts/web/tasks/codex-device.js",
+        "https://raw.githubusercontent.com/databayt/kun/main/scripts/web/tasks/agy-login.js",
+        "https://raw.githubusercontent.com/databayt/kun/main/.claude/scripts/bootstrap/brain-mac.sh",
     ] {
         assert!(urls.contains(&want), "{want}");
     }
@@ -199,6 +219,11 @@ fn the_fetch_plan_follows_the_contract() {
     assert_eq!(task.dest, root.join("web/tasks/github-device.js"));
     assert!(!task.required);
     assert!(fetch_plan(Os::Windows, root).iter().any(|f| f.url.ends_with("bootstrap/from-app-windows.ps1")));
+    // Every OS gets its own brain script, required.
+    for (os, name) in [(Os::Mac, "brain-mac.sh"), (Os::Linux, "brain-linux.sh"), (Os::Windows, "brain-windows.ps1")] {
+        let brain = fetch_plan(os, root).into_iter().find(|f| f.url.ends_with(name)).unwrap();
+        assert!(brain.required && brain.dest == root.join("bootstrap").join(name), "{name}");
+    }
     // Every destination stays under the root.
     for os in [Os::Mac, Os::Linux, Os::Windows] {
         for f in fetch_plan(os, root) {
@@ -283,20 +308,20 @@ fn kun_copy_of_a_task_wins_once_kun_is_cloned() {
     std::fs::write(root.join("web/tasks/github-device.js"), "window.__kunTask = 'fetched'").unwrap();
     std::fs::write(root.join("web/tasks/index.json"), r#"[{"id":"github-device","url":"https://github.com/login/device"},{"id":"Bad","url":"https://x.test"},{"id":"plain","url":"http://x.test"}]"#).unwrap();
 
-    let (adapter, page) = task_sources(&kun, &root, "github-device");
+    let (adapter, page) = task_sources(&kun, &root, "github-device", None);
     assert_eq!(adapter.as_deref(), Some("window.__kunTask = 'fetched'"));
     assert_eq!(page.unwrap().url, "https://github.com/login/device");
 
     std::fs::create_dir_all(kun.join("scripts/web/tasks")).unwrap();
     std::fs::write(kun.join("scripts/web/tasks/github-device.js"), "window.__kunTask = 'kun'").unwrap();
-    assert_eq!(task_sources(&kun, &root, "github-device").0.as_deref(), Some("window.__kunTask = 'kun'"));
+    assert_eq!(task_sources(&kun, &root, "github-device", None).0.as_deref(), Some("window.__kunTask = 'kun'"));
 
     // Nothing fetched: the GitHub page still has its address; an unknown task has none.
     let empty = dir.path().join("none");
-    let (adapter, page) = task_sources(&empty, &empty, "github-device");
+    let (adapter, page) = task_sources(&empty, &empty, "github-device", None);
     assert!(adapter.is_none());
     assert_eq!(page.unwrap().url, "https://github.com/login/device");
-    assert!(task_sources(&empty, &empty, "claude-login").1.is_none());
+    assert!(task_sources(&empty, &empty, "claude-login", None).1.is_none());
 }
 
 #[test]
@@ -308,4 +333,210 @@ fn a_task_script_carries_its_input_as_json() {
         assert!(!web::valid_task_id(bad), "{bad:?}");
     }
     assert_eq!(web::task_label("github-device"), "web-task-github-device");
+}
+
+#[test]
+fn a_task_page_may_take_the_address_the_script_printed() {
+    let empty = Path::new("/nonexistent/none");
+    let (_, page) = task_sources(empty, empty, "claude-login", Some("https://claude.ai/oauth/authorize?x=1"));
+    assert_eq!(page.unwrap().url, "https://claude.ai/oauth/authorize?x=1");
+    // Never a plain http or a bad id.
+    assert!(task_sources(empty, empty, "claude-login", Some("http://claude.ai/x")).1.is_none());
+    assert!(task_sources(empty, empty, "Bad_Id", Some("https://x.test")).1.is_none());
+    let job = TaskJob::auth("codex-device", "https://auth.openai.com/codex/device", Some("ABCD-12345"));
+    assert_eq!(job.input, serde_json::json!({ "code": "ABCD-12345" }));
+    assert_eq!(TaskJob::auth("claude-login", "https://x.test", None).input, serde_json::json!({}));
+    assert_eq!(TaskJob::github("AB12-CD34").id, "github-device");
+}
+
+#[test]
+fn the_snapshot_orders_steps_into_their_phases_and_tracks_the_brain() {
+    let mut s = InstallSnapshot { running: true, ..InstallSnapshot::default() };
+    // Lanes run side by side: a step lands in the phase its own script printed last.
+    s.apply_in("brain", &InstallEvent::Progress { phase: "brain".into(), label: "opencode".into() });
+    s.apply_in("privileged", &InstallEvent::Progress { phase: "privileged".into(), label: "Developer tools".into() });
+    s.apply_in("user", &InstallEvent::Progress { phase: "foundation".into(), label: "Homebrew".into() });
+    s.apply_in("privileged", &InstallEvent::StepOk { id: "clt".into() });
+    s.apply_in("user", &InstallEvent::StepOk { id: "brew".into() });
+    s.apply_in("brain", &InstallEvent::BrainReady { driver: "opencode".into() });
+    s.apply_in("brain", &InstallEvent::StepFail { id: "brain.codex".into(), message: "timed out".into() });
+    let phase = |id: &str| s.items.iter().find(|i| i.id == id).unwrap().phase.clone();
+    assert_eq!((phase("clt").as_str(), phase("brew").as_str(), phase("brain.codex").as_str()), ("privileged", "foundation", "brain"));
+    assert_eq!(s.brain, ["opencode"]);
+    assert_eq!(s.phases.iter().map(|p| p.phase.as_str()).collect::<Vec<_>>(), ["brain", "privileged", "foundation"]);
+    // Phases come back in checklist order whatever order they started in.
+    s.apply_in("user", &InstallEvent::Progress { phase: "kun".into(), label: "The kun repository".into() });
+    s.apply_in("user", &InstallEvent::Progress { phase: "agents".into(), label: "Agents".into() });
+    assert_eq!(s.phases.iter().map(|p| p.phase.as_str()).collect::<Vec<_>>(), ["brain", "privileged", "foundation", "agents", "kun"]);
+    assert!(phase_rank("brain") < phase_rank("privileged") && phase_rank("kun") < phase_rank("unknown"));
+}
+
+#[test]
+fn a_sign_in_shows_its_link_until_the_driver_is_ready() {
+    let mut s = InstallSnapshot { running: true, ..InstallSnapshot::default() };
+    s.apply_in("brain", &InstallEvent::Auth { task: "codex-device".into(), url: "https://auth.openai.com/codex/device".into(), code: Some("ABCD-12345".into()) });
+    s.apply_in("brain", &InstallEvent::Task { id: "codex-device".into(), state: TaskKind::YourTurn, detail: "Sign in".into() });
+    assert!(s.needs_person() && s.auth.is_some());
+    s.apply_in("brain", &InstallEvent::BrainReady { driver: "codex".into() });
+    assert!(s.auth.is_none() && s.tasks.is_empty() && !s.needs_person());
+    // A driver that gave up also clears it.
+    s.apply_in("brain", &InstallEvent::Auth { task: "claude-login".into(), url: "https://claude.ai/x".into(), code: None });
+    s.apply_in("brain", &InstallEvent::StepFail { id: "brain.claude".into(), message: "timed out".into() });
+    assert!(s.auth.is_none());
+    // Another driver's ready line leaves a sign-in that is still going alone.
+    s.apply_in("brain", &InstallEvent::Auth { task: "claude-login".into(), url: "https://claude.ai/x".into(), code: None });
+    s.apply_in("brain", &InstallEvent::BrainReady { driver: "opencode".into() });
+    assert!(s.auth.is_some());
+}
+
+#[test]
+fn the_run_plan_is_pick_then_brain_beside_privileged_then_the_bootstrap() {
+    let mac = run_plan(Os::Mac, false);
+    assert_eq!(mac.parallel, [Lane::Brain, Lane::Privileged], "the brain starts first, with the password step");
+    assert_eq!(mac.then, Lane::User);
+    // A resume that already did the password step does not ask again.
+    assert_eq!(run_plan(Os::Mac, true).parallel, [Lane::Brain]);
+    assert_eq!(run_plan(Os::Linux, false).parallel, [Lane::Brain, Lane::Privileged]);
+    // Windows has no password step.
+    assert_eq!(run_plan(Os::Windows, false).parallel, [Lane::Brain]);
+}
+
+#[test]
+fn the_brain_script_gets_the_pick() {
+    let root = Path::new("/h/.kun/machine/bootstrap");
+    assert_eq!(
+        brain_command(Os::Mac, root, Pick::Codex).unwrap(),
+        ("/bin/bash".to_owned(), vec!["/h/.kun/machine/bootstrap/bootstrap/brain-mac.sh".to_owned(), "codex".to_owned()])
+    );
+    assert!(brain_command(Os::Linux, root, Pick::None).unwrap().1.ends_with(&["none".to_owned()]));
+    let (ps, args) = brain_command(Os::Windows, root, Pick::Agy).unwrap();
+    assert_eq!(ps, "powershell.exe");
+    assert_eq!(&args[args.len() - 2..], ["-Pick", "agy"]);
+    // The pick is the driver in Settings; none keeps the free opencode.
+    assert_eq!(
+        [Pick::Codex.driver(), Pick::Claude.driver(), Pick::Agy.driver(), Pick::None.driver()],
+        [DriverKind::Codex, DriverKind::Claude, DriverKind::Agy, DriverKind::Opencode]
+    );
+    assert_eq!(serde_json::to_string(&Pick::Agy).unwrap(), "\"agy\"");
+    assert_eq!(serde_json::from_str::<Pick>("\"none\"").unwrap(), Pick::None);
+}
+
+#[test]
+fn a_failed_step_is_repaired_except_the_brains_own() {
+    for id in ["brew", "gh", "claude.cli", "repo.kun", "node"] {
+        assert!(should_repair(id), "{id}");
+    }
+    for id in ["brain", "brain.opencode", "brain.codex", "", "has space", "../x"] {
+        assert!(!should_repair(id), "{id}");
+    }
+}
+
+#[test]
+fn a_repair_outcome_becomes_the_rows_words() {
+    let ran = RepairOutcome::Ran { brain: "opencode".into() };
+    assert_eq!(repair_view(&ran, false), Some(RepairState::Fixed));
+    assert!(matches!(repair_view(&ran, true), Some(RepairState::Gave { .. })), "a probe that still fails is not fixed");
+    // The brain's last line is kept.
+    let failed = RepairOutcome::Failed { message: "first\nthe brain gave up: no network".into() };
+    assert_eq!(repair_view(&failed, true), Some(RepairState::Gave { message: "the brain gave up: no network".into() }));
+    // Nothing tried: the plain failure text stands.
+    assert_eq!(repair_view(&RepairOutcome::NoBrain, true), None);
+}
+
+#[test]
+fn a_repair_shows_fixing_then_fixed_or_the_last_line() {
+    let mut s = InstallSnapshot { running: true, ..InstallSnapshot::default() };
+    s.apply(&InstallEvent::StepFail { id: "gh".into(), message: "boom".into() });
+    s.apply(&InstallEvent::Repair { id: "gh".into(), state: Some(RepairState::Fixing) });
+    assert_eq!(s.items[0].repair, Some(RepairState::Fixing));
+    assert!(!s.items[0].ok);
+    // Fixed by the brain: the row holds.
+    s.apply(&InstallEvent::Repair { id: "gh".into(), state: Some(RepairState::Fixed) });
+    assert!(s.items[0].ok && s.items[0].message.is_none());
+    // A later STEP_OK on a step that was being repaired also says fixed.
+    s.apply(&InstallEvent::StepFail { id: "brew".into(), message: "x".into() });
+    s.apply(&InstallEvent::Repair { id: "brew".into(), state: Some(RepairState::Fixing) });
+    s.apply(&InstallEvent::StepOk { id: "brew".into() });
+    assert_eq!(s.items[1].repair, Some(RepairState::Fixed));
+    // A repair that ends after the step already held changes nothing.
+    s.apply(&InstallEvent::Repair { id: "brew".into(), state: Some(RepairState::Gave { message: "late".into() }) });
+    assert_eq!(s.items[1].repair, Some(RepairState::Fixed));
+    // Not tried: the failure text stands.
+    s.apply(&InstallEvent::StepFail { id: "node".into(), message: "no".into() });
+    s.apply(&InstallEvent::Repair { id: "node".into(), state: Some(RepairState::Fixing) });
+    s.apply(&InstallEvent::Repair { id: "node".into(), state: None });
+    assert_eq!((s.items[2].repair.clone(), s.items[2].message.as_deref()), (None, Some("no")));
+}
+
+#[test]
+fn the_saved_stage_round_trips_and_resumes() {
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(load_state_in(dir.path()), InstallState::default(), "no file reads as nothing saved");
+    let mut st = InstallState { pick: Some(Pick::Claude), ..InstallState::default() };
+    assert!(st.observe(&InstallEvent::Stage { stage: Stage::Privileged }));
+    assert!(st.observe(&InstallEvent::Progress { phase: "privileged".into(), label: "Developer tools".into() }));
+    assert!(!st.observe(&InstallEvent::StepOk { id: "clt".into() }), "a step does not rewrite the file");
+    st.done.insert("privileged".into());
+    save_state_in(dir.path(), &st).unwrap();
+    let back = load_state_in(dir.path());
+    assert_eq!(back, st);
+    assert_eq!(back.last_line, "Developer tools");
+
+    // A restart in the middle carries on by itself, with the pick, and knows the password step is done.
+    let mut snap = InstallSnapshot::default();
+    back.hydrate(&mut snap);
+    assert_eq!((snap.pick, snap.resume, snap.stage), (Some(Pick::Claude), true, Stage::Idle));
+    assert_eq!(run_plan(Os::Mac, back.done.contains("privileged")).parallel, [Lane::Brain]);
+
+    // A failed run is shown with its reason and waits for Try again.
+    let mut failed = back.clone();
+    failed.observe(&InstallEvent::Failed { message: "no network".into() });
+    let mut snap = InstallSnapshot::default();
+    failed.hydrate(&mut snap);
+    assert_eq!((snap.stage, snap.failure.as_deref(), snap.resume), (Stage::Failed, Some("no network"), false));
+
+    // A finished install clears the done lanes so the next one asks for the password again.
+    let mut finished = back;
+    finished.observe(&InstallEvent::Done);
+    assert!(finished.done.is_empty() && !finished.resumable());
+
+    // Nothing picked: nothing to resume, whatever the stage.
+    assert!(!InstallState { stage: Stage::Bootstrap, ..InstallState::default() }.resumable());
+    // A damaged file reads as nothing saved.
+    std::fs::write(dir.path().join("install-state.json"), "{not json").unwrap();
+    assert_eq!(load_state_in(dir.path()), InstallState::default());
+}
+
+#[test]
+fn cancel_kills_the_whole_group() {
+    let (program, args) = kill_group_command(4242, false);
+    if cfg!(windows) {
+        assert_eq!((program, args.last().map(String::as_str)), ("taskkill", Some("/F")));
+    } else {
+        assert_eq!((program, args), ("kill", vec!["-s".to_owned(), "TERM".to_owned(), "--".to_owned(), "-4242".to_owned()]));
+        assert_eq!(kill_group_command(4242, true).1[1], "KILL");
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn dropping_a_run_ends_the_scripts_own_children() {
+    let dir = tempfile::tempdir().unwrap();
+    let pidfile = dir.path().join("child.pid");
+    let script = format!("sleep 60 & echo $! > '{}'; wait", pidfile.display());
+    let args = ["-c".to_owned(), script];
+    let run = run_lines("/bin/sh", &args, |_| false);
+    // Let the script start its child, then drop the run (a cancel).
+    let _ = tokio::time::timeout(std::time::Duration::from_millis(800), run).await;
+    let pid: i32 = std::fs::read_to_string(&pidfile).unwrap().trim().parse().unwrap();
+    let alive = |pid: i32| std::process::Command::new("kill").args(["-0", &pid.to_string()]).stderr(std::process::Stdio::null()).status().unwrap().success();
+    let mut gone = false;
+    for _ in 0..30 {
+        if !alive(pid) {
+            gone = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(gone, "the grandchild outlived the cancelled run");
 }

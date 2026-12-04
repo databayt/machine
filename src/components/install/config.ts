@@ -18,7 +18,50 @@ export const copy = {
   terminal: { en: "Use Terminal instead", ar: "استخدم الطرفية بدلاً من ذلك" },
   terminalLine: { en: "Run this in Terminal:", ar: "شغّل هذا في الطرفية:" },
   skipped: { en: "Skipped, you can finish it later in Setup", ar: "تُرك، يمكنك إكماله لاحقاً في الإعداد" },
+  pickTitle: { en: "Which AI do you use?", ar: "أي ذكاء اصطناعي تستخدم؟" },
+  pickLead: { en: "Kun sets up your computer with an AI helper. Choose yours.", ar: "يجهّز كُن جهازك بمساعد ذكي. اختر مساعدك." },
+  brainReady: { en: "AI helper ready", ar: "المساعد الذكي جاهز" },
+  fixing: { en: "Kun's AI is fixing this…", ar: "ذكاء كُن يصلح هذا الآن…" },
+  fixed: { en: "fixed", ar: "تم الإصلاح" },
+  gaveUp: { en: "Kun's AI could not fix it", ar: "لم يستطع ذكاء كُن إصلاحه" },
+  signIn: { en: "Sign in to your AI", ar: "سجّل الدخول إلى مساعدك الذكي" },
+  signInHelp: { en: "Kun fills this in for you. If the page below does not move on, open the link and type the code yourself.", ar: "يملؤه كُن عنك. وإن لم تتحرك الصفحة أدناه فافتح الرابط واكتب الرمز بنفسك." },
+  link: { en: "Link", ar: "الرابط" },
+  copy: { en: "Copy", ar: "نسخ" },
+  copied: { en: "Copied", ar: "نُسخ" },
+  openLink: { en: "Open the link", ar: "افتح الرابط" },
+  codeLabel: { en: "Code", ar: "الرمز" },
+  banner: { en: "Kun needs you to finish signing in", ar: "يحتاج كُن أن تُكمل تسجيل الدخول" },
+  bannerGo: { en: "Open Install", ar: "افتح التثبيت" },
 } as const
+
+/** The four answers to "Which AI do you use?": the name, and one plain line under it. */
+export const picks: Record<"codex" | "claude" | "agy" | "none", { name: { en: string; ar: string }; line: { en: string; ar: string } }> = {
+  codex: {
+    name: { en: "ChatGPT", ar: "ChatGPT" },
+    line: { en: "We'll install it and you sign in with your own account.", ar: "نثبّته وتسجّل الدخول بحسابك أنت." },
+  },
+  claude: {
+    name: { en: "Claude", ar: "Claude" },
+    line: { en: "We'll install it and you sign in with your own account.", ar: "نثبّته وتسجّل الدخول بحسابك أنت." },
+  },
+  agy: {
+    name: { en: "Gemini", ar: "Gemini" },
+    line: { en: "We'll install it and you sign in with your own account.", ar: "نثبّته وتسجّل الدخول بحسابك أنت." },
+  },
+  none: {
+    name: { en: "None / not sure", ar: "لا شيء / لست متأكداً" },
+    line: { en: "Kun uses a free AI to set things up.", ar: "يستخدم كُن ذكاءً مجانياً لتجهيز كل شيء." },
+  },
+}
+
+/** The AI helpers by the driver name the scripts print. */
+export const aiNames: Record<string, { en: string; ar: string }> = {
+  codex: { en: "ChatGPT", ar: "ChatGPT" },
+  claude: { en: "Claude", ar: "Claude" },
+  agy: { en: "Gemini", ar: "Gemini" },
+  opencode: { en: "the free AI", ar: "الذكاء المجاني" },
+}
 
 /** Words for the checklist ids the scripts print; any other id shows as written. */
 export const stepNames: Record<string, { en: string; ar: string }> = {
@@ -29,6 +72,11 @@ export const stepNames: Record<string, { en: string; ar: string }> = {
   node: { en: "Node.js", ar: "Node.js" },
   pnpm: { en: "pnpm", ar: "pnpm" },
   "claude.cli": { en: "Claude Code", ar: "Claude Code" },
+  brain: { en: "AI helper", ar: "المساعد الذكي" },
+  "brain.opencode": { en: "Free AI helper", ar: "المساعد الذكي المجاني" },
+  "brain.codex": { en: "ChatGPT helper", ar: "مساعد ChatGPT" },
+  "brain.claude": { en: "Claude helper", ar: "مساعد Claude" },
+  "brain.agy": { en: "Gemini helper", ar: "مساعد Gemini" },
   "repo.kun": { en: "The Kun engine", ar: "محرّك كُن" },
   org: { en: "databayt team", ar: "فريق databayt" },
   profile: { en: "Your profile", ar: "ملفك الشخصي" },
