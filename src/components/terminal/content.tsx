@@ -266,6 +266,12 @@ const SEAT_LOGOS: Record<string, string> = {
   glm: "/logos/glm.svg",
   gemini: "/logos/gemini.svg",
   grok: "/logos/grok.png",
+  perplexity: "/logos/perplexity.svg",
+  nanobanana: "/logos/gemini.svg", // Nano Banana is Gemini's image model
+  veo: "/logos/veo.svg", // Google's mark; Veo runs in Flow
+  seedance: "/logos/seedance.svg", // ByteDance's mark; Seedance runs in Dreamina
+  minimax: "/logos/minimax.svg", // Hailuo video
+  pinterest: "/logos/pinterest.svg",
 }
 /** "chatgpt.com" from "https://chatgpt.com/". */
 const host = (url: string): string => url.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
