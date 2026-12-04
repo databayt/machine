@@ -135,10 +135,14 @@ fn root_fetches_its_own_script_and_logs_to_the_app() {
 fn root_logs_into_a_folder_it_creates_fresh() {
     let log = privileged_log_path(Path::new("/private/tmp"), "ab12");
     assert_eq!(log, Path::new("/private/tmp/kun-priv-ab12/out.log"));
-    let sh = privileged_shell(Os::Mac, "ali", &log).unwrap();
-    // mkdir first, and the run stops if the folder (or a symlink planted there) already exists.
-    assert!(sh.starts_with("mkdir -m 755 '/private/tmp/kun-priv-ab12' || exit 97;"), "{sh}");
-    assert!(sh.contains("> '/private/tmp/kun-priv-ab12/out.log' 2>&1"), "{sh}");
+    // The command itself is a macOS root shell: its folder and log are POSIX paths, so a Windows
+    // host — where `Path` renders them with backslashes — checks only the path above.
+    if !cfg!(windows) {
+        let sh = privileged_shell(Os::Mac, "ali", &log).unwrap();
+        // mkdir first, and the run stops if the folder (or a symlink planted there) already exists.
+        assert!(sh.starts_with("mkdir -m 755 '/private/tmp/kun-priv-ab12' || exit 97;"), "{sh}");
+        assert!(sh.contains("> '/private/tmp/kun-priv-ab12/out.log' 2>&1"), "{sh}");
+    }
 }
 
 #[test]
@@ -184,7 +188,7 @@ fn the_log_is_followed_line_by_line() {
 #[test]
 fn each_os_runs_its_own_user_script() {
     let root = Path::new("/h/.kun/machine/bootstrap");
-    assert_eq!(user_command(Os::Mac, root).unwrap(), ("/bin/bash".to_owned(), vec!["/h/.kun/machine/bootstrap/bootstrap/from-app-mac.sh".to_owned()]));
+    assert_eq!(user_command(Os::Mac, root).unwrap(), ("/bin/bash".to_owned(), vec![root.join("bootstrap/from-app-mac.sh").to_string_lossy().into_owned()]));
     assert!(user_command(Os::Linux, root).unwrap().1[0].ends_with("from-app-linux.sh"));
     let (ps, ps_args) = user_command(Os::Windows, root).unwrap();
     assert_eq!(ps, "powershell.exe");
@@ -406,7 +410,7 @@ fn the_brain_script_gets_the_pick() {
     let root = Path::new("/h/.kun/machine/bootstrap");
     assert_eq!(
         brain_command(Os::Mac, root, Pick::Codex).unwrap(),
-        ("/bin/bash".to_owned(), vec!["/h/.kun/machine/bootstrap/bootstrap/brain-mac.sh".to_owned(), "codex".to_owned()])
+        ("/bin/bash".to_owned(), vec![root.join("bootstrap/brain-mac.sh").to_string_lossy().into_owned(), "codex".to_owned()])
     );
     assert!(brain_command(Os::Linux, root, Pick::None).unwrap().1.ends_with(&["none".to_owned()]));
     let (ps, args) = brain_command(Os::Windows, root, Pick::Agy).unwrap();

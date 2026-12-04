@@ -1259,10 +1259,11 @@ fn the_provision_path_always_leads_with_the_installers_folders() {
             let at = |p: &Path| dirs.iter().position(|d| d == p);
             assert!(at(brew) < at(Path::new("/bin")).or(Some(usize::MAX)));
         }
+        // A bare Finder PATH (`:`-separated, the way a launchd environment hands one over) gains the
+        // folders and none repeats. Windows splits a PATH on `;`, so the same input means nothing there.
+        let bare = run::prepend_path(&[Path::new("/usr/bin").to_path_buf()], Some("/bin:/usr/bin".into()));
+        assert_eq!(std::env::split_paths(&bare).filter(|d| d == Path::new("/usr/bin")).count(), 2);
     }
-    // A bare Finder PATH gains the folders; none repeats.
-    let bare = run::prepend_path(&[Path::new("/usr/bin").to_path_buf()], Some("/bin:/usr/bin".into()));
-    assert_eq!(std::env::split_paths(&bare).filter(|d| d == Path::new("/usr/bin")).count(), 2);
 }
 
 #[tokio::test(start_paused = true)]
@@ -1273,7 +1274,7 @@ async fn the_doctor_waits_for_a_busy_run_and_gives_up_after_the_limit() {
             calls += 1;
             (calls == 3).then_some("lock")
         },
-        Duration::from_secs(600),
+        Duration::from_mins(10),
         Duration::from_secs(5),
     )
     .await;
