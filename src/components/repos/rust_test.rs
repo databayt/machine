@@ -659,3 +659,13 @@ mod root_setting {
         assert_eq!(e.failure().code, "api");
     }
 }
+
+#[test]
+fn home_scan_skips_the_private_folders() {
+    for name in ["Documents", "Desktop", "Downloads", "Pictures"] {
+        assert!(ops::private_folder(name), "{name}");
+    }
+    for name in ["kun", "hogwarts", "documents"] {
+        assert!(!ops::private_folder(name), "{name}");
+    }
+}

@@ -106,6 +106,17 @@ fn remote_name(url: &str) -> Option<&str> {
     crate::pack::valid_name(name).then_some(name)
 }
 
+/// The home folders macOS guards with a privacy prompt. Looking for `.git` inside one asks the person
+/// for access on every launch, and no databayt clone lives there, so the home scan never opens them.
+const PRIVATE_FOLDERS: [&str; 9] =
+    ["Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures", "Public", "Applications"];
+
+/// Whether `name`, a folder directly under home, is one macOS guards with a privacy prompt.
+#[must_use]
+pub(crate) fn private_folder(name: &str) -> bool {
+    PRIVATE_FOLDERS.contains(&name)
+}
+
 /// The folders under `root` that are git clones, sorted by name. Agent chat adds these with `--add-dir`.
 ///
 /// When the root is the home folder, only clones of a databayt repo count: the other repos there
@@ -119,6 +130,7 @@ pub fn local_paths(root: &Path) -> Vec<PathBuf> {
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .filter(|e| crate::pack::valid_name(&e.file_name().to_string_lossy()))
+        .filter(|e| !is_home || !private_folder(&e.file_name().to_string_lossy()))
         .map(|e| e.path())
         .filter(|p| git::is_repo(p))
         .filter(|p| !is_home || git::origin(p).as_deref().and_then(remote_name).is_some())
