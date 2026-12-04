@@ -634,7 +634,7 @@ async fn ask(
     let setup = inputs.setup(first).await?;
     clock.setup = Some(station::now_ms());
     let title = session_title(&prompt, title.as_deref());
-    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), kind };
+    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), kind, task: inputs.task_id.clone() };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
@@ -794,6 +794,8 @@ struct RunCtx {
     department: String,
     repo: Option<String>,
     kind: DriverKind,
+    /// The task the ask ran for (`inputs.task_id`), so the saved chat remembers it.
+    task: Option<String>,
 }
 
 /// How one driver run ended.
@@ -863,7 +865,7 @@ fn deliver(event: Event, ctx: &RunCtx, seen: &mut Option<String>, channel: &Chan
         _ => None,
     };
     if let Some(id) = id {
-        if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), ctx.kind) {
+        if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), ctx.kind, ctx.task.as_deref()) {
             tracing::warn!("could not record session: {e}");
         }
         *seen = Some(id);

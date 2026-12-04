@@ -31,6 +31,10 @@ pub struct Session {
     #[serde(default)]
     pub repo: Option<String>,
     pub driver: DriverKind,
+    /// The task id / issue ref the chat ran for; absent for chats outside a task and for older sessions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task: Option<String>,
     #[ts(type = "number")]
     pub created_at: u64,
     #[ts(type = "number")]
@@ -138,6 +142,7 @@ pub fn get_in(dir: &Path, id: &str) -> Result<Session, SessionsError> {
 }
 
 /// Adds the session, or bumps `updated_at` on one that exists (its title, department and repo are kept).
+/// A `task` is recorded when the session has none yet; a later touch without one never erases it.
 ///
 /// # Errors
 /// On a bad id or title, or a file failure.
@@ -148,6 +153,7 @@ pub fn upsert_in(
     department: &str,
     repo: Option<&str>,
     driver: DriverKind,
+    task: Option<&str>,
 ) -> Result<Session, SessionsError> {
     if !valid_id(id) {
         return Err(SessionsError::BadId);
@@ -158,6 +164,9 @@ pub fn upsert_in(
         let at = now();
         let session = if let Some(s) = all.iter_mut().find(|s| s.id == id) {
             s.updated_at = at;
+            if s.task.is_none() {
+                s.task = task.and_then(clean_task);
+            }
             s.clone()
         } else {
             let s = Session {
@@ -166,6 +175,7 @@ pub fn upsert_in(
                 department: department.into(),
                 repo: repo.map(Into::into),
                 driver,
+                task: task.and_then(clean_task),
                 created_at: at,
                 updated_at: at,
             };
@@ -206,6 +216,15 @@ pub fn delete_in(dir: &Path, id: &str) -> Result<(), SessionsError> {
         }
         write(dir, all)
     })
+}
+
+/// A task id / issue ref (`kun#12`, a task id): at most 128 characters of `[A-Za-z0-9_.#:/-]`; anything else is dropped.
+fn clean_task(raw: &str) -> Option<String> {
+    let t = raw.trim();
+    let ok = !t.is_empty()
+        && t.len() <= 128
+        && t.chars().all(|c| c.is_ascii_alphanumeric() || "_.#:/-".contains(c));
+    ok.then(|| t.to_owned())
 }
 
 fn clean_title(title: &str) -> Result<String, SessionsError> {
@@ -361,8 +380,9 @@ pub fn touch(
     department: &str,
     repo: Option<&str>,
     driver: DriverKind,
+    task: Option<&str>,
 ) -> Result<Session, SessionsError> {
-    upsert_in(&machine_dir()?, id, title, department, repo, driver)
+    upsert_in(&machine_dir()?, id, title, department, repo, driver, task)
 }
 
 /// `list` — every session, newest first.

@@ -22,4 +22,8 @@ export type Session = { id: string, title: string, department: string,
 /**
  * The repository the run was limited to; absent for "all repos" and for older sessions.
  */
-repo: string | null, driver: DriverKind, created_at: number, updated_at: number, };
+repo: string | null, driver: DriverKind, 
+/**
+ * The task id / issue ref the chat ran for; absent for chats outside a task and for older sessions.
+ */
+task?: string, created_at: number, updated_at: number, };

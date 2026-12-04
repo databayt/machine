@@ -77,6 +77,14 @@ pub struct SessionInfo {
     pub created_at: u64,
     /// The shell is still running.
     pub alive: bool,
+    /// The chat session this terminal was carried over from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub origin: Option<String>,
+    /// The task id / issue ref the work belongs to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task: Option<String>,
 }
 
 /// The sessions in tab order, and which one is in front.
@@ -142,6 +150,16 @@ pub(crate) struct Plan {
     pub lane: String,
     /// The default tab name, before `Local (2)`-style numbering.
     pub base: String,
+}
+
+/// A link to the chat session or task a terminal came from (`origin`, `task`): at most 128 characters
+/// of `[A-Za-z0-9_.#:/-]`. `None` and a blank string both mean "no link".
+pub(crate) fn clean_link(raw: Option<&str>, what: &'static str) -> Result<Option<String>, TerminalError> {
+    let Some(t) = raw.map(str::trim).filter(|t| !t.is_empty()) else { return Ok(None) };
+    if t.len() > 128 || !t.chars().all(|c| c.is_ascii_alphanumeric() || "_.#:/-".contains(c)) {
+        return Err(TerminalError::Refused(what));
+    }
+    Ok(Some(t.to_owned()))
 }
 
 /// A page-chosen terminal id: short, plain, safe inside an event name.
@@ -661,11 +679,21 @@ impl Registry {
             cwd: plan.cwd.to_string_lossy().into_owned(),
             created_at: now_ms(),
             alive: io.is_some(),
+            origin: None,
+            task: None,
         };
         self.by_id.insert(id.clone(), Session { info: info.clone(), default_name: name, ring: Ring::new(SCROLLBACK_BYTES), io });
         self.order.push(id.clone());
         self.active = Some(id);
         info
+    }
+
+    /// Records where a just-added session came from.
+    fn link(&mut self, id: &str, origin: Option<String>, task: Option<String>) {
+        if let Some(s) = self.by_id.get_mut(id) {
+            s.info.origin = origin;
+            s.info.task = task;
+        }
     }
 
     /// Renames; an empty name falls back to the default one.
@@ -825,10 +853,14 @@ async fn terminal_open<R: Runtime>(
     rows: u16,
     id: Option<String>,
     context: Option<String>,
+    origin: Option<String>,
+    task: Option<String>,
 ) -> Result<String, TerminalError> {
     if id.as_deref().is_some_and(|i| !valid_id(i)) {
         return Err(TerminalError::Refused("terminal id"));
     }
+    let origin = clean_link(origin.as_deref(), "origin")?;
+    let task = clean_link(task.as_deref(), "task")?;
     let specs = if lane.as_deref().map(str::trim).is_none_or(|l| l.is_empty() || l == "local") {
         Vec::new()
     } else {
@@ -875,6 +907,7 @@ async fn terminal_open<R: Runtime>(
         }
         let id = id.unwrap_or_else(|| reg.fresh_id());
         reg.add(id.clone(), &plan, Some(Io { master: pty.master, writer, killer }));
+        reg.link(&id, origin, task);
         id
     };
 

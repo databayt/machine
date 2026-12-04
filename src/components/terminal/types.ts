@@ -32,7 +32,15 @@ created_at: number,
 /**
  * The shell is still running.
  */
-alive: boolean, };
+alive: boolean, 
+/**
+ * The chat session this terminal was carried over from.
+ */
+origin?: string, 
+/**
+ * The task id / issue ref the work belongs to.
+ */
+task?: string, };
 
 /**
  * One live chunk of output.

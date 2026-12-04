@@ -533,3 +533,30 @@ fn a_source_is_one_short_line() {
     assert_eq!(clean_source("\n\n"), "another tool");
     assert_eq!(clean_source(&"x".repeat(200)).len(), SOURCE_MAX_CHARS);
 }
+
+#[test]
+fn links_are_trimmed_and_validated() {
+    assert_eq!(clean_link(None, "origin").unwrap(), None);
+    assert_eq!(clean_link(Some("  "), "origin").unwrap(), None);
+    assert_eq!(clean_link(Some(" abc-1_2 "), "origin").unwrap().as_deref(), Some("abc-1_2"));
+    assert_eq!(clean_link(Some("kun#12"), "task").unwrap().as_deref(), Some("kun#12"));
+    assert_eq!(clean_link(Some("databayt/kun#12:a.b"), "task").unwrap().as_deref(), Some("databayt/kun#12:a.b"));
+    assert!(matches!(clean_link(Some("a b"), "task"), Err(TerminalError::Refused("task"))));
+    assert!(matches!(clean_link(Some("a;b"), "origin"), Err(TerminalError::Refused("origin"))));
+    assert!(matches!(clean_link(Some("$(x)"), "origin"), Err(TerminalError::Refused("origin"))));
+    assert!(clean_link(Some(&"a".repeat(128)), "task").is_ok());
+    assert!(matches!(clean_link(Some(&"a".repeat(129)), "task"), Err(TerminalError::Refused("task"))));
+}
+
+#[test]
+fn a_session_carries_its_origin_and_task_into_the_list() {
+    let mut r = Registry::default();
+    r.add("a".into(), &local("Local", "/tmp"), None);
+    r.add("b".into(), &local("Local", "/tmp"), None);
+    r.link("b", Some("chat-1".into()), Some("kun#12".into()));
+    let list = r.list();
+    assert_eq!((list.sessions[0].origin.as_deref(), list.sessions[0].task.as_deref()), (None, None));
+    assert_eq!((list.sessions[1].origin.as_deref(), list.sessions[1].task.as_deref()), (Some("chat-1"), Some("kun#12")));
+    let json = serde_json::to_string(&list.sessions[0]).unwrap();
+    assert!(!json.contains("origin") && !json.contains("task"), "{json}");
+}
