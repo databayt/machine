@@ -352,7 +352,7 @@ mod cache {
         let t0 = Instant::now();
         assert!(account_due(None, t0));
         assert!(!account_due(Some(t0), t0 + Duration::from_secs(59)));
-        assert!(account_due(Some(t0), t0 + Duration::from_secs(60)));
+        assert!(account_due(Some(t0), t0 + Duration::from_mins(1)));
     }
 
     #[test]
