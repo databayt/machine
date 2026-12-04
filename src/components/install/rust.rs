@@ -758,7 +758,7 @@ pub fn should_repair(id: &str) -> bool {
 #[must_use]
 pub fn repair_view(outcome: &RepairOutcome, still_failing: bool) -> Option<RepairState> {
     match outcome {
-        RepairOutcome::Ran { .. } if still_failing => Some(RepairState::Gave { message: "Kun's AI tried; it is still failing.".to_owned() }),
+        RepairOutcome::Ran { .. } if still_failing => Some(RepairState::Gave { message: "Kun's AI worked on this; it is checked again when the install ends.".to_owned() }),
         RepairOutcome::Ran { .. } => Some(RepairState::Fixed),
         RepairOutcome::Failed { message } => Some(RepairState::Gave { message: clip(message.lines().last().unwrap_or_default(), 300) }),
         // Nobody tried (no brain, a person's step, already tried): the plain failure text stands.
@@ -1221,13 +1221,10 @@ impl<R: Runtime> Hub<R> {
         let say = |state: Option<RepairState>| publish_from(&self.app, "user", &InstallEvent::Repair { id: id.to_owned(), state });
         say(Some(RepairState::Fixing));
         let outcome = crate::readiness::repair_step(id, &self.tail_text()).await;
-        let still_failing = match &outcome {
-            RepairOutcome::Ran { .. } => {
-                let owned = id.to_owned();
-                tokio::task::spawn_blocking(move || crate::readiness::step_failing(&owned)).await.unwrap_or(true)
-            }
-            _ => true,
-        };
+        // No proof yet that it held: during the install the readiness state is often missing (kun not cloned) or
+        // stale, and `step_failing` reads "not failing" for both. Only a later STEP_OK:<id> marks the row fixed;
+        // the doctor after DONE gives the verdict for the rest.
+        let still_failing = true;
         // A STEP_OK that arrived meanwhile already marked the row; `apply` keeps a held step held.
         say(repair_view(&outcome, still_failing));
     }
