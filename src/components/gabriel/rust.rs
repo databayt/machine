@@ -25,10 +25,10 @@ use tokio::process::Command;
 use ts_rs::TS;
 
 /// The planner calls a model.
-const PLAN_TIMEOUT: Duration = Duration::from_secs(300);
+const PLAN_TIMEOUT: Duration = Duration::from_mins(5);
 /// Opening replays saved steps and creates issues: no model.
-const OPEN_TIMEOUT: Duration = Duration::from_secs(180);
-const STATUS_TIMEOUT: Duration = Duration::from_secs(60);
+const OPEN_TIMEOUT: Duration = Duration::from_mins(3);
+const STATUS_TIMEOUT: Duration = Duration::from_mins(1);
 const MAX_ASK_CHARS: usize = 4000;
 /// How much of a failing run's output is shown.
 const MAX_DETAIL: usize = 600;
