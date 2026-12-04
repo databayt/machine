@@ -116,15 +116,6 @@ const copy = {
     built: { en: "built", ar: "مبنية" },
     owed: { en: "owed", ar: "متبقية" },
   },
-  nav: {
-    chain: { en: "The chain", ar: "السلسلة" },
-    gate: { en: "Gate", ar: "البوابة" },
-    depts: { en: "Departments", ar: "الأقسام" },
-    gabriel: { en: "Gabriel", ar: "جبريل" },
-    variants: { en: "Variants", ar: "التنويعات" },
-    score: { en: "Scorecard", ar: "بطاقة الأداء" },
-    next: { en: "What's left", ar: "ما بقي" },
-  },
   epic: { en: "epic", ar: "الملحمة" },
 } as const
 
@@ -562,21 +553,6 @@ export default function OrderView({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   return (
     <div className="flex flex-col gap-12">
-      <nav aria-label={lang === "ar" ? "الأقسام" : "Sections"} className="-mt-8 flex gap-x-5 gap-y-1.5 overflow-x-auto border-b bg-muted py-3 text-sm">
-        {(Object.keys(copy.nav) as (keyof typeof copy.nav)[]).map((k) => (
-          <a
-            key={k}
-            href={`#order-${k}`}
-            className="flex-none text-muted-foreground transition-colors hover:text-primary"
-            onClick={(e) => {
-              e.preventDefault()
-              document.getElementById(`order-${k}`)?.scrollIntoView({ behavior: "smooth" })
-            }}
-          >
-            {t(copy.nav[k])}
-          </a>
-        ))}
-      </nav>
       <section id="order-chain" className="flex scroll-mt-16 flex-col gap-4">
         <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.chainHead)}</h2>
         <p className="leading-relaxed">{t(copy.chainLead)}</p>

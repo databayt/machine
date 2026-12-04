@@ -22,8 +22,10 @@ export interface Page {
   blocks: Block[]
   /** The banner's own title, when it differs from the index title. */
   heading?: Text
-  /** The epic issue (databayt/kun) linked at the end of the lead. */
-  epic?: number
+  /** A small line above the banner's title. */
+  eyebrow?: Text
+  /** Short facts under the lead, each a label and a value; a value that is a URL opens in the browser. */
+  facts?: { label: Text; value: string }[]
   /** A drawn view rendered in place of `blocks` (the order chain). */
   view?: "order"
 }
@@ -270,12 +272,17 @@ export const PAGES: Page[] = [
   {
     id: "order",
     title: { en: "The order chain", ar: "سلسلة الترتيب" },
-    heading: { en: "One message in, tracked work out", ar: "رسالة تدخل، وعمل متتبَّع يخرج" },
+    eyebrow: { en: "Machine · engineering and architecture blueprint", ar: "الآلة · المخطط الهندسي والمعماري" },
+    heading: { en: "An organization-aware AI operating environment", ar: "بيئة تشغيل ذكية تعرف المنظمة" },
     lead: {
-      en: "How kun and machine turn a first message into a department's work: the gate, the prompt, Gabriel (جبريل), the eight departments and the GitHub steps. Built and measured on 4 December 2026,",
-      ar: "كيف يحوّل kun وmachine أول رسالة إلى عمل قسم: البوابة والطلب وجبريل والأقسام الثمانية وخطوات GitHub. بُني وقيس في 4 ديسمبر 2026،",
+      en: "Machine is Databayt's AI-native desktop operating environment. Through it the founder and the team operate, coordinate and drive the organization, with Kun as the shared intelligence behind every context, prompt, gate and run.",
+      ar: "الآلة بيئة تشغيل مكتبية أصيلة في الذكاء الاصطناعي لـ Databayt. من خلالها يدير المؤسس والفريق المنظمة وينسّقونها ويقودونها، وكن هو الذكاء المشترك خلف كل سياق وطلب وبوابة وتشغيل.",
     },
-    epic: 249,
+    facts: [
+      { label: { en: "Architecture", ar: "البنية" }, value: "Tauri 2 · Rust · React / Next.js · TypeScript" },
+      { label: { en: "Intelligence", ar: "الذكاء" }, value: "Kun" },
+      { label: { en: "Repository", ar: "المستودع" }, value: "https://github.com/databayt/machine" },
+    ],
     blocks: [],
     view: "order",
   },
