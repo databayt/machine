@@ -1095,3 +1095,49 @@ fn only_one_note_paragraph_leads_a_first_turn() {
     assert_eq!(one[0].matches("Note: ").count(), 1);
     assert!(!one[0].contains("\n\n"));
 }
+
+#[test]
+fn the_context_line_names_who_and_what() {
+    assert_eq!(context_line("sales", None, Some("hogwarts"), None, None), None);
+    assert_eq!(context_line("sales", Some("outreach"), None, None, None).as_deref(), Some("Context: sales › outreach"));
+    assert_eq!(
+        context_line("tech", None, Some("hogwarts"), Some("admission"), Some("src/components/school-dashboard/admission")).as_deref(),
+        Some("Context: hogwarts › admission block (src/components/school-dashboard/admission)")
+    );
+    assert_eq!(
+        context_line("sales", Some("outreach"), Some("hogwarts"), Some("admission"), Some("src/components/school-dashboard/admission")).as_deref(),
+        Some("Context: sales › outreach · hogwarts › admission block (src/components/school-dashboard/admission)")
+    );
+    // No path in the index: the parentheses are left out. A block without a repo says nothing.
+    assert_eq!(context_line("tech", None, Some("kun"), Some("gate"), None).as_deref(), Some("Context: kun › gate block"));
+    assert_eq!(context_line("tech", None, None, Some("gate"), None), None);
+}
+
+#[test]
+fn the_context_line_leads_the_prompt() {
+    assert_eq!(with_context("do it".into(), Some("Context: a › b")), "Context: a › b\n\ndo it");
+    assert_eq!(with_context("do it".into(), None), "do it");
+}
+
+const INDEX: &str = r#"{"blocks":{"hogwarts":{
+  "finance":{"path":"src/components/finance","context":"c","docs":[],"routes":[]},
+  "admission":{"path":"src/components/school-dashboard/admission"},
+  "bare":{}},"mkan":{}}}"#;
+
+#[test]
+fn blocks_are_read_from_the_index_sorted() {
+    let b = blocks_from_index(INDEX, "hogwarts");
+    let names: Vec<_> = b.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["admission", "bare", "finance"]);
+    assert_eq!(b[0].path, "src/components/school-dashboard/admission");
+    assert_eq!(b[1].path, "");
+}
+
+#[test]
+fn a_missing_repo_or_bad_index_gives_no_blocks() {
+    assert_eq!(blocks_from_index(INDEX, "souq"), Vec::<BlockEntry>::new());
+    assert_eq!(blocks_from_index(INDEX, "mkan"), Vec::<BlockEntry>::new());
+    assert_eq!(blocks_from_index("{}", "hogwarts"), Vec::<BlockEntry>::new());
+    assert_eq!(blocks_from_index("not json", "hogwarts"), Vec::<BlockEntry>::new());
+    assert_eq!(blocks_from_index("", "hogwarts"), Vec::<BlockEntry>::new());
+}

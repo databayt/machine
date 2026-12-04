@@ -2,7 +2,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { DriverKind, Event } from "../driver/types"
-import type { RepoEntry } from "./types"
+import type { BlockEntry, RepoEntry } from "./types"
 import { askArgs, readTarget } from "./target-pure"
 
 export interface AskOptions {
@@ -39,6 +39,10 @@ export interface AskOptions {
    * it replaces the one chosen in Settings for this run only. A session keeps the department it started in.
    */
   department?: string | null
+  /** The sub-department the chat is filed under (a lowercase keyword); Rust drops anything else. */
+  sub?: string | null
+  /** The repo block the chat is about (a lowercase keyword, `listBlocks`); needs `repo`. Rust adds one `Context:` line to the prompt. */
+  block?: string | null
 }
 
 /** Which driver/seat each session was started on: a session never carries over to another target. */
@@ -48,7 +52,7 @@ const targetKey = (driver?: string | null, seat?: string | null) => `${driver ??
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
-  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null }: AskOptions,
+  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null }: AskOptions,
   onEvent: (event: Event) => void
 ): Promise<void> {
   if (!isTauri()) throw new Error("not in the machine app")
@@ -67,7 +71,7 @@ export async function ask(
     if (typeof s === "string" && s && !sessionTarget.has(s)) sessionTarget.set(s, key)
     onEvent(event)
   }
-  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, channel })
+  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, channel })
 }
 
 /**
@@ -89,4 +93,10 @@ export async function stop(jobId: string): Promise<boolean> {
 export async function repoMenu(department: string): Promise<RepoEntry[]> {
   if (!isTauri()) return []
   return invoke<RepoEntry[]>("plugin:chat|repo_menu", { department })
+}
+
+/** The blocks of a repo in kun's index (`~/.claude/kun-index.json`), sorted by name; empty outside the app or when the index has none. */
+export async function listBlocks(repo: string): Promise<BlockEntry[]> {
+  if (!isTauri() || !repo) return []
+  return invoke<BlockEntry[]>("plugin:chat|blocks", { repo })
 }

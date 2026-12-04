@@ -23,6 +23,7 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 use tokio::sync::oneshot;
+use ts_rs::TS;
 
 use crate::{
     brain::{
@@ -581,6 +582,8 @@ async fn ask(
     timing: Option<RunTiming>,
     title: Option<String>,
     department: Option<String>,
+    sub: Option<String>,
+    block: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     let timing = timing.unwrap_or_default();
@@ -596,6 +599,20 @@ async fn ask(
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
     let repo = validate_repo(repo.as_deref(), &root, &resolved.profile)?;
     let model = policy_model(settings.model_policy, model);
+    // The "what" of the chat: a sub-department and a repo block, kept only when they are plain keywords.
+    let sub = sub.as_deref().and_then(sessions::clean_keyword);
+    let block = block.as_deref().and_then(sessions::clean_keyword);
+    let block_path = match (repo.as_deref(), block.as_deref()) {
+        (Some(r), Some(b)) => tokio::task::spawn_blocking({
+            let (r, b) = (r.to_owned(), b.to_owned());
+            move || block_path_here(&r, &b)
+        })
+        .await
+        .ok()
+        .flatten(),
+        _ => None,
+    };
+    let context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref());
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort } };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
@@ -634,7 +651,7 @@ async fn ask(
     let setup = inputs.setup(first).await?;
     clock.setup = Some(station::now_ms());
     let title = session_title(&prompt, title.as_deref());
-    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), kind, task: inputs.task_id.clone() };
+    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), kind, task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone() };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
@@ -644,7 +661,7 @@ async fn ask(
         let text = if seat.is_some() {
             prompt.clone()
         } else {
-            with_route_line(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), &route_line)
+            with_route_line(with_context(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), context.as_deref()), &route_line)
         };
         let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), setup.extras, setup.env)?;
         job.seat.clone_from(&seat);
@@ -658,7 +675,7 @@ async fn ask(
         let text = if alt_seat.is_some() {
             prompt.clone()
         } else {
-            with_route_line(assemble_prompt(&prompt, &inputs, false, &setup.suffix), &route_line)
+            with_route_line(with_context(assemble_prompt(&prompt, &inputs, false, &setup.suffix), context.as_deref()), &route_line)
         };
         let (extras, env) = if alt_seat.is_some() { (Vec::new(), Vec::new()) } else { (setup.extras, setup.env) };
         let mut job = build_job(&job_id, alt, text, setup.cwd, None, extras, env)?;
@@ -796,6 +813,10 @@ struct RunCtx {
     kind: DriverKind,
     /// The task the ask ran for (`inputs.task_id`), so the saved chat remembers it.
     task: Option<String>,
+    /// The sub-department the ask was filed under.
+    sub: Option<String>,
+    /// The repo block the ask is about.
+    block: Option<String>,
 }
 
 /// How one driver run ended.
@@ -865,7 +886,7 @@ fn deliver(event: Event, ctx: &RunCtx, seen: &mut Option<String>, channel: &Chan
         _ => None,
     };
     if let Some(id) = id {
-        if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), ctx.kind, ctx.task.as_deref()) {
+        if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), ctx.kind, ctx.task.as_deref(), ctx.sub.as_deref(), ctx.block.as_deref()) {
             tracing::warn!("could not record session: {e}");
         }
         *seen = Some(id);
@@ -1027,6 +1048,75 @@ fn wants_route_line(kind: DriverKind, has_seat: bool, hook: bool) -> bool {
         DriverKind::Claude => !hook,
         _ => true,
     }
+}
+
+/// The one line that tells an agent what the chat is about, before the person's words: the
+/// who (`department › sub`) and the what (`repo › block block (path)`), joined with ` · ` when both
+/// are known. `None` when there is neither a sub-department nor a block (a block needs its repo).
+/// The block word in the line is what kun's `UserPromptSubmit` hook matches to load the block protocol.
+fn context_line(department: &str, sub: Option<&str>, repo: Option<&str>, block: Option<&str>, block_path: Option<&str>) -> Option<String> {
+    let who = sub.filter(|s| !s.is_empty()).map(|s| format!("{department} › {s}"));
+    let what = match (repo.filter(|r| !r.is_empty()), block.filter(|b| !b.is_empty())) {
+        (Some(r), Some(b)) => Some(match block_path.filter(|p| !p.is_empty()) {
+            Some(p) => format!("{r} › {b} block ({p})"),
+            None => format!("{r} › {b} block"),
+        }),
+        _ => None,
+    };
+    let body = match (who, what) {
+        (Some(w), Some(t)) => format!("{w} · {t}"),
+        (Some(x), None) | (None, Some(x)) => x,
+        (None, None) => return None,
+    };
+    Some(format!("Context: {body}"))
+}
+
+/// `{context}\n\n{prompt}`; the prompt unchanged when there is no context line.
+fn with_context(prompt: String, line: Option<&str>) -> String {
+    match line {
+        Some(l) => format!("{l}\n\n{prompt}"),
+        None => prompt,
+    }
+}
+
+/// One block of a repo, as kun's index lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "chat/types.ts")]
+pub struct BlockEntry {
+    /// The block's keyword (`admission`).
+    pub name: String,
+    /// Where it lives in the repo (`src/components/school-dashboard/admission`); empty when the index has none.
+    pub path: String,
+}
+
+/// The blocks of `repo` in kun's index (`{"blocks": {"<repo>": {"<block>": {"path": ..}}}}`), sorted by
+/// name. Anything missing or malformed yields an empty list. Pure.
+fn blocks_from_index(json: &str, repo: &str) -> Vec<BlockEntry> {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return Vec::new();
+    };
+    let Some(blocks) = v["blocks"][repo].as_object() else {
+        return Vec::new();
+    };
+    let mut out: Vec<BlockEntry> = blocks
+        .iter()
+        .map(|(name, b)| BlockEntry { name: name.clone(), path: b["path"].as_str().unwrap_or_default().to_owned() })
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+/// [`blocks_from_index`] on this computer's `~/.claude/kun-index.json`.
+fn blocks_here(repo: &str) -> Vec<BlockEntry> {
+    dirs::home_dir()
+        .and_then(|h| std::fs::read_to_string(h.join(".claude/kun-index.json")).ok())
+        .map(|json| blocks_from_index(&json, repo))
+        .unwrap_or_default()
+}
+
+/// The index's path for one block of `repo`, when it has one.
+fn block_path_here(repo: &str, block: &str) -> Option<String> {
+    blocks_here(repo).into_iter().find(|b| b.name == block).map(|b| b.path).filter(|p| !p.is_empty())
 }
 
 /// `{line}\n\n{prompt}`; the prompt unchanged when there is no line.
@@ -1554,6 +1644,13 @@ fn repo_menu(department: String) -> Vec<repo_menu::RepoEntry> {
     profile::current().map(|r| repo_menu::allowed_menu(&r.profile)).unwrap_or_default()
 }
 
+/// `blocks` — the blocks of `repo` listed in kun's index, sorted by name. Empty when the index or the
+/// repo is missing; never an error. Read only.
+#[tauri::command]
+async fn blocks(repo: String) -> Vec<BlockEntry> {
+    tokio::task::spawn_blocking(move || blocks_here(&repo)).await.unwrap_or_default()
+}
+
 /// `cli_sessions` — the Claude CLI's own conversations in `repo`'s clone, newest first (at most 30), so a
 /// session begun in a terminal can be picked up here. Empty unless a run for this repo would be in code
 /// mode (same driver, profile and clone test as `ask`). Read only.
@@ -1585,7 +1682,7 @@ fn stop(job_id: String) -> bool {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("chat")
-        .invoke_handler(tauri::generate_handler![ask, refine, stop, repo_menu, cli_sessions])
+        .invoke_handler(tauri::generate_handler![ask, refine, stop, repo_menu, blocks, cli_sessions])
         .build()
 }
 

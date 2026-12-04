@@ -26,4 +26,12 @@ repo: string | null, driver: DriverKind,
 /**
  * The task id / issue ref the chat ran for; absent for chats outside a task and for older sessions.
  */
-task?: string, created_at: number, updated_at: number, };
+task?: string, 
+/**
+ * The sub-department the chat ran under (a lowercase keyword); absent for older sessions.
+ */
+sub?: string, 
+/**
+ * The repository block the chat is about (a lowercase keyword); absent for older sessions.
+ */
+block?: string, created_at: number, updated_at: number, };

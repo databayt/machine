@@ -17,6 +17,11 @@ export async function renameSession(id: string, title: string): Promise<Session>
   return invoke<Session>("plugin:sessions|rename", { id, title })
 }
 
+/** Re-files a session under another sub-department and block; overwrites both (`null` clears). */
+export async function setSessionContext(id: string, sub: string | null, block: string | null): Promise<Session> {
+  return invoke<Session>("plugin:sessions|set_context", { id, sub, block })
+}
+
 export async function removeSession(id: string): Promise<void> {
   return invoke<void>("plugin:sessions|remove", { id })
 }

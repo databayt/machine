@@ -35,6 +35,14 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub task: Option<String>,
+    /// The sub-department the chat ran under (a lowercase keyword); absent for older sessions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sub: Option<String>,
+    /// The repository block the chat is about (a lowercase keyword); absent for older sessions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub block: Option<String>,
     #[ts(type = "number")]
     pub created_at: u64,
     #[ts(type = "number")]
@@ -142,10 +150,11 @@ pub fn get_in(dir: &Path, id: &str) -> Result<Session, SessionsError> {
 }
 
 /// Adds the session, or bumps `updated_at` on one that exists (its title, department and repo are kept).
-/// A `task` is recorded when the session has none yet; a later touch without one never erases it.
+/// A `task`, `sub` or `block` is recorded when the session has none yet; a later touch without one never erases it.
 ///
 /// # Errors
 /// On a bad id or title, or a file failure.
+#[allow(clippy::too_many_arguments)] // one named field per thing a run records
 pub fn upsert_in(
     dir: &Path,
     id: &str,
@@ -154,6 +163,8 @@ pub fn upsert_in(
     repo: Option<&str>,
     driver: DriverKind,
     task: Option<&str>,
+    sub: Option<&str>,
+    block: Option<&str>,
 ) -> Result<Session, SessionsError> {
     if !valid_id(id) {
         return Err(SessionsError::BadId);
@@ -167,6 +178,12 @@ pub fn upsert_in(
             if s.task.is_none() {
                 s.task = task.and_then(clean_task);
             }
+            if s.sub.is_none() {
+                s.sub = sub.and_then(clean_keyword);
+            }
+            if s.block.is_none() {
+                s.block = block.and_then(clean_keyword);
+            }
             s.clone()
         } else {
             let s = Session {
@@ -176,6 +193,8 @@ pub fn upsert_in(
                 repo: repo.map(Into::into),
                 driver,
                 task: task.and_then(clean_task),
+                sub: sub.and_then(clean_keyword),
+                block: block.and_then(clean_keyword),
                 created_at: at,
                 updated_at: at,
             };
@@ -204,6 +223,26 @@ pub fn rename_in(dir: &Path, id: &str, title: &str) -> Result<Session, SessionsE
     })
 }
 
+/// Re-files a session: OVERWRITES its sub-department and block (`None`, or a value that is not a
+/// keyword, clears the field).
+///
+/// # Errors
+/// On an unknown id or a file failure.
+pub fn set_context_in(dir: &Path, id: &str, sub: Option<&str>, block: Option<&str>) -> Result<Session, SessionsError> {
+    locked(|| {
+        let mut all = read(dir)?;
+        let s = all
+            .iter_mut()
+            .find(|s| s.id == id)
+            .ok_or(SessionsError::NotFound)?;
+        s.sub = sub.and_then(clean_keyword);
+        s.block = block.and_then(clean_keyword);
+        let out = s.clone();
+        write(dir, all)?;
+        Ok(out)
+    })
+}
+
 /// # Errors
 /// On an unknown id or a file failure.
 pub fn delete_in(dir: &Path, id: &str) -> Result<(), SessionsError> {
@@ -224,6 +263,16 @@ fn clean_task(raw: &str) -> Option<String> {
     let ok = !t.is_empty()
         && t.len() <= 128
         && t.chars().all(|c| c.is_ascii_alphanumeric() || "_.#:/-".contains(c));
+    ok.then(|| t.to_owned())
+}
+
+/// A sub-department or block word: 1 to 48 characters of `[a-z0-9-]`; anything else is dropped.
+#[must_use]
+pub fn clean_keyword(raw: &str) -> Option<String> {
+    let t = raw.trim();
+    let ok = !t.is_empty()
+        && t.len() <= 48
+        && t.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
     ok.then(|| t.to_owned())
 }
 
@@ -374,6 +423,7 @@ pub fn cli_sessions(cwd: &Path) -> Vec<CliSession> {
 ///
 /// # Errors
 /// See [`upsert_in`].
+#[allow(clippy::too_many_arguments)] // mirrors `upsert_in`
 pub fn touch(
     id: &str,
     title: &str,
@@ -381,8 +431,10 @@ pub fn touch(
     repo: Option<&str>,
     driver: DriverKind,
     task: Option<&str>,
+    sub: Option<&str>,
+    block: Option<&str>,
 ) -> Result<Session, SessionsError> {
-    upsert_in(&machine_dir()?, id, title, department, repo, driver, task)
+    upsert_in(&machine_dir()?, id, title, department, repo, driver, task, sub, block)
 }
 
 /// `list` — every session, newest first.
@@ -405,6 +457,13 @@ fn rename(id: String, title: String) -> Result<Session, SessionsError> {
     rename_in(&machine_dir()?, &id, &title)
 }
 
+/// `set_context` — re-file a session under another sub-department and block (overwrites; `null` clears).
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn set_context(id: String, sub: Option<String>, block: Option<String>) -> Result<Session, SessionsError> {
+    set_context_in(&machine_dir()?, &id, sub.as_deref(), block.as_deref())
+}
+
 /// `remove` — forget a session (the CLI's own transcript is left alone).
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
@@ -415,7 +474,7 @@ fn remove(id: String) -> Result<(), SessionsError> {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("sessions")
-        .invoke_handler(tauri::generate_handler![list, get, rename, remove])
+        .invoke_handler(tauri::generate_handler![list, get, rename, set_context, remove])
         .build()
 }
 

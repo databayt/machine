@@ -17,10 +17,12 @@ fn upsert_keeps_title_and_bumps_time() {
         None,
         DriverKind::Claude,
         None,
+        None,
+        None,
     )
     .unwrap();
     assert_eq!(a.title, "عرض سعر");
-    let b = upsert_in(d.path(), "abc-1", "ignored", "sales", None, DriverKind::Claude, None).unwrap();
+    let b = upsert_in(d.path(), "abc-1", "ignored", "sales", None, DriverKind::Claude, None, None, None).unwrap();
     assert_eq!((b.title.as_str(), b.created_at), ("عرض سعر", a.created_at));
     assert_eq!(list_in(d.path()).unwrap().len(), 1);
 }
@@ -28,7 +30,7 @@ fn upsert_keeps_title_and_bumps_time() {
 #[test]
 fn rename_get_delete() {
     let d = tempfile::tempdir().unwrap();
-    upsert_in(d.path(), "s1", "one", "sales", None, DriverKind::Codex, None).unwrap();
+    upsert_in(d.path(), "s1", "one", "sales", None, DriverKind::Codex, None, None, None).unwrap();
     assert_eq!(rename_in(d.path(), "s1", "two").unwrap().title, "two");
     assert_eq!(get_in(d.path(), "s1").unwrap().driver, DriverKind::Codex);
     delete_in(d.path(), "s1").unwrap();
@@ -48,14 +50,14 @@ fn validates_input() {
     for id in ["", "a/b", "../x", "a b"] {
         assert!(
             matches!(
-                upsert_in(d.path(), id, "t", "sales", None, DriverKind::Claude, None),
+                upsert_in(d.path(), id, "t", "sales", None, DriverKind::Claude, None, None, None),
                 Err(SessionsError::BadId)
             ),
             "{id}"
         );
     }
     assert!(matches!(
-        upsert_in(d.path(), "ok", "   ", "sales", None, DriverKind::Claude, None),
+        upsert_in(d.path(), "ok", "   ", "sales", None, DriverKind::Claude, None, None, None),
         Err(SessionsError::BadTitle)
     ));
     assert!(matches!(
@@ -69,7 +71,7 @@ fn damaged_file_is_reported_not_overwritten() {
     let d = tempfile::tempdir().unwrap();
     fs::write(d.path().join("sessions.json"), "{oops").unwrap();
     assert!(matches!(
-        upsert_in(d.path(), "s1", "t", "sales", None, DriverKind::Claude, None),
+        upsert_in(d.path(), "s1", "t", "sales", None, DriverKind::Claude, None, None, None),
         Err(SessionsError::Corrupt(_))
     ));
     assert_eq!(
@@ -88,6 +90,8 @@ fn newest_first() {
         repo: None,
         driver: DriverKind::Claude,
         task: None,
+        sub: None,
+        block: None,
         created_at: at,
         updated_at: at,
     };
@@ -103,10 +107,10 @@ fn newest_first() {
 #[test]
 fn a_session_stores_its_repo_and_keeps_it() {
     let d = tempfile::tempdir().unwrap();
-    let a = upsert_in(d.path(), "r1", "t", "tech", Some("kun"), DriverKind::Claude, None).unwrap();
+    let a = upsert_in(d.path(), "r1", "t", "tech", Some("kun"), DriverKind::Claude, None, None, None).unwrap();
     assert_eq!(a.repo.as_deref(), Some("kun"));
     // A later turn from another context does not rewrite where the session started.
-    let b = upsert_in(d.path(), "r1", "t", "tech", None, DriverKind::Claude, None).unwrap();
+    let b = upsert_in(d.path(), "r1", "t", "tech", None, DriverKind::Claude, None, None, None).unwrap();
     assert_eq!(b.repo.as_deref(), Some("kun"));
     assert_eq!(get_in(d.path(), "r1").unwrap().repo.as_deref(), Some("kun"));
     // Older files without the field still load.
@@ -205,12 +209,12 @@ fn an_old_file_without_task_loads() {
 #[test]
 fn a_session_keeps_its_task_across_later_touches() {
     let d = tempfile::tempdir().unwrap();
-    let a = upsert_in(d.path(), "k1", "t", "tech", None, DriverKind::Claude, Some("kun#12")).unwrap();
+    let a = upsert_in(d.path(), "k1", "t", "tech", None, DriverKind::Claude, Some("kun#12"), None, None).unwrap();
     assert_eq!(a.task.as_deref(), Some("kun#12"));
     // A later touch without a task does not erase it, and one with another task does not rewrite it.
-    let b = upsert_in(d.path(), "k1", "t", "tech", None, DriverKind::Claude, None).unwrap();
+    let b = upsert_in(d.path(), "k1", "t", "tech", None, DriverKind::Claude, None, None, None).unwrap();
     assert_eq!(b.task.as_deref(), Some("kun#12"));
-    let c = upsert_in(d.path(), "k1", "t", "tech", None, DriverKind::Claude, Some("kun#99")).unwrap();
+    let c = upsert_in(d.path(), "k1", "t", "tech", None, DriverKind::Claude, Some("kun#99"), None, None).unwrap();
     assert_eq!(c.task.as_deref(), Some("kun#12"));
     assert_eq!(get_in(d.path(), "k1").unwrap().task.as_deref(), Some("kun#12"));
 }
@@ -218,8 +222,8 @@ fn a_session_keeps_its_task_across_later_touches() {
 #[test]
 fn a_task_is_adopted_by_a_session_that_had_none() {
     let d = tempfile::tempdir().unwrap();
-    upsert_in(d.path(), "k2", "t", "tech", None, DriverKind::Claude, None).unwrap();
-    let b = upsert_in(d.path(), "k2", "t", "tech", None, DriverKind::Claude, Some("t-42")).unwrap();
+    upsert_in(d.path(), "k2", "t", "tech", None, DriverKind::Claude, None, None, None).unwrap();
+    let b = upsert_in(d.path(), "k2", "t", "tech", None, DriverKind::Claude, Some("t-42"), None, None).unwrap();
     assert_eq!(b.task.as_deref(), Some("t-42"));
 }
 
@@ -230,4 +234,65 @@ fn a_junk_task_is_dropped() {
     assert_eq!(clean_task("a b"), None);
     assert_eq!(clean_task("x;rm"), None);
     assert_eq!(clean_task(&"a".repeat(129)), None);
+}
+
+#[test]
+fn a_session_stores_sub_and_block_and_keeps_them() {
+    let d = tempfile::tempdir().unwrap();
+    let a = upsert_in(d.path(), "b1", "t", "sales", Some("hogwarts"), DriverKind::Claude, None, Some("outreach"), Some("admission")).unwrap();
+    assert_eq!((a.sub.as_deref(), a.block.as_deref()), (Some("outreach"), Some("admission")));
+    // A later touch without them never erases them, and one with others does not rewrite them.
+    let b = upsert_in(d.path(), "b1", "t", "sales", None, DriverKind::Claude, None, None, None).unwrap();
+    assert_eq!((b.sub.as_deref(), b.block.as_deref()), (Some("outreach"), Some("admission")));
+    let c = upsert_in(d.path(), "b1", "t", "sales", None, DriverKind::Claude, None, Some("other"), Some("finance")).unwrap();
+    assert_eq!((c.sub.as_deref(), c.block.as_deref()), (Some("outreach"), Some("admission")));
+}
+
+#[test]
+fn a_session_adopts_sub_and_block_it_had_none_of() {
+    let d = tempfile::tempdir().unwrap();
+    upsert_in(d.path(), "b2", "t", "sales", None, DriverKind::Claude, None, None, None).unwrap();
+    let b = upsert_in(d.path(), "b2", "t", "sales", None, DriverKind::Claude, None, Some("outreach"), None).unwrap();
+    assert_eq!((b.sub.as_deref(), b.block.as_deref()), (Some("outreach"), None));
+    let c = upsert_in(d.path(), "b2", "t", "sales", None, DriverKind::Claude, None, None, Some("admission")).unwrap();
+    assert_eq!((c.sub.as_deref(), c.block.as_deref()), (Some("outreach"), Some("admission")));
+}
+
+#[test]
+fn set_context_overwrites_and_clears() {
+    let d = tempfile::tempdir().unwrap();
+    upsert_in(d.path(), "b3", "t", "sales", None, DriverKind::Claude, None, Some("outreach"), Some("admission")).unwrap();
+    let a = set_context_in(d.path(), "b3", Some("closing"), Some("finance")).unwrap();
+    assert_eq!((a.sub.as_deref(), a.block.as_deref()), (Some("closing"), Some("finance")));
+    let b = set_context_in(d.path(), "b3", None, Some("billing")).unwrap();
+    assert_eq!((b.sub.as_deref(), b.block.as_deref()), (None, Some("billing")));
+    let c = set_context_in(d.path(), "b3", None, None).unwrap();
+    assert_eq!((c.sub, c.block), (None, None));
+    assert!(matches!(set_context_in(d.path(), "nope", None, None), Err(SessionsError::NotFound)));
+}
+
+#[test]
+fn bad_sub_and_block_values_are_dropped() {
+    assert_eq!(clean_keyword(" admission "), Some("admission".into()));
+    assert_eq!(clean_keyword("school-dashboard2"), Some("school-dashboard2".into()));
+    for bad in ["", "  ", "Admission", "a b", "a/b", "x_y", "نظام", &"a".repeat(49)] {
+        assert_eq!(clean_keyword(bad), None, "{bad}");
+    }
+    let d = tempfile::tempdir().unwrap();
+    let s = upsert_in(d.path(), "b4", "t", "sales", None, DriverKind::Claude, None, Some("Bad Sub"), Some("../x")).unwrap();
+    assert_eq!((s.sub.as_deref(), s.block.as_deref()), (None, None));
+    let json = serde_json::to_string(&s).unwrap();
+    assert!(!json.contains("sub") && !json.contains("block"), "{json}");
+}
+
+#[test]
+fn an_old_record_without_sub_and_block_still_loads() {
+    let d = tempfile::tempdir().unwrap();
+    fs::write(
+        d.path().join("sessions.json"),
+        r#"{"sessions":[{"id":"o","title":"t","department":"sales","repo":"kun","driver":"claude","task":"kun#1","created_at":1,"updated_at":1}]}"#,
+    )
+    .unwrap();
+    let s = get_in(d.path(), "o").unwrap();
+    assert_eq!((s.sub, s.block), (None, None));
 }
