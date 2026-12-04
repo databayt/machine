@@ -50,6 +50,7 @@ import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
 import type { TurnItem } from "../turn/pure";
 import { useTurn } from "../turn/use-turn";
+import RequestCards from "../network/request-cards";
 import { checkNow, registerMachine } from "../network/actions";
 import { updateInstall, updateRestart } from "../update/actions";
 import { useDeptHealth } from "../pack/health";
@@ -1063,6 +1064,7 @@ export default function ChatContent({
                   <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
                 )}
               </div>
+              {!settingsOpen && <RequestCards lang={lang} />}
               {!settingsOpen && (
               <Suggestions
                 options={options}

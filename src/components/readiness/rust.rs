@@ -26,6 +26,8 @@ use tauri::{
 mod agents;
 #[path = "catalog.rs"]
 mod catalog;
+#[path = "concierge.rs"]
+pub mod concierge;
 #[path = "fix.rs"]
 mod fix;
 #[path = "heal.rs"]
@@ -793,6 +795,144 @@ async fn doctor_then_first_run<R: Runtime>(app: AppHandle<R>) {
     first_run(&app, &scope, fresh).await;
 }
 
+/// The step with this id, from kun's catalog on this computer.
+fn find_step(id: &str) -> Result<model::Step, ReadinessError> {
+    if !catalog::valid_id(id) {
+        return Err(ReadinessError::BadId(id.to_owned()));
+    }
+    let catalog = catalog::load(&crate::engine::kun_dir())?;
+    catalog.steps.into_iter().find(|s| s.id == id).ok_or_else(|| ReadinessError::UnknownStep(id.to_owned()))
+}
+
+#[allow(clippy::needless_pass_by_value)] // used as `map_err(web_err)`
+fn web_err(e: crate::web::WebError) -> ReadinessError {
+    ReadinessError::Other(e.to_string())
+}
+
+/// `concierge_task_open` — opens one of the step's sign-in pages in the app, parked and hidden, with kun's
+/// adapter when it has one. The address is kun's index, else the step's own `url`: never one from JavaScript.
+///
+/// # Errors
+/// An unknown step, a task the step does not list, no https page for it, or the window is gone.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
+async fn concierge_task_open<R: Runtime>(
+    app: AppHandle<R>,
+    step: String,
+    task: Option<String>,
+) -> Result<String, ReadinessError> {
+    use concierge::{index_url, page_task_id, step_tasks, step_url};
+    let step = find_step(&step)?;
+    if !concierge::is_person_step(&step) {
+        return Err(ReadinessError::Invalid("this step is not one a person does"));
+    }
+    let dir = crate::engine::kun_dir().join("scripts/web/tasks");
+    // A named task must be one the step lists; no task means the step's own plain page.
+    let (id, url, adapter) = if let Some(task) = task {
+        if !crate::web::valid_task_id(&task) || !step_tasks(&step).contains(&task.as_str()) {
+            return Err(ReadinessError::Invalid("this step does not list that page"));
+        }
+        let url = std::fs::read_to_string(dir.join("index.json"))
+            .ok()
+            .and_then(|t| index_url(&t, &task))
+            .filter(|u| !u.is_empty())
+            .or_else(|| step_url(&step).map(str::to_owned));
+        let path = dir.join(format!("{task}.js"));
+        let adapter = std::fs::metadata(&path)
+            .ok()
+            .filter(|m| m.len() <= 256 * 1024)
+            .and_then(|_| std::fs::read_to_string(&path).ok())
+            .unwrap_or_default();
+        (task, url, adapter)
+    } else {
+        (page_task_id(&step.id), step_url(&step).map(str::to_owned), String::new())
+    };
+    let url = url.ok_or(ReadinessError::Invalid("this page has no address yet"))?;
+    crate::web::open_task(&app, &crate::web::TaskPage { id: id.clone(), url }, &adapter).map_err(web_err)?;
+    Ok(id)
+}
+
+/// Keys a finished key task already stored this run, so a second poll never reads the page again.
+static KEYS_TAKEN: std::sync::LazyLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// `concierge_task_poll` — reads the page's state; on `needs-input` makes the adapter's next move; when a key
+/// task is `done`, takes its key once into the credential store (never returned), closes the page and says so.
+///
+/// # Errors
+/// A task id that is not one, or a page that is not open.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
+async fn concierge_task_poll<R: Runtime>(app: AppHandle<R>, task: String) -> Result<concierge::TaskStatus, ReadinessError> {
+    use concierge::{TaskState, TaskStatus, key_provider, state_of};
+    if !crate::web::valid_task_id(&task) {
+        return Err(ReadinessError::Invalid("not a task id"));
+    }
+    let seen = crate::web::eval_task(&app, &task, crate::web::TASK_STATE_SCRIPT.to_owned()).await.map_err(web_err)?;
+    let mut status = state_of(&seen);
+    match status.state {
+        TaskState::NeedsInput => {
+            let after = crate::web::eval_task(&app, &task, crate::web::task_step_script(&serde_json::json!({}))).await.map_err(web_err)?;
+            status = state_of(&after);
+        }
+        TaskState::YourTurn => crate::web::bring_to_front(&app),
+        _ => {}
+    }
+    if status.state == TaskState::Done {
+        if let Some(provider) = key_provider(&task) {
+            let first = KEYS_TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(task.clone());
+            if first {
+                let key = crate::web::eval_task(&app, &task, concierge::KEY_SCRIPT.to_owned()).await.map_err(web_err)?;
+                let saved = match key.as_str().map(str::trim).filter(|k| !k.is_empty()) {
+                    Some(k) => crate::brain::save_provider_key(provider.to_owned(), k.to_owned()).await,
+                    None => Err("the page gave no key".to_owned()),
+                };
+                if let Err(e) = saved {
+                    KEYS_TAKEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(&task);
+                    return Ok(TaskStatus::new(TaskState::Error, format!("the key could not be saved: {e}")));
+                }
+                status.stored = true;
+            }
+        }
+        crate::web::close_task(&app, &task);
+    }
+    Ok(status)
+}
+
+/// `concierge_task_place` — lays the page over `rect` (the card's box) and gives it focus.
+///
+/// # Errors
+/// A task id that is not one, or a page that is not open.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
+fn concierge_task_place<R: Runtime>(app: AppHandle<R>, task: String, rect: crate::web::Rect) -> Result<(), ReadinessError> {
+    if !crate::web::valid_task_id(&task) {
+        return Err(ReadinessError::Invalid("not a task id"));
+    }
+    crate::web::place_task(&app, &task, rect).map_err(web_err)
+}
+
+/// `concierge_task_close` — hides and destroys the page; its login stays on disk.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
+fn concierge_task_close<R: Runtime>(app: AppHandle<R>, task: String) {
+    if crate::web::valid_task_id(&task) {
+        crate::web::close_task(&app, &task);
+    }
+}
+
+/// `concierge_open` — opens the step's own link outside the app: an https page, or the OS settings pane its
+/// `deeplink` names. A `kun://` link is the app's own route and is handled in the page.
+///
+/// # Errors
+/// An unknown step, or one with no address this app may open.
+#[tauri::command]
+async fn concierge_open(step: String) -> Result<(), ReadinessError> {
+    let step = find_step(&step)?;
+    let target = concierge::open_target(&step).ok_or(ReadinessError::Invalid("this step has no link to open"))?;
+    fix::open_any(target).await
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("readiness")
@@ -809,7 +949,12 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             heal_with_agent,
             readiness_agents_tools,
             readiness_doctor,
-            readiness_doctor_fix
+            readiness_doctor_fix,
+            concierge_task_open,
+            concierge_task_poll,
+            concierge_task_place,
+            concierge_task_close,
+            concierge_open
         ])
         .setup(|app, _api| {
             tauri::async_runtime::spawn(auto_doctor(app.clone()));

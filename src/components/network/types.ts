@@ -41,6 +41,11 @@ export type LocalRepo = { name: string, mode: RepoMode, branch: string, behind: 
 
 export type MachineMessage = { id: string, from: string, to: string, kind: MessageKind, body: MessageBody, createdAt: string, readAt: string | null, };
 
+/**
+ * One request, as kun's `MachineRequestView` (the payload is not carried: the app never reads it back).
+ */
+export type MachineRequest = { id: string, login: string, type: string, workspace: string | null, status: RequestStatus, note: string | null, decidedBy: string | null, createdAt: string, updatedAt: string, };
+
 export type MachineStatus = { login: string, name: string, os: string, departments: Array<string>, lastSeenAt: string | null, healthOk: boolean | null, currentTask: string | null, 
 /**
  * Last reported resources; absent until that machine's app has sent a heartbeat with them.
@@ -68,9 +73,13 @@ gate: Gate | null,
  */
 activeDays7?: number, activeDays30?: number, prompts7?: number, };
 
-export type MessageBody = { text: string, taskId?: string, };
+export type MessageBody = { text: string, taskId?: string, 
+/**
+ * A `request` message: the request to approve or decline.
+ */
+requestId?: string, };
 
-export type MessageKind = "note" | "job" | "nudge";
+export type MessageKind = "note" | "job" | "nudge" | "request";
 
 export type MessagesResponse = { messages: Array<MachineMessage>, };
 
@@ -107,6 +116,11 @@ receiptId?: string | null, };
  * Whether a clone is kept or swept when its sprint ends.
  */
 export type RepoMode = "keep" | "sprint";
+
+/**
+ * Where a request stands.
+ */
+export type RequestStatus = "pending" | "approved" | "done" | "declined" | "failed" | "unknown";
 
 /**
  * What a machine can lend. Every field is optional, as in kun's `resourcesSchema`. Bytes are bytes.

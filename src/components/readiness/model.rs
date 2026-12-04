@@ -161,6 +161,49 @@ fn tier_or_bool<'de, D: Deserializer<'de>>(d: D) -> Result<Option<GateTier>, D::
     })
 }
 
+/// Who finishes a step: `silent` the runner alone, `page` a sign-in page in the app, `request` Abdout,
+/// `person` something only the person can do (an OS prompt, a download). A kind a newer kun invented
+/// reads as `person`, the safe side: it is shown to the person, never run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "readiness/types.ts")]
+pub enum StepKind {
+    Silent,
+    Page,
+    Request,
+    #[serde(other)]
+    Person,
+}
+
+/// The errand a `request` step files: kun's `request` field, `{type, workspace?}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "readiness/types.ts")]
+pub struct StepRequest {
+    #[serde(rename = "type")]
+    #[ts(rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub workspace: Option<String>,
+}
+
+/// What a silent step turns into when the runner could not finish it (`github.ssh` falls back to a
+/// `github-device` page): the same card fields as the step itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "readiness/types.ts")]
+pub struct StepFallback {
+    pub kind: StepKind,
+    #[serde(default)]
+    pub task: Option<String>,
+    #[serde(default)]
+    pub tasks: Vec<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub request: Option<StepRequest>,
+    #[serde(default)]
+    pub deeplink: Option<String>,
+}
+
 /// One thing that must be true for a computer to be ready.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "readiness/types.ts")]
@@ -194,6 +237,27 @@ pub struct Step {
     /// How to do the step, shown above its fix. Absent in older catalogs.
     #[serde(default)]
     pub guide: Option<Guide>,
+    /// Who finishes the step (catalog v11); absent in older catalogs, which keep the old fix buttons.
+    #[serde(default)]
+    pub kind: Option<StepKind>,
+    /// A sign-in page task (`scripts/web/tasks/<id>.js`) for a `page` step.
+    #[serde(default)]
+    pub task: Option<String>,
+    /// Several tasks a `page` step walks in turn (the key steps).
+    #[serde(default)]
+    pub tasks: Vec<String>,
+    /// A plain page for a `page` step with no adapter.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// The errand a `request` step files.
+    #[serde(default)]
+    pub request: Option<StepRequest>,
+    /// A `person` step's link: an https page, `x-apple.systempreferences:…` or `kun://…`.
+    #[serde(default)]
+    pub deeplink: Option<String>,
+    /// What a silent step becomes when the runner could not finish it.
+    #[serde(default)]
+    pub fallback: Option<StepFallback>,
     /// The doctor's tier for the step: `core` must pass before this person contributes, `extra`
     /// only turns the level orange. Catalogs written before tiers say `true`, which reads as core.
     #[serde(default, deserialize_with = "tier_or_bool")]

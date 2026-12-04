@@ -368,6 +368,13 @@ pub(super) async fn open_link(url: &str) -> Result<(), ReadinessError> {
     if !valid_url(url) {
         return Err(ReadinessError::Invalid("not an http(s) link"));
     }
+    open_any(url).await
+}
+
+/// Hands `target` to the system opener with no check of its own: the caller has already decided it is safe
+/// (an https page, or one of the concierge's allow-listed settings addresses).
+pub(super) async fn open_any(target: &str) -> Result<(), ReadinessError> {
+    let url = target;
     let mut cmd = if cfg!(target_os = "macos") {
         crate::quiet::hidden(Command::new("/usr/bin/open"))
     } else if cfg!(windows) {

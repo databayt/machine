@@ -175,6 +175,34 @@ human: boolean, check: Check | null, fix: Fix | null, update: Update | null, uni
  */
 guide: Guide | null, 
 /**
+ * Who finishes the step (catalog v11); absent in older catalogs, which keep the old fix buttons.
+ */
+kind: StepKind | null, 
+/**
+ * A sign-in page task (`scripts/web/tasks/<id>.js`) for a `page` step.
+ */
+task: string | null, 
+/**
+ * Several tasks a `page` step walks in turn (the key steps).
+ */
+tasks: Array<string>, 
+/**
+ * A plain page for a `page` step with no adapter.
+ */
+url: string | null, 
+/**
+ * The errand a `request` step files.
+ */
+request: StepRequest | null, 
+/**
+ * A `person` step's link: an https page, `x-apple.systempreferences:…` or `kun://…`.
+ */
+deeplink: string | null, 
+/**
+ * What a silent step becomes when the runner could not finish it.
+ */
+fallback: StepFallback | null, 
+/**
  * The doctor's tier for the step: `core` must pass before this person contributes, `extra`
  * only turns the level orange. Catalogs written before tiers say `true`, which reads as core.
  */
@@ -185,9 +213,27 @@ gate: GateTier | null,
 gateFor: Array<string> | null, };
 
 /**
+ * What a silent step turns into when the runner could not finish it (`github.ssh` falls back to a
+ * `github-device` page): the same card fields as the step itself.
+ */
+export type StepFallback = { kind: StepKind, task: string | null, tasks: Array<string>, url: string | null, request: StepRequest | null, deeplink: string | null, };
+
+/**
+ * Who finishes a step: `silent` the runner alone, `page` a sign-in page in the app, `request` Abdout,
+ * `person` something only the person can do (an OS prompt, a download). A kind a newer kun invented
+ * reads as `person`, the safe side: it is shown to the person, never run.
+ */
+export type StepKind = "silent" | "page" | "request" | "person";
+
+/**
  * One step and why it did not come out cleanly.
  */
 export type StepNote = { id: string, detail: string, };
+
+/**
+ * The errand a `request` step files: kun's `request` field, `{type, workspace?}`.
+ */
+export type StepRequest = { type: string, workspace: string | null, };
 
 /**
  * Where a step stands. `pending` is ours: no run has reported on it yet.
@@ -219,6 +265,34 @@ human: boolean, check: Check | null, fix: Fix | null, update: Update | null, uni
  */
 guide: Guide | null, 
 /**
+ * Who finishes the step (catalog v11); absent in older catalogs, which keep the old fix buttons.
+ */
+kind: StepKind | null, 
+/**
+ * A sign-in page task (`scripts/web/tasks/<id>.js`) for a `page` step.
+ */
+task: string | null, 
+/**
+ * Several tasks a `page` step walks in turn (the key steps).
+ */
+tasks: Array<string>, 
+/**
+ * A plain page for a `page` step with no adapter.
+ */
+url: string | null, 
+/**
+ * The errand a `request` step files.
+ */
+request: StepRequest | null, 
+/**
+ * A `person` step's link: an https page, `x-apple.systempreferences:…` or `kun://…`.
+ */
+deeplink: string | null, 
+/**
+ * What a silent step becomes when the runner could not finish it.
+ */
+fallback: StepFallback | null, 
+/**
  * The doctor's tier for the step: `core` must pass before this person contributes, `extra`
  * only turns the level orange. Catalogs written before tiers say `true`, which reads as core.
  */
@@ -227,6 +301,24 @@ gate: GateTier | null,
  * When present, the gate applies only to people in one of these departments.
  */
 gateFor: Array<string> | null, };
+
+/**
+ * The five states a task page reports (`CONTRACT.md` section 5), plus `loading` before its adapter is there.
+ */
+export type TaskState = "loading" | "needs-input" | "your-turn" | "done" | "error";
+
+/**
+ * What a poll of a task page found.
+ */
+export type TaskStatus = { state: TaskState, 
+/**
+ * The one line the adapter wants the person to read (never a key).
+ */
+detail: string, 
+/**
+ * A key task finished and its key is in the credential store.
+ */
+stored: boolean, };
 
 /**
  * What removing a step means. The whole field is absent when a step cannot be uninstalled.

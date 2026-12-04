@@ -14,6 +14,7 @@ import Link from "next/link"
 import { cn } from "@/lib/utils"
 import { readinessBootstrapLine, readinessState } from "./actions"
 import { copy, doctorCopy, fill, pick, wizard } from "./config"
+import Concierge from "./concierge"
 import { Messages, SetupButton, button, quiet } from "./parts"
 import { levelShort, levelText } from "./level"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -112,6 +113,7 @@ export default function Overview({ lang }: { lang: Locale }) {
         </>
       ) : (
         <>
+          <Concierge lang={lang} r={r} />
           <div className="rounded-2xl bg-background p-4">
             <div className="flex items-end justify-between gap-3">
               <span className="text-5xl font-semibold tabular-nums" dir="ltr">

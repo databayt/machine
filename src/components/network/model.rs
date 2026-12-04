@@ -84,6 +84,8 @@ pub enum MessageKind {
     Note,
     Job,
     Nudge,
+    /// A teammate's errand waiting for a lead (kun `MachineRequest`), shown in "For you".
+    Request,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -94,6 +96,10 @@ pub struct MessageBody {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub task_id: Option<String>,
+    /// A `request` message: the request to approve or decline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub request_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

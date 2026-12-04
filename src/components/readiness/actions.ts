@@ -3,6 +3,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { Event as DriverEvent } from "../driver/types"
+import type { Rect } from "../web/types"
 import type {
   AgentToolRow,
   FixOutcome,
@@ -13,6 +14,7 @@ import type {
   RunEvent,
   RunSummary,
   StepNote,
+  TaskStatus,
   UninstallOutcome,
 } from "./types"
 
@@ -26,6 +28,7 @@ export type {
   RunEvent,
   RunSummary,
   StepNote,
+  TaskStatus,
   UninstallOutcome,
 }
 
@@ -116,4 +119,37 @@ export async function readinessBootstrap(): Promise<FixOutcome> {
 export async function readinessBootstrapLine(): Promise<string> {
   if (!isTauri()) return ""
   return invoke<string>("plugin:readiness|readiness_bootstrap_line")
+}
+
+// ----------------------------------------------------------------------------- the concierge (Setup's "Your turn" card)
+
+/**
+ * Opens one of a step's sign-in pages inside the app, parked and hidden. With no `task` the step's own plain page
+ * opens. Resolves with the id the page is known by (pass it to the calls below). The address is kun's, never ours.
+ */
+export async function conciergeTaskOpen(step: string, task: string | null): Promise<string> {
+  need()
+  return invoke<string>("plugin:readiness|concierge_task_open", { step, task })
+}
+
+/** Reads the page, lets its adapter make the next move, and (key tasks) files the key it hands over; never returns a key. */
+export async function conciergeTaskPoll(task: string): Promise<TaskStatus> {
+  need()
+  return invoke<TaskStatus>("plugin:readiness|concierge_task_poll", { task })
+}
+
+/** Lays the page over `rect` (window pixels). */
+export async function conciergeTaskPlace(task: string, rect: Rect): Promise<void> {
+  if (isTauri()) await invoke("plugin:readiness|concierge_task_place", { task, rect })
+}
+
+/** Closes the page; its login stays on this computer. */
+export async function conciergeTaskClose(task: string): Promise<void> {
+  if (isTauri()) await invoke("plugin:readiness|concierge_task_close", { task })
+}
+
+/** Opens the step's own link outside the app (a page, or the OS settings pane its deeplink names). */
+export async function conciergeOpen(step: string): Promise<void> {
+  need()
+  return invoke<void>("plugin:readiness|concierge_open", { step })
 }

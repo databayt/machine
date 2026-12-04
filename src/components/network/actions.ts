@@ -1,7 +1,7 @@
 // network — the TS face of rust.rs (IPC to the local Rust plugin). Null outside the machine app.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { HealthReport, MessagesResponse, TeamResponse } from "./types"
+import type { HealthReport, MachineRequest, MessagesResponse, TeamResponse } from "./types"
 
 /** The inbox (unread first): notes, jobs and nudges sent to this login. Reading marks them read. Null outside the app. */
 export async function getMessages(): Promise<MessagesResponse | null> {
@@ -42,4 +42,24 @@ export async function hasMachineToken(): Promise<boolean> {
 export async function registerMachine(): Promise<string | null> {
   if (!isTauri()) return null
   return invoke<string>("plugin:network|register")
+}
+
+// ----------------------------------------------------------------------------- requests to Abdout
+
+/** Asks Abdout for an errand (`github.invite`, `crm.user` with a workspace, ...); kun answers the open one when it was asked already. */
+export async function requestCreate(type: string, workspace: string | null): Promise<MachineRequest> {
+  if (!isTauri()) throw new Error("requests need the machine app")
+  return invoke<MachineRequest>("plugin:network|request_create", { kind: type, workspace })
+}
+
+/** This login's own requests, newest first; empty outside the app. */
+export async function requestsMine(): Promise<MachineRequest[]> {
+  if (!isTauri()) return []
+  return invoke<MachineRequest[]>("plugin:network|requests_mine")
+}
+
+/** A lead's answer to a pending request. Rejects with a "only a lead" message for a login that may not decide. */
+export async function requestDecide(id: string, decision: "approve" | "decline", note?: string): Promise<MachineRequest> {
+  if (!isTauri()) throw new Error("requests need the machine app")
+  return invoke<MachineRequest>("plugin:network|request_decide", { id, decision, note: note ?? null })
 }

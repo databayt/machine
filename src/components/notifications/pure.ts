@@ -32,6 +32,7 @@ const KIND_WORD = {
   note: { en: "Note", ar: "ملاحظة" },
   job: { en: "Job", ar: "مهمة" },
   nudge: { en: "Nudge", ar: "تذكير" },
+  request: { en: "Request", ar: "طلب" },
 } as const
 
 /** The feed, newest first; what needs you (setup, health) leads, then the update, then messages and jobs by time. */

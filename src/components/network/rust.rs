@@ -29,6 +29,8 @@ pub mod host;
 pub mod model;
 #[path = "register.rs"]
 pub mod register;
+#[path = "requests.rs"]
+pub mod requests;
 #[path = "resources.rs"]
 pub mod resources;
 #[path = "token.rs"]
@@ -54,6 +56,8 @@ pub enum NetError {
     Store(String),
     #[error(transparent)]
     Register(#[from] register::RegisterError),
+    #[error("only a lead can decide a request")]
+    Forbidden,
     #[error("the check did not finish")]
     Join,
 }
@@ -279,6 +283,7 @@ pub async fn send_with(
         body: MessageBody {
             text: text.to_owned(),
             task_id,
+            request_id: None,
         },
     };
     api::post_json::<serde_json::Value>(api, "/api/machine/messages", &msg).await?;
@@ -294,6 +299,24 @@ async fn send_message(
     task_id: Option<String>,
 ) -> Result<(), NetError> {
     send_with(&HttpApi::from_process()?, &to, kind, &text, task_id).await
+}
+
+/// `request_create` — asks Abdout for an errand (kun answers the open one when it was asked already).
+#[tauri::command]
+async fn request_create(kind: String, workspace: Option<String>) -> Result<requests::MachineRequest, NetError> {
+    requests::create(&HttpApi::from_process()?, &kind, workspace.as_deref()).await
+}
+
+/// `requests_mine` — this login's requests, newest first.
+#[tauri::command]
+async fn requests_mine() -> Result<Vec<requests::MachineRequest>, NetError> {
+    requests::mine(&HttpApi::from_process()?).await
+}
+
+/// `request_decide` — a lead approves or declines a pending request; a login that may not gets "forbidden".
+#[tauri::command]
+async fn request_decide(id: String, decision: String, note: Option<String>) -> Result<requests::MachineRequest, NetError> {
+    requests::decide(&HttpApi::from_process()?, &id, &decision, note.as_deref()).await
 }
 
 /// `set_token` — stores the machine token in the OS credential store. Nothing returns it.
@@ -325,6 +348,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             team,
             messages,
             send_message,
+            request_create,
+            requests_mine,
+            request_decide,
             set_token,
             register,
             has_token

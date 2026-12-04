@@ -666,6 +666,21 @@ async fn providers_save(id: String, key: String, account: Option<String>) -> Res
     .await
 }
 
+/// Stores a key a sign-in page handed to the app for a pool provider (the same path as `providers_save`:
+/// credential store, gateway, combos, ledger). The key is never returned and never part of an error.
+///
+/// # Errors
+/// The provider is not in kun's catalog, or one step of saving it failed, in one line.
+pub async fn save_provider_key(id: String, key: String) -> Result<(), String> {
+    blocking(move || {
+        let kun = crate::engine::kun_dir();
+        let catalog = pool::load_catalog(&kun).map_err(pool_err)?;
+        providers::save(&OsStore, &providers::KunRunner { kun }, &catalog, &id, &key, None).map_err(pool_err)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// `providers_test` — one upstream test of a connected provider: ok and its latency.
 #[tauri::command]
 async fn providers_test(id: String) -> Result<TestResult, BrainError> {
