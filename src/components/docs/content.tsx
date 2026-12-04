@@ -17,17 +17,18 @@ export default function DocsContent({ lang }: { lang: Locale }) {
   const page = PAGES.find((p) => p.id === id) ?? PAGES[0]
 
   return (
-    <PageShell title={t(copy.title)} className="max-w-5xl">
-      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title) }))} active={id === null ? null : page.id} onPick={setId} indexLabel={t(copy.index)}>
-        <article className="flex flex-col gap-6">
-          <header className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{t(page.title)}</h1>
-            <p className="text-muted-foreground">{t(page.lead)}</p>
+    <PageShell title={t(copy.title)} className="max-w-[1240px]">
+      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title) }))} active={id === null ? null : page.id} onPick={setId} indexLabel={t(copy.index)} wide>
+        {/* The order-chain artifact's look: cobalt title strip, Space Grotesk titles, Inter text, cobalt accents. */}
+        <article className="flex flex-col gap-8 font-docs text-base [--primary-foreground:#fff] [--primary:#1240e0] dark:[--primary:#5b7cff] [&_h1]:font-docs-head [&_h2]:font-docs-head [&_h3]:font-docs-head [&_p]:max-w-[70ch]">
+          <header className="flex flex-col gap-3 rounded-2xl bg-[#1240e0] px-6 py-8 text-white sm:px-10 sm:py-11">
+            <h1 className="text-balance text-3xl font-bold leading-[1.05] tracking-[-0.02em] sm:text-5xl">{t(page.title)}</h1>
+            <p className="text-[17px] leading-relaxed text-[#dfe6ff]">{t(page.lead)}</p>
           </header>
           {page.view === "order" && <OrderView lang={lang} />}
           {page.blocks.map((b, i) => (
             <section key={i} className="flex flex-col gap-3">
-              {b.head && <h2 className="text-sm text-muted-foreground">{t(b.head)}</h2>}
+              {b.head && <h2 className="text-xl font-semibold tracking-[-0.02em]">{t(b.head)}</h2>}
               {b.lines?.map((l) => (
                 <p key={l.en} className="leading-relaxed">
                   {t(l)}

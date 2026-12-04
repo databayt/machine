@@ -1,4 +1,4 @@
-import { Bricolage_Grotesque, Geist_Mono as FontMono, Geist as FontSans, IBM_Plex_Sans_Arabic, Rubik } from "next/font/google"
+import { Bricolage_Grotesque, Geist_Mono as FontMono, Geist as FontSans, IBM_Plex_Sans_Arabic, Inter, Rubik, Space_Grotesk } from "next/font/google"
 
 import { cn } from "@/lib/utils"
 
@@ -24,10 +24,17 @@ export const fontPlexArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 })
 
+// The docs face, as the order-chain artifact: Space Grotesk for titles and figures, Inter for text.
+export const fontGrotesk = Space_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-grotesk", display: "swap" })
+
+export const fontInter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" })
+
 export const fontVariables = cn(
   fontSans.variable,
   fontMono.variable,
   fontRubik.variable,
   fontBricolage.variable,
   fontPlexArabic.variable,
+  fontGrotesk.variable,
+  fontInter.variable,
 )

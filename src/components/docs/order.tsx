@@ -262,7 +262,7 @@ function Gate({ lang }: { lang: Locale }) {
   const ar = lang === "ar"
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">{t(copy.gateHead)}</h2>
+      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.gateHead)}</h2>
       <p className="leading-relaxed">{t(copy.gateLead)}</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {RULES.map((r) => (
@@ -341,7 +341,7 @@ function Departments({ lang }: { lang: Locale }) {
   const ar = lang === "ar"
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">{t(copy.deptHead)}</h2>
+      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.deptHead)}</h2>
       <p className="leading-relaxed">{t(copy.deptLead)}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {DEPTS.map((d) => (
@@ -374,7 +374,7 @@ function Jibril({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">{t(copy.jibrilHead)}</h2>
+      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.jibrilHead)}</h2>
       <p className="leading-relaxed">{t(copy.jibrilLead)}</p>
       <p className="font-semibold">“{t(ASK)}”</p>
       <Figure label={t(copy.dagAlt)} heights={[430, 760]} caption={t(copy.dagCap)}>
@@ -438,7 +438,7 @@ function Variants({ lang }: { lang: Locale }) {
   const lit = litSet()
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">{t(copy.varHead)}</h2>
+      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.varHead)}</h2>
       <p className="leading-relaxed">{t(copy.varA)}</p>
       <p className="leading-relaxed">{t(copy.varB)}</p>
       <div className="flex gap-8" dir="ltr">
@@ -472,7 +472,7 @@ function Scorecard({ lang }: { lang: Locale }) {
   const th = "px-1.5 py-2 text-start text-sm font-semibold text-muted-foreground"
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">{t(copy.scoreHead)}</h2>
+      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.scoreHead)}</h2>
       <p className="leading-relaxed">{t(copy.scoreLead)}</p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {FIGURES.map((f) => (
@@ -525,7 +525,7 @@ function Next({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold tracking-tight">{t(copy.nextHead)}</h2>
+      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.nextHead)}</h2>
       <p className="leading-relaxed">{t(copy.nextLead)}</p>
       <p className="text-sm text-muted-foreground">{t(copy.owed)}</p>
       <ul className="flex flex-col gap-2">
@@ -543,21 +543,32 @@ function Next({ lang }: { lang: Locale }) {
   )
 }
 
+/** A pale cobalt band, as the artifact alternates its sections; cards inside sit on the page colour. */
+function Zone({ children }: { children: React.ReactNode }) {
+  return <div className="rounded-2xl bg-[#eef2ff] p-5 sm:p-8 dark:bg-[#131a33] [&_.rounded-lg]:bg-background">{children}</div>
+}
+
 /** The body of the docs page "The order chain": the page's own title and lead come from the guide's header. */
 export default function OrderView({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex flex-col gap-12">
       <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold tracking-tight">{t(copy.chainHead)}</h2>
+        <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.chainHead)}</h2>
         <p className="leading-relaxed">{t(copy.chainLead)}</p>
         <Chain lang={lang} />
       </section>
-      <Gate lang={lang} />
+      <Zone>
+        <Gate lang={lang} />
+      </Zone>
       <Departments lang={lang} />
-      <Jibril lang={lang} />
+      <Zone>
+        <Jibril lang={lang} />
+      </Zone>
       <Variants lang={lang} />
-      <Scorecard lang={lang} />
+      <Zone>
+        <Scorecard lang={lang} />
+      </Zone>
       <Next lang={lang} />
     </div>
   )

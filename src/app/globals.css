@@ -28,6 +28,9 @@
   --font-rubik: var(--font-rubik);
   /* The home greeting, as the seek agent's welcome. */
   --font-display: var(--font-bricolage), var(--font-plex-arabic), system-ui, sans-serif;
+  /* The docs guide, as the order-chain artifact; Rubik carries Arabic. */
+  --font-docs-head: var(--font-grotesk), var(--font-rubik), system-ui, sans-serif;
+  --font-docs: var(--font-inter), var(--font-rubik), system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

@@ -18,6 +18,7 @@ export function SplitLayout({
   onPick,
   indexLabel,
   intro,
+  wide,
   children,
 }: {
   label: string
@@ -30,6 +31,8 @@ export function SplitLayout({
   indexLabel: string
   /** A line above the index's links. */
   intro?: React.ReactNode
+  /** An open page uses the whole work area instead of a reading column (the Docs guide). */
+  wide?: boolean
   children: React.ReactNode
 }) {
   if (active === null)
@@ -50,7 +53,7 @@ export function SplitLayout({
     )
 
   return (
-    <div className="flex min-w-0 max-w-2xl flex-col gap-6">
+    <div className={`flex min-w-0 flex-col gap-6 ${wide ? "max-w-none" : "max-w-2xl"}`}>
       <button type="button" onClick={() => onPick(null)} className={`flex w-fit items-center gap-1.5 text-sm ${blue}`}>
         <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
         {indexLabel}
