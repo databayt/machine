@@ -424,11 +424,14 @@ function repoLines(g: Gate, labels: Labels, lang: "ar" | "en"): string[] {
   return out
 }
 
-/** The assumptions and missing information of the task, as Context lines. */
+/** How the assumption about a hand-picked department starts: it stays on the task and the ledger, never in the prompt (the lead cannot act on it). */
+export const HAND_PICKED = "The department is "
+
+/** The assumptions the agent can act on and the missing information of the task, as Context lines. */
 function taskLines(task: TaskSpec | undefined, labels: Labels, lang: "ar" | "en"): string[] {
   if (!task) return []
   const ask = lang === "ar" ? "اسأل قبل التخمين إن غيّر ذلك النتيجة" : "ask before guessing if it changes the result"
-  return [...task.assumptions.map((a) => `- ${labels.assumed}: ${a}`), ...task.missing.map((m) => `- ${labels.missing}: ${m.label} — ${ask}`)]
+  return [...task.assumptions.filter((a) => !a.startsWith(HAND_PICKED)).map((a) => `- ${labels.assumed}: ${a}`), ...task.missing.map((m) => `- ${labels.missing}: ${m.label} — ${ask}`)]
 }
 
 /** The category's deliverable and acceptance lines as bullets. */

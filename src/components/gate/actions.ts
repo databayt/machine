@@ -178,7 +178,8 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
     if (alreadyFormula(i.raw)) prompt = i.raw
     gate = { ...gate, dept: null, usedDept: i.selectedDept, route: i.route ?? null, mode: null, agent: null, lane: null, skills: [] }
   }
-  if (i.mode !== "full") task = buildTask(gate, { id, refined: null, categories, selectedDept: i.selectedDept })
+  // A reply or a filled formula is not a new task: no category, no assumptions (they would only be noise on the ledger).
+  if (i.mode !== "full") task = { ...buildTask(gate, { id, refined: null, categories: EMPTY_CATEGORIES, selectedDept: i.selectedDept }), category: null, assumptions: [], missing: [] }
   const line = await gateRecord(newLine(gate, { id, enhanced: prompt, category: task.category?.id ?? null, assumptions: task.assumptions, refined }))
   return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined, task }
 }

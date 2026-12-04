@@ -1,6 +1,6 @@
 // gate — Prompt Intelligence: the structured task, the category library, assumptions and missing information.
 // Pure: no React, no IPC (node --test src/components/gate/task.test.ts). Deterministic, like the rest of the gate.
-import { find, foldText, wordsOf } from "./pure.ts"
+import { HAND_PICKED, find, foldText, wordsOf } from "./pure.ts"
 import type { CategoryFile, Gate, GateCategory, GateRequire, TaskSource, TaskSpec } from "./types.ts"
 
 export const EMPTY_CATEGORIES: CategoryFile = { version: 1, fallback: null, categories: [] }
@@ -96,7 +96,7 @@ export function buildTask(g: Gate, o: { id: string; refined: string | null; cate
   const named = g.repoNamed ?? null
   const mismatch = !!(workRepo && named && named !== workRepo)
   const assumptions: string[] = []
-  if (g.dept === null) assumptions.push(`The department is ${g.usedDept}, the one picked by hand, because the words did not decide`)
+  if (g.dept === null) assumptions.push(`${HAND_PICKED}${g.usedDept}, the one picked by hand, because the words did not decide`)
   if (!workRepo && !named) assumptions.push("No repository is selected")
   if (mismatch) assumptions.push(`The text mentions ${named}, but the working repository is ${workRepo}`)
   if (o.refined) assumptions.push("The request was rewritten by refine before it was sent")

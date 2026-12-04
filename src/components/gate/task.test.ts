@@ -166,3 +166,20 @@ test("enhance: a matched department formula does not take the category's deliver
   assert.equal(headings(out).length, 5)
   assert.ok(out.endsWith(RESTATE))
 })
+
+test("the hand-picked department stays on the task, never in the prompt", () => {
+  const g = gate("zzz qqq www", { selectedDept: "tech", repo: "hogwarts" })
+  assert.equal(g.dept, null)
+  const t = buildTask(g, { id: "x", refined: null, categories: CATS, selectedDept: "tech" })
+  assert.ok(t.assumptions.some((a) => a.includes("picked by hand")))
+  const out = enhance(g, packFor(PACKS, g.usedDept), "en", t, null)
+  assert.ok(!out.includes("picked by hand"), out)
+})
+
+test("category lines describe the result, never who may send, publish, commit or execute", () => {
+  for (const c of CATS.categories) {
+    for (const line of [...c.deliverable, ...c.acceptance]) {
+      assert.ok(!/\b(nothing is (sent|published|executed)|committed on main|no edits unless)\b/i.test(line), `${c.id}: ${line}`)
+    }
+  }
+})

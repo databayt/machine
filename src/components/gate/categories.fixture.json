@@ -1,12 +1,15 @@
 {
-  "$comment": "Task categories: the kind of work a request is, across every department. Read by the Machine app's gate (gate|categories). A department's own formula always wins; a category only adds its deliverable and acceptance lines when the department has no formula for the request, and names the information that, when missing, the agent must ask about or state as an assumption. Triggers are whole words or phrases, matched with the gate's folding (case, diacritics, alef forms, the Arabic article). Bump a category's version when its lines change: the ledger records category ids, the eval reads them.",
+  "$comment": "Task categories: the kind of work a request is, across every department. Read by the Machine app's gate (gate|categories). A department's own formula always wins; a category only adds its deliverable and acceptance lines when the department has no formula for the request, and names the information that, when missing, the agent must ask about or state as an assumption. Triggers are whole words or phrases, matched with the gate's folding (case, diacritics, alef forms, the Arabic article). Bump a category's version when its lines change: the ledger records category ids, the eval reads them. Lines describe the shape of the result only: who may publish, send, commit or execute is the route's and the pack's to say, never a category's.",
   "version": 1,
   "fallback": "general",
   "categories": [
     {
       "id": "implementation",
-      "version": 1,
-      "name": { "en": "Code implementation", "ar": "تنفيذ برمجي" },
+      "version": 2,
+      "name": {
+        "en": "Code implementation",
+        "ar": "تنفيذ برمجي"
+      },
       "triggers": {
         "en": [
           "implement",
@@ -44,7 +47,7 @@
         }
       ],
       "deliverable": [
-        "The change, committed on main with its issue reference",
+        "The change itself",
         "What changed and why, in two or three lines"
       ],
       "acceptance": [
@@ -54,8 +57,11 @@
     },
     {
       "id": "review",
-      "version": 1,
-      "name": { "en": "Code review", "ar": "مراجعة الكود" },
+      "version": 2,
+      "name": {
+        "en": "Code review",
+        "ar": "مراجعة الكود"
+      },
       "triggers": {
         "en": [
           "review",
@@ -65,7 +71,12 @@
           "check the diff",
           "review the diff"
         ],
-        "ar": ["راجع", "مراجعة", "راجع الكود", "دقق"]
+        "ar": [
+          "راجع",
+          "مراجعة",
+          "راجع الكود",
+          "دقق"
+        ]
       },
       "requires": [
         {
@@ -85,7 +96,12 @@
               "change",
               "changes"
             ],
-            "ar": ["ملف", "تغيير", "التغييرات", "كتلة"]
+            "ar": [
+              "ملف",
+              "تغيير",
+              "التغييرات",
+              "كتلة"
+            ]
           }
         }
       ],
@@ -93,14 +109,16 @@
         "Findings ranked by severity, each with file:line and a failure scenario"
       ],
       "acceptance": [
-        "Every finding is verified against the code, none guessed",
-        "No edits unless asked"
+        "Every finding is verified against the code, none guessed"
       ]
     },
     {
       "id": "debugging",
       "version": 1,
-      "name": { "en": "Debugging", "ar": "إصلاح عطل" },
+      "name": {
+        "en": "Debugging",
+        "ar": "إصلاح عطل"
+      },
       "triggers": {
         "en": [
           "bug",
@@ -171,8 +189,11 @@
     },
     {
       "id": "research",
-      "version": 1,
-      "name": { "en": "Research", "ar": "بحث" },
+      "version": 2,
+      "name": {
+        "en": "Research",
+        "ar": "بحث"
+      },
       "triggers": {
         "en": [
           "research",
@@ -201,14 +222,16 @@
         "A short recommendation, or why there is none"
       ],
       "acceptance": [
-        "Every fact is cited or marked as unverified",
-        "Nothing is published or sent"
+        "Every fact is cited or marked as unverified"
       ]
     },
     {
       "id": "planning",
-      "version": 1,
-      "name": { "en": "Planning", "ar": "تخطيط" },
+      "version": 2,
+      "name": {
+        "en": "Planning",
+        "ar": "تخطيط"
+      },
       "triggers": {
         "en": [
           "plan",
@@ -236,14 +259,16 @@
         "The risks and the first step to take today"
       ],
       "acceptance": [
-        "Each step is small enough to finish in a day",
-        "Nothing is executed until the plan is accepted"
+        "Each step is small enough to finish in a day"
       ]
     },
     {
       "id": "analysis",
       "version": 1,
-      "name": { "en": "Analysis", "ar": "تحليل" },
+      "name": {
+        "en": "Analysis",
+        "ar": "تحليل"
+      },
       "triggers": {
         "en": [
           "analyze",
@@ -257,12 +282,23 @@
           "how many",
           "how much"
         ],
-        "ar": ["حلل", "تحليل", "الارقام", "المؤشرات", "لماذا", "كم عدد", "كم"]
+        "ar": [
+          "حلل",
+          "تحليل",
+          "الارقام",
+          "المؤشرات",
+          "لماذا",
+          "كم عدد",
+          "كم"
+        ]
       },
       "requires": [
         {
           "id": "data",
-          "label": { "en": "which data or period", "ar": "أي بيانات أو فترة" },
+          "label": {
+            "en": "which data or period",
+            "ar": "أي بيانات أو فترة"
+          },
           "any": {
             "en": [
               "data",
@@ -301,8 +337,11 @@
     },
     {
       "id": "content",
-      "version": 1,
-      "name": { "en": "Content creation", "ar": "صناعة محتوى" },
+      "version": 2,
+      "name": {
+        "en": "Content creation",
+        "ar": "صناعة محتوى"
+      },
       "triggers": {
         "en": [
           "write a post",
@@ -364,12 +403,17 @@
         "The draft, Arabic first with the English mirrored",
         "Where it goes and when"
       ],
-      "acceptance": ["Nothing is published without a recorded approval"]
+      "acceptance": [
+        "The draft fits the channel's length and format"
+      ]
     },
     {
       "id": "documentation",
       "version": 1,
-      "name": { "en": "Documentation", "ar": "توثيق" },
+      "name": {
+        "en": "Documentation",
+        "ar": "توثيق"
+      },
       "triggers": {
         "en": [
           "document",
@@ -380,19 +424,30 @@
           "explain how",
           "guide"
         ],
-        "ar": ["وثق", "توثيق", "دليل", "اشرح كيف", "الوثائق"]
+        "ar": [
+          "وثق",
+          "توثيق",
+          "دليل",
+          "اشرح كيف",
+          "الوثائق"
+        ]
       },
       "requires": [],
       "deliverable": [
         "The page in content/docs (MDX), not a chat answer",
         "Links to the code it describes"
       ],
-      "acceptance": ["Every claim matches the code as it is today"]
+      "acceptance": [
+        "Every claim matches the code as it is today"
+      ]
     },
     {
       "id": "automation",
       "version": 1,
-      "name": { "en": "Automation", "ar": "أتمتة" },
+      "name": {
+        "en": "Automation",
+        "ar": "أتمتة"
+      },
       "triggers": {
         "en": [
           "automate",
@@ -405,7 +460,14 @@
           "recurring",
           "job"
         ],
-        "ar": ["اتمتة", "كل يوم", "كل اسبوع", "جدولة", "تلقائيا", "مهمة متكررة"]
+        "ar": [
+          "اتمتة",
+          "كل يوم",
+          "كل اسبوع",
+          "جدولة",
+          "تلقائيا",
+          "مهمة متكررة"
+        ]
       },
       "requires": [
         {
@@ -415,8 +477,23 @@
             "ar": "متى تعمل وما الذي يبدأها"
           },
           "any": {
-            "en": ["every", "daily", "weekly", "when", "after", "at", "on"],
-            "ar": ["كل", "يوميا", "اسبوعيا", "عندما", "بعد", "الساعة"]
+            "en": [
+              "every",
+              "daily",
+              "weekly",
+              "when",
+              "after",
+              "at",
+              "on"
+            ],
+            "ar": [
+              "كل",
+              "يوميا",
+              "اسبوعيا",
+              "عندما",
+              "بعد",
+              "الساعة"
+            ]
           }
         }
       ],
@@ -432,7 +509,10 @@
     {
       "id": "testing",
       "version": 1,
-      "name": { "en": "Testing", "ar": "اختبار" },
+      "name": {
+        "en": "Testing",
+        "ar": "اختبار"
+      },
       "triggers": {
         "en": [
           "test",
@@ -444,18 +524,29 @@
           "check it works",
           "smoke test"
         ],
-        "ar": ["اختبر", "اختبار", "تحقق", "تأكد انه يعمل", "فحص"]
+        "ar": [
+          "اختبر",
+          "اختبار",
+          "تحقق",
+          "تأكد انه يعمل",
+          "فحص"
+        ]
       },
       "requires": [],
       "deliverable": [
         "The tests, or the verification steps run, with their output"
       ],
-      "acceptance": ["Results are reported as they came out, failures included"]
+      "acceptance": [
+        "Results are reported as they came out, failures included"
+      ]
     },
     {
       "id": "communication",
-      "version": 1,
-      "name": { "en": "Communication", "ar": "تواصل" },
+      "version": 2,
+      "name": {
+        "en": "Communication",
+        "ar": "تواصل"
+      },
       "triggers": {
         "en": [
           "email",
@@ -482,7 +573,10 @@
       "requires": [
         {
           "id": "recipient",
-          "label": { "en": "who receives it", "ar": "من يستلمها" },
+          "label": {
+            "en": "who receives it",
+            "ar": "من يستلمها"
+          },
           "any": {
             "en": [
               "to",
@@ -510,13 +604,21 @@
       "deliverable": [
         "The message, ready to send, in the recipient's language"
       ],
-      "acceptance": ["Nothing is sent without the person's yes"]
+      "acceptance": [
+        "It answers what the recipient asked, nothing more"
+      ]
     },
     {
       "id": "general",
       "version": 1,
-      "name": { "en": "General task", "ar": "مهمة عامة" },
-      "triggers": { "en": [], "ar": [] },
+      "name": {
+        "en": "General task",
+        "ar": "مهمة عامة"
+      },
+      "triggers": {
+        "en": [],
+        "ar": []
+      },
       "requires": [],
       "deliverable": [],
       "acceptance": []
