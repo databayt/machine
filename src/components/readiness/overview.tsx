@@ -114,49 +114,55 @@ export default function Overview({ lang }: { lang: Locale }) {
       ) : (
         <>
           <Concierge lang={lang} r={r} />
-          <div className="rounded-2xl bg-background p-4">
-            <div className="flex items-end justify-between gap-3">
-              <span className="text-5xl font-semibold tabular-nums" dir="ltr">
-                {view?.hasState === false ? "–" : `${pct}%`}
-              </span>
+          {/* The readiness card, on taxonomy's pricing card: the work on one side, the big number on the other. */}
+          <div className="grid items-start gap-6 rounded-2xl bg-background p-6 md:grid-cols-[1fr_200px] md:gap-10">
+            <div className="grid gap-4">
+              <h3 className="text-xl font-semibold">{r.auto ? t(wizard.finishing) : summary}</h3>
+              <div
+                className="h-2 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
+              </div>
               {r.progress && (
-                <span className="truncate text-sm text-muted-foreground" dir="ltr">
+                <p className="truncate text-sm text-muted-foreground" dir="ltr">
                   {r.progress}
-                </span>
+                </p>
               )}
+              <div className="flex flex-wrap gap-2">
+                <button className={quiet} disabled={r.busy} onClick={() => r.run("check")}>
+                  {t(wizard.check)}
+                </button>
+                <button className={quiet} disabled={r.busy} onClick={() => r.run("maintain")}>
+                  {t(wizard.update)}
+                </button>
+                <button
+                  className={quiet}
+                  disabled={r.busy || failing.length === 0}
+                  onClick={() => r.heal(failing.map((s) => s.id))}
+                >
+                  {t(wizard.heal)}
+                </button>
+                {(r.running === "check" || r.running === "complete" || r.running === "maintain") && (
+                  <button className={quiet} onClick={() => r.cancel()}>
+                    {t(wizard.cancel)}
+                  </button>
+                )}
+              </div>
             </div>
-            <div
-              className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-valuenow={pct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div className="h-full rounded-full bg-foreground transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <p className="mt-3 text-sm text-muted-foreground">{r.auto ? t(wizard.finishing) : summary}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button className={button} disabled={r.busy} onClick={() => r.run("complete")}>
+            <div className="flex flex-col gap-4 text-center">
+              <div>
+                <p className="text-7xl font-bold tabular-nums" dir="ltr">
+                  {view?.hasState === false ? "–" : `${pct}%`}
+                </p>
+                <p className="text-sm font-medium text-muted-foreground">{t(readinessLabel)}</p>
+              </div>
+              <button className={cn(button, "justify-center")} disabled={r.busy} onClick={() => r.run("complete")}>
                 {t(wizard.installAll)}
               </button>
-              <button className={quiet} disabled={r.busy} onClick={() => r.run("check")}>
-                {t(wizard.check)}
-              </button>
-              <button className={quiet} disabled={r.busy} onClick={() => r.run("maintain")}>
-                {t(wizard.update)}
-              </button>
-              <button
-                className={quiet}
-                disabled={r.busy || failing.length === 0}
-                onClick={() => r.heal(failing.map((s) => s.id))}
-              >
-                {t(wizard.heal)}
-              </button>
-              {(r.running === "check" || r.running === "complete" || r.running === "maintain") && (
-                <button className={quiet} onClick={() => r.cancel()}>
-                  {t(wizard.cancel)}
-                </button>
-              )}
             </div>
           </div>
 
@@ -221,6 +227,7 @@ export default function Overview({ lang }: { lang: Locale }) {
 }
 
 const settingsTitle = { en: "Settings", ar: "الإعدادات" }
+const readinessLabel = { en: "Ready", ar: "جاهز" }
 const showMore = { en: "Show more", ar: "اعرض المزيد" }
 /** Missing steps listed in the doctor card itself; more open in a dialog. */
 const PREVIEW = 3
