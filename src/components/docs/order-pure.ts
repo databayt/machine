@@ -10,13 +10,42 @@ export interface T {
 // ---- the chain ----
 
 export const STATIONS: { id: string; name: T; note: T; hot?: boolean }[] = [
-  { id: "doors", name: { en: "Doors", ar: "الأبواب" }, note: { en: "chat · terminal · Slack · issue · voice", ar: "محادثة · طرفية · Slack · قضية · صوت" } },
-  { id: "gate", name: { en: "Gate", ar: "البوابة" }, note: { en: "fix typos, score 8 packs, pick formula", ar: "تصحيح الأخطاء، تقييم 8 حزم، اختيار الصيغة" } },
-  { id: "prompt", name: { en: "Prompt", ar: "الطلب" }, note: { en: "fill the formula in ar or en", ar: "ملء الصيغة بالعربية أو الإنجليزية" } },
-  { id: "jibril", name: { en: "Gabriel", ar: "جبريل" }, note: { en: "split into steps, approval rule", ar: "تقسيم إلى خطوات وقاعدة الموافقة" }, hot: true },
-  { id: "department", name: { en: "Department", ar: "القسم" }, note: { en: "lead agent on its lane", ar: "الوكيل القائد على مساره" } },
-  { id: "steps", name: { en: "Steps", ar: "الخطوات" }, note: { en: "GitHub sub-issues with evidence", ar: "قضايا فرعية على GitHub مع الدليل" } },
-  { id: "ledger", name: { en: "Ledger", ar: "السجل" }, note: { en: "accept, score, learn", ar: "قبول، تقييم، تعلّم" } },
+  {
+    id: "doors",
+    name: { en: "Doors", ar: "الأبواب" },
+    note: { en: "Chat, terminal, voice, Slack or an issue. However it arrives, the request enters one chain.", ar: "محادثة أو طرفية أو صوت أو Slack أو قضية. أياً كان مدخله، يدخل الطلب سلسلة واحدة." },
+  },
+  {
+    id: "gate",
+    name: { en: "Gate", ar: "البوابة" },
+    note: { en: "Fixes typos, scores the words against 8 department packs and picks the formula. It counts, it never guesses.", ar: "يصحح الأخطاء، ويحسب الكلمات أمام 8 حزم أقسام، ويختار الصيغة. يحسب ولا يخمّن." },
+  },
+  {
+    id: "prompt",
+    name: { en: "Prompt", ar: "الطلب" },
+    note: { en: "Fills the formula in Arabic or English: the goal, the context, what is missing, and when it is done.", ar: "يملأ الصيغة بالعربية أو الإنجليزية: الهدف والسياق وما ينقص ومتى يكتمل العمل." },
+  },
+  {
+    id: "jibril",
+    name: { en: "Gabriel", ar: "جبريل" },
+    note: { en: "Splits a big ask into ordered steps. Anything public, paid or outward waits for the owner's yes.", ar: "يقسّم الطلب الكبير إلى خطوات مرتبة. وكل ما هو علني أو مدفوع أو خارجي ينتظر موافقة المالك." },
+    hot: true,
+  },
+  {
+    id: "department",
+    name: { en: "Department", ar: "القسم" },
+    note: { en: "The lead agent runs each step on its lane, inside the repos and rules of its pack.", ar: "الوكيل القائد ينفّذ كل خطوة على مساره، داخل مستودعات حزمته وقواعدها." },
+  },
+  {
+    id: "steps",
+    name: { en: "Steps", ar: "الخطوات" },
+    note: { en: "Each step is a GitHub sub-issue. It closes only with evidence: a commit, a link, a screenshot.", ar: "كل خطوة قضية فرعية على GitHub. ولا تُغلق إلا بدليل: إيداع أو رابط أو لقطة شاشة." },
+  },
+  {
+    id: "ledger",
+    name: { en: "Ledger", ar: "السجل" },
+    note: { en: "Accepts the work, scores it and learns. New words and misroutes flow back to sharpen the gate.", ar: "يقبل العمل ويقيّمه ويتعلّم. والكلمات الجديدة وأخطاء التوجيه تعود لتشحذ البوابة." },
+  },
 ]
 
 export interface Box {
@@ -30,35 +59,35 @@ export interface ChainLayout {
   vertical: boolean
   boxes: Box[]
   gap: number
-  /** The path the token follows through the centres, as an SVG path string. */
-  tokenPath: string
-  /** The dashed learning loop from the ledger back to the gate. */
+  /** The dashed learning loop from the ledger back to the gate: straight segments, square corners. */
   loop: string
   /** Where the loop's caption sits. */
   loopLabel: { x: number; y: number }
 }
 
-/** Horizontal from 600px wide, vertical below. */
+/** Horizontal from 900px wide (room for the notes), vertical below. */
+export const CHAIN_BREAK = 900
+
 export function chainLayout(W: number, H: number): ChainLayout {
   const n = STATIONS.length
   const boxes: Box[] = []
   let gap: number
   let loop: string
   let loopLabel: { x: number; y: number }
-  const vertical = W < 600
+  const vertical = W < CHAIN_BREAK
   if (!vertical) {
     const m = 16
-    gap = Math.max(10, W * 0.018)
+    gap = Math.max(12, W * 0.018)
     const w = (W - 2 * m - gap * (n - 1)) / n
-    for (let i = 0; i < n; i++) boxes.push({ x: m + i * (w + gap), y: 40, w, h: 118 })
+    for (let i = 0; i < n; i++) boxes.push({ x: m + i * (w + gap), y: 16, w, h: 210 })
     const a = boxes[6]
     const b = boxes[1]
     const yb = a.y + a.h
-    const ly = yb + 70
+    const ly = yb + 48
     const ax = a.x + a.w / 2
     const bx = b.x + b.w / 2
-    loop = `M${ax},${yb} C${ax},${ly} ${bx},${ly} ${bx},${yb + 6}`
-    loopLabel = { x: (ax + bx) / 2, y: ly - 4 }
+    loop = `M${ax},${yb} V${ly} H${bx} V${yb + 6}`
+    loopLabel = { x: (ax + bx) / 2, y: ly - 8 }
   } else {
     const m = 14
     gap = 16
@@ -71,8 +100,7 @@ export function chainLayout(W: number, H: number): ChainLayout {
     loop = `M${a.x + a.w},${a.y + a.h / 2} H${rx} V${b.y + b.h / 2} H${b.x + b.w + 6}`
     loopLabel = { x: rx - 6, y: (a.y + b.y) / 2 }
   }
-  const tokenPath = "M" + boxes.map((b) => `${b.x + b.w / 2},${b.y + b.h / 2}`).join(" L")
-  return { vertical, boxes, gap, tokenPath, loop, loopLabel }
+  return { vertical, boxes, gap, loop, loopLabel }
 }
 
 /** Greedy word wrap on a character budget; never returns an empty list for non-empty text. */

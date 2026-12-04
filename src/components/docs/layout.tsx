@@ -40,9 +40,8 @@ export function SplitLayout({
       <nav aria-label={label} className="flex min-w-0 max-w-2xl flex-col gap-6">
         {intro}
         <ol className="flex flex-col gap-3">
-          {items.map((it, i) => (
-            <li key={it.id} className="flex items-baseline gap-3">
-              <span className="w-5 shrink-0 text-sm text-muted-foreground tabular-nums">{i + 1}</span>
+          {items.map((it) => (
+            <li key={it.id}>
               <button type="button" onClick={() => onPick(it.id)} className={`text-start text-lg ${blue}`}>
                 {it.label}
               </button>

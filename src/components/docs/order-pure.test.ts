@@ -3,18 +3,19 @@ import { test } from "node:test"
 
 import { barPct, chainLayout, columnsOf, COVERAGE, dagLayout, depthOf, DEPTS, dumbbellPos, EXAMPLES, FORMULA_MAX, gridLayout, ISSUES, issueUrl, isAlarm, litSet, REAL_VARIANTS, STATIONS, STEPS, topScores, wrapText } from "./order-pure.ts"
 
-test("the chain: seven stations, horizontal from 600px, vertical below; the token visits each centre", () => {
+test("the chain: seven stations, horizontal from 900px, vertical below; the loop has square corners", () => {
   assert.equal(STATIONS.length, 7)
   const h = chainLayout(1000, 330)
   assert.equal(h.vertical, false)
   assert.equal(h.boxes.length, 7)
   assert.ok(h.boxes.every((b, i) => i === 0 || b.x > h.boxes[i - 1].x))
-  assert.equal(h.tokenPath.split("L").length, 7)
-  const v = chainLayout(400, 640)
+  assert.ok(!/[CQ]/.test(h.loop))
+  const v = chainLayout(400, 900)
   assert.equal(v.vertical, true)
   assert.ok(v.boxes.every((b, i) => i === 0 || b.y > v.boxes[i - 1].y))
-  assert.equal(chainLayout(600, 330).vertical, false)
-  assert.equal(chainLayout(599, 640).vertical, true)
+  assert.ok(!/[CQ]/.test(v.loop))
+  assert.equal(chainLayout(900, 290).vertical, false)
+  assert.equal(chainLayout(899, 900).vertical, true)
 })
 
 test("wrapText breaks on a budget and keeps every word", () => {

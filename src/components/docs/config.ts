@@ -270,19 +270,46 @@ export const PAGES: Page[] = [
     ],
   },
   {
-    id: "order",
-    title: { en: "The order chain", ar: "سلسلة الترتيب" },
-    eyebrow: { en: "Machine · engineering and architecture blueprint", ar: "الآلة · المخطط الهندسي والمعماري" },
-    heading: { en: "An organization-aware AI operating environment", ar: "بيئة تشغيل ذكية تعرف المنظمة" },
+    id: "machine",
+    title: { en: "Machine", ar: "الآلة" },
+    eyebrow: { en: "The repository", ar: "المستودع" },
+    heading: { en: "One desktop runs the whole company", ar: "سطح مكتب واحد يدير الشركة كلها" },
     lead: {
-      en: "Machine is Databayt's AI-native desktop operating environment. Through it the founder and the team operate, coordinate and drive the organization, with Kun as the shared intelligence behind every context, prompt, gate and run.",
-      ar: "الآلة بيئة تشغيل مكتبية أصيلة في الذكاء الاصطناعي لـ Databayt. من خلالها يدير المؤسس والفريق المنظمة وينسّقونها ويقودونها، وكن هو الذكاء المشترك خلف كل سياق وطلب وبوابة وتشغيل.",
+      en: "Machine is the app every databayt teammate opens to work: one chat to every agent, one gate in front of every request, and Kun's knowledge behind every answer.",
+      ar: "الآلة هي التطبيق الذي يفتحه كل فرد في databayt ليعمل: محادثة واحدة إلى كل وكيل، وبوابة واحدة أمام كل طلب، ومعرفة كن خلف كل إجابة.",
     },
     facts: [
       { label: { en: "Architecture", ar: "البنية" }, value: "Tauri 2 · Rust · React / Next.js · TypeScript" },
       { label: { en: "Intelligence", ar: "الذكاء" }, value: "Kun" },
       { label: { en: "Repository", ar: "المستودع" }, value: "https://github.com/databayt/machine" },
     ],
+    blocks: [
+      {
+        head: { en: "What is inside", ar: "ما بداخله" },
+        items: [
+          { en: "src/: the interface, a static Next.js export bundled into the app. No server, no remote origin.", ar: "src/: الواجهة، تصدير ثابت من Next.js مدمج في التطبيق. بلا خادم وبلا مصدر بعيد." },
+          { en: "src/components/<feature>/: one folder per screen. Its Rust, actions, pure logic and tests sit side by side.", ar: "src/components/<feature>/: مجلد لكل شاشة. فيه Rust والإجراءات والمنطق الصافي والاختبارات جنباً إلى جنب." },
+          { en: "machine/: the Tauri 2 shell in Rust. It keeps the secrets, runs the agents and enforces the limits.", ar: "machine/: غلاف Tauri 2 بلغة Rust. يحفظ الأسرار ويشغّل الوكلاء ويفرض الحدود." },
+          { en: "Kun is read, never copied: departments, formulas, skills and profiles come from the kun checkout on disk.", ar: "كن يُقرأ ولا يُنسخ: الأقسام والصيغ والمهارات والملفات الشخصية تأتي من نسخة kun على القرص." },
+        ],
+      },
+      {
+        head: { en: "Work on it", ar: "اعمل عليه" },
+        items: [
+          { en: "pnpm tauri dev opens the app with live reload on port 3000.", ar: "pnpm tauri dev يفتح التطبيق مع إعادة التحميل الحي على المنفذ 3000." },
+          { en: "pnpm test and pnpm typecheck before every push; cargo test inside machine/ for the Rust.", ar: "pnpm test وpnpm typecheck قبل كل دفع؛ وcargo test داخل machine/ لكود Rust." },
+          { en: "Every change starts from an issue on databayt/machine and lands on main.", ar: "كل تغيير يبدأ من قضية في databayt/machine ويصل إلى main." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "order",
+    title: { en: "The order chain", ar: "سلسلة الترتيب" },
+    lead: {
+      en: "Every request, from any door, travels one path: read, routed, planned, done and proven. What it teaches flows back to the gate, so nothing gets lost and every run makes the next one sharper.",
+      ar: "كل طلب، من أي باب، يسلك طريقاً واحداً: يُقرأ ويُوجَّه ويُخطَّط ويُنفَّذ ويُثبَت. وما يعلّمه يعود إلى البوابة، فلا يضيع شيء وكل تشغيل يجعل التالي أدق.",
+    },
     blocks: [],
     view: "order",
   },

@@ -2,7 +2,7 @@
 
 // docs/order — "The order chain": the explainer drawn inside the guide. Seven drawings, all inline SVG sized from the
 // measured box (ResizeObserver), coloured with the app's tokens; the lane colours are a small fixed set that reads in
-// light and dark. Figures stay LTR (dir="ltr"); the words in them are translated. Geometry lives in order-pure.ts.
+// light and dark. No motion. Figures stay LTR (dir="ltr"); the words in them are translated. Geometry lives in order-pure.ts.
 import { useEffect, useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils"
 
 import { openExternal } from "../web/actions"
 import {
-  ASK, barPct, chainLayout, COVERAGE, dagLayout, DEPTS, dumbbellPos, EXAMPLES, FIGURES, formulaPct, gridLayout, isAlarm, ISSUES, issueUrl, LANE_ROWS, LANES, litSet, RULES, STATIONS, STEPS, topScores, wrapText,
+  ASK, barPct, CHAIN_BREAK, chainLayout, COVERAGE, dagLayout, DEPTS, dumbbellPos, EXAMPLES, FIGURES, formulaPct, gridLayout, isAlarm, ISSUES, issueUrl, LANE_ROWS, LANES, litSet, RULES, STATIONS, STEPS, topScores, wrapText,
   type Lane,
 } from "./order-pure"
 
@@ -39,8 +39,8 @@ const copy = {
   },
   chainAlt: { en: "The chain: doors, gate, prompt, Gabriel, department, steps, ledger, with the ledger feeding back into the gate", ar: "السلسلة: الأبواب، البوابة، الطلب، جبريل، القسم، الخطوات، السجل، والسجل يعود إلى البوابة" },
   chainCap: {
-    en: "A message (the moving dot) passes each station once. The dashed return line is the learning loop: misroutes and new phrases go back into the gate's vocabulary.",
-    ar: "تمر الرسالة (النقطة المتحركة) بكل محطة مرة واحدة. الخط المتقطع هو حلقة التعلم: الأخطاء في التوجيه والعبارات الجديدة تعود إلى مفردات البوابة.",
+    en: "Each station hands the work to the next exactly once. The dashed line is the learning loop: the ledger sends misroutes and new phrases back into the gate's vocabulary.",
+    ar: "كل محطة تسلّم العمل للتالية مرة واحدة فقط. والخط المتقطع هو حلقة التعلم: يعيد السجل أخطاء التوجيه والعبارات الجديدة إلى مفردات البوابة.",
   },
   loop: { en: "learns new words and misroutes", ar: "يتعلم كلمات جديدة وأخطاء التوجيه" },
   gateHead: { en: "The gate scores words, it does not guess", ar: "البوابة تحسب الكلمات ولا تخمّن" },
@@ -153,24 +153,25 @@ function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: numb
   return [ref, size]
 }
 
-function useReducedMotion(): boolean {
-  const [reduce, setReduce] = useState(false)
-  useEffect(() => {
-    const q = window.matchMedia("(prefers-reduced-motion: reduce)")
-    const on = () => setReduce(q.matches)
-    on()
-    q.addEventListener("change", on)
-    return () => q.removeEventListener("change", on)
-  }, [])
-  return reduce
-}
-
 /** A drawing: a box of the given height whose SVG is drawn from the measured size. Always LTR. */
-function Figure({ label, heights, caption, children }: { label: string; heights: [number, number]; caption: string; children: (w: number, h: number) => React.ReactNode }) {
+function Figure({
+  label,
+  heights,
+  caption,
+  narrow = 600,
+  children,
+}: {
+  label: string
+  heights: [number, number]
+  caption: string
+  /** Below this width the second height is used. */
+  narrow?: number
+  children: (w: number, h: number) => React.ReactNode
+}) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   return (
     <figure className="m-0 flex flex-col gap-2" dir="ltr">
-      <div ref={ref} className="relative w-full" style={{ height: w > 0 && w < 600 ? heights[1] : heights[0] }}>
+      <div ref={ref} className="relative w-full" style={{ height: w > 0 && w < narrow ? heights[1] : heights[0] }}>
         {w > 0 && h > 0 && (
           <svg role="img" aria-label={label} width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 fill-foreground text-foreground">
             {children(w, h)}
@@ -188,9 +189,8 @@ const halo = { paintOrder: "stroke", strokeLinejoin: "round" } as const
 
 function Chain({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
-  const reduce = useReducedMotion()
   return (
-    <Figure label={t(copy.chainAlt)} heights={[330, 640]} caption={t(copy.chainCap)}>
+    <Figure label={t(copy.chainAlt)} heights={[296, 940]} narrow={CHAIN_BREAK} caption={t(copy.chainCap)}>
       {(w, h) => {
         const L = chainLayout(w, h)
         return (
@@ -203,33 +203,22 @@ function Chain({ lang }: { lang: Locale }) {
             {L.boxes.map((b, i) => {
               const s = STATIONS[i]
               const next = L.boxes[i + 1]
-              const note = wrapText(t(s.note), L.vertical ? 200 : Math.max(10, Math.floor(b.w / 7.4)))
+              const note = wrapText(t(s.note), Math.max(10, Math.floor((b.w - (L.vertical ? 28 : 20)) / 6.8)))
+              const nx = L.vertical ? b.x + 14 : b.x + b.w / 2
+              const anchor = L.vertical ? "start" : "middle"
               return (
                 <g key={s.id}>
                   <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={10} className={s.hot ? "fill-primary stroke-none" : "fill-muted stroke-border"} />
-                  {L.vertical ? (
-                    <>
-                      <text x={b.x + 14} y={b.y + b.h / 2 - 4} fontSize={15} fontWeight={600} className={s.hot ? "fill-primary-foreground" : "fill-foreground"}>
-                        {t(s.name)}
-                      </text>
-                      <text x={b.x + 14} y={b.y + b.h / 2 + 15} fontSize={12} className={s.hot ? "fill-primary-foreground" : "fill-muted-foreground"}>
-                        {note.join(" ")}
-                      </text>
-                    </>
-                  ) : (
-                    <>
-                      <text x={b.x + b.w / 2} y={b.y + 30} textAnchor="middle" fontSize={15} fontWeight={600} className={s.hot ? "fill-primary-foreground" : "fill-foreground"}>
-                        {t(s.name)}
-                      </text>
-                      <text textAnchor="middle" fontSize={12} className={s.hot ? "fill-primary-foreground" : "fill-muted-foreground"}>
-                        {note.map((l, k) => (
-                          <tspan key={k} x={b.x + b.w / 2} y={b.y + 56 + k * 16}>
-                            {l}
-                          </tspan>
-                        ))}
-                      </text>
-                    </>
-                  )}
+                  <text x={nx} y={b.y + (L.vertical ? 24 : 32)} textAnchor={anchor} fontSize={15} fontWeight={600} className={s.hot ? "fill-primary-foreground" : "fill-foreground"}>
+                    {t(s.name)}
+                  </text>
+                  <text textAnchor={anchor} fontSize={12} className={s.hot ? "fill-primary-foreground" : "fill-muted-foreground"}>
+                    {note.map((l, k) => (
+                      <tspan key={k} x={nx} y={b.y + (L.vertical ? 44 : 60) + k * 16}>
+                        {l}
+                      </tspan>
+                    ))}
+                  </text>
                   {next &&
                     (L.vertical ? (
                       <line x1={b.x + b.w / 2} y1={b.y + b.h} x2={b.x + b.w / 2} y2={b.y + b.h + L.gap - 2} stroke="currentColor" strokeWidth={1.6} markerEnd="url(#order-arrow)" />
@@ -240,16 +229,11 @@ function Chain({ lang }: { lang: Locale }) {
               )
             })}
             <g className="text-primary">
-              <path d={L.loop} fill="none" stroke="currentColor" strokeWidth={1.6} strokeDasharray="5 5" markerEnd="url(#order-arrow)" />
+              <path d={L.loop} fill="none" stroke="currentColor" strokeWidth={1.6} strokeDasharray="5 5" strokeLinejoin="miter" strokeLinecap="butt" markerEnd="url(#order-arrow)" />
               <text x={L.loopLabel.x} y={L.loopLabel.y} textAnchor={L.vertical ? "end" : "middle"} fontSize={13} className="fill-primary" style={halo}>
                 {t(copy.loop)}
               </text>
             </g>
-            {!reduce && (
-              <circle r={7} className={cn("fill-red-600 dark:fill-red-400")}>
-                <animateMotion dur="7s" repeatCount="indefinite" path={L.tokenPath} />
-              </circle>
-            )}
           </>
         )
       }}
