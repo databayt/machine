@@ -114,7 +114,7 @@
     },
     {
       "id": "debugging",
-      "version": 1,
+      "version": 2,
       "name": {
         "en": "Debugging",
         "ar": "إصلاح عطل"
@@ -132,7 +132,13 @@
           "crash",
           "crashes",
           "exception",
-          "fix"
+          "fix",
+          "does nothing",
+          "can't",
+          "cannot",
+          "won't",
+          "not loading",
+          "error message"
         ],
         "ar": [
           "خطا",
@@ -142,7 +148,11 @@
           "عطل",
           "اصلح",
           "تعطل",
-          "ما قادر"
+          "ما قادر",
+          "رسالة خطا",
+          "لا يفتح",
+          "لا يظهر",
+          "ما بيفتح"
         ]
       },
       "requires": [

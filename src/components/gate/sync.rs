@@ -45,6 +45,19 @@ pub struct Upload {
     pub skills: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repo: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub formula: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sub: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// Free text, so each one is redacted; left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assumptions: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repo_named: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub refined: bool,
     pub outcome: String,
     pub score: f64,
     pub margin: f64,
@@ -85,6 +98,17 @@ pub struct Report {
 pub fn upload_of(line: &Line, login: &str) -> Upload {
     let (raw, a) = redact(&line.raw);
     let (enhanced, b) = redact(&line.enhanced);
+    let mut extra = 0;
+    let assumptions: Vec<String> = line
+        .assumptions
+        .iter()
+        .map(|t| {
+            let (t, n) = redact(t);
+            extra += n;
+            t
+        })
+        .collect();
+    let named = |v: &Option<String>| v.clone().filter(|s| !s.is_empty());
     Upload {
         hash: ledger::hash_of(login, &line.ts, &raw),
         created_at: line.ts.clone(),
@@ -97,21 +121,24 @@ pub fn upload_of(line: &Line, login: &str) -> Upload {
         lane: line.lane.clone(),
         skills: line.skills.clone(),
         repo: line.repo.clone(),
+        formula: named(&line.formula),
+        sub: named(&line.sub),
+        category: named(&line.category),
+        assumptions,
+        repo_named: named(&line.repo_named),
+        refined: line.refined,
         outcome: line.outcome.clone(),
         score: line.score,
         margin: line.margin,
         ms: line.ms,
-        redactions: a + b,
+        redactions: a + b + extra,
     }
 }
 
 /// The prompts that need uploading: unsynced, and not a young `pending` one (`cutoff` is an ISO time).
 #[must_use]
 pub fn due<'a>(ledger: &'a [Folded], cutoff: &str) -> Vec<&'a Folded> {
-    ledger
-        .iter()
-        .filter(|f| !(f.line.synced || f.rejected || (f.line.outcome == "pending" && f.line.ts.as_str() > cutoff)))
-        .collect()
+    ledger.iter().filter(|f| !(f.line.synced || f.rejected || (f.line.outcome == "pending" && f.line.ts.as_str() > cutoff))).collect()
 }
 
 /// Uploads every due prompt, batch by batch. Both answers are final: an accepted and a rejected prompt

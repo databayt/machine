@@ -583,13 +583,7 @@ fn an_old_ledger_line_has_none_of_the_new_fields() {
 
 #[test]
 fn the_new_ledger_fields_round_trip_under_camel_case() {
-    let l = Line {
-        category: Some("bug".into()),
-        assumptions: vec!["the web repo".into()],
-        repo_named: Some("hogwarts".into()),
-        refined: true,
-        ..line("n1", "fix it")
-    };
+    let l = Line { category: Some("bug".into()), assumptions: vec!["the web repo".into()], repo_named: Some("hogwarts".into()), refined: true, ..line("n1", "fix it") };
     let wire = serde_json::to_string(&Entry::Line(l.clone())).unwrap();
     assert!(wire.contains(r#""repoNamed":"hogwarts""#), "{wire}");
     let Entry::Line(back) = serde_json::from_str::<Entry>(&wire).unwrap() else { panic!("not a line") };
@@ -608,4 +602,46 @@ fn the_new_fields_do_not_change_the_hash_and_are_capped() {
     assert_eq!(plain.hash, rich.hash);
     assert_eq!(rich.assumptions.len(), 8);
     assert!(rich.assumptions.iter().all(|a| a.len() == 300));
+}
+
+#[test]
+fn an_old_line_uploads_without_the_new_keys_or_any_null() {
+    let wire = serde_json::to_string(&sync::upload_of(&line("o1", "plain"), "me")).unwrap();
+    for k in ["formula", "sub", "category", "assumptions", "repoNamed", "refined"] {
+        assert!(!wire.contains(&format!("\"{k}\"")), "{k} present: {wire}");
+    }
+    assert!(!wire.contains("null"), "{wire}");
+    // Empty strings count as absent.
+    let empty = Line { formula: Some(String::new()), sub: Some(String::new()), category: Some(String::new()), repo_named: Some(String::new()), ..line("o2", "plain") };
+    let wire = serde_json::to_string(&sync::upload_of(&empty, "me")).unwrap();
+    assert!(!wire.contains("formula") && !wire.contains("repoNamed") && !wire.contains("null"), "{wire}");
+}
+
+#[test]
+fn a_full_line_uploads_all_six_with_wire_names() {
+    let l = Line {
+        formula: Some("f1".into()),
+        sub: Some("s1".into()),
+        category: Some("c1".into()),
+        assumptions: vec!["assumed a".into()],
+        repo_named: Some("hogwarts".into()),
+        refined: true,
+        ..line("f1", "plain")
+    };
+    let v: Value = serde_json::to_value(sync::upload_of(&l, "me")).unwrap();
+    assert_eq!(v["formula"], "f1");
+    assert_eq!(v["sub"], "s1");
+    assert_eq!(v["category"], "c1");
+    assert_eq!(v["assumptions"], json!(["assumed a"]));
+    assert_eq!(v["repoNamed"], "hogwarts");
+    assert_eq!(v["refined"], true);
+}
+
+#[test]
+fn an_assumption_secret_is_redacted_and_counted() {
+    let secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+    let l = Line { assumptions: vec![format!("assumed token {secret}")], ..line("a1", "plain") };
+    let up = sync::upload_of(&l, "me");
+    assert!(!up.assumptions[0].contains(secret) && up.assumptions[0].contains(MASK), "{:?}", up.assumptions);
+    assert_eq!(up.redactions, 1);
 }

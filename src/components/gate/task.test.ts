@@ -183,3 +183,9 @@ test("category lines describe the result, never who may send, publish, commit or
     }
   }
 })
+
+test("the labelled category cases stay at or above 90% (gate:eval prints the misses)", () => {
+  const cases: { text: string; category: string }[] = JSON.parse(readFileSync(new URL("./categories.cases.json", import.meta.url), "utf8"))
+  const right = cases.filter((c) => classify(c.text, CATS)?.id === c.category).length
+  assert.ok(right / cases.length >= 0.9, `${right}/${cases.length}`)
+})

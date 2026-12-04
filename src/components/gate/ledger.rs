@@ -60,7 +60,7 @@ pub struct Line {
     /// The sub-department of the used department the gate picked; old lines have none.
     pub sub: Option<String>,
     pub session_id: Option<String>,
-    /// The category the gate matched; old lines have none. Local only: never uploaded.
+    /// The category the gate matched; old lines have none.
     pub category: Option<String>,
     /// What the gate assumed to fill the gaps (at most 8, 300 bytes each); old lines have none.
     pub assumptions: Vec<String>,
