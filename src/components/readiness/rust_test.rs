@@ -1,4 +1,4 @@
-use std::{path::Path, time::Duration};
+use std::{path::Path, time::{Duration, Instant}};
 
 use tokio::sync::Notify;
 
@@ -408,6 +408,40 @@ fn applescript_text_is_escaped() {
         r#"tell application "Terminal" to do script "echo \"a\\b\"""#
     );
     assert_eq!(fix::shell_quote("it's"), r"'it'\''s'");
+}
+
+/// No sequence of clicks, retries or events may flood the desktop: one window per line, a cap on how
+/// many, and the Terminal tab gets whatever is past it — with the slot handed back when nothing opened.
+#[test]
+fn one_window_per_line_and_a_cap_on_how_many() {
+    let mut log = fix::OpenLog::default();
+    let now = Instant::now();
+    let (jq, gh, node, git) = (
+        "cd '/k' && brew install jq",
+        "cd '/k' && gh auth login",
+        "cd '/k' && brew install node",
+        "cd '/k' && git pull",
+    );
+
+    assert_eq!(log.decide(jq, now), fix::OpenDecision::Open);
+    // The same line again: the window that runs it is already there, so no second one.
+    assert_eq!(log.decide(jq, now + Duration::from_secs(5)), fix::OpenDecision::Reuse);
+
+    // Two more distinct lines fill the cap...
+    assert_eq!(log.decide(gh, now + Duration::from_secs(10)), fix::OpenDecision::Open);
+    assert_eq!(log.decide(node, now + Duration::from_secs(20)), fix::OpenDecision::Open);
+    // ...and the next one is handed to the Terminal tab rather than a fourth window.
+    assert_eq!(log.decide(git, now + Duration::from_secs(30)), fix::OpenDecision::Tab);
+    // Asking again for what is already capped changes nothing.
+    assert_eq!(log.decide(git, now + Duration::from_secs(40)), fix::OpenDecision::Tab);
+
+    // A window that never opened gives its slot back, so a different line still gets one.
+    log.undo();
+    assert_eq!(log.decide(git, now + Duration::from_secs(50)), fix::OpenDecision::Open);
+
+    // Past the window the log is forgotten: the desktop is quiet again, and opens are allowed anew.
+    let later = now + fix::OPEN_WINDOW + Duration::from_secs(1);
+    assert_eq!(log.decide(jq, later), fix::OpenDecision::Open);
 }
 
 #[test]

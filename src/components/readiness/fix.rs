@@ -1,7 +1,12 @@
 //! readiness — what the Fix button does, by the step's `fix.kind`. `auto` is the runner's job
 //! (see `run.rs`); the other three are small and live here: Terminal, the opener, a message.
 
-use std::{path::Path, process::Stdio};
+use std::{
+    path::Path,
+    process::Stdio,
+    sync::{LazyLock, Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 use tokio::process::Command;
 #[cfg(windows)]
@@ -296,13 +301,99 @@ pub(super) fn terminal_tab_message(note: Option<&str>, line: &str) -> String {
     }
 }
 
+/// The most windows this process may open inside [`OPEN_WINDOW`]. Past it a line goes to the app's
+/// own Terminal tab instead: the command is still shown to be run by hand, so nothing is lost — and no
+/// sequence of clicks, retries or events can flood the desktop with windows.
+pub(super) const MAX_OPENED: usize = 3;
+/// How far back those windows, and a repeat of the same line, are remembered for.
+pub(super) const OPEN_WINDOW: Duration = Duration::from_secs(600);
+
+/// What a request to open a terminal does, decided before anything is spawned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OpenDecision {
+    /// Open a window running the line.
+    Open,
+    /// A window this process opened already runs that line: open no second one.
+    Reuse,
+    /// Too many windows in a row: the line goes to the Terminal tab instead.
+    Tab,
+}
+
+/// The windows this process opened: when, and which line. One instance behind one lock, so no two
+/// callers can slip past the cap together.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct OpenLog {
+    opens: Vec<(Instant, String)>,
+}
+
+impl OpenLog {
+    /// Decides for `line` and records the window it is about to open. Pure: `now` is the clock.
+    pub(super) fn decide(&mut self, line: &str, now: Instant) -> OpenDecision {
+        self.opens
+            .retain(|(at, _)| now.saturating_duration_since(*at) < OPEN_WINDOW);
+        if self.opens.iter().any(|(_, l)| l == line) {
+            return OpenDecision::Reuse;
+        }
+        if self.opens.len() >= MAX_OPENED {
+            return OpenDecision::Tab;
+        }
+        self.opens.push((now, line.to_owned()));
+        OpenDecision::Open
+    }
+
+    /// Forgets the last recorded window: it never opened.
+    pub(super) fn undo(&mut self) {
+        self.opens.pop();
+    }
+}
+
+/// The one lock every terminal open takes.
+static OPEN_LOG: LazyLock<Mutex<OpenLog>> = LazyLock::new(|| Mutex::new(OpenLog::default()));
+
+/// [`OpenLog::decide`] against the real clock, through [`OPEN_LOG`].
+fn decide(line: &str) -> OpenDecision {
+    OPEN_LOG
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .decide(line, Instant::now())
+}
+
+/// [`OpenLog::undo`] through [`OPEN_LOG`].
+fn undo_open() {
+    OPEN_LOG.lock().unwrap_or_else(PoisonError::into_inner).undo();
+}
+
 /// Opens a terminal running `line`: Terminal.app through `osascript` on macOS (exactly as before), a
 /// new `PowerShell` console on Windows, the first terminal emulator on Linux. Where none of those can
 /// be opened it does not fail: it says the app's Terminal tab is the place ([`Opened::TerminalTab`]).
 ///
+/// Every path takes [`OPEN_LOG`] first, so no sequence of clicks, retries or events can flood the
+/// desktop with windows: a line a window of ours already runs is reused, and past [`MAX_OPENED`]
+/// windows in [`OPEN_WINDOW`] the line goes to the Terminal tab instead.
+///
 /// # Errors
 /// On macOS, when `osascript` fails to start or reports an error.
 pub(super) async fn open_terminal(line: &str) -> Result<Opened, ReadinessError> {
+    match decide(line) {
+        OpenDecision::Reuse => return Ok(Opened::Window),
+        OpenDecision::Tab => return Ok(Opened::TerminalTab),
+        OpenDecision::Open => {}
+    }
+    match open_window(line).await {
+        Ok(Opened::Window) => Ok(Opened::Window),
+        // Nothing opened — give the slot back, so a later, different line still gets a window.
+        opened => {
+            undo_open();
+            opened
+        }
+    }
+}
+
+/// The window itself, without the guard: the platform branches below, in order.
+///
+/// # Errors
+/// On macOS, when `osascript` fails to start or reports an error.
+async fn open_window(line: &str) -> Result<Opened, ReadinessError> {
     if cfg!(windows) {
         return Ok(open_console(line).map_or(Opened::TerminalTab, |()| Opened::Window));
     }
