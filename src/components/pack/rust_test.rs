@@ -1030,15 +1030,16 @@ fn the_knowledge_map_opens_with_the_company_brain() {
     let k = workspace::knowledge_md(kun.path(), &root.path().join("repos"), &p);
     let brain = k.find("## Company brain").unwrap();
     assert!(brain < k.find("## kun").unwrap());
-    // The map joins with the separators the host uses; compare both as the document writes them.
+    // The map joins paths with the host's separators; compare them as `/`, the way a link is read.
+    let flat = k.replace('\\', "/");
     let facts = kun.path().join(".claude/memory/facts/pilot-price.md").display().to_string().replace('\\', "/");
-    assert!(k.replace('\\', "/").contains(&format!("- [Pilot price]({facts}) \u{2014} 24 SAR a student")));
+    assert!(flat.contains(&format!("- [Pilot price]({facts}) \u{2014} 24 SAR a student")));
     assert!(!k.contains("(no facts yet)"));
     // Newest decision first, titled from the heading or the frontmatter.
     let new = k.find("2026-12-01 \u{2014} **The new call**").unwrap();
     let old = k.find("2026-11-26 \u{2014} **Old call**").unwrap();
     assert!(new < old);
-    assert!(k.contains("memory/team.json"));
+    assert!(flat.contains("memory/team.json"));
     assert!(!k.contains("skill-scores.json"));
 }
 
