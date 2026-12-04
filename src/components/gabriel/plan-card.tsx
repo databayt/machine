@@ -104,7 +104,7 @@ export function PlanCard({ ask, repo, lang, onCancel }: { ask: string; repo: str
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <span className="text-sm">
             {t(copy.opened)}{" "}
-            <button type="button" className="underline underline-offset-4" onClick={() => void openExternal(opened.url)}>
+            <button type="button" className="transition-colors hover:text-foreground" onClick={() => void openExternal(opened.url)}>
               <bdi dir="ltr">{opened.parent}</bdi>
             </button>
           </span>
