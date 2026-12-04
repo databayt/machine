@@ -98,6 +98,9 @@ export default function ChatContent({
   /** The gate's department scores for the chat's first message, and whether its "Split into steps" card is open. */
   const [firstScores, setFirstScores] = useState<Record<string, number> | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
+  /** The department the first message ran in (the gate's pick, else the selected one), and whether its data is `own`. */
+  const [firstDept, setFirstDept] = useState<string | null>(null);
+  const [splitOk, setSplitOk] = useState(false);
   /** Agents installed here and the chat seats, for "ask Codex to…" at the start of a first message. */
   const targetRows = useTargetRows(inApp === true);
   const [resumed, setResumed] = useState<string | null>(resumeTitle ?? null);
@@ -174,6 +177,17 @@ export default function ChatContent({
     if (!inApp || !ctx.dept) return;
     void packInfo(ctx.dept).then(setPack).catch(() => setPack(null));
   }, [inApp, ctx.dept]);
+  // Split into steps opens issues, mostly public: offered only when the department the chat really ran in keeps `own` data.
+  useEffect(() => {
+    if (!firstDept) return setSplitOk(false);
+    let live = true;
+    void packInfo(firstDept)
+      .then((p) => live && setSplitOk(p?.data === "own"))
+      .catch(() => live && setSplitOk(false));
+    return () => {
+      live = false;
+    };
+  }, [firstDept]);
 
   // The catalog (skills and their keywords) and the department's formulas feed the "/" menu and the keyword chip.
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -483,6 +497,7 @@ export default function ChatContent({
             gateId = g.id;
             if (opts.gate.mode === "full") {
               setFirstScores(g.gate.scores ?? null);
+              setFirstDept(g.department ?? askDept ?? ctx.dept);
               askRoute = g.route ?? askRoute;
               if (g.department) {
                 askDept = g.department;
@@ -1180,7 +1195,7 @@ export default function ChatContent({
                           session={session}
                         />
                         {/* A plan becomes GitHub issues: a private chat (customers, money, people) is never offered it. */}
-                        {i === messages.length - 1 && pack?.data === "own" && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
+                        {i === messages.length - 1 && splitOk && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
                           <button
                             type="button"
                             className="ms-4 shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -1191,7 +1206,7 @@ export default function ChatContent({
                         )}
                       </div>
                     )}
-                    {i === firstAnswerIndex && !m.streaming && splitOpen && pack?.data === "own" && firstUserText && (
+                    {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && firstUserText && (
                       <SplitPlanCard ask={firstUserText} repo={ctx.repo || null} lang={lang} onCancel={() => setSplitOpen(false)} />
                     )}
                     {i === messages.length - 1 && filing && (
