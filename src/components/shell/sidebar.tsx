@@ -132,7 +132,7 @@ export function AppSidebar({
       })
     : undefined;
   const more: NavLink[] = [
-    { href: `/${lang}/help/`, label: t(copy.help), mark: trail.parent === "help", current: trail.parent === "help" },
+    { href: `/${lang}/docs/`, label: t(copy.docs), mark: trail.parent === "docs", current: trail.parent === "docs" },
     {
       href: `/${lang}/mathematics/`,
       label: t(copy.mathematics),

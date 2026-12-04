@@ -12,7 +12,7 @@ test("every guide page has an id, both languages, and something to read", () => 
       assert.ok(t.en.trim() && t.ar.trim(), `${p.id}: a text is missing a language`)
       assert.match(t.ar, /[؀-ۿ]/, `${p.id}: the Arabic is not Arabic: ${t.ar}`)
     }
-    assert.ok(p.blocks.length > 0)
+    assert.ok(p.blocks.length > 0 || p.view, `${p.id}: nothing to show`)
   }
-  assert.deepEqual([...ids], ["start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "contacts", "meetings"])
+  assert.deepEqual([...ids], ["start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "contacts", "meetings", "order"])
 })

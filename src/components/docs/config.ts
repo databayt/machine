@@ -1,4 +1,4 @@
-// help — the guide, as typed data. Short, plain, second person; en + ar. Add a page by adding an object to PAGES.
+// docs — the guide, as typed data. Short, plain, second person; en + ar. Add a page by adding an object to PAGES.
 
 export interface Text {
   en: string
@@ -20,10 +20,12 @@ export interface Page {
   /** One sentence under the title. */
   lead: Text
   blocks: Block[]
+  /** A drawn view rendered in place of `blocks` (the order chain). */
+  view?: "order"
 }
 
 export const copy = {
-  title: { en: "Help", ar: "المساعدة" },
+  title: { en: "Docs", ar: "الوثائق" },
   guide: { en: "Guide", ar: "الدليل" },
   index: { en: "Index", ar: "الفهرس" },
 } as const
@@ -47,7 +49,7 @@ export const PAGES: Page[] = [
           { en: "Root: your .claude folder and your repos, in columns.", ar: "الجذر: مجلد .claude ومستودعاتك في أعمدة." },
           { en: "Machines: the computers in the team.", ar: "الأجهزة: حواسيب الفريق." },
           { en: "Settings: who you are, your language, your department.", ar: "الإعدادات: من أنت ولغتك وقسمك." },
-          { en: "Help: this guide.", ar: "المساعدة: هذا الدليل." },
+          { en: "Docs: this guide.", ar: "الوثائق: هذا الدليل." },
           { en: "Wallet: what you did, what it is worth, what you are owed.", ar: "المحفظة: ما فعلته وقيمته وما تستحقه." },
         ],
       },
@@ -260,5 +262,15 @@ export const PAGES: Page[] = [
         ],
       },
     ],
+  },
+  {
+    id: "order",
+    title: { en: "The order chain", ar: "سلسلة الترتيب" },
+    lead: {
+      en: "How one message becomes a department's tracked work: the gate, the prompt, Jibril, the departments and the GitHub steps. Built and measured on 4 December 2026.",
+      ar: "كيف تصبح رسالة واحدة عملاً متتبَّعاً في قسم: البوابة والطلب وجبريل والأقسام وخطوات GitHub. بُني وقيس في 4 ديسمبر 2026.",
+    },
+    blocks: [],
+    view: "order",
   },
 ]

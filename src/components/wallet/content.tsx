@@ -9,7 +9,7 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { Button } from "@/components/ui/button"
 
-import { SplitLayout } from "../help/layout"
+import { SplitLayout } from "../docs/layout"
 import { getProfile } from "../profile/actions"
 import { pointsSummary } from "../points/actions"
 import { PointsTable } from "../points/content"

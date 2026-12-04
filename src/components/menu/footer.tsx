@@ -102,11 +102,11 @@ export function Footer({
           </Link>
         ))}
         <Link
-          href={`/${lang}/help/`}
-          aria-current={trail.parent === "help" ? "page" : undefined}
-          className={`${item} ${trail.parent === "help" ? "font-medium text-foreground" : ""}`}
+          href={`/${lang}/docs/`}
+          aria-current={trail.parent === "docs" ? "page" : undefined}
+          className={`${item} ${trail.parent === "docs" ? "font-medium text-foreground" : ""}`}
         >
-          {t(copy.help)}
+          {t(copy.docs)}
         </Link>
         <button
           type="button"

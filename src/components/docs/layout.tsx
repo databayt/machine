@@ -1,6 +1,6 @@
 "use client"
 
-// An index and its pages: the layout the Help guide and the Wallet share. No side list (Abdout, 2026-12-02):
+// An index and its pages: the layout the Docs guide and the Wallet share. No side list (Abdout, 2026-12-02):
 // the first page is the index, one blue link per page; a page opens full width with a blue link back to it.
 import { ArrowLeftIcon } from "lucide-react"
 

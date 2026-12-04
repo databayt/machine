@@ -40,7 +40,7 @@ export const copy = {
   healthHint: { en: "Machine health and app updates", ar: "صحة الجهاز وتحديثات التطبيق" },
   allRepositories: { en: "All repositories", ar: "كل المستودعات" },
   defaultAgent: { en: "Default agent", ar: "الوكيل الافتراضي" },
-  help: { en: "Help", ar: "المساعدة" },
+  docs: { en: "Docs", ar: "الوثائق" },
   catalogHint: { en: "Browse and install Kun, item by item", ar: "تصفّح كن وثبّته عنصراً عنصراً" },
   engine: { en: "Engine", ar: "المحرك" },
   engineHint: { en: "Version, updates and health", ar: "الإصدار والتحديثات والصحة" },

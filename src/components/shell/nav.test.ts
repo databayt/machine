@@ -25,10 +25,10 @@ test("sessions, and places outside the tree", () => {
   assert.deepEqual(trail("/en/nowhere/"), { parent: null, child: null, leaf: null })
 })
 
-test("help and mathematics are places of their own, and back goes home", () => {
-  assert.deepEqual(trail("/en/help/"), { parent: "help", child: null, leaf: null })
+test("docs and mathematics are places of their own, and back goes home", () => {
+  assert.deepEqual(trail("/en/docs/"), { parent: "docs", child: null, leaf: null })
   assert.deepEqual(trail("/ar/mathematics/"), { parent: "mathematics", child: null, leaf: null })
-  assert.equal(backHref("/en/help/", q("")), "/en/")
+  assert.equal(backHref("/en/docs/", q("")), "/en/")
   assert.equal(backHref("/ar/mathematics/", q("")), "/ar/")
 })
 

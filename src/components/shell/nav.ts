@@ -11,7 +11,7 @@ import { CONNECTORS } from "../plugins/registry.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "help" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories"
 
 export interface NavNode {
   id: string
@@ -80,8 +80,8 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/issues") return { ...none, parent: "issues" }
   if (rest === "/sessions") return { ...none, parent: "sessions" }
   if (rest === "/terminal") return { ...none, parent: "terminal" }
-  // Help (built-in guide) and Wallet (route /mathematics) are pages listed in the sidebar's second column.
-  if (rest === "/help") return { ...none, parent: "help" }
+  // Docs (built-in guide) and Wallet (route /mathematics) are pages listed in the sidebar's second column.
+  if (rest === "/docs") return { ...none, parent: "docs" }
   // Points is Mathematics' child: the same page, switched in the client by `?view=points`.
   if (rest === "/mathematics") return { ...none, parent: "mathematics", child: params.get("view") === "points" ? "points" : null }
   // The Brainstorm seats live on the Terminal page: an open seat is Terminal's child.
@@ -138,7 +138,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   registry: "/registry/",
   support: "/support/",
   settings: "/settings/",
-  help: "/help/",
+  docs: "/docs/",
   mathematics: "/mathematics/",
   calendar: "/calendar/",
   messages: "/messages/",
