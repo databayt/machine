@@ -29,6 +29,13 @@ pub fn menu() -> Vec<RepoEntry> {
     REPOS.iter().map(|n| RepoEntry { name: (*n).to_owned(), word: None }).collect()
 }
 
+/// The menu this machine may use: [`menu`] filtered by [`crate::profile::repo_allowed`], in menu
+/// order (hogwarts first). Lives here, not in `profile`, so `profile` never depends on `chat`.
+#[must_use]
+pub fn allowed_menu(p: &crate::profile::MachineProfile) -> Vec<RepoEntry> {
+    menu().into_iter().filter(|e| crate::profile::repo_allowed(p, &e.name)).collect()
+}
+
 /// True when `name` is on the menu.
 #[must_use]
 pub fn on_menu(name: &str) -> bool {

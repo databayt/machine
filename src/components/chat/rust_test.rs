@@ -251,15 +251,16 @@ fn a_task_run_needs_the_seed_that_start_wrote() {
         paths: vec!["/w/repos/hogwarts".into()],
         ..FakeHost::default()
     };
+    let full = resolved(DriverKind::Claude, true).profile;
     let dir = tempfile::tempdir().unwrap();
     let cwd = dir.path().display().to_string();
     let id = "databayt/hogwarts#10";
     assert!(matches!(
-        task_setup(&cwd, "nope", DriverKind::Claude, &[], &host),
+        task_setup(&cwd, "nope", DriverKind::Claude, &[], &host, &full),
         Err(ChatError::BadTask)
     ));
     assert!(matches!(
-        task_setup(&cwd, id, DriverKind::Claude, &[], &host),
+        task_setup(&cwd, id, DriverKind::Claude, &[], &host, &full),
         Err(ChatError::TaskNotStarted)
     ));
     std::fs::write(
@@ -268,11 +269,16 @@ fn a_task_run_needs_the_seed_that_start_wrote() {
     )
     .unwrap();
     assert_eq!(
-        task_setup(&cwd, id, DriverKind::Claude, &[], &host).unwrap(),
+        task_setup(&cwd, id, DriverKind::Claude, &[], &host, &full).unwrap(),
         ["--add-dir", "/w/repos/hogwarts"]
     );
+    // A teammate whose profile lacks hogwarts does not get its folder, though the seed names it.
+    let mut teammate = full.clone();
+    teammate.access.engine = false;
+    teammate.repos = vec!["kun".into()];
+    assert!(task_setup(&cwd, id, DriverKind::Claude, &[], &host, &teammate).unwrap().is_empty());
     assert!(matches!(
-        task_setup(&cwd, "databayt/hogwarts#11", DriverKind::Claude, &[], &host),
+        task_setup(&cwd, "databayt/hogwarts#11", DriverKind::Claude, &[], &host, &full),
         Err(ChatError::TaskNotStarted)
     ));
 }
@@ -300,7 +306,7 @@ fn a_repo_limits_the_run_to_that_repo_and_must_be_on_the_menu_and_cloned() {
         std::fs::create_dir_all(ws.repos.join(n)).unwrap();
     }
     let r = resolved(DriverKind::Claude, true);
-    let check = |repo: Option<&str>| validate_repo(repo, &ws.repos);
+    let check = |repo: Option<&str>| validate_repo(repo, &ws.repos, &r.profile);
     // On the menu and cloned.
     assert_eq!(check(Some("kun")).unwrap().as_deref(), Some("kun"));
     // None or empty means all repos.
@@ -1034,4 +1040,58 @@ fn a_failed_driver_cause_names_it_and_closes_with_what_was_tried() {
     let why = Unavailable::NotSignedIn;
     assert_eq!(Cause::Unavailable(why.clone()).driver(), DriverKind::Claude);
     assert_eq!(Cause::Unavailable(why.clone()).hop_notice(&Rung::Agent(DriverKind::Codex), "Codex", false), hop_notice(&why, &Rung::Agent(DriverKind::Codex), "Codex", false));
+}
+
+#[test]
+fn a_teammate_may_run_only_in_a_repo_the_profile_lists() {
+    let root = tempfile::tempdir().unwrap();
+    for n in ["kun", "mkan", "hogwarts"] {
+        std::fs::create_dir_all(root.path().join(n)).unwrap();
+    }
+    let mut p = resolved(DriverKind::Claude, true).profile;
+    p.access.engine = false;
+    p.repos = vec!["kun".into(), "hogwarts".into()];
+    assert_eq!(validate_repo(Some("kun"), root.path(), &p).unwrap().as_deref(), Some("kun"));
+    // On the menu and cloned, but not in the profile: refused by name.
+    match validate_repo(Some("mkan"), root.path(), &p) {
+        Err(e @ ChatError::RepoNotAllowed(_)) => assert_eq!(e.to_string(), "mkan is not in your profile's repositories"),
+        other => panic!("{other:?}"),
+    }
+    // Not on the menu stays a plain bad repo; no repo is still all repos.
+    assert!(matches!(validate_repo(Some("secret"), root.path(), &p), Err(ChatError::BadRepo)));
+    assert_eq!(validate_repo(None, root.path(), &p).unwrap(), None);
+    // The engine machine is not limited by its list.
+    p.access.engine = true;
+    assert_eq!(validate_repo(Some("mkan"), root.path(), &p).unwrap().as_deref(), Some("mkan"));
+}
+
+#[test]
+fn the_department_note_names_a_move_or_a_refusal_in_one_paragraph() {
+    // Nothing moved: no note.
+    assert_eq!(dept_note("sales", None, "sales"), None);
+    assert_eq!(dept_note("sales", Some("sales"), "sales"), None);
+    // The gate moved the request.
+    let moved = dept_note("sales", Some("video"), "video").unwrap();
+    assert_eq!(moved, "Note: moved to video \u{2014} the request reads as video work. نُقل الطلب إلى video.");
+    // The profile lacked the pick, so the selected one stays.
+    let refused = dept_note("sales", Some("tech"), "sales").unwrap();
+    assert_eq!(refused, "Note: tech isn't in your profile \u{2014} using sales. القسم tech ليس في ملفك؛ استُخدم sales.");
+    for n in [&moved, &refused] {
+        assert!(n.starts_with("Note: ") && !n.contains("\n\n"), "{n}");
+    }
+}
+
+#[test]
+fn only_one_note_paragraph_leads_a_first_turn() {
+    let code = || Some(code_note("kun"));
+    let still = || Some("Note: this session stays on x.".to_owned());
+    // No department note: the old events, one each.
+    assert_eq!(lead_notes(None, code(), still()), [code_note("kun"), "Note: this session stays on x.".to_owned()]);
+    assert_eq!(lead_notes(None, None, None), Vec::<String>::new());
+    // With one, everything folds into a single Note paragraph.
+    let one = lead_notes(Some("Note: moved.".into()), code(), still());
+    assert_eq!(one.len(), 1);
+    assert!(one[0].starts_with("Note: moved. في المستودع kun") && one[0].ends_with("this session stays on x."));
+    assert_eq!(one[0].matches("Note: ").count(), 1);
+    assert!(!one[0].contains("\n\n"));
 }

@@ -352,3 +352,66 @@ fn mac_keychain_round_trips() {
     assert_eq!(mac_keychain::get(svc, &acct).unwrap(), None);
     mac_keychain::delete(svc, &acct).unwrap();
 }
+
+fn menu_names(p: &MachineProfile) -> Vec<String> {
+    crate::chat::repo_menu::allowed_menu(p).into_iter().map(|e| e.name).collect()
+}
+
+#[test]
+fn a_run_may_use_only_the_repos_the_profile_lists_unless_it_has_engine_access() {
+    let kun = kun();
+    let machines = kun.path().join("machines");
+    fs::write(
+        machines.join("aseel.json"),
+        r#"{"login":"aseel","departments":["sales"],"repos":["kun","hogwarts","codebase"],"access":{"engine":false}}"#,
+    )
+    .unwrap();
+    fs::write(
+        machines.join("founder.json"),
+        r#"{"login":"founder","departments":["sales"],"repos":[],"access":{"code":"write","workspace":"write","catalog":"all","engine":true}}"#,
+    )
+    .unwrap();
+    let load = |login: &str| resolve_in(kun.path(), login, DriverKind::Claude).unwrap().profile;
+    let all: Vec<String> = crate::chat::repo_menu::REPOS.iter().map(|r| (*r).to_owned()).collect();
+    assert_eq!(all.len(), 8);
+
+    // No login, or no file: the full-access default allows the whole menu.
+    let none = load("");
+    assert!(none.access.engine);
+    assert_eq!(menu_names(&none), all);
+    assert_eq!(menu_names(&load("nobody")), all);
+    // engine: true allows the whole menu even with an empty list.
+    assert_eq!(menu_names(&load("founder")), all);
+
+    // aseel: kun, hogwarts, codebase, in menu order; mkan is denied.
+    let aseel = load("aseel");
+    assert!(repo_allowed(&aseel, "kun") && repo_allowed(&aseel, "hogwarts") && repo_allowed(&aseel, "codebase"));
+    assert!(!repo_allowed(&aseel, "mkan") && !repo_allowed(&aseel, "machine"));
+    assert_eq!(menu_names(&aseel), ["hogwarts", "codebase", "kun"]);
+    // moed lists kun and hogwarts; a profile that lists mkan allows it, in menu order.
+    let moed = load("moed");
+    assert!(!repo_allowed(&moed, "mkan") && repo_allowed(&moed, "kun"));
+    let mut with_mkan = moed;
+    with_mkan.repos.push("mkan".into());
+    assert!(repo_allowed(&with_mkan, "mkan"));
+    assert_eq!(menu_names(&with_mkan), ["hogwarts", "mkan", "kun"]);
+}
+
+#[test]
+fn hostile_repo_names_are_refused() {
+    let kun = kun();
+    let full = resolve_in(kun.path(), "", DriverKind::Claude).unwrap().profile;
+    let mut listed = full.clone();
+    listed.access.engine = false;
+    listed.repos = vec!["kun".into()];
+    let long = "k".repeat(65);
+    for bad in ["KUN", "kun.", "../kun", "kun/", "", long.as_str()] {
+        assert!(!repo_allowed(&listed, bad), "{bad:?} against a listed profile");
+    }
+    // Even engine access never lets an unsafe name through.
+    for bad in ["../kun", "kun/", "", long.as_str()] {
+        assert!(!repo_allowed(&full, bad), "{bad:?} against the full profile");
+    }
+    // A listed profile is exact and case-sensitive.
+    assert!(repo_allowed(&listed, "kun") && !repo_allowed(&listed, "Kun"));
+}

@@ -47,6 +47,8 @@ pub enum ChatError {
     Duplicate,
     #[error("that repository is not available for this machine or is not cloned here")]
     BadRepo,
+    #[error("{0} is not in your profile's repositories")]
+    RepoNotAllowed(String),
     #[error("this department has no route `{0}`")]
     BadRoute(String),
     #[error("{0}")]
@@ -203,13 +205,16 @@ fn task_setup(
     kind: DriverKind,
     extras: &[String],
     host: &impl Host,
+    profile: &profile::MachineProfile,
 ) -> Result<Vec<String>, ChatError> {
     if !valid_task_id(task_id) {
         return Err(ChatError::BadTask);
     }
     let seed = std::fs::read_to_string(Path::new(cwd).join(SEED_FILE))
         .map_err(|_| ChatError::TaskNotStarted)?;
-    let names = tasks::readiness::seed_repos(&seed, task_id).ok_or(ChatError::TaskNotStarted)?;
+    let mut names = tasks::readiness::seed_repos(&seed, task_id).ok_or(ChatError::TaskNotStarted)?;
+    // A repo the profile does not list never joins the run, whatever the seed names.
+    names.retain(|n| profile::repo_allowed(profile, n));
     Ok(task_extras(
         kind,
         extras,
@@ -224,12 +229,15 @@ fn task_prompt(task_id: &str, prompt: &str) -> String {
     )
 }
 
-/// The repo a run is limited to. It must be on the repo menu ([`repo_menu::REPOS`]) and be cloned
-/// under `root`.
-fn validate_repo(repo: Option<&str>, root: &Path) -> Result<Option<String>, ChatError> {
+/// The repo a run is limited to. It must be one the profile lists (or the machine has engine access),
+/// be on the repo menu ([`repo_menu::REPOS`]) and be cloned under `root`.
+fn validate_repo(repo: Option<&str>, root: &Path, profile: &profile::MachineProfile) -> Result<Option<String>, ChatError> {
     let Some(repo) = repo.filter(|r| !r.is_empty()) else {
         return Ok(None);
     };
+    if repo_menu::on_menu(repo) && !profile::repo_allowed(profile, repo) {
+        return Err(ChatError::RepoNotAllowed(repo.to_owned()));
+    }
     if repo_menu::on_menu(repo) && pack::valid_name(repo) && root.join(repo).is_dir() {
         Ok(Some(repo.to_owned()))
     } else {
@@ -525,7 +533,7 @@ fn prepare_run(
     // The chip's pick or the formula's own model and effort win over the route's, for this run only.
     extras.extend(pack::with_override(flags, brain.is_free(), over.model.as_deref(), over.effort.as_deref()));
     if let Some(id) = task_id {
-        let seeded = task_setup(&cwd, id, kind, &extras, &crate::network::host::RealHost)?;
+        let seeded = task_setup(&cwd, id, kind, &extras, &crate::network::host::RealHost, &resolved.profile)?;
         extras.extend(seeded);
     }
     // A free route: start (or adopt) its proxy and point claude at it. Only claude takes it, and a
@@ -582,9 +590,11 @@ async fn ask(
     let kind = pick_driver(&resolved, driver, settings.driver);
     // A web seat (`driver: "web"` + `seat`) is a free chat site driven inside the app: it needs its seat.
     let seat = web_seat(kind, seat.as_deref())?;
+    let selected = profile::effective_department(&resolved.profile, &settings.department);
+    let requested = department.clone().filter(|d| !d.is_empty());
     let department = department_for(&resolved.profile, &settings.department, department.as_deref());
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
-    let repo = validate_repo(repo.as_deref(), &root)?;
+    let repo = validate_repo(repo.as_deref(), &root, &resolved.profile)?;
     let model = policy_model(settings.model_policy, model);
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort } };
     let configured = settings.brain;
@@ -659,11 +669,10 @@ async fn ask(
     };
     let code_line = setup.code_repo.as_deref().map(code_note);
     let job = make_job(setup)?;
-    if let Some(line) = code_line {
-        let _ = channel.send(Event::Text { text: line });
-    }
-    if let Some(n) = notice.take() {
-        let _ = channel.send(Event::Text { text: n });
+    // The first turn says when the gate moved the request to another department.
+    let moved = if session.is_none() { dept_note(&selected, requested.as_deref(), &inputs.department) } else { None };
+    for text in lead_notes(moved, code_line, notice.take()) {
+        let _ = channel.send(Event::Text { text });
     }
     // Attempt 0 on the chosen route (held back while it might turn out to be "Claude unavailable").
     let gated = kind == DriverKind::Claude && !first.is_free();
@@ -1290,6 +1299,36 @@ fn department_for(profile: &profile::MachineProfile, saved: &str, pick: Option<&
     }
 }
 
+/// The one-line note for a first turn whose department is not the one the person selected. `selected` is
+/// the person's department, `requested` the gate's pick, `used` the one the run gets (the pick, unless the
+/// profile lacks it). `None` when nothing moved. It starts with `Note: ` and is one paragraph, so the chat
+/// shows it as the message's note.
+fn dept_note(selected: &str, requested: Option<&str>, used: &str) -> Option<String> {
+    match requested {
+        Some(r) if r == used && used != selected => Some(format!(
+            "Note: moved to {used} — the request reads as {used} work. نُقل الطلب إلى {used}."
+        )),
+        Some(r) if r != used => Some(format!(
+            "Note: {r} isn't in your profile — using {used}. القسم {r} ليس في ملفك؛ استُخدم {used}."
+        )),
+        _ => None,
+    }
+}
+
+/// The leading text events of a run. Only one `Note: ` paragraph is recognised by the chat, so when the
+/// department note is present the code line and the fallback notice join it (separated by a space);
+/// without it they go out as before, one event each.
+fn lead_notes(dept: Option<String>, code: Option<String>, notice: Option<String>) -> Vec<String> {
+    let Some(mut first) = dept else {
+        return code.into_iter().chain(notice).collect();
+    };
+    for more in code.into_iter().chain(notice) {
+        first.push(' ');
+        first.push_str(more.strip_prefix("Note: ").unwrap_or(&more));
+    }
+    vec![first]
+}
+
 fn is_arabic(text: &str) -> bool {
     text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c))
 }
@@ -1429,7 +1468,7 @@ async fn refine(prompt: String, repo: Option<String>, department: Option<String>
     let resolved = profile::current()?;
     let department = department_for(&resolved.profile, &settings.department, department.as_deref());
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
-    let repo = validate_repo(repo.as_deref(), &root)?;
+    let repo = validate_repo(repo.as_deref(), &root, &resolved.profile)?;
     let for_dept = department.clone();
     let repo_name = repo.clone();
     let brain = settings.brain;
@@ -1506,11 +1545,11 @@ async fn refine(prompt: String, repo: Option<String>, department: Option<String>
     refined_text(&streamed, result.as_deref())
 }
 
-/// `repo_menu` — the repositories the menu offers, hogwarts first; the same in every department.
+/// `repo_menu` — the repositories this machine's profile may use, hogwarts first; the same in every department.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value, unused_variables)]
 fn repo_menu(department: String) -> Vec<repo_menu::RepoEntry> {
-    repo_menu::menu()
+    profile::current().map(|r| repo_menu::allowed_menu(&r.profile)).unwrap_or_default()
 }
 
 /// `cli_sessions` — the Claude CLI's own conversations in `repo`'s clone, newest first (at most 30), so a
@@ -1523,7 +1562,7 @@ async fn cli_sessions(repo: String) -> Result<Vec<sessions::CliSession>, ChatErr
         let resolved = profile::current()?;
         let kind = pick_driver(&resolved, None, settings.driver);
         let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
-        let Some(repo) = validate_repo(Some(&repo), &root)? else {
+        let Some(repo) = validate_repo(Some(&repo), &root, &resolved.profile)? else {
             return Ok(Vec::new());
         };
         Ok(code_clone(&resolved, kind, Some(&repo), false, &root)

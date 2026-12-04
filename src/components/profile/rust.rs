@@ -451,6 +451,14 @@ pub fn current() -> Result<Resolved, ProfileError> {
     resolve_in(&pack::kun_dir()?, &s.login, s.driver)
 }
 
+/// Whether this machine's profile lets a run work in the repo `name`: the name must be a safe one
+/// and either the machine has engine access (the founder, or no profile at all) or the profile lists
+/// it. Exact and case-sensitive.
+#[must_use]
+pub fn repo_allowed(p: &MachineProfile, name: &str) -> bool {
+    pack::valid_name(name) && (p.access.engine || p.repos.iter().any(|r| r == name))
+}
+
 /// Where secrets live. The real one is the OS credential store; tests use memory.
 pub trait SecretStore {
     /// # Errors
