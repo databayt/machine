@@ -1,5 +1,6 @@
 // tasks — the GitHub issues the menu's banner cycles through: the shapes `plugin:tasks|issues` returns,
 // and the merge with kun's own tasks. Pure, so it is tested (issues.test.ts).
+import { parseToolkit, type ToolkitItem } from "../menu/toolkit.ts"
 import type { Task } from "./types.ts"
 
 export interface Person {
@@ -34,6 +35,8 @@ export interface IssuesView {
 export interface BannerIssue extends GhIssue {
   key: string
   taskId: string | null
+  /** The resolved toolkit kun hid in the body (`<!-- kun-toolkit: … -->`); [] when it has none. */
+  toolkit: ToolkitItem[]
 }
 
 export const issueKey = (repo: string, number: number) => `${repo}#${number}`
@@ -46,6 +49,7 @@ export function fromTask(t: Task): BannerIssue {
   return {
     key: issueKey(t.repo, t.number),
     taskId: t.id,
+    toolkit: parseToolkit(t.body),
     repo: t.repo,
     number: t.number,
     title: t.title,
@@ -72,7 +76,7 @@ export function mergeIssues(gh: GhIssue[], tasks: Task[]): BannerIssue[] {
     const key = issueKey(g.repo, g.number)
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({ ...g, key, taskId: byKey.get(key)?.id ?? null })
+    out.push({ ...g, key, taskId: byKey.get(key)?.id ?? null, toolkit: parseToolkit(g.body) })
   }
   for (const t of tasks) {
     const key = issueKey(t.repo, t.number)

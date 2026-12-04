@@ -19,6 +19,7 @@ import { assignIssue, issueAssignees, replyIssue, takeIssue } from "../tasks/act
 import { issueKey, type BannerIssue, type Person } from "../tasks/issues";
 import { openExternal } from "../web/actions";
 import { copy, promptHref } from "./config";
+import { stripDeptPrefix, stripToolkit } from "./toolkit";
 import { runStart } from "./data";
 import type { SpotlightItem } from "./spotlight";
 
@@ -186,7 +187,7 @@ export function Banner({
   // sets state, so an identity that changed every render would restart the scramble on its own
   // output and never settle.
   const template = issue ? "" : (item?.template ?? "");
-  const mark = issue ? short(issue.title, TITLE_MAX) : (item?.mark ?? "");
+  const mark = issue ? short(stripDeptPrefix(issue.title), TITLE_MAX) : (item?.mark ?? "");
   const isIssue = issueKey !== null;
   const pieces = useMemo(() => {
     const p = toPieces(template || undefined, mark);
@@ -437,8 +438,8 @@ export function Banner({
         {/* The body: markdown, capped so flipping between issues does not jump the page. */}
         <div dir="auto" className="max-h-72 overflow-y-auto p-4">
           {issue ? (
-            issue.body.trim() ? (
-              <Markdown source={issue.body} />
+            stripToolkit(issue.body) ? (
+              <Markdown source={stripToolkit(issue.body)} />
             ) : (
               <p className="text-sm text-muted-foreground italic">{t(copy.noDescription)}</p>
             )

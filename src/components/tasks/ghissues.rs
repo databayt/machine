@@ -17,7 +17,7 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 /// The most a comment may carry (GitHub's own limit is 65 536).
 const MAX_BODY: usize = 60_000;
 /// The most the banner cycles through.
-const MAX_ISSUES: usize = 30;
+const MAX_ISSUES: usize = 100;
 
 /// One person on an issue.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -267,22 +267,37 @@ async fn run(args: &[String], stdin: Option<&str>) -> Result<String, String> {
     }
 }
 
-/// The argv of the search: fixed, with nothing of the caller's in it.
-fn search_args() -> Vec<String> {
-    [
-        "search",
-        "issues",
-        "--owner",
-        OWNER,
-        "--state",
-        "open",
-        "--limit",
-        "50",
-        "--json",
-        "number,title,url,repository,labels,assignees,updatedAt,body,author,createdAt,authorAssociation",
-    ]
-    .map(str::to_owned)
-    .to_vec()
+/// The label a department's issues carry (`dept:sales`), or `None` for "All" or a name that is not one
+/// plain word: the name reaches `gh` as one argument, but only a clean one is worth searching for.
+fn dept_label(department: &str) -> Option<String> {
+    let d = department.trim().to_lowercase();
+    let clean = !d.is_empty()
+        && d.len() <= 40
+        && d.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        && !d.starts_with('-');
+    clean.then(|| format!("dept:{d}"))
+}
+
+/// The argv of the search. With a department it is filtered by the `dept:<d>` label and reads more
+/// rows (the filter is the server's, so the page is wider); with none it is the plain org search.
+fn search_args(department: &str) -> Vec<String> {
+    let label = dept_label(department);
+    let mut args: Vec<String> = ["search", "issues", "--owner", OWNER, "--state", "open"]
+        .map(str::to_owned)
+        .to_vec();
+    if let Some(l) = label.as_ref() {
+        args.push("--label".to_owned());
+        args.push(l.clone());
+    }
+    args.push("--limit".to_owned());
+    args.push(if label.is_some() { "100" } else { "50" }.to_owned());
+    args.push("--json".to_owned());
+    args.push(
+        "number,title,url,repository,labels,assignees,updatedAt,body,author,createdAt,authorAssociation"
+            .to_owned(),
+    );
+    args
 }
 
 /// The argv of `gh issue edit … --add-assignee @me`.
@@ -360,7 +375,7 @@ pub async fn issues(department: &str, repos: Option<Vec<String>>) -> IssuesView 
         .into_iter()
         .filter(|r| valid_repo(r))
         .collect();
-    match run(&search_args(), None).await {
+    match run(&search_args(department), None).await {
         Err(reason) => IssuesView {
             issues: Vec::new(),
             reason: Some(reason),
@@ -621,7 +636,30 @@ mod tests {
                 "-"
             ]
         );
-        assert!(search_args().contains(&"--owner".to_owned()));
+        assert!(search_args("").contains(&"--owner".to_owned()));
+    }
+
+    #[test]
+    fn a_department_filters_by_its_label_and_widens_the_page() {
+        let all = search_args("");
+        assert!(!all.contains(&"--label".to_owned()), "All keeps the plain search");
+        let at = |a: &[String], k: &str| a.iter().position(|x| x == k).unwrap();
+        assert_eq!(all[at(&all, "--limit") + 1], "50");
+
+        let sales = search_args("Sales");
+        assert_eq!(sales[at(&sales, "--label") + 1], "dept:sales");
+        assert_eq!(sales[at(&sales, "--limit") + 1], "100");
+        assert_eq!(sales.iter().filter(|a| *a == "--label").count(), 1);
+        assert_eq!(sales.last(), all.last(), "the same fields either way");
+    }
+
+    #[test]
+    fn a_department_that_is_not_one_word_is_not_a_filter() {
+        assert_eq!(dept_label("video").as_deref(), Some("dept:video"));
+        for bad in ["", "  ", "a b", "x:y", "--limit", "a\nb", "é"] {
+            assert!(dept_label(bad).is_none(), "{bad:?}");
+        }
+        assert!(dept_label(&"a".repeat(41)).is_none());
     }
 
     #[test]

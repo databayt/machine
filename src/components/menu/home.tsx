@@ -14,9 +14,14 @@ import { longResume, longStart, longStatus, longStop, type LongList } from "../l
 import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
 import { stationPlan } from "../pack/actions"
 import { getProfile, type MachineProfile } from "../profile/actions"
+import type { Department } from "../profile/types"
+import { getIssues } from "../tasks/actions"
+import { mergeIssues, type BannerIssue } from "../tasks/issues"
 import { useInMachine } from "../shell/content"
 import { Banner } from "./banner"
 import { copy } from "./config"
+import { DepartmentList } from "./departments"
+import { stripToolkit } from "./toolkit"
 import { loadHealth, loadTasks, type HealthReport, type TasksView } from "./data"
 import { Relevant } from "./for-issue"
 import { upcoming } from "./queue"
@@ -32,12 +37,15 @@ export function MenuHome({
   lang,
   active,
   onNavigate,
+  issuesPage = false,
 }: {
   lang: Locale
   /** Visible now: the data loads (again) when this turns true. */
   active: boolean
   /** A link or a started task left the view (the menu closes). */
   onNavigate?: () => void
+  /** The Issues page: the banner cycles through GitHub's open issues, filtered by a department pill. */
+  issuesPage?: boolean
 }): React.JSX.Element {
   const t = tr(lang === "ar")
   const inApp = useInMachine()
@@ -68,6 +76,28 @@ export function MenuHome({
   }, [active, inApp, dept])
 
   const current = profile?.departments.find((d) => d.name === dept)
+
+  // The Issues page only: the pill picked ("" = All; null = none yet, so the saved department stands),
+  // the open issues for it, and the one on the banner.
+  const [pick, setPick] = useState<string | null>(null)
+  const filter = pick ?? dept
+  const [ghIssues, setGhIssues] = useState<BannerIssue[]>([])
+  const [shown, setShown] = useState<BannerIssue | null>(null)
+  useEffect(() => {
+    if (!issuesPage || !active || !inApp) return
+    let live = true
+    getIssues(filter, [])
+      .then((v) => live && setGhIssues(mergeIssues(v.issues, [])))
+      .catch(() => live && setGhIssues([]))
+    return () => {
+      live = false
+    }
+  }, [issuesPage, active, inApp, filter])
+  const pills = useMemo(() => {
+    if (!issuesPage || !profile) return null
+    const all = { name: "", title: "All", title_ar: copy.allDepts.ar } as unknown as Department
+    return { departments: [all, ...profile.departments] }
+  }, [issuesPage, profile])
 
   const queue = useMemo(() => upcoming(tasks, profile?.login), [tasks, profile?.login])
   const input = useMemo<SpotlightInput>(
@@ -173,8 +203,13 @@ export function MenuHome({
   const planned = !!basePlan && !basePlan.empty
   // What the ranking reads: the task the spotlight (and the plan) is for.
   const subject = useMemo(
-    () => (issue ? { title: issue.title, labels: [issue.department], body: issue.body } : null),
-    [issue],
+    () =>
+      shown
+        ? { title: shown.title, labels: shown.labels, body: stripToolkit(shown.body) }
+        : issue
+          ? { title: issue.title, labels: [issue.department], body: issue.body }
+          : null,
+    [issue, shown],
   )
   // The department's workflows, whole: the section under the banner picks the few that fit the issue.
   const workflows = useMemo(
@@ -187,7 +222,23 @@ export function MenuHome({
   const done = () => onNavigate?.()
   return (
     <div className="flex min-w-0 flex-col gap-10">
-      <Banner items={spotlight} lang={lang} login={profile.login} onNavigate={done} />
+      {pills && (
+        <DepartmentList
+          isAr={lang === "ar"}
+          profile={pills}
+          selected={filter}
+          label={t(copy.departments)}
+          onSelect={setPick}
+        />
+      )}
+      <Banner
+        issues={issuesPage ? ghIssues : undefined}
+        onIndexChange={issuesPage ? setShown : undefined}
+        items={spotlight}
+        lang={lang}
+        login={profile.login}
+        onNavigate={done}
+      />
       {view && (planned || long) && (
         <IssuePlanCard
           key={issue?.id}
@@ -197,7 +248,7 @@ export function MenuHome({
           long={long}
         />
       )}
-      <Relevant lang={lang} department={current} workflows={workflows} subject={subject} issue={null} />
+      <Relevant lang={lang} department={current} workflows={workflows} subject={subject} issue={issuesPage ? shown : null} />
     </div>
   )
 }
