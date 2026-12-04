@@ -7,12 +7,11 @@ import { copy } from "../menu/config.ts"
 import { MAILBOXES, copy as mailCopy } from "../mail/config.ts"
 import { boxOf, mailQuery } from "../mail/pure.ts"
 import { copy as pointsCopy } from "../points/config.ts"
-import { copy as memoryCopy } from "../memory/config.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "help" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "memory" | "repositories"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "help" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories"
 
 export interface NavNode {
   id: string
@@ -104,8 +103,6 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/contacts") return { ...none, parent: "contacts" }
   // Repos: its own tab (the org and our references); a tool-row page, no child in the tree.
   if (rest === "/repositories") return { ...none, parent: "repositories" }
-  // Brain: the open proposal (`?item=<id>`) is its child.
-  if (rest === "/memory") return { ...none, parent: "memory", child: params.get("item") || null }
   if (rest === "/brainstorm") return { ...none, parent: "terminal", child: params.get("item") || null }
   if (rest === "/setup") {
     const stage = params.get("stage") || null
@@ -147,7 +144,6 @@ const PARENT_HREF: Record<ParentId, string> = {
   messages: "/messages/",
   notes: "/notes/",
   contacts: "/contacts/",
-  memory: "/memory/",
   repositories: "/repositories/",
 }
 
@@ -259,8 +255,6 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
     // The work area the mega menu opens on: the banner, workflows and the upcoming issues.
     { id: "issues", label: copy.issues, href: (l) => `/${l}/issues/` },
     { id: "sessions", label: copy.sessions, href: (l) => `/${l}/sessions/` },
-    // The company brain's proposals: the approve screen needs kun through the app, so it exists only inside it.
-    ...(inApp ? [{ id: "memory", label: memoryCopy.title, href: (l: string) => `/${l}/memory/`, children: [] as NavNode[] }] : []),
     // A pty and the seats' native webviews need the app: the entry exists only inside it. Its children are
     // the Brainstorm seats, listed on the Terminal page beside the code agents.
     ...(inApp

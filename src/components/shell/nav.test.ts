@@ -127,9 +127,9 @@ test("tree: the terminal is an app-only parent whose children are the brainstorm
   const seats = [{ id: "claude", name: "Claude" }, { id: "grok", name: "Grok" }]
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [], seats }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "memory", "terminal", "plugins", "root", "registry", "settings"])
-  assert.equal(tree[3].href("ar"), "/ar/terminal/")
-  assert.deepEqual(tree[3].children?.map((c) => [c.id, c.label, c.href("en")]), [
+  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "terminal", "plugins", "root", "registry", "settings"])
+  assert.equal(tree[2].href("ar"), "/ar/terminal/")
+  assert.deepEqual(tree[2].children?.map((c) => [c.id, c.label, c.href("en")]), [
     ["claude", "Claude", "/en/brainstorm/?item=claude"],
     ["grok", "Grok", "/en/brainstorm/?item=grok"],
   ])
@@ -255,13 +255,3 @@ test("notes: the open note is the child, back goes to the list; the meeting room
   assert.equal(backHref("/ar/meeting/", q("uid=x")), "/ar/")
 })
 
-test("memory: the brain is an app-only parent; the open proposal is its child, back goes to the list", () => {
-  const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [] }
-  const node = buildTree(input).find((n) => n.id === "memory")
-  assert.equal(node?.href("ar"), "/ar/memory/")
-  assert.ok(!buildTree({ ...input, inApp: false }).some((n) => n.id === "memory"))
-  assert.deepEqual(trail("/ar/memory/"), { parent: "memory", child: null, leaf: null })
-  assert.deepEqual(trail("/en/memory/", "item=p1"), { parent: "memory", child: "p1", leaf: null })
-  assert.equal(backHref("/en/memory/", q("item=p1")), "/en/memory/")
-  assert.equal(backHref("/en/memory/", q("")), "/en/")
-})

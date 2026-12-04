@@ -3,7 +3,6 @@
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
-import { copy as memoryCopy } from "../memory/config";
 import { copy } from "../menu/config";
 import { loadHealth, type HealthReport } from "../menu/data";
 import { NavLinks, type NavLink } from "../menu/departments";
@@ -84,11 +83,6 @@ export function AppSidebar({
     if (open && node.id === "terminal" && trail.child && !kids.some((k) => k.id === trail.child)) {
       const id = trail.child;
       kids = [...kids, { id, label: id, href: (l) => `/${l}/brainstorm/?item=${encodeURIComponent(id)}` }];
-    }
-    // A proposal has no list in the tree either: the one open on the address is the child.
-    if (open && node.id === "memory" && trail.child) {
-      const id = trail.child;
-      kids = [{ id, label: memoryCopy.proposal, href: (l) => `/${l}/memory/?item=${encodeURIComponent(id)}` }];
     }
     // A machine has no list in the tree: the one open on the address is the child.
     if (open && node.id === "registry" && trail.child) {
