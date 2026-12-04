@@ -1,18 +1,20 @@
 "use client"
 
-// docs/order — "The order chain": the explainer drawn inside the guide. Seven drawings, all inline SVG sized from the
-// measured box (ResizeObserver), coloured with the app's tokens; the lane colours are a small fixed set that reads in
-// light and dark. No motion. Figures stay LTR (dir="ltr"); the words in them are translated. Geometry lives in order-pure.ts.
+// docs/order — "The order chain": the explainer drawn inside the guide. Six sections in the order a request lives:
+// the chain, the shape of the company, how that shape becomes context, the first message worked through, delegation, and
+// the channels one box reaches. The drawings are inline SVG sized from the measured box (ResizeObserver), coloured with the
+// app's tokens; the lane colours are a small fixed set that reads in light and dark. Edges are straight, square-cornered
+// segments. No motion. Figures stay LTR (dir="ltr"); the words in them are translated. Geometry and data live in order-pure.ts.
 import { useEffect, useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
-import { openExternal } from "../web/actions"
 import {
-  ASK, barPct, CHAIN_BREAK, chainLayout, COVERAGE, dagLayout, DEPTS, dumbbellPos, EXAMPLES, FIGURES, formulaPct, gridLayout, isAlarm, ISSUES, issueUrl, LANE_ROWS, LANES, litSet, RULES, STATIONS, STEPS, topScores, wrapText,
-  type Lane,
+  barPct, CHAIN_BREAK, chainLayout, CHANNELS, CONTEXT_EXAMPLE, CONTEXT_STEPS, contextLine, dagLayout, DEPTS, FIRST, HUB_BREAK, hubLayout, LADDER, LANE_MODELS, LANES, PLAN_STEPS, prefaceLine, PROMPT_HEADS, rankScores, REPO_BLOCKS, RULES,
+  SENDS, shapeLayout, SHAPE_BREAK, STATIONS, STEPS, ASK, wrapText,
+  type Lane, type SendHow,
 } from "./order-pure"
 
 const LANE_CLASS: Record<Lane | "owner", string> = {
@@ -29,7 +31,6 @@ const LANE_BG: Record<Lane | "owner", string> = {
   mechanical: "bg-zinc-500 dark:bg-zinc-400",
   owner: "bg-red-600 dark:bg-red-400",
 }
-const RED = "text-red-600 dark:text-red-400"
 
 const copy = {
   chainHead: { en: "Seven stations, one loop", ar: "سبع محطات، حلقة واحدة" },
@@ -43,99 +44,115 @@ const copy = {
     ar: "كل محطة تسلّم العمل للتالية مرة واحدة فقط. والخط المتقطع هو حلقة التعلم: يعيد السجل أخطاء التوجيه والعبارات الجديدة إلى مفردات البوابة.",
   },
   loop: { en: "learns new words and misroutes", ar: "يتعلم كلمات جديدة وأخطاء التوجيه" },
-  gateHead: { en: "The gate scores words, it does not guess", ar: "البوابة تحسب الكلمات ولا تخمّن" },
-  gateLead: {
-    en: "Each department pack holds keywords, skills, repos and formula trigger phrases. The gate adds up the points each department earns from the message. It picks a department only when the winner is clear. Otherwise your own choice stands, and a cheap model rewrites the message.",
-    ar: "كل حزمة قسم فيها كلمات مفتاحية ومهارات ومستودعات وعبارات تشغيل الصيغ. تجمع البوابة النقاط التي يكسبها كل قسم من الرسالة. ولا تختار قسماً إلا حين يكون الفائز واضحاً. وإلا بقي اختيارك، وأعاد نموذج رخيص كتابة الرسالة.",
+
+  shapeHead: { en: "The shape of the company", ar: "شكل الشركة" },
+  shapeLead: {
+    en: "Eight departments, nineteen sub-departments and 86 formulas. Each department may touch only the repos its pack names, and each repo is cut into blocks. Everything the gate does later starts from this tree.",
+    ar: "ثمانية أقسام وتسعة عشر قسماً فرعياً و86 صيغة. كل قسم لا يلمس إلا المستودعات التي تذكرها حزمته، وكل مستودع مقسّم إلى بلوكات. وكل ما تفعله البوابة بعد ذلك يبدأ من هذه الشجرة.",
   },
-  coverage: { en: "Coverage today", ar: "التغطية اليوم" },
-  coverageCap: {
-    en: "Hollow dot: before. Solid dot: after. Every pick was right on the labelled set. On the hold-out set, written before any tuning, 19 of the 20 picks were right.",
-    ar: "النقطة المفرغة: قبل. النقطة الممتلئة: بعد. كل اختيار كان صحيحاً في المجموعة الموسومة. وفي المجموعة المحجوزة، المكتوبة قبل أي ضبط، صح 19 اختياراً من 20.",
+  shapeAlt: { en: "Eight departments with their sub-departments, joined by lines to the repos they may touch, each repo with its block count", ar: "ثمانية أقسام مع أقسامها الفرعية، موصولة بخطوط بالمستودعات التي يحق لها لمسها، ولكل مستودع عدد بلوكاته" },
+  shapeCap: {
+    en: "A sub-department is data inside its parent's pack, not an agent. A block is a folder an agent can be pointed at; the counts come from the kun index, and catalog is not in it yet.",
+    ar: "القسم الفرعي بيانات داخل حزمة أمّه، وليس وكيلاً. والبلوك مجلد يمكن توجيه وكيل إليه؛ والأعداد من فهرس kun، ومستودع catalog ليس فيه بعد.",
   },
-  examplesCap: {
-    en: "Real scores from the current gate, packs only, for three messages. The winning department is highlighted; the tags show which words earned the points and which sub-department was picked.",
-    ar: "نتائج حقيقية من البوابة الحالية، الحزم فقط، لثلاث رسائل. القسم الفائز مظلّل؛ والوسوم تبيّن الكلمات التي كسبت النقاط والقسم الفرعي المختار.",
-  },
-  deptHead: { en: "Eight departments, nineteen sub-departments", ar: "ثمانية أقسام، تسعة عشر قسماً فرعياً" },
-  deptLead: {
-    en: "A sub-department is data inside its parent's pack: its own keywords, formulas, skills and repos. It is never a new agent. Saying a sub's name routes to its parent. The bar under each name shows how many formulas (task templates) the department has, out of 86.",
-    ar: "القسم الفرعي بيانات داخل حزمة أمّه: كلماته وصيغه ومهاراته ومستودعاته. وليس وكيلاً جديداً أبداً. ذكر اسمه يوجّه إلى أمّه. والشريط تحت كل اسم يبيّن عدد صيغ القسم (قوالب المهام) من أصل 86.",
-  },
+  colDept: { en: "Departments and subs", ar: "الأقسام والأقسام الفرعية" },
+  colRepo: { en: "Repos and blocks", ar: "المستودعات والبلوكات" },
+  blocks: { en: "blocks", ar: "بلوك" },
+  noBlocks: { en: "0 blocks indexed", ar: "لا بلوكات في الفهرس" },
   formulas: { en: "formulas", ar: "صيغة" },
-  gabrielHead: { en: "Gabriel splits an ask into ordered sub-issues", ar: "جبريل يقسّم الطلب إلى قضايا فرعية مرتبة" },
-  gabrielLead: {
-    en: "One Opus call splits the ask. Then rules check every step: the department and formula must exist, the graph must have no loops, and any publish, deploy, spending or outside message waits for your yes. Each step becomes a GitHub sub-issue under one parent. Below is the real plan it made for one test ask (a dry run, nothing opened).",
-    ar: "نداء واحد إلى Opus يقسّم الطلب. ثم تفحص القواعد كل خطوة: يجب أن يوجد القسم والصيغة، وألا يكون في الرسم حلقات، وأن ينتظر أي نشر أو إطلاق أو إنفاق أو رسالة خارجية موافقتك. وتصبح كل خطوة قضية فرعية على GitHub تحت قضية أم واحدة. وفيما يلي الخطة الحقيقية لطلب تجريبي (تشغيل تجريبي، لم يُفتح شيء).",
+
+  ctxHead: { en: "How the shape becomes context", ar: "كيف يصبح الشكل سياقاً" },
+  ctxLead: {
+    en: "A run never sees the whole company. Four choices narrow it down, and each one is read from a real file. The result is two short lines that travel with your prompt.",
+    ar: "لا يرى التشغيل الشركة كلها. أربعة اختيارات تضيّق الرؤية، وكل واحد يُقرأ من ملف حقيقي. والنتيجة سطران قصيران يسافران مع طلبك.",
+  },
+  ctxFrom: { en: "read from", ar: "يُقرأ من" },
+  ctxNow: { en: "in the example", ar: "في المثال" },
+  ctxLineHead: { en: "On every send, above your prompt", ar: "مع كل إرسال، فوق طلبك" },
+  ctxPrefaceHead: { en: "On a new chat only, before it", ar: "في المحادثة الجديدة فقط، قبله" },
+  ctxCap: {
+    en: "Both lines are built in chat/rust.rs from the four choices. If the sub or the block is missing, that part is simply left out.",
+    ar: "السطران يُبنيان في chat/rust.rs من الاختيارات الأربعة. وإن غاب القسم الفرعي أو البلوك سقط ذلك الجزء ببساطة.",
+  },
+
+  firstHead: { en: "The first message, computed", ar: "الرسالة الأولى، محسوبة" },
+  firstLead: {
+    en: "One real message, from your keystroke to the standard prompt. Nothing here is a guess: the gate adds up points, the rules pick, and a template fills five headings. The numbers below come from a run of the real gate on the live packs, and a test re-runs it to keep this page honest.",
+    ar: "رسالة حقيقية واحدة، من ضغطتك إلى الطلب القياسي. لا شيء هنا تخمين: تجمع البوابة النقاط، وتختار القواعد، ويملأ قالب خمسة عناوين. والأرقام أدناه من تشغيل البوابة الحقيقية على الحزم الحية، واختبار يعيد تشغيلها ليبقى هذا الشرح صادقاً.",
+  },
+  youTyped: { en: "You typed", ar: "كتبتَ" },
+  s2: { en: "Corrected", ar: "التصحيح" },
+  s2b: { en: "unchanged: the dictionary found no typo", ar: "بلا تغيير: لم يجد القاموس خطأً" },
+  s3: { en: "Scored", ar: "الحساب" },
+  s3b: {
+    en: "“mobile” is a word of tech's sub-department mobile: 3 points. “admission” and “form” earn nothing, because no pack keyword names them.",
+    ar: "«mobile» كلمة من القسم الفرعي mobile في tech: 3 نقاط. أما «admission» و«form» فلا تكسبان شيئاً، لأن لا كلمة مفتاحية في الحزم تسمّيهما.",
+  },
+  s4: { en: "Picked", ar: "الاختيار" },
+  s4b: { en: "tech: the winner has 3 points (needs 2) and leads by 3 (needs 1). Sub-department: mobile.", ar: "tech: للفائز 3 نقاط (يلزم 2) ويتقدم بـ3 (يلزم 1). القسم الفرعي: mobile." },
+  s5: { en: "Formula", ar: "الصيغة" },
+  s5b: { en: "No trigger phrase matched, so the tech pack's default route runs: plan, on the judge lane.", ar: "لم تطابق أي عبارة تشغيل، فيعمل المسار الافتراضي لحزمة tech: خطة، على مسار الحكم." },
+  s6: { en: "Category", ar: "الفئة" },
+  s6b: { en: "debugging. One thing is missing and is marked: what fails and how it shows.", ar: "debugging. وينقص شيء واحد وهو معلَّم: ما الذي يفشل وكيف يظهر." },
+  s7: { en: "Refine", ar: "إعادة الصياغة" },
+  s7b: { en: "skipped: three words or more and a clear department, so the text is not loose.", ar: "تُخطّى: ثلاث كلمات فأكثر وقسم واضح، فالنص ليس فضفاضاً." },
+  s8: { en: "Ledger", ar: "السجل" },
+  s8b: { en: "one line is written with the time each stage took.", ar: "يُكتب سطر واحد مع الزمن الذي استغرقته كل مرحلة." },
+  pickWins: { en: "picked", ar: "المختار" },
+  promptHead: { en: "The standard prompt it became", ar: "الطلب القياسي الذي صار إليه" },
+  promptCap: {
+    en: "Five headings, always the same: Task, Context, References, Constraints, Deliverable. The Arabic version swaps the headings and labels; the pack's own lines are shown here translated.",
+    ar: "خمسة عناوين ثابتة دائماً: المهمة والسياق والمراجع والقيود والمُخرَج. والنسخة العربية تبدّل العناوين والوسوم؛ وسطور الحزمة نفسها معروضة هنا مترجمة.",
+  },
+  rulesHead: { en: "The weights the gate uses", ar: "الأوزان التي تستخدمها البوابة" },
+  exampleNote: { en: "The message is in English; Arabic messages go through the same steps.", ar: "الرسالة بالإنجليزية؛ والرسائل العربية تمر بالخطوات نفسها." },
+
+  delHead: { en: "Delegation, step by step", ar: "التفويض، خطوة بخطوة" },
+  delLead: {
+    en: "A big ask is split once, checked by rules, opened as issues, and then run one step at a time. Each row says who acts, what is called, and which model answers. Most rows need no model at all.",
+    ar: "يُقسَّم الطلب الكبير مرة واحدة، وتفحصه القواعد، ويُفتح قضايا، ثم يُنفَّذ خطوة بخطوة. كل صف يقول من يتصرف، وما الذي يُستدعى، وأي نموذج يجيب. ومعظم الصفوف لا تحتاج نموذجاً أصلاً.",
+  },
+  lanesHead: { en: "The lanes behind step 4", ar: "المسارات خلف الخطوة 4" },
+  planHead: { en: "A real plan: the Ramadan banner", ar: "خطة حقيقية: لافتة رمضان" },
+  planLead: {
+    en: "This is the plan Gabriel made for one test ask (a dry run, nothing was opened).",
+    ar: "هذه الخطة التي وضعها جبريل لطلب تجريبي (تشغيل تجريبي، لم يُفتح شيء).",
   },
   dagAlt: { en: "Eight steps in five columns from discount terms to publishing; the publish step waits for the owner", ar: "ثماني خطوات في خمسة أعمدة من شروط الخصم إلى النشر؛ وخطوة النشر تنتظر المالك" },
   dagCap: {
     en: "Read left to right: a step starts only when the steps pointing at it are closed. Colour is the model lane the step runs on. The red step carries the needs-owner label and waits for you. At most two steps run at once on this Mac.",
     ar: "اقرأ من اليسار إلى اليمين: لا تبدأ الخطوة إلا حين تُغلق الخطوات التي تشير إليها. اللون هو مسار النموذج الذي تعمل عليه الخطوة. الخطوة الحمراء تحمل وسم «تحتاج المالك» وتنتظرك. وتعمل خطوتان على الأكثر معاً على هذا الجهاز.",
   },
-  varHead: { en: "Route to the formula, not to the combination", ar: "وجّه إلى الصيغة لا إلى التركيبة" },
-  varA: {
-    en: "If every axis were free, a message could land in about 2,000 places: 5 doors × about 20 departments and subs × 4 routes × 5 lanes. Most of those places mean nothing.",
-    ar: "لو كان كل محور حراً لأمكن أن تهبط الرسالة في نحو 2000 مكان: 5 أبواب × نحو 20 قسماً وقسماً فرعياً × 4 مسارات × 5 ممرات. ومعظم هذه الأماكن بلا معنى.",
+  tool: { en: "calls", ar: "يستدعي" },
+
+  chHead: { en: "One box, every channel", ar: "صندوق واحد، كل القنوات" },
+  chLead: {
+    en: "The home chat box sends to Kun, to a coding agent, or to a chat site's seat. You can change the target on every send. Whatever you choose, the message first goes through the same gate, gets the same context line, and lands in the same ledger.",
+    ar: "يرسل صندوق المحادثة الرئيسي إلى كُن، أو إلى وكيل برمجة، أو إلى مقعد موقع محادثة. ويمكنك تغيير الهدف مع كل إرسال. ومهما اخترت، تمر الرسالة أولاً بالبوابة نفسها، وتأخذ سطر السياق نفسه، وتصل إلى السجل نفسه.",
   },
-  varB: {
-    en: "A formula already fixes the route, the gate, the slots and the lane. So the gate only has to answer one question: which formula? That leaves 86 formulas × 5 doors, about 430 real variants. A new formula is added only when the ledger shows the same ask repeating.",
-    ar: "الصيغة تثبّت المسار والبوابة والخانات والممر. فلا يبقى على البوابة إلا سؤال واحد: أي صيغة؟ فيبقى 86 صيغة × 5 أبواب، أي نحو 430 تنويعة حقيقية. ولا تُضاف صيغة جديدة إلا حين يُظهر السجل تكرار الطلب نفسه.",
+  hubAlt: { en: "The home chat box inside a ring of gate, context and ledger, with lines to Kun, to six coding agents and to four web seats", ar: "صندوق المحادثة الرئيسي داخل حلقة من البوابة والسياق والسجل، وخطوط إلى كُن وإلى ستة وكلاء برمجة وأربعة مقاعد ويب" },
+  hubCap: {
+    en: "The target changes per send; the ring around the box never does. Private work stays on Claude and never uses a fallback.",
+    ar: "الهدف يتغير مع كل إرسال، أما الحلقة حول الصندوق فلا تتغير أبداً. والعمل الخاص يبقى على Claude ولا يستخدم بديلاً أبداً.",
   },
-  free: { en: "free combinations", ar: "تركيبة حرة" },
-  real: { en: "formula × door", ar: "صيغة × باب" },
-  gridAlt: { en: "2,000 squares, 430 of them highlighted", ar: "2000 مربع، 430 منها مظلّلة" },
-  gridCap: { en: "Each square is one combination. The highlighted ones exist as a formula reached from a door.", ar: "كل مربع تركيبة واحدة. المظلّلة منها موجودة كصيغة يُصل إليها من باب." },
-  scoreHead: { en: "The scorecard found a leak on its first run", ar: "وجدت بطاقة الأداء تسرباً من أول تشغيل" },
-  scoreLead: {
-    en: "gabriel score reads the gate ledger, the run ledger and the step issues for the last 7 days and checks each against its target.",
-    ar: "يقرأ gabriel score سجل البوابة وسجل التشغيلات وقضايا الخطوات لآخر 7 أيام ويقارن كلاً منها بهدفه.",
+  hubTop: { en: "Every send passes", ar: "كل إرسال يمر بـ" },
+  hubBox: { en: "Home chat box", ar: "صندوق المحادثة" },
+  hubBottom: { en: "gate · context · ledger", ar: "البوابة · السياق · السجل" },
+  sendsHead: { en: "Seven sends", ar: "سبعة إرسالات" },
+  send: { en: "send", ar: "إرسال" },
+  how: {
+    picker: { en: "picked in the box", ar: "اختير في الصندوق" },
+    words: { en: "named in your words", ar: "سُمّي في كلماتك" },
+    fallback: { en: "found by the ladder", ar: "وجده السلّم" },
+    any: { en: "any of these", ar: "أي منها" },
+  } as Record<SendHow, { en: string; ar: string }>,
+  pickDriver: {
+    en: "Which driver runs: a profile that locks it wins, then the one requested for this send, then the one saved.",
+    ar: "أي مشغّل يعمل: الملف الذي يقفله يغلب، ثم المطلوب لهذا الإرسال، ثم المحفوظ.",
   },
-  lane: { en: "Lane", ar: "الممر" },
-  runs: { en: "Runs", ar: "التشغيلات" },
-  failed: { en: "Failed", ar: "الفاشلة" },
-  fail: { en: "Fail", ar: "الفشل" },
-  tokens: { en: "Tokens", ar: "الرموز" },
-  notional: { en: "Notional", ar: "التقديري" },
-  fableHead: { en: "Fable ran unattended.", ar: "عمل Fable بلا إشراف." },
-  fableBody: {
-    en: "On 1 and 3 December, seek:tailor (8 runs) and jobs:facts (1 run) asked for Sonnet, but Fable answered part of each run, about $22 notional. The guard checks only the model a run asks for. Check claude.ai → Settings → Usage for credit charges on those dates. Filed as",
-    ar: "في 1 و3 ديسمبر طلب seek:tailor (8 تشغيلات) وjobs:facts (تشغيل واحد) نموذج Sonnet، لكن Fable أجاب جزءاً من كل تشغيل، بنحو 22$ تقديرياً. الحارس يفحص النموذج الذي يطلبه التشغيل فقط. راجع claude.ai ← الإعدادات ← الاستخدام لأي رسوم على هذين اليومين. سُجّلت في",
-  },
-  nextHead: { en: "Built, and what is still owed", ar: "ما بُني وما بقي" },
-  nextLead: {
-    en: "All four slices are on main in both repos. Nothing has been sent through the running app yet, so the new formula and sub fields are proven by tests, not by a live message.",
-    ar: "الشرائح الأربع كلها على main في المستودعين. ولم تُرسل أي رسالة عبر التطبيق العامل بعد، فحقول الصيغة والقسم الفرعي الجديدة مثبتة بالاختبارات لا برسالة حية.",
-  },
-  owed: {
-    en: "Owed: a live Arabic and English send in pnpm tauri dev; a phrase like “claude code” should stop code also counting for tech; gabriel plan --parent for an existing issue; the build lane's 90% failures.",
-    ar: "المتبقي: إرسال حي بالعربية والإنجليزية في pnpm tauri dev؛ وعبارة مثل «claude code» يجب ألا تحتسب كلمة code لقسم tech أيضاً؛ وgabriel plan --parent لقضية موجودة؛ وفشل ممر البناء بنسبة 90%.",
-  },
-  status: {
-    open: { en: "open", ar: "مفتوحة" },
-    built: { en: "built", ar: "مبنية" },
-    owed: { en: "owed", ar: "متبقية" },
-  },
-  epic: { en: "epic", ar: "الملحمة" },
+  ladderHead: { en: "When the chosen driver is unavailable, the ladder tries, in order:", ar: "حين لا يتوفر المشغّل المختار، يجرّب السلّم بالترتيب:" },
 } as const
 
-const link = "text-blue-600 underline-offset-4 hover:underline dark:text-blue-400"
-
-/** An external address opens in the system browser, the way the rest of the app does it. */
-function Ext({ url, children }: { url: string; children: React.ReactNode }) {
-  return (
-    <a
-      href={url}
-      className={link}
-      onClick={(e) => {
-        e.preventDefault()
-        void openExternal(url)
-      }}
-    >
-      {children}
-    </a>
-  )
-}
 
 /** The measured width and height of an element, kept current by a ResizeObserver. */
 function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
@@ -241,13 +258,175 @@ function Chain({ lang }: { lang: Locale }) {
   )
 }
 
-function Gate({ lang }: { lang: Locale }) {
+/** A pale cobalt band, as the artifact alternates its sections; cards inside sit on the page colour. */
+function Zone({ children }: { children: React.ReactNode }) {
+  return <div className="bg-[#eef2ff] p-5 sm:p-8 dark:bg-[#131a33] [&_.rounded-lg]:bg-background">{children}</div>
+}
+
+const H2 = "text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+const CODE = "rounded-md border bg-muted px-3 py-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap"
+
+function Shape({ lang }: { lang: Locale }) {
+  const t = tr(lang === "ar")
+  return (
+    <section id="order-shape" className="flex scroll-mt-16 flex-col gap-4">
+      <h2 className={H2}>{t(copy.shapeHead)}</h2>
+      <p className="leading-relaxed">{t(copy.shapeLead)}</p>
+      <Figure label={t(copy.shapeAlt)} heights={[600, 1100]} narrow={SHAPE_BREAK} caption={t(copy.shapeCap)}>
+        {(w, h) => {
+          const L = shapeLayout(w, h)
+          return (
+            <>
+              <text x={L.heads.depts.x} y={L.heads.depts.y} fontSize={12} className="fill-muted-foreground">
+                {t(copy.colDept)}
+              </text>
+              <text x={L.heads.repos.x} y={L.heads.repos.y} fontSize={12} className="fill-muted-foreground">
+                {t(copy.colRepo)}
+              </text>
+              {L.edges.map((e) => (
+                <path key={`${e.dept}-${e.repo}`} d={e.d} fill="none" strokeWidth={1.2} strokeLinejoin="miter" className="stroke-muted-foreground/50" />
+              ))}
+              {DEPTS.map((d, i) => {
+                const b = L.depts[i]
+                const max = Math.max(12, Math.floor((b.w - 24) / 6.2))
+                const subs = wrapText(d.subs.join(" · "), max).slice(0, 2)
+                return (
+                  <g key={d.id}>
+                    <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={8} className="fill-muted stroke-border" />
+                    <text x={b.x + 12} y={b.y + 20} fontSize={14} fontWeight={600} className="fill-foreground">
+                      {d.id}
+                    </text>
+                    <text x={b.x + b.w - 12} y={b.y + 20} fontSize={11} textAnchor="end" className="fill-muted-foreground">
+                      {d.formulas} {t(copy.formulas)}
+                    </text>
+                    {subs.map((l, k) => (
+                      <text key={k} x={b.x + 12} y={b.y + 38 + k * 15} fontSize={12} className="fill-muted-foreground">
+                        {l}
+                      </text>
+                    ))}
+                    {L.vertical && (
+                      <text x={b.x + 12} y={b.y + 38 + subs.length * 15} fontSize={12} className="fill-foreground">
+                        → {d.repos.join(" · ")}
+                      </text>
+                    )}
+                  </g>
+                )
+              })}
+              {REPO_BLOCKS.map((r, i) => {
+                const b = L.repos[i]
+                const max = Math.max(12, Math.floor((b.w - 24) / 6.2))
+                const samples = wrapText(r.samples.join(" · "), max).slice(0, 2)
+                return (
+                  <g key={r.repo}>
+                    <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={8} className="fill-background stroke-primary" strokeWidth={1.5} />
+                    <text x={b.x + 12} y={b.y + 20} fontSize={14} fontWeight={600} className="fill-foreground">
+                      {r.repo}
+                    </text>
+                    <text x={b.x + 12} y={b.y + 38} fontSize={12} className="fill-primary">
+                      {r.count ? `${r.count} ${t(copy.blocks)}` : t(copy.noBlocks)}
+                    </text>
+                    {samples.map((l, k) => (
+                      <text key={k} x={b.x + 12} y={b.y + 55 + k * 15} fontSize={12} className="fill-muted-foreground">
+                        {l}
+                      </text>
+                    ))}
+                  </g>
+                )
+              })}
+            </>
+          )
+        }}
+      </Figure>
+    </section>
+  )
+}
+
+function Context({ lang }: { lang: Locale }) {
+  const t = tr(lang === "ar")
+  const c = CONTEXT_EXAMPLE
+  return (
+    <section id="order-context" className="flex scroll-mt-16 flex-col gap-4">
+      <h2 className={H2}>{t(copy.ctxHead)}</h2>
+      <p className="leading-relaxed">{t(copy.ctxLead)}</p>
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {CONTEXT_STEPS.map((s, i) => (
+          <li key={s.id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3.5">
+            <div className="h-1.5 rounded-sm bg-muted" dir="ltr">
+              <div className="h-full rounded-sm bg-primary" style={{ width: `${100 - i * 25}%` }} />
+            </div>
+            <h3 className="font-semibold">
+              <span className="text-muted-foreground" dir="ltr">
+                {i + 1}.{" "}
+              </span>
+              {t(s.name)}
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">{t(s.what)}</p>
+            <div className="mt-auto flex flex-col gap-1 text-xs" dir="ltr">
+              <span className="text-muted-foreground">{t(copy.ctxFrom)}</span>
+              <code className="break-words">{s.from}</code>
+              <span className="mt-1 w-fit max-w-full rounded-full bg-muted px-2.5 py-0.5 text-sm break-words">
+                {t(copy.ctxNow)}: {s.value}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h3 className="text-sm text-muted-foreground">{t(copy.ctxLineHead)}</h3>
+          <div dir="ltr" className={CODE}>
+            {contextLine(c.dept, c.sub, c.repo, c.block, c.path)}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h3 className="text-sm text-muted-foreground">{t(copy.ctxPrefaceHead)}</h3>
+          <div dir="ltr" className={CODE}>
+            {prefaceLine(c.repo, c.dept)}
+          </div>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">{t(copy.ctxCap)}</p>
+    </section>
+  )
+}
+
+function FirstMessage({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const ar = lang === "ar"
+  const heads = ar ? PROMPT_HEADS.ar : PROMPT_HEADS.en
+  const ranked = rankScores(FIRST.scores)
+  const rows: { k: string; h: { en: string; ar: string }; b?: { en: string; ar: string }; body?: React.ReactNode }[] = [
+    { k: "1", h: copy.youTyped, body: <p dir="ltr" className="font-medium">“{FIRST.text}”</p> },
+    { k: "2", h: copy.s2, b: copy.s2b },
+    {
+      k: "3",
+      h: copy.s3,
+      b: copy.s3b,
+      body: (
+        <div dir="ltr" className="flex flex-col gap-1">
+          {ranked.map(([d, v]) => (
+            <div key={d} className={cn("grid grid-cols-[5.5rem_minmax(0,1fr)_1.5rem] items-center gap-2 text-sm", d === FIRST.pick.dept && "font-semibold")}>
+              <span>{d}</span>
+              <div className="h-2.5 rounded-sm bg-muted">
+                <div className={cn("h-full rounded-sm", d === FIRST.pick.dept ? "bg-primary" : "bg-muted-foreground/60")} style={{ width: `${barPct(v)}%` }} />
+              </div>
+              <span className="text-end tabular-nums">{v}</span>
+            </div>
+          ))}
+        </div>
+      ),
+    },
+    { k: "4", h: copy.s4, b: copy.s4b },
+    { k: "5", h: copy.s5, b: copy.s5b },
+    { k: "6", h: copy.s6, b: copy.s6b },
+    { k: "7", h: copy.s7, b: copy.s7b },
+    { k: "8", h: copy.s8, b: copy.s8b },
+  ]
   return (
-    <section id="order-gate" className="flex scroll-mt-16 flex-col gap-4">
-      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.gateHead)}</h2>
-      <p className="leading-relaxed">{t(copy.gateLead)}</p>
+    <section id="order-first" className="flex scroll-mt-16 flex-col gap-4">
+      <h2 className={H2}>{t(copy.firstHead)}</h2>
+      <p className="leading-relaxed">{t(copy.firstLead)}</p>
+      <h3 className="text-sm text-muted-foreground">{t(copy.rulesHead)}</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {RULES.map((r) => (
           <div key={r.n} className="flex flex-col gap-1 border-t-2 border-primary pt-2">
@@ -258,108 +437,83 @@ function Gate({ lang }: { lang: Locale }) {
           </div>
         ))}
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
-        {EXAMPLES.map((e) => (
-          <div key={e.text} className="flex flex-col gap-2 rounded-lg border p-4">
-            <p dir={e.rtl ? "rtl" : "ltr"} className="font-medium">
-              “{e.text}”
-            </p>
-            <div dir="ltr" className="flex flex-col gap-1">
-              {topScores(e).map(([d, v]) => (
-                <div key={d} className={cn("grid grid-cols-[5.5rem_minmax(0,1fr)_1.5rem] items-center gap-2 text-sm", d === e.out && "font-semibold")}>
-                  <span>{d}</span>
-                  <div className="h-2.5 rounded-sm bg-muted">
-                    <div className={cn("h-full rounded-sm", d === e.out ? "bg-primary" : "bg-muted-foreground/60")} style={{ width: `${barPct(v)}%` }} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ol className="flex min-w-0 flex-col gap-3">
+          {rows.map((r) => (
+            <li key={r.k} className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-3.5">
+              <h3 className="flex items-baseline gap-2 font-semibold">
+                <span className="text-muted-foreground" dir="ltr">
+                  {r.k}
+                </span>
+                {t(r.h)}
+              </h3>
+              {r.body}
+              {r.b && <p className="text-sm leading-relaxed text-muted-foreground">{t(r.b)}</p>}
+            </li>
+          ))}
+        </ol>
+        <div className="flex min-w-0 flex-col gap-2">
+          <h3 className="font-semibold">{t(copy.promptHead)}</h3>
+          <div className="flex flex-col gap-3 rounded-lg border p-3.5 font-mono text-xs leading-relaxed" dir={ar ? "rtl" : "ltr"}>
+            {FIRST.prompt.map((sec, i) => (
+              <div key={i} className="min-w-0">
+                <div className="font-semibold text-primary">## {heads[i]}</div>
+                {sec.lines.map((l, k) => (
+                  <div key={k} dir="auto" className="break-words">
+                    {t(l)}
                   </div>
-                  <span className="text-end tabular-nums">{v}</span>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-1.5 text-sm" dir={e.rtl ? "rtl" : "ltr"}>
-              {e.why.map((w) => (
-                <span key={w} className="rounded-full border bg-muted px-2.5 py-0.5">
-                  {w}
-                </span>
-              ))}
-              <span className="rounded-full border px-2.5 py-0.5" dir="ltr">
-                → {e.out}
-                {e.sub ? ` / ${e.sub}` : ""}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground">{t(copy.examplesCap)}</p>
-      <h3 className="text-sm text-muted-foreground">{t(copy.coverage)}</h3>
-      <div dir="ltr" className="flex flex-col gap-5 pt-3">
-        {COVERAGE.map((d) => {
-          const p = dumbbellPos(d)
-          return (
-            <div key={d.label.en} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] items-center gap-3 text-sm">
-              <span dir={ar ? "rtl" : "ltr"} className={ar ? "text-end" : ""}>
-                {t(d.label)}
-              </span>
-              <div className="relative mx-3 h-6">
-                <div className="absolute inset-x-0 top-[11px] h-0.5 bg-border" />
-                <div className="absolute top-[9px] h-1.5 rounded-sm bg-primary" style={{ left: `${p.a}%`, width: `${p.span}%` }} />
-                <span className="absolute top-1 size-4 -translate-x-1/2 rounded-full border-[3px] border-primary bg-background" style={{ left: `${p.a}%` }} />
-                <span className="absolute top-1 size-4 -translate-x-1/2 rounded-full border-[3px] border-primary bg-primary" style={{ left: `${p.b}%` }} />
-                <span className="absolute -top-4 -translate-x-1/2 text-xs text-muted-foreground" style={{ left: `${p.a}%` }}>
-                  {d.before}
-                </span>
-                <span className="absolute -top-4 -translate-x-1/2 text-xs font-semibold" style={{ left: `${p.b}%` }}>
-                  {d.after}
-                </span>
+                ))}
               </div>
+            ))}
+            <div dir="auto" className="text-muted-foreground">
+              {t(FIRST.restate)}
             </div>
-          )
-        })}
+          </div>
+          <p className="text-sm text-muted-foreground">{t(copy.promptCap)}</p>
+          <p className="text-sm text-muted-foreground">{t(copy.exampleNote)}</p>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">{t(copy.coverageCap)}</p>
     </section>
   )
 }
 
-function Departments({ lang }: { lang: Locale }) {
+function Delegation({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
-  const ar = lang === "ar"
   return (
-    <section id="order-depts" className="flex scroll-mt-16 flex-col gap-4">
-      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.deptHead)}</h2>
-      <p className="leading-relaxed">{t(copy.deptLead)}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {DEPTS.map((d) => (
-          <div key={d.id} className="flex flex-col gap-2 rounded-lg border p-3.5">
-            <h3 className="flex items-baseline justify-between gap-2 font-semibold">
-              <span dir="ltr">{d.id}</span>
-              {ar && <span className="text-sm font-normal text-muted-foreground">{d.ar}</span>}
-            </h3>
-            <span className="text-sm text-muted-foreground">
-              {d.formulas} {t(copy.formulas)}
+    <section id="order-delegation" className="flex scroll-mt-16 flex-col gap-4">
+      <h2 className={H2}>{t(copy.delHead)}</h2>
+      <p className="leading-relaxed">{t(copy.delLead)}</p>
+      <ol className="flex flex-col gap-3">
+        {PLAN_STEPS.map((s) => (
+          <li key={s.n} className="grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-3 rounded-lg border p-3.5">
+            <span className="flex size-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground" dir="ltr">
+              {s.n}
             </span>
-            <div className="h-1.5 rounded-sm bg-muted" dir="ltr">
-              <div className="h-full rounded-sm bg-primary" style={{ width: `${formulaPct(d.formulas)}%` }} />
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <h3 className="font-semibold">{t(s.who)}</h3>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted-foreground">{t(copy.tool)}</span>
+                <code dir="ltr" className="max-w-full rounded-md bg-muted px-2 py-0.5 text-xs break-words">
+                  {s.tool}
+                </code>
+                <span className="rounded-full border px-2.5 py-0.5 text-xs">{t(s.model)}</span>
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">{t(s.note)}</p>
             </div>
-            <div className="flex flex-wrap gap-1.5" dir="ltr">
-              {d.subs.map((s) => (
-                <span key={s} className="rounded-md bg-muted px-2 py-0.5 text-sm">
-                  {s}
-                </span>
-              ))}
-            </div>
+          </li>
+        ))}
+      </ol>
+      <h3 className="text-sm text-muted-foreground">{t(copy.lanesHead)}</h3>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" dir="ltr">
+        {LANE_MODELS.map((l) => (
+          <div key={l.lanes} className="flex flex-col gap-0.5 border-t-2 border-primary pt-2 text-sm">
+            <span className="font-semibold">{l.lanes}</span>
+            <span className="text-muted-foreground">{l.model}</span>
           </div>
         ))}
       </div>
-    </section>
-  )
-}
-
-function Gabriel({ lang }: { lang: Locale }) {
-  const t = tr(lang === "ar")
-  return (
-    <section id="order-gabriel" className="flex scroll-mt-16 flex-col gap-4">
-      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.gabrielHead)}</h2>
-      <p className="leading-relaxed">{t(copy.gabrielLead)}</p>
+      <h3 className="mt-2 text-xl font-semibold">{t(copy.planHead)}</h3>
+      <p className="leading-relaxed">{t(copy.planLead)}</p>
       <p className="font-semibold">“{t(ASK)}”</p>
       <Figure label={t(copy.dagAlt)} heights={[430, 760]} caption={t(copy.dagCap)}>
         {(w, h) => {
@@ -417,119 +571,92 @@ function Gabriel({ lang }: { lang: Locale }) {
   )
 }
 
-function Variants({ lang }: { lang: Locale }) {
+const HOW_CLASS: Record<SendHow, string> = { picker: "bg-muted", words: "bg-primary/15", fallback: "bg-red-600/15 dark:bg-red-400/20", any: "bg-muted" }
+
+function Channels({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
-  const lit = litSet()
   return (
-    <section id="order-variants" className="flex scroll-mt-16 flex-col gap-4">
-      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.varHead)}</h2>
-      <p className="leading-relaxed">{t(copy.varA)}</p>
-      <p className="leading-relaxed">{t(copy.varB)}</p>
-      <div className="flex gap-8" dir="ltr">
-        <div className="flex flex-col">
-          <span className="text-3xl font-bold leading-tight">≈2,000</span>
-          <span className="text-sm text-muted-foreground">{t(copy.free)}</span>
-        </div>
-        <div className="flex flex-col">
-          <span className="text-3xl font-bold leading-tight text-primary">≈430</span>
-          <span className="text-sm text-muted-foreground">{t(copy.real)}</span>
-        </div>
-      </div>
-      <Figure label={t(copy.gridAlt)} heights={[300, 380]} caption={t(copy.gridCap)}>
+    <section id="order-channels" className="flex scroll-mt-16 flex-col gap-4">
+      <h2 className={H2}>{t(copy.chHead)}</h2>
+      <p className="leading-relaxed">{t(copy.chLead)}</p>
+      <Figure label={t(copy.hubAlt)} heights={[380, 520]} narrow={HUB_BREAK} caption={t(copy.hubCap)}>
         {(w, h) => {
-          const g = gridLayout(w, h)
-          const cells: React.ReactNode[] = []
-          for (let i = 0; i < 2000; i++) {
-            cells.push(
-              <rect key={i} x={g.ox + (i % g.cols) * g.cell} y={g.oy + Math.floor(i / g.cols) * g.cell} width={g.size} height={g.size} rx={1} className={lit.has(i) ? "fill-primary" : "fill-border"} />,
-            )
-          }
-          return cells
+          const L = hubLayout(w, h)
+          return (
+            <>
+              <defs>
+                <marker id="order-hub-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M0,0L10,5L0,10z" className="fill-muted-foreground" />
+                </marker>
+              </defs>
+              <rect x={L.ring.x} y={L.ring.y} width={L.ring.w} height={L.ring.h} rx={12} fill="none" strokeWidth={1.6} strokeDasharray="5 5" strokeLinejoin="miter" className="stroke-primary" />
+              <text x={L.ringTop.x} y={L.ringTop.y} textAnchor="middle" fontSize={12} className="fill-muted-foreground">
+                {t(copy.hubTop)}
+              </text>
+              <text x={L.ringBottom.x} y={L.ringBottom.y} textAnchor="middle" fontSize={12} fontWeight={600} className="fill-primary">
+                {t(copy.hubBottom)}
+              </text>
+              <rect x={L.composer.x} y={L.composer.y} width={L.composer.w} height={L.composer.h} rx={10} className="fill-primary stroke-none" />
+              <text x={L.composer.x + L.composer.w / 2} y={L.composer.y + L.composer.h / 2 + 5} textAnchor="middle" fontSize={15} fontWeight={600} className="fill-primary-foreground">
+                {t(copy.hubBox)}
+              </text>
+              {L.groups.map((g) => (
+                <path key={g.id} d={g.d} fill="none" strokeWidth={1.4} strokeLinejoin="miter" className="stroke-muted-foreground" markerEnd="url(#order-hub-arrow)" />
+              ))}
+              {L.groups.map((g, i) => {
+                const c = CHANNELS[i]
+                const max = Math.max(12, Math.floor((g.box.w - 24) / 6.4))
+                const lines = wrapText(c.items.join(" · "), max)
+                return (
+                  <g key={c.id}>
+                    <rect x={g.box.x} y={g.box.y} width={g.box.w} height={g.box.h} rx={10} className="fill-muted stroke-border" />
+                    <text x={g.box.x + 12} y={g.box.y + 22} fontSize={14} fontWeight={600} className="fill-foreground">
+                      {t(c.title)}
+                    </text>
+                    <text x={g.box.x + g.box.w - 12} y={g.box.y + 22} fontSize={11} textAnchor="end" fontFamily="ui-monospace, monospace" className="fill-muted-foreground">
+                      {c.form}
+                    </text>
+                    {lines.map((l, k) => (
+                      <text key={k} x={g.box.x + 12} y={g.box.y + 42 + k * 16} fontSize={12} className="fill-muted-foreground">
+                        {l}
+                      </text>
+                    ))}
+                  </g>
+                )
+              })}
+            </>
+          )
         }}
       </Figure>
-    </section>
-  )
-}
-
-function Scorecard({ lang }: { lang: Locale }) {
-  const t = tr(lang === "ar")
-  const th = "px-1.5 py-2 text-start text-sm font-semibold text-muted-foreground"
-  return (
-    <section id="order-score" className="flex scroll-mt-16 flex-col gap-4">
-      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.scoreHead)}</h2>
-      <p className="leading-relaxed">{t(copy.scoreLead)}</p>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {FIGURES.map((f) => (
-          <div key={f.n} className="flex flex-col gap-1">
-            <span className={cn("text-3xl font-bold leading-tight", f.alarm && RED)} dir="ltr">
-              {f.n}
+      <h3 className="text-xl font-semibold">{t(copy.sendsHead)}</h3>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {SENDS.map((s) => (
+          <div key={s.n} className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-3.5">
+            <span className="text-sm text-muted-foreground">
+              {t(copy.send)} <span dir="ltr">{s.n}</span>
             </span>
-            <span className="text-sm text-muted-foreground">{t(f.text)}</span>
+            <span className="font-semibold">{t(s.name)}</span>
+            <span className={cn("w-fit rounded-full px-2.5 py-0.5 text-xs", HOW_CLASS[s.how])}>{t(copy.how[s.how])}</span>
+            {s.target && (
+              <code dir="ltr" className="w-fit max-w-full text-xs break-words text-muted-foreground">
+                {s.target}
+              </code>
+            )}
+            <p className="text-sm leading-relaxed text-muted-foreground">{t(s.note)}</p>
           </div>
         ))}
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b">
-              <th className={th}>{t(copy.lane)}</th>
-              <th className={th}>{t(copy.runs)}</th>
-              <th className={th}>{t(copy.failed)}</th>
-              <th className={th}>{t(copy.fail)}</th>
-              <th className={th}>{t(copy.tokens)}</th>
-              <th className={th}>{t(copy.notional)}</th>
-            </tr>
-          </thead>
-          <tbody dir="ltr" className={lang === "ar" ? "text-end" : ""}>
-            {LANE_ROWS.map((r) => (
-              <tr key={r.lane} className="border-b">
-                <td className="px-1.5 py-2">{r.lane}</td>
-                <td className="px-1.5 py-2 tabular-nums">{r.runs}</td>
-                <td className="min-w-16 px-1.5 py-2">
-                  <div className="h-2 rounded-sm bg-muted">
-                    <div className={cn("h-full rounded-sm", isAlarm(r.failPct) ? "bg-red-600 dark:bg-red-400" : "bg-primary")} style={{ width: `${r.failPct}%` }} />
-                  </div>
-                </td>
-                <td className="px-1.5 py-2 tabular-nums">{r.failPct}%</td>
-                <td className="px-1.5 py-2 tabular-nums">{r.tokens}</td>
-                <td className="px-1.5 py-2 tabular-nums">{r.notional}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="rounded-e-lg border-s-4 border-red-600 bg-red-600/5 p-4 leading-relaxed dark:border-red-400 dark:bg-red-400/10">
-        <strong className={RED}>{t(copy.fableHead)}</strong> {t(copy.fableBody)} <Ext url={issueUrl(260)}>kun#260</Ext> (P1).
-      </div>
-    </section>
-  )
-}
-
-function Next({ lang }: { lang: Locale }) {
-  const t = tr(lang === "ar")
-  return (
-    <section id="order-next" className="flex scroll-mt-16 flex-col gap-4">
-      <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.nextHead)}</h2>
-      <p className="leading-relaxed">{t(copy.nextLead)}</p>
-      <p className="text-sm text-muted-foreground">{t(copy.owed)}</p>
-      <ul className="flex flex-col gap-2">
-        {ISSUES.map((i) => (
-          <li key={i.n} className="flex items-baseline gap-3 border-b pb-2">
-            <span className="w-16 shrink-0" dir="ltr">
-              <Ext url={issueUrl(i.n)}>kun#{i.n}</Ext>
-            </span>
-            <span className="min-w-0 flex-1">{t(i.title)}</span>
-            <span className={cn("shrink-0 rounded-full px-2 py-px text-xs", i.status === "owed" ? "bg-red-600/15 dark:bg-red-400/20" : "bg-muted")}>{t(copy.status[i.status])}</span>
+      <p className="text-sm text-muted-foreground">{t(copy.pickDriver)}</p>
+      <p className="text-sm text-muted-foreground">{t(copy.ladderHead)}</p>
+      <ol className="flex flex-wrap gap-2 text-sm" dir="ltr">
+        {LADDER.map((l, i) => (
+          <li key={l.en} className="rounded-md bg-muted px-2.5 py-0.5">
+            {i + 1}. {lang === "ar" ? l.ar : l.en}
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   )
-}
-
-/** A pale cobalt band, as the artifact alternates its sections; cards inside sit on the page colour. */
-function Zone({ children }: { children: React.ReactNode }) {
-  return <div className="bg-[#eef2ff] p-5 sm:p-8 dark:bg-[#131a33] [&_.rounded-lg]:bg-background">{children}</div>
 }
 
 /** The body of the docs page "The order chain": the page's own title and lead come from the guide's header. */
@@ -538,22 +665,21 @@ export default function OrderView({ lang }: { lang: Locale }) {
   return (
     <div className="flex flex-col gap-12">
       <section id="order-chain" className="flex scroll-mt-16 flex-col gap-4">
-        <h2 className="text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">{t(copy.chainHead)}</h2>
+        <h2 className={H2}>{t(copy.chainHead)}</h2>
         <p className="leading-relaxed">{t(copy.chainLead)}</p>
         <Chain lang={lang} />
       </section>
       <Zone>
-        <Gate lang={lang} />
+        <Shape lang={lang} />
       </Zone>
-      <Departments lang={lang} />
+      <Context lang={lang} />
       <Zone>
-        <Gabriel lang={lang} />
+        <FirstMessage lang={lang} />
       </Zone>
-      <Variants lang={lang} />
+      <Delegation lang={lang} />
       <Zone>
-        <Scorecard lang={lang} />
+        <Channels lang={lang} />
       </Zone>
-      <Next lang={lang} />
     </div>
   )
 }
