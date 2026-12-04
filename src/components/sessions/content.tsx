@@ -14,7 +14,8 @@ import { deptIcon } from "../chat/department-select"
 import { FolderIcon } from "../catalog/icons"
 import { iconButton } from "../plugins/card"
 import { DEPARTMENTS } from "../plugins/registry"
-import { listCliSessions, listSessions, removeSession, renameSession } from "./actions"
+import { listCliSessions, listSessions, removeSession, renameSession, setSessionContext } from "./actions"
+import { MoveToBlock } from "./move"
 import { cliHref, terminalOnly } from "./cli-pure"
 import type { DayGroup } from "./group"
 import {
@@ -22,6 +23,8 @@ import {
   type BlockNames, type Chip, type Filter, type Group, type View,
 } from "./resume-pure"
 import type { CliSession, Session } from "./types"
+
+const UNBLOCKED_KEY = "kun.sessions.unblocked"
 
 const COPY = {
   title: { en: "Sessions", ar: "الجلسات" },
@@ -166,6 +169,17 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const [filter, setFilter] = useState<Filter>(NO_FILTER)
   // Block names per repo (kun's index), loaded once per repo that appears in the list.
   const [names, setNames] = useState<BlockNames>({})
+  // Sessions moved to "Whole repo": their title may still name a block, so inference stays off for them.
+  const [unblocked, setUnblocked] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(UNBLOCKED_KEY) ?? "[]") as string[])
+    } catch {
+      return new Set()
+    }
+  })
+  const blockFor = (s: Session) => (unblocked.has(s.id) ? null : blockOf(s, names))
+  // Moved to "Whole repo": an empty block, which the grouping reads as no block rather than guessing one.
+  const filed = (rows: Session[]) => rows.map((s) => (unblocked.has(s.id) && !s.block ? { ...s, block: "" } : s))
   const asked = useRef(new Set<string>())
   // The row being renamed, its draft, and whether the edit already ended (Enter / Esc before the blur).
   const [renaming, setRenaming] = useState<{ id: string; draft: string } | null>(null)
@@ -222,8 +236,8 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const total = (sessions?.length ?? 0) + cli.length
   const shown = useMemo(() => filterSessions(sessions ?? [], query), [sessions, query])
   const cliOnly = useMemo(() => filterSessions(terminalOnly(cli, sessions ?? []), query), [cli, sessions, query])
-  const chips = useMemo(() => chipRows(view, shown, filter, names), [view, shown, filter, names])
-  const kept = useMemo(() => applyFilter(view, shown, filter, names), [view, shown, filter, names])
+  const chips = useMemo(() => chipRows(view, filed(shown), filter, names), [view, shown, filter, names, unblocked])
+  const kept = useMemo(() => applyFilter(view, filed(shown), filter, names), [view, shown, filter, names, unblocked])
   const groups = useMemo(() => groupBy(view, kept, names), [view, kept, names])
   const deptTitle = (name: string) => {
     const d = DEPARTMENTS.find((x) => x.name === name)
@@ -323,6 +337,21 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     if (next) setSessions((all) => (all ?? []).map((x) => (x.id === s.id ? { ...x, title: next.title } : x)))
   }
 
+  /** Re-files the session under `block` (null: the whole repo), keeping its sub-department. */
+  const moveTo = async (s: Session, block: string | null) => {
+    const next = await setSessionContext(s.id, s.sub ?? null, block)
+    setSessions((all) => (all ?? []).map((x) => (x.id === s.id ? { ...x, block: next.block, sub: next.sub } : x)))
+    setUnblocked((all) => {
+      const out = new Set(all)
+      if (block) out.delete(s.id)
+      else out.add(s.id)
+      try {
+        localStorage.setItem(UNBLOCKED_KEY, JSON.stringify([...out]))
+      } catch {}
+      return out
+    })
+  }
+
   const actions = (s: Session, href: string, name: string) => {
     if (confirm === s.id)
       return (
@@ -337,6 +366,9 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
         <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={iconButton}>
           <PlayIcon className="size-4 rtl:rotate-180" aria-hidden />
         </Link>
+        {s.repo && (names[s.repo]?.length ?? 0) > 0 && (
+          <MoveToBlock isAr={isAr} name={name} current={blockFor(s)} blocks={names[s.repo] ?? []} onMove={(b) => moveTo(s, b)} />
+        )}
         <button type="button" onClick={() => startRename(s)} aria-label={`${t(COPY.rename)}: ${name}`} title={t(COPY.rename)} className={iconButton}>
           <PencilIcon className="size-4" aria-hidden />
         </button>
@@ -457,7 +489,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
             {g.rows.map((s) => {
               const name = s.title || t(COPY.untitled)
               const href = `/${lang}/?s=${encodeURIComponent(s.id)}`
-              const block = blockOf(s, names)
+              const block = blockFor(s)
               const editing = renaming?.id === s.id
               return (
                 <Row

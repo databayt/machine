@@ -117,3 +117,9 @@ test("the active chips narrow the list", () => {
   assert.deepEqual(applyFilter("department", rows, { primary: "tech", secondary: "backend" }, NAMES).map((s) => s.id), ["a", "d"])
   assert.equal(applyFilter("day", rows, { primary: "x", secondary: null }).length, 6)
 })
+
+test("blockOf: an empty block means the whole repo, so the title is not read", () => {
+  const names = { hogwarts: ["admission"] }
+  assert.equal(blockOf({ block: "", repo: "hogwarts", title: "fix admission form" }, names), null)
+  assert.equal(blockOf({ repo: "hogwarts", title: "fix admission form" }, names), "admission")
+})

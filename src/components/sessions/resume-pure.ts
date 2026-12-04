@@ -71,7 +71,8 @@ export type BlockNames = Readonly<Record<string, readonly string[]>>
 
 /** A session's block: the one it was saved with, else the keyword its title names among its repo's blocks. */
 export function blockOf(s: Pick<Session, "block" | "repo" | "title">, names: BlockNames): string | null {
-  if (s.block) return s.block
+  // An empty block is an explicit "whole repo": the title is not read for one.
+  if (s.block != null) return s.block || null
   if (!s.repo) return null
   return inferBlock(s.title ?? "", names[s.repo] ?? [])
 }
