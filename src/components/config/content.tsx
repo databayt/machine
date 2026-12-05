@@ -7,11 +7,11 @@ import type { Locale } from "@/components/local/config"
 import { departments as listDepartments } from "../pack/actions"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { useTerminalFix } from "../terminal/use-fix"
 import { loadSettings, saveSettings } from "../settings/actions"
 import type { Settings } from "../settings/types"
 import {
   configLoad,
-  loadSecrets,
   removeSetting,
   setNotify,
   setSetting,
@@ -28,6 +28,7 @@ export default function ConfigContent({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = (en: string, ar: string) => (isAr ? ar : en)
   const inApp = useInMachine()
+  const openFix = useTerminalFix()
   const [view, setView] = useState<ConfigView | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [departments, setDepartments] = useState<string[]>([])
@@ -141,8 +142,8 @@ export default function ConfigContent({ lang }: { lang: Locale }) {
           className="flex items-center gap-3"
           onSubmit={(e) => {
             e.preventDefault()
-            loadSecrets(gist.trim())
-              .then(() => setMessage({ ok: true, text: t("Opened Terminal. Finish there.", "فُتحت الطرفية. أكمل هناك.") }))
+            openFix("config", gist.trim())
+              .then(() => setMessage({ ok: true, text: t("Running in the Terminal tab.", "يعمل في تبويب الطرفية.") }))
               .catch((er) => setMessage({ ok: false, text: String(er) }))
           }}
         >

@@ -35,6 +35,19 @@ export async function terminalOpen(lane: string | null, cols: number, rows: numb
   return invoke<string>(`${P}terminal_open`, { lane, cwd: cwd ?? null, cols, rows, id: null, context: context ?? null, origin: origin ?? null, task: task ?? null })
 }
 
+/** The terminal fixes the page may ask for: Rust looks the line up from the kind and the id. */
+export type FixKind = "fix" | "uninstall" | "bootstrap" | "config"
+
+/**
+ * Runs a readiness terminal fix in the app's own Terminal tab. The page names the fix, never the
+ * command: `fix` and `uninstall` take a readiness step id, `bootstrap` none, `config` a gist id.
+ * Resolves with the new session's id; it is also the active one.
+ */
+export async function terminalRunFix(kind: FixKind, id?: string): Promise<string> {
+  if (!isTauri()) throw new Error("the terminal needs the machine app")
+  return invoke<string>(`${P}terminal_run_fix`, { kind, id: id ?? null })
+}
+
 /**
  * Saves a conversation to a file in the app's own handoff folder and resolves with its path. Pass the
  * path as `terminalOpen`'s `context`: the agent starts by reading it. The text never goes on a command line.

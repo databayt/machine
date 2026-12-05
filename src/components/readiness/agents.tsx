@@ -10,6 +10,7 @@ import type { Settings } from "../settings/types"
 import { getProfile, type MachineProfile } from "../profile/actions"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { useTerminalFix } from "../terminal/use-fix"
 import { agentsTools, readinessFix, readinessRun, type AgentToolRow } from "./actions"
 import { statusWord, tone } from "./config"
 
@@ -20,6 +21,7 @@ export default function AgentsContent({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = (en: string, ar: string) => (isAr ? ar : en)
   const inApp = useInMachine()
+  const openFix = useTerminalFix()
   const [rows, setRows] = useState<AgentToolRow[] | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [profile, setProfile] = useState<MachineProfile | null>(null)
@@ -43,7 +45,8 @@ export default function AgentsContent({ lang }: { lang: Locale }) {
     try {
       if (what === "fix") {
         const out = await readinessFix(row.step_id)
-        if (out.message) setError(out.message)
+        if (out.command) await openFix("fix", row.step_id)
+        else if (out.message) setError(out.message)
       } else {
         await readinessRun("maintain", undefined, [row.step_id])
       }

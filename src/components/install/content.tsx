@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 
+import { useTerminalFix } from "../terminal/use-fix"
 import { readinessBootstrap, readinessBootstrapLine, readinessState } from "../readiness/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
@@ -75,9 +76,12 @@ export default function Install({ lang }: { lang: Locale }) {
       .then((v) => setCatalogFound(!!v?.catalogFound))
       .catch(() => setCatalogFound(false))
   }, [inApp, snap?.stage])
+  const openFix = useTerminalFix()
   const terminal = async () => {
     await installCancel()
     const out = await readinessBootstrap().catch(() => null)
+    // The installer runs in the Terminal tab; only if that cannot open is the line shown to copy.
+    if (out?.command && (await openFix("bootstrap").then(() => true, () => false))) return
     setLine(out?.command ?? (await readinessBootstrapLine().catch(() => "")) ?? null)
   }
 

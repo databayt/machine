@@ -3,10 +3,10 @@
 //! kun owns every check and every fix (`<kun>/.claude/machine/readiness.json` and
 //! `<kun>/.claude/skills/provision/scripts/provision.mjs`). This feature loads the catalog, runs the
 //! script, streams its NDJSON to the page, and does the three small fixes that are not the runner's
-//! (open Terminal, open a link, message an owner). Nothing here probes the computer itself.
+//! (hand a line to the app's Terminal tab, open a link, message an owner). Nothing here probes the computer itself.
 //!
 //! Commands: `readiness_state`, `readiness_run`, `readiness_cancel`, `readiness_fix`,
-//! `readiness_ack`, `readiness_bootstrap`, `readiness_bootstrap_line`, `readiness_uninstall`, `readiness_uninstall_terminal`, `heal_with_agent`, `readiness_agents_tools`,
+//! `readiness_ack`, `readiness_bootstrap`, `readiness_bootstrap_line`, `readiness_uninstall`, `heal_with_agent`, `readiness_agents_tools`,
 //! `readiness_doctor`, `readiness_doctor_fix`, `readiness_cards`, `concierge_task_input`. The doctor also runs by itself in the background (`auto_doctor`).
 //!
 //! The doctor is the gate: the steps flagged `gate` (`core` or `extra`) that apply to this person's
@@ -165,15 +165,23 @@ pub fn heal_step(id: &str) -> Result<(), String> {
     }
 }
 
-/// Opens a terminal running `line`; the config feature uses it to load secrets.
+/// The terminal line for `kind` (`fix`, `uninstall`, `bootstrap`) and the step `id`, rebuilt here from
+/// kun's catalog; the page never sends command text. The terminal feature runs it in its own tab.
 ///
 /// # Errors
-/// When `osascript` fails on macOS, or when no terminal window can be opened on this computer.
-pub async fn run_in_terminal(line: &str) -> Result<(), String> {
-    match fix::open_terminal(line).await.map_err(|e| e.to_string())? {
-        fix::Opened::Window => Ok(()),
-        fix::Opened::TerminalTab => Err("No terminal window could be opened; run the command in the Terminal tab".to_owned()),
+/// On an unknown kind, an unsafe or unknown id, a step without that terminal line, or no catalog.
+pub fn terminal_fix_line(kind: &str, id: Option<&str>) -> Result<String, String> {
+    let kun = crate::engine::kun_dir();
+    // Refused before anything is read from disk.
+    if matches!(kind, "fix" | "uninstall") && id.is_none_or(|i| !catalog::valid_id(i)) {
+        return Err("not a step id".to_owned());
     }
+    let catalog = if matches!(kind, "fix" | "uninstall") {
+        Some(catalog::load(&kun).map_err(|e| e.to_string())?)
+    } else {
+        None
+    };
+    fix::resolve_line(fix::LineShell::host(), &kun, catalog.as_ref(), kind, id).map_err(|e| e.to_string())
 }
 
 /// Single-quotes text for a POSIX shell.
@@ -241,7 +249,7 @@ async fn readiness_run(
 
 /// `readiness_uninstall` — removes the steps in `ids` with `provision.mjs --uninstall --only …`,
 /// streaming its events, and sorts what happened per step. A terminal or keystone uninstall is
-/// never run: it comes back as a handoff for `readiness_uninstall_terminal`. One run at a time.
+/// never run: it comes back as a handoff the page runs in the Terminal tab (`terminal_run_fix`, kind `uninstall`). One run at a time.
 #[tauri::command]
 async fn readiness_uninstall(
     ids: Vec<String>,
@@ -279,36 +287,14 @@ async fn readiness_uninstall(
     ))
 }
 
-/// `readiness_uninstall_terminal` — opens Terminal on one handoff. The command is the catalog's,
-/// read from disk here; the webview only names the step. `None`: a window opened. `Some(line)`: none
-/// could, and the person runs `line` in the app's Terminal tab.
-#[tauri::command]
-async fn readiness_uninstall_terminal(id: String) -> Result<Option<String>, ReadinessError> {
-    if !catalog::valid_id(&id) {
-        return Err(ReadinessError::BadId(id));
-    }
-    let kun = crate::engine::kun_dir();
-    let catalog = catalog::load(&kun)?;
-    let step = catalog
-        .steps
-        .iter()
-        .find(|s| s.id == id)
-        .ok_or(ReadinessError::UnknownStep(id))?;
-    let line = fix::uninstall_line(fix::LineShell::host(), &kun, step)?;
-    Ok(match fix::open_terminal(&line).await? {
-        fix::Opened::Window => None,
-        fix::Opened::TerminalTab => Some(line),
-    })
-}
-
 /// `readiness_cancel` — stops the run that is going; false when none is.
 #[tauri::command(async)]
 fn readiness_cancel() -> bool {
     run::cancel()
 }
 
-/// `readiness_fix` — does what the step's `fix.kind` says: the runner for `auto`, Terminal for
-/// `terminal`, the opener for `link`, a message to the owner for `request`.
+/// `readiness_fix` — does what the step's `fix.kind` says: the runner for `auto`, the app's Terminal tab
+/// for `terminal` (the outcome carries the line; the page runs it with `terminal_run_fix`), the opener for `link`, a message to the owner for `request`.
 #[tauri::command]
 async fn readiness_fix(
     id: String,
@@ -356,9 +342,8 @@ async fn readiness_fix(
             })
         }
         fix::Action::Terminal(line) => {
-            let opened = fix::open_terminal(&line).await?;
             let note = step.fix.as_ref().and_then(|f| f.message.clone());
-            Ok(fix::terminal_outcome(kind, note, &line, opened))
+            Ok(fix::terminal_outcome(kind, note, &line))
         }
         fix::Action::Link(url) => {
             fix::open_link(&url).await?;
@@ -381,11 +366,11 @@ async fn readiness_fix(
     }
 }
 
-/// `readiness_bootstrap` — a computer with no kun checkout: opens the keystone installer in a terminal
-/// (or hands back the line for the Terminal tab). The line is fixed here, never sent from the page.
+/// `readiness_bootstrap` — a computer with no kun checkout: the keystone installer's line. The page
+/// runs it in the app's Terminal tab with `terminal_run_fix`; the line is fixed here, never sent from the page.
 #[tauri::command]
 async fn readiness_bootstrap() -> Result<FixOutcome, ReadinessError> {
-    fix::bootstrap().await
+    Ok(fix::bootstrap())
 }
 
 /// `readiness_bootstrap_line` — the installer one-liner for this computer's OS, to show and copy.
@@ -1047,7 +1032,6 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             readiness_bootstrap,
             readiness_bootstrap_line,
             readiness_uninstall,
-            readiness_uninstall_terminal,
             heal_with_agent,
             readiness_agents_tools,
             readiness_doctor,

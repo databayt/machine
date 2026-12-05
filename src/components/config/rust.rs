@@ -217,13 +217,13 @@ pub(super) fn secrets_line_for(windows: bool, kun: &Path, gist_id: &str) -> Resu
     ))
 }
 
-/// `config_load_secrets` — runs `secrets.sh <GIST_ID>` in Terminal.
-#[tauri::command]
-async fn config_load_secrets(gist_id: String) -> Result<(), ConfigError> {
-    let line = secrets_line(&crate::engine::kun_dir(), gist_id.trim())?;
-    crate::readiness::run_in_terminal(&line)
-        .await
-        .map_err(ConfigError::Run)
+/// The line that loads the team secrets for the gist `gist_id`, rebuilt here for the app's Terminal tab
+/// (`terminal_run_fix`, kind `config`): the page sends the id, never command text.
+///
+/// # Errors
+/// When the id is not a gist id.
+pub fn terminal_secrets_line(gist_id: &str) -> Result<String, String> {
+    secrets_line(&crate::engine::kun_dir(), gist_id.trim()).map_err(|e| e.to_string())
 }
 
 #[must_use]
@@ -236,8 +236,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             config_remove_setting,
             config_mcp_list,
             config_mcp_remove,
-            config_mcp_add,
-            config_load_secrets
+            config_mcp_add
         ])
         .build()
 }

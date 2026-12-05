@@ -3,6 +3,7 @@
 // readiness — small pieces the three install screens share.
 import { useState, type ReactNode } from "react"
 
+import { useTerminalFix } from "../terminal/use-fix"
 import { readinessBootstrap } from "./actions"
 import { copy, needsBootstrap, statusMark, statusWord, tone } from "./config"
 import type { StepStatus } from "./types"
@@ -28,20 +29,27 @@ export function Quiet({ children }: { children: ReactNode }) {
 }
 
 /**
- * "Set up this computer": opens the keystone installer in a terminal. `onStarted` fires once it opened,
- * so a screen can start waiting for kun to appear. `command` (no window could open) is shown to paste.
+ * "Set up this computer": runs the keystone installer in the app's own Terminal tab. `onStarted` fires once it
+ * started, so a screen can start waiting for kun to appear. `command` (the tab could not open) is shown to paste.
  */
 export function SetupButton({ isAr, onStarted }: { isAr: boolean; onStarted?: () => void }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [command, setCommand] = useState<string | null>(null)
+  const openFix = useTerminalFix()
   const click = async () => {
     setBusy(true)
     setNote(null)
     try {
       const out = await readinessBootstrap()
-      setCommand(out.command)
-      setNote(out.command ? (out.message ?? null) : isAr ? copy.setUpOpened.ar : copy.setUpOpened.en)
+      // The line runs in the app's own Terminal tab; the page asks for it by name, never by text.
+      try {
+        if (out.command) await openFix("bootstrap")
+      } catch (e) {
+        setCommand(out.command)
+        throw e
+      }
+      setNote(isAr ? copy.setUpOpened.ar : copy.setUpOpened.en)
       onStarted?.()
     } catch (e) {
       setNote(String(e))

@@ -1,6 +1,6 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
-use std::{path::Path, time::{Duration, Instant}};
+use std::{path::Path, time::Duration};
 
 use tokio::sync::Notify;
 
@@ -398,65 +398,52 @@ fn fix_kinds_become_actions() {
 }
 
 #[test]
-fn applescript_text_is_escaped() {
-    assert_eq!(
-        fix::applescript_escape(r#"say "hi" \ done"#),
-        r#"say \"hi\" \\ done"#
-    );
-    let args = fix::osascript_args(r#"echo "a\b""#);
-    assert_eq!(args[0], "-e");
-    assert_eq!(
-        args[1],
-        r#"tell application "Terminal" to do script "echo \"a\\b\"""#
-    );
+fn shell_text_is_quoted() {
     assert_eq!(fix::shell_quote("it's"), r"'it'\''s'");
 }
 
-/// No sequence of clicks, retries or events may flood the desktop: one window per line, a cap on how
-/// many, and the Terminal tab gets whatever is past it — with the slot handed back when nothing opened.
+/// A terminal fix never opens a window of another app: on every OS the outcome is the in-app one, the
+/// line to run in the Terminal tab, with the step's own note alone as the message.
 #[test]
-fn one_window_per_line_and_a_cap_on_how_many() {
-    let mut log = fix::OpenLog::default();
-    let now = Instant::now();
-    let (jq, gh, node, git) = (
-        "cd '/k' && brew install jq",
-        "cd '/k' && gh auth login",
-        "cd '/k' && brew install node",
-        "cd '/k' && git pull",
-    );
-
-    assert_eq!(log.decide(jq, now), fix::OpenDecision::Open);
-    // The same line again: the window that runs it is already there, so no second one.
-    assert_eq!(log.decide(jq, now + Duration::from_secs(5)), fix::OpenDecision::Reuse);
-
-    // Two more distinct lines fill the cap...
-    assert_eq!(log.decide(gh, now + Duration::from_secs(10)), fix::OpenDecision::Open);
-    assert_eq!(log.decide(node, now + Duration::from_secs(20)), fix::OpenDecision::Open);
-    // ...and the next one is handed to the Terminal tab rather than a fourth window.
-    assert_eq!(log.decide(git, now + Duration::from_secs(30)), fix::OpenDecision::Tab);
-    // Asking again for what is already capped changes nothing.
-    assert_eq!(log.decide(git, now + Duration::from_secs(40)), fix::OpenDecision::Tab);
-
-    // A window that never opened gives its slot back, so a different line still gets one.
-    log.undo();
-    assert_eq!(log.decide(git, now + Duration::from_secs(50)), fix::OpenDecision::Open);
-
-    // Past the window the log is forgotten: the desktop is quiet again, and opens are allowed anew.
-    let later = now + fix::OPEN_WINDOW + Duration::from_secs(1);
-    assert_eq!(log.decide(jq, later), fix::OpenDecision::Open);
+fn a_terminal_fix_is_always_the_in_app_outcome() {
+    let line = "cd '/k' && gh auth login";
+    let with_note = fix::terminal_outcome(FixKind::Terminal, Some(" Sign in. ".into()), line);
+    assert!(with_note.ok);
+    assert_eq!(with_note.command.as_deref(), Some(line));
+    assert_eq!(with_note.message.as_deref(), Some("Sign in."));
+    let bare = fix::terminal_outcome(FixKind::Terminal, None, line);
+    assert_eq!((bare.ok, bare.message, bare.command.as_deref()), (true, None, Some(line)));
+    let blank = fix::terminal_outcome(FixKind::Terminal, Some("  ".into()), line);
+    assert_eq!(blank.message, None);
+    // The bootstrap is the same outcome, with the installer for this OS.
+    let boot = fix::bootstrap();
+    assert_eq!(boot.command.as_deref(), Some(fix::bootstrap_line(cfg!(windows))));
 }
 
 #[test]
-fn a_terminal_fix_with_no_window_hands_the_line_to_the_terminal_tab() {
-    let line = "cd '/k' && gh auth login";
-    let window = fix::terminal_outcome(FixKind::Terminal, Some("Sign in".into()), line, fix::Opened::Window);
-    assert_eq!((window.ok, window.message.as_deref(), window.command), (true, Some("Sign in"), None));
-    let tab = fix::terminal_outcome(FixKind::Terminal, Some("Sign in.".into()), line, fix::Opened::TerminalTab);
-    assert!(tab.ok);
-    assert_eq!(tab.command.as_deref(), Some(line));
-    assert_eq!(tab.message.as_deref(), Some("Sign in. Open the Terminal tab and run: cd '/k' && gh auth login"));
-    let bare = fix::terminal_outcome(FixKind::Terminal, None, line, fix::Opened::TerminalTab);
-    assert_eq!(bare.message.as_deref(), Some("Open the Terminal tab and run: cd '/k' && gh auth login"));
+fn the_page_names_a_fix_and_rust_looks_the_line_up() {
+    let kun = Path::new("/k");
+    let cat = catalog_fixture();
+    // A terminal fix resolves to the same line the Fix button builds, on both line shells.
+    let step = cat.steps.iter().find(|s| s.fix.as_ref().is_some_and(|f| f.kind == FixKind::Terminal)).expect("a terminal step in the fixture");
+    for shell in [fix::LineShell::Posix, fix::LineShell::Windows] {
+        let want = fix::terminal_line(shell, kun, step.fix.as_ref().unwrap()).unwrap();
+        assert_eq!(fix::resolve_line(shell, kun, Some(&cat), "fix", Some(&step.id)).unwrap(), want);
+    }
+    // The installer needs no catalog and no id; it follows the OS.
+    assert_eq!(fix::resolve_line(fix::LineShell::Posix, kun, None, "bootstrap", None).unwrap(), fix::bootstrap_line(false));
+    assert_eq!(fix::resolve_line(fix::LineShell::Windows, kun, None, "bootstrap", None).unwrap(), fix::bootstrap_line(true));
+    // Bad kinds, bad ids, unknown steps and steps without a terminal fix are refused.
+    let r = |kind: &str, id: Option<&str>| fix::resolve_line(fix::LineShell::Posix, kun, Some(&cat), kind, id);
+    assert!(matches!(r("shell", Some("a")), Err(ReadinessError::Invalid(_))));
+    assert!(matches!(r("config", Some("a")), Err(ReadinessError::Invalid(_))));
+    assert!(matches!(r("fix", None), Err(ReadinessError::Invalid(_))));
+    assert!(matches!(r("fix", Some("../etc/passwd")), Err(ReadinessError::BadId(_))));
+    assert!(matches!(r("fix", Some("rm -rf ~")), Err(ReadinessError::BadId(_))));
+    assert!(matches!(r("uninstall", Some("no.such.step")), Err(ReadinessError::UnknownStep(_))));
+    let non_terminal = cat.steps.iter().find(|s| s.fix.as_ref().is_none_or(|f| f.kind != FixKind::Terminal)).expect("a non-terminal step");
+    assert!(r("fix", Some(&non_terminal.id)).is_err());
+    assert!(matches!(fix::resolve_line(fix::LineShell::Posix, kun, None, "fix", Some("a")), Err(ReadinessError::Invalid(_))));
 }
 
 #[test]
@@ -1103,11 +1090,10 @@ fn the_bootstrap_line_is_the_keystone_installer_per_os() {
     let win = fix::bootstrap_line(true);
     assert!(win.starts_with("powershell -NoProfile -ExecutionPolicy Bypass -Command"));
     assert!(win.contains("iwr -useb https://kun.databayt.org/install.ps1 | iex"));
-    assert!(win.contains("$env:KUN_NO_APP='1'"));
+    // One single-quoted argument: Git Bash and PowerShell, the two shells of the Terminal tab, read it alike.
+    assert!(win.contains("'$env:KUN_NO_APP=''1''; iwr"));
+    assert!(!win.contains('"'));
     assert!(!win.contains("curl"));
-    // It opens a terminal the same way every terminal fix does.
-    let args = fix::osascript_args(unix);
-    assert!(args.iter().any(|a| a.contains("kun.databayt.org/install")));
 }
 
 fn first_run(gate: GateLevel, done: heal::FirstDone, signed: bool, steps: usize) -> heal::FirstPlan {

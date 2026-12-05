@@ -13,6 +13,7 @@ import { getProfile } from "../profile/actions"
 import { loadSettings, saveSettings } from "../settings/actions"
 import type { Settings, ShareSettings } from "../settings/types"
 import { useInMachine } from "../shell/content"
+import { useTerminalFix } from "../terminal/use-fix"
 import { failureOf, registerCodeOf, type Failure, type RegisterCode } from "./format"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 
@@ -27,6 +28,7 @@ const FAST = 5_000
 
 export function useMachines(departments: string[]) {
   const inApp = useInMachine()
+  const openFix = useTerminalFix()
   const [machines, setMachines] = useState<MachineStatus[] | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [registering, setRegistering] = useState(false)
@@ -146,12 +148,13 @@ export function useMachines(departments: string[]) {
     setRegisterError(null)
     try {
       const out = await readinessFix("gh.auth")
+      if (out.command) await openFix("fix", "gh.auth")
       if (out.ok) setSignInOpened(true)
       else setRegisterError("other")
     } catch {
       setRegisterError("other")
     }
-  }, [])
+  }, [openFix])
 
   /** Saves the pool opt-in and refreshes the donor state. */
   const saveShare = useCallback(

@@ -8,6 +8,7 @@ import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
 import { readinessFix } from "../readiness/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { useTerminalFix } from "../terminal/use-fix"
 import { PageShell } from "../shell/page"
 import { launchersApply, launchersStatus, type LauncherRow, type LaunchersView } from "./actions"
 import SigninContent from "../signin/content"
@@ -24,6 +25,7 @@ export function toggled(rows: Pick<LauncherRow, "id" | "enabled">[], id: string)
 export default function LaunchersContent({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const inApp = useInMachine()
+  const openFix = useTerminalFix()
   const [view, setView] = useState<LaunchersView | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -60,7 +62,8 @@ export default function LaunchersContent({ lang }: { lang: Locale }) {
     setMessage(null)
     try {
       const out = await readinessFix(row.needs)
-      if (out.message) setMessage(out.message)
+      if (out.command) await openFix("fix", row.needs)
+      else if (out.message) setMessage(out.message)
       await reload()
     } catch (e) {
       setMessage(String(e))

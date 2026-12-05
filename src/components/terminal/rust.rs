@@ -17,7 +17,10 @@
 //! fixed sentence (made here, never by the page) that names the file. The text itself never touches
 //! a command line: it is web content, and the launchers run with permissions bypassed.
 //!
-//! Commands: `terminal_lanes`, `terminal_save_context`, `terminal_list`, `terminal_open`, `terminal_attach`,
+//! A readiness fix that needs a terminal runs here too: `terminal_run_fix` takes the fix's kind and id,
+//! rebuilds the line in Rust and types it into a new local session. No other app's terminal is opened.
+//!
+//! Commands: `terminal_lanes`, `terminal_save_context`, `terminal_list`, `terminal_open`, `terminal_run_fix`, `terminal_attach`,
 //! `terminal_write`, `terminal_resize`, `terminal_close`, `terminal_close_others`,
 //! `terminal_rename`, `terminal_set_active`, `terminal_fullscreen`. Events: `terminal://sessions` (the list, whenever it changes),
 //! `terminal://data/<id>` ([`TerminalChunk`]), `terminal://exit/<id>` (exit code or null).
@@ -133,6 +136,9 @@ pub enum TerminalError {
     Gone,
     #[error("{0}")]
     Pty(String),
+    /// A terminal fix the app could not rebuild from the page's request.
+    #[error("{0}")]
+    Fix(String),
 }
 
 impl Serialize for TerminalError {
@@ -856,20 +862,37 @@ async fn terminal_open<R: Runtime>(
     origin: Option<String>,
     task: Option<String>,
 ) -> Result<String, TerminalError> {
+    open_session(&app, &state, lane.as_deref(), cwd.as_deref(), cols, rows, id, context.as_deref(), origin.as_deref(), task.as_deref())
+}
+
+/// Starts a session and makes it the active one; what `terminal_open` and `terminal_run_fix` share.
+#[allow(clippy::too_many_arguments)] // the same named arguments as `terminal_open`
+fn open_session<R: Runtime>(
+    app: &AppHandle<R>,
+    state: &Terminals,
+    lane: Option<&str>,
+    cwd: Option<&str>,
+    cols: u16,
+    rows: u16,
+    id: Option<String>,
+    context: Option<&str>,
+    origin: Option<&str>,
+    task: Option<&str>,
+) -> Result<String, TerminalError> {
     if id.as_deref().is_some_and(|i| !valid_id(i)) {
         return Err(TerminalError::Refused("terminal id"));
     }
-    let origin = clean_link(origin.as_deref(), "origin")?;
-    let task = clean_link(task.as_deref(), "task")?;
-    let specs = if lane.as_deref().map(str::trim).is_none_or(|l| l.is_empty() || l == "local") {
+    let origin = clean_link(origin, "origin")?;
+    let task = clean_link(task, "task")?;
+    let specs = if lane.map(str::trim).is_none_or(|l| l.is_empty() || l == "local") {
         Vec::new()
     } else {
         launcher_specs().map_err(TerminalError::NoCatalog)?
     };
     let home = dirs::home_dir().unwrap_or_default();
     let handoff = if context.is_some() { handoff_dir()? } else { PathBuf::new() };
-    let ctx = context.as_deref().map(|path| Context { path, dir: &handoff });
-    let plan = plan(&Shell::host(), lane.as_deref(), &specs, cwd.as_deref(), &home, ctx)?;
+    let ctx = context.map(|path| Context { path, dir: &handoff });
+    let plan = plan(&Shell::host(), lane, &specs, cwd, &home, ctx)?;
     {
         let reg = state.reg();
         if reg.len() >= MAX_TERMINALS {
@@ -931,7 +954,7 @@ async fn terminal_open<R: Runtime>(
         let _ = handle.emit(&format!("terminal://exit/{pump_id}"), code);
         notify(&handle);
     });
-    notify(&app);
+    notify(app);
     Ok(id)
 }
 
@@ -945,12 +968,69 @@ async fn terminal_attach(state: State<'_, Terminals>, id: String) -> Result<Atta
 /// `terminal_write` — keystrokes (or a paste) into the terminal.
 #[tauri::command]
 async fn terminal_write(state: State<'_, Terminals>, id: String, data: String) -> Result<(), TerminalError> {
+    write_to(&state, &id, &data)
+}
+
+/// Writes `data` into session `id`'s pty.
+fn write_to(state: &Terminals, id: &str, data: &str) -> Result<(), TerminalError> {
     if data.len() > MAX_WRITE_BYTES {
         return Err(TerminalError::Refused("input too large"));
     }
     let mut reg = state.reg();
-    let io = reg.by_id.get_mut(&id).and_then(|s| s.io.as_mut()).ok_or(TerminalError::Gone)?;
+    let io = reg.by_id.get_mut(id).and_then(|s| s.io.as_mut()).ok_or(TerminalError::Gone)?;
     io.writer.write_all(data.as_bytes()).and_then(|()| io.writer.flush()).map_err(|e| TerminalError::Pty(e.to_string()))
+}
+
+/// The grid a fix session starts at, until the Terminal tab attaches and sends its own size.
+const FIX_GRID: (u16, u16) = (120, 32);
+
+/// What kinds of terminal fix the page may ask for.
+pub(crate) const FIX_KINDS: [&str; 4] = ["fix", "uninstall", "bootstrap", "config"];
+
+/// The line for a terminal fix, looked up here from what the page names: a catalog step id for `fix` and
+/// `uninstall`, nothing for `bootstrap`, a gist id for `config`. The page never sends command text.
+///
+/// # Errors
+/// On an unknown kind, or an id the kind's own lookup refuses.
+pub(crate) fn fix_line(kind: &str, id: Option<&str>) -> Result<String, TerminalError> {
+    if !FIX_KINDS.contains(&kind) {
+        return Err(TerminalError::Refused("fix kind"));
+    }
+    if id.is_some_and(|i| i.len() > 128) {
+        return Err(TerminalError::Refused("fix id"));
+    }
+    let line = if kind == "config" {
+        crate::config::terminal_secrets_line(id.ok_or(TerminalError::Refused("fix id"))?)
+    } else {
+        crate::readiness::terminal_fix_line(kind, id)
+    };
+    line.map_err(TerminalError::Fix)
+}
+
+/// `terminal_run_fix` — runs a readiness terminal fix in the app's own Terminal tab, never in a window
+/// of another app. The page names the fix (`kind`, and the step or gist `id`); the line is looked up in
+/// Rust. It opens a local shell, types the line and Enter, makes the session the active one and returns
+/// its id.
+#[tauri::command]
+async fn terminal_run_fix<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, Terminals>,
+    kind: String,
+    id: Option<String>,
+) -> Result<String, TerminalError> {
+    let line = fix_line(&kind, id.as_deref())?;
+    let sid = open_session(&app, &state, None, None, FIX_GRID.0, FIX_GRID.1, None, None, None, None)?;
+    // A line typed ahead waits in the pty until the shell reads it. The pty's Enter is a carriage
+    // return in zsh, bash, Git Bash and `PowerShell` alike.
+    if let Err(e) = write_to(&state, &sid, &format!("{line}\r")) {
+        let gone = state.reg().remove(&sid);
+        kill_all(gone.into_iter().collect());
+        notify(&app);
+        return Err(e);
+    }
+    state.reg().set_active(&sid)?;
+    notify(&app);
+    Ok(sid)
 }
 
 /// `terminal_resize` — the page's grid changed.
@@ -1012,6 +1092,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             terminal_save_context,
             terminal_list,
             terminal_open,
+            terminal_run_fix,
             terminal_attach,
             terminal_write,
             terminal_resize,

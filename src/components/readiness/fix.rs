@@ -1,25 +1,18 @@
 //! readiness — what the Fix button does, by the step's `fix.kind`. `auto` is the runner's job
-//! (see `run.rs`); the other three are small and live here: Terminal, the opener, a message.
+//! (see `run.rs`); the other three are small and live here: Terminal (the app's own tab), the opener, a message.
 
-use std::{
-    path::Path,
-    process::Stdio,
-    sync::{LazyLock, Mutex, PoisonError},
-    time::{Duration, Instant},
-};
+use std::{path::Path, process::Stdio};
 
 use tokio::process::Command;
-#[cfg(windows)]
-use std::os::windows::process::CommandExt as _;
 
-use super::model::{Fix, FixKind, FixOutcome, ReadinessError, Step, UninstallKind};
+use super::model::{Catalog, Fix, FixKind, FixOutcome, ReadinessError, Step, UninstallKind};
 
 /// What a fix needs done, decided without doing it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Action {
     /// `provision.mjs --complete --only <id>`.
     Provision(String),
-    /// Open Terminal and run this (already prefixed with the cd into kun).
+    /// Run this in the app's own Terminal tab (already prefixed with the cd into kun).
     Terminal(String),
     Link(String),
     /// A message to the owner.
@@ -75,19 +68,14 @@ pub(super) fn ack(
     std::fs::rename(&tmp, &path).map_err(io)
 }
 
-/// Escapes text for an `AppleScript` string literal.
-pub(super) fn applescript_escape(text: &str) -> String {
-    text.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
 /// Single-quotes text for a POSIX shell.
 pub(super) fn shell_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
 /// Which shell reads a terminal line. Everywhere but Windows it is a POSIX shell. On Windows the
-/// window a fix opens is Windows `PowerShell`, which has no `&&` and no `printf`, and the app's own
-/// Terminal tab may be Git Bash: the Windows line uses only what both read the same way.
+/// Terminal tab is Git Bash when installed, else Windows `PowerShell` (no `&&`, no `printf`): the Windows
+/// line uses only what both read the same way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum LineShell {
     Posix,
@@ -180,19 +168,6 @@ fn command_line(
     })
 }
 
-/// The `osascript` arguments that open a Terminal window running `line`.
-pub(super) fn osascript_args(line: &str) -> Vec<String> {
-    vec![
-        "-e".into(),
-        format!(
-            "tell application \"Terminal\" to do script \"{}\"",
-            applescript_escape(line)
-        ),
-        "-e".into(),
-        "tell application \"Terminal\" to activate".into(),
-    ]
-}
-
 /// A page the person may open: http(s) only, no spaces or control characters.
 pub(super) fn valid_url(url: &str) -> bool {
     (url.starts_with("https://") || url.starts_with("http://"))
@@ -231,224 +206,74 @@ pub(super) fn plan(shell: LineShell, step: &Step, kun: &Path) -> Result<Action, 
     }
 }
 
-/// A new PowerShell console window running `line`; it stays open.
-#[cfg(windows)]
-fn open_console(line: &str) -> Result<(), ReadinessError> {
-    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-    std::process::Command::new("powershell.exe")
-        .args(["-NoLogo", "-NoExit", "-Command", line])
-        .creation_flags(CREATE_NEW_CONSOLE)
-        .stdin(Stdio::null())
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| ReadinessError::Spawn("powershell", e.to_string()))
-}
-
-#[cfg(not(windows))]
-fn open_console(_line: &str) -> Result<(), ReadinessError> {
-    Err(ReadinessError::Unsupported("no console on this platform"))
-}
-
 /// The keystone installer on macOS and Linux: it puts kun, node, git, gh and claude on a fresh computer.
 // KUN_NO_APP=1: run from inside the app, so the installer stays in the terminal; without it an app-first
 // one-liner would only open this app again.
 const BOOTSTRAP_UNIX: &str = "curl -fsSL https://kun.databayt.org/install | KUN_NO_APP=1 bash";
-/// The same installer for Windows (run in `PowerShell`).
-const BOOTSTRAP_WINDOWS: &str = "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$env:KUN_NO_APP='1'; iwr -useb https://kun.databayt.org/install.ps1 | iex\"";
+/// The same installer for Windows. It runs in the app's own Terminal tab, which on Windows is Git Bash
+/// when installed and `PowerShell` otherwise, so the script is one single-quoted argument that both read
+/// the same way (in bash `''1''` joins to `1`, in `PowerShell` it is a quoted `1`: the variable is `1` either way).
+const BOOTSTRAP_WINDOWS: &str = "powershell -NoProfile -ExecutionPolicy Bypass -Command '$env:KUN_NO_APP=''1''; iwr -useb https://kun.databayt.org/install.ps1 | iex'";
 
 /// The one-liner that sets a fresh computer up, for Windows or not. Pure, so it tests without a spawn.
 pub(super) const fn bootstrap_line(windows: bool) -> &'static str {
     if windows { BOOTSTRAP_WINDOWS } else { BOOTSTRAP_UNIX }
 }
 
-/// What `readiness_bootstrap` answers: the installer opened in a terminal, or the line for the Terminal tab.
-pub(super) async fn bootstrap() -> Result<FixOutcome, ReadinessError> {
-    let line = bootstrap_line(cfg!(windows));
-    let opened = open_terminal(line).await?;
-    Ok(terminal_outcome(FixKind::Terminal, None, line, opened))
+/// What `readiness_bootstrap` answers: the installer line, for the app's own Terminal tab.
+pub(super) fn bootstrap() -> FixOutcome {
+    terminal_outcome(FixKind::Terminal, None, bootstrap_line(cfg!(windows)))
 }
 
-/// Where a terminal fix ended up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Opened {
-    /// A terminal window now runs the line.
-    Window,
-    /// No window could be opened (no `osascript` here, no emulator, no console): the app's own
-    /// Terminal tab is where the person runs it, with the line shown.
-    TerminalTab,
-}
-
-/// What `readiness_fix` answers for a terminal fix, by where the line ended up.
-pub(super) fn terminal_outcome(kind: FixKind, message: Option<String>, line: &str, opened: Opened) -> FixOutcome {
-    match opened {
-        Opened::Window => FixOutcome { kind, ok: true, message, command: None },
-        Opened::TerminalTab => FixOutcome {
-            kind,
-            ok: true,
-            message: Some(terminal_tab_message(message.as_deref(), line)),
-            command: Some(line.to_owned()),
-        },
+/// What `readiness_fix` answers for a terminal fix. Every terminal line runs in the app's own
+/// Terminal tab, never in a window of another app, so the outcome always carries the line: it is the
+/// page's cue to ask `terminal_run_fix` to run it (the page names the step, Rust looks the line up).
+/// `message` is the step's own note, what the command is for.
+pub(super) fn terminal_outcome(kind: FixKind, message: Option<String>, line: &str) -> FixOutcome {
+    FixOutcome {
+        kind,
+        ok: true,
+        message: message.map(|m| m.trim().to_owned()).filter(|m| !m.is_empty()),
+        command: Some(line.to_owned()),
     }
 }
 
-/// The words shown when the person has to run `line` in the app's Terminal tab. The step's own note
-/// (what the command is for) comes first, so every screen that prints `message` says it all.
-pub(super) fn terminal_tab_message(note: Option<&str>, line: &str) -> String {
-    let run = format!("Open the Terminal tab and run: {line}");
-    match note.map(str::trim).filter(|n| !n.is_empty()) {
-        Some(n) => format!("{n} {run}"),
-        None => run,
-    }
-}
-
-/// The most windows this process may open inside [`OPEN_WINDOW`]. Past it a line goes to the app's
-/// own Terminal tab instead: the command is still shown to be run by hand, so nothing is lost — and no
-/// sequence of clicks, retries or events can flood the desktop with windows.
-pub(super) const MAX_OPENED: usize = 3;
-/// How far back those windows, and a repeat of the same line, are remembered for.
-pub(super) const OPEN_WINDOW: Duration = Duration::from_mins(10);
-
-/// What a request to open a terminal does, decided before anything is spawned.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum OpenDecision {
-    /// Open a window running the line.
-    Open,
-    /// A window this process opened already runs that line: open no second one.
-    Reuse,
-    /// Too many windows in a row: the line goes to the Terminal tab instead.
-    Tab,
-}
-
-/// The windows this process opened: when, and which line. One instance behind one lock, so no two
-/// callers can slip past the cap together.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(super) struct OpenLog {
-    opens: Vec<(Instant, String)>,
-}
-
-impl OpenLog {
-    /// Decides for `line` and records the window it is about to open. Pure: `now` is the clock.
-    pub(super) fn decide(&mut self, line: &str, now: Instant) -> OpenDecision {
-        self.opens
-            .retain(|(at, _)| now.saturating_duration_since(*at) < OPEN_WINDOW);
-        if self.opens.iter().any(|(_, l)| l == line) {
-            return OpenDecision::Reuse;
-        }
-        if self.opens.len() >= MAX_OPENED {
-            return OpenDecision::Tab;
-        }
-        self.opens.push((now, line.to_owned()));
-        OpenDecision::Open
-    }
-
-    /// Forgets the last recorded window: it never opened.
-    pub(super) fn undo(&mut self) {
-        self.opens.pop();
-    }
-}
-
-/// The one lock every terminal open takes.
-static OPEN_LOG: LazyLock<Mutex<OpenLog>> = LazyLock::new(|| Mutex::new(OpenLog::default()));
-
-/// [`OpenLog::decide`] against the real clock, through [`OPEN_LOG`].
-fn decide(line: &str) -> OpenDecision {
-    OPEN_LOG
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .decide(line, Instant::now())
-}
-
-/// [`OpenLog::undo`] through [`OPEN_LOG`].
-fn undo_open() {
-    OPEN_LOG.lock().unwrap_or_else(PoisonError::into_inner).undo();
-}
-
-/// Opens a terminal running `line`: Terminal.app through `osascript` on macOS (exactly as before), a
-/// new `PowerShell` console on Windows, the first terminal emulator on Linux. Where none of those can
-/// be opened it does not fail: it says the app's Terminal tab is the place ([`Opened::TerminalTab`]).
-///
-/// Every path takes [`OPEN_LOG`] first, so no sequence of clicks, retries or events can flood the
-/// desktop with windows: a line a window of ours already runs is reused, and past [`MAX_OPENED`]
-/// windows in [`OPEN_WINDOW`] the line goes to the Terminal tab instead.
+/// The line for the app's Terminal tab, rebuilt from what the page names, never from command text.
+/// `kind` is `fix` (the step's terminal fix), `uninstall` (its uninstall handoff) or `bootstrap` (the
+/// keystone installer). `catalog` is only read for the first two.
 ///
 /// # Errors
-/// On macOS, when `osascript` fails to start or reports an error.
-pub(super) async fn open_terminal(line: &str) -> Result<Opened, ReadinessError> {
-    match decide(line) {
-        OpenDecision::Reuse => return Ok(Opened::Window),
-        OpenDecision::Tab => return Ok(Opened::TerminalTab),
-        OpenDecision::Open => {}
+/// On an unknown kind, an unsafe or unknown id, or a step without that terminal line.
+pub(super) fn resolve_line(
+    shell: LineShell,
+    kun: &Path,
+    catalog: Option<&Catalog>,
+    kind: &str,
+    id: Option<&str>,
+) -> Result<String, ReadinessError> {
+    if kind == "bootstrap" {
+        return Ok(bootstrap_line(shell == LineShell::Windows).to_owned());
     }
-    match open_window(line).await {
-        Ok(Opened::Window) => Ok(Opened::Window),
-        // Nothing opened — give the slot back, so a later, different line still gets a window.
-        opened => {
-            undo_open();
-            opened
-        }
+    if !matches!(kind, "fix" | "uninstall") {
+        return Err(ReadinessError::Invalid("not a terminal fix kind"));
     }
-}
-
-/// The window itself, without the guard: the platform branches below, in order.
-///
-/// # Errors
-/// On macOS, when `osascript` fails to start or reports an error.
-async fn open_window(line: &str) -> Result<Opened, ReadinessError> {
-    if cfg!(windows) {
-        return Ok(open_console(line).map_or(Opened::TerminalTab, |()| Opened::Window));
+    let id = id.ok_or(ReadinessError::Invalid("a step id is needed"))?;
+    if !super::catalog::valid_id(id) {
+        return Err(ReadinessError::BadId(id.to_owned()));
     }
-    if cfg!(target_os = "linux") {
-        return Ok(open_linux_terminal(line).map_or(Opened::TerminalTab, |()| Opened::Window));
+    let step = catalog
+        .ok_or(ReadinessError::Invalid("the catalog is not loaded"))?
+        .steps
+        .iter()
+        .find(|s| s.id == id)
+        .ok_or_else(|| ReadinessError::UnknownStep(id.to_owned()))?;
+    if kind == "uninstall" {
+        return uninstall_line(shell, kun, step);
     }
-    if !cfg!(target_os = "macos") {
-        return Ok(Opened::TerminalTab);
+    match plan(shell, step, kun)? {
+        Action::Terminal(line) => Ok(line),
+        _ => Err(ReadinessError::Invalid("the step has no terminal fix")),
     }
-    let out = crate::quiet::hidden(Command::new("/usr/bin/osascript"))
-        .args(osascript_args(line))
-        .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(|e| ReadinessError::Spawn("osascript", e.to_string()))?;
-    if out.status.success() {
-        Ok(Opened::Window)
-    } else {
-        Err(ReadinessError::Other(
-            String::from_utf8_lossy(&out.stderr)
-                .trim()
-                .chars()
-                .take(300)
-                .collect(),
-        ))
-    }
-}
-
-/// Linux: the first terminal emulator found runs `line` in a login bash and stays open after it.
-fn open_linux_terminal(line: &str) -> Result<(), ReadinessError> {
-    let script = format!("{line}; echo; exec bash");
-    // (program, args before the command): the Debian alternative first, then the common desktops.
-    let candidates: [(&str, &[&str]); 5] = [
-        ("x-terminal-emulator", &["-e"]),
-        ("gnome-terminal", &["--"]),
-        ("konsole", &["-e"]),
-        ("xfce4-terminal", &["-x"]),
-        ("xterm", &["-e"]),
-    ];
-    for (program, pre) in candidates {
-        let spawned = crate::quiet::hidden(std::process::Command::new(program))
-            .args(pre)
-            .args(["bash", "-lc", &script])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        if spawned.is_ok() {
-            return Ok(());
-        }
-    }
-    Err(ReadinessError::Unsupported(
-        "No terminal emulator found; run the command in your own terminal",
-    ))
 }
 
 /// Opens a page with the system opener.

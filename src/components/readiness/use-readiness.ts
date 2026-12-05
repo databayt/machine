@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useInMachine } from "../shell/content"
+import { useTerminalFix } from "../terminal/use-fix"
 import {
   healWithAgent,
   readinessCancel,
@@ -14,7 +15,6 @@ import {
   readinessRun,
   readinessState,
   readinessUninstall,
-  readinessUninstallTerminal,
 } from "./actions"
 import type { Event as DriverEvent } from "../driver/types"
 import { wizard } from "./config"
@@ -44,6 +44,7 @@ export function stageNeedsWork(steps: StepView[], removed: string[], stageId: st
 }
 
 export function useReadiness(isAr: boolean) {
+  const openFix = useTerminalFix()
   const inApp = useInMachine()
   const [view, setView] = useState<ReadinessView | null>(null)
   const [live, setLive] = useState<Live>({})
@@ -228,10 +229,12 @@ export function useReadiness(isAr: boolean) {
       guarded("fix", async () => {
         setLive((l) => ({ ...l, [id]: { status: "fixing", detail: "" } }))
         const out = await readinessFix(id, onEvent)
-        if (out.message) setNotice(out.message)
+        // A terminal fix comes back as its line: it runs in the app's own Terminal tab, which opens.
+        if (out.command) await openFix("fix", id)
+        else if (out.message) setNotice(out.message)
         return out
       }),
-    [guarded, onEvent],
+    [guarded, onEvent, openFix],
   )
 
   /** Installs a step the person removed: clear the opt-out through a run, then fall back to its fix. */
@@ -243,10 +246,11 @@ export function useReadiness(isAr: boolean) {
         const s = v?.steps.find((x) => x.id === id)
         if (s && !isPassing(s.status) && s.fix && s.fix.kind !== "auto") {
           const out = await readinessFix(id, onEvent)
-          if (out.message) setNotice(out.message)
+          if (out.command) await openFix("fix", id)
+          else if (out.message) setNotice(out.message)
         }
       }),
-    [guarded, onEvent],
+    [guarded, onEvent, openFix],
   )
 
   /** The one action a step's button does: install (or sign in, open, ask) or update. */
@@ -278,14 +282,13 @@ export function useReadiness(isAr: boolean) {
         const bad = [...out.blocked, ...out.failed].map((n) => `${n.id}: ${n.detail}`)
         if (bad.length) setError(bad.join("\n"))
         else if (out.handoff.length) {
-          const command = await readinessUninstallTerminal(id)
-          if (command) setNotice(`${isAr ? wizard.runInTerminalTab.ar : wizard.runInTerminalTab.en} ${command}`)
-          else setNotice(isAr ? wizard.terminalOpen.ar : wizard.terminalOpen.en)
+          await openFix("uninstall", id)
+          setNotice(isAr ? wizard.terminalOpen.ar : wizard.terminalOpen.en)
         } else if (out.cancelled) setNotice(isAr ? wizard.cancelled.ar : wizard.cancelled.en)
         else if (out.removed.length) setNotice(isAr ? wizard.removedOk.ar : wizard.removedOk.en)
         return out
       }),
-    [guarded, onEvent, isAr],
+    [guarded, onEvent, isAr, openFix],
   )
 
   const cancel = useCallback(() => readinessCancel().catch(() => false), [])

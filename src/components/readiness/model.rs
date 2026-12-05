@@ -681,8 +681,6 @@ pub enum ReadinessError {
     #[error("the run exited with {0} and no result")]
     Failed(String),
     #[error("{0}")]
-    Unsupported(&'static str),
-    #[error("{0}")]
     Invalid(&'static str),
     #[error("{0}")]
     Other(String),

@@ -21,8 +21,8 @@ export const copy = {
   },
   setUp: { en: "Set up this computer", ar: "جهّز هذا الجهاز" },
   setUpOpened: {
-    en: "Terminal is open. This page continues by itself when it finishes.",
-    ar: "الطرفية مفتوحة. تكمل هذه الصفحة تلقائياً عندما تنتهي.",
+    en: "The installer runs in the Terminal tab.",
+    ar: "يعمل المثبّت في تبويب الطرفية.",
   },
   setUpManual: {
     en: "Or paste this in a terminal:",
@@ -87,12 +87,8 @@ export const wizard = {
   defaultAgent: { en: "Default agent", ar: "الوكيل الافتراضي" },
   removedOk: { en: "Removed.", ar: "تمت الإزالة." },
   terminalOpen: {
-    en: "Terminal is open. The removal finishes there.",
-    ar: "الطرفية مفتوحة. تنتهي الإزالة هناك.",
-  },
-  runInTerminalTab: {
-    en: "No terminal window could open. Open the Terminal tab and run:",
-    ar: "تعذّر فتح نافذة طرفية. افتح تبويب الطرفية ونفّذ:",
+    en: "The removal runs in the Terminal tab.",
+    ar: "تجري الإزالة في تبويب الطرفية.",
   },
   cancelled: { en: "Cancelled.", ar: "أُلغي." },
   readMore: { en: "Read more", ar: "اقرأ المزيد" },

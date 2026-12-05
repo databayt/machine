@@ -46,9 +46,3 @@ export async function mcpAdd(name: string): Promise<WriteOutcome> {
   need()
   return invoke<WriteOutcome>("plugin:config|config_mcp_add", { name })
 }
-
-/** Opens Terminal running kun's secrets.sh with the gist id. */
-export async function loadSecrets(gistId: string): Promise<void> {
-  need()
-  return invoke<void>("plugin:config|config_load_secrets", { gistId })
-}

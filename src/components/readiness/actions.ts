@@ -97,15 +97,6 @@ export async function readinessUninstall(ids: string[], onEvent?: (e: RunEvent) 
   return touched(invoke<UninstallOutcome>("plugin:readiness|readiness_uninstall", { ids, channel: stream(onEvent) }))
 }
 
-/**
- * Opens Terminal on one handoff; the command is read from kun's catalog, never sent from here.
- * Resolves `null` when a terminal window opened, else the command to run in the app's Terminal tab.
- */
-export async function readinessUninstallTerminal(id: string): Promise<string | null> {
-  need()
-  return invoke<string | null>("plugin:readiness|readiness_uninstall_terminal", { id })
-}
-
 /** Starts Claude in the kun folder with the provision skill for these steps. */
 export async function healWithAgent(ids: string[], onEvent?: (e: DriverEvent) => void): Promise<void> {
   need()
@@ -117,7 +108,7 @@ export async function agentsTools(): Promise<AgentToolRow[]> {
   return invoke<AgentToolRow[]>("plugin:readiness|readiness_agents_tools")
 }
 
-/** Opens the keystone installer in a terminal (the line is fixed in Rust). Resolves with where it ended up; `command` is set when the person runs it in the Terminal tab. */
+/** The keystone installer's outcome: `command` is its line, which the page runs in the Terminal tab with `terminalRunFix("bootstrap")` (the line is fixed in Rust). */
 export async function readinessBootstrap(): Promise<FixOutcome> {
   need()
   return touched(invoke<FixOutcome>("plugin:readiness|readiness_bootstrap"))

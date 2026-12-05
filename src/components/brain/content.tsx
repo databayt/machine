@@ -11,6 +11,7 @@ import { Logo } from "../plugins/card"
 import { setSecret } from "../profile/actions"
 import { readinessFix } from "../readiness/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { useTerminalFix } from "../terminal/use-fix"
 import { loadSettings, saveSettings } from "../settings/actions"
 import type { FallbackPolicy, ModelPolicy } from "../settings/types"
 import { PageShell } from "../shell/page"
@@ -137,6 +138,7 @@ function RouteCard({
   onProviders?: () => void
 }) {
   const free = card.id !== "claude"
+  const openFix = useTerminalFix()
   const [key, setKey] = useState("")
   const [busy, setBusy] = useState<"key" | "install" | "use" | "mint" | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -165,7 +167,9 @@ function RouteCard({
   const install = () =>
     run("install", async () => {
       if (card.id === "claude") return
-      const out = await readinessFix(INSTALL_STEP[card.id])
+      const step = INSTALL_STEP[card.id]
+      const out = await readinessFix(step)
+      if (out.command) await openFix("fix", step)
       if (!out.ok) throw new Error(out.message ?? "install failed")
       await onChanged()
     })
