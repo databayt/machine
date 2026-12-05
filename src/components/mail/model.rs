@@ -150,6 +150,8 @@ pub struct MailSummary {
     /// RFC 3339, when the message has a date.
     pub date: Option<String>,
     pub seen: bool,
+    /// The server's \Answered flag: someone replied from this or another client.
+    pub answered: bool,
     pub snippet: String,
     /// `<id@host>` with brackets, for threading.
     pub message_id: Option<String>,

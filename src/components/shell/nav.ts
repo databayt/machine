@@ -5,7 +5,7 @@ import { APP_STAGES, APPS } from "../apps/registry.ts"
 import { BOXES as CALENDAR_BOX_LIST, copy as calendarCopy, VIEWS as CALENDAR_VIEW_LIST } from "../calendar/config.ts"
 import { copy } from "../menu/config.ts"
 import { MAILBOXES, copy as mailCopy } from "../mail/config.ts"
-import { allFolderOf, allQuery, boxOf, isAllBox, mailQuery } from "../mail/pure.ts"
+import { ALL_FOLDERS, allFolderOf, allQuery, boxOf, isAllBox, mailQuery } from "../mail/pure.ts"
 import { copy as pointsCopy } from "../points/config.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
 import { viewOf as supportView } from "../support/pure.ts"
@@ -176,11 +176,11 @@ export function messagesHref(lang: string, box?: string, folder?: string): strin
   return `/${lang}/messages/${m ? mailQuery(m.address, folder ?? "INBOX") : ""}`
 }
 
-/** Messages' first level, listed under it while it is open: the two mailboxes (their folders are dynamic, so the sidebar adds them under the open one). */
-export const MESSAGES_BOXES: NavNode[] = MAILBOXES.map((m) => ({
-  id: boxOf(m.address),
-  label: mailCopy[m.role === "sales" ? "sales" : "general"],
-  href: (l: string) => messagesHref(l, boxOf(m.address)),
+/** Messages' first level, listed under it while it is open: the six generic folders, each spanning every mailbox (`box=all&folder=<role>`). */
+export const MESSAGES_BOXES: NavNode[] = ALL_FOLDERS.map((role) => ({
+  id: role,
+  label: mailCopy[role],
+  href: (l: string) => messagesHref(l, "all", role),
 }))
 
 /** One level up from the address: the leaf goes to its child, a child to its parent, a parent to the chat. */

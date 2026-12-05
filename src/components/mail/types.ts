@@ -53,7 +53,11 @@ export type MailSummary = { uid: number, from: Party, to: Array<Party>, subject:
 /**
  * RFC 3339, when the message has a date.
  */
-date: string | null, seen: boolean, snippet: string, 
+date: string | null, seen: boolean, 
+/**
+ * The server's \Answered flag: someone replied from this or another client.
+ */
+answered: boolean, snippet: string, 
 /**
  * `<id@host>` with brackets, for threading.
  */

@@ -259,12 +259,12 @@ export function selectionOf(params: { get(name: string): string | null }): Selec
   return { uid, box: params.get("a") || undefined, folder: params.get("f") || undefined }
 }
 
-// ---- All Inboxes, All Sent, All Drafts: one list over every connected mailbox ----
+// ---- the six generic folders: one list over every connected mailbox ----
 
 /** The `box` value of the merged lists. */
 export const ALL_BOX = "all"
-/** The roles a merged list can span; `?box=all&folder=inbox|sent|drafts`. */
-export const ALL_FOLDERS = ["inbox", "sent", "drafts"] as const
+/** The roles a merged list can span; `?box=all&folder=inbox|drafts|sent|archive|junk|trash`. */
+export const ALL_FOLDERS = ["inbox", "drafts", "sent", "archive", "junk", "trash"] as const
 export type AllFolder = (typeof ALL_FOLDERS)[number]
 
 export const isAllBox = (box: string | null | undefined): boolean => (box ?? "").trim().toLowerCase() === ALL_BOX

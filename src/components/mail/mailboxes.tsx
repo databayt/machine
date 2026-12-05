@@ -1,10 +1,11 @@
 "use client"
 
-// The mailbox pane, Apple Mail's left column: Favorites (All Inboxes, All Sent, All Drafts), one section
-// per account with its folders and unread counts, and the Office (Calendar, Notes, Contacts, today's
-// events) so the rest of the office is visible from the mail. `useMailboxes` holds the folders and counts
-// of every connected account; counts ask again with `tick` (new mail, a read, a move).
-import { Archive, CalendarDays, ChevronLeft, Ellipsis, FileText, Folder, Inbox, NotebookText, Send, ShieldX, Trash2, Users } from "lucide-react"
+// The mailbox pane, Apple Mail's left column: six generic folders (Inbox, Drafts, Sent, Archive, Junk,
+// Trash), each spanning every connected account with the counts summed, and the Office (Calendar, Notes,
+// Contacts, the accounts as one quiet row, today's events) so the rest of the office is visible from the
+// mail. `useMailboxes` holds the folders and counts of every connected account; counts ask again with
+// `tick` (new mail, a read, a move).
+import { Archive, CalendarDays, ChevronDown, ChevronLeft, FileText, Folder, Inbox, NotebookText, Send, ShieldX, Trash2, Users } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 
@@ -17,7 +18,7 @@ import { tr } from "../chat/config"
 import { calendarHref, messagesHref } from "../shell/nav"
 import { mailCounts, mailFolders } from "./actions"
 import { copy, MAILBOXES } from "./config"
-import { type AllFolder, boxOf, countOf, folderByRole, folderLabel } from "./pure"
+import { ALL_FOLDERS, type AllFolder, boxOf, countOf, folderByRole } from "./pure"
 import { TodayEvents } from "./today"
 import type { FolderCount, FolderRole, MailAccount, MailFolder } from "./types"
 
@@ -77,7 +78,7 @@ function badge(role: FolderRole, c: FolderCount | null): number {
 }
 
 /** The same number summed over every connected account's folder of that role. */
-function favoriteCount(role: AllFolder, folders: Record<string, MailFolder[]>, counts: Record<string, FolderCount[]>): number {
+function roleCount(role: AllFolder, folders: Record<string, MailFolder[]>, counts: Record<string, FolderCount[]>): number {
   return Object.entries(folders).reduce((n, [address, list]) => {
     const name = folderByRole(list, role)
     return n + (name ? badge(role, countOf(counts[address], name)) : 0)
@@ -116,8 +117,8 @@ export function Mailboxes({
   accounts: MailAccount[] | null
   folders: Record<string, MailFolder[]>
   counts: Record<string, FolderCount[]>
-  /** What is open: a merged list (`all`) or one mailbox's folder. */
-  current: { all: AllFolder | null; address: string | null; folder: string }
+  /** The open folder's role, or null when the open folder is none of the six. */
+  current: AllFolder | null
   /** Below `lg` the pane is the whole screen: the chevron returns to the list. */
   onBack: () => void
   onConnect: (address: string) => void
@@ -126,11 +127,6 @@ export function Mailboxes({
   const isAr = lang === "ar"
   const t = tr(isAr)
   const connected = (accounts ?? []).filter((a) => a.connected).map((a) => a.address)
-  const favorites: { role: AllFolder; label: { en: string; ar: string } }[] = [
-    { role: "inbox", label: copy.allInboxes },
-    { role: "sent", label: copy.allSent },
-    { role: "drafts", label: copy.allDrafts },
-  ]
   return (
     <div className="flex min-h-0 flex-1 flex-col">
     <nav aria-label={t(copy.mailboxes)} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
@@ -138,60 +134,45 @@ export function Mailboxes({
         <ChevronLeft className="rtl:rotate-180" />
       </Button>
 
-      <Heading>{t(copy.favorites)}</Heading>
-      {favorites.map((f) => (
-        <Row key={f.role} href={messagesHref(lang, "all", f.role)} on={current.all === f.role} icon={ICONS[f.role]} label={t(f.label)} count={favoriteCount(f.role, folders, counts)} />
+      {ALL_FOLDERS.map((role) => (
+        <Row key={role} href={messagesHref(lang, "all", role)} on={current === role} icon={ICONS[role]} label={t(copy[role])} count={roleCount(role, folders, counts)} />
       ))}
-
-      {MAILBOXES.map((m) => {
-        const account = accounts?.find((a) => a.address === m.address)
-        const list = folders[m.address]
-        return (
-          <div key={m.address} className="flex flex-col gap-0.5">
-            <div className="flex items-center justify-between gap-1 pt-3 pb-1 ps-2">
-              <h2 className="text-muted-foreground min-w-0 truncate text-xs font-semibold">
-                {t(copy[m.role === "sales" ? "sales" : "general"])} <span className="font-normal" dir="ltr">· {boxOf(m.address)}@</span>
-              </h2>
-              {account?.connected && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" size="icon-sm" variant="ghost" aria-label={`${t(copy.account)}: ${m.address}`} title={m.address} className="size-6">
-                      <Ellipsis />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => onDisconnect(m.address)}>{t(copy.disconnect)}</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>
-            {account && !account.connected ? (
-              <button type="button" onClick={() => onConnect(m.address)} className="text-primary hover:bg-muted flex min-h-8 items-center rounded-lg px-2 text-start text-sm font-medium">
-                {t(copy.connect)}
-              </button>
-            ) : (
-              list?.map((f) => (
-                <Row
-                  key={f.name}
-                  href={messagesHref(lang, boxOf(m.address), f.name)}
-                  on={current.address === m.address && current.folder === f.name}
-                  icon={ICONS[f.role]}
-                  label={folderLabel(f, lang)}
-                  count={badge(f.role, countOf(counts[m.address], f.name))}
-                />
-              ))
-            )}
-          </div>
-        )
-      })}
     </nav>
 
-    {/* The office stays in view under the mailboxes: calendar, notes, contacts and today's events and meetings. */}
+    {/* The office stays in view under the folders: calendar, notes, contacts, the accounts, and today's events and meetings. */}
     <section aria-label={t(copy.office)} className="border-border/60 flex max-h-[45%] shrink-0 flex-col gap-0.5 overflow-y-auto border-t p-2">
       <Heading>{t(copy.office)}</Heading>
       <Row href={calendarHref(lang)} on={false} icon={CalendarDays} label={t(copy.calendar)} />
       <Row href={`/${lang}/notes/`} on={false} icon={NotebookText} label={t(copy.notes)} />
       <Row href={`/${lang}/contacts/`} on={false} icon={Users} label={t(copy.contacts)} />
+      <div className="flex flex-wrap items-center gap-x-1 px-1 py-1" dir="ltr">
+        {MAILBOXES.map((m) => {
+          const account = accounts?.find((a) => a.address === m.address)
+          return (
+            <DropdownMenu key={m.address}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`${t(copy.account)}: ${m.address}`}
+                  title={m.address}
+                  className="text-muted-foreground hover:text-foreground hover:bg-muted flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors"
+                >
+                  <span aria-hidden className={cn("size-1.5 rounded-full", account?.connected ? "bg-green-500" : "bg-muted-foreground/40")} />
+                  <span>{boxOf(m.address)}@</span>
+                  <ChevronDown aria-hidden className="size-3 opacity-60" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {account?.connected ? (
+                  <DropdownMenuItem onSelect={() => onDisconnect(m.address)}>{t(copy.disconnect)}</DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onSelect={() => onConnect(m.address)}>{t(copy.connect)}</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        })}
+      </div>
       <Heading>{t(copy.today)}</Heading>
       <TodayEvents lang={lang} addresses={connected} />
     </section>

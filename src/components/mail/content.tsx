@@ -1,32 +1,39 @@
 "use client"
 
-// `/messages/` — the company mailboxes in the app, laid out like Apple Mail: the mailbox pane (Favorites,
-// each account's folders with unread counts, and the Office: Calendar, Notes, Contacts, today's events),
-// the list, and the reader with its toolbar. The mailbox and folder live in the address
-// (`?box=hi&folder=Archive`, or `?box=all&folder=sent` for the merged lists) and so does the open message
-// (`&uid=5`), so a refresh keeps it. Below `lg` one pane shows at a time. A mailbox that is not connected
+// `/messages/` — the company mailboxes in the app, laid out like Apple Mail: the mailbox pane (the six
+// generic folders with unread counts summed over every account, and the Office: Calendar, Notes,
+// Contacts, the accounts, today's events), the list, and the reader with its toolbar. The folder lives in
+// the address (`?box=all&folder=archive`; no box is the merged Inbox, and an old `?box=hi&folder=Archive`
+// still opens that one mailbox's folder) and so does the open message (`&uid=5`), so a refresh keeps it. Below `lg` one pane shows at a time. A mailbox that is not connected
 // shows a small connect form (the password is checked with the mail server and kept in the OS store; it
 // never comes back to this page). New mail arrives as an event from rust's IDLE watcher. Subjects and
 // bodies render dir="auto" so Arabic reads right-to-left.
 import { useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { Locale } from "@/components/local/config"
 
+import { repoMenu } from "../chat/actions"
 import { tr } from "../chat/config"
+import type { RepoEntry } from "../chat/types"
+import { contactsList } from "../contacts/actions"
+import { loadTasks } from "../menu/data"
 import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { getProfile } from "../profile/actions"
 import { PageShell } from "../shell/page"
 import { mailAccounts, mailConnect, mailDisconnect } from "./actions"
 import { Composer } from "./composer"
 import { copy } from "./config"
-import { MailList, type Source } from "./list"
+import { type Contact, type Ctx, hotTasks, MENU_REPOS } from "./context"
+import { MailList, type MailContext, type Source } from "./list"
 import { Mailboxes, useMailboxes } from "./mailboxes"
 import {
   addressOfBox,
+  ALL_FOLDERS,
   allFolderOf,
   allQuery,
   boxOf,
@@ -65,6 +72,62 @@ interface Compose {
 
 const INBOX_ONLY: MailFolder[] = [{ name: "INBOX", label: "INBOX", role: "inbox" }]
 
+/**
+ * What the classifier and the filters need, loaded once the mailboxes are known: the departments, the
+ * repo menu, the sprint's tasks and the contacts of every connected mailbox. Each part falls back to
+ * empty, so the list reads without any of them.
+ */
+function useMailContext(connected: string[], dept: string): MailContext | null {
+  const [depts, setDepts] = useState<MailContext["depts"]>([])
+  const [repos, setRepos] = useState<readonly RepoEntry[]>([])
+  const [tasks, setTasks] = useState<Ctx["tasks"]>([])
+  const [contacts, setContacts] = useState<Ctx["contacts"]>(new Map())
+  const key = connected.join("|")
+
+  useEffect(() => {
+    let live = true
+    void getProfile()
+      .then((p) => live && setDepts((p?.departments ?? []).map((d) => ({ name: d.name, title: { en: d.title, ar: d.title_ar || d.title } }))))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let live = true
+    void repoMenu(dept)
+      .then((m) => live && setRepos(m))
+      .catch(() => live && setRepos([]))
+    void loadTasks(dept).then((v) => live && setTasks(hotTasks(v)))
+    return () => {
+      live = false
+    }
+  }, [dept])
+
+  useEffect(() => {
+    let live = true
+    void Promise.allSettled(connected.map((a) => contactsList(a))).then((all) => {
+      if (!live) return
+      const map = new Map<string, Contact>()
+      for (const r of all) if (r.status === "fulfilled") for (const c of r.value) for (const e of c.emails) map.set(e.trim().toLowerCase(), { org: c.org })
+      setContacts(map)
+    })
+    return () => {
+      live = false
+    }
+    // `connected` is read through its joined key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  return useMemo(
+    () => (depts.length === 0 && repos.length === 0 ? null : { ctx: { repos: repos.length ? repos.map((r) => r.name) : MENU_REPOS, contacts, tasks, own: connected, now: 0 }, repos, depts }),
+    // `connected` is read through its joined key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [depts, repos, contacts, tasks, key],
+  )
+}
+
 export default function Messages({ lang }: { lang: Locale }): React.JSX.Element | null {
   const isAr = lang === "ar"
   const t = tr(isAr)
@@ -84,7 +147,8 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileBoxes, setMobileBoxes] = useState(false)
 
-  const allBox = isAllBox(params.get("box"))
+  // No box is the merged Inbox; an old `?box=hi&folder=X` link still opens that one mailbox's folder.
+  const allBox = !params.get("box")?.trim() || isAllBox(params.get("box"))
   const allFolder = allBox ? allFolderOf(params.get("folder")) : null
   const address = allBox ? null : (addressOfBox(params.get("box")) ?? defaultMailbox(dept))
   const { folders: foldersMap, counts } = useMailboxes(accounts, tick)
@@ -93,6 +157,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const account = accounts?.find((a) => a.address === address)
   const connected = !!account?.connected
   const connectedList = (accounts ?? []).filter((a) => a.connected).map((a) => a.address)
+  const mail = useMailContext(connectedList, dept)
 
   const loadAccounts = useCallback(() => mailAccounts().then(setAccounts).catch(() => setAccounts([])), [])
   useEffect(() => {
@@ -132,8 +197,9 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
       </PageShell>
     )
 
-  // Which mailbox a new message leaves from: the open one, else the first connected.
-  const sender = address && connected ? address : (connectedList[0] ?? null)
+  // Which mailbox a new message leaves from: the open one, else the department's own when connected, else the first connected.
+  const own = defaultMailbox(dept)
+  const sender = address && connected ? address : connectedList.includes(own) ? own : (connectedList[0] ?? null)
   const startCompose = (draft: Draft, from: string, reply?: { uid: number; folder: string }) => {
     setNotice(null)
     setCompose({ id: Date.now(), address: from, draft, inReplyTo: reply?.uid, inReplyFolder: reply?.folder })
@@ -174,8 +240,8 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
     { total: 0, unseen: 0, any: false },
   )
   const here = (myFolders ?? INBOX_ONLY).find((f) => f.name === folder)
-  const role = here?.role ?? "other"
-  const title = allBox ? t(allFolder === "sent" ? copy.allSent : allFolder === "drafts" ? copy.allDrafts : copy.allInboxes) : here ? folderLabel(here, lang) : folder
+  const role = allBox ? allFolder! : (here?.role ?? "other")
+  const title = allBox ? t(copy[allFolder!]) : here ? folderLabel(here, lang) : folder
   const connectFor = connecting ?? (!allBox && accounts && !connected ? address : null)
   const reading = !!compose || !!selected || !!connecting
 
@@ -194,7 +260,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             accounts={accounts}
             folders={foldersMap}
             counts={counts}
-            current={{ all: allFolder, address, folder }}
+            current={ALL_FOLDERS.find((r) => r === role) ?? null}
             onBack={() => setMobileBoxes(false)}
             onConnect={setConnecting}
             onDisconnect={(a) => void mailDisconnect(a).finally(() => { refreshMail(); void loadAccounts() })}
@@ -209,7 +275,9 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             tick={tick}
             title={title}
             countText={sum.any ? countLine(sum.total, sum.unseen, lang) : null}
-            isSent={allBox ? allFolder !== "inbox" : role === "sent" || role === "drafts"}
+            role={role}
+            isSent={role === "sent" || role === "drafts"}
+            mail={mail}
             showBox={allBox}
             selected={selected}
             notice={notice}

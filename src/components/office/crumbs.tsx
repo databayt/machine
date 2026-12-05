@@ -2,7 +2,7 @@
 
 // The office's own breadcrumb: mail, calendar, notes, contacts and meetings are one place behind the mail icon on
 // the tools row, so they never touch the sidebar. The line sits where Back sits on other screens and
-// is the only way across: every level opens on its siblings (Messages ▾ › General ▾ › Inbox ▾).
+// is the only way across: every level opens on its siblings (Messages ▾ › Inbox ▾; Contacts ▾ › General ▾).
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { ChevronDownIcon } from "lucide-react"
@@ -13,13 +13,14 @@ import { cn } from "@/lib/utils"
 
 import { defaultBox } from "../calendar/pure"
 import { tr } from "../chat/config"
-import { addressOfBox, boxOf, defaultMailbox, folderLabel } from "../mail/pure"
+import { copy as mailCopy, MAILBOXES } from "../mail/config"
+import { ALL_FOLDERS, addressOfBox, allFolderOf, boxOf, defaultMailbox, isAllBox, roleOf } from "../mail/pure"
 import { useMailFolders } from "../mail/use-folders"
 import { copy } from "../menu/config"
 import { useDepartment } from "../menu/use-department"
 import { noteLabel, notesHref } from "../notes/pure"
 import { useNotes } from "../notes/use-notes"
-import { CALENDAR_BOXES, CALENDAR_VIEWS, calendarHref, messagesHref, MESSAGES_BOXES, splitPath } from "../shell/nav"
+import { CALENDAR_BOXES, CALENDAR_VIEWS, calendarHref, MESSAGES_BOXES, splitPath } from "../shell/nav"
 
 interface Option {
   key: string
@@ -46,8 +47,10 @@ export function OfficeCrumbs({ lang }: { lang: Locale }): React.JSX.Element {
   const { rest } = splitPath(pathname)
   const section = rest === "/calendar" || rest === "/meeting" ? "calendar" : rest === "/notes" ? "notes" : rest === "/contacts" ? "contacts" : "messages"
 
-  const mailBox = params.get("box") && MESSAGES_BOXES.some((b) => b.id === params.get("box")) ? params.get("box")! : boxOf(defaultMailbox(dept))
-  const folders = useMailFolders(section === "messages" ? addressOfBox(mailBox) : null)
+  // Contacts live in one mailbox's book; an old messages link may still name one.
+  const mailBox = params.get("box") && MAILBOXES.some((m) => boxOf(m.address) === params.get("box")) ? params.get("box")! : boxOf(defaultMailbox(dept))
+  const mailboxLabel = (b: string) => mailCopy[MAILBOXES.find((m) => boxOf(m.address) === b)?.role === "sales" ? "sales" : "general"]
+  const folders = useMailFolders(section === "messages" ? addressOfBox(params.get("box")) : null)
   const { notes } = useNotes(section === "notes")
 
   const sections: Option[] = [
@@ -60,23 +63,19 @@ export function OfficeCrumbs({ lang }: { lang: Locale }): React.JSX.Element {
   const text = (l: { en: string; ar: string } | string) => (typeof l === "string" ? l : t(l))
 
   if (rest === "/messages") {
-    const folder = params.get("folder") || "INBOX"
+    // The six generic folders; no box is the merged Inbox, and an old `?box=hi&folder=X` shows that folder's role.
+    const legacy = !!addressOfBox(params.get("box")) && !isAllBox(params.get("box"))
+    const role = legacy ? (folders ? roleOf(folders, params.get("folder") || "INBOX") : null) : allFolderOf(params.get("folder"))
+    const current = ALL_FOLDERS.find((r) => r === role)
     crumbs.push({
-      label: text(MESSAGES_BOXES.find((b) => b.id === mailBox)?.label ?? mailBox),
+      label: current ? text(MESSAGES_BOXES.find((b) => b.id === current)!.label) : (params.get("folder") ?? "INBOX"),
       options: MESSAGES_BOXES.map((b) => ({ key: b.id, label: text(b.label), href: b.href(lang) })),
-      current: mailBox,
+      current,
     })
-    const f = folders?.find((x) => x.name === folder)
-    if (folders)
-      crumbs.push({
-        label: f ? folderLabel(f, lang) : folder,
-        options: folders.map((x) => ({ key: x.name, label: folderLabel(x, lang), href: messagesHref(lang, mailBox, x.name) })),
-        current: folder,
-      })
   } else if (rest === "/contacts") {
     crumbs.push({
-      label: text(MESSAGES_BOXES.find((b) => b.id === mailBox)?.label ?? mailBox),
-      options: MESSAGES_BOXES.map((b) => ({ key: b.id, label: text(b.label), href: `/${lang}/contacts/?box=${b.id}` })),
+      label: text(mailboxLabel(mailBox)),
+      options: MAILBOXES.map((m) => ({ key: boxOf(m.address), label: text(mailboxLabel(boxOf(m.address))), href: `/${lang}/contacts/?box=${boxOf(m.address)}` })),
       current: mailBox,
     })
   } else if (rest === "/calendar") {

@@ -140,8 +140,9 @@ where
         let f = f.map_err(|e| command_error(&e))?;
         let (Some(uid), Some(body)) = (f.uid, f.body()) else { continue };
         let seen = f.flags().any(|fl| matches!(fl, Flag::Seen));
+        let answered = f.flags().any(|fl| matches!(fl, Flag::Answered));
         let attach = f.bodystructure().is_some_and(has_file);
-        items.push(Raw { uid, seen, attach, bytes: body.to_vec() });
+        items.push(Raw { uid, seen, answered, attach, bytes: body.to_vec() });
     }
     Ok(items)
 }
@@ -227,7 +228,8 @@ impl Imap for RealImap {
                     let f = f.map_err(|e| command_error(&e))?;
                     if let Some(body) = f.body() {
                         let seen = f.flags().any(|fl| matches!(fl, Flag::Seen));
-                        found = Some(Raw { uid, seen, attach: false, bytes: body.to_vec() });
+                        let answered = f.flags().any(|fl| matches!(fl, Flag::Answered));
+                        found = Some(Raw { uid, seen, answered, attach: false, bytes: body.to_vec() });
                     }
                 }
                 found
@@ -275,6 +277,17 @@ impl Imap for RealImap {
             s.select(folder).await.map_err(|e| command_error(&e))?;
             let op = if seen { "+FLAGS (\\Seen)" } else { "-FLAGS (\\Seen)" };
             finish(s.uid_store(uid.to_string(), op).await.map_err(|e| command_error(&e))?).await?;
+            let _ = s.logout().await;
+            Ok(())
+        })
+        .await
+    }
+
+    async fn set_answered(&self, c: &Creds, folder: &str, uid: u32) -> Result<(), MailError> {
+        bounded(async {
+            let mut s = open(c).await?;
+            s.select(folder).await.map_err(|e| command_error(&e))?;
+            finish(s.uid_store(uid.to_string(), "+FLAGS (\\Answered)").await.map_err(|e| command_error(&e))?).await?;
             let _ = s.logout().await;
             Ok(())
         })

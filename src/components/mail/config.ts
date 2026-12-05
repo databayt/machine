@@ -77,10 +77,14 @@ export const copy = {
   unknownSender: { en: "Unknown", ar: "غير معروف" },
   attachments: { en: "Attachments", ar: "المرفقات" },
   // The three-pane screen: mailbox pane, list, reader toolbar, the office in the sidebar.
-  favorites: { en: "Favorites", ar: "المفضلة" },
-  allInboxes: { en: "All Inboxes", ar: "كل الوارد" },
-  allSent: { en: "All Sent", ar: "كل المرسل" },
-  allDrafts: { en: "All Drafts", ar: "كل المسودات" },
+  // The list's filters and the "Needs you" group above the rows.
+  allDepartments: { en: "All departments", ar: "كل الأقسام" },
+  allRepos: { en: "All repos", ar: "كل المستودعات" },
+  needsYou: { en: "Needs you", ar: "يحتاجك" },
+  chipWaiting: { en: "Waiting on us", ar: "بانتظار ردّنا" },
+  chipSprint: { en: "This sprint", ar: "في السبرنت" },
+  chipKnown: { en: "Known contact", ar: "جهة معروفة" },
+  chipMoney: { en: "Money", ar: "مالي" },
   office: { en: "Office", ar: "المكتب" },
   calendar: { en: "Calendar", ar: "التقويم" },
   notes: { en: "Notes", ar: "الملاحظات" },

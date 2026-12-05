@@ -77,7 +77,7 @@ fn bracket_all(v: &mail_parser::HeaderValue<'_>) -> Vec<String> {
 /// One list row from (the start of) a message. `has_attachments` comes from the server's
 /// BODYSTRUCTURE: the start of the message cannot tell.
 #[must_use]
-pub fn summarize(uid: u32, seen: bool, has_attachments: bool, raw: &[u8]) -> MailSummary {
+pub fn summarize(uid: u32, seen: bool, answered: bool, has_attachments: bool, raw: &[u8]) -> MailSummary {
     let Some(m) = MessageParser::default().parse(raw) else {
         return MailSummary {
             uid,
@@ -86,6 +86,7 @@ pub fn summarize(uid: u32, seen: bool, has_attachments: bool, raw: &[u8]) -> Mai
             subject: String::new(),
             date: None,
             seen,
+            answered,
             snippet: String::new(),
             message_id: None,
             in_reply_to: None,
@@ -100,6 +101,7 @@ pub fn summarize(uid: u32, seen: bool, has_attachments: bool, raw: &[u8]) -> Mai
         subject: m.subject().unwrap_or_default().trim().to_owned(),
         date: date_of(&m),
         seen,
+        answered,
         snippet: snippet(&text_of(&m)),
         message_id: m.message_id().map(bracket),
         in_reply_to: bracket_all(m.in_reply_to()).pop(),

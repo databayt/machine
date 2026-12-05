@@ -56,6 +56,7 @@ struct FakeImap {
     unseen: HashMap<String, Result<u32, MailError>>,
     counts: Vec<FolderStatus>,
     filing_fails: bool,
+    answering_fails: bool,
     calls: Mutex<Vec<String>>,
     filed: Mutex<Vec<Vec<u8>>>,
 }
@@ -85,7 +86,7 @@ impl Imap for FakeImap {
     async fn fetch(&self, _: &Creds, folder: &str, uid: u32, mark_seen: bool) -> Result<Raw, MailError> {
         self.log(format!("fetch {folder} {uid} seen={mark_seen}"));
         let bytes = self.inbox.get(&uid).cloned().ok_or(MailError::Failed)?;
-        Ok(Raw { uid, seen: mark_seen, attach: false, bytes })
+        Ok(Raw { uid, seen: mark_seen, answered: false, attach: false, bytes })
     }
     async fn counts(&self, _: &Creds) -> Result<Vec<FolderStatus>, MailError> {
         self.log("counts");
@@ -97,6 +98,10 @@ impl Imap for FakeImap {
     async fn set_seen(&self, _: &Creds, folder: &str, uid: u32, seen: bool) -> Result<(), MailError> {
         self.log(format!("set_seen {folder} {uid} {seen}"));
         Ok(())
+    }
+    async fn set_answered(&self, _: &Creds, folder: &str, uid: u32) -> Result<(), MailError> {
+        self.log(format!("set_answered {folder} {uid}"));
+        if self.answering_fails { Err(MailError::Failed) } else { Ok(()) }
     }
     async fn move_to(&self, _: &Creds, folder: &str, uid: u32, to: FolderRole) -> Result<(), MailError> {
         self.log(format!("move {folder} {uid} {to:?}"));
@@ -236,13 +241,14 @@ fn the_list_summarizes_each_message_and_knows_when_there_is_more() {
     let imap = FakeImap::default();
     *imap.page.lock().unwrap() = RawPage {
         total: PAGE_SIZE + 3,
-        items: vec![Raw { uid: 9, seen: false, attach: true, bytes: PLAIN.to_vec() }, Raw { uid: 4, seen: true, attach: false, bytes: HTML_ONLY.to_vec() }],
+        items: vec![Raw { uid: 9, seen: false, answered: true, attach: true, bytes: PLAIN.to_vec() }, Raw { uid: 4, seen: true, answered: false, attach: false, bytes: HTML_ONLY.to_vec() }],
     };
     let p = run(service::list(&store, &imap, HI, "INBOX", 0, None)).unwrap();
     assert!(p.has_more);
     assert_eq!(p.items.len(), 2);
     let first = &p.items[0];
-    assert_eq!((first.uid, first.seen), (9, false));
+    assert_eq!((first.uid, first.seen, first.answered), (9, false, true));
+    assert!(!p.items[1].answered);
     assert_eq!((first.from.name.as_str(), first.from.addr.as_str()), ("Sara Ali", "sara@example.com"));
     assert_eq!(first.subject, "مرحبا بكم");
     assert_eq!(first.snippet, "Hello there, this is the body of the message.");
@@ -299,8 +305,28 @@ fn a_reply_threads_to_its_original_and_says_re() {
     assert!(sent.contains("From: hi@databayt.org"));
     assert!(sent.contains("@databayt.org>"), "message id on our domain: {sent}");
     // The original is read without marking it seen, and the copy lands in Sent.
-    assert_eq!(imap.calls(), vec!["fetch INBOX 7 seen=false", "file_sent"]);
+    assert_eq!(imap.calls(), vec!["fetch INBOX 7 seen=false", "file_sent", "set_answered INBOX 7"]);
     assert_eq!(imap.filed.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_failed_answered_flag_never_fails_the_send() {
+    let store = Store::with(HI);
+    let imap = FakeImap { inbox: HashMap::from([(7, PLAIN.to_vec())]), answering_fails: true, ..FakeImap::default() };
+    let smtp = FakeSmtp::default();
+    let req = request(&["sara@example.com"], "hello", "Thanks.", Some(7));
+    let out = run(service::send(&store, &imap, &smtp, &req, &[])).unwrap();
+    assert!(out.filed);
+    assert_eq!(imap.calls().last().unwrap(), "set_answered INBOX 7");
+}
+
+#[test]
+fn a_new_message_flags_nothing_answered() {
+    let store = Store::with(HI);
+    let imap = FakeImap::default();
+    let smtp = FakeSmtp::default();
+    run(service::send(&store, &imap, &smtp, &request(&["a@b.com"], "s", "b", None), &[])).unwrap();
+    assert!(!imap.calls().iter().any(|c| c.starts_with("set_answered")));
 }
 
 #[test]
@@ -608,7 +634,7 @@ fn a_calendar_part_is_exposed_raw_and_nothing_else_changes() {
 #[test]
 fn the_list_row_carries_the_thread_headers() {
     let raw = b"From: a@b.com\r\nSubject: Re: x\r\nMessage-ID: <c@b.com>\r\nIn-Reply-To: <b@b.com>\r\nReferences: <a@b.com> <b@b.com>\r\n\r\nhi\r\n";
-    let s = parse::summarize(5, false, true, raw);
+    let s = parse::summarize(5, false, false, true, raw);
     assert_eq!(s.message_id.as_deref(), Some("<c@b.com>"));
     assert_eq!(s.in_reply_to.as_deref(), Some("<b@b.com>"));
     assert_eq!(s.references, vec!["<a@b.com>", "<b@b.com>"]);

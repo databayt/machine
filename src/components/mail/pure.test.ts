@@ -107,6 +107,7 @@ const row = (uid: number, over: Partial<MailSummary> = {}): MailSummary => ({
   subject: `subject ${uid}`,
   date: `2026-11-${String(10 + uid).padStart(2, "0")}T10:00:00Z`,
   seen: true,
+  answered: false,
   snippet: "",
   messageId: `<m${uid}@x>`,
   inReplyTo: null,
@@ -224,6 +225,7 @@ const sum = (uid: number, date: string, over: Partial<MailSummary> = {}): MailSu
   subject: `s${uid}`,
   date,
   seen: false,
+  answered: false,
   snippet: "",
   messageId: `<${uid}@x>`,
   inReplyTo: null,
@@ -238,10 +240,14 @@ test("the merged boxes: all names no mailbox, the role defaults to inbox, the qu
   assert.equal(addressOfBox("all"), null)
   assert.equal(allFolderOf("sent"), "sent")
   assert.equal(allFolderOf("Drafts"), "drafts")
-  assert.equal(allFolderOf("junk"), "inbox")
+  assert.equal(allFolderOf("Junk"), "junk")
+  assert.equal(allFolderOf("archive"), "archive")
+  assert.equal(allFolderOf("trash"), "trash")
+  assert.equal(allFolderOf("other"), "inbox")
   assert.equal(allFolderOf(null), "inbox")
   assert.equal(allQuery("inbox"), "?box=all")
   assert.equal(allQuery("sent"), "?box=all&folder=sent")
+  assert.equal(allQuery("Archive"), "?box=all&folder=archive")
   assert.equal(allQuery("drafts", { uid: 7, box: "hi", folder: "Drafts" }), "?box=all&folder=drafts&uid=7&a=hi&f=Drafts")
   assert.equal(mailQuery("hi@databayt.org", "Archive", { uid: 5 }), "?box=hi&folder=Archive&uid=5")
   assert.equal(mailQuery("sales@databayt.org", "INBOX", { uid: 5 }), "?box=sales&uid=5")

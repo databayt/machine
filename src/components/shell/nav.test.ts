@@ -241,18 +241,22 @@ test("messages: the mailbox is its child, the folder its leaf, back goes up one 
 test("messages: All Inboxes / Sent / Drafts is the child `all`, its role the leaf", () => {
   assert.deepEqual(trail("/en/messages/", "box=all"), { parent: "messages", child: "all", leaf: "inbox" })
   assert.deepEqual(trail("/ar/messages/", "box=all&folder=sent"), { parent: "messages", child: "all", leaf: "sent" })
-  assert.deepEqual(trail("/en/messages/", "box=ALL&folder=junk"), { parent: "messages", child: "all", leaf: "inbox" })
+  assert.deepEqual(trail("/en/messages/", "box=ALL&folder=junk"), { parent: "messages", child: "all", leaf: "junk" })
+  assert.deepEqual(trail("/en/messages/", "box=all&folder=bogus"), { parent: "messages", child: "all", leaf: "inbox" })
   // The open message does not change the place.
   assert.deepEqual(trail("/en/messages/", "box=all&folder=drafts&uid=4&a=hi&f=Drafts"), { parent: "messages", child: "all", leaf: "drafts" })
   assert.equal(backHref("/en/messages/", q("box=all&folder=sent")), "/en/messages/?box=all")
   assert.equal(messagesHref("en", "all"), "/en/messages/?box=all")
   assert.equal(messagesHref("ar", "all", "sent"), "/ar/messages/?box=all&folder=sent")
-  assert.equal(messagesHref("en", "all", "Archive"), "/en/messages/?box=all")
+  assert.equal(messagesHref("en", "all", "Archive"), "/en/messages/?box=all&folder=archive")
+  assert.equal(messagesHref("en", "all", "junk"), "/en/messages/?box=all&folder=junk")
+  assert.equal(messagesHref("en", "all", "bogus"), "/en/messages/?box=all")
 })
 
-test("messages' levels: two mailboxes, folder addresses keep the server's name", () => {
-  assert.deepEqual(MESSAGES_BOXES.map((n) => n.id), ["hi", "sales"])
-  assert.equal(MESSAGES_BOXES[1].href("ar"), "/ar/messages/?box=sales")
+test("messages' levels: the six generic folders, folder addresses keep the server's name", () => {
+  assert.deepEqual(MESSAGES_BOXES.map((n) => n.id), ["inbox", "drafts", "sent", "archive", "junk", "trash"])
+  assert.equal(MESSAGES_BOXES[0].href("en"), "/en/messages/?box=all")
+  assert.equal(MESSAGES_BOXES[3].href("ar"), "/ar/messages/?box=all&folder=archive")
   assert.equal(messagesHref("en", "hi", "INBOX"), "/en/messages/?box=hi")
   assert.equal(messagesHref("en", "hi", "INBOX.Sent Items"), "/en/messages/?box=hi&folder=INBOX.Sent+Items")
   assert.equal(messagesHref("en"), "/en/messages/")

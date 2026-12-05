@@ -28,6 +28,7 @@ use super::{
 pub struct Raw {
     pub uid: u32,
     pub seen: bool,
+    pub answered: bool,
     /// The server's BODYSTRUCTURE says a file is attached (the list cannot tell from the first bytes).
     pub attach: bool,
     pub bytes: Vec<u8>,
@@ -62,6 +63,8 @@ pub trait Imap {
     async fn unseen(&self, c: &Creds) -> Result<u32, MailError>;
     /// Sets or clears `\Seen`.
     async fn set_seen(&self, c: &Creds, folder: &str, uid: u32, seen: bool) -> Result<(), MailError>;
+    /// Sets `\Answered`.
+    async fn set_answered(&self, c: &Creds, folder: &str, uid: u32) -> Result<(), MailError>;
     /// Moves a message to the folder with `to` (found by LIST): UID MOVE, or COPY then delete.
     async fn move_to(&self, c: &Creds, folder: &str, uid: u32, to: FolderRole) -> Result<(), MailError>;
     /// Deletes a message for good (`\Deleted` then EXPUNGE of that uid).
@@ -165,7 +168,7 @@ pub async fn list(
     let folder = clean_folder(folder)?;
     let criteria = query.and_then(search::criteria);
     let raw = imap.page(&c, &folder, page, criteria.as_deref()).await?;
-    let items: Vec<MailSummary> = raw.items.iter().map(|r| parse::summarize(r.uid, r.seen, r.attach, &r.bytes)).collect();
+    let items: Vec<MailSummary> = raw.items.iter().map(|r| parse::summarize(r.uid, r.seen, r.answered, r.attach, &r.bytes)).collect();
     let has_more = u64::from(page + 1) * u64::from(PAGE_SIZE) < u64::from(raw.total);
     Ok(MailPage { items, total: raw.total, page, has_more })
 }
@@ -344,10 +347,13 @@ pub async fn send(
     files: &[OutFile],
 ) -> Result<SendOutcome, MailError> {
     let c = creds(store, &req.address)?;
+    let mut answered = None;
     let origin = match req.in_reply_to {
         Some(uid) => {
             let folder = clean_folder(req.in_reply_folder.as_deref().unwrap_or("INBOX"))?;
-            Some(parse::origin(&imap.fetch(&c, &folder, uid, false).await?.bytes))
+            let origin = parse::origin(&imap.fetch(&c, &folder, uid, false).await?.bytes);
+            answered = Some((folder, uid));
+            Some(origin)
         }
         None => None,
     };
@@ -356,5 +362,9 @@ pub async fn send(
     smtp.send(&c, message).await?;
     // The mail is gone; a failed copy must not look like a failed send.
     let copied = imap.file_sent(&c, &copy).await.is_ok();
+    // Best effort too: the reply is out whether or not the original gets its flag.
+    if let Some((folder, uid)) = answered {
+        let _ = imap.set_answered(&c, &folder, uid).await;
+    }
     Ok(SendOutcome { filed: copied })
 }
