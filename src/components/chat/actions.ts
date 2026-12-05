@@ -2,7 +2,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { DriverKind, Event } from "../driver/types"
-import type { BlockEntry, RepoEntry } from "./types"
+import type { BlockEntry, RefineFocus, RepoEntry } from "./types"
 import { askArgs, readTarget } from "./target-pure"
 
 export interface AskOptions {
@@ -76,11 +76,11 @@ export async function ask(
 
 /**
  * Rewrites rough text as one professional brief for the department. When the pack has routes the
- * answer ends with a `route: <id>` line. One fresh sonnet turn that reads the department's context first (240 s at most); nothing is kept.
+ * answer ends with a `route: <id>` line. `focus` (sub-department, block, issue, sprint) is told to the model as one line of working context; null leaves the prompt as it was. One fresh sonnet turn that reads the department's context first (240 s at most); nothing is kept.
  */
-export async function refine(prompt: string, repo: string | null, department: string | null = null): Promise<string> {
+export async function refine(prompt: string, repo: string | null, department: string | null = null, focus: Partial<RefineFocus> | null = null): Promise<string> {
   if (!isTauri()) throw new Error("not in the machine app")
-  return invoke<string>("plugin:chat|refine", { prompt, repo, department })
+  return invoke<string>("plugin:chat|refine", { prompt, repo, department, focus })
 }
 
 /** Cancels a running job. False when it was not running. */

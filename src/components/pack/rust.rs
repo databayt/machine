@@ -89,6 +89,15 @@ pub struct QuickAction {
     pub repos: Vec<String>,
     /// The route (`pack.json` `routes[].id`) this action runs in; none = the pack's default.
     pub route: Option<String>,
+    /// Sub-departments this action belongs to; empty = any. The station ranks by it.
+    #[serde(default)]
+    pub subs: Vec<String>,
+    /// Blocks this action belongs to; empty = any.
+    #[serde(default)]
+    pub blocks: Vec<String>,
+    /// Words that make the action relevant (issue labels, keywords); empty = none.
+    #[serde(default)]
+    pub triggers: Vec<String>,
 }
 
 /// A named place a home prompt runs: permission mode, model, effort, agent and an instruction
@@ -233,6 +242,12 @@ struct RawQuick {
     repos: Vec<String>,
     #[serde(default)]
     route: Option<String>,
+    #[serde(default)]
+    subs: Vec<String>,
+    #[serde(default)]
+    blocks: Vec<String>,
+    #[serde(default)]
+    triggers: Vec<String>,
 }
 
 /// One `routes[]` entry as written; parsed per entry so a bad one is skipped, not fatal.
@@ -1003,6 +1018,9 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
                 description_ar: q.description_ar,
                 repos: q.repos.into_iter().filter(|r| valid_name(r)).collect(),
                 route: q.route.filter(|r| valid_route_id(r)),
+                subs: q.subs.into_iter().filter(|s| valid_name(s)).collect(),
+                blocks: q.blocks.into_iter().filter(|b| valid_name(b)).collect(),
+                triggers: q.triggers.into_iter().map(|t| t.trim().to_owned()).filter(|t| !t.is_empty() && t.chars().count() <= MAX_LINE_CHARS).take(MAX_LIST).collect(),
             })
             .collect(),
     })
@@ -1089,8 +1107,13 @@ fn info(department: String) -> Result<PackInfo, PackError> {
 
 /// `board` — the station's departure board: at most three options, never an error.
 #[tauri::command]
-async fn board(department: String, repo: Option<String>, health_level: Option<String>) -> station::Board {
-    station::board(&department, repo.as_deref(), health_level.as_deref()).await
+async fn board(
+    department: String,
+    repo: Option<String>,
+    health_level: Option<String>,
+    focus: Option<station::StationFocus>,
+) -> station::Board {
+    station::board(&department, repo.as_deref(), health_level.as_deref(), &focus.unwrap_or_default()).await
 }
 
 /// `fill` — one formula filled by the station's script, nothing sent anywhere.
@@ -1100,8 +1123,9 @@ async fn fill(
     id: String,
     repo: Option<String>,
     set: Option<BTreeMap<String, String>>,
+    focus: Option<station::StationFocus>,
 ) -> Result<station::Filled, PackError> {
-    station::fill(&department, &id, repo.as_deref(), &set.unwrap_or_default()).await
+    station::fill(&department, &id, repo.as_deref(), &set.unwrap_or_default(), &focus.unwrap_or_default()).await
 }
 
 /// `questions` — the slots a formula still asks, read by the script (no model, nothing sent).
@@ -1117,8 +1141,13 @@ async fn questions(
 
 /// `match_text` — the station's switch: typed text to a formula id, or none.
 #[tauri::command]
-async fn match_text(department: String, text: String, repo: Option<String>) -> station::Match {
-    station::match_text(&department, &text, repo.as_deref()).await
+async fn match_text(
+    department: String,
+    text: String,
+    repo: Option<String>,
+    focus: Option<station::StationFocus>,
+) -> station::Match {
+    station::match_text(&department, &text, repo.as_deref(), &focus.unwrap_or_default()).await
 }
 
 /// `station_settings` — the Video settings menu as data, read by the script (no model).

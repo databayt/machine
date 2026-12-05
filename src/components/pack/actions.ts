@@ -2,7 +2,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { SyncEvent } from "../repos/types"
-import type { Board, Filled, FormulaMeta, Health, LogEvent, Match, PackInfo, Questions } from "./types"
+import type { Board, Filled, FormulaMeta, Health, LogEvent, Match, PackInfo, Questions, StationFocus } from "./types"
 
 /** A department's title, fallback quick actions, frame and routes; null outside the machine app. */
 export async function packInfo(department: string): Promise<PackInfo | null> {
@@ -14,11 +14,16 @@ export async function packInfo(department: string): Promise<PackInfo | null> {
  * The station's departure board: at most three options, already ordered. It never rejects: any failure
  * is an empty board, so the home falls back to the pack's quick actions.
  */
-export async function board(department: string, repo: string | null, healthLevel: string | null): Promise<Board> {
+export async function board(
+  department: string,
+  repo: string | null,
+  healthLevel: string | null,
+  focus: Partial<StationFocus> | null = null,
+): Promise<Board> {
   const empty: Board = { department, repo, options: [], error: null, sprint: null }
   if (!isTauri()) return empty
   try {
-    return await invoke<Board>("plugin:pack|board", { department, repo, healthLevel })
+    return await invoke<Board>("plugin:pack|board", { department, repo, healthLevel, focus })
   } catch (e) {
     return { ...empty, error: String(e) }
   }
@@ -30,9 +35,10 @@ export async function fill(
   id: string,
   repo: string | null,
   set: Record<string, string> = {},
+  focus: Partial<StationFocus> | null = null,
 ): Promise<Filled> {
   if (!isTauri()) throw new Error("not in the machine app")
-  return invoke<Filled>("plugin:pack|fill", { department, id, repo, set })
+  return invoke<Filled>("plugin:pack|fill", { department, id, repo, set, focus })
 }
 
 /**
@@ -98,11 +104,11 @@ export async function stationPlan(department: string, id: string, repo: string |
 }
 
 /** Typed text to a formula id; never rejects, no match is `{ id: null }`. */
-export async function matchText(department: string, text: string, repo: string | null): Promise<Match> {
+export async function matchText(department: string, text: string, repo: string | null, focus: Partial<StationFocus> | null = null): Promise<Match> {
   const none: Match = { id: null, confidence: 0, dept: null, set: {} }
   if (!isTauri()) return none
   try {
-    return await invoke<Match>("plugin:pack|match_text", { department, text, repo })
+    return await invoke<Match>("plugin:pack|match_text", { department, text, repo, focus })
   } catch {
     return none
   }

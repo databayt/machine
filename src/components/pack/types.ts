@@ -35,6 +35,14 @@ route: string | null,
  */
 record: string, score: number, why: Array<string>, 
 /**
+ * `formula` (the tap fills the formula) or `quick` (the tap writes `prompt` and refines it); an older kun sends none, which is a formula.
+ */
+kind: string, 
+/**
+ * A quick action's ready prompt; none for a formula.
+ */
+prompt: string | null, 
+/**
  * The slot values to hand back to `fill`.
  */
 set: { [key in string]: string }, 
@@ -234,7 +242,19 @@ repos: Array<string>,
 /**
  * The route (`pack.json` `routes[].id`) this action runs in; none = the pack's default.
  */
-route: string | null, };
+route: string | null, 
+/**
+ * Sub-departments this action belongs to; empty = any. The station ranks by it.
+ */
+subs: Array<string>, 
+/**
+ * Blocks this action belongs to; empty = any.
+ */
+blocks: Array<string>, 
+/**
+ * Words that make the action relevant (issue labels, keywords); empty = none.
+ */
+triggers: Array<string>, };
 
 /**
  * A named place a home prompt runs: permission mode, model, effort, agent and an instruction
@@ -266,6 +286,21 @@ export type SprintTask = { id: string, title: string, formula: string | null,
  * `databayt/<repo>#<n>`, once the task has an issue.
  */
 issue: string | null, owner: string | null, points: number | null, due: string | null, state: string | null, };
+
+/**
+ * What the person is focused on: the sub-department, the block and the open issue. It re-ranks the board and
+ * is handed to `match` and `fill`; every field is optional and an empty or invalid one is left out of the call,
+ * so an older kun (which knows none of the flags) still works.
+ */
+export type StationFocus = { sub: string | null, block: string | null, 
+/**
+ * `databayt/<repo>#<n>`.
+ */
+issue: string | null, issueTitle: string | null, 
+/**
+ * The issue's labels, comma separated.
+ */
+issueLabels: string | null, };
 
 /**
  * A sub-department: it sits under one of the eight departments (`subs` in the parent's pack.json).

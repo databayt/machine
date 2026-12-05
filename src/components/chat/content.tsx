@@ -7,7 +7,7 @@ import { ArrowDownIcon, InfoIcon, RotateCcwIcon } from "lucide-react";
 import type { Locale } from "@/components/local/config";
 import type { Event } from "../driver/types";
 import { board as loadBoard, fill as fillFormula, formulas as loadFormulas, matchText, packInfo, stationLog, stationStage } from "../pack/actions";
-import type { Board, FormulaMeta, Match, PackInfo, Route } from "../pack/types";
+import type { Board, BoardSprint, FormulaMeta, Match, PackInfo, Route } from "../pack/types";
 import type { CatalogItem } from "../catalog/types";
 import { loadCatalog } from "../menu/data";
 import { routePreview } from "../route/actions";
@@ -51,7 +51,8 @@ import { mentionTarget, readTarget, writeTarget } from "./target-pure";
 import { useTargetRows } from "./use-target-rows";
 import { copy, greeting, tr } from "./config";
 import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
-import { type HomeOption, homeOptions, usableMatch } from "./options";
+import { type Focus, focusIssue, focusKey, refineFocus, stationFocus } from "./focus";
+import { type HomeOption, mergeHome, optionsFromBoard, optionsFromQuick, usableMatch } from "./options";
 import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
 import type { TurnItem } from "../turn/pure";
@@ -110,7 +111,9 @@ export default function ChatContent({
   /** The brief an option or ✨ writes into the home composer. */
   const [fill, setFill] = useState<Fill | null>(null);
   /** The station's departure board for the department and repo (the key says whose it is). */
-  const [board, setBoard] = useState<{ key: string; value: Board } | null>(null);
+  const [board, setBoard] = useState<{ key: string; base: string; value: Board } | null>(null);
+  /** The sprint the last board of a department and repo printed: the open issue of the person's own task is read from it. */
+  const [sprintOf, setSprintOf] = useState<{ base: string; sprint: BoardSprint | null }>({ base: "", sprint: null });
   /** The formula the box was last filled from: its `record` says what accepting the plan creates. */
   const stationRef = useRef<{ id: string; record: string } | null>(null);
   /** A route to keep across the silent department switch ✨ may make. */
@@ -239,8 +242,31 @@ export default function ChatContent({
   }, [formulaList, catalog, ctx.dept, hidden, isAr]);
 
   const routes = pinned?.routes ?? pack?.routes ?? [];
-  const boardKey = `${ctx.dept}|${ctx.repo}`;
+  const base = `${ctx.dept}|${ctx.repo}`;
   const level = health.health?.level ?? "none";
+  // The person's focus: the tab's sub-department, the repo's block and the open issue (the started task, else their own
+  // open sprint task). The sprint comes from the board itself, so it is read from the last board of this department and
+  // repo and the board is asked again only when the issue reference really changes: no loop.
+  const issueIn = useMemo(
+    () => focusIssue({ task, sprint: sprintOf.base === base ? sprintOf.sprint : null, login: ctx.profile?.login, dept: ctx.dept }),
+    [task, sprintOf, base, ctx.profile?.login, ctx.dept],
+  );
+  const sprintNow = sprintOf.base === base ? sprintOf.sprint : null;
+  const blockPath = ctx.block ? (ctx.blocks.find((b) => b.name === ctx.block)?.path ?? "") : "";
+  const focus: Focus = {
+    sub: ctx.sub,
+    block: ctx.block,
+    blockPath,
+    issue: issueIn?.ref ?? null,
+    issueTitle: issueIn?.title ?? null,
+    issueLabels: null,
+    sprintNumber: sprintNow?.number ?? null,
+    sprintGoal: sprintNow ? sprintNow.goal.en || sprintNow.goal.ar || null : null,
+  };
+  /** The latest focus for the callbacks (fills, matches, refine), so none of them reads a stale one. */
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const boardKey = `${base}|${focusKey(focus)}`;
 
   // A new chat (or another department) starts on the pack's default route, unless ✨ just moved the
   // department on purpose and brought its route along.
@@ -259,13 +285,15 @@ export default function ChatContent({
   useEffect(() => {
     if (!inApp || !ctx.dept || !isEmpty) return;
     let live = true;
-    void loadBoard(ctx.dept, ctx.repo || null, level === "none" ? null : level).then((value) => {
-      if (live) setBoard({ key: boardKey, value });
+    void loadBoard(ctx.dept, ctx.repo || null, level === "none" ? null : level, stationFocus(focusRef.current)).then((value) => {
+      if (!live) return;
+      setBoard({ key: boardKey, base, value });
+      setSprintOf((was) => (was.base === base && was.sprint === value.sprint ? was : { base, sprint: value.sprint }));
     });
     return () => {
       live = false;
     };
-  }, [inApp, ctx.dept, ctx.repo, level, isEmpty, boardKey]);
+  }, [inApp, ctx.dept, ctx.repo, level, isEmpty, boardKey, base]);
 
   // The gate's pool: what this department's people send again and again. It feeds the empty box's suggestions
   // and the ghost text; Rust rebuilds it after every record, so it is read again whenever a new chat opens.
@@ -495,7 +523,7 @@ export default function ChatContent({
               hidden: hidden ?? [],
               mode: opts.gate.mode,
               route: route ?? null,
-              refine: (t, d) => refine(t, ctx.repo || null, d),
+              refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
             });
             askText = g.prompt;
             gateId = g.id;
@@ -630,8 +658,9 @@ export default function ChatContent({
   if (!inApp) return <OpenInMachine lang={lang} />;
 
   const empty = messages.length === 0;
-  const boardOptions: HomeOption[] =
-    board?.key === boardKey ? homeOptions(board.value, pack?.quick_actions ?? [], ctx.repo, isAr) : [];
+  // The board of this department and repo stays up while a changed focus asks for the next one: no flicker.
+  const boardOptions: HomeOption[] = board?.base === base ? optionsFromBoard(board.value, isAr) : [];
+  const quickOptions: HomeOption[] = board?.base === base ? optionsFromQuick(pack?.quick_actions ?? [], ctx.repo, isAr) : [];
   // The prompts this department keeps sending come first (the same rows, the same three); the board fills the rest.
   const poolOptions: HomeOption[] =
     pool.dept === ctx.dept
@@ -662,7 +691,8 @@ export default function ChatContent({
     labelEn: it.title,
   }));
   const turnByKey = new Map<string, TurnItem>((turn?.items ?? []).map((it) => [`turn:${it.id}`, it]));
-  const options: HomeOption[] = [...turnOptions, ...poolOptions, ...boardOptions].slice(0, 3);
+  // Ranked, not concatenated: "for you", then the board in its order (it ranks by the focus), the pool only in the slots left.
+  const options: HomeOption[] = mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
   const chosen =
     routes.find((r) => r.id === routeId) ??
     routes.find((r) => r.id === pack?.default_route) ??
@@ -731,7 +761,7 @@ export default function ChatContent({
   const fillWith = async (dept: string, id: string, set: Record<string, string> = {}) => {
     tapRef.current = Date.now();
     const slots = slotsFor(id, set);
-    const f = await fillFormula(dept, id, ctx.repo || null, slots);
+    const f = await fillFormula(dept, id, ctx.repo || null, slots, stationFocus(focusRef.current));
     lastFill.current = { id: f.id, set: slots, prompt: f.prompt };
     return f;
   };
@@ -918,13 +948,13 @@ export default function ChatContent({
   };
   /** ✨: the station's switch first; with an id and enough confidence the formula is filled with no model run. */
   const refineText = async (text: string) => {
-    const m = await matchText(ctx.dept, text, ctx.repo || null);
+    const m = await matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current));
     if (usableMatch(m)) {
       const prompt = await applyMatch({ ...m, id: m.id });
       if (prompt !== null) return prompt;
       // fall through to the model
     }
-    const raw = await refine(text, ctx.repo || null);
+    const raw = await refine(text, ctx.repo || null, null, refineFocus(focusRef.current));
     const out = parseRefined(raw, routes.map((r) => r.id));
     if (!out.text) return null;
     stationRef.current = null;
@@ -939,7 +969,7 @@ export default function ChatContent({
   const probe = async (text: string): Promise<Chip | null> => {
     const n = ++probeN.current;
     const [m, route] = await Promise.all([
-      matchText(ctx.dept, text, ctx.repo || null),
+      matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current)),
       routePreview(text, ctx.dept, ctx.repo || null).catch(() => null),
     ]);
     if (n !== probeN.current) return null;
@@ -981,7 +1011,7 @@ export default function ChatContent({
     const last = lastFill.current;
     if (!last || stationRef.current?.id !== last.id || draft.current !== last.prompt) return;
     try {
-      const f = await fillFormula(ctx.dept, last.id, ctx.repo || null, slotsFor(last.id, { ...last.set, source: path }));
+      const f = await fillFormula(ctx.dept, last.id, ctx.repo || null, slotsFor(last.id, { ...last.set, source: path }), stationFocus(focusRef.current));
       if (f.prompt === last.prompt) return;
       lastFill.current = { id: f.id, set: { ...last.set, source: path }, prompt: f.prompt };
       setFill({ text: f.prompt, focus: false, n: ++fillN.current });
@@ -998,7 +1028,7 @@ export default function ChatContent({
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
     if (!busy && messages.length === 0 && !stationRef.current) {
-      const m = await matchText(ctx.dept, text, ctx.repo || null);
+      const m = await matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current));
       if (usableMatch(m)) {
         const prompt = await applyMatch({ ...m, id: m.id });
         if (prompt !== null) {

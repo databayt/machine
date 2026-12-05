@@ -1476,6 +1476,86 @@ const REFINE_SECS: u32 = 240;
 /// The token in a pack's `gather` entry that becomes ` --repo <name>` when a repo is chosen, else nothing.
 pub const GATHER_REPO_FLAG: &str = "{repo_flag}";
 
+/// What the person is focused on when they ask for a rewrite: the sub-department, the block (and its folder),
+/// the open issue and the sprint. Every field is optional; an empty focus changes nothing in the prompt.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "chat/types.ts")]
+#[serde(default, rename_all = "camelCase")]
+pub struct RefineFocus {
+    pub sub: Option<String>,
+    pub block: Option<String>,
+    /// The block's folder in the repo (`src/components/school-dashboard/admission`).
+    pub block_path: Option<String>,
+    /// `databayt/<repo>#<n>`.
+    pub issue_ref: Option<String>,
+    pub issue_title: Option<String>,
+    pub sprint_number: Option<u32>,
+    pub sprint_goal: Option<String>,
+}
+
+/// The longest focus text put into the prompt, in characters.
+const FOCUS_TEXT_CHARS: usize = 200;
+
+/// Free text for one line of the prompt: controls and runs of spaces collapsed, at most [`FOCUS_TEXT_CHARS`].
+fn focus_text(s: &str) -> Option<String> {
+    let t: String = s
+        .split(|c: char| c.is_control() || c.is_whitespace())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(FOCUS_TEXT_CHARS)
+        .collect();
+    let t = t.trim().to_owned();
+    (!t.is_empty()).then_some(t)
+}
+
+/// A folder inside the repo: relative, no `..`, no control characters.
+fn focus_path(s: &str) -> Option<String> {
+    let t = s.trim().trim_end_matches('/');
+    let ok = !t.is_empty()
+        && t.chars().count() <= FOCUS_TEXT_CHARS
+        && !t.starts_with(['/', '\\', '~'])
+        && !t.split(['/', '\\']).any(|p| p == "..")
+        && !t.chars().any(char::is_control);
+    ok.then(|| t.to_owned())
+}
+
+/// The folder to read for a focus: its block's path, when valid.
+fn focus_block_path(focus: Option<&RefineFocus>) -> Option<String> {
+    focus?.block_path.as_deref().and_then(focus_path)
+}
+
+/// The one line that says what the person is working on, from the fields that are present and valid; none when
+/// nothing is.
+fn focus_line(focus: Option<&RefineFocus>) -> Option<String> {
+    let f = focus?;
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(sub) = f.sub.as_deref().filter(|s| pack::valid_name(s)) {
+        parts.push(format!("sub-department {sub}"));
+    }
+    if let Some(block) = f.block.as_deref().filter(|b| pack::valid_name(b)) {
+        parts.push(match focus_block_path(Some(f)) {
+            Some(path) => format!("block {block} (path {path})"),
+            None => format!("block {block}"),
+        });
+    }
+    if let Some(issue) = f.issue_ref.as_deref().filter(|i| pack::station::valid_issue_ref(i)) {
+        parts.push(match f.issue_title.as_deref().and_then(focus_text) {
+            Some(title) => format!("issue {issue} \"{}\"", title.replace('"', "'")),
+            None => format!("issue {issue}"),
+        });
+    }
+    let goal = f.sprint_goal.as_deref().and_then(focus_text);
+    match (f.sprint_number.filter(|n| *n > 0), goal) {
+        (Some(n), Some(g)) => parts.push(format!("sprint {n} — {g}")),
+        (Some(n), None) => parts.push(format!("sprint {n}")),
+        (None, Some(g)) => parts.push(format!("sprint goal — {g}")),
+        (None, None) => {}
+    }
+    (!parts.is_empty()).then(|| format!("Working context: {}.", parts.join("; ")))
+}
+
 /// The instruction `refine` puts before the user's text. The brief is always English and follows
 /// the pack's predefined `formula.en` template when it has one (a plain section list otherwise); it
 /// must stand alone, so the run first gathers context read-only: the department's CLAUDE.md and
@@ -1487,10 +1567,18 @@ fn refine_prompt(
     gather: &[String],
     repo: Option<&str>,
     template: Option<&str>,
+    focus: Option<&RefineFocus>,
 ) -> String {
     let mut out = String::from(
         "Rewrite the request below as one professional prompt, in English whatever language the \
-         request is in. First gather the context it needs, read-only (no writes, no renders): the \
+         request is in.",
+    );
+    if let Some(line) = focus_line(focus) {
+        out.push(' ');
+        out.push_str(&line);
+    }
+    out.push_str(
+        " First gather the context it needs, read-only (no writes, no renders): the \
          department's CLAUDE.md",
     );
     let repo_flag = repo
@@ -1498,6 +1586,9 @@ fn refine_prompt(
         .map_or_else(String::new, |r| format!(" --repo {r}"));
     for item in gather.iter().map(|g| g.trim()).filter(|g| !g.is_empty()) {
         let _ = write!(out, "; {}", item.replace(GATHER_REPO_FLAG, &repo_flag));
+    }
+    if let Some(path) = focus_block_path(focus) {
+        let _ = write!(out, "; the files under `{path}` in the repo");
     }
     out.push_str(
         ". Put every reference and fact the worker needs into the prompt (absolute paths, CDN URLs, \
@@ -1555,7 +1646,12 @@ fn refined_text(streamed: &str, result: Option<&str>) -> Result<String, ChatErro
 /// routes, ends with a `route: <id>` line). One fresh plan-mode Claude turn on sonnet at medium effort,
 /// 240 seconds at most, no session kept.
 #[tauri::command]
-async fn refine(prompt: String, repo: Option<String>, department: Option<String>) -> Result<String, ChatError> {
+async fn refine(
+    prompt: String,
+    repo: Option<String>,
+    department: Option<String>,
+    focus: Option<RefineFocus>,
+) -> Result<String, ChatError> {
     let settings = settings::load()?;
     let resolved = profile::current()?;
     let department = department_for(&resolved.profile, &settings.department, department.as_deref());
@@ -1599,7 +1695,7 @@ async fn refine(prompt: String, repo: Option<String>, department: Option<String>
     let mut job = build_job(
         &refine_job_id(),
         DriverKind::Claude,
-        refine_prompt(&prompt, &routes, &gather, repo_name.as_deref(), template.as_deref()),
+        refine_prompt(&prompt, &routes, &gather, repo_name.as_deref(), template.as_deref(), focus.as_ref()),
         cwd,
         None,
         extras,

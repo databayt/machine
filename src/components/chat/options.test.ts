@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { Board, BoardOption, QuickAction } from "../pack/types.ts"
-import { MATCH_MIN, homeOptions, iconKey, optionsFromBoard, optionsFromQuick, usableMatch } from "./options.ts"
+import { MATCH_MIN, type HomeOption, homeOptions, iconKey, mergeHome, optionsFromBoard, optionsFromQuick, usableMatch } from "./options.ts"
 
 const opt = (over: Partial<BoardOption>): BoardOption => ({
   role: "start",
@@ -15,6 +15,8 @@ const opt = (over: Partial<BoardOption>): BoardOption => ({
   record: "issue",
   score: 2,
   why: [],
+  kind: "formula",
+  prompt: null,
   set: {},
   data: null,
   ...over,
@@ -29,6 +31,9 @@ const quick = (over: Partial<QuickAction>): QuickAction => ({
   description_ar: "",
   repos: [],
   route: null,
+  subs: [],
+  blocks: [],
+  triggers: [],
   ...over,
 })
 
@@ -112,4 +117,54 @@ test("typed text is filled by the station only with an id and enough confidence"
   assert.equal(usableMatch({ id: null, confidence: 0.99 }), false)
   assert.equal(usableMatch({ id: "x.y", confidence: Number.NaN }), false)
   assert.equal(usableMatch(null), false)
+})
+
+const row = (key: string, over: Partial<HomeOption> = {}): HomeOption => ({
+  key,
+  formula: null,
+  logId: null,
+  label: key,
+  icon: null,
+  set: {},
+  prompt: key,
+  route: null,
+  refine: false,
+  labelEn: key,
+  ...over,
+})
+
+test("a quick option of the board is a refined prompt row with its own id as the log id", () => {
+  const [q, f] = optionsFromBoard(
+    board([
+      opt({ id: "tech.audit.block", kind: "quick", prompt: "  Audit the admission block  ", label_en: "Audit", icon: "Search", route: "plan" }),
+      opt({ id: "tech.fix.bug", label_en: "Fix" }),
+    ]),
+    false,
+  )
+  assert.deepEqual(
+    { formula: q!.formula, logId: q!.logId, prompt: q!.prompt, refine: q!.refine, route: q!.route, set: q!.set, key: q!.key },
+    { formula: null, logId: "tech.audit.block", prompt: "Audit the admission block", refine: true, route: "plan", set: {}, key: "tech.audit.block" },
+  )
+  assert.equal(f!.formula, "tech.fix.bug")
+  assert.equal(f!.refine, false)
+  // A quick option with no prompt cannot be tapped: it is skipped.
+  assert.deepEqual(optionsFromBoard(board([opt({ id: "a.b", kind: "quick", prompt: null })]), false), [])
+})
+
+test("mergeHome: the turn leads, then the board in its order, and the pool only fills what the board left", () => {
+  const turn = [row("turn:1")]
+  const pool = [row("pool:a"), row("pool:b")]
+  const full = [row("b1"), row("b2"), row("b3")]
+  assert.deepEqual(mergeHome(turn, pool, full).map((o) => o.key), ["turn:1", "b1", "b2"])
+  assert.deepEqual(mergeHome([], pool, full).map((o) => o.key), ["b1", "b2", "b3"], "a full board takes every slot")
+  assert.deepEqual(mergeHome([], pool, [row("b1")]).map((o) => o.key), ["b1", "pool:a", "pool:b"])
+  assert.deepEqual(mergeHome(turn, pool, [row("b1")]).map((o) => o.key), ["turn:1", "b1", "pool:a"])
+  assert.deepEqual(mergeHome([], [], [row("b1"), row("b1")]).map((o) => o.key), ["b1"], "keys once")
+})
+
+test("mergeHome: with no board the pool leads and the pack's quick actions follow", () => {
+  const fallback = [row("q1"), row("q2"), row("q3")]
+  assert.deepEqual(mergeHome([], [row("pool:a")], [], fallback).map((o) => o.key), ["pool:a", "q1", "q2"])
+  assert.deepEqual(mergeHome([row("turn:1")], [], [], fallback).map((o) => o.key), ["turn:1", "q1", "q2"])
+  assert.deepEqual(mergeHome([], [], [], []), [])
 })

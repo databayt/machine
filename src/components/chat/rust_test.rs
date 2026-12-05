@@ -447,13 +447,13 @@ fn gather() -> Vec<String> {
 #[test]
 fn refine_asks_for_a_complete_brief_and_lists_the_routes() {
     let meta = route_meta(ROUTED);
-    let text = refine_prompt("  اعمل فيلم  ", &meta.routes, &gather(), Some("hogwarts"), Some("## Task\n{{task}}"));
+    let text = refine_prompt("  اعمل فيلم  ", &meta.routes, &gather(), Some("hogwarts"), Some("## Task\n{{task}}"), None);
     assert!(text.starts_with("Rewrite the request below as one professional prompt, in English"));
     assert!(text.contains("Fill this template exactly"));
     assert!(text.contains("## Task\n{{task}}"));
     assert!(text.contains("`route: <id>`, one of: plan, do."));
     assert!(text.ends_with("اعمل فيلم"));
-    let other = refine_prompt("x", &[], &[], None, None);
+    let other = refine_prompt("x", &[], &[], None, None, None);
     assert!(!other.contains("produce.mjs") && !other.contains("route:"));
     assert!(other.contains("Task · Context · References · Constraints · Deliverable"));
     assert!(valid_job_id(&refine_job_id()));
@@ -462,20 +462,55 @@ fn refine_asks_for_a_complete_brief_and_lists_the_routes() {
 }
 
 #[test]
+fn refine_names_the_focus_and_reads_the_blocks_folder() {
+    let full = RefineFocus {
+        sub: Some("web".into()),
+        block: Some("admission".into()),
+        block_path: Some("src/components/school-dashboard/admission".into()),
+        issue_ref: Some("databayt/hogwarts#485".into()),
+        issue_title: Some("Fix the \"intake\"\n form".into()),
+        sprint_number: Some(3),
+        sprint_goal: Some("Close admissions".into()),
+    };
+    let with = refine_prompt("x", &[], &gather(), Some("hogwarts"), None, Some(&full));
+    assert!(with.contains(
+        "in English whatever language the request is in. Working context: sub-department web; block admission (path src/components/school-dashboard/admission); issue databayt/hogwarts#485 \"Fix the 'intake' form\"; sprint 3 — Close admissions. First gather"
+    ));
+    // The block's folder joins the gather list, after the pack's own entries.
+    assert!(with.contains("existing captures; the files under `src/components/school-dashboard/admission` in the repo. Put every reference"));
+    // Only the fields that are present show; a bad path or name is not trusted.
+    let some = RefineFocus { block: Some("admission".into()), block_path: Some("../etc".into()), sprint_number: Some(2), ..RefineFocus::default() };
+    let text = refine_prompt("x", &[], &[], None, None, Some(&some));
+    assert!(text.contains("Working context: block admission; sprint 2. First gather"));
+    assert!(!text.contains("the files under") && !text.contains("../etc"));
+    let bad = RefineFocus { sub: Some("a b".into()), issue_ref: Some("other/x#1".into()), block_path: Some("/abs".into()), ..RefineFocus::default() };
+    assert_eq!(focus_line(Some(&bad)), None);
+    assert_eq!(focus_block_path(Some(&bad)), None);
+}
+
+#[test]
+fn an_empty_focus_leaves_the_refine_prompt_as_it_was() {
+    let none = refine_prompt("x", &[], &gather(), Some("hogwarts"), Some("## Task"), None);
+    assert_eq!(none, refine_prompt("x", &[], &gather(), Some("hogwarts"), Some("## Task"), Some(&RefineFocus::default())));
+    assert!(!none.contains("Working context"));
+    assert!(none.starts_with("Rewrite the request below as one professional prompt, in English whatever language the request is in. First gather the context it needs, read-only (no writes, no renders): the department's CLAUDE.md"));
+}
+
+#[test]
 fn the_gather_list_comes_from_the_pack_not_from_a_department() {
     // Each entry is one thing to read first, after the department's CLAUDE.md.
-    let text = refine_prompt("x", &[], &gather(), Some("hogwarts"), None);
+    let text = refine_prompt("x", &[], &gather(), Some("hogwarts"), None, None);
     assert!(text.contains("department's CLAUDE.md; `node ~/.claude/skills/produce/scripts/produce.mjs list --json --repo hogwarts` and `status <ID>` of the matching project; existing captures. Put every reference"));
     // No repo: the token goes without a trace.
-    let text = refine_prompt("x", &[], &gather(), None, None);
+    let text = refine_prompt("x", &[], &gather(), None, None, None);
     assert!(text.contains("produce.mjs list --json` and `status <ID>`"));
     assert!(!text.contains("{repo_flag}") && !text.contains("--repo"));
     // The same department name with another gather list reads that list: nothing is keyed on "video".
-    let other = refine_prompt("x", &[], &["read the pricing sheet".to_owned(), "  ".to_owned()], None, None);
+    let other = refine_prompt("x", &[], &["read the pricing sheet".to_owned(), "  ".to_owned()], None, None, None);
     assert!(other.contains("CLAUDE.md; read the pricing sheet. Put every reference"));
     assert!(!other.contains("produce"));
     // With nothing to gather, only CLAUDE.md.
-    assert!(refine_prompt("x", &[], &[], None, None).contains("department's CLAUDE.md. Put every reference"));
+    assert!(refine_prompt("x", &[], &[], None, None, None).contains("department's CLAUDE.md. Put every reference"));
 }
 
 #[test]
@@ -486,7 +521,7 @@ fn the_real_video_pack_feeds_refine_its_gather_list() {
         return;
     }
     let meta = pack::meta_in(&kun, "video").unwrap();
-    let text = refine_prompt("x", &meta.routes, &meta.gather, Some("hogwarts"), None);
+    let text = refine_prompt("x", &meta.routes, &meta.gather, Some("hogwarts"), None, None);
     for must in ["produce.mjs list --json --repo hogwarts", "`status <ID>`", "brand-kit.json", "markets.json", "existing captures"] {
         assert!(text.contains(must), "{must}");
     }

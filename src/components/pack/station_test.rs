@@ -1,28 +1,37 @@
 use super::*;
 
+fn nofocus() -> StationFocus {
+    StationFocus::default()
+}
+
+fn focus(sub: &str, block: &str, issue: &str, title: &str, labels: &str) -> StationFocus {
+    let opt = |s: &str| Some(s.to_owned());
+    StationFocus { sub: opt(sub), block: opt(block), issue: opt(issue), issue_title: opt(title), issue_labels: opt(labels) }
+}
+
 fn set(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
     pairs.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()
 }
 
 #[test]
 fn board_args_are_built_and_validated() {
-    let a = board_args("video", Some("hogwarts"), "abdout", Some("red")).unwrap();
+    let a = board_args("video", Some("hogwarts"), "abdout", Some("red"), &nofocus()).unwrap();
     assert_eq!(
         a,
         ["board", "--dept", "video", "--repo", "hogwarts", "--login", "abdout", "--health", "red", "--json"]
     );
     // No repo, no login, an unknown health level: only what is valid goes.
-    let a = board_args("video", Some(""), "", Some("purple")).unwrap();
+    let a = board_args("video", Some(""), "", Some("purple"), &nofocus()).unwrap();
     assert_eq!(a, ["board", "--dept", "video", "--json"]);
     // A login that is not a login is dropped, a bad name is refused.
-    assert!(!board_args("video", None, "A B", None).unwrap().contains(&"--login".to_owned()));
-    assert!(matches!(board_args("../x", None, "", None), Err(PackError::BadName)));
-    assert!(matches!(board_args("video", Some("a b"), "", None), Err(PackError::BadRepo(_))));
+    assert!(!board_args("video", None, "A B", None, &nofocus()).unwrap().contains(&"--login".to_owned()));
+    assert!(matches!(board_args("../x", None, "", None, &nofocus()), Err(PackError::BadName)));
+    assert!(matches!(board_args("video", Some("a b"), "", None, &nofocus()), Err(PackError::BadRepo(_))));
 }
 
 #[test]
 fn fill_args_carry_each_slot_as_one_argument() {
-    let a = fill_args("video", "video.film.plan", Some("mkan"), "sedon", &set(&[("market", "sd"), ("scene", "a b -- c")])).unwrap();
+    let a = fill_args("video", "video.film.plan", Some("mkan"), "sedon", &set(&[("market", "sd"), ("scene", "a b -- c")]), &nofocus()).unwrap();
     assert_eq!(
         a,
         [
@@ -30,11 +39,11 @@ fn fill_args_carry_each_slot_as_one_argument() {
             "--set", "market=sd", "--set", "scene=a b -- c", "--json"
         ]
     );
-    assert!(fill_args("video", "../x", None, "", &set(&[])).is_err());
-    assert!(fill_args("video", "VIDEO", None, "", &set(&[])).is_err());
-    assert!(fill_args("video", "a.b", None, "", &set(&[("bad key", "x")])).is_err());
-    assert!(fill_args("video", "a.b", None, "", &set(&[("k", "line\nbreak")])).is_err());
-    assert!(fill_args("video", "a.b", None, "", &set(&[("k", &"x".repeat(301))])).is_err());
+    assert!(fill_args("video", "../x", None, "", &set(&[]), &nofocus()).is_err());
+    assert!(fill_args("video", "VIDEO", None, "", &set(&[]), &nofocus()).is_err());
+    assert!(fill_args("video", "a.b", None, "", &set(&[("bad key", "x")]), &nofocus()).is_err());
+    assert!(fill_args("video", "a.b", None, "", &set(&[("k", "line\nbreak")]), &nofocus()).is_err());
+    assert!(fill_args("video", "a.b", None, "", &set(&[("k", &"x".repeat(301))]), &nofocus()).is_err());
 }
 
 #[test]
@@ -45,8 +54,8 @@ fn typed_text_never_reads_as_a_flag() {
     assert_eq!(clean_text("a\nb").as_deref(), Some("ab"));
     assert_eq!(clean_text(" - ").as_deref(), None);
     assert_eq!(clean_text(&"x".repeat(900)).unwrap().chars().count(), 500);
-    assert_eq!(match_args("video", "  ", None).unwrap(), None);
-    let a = match_args("video", "intro film", Some("hogwarts")).unwrap().unwrap();
+    assert_eq!(match_args("video", "  ", None, &nofocus()).unwrap(), None);
+    let a = match_args("video", "intro film", Some("hogwarts"), &nofocus()).unwrap().unwrap();
     assert_eq!(a, ["match", "intro film", "--dept", "video", "--repo", "hogwarts", "--json"]);
 }
 
@@ -267,7 +276,7 @@ async fn the_real_station_answers_board_fill_and_match() {
         return;
     }
     let run = |args: Vec<String>, t: Duration| run_station_in(&kun, &home, args, t);
-    let out = match run(board_args("video", Some("hogwarts"), "", None).unwrap(), BOARD_TIMEOUT).await {
+    let out = match run(board_args("video", Some("hogwarts"), "", None, &nofocus()).unwrap(), BOARD_TIMEOUT).await {
         Ok(o) => o,
         Err(e) if e.contains("node was not found") => return,
         Err(e) => panic!("{e}"),
@@ -277,11 +286,11 @@ async fn the_real_station_answers_board_fill_and_match() {
     assert!(!board.options.is_empty() && board.options.len() <= MAX_OPTIONS);
     let first = &board.options[0];
     // A tap: fill the option with its own slots.
-    let args = fill_args("video", &first.id, Some("hogwarts"), "", &first.set).unwrap();
+    let args = fill_args("video", &first.id, Some("hogwarts"), "", &first.set, &nofocus()).unwrap();
     let filled = parse_fill(&run(args, FILL_TIMEOUT).await.unwrap()).unwrap();
     assert!(filled.prompt.contains("## Task"), "{}", filled.prompt);
     // Typed text: the switch.
-    let args = match_args("video", "plan an intro film", Some("hogwarts")).unwrap().unwrap();
+    let args = match_args("video", "plan an intro film", Some("hogwarts"), &nofocus()).unwrap().unwrap();
     let m = parse_match(&run(args, MATCH_TIMEOUT).await.unwrap());
     assert!(m.confidence.is_finite());
 }
@@ -455,4 +464,53 @@ fn plan_args_are_exact_and_refuse_bad_input() {
     assert!(plan_args("sales", "", None).is_err());
     assert!(matches!(plan_args("../x", "a.b", None), Err(PackError::BadName)));
     assert!(matches!(plan_args("sales", "a.b", Some("a b")), Err(PackError::BadRepo(_))));
+}
+
+#[test]
+fn focus_flags_go_per_verb_and_only_when_valid() {
+    let f = focus("web", "admission", "databayt/hogwarts#485", "Fix the \n admission  form", "bug, p1");
+    let board = board_args("tech", Some("hogwarts"), "", None, &f).unwrap();
+    assert_eq!(
+        board,
+        [
+            "board", "--dept", "tech", "--repo", "hogwarts", "--sub", "web", "--block", "admission", "--issue",
+            "databayt/hogwarts#485", "--issue-title", "Fix the admission form", "--issue-labels", "bug, p1", "--json"
+        ]
+    );
+    let m = match_args("tech", "fix it", Some("hogwarts"), &f).unwrap().unwrap();
+    assert_eq!(m, ["match", "fix it", "--dept", "tech", "--repo", "hogwarts", "--sub", "web", "--block", "admission", "--json"]);
+    let fill = fill_args("tech", "tech.fix.bug", Some("hogwarts"), "", &set(&[]), &f).unwrap();
+    assert_eq!(
+        fill,
+        ["fill", "tech.fix.bug", "--dept", "tech", "--repo", "hogwarts", "--sub", "web", "--block", "admission", "--issue", "databayt/hogwarts#485", "--json"]
+    );
+    // Empty or invalid parts are left out; the issue's title and labels need a valid issue; no flag can be read from text.
+    let bad = focus("", "a b", "hogwarts#485", "--title", "x");
+    assert_eq!(board_args("tech", None, "", None, &bad).unwrap(), ["board", "--dept", "tech", "--json"]);
+    let dashed = focus("", "", "databayt/kun#7", "--force go", "-x");
+    let a = board_args("tech", None, "", None, &dashed).unwrap();
+    assert!(a.windows(2).any(|w| w == ["--issue-title", "force go"]) && a.windows(2).any(|w| w == ["--issue-labels", "x"]));
+    assert!(valid_issue_ref("databayt/kun#7") && !valid_issue_ref("databayt/kun#") && !valid_issue_ref("other/kun#7") && !valid_issue_ref("databayt/../x#1"));
+    let long = focus("", "", "databayt/kun#7", &"t".repeat(900), "");
+    let a = board_args("tech", None, "", None, &long).unwrap();
+    assert_eq!(a[a.iter().position(|x| x == "--issue-title").unwrap() + 1].chars().count(), 200);
+}
+
+#[test]
+fn board_options_carry_their_kind_and_quick_prompt() {
+    let b = parse_board(
+        r#"{"options":[
+          {"id":"tech.fix.bug","kind":"formula","prompt":"ignored","label_en":"Fix"},
+          {"id":"tech.quick.audit","kind":"quick","prompt":"  Audit the block  ","label_en":"Audit"},
+          {"id":"tech.quick.empty","kind":"quick","prompt":" ","label_en":"Empty"},
+          {"id":"tech.old","label_en":"Old kun"}
+        ]}"#,
+        "tech",
+        None,
+    );
+    let got: Vec<_> = b.options.iter().map(|o| (o.id.as_str(), o.kind.as_str(), o.prompt.as_deref())).collect();
+    assert_eq!(
+        got,
+        [("tech.fix.bug", "formula", None), ("tech.quick.audit", "quick", Some("Audit the block")), ("tech.old", "formula", None)]
+    );
 }

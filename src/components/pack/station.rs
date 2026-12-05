@@ -70,12 +70,33 @@ pub struct BoardOption {
     pub record: String,
     pub score: f64,
     pub why: Vec<String>,
+    /// `formula` (the tap fills the formula) or `quick` (the tap writes `prompt` and refines it); an older kun sends none, which is a formula.
+    #[serde(deserialize_with = "known_kind")]
+    pub kind: String,
+    /// A quick action's ready prompt; none for a formula.
+    pub prompt: Option<String>,
     /// The slot values to hand back to `fill`.
     #[serde(deserialize_with = "lenient_map")]
     pub set: BTreeMap<String, String>,
     /// `private` or `own` when the formula says where its data lives; anything else is none.
     #[serde(deserialize_with = "known_data")]
     pub data: Option<String>,
+}
+
+/// What the person is focused on: the sub-department, the block and the open issue. It re-ranks the board and
+/// is handed to `match` and `fill`; every field is optional and an empty or invalid one is left out of the call,
+/// so an older kun (which knows none of the flags) still works.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "pack/types.ts")]
+#[serde(default, rename_all = "camelCase")]
+pub struct StationFocus {
+    pub sub: Option<String>,
+    pub block: Option<String>,
+    /// `databayt/<repo>#<n>`.
+    pub issue: Option<String>,
+    pub issue_title: Option<String>,
+    /// The issue's labels, comma separated.
+    pub issue_labels: Option<String>,
 }
 
 /// The sprint's goal and tasks as the station prints them on the board.
@@ -244,6 +265,14 @@ fn whole_u32(v: &Value) -> Option<u32> {
     }
 }
 
+/// A formula option's kind: `quick` or (anything else, including none) `formula`.
+fn known_kind<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    Ok(match Option::<Value>::deserialize(d)?.and_then(scalar).as_deref() {
+        Some("quick") => "quick".to_owned(),
+        _ => "formula".to_owned(),
+    })
+}
+
 /// The switch's answer for typed text.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "pack/types.ts")]
@@ -301,6 +330,72 @@ fn common(dept: &str, repo: Option<&str>, login: &str) -> Result<Vec<String>, Pa
     Ok(a)
 }
 
+/// The longest issue title or label list handed to the station, in characters.
+const MAX_FOCUS_CHARS: usize = 200;
+
+/// A free-text focus value as one argument: controls dropped, spaces collapsed, no leading dash (so it can
+/// never read as a flag), at most [`MAX_FOCUS_CHARS`]; `None` when nothing is left.
+fn focus_text(s: &str) -> Option<String> {
+    let t: String = s
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let t: String = t.trim_start_matches('-').trim_start().chars().take(MAX_FOCUS_CHARS).collect();
+    let t = t.trim().to_owned();
+    (!t.is_empty()).then_some(t)
+}
+
+/// `databayt/<repo>#<n>` and nothing else.
+#[must_use]
+pub fn valid_issue_ref(s: &str) -> bool {
+    s.strip_prefix("databayt/")
+        .and_then(|rest| rest.split_once('#'))
+        .is_some_and(|(repo, n)| valid_repo(repo) && !n.is_empty() && n.len() <= 9 && n.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// Which parts of the focus a verb takes.
+#[derive(Clone, Copy)]
+enum FocusFor {
+    /// `board`: sub, block, issue, issue title and labels.
+    Board,
+    /// `match`: sub and block.
+    Match,
+    /// `fill`: sub, block and issue.
+    Fill,
+}
+
+/// The focus flags for one verb. Empty and invalid values are left out; so is everything for a default focus,
+/// which makes the call byte-identical to what an older kun gets today.
+fn focus_args(f: &StationFocus, verb: FocusFor) -> Vec<String> {
+    let mut a = Vec::new();
+    let named = |v: &Option<String>| v.as_deref().filter(|s| valid_name(s)).map(str::to_owned);
+    if let Some(s) = named(&f.sub) {
+        a.extend(["--sub".to_owned(), s]);
+    }
+    if let Some(b) = named(&f.block) {
+        a.extend(["--block".to_owned(), b]);
+    }
+    if matches!(verb, FocusFor::Match) {
+        return a;
+    }
+    let Some(issue) = f.issue.as_deref().filter(|i| valid_issue_ref(i)) else {
+        return a;
+    };
+    a.extend(["--issue".to_owned(), issue.to_owned()]);
+    if matches!(verb, FocusFor::Board) {
+        if let Some(t) = f.issue_title.as_deref().and_then(focus_text) {
+            a.extend(["--issue-title".to_owned(), t]);
+        }
+        if let Some(l) = f.issue_labels.as_deref().and_then(focus_text) {
+            a.extend(["--issue-labels".to_owned(), l]);
+        }
+    }
+    a
+}
+
 /// The arguments of `board`, after the script path.
 ///
 /// # Errors
@@ -310,9 +405,11 @@ pub fn board_args(
     repo: Option<&str>,
     login: &str,
     health: Option<&str>,
+    focus: &StationFocus,
 ) -> Result<Vec<String>, PackError> {
     let mut a = vec!["board".to_owned()];
     a.extend(common(dept, repo, login)?);
+    a.extend(focus_args(focus, FocusFor::Board));
     if let Some(h) = health.filter(|h| matches!(*h, "green" | "orange" | "red")) {
         a.extend(["--health".to_owned(), h.to_owned()]);
     }
@@ -330,12 +427,14 @@ pub fn fill_args(
     repo: Option<&str>,
     login: &str,
     set: &BTreeMap<String, String>,
+    focus: &StationFocus,
 ) -> Result<Vec<String>, PackError> {
     if !valid_formula_id(id) {
         return Err(PackError::Station("formula id is invalid".to_owned()));
     }
     let mut a = vec!["fill".to_owned(), id.to_owned()];
     a.extend(common(dept, repo, login)?);
+    a.extend(focus_args(focus, FocusFor::Fill));
     a.extend(set_args(set)?);
     a.push("--json".to_owned());
     Ok(a)
@@ -478,12 +577,18 @@ pub fn clean_text(text: &str) -> Option<String> {
 ///
 /// # Errors
 /// On a bad department or repo name; `Ok(None)` when the text is empty.
-pub fn match_args(dept: &str, text: &str, repo: Option<&str>) -> Result<Option<Vec<String>>, PackError> {
+pub fn match_args(
+    dept: &str,
+    text: &str,
+    repo: Option<&str>,
+    focus: &StationFocus,
+) -> Result<Option<Vec<String>>, PackError> {
     let Some(text) = clean_text(text) else {
         return Ok(None);
     };
     let mut a = vec!["match".to_owned(), text];
     a.extend(common(dept, repo, "")?);
+    a.extend(focus_args(focus, FocusFor::Match));
     a.push("--json".to_owned());
     Ok(Some(a))
 }
@@ -517,6 +622,17 @@ pub fn parse_board(stdout: &str, dept: &str, repo: Option<&str>) -> Board {
             a.iter()
                 .filter_map(|o| serde_json::from_value::<BoardOption>(o.clone()).ok())
                 .filter(|o| valid_formula_id(&o.id))
+                .filter_map(|mut o| {
+                    // A quick action is its prompt: one without a prompt cannot be tapped. A formula carries none.
+                    o.prompt = o.prompt.map(|p| p.trim().to_owned()).filter(|p| !p.is_empty());
+                    if o.kind == "quick" {
+                        o.prompt.is_some().then_some(o)
+                    } else {
+                        "formula".clone_into(&mut o.kind);
+                        o.prompt = None;
+                        Some(o)
+                    }
+                })
                 .take(MAX_OPTIONS)
                 .collect()
         });
@@ -643,7 +759,7 @@ async fn run_station_in(kun: &Path, home: &Path, args: Vec<String>, timeout: Dur
 }
 
 /// The board for a department. Never fails: a failure is an empty board that says why.
-pub async fn board(dept: &str, repo: Option<&str>, health_level: Option<&str>) -> Board {
+pub async fn board(dept: &str, repo: Option<&str>, health_level: Option<&str>, focus: &StationFocus) -> Board {
     let login = saved_login();
     let empty = |why: String| Board {
         department: dept.to_owned(),
@@ -652,7 +768,7 @@ pub async fn board(dept: &str, repo: Option<&str>, health_level: Option<&str>) -
         error: Some(why),
         sprint: None,
     };
-    let args = match board_args(dept, repo, &login, health_level) {
+    let args = match board_args(dept, repo, &login, health_level, focus) {
         Ok(a) => a,
         Err(e) => return empty(e.to_string()),
     };
@@ -671,8 +787,9 @@ pub async fn fill(
     id: &str,
     repo: Option<&str>,
     set: &BTreeMap<String, String>,
+    focus: &StationFocus,
 ) -> Result<Filled, PackError> {
-    let args = fill_args(dept, id, repo, &saved_login(), set)?;
+    let args = fill_args(dept, id, repo, &saved_login(), set, focus)?;
     let out = run_station(args, FILL_TIMEOUT).await.map_err(PackError::Station)?;
     parse_fill(&out)
 }
@@ -745,8 +862,8 @@ pub async fn plan(dept: &str, id: &str, repo: Option<&str>) -> Result<Value, Pac
 }
 
 /// Typed text to a formula. Never fails: a failure is "no match".
-pub async fn match_text(dept: &str, text: &str, repo: Option<&str>) -> Match {
-    let Ok(Some(args)) = match_args(dept, text, repo) else {
+pub async fn match_text(dept: &str, text: &str, repo: Option<&str>, focus: &StationFocus) -> Match {
+    let Ok(Some(args)) = match_args(dept, text, repo, focus) else {
         return Match::default();
     };
     match run_station(args, MATCH_TIMEOUT).await {

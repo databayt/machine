@@ -40,6 +40,24 @@ export function optionsFromBoard(board: Board | null, isAr: boolean): HomeOption
     if (!o.id || seen.has(o.id)) continue
     seen.add(o.id)
     const label = clean(isAr ? o.label_ar || o.label_en : o.label_en || o.label_ar)
+    // A quick action the station ranked: its ready prompt goes into the box and is refined, like the pack's own.
+    const quickPrompt = o.kind === "quick" ? clean(o.prompt) : ""
+    if (quickPrompt) {
+      out.push({
+        key: o.id,
+        formula: null,
+        logId: o.id,
+        label: label || o.id,
+        icon: o.icon,
+        set: {},
+        prompt: quickPrompt,
+        route: o.route,
+        refine: true,
+        labelEn: clean(o.label_en) || o.id,
+      })
+      continue
+    }
+    if (o.kind === "quick") continue
     out.push({
       key: o.id,
       formula: o.id,
@@ -78,6 +96,23 @@ export function optionsFromQuick(all: QuickAction[], repo: string, isAr: boolean
 export function homeOptions(board: Board | null, quick: QuickAction[], repo: string, isAr: boolean): HomeOption[] {
   const fromBoard = optionsFromBoard(board, isAr)
   return fromBoard.length ? fromBoard : optionsFromQuick(quick, repo, isAr)
+}
+
+/**
+ * The home's three rows, ranked rather than concatenated. "For you" (the turn) leads; the station's board follows in its
+ * own order (it already ranks by the person's focus); the gate's pool fills a slot only when the board left one. With no
+ * board (the call failed, or an older kun) the pool comes first and the pack's quick actions follow, as they always did.
+ */
+export function mergeHome(turn: HomeOption[], pool: HomeOption[], board: HomeOption[], fallback: HomeOption[] = []): HomeOption[] {
+  const rest = board.length ? [...board, ...(board.length < MAX_OPTIONS ? pool : [])] : [...pool, ...fallback]
+  const seen = new Set<string>()
+  const out: HomeOption[] = []
+  for (const o of [...turn, ...rest]) {
+    if (seen.has(o.key)) continue
+    seen.add(o.key)
+    out.push(o)
+  }
+  return out.slice(0, MAX_OPTIONS)
 }
 
 /** `"Play"`, `"PlayIcon"`, `"play-circle"` → `"play"`, `"playcircle"`: one key per lucide icon. */

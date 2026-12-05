@@ -14,6 +14,20 @@ name: string,
 path: string, };
 
 /**
+ * What the person is focused on when they ask for a rewrite: the sub-department, the block (and its folder),
+ * the open issue and the sprint. Every field is optional; an empty focus changes nothing in the prompt.
+ */
+export type RefineFocus = { sub: string | null, block: string | null, 
+/**
+ * The block's folder in the repo (`src/components/school-dashboard/admission`).
+ */
+blockPath: string | null, 
+/**
+ * `databayt/<repo>#<n>`.
+ */
+issueRef: string | null, issueTitle: string | null, sprintNumber: number | null, sprintGoal: string | null, };
+
+/**
  * One row of the menu.
  */
 export type RepoEntry = { 
