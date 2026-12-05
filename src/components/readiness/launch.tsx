@@ -12,7 +12,7 @@ import { isTauri } from "@tauri-apps/api/core"
 import type { Locale } from "@/components/local/config"
 import type { GateView } from "./types"
 
-import { useUpdateCheck } from "../update/content"
+import { useUpdateCheck } from "../update/use-check"
 import { launchTarget } from "../install/pure"
 import { readinessState } from "./actions"
 

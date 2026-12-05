@@ -32,7 +32,6 @@ import type { Locale } from "@/components/local/config";
 import { VoiceButton } from "../voice/content";
 import { usePickedRepos } from "../repositories/picked";
 import { pickLocalFiles } from "../media/actions";
-import { waChats } from "../support/actions";
 import type { WaChat } from "../support/types";
 import { isTauri } from "@tauri-apps/api/core";
 import type { PickKind } from "../media/kinds";
@@ -171,7 +170,8 @@ export function Composer({
   };
   const openWhatsApp = () => {
     setWa((w) => ({ ...w, open: true }));
-    waChats().then(
+    // The support desk's code loads only when the WhatsApp picker opens.
+    import("../support/actions").then((m) => m.waChats()).then(
       (chats) => setWa((w) => ({ ...w, chats, failed: false })),
       () => setWa((w) => ({ ...w, chats: [], failed: true })),
     );

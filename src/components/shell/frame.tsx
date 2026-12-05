@@ -1,11 +1,17 @@
 "use client";
 
 import { Suspense } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
 import type { Locale } from "@/components/local/config";
 import { SHELL_GRID } from "./grid";
-import { AppSidebar } from "./sidebar";
+
+// Home never draws the sidebar, so its code (and the nav tree behind it) is not in the chat's first load. The empty
+// aside keeps the grid cell while it arrives (the open menu loads the same chunk in idle time).
+const AppSidebar = dynamic(() => import("./sidebar").then((m) => m.AppSidebar), {
+  loading: () => <aside aria-hidden className="hidden lg:block" />,
+});
 
 export { SHELL_GRID, SHELL_TOP } from "./grid";
 

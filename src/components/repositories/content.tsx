@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
 import type { OrgRepo, Reference } from "@/lib/contract"
+import { onReposFresh } from "@/lib/fresh"
 
 import { TileGrid } from "../catalog/tile"
 import { repoMenu } from "../chat/actions"
@@ -59,6 +60,7 @@ export default function Repositories({ lang }: { lang: Locale }) {
     getRoot()
       .then((r) => setRoot(r?.root ?? null))
       .catch(() => setRoot(null))
+    return onReposFresh({}, (rows) => setLocal(new Set(rows.filter((r) => r.local).map((r) => r.name))))
   }, [inApp])
 
   const items = useMemo(() => {

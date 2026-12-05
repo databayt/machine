@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
+import { onTasksFresh } from "@/lib/fresh"
 import { tr } from "../chat/config"
 import { longResume, longStart, longStatus, longStop, type LongList } from "../long/actions"
 import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
@@ -70,8 +71,11 @@ export function MenuHome({
     let live = true
     setTasks(null)
     loadTasks(dept).then((v) => live && setTasks(v))
+    // The last-known board shows at once; the fresh one for this department swaps in.
+    const off = onTasksFresh(dept, (v) => live && setTasks(v))
     return () => {
       live = false
+      off()
     }
   }, [active, inApp, dept])
 

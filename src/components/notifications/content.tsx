@@ -17,7 +17,7 @@ import { poolJobs } from "../pool/actions"
 import { readinessState } from "../readiness/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
-import { useUpdateCheck } from "../update/content"
+import { useUpdateCheck } from "../update/use-check"
 import { buildFeed, type Note, type Tone } from "./pure"
 
 const words = {

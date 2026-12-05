@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
+import { onReposFresh } from "@/lib/fresh"
 
 import { repoMenu } from "../chat/actions"
 import type { RepoEntry } from "../chat/types"
@@ -33,6 +34,7 @@ export default function Home({ lang }: { lang: Locale }) {
     loadRepos()
       .then((rows) => setLocal(new Set(rows.filter((r) => r.local).map((r) => r.name))))
       .catch(() => setLocal(null))
+    return onReposFresh({}, (rows) => setLocal(new Set(rows.filter((r) => r.local).map((r) => r.name))))
   }, [inApp])
 
   const agentHref = (d: string) => (d === ".claude" ? `/${lang}/root/?dir=.claude` : `/${lang}/agents/`)

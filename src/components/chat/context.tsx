@@ -5,6 +5,7 @@ import { BoxIcon, CheckIcon, ChevronDownIcon, CloudIcon, ListTreeIcon, LoaderIco
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { onReposFresh } from "@/lib/fresh";
 import type { Locale } from "@/components/local/config";
 import { copy as menuCopy } from "../menu/config";
 import { loadRepos } from "../menu/data";
@@ -81,7 +82,9 @@ export function useWorkingContext(enabled: boolean): {
     if (!enabled) return;
     getProfile().then(setProfile).catch(() => setProfile(null));
     void readLocal();
+    const offRepos = onReposFresh({}, (rows) => setLocal(new Set(rows.filter((r) => r.local).map((r) => r.name))));
     loadSettings().then((s) => s && setSaved(s.repo_by_department)).catch(() => {});
+    return offRepos;
   }, [enabled, readLocal]);
 
   // The menu follows the department (and the profile, which loads with the page).

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
@@ -8,15 +9,16 @@ import type { Locale } from "@/components/local/config";
 import type { HealthReport } from "./data";
 import { tr } from "../chat/config";
 import { useInMachine } from "../shell/content";
-import { SHELL_GRID, SHELL_TOP } from "../shell/grid";
-import { AppSidebar } from "../shell/sidebar";
 import { getProfile, type MachineProfile } from "../profile/actions";
 import { copy } from "./config";
 import { loadHealth } from "./data";
-import { Footer } from "./footer";
 import { MorphButton } from "./morph-button";
-import { MenuHome } from "./home";
 import { useUnread } from "./unread";
+import { whenIdle } from "@/lib/idle";
+
+// The open menu's body (sidebar, banner, issues, footer) is not on the chat's first paint: it loads after it, in idle time.
+const loadPanel = () => import("./panel").then((m) => m.MenuPanel);
+const MenuPanel = dynamic(loadPanel);
 
 const MS = 200;
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -72,6 +74,7 @@ export function MachineMenu({ lang }: { lang: Locale }) {
   /** Not at home and the menu is shut: one click goes straight home. */
   const goHome = useCallback(() => router.push(`/${lang}/`), [router, lang]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => whenIdle(() => void loadPanel()), []);
   // Start the one unread listener early, so the count is known before the menu or the bell asks.
   useUnread(inApp === true);
 
@@ -160,21 +163,7 @@ export function MachineMenu({ lang }: { lang: Locale }) {
             visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
           )}
         >
-          <nav
-            aria-label={t(copy.title)}
-            className={cn(
-              "flex w-full flex-1 flex-col justify-center gap-8 ps-[26px] pe-6 pb-4 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:pe-16",
-              SHELL_GRID,
-              // Top-aligned at the shared offset, like every page; the sidebar starts level with the
-              // work area's first line.
-              "lg:items-start lg:pb-32",
-              SHELL_TOP,
-            )}
-          >
-            <AppSidebar lang={lang} current="issues" className="lg:self-auto lg:pt-0" />
-            <MenuHome lang={lang} active={visible} onNavigate={() => close()} />
-          </nav>
-          <Footer lang={lang} inApp={inApp === true} showEngine={showEngine} health={health} />
+          <MenuPanel lang={lang} visible={visible} inApp={inApp === true} showEngine={showEngine} health={health} onNavigate={() => close()} />
         </div>
       )}
     </>

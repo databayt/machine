@@ -5,15 +5,13 @@
 // "ledger" entry of the registry below); every other department gets the same tab row and chips, with a tab's
 // source drawn from the registry: the support desk, a CRM record field, the Sales views. A source nobody draws yet hides its tab.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
-import { ProductionStrip } from "../production/content"
-import { SalesPanel } from "../sales/panel"
 import { viewOfSource } from "../sales/pure"
-import { SupportPanel } from "../support/panel"
 import { copy as chatCopy, tr } from "../chat/config"
 import {
   type Composed,
@@ -34,6 +32,12 @@ import {
   visibleOptions,
   withoutNew,
 } from "./pure"
+
+
+// The panels open with the settings, never on the home's first paint: each loads when it is first shown.
+const ProductionStrip = dynamic(() => import("../production/content").then((m) => m.ProductionStrip))
+const SalesPanel = dynamic(() => import("../sales/panel").then((m) => m.SalesPanel))
+const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
 
 const copy = {
   crmLabel: { en: "CRM record", ar: "سجل العميل" },

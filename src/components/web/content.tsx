@@ -11,6 +11,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
+import { onTasksFresh } from "@/lib/fresh"
 
 import { tr } from "../chat/config"
 import { promptHref } from "../menu/config"
@@ -201,6 +202,12 @@ function Next({ lang, id, name }: { lang: Locale; id: string; name: string }) {
       setBusy(false)
     }
   }
+
+  // The task list is read once on opening; the fresh board of the department swaps in when it arrives.
+  useEffect(() => {
+    if (!dept) return
+    return onTasksFresh(dept, (v) => setTasks((cur) => (cur ? v.board.map((k) => ({ id: k.id, title: k.title })) : cur)))
+  }, [dept])
 
   const pickTask = () => {
     setStep("tasks")

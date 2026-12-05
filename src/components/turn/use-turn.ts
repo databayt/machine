@@ -3,14 +3,13 @@
 // turn — loads what the sources know and hands it to buildTurn. Every source fails to null; the hook never throws.
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { loadTasks } from "../menu/data"
+import { onFresh, onUpdateFresh } from "@/lib/fresh"
+import { loadTasks, type TasksView } from "../menu/data"
 import { hasMachineToken } from "../network/actions"
 import { getProfile } from "../profile/actions"
 import { readinessState } from "../readiness/actions"
-import { salesState } from "../sales/actions"
-import { supportState } from "../support/actions"
 import { updateCheck } from "../update/actions"
-import { buildTurn, type TurnInput, type TurnItem } from "./pure"
+import type { TurnInput, TurnItem } from "./pure"
 
 export interface Turn {
   greeting: string
@@ -22,6 +21,8 @@ export interface Turn {
 export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
   const [turn, setTurn] = useState<Turn | null>(null)
   const seq = useRef(0)
+  /** The input of the load in flight, so a fresh event can patch it and redraw. */
+  const live = useRef<{ input: TurnInput; show: () => void; department: string } | null>(null)
 
   // Progressive: the greeting shows as soon as the profile is read; each source adds its items when it answers,
   // so a slow one (the issues board, the setup check) never holds the others back.
@@ -29,6 +30,9 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
     const n = ++seq.current
     const profile = await getProfile().catch(() => null)
     if (!profile || n !== seq.current) return
+    // The turn builder pulls the support and sales rules: loaded here, not with the chat's first paint.
+    const { buildTurn } = await import("./pure")
+    if (n !== seq.current) return
     const depts = profile.departments.map((d) => d.name)
     const input: TurnInput = {
       isAr,
@@ -53,10 +57,32 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
     void part(readinessState(), (v) => (input.gate = v?.gate ?? null))
     void part(updateCheck(), (v) => (input.update = v))
     void part(hasMachineToken(), (v) => (input.linked = v))
-    if (depts.includes("support")) void part(supportState(), (v) => (input.cases = v?.cases.cases ?? null))
-    if (depts.includes("sales")) void part(salesState(), (v) => (input.sales = v))
+    if (depts.includes("support")) void part(import("../support/actions").then((m) => m.supportState()), (v) => (input.cases = v?.cases.cases ?? null))
+    if (depts.includes("sales")) void part(import("../sales/actions").then((m) => m.salesState()), (v) => (input.sales = v))
     if (profile.department) void part(loadTasks(profile.department), (v) => (input.view = v))
+    live.current = { input, show, department: profile.department ?? "" }
   }, [isAr])
+
+  // The last-known tasks and update check draw at once; their fresh values patch the same input.
+  useEffect(() => {
+    if (!enabled) return
+    const offTasks = onFresh<{ department: string; view: TasksView }>("tasks://fresh", (p) => {
+      const cur = live.current
+      if (!cur || p.department !== cur.department) return
+      cur.input.view = p.view
+      cur.show()
+    })
+    const offUpdate = onUpdateFresh((info) => {
+      const cur = live.current
+      if (!cur) return
+      cur.input.update = info
+      cur.show()
+    })
+    return () => {
+      offTasks()
+      offUpdate()
+    }
+  }, [enabled])
 
   useEffect(() => {
     if (!enabled) return

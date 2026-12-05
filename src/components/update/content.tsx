@@ -8,33 +8,12 @@ import type { Locale } from "@/components/local/config"
 import type { HealthReport } from "../network/types"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
-import { updateCheck, updateInstall, type UpdateInfo } from "./actions"
+import { updateInstall, type UpdateInfo } from "./actions"
+import { useUpdateCheck } from "./use-check"
 
-const DAY_MS = 24 * 60 * 60 * 1000
+export { useUpdateCheck }
+
 const link = "text-sm font-medium text-primary rounded-full px-2.5 py-1 transition-colors hover:bg-background disabled:opacity-50"
-
-/** Checks for a new version now and every 24 hours while the app is open. */
-export function useUpdateCheck() {
-  const [update, setUpdate] = useState<UpdateInfo | null>(null)
-  const [checked, setChecked] = useState<Date | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const check = useCallback(async () => {
-    try {
-      setUpdate(await updateCheck())
-      setChecked(new Date())
-      setError(null)
-    } catch (e) {
-      setError(String(e))
-    }
-  }, [])
-  useEffect(() => {
-    if (!isTauri()) return
-    void check()
-    const id = setInterval(check, DAY_MS)
-    return () => clearInterval(id)
-  }, [check])
-  return { update, checked, error, check }
-}
 
 /** The Health & updates tab: this app's version, the health pass, and the self-update. */
 export default function HealthContent({ lang }: { lang: Locale }) {

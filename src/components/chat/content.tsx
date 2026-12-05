@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { whenIdle } from "@/lib/idle";
 import { ArrowDownIcon, InfoIcon, RotateCcwIcon } from "lucide-react";
 
 import type { Locale } from "@/components/local/config";
@@ -16,7 +18,6 @@ import { useReadAloud } from "../menu/use-read-aloud";
 import { getSession } from "../sessions/actions";
 import { OpenInMachine, useInMachine } from "../shell/content";
 import { storedLang, swapLocale } from "../shell/lang";
-import { SubmitWork } from "../tasks/submit-work";
 import { speak } from "../voice/actions";
 import { brainFallbackState } from "../brain/actions";
 import { gateFinish, gatePool, prepare, speakReplyIfAvailable } from "../gate/actions";
@@ -24,10 +25,8 @@ import { complete, topPrompts } from "../gate/pool-pure";
 import { speakSummary } from "../gate/pure";
 import type { GateSource, Outcome, PoolEntry } from "../gate/types";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
-import { FiledCheck } from "./filed-check";
 import { hideBlocks, parseTurn, planFile, specFile } from "./block-pure";
 import { ask, refine, stop } from "./actions";
-import { ActivityRows, ClaudeStatus } from "./activity";
 import { splitNote } from "./activity-pure";
 import { type Answered, DECLINED_MESSAGE, answersMessage, isAnswersMessage, parseAnswers } from "./ask-pure";
 import type { Message } from "./message";
@@ -35,16 +34,11 @@ import { type Family, familyOf } from "./model-pure";
 import { Composer, type Fill } from "./composer";
 import { useGear } from "../gear/content";
 import { filmData, lockStage, savePlan } from "../production/actions";
-import { PlanCard } from "../production/plan-card";
 import { fillSlots, stageFormula } from "../production/pure";
-import { RememberCard } from "./remember-card";
-import { SpecCard, StageTurn } from "./stage-turn";
 import { type StageView, parseStage, splitAnswers, stageFromStatus, stageSessionKey } from "./stage-pure";
 import { startsFolded } from "./clamp-pure";
 import { detectBlock, shortTitle } from "./block-name";
 import { ContextLine, useWorkingContext } from "./context";
-import { ContinueIn } from "./continue";
-import { PlanCard as SplitPlanCard } from "../gabriel/plan-card";
 import { copy as gabrielCopy } from "../gabriel/config";
 import { planWorthy } from "../gabriel/pure";
 import { mentionTarget, readTarget, writeTarget } from "./target-pure";
@@ -57,13 +51,38 @@ import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
 import type { TurnItem } from "../turn/pure";
 import { useTurn } from "../turn/use-turn";
-import RequestCards from "../network/request-cards";
 import { checkNow, registerMachine } from "../network/actions";
 import { updateInstall, updateRestart } from "../update/actions";
 import { useDeptHealth } from "../pack/health";
 import { AgentTurn, AnswerBlock, DeclinedLine, Prose, RequestLine, TurnActions, UserTurn } from "./turn";
-import { Wizard } from "./wizard";
 import { useStickToBottom } from "./use-stick-to-bottom";
+
+// Cards and panels that are not on the first paint: each loads when a turn first needs it (and warms in idle time below).
+const PlanCard = dynamic(() => import("../production/plan-card").then((m) => m.PlanCard));
+const RememberCard = dynamic(() => import("./remember-card").then((m) => m.RememberCard));
+const SpecCard = dynamic(() => import("./stage-turn").then((m) => m.SpecCard));
+const StageTurn = dynamic(() => import("./stage-turn").then((m) => m.StageTurn));
+const ContinueIn = dynamic(() => import("./continue").then((m) => m.ContinueIn));
+const SplitPlanCard = dynamic(() => import("../gabriel/plan-card").then((m) => m.PlanCard));
+const FiledCheck = dynamic(() => import("./filed-check").then((m) => m.FiledCheck));
+const Wizard = dynamic(() => import("./wizard").then((m) => m.Wizard));
+const RequestCards = dynamic(() => import("../network/request-cards"));
+const SubmitWork = dynamic(() => import("../tasks/submit-work").then((m) => m.SubmitWork));
+const ActivityRows = dynamic(() => import("./activity").then((m) => m.ActivityRows));
+const ClaudeStatus = dynamic(() => import("./activity").then((m) => m.ClaudeStatus));
+/** After the first paint, in idle time: fetch what a first message will need, so it never waits on a chunk. */
+const warmCards = () => {
+  void import("./activity");
+  void import("./stage-turn");
+  void import("./wizard");
+  void import("./remember-card");
+  void import("./continue");
+  void import("./filed-check");
+  void import("../production/plan-card");
+  void import("../gabriel/plan-card");
+  void import("../network/request-cards");
+  void import("../tasks/submit-work");
+};
 
 /**
  * The machine's home — the chat in mkan's /find shell, with no bar: the greeting mid-screen with
@@ -89,6 +108,7 @@ export default function ChatContent({
   const t = tr(isAr);
   const router = useRouter();
   const inApp = useInMachine();
+  useEffect(() => (inApp === true ? whenIdle(warmCards) : undefined), [inApp]);
   const [pack, setPack] = useState<PackInfo | null>(null);
   const ctx = useWorkingContext(inApp === true);
   const health = useDeptHealth(inApp === true ? ctx.dept : "");

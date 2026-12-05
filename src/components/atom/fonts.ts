@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils"
 
 export const fontSans = FontSans({ subsets: ["latin"], variable: "--font-sans" })
 
-export const fontMono = FontMono({ subsets: ["latin"], variable: "--font-mono", weight: ["400"] })
+// Code and ids only (request cards, turns, install, terminal): never in the first paint, so loaded when used.
+export const fontMono = FontMono({ subsets: ["latin"], variable: "--font-mono", weight: ["400"], preload: false })
 
 // Rubik carries the Arabic script.
 export const fontRubik = Rubik({

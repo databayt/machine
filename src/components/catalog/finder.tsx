@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import type { Locale } from "@/components/local/config"
 import { Button } from "@/components/ui/button"
+import { onReposFresh } from "@/lib/fresh"
 
 import { repoMenu } from "../chat/actions"
 import { Browser, type BrowserActions, type Pick } from "../files/browser"
@@ -46,6 +47,7 @@ export default function Finder({ lang, initialRoot, state }: { lang: Locale; ini
     repoMenu("")
       .then((r) => setMenu(r.map((x) => x.name)))
       .catch(() => setMenu([]))
+    return onReposFresh({}, setRows)
   }, [inApp, loadRows])
 
   const actions = (pick: Pick, api: BrowserActions): React.ReactNode => {

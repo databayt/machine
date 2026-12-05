@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
+import { onReposFresh } from "@/lib/fresh"
 
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
@@ -42,7 +43,13 @@ export default function ReposContent({ lang }: { lang: Locale }) {
   }, [])
 
   useEffect(() => {
-    if (inApp) reload()
+    if (!inApp) return
+    reload()
+    // The last-known list shows at once; the fresh one swaps in.
+    return onReposFresh({}, (r) => {
+      setRows(r)
+      setError(null)
+    })
   }, [inApp, reload])
 
   if (inApp === false)

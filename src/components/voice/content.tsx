@@ -5,6 +5,7 @@ import { isTauri } from "@tauri-apps/api/core"
 import { DownloadIcon, LoaderIcon, MicIcon, SquareIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, startRecording, transcribe, voiceStatus, type Recording } from "./actions"
 import type { ModelEvent, VoiceStatus } from "./types"
@@ -34,6 +35,7 @@ export function VoiceButton({ lang, onTranscript, className }: VoiceButtonProps)
     if (!isTauri()) return
     setAvailable(true)
     voiceStatus().then(setStatus).catch((e) => setError(String(e)))
+    return onVoiceFresh(setStatus)
   }, [])
 
   const t = {
