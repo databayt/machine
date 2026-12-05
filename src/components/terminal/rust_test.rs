@@ -593,3 +593,13 @@ fn a_terminal_fix_is_named_never_typed() {
     let line = fix_line("config", Some("abcdef0123456789")).unwrap();
     assert!(line.contains("secrets") && line.ends_with("abcdef0123456789"));
 }
+
+#[test]
+fn fix_lines_run_in_the_shell_they_are_built_for() {
+    // Fix lines are PowerShell on Windows (even with Git Bash installed) and POSIX elsewhere.
+    if cfg!(windows) {
+        assert!(matches!(fix_shell(), Shell::Ps));
+    } else {
+        assert!(!matches!(fix_shell(), Shell::Ps));
+    }
+}

@@ -862,7 +862,7 @@ async fn terminal_open<R: Runtime>(
     origin: Option<String>,
     task: Option<String>,
 ) -> Result<String, TerminalError> {
-    open_session(&app, &state, lane.as_deref(), cwd.as_deref(), cols, rows, id, context.as_deref(), origin.as_deref(), task.as_deref())
+    open_session(&app, &state, lane.as_deref(), cwd.as_deref(), cols, rows, id, context.as_deref(), origin.as_deref(), task.as_deref(), &Shell::host())
 }
 
 /// Starts a session and makes it the active one; what `terminal_open` and `terminal_run_fix` share.
@@ -878,6 +878,7 @@ fn open_session<R: Runtime>(
     context: Option<&str>,
     origin: Option<&str>,
     task: Option<&str>,
+    shell: &Shell,
 ) -> Result<String, TerminalError> {
     if id.as_deref().is_some_and(|i| !valid_id(i)) {
         return Err(TerminalError::Refused("terminal id"));
@@ -892,7 +893,7 @@ fn open_session<R: Runtime>(
     let home = dirs::home_dir().unwrap_or_default();
     let handoff = if context.is_some() { handoff_dir()? } else { PathBuf::new() };
     let ctx = context.map(|path| Context { path, dir: &handoff });
-    let plan = plan(&Shell::host(), lane, &specs, cwd, &home, ctx)?;
+    let plan = plan(shell, lane, &specs, cwd, &home, ctx)?;
     {
         let reg = state.reg();
         if reg.len() >= MAX_TERMINALS {
@@ -1007,6 +1008,13 @@ pub(crate) fn fix_line(kind: &str, id: Option<&str>) -> Result<String, TerminalE
     line.map_err(TerminalError::Fix)
 }
 
+/// The shell a fix line is typed into. Fix lines are built for `PowerShell` on Windows (`Set-Location`,
+/// `& .\…ps1`, `cd '…'; …`), so a fix session is `PowerShell` there even when the Terminal tab's own
+/// shell is Git Bash; elsewhere it is the host shell the POSIX lines are built for.
+pub(crate) fn fix_shell() -> Shell {
+    if cfg!(windows) { Shell::Ps } else { Shell::host() }
+}
+
 /// `terminal_run_fix` — runs a readiness terminal fix in the app's own Terminal tab, never in a window
 /// of another app. The page names the fix (`kind`, and the step or gist `id`); the line is looked up in
 /// Rust. It opens a local shell, types the line and Enter, makes the session the active one and returns
@@ -1019,7 +1027,7 @@ async fn terminal_run_fix<R: Runtime>(
     id: Option<String>,
 ) -> Result<String, TerminalError> {
     let line = fix_line(&kind, id.as_deref())?;
-    let sid = open_session(&app, &state, None, None, FIX_GRID.0, FIX_GRID.1, None, None, None, None)?;
+    let sid = open_session(&app, &state, None, None, FIX_GRID.0, FIX_GRID.1, None, None, None, None, &fix_shell())?;
     // A line typed ahead waits in the pty until the shell reads it. The pty's Enter is a carriage
     // return in zsh, bash, Git Bash and `PowerShell` alike.
     if let Err(e) = write_to(&state, &sid, &format!("{line}\r")) {
