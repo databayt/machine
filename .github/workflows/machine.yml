@@ -2,7 +2,9 @@ name: Machine
 
 # The machine desktop app: Rust/Tauri shell in machine/, static Next.js UI in src/. Whole repo, no path filter.
 #   rust    — fmt, clippy -D warnings, tests (Linux: the cheapest runner, same code)
-#   windows — tests on Windows, then an UNSIGNED .msi uploaded as a build artifact.
+#   windows — tests on Windows, then the UNSIGNED per-user NSIS installer (what updates use) and the
+#             fallback .msi, uploaded as build artifacts. Building NSIS here compiles
+#             machine/windows/installer-hooks.nsh on every push.
 # It never creates a release: publishing the installer is outward-facing and stays a human step.
 
 on:
@@ -100,16 +102,18 @@ jobs:
       # Unsigned: Windows SmartScreen shows "More info -> Run anyway" once on first launch.
       # Run from the repo root: the Tauri CLI finds machine/tauri.conf.json there.
       # CI has no TAURI_SIGNING_PRIVATE_KEY (only release.yml signs), so updater artifacts are
-      # switched off here; the .msi itself is the same.
-      - name: Build the .msi
+      # switched off here; the installers themselves are the same.
+      - name: Build the NSIS installer and the .msi
         shell: pwsh
         run: |
           '{"bundle":{"createUpdaterArtifacts":false}}' | Out-File -FilePath ci-overrides.json -Encoding utf8
-          pnpm tauri build --bundles msi --config ci-overrides.json
+          pnpm tauri build --bundles nsis,msi --config ci-overrides.json
 
       - uses: actions/upload-artifact@v4
         with:
-          name: machine-windows-msi
-          path: machine/target/release/bundle/msi/*.msi
+          name: machine-windows-installers
+          path: |
+            machine/target/release/bundle/nsis/*-setup.exe
+            machine/target/release/bundle/msi/*.msi
           if-no-files-found: error
           retention-days: 14

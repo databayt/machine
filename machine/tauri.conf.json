@@ -57,6 +57,10 @@
           "en-US",
           "ar-SA"
         ]
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "./windows/installer-hooks.nsh"
       }
     },
     "icon": [
