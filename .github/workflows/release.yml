@@ -9,8 +9,9 @@ name: release
 # per-machine .msi needed administrator rights (a UAC prompt) on every update. The NSIS installer
 # removes an old .msi install once (machine/windows/installer-hooks.nsh); the .msi is still uploaded,
 # outside latest.json, as a manual fallback. The signing key is a repository secret;
-# the matching public key is in machine/tauri.conf.json. Nothing is code-signed or notarized (no
-# paid certificates): macOS needs Privacy & Security > Open Anyway once, Windows SmartScreen "Run anyway".
+# the matching public key is in machine/tauri.conf.json. The macOS app is code-signed with the stable
+# self-signed "Kun Release Signing" identity (grants survive updates) but not notarized (no paid
+# certificate): macOS needs Privacy & Security > Open Anyway once, Windows SmartScreen "Run anyway".
 #
 # The build jobs only upload workflow artifacts. The `publish` job needs all three, creates the
 # release and writes latest.json once, so the platforms can never race on it.
@@ -41,6 +42,30 @@ jobs:
         with:
           workspaces: machine
       - run: pnpm install --frozen-lockfile
+      # Code signing with ONE stable self-signed identity, "Kun Release Signing" (machine#70). An ad-hoc
+      # signature changes every build, so macOS forgot every privacy (TCC) and Keychain grant on each
+      # update; a fixed certificate makes the designated requirement "identifier + certificate leaf",
+      # the same on every release. Not notarized: Gatekeeper still asks "Open Anyway" once. The bundler
+      # cannot resolve an untrusted identity by name, so it gets the certificate's SHA-1 from a keychain
+      # made here (proved by sign-spike.yml). Without the secret the app builds ad-hoc, as before.
+      - name: Load the Kun Release Signing identity
+        env:
+          P12: ${{ secrets.MAC_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MAC_SIGNING_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$P12" ]; then echo "no signing secret: building ad-hoc"; exit 0; fi
+          kc="$RUNNER_TEMP/kun-signing.keychain-db"; kp=$(openssl rand -hex 16)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/kun.p12"
+          security create-keychain -p "$kp" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kp" "$kc"
+          security import "$RUNNER_TEMP/kun.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kp" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/kun.p12"
+          sha=$(security find-certificate -c "Kun Release Signing" -Z "$kc" | awk '/SHA-1/{print $3; exit}')
+          echo "APPLE_SIGNING_IDENTITY=$sha" >> "$GITHUB_ENV"
       # One universal binary runs on Apple Silicon and Intel. With --target the bundles land in
       # machine/target/universal-apple-darwin/release/bundle/.
       - name: Build the universal app, .dmg and signed updater archive
@@ -48,6 +73,12 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: pnpm tauri build --target universal-apple-darwin
+      - name: Show the app's signature
+        run: |
+          app=$(ls -d machine/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)
+          codesign -dv --verbose=2 "$app" 2>&1 | grep -E "Identifier|Authority|flags" || true
+          codesign -d -r- "$app" 2>&1 | tail -1
+          codesign --verify --deep --strict "$app"
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
