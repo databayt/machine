@@ -89,15 +89,67 @@ function todoLine(kind: string, stage: string, t: T): string {
   return [stageWord ? t(stageWord) : "", todo ? t(todo) : ""].filter(Boolean).join(" · ")
 }
 
-/** Name over what to do, and on the same line WhatsApp (then Mark sent), the draft, and ⋯ for the three hands. */
-function TodayRow({ name, named, line, why, companyId, isDraft, t, onChange }: { name: string; named: boolean; line: string; why: string; companyId: string; isDraft: boolean; t: T; onChange: () => void }) {
+/** WhatsApp, then Mark sent: the app opens the chat with the approved text; sending is the person's, the app only records it. */
+function useSend(companyId: string, t: T, onChange: () => void) {
   const wa = useAction()
   const sent = useAction()
-  // After a wave text was opened, "Mark sent" waits for the person: sending is theirs, the app only records it.
+  // After a wave text was opened, "Mark sent" waits for the person.
   const [target, setTarget] = useState<{ wave: string; touch: number | null } | null>(null)
   const [recorded, setRecorded] = useState(false)
   const [bare, setBare] = useState(false)
   const [renderError, setRenderError] = useState<string | null>(null)
+  const button = target ? (
+    <Button
+      type="button"
+      size="sm"
+      className={small}
+      disabled={sent.busy}
+      onClick={() =>
+        void sent.run(async () => {
+          await logTouch(companyId, "sent", { wave: target.wave, touch: target.touch })
+          setTarget(null)
+          setRecorded(true)
+          onChange()
+        })
+      }
+    >
+      {t(copy.markSent)}
+    </Button>
+  ) : (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      className="size-7 rounded-full"
+      aria-label={t(copy.openWhatsapp)}
+      title={t(copy.openWhatsapp)}
+      disabled={wa.busy}
+      onClick={() =>
+        void wa.run(async () => {
+          const o = await openWhatsapp(companyId)
+          setTarget(sentTarget(o))
+          setBare(!o.withText)
+          setRenderError(o.renderError)
+          setRecorded(false)
+        })
+      }
+    >
+      <WhatsappIcon className="size-[18px]" />
+    </Button>
+  )
+  const status = (
+    <>
+      {recorded ? <span className="text-muted-foreground text-xs">{t(copy.sentRecorded)}</span> : null}
+      {bare && !target && !renderError ? <span className="text-muted-foreground text-xs">{t(copy.openedBare)}</span> : null}
+      <ErrorLine error={wa.error ?? sent.error ?? renderError} />
+    </>
+  )
+  return { button, status }
+}
+
+/** Name over what to do, and on the same line WhatsApp (then Mark sent), the draft, and ⋯ for the three hands. */
+function TodayRow({ name, named, line, why, companyId, isDraft, t, onChange }: { name: string; named: boolean; line: string; why: string; companyId: string; isDraft: boolean; t: T; onChange: () => void }) {
+  const send = useSend(companyId, t, onChange)
   const body = (draftButton: React.ReactNode, draftPanel: React.ReactNode) => (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
@@ -110,56 +162,33 @@ function TodayRow({ name, named, line, why, companyId, isDraft, t, onChange }: {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {target ? (
-            <Button
-              type="button"
-              size="sm"
-              className={small}
-              disabled={sent.busy}
-              onClick={() =>
-                void sent.run(async () => {
-                  await logTouch(companyId, "sent", { wave: target.wave, touch: target.touch })
-                  setTarget(null)
-                  setRecorded(true)
-                  onChange()
-                })
-              }
-            >
-              {t(copy.markSent)}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7 rounded-full"
-              aria-label={t(copy.openWhatsapp)}
-              title={t(copy.openWhatsapp)}
-              disabled={wa.busy}
-              onClick={() =>
-                void wa.run(async () => {
-                  const o = await openWhatsapp(companyId)
-                  setTarget(sentTarget(o))
-                  setBare(!o.withText)
-                  setRenderError(o.renderError)
-                  setRecorded(false)
-                })
-              }
-            >
-              <WhatsappIcon className="size-[18px]" />
-            </Button>
-          )}
+          {send.button}
           {draftButton}
           <RowActions companyId={companyId} t={t} size="menu" onChange={onChange} />
         </div>
       </div>
-      {recorded ? <span className="text-muted-foreground text-xs">{t(copy.sentRecorded)}</span> : null}
-      {bare && !target && !renderError ? <span className="text-muted-foreground text-xs">{t(copy.openedBare)}</span> : null}
-      <ErrorLine error={wa.error ?? sent.error ?? renderError} />
+      {send.status}
       {draftPanel}
     </div>
   )
   return isDraft ? <DraftViewer companyId={companyId} t={t} render={body} /> : body(null, null)
+}
+
+/** One school of an approved wave: its name and segment, then WhatsApp with the approved opener and Mark sent (#548). */
+function WaveSendRow({ name, named, segment, companyId, t, onChange }: { name: string; named: boolean; segment: string; companyId: string; t: T; onChange: () => void }) {
+  const send = useSend(companyId, t, onChange)
+  return (
+    <li className="flex flex-col gap-1 py-1.5">
+      <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
+        <span dir="auto" className={cn("min-w-0 flex-1 truncate", !named && "text-muted-foreground")}>
+          {name}
+        </span>
+        <span className="text-muted-foreground shrink-0 text-xs">{segment}</span>
+        {send.button}
+      </div>
+      {send.status}
+    </li>
+  )
 }
 
 // --- wave -------------------------------------------------------------------------------------
@@ -210,6 +239,9 @@ export function WaveView({ wave, names, lang, onChange }: { wave: Wave | null; n
         {wave.rows.map((r) => {
           const named = !!names[r.companyId]
           const seg = copy.stageWords[r.segment.toLowerCase() as keyof typeof copy.stageWords]
+          // Approved: each school is sent by hand from here until the WhatsApp sender (kun#236) takes over.
+          if (wave.approved)
+            return <WaveSendRow key={r.companyId} name={named ? names[r.companyId] : t(copy.unnamed)} named={named} segment={seg ? t(seg) : r.segment} companyId={r.companyId} t={t} onChange={onChange} />
           return (
             <li key={r.companyId} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5 text-sm">
               <span dir="auto" className={cn("truncate", !named && "text-muted-foreground")}>
