@@ -30,6 +30,18 @@ export interface Plan {
   workflow: string | null
   items: string[]
   repos: string[]
+  /** Where kun would run it: lane, model and effort are optional (an older kun names neither). */
+  route?: PlanRoute
+}
+
+export interface PlanRoute {
+  id: string
+  mode: string
+  lane: string
+  agent: string
+  model: string
+  effort: string
+  label: Pair
 }
 
 export type ConfigKey = "data" | "repos" | "due" | "points" | "record" | "gate"
@@ -110,7 +122,22 @@ export function parsePlan(raw: unknown): Plan | null {
     workflow: str(raw.workflow) || null,
     items: strs(raw.items),
     repos: strs(raw.repos),
+    route: parseRoute(raw.route),
   }
+}
+
+function parseRoute(v: unknown): PlanRoute | undefined {
+  if (!isObj(v)) return undefined
+  const route = {
+    id: str(v.id),
+    mode: str(v.mode),
+    lane: str(v.lane),
+    agent: str(v.agent),
+    model: str(v.model),
+    effort: str(v.effort),
+    label: pair(v.label),
+  }
+  return route.id || route.lane || route.label.en ? route : undefined
 }
 
 const uniq = (l: string[]) => [...new Set(l)]

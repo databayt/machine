@@ -82,9 +82,11 @@ export function stripToolkit(body: string): string {
 
 /** The eight departments' names, as an issue title opens with them: "Sales: Send wave 1". */
 export const DEPT_TITLES = ["sales", "support", "marketing", "video", "tech", "business", "image", "rnd"] as const
+/** What a title may open with: a department's name, or its pack title where that differs ("Technology: …"). */
+const PREFIXES = new Set<string>([...DEPT_TITLES, "technology"])
 
 /** The title without a leading "<Dept>: " of one of the eight departments (case-insensitive); any other title is left alone. */
 export function stripDeptPrefix(title: string): string {
   const m = /^\s*([A-Za-z]+)\s*:\s*(\S[\s\S]*)$/.exec(title)
-  return m && (DEPT_TITLES as readonly string[]).includes(m[1].toLowerCase()) ? m[2] : title
+  return m && PREFIXES.has(m[1].toLowerCase()) ? m[2] : title
 }

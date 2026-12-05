@@ -14,7 +14,7 @@ import { onTasksFresh } from "@/lib/fresh"
 import { tr } from "../chat/config"
 import { longResume, longStart, longStatus, longStop, type LongList } from "../long/actions"
 import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
-import { stationPlan } from "../pack/actions"
+import { matchText, packInfo, stationPlan } from "../pack/actions"
 import { getProfile, type MachineProfile } from "../profile/actions"
 import { loadSettings } from "../settings/actions"
 import { getGeneratedIssues } from "../tasks/actions"
@@ -22,11 +22,12 @@ import { mergeIssues, type BannerIssue } from "../tasks/issues"
 import { useInMachine } from "../shell/content"
 import { Banner } from "./banner"
 import { copy } from "./config"
-import { stripToolkit } from "./toolkit"
+import { parseKunLine } from "./issue-line"
+import { stripDeptPrefix, stripToolkit } from "./toolkit"
 import { loadHealth, loadTasks, type HealthReport, type TasksView } from "./data"
 import { Relevant } from "./for-issue"
 import { upcoming } from "./queue"
-import { issuePlan, parsePlan, withRunSteps, type Plan } from "./plan-pure"
+import { issuePlan, parsePlan, withRunSteps, type Plan, type PlanRoute } from "./plan-pure"
 import { IssuePlanCard, type LongControl } from "./plan"
 import { bannerTask, rankSpotlight, type SpotlightInput } from "./spotlight"
 import { quiet } from "./ui"
@@ -105,6 +106,54 @@ export function MenuHome({
       live = false
     }
   }, [issuesPage, active, inApp, dept])
+
+  // The plan of the issue on show (Issues page): kun's formula for it (the kun line, else the title's match), then
+  // kun's plan for that formula. Cached per issue, null included, so flipping with the arrows never refetches.
+  const plans = useRef(new Map<string, Plan | null>())
+  const [takePlan, setTakePlan] = useState<Plan | null>(null)
+  const shownKey = shown?.key ?? null
+  useEffect(() => {
+    if (!issuesPage || !shown || !dept) {
+      setTakePlan(null)
+      return
+    }
+    const key = `${dept}:${shown.key}`
+    if (plans.current.has(key)) {
+      setTakePlan(plans.current.get(key) ?? null)
+      return
+    }
+    setTakePlan(null)
+    let live = true
+    void (async () => {
+      const formula = parseKunLine(shown.body).formula ?? (await matchText(dept, stripDeptPrefix(shown.title), shown.repo)).id
+      const found = formula ? parsePlan(await stationPlan(dept, formula, shown.repo)) : null
+      plans.current.set(key, found)
+      if (live) setTakePlan(found)
+    })().catch(() => {})
+    return () => {
+      live = false
+    }
+    // `shown` is read through its key: the object changes whenever the list reloads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issuesPage, shownKey, dept])
+  const shownKun = useMemo(() => parseKunLine(shown?.body), [shown?.body])
+  // The department's default route (its pack): the route card for an issue kun has no plan for.
+  const [deptRoute, setDeptRoute] = useState<PlanRoute | null>(null)
+  useEffect(() => {
+    setDeptRoute(null)
+    if (!issuesPage || !dept) return
+    let live = true
+    packInfo(dept)
+      .then((p) => {
+        const r = p?.routes.find((x) => x.id === p.default_route) ?? p?.routes[0]
+        if (live && r)
+          setDeptRoute({ id: r.id, mode: r.mode, lane: r.lane ?? "", agent: r.agent ?? "", model: r.model ?? "", effort: r.effort ?? "", label: { en: r.label_en, ar: r.label_ar } })
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [issuesPage, dept])
 
   const deptTitle = (lang === "ar" && current?.title_ar) || current?.title || dept
   const laneName = lane ? `${deptTitle} · ${lane}` : deptTitle
@@ -249,7 +298,7 @@ export function MenuHome({
           long={long}
         />
       )}
-      <Relevant lang={lang} department={current} workflows={workflows} subject={subject} issue={issuesPage ? shown : null} />
+      <Relevant lang={lang} department={current} workflows={workflows} subject={subject} issue={issuesPage ? shown : null} plan={takePlan} kun={shownKun} fallbackRoute={deptRoute} />
     </div>
   )
 }

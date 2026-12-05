@@ -319,7 +319,9 @@ pub fn is_generated(body: &str) -> bool {
 /// `dept:<d>` label and one repo narrow it on the server, so the lane's newest are never lost past the cap.
 /// A name that is not clean never reaches `gh`.
 fn generated_args(department: &str, repo: &str) -> Vec<String> {
-    let mut args: Vec<String> = ["search", "issues", "--owner", OWNER, "--state", "open", "--sort", "created", "--order", "desc"]
+    // `weight=` matched in the body: GitHub indexes the hidden kun line, so only sprint tasks come back and
+    // hand-filed issues of the same label can never push them past the cap.
+    let mut args: Vec<String> = ["search", "issues", "weight=", "--match", "body", "--owner", OWNER, "--state", "open", "--sort", "created", "--order", "desc"]
         .map(str::to_owned)
         .to_vec();
     if let Some(l) = dept_label(department) {
@@ -768,6 +770,7 @@ mod tests {
     fn generated_args_sort_newest_first() {
         let a = generated_args("", "");
         assert!(pair(&a, "--sort", "created") && pair(&a, "--order", "desc"));
+        assert!(pair(&a, "weight=", "--match") && pair(&a, "--match", "body"), "only sprint tasks are searched");
         assert!(!a.iter().any(|x| x == "--label" || x == "--repo"));
     }
 

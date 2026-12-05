@@ -2,32 +2,27 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
-import { assignIssue, issueAssignees, replyIssue, takeIssue } from "../tasks/actions";
+import { takeIssue } from "../tasks/actions";
 import { issueKey, type BannerIssue, type Person } from "../tasks/issues";
 import { openExternal } from "../web/actions";
 import { copy, promptHref } from "./config";
 import { stripDeptPrefix } from "./toolkit";
 import { runStart } from "./data";
+import { issuePrompt } from "./issue-line";
 import type { SpotlightItem } from "./spotlight";
 
 /**
  * The menu's banner: one simple card. A bordered box holds ONE sorting headline — the issue's title
  * (department prefix stripped, `repo#number` muted after it; a click fills the home chat box with a
- * prompt to fix it) — and under it the footer: the actions (Open, Take, Assign, Reply) with the
- * prev/next arrows at the far end. The reply box and the note open inside the box. Arrows are manual
- * only: there is no auto-flip timer.
+ * prompt to fix it) — and under it the footer: Open (green) and Take, with the prev/next arrows at
+ * the far end. Take assigns the issue to me and opens the chat with its prompt. Arrows are manual only:
+ * there is no auto-flip timer.
  *
  * With no issues, the same box states ONE spotlight item (`rankSpotlight`'s ranking) with its
  * Start / Continue / Acknowledge pills; with neither, and an `empty` line given, it states that
@@ -104,9 +99,8 @@ const short = (text: string, max: number) => {
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 };
 
-/** The prompt a click on the issue puts in the home chat box. */
-export const issuePrompt = (i: Pick<BannerIssue, "repo" | "number" | "title">) =>
-  `Fix databayt/${i.repo}#${i.number}: ${short(i.title, 160)}`;
+// The prompt a click on the issue puts in the home chat box (pure, so the tests can read it).
+export { issuePrompt };
 
 export function Banner({
   issues = [],
@@ -145,15 +139,7 @@ export function Banner({
   const [dismissed, setDismissed] = useState<string[]>([]);
   // Issues I took in this visit, and who is on each now (what `gh` answered).
   const [taken, setTaken] = useState<Record<string, Person[]>>({});
-  // Who is on an issue after I assigned it to a teammate (not me: `taken` is only my own takes).
-  const [assigned, setAssigned] = useState<Record<string, Person[]>>({});
-  // The repo's assignable people, read once per repo when the Assign menu first opens.
-  const [team, setTeam] = useState<Record<string, Person[] | "loading">>({});
   const [taking, setTaking] = useState(false);
-  const [replyOpen, setReplyOpen] = useState(false);
-  const [replyText, setReplyText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [note, setNote] = useState<{ kind: "ok" | "bad"; text: string } | null>(null);
 
   const slides = useMemo(() => issues.slice(0, MAX_ISSUES), [issues]);
   const live = useMemo(
@@ -171,12 +157,6 @@ export function Banner({
   useEffect(() => {
     onIndex.current?.(issue);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [issueKey]);
-  // A new issue starts with a clean reply box and no leftover note.
-  useEffect(() => {
-    setReplyOpen(false);
-    setReplyText("");
-    setNote(null);
   }, [issueKey]);
 
   // Keyed on the two STRINGS, not on the objects they came out of: `pieces` feeds an effect that
@@ -243,104 +223,42 @@ export function Banner({
   }
 
   // The GitHub issue under a spotlight item: its task id is `databayt/<repo>#<number>`, so the card can act on the
-  // issue itself (open, take, assign, reply) the way GitHub's own issue page does.
-  const ref = issue ?? refOf(item?.taskId);
-  const people = ref ? (taken[ref.key] ?? assigned[ref.key] ?? ("assignees" in ref ? ref.assignees : [])) : [];
+  // issue itself (open, take) the way GitHub's own issue page does.
+  const ref = issue ?? refOf(item?.taskId, item?.mark);
+  const people = ref ? (taken[ref.key] ?? ("assignees" in ref ? ref.assignees : []) ?? []) : [];
   const onMe = !!ref && (ref.key in taken || (!!login && people.some((p) => p.login === login)));
 
-  /** Assigns the issue to me on GitHub; kun's own claim follows when kun knows the issue. */
+  /**
+   * Take = assign to me on GitHub (silently: a failure never blocks), then the chat with the issue's prompt.
+   * Already on it: only the chat.
+   */
   async function take(i: IssueRef) {
-    setTaking(true);
-    setNote(null);
-    try {
-      const now = await takeIssue(i.repo, i.number);
-      setTaken((m) => ({ ...m, [i.key]: now }));
-      if (i.taskId) await runStart(i.taskId).catch(() => {});
-    } catch {
-      setNote({ kind: "bad", text: t(copy.issueFailed) });
-    } finally {
-      setTaking(false);
+    if (!onMe) {
+      setTaking(true);
+      try {
+        const now = await takeIssue(i.repo, i.number);
+        setTaken((m) => ({ ...m, [i.key]: now }));
+      } catch {
+        // ignored on purpose
+      } finally {
+        setTaking(false);
+      }
     }
+    onNavigate?.();
+    router.push(promptHref(lang, issuePrompt(i)));
   }
 
-  async function send(i: IssueRef) {
-    const body = replyText.trim();
-    if (!body) return;
-    setSending(true);
-    setNote(null);
-    try {
-      await replyIssue(i.repo, i.number, body);
-      setReplyText("");
-      setReplyOpen(false);
-      setNote({ kind: "ok", text: t(copy.replySent) });
-    } catch {
-      setNote({ kind: "bad", text: t(copy.issueFailed) });
-    } finally {
-      setSending(false);
-    }
-  }
-
-  async function loadTeam(repo: string) {
-    if (team[repo]) return;
-    setTeam((m) => ({ ...m, [repo]: "loading" }));
-    const list = await issueAssignees(repo).catch(() => [] as Person[]);
-    setTeam((m) => ({ ...m, [repo]: list }));
-  }
-
-  async function assignTo(i: IssueRef, who: string) {
-    setTaking(true);
-    setNote(null);
-    try {
-      const now = await assignIssue(i.repo, i.number, who);
-      setAssigned((m) => ({ ...m, [i.key]: now }));
-      setNote({ kind: "ok", text: `${t(copy.assignedTo)} ${who}` });
-    } catch {
-      setNote({ kind: "bad", text: t(copy.issueFailed) });
-    } finally {
-      setTaking(false);
-    }
-  }
-
-  /** GitHub's issue actions, for the banner's issue and a spotlight item's alike: open, take, assign, reply. */
-  const issueButtons = (i: IssueRef) => {
-    const list = team[i.repo];
-    return (
-      <>
-        <button type="button" className={btn} onClick={() => void openExternal(i.url)}>
-          {t(copy.openIssue)}
-        </button>
-        <button type="button" disabled={taking || onMe} className={btn} onClick={() => void take(i)}>
-          {t(onMe ? copy.onIt : copy.take)}
-        </button>
-        <DropdownMenu dir={isAr ? "rtl" : "ltr"} onOpenChange={(o) => o && void loadTeam(i.repo)}>
-          <DropdownMenuTrigger asChild>
-            <button type="button" disabled={taking} className={btn}>
-              {t(copy.assign)}
-              <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="z-[120] max-h-72 min-w-48 overflow-y-auto">
-            {list === "loading" || list === undefined ? (
-              <DropdownMenuItem disabled>{t(copy.loadingTeam)}</DropdownMenuItem>
-            ) : list.length === 0 ? (
-              <DropdownMenuItem disabled>{t(copy.noTeam)}</DropdownMenuItem>
-            ) : (
-              list.map((p) => (
-                <DropdownMenuItem key={p.login} onSelect={() => void assignTo(i, p.login)} className="gap-2">
-                  <img src={p.avatar} alt="" width={20} height={20} draggable={false} className="size-5 rounded-full bg-muted object-cover" />
-                  <span dir="ltr" className="truncate">{p.login}</span>
-                  {people.some((x) => x.login === p.login) && <CheckIcon className="ms-auto size-3.5" aria-hidden />}
-                </DropdownMenuItem>
-              ))
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <button type="button" aria-expanded={replyOpen} className={btn} onClick={() => setReplyOpen((o) => !o)}>
-          {t(copy.reply)}
-        </button>
-      </>
-    );
-  };
+  /** Open on GitHub (green), then Take (or Continue once it is mine). */
+  const issueButtons = (i: IssueRef) => (
+    <>
+      <button type="button" className={btnPrimary} onClick={() => void openExternal(i.url)}>
+        {t(copy.pillOpen)}
+      </button>
+      <button type="button" disabled={taking} className={btn} onClick={() => void take(i)}>
+        {t(onMe ? copy.continueIssue : copy.take)}
+      </button>
+    </>
+  );
 
   const actions = issue ? (
     issueButtons(issue)
@@ -386,7 +304,6 @@ export function Banner({
                 pieces={pieces}
                 leaving={leaving}
                 locale={lang}
-                suffix={`${issue.repo}#${issue.number}`}
               />
             </Link>
           ) : (
@@ -408,69 +325,20 @@ export function Banner({
             </div>
           )}
         </div>
-
-        {replyOpen && ref && (
-          <div className="flex flex-col gap-2 border-t bg-muted/30 p-3">
-            <textarea
-              autoFocus
-              dir="auto"
-              rows={3}
-              value={replyText}
-              maxLength={4000}
-              disabled={sending}
-              placeholder={t(copy.replyPlaceholder)}
-              aria-label={t(copy.reply)}
-              onChange={(e) => setReplyText(e.target.value)}
-              onKeyDown={(e) => {
-                // Esc closes this box, not the menu behind it.
-                if (e.key === "Escape") {
-                  e.stopPropagation();
-                  setReplyOpen(false);
-                } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  void send(ref);
-                }
-              }}
-              className="w-full resize-y rounded-md border bg-background px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <div className="flex items-center justify-end gap-2">
-              <button type="button" className={btn} onClick={() => setReplyOpen(false)}>
-                {t(copy.cancel)}
-              </button>
-              <button
-                type="button"
-                disabled={sending || !replyText.trim()}
-                className={cn(btn, "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}
-                onClick={() => void send(ref)}
-              >
-                {t(copy.send)}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {note && (
-          <p
-            role={note.kind === "bad" ? "alert" : "status"}
-            className="border-t px-4 py-2 text-sm font-medium"
-          >
-            {note.text}
-          </p>
-        )}
       </div>
     </section>
   );
 }
 
 /** What the issue actions need: the banner's issue, or the one behind a spotlight item's task. */
-type IssueRef = Pick<BannerIssue, "key" | "repo" | "number" | "url" | "taskId"> & { assignees?: Person[] };
+type IssueRef = Pick<BannerIssue, "key" | "repo" | "number" | "url" | "taskId" | "title"> & { assignees?: Person[] };
 
 /** `databayt/<repo>#<number>` → the issue it names (null for anything else). */
-function refOf(taskId: string | undefined): IssueRef | null {
+function refOf(taskId: string | undefined, title = ""): IssueRef | null {
   const m = taskId ? /^databayt\/([\w.-]+)#(\d+)$/.exec(taskId) : null;
   if (!m) return null;
   const number = Number(m[2]);
-  return { key: issueKey(m[1], number), repo: m[1], number, url: `https://github.com/databayt/${m[1]}/issues/${number}`, taskId: taskId! };
+  return { key: issueKey(m[1], number), repo: m[1], number, url: `https://github.com/databayt/${m[1]}/issues/${number}`, taskId: taskId!, title };
 }
 
 /** GitHub's small bordered button: 32px, 6px radius, a muted fill. */

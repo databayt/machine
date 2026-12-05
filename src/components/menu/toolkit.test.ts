@@ -59,6 +59,7 @@ test("only a leading department prefix is stripped", () => {
   assert.equal(stripDeptPrefix("Sales: Send wave 1"), "Send wave 1")
   assert.equal(stripDeptPrefix("video: cut the reel"), "cut the reel")
   assert.equal(stripDeptPrefix("RND: price check"), "price check")
+  assert.equal(stripDeptPrefix("Technology: Accepted reports only"), "Accepted reports only")
   assert.equal(stripDeptPrefix("Fix: the thing"), "Fix: the thing")
   assert.equal(stripDeptPrefix("Send wave 1 to Sales: now"), "Send wave 1 to Sales: now")
 })
