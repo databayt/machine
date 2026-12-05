@@ -35,7 +35,9 @@ pub fn run() {
             .on_page_load(|webview, payload| {
                 // The window is created hidden (no white or blank flash while the page loads): it
                 // appears once the main page has loaded. Child webviews (web seats) have other labels.
-                if webview.label() == MAIN && payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if webview.label() == MAIN
+                    && payload.event() == tauri::webview::PageLoadEvent::Finished
+                {
                     show_main(webview.app_handle());
                 }
             })
