@@ -104,6 +104,22 @@ pub struct Case {
     pub sender_role: Option<String>,
     /// The inbox the case landed in (missing when unknown).
     pub inbox_id: Option<String>,
+    /// How many images, videos, voice notes and files came with it (missing when the loop wrote no counts).
+    pub media: Option<Media>,
+    /// When the Mac finished reading that media (missing until it has).
+    pub read_at: Option<String>,
+    /// The privacy scrub held the reading back (optional in the file).
+    pub read_blocked: bool,
+}
+
+/// What came with a case, counted by kind.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+pub struct Media {
+    pub image: u32,
+    pub video: u32,
+    pub audio: u32,
+    pub file: u32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -200,6 +216,13 @@ fn opt_text(v: &Value, key: &str) -> Option<String> {
     Some(text_of(v, key)).filter(|s| !s.is_empty())
 }
 
+/// `{image, video, audio, file}` counts; anything but an object is no media, a wrong-typed count is zero.
+fn media_of(v: &Value, key: &str) -> Option<Media> {
+    let m = v.get(key).filter(|m| m.is_object())?;
+    let n = |k: &str| m.get(k).and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
+    Some(Media { image: n("image"), video: n("video"), audio: n("audio"), file: n("file") })
+}
+
 fn parse_json(text: &str) -> Option<Value> {
     serde_json::from_str(text).ok().filter(Value::is_object)
 }
@@ -235,6 +258,9 @@ pub fn parse_cases(text: &str) -> CaseList {
             door: opt_text(c, "door"),
             sender_role: opt_text(c, "senderRole"),
             inbox_id: opt_text(c, "inboxId"),
+            media: media_of(c, "media"),
+            read_at: opt_text(c, "readAt"),
+            read_blocked: c.get("readBlocked").and_then(Value::as_bool).unwrap_or(false),
         })
         .filter(|c| !c.id.is_empty())
         .collect();
@@ -653,6 +679,40 @@ pub fn draft_in(path: &str, home: &Path) -> Result<PathBuf, SupportError> {
     Ok(real)
 }
 
+/// The biggest reading the app shows, in bytes.
+const MAX_READING_BYTES: u64 = 256 * 1024;
+
+/// The reading of a case: `<home>/.cache/support/<school>/readings/<caseId>.md`. The case id and its school come from
+/// `cases.json` and must be plain names (no separators, no `..`), so nothing can point outside the readings folder.
+///
+/// # Errors
+/// On an id or school that is not a plain name, a symlink out of the cache, or a reading that is too big.
+/// A case with no reading (or an unknown case) is `Ok(None)`.
+pub fn reading_in(case_id: &str, claude: &Path, home: &Path) -> Result<Option<String>, SupportError> {
+    if !valid_id(case_id) {
+        return Err(bad("not a valid case id"));
+    }
+    let Some(text) = fs::read_to_string(claude.join("state/support/cases.json")).ok() else { return Ok(None) };
+    let Some(case) = parse_cases(&text).cases.into_iter().find(|c| c.id == case_id) else { return Ok(None) };
+    if !valid_id(&case.school) {
+        return Err(bad("not a valid school name"));
+    }
+    let file = home.join(".cache/support").join(&case.school).join("readings").join(format!("{case_id}.md"));
+    let Ok(real) = file.canonicalize() else { return Ok(None) };
+    let root = home.join(".cache/support").canonicalize().map_err(|_| bad("there are no readings on this computer"))?;
+    if !real.starts_with(&root) {
+        return Err(bad("a reading must be under ~/.cache/support"));
+    }
+    let meta = fs::metadata(&real).map_err(|_| bad("the reading was not found"))?;
+    if !meta.is_file() {
+        return Ok(None);
+    }
+    if meta.len() > MAX_READING_BYTES {
+        return Err(bad("the reading is too big to show"));
+    }
+    fs::read_to_string(real).map(Some).map_err(|e| SupportError::Run(format!("could not read the reading: {e}")))
+}
+
 /// Only an issue or page on the databayt GitHub opens from here.
 #[must_use]
 pub fn valid_issue_url(url: &str) -> bool {
@@ -819,6 +879,14 @@ fn support_draft(path: String) -> Result<String, SupportError> {
     fs::read_to_string(real).map_err(|e| SupportError::Run(format!("could not read the draft: {e}")))
 }
 
+/// `support_reading` — what the Mac read from a case's media (Markdown), or nothing when it has not yet.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn support_reading(case_id: String) -> Result<Option<String>, SupportError> {
+    let home = dirs::home_dir().ok_or_else(|| SupportError::Run("could not find the home folder".to_owned()))?;
+    reading_in(&case_id, &home.join(".claude"), &home)
+}
+
 /// `support_edit` — opens a draft in the default editor.
 #[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
@@ -971,7 +1039,7 @@ async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("support")
         .invoke_handler(tauri::generate_handler![
-            support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_edit,
+            support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_edit,
             support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard,
             support_scorecard_compute, support_wa_chats
         ])

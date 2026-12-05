@@ -42,7 +42,19 @@ senderRole: string | null,
 /**
  * The inbox the case landed in (missing when unknown).
  */
-inboxId: string | null, };
+inboxId: string | null, 
+/**
+ * How many images, videos, voice notes and files came with it (missing when the loop wrote no counts).
+ */
+media: Media | null, 
+/**
+ * When the Mac finished reading that media (missing until it has).
+ */
+readAt: string | null, 
+/**
+ * The privacy scrub held the reading back (optional in the file).
+ */
+readBlocked: boolean, };
 
 export type CaseList = { updated: string | null, cases: Array<Case>, };
 
@@ -73,6 +85,11 @@ export type KbView = { date: string | null, entries: Array<KbEntry>, };
  * A lane's bench score on one stage.
  */
 export type LaneScore = { lane: string, score: number, n: number, };
+
+/**
+ * What came with a case, counted by kind.
+ */
+export type Media = { image: number, video: number, audio: number, file: number, };
 
 /**
  * `scorecard.json`; `gate` is empty until the loop has computed one.

@@ -220,3 +220,13 @@ export function doorLabel(lang: "ar" | "en", door: string | null | undefined): s
   const c = door ? (copy.doors as Record<string, Copy>)[door] : undefined
   return c ? c[lang] : null
 }
+
+/** The kinds of media a case can carry, in the order they show. */
+export const MEDIA_KINDS = ["audio", "video", "image", "file"] as const
+export type MediaKind = (typeof MEDIA_KINDS)[number]
+
+/** The non-zero counts of a case's media, in [`MEDIA_KINDS`] order; nothing when there is none. */
+export function mediaSummary(media: Case["media"] | undefined): { kind: MediaKind; n: number }[] {
+  if (!media) return []
+  return MEDIA_KINDS.map((kind) => ({ kind, n: media[kind] })).filter((m) => m.n > 0)
+}

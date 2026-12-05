@@ -133,6 +133,8 @@ export const copy = {
   needsHuman: { en: "needs a person", ar: "يحتاج إنساناً" },
   status: { en: "Loop status", ar: "حالة الحلقة" },
   statusFailed: { en: "The loop did not answer.", ar: "لم تُجب الحلقة." },
+  reading: { en: "Reading…", ar: "قيد القراءة…" },
+  readBlocked: { en: "held by privacy scrub", ar: "محجوب بفحص الخصوصية" },
   doors: {
     report: { en: "Report", ar: "بلاغ" },
     chatbot: { en: "Chatbot", ar: "المساعد" },

@@ -330,3 +330,48 @@ fn door_and_sender_are_optional_and_round_trip() {
     let row = serde_json::to_value(old).unwrap();
     assert!(row["door"].is_null() && row["senderRole"].is_null());
 }
+
+#[test]
+fn media_and_reading_fields_are_optional_and_round_trip() {
+    let old = &parse_cases(CASES).cases[1];
+    assert_eq!((old.media, old.read_at.clone(), old.read_blocked), (None, None, false), "an old row has no media");
+    let row = r#"{"cases":[{"id":"a-1","school":"alabidae","media":{"image":1,"audio":"x","file":2},"readAt":"2026-12-05T10:00:00Z","readBlocked":true},
+        {"id":"a-2","media":7}]}"#;
+    let list = parse_cases(row);
+    let a = &list.cases[0];
+    assert_eq!(a.media, Some(Media { image: 1, video: 0, audio: 0, file: 2 }), "a missing or wrong-typed count is zero");
+    assert_eq!(a.read_at.as_deref(), Some("2026-12-05T10:00:00Z"));
+    assert!(a.read_blocked);
+    assert_eq!(list.cases[1].media, None, "a non-object is no media");
+    let json = serde_json::to_value(a).unwrap();
+    assert_eq!(json["readAt"], "2026-12-05T10:00:00Z");
+    assert_eq!(json["readBlocked"], true);
+    assert_eq!(json["media"]["file"], 2);
+    assert_eq!(parse_cases(&serde_json::json!({ "cases": [json] }).to_string()).cases[0], *a);
+}
+
+#[test]
+fn a_reading_is_read_from_its_case_and_nothing_escapes() {
+    let home = tempfile::tempdir().unwrap();
+    let claude = home.path().join(".claude");
+    fs::create_dir_all(claude.join("state/support")).unwrap();
+    let cases = r#"{"cases":[{"id":"a-1","school":"alabidae"},{"id":"a-2","school":"../evil"},{"id":"a-3","school":"alabidae"}]}"#;
+    fs::write(claude.join("state/support/cases.json"), cases).unwrap();
+    let dir = home.path().join(".cache/support/alabidae/readings");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("a-1.md"), "## Voice\nhello").unwrap();
+    assert_eq!(reading_in("a-1", &claude, home.path()).unwrap().as_deref(), Some("## Voice\nhello"));
+    assert_eq!(reading_in("a-3", &claude, home.path()).unwrap(), None, "no reading yet");
+    assert_eq!(reading_in("nope", &claude, home.path()).unwrap(), None, "unknown case");
+    for bad in ["../a-1", "a/b", "a\\b", "..", "", "a-1/../../x"] {
+        assert!(reading_in(bad, &claude, home.path()).is_err(), "{bad}");
+    }
+    assert!(reading_in("a-2", &claude, home.path()).is_err(), "a school with a separator is refused");
+    #[cfg(unix)]
+    {
+        let secret = home.path().join("secret.md");
+        fs::write(&secret, "secret").unwrap();
+        std::os::unix::fs::symlink(&secret, dir.join("a-3.md")).unwrap();
+        assert!(reading_in("a-3", &claude, home.path()).is_err(), "a symlink out is refused");
+    }
+}

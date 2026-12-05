@@ -41,6 +41,15 @@ export const retireEntry = (id: string) => call("support_kb_retire", { id })
 export const runJob = (job: string) => call("support_run", { job })
 /** A draft's text (only under ~/.cache/support). */
 export const readDraft = (path: string) => call("support_draft", { path })
+/** What the Mac read from a case's media (Markdown); null when there is no reading yet, outside the app or on any failure. */
+export async function readReading(caseId: string): Promise<string | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<string | null>("plugin:support|support_reading", { caseId })
+  } catch {
+    return null
+  }
+}
 /** Opens a draft in the default editor. */
 export const editDraft = (path: string) => call("support_edit", { path }).then(() => undefined)
 /** Opens a databayt GitHub link in the browser. */
