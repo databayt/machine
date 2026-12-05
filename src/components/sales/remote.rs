@@ -162,6 +162,7 @@ pub async fn approve(api: &impl Api, wave: &str) -> Result<Approved, SalesError>
 }
 
 #[cfg(test)]
+#[allow(clippy::assert_is_empty, clippy::unused_async_trait_impl)] // `is_empty` asserts read right; the `Api` mock implements async trait methods that never await
 mod tests {
     use std::sync::Mutex;
 

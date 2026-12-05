@@ -1,3 +1,5 @@
+#![allow(clippy::unused_async_trait_impl)] // the fakes implement async trait methods, so `async` is forced and nothing awaits
+
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::json;

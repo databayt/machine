@@ -1,4 +1,6 @@
 //! No network, no Keychain: the glue runs on fixtures and an in-memory wire and store.
+#![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
+#![allow(clippy::unused_async_trait_impl)] // the fakes implement async trait methods, so `async` is forced and nothing awaits
 
 use std::{collections::HashMap, sync::Mutex};
 
@@ -387,7 +389,7 @@ async fn create_puts_a_new_resource_and_leaves_the_invitations_to_the_server() {
     assert!(seen[0].url.starts_with(&cal) && seen[0].url.to_ascii_lowercase().ends_with(".ics"), "{}", seen[0].url);
     let body = flat(&String::from_utf8_lossy(&seen[0].body));
     assert!(body.contains("ATTENDEE") && body.contains("SUMMARY:Planning") && !body.contains("METHOD"), "{body}");
-    assert!(got.href == seen[0].url);
+    assert_eq!(got.href, seen[0].url);
 }
 
 #[tokio::test]

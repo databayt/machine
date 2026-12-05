@@ -1,3 +1,5 @@
+#![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
+
 use std::{path::Path, time::{Duration, Instant}};
 
 use tokio::sync::Notify;

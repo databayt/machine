@@ -97,6 +97,7 @@ pub fn collect(dirs: &[(PathBuf, bool)], own_repo: &str, number: u32, since_secs
 }
 
 #[cfg(test)]
+#[allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!` form needs Debug + PartialEq on the element type
 mod tests {
     use super::*;
 

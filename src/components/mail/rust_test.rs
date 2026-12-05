@@ -1,4 +1,6 @@
 //! No network, no Keychain: the logic runs on in-memory fakes of the store and the two wires.
+#![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
+#![allow(clippy::unused_async_trait_impl)] // the fakes implement async trait methods, so `async` is forced and nothing awaits
 
 use std::{collections::HashMap, sync::Mutex};
 

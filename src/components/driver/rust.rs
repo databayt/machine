@@ -384,7 +384,7 @@ fn validate_extras(job: &Job) -> Result<(), DriverError> {
         {
             return Err(DriverError::Invalid("extra args"));
         }
-        for pair in job.extra_args.chunks_exact(2) {
+        for pair in job.extra_args.as_chunks::<2>().0 {
             if !EXTRA_FLAGS.contains(&pair[0].as_str())
                 || pair[1].is_empty()
                 || pair[1].starts_with('-')

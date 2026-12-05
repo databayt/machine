@@ -163,9 +163,7 @@ fn list_in(roots: &[PathBuf], path: &str) -> Result<Vec<FileEntry>, FilesError> 
             let name = e.file_name().to_string_lossy().into_owned();
             let full = e.path();
             // Metadata follows the link; a link that leaves the roots, or dangles, is blocked.
-            let inside = fs::canonicalize(&full)
-                .ok()
-                .is_some_and(|c| roots.iter().any(|r| c.starts_with(r)));
+            let inside = fs::canonicalize(&full).is_ok_and(|c| roots.iter().any(|r| c.starts_with(r)));
             let meta = fs::metadata(&full).ok();
             let is_dir = inside && meta.as_ref().is_some_and(fs::Metadata::is_dir);
             FileEntry {

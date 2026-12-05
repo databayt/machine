@@ -22,9 +22,11 @@ pub fn decode_pcm(bytes: &[u8]) -> Result<Vec<f32>, VoiceError> {
         return Err(VoiceError::Invalid("audio is not whole f32 samples"));
     }
     Ok(bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| {
-            let v = f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+            let v = f32::from_le_bytes(*c);
             if v.is_finite() {
                 v.clamp(-1.0, 1.0)
             } else {

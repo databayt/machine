@@ -1,5 +1,7 @@
 //! No network, no Keychain: the glue runs on fixtures and an in-memory wire and store.
 //! The one live test (`contacts_live`) is ignored; it asks the real server and prints counts only.
+#![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
+#![allow(clippy::unused_async_trait_impl)] // the fakes implement async trait methods, so `async` is forced and nothing awaits
 
 use std::{collections::HashMap, sync::Mutex, time::Duration};
 

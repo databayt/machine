@@ -1,3 +1,5 @@
+#![allow(clippy::unused_async_trait_impl)] // the fakes implement async trait methods, so `async` is forced and nothing awaits
+
 use std::path::Path;
 
 use serde_json::json;

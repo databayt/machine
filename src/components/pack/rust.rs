@@ -847,7 +847,7 @@ pub fn mcp_servers(kun: &Path, names: &[String]) -> Option<Value> {
         clean.remove("env");
         out.insert(name.clone(), Value::Object(clean));
     }
-    (!out.is_empty()).then(|| Value::Object(out))
+    (!out.is_empty()).then_some(Value::Object(out))
 }
 
 /// The names of the `${VAR}` references in one `mcpServers` object: the environment the run must carry.
