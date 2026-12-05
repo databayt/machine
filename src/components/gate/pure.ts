@@ -211,6 +211,15 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
     list.push(reason)
     why.set(dept, list)
   }
+  // Every pack keyword's spans, so a keyword said only inside a longer one ("code" in "claude code",
+  // "login" in "login problem") is spent by the longer keyword and does not score again.
+  const kwSpans = packs.flatMap((p) =>
+    [...(p.keywords?.en ?? []), ...(p.keywords?.ar ?? [])].flatMap((term) => {
+      const w = wordsOf(term)
+      return w.length ? spanOf(toks, bares, w) : []
+    }),
+  )
+  const inLonger = (at: number, len: number) => kwSpans.some((o) => o.len > len && o.at <= at && o.at + o.len >= at + len)
   for (const p of packs) {
     scores.set(p.department, scores.get(p.department) ?? 0)
     const seen = new Set<string>()
@@ -219,7 +228,7 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
       const key = w.join(" ")
       if (!key || seen.has(key)) continue
       seen.add(key)
-      if (find(toks, bares, w).length) add(p.department, KEYWORD_POINTS, `kw:${term}`)
+      if (find(toks, bares, w).some((at) => !inLonger(at, w.length))) add(p.department, KEYWORD_POINTS, `kw:${term}`)
     }
     for (const item of p.items ?? []) {
       const [kind, name = ""] = item.split(":")

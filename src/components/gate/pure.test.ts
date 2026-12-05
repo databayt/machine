@@ -608,3 +608,16 @@ test("newLine: stages only when given; whole non-negative milliseconds", () => {
   const r = newLine(g, { id: "a", enhanced: "E", stages: { load: 3, gate: 1, refine: 420, enhance: 2 } })
   for (const v of Object.values(r.stages!)) assert.ok(Number.isInteger(v) && v >= 0)
 })
+
+test("scoreDepts: a keyword said only inside a longer keyword is spent by it", () => {
+  const packs = [
+    { department: "rnd", keywords: { en: ["claude code"], ar: ["كلود كود"] } },
+    { department: "tech", keywords: { en: ["code", "login"], ar: ["كود"] } },
+    { department: "support", keywords: { en: ["login problem"], ar: [] } },
+  ] as unknown as GatePack[]
+  assert.equal(scoreDepts("how do hooks work in claude code", packs, EMPTY_VOCAB).dept, "rnd")
+  assert.equal(scoreDepts("كيف تعمل الخطافات في كلود كود", packs, EMPTY_VOCAB).dept, "rnd")
+  assert.equal(scoreDepts("a parent has a login problem", packs, EMPTY_VOCAB).dept, "support")
+  // said on its own as well, the shorter keyword still counts
+  assert.deepEqual(scoreDepts("fix the code and the login", packs, EMPTY_VOCAB).dept, "tech")
+})
