@@ -4,6 +4,7 @@ import { i18n, type Locale } from "@/components/local/config"
 import { MachineMenu } from "@/components/menu/content"
 import { InstallBanner } from "@/components/install/banner"
 import { ReportMount } from "@/components/report/mount"
+import { PerfProbe } from "@/components/perf/mount"
 import { LangDir } from "@/components/shell/lang-dir"
 import { ShellFrame } from "@/components/shell/frame"
 
@@ -26,6 +27,7 @@ export default async function MachineLayout({
   const { lang } = await params
   return (
     <main className="fixed inset-0 overflow-hidden bg-muted text-foreground">
+      <PerfProbe />
       <LangDir lang={lang as Locale} />
       <ShellFrame lang={lang as Locale}>{children}</ShellFrame>
       <Suspense fallback={null}>
