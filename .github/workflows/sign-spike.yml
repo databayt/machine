@@ -51,7 +51,9 @@ jobs:
           APPLE_CERTIFICATE_PASSWORD: spike
           APPLE_SIGNING_IDENTITY: Kun Release Signing
         run: |
-          echo '{"bundle":{"createUpdaterArtifacts":false}}' > ci-overrides.json
+          # Signing needs no real frontend: a stub page keeps the spike independent of the web build.
+          mkdir -p out && echo '<!doctype html><title>Kun</title>' > out/index.html
+          echo '{"bundle":{"createUpdaterArtifacts":false},"build":{"beforeBuildCommand":""}}' > ci-overrides.json
           pnpm tauri build --bundles app --config ci-overrides.json
       - name: B — identity by SHA-1 from a keychain we prepare (fallback)
         if: steps.a.outcome != 'success'
@@ -66,7 +68,9 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k spike spike.keychain
           security list-keychains -d user -s spike.keychain $(security list-keychains -d user | tr -d '"')
           security find-certificate -c "Kun Release Signing" -Z spike.keychain | head -3
-          echo '{"bundle":{"createUpdaterArtifacts":false}}' > ci-overrides.json
+          # Signing needs no real frontend: a stub page keeps the spike independent of the web build.
+          mkdir -p out && echo '<!doctype html><title>Kun</title>' > out/index.html
+          echo '{"bundle":{"createUpdaterArtifacts":false},"build":{"beforeBuildCommand":""}}' > ci-overrides.json
           APPLE_SIGNING_IDENTITY="$SHA1" pnpm tauri build --bundles app --config ci-overrides.json
       - name: What got signed
         if: always()
