@@ -204,7 +204,10 @@ function Figure({
 
 const halo = { paintOrder: "stroke", strokeLinejoin: "round" } as const
 
-function Chain({ lang }: { lang: Locale }) {
+/** The page each station of the drawn chain opens (Gabriel's station id is jibril; its page is order-gabriel). */
+const stationPage = (id: string) => `order-${id === "jibril" ? "gabriel" : id}`
+
+function Chain({ lang, onStation }: { lang: Locale; onStation?: (id: string) => void }) {
   const t = tr(lang === "ar")
   return (
     <Figure label={t(copy.chainAlt)} heights={[296, 940]} narrow={CHAIN_BREAK} caption={t(copy.chainCap)}>
@@ -224,7 +227,18 @@ function Chain({ lang }: { lang: Locale }) {
               const nx = L.vertical ? b.x + 14 : b.x + b.w / 2
               const anchor = L.vertical ? "start" : "middle"
               return (
-                <g key={s.id}>
+                <g
+                  key={s.id}
+                  {...(onStation && {
+                    role: "link",
+                    tabIndex: 0,
+                    className: "cursor-pointer",
+                    onClick: () => onStation(stationPage(s.id)),
+                    onKeyDown: (e: React.KeyboardEvent) => {
+                      if (e.key === "Enter") onStation(stationPage(s.id))
+                    },
+                  })}
+                >
                   <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={10} className={s.hot ? "fill-primary stroke-none" : "fill-muted stroke-border"} />
                   <text x={nx} y={b.y + (L.vertical ? 24 : 32)} textAnchor={anchor} fontSize={15} fontWeight={600} className={s.hot ? "fill-primary-foreground" : "fill-foreground"}>
                     {t(s.name)}
@@ -660,14 +674,14 @@ function Channels({ lang }: { lang: Locale }) {
 }
 
 /** The body of the docs page "The order chain": the page's own title and lead come from the guide's header. */
-export default function OrderView({ lang }: { lang: Locale }) {
+export default function OrderView({ lang, onStation }: { lang: Locale; onStation?: (id: string) => void }) {
   const t = tr(lang === "ar")
   return (
     <div className="flex flex-col gap-12">
       <section id="order-chain" className="flex scroll-mt-16 flex-col gap-4">
         <h2 className={H2}>{t(copy.chainHead)}</h2>
         <p className="leading-relaxed">{t(copy.chainLead)}</p>
-        <Chain lang={lang} />
+        <Chain lang={lang} onStation={onStation} />
       </section>
       <Zone>
         <Shape lang={lang} />
