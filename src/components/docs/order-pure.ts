@@ -550,7 +550,7 @@ export const PLAN_STEPS: PlanStep[] = [
     who: { en: "The ledger teaches the gate", ar: "السجل يعلّم البوابة" },
     tool: "learn-prompts.mjs",
     model: { en: "no model", ar: "بلا نموذج" },
-    note: { en: "Repeated phrases and misroutes become vocabulary for the next first message.", ar: "العبارات المتكررة وأخطاء التوجيه تصبح مفردات للرسالة الأولى التالية." },
+    note: { en: "Every maintenance tick, repeated phrases and typo fixes become vocabulary for the next first message. A new misroute rule waits for a person's yes.", ar: "في كل دورة صيانة تصبح العبارات المتكررة وتصحيحات الأخطاء مفردات للرسالة الأولى التالية. وقاعدة التوجيه الجديدة تنتظر موافقة شخص." },
   },
 ]
 
