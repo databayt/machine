@@ -1,5 +1,7 @@
 // docs — the guide, as typed data. Short, plain, second person; en + ar. Add a page by adding an object to PAGES.
 
+import { DOORS } from "./doors.ts"
+
 export interface Text {
   en: string
   ar: string
@@ -12,6 +14,32 @@ export interface Block {
   lines?: Text[]
   /** A list of steps or items; each is one line. */
   items?: Text[]
+  /** A flowchart drawn under the lines (flow.tsx). */
+  flow?: FlowStep[]
+  /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
+  track?: Track[]
+}
+
+/** Where a behaviour stands: it works in the code today, it is a known gap, or it is planned for later. */
+export type Status = "works" | "gap" | "planned"
+
+/**
+ * One box of a flowchart. A sequence reads top to bottom; a box with `branches` is a question, and each branch is a
+ * labelled column of its own. Branches that do not end (`end` / `fail`) meet again at the box after the question.
+ */
+export interface FlowStep {
+  kind: "start" | "step" | "ask" | "end" | "fail"
+  text: Text
+  /** The file (and line) that does this step. */
+  code?: string
+  status?: Status
+  branches?: { label: Text; steps: FlowStep[] }[]
+}
+
+export interface Track {
+  text: Text
+  code: string
+  status: Status
 }
 
 export interface Page {
@@ -22,10 +50,6 @@ export interface Page {
   blocks: Block[]
   /** The banner's own title, when it differs from the index title. */
   heading?: Text
-  /** A small line above the banner's title. */
-  eyebrow?: Text
-  /** Short facts under the lead, each a label and a value; a value that is a URL opens in the browser. */
-  facts?: { label: Text; value: string }[]
   /** A drawn view rendered in place of `blocks` (the order chain). */
   view?: "order"
   /** The id of the page this one sits under; the index indents it beneath its parent. */
@@ -39,8 +63,6 @@ export const copy = {
 } as const
 
 const T = (en: string, ar: string): Text => ({ en, ar })
-const station = (n: number): Text => T(`Order chain · station ${n} of 7`, `سلسلة الترتيب · المحطة ${n} من 7`)
-const EPIC = "https://github.com/databayt/kun/issues/249"
 
 export const PAGES: Page[] = [
   {
@@ -278,17 +300,11 @@ export const PAGES: Page[] = [
   {
     id: "machine",
     title: { en: "Machine", ar: "الآلة" },
-    eyebrow: { en: "The repository", ar: "المستودع" },
     heading: { en: "One desktop runs the whole company", ar: "سطح مكتب واحد يدير الشركة كلها" },
     lead: {
       en: "Machine is the app every databayt teammate opens to work: one chat to every agent, one gate in front of every request, and Kun's knowledge behind every answer.",
       ar: "الآلة هي التطبيق الذي يفتحه كل فرد في databayt ليعمل: محادثة واحدة إلى كل وكيل، وبوابة واحدة أمام كل طلب، ومعرفة كن خلف كل إجابة.",
     },
-    facts: [
-      { label: { en: "Architecture", ar: "البنية" }, value: "Tauri 2 · Rust · React / Next.js · TypeScript" },
-      { label: { en: "Intelligence", ar: "الذكاء" }, value: "Kun" },
-      { label: { en: "Repository", ar: "المستودع" }, value: "https://github.com/databayt/machine" },
-    ],
     blocks: [
       {
         head: { en: "What is inside", ar: "ما بداخله" },
@@ -320,107 +336,15 @@ export const PAGES: Page[] = [
     view: "order",
   },
   // ---- the seven stations of the order chain (databayt/machine#72): one page each, opened from the chain figure or the index ----
-  {
-    id: "order-doors",
-    parent: "order",
-    title: T("Doors", "الأبواب"),
-    eyebrow: station(1),
-    lead: T(
-      "A door is where an ask comes in. There are five, and every one ends in a Claude Code run on the Max plan; only chat and voice pass through the gate.",
-      "الباب هو المكان الذي يدخل منه الطلب. هناك خمسة أبواب، وكلها تنتهي بتشغيل Claude Code على خطة Max؛ والمحادثة والصوت وحدهما يمرّان عبر البوابة.",
-    ),
-    facts: [
-      { label: T("Code", "الكود"), value: "src/components/chat/content.tsx" },
-      { label: T("Doors", "الأبواب"), value: "5" },
-      { label: T("Epic", "الملحمة"), value: EPIC },
-    ],
-    blocks: [
-      {
-        head: T("The five doors", "الأبواب الخمسة"),
-        items: [
-          T("Chat — you type in the Machine chat. It goes through the gate and is recorded as typed.", "المحادثة — تكتب في محادثة Machine. تمرّ عبر البوابة وتُسجَّل على أنها مكتوبة."),
-          T("Voice — the same chat box, with speech transcribed on your computer. The same gate path, recorded as voice.", "الصوت — مربع المحادثة نفسه، والكلام يُحوَّل إلى نص على حاسوبك. المسار نفسه عبر البوابة، ويُسجَّل على أنه صوت."),
-          T("Terminal — every prompt you type in Claude Code. A hook picks a lane, repos and blocks. No gate.", "الطرفية — كل طلب تكتبه في Claude Code. يختار خطاف مساراً ومستودعات وكتلاً. بلا بوابة."),
-          T("Slack or WhatsApp — the Hermes gateway hands the words to a bridge that picks a lane. No gate.", "Slack أو WhatsApp — تسلّم بوابة Hermes الكلمات إلى جسر يختار المسار. بلا بوابة."),
-          T("GitHub issue — an open issue labelled queue. The owner's yes comment names the lane. No gate.", "قضية GitHub — قضية مفتوحة بوسم queue. وتعليق «نعم» من المالك يحدد المسار. بلا بوابة."),
-        ],
-      },
-      {
-        head: T("What each door records", "ما يسجله كل باب"),
-        items: [
-          T("Chat and voice — a line in ~/.kun/machine/prompts.jsonl with source typed or voice, then the team hub.", "المحادثة والصوت — سطر في ~/.kun/machine/prompts.jsonl بمصدر typed أو voice، ثم المركز المشترك للفريق."),
-          T("Terminal — a row in ~/.claude/logs/resolve.jsonl (lane, repos, milliseconds). The words reach learning through ~/.claude/history.jsonl.", "الطرفية — صف في ~/.claude/logs/resolve.jsonl (المسار والمستودعات والمللي ثانية). وتصل الكلمات إلى التعلّم عبر ~/.claude/history.jsonl."),
-          T("Slack or WhatsApp — a run row with job hermes:bridge in ~/.claude/logs/runs.jsonl.", "Slack أو WhatsApp — صف تشغيل بالمهمة hermes:bridge في ~/.claude/logs/runs.jsonl."),
-          T("Issue — labels that move queue:asked, running, then done or failed, and a run row with job queue:<n>.", "القضية — أوسام تنتقل من queue:asked إلى running ثم done أو failed، وصف تشغيل بالمهمة queue:<n>."),
-        ],
-      },
-      {
-        head: T("Chat and voice, step by step", "المحادثة والصوت خطوة بخطوة"),
-        items: [
-          T("Composer — Enter, or the end of a voice hold, sends the text. Repository chips and attachments are added as a references block.", "المؤلّف — Enter أو نهاية ضغطة الصوت يرسلان النص. وتُضاف شرائح المستودعات والمرفقات ككتلة مراجع."),
-          T("Formula match first — on a new chat, if your words match a formula, it is filled into the box and nothing is sent yet. You read it and press Enter again.", "مطابقة الصيغة أولاً — في محادثة جديدة، إذا طابقت كلماتك صيغة، تُملأ في المربع ولا يُرسل شيء بعد. تقرؤها وتضغط Enter مرة ثانية."),
-          T("Gate mode — a new chat's first message gets full. A reply, a filled formula or a work order gets record: corrected and recorded, not re-routed. A task run and a stage chat skip the gate.", "وضع البوابة — الرسالة الأولى في محادثة جديدة تأخذ full. والرد أو الصيغة المملوءة أو أمر العمل يأخذ record: يُصحَّح ويُسجَّل دون إعادة توجيه. وتشغيل المهمة ومحادثة المرحلة يتجاوزان البوابة."),
-          T("Delegation by name — 'ask Codex to …' on a first message moves the target to that agent. The gate still runs.", "التفويض بالاسم — «اطلب من Codex …» في الرسالة الأولى ينقل الهدف إلى ذلك الوكيل. وتبقى البوابة تعمل."),
-        ],
-      },
-      {
-        head: T("The terminal door", "باب الطرفية"),
-        lines: [
-          T(
-            "Every prompt in Claude Code fires the UserPromptSubmit hook, which runs block-context.sh with a 3-second budget. It calls resolve.mjs, which folds words with the same Arabic rules as the app and reads the same ~/.kun/gate-vocab.json.",
-            "كل طلب في Claude Code يُطلق خطاف UserPromptSubmit الذي يشغّل block-context.sh بمهلة 3 ثوانٍ. ويستدعي resolve.mjs الذي يطبّق قواعد العربية نفسها كالتطبيق ويقرأ الملف ~/.kun/gate-vocab.json نفسه.",
-          ),
-          T(
-            "It answers a different question from the gate: which lane, which repo, which block. It names a department only when your words name one. It prints a kun-route hint into the session and appends a row to resolve.jsonl.",
-            "وهو يجيب عن سؤال غير سؤال البوابة: أي مسار وأي مستودع وأي كتلة. ولا يسمّي قسماً إلا إذا سمّيته أنت في كلماتك. ثم يطبع تلميح kun-route في الجلسة ويضيف صفاً إلى resolve.jsonl.",
-          ),
-          T("The two routers do not compete: one picks a department lead, the other gives hints to a session already running.", "المُوجِّهان لا يتنافسان: أحدهما يختار قائد قسم، والآخر يعطي تلميحات لجلسة تعمل بالفعل."),
-        ],
-      },
-      {
-        head: T("Slack, WhatsApp and the issue door", "Slack وWhatsApp وباب القضية"),
-        items: [
-          T("Hermes — a free model reads the message; real work goes to the bridge, which runs claude -p as hermes:bridge. Guards: the owner's Slack user only, one run at a time, 15 a day, 30 minutes of wall clock, auto permission mode. Quick commands run a fixed shell command with no model.", "Hermes — نموذج مجاني يقرأ الرسالة؛ والعمل الفعلي يذهب إلى الجسر الذي يشغّل claude -p باسم hermes:bridge. الحراسة: مستخدم Slack الخاص بالمالك فقط، وتشغيل واحد في كل مرة، و15 في اليوم، و30 دقيقة كحد أقصى، ووضع أذونات تلقائي. والأوامر السريعة تشغّل أمر صدفة ثابتاً بلا نموذج."),
-          T("Issue door — gabriel.mjs queue tick lists open queue issues. It refuses authors without write access, waits for the approver's yes or «نعم» (with an optional lane word), and caps runs at 5 a day. Editing the title or body voids the yes.", "باب القضية — يعرض gabriel.mjs queue tick القضايا المفتوحة بوسم queue. يرفض من ليس لديه صلاحية كتابة، وينتظر «yes» أو «نعم» من الموافِق (مع كلمة مسار اختيارية)، ويحدّ التشغيل بـ 5 في اليوم. وتعديل العنوان أو النص يُبطل الموافقة."),
-        ],
-      },
-      {
-        head: T("Status today", "الحال اليوم"),
-        lines: [
-          T("From gabriel score --days 30 on 2026-12-05. The terminal carries about 97% of all asks.", "من gabriel score --days 30 بتاريخ 2026-12-05. وتحمل الطرفية نحو 97% من كل الطلبات."),
-        ],
-        items: [
-          T("Chat — 12 asks; 100% got a department.", "المحادثة — 12 طلباً؛ 100% حصلت على قسم."),
-          T("Voice — 0 asks.", "الصوت — 0 طلب."),
-          T("Terminal — 571 asks; 57.8% got a lane, 49.9% a repo. It counts every short reply inside a session, so it understates how often a new ask is routed.", "الطرفية — 571 طلباً؛ 57.8% حصلت على مسار و49.9% على مستودع. وهي تعدّ كل ردّ قصير داخل الجلسة، فتُقلّل من نسبة توجيه الطلبات الجديدة."),
-          T("Hermes — 7 asks; 85.7% finished ok.", "Hermes — 7 طلبات؛ 85.7% انتهت بنجاح."),
-          T("Issue — 1 ask; 100% finished ok.", "القضية — طلب واحد؛ 100% انتهى بنجاح."),
-        ],
-      },
-      {
-        head: T("Open and fixed", "المفتوح والمُصلَح"),
-        items: [
-          T("Fixed — the scorecard read only the app's ledger, so 98% of the traffic was invisible. gabriel score now has a DOORS section (kun#269).", "أُصلح — كانت لوحة النتائج تقرأ سجل التطبيق فقط فلا يُرى 98% من الحركة. وفي gabriel score الآن قسم DOORS (kun#269)."),
-          T("Open — terminal, Hermes and issue asks never get a department or a formula. Proposed on kun#269: run the gate's pick in resolve.mjs for a first prompt, as a hint.", "مفتوح — طلبات الطرفية وHermes والقضايا لا تحصل على قسم ولا صيغة. المقترح في kun#269: تشغيل اختيار البوابة داخل resolve.mjs للطلب الأول كتلميح."),
-          T("By design — the ledger source stays typed or voice until a second door writes app ledger lines. Voice has no traffic because nobody uses it yet.", "بالتصميم — يبقى مصدر السجل typed أو voice إلى أن يكتب باب ثانٍ سطور سجل التطبيق. ولا حركة للصوت لأن أحداً لم يستخدمه بعد."),
-        ],
-      },
-    ],
-  },
+  DOORS,
   {
     id: "order-gate",
     parent: "order",
     title: T("Gate", "البوابة"),
-    eyebrow: station(2),
     lead: T(
       "The gate takes the words you send from the home chat and decides where they go: it corrects them, scores the departments, picks a route, fills the formula and writes a ledger line. If any step fails, your own text goes as typed.",
       "تأخذ البوابة الكلمات التي ترسلها من المحادثة الرئيسية وتقرر وجهتها: تصحّحها، وتحسب نقاط الأقسام، وتختار المسار، وتملأ الصيغة، وتكتب سطراً في السجل. وإن فشلت أي خطوة يذهب نصّك كما كتبته.",
     ),
-    facts: [
-      { label: T("Folder", "المجلد"), value: "src/components/gate/" },
-      { label: T("Ledger", "السجل"), value: "~/.kun/machine/prompts.jsonl" },
-      { label: T("Epic", "الملحمة"), value: EPIC },
-    ],
     blocks: [
       {
         head: T("Which sends go through it", "أي الرسائل تمرّ عبرها"),
@@ -504,16 +428,10 @@ export const PAGES: Page[] = [
     id: "order-prompt",
     parent: "order",
     title: T("Prompt", "الطلب"),
-    eyebrow: station(3),
     lead: T(
       "The prompt station turns a picked department and formula into the text the department lead reads. Every prompt has the same five headings: Task, Context, References, Constraints, Deliverable.",
       "تحوّل محطة الطلب القسم والصيغة المختارين إلى النص الذي يقرؤه قائد القسم. ولكل طلب العناوين الخمسة نفسها: Task وContext وReferences وConstraints وDeliverable.",
     ),
-    facts: [
-      { label: T("Code", "الكود"), value: "src/components/gate/pure.ts" },
-      { label: T("Formulas", "الصيغ"), value: "kun/departments/<d>/formulas/" },
-      { label: T("Epic", "الملحمة"), value: EPIC },
-    ],
     blocks: [
       {
         head: T("What every prompt is", "ما هو كل طلب"),
@@ -583,16 +501,10 @@ export const PAGES: Page[] = [
     id: "order-gabriel",
     parent: "order",
     title: T("Gabriel", "جبريل"),
-    eyebrow: station(4),
     lead: T(
       "Gabriel splits an ask that spans several departments into at most 8 steps, and applies the approval rule: anything that publishes, deploys to production, spends, messages a person, deletes data or changes a model or billing waits for the owner's yes.",
       "يقسّم جبريل الطلب الذي يمتد على عدة أقسام إلى 8 خطوات كحد أقصى، ويطبّق قاعدة الموافقة: كل ما ينشر أو ينشر إلى الإنتاج أو يصرف مالاً أو يراسل شخصاً أو يحذف بيانات أو يغيّر نموذجاً أو فوترة ينتظر موافقة المالك.",
     ),
-    facts: [
-      { label: T("Script", "السكربت"), value: ".claude/scripts/gabriel.mjs" },
-      { label: T("Most steps in a plan", "أقصى خطوات الخطة"), value: "8" },
-      { label: T("Epic", "الملحمة"), value: EPIC },
-    ],
     blocks: [
       {
         head: T("Two jobs", "مهمتان"),
@@ -646,16 +558,10 @@ export const PAGES: Page[] = [
     id: "order-department",
     parent: "order",
     title: T("Department", "القسم"),
-    eyebrow: station(5),
     lead: T(
       "A department is a pack: its pack.json, its formula files and its lead agent. This station runs the prompt on the right route, under the right data class, with the department's rules in force.",
       "القسم حزمة: ملف pack.json وملفات صيغه ووكيله القائد. وتشغّل هذه المحطة الطلب على المسار الصحيح، وبفئة البيانات الصحيحة، مع سريان قواعد القسم.",
     ),
-    facts: [
-      { label: T("Pack", "الحزمة"), value: "departments/<d>/pack.json" },
-      { label: T("Lead", "القائد"), value: "plugins/kun-company/agents/<d>.md" },
-      { label: T("Epic", "الملحمة"), value: EPIC },
-    ],
     blocks: [
       {
         head: T("What a pack holds", "ما تحمله الحزمة"),
@@ -720,16 +626,10 @@ export const PAGES: Page[] = [
     id: "order-steps",
     parent: "order",
     title: T("Steps", "الخطوات"),
-    eyebrow: station(6),
     lead: T(
       "A step is the smallest piece of work the chain tracks, and it is always a GitHub issue. Every step carries a kun block, its labels and its evidence; the accept loop closes it when the evidence holds.",
       "الخطوة أصغر قطعة عمل تتتبعها السلسلة، وهي دائماً قضية على GitHub. وتحمل كل خطوة كتلة kun وأوسامها ودليلها؛ وتغلقها حلقة القبول حين يثبت الدليل.",
     ),
-    facts: [
-      { label: T("Plan step key", "مفتاح خطوة الخطة"), value: "plan-<sha10>-s<k>" },
-      { label: T("Opened by", "تفتحها"), value: "scripts/issues/ensure.mjs" },
-      { label: T("Epic", "الملحمة"), value: EPIC },
-    ],
     blocks: [
       {
         head: T("Two kinds of step", "نوعان من الخطوات"),
@@ -786,16 +686,10 @@ export const PAGES: Page[] = [
     id: "order-ledger",
     parent: "order",
     title: T("Ledger", "السجل"),
-    eyebrow: station(7),
     lead: T(
       "The ledger closes the loop: accept closes an issue only when its evidence holds, score mints points for the person who did it, and learn teaches the gate new words and misroutes. Learning feeds back to the gate, which is the dashed arrow on the chain.",
       "يغلق السجل الحلقة: القبول لا يغلق قضية إلا حين يثبت دليلها، والاحتساب يمنح نقاطاً لمن أنجزها، والتعلّم يعلّم البوابة كلمات جديدة وتوجيهاً خاطئاً. ويعود التعلّم إلى البوابة، وهو السهم المتقطع في السلسلة.",
     ),
-    facts: [
-      { label: T("Accept", "القبول"), value: ".claude/scripts/accept.mjs" },
-      { label: T("Learned vocabulary", "القاموس المتعلَّم"), value: "~/.kun/gate-vocab.json" },
-      { label: T("Epic", "الملحمة"), value: EPIC },
-    ],
     blocks: [
       {
         head: T("The parts", "الأجزاء"),

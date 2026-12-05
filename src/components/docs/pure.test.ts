@@ -24,7 +24,7 @@ test("the seven stations of the order chain are complete pages under the chain",
   for (const p of stations) {
     assert.ok(PAGES.some((q) => q.id === p.parent), `${p.id}: parent page is missing`)
     assert.ok(p.blocks.length > 0, `${p.id}: no blocks`)
-    const texts = [p.title, p.lead, ...(p.eyebrow ? [p.eyebrow] : []), ...p.blocks.flatMap((b) => [...(b.head ? [b.head] : []), ...(b.lines ?? []), ...(b.items ?? [])])]
+    const texts = [p.title, p.lead, ...p.blocks.flatMap((b) => [...(b.head ? [b.head] : []), ...(b.lines ?? []), ...(b.items ?? [])])]
     for (const t of texts) {
       assert.ok(t.en.trim(), `${p.id}: an English text is empty`)
       assert.ok(t.ar.trim(), `${p.id}: an Arabic text is empty`)
