@@ -1,7 +1,7 @@
 // sales — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Approved, Company, Draft, FundingState, Logged, Opened, SalesState } from "./types"
+import type { Approved, Company, Draft, FundingState, Logged, Me, Opened, SalesState } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [] },
@@ -14,6 +14,16 @@ export async function salesState(): Promise<SalesState | null> {
   if (!isTauri()) return null
   try {
     return await invoke<SalesState>("plugin:sales|sales_state")
+  } catch {
+    return null
+  }
+}
+
+/** The signed-in login and whether this is a teammate's laptop; null outside the app or on any failure. */
+export async function salesMe(): Promise<Me | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<Me>("plugin:sales|sales_me")
   } catch {
     return null
   }

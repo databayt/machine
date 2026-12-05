@@ -2,11 +2,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { NOTE_MAX, asOfText, barWidth, cleanNote, convLine, groupByStage, hasMetrics, idsOf, interval, isApproved, money, nameMap, nameOf, pct, rateLine, sentTarget, sortRows, sourceOf, topBottleneck, viewOf, viewOfSource } from "./pure.ts"
+import { NOTE_MAX, filterMine, mineDefault, mineOwnerId, ownerForLogin, ownerMap, ownersOf, rowCompose, asOfText, barWidth, cleanNote, convLine, groupByStage, hasMetrics, idsOf, interval, isApproved, money, nameMap, nameOf, pct, rateLine, sentTarget, sortRows, sourceOf, topBottleneck, viewOf, viewOfSource } from "./pure.ts"
 import type { Bottleneck, Company, SalesState, TodayRow } from "./types.ts"
 
 const row = (companyId: string, kind: string, priority: number): TodayRow => ({ kind, companyId, stage: "WARM", whyEn: "", whyAr: "", priority })
-const co = (id: string, name: string, stage: string): Company => ({ id, name, stage })
+const co = (id: string, name: string, stage: string): Company => ({ id, name, stage, ownerId: "", owner: "" })
 const bn = (stage: string, score: number): Bottleneck => ({ stage, conv: null, prior: null, score, leverEn: "", leverAr: "", action: "" })
 
 test("a view is a known name, and a gear source sales-<view> draws it", () => {
@@ -164,4 +164,52 @@ test("the apply link opens first, then the program page", () => {
   assert.equal(openLink({ applyUrl: "https://a", programUrl: "https://p" }), "https://a")
   assert.equal(openLink({ applyUrl: null, programUrl: "https://p" }), "https://p")
   assert.equal(openLink({ applyUrl: null, programUrl: null }), null)
+})
+
+const owned = (id: string, ownerId: string, owner: string): Company => ({ id, name: "n", stage: "WARM", ownerId, owner })
+
+test("owners: mapped by company, listed once each, nameless ones left out", () => {
+  const cs = [owned("a", "o1", "Aseel"), owned("b", "o1", "Aseel"), owned("c", "o2", "Moutaz"), owned("d", "", ""), owned("e", "o3", "")]
+  assert.deepEqual(Object.keys(ownerMap(cs)).sort(), ["a", "b", "c"])
+  assert.deepEqual(ownersOf(cs).map((o) => o.name), ["Aseel", "Moutaz"])
+})
+
+test("a login maps to the member it names; none or two matches map to nobody", () => {
+  const owners = [{ id: "o1", name: "Aseel" }, { id: "o2", name: "Moutaz" }, { id: "o3", name: "Moed" }]
+  assert.equal(ownerForLogin(owners, "aseel")?.id, "o1")
+  assert.equal(ownerForLogin(owners, "Moutaz-dev")?.id, "o2")
+  assert.equal(ownerForLogin(owners, "nashwa"), null)
+  assert.equal(ownerForLogin(owners, "mo"), null, "too short to match")
+  assert.equal(ownerForLogin([...owners, { id: "o4", name: "Aseel Two" }], "aseel"), null, "two members start the same: ask")
+})
+
+test("mine: the login's member, else the remembered pick while it is still an owner", () => {
+  const owners = [{ id: "o1", name: "Aseel" }]
+  assert.equal(mineOwnerId(owners, "aseel", "zzz"), "o1")
+  assert.equal(mineOwnerId(owners, "nashwa", "o1"), "o1")
+  assert.equal(mineOwnerId(owners, "nashwa", "gone"), null)
+  assert.equal(mineOwnerId(owners, "nashwa", null), null)
+})
+
+test("the Mine filter keeps the owner's rows and hides nothing when no owner is chosen", () => {
+  const owners = { a: { id: "o1", name: "Aseel" }, b: { id: "o2", name: "Moutaz" } }
+  const rows = [row("a", "reply", 1), row("b", "reply", 1), row("c", "reply", 1)]
+  assert.deepEqual(filterMine(rows, owners, "o1").map((r) => r.companyId), ["a"])
+  assert.equal(filterMine(rows, owners, null).length, 3)
+  assert.equal(filterMine(rows, owners, "o9").length, 0)
+})
+
+test("Mine defaults on for a teammate; a saved choice wins", () => {
+  assert.equal(mineDefault(true, null), true)
+  assert.equal(mineDefault(false, null), false)
+  assert.equal(mineDefault(true, "off"), false)
+  assert.equal(mineDefault(false, "on"), true)
+})
+
+test("a row formula composes the crm record id and nothing else", () => {
+  const id = "123e4567-e89b-12d3-a456-426614174000"
+  const c = rowCompose("sales.quote.school", id, { en: "Quote", ar: "عرض" })!
+  assert.equal(c.formula, "sales.quote.school")
+  assert.deepEqual(c.set, { crm: `twenty:company:${id}` })
+  assert.equal(rowCompose("sales.quote.school", "../x", { en: "", ar: "" }), null)
 })

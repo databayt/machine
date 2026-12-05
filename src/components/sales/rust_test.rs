@@ -101,6 +101,21 @@ fn companies_page_and_open_stages() {
 }
 
 #[test]
+fn owners_come_from_the_members_by_id_and_carry_no_contact_detail() {
+    let (rows, _) = parse_companies(COMPANIES);
+    assert_eq!(rows[0].owner_id, "00000000-0000-4000-8000-0000000000a1");
+    assert_eq!(rows[1].owner_id, "", "no owner reads as empty");
+    let members = r#"{"data":{"workspaceMembers":[{"id":"00000000-0000-4000-8000-0000000000a1","name":{"firstName":"Moutaz","lastName":""},"userEmail":"x@y.z"},{"id":"nameless","name":{"firstName":"","lastName":""}}]}}"#;
+    let named = with_owners(rows, &parse_members(members));
+    assert_eq!(named[0].owner, "Moutaz");
+    assert_eq!(named[1].owner, "");
+    assert!(!format!("{:?}", named[0]).contains("x@y.z"));
+    let from_kun = r#"{"companies":[{"id":"00000000-0000-4000-8000-000000000001","name":"A","stage":"warm","ownerId":"o1","owner":"Aseel"}]}"#;
+    let kun = parse_companies(from_kun).0;
+    assert_eq!((kun[0].owner_id.as_str(), kun[0].owner.as_str()), ("o1", "Aseel"));
+}
+
+#[test]
 fn the_phone_becomes_digits_only_and_a_wa_me_link() {
     assert_eq!(phone_digits(COMPANY), "249912300000");
     assert_eq!(wa_url("249912300000").as_deref(), Some("https://wa.me/249912300000"));

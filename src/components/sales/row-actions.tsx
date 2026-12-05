@@ -7,16 +7,20 @@ import { MoreHorizontalIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 
 import { ErrorLine, Pill, useAction, type T } from "../support/parts"
 import { logTouch, salesDraft } from "./actions"
 import { copy } from "./config"
-import { NOTE_MAX, cleanNote } from "./pure"
+import { NOTE_MAX, ROW_FORMULAS, cleanNote } from "./pure"
+import type { L } from "../gear/pure"
 import type { Draft } from "./types"
 
-export function RowActions({ companyId, t, onChange, size = "pill" }: { companyId: string; t: T; onChange: () => void; size?: "pill" | "small" | "menu" }) {
+/** Starts a department formula in the chat for this school: the formula id, the company id (the record, never a name) and the request's sentence. */
+export type StartFormula = (formula: string, companyId: string, sentence: L) => void
+
+export function RowActions({ companyId, t, onChange, size = "pill", onFormula }: { companyId: string; t: T; onChange: () => void; size?: "pill" | "small" | "menu"; onFormula?: StartFormula }) {
   const act = useAction()
   const [noteOpen, setNoteOpen] = useState(false)
   const [paidOpen, setPaidOpen] = useState(false)
@@ -41,6 +45,15 @@ export function RowActions({ companyId, t, onChange, size = "pill" }: { companyI
       </Pill>
     )
 
+  // Quote, Proposal, Qualify: each hands the school's record id to the gear, which composes the formula for the chat box.
+  const formulaItems = onFormula
+    ? ROW_FORMULAS.map((f) => (
+        <DropdownMenuItem key={f.key} onSelect={() => onFormula(f.id, companyId, copy.formulaSentence[f.key])}>
+          {t(copy[f.key])}
+        </DropdownMenuItem>
+      ))
+    : null
+
   return (
     <>
       {size === "menu" ? (
@@ -55,6 +68,8 @@ export function RowActions({ companyId, t, onChange, size = "pill" }: { companyI
             <DropdownMenuItem onSelect={() => setNoteOpen(true)}>{t(copy.logTouch)}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => record("replied")}>{t(copy.markReplied)}</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setPaidOpen(true)}>{t(copy.markPaid)}</DropdownMenuItem>
+            {formulaItems ? <DropdownMenuSeparator /> : null}
+            {formulaItems}
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
@@ -62,6 +77,18 @@ export function RowActions({ companyId, t, onChange, size = "pill" }: { companyI
           {button(t(copy.logTouch), () => setNoteOpen(true))}
           {button(t(copy.markReplied), () => record("replied"))}
           {button(t(copy.markPaid), () => setPaidOpen(true))}
+          {formulaItems ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="icon" variant="ghost" className="size-6 rounded-full" aria-label={t(copy.more)} title={t(copy.more)}>
+                  <MoreHorizontalIcon className="size-4" aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="z-[120]">
+                {formulaItems}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
       )}
       {size !== "menu" && <ErrorLine error={noteOpen || paidOpen ? null : act.error} />}

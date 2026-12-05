@@ -190,6 +190,7 @@ mod tests {
     use super::*;
 
     const ID: &str = "123e4567-e89b-12d3-a456-426614174000";
+    const OWNER: &str = "a6cb622b-3e50-43d6-b1d4-149360f20be4";
 
     /// A canned kun: answers by `METHOD path`, records every call with its body.
     struct Mock {
@@ -280,10 +281,10 @@ mod tests {
 
     #[test]
     fn names_and_pipeline_read_through_kun() {
-        let body = format!(r#"{{"companies":[{{"id":"{ID}","name":"School","stage":"warm"}},{{"id":"bad","name":"x"}}]}}"#);
+        let body = format!(r#"{{"companies":[{{"id":"{ID}","name":"School","stage":"warm","ownerId":"{OWNER}","owner":"Aseel"}},{{"id":"bad","name":"x"}}]}}"#);
         let api = Mock::new(vec![("POST /api/machine/sales/names", Ok(&body)), ("GET /api/machine/sales/pipeline", Ok(&body))]);
         let got = block_on(names(&api, &[ID.to_owned(), "bad".to_owned()])).unwrap();
-        assert_eq!(got, vec![Company { id: ID.to_owned(), name: "School".to_owned(), stage: "WARM".to_owned() }]);
+        assert_eq!(got, vec![Company { id: ID.to_owned(), name: "School".to_owned(), stage: "WARM".to_owned(), owner_id: OWNER.to_owned(), owner: "Aseel".to_owned() }]);
         let sent = &api.calls()[0].1;
         assert!(sent.contains(ID) && !sent.contains("bad"), "invalid ids are never sent");
         assert_eq!(block_on(pipeline(&api)).unwrap().len(), 1);

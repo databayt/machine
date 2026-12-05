@@ -35,6 +35,20 @@ export const copy = {
   logTouchHint: { en: "Record that you were in touch with this school.", ar: "سجّل أنك تواصلت مع هذه المدرسة." },
   confirmPaid: { en: "Mark this school as paid?", ar: "تسجيل أن هذه المدرسة دفعت؟" },
   confirmPaidHint: { en: "This moves the school to the paid stage.", ar: "ينقل هذا المدرسة إلى مرحلة الدفع." },
+  // the row's formulas (#79): each starts the department's request in the chat with this school's record id
+  quote: { en: "Quote", ar: "عرض سعر" },
+  proposal: { en: "Proposal", ar: "مقترح" },
+  qualify: { en: "Qualify", ar: "تأهيل" },
+  formulaSentence: {
+    quote: { en: "Quote this school", ar: "عرض سعر لهذه المدرسة" },
+    proposal: { en: "Write a proposal for this school", ar: "اكتب مقترحًا لهذه المدرسة" },
+    qualify: { en: "Qualify this school", ar: "تأهيل هذه المدرسة" },
+  } satisfies Record<string, Copy>,
+  // owners (#80)
+  mine: { en: "Mine", ar: "لي" },
+  everyone: { en: "Everyone", ar: "الجميع" },
+  whoAmI: { en: "I am…", ar: "أنا…" },
+  noOwner: { en: "No owner", ar: "بلا مالك" },
   confirm: { en: "Yes, paid", ar: "نعم، دفعت" },
   kinds: {
     reply: { en: "Reply", ar: "ردّ" },

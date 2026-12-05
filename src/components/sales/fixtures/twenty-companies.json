@@ -1,6 +1,6 @@
 {
   "data": { "companies": [
-    { "id": "00000000-0000-4000-8000-000000000001", "name": "Fake School A", "stage": "WARM" },
+    { "id": "00000000-0000-4000-8000-000000000001", "name": "Fake School A", "stage": "WARM", "accountOwnerId": "00000000-0000-4000-8000-0000000000a1" },
     { "id": "00000000-0000-4000-8000-000000000002", "name": "Fake School B", "stage": "COLD" },
     { "id": "00000000-0000-4000-8000-000000000003", "name": "Fake School C", "stage": "pilot" },
     { "id": "00000000-0000-4000-8000-000000000004", "name": "Fake School D", "stage": "LOST" },

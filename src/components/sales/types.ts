@@ -14,7 +14,15 @@ export type Cash = { quotedSar: number, collectedSar: number, pipelineSar: numbe
 /**
  * A company as the screen needs it: no phone, no email.
  */
-export type Company = { id: string, name: string, stage: string, };
+export type Company = { id: string, name: string, stage: string, 
+/**
+ * The CRM workspace member who owns the account (`accountOwnerId`); empty when nobody does. An id, never a contact detail.
+ */
+ownerId: string, 
+/**
+ * That member's display name, from the workspace members list; empty when unknown.
+ */
+owner: string, };
 
 /**
  * A conversion rate with its interval and the number it stands on.
@@ -38,6 +46,11 @@ export type FundingWave = { id: string, approved: FundingApproval | null, progra
  * What `log.ts` recorded.
  */
 export type Logged = { wave: string | null, event: string, stage: string | null, };
+
+/**
+ * Who is signed in on this machine, and whether this is a teammate's laptop (the Mac that owns the files is not).
+ */
+export type Me = { login: string, teammate: boolean, };
 
 export type Metrics = { asOf: string | null, stages: Array<StageStat>, velocity: Array<Velocity>, variants: Array<VariantStat>, cash: Cash | null, 
 /**

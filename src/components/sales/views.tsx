@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { Card, ErrorLine, Muted, useAction, type T } from "../support/parts"
+import { Card, ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
 import { approveWave, logTouch, openWhatsapp, salesPipeline } from "./actions"
 import { copy } from "./config"
 import { asOfText, barWidth, convLine, errorText, groupByStage, money, pct, rateLine, sentTarget, sortRows, topBottleneck } from "./pure"
-import { DraftViewer, RowActions } from "./row-actions"
+import { DraftViewer, RowActions, type StartFormula } from "./row-actions"
+import type { Owner } from "./pure"
 import type { Company, Metrics, Today, Wave } from "./types"
+import type { useMine } from "./use-sales"
 
 const lt = (isAr: boolean) => (en: string, ar: string) => (isAr ? ar : en)
 
@@ -36,13 +38,42 @@ function AsOf({ iso, t }: { iso: string | null; t: T }) {
 
 // --- today ------------------------------------------------------------------------------------
 
-export function TodayView({ today, names, namesError, lang, onChange }: { today: Today; names: Record<string, string>; namesError?: string | null; lang: Locale; onChange: () => void }) {
+/** The Mine toggle, and when this login names no CRM member, the one-time "I am…" pick (remembered on this machine). */
+function MineBar({ mine, t }: { mine: Mine; t: T }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Pill onClick={() => mine.setActive(!mine.active)}>
+        <span className={cn(mine.active && "font-medium")}>{mine.active ? t(copy.mine) : t(copy.everyone)}</span>
+      </Pill>
+      {mine.active && mine.needsPick && !mine.ownerId ? (
+        <select
+          aria-label={t(copy.whoAmI)}
+          value={mine.picked ?? ""}
+          onChange={(e) => mine.pick(e.target.value)}
+          className="bg-muted text-muted-foreground h-7 rounded-full px-3 text-xs outline-none"
+        >
+          <option value="">{t(copy.whoAmI)}</option>
+          {mine.owners.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      ) : null}
+    </div>
+  )
+}
+
+type Mine = ReturnType<typeof useMine>
+
+export function TodayView({ today, names, owners, mine, namesError, lang, onChange, onFormula }: { today: Today; names: Record<string, string>; owners: Record<string, Owner>; mine: Mine; namesError?: string | null; lang: Locale; onChange: () => void; onFormula?: StartFormula }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const pick = lt(isAr)
-  const rows = sortRows(today.rows)
+  const rows = mine.filter(sortRows(today.rows))
   return (
     <div className="flex flex-col gap-2">
+      {today.rows.length > 0 ? <MineBar mine={mine} t={t} /> : null}
       {rows.length === 0 ? <Muted>{t(copy.noToday)}</Muted> : null}
       {namesError && rows.length > 0 ? (
         <p dir="auto" className="text-muted-foreground text-xs">
@@ -58,10 +89,12 @@ export function TodayView({ today, names, namesError, lang, onChange }: { today:
               named={!!names[r.companyId]}
               line={todoLine(r.kind, r.stage, t)}
               why={pick(r.whyEn, r.whyAr) || pick(r.whyAr, r.whyEn)}
+              owner={owners[r.companyId]?.name ?? ""}
               companyId={r.companyId}
               isDraft={r.kind === "draft"}
               t={t}
               onChange={onChange}
+              onFormula={onFormula}
             />
           </li>
         ))}
@@ -148,7 +181,7 @@ function useSend(companyId: string, t: T, onChange: () => void) {
 }
 
 /** Name over what to do, and on the same line WhatsApp (then Mark sent), the draft, and ⋯ for the three hands. */
-function TodayRow({ name, named, line, why, companyId, isDraft, t, onChange }: { name: string; named: boolean; line: string; why: string; companyId: string; isDraft: boolean; t: T; onChange: () => void }) {
+function TodayRow({ name, named, line, why, owner, companyId, isDraft, t, onChange, onFormula }: { name: string; named: boolean; line: string; why: string; owner: string; companyId: string; isDraft: boolean; t: T; onChange: () => void; onFormula?: StartFormula }) {
   const send = useSend(companyId, t, onChange)
   const body = (draftButton: React.ReactNode, draftPanel: React.ReactNode) => (
     <div className="flex min-w-0 flex-col gap-1">
@@ -158,13 +191,13 @@ function TodayRow({ name, named, line, why, companyId, isDraft, t, onChange }: {
             {name}
           </p>
           <p dir="auto" className="text-muted-foreground truncate text-xs">
-            {line || why}
+            {[line || why, owner].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {send.button}
           {draftButton}
-          <RowActions companyId={companyId} t={t} size="menu" onChange={onChange} />
+          <RowActions companyId={companyId} t={t} size="menu" onChange={onChange} onFormula={onFormula} />
         </div>
       </div>
       {send.status}
@@ -175,7 +208,7 @@ function TodayRow({ name, named, line, why, companyId, isDraft, t, onChange }: {
 }
 
 /** One school of an approved wave: its name and segment, then WhatsApp with the approved opener and Mark sent (#548). */
-function WaveSendRow({ name, named, segment, companyId, t, onChange }: { name: string; named: boolean; segment: string; companyId: string; t: T; onChange: () => void }) {
+function WaveSendRow({ name, named, segment, owner, companyId, t, onChange }: { name: string; named: boolean; segment: string; owner: string; companyId: string; t: T; onChange: () => void }) {
   const send = useSend(companyId, t, onChange)
   return (
     <li className="flex flex-col gap-1 py-1.5">
@@ -183,7 +216,7 @@ function WaveSendRow({ name, named, segment, companyId, t, onChange }: { name: s
         <span dir="auto" className={cn("min-w-0 flex-1 truncate", !named && "text-muted-foreground")}>
           {name}
         </span>
-        <span className="text-muted-foreground shrink-0 text-xs">{segment}</span>
+        <span className="text-muted-foreground shrink-0 text-xs">{[segment, owner].filter(Boolean).join(" · ")}</span>
         {send.button}
       </div>
       {send.status}
@@ -193,7 +226,7 @@ function WaveSendRow({ name, named, segment, companyId, t, onChange }: { name: s
 
 // --- wave -------------------------------------------------------------------------------------
 
-export function WaveView({ wave, names, lang, onChange }: { wave: Wave | null; names: Record<string, string>; lang: Locale; onChange: () => void }) {
+export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave | null; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void }) {
   const t = tr(lang === "ar")
   const approve = useAction()
   if (!wave) return <Muted>{t(copy.noWave)}</Muted>
@@ -241,13 +274,13 @@ export function WaveView({ wave, names, lang, onChange }: { wave: Wave | null; n
           const seg = copy.stageWords[r.segment.toLowerCase() as keyof typeof copy.stageWords]
           // Approved: each school is sent by hand from here until the WhatsApp sender (kun#236) takes over.
           if (wave.approved)
-            return <WaveSendRow key={r.companyId} name={named ? names[r.companyId] : t(copy.unnamed)} named={named} segment={seg ? t(seg) : r.segment} companyId={r.companyId} t={t} onChange={onChange} />
+            return <WaveSendRow key={r.companyId} name={named ? names[r.companyId] : t(copy.unnamed)} named={named} segment={seg ? t(seg) : r.segment} owner={owners[r.companyId]?.name ?? ""} companyId={r.companyId} t={t} onChange={onChange} />
           return (
             <li key={r.companyId} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5 text-sm">
               <span dir="auto" className={cn("truncate", !named && "text-muted-foreground")}>
                 {named ? names[r.companyId] : t(copy.unnamed)}
               </span>
-              <span className="text-muted-foreground shrink-0 text-xs">{seg ? t(seg) : r.segment}</span>
+              <span className="text-muted-foreground shrink-0 text-xs">{[seg ? t(seg) : r.segment, owners[r.companyId]?.name].filter(Boolean).join(" · ")}</span>
             </li>
           )
         })}
@@ -406,7 +439,7 @@ function stageWord(stage: string, t: T): string {
 
 // --- pipeline ---------------------------------------------------------------------------------
 
-export function PipelineView({ lang }: { lang: Locale }) {
+export function PipelineView({ lang, onFormula }: { lang: Locale; onFormula?: StartFormula }) {
   const t = tr(lang === "ar")
   const [companies, setCompanies] = useState<Company[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -439,7 +472,12 @@ export function PipelineView({ lang }: { lang: Locale }) {
                   <span dir="auto" className="truncate">
                     {c.name || c.id.slice(0, 8)}
                   </span>
-                  <RowActions companyId={c.id} t={t} size="small" onChange={() => setRound((n) => n + 1)} />
+                  {c.owner ? (
+                    <span dir="auto" className="text-muted-foreground truncate text-xs">
+                      {c.owner}
+                    </span>
+                  ) : null}
+                  <RowActions companyId={c.id} t={t} size="small" onChange={() => setRound((n) => n + 1)} onFormula={onFormula} />
                 </li>
               ))}
             </ul>

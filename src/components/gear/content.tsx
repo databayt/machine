@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
-import { viewOfSource } from "../sales/pure"
+import { rowCompose, viewOfSource } from "../sales/pure"
 import { socialSourceOf, socialViewOfSource } from "../social/pure"
 import { copy as chatCopy, tr } from "../chat/config"
 import {
@@ -248,6 +248,11 @@ function GearPanel({
     }
   }, [picks, record, dept, repo])
 
+  /** A Sales row asked to start a formula: the request is composed with the school's record as the `crm` slot, and the round button starts it (it sends and closes the panel). */
+  const startFormula = useCallback((formula: string, companyId: string, sentence: L) => {
+    const c = rowCompose(formula, companyId, sentence)
+    if (c) onComposeRef.current(c)
+  }, [])
   const choose = (g: SettingGroup, value: string) => {
     const next = { ...picks, [g.key]: value }
     setPicks(next)
@@ -336,7 +341,7 @@ function GearPanel({
               {x.source === "support-panel" ? (
                 <SupportPanel lang={lang} />
               ) : viewOfSource(x.source) ? (
-                <SalesPanel view={viewOfSource(x.source)!} lang={lang} />
+                <SalesPanel view={viewOfSource(x.source)!} lang={lang} onFormula={startFormula} />
               ) : socialViewOfSource(x.source) ? (
                 <SocialPanel
                   view={socialViewOfSource(x.source)!}

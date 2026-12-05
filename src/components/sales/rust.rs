@@ -19,6 +19,7 @@
 //! rendered text and only records "sent" when they say so.
 
 use std::{
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     process::Stdio,
@@ -481,6 +482,10 @@ pub struct Company {
     pub id: String,
     pub name: String,
     pub stage: String,
+    /// The CRM workspace member who owns the account (`accountOwnerId`); empty when nobody does. An id, never a contact detail.
+    pub owner_id: String,
+    /// That member's display name, from the workspace members list; empty when unknown.
+    pub owner: String,
 }
 
 /// Stages that are not an open deal: the cold list and the lost.
@@ -498,7 +503,14 @@ pub fn parse_companies(text: &str) -> (Vec<Company>, Option<String>) {
     let companies = rows
         .iter()
         .filter(|c| valid_company_id(&text_of(c, "id")))
-        .map(|c| Company { id: text_of(c, "id"), name: text_of(c, "name"), stage: text_of(c, "stage").to_ascii_uppercase() })
+        .map(|c| Company {
+            id: text_of(c, "id"),
+            name: text_of(c, "name"),
+            stage: text_of(c, "stage").to_ascii_uppercase(),
+            // Twenty says `accountOwnerId`; kun's route says `ownerId` and already carries the owner's name.
+            owner_id: Some(text_of(c, "accountOwnerId")).filter(|o| !o.is_empty()).unwrap_or_else(|| text_of(c, "ownerId")),
+            owner: text_of(c, "owner"),
+        })
         .collect();
     let info = v.get("pageInfo");
     let next = info
@@ -508,6 +520,32 @@ pub fn parse_companies(text: &str) -> (Vec<Company>, Option<String>) {
         .filter(|c| !c.is_empty())
         .map(str::to_owned);
     (companies, next)
+}
+
+/// Workspace member id → display name, from a `workspaceMembers` page. Only the id and the name are read: no email, no avatar.
+#[must_use]
+pub fn parse_members(text: &str) -> HashMap<String, String> {
+    let Some(v) = parse_json(text) else { return HashMap::new() };
+    let rows = v.get("data").and_then(|d| d.get("workspaceMembers")).or_else(|| v.get("workspaceMembers")).and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+    rows.iter()
+        .filter_map(|m| {
+            let name = m.get("name").map(|n| format!("{} {}", text_of(n, "firstName"), text_of(n, "lastName"))).unwrap_or_default();
+            let name = name.trim().to_owned();
+            let id = text_of(m, "id");
+            (!id.is_empty() && !name.is_empty()).then_some((id, name))
+        })
+        .collect()
+}
+
+/// Fills each company's owner name from the members; a company whose owner is not listed keeps its id and no name.
+#[must_use]
+pub fn with_owners<S: std::hash::BuildHasher>(mut companies: Vec<Company>, members: &HashMap<String, String, S>) -> Vec<Company> {
+    for c in &mut companies {
+        if let (true, Some(n)) = (c.owner.is_empty(), members.get(&c.owner_id)) {
+            c.owner.clone_from(n);
+        }
+    }
+    companies
 }
 
 /// The `WhatsApp` digits of a company record: `schoolPhone`, else the `phones` composite. Empty when it has none.
@@ -611,6 +649,11 @@ async fn companies_where(filter: &str) -> Result<Vec<Company>, SalesError> {
             Some(n) => cursor = Some(n),
             None => break,
         }
+    }
+    // Owners are names the screen shows, not something a row needs to load: a failed members read leaves them blank.
+    let has_owners = out.iter().any(|c| !c.owner_id.is_empty());
+    if has_owners && let Ok(text) = twenty_get(&http, &key, "workspaceMembers?limit=200&depth=0").await {
+        out = with_owners(out, &parse_members(&text));
     }
     Ok(out)
 }
@@ -930,6 +973,21 @@ async fn sales_state() -> Result<SalesState, SalesError> {
     Ok(dirs::home_dir().map(|h| read_state(&h.join(".claude"), &hogwarts_dir(&h))).unwrap_or_default())
 }
 
+/// Who is signed in on this machine, and whether this is a teammate's laptop (the Mac that owns the files is not).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Me {
+    pub login: String,
+    pub teammate: bool,
+}
+
+/// `sales_me` — the profile's login and whether the sales files are kun's (a teammate), so "Mine" can default on for teammates.
+#[tauri::command]
+async fn sales_me() -> Result<Me, SalesError> {
+    Ok(Me { login: login()?, teammate: remote() })
+}
+
 /// `sales_names` — the names (and stages) of the given companies, read from Twenty now; nothing is stored.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
@@ -1077,7 +1135,7 @@ fn sales_open_url(url: String) -> Result<(), SalesError> {
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url]).build()
+    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url]).build()
 }
 
 #[cfg(test)]

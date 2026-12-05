@@ -8,16 +8,19 @@ import type { Locale } from "@/components/local/config"
 import { Muted } from "../support/parts"
 import { copy } from "./config"
 import type { View } from "./pure"
-import { useSales } from "./use-sales"
+import { useMine, useSales } from "./use-sales"
+import type { StartFormula } from "./row-actions"
 import { FundingView } from "./funding-view"
 import { FunnelView, PipelineView, TemplatesView, TodayView, WaveView } from "./views"
 
-export function SalesPanel({ view, lang }: { view: View; lang: Locale }) {
+/** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). */
+export function SalesPanel({ view, lang, onFormula }: { view: View; lang: Locale; onFormula?: StartFormula }) {
   const t = tr(lang === "ar")
-  const { inApp, state, failed, names, namesError, reload } = useSales()
+  const { inApp, state, failed, names, owners, companies, namesError, reload } = useSales()
+  const mine = useMine(companies, owners, !!inApp)
 
   if (!inApp) return null
-  if (view === "pipeline") return <PipelineView lang={lang} />
+  if (view === "pipeline") return <PipelineView lang={lang} onFormula={onFormula} />
   if (view === "funding") return <FundingView lang={lang} />
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
   const onChange = () => void reload()
@@ -27,15 +30,15 @@ export function SalesPanel({ view, lang }: { view: View; lang: Locale }) {
       <div className="flex flex-col gap-5">
         {state.wave ? (
           <Section label={t(copy.wave)}>
-            <WaveView wave={state.wave} names={names} lang={lang} onChange={onChange} />
+            <WaveView wave={state.wave} names={names} owners={owners} lang={lang} onChange={onChange} />
           </Section>
         ) : null}
         <Section label={state.wave ? t(copy.people) : null}>
-          <TodayView today={state.today} names={names} namesError={namesError} lang={lang} onChange={onChange} />
+          <TodayView today={state.today} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={onChange} />
         </Section>
       </div>
     )
-  if (view === "wave") return <WaveView wave={state.wave} names={names} lang={lang} onChange={onChange} />
+  if (view === "wave") return <WaveView wave={state.wave} names={names} owners={owners} lang={lang} onChange={onChange} />
   // Numbers: the funnel (money first), then which opener gets replies.
   if (view === "funnel")
     return (
