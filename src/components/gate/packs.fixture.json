@@ -1968,6 +1968,49 @@
     "body": "## Task\nPlan a new {{lane}} job for {{repo}} in two turns: first ask the questions that change the work, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo: {{repo}}\n- Subject: {{subject}}\n- Environment (deploys): {{env}}\n- Today: {{today}}\n- The request's settings were already chosen in the app and are given above. Do not ask about them again.\n- The lane (this lane's recipe: the tools, model lanes, effort and gates it was built for; the plan follows it, and a step it leaves out is left out):\n\n{{recipe}}\n\n## References\n- Stack versions and the security floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n- The repo's own `.claude/CLAUDE.md` and rules: read them before proposing edits.\n- Reference patterns: /Users/abdout/codebase (check before inventing).\n\n## Constraints\n- Plan only: no edit, no commit, no deploy.\n- Read the repo's CLAUDE.md first; Next.js here has breaking changes, so read `node_modules/next/dist/docs/` before proposing code.\n- List every action that needs the person's yes, each with its exact command.\n- Gather read-only first and say in one line what you read.\n- Reply in English; write the plan in your reply only, not in a file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read, then end the turn with a `kun-questions` block in the format of `departments/_shared/ask.md`: at most three questions in all that change the work (which repo and route, and how severe), each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nLane questions come first and replace any generic question about the same choice, so the total stays at three; with none listed above, ask only what the request does not already say.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the work, ask it the same way. Otherwise write a short plan:\n- The brief in one line: what, for whom, where it lands.\n- Steps as a numbered list: step → tool → model lane → gate (tools and lanes from the recipe above).\n- The actions that need the person's yes, each with its exact command.\n- The first step and what it produces, ending with the question \"Shall I start with ...?\". Then stop."
    },
    {
+    "id": "tech.mobile.fix",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "app crashes",
+      "fix the mobile app",
+      "mobile bug",
+      "android bug",
+      "ios bug",
+      "the app is broken"
+     ],
+     "ar": [
+      "التطبيق يتوقف",
+      "مشكلة في التطبيق",
+      "أصلح التطبيق",
+      "التطبيق لا يعمل",
+      "التطبيق معطل"
+     ]
+    },
+    "body": "## Task\nFix the {{platform}} app of {{repo}}: {{symptom}}.\n\n## Context\n- Repo: {{repo}}\n- Platform: {{platform}}\n- What fails: {{symptom}}\n- Today: {{today}}\n\n## References\n- The app mirrors the web: a fix usually belongs in the web page the app shows, not in the shell.\n- The stack floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n\n## Constraints\n- Reproduce on the platform named (device or emulator) before changing code.\n- Fix the web side when the bug is there; touch the native shell only when the cause is in it.\n- No release from this order: a new build to a store waits for the owner's yes.\n\n## Deliverable\n- The root cause and the fix on main with Refs #N, shown working on the platform named (a screenshot or a short recording)."
+   },
+   {
+    "id": "tech.mobile.release",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "release the app",
+      "new apk",
+      "build the apk",
+      "app store release",
+      "play store release",
+      "new app version"
+     ],
+     "ar": [
+      "إصدار التطبيق",
+      "نسخة جديدة من التطبيق",
+      "ارفع التطبيق",
+      "ابن نسخة التطبيق"
+     ]
+    },
+    "body": "## Task\nPrepare release {{version}} of the {{platform}} app of {{repo}}: build, sign, check, and stop before the store.\n\n## Context\n- Repo: {{repo}}\n- Platform: {{platform}}\n- Version: {{version}}\n- Today: {{today}}\n\n## References\n- The repo's release script and its notes (CLAUDE.md, the release section)\n- The store listing: the brand's own developer account, never another school's\n\n## Constraints\n- Build from main at a clean tree; the version and build number go up together.\n- Never publish to a store: the upload is a step that waits for the owner's yes.\n- Signing keys stay in the Keychain; never print or commit them.\n\n## Deliverable\n- The signed build, its path and size, the version and build number, and what changed since the last release.\n- One line for the owner: what to approve to publish it."
+   },
+   {
     "id": "tech.order.pickup",
     "route": "do",
     "triggers": {
@@ -2001,6 +2044,53 @@
      ]
     },
     "body": "## Task\nRun the pre-ship gate on {{repo}}: typecheck, build, tests; report ready or blocked with the reason.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The check skill: `~/.claude/skills/check/SKILL.md`\n- Stack floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n\n## Constraints\n- Fix only mechanical errors the gate names; anything larger becomes an issue.\n- Never commit from this order.\n\n## Deliverable\nREADY TO SHIP or BLOCKED, with the first failing command and its error."
+   },
+   {
+    "id": "tech.web.build",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "new page",
+      "build a page",
+      "add a page",
+      "wire the page",
+      "build the ui",
+      "add a form",
+      "add a table"
+     ],
+     "ar": [
+      "صفحة جديدة",
+      "أضف صفحة",
+      "ابن صفحة",
+      "أضف نموذج",
+      "أضف جدول"
+     ]
+    },
+    "body": "## Task\nBuild {{what}} in {{repo}}.\n\n## Context\n- Repo: {{repo}}\n- Mirror: {{pattern}}\n- Today: {{today}}\n\n## References\n- The reference codebase and its patterns: https://github.com/databayt/codebase\n- The pattern cards: https://github.com/databayt/kun/tree/main/.claude/patterns/cards\n- The stack floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n\n## Constraints\n- Mirror the existing page pattern (server content, client form, columns, i18n keys); no new structure.\n- Arabic (RTL) and English (LTR) both, from the dictionaries; no hard-coded text.\n- shadcn/ui primitives first; nothing new when a component already exists.\n\n## Deliverable\n- The page on main with Refs #N, the build green, and screenshots in Arabic and English at desktop and mobile width."
+   },
+   {
+    "id": "tech.web.fix",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "page is broken",
+      "broken page",
+      "fix the page",
+      "page error",
+      "website bug",
+      "fix the website",
+      "page not loading"
+     ],
+     "ar": [
+      "الصفحة لا تعمل",
+      "صفحة معطلة",
+      "أصلح الصفحة",
+      "خطأ في الصفحة",
+      "مشكلة في الموقع",
+      "الصفحة لا تفتح"
+     ]
+    },
+    "body": "## Task\nFix {{page}} in {{repo}}: {{symptom}}.\n\n## Context\n- Repo: {{repo}}\n- Page: {{page}}\n- What fails: {{symptom}}\n- Today: {{today}}\n\n## References\n- The block's records (README.md, ISSUE.md, CLAUDE.md under its component folder) and the related issue\n- The stack and security floor: https://github.com/databayt/kun/blob/main/docs/STACK.md\n\n## Constraints\n- Reproduce it first (on the live page or locally) and name the root cause before changing code.\n- Smallest fix that removes the cause; no rewrite of the page.\n- Multi-tenant data stays isolated; never touch production data outside the agreed window.\n\n## Deliverable\n- The root cause in one line, with the evidence that proves it.\n- The fix committed on main with Refs #N, the check that passed, and the page watched live after the deploy."
    }
   ],
   "sub_rules": [
@@ -2020,7 +2110,10 @@
       "الواجهة الأمامية"
      ]
     },
-    "formulas": []
+    "formulas": [
+     "tech.web.fix",
+     "tech.web.build"
+    ]
    },
    {
     "name": "mobile",
@@ -2040,7 +2133,10 @@
       "متجر التطبيقات"
      ]
     },
-    "formulas": []
+    "formulas": [
+     "tech.mobile.fix",
+     "tech.mobile.release"
+    ]
    },
    {
     "name": "infra",
