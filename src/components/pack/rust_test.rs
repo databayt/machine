@@ -1078,3 +1078,75 @@ fn the_brain_rule_rides_in_every_generator_and_kun_can_override_it() {
     fs::write(kun.path().join("departments/_shared/brain.md"), "\n").unwrap();
     assert_eq!(brain_rule(kun.path()), rule);
 }
+
+fn mcp_fixture() -> tempfile::TempDir {
+    let kun = kun_fixture();
+    let root = kun.path();
+    fs::write(
+        root.join(".claude/mcp.json"),
+        r#"{"mcpServers":{
+            "twenty":{"type":"http","url":"https://crm.example/mcp","headers":{"Authorization":"Bearer ${TWENTY_API_KEY:-}"},
+                      "description":"the CRM","$skipRegistration":true,"$skipRegistration_why":"sales only"},
+            "leaky":{"type":"http","url":"https://x.example/mcp","headers":{"Authorization":"Bearer sk-live-123"}},
+            "helper":{"type":"http","url":"https://y.example/mcp","headersHelper":"/bin/helper"},
+            "local":{"command":"npx","args":["x"]}}}"#,
+    )
+    .unwrap();
+    let tech = root.join("departments/tech");
+    fs::create_dir_all(&tech).unwrap();
+    fs::write(tech.join("prompt.md"), "You are Tech.\n").unwrap();
+    fs::write(tech.join("pack.json"), r#"{"name":"tech"}"#).unwrap();
+    let sales = root.join("departments/sales/pack.json");
+    let text = fs::read_to_string(&sales).unwrap().replacen('{', r#"{"mcp":["twenty","leaky","helper","local","nope","../evil"],"#, 1);
+    fs::write(sales, text).unwrap();
+    kun
+}
+
+#[test]
+fn only_the_department_that_declares_an_mcp_server_gets_it_and_no_secret_is_written() {
+    let kun = mcp_fixture();
+    let home = tempfile::tempdir().unwrap();
+    let sales = ensure_in(kun.path(), home.path(), "sales").unwrap();
+    let tech = ensure_in(kun.path(), home.path(), "tech").unwrap();
+
+    let mcp: Value = serde_json::from_str(&fs::read_to_string(sales.join(".mcp.json")).unwrap()).unwrap();
+    let servers = mcp["mcpServers"].as_object().unwrap();
+    assert_eq!(servers.keys().collect::<Vec<_>>(), ["twenty"], "a literal key, a helper, a command and a bad name are all dropped");
+    let twenty = &servers["twenty"];
+    assert_eq!(twenty["type"], "http");
+    assert_eq!(twenty["url"], "https://crm.example/mcp");
+    assert_eq!(twenty["headers"]["Authorization"], "Bearer ${TWENTY_API_KEY:-}");
+    assert!(twenty.get("description").is_none() && twenty.get("$skipRegistration").is_none());
+    let written = fs::read_to_string(sales.join(".mcp.json")).unwrap();
+    assert!(!written.contains("sk-live") && !written.contains("Bearer sk"));
+
+    let settings: Value = serde_json::from_str(&fs::read_to_string(sales.join(".claude/settings.json")).unwrap()).unwrap();
+    assert_eq!(settings["enabledMcpjsonServers"], serde_json::json!(["twenty"]));
+
+    assert!(!tech.join(".mcp.json").exists() && !tech.join(".claude/settings.json").exists());
+}
+
+#[test]
+fn dropping_the_mcp_field_removes_the_generated_files() {
+    let kun = mcp_fixture();
+    let home = tempfile::tempdir().unwrap();
+    let sales = ensure_in(kun.path(), home.path(), "sales").unwrap();
+    assert!(sales.join(".mcp.json").exists());
+    fs::write(kun.path().join("departments/sales/pack.json"), r#"{"name":"sales"}"#).unwrap();
+    ensure_in(kun.path(), home.path(), "sales").unwrap();
+    assert!(!sales.join(".mcp.json").exists() && !sales.join(".claude/settings.json").exists());
+    // A settings file that holds anything of its own is left alone.
+    fs::write(sales.join(".claude/settings.json"), r#"{"enabledMcpjsonServers":["x"],"model":"y"}"#).unwrap();
+    ensure_in(kun.path(), home.path(), "sales").unwrap();
+    assert!(sales.join(".claude/settings.json").exists());
+}
+
+#[test]
+fn the_run_environment_names_come_from_the_references() {
+    let kun = mcp_fixture();
+    let servers = mcp_servers(kun.path(), &["twenty".to_owned()]).unwrap();
+    assert_eq!(mcp_env_vars(&servers), ["TWENTY_API_KEY"]);
+    assert!(mcp_servers(kun.path(), &["leaky".to_owned()]).is_none());
+    assert_eq!(meta_in(kun.path(), "sales").unwrap().mcp, ["twenty", "leaky", "helper", "local", "nope"]);
+    assert!(meta_in(kun.path(), "tech").unwrap().mcp.is_empty());
+}

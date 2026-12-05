@@ -305,6 +305,9 @@ struct RawPack {
     line: Option<String>,
     #[serde(default)]
     guard: Option<String>,
+    /// MCP servers this department's sessions get, by name in kun's `.claude/mcp.json` catalog.
+    #[serde(default)]
+    mcp: Vec<String>,
     #[serde(default)]
     keywords: Option<Value>,
     #[serde(default)]
@@ -817,7 +820,79 @@ pub fn ensure_in(kun: &Path, machine: &Path, dept: &str) -> Result<PathBuf, Pack
         &dir.join(".claude/agents"),
         &agent_names(&pack.items),
     )?;
+    write_mcp(kun, &dir, &pack.mcp.iter().filter(|n| valid_name(n)).cloned().collect::<Vec<_>>())?;
     Ok(dir)
+}
+
+/// The `mcpServers` object for the catalog servers `names` (kun's `.claude/mcp.json`), shaped for a
+/// project `.mcp.json`: kun's own annotations (`description`, `$…`) dropped, and only entries that
+/// carry no secret. A header must reference its value as `${VAR}`; one that holds the value itself
+/// is dropped, so a key can never be written into a file. `None` when no name resolves.
+#[must_use]
+pub fn mcp_servers(kun: &Path, names: &[String]) -> Option<Value> {
+    let catalog: Value = serde_json::from_str(&fs::read_to_string(kun.join(".claude/mcp.json")).ok()?).ok()?;
+    let servers = catalog.get("mcpServers")?.as_object()?;
+    let mut out = serde_json::Map::new();
+    for name in names {
+        let Some(Value::Object(entry)) = servers.get(name) else { continue };
+        let mut clean: serde_json::Map<String, Value> =
+            entry.iter().filter(|(k, _)| !k.starts_with('$') && *k != "description").map(|(k, v)| (k.clone(), v.clone())).collect();
+        let literal = clean
+            .get("headers")
+            .and_then(Value::as_object)
+            .is_some_and(|h| h.values().filter_map(Value::as_str).any(|v| !v.contains("${")));
+        if literal || clean.contains_key("headersHelper") || !clean.contains_key("url") {
+            continue;
+        }
+        clean.remove("env");
+        out.insert(name.clone(), Value::Object(clean));
+    }
+    (!out.is_empty()).then(|| Value::Object(out))
+}
+
+/// The names of the `${VAR}` references in one `mcpServers` object: the environment the run must carry.
+#[must_use]
+pub fn mcp_env_vars(servers: &Value) -> Vec<String> {
+    let mut vars: Vec<String> = Vec::new();
+    let text = servers.to_string();
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find("${") {
+        rest = &rest[at + 2..];
+        let end = rest.find(['}', ':']).unwrap_or(rest.len());
+        let name = &rest[..end];
+        if !name.is_empty() && name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') && !vars.iter().any(|v| v == name) {
+            vars.push(name.to_owned());
+        }
+    }
+    vars
+}
+
+/// `<dir>/.mcp.json` and the approval in `<dir>/.claude/settings.json` for the department's catalog
+/// servers, or neither (a stale pair is removed) when the pack declares none. The file holds `${VAR}`
+/// references only; the run's environment supplies the values.
+fn write_mcp(kun: &Path, dir: &Path, names: &[String]) -> Result<(), PackError> {
+    let mcp_path = dir.join(".mcp.json");
+    let settings_path = dir.join(".claude/settings.json");
+    let Some(servers) = mcp_servers(kun, names) else {
+        let _ = fs::remove_file(&mcp_path);
+        // Only the file this function writes; a settings file with anything else in it is not ours.
+        if fs::read_to_string(&settings_path)
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .is_some_and(|v| v.as_object().is_some_and(|o| o.len() == 1 && o.contains_key("enabledMcpjsonServers")))
+        {
+            let _ = fs::remove_file(&settings_path);
+        }
+        return Ok(());
+    };
+    let approved: Vec<&String> = servers.as_object().map(|o| o.keys().collect()).unwrap_or_default();
+    let mut mcp = serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": servers })).unwrap_or_default();
+    mcp.push('\n');
+    write_if_changed(&mcp_path, &mcp)?;
+    fs::create_dir_all(dir.join(".claude")).map_err(io_err(&dir.join(".claude")))?;
+    let mut settings = serde_json::to_string_pretty(&serde_json::json!({ "enabledMcpjsonServers": approved })).unwrap_or_default();
+    settings.push('\n');
+    write_if_changed(&settings_path, &settings)
 }
 
 /// The department's working folder, built on demand. Chat runs every job in it.
@@ -858,6 +933,8 @@ pub struct PackMeta {
     pub lead: Option<String>,
     pub line: Option<String>,
     pub guard: Option<String>,
+    /// The catalog MCP servers the pack opts into (names, validated); none for most departments.
+    pub mcp: Vec<String>,
     pub keywords: Keywords,
     /// Rules every prompt of the department carries.
     pub constraints: Vec<String>,
@@ -980,6 +1057,7 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
         lead: name(&raw.lead),
         line: name(&raw.line),
         guard: name(&raw.guard),
+        mcp: raw.mcp.iter().filter(|n| valid_name(n)).cloned().collect(),
         keywords: parse_keywords(raw.keywords.as_ref()),
         constraints: clean_lines(&raw.constraints, MAX_LINE_CHARS),
         gather: clean_lines(&raw.gather, MAX_LINE_CHARS),

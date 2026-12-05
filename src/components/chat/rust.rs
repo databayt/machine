@@ -457,6 +457,34 @@ fn code_extras(kind: DriverKind, repo: &str, kun: &Path) -> Vec<String> {
     }
 }
 
+/// The MCP wiring of one department run: `(extra flags, environment)`.
+///
+/// The department's own folder already holds `.mcp.json` (`pack::ensure_in`). A teammate's profile
+/// workspace is shared by every department, so there the servers go to this run only, as a
+/// `--mcp-config` file next to the workspace. The environment carries each `${VAR}` the servers
+/// reference; the value is read here, from the OS credential store, and never written to a file.
+fn mcp_run(kun: &Path, department: &str, names: &[String], cwd: &str, explicit: bool) -> (Vec<String>, Vec<(String, String)>) {
+    let Some(servers) = pack::mcp_servers(kun, names) else {
+        return (Vec::new(), Vec::new());
+    };
+    let mut extras = Vec::new();
+    if explicit {
+        let file = Path::new(cwd).join(format!(".mcp-{department}.json"));
+        let body = serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": servers })).unwrap_or_default();
+        if std::fs::write(&file, body + "\n").is_ok() {
+            extras.extend(["--mcp-config".to_owned(), file.display().to_string()]);
+        }
+    }
+    let env = pack::mcp_env_vars(&servers)
+        .into_iter()
+        .filter_map(|var| match var.as_str() {
+            "TWENTY_API_KEY" => crate::sales::crm_key().map(|k| (var, k)),
+            _ => None,
+        })
+        .collect();
+    (extras, env)
+}
+
 /// The environment of a code-mode run.
 fn code_env() -> Vec<(String, String)> {
     vec![(ADDITIONAL_CLAUDE_MD.to_owned(), "1".to_owned())]
@@ -528,6 +556,13 @@ fn prepare_run(
     };
     extras.extend(brain_dirs);
     let meta = pack::meta_in(&kun, department)?;
+    // The catalog MCP servers this department opted into (Sales: the CRM). Never in a code run, whose
+    // folder is a repo's clone, and never for a driver other than claude.
+    if kind == DriverKind::Claude && code.is_none() && !meta.mcp.is_empty() {
+        let (add_extras, add_env) = mcp_run(&kun, department, &meta.mcp, &cwd, resolved.explicit);
+        extras.extend(add_extras);
+        env.extend(add_env);
+    }
     let dirs = task_extras(kind, &extras, &pack::pack_dirs(&meta));
     extras.extend(dirs);
     let (permission, flags, suffix) = resolve_turn(&meta, kind, route, mode, brain.is_free())?;

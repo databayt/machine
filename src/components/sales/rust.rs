@@ -42,6 +42,8 @@ pub mod remote;
 
 const DEFAULT_TWENTY: &str = "https://crm-api.databayt.org";
 const KEY_NAME: &str = "TWENTY_API_KEY";
+/// The owner's CRM key in the macOS Keychain: service, account.
+const OWNER_KEYCHAIN: (&str, &str) = ("databayt-twenty", "hogwarts");
 const APPROVE_TIMEOUT: Duration = Duration::from_mins(2);
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(90);
 /// Where the pnpm 10 wrapper lives under the home folder.
@@ -552,11 +554,20 @@ fn twenty_base() -> String {
     std::env::var("TWENTY_API_URL").ok().map(|u| u.trim().trim_end_matches('/').to_owned()).filter(|u| u.starts_with("https://")).unwrap_or_else(|| DEFAULT_TWENTY.to_owned())
 }
 
-/// The Twenty key: the profile's secret first, then the environment. Never leaves Rust.
+/// The CRM key for a Sales session's MCP server: the value `TWENTY_API_KEY` takes in that child's
+/// environment only (see `chat`), `None` when this machine has none.
+#[must_use]
+pub(crate) fn crm_key() -> Option<String> {
+    twenty_key().ok()
+}
+
+/// The Twenty key: the profile's secret first, then the environment, then the owner's Keychain. Never leaves Rust.
 fn twenty_key() -> Result<String, SalesError> {
     let from_profile = profile::current().ok().and_then(|r| profile::read_secret(&OsStore, &r, KEY_NAME).ok().flatten());
     from_profile
         .or_else(|| std::env::var(KEY_NAME).ok())
+        // The owner's key sits in his Keychain, where every other tool of his reads it.
+        .or_else(|| profile::keychain_get(OWNER_KEYCHAIN.0, OWNER_KEYCHAIN.1))
         .map(|k| k.trim().to_owned())
         .filter(|k| !k.is_empty())
         .ok_or_else(|| bad("the CRM key is not set on this machine (TWENTY_API_KEY)"))

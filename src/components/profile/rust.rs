@@ -451,6 +451,22 @@ pub fn current() -> Result<Resolved, ProfileError> {
     resolve_in(&pack::kun_dir()?, &s.login, s.driver)
 }
 
+/// A value another tool keeps in the OS credential store (macOS Keychain `service` + `account`), read the
+/// way [`OsStore`] reads: through `/usr/bin/security`, never printed. `None` off macOS, when missing or
+/// unreadable. The owner's CRM key lives there (`databayt-twenty` / `hogwarts`), not in the app's own store.
+#[must_use]
+pub fn keychain_get(service: &str, account: &str) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        mac_keychain::get(service, account).ok().flatten()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (service, account);
+        None
+    }
+}
+
 /// Whether this machine's profile lets a run work in the repo `name`: the name must be a safe one
 /// and either the machine has engine access (the founder, or no profile at all) or the profile lists
 /// it. Exact and case-sensitive.
