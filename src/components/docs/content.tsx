@@ -11,7 +11,7 @@ import { PageShell } from "../shell/page"
 import { copy, PAGES } from "./config"
 import { Flow, TrackTable } from "./flow"
 import OrderView from "./order"
-import { SplitLayout } from "./layout"
+import { IndexLink, SplitLayout } from "./layout"
 
 const blue = "text-blue-600 underline-offset-4 transition-colors hover:underline dark:text-blue-400"
 const stationNav = { prev: { en: "Previous station", ar: "المحطة السابقة" }, next: { en: "Next station", ar: "المحطة التالية" } }
@@ -22,7 +22,7 @@ export default function DocsContent({ lang }: { lang: Locale }) {
   const page = PAGES.find((p) => p.id === id) ?? PAGES[0]
   // A new page (or the index) opens at its top, not where the last one was scrolled to.
   const top = useRef<HTMLDivElement>(null)
-  useEffect(() => top.current?.scrollIntoView({ block: "start" }), [id])
+  useEffect(() => top.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 }), [id])
   // The stations of a chain sit side by side under their parent: step from one to the next at the foot of the page.
   const siblings = page.parent ? PAGES.filter((p) => p.parent === page.parent) : []
   const at = siblings.findIndex((p) => p.id === page.id)
@@ -30,9 +30,9 @@ export default function DocsContent({ lang }: { lang: Locale }) {
   const next = at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null
 
   return (
-    <PageShell title={t(copy.title)} className="max-w-[1240px]">
-      <div ref={top} className="scroll-mt-24" />
-      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title), indent: !!p.parent }))} active={id === null ? null : page.id} onPick={setId} indexLabel={t(copy.index)} wide>
+    <PageShell title={t(copy.title)} className="max-w-[1240px]" aside={id === null ? undefined : <IndexLink label={t(copy.index)} onClick={() => setId(null)} />}>
+      <div ref={top} className="contents">
+      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title), indent: !!p.parent }))} active={id === null ? null : page.id} onPick={setId} indexLabel={t(copy.index)} wide bare>
         {/* The order-chain artifact's look: cobalt title strip, Space Grotesk titles, Inter text, cobalt accents. */}
         <article className="flex flex-col gap-8 font-docs text-base [--primary-foreground:#fff] [--primary:#1240e0] dark:[--primary:#5b7cff] [&_h1]:font-docs-head [&_h2]:font-docs-head [&_h3]:font-docs-head [&_p]:max-w-[70ch]">
           <header className="flex flex-col gap-3 bg-[#1240e0] px-6 py-8 text-white sm:px-10 sm:py-11">
@@ -79,6 +79,7 @@ export default function DocsContent({ lang }: { lang: Locale }) {
           )}
         </article>
       </SplitLayout>
+      </div>
     </PageShell>
   )
 }

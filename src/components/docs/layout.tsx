@@ -21,6 +21,7 @@ export function SplitLayout({
   indexLabel,
   intro,
   wide,
+  bare,
   children,
 }: {
   label: string
@@ -35,6 +36,8 @@ export function SplitLayout({
   intro?: React.ReactNode
   /** An open page uses the whole work area instead of a reading column (the Docs guide). */
   wide?: boolean
+  /** The page draws its own link back to the index (Docs puts it on Back's line), so none is drawn here. */
+  bare?: boolean
   children: React.ReactNode
 }) {
   if (active === null)
@@ -55,11 +58,18 @@ export function SplitLayout({
 
   return (
     <div className={`flex min-w-0 flex-col gap-6 ${wide ? "max-w-none" : "max-w-2xl"}`}>
-      <button type="button" onClick={() => onPick(null)} className={`flex w-fit items-center gap-1.5 text-sm ${blue}`}>
-        <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
-        {indexLabel}
-      </button>
+      {!bare && <IndexLink label={indexLabel} onClick={() => onPick(null)} />}
       {children}
     </div>
+  )
+}
+
+/** The blue link back to the index. */
+export function IndexLink({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={`flex w-fit items-center gap-1.5 text-sm ${blue}`}>
+      <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
+      {label}
+    </button>
   )
 }
