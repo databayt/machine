@@ -18,7 +18,7 @@ import type { Company, Metrics, Today, Wave } from "./types"
 const lt = (isAr: boolean) => (en: string, ar: string) => (isAr ? ar : en)
 
 /** A figure or an id inside Arabic text keeps its left-to-right order. */
-function Num({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Num({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <span dir="ltr" className={cn("tabular-nums", className)}>
       {children}

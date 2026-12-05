@@ -37,6 +37,8 @@ use ts_rs::TS;
 use crate::network::api::HttpApi;
 use crate::profile::{self, OsStore};
 
+#[path = "funding.rs"]
+pub mod funding;
 #[path = "remote.rs"]
 pub mod remote;
 
@@ -1043,9 +1045,38 @@ async fn sales_approve(wave: String) -> Result<Approved, SalesError> {
     Err(SalesError::Run(failure_line(&ran)))
 }
 
+/// `sales_funding` — the Funding & Programs board: Twenty's programs merged with the newest wave (this Mac holds the
+/// Databayt key), or kun's answer for the same shape on a teammate's machine.
+#[tauri::command]
+async fn sales_funding() -> Result<funding::FundingState, SalesError> {
+    if funding::has_key() {
+        return funding::local_state().await;
+    }
+    remote::funding(&kun()?).await
+}
+
+/// `sales_funding_status` — moves one program to PREPARING, SUBMITTED, INTERVIEW, ACCEPTED, REJECTED or CLAIMED.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_funding_status(id: String, status: String, note: Option<String>) -> Result<(), SalesError> {
+    funding::check_change(&id, &status, note.as_deref())?;
+    if funding::has_key() {
+        return funding::local_set_status(&id, &status, note.as_deref()).await;
+    }
+    remote::funding_status(&kun()?, &id, &status, note.as_deref()).await
+}
+
+/// `sales_open_url` — opens a program's web link in the system browser; nothing else is opened.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+fn sales_open_url(url: String) -> Result<(), SalesError> {
+    funding::check_open_url(&url)?;
+    crate::brain::providers::open_url(&url).map_err(SalesError::Run)
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve]).build()
+    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url]).build()
 }
 
 #[cfg(test)]

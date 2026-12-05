@@ -106,3 +106,62 @@ test("mark sent exists only after a wave text was opened", () => {
   assert.equal(sentTarget({ withText: false, wave: null, touch: null }), null)
   assert.equal(sentTarget({ withText: true, wave: null, touch: 1 }), null)
 })
+
+// --- funding ---
+
+import { DEADLINE_WARN_DAYS, deadlineInfo, fundingSections, isUrgent, openLink, scorecard, sortPrograms } from "./pure.ts"
+import type { FundingProgram } from "./types.ts"
+
+const fp = (id: string, o: Partial<FundingProgram> = {}): FundingProgram => ({
+  id, name: id, type: "GRANT", status: "ELIGIBLE", rung: null, deadline: null, country: null, amountUsd: null, equity: null, applyUrl: null, programUrl: null, beneficiary: null, inWave: false, variant: null, ...o,
+})
+
+test("funding is a Sales view with its own gear source", () => {
+  assert.equal(viewOf("funding"), "funding")
+  assert.equal(viewOfSource("sales-funding"), "funding")
+})
+
+test("programs sort wave first, then deadline ascending with no deadline last", () => {
+  const rows = [fp("c"), fp("b", { deadline: "2026-12-20T00:00:00Z" }), fp("a", { deadline: "2026-12-30T00:00:00Z", inWave: true }), fp("d", { deadline: "2026-12-01T00:00:00Z", inWave: true })]
+  assert.deepEqual(sortPrograms(rows).map((p) => p.id), ["d", "a", "b", "c"])
+  assert.deepEqual(rows.map((p) => p.id), ["c", "b", "a", "d"], "the input is untouched")
+})
+
+test("a deadline within 14 days (or already past) is urgent; none is rolling", () => {
+  const now = new Date("2026-12-05T10:00:00Z")
+  assert.deepEqual(deadlineInfo(null, now), { kind: "rolling", days: null })
+  assert.deepEqual(deadlineInfo("garbage", now), { kind: "rolling", days: null })
+  assert.equal(deadlineInfo("2026-12-05T23:00:00Z", now).days, 0)
+  assert.equal(deadlineInfo("2026-12-19T12:00:00Z", now).kind, "soon")
+  assert.equal(deadlineInfo("2026-12-19T12:00:00Z", now).days, DEADLINE_WARN_DAYS)
+  assert.equal(deadlineInfo("2026-12-20T12:00:00Z", now).kind, "later")
+  assert.equal(deadlineInfo("2026-12-04T12:00:00Z", now).kind, "past")
+  assert.equal(isUrgent(deadlineInfo("2026-12-10T00:00:00Z", now)), true)
+  assert.equal(isUrgent(deadlineInfo("2027-03-01T00:00:00Z", now)), false)
+  assert.equal(isUrgent(deadlineInfo(null, now)), false)
+})
+
+test("sections: the wave, then eligible and in-progress, then to review; not-eligible is left out", () => {
+  const s = fundingSections([
+    fp("w", { inWave: true, status: "SUBMITTED" }),
+    fp("e", { status: "ELIGIBLE" }),
+    fp("p", { status: "PREPARING" }),
+    fp("r", { status: "TO_REVIEW" }),
+    fp("n", { status: "NOT_ELIGIBLE" }),
+  ])
+  assert.deepEqual(s.wave.map((p) => p.id), ["w"])
+  assert.deepEqual(s.eligible.map((p) => p.id), ["e", "p"])
+  assert.deepEqual(s.review.map((p) => p.id), ["r"])
+})
+
+test("the scorecard counts the wave's four statuses (or all programs)", () => {
+  const rows = [fp("a", { inWave: true, status: "SUBMITTED" }), fp("b", { status: "SUBMITTED" }), fp("c", { inWave: true, status: "INTERVIEW" }), fp("d", { inWave: true, status: "CLAIMED" }), fp("e", { inWave: true, status: "REJECTED" })]
+  assert.deepEqual(scorecard(rows), { submitted: 1, interview: 1, accepted: 0, claimed: 1 })
+  assert.equal(scorecard(rows, false).submitted, 2)
+})
+
+test("the apply link opens first, then the program page", () => {
+  assert.equal(openLink({ applyUrl: "https://a", programUrl: "https://p" }), "https://a")
+  assert.equal(openLink({ applyUrl: null, programUrl: "https://p" }), "https://p")
+  assert.equal(openLink({ applyUrl: null, programUrl: null }), null)
+})

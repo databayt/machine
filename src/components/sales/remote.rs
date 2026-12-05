@@ -161,6 +161,27 @@ pub async fn approve(api: &impl Api, wave: &str) -> Result<Approved, SalesError>
     Ok(Approved { stdout: format!("{wave} approved; the Mac applies it on its next sync") })
 }
 
+/// The funding board kun holds (the same shape the Mac builds), sorted again here.
+///
+/// # Errors
+/// When kun cannot be reached or the route is missing.
+pub async fn funding(api: &impl Api) -> Result<super::funding::FundingState, SalesError> {
+    api.get("/api/machine/sales/funding").await.map(|t| super::funding::parse_state(&t)).map_err(|e| run(&e))
+}
+
+/// One program's status through kun, which writes to Twenty with its own key.
+///
+/// # Errors
+/// When the id, status or note is not acceptable, or kun refuses.
+pub async fn funding_status(api: &impl Api, id: &str, status: &str, note: Option<&str>) -> Result<(), SalesError> {
+    let note = super::funding::check_change(id, status, note)?;
+    let mut body = json!({ "id": id, "status": status });
+    if let Some(n) = note {
+        body["note"] = json!(n);
+    }
+    api.post("/api/machine/sales/funding/status", body.to_string()).await.map(|_| ()).map_err(|e| run(&e))
+}
+
 #[cfg(test)]
 #[allow(clippy::assert_is_empty, clippy::unused_async_trait_impl)] // `is_empty` asserts read right; the `Api` mock implements async trait methods that never await
 mod tests {
@@ -317,5 +338,31 @@ mod tests {
         assert!(block_on(approve(&api, "w2")).unwrap().stdout.starts_with("w2 approved"));
         assert_eq!(api.calls()[0].1, r#"{"wave":"w2"}"#);
         assert!(block_on(approve(&api, "../x")).is_err());
+    }
+
+    #[test]
+    fn funding_is_read_sorted_and_a_status_goes_to_its_route() {
+        let a = "123e4567-e89b-12d3-a456-426614174001";
+        let b = "123e4567-e89b-12d3-a456-426614174002";
+        let body = format!(r#"{{"asOf":"t","wave":{{"id":"f1","approved":null,"programIds":["{b}"]}},"programs":[{{"id":"{a}","name":"a","type":"GRANT","status":"ELIGIBLE","inWave":false,"deadline":null}},{{"id":"{b}","name":"b","type":"VC","status":"ELIGIBLE","inWave":true,"deadline":null}}]}}"#);
+        let api = Mock::new(vec![("GET /api/machine/sales/funding", Ok(&body)), ("POST /api/machine/sales/funding/status", Ok(r#"{"ok":true}"#))]);
+        let s = block_on(funding(&api)).unwrap();
+        assert_eq!(s.programs[0].id, b, "wave programs first");
+        assert_eq!(s.wave.unwrap().program_ids, vec![b.to_owned()]);
+        block_on(funding_status(&api, a, "SUBMITTED", Some(" sent "))).unwrap();
+        let sent = api.calls().pop().unwrap();
+        assert_eq!(sent.0, "POST /api/machine/sales/funding/status");
+        assert_eq!(serde_json::from_str::<Value>(&sent.1).unwrap(), json!({"id": a, "status": "SUBMITTED", "note": "sent"}));
+    }
+
+    #[test]
+    fn a_funding_status_is_checked_before_anything_is_sent() {
+        let api = Mock::new(vec![]);
+        let a = "123e4567-e89b-12d3-a456-426614174001";
+        assert!(block_on(funding_status(&api, a, "ELIGIBLE", None)).is_err());
+        assert!(block_on(funding_status(&api, "x", "SUBMITTED", None)).is_err());
+        assert!(api.calls().is_empty());
+        let down = Mock::new(vec![("GET /api/machine/sales/funding", Err(status(403, "forbidden")))]);
+        assert_eq!(block_on(funding(&down)).unwrap_err().to_string(), "your account does not have the sales department");
     }
 }

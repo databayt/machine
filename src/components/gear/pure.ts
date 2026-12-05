@@ -186,12 +186,13 @@ export const LEDGER = "ledger"
 export const GEAR_SOURCES: readonly string[] = [
   "support-panel",
   "crm",
-  // Sales: each view (Today, Wave, Funnel, Templates, Pipeline) is a tab of the gear, not a page of the sidebar.
+  // Sales: each view (Today, Wave, Funnel, Templates, Pipeline, Funding) is a tab of the gear, not a page of the sidebar.
   "sales-today",
   "sales-wave",
   "sales-funnel",
   "sales-templates",
   "sales-pipeline",
+  "sales-funding",
 ]
 
 /** Whether the document draws from the film ledger. */

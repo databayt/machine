@@ -1,7 +1,7 @@
 // sales — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Approved, Company, Draft, Logged, Opened, SalesState } from "./types"
+import type { Approved, Company, Draft, FundingState, Logged, Opened, SalesState } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [] },
@@ -53,4 +53,22 @@ export function salesDraft(companyId: string): Promise<Draft | null> {
 export function approveWave(wave: string): Promise<Approved> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<Approved>("plugin:sales|sales_approve", { wave })
+}
+
+/** The funding board (Twenty directly on the owner's Mac, kun on a teammate's); rejects with the reason. */
+export function salesFunding(): Promise<FundingState> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<FundingState>("plugin:sales|sales_funding")
+}
+
+/** Moves one program to a status; the Rust side refuses any status outside the six. */
+export function setFundingStatus(id: string, status: string, note?: string): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<void>("plugin:sales|sales_funding_status", { id, status, note: note ?? null })
+}
+
+/** Opens a program's web link in the system browser (the same path WhatsApp uses). */
+export function openUrl(url: string): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<void>("plugin:sales|sales_open_url", { url })
 }

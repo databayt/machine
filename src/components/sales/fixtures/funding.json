@@ -1,0 +1,10 @@
+{
+  "asOf": "2026-12-05T09:00:00Z",
+  "wave": { "id": "f1", "approved": { "by": "tester", "at": "2026-12-05T08:30:00Z" }, "programIds": ["00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"] },
+  "programs": [
+    { "id": "00000000-0000-4000-8000-0000000000a3", "name": "Sample Accelerator", "type": "ACCELERATOR", "status": "ELIGIBLE", "rung": 3, "deadline": null, "country": "GLOBAL", "amountUsd": 100000, "equity": "EQUITY", "applyUrl": "https://example.test/apply", "programUrl": null, "beneficiary": "DATABAYT", "inWave": false, "variant": null },
+    { "id": "00000000-0000-4000-8000-0000000000a2", "name": "Sample Grant", "type": "GRANT", "status": "SUBMITTED", "rung": 2, "deadline": "2026-12-30T12:00:00.000Z", "country": "SD", "amountUsd": 25000, "equity": "NONE", "applyUrl": "https://example.test/grant", "programUrl": "https://example.test/grant-info", "beneficiary": "HOGWARTS", "inWave": true, "variant": "grant-ar@1" },
+    { "id": "00000000-0000-4000-8000-0000000000a1", "name": "Sample Sponsor Programme", "type": "SPONSOR", "status": "PREPARING", "rung": 1, "deadline": "2026-12-12T12:00:00.000Z", "country": null, "amountUsd": null, "equity": null, "applyUrl": null, "programUrl": "https://example.test/sponsor", "beneficiary": null, "inWave": true, "variant": "sponsor-ar@1" },
+    { "id": "00000000-0000-4000-8000-0000000000a4", "name": "Sample VC", "type": "VC", "status": "TO_REVIEW", "rung": 4, "deadline": "2027-02-01T00:00:00.000Z", "country": null, "amountUsd": null, "equity": "SAFE", "applyUrl": null, "programUrl": null, "beneficiary": "FOUNDER", "inWave": false, "variant": null }
+  ]
+}

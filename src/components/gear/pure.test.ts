@@ -106,11 +106,12 @@ test("the Sales views are gear tabs: each sales-<view> source is drawn, a bogus 
       { id: "today", label: { en: "Today", ar: "اليوم" }, source: "sales-today" },
       { id: "wave", label: { en: "Wave", ar: "الموجة" }, source: "sales-wave" },
       { id: "pipeline", label: { en: "Pipeline", ar: "المسار" }, source: "sales-pipeline" },
+      { id: "funding", label: { en: "Funding", ar: "التمويل" }, source: "sales-funding" },
       { id: "soon", label: { en: "Soon", ar: "قريبا" }, source: "sales-bogus" },
     ],
   })
   assert.ok(d)
-  assert.deepEqual(shownTabs(d).map((t) => t.id), ["today", "wave", "pipeline"])
+  assert.deepEqual(shownTabs(d).map((t) => t.id), ["today", "wave", "pipeline", "funding"])
   assert.equal(firstTab({ ...d, tabs: shownTabs(d) }), "today")
   assert.equal(tabForSource(d, "sales-wave")?.id, "wave")
 })

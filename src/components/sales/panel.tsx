@@ -9,6 +9,7 @@ import { Muted } from "../support/parts"
 import { copy } from "./config"
 import type { View } from "./pure"
 import { useSales } from "./use-sales"
+import { FundingView } from "./funding-view"
 import { FunnelView, PipelineView, TemplatesView, TodayView, WaveView } from "./views"
 
 export function SalesPanel({ view, lang }: { view: View; lang: Locale }) {
@@ -17,6 +18,7 @@ export function SalesPanel({ view, lang }: { view: View; lang: Locale }) {
 
   if (!inApp) return null
   if (view === "pipeline") return <PipelineView lang={lang} />
+  if (view === "funding") return <FundingView lang={lang} />
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
   if (view === "today") return <TodayView today={state.today} names={names} namesError={namesError} lang={lang} onChange={() => void reload()} />
   if (view === "wave") return <WaveView wave={state.wave} names={names} lang={lang} onChange={() => void reload()} />
