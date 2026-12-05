@@ -684,6 +684,12 @@ async fn issues(department: String, repos: Option<Vec<String>>) -> ghissues::Iss
     ghissues::issues(&department, repos).await
 }
 
+/// `generated_issues` — the newest open issues kun's generators opened for a lane (department + repo).
+#[tauri::command]
+async fn generated_issues(department: String, repo: String) -> ghissues::IssuesView {
+    ghissues::generated(&department, &repo).await
+}
+
 /// `find_issue_by_text` — issues of the org mentioning `text`, created since `since` (`YYYY-MM-DD`): did the
 /// accepted plan's issue get filed?
 #[tauri::command]
@@ -718,7 +724,7 @@ async fn reply(repo: String, number: u32, body: String) -> Result<(), ghissues::
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("tasks")
-        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_retry, receipts_discard, submit_work, issues, find_issue_by_text, take, reply, assignees, assign])
+        .invoke_handler(tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_retry, receipts_discard, submit_work, issues, generated_issues, find_issue_by_text, take, reply, assignees, assign])
         .build()
 }
 

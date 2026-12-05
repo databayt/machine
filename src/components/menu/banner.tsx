@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/utils";
@@ -14,29 +14,24 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
-import { Markdown } from "../files/markdown";
 import { assignIssue, issueAssignees, replyIssue, takeIssue } from "../tasks/actions";
 import { issueKey, type BannerIssue, type Person } from "../tasks/issues";
 import { openExternal } from "../web/actions";
 import { copy, promptHref } from "./config";
-import { stripDeptPrefix, stripToolkit } from "./toolkit";
+import { stripDeptPrefix } from "./toolkit";
 import { runStart } from "./data";
 import type { SpotlightItem } from "./spotlight";
 
 /**
- * The menu's banner: it mirrors the opening comment of a GitHub issue page. The issue title sits
- * above in a large heading (with `repo#number` muted after it, like "Title #123"), then the card —
- * a 6px-radius box whose light-blue header carries the author, "opened 2d ago", the association
- * pill and a `⋯` menu; whose body is the issue's markdown; and whose footer holds the actions
- * (Open, Take, Reply) with the prev/next arrows at the far end. Labels and assignees sit in a quiet
- * row above the footer. Arrows are manual only: there is no auto-flip timer.
+ * The menu's banner: one simple card. A bordered box holds ONE sorting headline — the issue's title
+ * (department prefix stripped, `repo#number` muted after it; a click fills the home chat box with a
+ * prompt to fix it) — and under it the footer: the actions (Open, Take, Assign, Reply) with the
+ * prev/next arrows at the far end. The reply box and the note open inside the box. Arrows are manual
+ * only: there is no auto-flip timer.
  *
- * The body scrolls inside a capped height so flipping between issues does not jump the page. The
- * blue header uses GitHub's own light hexes with a translucent dark equivalent; everything else is
- * theme tokens, so it works in light and dark.
- *
- * With no issues, the same card states ONE spotlight item (`rankSpotlight`'s ranking) with its
- * Start / Continue / Acknowledge pills and no author.
+ * With no issues, the same box states ONE spotlight item (`rankSpotlight`'s ranking) with its
+ * Start / Continue / Acknowledge pills; with neither, and an `empty` line given, it states that
+ * line quietly instead of disappearing.
  */
 
 /**
@@ -103,8 +98,6 @@ const MAX_VISIBLE = 4;
 const MAX_ISSUES = 8;
 /** The headline fits two lines; a longer title is cut before it is clipped mid-letter. */
 const TITLE_MAX = 90;
-const LABELS_SHOWN = 3;
-const AVATARS_SHOWN = 4;
 
 const short = (text: string, max: number) => {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -122,6 +115,7 @@ export function Banner({
   login,
   onNavigate,
   onIndexChange,
+  empty,
   className,
 }: {
   /** The real open issues. While there are any, the banner cycles through them. */
@@ -135,6 +129,8 @@ export function Banner({
   onNavigate?: () => void;
   /** The issue on show changed (null when the banner states a spotlight item instead). */
   onIndexChange?: (issue: BannerIssue | null) => void;
+  /** One quiet line for a box with nothing to state; without it the banner renders nothing then. */
+  empty?: string;
   className?: string;
 }) {
   const t = tr(lang === "ar");
@@ -201,7 +197,16 @@ export function Banner({
     if (stepTimer.current) clearTimeout(stepTimer.current);
   }, []);
 
-  if (!item && !issue) return null;
+  if (!item && !issue) {
+    if (!empty) return null;
+    return (
+      <section className={cn("flex flex-col gap-3", className)}>
+        <div className="overflow-hidden rounded-md border border-[#54aeff66] bg-background p-4">
+          <p dir="auto" className="text-sm text-muted-foreground">{empty}</p>
+        </div>
+      </section>
+    );
+  }
 
   /**
    * The arrows: the line evaporates, then the next or previous sentence sorts itself in (the
@@ -337,7 +342,6 @@ export function Banner({
     );
   };
 
-  const assoc = issue ? copy.assoc[issue.authorAssociation] : undefined;
   const actions = issue ? (
     issueButtons(issue)
   ) : (
@@ -368,118 +372,27 @@ export function Banner({
 
   return (
     <section className={cn("flex flex-col gap-3", className)}>
-      {issue && (
-        // The title is a link: it fills the home chat box with a prompt to fix this issue.
-        <Link
-          href={promptHref(lang, issuePrompt(issue))}
-          onClick={() => onNavigate?.()}
-          className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <SortingHeadline
-            key={issue.key}
-            pieces={pieces}
-            leaving={leaving}
-            locale={lang}
-            suffix={`${issue.repo}#${issue.number}`}
-            title
-          />
-        </Link>
-      )}
-
       <div className="overflow-hidden rounded-md border border-[#54aeff66] bg-background">
-        {issue && (
-          <div className="flex items-center gap-2 border-b border-[#54aeff66] bg-[#ddf4ff] px-4 py-2 text-sm dark:bg-[#0c2d6b]/40">
-            {issue.author ? (
-              <>
-                {/* GitHub's own avatar file, as the issue page shows it. */}
-                <img
-                  src={issue.author.avatar}
-                  alt={issue.author.login}
-                  width={28}
-                  height={28}
-                  draggable={false}
-                  className="size-7 shrink-0 rounded-full bg-muted object-cover"
-                />
-                <span className="truncate font-semibold">{issue.author.login}</span>
-              </>
-            ) : null}
-            <span className="truncate text-muted-foreground">
-              {t(copy.openedAgo)} {ago(issue.createdAt, lang)}
-            </span>
-            <div className="ms-auto flex shrink-0 items-center gap-2">
-              {assoc && (
-                <span className="rounded-full border border-foreground/20 px-2 py-0.5 text-xs text-muted-foreground">
-                  {t(assoc)}
-                </span>
-              )}
-              <DropdownMenu dir={isAr ? "rtl" : "ltr"}>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={t(copy.more)}
-                    title={t(copy.more)}
-                    className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <MoreHorizontalIcon className="size-4" aria-hidden />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="z-[120]">
-                  <DropdownMenuItem onSelect={() => void openExternal(issue.url)}>{t(copy.openIssue)}</DropdownMenuItem>
-                  <DropdownMenuItem disabled={taking || onMe} onSelect={() => void take(issue)}>
-                    {t(onMe ? copy.onIt : copy.take)}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setReplyOpen((o) => !o)}>{t(copy.reply)}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        )}
-
-        {/* The body: markdown, capped so flipping between issues does not jump the page. */}
-        <div dir="auto" className="max-h-72 overflow-y-auto p-4">
+        <div dir="auto" className="p-4">
           {issue ? (
-            stripToolkit(issue.body) ? (
-              <Markdown source={stripToolkit(issue.body)} />
-            ) : (
-              <p className="text-sm text-muted-foreground italic">{t(copy.noDescription)}</p>
-            )
+            // The headline is a link: it fills the home chat box with a prompt to fix this issue.
+            <Link
+              href={promptHref(lang, issuePrompt(issue))}
+              onClick={() => onNavigate?.()}
+              className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <SortingHeadline
+                key={issue.key}
+                pieces={pieces}
+                leaving={leaving}
+                locale={lang}
+                suffix={`${issue.repo}#${issue.number}`}
+              />
+            </Link>
           ) : (
             <SortingHeadline key={item!.id} pieces={pieces} leaving={leaving} locale={lang} />
           )}
         </div>
-
-        {issue && (issue.labels.length > 0 || people.length > 0) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3">
-            <ul className="flex flex-wrap items-center gap-1.5" aria-label={t(copy.labels)}>
-              {issue.labels.slice(0, LABELS_SHOWN).map((l) => (
-                <li
-                  key={l}
-                  dir="auto"
-                  className="rounded-full border border-foreground/20 px-2 py-0.5 text-xs font-medium"
-                >
-                  {l}
-                </li>
-              ))}
-            </ul>
-            {people.length > 0 && (
-              <ul className="flex items-center" aria-label={t(copy.assignees)}>
-                {people.slice(0, AVATARS_SHOWN).map((p) => (
-                  <li key={p.login} className="-ms-2 first:ms-0">
-                    <img
-                      src={p.avatar}
-                      alt={p.login}
-                      title={p.login}
-                      width={24}
-                      height={24}
-                      draggable={false}
-                      className="size-6 rounded-full bg-muted object-cover ring-2 ring-background"
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
 
         {/* The footer: GitHub-style buttons, and at the far end the arrows that step by hand. */}
         <div className="flex items-center justify-between gap-3 px-4 pb-4">
@@ -578,27 +491,6 @@ const btnPrimary = cn(
 /** The banner's arrows: square-ish and quiet, beside the footer buttons. */
 const arrow = cn(btn, "w-8 px-0 text-[#59636e] dark:text-[#9198a1]");
 
-const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 31_536_000],
-  ["month", 2_592_000],
-  ["week", 604_800],
-  ["day", 86_400],
-  ["hour", 3600],
-  ["minute", 60],
-];
-
-/** "2d ago" / "قبل يومين": the relative time since an ISO date, in the locale. */
-function ago(iso: string, lang: string): string {
-  const then = Date.parse(iso);
-  if (Number.isNaN(then)) return "";
-  const secs = Math.round((then - Date.now()) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "narrow" });
-  for (const [unit, size] of UNITS) {
-    if (Math.abs(secs) >= size) return rtf.format(Math.trunc(secs / size), unit);
-  }
-  return rtf.format(0, "second");
-}
-
 /**
  * The headline, and both of its motions. Remounted per item (the caller keys it), so the scramble
  * restarts by construction rather than by resetting refs.
@@ -613,15 +505,12 @@ function SortingHeadline({
   leaving,
   locale,
   suffix,
-  title,
 }: {
   pieces: Piece[];
   leaving: boolean;
   locale: string;
   /** Muted text after the sentence, like GitHub's `#123` (not scrambled). */
   suffix?: string;
-  /** The issue title above the card: heading size and weight instead of the light spotlight line. */
-  title?: boolean;
 }) {
   const charset = locale === "en" ? LATIN_CHARSET : ARABIC_CHARSET;
   const plain = pieces.map((p) => p.ch).join("");
@@ -682,9 +571,7 @@ function SortingHeadline({
       aria-label={plain}
       className={cn(
         "relative overflow-hidden leading-[1.35] text-balance",
-        title
-          ? "h-[2.7em] text-2xl font-semibold"
-          : "min-h-[2.7em] text-xl font-light sm:text-2xl",
+        "min-h-[2.7em] text-xl font-light sm:text-2xl",
         // `translate`, not `transform` — Tailwind v4 sets the standalone CSS property, so a
         // transition list naming `transform` animates the blur and snaps the lift.
         "transition-[filter,translate] duration-500 ease-out motion-reduce:transition-none",

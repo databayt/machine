@@ -3,8 +3,9 @@
 // The Issues view: the work area the mega menu opens on (the banner, the department's workflows, its
 // keywords), also the page at `/issues/`. It loads its own data each time it becomes active.
 //
-// The banner is the simple spotlight card, and it stays that card (Abdout, 2026-12-02): it no longer swaps to
-// the GitHub-style issue card once `gh` answers. The spotlight's task is the view's subject: its plan, and the
+// The banner is the simple card. On the Issues page it cycles through the newest issues kun's sprint/CEO
+// generators opened for THIS machine's lane — its department and that department's repository, both from
+// Settings (no filter on the page). The spotlight's task is the view's subject otherwise: its plan, and the
 // workflows and keywords, rank against it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
@@ -15,13 +16,12 @@ import { longResume, longStart, longStatus, longStop, type LongList } from "../l
 import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
 import { stationPlan } from "../pack/actions"
 import { getProfile, type MachineProfile } from "../profile/actions"
-import type { Department } from "../profile/types"
-import { getIssues } from "../tasks/actions"
+import { loadSettings } from "../settings/actions"
+import { getGeneratedIssues } from "../tasks/actions"
 import { mergeIssues, type BannerIssue } from "../tasks/issues"
 import { useInMachine } from "../shell/content"
 import { Banner } from "./banner"
 import { copy } from "./config"
-import { DepartmentList } from "./departments"
 import { stripToolkit } from "./toolkit"
 import { loadHealth, loadTasks, type HealthReport, type TasksView } from "./data"
 import { Relevant } from "./for-issue"
@@ -45,7 +45,7 @@ export function MenuHome({
   active: boolean
   /** A link or a started task left the view (the menu closes). */
   onNavigate?: () => void
-  /** The Issues page: the banner cycles through GitHub's open issues, filtered by a department pill. */
+  /** The Issues page: the banner cycles through the lane's newest generated issues (department + repository from Settings). */
   issuesPage?: boolean
 }): React.JSX.Element {
   const t = tr(lang === "ar")
@@ -81,28 +81,33 @@ export function MenuHome({
 
   const current = profile?.departments.find((d) => d.name === dept)
 
-  // The Issues page only: the pill picked ("" = All; null = none yet, so the saved department stands),
-  // the open issues for it, and the one on the banner.
-  const [pick, setPick] = useState<string | null>(null)
-  const filter = pick ?? dept
+  // The Issues page only: the newest generated issues of this machine's lane (department + its repository,
+  // both from Settings), and the one on the banner. Reloads when the department changes (`dept`) and each
+  // time the view becomes active, which also picks up a repository changed in the composer.
   const [ghIssues, setGhIssues] = useState<BannerIssue[]>([])
+  const [lane, setLane] = useState("")
+  const [loaded, setLoaded] = useState(false)
   const [shown, setShown] = useState<BannerIssue | null>(null)
   useEffect(() => {
-    if (!issuesPage || !active || !inApp) return
+    if (!issuesPage || !active || !inApp || !dept) return
     let live = true
-    getIssues(filter, [])
-      .then((v) => live && setGhIssues(mergeIssues(v.issues, [])))
+    loadSettings()
+      .then(async (s) => {
+        const repo = s?.repo_by_department?.[dept] ?? ""
+        const v = await getGeneratedIssues(dept, repo)
+        if (!live) return
+        setLane(repo)
+        setLoaded(true)
+        setGhIssues(mergeIssues(v.issues, []))
+      })
       .catch(() => live && setGhIssues([]))
     return () => {
       live = false
     }
-  }, [issuesPage, active, inApp, filter])
-  const pills = useMemo(() => {
-    if (!issuesPage || !profile) return null
-    const all = { name: "", title: "All", title_ar: copy.allDepts.ar } as unknown as Department
-    return { departments: [all, ...profile.departments] }
-  }, [issuesPage, profile])
+  }, [issuesPage, active, inApp, dept])
 
+  const deptTitle = (lang === "ar" && current?.title_ar) || current?.title || dept
+  const laneName = lane ? `${deptTitle} · ${lane}` : deptTitle
   const queue = useMemo(() => upcoming(tasks, profile?.login), [tasks, profile?.login])
   const input = useMemo<SpotlightInput>(
     () => ({
@@ -226,24 +231,16 @@ export function MenuHome({
   const done = () => onNavigate?.()
   return (
     <div className="flex min-w-0 flex-col gap-10">
-      {pills && (
-        <DepartmentList
-          isAr={lang === "ar"}
-          profile={pills}
-          selected={filter}
-          label={t(copy.departments)}
-          onSelect={setPick}
-        />
-      )}
       <Banner
         issues={issuesPage ? ghIssues : undefined}
         onIndexChange={issuesPage ? setShown : undefined}
-        items={spotlight}
+        empty={issuesPage && loaded ? t(copy.noIssuesFor).replace("{lane}", laneName) : undefined}
+        items={issuesPage ? [] : spotlight}
         lang={lang}
         login={profile.login}
         onNavigate={done}
       />
-      {view && (planned || long) && (
+      {!issuesPage && view && (planned || long) && (
         <IssuePlanCard
           key={issue?.id}
           lang={lang}

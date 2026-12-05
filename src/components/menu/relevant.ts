@@ -24,15 +24,15 @@ export interface Pick {
 }
 
 /** A block of the issue's own repo. */
-const REPO_BOOST = 2
+export const REPO_BOOST = 2
 /** A keyword's synonyms count for less than the word itself. */
-const ALIAS_FACTOR = 0.5
+export const ALIAS_FACTOR = 0.5
 
 /**
  * What an issue says when it means a keyword: the engine's words rarely appear in an issue's text
  * (nobody writes "responsive"; they write "broken on mobile"), so each carries the words that call it.
  */
-const ALIASES: Record<string, string> = {
+export const ALIASES: Record<string, string> = {
   lang: "arabic english rtl ltr locale translation translate i18n language bilingual dictionary",
   responsive: "mobile phone tablet viewport layout overflow breakpoint screen narrow",
   report: "bug broken reported crash regression wrong error",
@@ -66,7 +66,7 @@ export function catalogKeywords(catalog: CatalogItem[]): string[] {
 }
 
 /** Best first; at most `max`; a trailing item under half of the best score is dropped. */
-function top<T>(scored: { item: T; score: number; i: number }[], max: number): T[] {
+export function top<T>(scored: { item: T; score: number; i: number }[], max: number): T[] {
   const hits = scored.filter((s) => s.score > 0).sort((a, b) => b.score - a.score || a.i - b.i)
   if (hits.length === 0) return []
   const best = hits[0].score

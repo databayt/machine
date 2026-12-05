@@ -300,6 +300,40 @@ fn search_args(department: &str) -> Vec<String> {
     args
 }
 
+/// The marker kun's sprint and CEO generators put at the head of every issue they open.
+const GENERATED_MARK: &str = "<!-- kun: task=";
+
+/// True when the body carries the generator's marker.
+#[must_use]
+pub fn is_generated(body: &str) -> bool {
+    body.contains(GENERATED_MARK)
+}
+
+/// The argv of the newest-first search for the generated issues of a lane: the department's
+/// `dept:<d>` label and one repo narrow it on the server, so the lane's newest are never lost past the cap.
+/// A name that is not clean never reaches `gh`.
+fn generated_args(department: &str, repo: &str) -> Vec<String> {
+    let mut args: Vec<String> = ["search", "issues", "--owner", OWNER, "--state", "open", "--sort", "created", "--order", "desc"]
+        .map(str::to_owned)
+        .to_vec();
+    if let Some(l) = dept_label(department) {
+        args.push("--label".to_owned());
+        args.push(l);
+    }
+    if valid_repo(repo) {
+        args.push("--repo".to_owned());
+        args.push(format!("{OWNER}/{repo}"));
+    }
+    args.push("--limit".to_owned());
+    args.push(MAX_ISSUES.to_string());
+    args.push("--json".to_owned());
+    args.push(
+        "number,title,url,repository,labels,assignees,updatedAt,body,author,createdAt,authorAssociation"
+            .to_owned(),
+    );
+    args
+}
+
 /// The argv of `gh issue edit … --add-assignee @me`.
 fn take_args(repo: &str, number: u32) -> Vec<String> {
     [
@@ -383,6 +417,27 @@ pub async fn issues(department: &str, repos: Option<Vec<String>>) -> IssuesView 
         Ok(json) => match parse(&json) {
             Ok(all) => IssuesView {
                 issues: rank(all, &repos, department),
+                reason: None,
+            },
+            Err(e) => IssuesView {
+                issues: Vec::new(),
+                reason: Some(format!("gh answered something unexpected: {e}")),
+            },
+        },
+    }
+}
+
+/// The newest open issues the sprint/CEO generators opened for a lane (department + repo; either may
+/// be empty), newest first. Never an error.
+pub async fn generated(department: &str, repo: &str) -> IssuesView {
+    match run(&generated_args(department, repo), None).await {
+        Err(reason) => IssuesView {
+            issues: Vec::new(),
+            reason: Some(reason),
+        },
+        Ok(json) => match parse(&json) {
+            Ok(all) => IssuesView {
+                issues: all.into_iter().filter(|i| is_generated(&i.body)).collect(),
                 reason: None,
             },
             Err(e) => IssuesView {
@@ -698,5 +753,40 @@ mod tests {
             "gh is not signed in"
         );
         assert_eq!(reason_of(""), "gh failed");
+    }
+    fn pair(a: &[String], x: &str, y: &str) -> bool {
+        a.windows(2).any(|w| w[0] == x && w[1] == y)
+    }
+
+    #[test]
+    fn generated_args_sort_newest_first() {
+        let a = generated_args("", "");
+        assert!(pair(&a, "--sort", "created") && pair(&a, "--order", "desc"));
+        assert!(!a.iter().any(|x| x == "--label" || x == "--repo"));
+    }
+
+    #[test]
+    fn generated_args_carry_the_lane() {
+        let a = generated_args("video", "mkan");
+        assert!(pair(&a, "--label", "dept:video"));
+        assert!(pair(&a, "--repo", "databayt/mkan"));
+        let only_dept = generated_args("video", "");
+        assert!(pair(&only_dept, "--label", "dept:video") && !only_dept.iter().any(|x| x == "--repo"));
+    }
+
+    #[test]
+    fn generated_args_drop_bad_names() {
+        for bad in ["../x", "a b", "--limit", "-x", ".."] {
+            let a = generated_args(bad, bad);
+            assert!(!a.iter().any(|x| x == "--label" || x == "--repo"), "{bad}");
+            assert!(!a.iter().any(|x| x.ends_with(&format!("/{bad}")) || x == &format!("dept:{bad}")), "{bad}");
+        }
+    }
+
+    #[test]
+    fn marker_decides_generated() {
+        assert!(is_generated("<!-- kun: task=databayt/kun#1; dept=tech -->\nBody"));
+        assert!(!is_generated("A human wrote this"));
+        assert!(!is_generated("<!-- kun-toolkit: [] -->"));
     }
 }

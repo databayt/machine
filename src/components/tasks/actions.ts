@@ -59,6 +59,16 @@ export async function getIssues(department: string, repos: string[]): Promise<Is
   }
 }
 
+/** The newest open issues kun's generators opened for a lane (department + repo; "" = all). */
+export async function getGeneratedIssues(department: string, repo: string): Promise<IssuesView> {
+  if (!isTauri()) return { issues: [], reason: null }
+  try {
+    return await invoke<IssuesView>("plugin:tasks|generated_issues", { department, repo })
+  } catch (e) {
+    return { issues: [], reason: String(e) }
+  }
+}
+
 /** Assigns the issue to the signed-in GitHub account; resolves with who is on it now. */
 export async function takeIssue(repo: string, number: number): Promise<Person[]> {
   if (!isTauri()) return []
