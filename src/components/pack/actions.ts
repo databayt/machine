@@ -1,6 +1,8 @@
 // pack — the TS face of rust.rs (IPC to the local Rust plugin).
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
+import { forget, shared } from "@/lib/once"
+
 import type { SyncEvent } from "../repos/types"
 import type { Board, Filled, FormulaMeta, Health, LogEvent, Match, PackInfo, Questions, StationFocus } from "./types"
 
@@ -23,7 +25,7 @@ export async function board(
   const empty: Board = { department, repo, options: [], error: null, sprint: null }
   if (!isTauri()) return empty
   try {
-    return await invoke<Board>("plugin:pack|board", { department, repo, healthLevel, focus })
+    return await shared(`pack:board:${JSON.stringify([department, repo, healthLevel, focus])}`, 2_000, () => invoke<Board>("plugin:pack|board", { department, repo, healthLevel, focus }))
   } catch (e) {
     return { ...empty, error: String(e) }
   }
@@ -67,7 +69,7 @@ export async function questions(
 export async function stationSettings(department: string, repo: string | null, project: string | null): Promise<unknown> {
   if (!isTauri()) return null
   try {
-    return await invoke<unknown>("plugin:pack|station_settings", { department, repo, project })
+    return await shared(`pack:settings:${JSON.stringify([department, repo, project])}`, 2_000, () => invoke<unknown>("plugin:pack|station_settings", { department, repo, project }))
   } catch {
     return null
   }
@@ -77,7 +79,7 @@ export async function stationSettings(department: string, repo: string | null, p
 export async function stationCompose(department: string, repo: string | null, project: string | null, set: Record<string, string> | null): Promise<unknown> {
   if (!isTauri()) return null
   try {
-    return await invoke<unknown>("plugin:pack|station_compose", { department, repo, project, set })
+    return await shared(`pack:compose:${JSON.stringify([department, repo, project, set])}`, 2_000, () => invoke<unknown>("plugin:pack|station_compose", { department, repo, project, set }))
   } catch {
     return null
   }
@@ -129,6 +131,7 @@ export async function stationLog(department: string, repo: string | null, id: st
   if (!isTauri()) return
   try {
     await invoke("plugin:pack|station_log", { department, repo, id, event })
+    forget("pack:")
   } catch {
     // the log only sharpens the next board
   }

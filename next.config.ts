@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   output: "export",
   images: { unoptimized: true },
   trailingSlash: true,
+  // Phosphor ships thousands of icon modules: import only the ones used.
+  experimental: { optimizePackageImports: ["@phosphor-icons/react"] },
 }
 
 export default nextConfig

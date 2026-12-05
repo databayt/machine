@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useInMachine } from "../shell/content"
 import { supportState } from "./actions"
 import type { SupportState } from "./types"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 const REFRESH_MS = 30_000
 
@@ -23,11 +24,9 @@ export function useSupport() {
   }, [])
 
   useEffect(() => {
-    if (!inApp) return
-    void reload()
-    const t = setInterval(() => void reload(), REFRESH_MS)
-    return () => clearInterval(t)
+    if (inApp) void reload()
   }, [inApp, reload])
+  useVisibleInterval(() => void reload(), inApp ? REFRESH_MS : null)
 
   return { inApp, state, failed, now, reload }
 }

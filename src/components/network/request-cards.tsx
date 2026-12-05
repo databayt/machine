@@ -9,6 +9,7 @@ import type { Locale } from "@/components/local/config"
 import { button, quiet } from "../readiness/parts"
 import { getMessages, requestDecide } from "./actions"
 import { decideFailure, decideOpen, openIds, reduceDecide, requestCards, type RequestCard } from "./requests-pure"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 const KEY = "kun.requests.open"
 const EVERY_MS = 60_000
@@ -58,11 +59,7 @@ export default function RequestCards({ lang }: { lang: Locale }) {
     })
   }, [decided])
 
-  useEffect(() => {
-    void refresh()
-    const timer = setInterval(() => void refresh(), EVERY_MS)
-    return () => clearInterval(timer)
-  }, [refresh])
+  useVisibleInterval(() => void refresh(), EVERY_MS, { immediate: true })
 
   const shown = cards.filter((c) => open.includes(c.requestId) || decided.includes(c.requestId))
   if (hidden || shown.length === 0) return null

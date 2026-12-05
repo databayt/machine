@@ -6,8 +6,9 @@
 // says "open in Kun", like the Terminal.
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeftIcon, Maximize2Icon } from "lucide-react"
-import { Suspense, useCallback, useEffect, useState } from "react"
+import { Suspense, useCallback, useEffect, useRef, useState } from "react"
 
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 
@@ -83,6 +84,7 @@ function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
   }, [full])
 
   // What the adapter says about the page: needs a sign-in, or the free limit is reached.
+  const pollStatus = useRef<(() => unknown) | null>(null)
   useEffect(() => {
     let live = true
     const poll = () =>
@@ -90,14 +92,15 @@ function Live({ lang, id, name }: { lang: Locale; id: string; name: string }) {
         (s) => live && setStatus(s),
         () => live && setStatus(null),
       )
+    pollStatus.current = poll
     const first = setTimeout(poll, 2500)
-    const every = setInterval(poll, 5000)
     return () => {
       live = false
+      pollStatus.current = null
       clearTimeout(first)
-      clearInterval(every)
     }
   }, [id])
+  useVisibleInterval(() => void pollStatus.current?.(), 5000)
 
   const note = failed ? t(copy.failed) : status?.limit ? `${t(copy.limit)}: ${status.limit}` : status?.adapter && status.needsLogin ? t(copy.signIn) : ""
 

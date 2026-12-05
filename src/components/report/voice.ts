@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-import { REPORT_LIMITS } from "./schema"
+import { REPORT_LIMITS } from "./limits"
 
 /** Opt-in voice note: MediaRecorder, max 60 s, nothing touched until the user taps record. */
 

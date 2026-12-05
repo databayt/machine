@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronLeftIcon } from "lucide-react"
 
 import type { Locale } from "@/components/local/config"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
@@ -58,10 +59,7 @@ type Sheet =
 /** A minute counter for the line that marks now. */
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 60_000)
-    return () => window.clearInterval(id)
-  }, [])
+  useVisibleInterval(() => setNow(Date.now()), 60_000)
   return now
 }
 

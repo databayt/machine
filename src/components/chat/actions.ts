@@ -1,6 +1,7 @@
 // chat — the TS face of rust.rs. Not server actions: IPC to the local Rust plugin.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
+import { shared } from "@/lib/once"
 import type { DriverKind, Event } from "../driver/types"
 import type { BlockEntry, RefineFocus, RepoEntry } from "./types"
 import { askArgs, readTarget } from "./target-pure"
@@ -92,7 +93,7 @@ export async function stop(jobId: string): Promise<boolean> {
 /** The repositories the menu offers for a department on this machine, hogwarts first; empty outside the app. */
 export async function repoMenu(department: string): Promise<RepoEntry[]> {
   if (!isTauri()) return []
-  return invoke<RepoEntry[]>("plugin:chat|repo_menu", { department })
+  return shared(`chat:repo_menu:${department}`, 2_000, () => invoke<RepoEntry[]>("plugin:chat|repo_menu", { department }))
 }
 
 /** The blocks of a repo in kun's index (`~/.claude/kun-index.json`), sorted by name; empty outside the app or when the index has none. */

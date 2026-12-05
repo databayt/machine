@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { Locale } from "@/components/local/config";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { pickLocalFiles } from "../media/actions";
 import { receiptsDiscard, receiptsPending, receiptsRetry, submitWork } from "./actions";
 import { copy } from "./config";
@@ -40,11 +41,7 @@ export function SubmitWork({
   // Receipts saved but not yet in kun's hands: shown until the heartbeat (or Retry) delivers them.
   const [pending, setPending] = useState<PendingView[]>([]);
   const refresh = useCallback(() => void receiptsPending().then(setPending), []);
-  useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, 30_000);
-    return () => clearInterval(timer);
-  }, [refresh]);
+  useVisibleInterval(refresh, 30_000, { immediate: true });
   const mine = pending.filter((p) => p.task === task);
 
   async function submit() {

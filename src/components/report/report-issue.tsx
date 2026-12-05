@@ -64,12 +64,10 @@ import {
   REPORT_CATEGORIES,
   REPORT_LIMITS,
   REPORT_SEVERITIES,
-  type MineResult,
   type ReportCategory,
-  type ReportError,
   type ReportSeverity,
-  type SubmitResult,
-} from "./schema"
+} from "./limits"
+import type { MineResult, ReportError, SubmitResult } from "./schema"
 import { myReports, submitReport, uploadReportFile } from "./actions"
 import {
   REPORT_CATEGORY_LABELS,

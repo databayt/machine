@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { ChevronRightIcon, ListIcon, WrenchIcon } from "lucide-react"
 
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 import { GLYPH_FRAME_MS, SHIMMER_CYCLE_MS, SHIMMER_STEP_MS, glyphFrame, statusDetail, summarize, turnWord } from "./activity-pure"
 import { copy, tr, words } from "./config"
@@ -35,11 +36,7 @@ function useReducedMotion(): boolean {
 export function ClaudeGlyph({ className }: { className?: string }) {
   const reduced = useReducedMotion()
   const [frame, setFrame] = useState(4)
-  useEffect(() => {
-    if (reduced) return
-    const id = window.setInterval(() => setFrame((n) => n + 1), GLYPH_FRAME_MS)
-    return () => window.clearInterval(id)
-  }, [reduced])
+  useVisibleInterval(() => setFrame((n) => n + 1), reduced ? null : GLYPH_FRAME_MS)
   return (
     <span aria-hidden dir="ltr" className={cn("inline-block w-[1.1em] shrink-0 text-center text-claude", className)}>
       {reduced ? "✻" : glyphFrame(frame)}
@@ -104,11 +101,8 @@ export function ActivityRows({ done, live, isAr }: { done: string[]; live: strin
 export function ClaudeStatus({ isAr, seed, tokens = null, onStop }: { isAr: boolean; seed: string; tokens?: number | null; onStop?: () => void }) {
   const t = tr(isAr)
   const [seconds, setSeconds] = useState(0)
-  useEffect(() => {
-    const start = Date.now()
-    const id = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000)
-    return () => window.clearInterval(id)
-  }, [])
+  const [start] = useState(() => Date.now())
+  useVisibleInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000)
   // Esc interrupts, unless something else (a menu, a chip) already took the key.
   const stopRef = useRef(onStop)
   stopRef.current = onStop

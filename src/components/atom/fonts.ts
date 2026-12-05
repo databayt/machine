@@ -12,6 +12,8 @@ export const fontRubik = Rubik({
   weight: ["300", "400", "500", "600", "700"],
   variable: "--font-rubik",
   display: "swap",
+  // Only the docs' Arabic fallback: nothing on the home's first paint, so it loads when the docs ask.
+  preload: false,
 })
 
 // The home greeting's face, as the seek agent's welcome: Bricolage Grotesque, IBM Plex Sans Arabic for Arabic.
@@ -24,10 +26,10 @@ export const fontPlexArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 })
 
-// The docs face, as the order-chain artifact: Space Grotesk for titles and figures, Inter for text.
-export const fontGrotesk = Space_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-grotesk", display: "swap" })
+// The docs face, as the order-chain artifact: Space Grotesk for titles and figures, Inter for text. Docs only, so not preloaded.
+export const fontGrotesk = Space_Grotesk({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-grotesk", display: "swap", preload: false })
 
-export const fontInter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" })
+export const fontInter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap", preload: false })
 
 export const fontVariables = cn(
   fontSans.variable,

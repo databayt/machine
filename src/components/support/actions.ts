@@ -1,6 +1,8 @@
 // support — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
+import { forget, shared } from "@/lib/once"
+
 import { parseOutcome, type Closer, type Mark, type Outcome } from "./pure"
 import type { GuideSlug, Scorecard, SupportState, WaChat } from "./types"
 
@@ -15,7 +17,7 @@ export const emptyState: SupportState = {
 export async function supportState(): Promise<SupportState | null> {
   if (!isTauri()) return null
   try {
-    return await invoke<SupportState>("plugin:support|support_state")
+    return await shared("support:state", 1_000, () => invoke<SupportState>("plugin:support|support_state"))
   } catch {
     return null
   }
@@ -23,7 +25,8 @@ export async function supportState(): Promise<SupportState | null> {
 
 function call(cmd: string, args?: Record<string, unknown>): Promise<string> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
-  return invoke<string>("plugin:support|" + cmd, args)
+  // Any support command may change what `support_state` reads: the next read goes to rust.
+  return invoke<string>("plugin:support|" + cmd, args).finally(() => forget("support:"))
 }
 
 /** What `loop.mjs status` prints. */

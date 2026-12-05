@@ -1,4 +1,4 @@
-import { REPORT_LIMITS } from "./schema"
+import { REPORT_LIMITS } from "./limits"
 
 /**
  * A tiny ring buffer of the page's recent errors, installed once per page.

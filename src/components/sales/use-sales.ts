@@ -7,6 +7,7 @@ import { useInMachine } from "../shell/content"
 import { salesNames, salesState } from "./actions"
 import { idsOf, nameMap } from "./pure"
 import type { SalesState } from "./types"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 const REFRESH_MS = 60_000
 
@@ -25,11 +26,9 @@ export function useSales() {
   }, [])
 
   useEffect(() => {
-    if (!inApp) return
-    void reload()
-    const t = setInterval(() => void reload(), REFRESH_MS)
-    return () => clearInterval(t)
+    if (inApp) void reload()
   }, [inApp, reload])
+  useVisibleInterval(() => void reload(), inApp ? REFRESH_MS : null)
 
   // One lookup per set of ids; the names are held in memory only, never written anywhere.
   const key = useMemo(() => (state ? idsOf(state).sort().join(",") : ""), [state])

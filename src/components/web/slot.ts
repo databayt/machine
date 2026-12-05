@@ -5,6 +5,8 @@
 // left and while the mega menu (the `kun:menu` event) is open: a native view would sit above both.
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { useVisibleInterval } from "@/lib/use-visible-interval"
+
 import { webHide, type Rect } from "./actions"
 
 const same = (a: Rect | null, b: Rect) => !!a && ["x", "y", "width", "height"].every((k) => Math.abs(a[k as keyof Rect] - b[k as keyof Rect]) < 0.5)
@@ -43,14 +45,15 @@ export function useNativeSlot(open: (rect: Rect) => Promise<void>, ready = true)
     }
   }, [ready, place])
 
+  // A move without a resize (the sidebar settling, a scrollbar) does not wake the observer.
+  useVisibleInterval(place, 400)
+
   useEffect(() => {
     place()
     const el = slot.current
     const ro = new ResizeObserver(place)
     if (el) ro.observe(el)
     window.addEventListener("resize", place)
-    // A move without a resize (the sidebar settling, a scrollbar) does not wake the observer.
-    const tick = setInterval(place, 400)
     const onMenu = (e: Event) => {
       menu.current = !!(e as CustomEvent<{ open: boolean }>).detail?.open
       if (menu.current) {
@@ -61,7 +64,6 @@ export function useNativeSlot(open: (rect: Rect) => Promise<void>, ready = true)
     window.addEventListener("kun:menu", onMenu)
     return () => {
       ro.disconnect()
-      clearInterval(tick)
       window.removeEventListener("resize", place)
       window.removeEventListener("kun:menu", onMenu)
       void webHide()

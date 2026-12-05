@@ -13,6 +13,7 @@ import { mailUnread } from "./actions"
 
 let count = 0
 let timer: ReturnType<typeof setInterval> | null = null
+let watching = false
 let unlisten: UnlistenFn | null = null
 const newMail = new Set<(address: string) => void>()
 
@@ -47,6 +48,21 @@ export function refreshMail(): void {
   void poll()
 }
 
+// The slow poll sleeps while the window is hidden and asks once on return (the IDLE event covers the rest).
+function startPolling(): void {
+  if (!timer && !document.hidden) timer = setInterval(() => void poll(), POLL_MS)
+}
+function stopPolling(): void {
+  if (timer) clearInterval(timer)
+  timer = null
+}
+function onVisibility(): void {
+  stopPolling()
+  if (subs.size === 0 || document.hidden) return
+  void poll()
+  startPolling()
+}
+
 /** Unseen mail; 0 until the first poll (and outside the app). */
 export function useMailUnread(enabled: boolean): number {
   const [n, setN] = useState(count)
@@ -55,15 +71,18 @@ export function useMailUnread(enabled: boolean): number {
     subs.add(setN)
     setN(count)
     ensureListener()
-    if (!timer) {
-      void poll()
-      timer = setInterval(() => void poll(), POLL_MS)
+    if (!watching) {
+      watching = true
+      document.addEventListener("visibilitychange", onVisibility)
+      if (!document.hidden) void poll()
+      startPolling()
     }
     return () => {
       subs.delete(setN)
-      if (subs.size === 0 && timer) {
-        clearInterval(timer)
-        timer = null
+      if (subs.size === 0 && watching) {
+        watching = false
+        document.removeEventListener("visibilitychange", onVisibility)
+        stopPolling()
       }
     }
   }, [enabled])

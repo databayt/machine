@@ -4,7 +4,7 @@
 // zone, time + title. An event that is a Kun meeting gets a Join link into the meeting room.
 import { Video } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
 
@@ -14,6 +14,7 @@ import type { CalEvent } from "../calendar/types"
 import { tr } from "../chat/config"
 import { isMeeting, meetingHref } from "../meeting/pure"
 import { copy } from "./config"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 /** A calendar can hold the same event for both mailboxes (a shared guest list): once is enough. */
 function dedupe(list: CalEvent[]): CalEvent[] {
@@ -30,6 +31,7 @@ export function TodayEvents({ lang, addresses }: { lang: Locale; addresses: stri
   const t = tr(lang === "ar")
   const [events, setEvents] = useState<CalEvent[] | null>(null)
   const key = addresses.join("|")
+  const reload = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     if (addresses.length === 0) {
@@ -47,14 +49,15 @@ export function TodayEvents({ lang, addresses }: { lang: Locale; addresses: stri
       })
     }
     load()
-    const timer = setInterval(load, 300_000)
+    reload.current = load
     return () => {
       live = false
-      clearInterval(timer)
+      reload.current = null
     }
     // `addresses` is read through its joined key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+  useVisibleInterval(() => reload.current?.(), 300_000)
 
   if (events === null) return null
   if (events.length === 0) return <p className="text-muted-foreground px-2 py-1 text-xs">{t(copy.noEventsToday)}</p>

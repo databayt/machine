@@ -5,6 +5,7 @@ import { CheckIcon, CircleAlertIcon, LoaderIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { health as readHealth, healthFix } from "./actions";
@@ -60,16 +61,15 @@ export function useDeptHealth(dept: string): DeptHealth {
     setHealth(null);
     if (!dept) return;
     void go(false, readHealth);
-    const timer = setInterval(() => void go(false, readHealth), EVERY_MS);
     const onFocus = () => {
       if (Date.now() - last.current >= FOCUS_GAP_MS) void go(false, readHealth);
     };
     window.addEventListener("focus", onFocus);
     return () => {
-      clearInterval(timer);
       window.removeEventListener("focus", onFocus);
     };
   }, [dept, go]);
+  useVisibleInterval(() => void go(false, readHealth), dept ? EVERY_MS : null);
 
   const recheck = useCallback(() => go(true, readHealth), [go]);
   const fix = useCallback(async () => {

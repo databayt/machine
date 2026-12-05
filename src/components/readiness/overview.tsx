@@ -7,10 +7,11 @@ import { OpenInMachine } from "../shell/content"
 import { APP_STAGES } from "../apps/registry"
 import { settingsChildren, stageCounts } from "../shell/nav"
 import { getProfile } from "../profile/actions"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { PageShell, Section } from "../shell/page"
 import Link from "next/link"
 
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 import { readinessBootstrapLine, readinessState } from "./actions"
 import { copy, doctorCopy, fill, pick, wizard } from "./config"
@@ -36,6 +37,7 @@ export default function Overview({ lang }: { lang: Locale }) {
   const [line, setLine] = useState("")
   const noCatalog = !!view && !view.catalogFound
   const { load, doctor } = r
+  const waitTick = useRef<(() => Promise<void> | void) | null>(null)
 
   useEffect(() => {
     if (r.inApp && noCatalog) readinessBootstrapLine().then(setLine).catch(() => setLine(""))
@@ -47,19 +49,20 @@ export default function Overview({ lang }: { lang: Locale }) {
     if (!waiting) return
     const until = Date.now() + 30 * 60_000
     let live = true
-    const timer = setInterval(async () => {
+    waitTick.current = async () => {
       if (Date.now() > until) return setWaiting(false)
       const v = await readinessState().catch(() => null)
       if (!live || !v?.catalogFound) return
       setWaiting(false)
       await load().catch(() => null)
       void doctor()
-    }, 5000)
+    }
     return () => {
       live = false
-      clearInterval(timer)
+      waitTick.current = null
     }
   }, [waiting, load, doctor])
+  useVisibleInterval(() => void waitTick.current?.(), waiting ? 5000 : null)
 
   useEffect(() => {
     if (!r.inApp) return

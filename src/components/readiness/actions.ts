@@ -2,6 +2,8 @@
 // every write throws: there is no computer to configure.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
+import { forget, shared } from "@/lib/once"
+
 import type { Event as DriverEvent } from "../driver/types"
 import type { ConfigInput, Rect } from "../web/types"
 import type {
@@ -45,28 +47,31 @@ function stream<T>(onEvent?: (e: T) => void) {
   return channel
 }
 
+/** Every write below changes what `readiness_state` reads: drop its cached answer when the call settles. */
+const touched = <T>(p: Promise<T>): Promise<T> => p.finally(() => forget("readiness:"))
+
 /** The catalog's steps for this computer with where each stands; null outside the app. */
 export async function readinessState(): Promise<ReadinessView | null> {
   if (!isTauri()) return null
-  return invoke<ReadinessView>("plugin:readiness|readiness_state")
+  return shared("readiness:state", 2_000, () => invoke<ReadinessView>("plugin:readiness|readiness_state"))
 }
 
 /** Runs kun's provision script in `mode`; events stream to `onEvent`. One run at a time. */
 export async function readinessRun(mode: Mode, onEvent?: (e: RunEvent) => void, only?: string[]): Promise<RunSummary> {
   need()
-  return invoke<RunSummary>("plugin:readiness|readiness_run", { mode, only: only ?? null, channel: stream(onEvent) })
+  return touched(invoke<RunSummary>("plugin:readiness|readiness_run", { mode, only: only ?? null, channel: stream(onEvent) }))
 }
 
 /** The doctor: re-checks only the gate steps for this person's departments; returns the verdict. One run at a time. */
 export async function readinessDoctor(onEvent?: (e: RunEvent) => void): Promise<GateView> {
   need()
-  return invoke<GateView>("plugin:readiness|readiness_doctor", { channel: stream(onEvent) })
+  return touched(invoke<GateView>("plugin:readiness|readiness_doctor", { channel: stream(onEvent) }))
 }
 
 /** Runs the automatic fixes for the failing gate steps; steps only a person can do stay failing. */
 export async function readinessDoctorFix(onEvent?: (e: RunEvent) => void): Promise<GateView> {
   need()
-  return invoke<GateView>("plugin:readiness|readiness_doctor_fix", { channel: stream(onEvent) })
+  return touched(invoke<GateView>("plugin:readiness|readiness_doctor_fix", { channel: stream(onEvent) }))
 }
 
 export async function readinessCancel(): Promise<boolean> {
@@ -77,19 +82,19 @@ export async function readinessCancel(): Promise<boolean> {
 /** Does what the step's fix kind says (auto, terminal, link, request). */
 export async function readinessFix(id: string, onEvent?: (e: RunEvent) => void): Promise<FixOutcome> {
   need()
-  return invoke<FixOutcome>("plugin:readiness|readiness_fix", { id, channel: stream(onEvent) })
+  return touched(invoke<FixOutcome>("plugin:readiness|readiness_fix", { id, channel: stream(onEvent) }))
 }
 
 /** The person read a read-and-confirm step and says it is done; kun's probe then reads the confirmation. */
 export async function readinessAck(id: string): Promise<void> {
   need()
-  return invoke<void>("plugin:readiness|readiness_ack", { id })
+  return touched(invoke<void>("plugin:readiness|readiness_ack", { id }))
 }
 
 /** Removes these steps with kun's runner; events stream to `onEvent`. Terminal and keystone uninstalls come back as `handoff`, never run. */
 export async function readinessUninstall(ids: string[], onEvent?: (e: RunEvent) => void): Promise<UninstallOutcome> {
   need()
-  return invoke<UninstallOutcome>("plugin:readiness|readiness_uninstall", { ids, channel: stream(onEvent) })
+  return touched(invoke<UninstallOutcome>("plugin:readiness|readiness_uninstall", { ids, channel: stream(onEvent) }))
 }
 
 /**
@@ -115,7 +120,7 @@ export async function agentsTools(): Promise<AgentToolRow[]> {
 /** Opens the keystone installer in a terminal (the line is fixed in Rust). Resolves with where it ended up; `command` is set when the person runs it in the Terminal tab. */
 export async function readinessBootstrap(): Promise<FixOutcome> {
   need()
-  return invoke<FixOutcome>("plugin:readiness|readiness_bootstrap")
+  return touched(invoke<FixOutcome>("plugin:readiness|readiness_bootstrap"))
 }
 
 /** The installer one-liner for this computer's OS, to show and copy; empty outside the app. */

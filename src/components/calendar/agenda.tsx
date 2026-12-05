@@ -3,11 +3,12 @@
 // calendar — what is left on the company calendars, for the home screen to place. `useAgenda` reads
 // both mailboxes that are connected on this computer (a mailbox that is not is left out, silently);
 // `AgendaBlock` is a small list of the result. Neither draws a title or a toolbar.
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { isTauri } from "@tauri-apps/api/core"
 
 import type { Locale } from "@/components/local/config"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 
 import { calEvents } from "./actions"
@@ -34,6 +35,8 @@ export interface Agenda {
 export function useAgenda(days = 1): Agenda {
   const [state, setState] = useState<Agenda>({ items: [], loading: true, connected: false })
   const tz = useMemo(localZone, [])
+
+  const reload = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     if (!isTauri()) {
@@ -70,12 +73,13 @@ export function useAgenda(days = 1): Agenda {
       setState({ items, loading: false, connected: got.some((g) => g.ok) })
     }
     void load()
-    const id = window.setInterval(() => void load(), AGENDA_POLL_MS)
+    reload.current = () => void load()
     return () => {
       live = false
-      window.clearInterval(id)
+      reload.current = null
     }
   }, [days, tz])
+  useVisibleInterval(() => reload.current?.(), AGENDA_POLL_MS)
 
   return state
 }

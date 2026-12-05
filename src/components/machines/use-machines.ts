@@ -14,6 +14,7 @@ import { loadSettings, saveSettings } from "../settings/actions"
 import type { Settings, ShareSettings } from "../settings/types"
 import { useInMachine } from "../shell/content"
 import { failureOf, registerCodeOf, type Failure, type RegisterCode } from "./format"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 export interface Me {
   login: string
@@ -93,14 +94,13 @@ export function useMachines(departments: string[]) {
   }, [inApp, loadSelf, loadTeam, loadMine])
 
   const moving = jobs?.mine.some((j) => j.status === "uploading" || j.status === "queued" || j.status === "running") ?? false
-  useEffect(() => {
-    if (!inApp) return
-    const id = window.setInterval(() => {
+  useVisibleInterval(
+    () => {
       void loadMine()
       void loadTeam()
-    }, moving || donor?.state === "running" ? FAST : SLOW)
-    return () => window.clearInterval(id)
-  }, [inApp, moving, donor?.state, loadMine, loadTeam])
+    },
+    inApp ? (moving || donor?.state === "running" ? FAST : SLOW) : null,
+  )
 
   useEffect(() => {
     if (!inApp) return
