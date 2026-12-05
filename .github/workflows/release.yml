@@ -218,6 +218,8 @@ jobs:
           # Version-less copies: a stable download link per platform.
           cp "$dmg" Kun-mac.dmg
           cp "$win" Kun-windows-x64-setup.exe
+          # The old link (kun.databayt.org/download/windows before 0.3.6) named the .msi: keep it serving.
+          cp "$msi" Kun-windows-x64.msi
           cp "$img" Kun-linux-x86_64.AppImage
           cp "$deb" Kun-linux-amd64.deb
           jq -n \
@@ -241,4 +243,4 @@ jobs:
           cat latest.json
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Kun $TAG" --verify-tag \
             latest.json "$dmg" "$mac" "$mac.sig" "$win" "$win.sig" "$msi" "$img" "$img.sig" "$deb" \
-            Kun-mac.dmg Kun-windows-x64-setup.exe Kun-linux-x86_64.AppImage Kun-linux-amd64.deb
+            Kun-mac.dmg Kun-windows-x64-setup.exe Kun-windows-x64.msi Kun-linux-x86_64.AppImage Kun-linux-amd64.deb
