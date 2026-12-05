@@ -13,6 +13,7 @@ import {
   LayoutGridIcon,
   LifeBuoyIcon,
   MegaphoneIcon,
+  SearchIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -103,6 +104,111 @@ export function DepartmentSelect({
               </li>
             );
           })}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export interface MenuOption {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  count?: number;
+  /** The label is a code name (a repo, a block): read left to right. */
+  ltr?: boolean;
+}
+
+/**
+ * A generic `▣ Label ▾` select in the department select's style: an "All" row first (value `null`), then the
+ * options with a muted count at the end; a search box above more than 8 options.
+ */
+export function MenuSelect({
+  isAr,
+  label,
+  icon,
+  options,
+  value,
+  onChange,
+  allLabel,
+  allIcon,
+  disabled,
+}: {
+  isAr: boolean;
+  /** The trigger's aria-label. */
+  label: string;
+  /** The trigger's icon for the current value. */
+  icon: React.ReactNode;
+  options: readonly MenuOption[];
+  value: string | null;
+  onChange: (key: string | null) => void;
+  allLabel: string;
+  allIcon: React.ReactNode;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const current = options.find((o) => o.key === value);
+  const q = query.trim().toLowerCase();
+  const shown = q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options;
+  const pick = (key: string | null) => {
+    setOpen(false);
+    setQuery("");
+    if (key !== value) onChange(key);
+  };
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (!o) setQuery("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button type="button" disabled={disabled} aria-label={label} className={trigger}>
+          {current ? icon : allIcon}
+          <span dir={current?.ltr ? "ltr" : undefined} className="truncate">{current ? current.label : allLabel}</span>
+          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="bottom" align="start" dir={isAr ? "rtl" : "ltr"} className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5">
+        {options.length > 8 && (
+          <label className="mb-1.5 flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 focus-within:border-foreground/40">
+            <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && shown[0]) pick(shown[0].key);
+              }}
+              placeholder={label}
+              aria-label={label}
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+        )}
+        <ul className="max-h-64 overflow-y-auto">
+          {!q && (
+            <li>
+              <button type="button" onClick={() => pick(null)} className={row}>
+                <span className="shrink-0 text-muted-foreground">{allIcon}</span>
+                <span className="flex-1 truncate">{allLabel}</span>
+                {value === null && <CheckIcon className="size-4 shrink-0" aria-hidden />}
+              </button>
+            </li>
+          )}
+          {shown.map((o) => (
+            <li key={o.key}>
+              <button type="button" onClick={() => pick(o.key)} className={row}>
+                <span className="shrink-0 text-muted-foreground">{o.icon}</span>
+                <span dir={o.ltr ? "ltr" : undefined} className="flex-1 truncate text-start">{o.label}</span>
+                {o.count !== undefined && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{o.count}</span>}
+                {o.key === value && <CheckIcon className="size-4 shrink-0" aria-hidden />}
+              </button>
+            </li>
+          ))}
         </ul>
       </PopoverContent>
     </Popover>

@@ -18,6 +18,7 @@ import { listBlocks, repoMenu } from "./actions";
 import { tr } from "./config";
 import { DepartmentSelect, row, trigger } from "./department-select";
 import { filterRepos, pickRepo, repoLabel } from "./repos";
+import { RepoIcon, RepoLogo } from "./repo-logo";
 import type { BlockEntry, RepoEntry } from "./types";
 
 const remembered = (key: string): string => {
@@ -168,15 +169,6 @@ export function useWorkingContext(enabled: boolean): {
   return { profile, dept, chooseDept: choose, repos, local, repo, setRepo, sub, setSub, blocks, block, setBlock };
 }
 
-/** GitHub's repo mark (octicon `repo`), as the hogwarts profile uses it. */
-function RepoIcon({ className }: { className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className={className}>
-      <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z" />
-    </svg>
-  );
-}
-
 /** `▣ Department ▾   ▤ Repository ▾`: two selects under the composer, each opening its own menu. */
 export function ContextLine({
   lang,
@@ -307,7 +299,7 @@ export function ContextLine({
             {cloning ? (
               <LoaderIcon className="size-4 shrink-0 animate-spin" aria-hidden />
             ) : (
-              <RepoIcon className="size-4 shrink-0" />
+              <RepoLogo name={repo} className="size-4 shrink-0" />
             )}
             <span dir="ltr" className="truncate">{cloning ?? (shownRepo ? repoLabel(shownRepo) : repo)}</span>
             <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -328,7 +320,7 @@ export function ContextLine({
             />
           </label>
           <div className="mt-1.5 flex items-center gap-2.5 rounded-lg bg-muted px-2.5 py-1.5 text-sm">
-            <RepoIcon className="size-4 shrink-0 text-muted-foreground" />
+            <RepoLogo name={repo} className="size-4 shrink-0" />
             <span dir="ltr" className="flex-1 truncate">{shownRepo ? repoLabel(shownRepo) : repo}</span>
             <CheckIcon className="size-4 shrink-0" aria-hidden />
           </div>
@@ -337,7 +329,7 @@ export function ContextLine({
               {others.map((e) => (
                 <li key={e.name}>
                   <button type="button" onClick={() => pick(e.name)} className={row}>
-                    <RepoIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <RepoLogo name={e.name} className="size-4 shrink-0" />
                     <span dir="ltr" className="flex-1 truncate">{repoLabel(e)}</span>
                     {remote(e.name) && (
                       <CloudIcon className="size-4 shrink-0 text-muted-foreground" aria-label={t(menuCopy.notCloned)} />

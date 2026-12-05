@@ -28,11 +28,13 @@ export function relativeTime(sec: number, now: number, isAr: boolean): string {
   return rtf.format(0, "second")
 }
 
-/** Case-insensitive match of the query against title, department and repo; an empty query keeps everything. */
-export function filterSessions<T extends { title?: string | null; department?: string | null; repo?: string | null }>(rows: readonly T[], query: string): T[] {
+/** Case-insensitive match of the query against title, department, repo, block, sub and task; an empty query keeps everything. */
+export function filterSessions<
+  T extends { title?: string | null; department?: string | null; repo?: string | null; block?: string | null; sub?: string | null; task?: string | null },
+>(rows: readonly T[], query: string): T[] {
   const q = query.trim().toLowerCase()
   if (!q) return [...rows]
-  return rows.filter((s) => [s.title, s.department, s.repo].some((v) => (v ?? "").toLowerCase().includes(q)))
+  return rows.filter((s) => [s.title, s.department, s.repo, s.block, s.sub, s.task].some((v) => (v ?? "").toLowerCase().includes(q)))
 }
 
 /** A failed run: an `error` event, or `done` with ok false. */
@@ -119,39 +121,92 @@ export function groupBy(view: View, sessions: readonly Session[], names: BlockNa
   })
 }
 
-export interface Chip {
+/** The select filters of the Sessions screen; each `null` is "All". Independent of the grouping view. */
+export interface Filter {
+  department: string | null
+  /** Needs a department. */
+  sub: string | null
+  repo: string | null
+  /** Needs a repo (not `NO_REPO`). */
+  block: string | null
+}
+export const NO_FILTER: Filter = { department: null, sub: null, repo: null, block: null }
+
+/** A session with no repo (as a `repo` filter key), or in a repo with no block (as a `block` filter key). */
+export const NO_REPO = "\u2205"
+export const WHOLE_REPO = "\u2205"
+
+export interface Option {
   key: string
   count: number
 }
-export interface Filter {
-  /** Block view: a repo. Department view: a department. */
-  primary: string | null
-  /** Block view: a block of that repo. Department view: a sub of that department. */
-  secondary: string | null
+export interface Facets {
+  department: Option[]
+  sub: Option[]
+  repo: Option[]
+  block: Option[]
 }
-export const NO_FILTER: Filter = { primary: null, secondary: null }
 
-const tally = (keys: (string | null)[]): Chip[] => {
+type Dim = keyof Filter
+
+const tally = (keys: (string | null)[]): Option[] => {
   const count = new Map<string, number>()
   for (const k of keys) if (k) count.set(k, (count.get(k) ?? 0) + 1)
   return [...count].map(([key, n]) => ({ key, count: n })).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key))
 }
 
-/** The chip rows of a view: one chip per repo (block view) or department present, then the active one's blocks or subs. */
-export function chipRows(view: View, sessions: readonly Session[], filter: Filter, names: BlockNames = {}): { primary: Chip[]; secondary: Chip[] } {
-  if (view === "day") return { primary: [], secondary: [] }
-  if (view === "department") {
-    const inDept = filter.primary ? sessions.filter((s) => s.department === filter.primary) : []
-    return { primary: tally(sessions.map((s) => s.department)), secondary: tally(inDept.map((s) => s.sub ?? null)) }
-  }
-  const inRepo = filter.primary ? sessions.filter((s) => s.repo === filter.primary) : []
-  return { primary: tally(sessions.map((s) => s.repo)), secondary: tally(inRepo.map((s) => blockOf(s, names))) }
+const hasRepo = (f: Filter) => !!f.repo && f.repo !== NO_REPO
+
+/** The sessions every dimension of `filter` keeps, except `skip`. A sub needs a department, a block needs a repo. */
+function matching(sessions: readonly Session[], filter: Filter, names: BlockNames, skip?: Dim): Session[] {
+  return sessions.filter((s) => {
+    if (skip !== "department" && filter.department && s.department !== filter.department) return false
+    if (skip !== "sub" && filter.department && filter.sub && s.sub !== filter.sub) return false
+    if (skip !== "repo" && filter.repo && (filter.repo === NO_REPO ? !!s.repo : s.repo !== filter.repo)) return false
+    if (skip !== "block" && hasRepo(filter) && filter.block && (blockOf(s, names) ?? WHOLE_REPO) !== filter.block) return false
+    return true
+  })
 }
 
-/** The sessions the active chips keep. */
-export function applyFilter(view: View, sessions: readonly Session[], filter: Filter, names: BlockNames = {}): Session[] {
-  if (view === "day" || !filter.primary) return [...sessions]
-  if (view === "department")
-    return sessions.filter((s) => s.department === filter.primary && (!filter.secondary || s.sub === filter.secondary))
-  return sessions.filter((s) => s.repo === filter.primary && (!filter.secondary || blockOf(s, names) === filter.secondary))
+/**
+ * The options and counts of the four selects. Faceted: each select counts the sessions the OTHER selects keep.
+ * Sub options exist only once a department is picked, block options only once a repo is.
+ */
+export function facets(sessions: readonly Session[], filter: Filter, names: BlockNames = {}): Facets {
+  return {
+    department: tally(matching(sessions, filter, names, "department").map((s) => s.department)),
+    sub: filter.department ? tally(matching(sessions, filter, names, "sub").map((s) => s.sub ?? null)) : [],
+    repo: tally(matching(sessions, filter, names, "repo").map((s) => s.repo ?? NO_REPO)),
+    block: hasRepo(filter)
+      ? tally(matching(sessions, filter, names, "block").map((s) => blockOf(s, names) ?? WHOLE_REPO))
+      : [],
+  }
+}
+
+/** The sessions all four selects keep. */
+export function applyFilters(sessions: readonly Session[], filter: Filter, names: BlockNames = {}): Session[] {
+  return matching(sessions, filter, names)
+}
+
+/** Facets of everything, per dimension unaffected by the others: sub under the filter's department, block under its repo. */
+export function allFacets(sessions: readonly Session[], filter: Filter, names: BlockNames = {}): Facets {
+  return {
+    department: facets(sessions, NO_FILTER, names).department,
+    repo: facets(sessions, NO_FILTER, names).repo,
+    sub: facets(sessions, { ...NO_FILTER, department: filter.department }, names).sub,
+    block: facets(sessions, { ...NO_FILTER, repo: filter.repo }, names).block,
+  }
+}
+
+/** Drops filter values that no session offers any more. Call it only once the sessions and block names have loaded. */
+export function sanitizeFilter(filter: Filter, all: Facets): Filter {
+  const has = (list: Option[], key: string | null) => (key && list.some((o) => o.key === key) ? key : null)
+  const department = has(all.department, filter.department)
+  const repo = has(all.repo, filter.repo)
+  return {
+    department,
+    sub: department ? has(all.sub, filter.sub) : null,
+    repo,
+    block: repo && repo !== NO_REPO ? has(all.block, filter.block) : null,
+  }
 }

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { applyFilter, blockOf, chipRows, filterSessions, groupBy, isFailure, relativeTime, runQueue } from "./resume-pure.ts"
+import {
+  allFacets, applyFilters, blockOf, facets, filterSessions, groupBy, isFailure, NO_FILTER, NO_REPO, relativeTime, runQueue, sanitizeFilter, WHOLE_REPO,
+} from "./resume-pure.ts"
 import type { Session } from "./types.ts"
 
 test("relative time reads in the person's language", () => {
@@ -99,23 +101,69 @@ test("day view is the day grouping", () => {
   assert.ok(g.every((x) => x.day))
 })
 
-test("chips count sessions per repo, then per block of the active repo", () => {
-  const c = chipRows("block", rows, { primary: null, secondary: null }, NAMES)
-  assert.deepEqual(c.primary, [{ key: "hogwarts", count: 4 }, { key: "mkan", count: 1 }])
-  assert.deepEqual(c.secondary, [])
-  const h = chipRows("block", rows, { primary: "hogwarts", secondary: null }, NAMES)
-  assert.deepEqual(h.secondary, [{ key: "admission", count: 2 }, { key: "finance", count: 1 }])
-  assert.deepEqual(chipRows("day", rows, { primary: null, secondary: null }), { primary: [], secondary: [] })
-  const d = chipRows("department", rows, { primary: "tech", secondary: null }, NAMES)
-  assert.deepEqual(d.primary[0], { key: "tech", count: 4 })
-  assert.deepEqual(d.secondary, [{ key: "backend", count: 2 }])
+const F = (o: Partial<typeof NO_FILTER>) => ({ ...NO_FILTER, ...o })
+const keys = (o: { key: string }[]) => o.map((x) => x.key)
+
+test("facets count every dimension over the sessions the other dimensions keep", () => {
+  const all = facets(rows, NO_FILTER, NAMES)
+  assert.deepEqual(all.department[0], { key: "tech", count: 4 })
+  assert.deepEqual(all.repo, [{ key: "hogwarts", count: 4 }, { key: NO_REPO, count: 1 }, { key: "mkan", count: 1 }].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key)))
+  // picking a repo changes the department counts, but not the repo's own counts
+  const h = facets(rows, F({ repo: "hogwarts" }), NAMES)
+  assert.deepEqual(h.department, [{ key: "tech", count: 3 }, { key: "sales", count: 1 }])
+  assert.equal(h.repo.find((o) => o.key === "mkan")?.count, 1)
+  // and a department changes the repo counts
+  const t = facets(rows, F({ department: "sales" }), NAMES)
+  assert.deepEqual(t.repo, [{ key: "hogwarts", count: 1 }])
 })
 
-test("the active chips narrow the list", () => {
-  assert.equal(applyFilter("block", rows, { primary: null, secondary: null }, NAMES).length, 6)
-  assert.deepEqual(applyFilter("block", rows, { primary: "hogwarts", secondary: "finance" }, NAMES).map((s) => s.id), ["b"])
-  assert.deepEqual(applyFilter("department", rows, { primary: "tech", secondary: "backend" }, NAMES).map((s) => s.id), ["a", "d"])
-  assert.equal(applyFilter("day", rows, { primary: "x", secondary: null }).length, 6)
+test("a sub needs a department, a block needs a repo", () => {
+  assert.deepEqual(facets(rows, NO_FILTER, NAMES).sub, [])
+  assert.deepEqual(facets(rows, NO_FILTER, NAMES).block, [])
+  assert.deepEqual(facets(rows, F({ department: "tech" }), NAMES).sub, [{ key: "backend", count: 2 }])
+  assert.deepEqual(facets(rows, F({ repo: NO_REPO }), NAMES).block, [])
+  const b = facets(rows, F({ repo: "hogwarts" }), NAMES).block
+  assert.deepEqual(keys(b).sort(), ["admission", "finance", WHOLE_REPO].sort())
+  assert.equal(b.find((o) => o.key === "admission")?.count, 2)
+  // a sub or block with no department/repo is ignored
+  assert.equal(applyFilters(rows, F({ sub: "backend" }), NAMES).length, 6)
+  assert.equal(applyFilters(rows, F({ block: "finance" }), NAMES).length, 6)
+})
+
+test("NO_REPO and WHOLE_REPO select the sessions without a repo or a block", () => {
+  assert.deepEqual(applyFilters(rows, F({ repo: NO_REPO }), NAMES).map((s) => s.id), ["e"])
+  assert.deepEqual(applyFilters(rows, F({ repo: "hogwarts", block: WHOLE_REPO }), NAMES).map((s) => s.id), ["c"])
+})
+
+test("applyFilters keeps what all four selects keep", () => {
+  assert.equal(applyFilters(rows, NO_FILTER, NAMES).length, 6)
+  assert.deepEqual(applyFilters(rows, F({ repo: "hogwarts", block: "finance" }), NAMES).map((s) => s.id), ["b"])
+  assert.deepEqual(applyFilters(rows, F({ department: "tech", sub: "backend" }), NAMES).map((s) => s.id), ["a", "d"])
+  assert.deepEqual(
+    applyFilters(rows, F({ department: "tech", sub: "backend", repo: "hogwarts", block: "admission" }), NAMES).map((s) => s.id),
+    ["a"],
+  )
+})
+
+test("sanitizeFilter drops values no session offers", () => {
+  const f = F({ department: "ghost", sub: "backend", repo: "hogwarts", block: "nope" })
+  const out = sanitizeFilter(f, allFacets(rows, f, NAMES))
+  assert.deepEqual(out, F({ repo: "hogwarts" }))
+  const ok = F({ department: "tech", sub: "backend", repo: "hogwarts", block: "admission" })
+  assert.deepEqual(sanitizeFilter(ok, allFacets(rows, ok, NAMES)), ok)
+  const none = F({ repo: NO_REPO, block: WHOLE_REPO })
+  assert.deepEqual(sanitizeFilter(none, allFacets(rows, none, NAMES)), F({ repo: NO_REPO }))
+})
+
+test("search also matches block, sub and task", () => {
+  const r = [
+    { title: "a", block: "admission", sub: null, task: null },
+    { title: "b", block: null, sub: "backend", task: null },
+    { title: "c", block: null, sub: null, task: "#42" },
+  ]
+  assert.deepEqual(filterSessions(r, "admiss"), [r[0]])
+  assert.deepEqual(filterSessions(r, "BACK"), [r[1]])
+  assert.deepEqual(filterSessions(r, "#42"), [r[2]])
 })
 
 test("blockOf: an empty block means the whole repo, so the title is not read", () => {

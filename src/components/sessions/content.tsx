@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { createElement, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { CheckIcon, Loader2, PencilIcon, PlayIcon, SearchIcon, TerminalIcon, Trash2Icon, XIcon, type LucideIcon } from "lucide-react"
+import { BoxIcon, CheckIcon, LayoutGridIcon, ListTreeIcon, Loader2, PencilIcon, PlayIcon, SearchIcon, TerminalIcon, Trash2Icon, XIcon, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
@@ -10,8 +10,8 @@ import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { useWorkingContext } from "../chat/context"
 import { ask, listBlocks, stop } from "../chat/actions"
-import { deptIcon } from "../chat/department-select"
-import { FolderIcon } from "../catalog/icons"
+import { deptIcon, MenuSelect } from "../chat/department-select"
+import { RepoIcon, RepoLogo } from "../chat/repo-logo"
 import { iconButton } from "../plugins/card"
 import { DEPARTMENTS } from "../plugins/registry"
 import { listCliSessions, listSessions, removeSession, renameSession, setSessionContext } from "./actions"
@@ -19,8 +19,9 @@ import { MoveToBlock } from "./move"
 import { cliHref, terminalOnly } from "./cli-pure"
 import type { DayGroup } from "./group"
 import {
-  applyFilter, blockOf, chipRows, filterSessions, groupBy, isFailure, NO_FILTER, relativeTime, RESUME_PROMPT, runQueue, VIEWS,
-  type BlockNames, type Chip, type Filter, type Group, type View,
+  allFacets, applyFilters, blockOf, facets, filterSessions, groupBy, isFailure, NO_FILTER, NO_REPO, relativeTime, RESUME_PROMPT,
+  runQueue, sanitizeFilter, VIEWS, WHOLE_REPO,
+  type BlockNames, type Filter, type Group, type View,
 } from "./resume-pure"
 import type { CliSession, Session } from "./types"
 
@@ -46,6 +47,16 @@ const COPY = {
   noRepo: { en: "No repository", ar: "بلا مستودع" },
   search: { en: "Search sessions", ar: "ابحث في الجلسات" },
   noMatch: { en: "No session matches.", ar: "لا جلسة مطابقة." },
+  clear: { en: "Clear", ar: "مسح" },
+  department: { en: "Department", ar: "القسم" },
+  sub: { en: "Sub-department", ar: "القسم الفرعي" },
+  repository: { en: "Repository", ar: "المستودع" },
+  block: { en: "Block", ar: "الكتلة" },
+  allDepartments: { en: "All departments", ar: "كل الأقسام" },
+  allSubs: { en: "All sub-departments", ar: "كل الأقسام الفرعية" },
+  allRepos: { en: "All repositories", ar: "كل المستودعات" },
+  allBlocks: { en: "All blocks", ar: "كل الكتل" },
+  wholeRepo: { en: "Whole repo", ar: "المستودع كله" },
   resumeAll: { en: "Resume all", ar: "استئناف الكل" },
   resumeAsk: { en: "Resume {n} sessions in the background?", ar: "استئناف {n} جلسات في الخلفية؟" },
   cancel: { en: "Cancel", ar: "إلغاء" },
@@ -68,38 +79,18 @@ type RunState = { state: "queued" | "running" | "done" | "failed"; error?: strin
 const CONCURRENCY = 2
 const pill = "rounded-full px-3 py-1 text-sm font-medium"
 const VIEW_KEY = "kun.sessions.view"
-const chipBase = "shrink-0 rounded-full px-3 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
-
-/** A horizontally scrollable row of filter chips with counts; the active one is solid. Clicking it again clears it. */
-function Chips({ chips, active, onPick, label }: { chips: Chip[]; active: string | null; onPick: (key: string | null) => void; label: (key: string) => string }) {
-  if (chips.length === 0) return null
-  return (
-    <div className="-mx-1 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1">
-      {chips.map((c) => (
-        <button
-          key={c.key}
-          type="button"
-          aria-pressed={active === c.key}
-          onClick={() => onPick(active === c.key ? null : c.key)}
-          className={cn(chipBase, active === c.key ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground")}
-        >
-          {label(c.key)} <span className="opacity-60">{c.count}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
+const FILTER_KEY = "kun.sessions.filter"
 
 const quiet = "text-muted-foreground hover:text-foreground rounded-full px-2 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-/** The 40px tile: a lucide mark, with the repo's folder at its bottom-end corner when there is one. */
+/** The 40px tile: a lucide mark, with the repo's logo at its bottom-end corner when there is one. */
 function Tile({ icon: Icon, repo }: { icon: LucideIcon; repo?: string | null }) {
   return (
     <span className="bg-muted text-foreground relative flex size-10 shrink-0 items-center justify-center rounded-xl">
       <Icon className="size-5" aria-hidden />
       {repo && (
         <span className="ring-background bg-background absolute -bottom-1 -end-1 flex size-[18px] items-center justify-center overflow-hidden rounded ring-2">
-          <FolderIcon className="size-[18px] sm:size-[18px]" />
+          <RepoLogo name={repo} className="size-[14px]" />
         </span>
       )}
     </span>
@@ -198,9 +189,28 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     } catch {}
   }, [])
 
+  const updateFilter = (f: Filter) => {
+    setFilter(f)
+    try {
+      if (f === NO_FILTER || Object.values(f).every((v) => v === null)) localStorage.removeItem(FILTER_KEY)
+      else localStorage.setItem(FILTER_KEY, JSON.stringify(f))
+    } catch {}
+  }
+  const filterOn = Object.values(filter).some((v) => v !== null)
+
+  // The remembered filter comes back on mount; it is checked against the data only once that has loaded.
+  useEffect(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "null") as Partial<Filter> | null
+      if (raw && typeof raw === "object") {
+        const str = (v: unknown) => (typeof v === "string" && v ? v : null)
+        setFilter({ department: str(raw.department), sub: str(raw.sub), repo: str(raw.repo), block: str(raw.block) })
+      }
+    } catch {}
+  }, [])
+
   const setView = (v: View) => {
     setViewState(v)
-    setFilter(NO_FILTER)
     try {
       localStorage.setItem(VIEW_KEY, v)
     } catch {}
@@ -213,7 +223,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
       asked.current.add(r)
       void listBlocks(r)
         .then((list) => setNames((all) => ({ ...all, [r]: list.map((b) => b.name) })))
-        .catch(() => {})
+        .catch(() => setNames((all) => ({ ...all, [r]: [] })))
     }
   }, [inApp, sessions])
 
@@ -221,27 +231,50 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     if (inApp) void listSessions().then(setSessions).catch(() => setSessions([]))
   }, [inApp])
 
-  // The terminal's own sessions in this repo's clone: listed only when a chat here would run in code mode.
+  // Drop a remembered filter value that no session offers: once, and only when the sessions and every repo's block names are in.
+  const sanitized = useRef(false)
   useEffect(() => {
-    if (!inApp || !repo) return
+    if (sanitized.current || !sessions) return
+    const repos = new Set(sessions.map((s) => s.repo).filter((x): x is string => !!x))
+    if (![...repos].every((r) => r in names)) return
+    sanitized.current = true
+    const rows = filed(sessions)
+    const next = sanitizeFilter(filter, allFacets(rows, filter, names))
+    if (JSON.stringify(next) !== JSON.stringify(filter)) updateFilter(next)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the data is complete
+  }, [sessions, names, filter])
+
+  // The terminal's own sessions in the working repo's clone (a chat there would run in code mode). Only that repo:
+  // the chat opens in the working repo, so another clone's CLI session could not be resumed from here (machine#77).
+  const cliRepo = repo
+  useEffect(() => {
+    if (!inApp || !cliRepo) return
     let live = true
-    void listCliSessions(repo)
+    void listCliSessions(cliRepo)
       .then((rows) => live && setCli(rows))
       .catch(() => live && setCli([]))
     return () => {
       live = false
     }
-  }, [inApp, repo])
+  }, [inApp, cliRepo])
 
   const total = (sessions?.length ?? 0) + cli.length
   const shown = useMemo(() => filterSessions(sessions ?? [], query), [sessions, query])
-  const cliOnly = useMemo(() => filterSessions(terminalOnly(cli, sessions ?? []), query), [cli, sessions, query])
-  const chips = useMemo(() => chipRows(view, filed(shown), filter, names), [view, shown, filter, names, unblocked])
-  const kept = useMemo(() => applyFilter(view, filed(shown), filter, names), [view, shown, filter, names, unblocked])
+  // Terminal sessions carry no department, sub or block, and live in the working repo only: other filters leave none.
+  const hideCli = filter.department !== null || filter.sub !== null || filter.block !== null || (filter.repo !== null && filter.repo !== repo)
+  const cliOnly = useMemo(
+    () => (hideCli ? [] : filterSessions(terminalOnly(cli, sessions ?? []), query)),
+    [cli, sessions, query, hideCli],
+  )
+  const filedShown = useMemo(() => filed(shown), [shown, unblocked])
+  const options = useMemo(() => facets(filedShown, filter, names), [filedShown, filter, names])
+  const kept = useMemo(() => applyFilters(filedShown, filter, names), [filedShown, filter, names])
   const groups = useMemo(() => groupBy(view, kept, names), [view, kept, names])
   const deptTitle = (name: string) => {
     const d = DEPARTMENTS.find((x) => x.name === name)
-    return d ? t(d.title) : name
+    if (d) return t(d.title)
+    const p = profile?.departments.find((x) => x.name === name)
+    return p ? (isAr && p.title_ar) || p.title : name
   }
   const subTitle = (dept: string, sub: string) => {
     const x = profile?.departments.find((d) => d.name === dept)?.subs?.find((y) => y.name === sub)
@@ -382,7 +415,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const now = Date.now() / 1000
   const busy = runGroup !== null
 
-  /** A group's header: the day, `repo › block` with the repo's folder, or `department › sub` with its icon. */
+  /** A group's header: the day, `repo › block` with the repo's logo, or `department › sub` with its icon. */
   const groupTitle = (g: Group): React.ReactNode => {
     if (g.day) return t(COPY.groups[g.day])
     if (view === "department") {
@@ -398,7 +431,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     if (!g.repo) return t(COPY.noRepo)
     return (
       <span className="inline-flex items-center gap-1.5">
-        <FolderIcon className="size-4" />
+        <RepoLogo name={g.repo} className="size-4" />
         <bdi dir="ltr">{g.repo}{g.block && <> › {g.block}</>}</bdi>
       </span>
     )
@@ -441,6 +474,79 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
                 </button>
               ))}
             </div>
+            <MenuSelect
+              isAr={isAr}
+              label={t(COPY.department)}
+              icon={filter.department ? createElement(deptIcon(filter.department), { className: "size-4 shrink-0", "aria-hidden": true }) : null}
+              allIcon={<LayoutGridIcon className="size-4 shrink-0" aria-hidden />}
+              allLabel={t(COPY.allDepartments)}
+              value={filter.department}
+              onChange={(k) => updateFilter({ ...filter, department: k, sub: null })}
+              options={options.department.map((o) => {
+                const I = deptIcon(o.key)
+                return { key: o.key, label: deptTitle(o.key), icon: <I className="size-4" aria-hidden />, count: o.count }
+              })}
+            />
+            {options.sub.length > 0 && filter.department && (
+              <MenuSelect
+                isAr={isAr}
+                label={t(COPY.sub)}
+                icon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
+                allIcon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
+                allLabel={t(COPY.allSubs)}
+                value={filter.sub}
+                onChange={(k) => updateFilter({ ...filter, sub: k })}
+                options={options.sub.map((o) => ({
+                  key: o.key,
+                  label: subTitle(filter.department ?? "", o.key),
+                  icon: <ListTreeIcon className="size-4" aria-hidden />,
+                  count: o.count,
+                }))}
+              />
+            )}
+            <MenuSelect
+              isAr={isAr}
+              label={t(COPY.repository)}
+              icon={
+                filter.repo === NO_REPO ? (
+                  <RepoIcon className="size-4 shrink-0" />
+                ) : filter.repo ? (
+                  <RepoLogo name={filter.repo} className="size-4 shrink-0" />
+                ) : null
+              }
+              allIcon={<RepoIcon className="size-4 shrink-0" />}
+              allLabel={t(COPY.allRepos)}
+              value={filter.repo}
+              onChange={(k) => updateFilter({ ...filter, repo: k, block: null })}
+              options={options.repo.map((o) => ({
+                key: o.key,
+                label: o.key === NO_REPO ? t(COPY.noRepo) : o.key,
+                icon: o.key === NO_REPO ? <RepoIcon className="size-4" /> : <RepoLogo name={o.key} className="size-4" />,
+                count: o.count,
+                ltr: o.key !== NO_REPO,
+              }))}
+            />
+            {options.block.length > 0 && (
+              <MenuSelect
+                isAr={isAr}
+                label={t(COPY.block)}
+                icon={<BoxIcon className="size-4 shrink-0" aria-hidden />}
+                allIcon={<BoxIcon className="size-4 shrink-0" aria-hidden />}
+                allLabel={t(COPY.allBlocks)}
+                value={filter.block}
+                onChange={(k) => updateFilter({ ...filter, block: k })}
+                options={options.block.map((o) => ({
+                  key: o.key,
+                  label: o.key === WHOLE_REPO ? t(COPY.wholeRepo) : o.key,
+                  icon: <BoxIcon className="size-4" aria-hidden />,
+                  count: o.count,
+                  ltr: o.key !== WHOLE_REPO,
+                }))}
+              />
+            )}
+            {filterOn && (
+              <button type="button" onClick={() => updateFilter(NO_FILTER)} className={quiet}>{t(COPY.clear)}</button>
+            )}
             {total > 5 && (
               <label className="bg-background ms-auto flex min-w-40 flex-1 items-center gap-2 rounded-full px-3 py-1.5 sm:max-w-64">
                 <SearchIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
@@ -455,18 +561,6 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
               </label>
             )}
           </div>
-          <Chips
-            chips={chips.primary}
-            active={filter.primary}
-            onPick={(k) => setFilter({ primary: k, secondary: null })}
-            label={(k) => (view === "department" ? deptTitle(k) : k)}
-          />
-          <Chips
-            chips={chips.secondary}
-            active={filter.secondary}
-            onPick={(k) => setFilter((f) => ({ ...f, secondary: k }))}
-            label={(k) => (view === "department" && filter.primary ? subTitle(filter.primary, k) : k)}
-          />
         </div>
       )}
       {sessions === null && (
@@ -482,7 +576,12 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
           ))}
         </Panel>
       )}
-      {query && total > 0 && groups.length === 0 && cliOnly.length === 0 && <p className="text-muted-foreground">{t(COPY.noMatch)}</p>}
+      {(query || filterOn) && total > 0 && groups.length === 0 && cliOnly.length === 0 && (
+        <div className="flex items-center gap-2">
+          <p className="text-muted-foreground">{t(COPY.noMatch)}</p>
+          {filterOn && <button type="button" onClick={() => updateFilter(NO_FILTER)} className={quiet}>{t(COPY.clear)}</button>}
+        </div>
+      )}
       {groups.map((g) => (
         <Section key={g.key} title={groupTitle(g)} action={groupAction(g.key, g.rows)}>
           <Panel>
@@ -548,12 +647,12 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
                 <Row
                   key={s.id}
                   icon={TerminalIcon}
-                  repo={repo}
+                  repo={cliRepo}
                   title={name}
                   href={href}
                   meta={
                     <>
-                      {repo && <><bdi dir="ltr">{repo}</bdi> · </>}
+                      {cliRepo && <><bdi dir="ltr">{cliRepo}</bdi> · </>}
                       {relativeTime(s.updatedAt, now, isAr)}
                     </>
                   }
