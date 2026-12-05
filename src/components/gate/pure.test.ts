@@ -596,7 +596,19 @@ test("enhance (formula path): rows follow the formula's own References; Arabic p
   const ar = runGate({ raw: "اعمل ريلز لمكان", source: "typed", selectedDept: "video", packs: WITH([F("video.b", [], ["ريلز"], null, BODY_AR)]), vocab: EMPTY_VOCAB, catalog: [] })
   const outAr = enhance(ar, packFor(WITH([F("video.b", [], ["ريلز"], null, BODY_AR)]), "video"), "ar", undefined, undefined, ROWS)
   assert.match(outAr, /## المراجع\n- الطلب كاملا\n- shot\.png/)
-  assert.ok(outAr.includes(`- ما في الطلب فقط\n${PRECEDENCE_AR}\n\n## المُخرَج`))
+  assert.ok(outAr.includes(`- ما في الطلب فقط\n- اكتب الرد بالعربية.\n${PRECEDENCE_AR}\n\n## المُخرَج`))
+})
+
+test("enhance (formula path): unfilled slots are named once in Context; an Arabic ask answers in Arabic", () => {
+  const packs = WITH([F("video.a", ["cut a reel"], ["ريلز"], null, BODY)])
+  const en = enhance(runGate({ raw: "cut a reel for mkan", source: "typed", selectedDept: "video", packs, vocab: EMPTY_VOCAB, catalog: [] }), packFor(packs, "video"), "en")
+  assert.match(en, /- Not given: issue_url — ask if it matters, never guess/)
+  assert.equal(en.match(/Not given/g)?.length, 1)
+  assert.doesNotMatch(en, /اكتب الرد بالعربية/)
+  // English app, Arabic words: still answered in Arabic.
+  const ar = enhance(runGate({ raw: "اعمل ريلز لمكان", source: "typed", selectedDept: "video", packs, vocab: EMPTY_VOCAB, catalog: [] }), packFor(packs, "video"), "en")
+  assert.match(ar, /- غير مذكور: issue_url — اسأل إن كان يهم، ولا تخمّن/)
+  assert.match(ar, /- اكتب الرد بالعربية\./)
 })
 
 test("newLine: stages only when given; whole non-negative milliseconds", () => {
@@ -620,4 +632,10 @@ test("scoreDepts: a keyword said only inside a longer keyword is spent by it", (
   assert.equal(scoreDepts("a parent has a login problem", packs, EMPTY_VOCAB).dept, "support")
   // said on its own as well, the shorter keyword still counts
   assert.deepEqual(scoreDepts("fix the code and the login", packs, EMPTY_VOCAB).dept, "tech")
+})
+
+test("every live formula keeps the five-heading shape, so the gate fills it instead of falling back", () => {
+  const bad = PACKS.flatMap((p) => (p.formulas ?? []).filter((f) => !parseFormula(f.body)).map((f) => f.id))
+  assert.ok(PACKS.flatMap((p) => p.formulas ?? []).length >= 80, "the fixture carries the formulas")
+  assert.deepEqual(bad, [], `formulas without five ## headings (fix in kun/departments/<d>/formulas, then pnpm gate:fixture): ${bad.join(", ")}`)
 })

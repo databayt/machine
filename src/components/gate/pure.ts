@@ -495,7 +495,7 @@ export function enhance(
 ): string {
   const matched = g.formula ? pack?.formulas?.find((f) => f.id === g.formula) : undefined
   const own = matched ? parseFormula(slotNames(matched.body)) : null
-  if (matched && own) return fill(g, pack, own, lang, task, refs)
+  if (matched && own) return fill(g, pack, own, lang, task, refs, unfilled((parseFormula(matched.body)?.bodies ?? []).slice(1).join("\n")))
   const ar = lang === "ar" && !!pack?.formula?.ar?.trim()
   const parsed = parseFormula(ar ? pack?.formula?.ar : pack?.formula?.en) ?? parseFormula(pack?.formula?.en)
   const heads = parsed?.heads ?? [...HEADINGS[ar ? "ar" : "en"]]
@@ -522,23 +522,56 @@ export function enhance(
 /** `{{slot}}` placeholders stay readable: `[slot]`. */
 const slotNames = (src: string): string => src.replace(/\{\{\s*([^}]*?)\s*\}\}/g, "[$1]")
 
-/** The matched formula's own headings filled: the text under Task, what was detected added to its Context. */
-function fill(g: Gate, pack: GatePack | null | undefined, own: { heads: string[]; bodies: string[] }, lang: "ar" | "en", task?: TaskSpec, refs: readonly string[] = []): string {
-  const labels = LABELS[lang === "ar" ? "ar" : "en"]
+/** The slot names in the formula's sections after Task (Task becomes the person's words), once each, in order. */
+const unfilled = (src: string): string[] => [...new Set([...src.matchAll(/\{\{\s*([^}]*?)\s*\}\}/g)].map((m) => m[1]!).filter(Boolean))]
+const NOT_GIVEN = { en: "Not given", ar: "غير مذكور" } as const
+const ASK_IF = { en: "ask if it matters, never guess", ar: "اسأل إن كان يهم، ولا تخمّن" } as const
+
+/** The ask is Arabic: the app is in Arabic, or the words themselves are. */
+const arabicAsk = (g: Gate, lang: "ar" | "en"): boolean => lang === "ar" || /[\u0600-\u06ff]/.test(g.corrected)
+const REPLY_AR = "اكتب الرد بالعربية."
+
+/**
+ * The matched formula's own headings filled: the text under Task, what was detected added to its Context, and one
+ * "Not given" line naming the slots left as `[slot]`. The formula's own Deliverable stands alone: the category's
+ * generic lines are for the pack formula only. An Arabic ask gets the pack's Arabic headings (when the pack has an
+ * Arabic formula) and a constraint to answer in Arabic; the formula's own bodies stay as written.
+ */
+function fill(
+  g: Gate,
+  pack: GatePack | null | undefined,
+  own: { heads: string[]; bodies: string[] },
+  lang: "ar" | "en",
+  task?: TaskSpec,
+  refs: readonly string[] = [],
+  slots: readonly string[] = [],
+): string {
+  const ar = arabicAsk(g, lang)
+  const labels = LABELS[ar ? "ar" : "en"]
+  const arHeads = ar ? parseFormula(pack?.formula?.ar)?.heads : undefined
+  const heads = arHeads ?? own.heads
   const detected = [
     `- ${labels.dept}: ${g.usedDept}`,
     g.route ? `- ${labels.route}: ${[g.route, g.lane].filter(Boolean).join(" · ")}` : "",
-    ...repoLines(g, labels, lang),
+    ...repoLines(g, labels, ar ? "ar" : "en"),
     g.skills.length ? `- ${labels.skills}: ${g.skills.join(", ")}` : "",
   ].filter(Boolean)
+  const constraints = own.bodies[3] || (pack?.constraints?.length ? pack.constraints.map((c) => `- ${c}`).join("\n") : "")
   const sections = [
     g.corrected.trim(),
-    [...detected, own.bodies[1] ?? "", ...taskLines(task, labels, lang)].filter(Boolean).join("\n"),
+    [
+      ...detected,
+      own.bodies[1] ?? "",
+      ...taskLines(task, labels, ar ? "ar" : "en"),
+      slots.length ? `- ${NOT_GIVEN[ar ? "ar" : "en"]}: ${slots.join(", ")} — ${ASK_IF[ar ? "ar" : "en"]}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
     refsSection(own.bodies[2], refs),
-    withPrecedence(own.bodies[3] || (pack?.constraints?.length ? pack.constraints.map((c) => `- ${c}`).join("\n") : ""), refs, lang),
+    withPrecedence([constraints, ar ? `- ${REPLY_AR}` : ""].filter(Boolean).join("\n"), refs, ar ? "ar" : "en"),
     own.bodies[4] ?? "",
   ]
-  const body = own.heads.map((h, k) => `## ${h}\n${sections[k] ?? ""}`.trimEnd()).join("\n\n")
+  const body = heads.map((h, k) => `## ${h}\n${sections[k] ?? ""}`.trimEnd()).join("\n\n")
   return `${body}\n\n${RESTATE}`
 }
 
