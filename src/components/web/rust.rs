@@ -720,7 +720,7 @@ async fn ask_inner(b: &dyn Backend, id: &str, prompt: &str, emit: &mut (impl FnM
     let seat = find_seat(&dir, id)?;
     let adapter = read_adapter(&dir, id).ok_or_else(|| WebError::NoAdapter(seat.name.clone()))?;
     let guard = SeatGuard::take(id, Instant::now())?;
-    emit(Event::Tool { name: format!("{} (web)", seat.name) });
+    emit(Event::Tool { name: format!("{} (web)", seat.name), summary: None });
     if !guard.wait.is_zero() {
         tokio::time::sleep(guard.wait).await;
     }

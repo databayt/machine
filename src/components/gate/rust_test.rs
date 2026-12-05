@@ -158,7 +158,7 @@ fn record_checks_and_stamps() {
 }
 
 fn finish(id: &str, outcome: &str, ms: u64) -> Entry {
-    Entry::Finish { id: id.into(), outcome: outcome.into(), ms, session_id: None }
+    Entry::Finish { id: id.into(), outcome: outcome.into(), ms, session_id: None, trace: None }
 }
 fn synced(id: &str, rev: u32, result: &str) -> Entry {
     Entry::Synced { id: id.into(), rev, result: result.into(), reason: None }
@@ -683,4 +683,43 @@ fn stages_stay_local_and_an_absurd_one_is_clamped() {
     assert_eq!(l.stages, Some(ledger::Stages { load: max, gate: 5, refine: Some(max), enhance: max }));
     let up = serde_json::to_value(sync::upload_of(&l, "abdout")).unwrap();
     assert!(up.get("stages").is_none(), "timing is never uploaded: {up}");
+}
+
+// ---- reject / edit / trace -------------------------------------------------------------------------
+
+#[test]
+fn reject_and_edit_lines_use_the_k_tag_and_stay_local() {
+    let r = ledger::reject_entry(5, " teh ", "the", "typed").unwrap();
+    assert_eq!(serde_json::to_value(&r).unwrap(), json!({"k":"reject","at":5,"from":"teh","to":"the","source":"typed"}));
+    let e = ledger::edit_entry(6, "hogwarts", "Hogwarts", "tech").unwrap();
+    assert_eq!(serde_json::to_value(&e).unwrap(), json!({"k":"edit","at":6,"heard":"hogwarts","sent":"Hogwarts","dept":"tech"}));
+    // Both round-trip through the reader and never reach the folded ledger (so never the upload).
+    let back: Entry = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+    assert!(ledger::fold([back, e]).is_empty());
+}
+
+#[test]
+fn reject_and_edit_are_validated() {
+    assert!(ledger::reject_entry(1, "", "x", "typed").is_err());
+    assert!(ledger::reject_entry(1, "a", "a", "typed").is_err());
+    assert!(ledger::reject_entry(1, "a", "b", "mic").is_err());
+    assert!(ledger::reject_entry(1, &"a".repeat(ledger::MAX_WORD + 1), "b", "voice").is_err());
+    assert!(ledger::edit_entry(1, "a", "b", "").is_err());
+    assert!(ledger::edit_entry(1, "a", "b", "te ch").is_err());
+    assert!(ledger::edit_entry(1, "a", "a", "tech").is_err());
+}
+
+#[test]
+fn a_finish_trace_is_bounded_and_never_uploaded() {
+    assert!(ledger::bounded_trace(Some(json!({"tools": 4}))).is_some());
+    assert!(ledger::bounded_trace(Some(Value::Null)).is_none());
+    assert!(ledger::bounded_trace(Some(json!({"big": "x".repeat(ledger::MAX_TRACE)}))).is_none());
+    let with = Entry::Finish { id: "a".into(), outcome: "ok".into(), ms: 1, session_id: None, trace: Some(json!({"secret": "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"})) };
+    let a = done("a", "one", "2026-12-02T10:00:00.000Z");
+    let folded = ledger::fold([Entry::Line(a), with]);
+    let up = serde_json::to_string(&sync::upload_of(&folded[0].line, "me")).unwrap();
+    assert!(!up.contains("trace") && !up.contains("sk-ant"), "{up}");
+    // An old finish line (no trace field) still reads.
+    let old: Entry = serde_json::from_str(r#"{"k":"finish","id":"a","outcome":"ok","ms":3}"#).unwrap();
+    assert!(matches!(old, Entry::Finish { trace: None, .. }));
 }

@@ -132,6 +132,8 @@ pub async fn with_fallback<A: SttEngine, B: SttEngine>(
 /// whisper.cpp on this computer, with the model at `path`.
 pub struct WhisperLocal {
     pub path: PathBuf,
+    /// A live-draft pass: one greedy run in the page's language, no second language-fixing run.
+    pub partial: bool,
 }
 
 impl SttEngine for WhisperLocal {
@@ -144,11 +146,12 @@ impl SttEngine for WhisperLocal {
         let path = self.path.clone();
         let pcm = pcm16k.to_vec();
         let hint = lang.map(str::to_owned);
+        let partial = self.partial;
         let prompt = super::hotwords::build_prompt(hotwords);
         async move {
             let started = Instant::now();
             let (text, language) =
-                tokio::task::spawn_blocking(move || whisper::transcribe(&path, &pcm, hint.as_deref(), &prompt))
+                tokio::task::spawn_blocking(move || whisper::transcribe(&path, &pcm, hint.as_deref(), &prompt, partial))
                     .await
                     .map_err(|e| VoiceError::Whisper(e.to_string()))??;
             Ok(Transcript { text, language, millis: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX) })
@@ -214,8 +217,12 @@ mod whisper {
     }
 
     /// Blocking: transcribe `pcm` (16 kHz mono). With a hint, a wrong-language detection is re-run forced.
-    pub(super) fn transcribe(path: &Path, pcm: &[f32], hint: Option<&str>, prompt: &str) -> Result<(String, String), VoiceError> {
+    pub(super) fn transcribe(path: &Path, pcm: &[f32], hint: Option<&str>, prompt: &str, partial: bool) -> Result<(String, String), VoiceError> {
         let ctx = context(path)?;
+        if partial {
+            // A draft: forced to the page's language when it has one, and never run twice.
+            return run(&ctx, pcm, hint, prompt);
+        }
         let (text, lang) = run(&ctx, pcm, None, prompt)?;
         if needs_rerun(&lang, hint) {
             return run(&ctx, pcm, hint, prompt);
@@ -230,7 +237,7 @@ mod whisper {
 
     use super::super::VoiceError;
 
-    pub(super) fn transcribe(_: &Path, _: &[f32], _: Option<&str>, _: &str) -> Result<(String, String), VoiceError> {
+    pub(super) fn transcribe(_: &Path, _: &[f32], _: Option<&str>, _: &str, _: bool) -> Result<(String, String), VoiceError> {
         Err(VoiceError::NotBuilt)
     }
 }

@@ -31,11 +31,17 @@ fn claude_stream_normalizes() {
             Event::Started {
                 session: session.clone()
             },
+            Event::Init {
+                model: Some("claude-haiku-5-5".into()),
+                tools: vec!["Bash".into(), "Read".into()],
+                mcp: vec![],
+            },
             Event::Text {
                 text: "Drafting the proposal.".into()
             },
             Event::Tool {
-                name: "Read".into()
+                name: "Read".into(),
+                summary: Some("/tmp/kun/pricing.md".into())
             },
             Event::Text {
                 text: "عرض السعر جاهز.".into()
@@ -59,10 +65,18 @@ fn codex_stream_normalizes() {
                 session: "thr_fixture".into()
             },
             Event::Tool {
-                name: "shell".into()
+                name: "shell".into(),
+                summary: Some("ls".into())
             },
             Event::Text {
                 text: "Done.".into()
+            },
+            Event::Usage {
+                input_tokens: Some(10),
+                output_tokens: Some(2),
+                cost_usd: None,
+                turns: None,
+                ms: None
             },
             Event::Done {
                 session: None,
@@ -450,4 +464,65 @@ fn opencode_takes_exactly_one_model_as_dash_m() {
     assert!(args_for(&job).is_err());
     job.extra_args = vec!["--model".into(), "-x".into()];
     assert!(args_for(&job).is_err());
+}
+
+#[test]
+fn claude_stream_json_carries_init_tool_summaries_and_usage() {
+    let got = events(DriverKind::Claude, include_str!("fixtures/claude-stream.jsonl"));
+    let session = "aaaaaaaa-0000-0000-0000-000000000001".to_string();
+    assert_eq!(got[0], Event::Started { session: session.clone() });
+    assert_eq!(
+        got[1],
+        Event::Init {
+            model: Some("claude-opus-5-5".into()),
+            tools: vec!["Bash".into(), "Read".into(), "Grep".into(), "mcp__kun__search_knowledge".into()],
+            mcp: vec!["kun".into(), "github".into()],
+        }
+    );
+    let Event::Tool { name, summary: Some(cmd) } = &got[2] else { panic!("expected a bash tool, got {:?}", got[2]) };
+    assert_eq!(name, "Bash");
+    assert!(cmd.chars().count() <= 80, "{cmd}");
+    assert!(!cmd.contains("sk-ant"), "credential leaked: {cmd}");
+    assert_eq!(got[3], Event::Tool { name: "Grep".into(), summary: Some("src/components/driver".into()) });
+    assert_eq!(got[4], Event::Tool { name: "WebFetch".into(), summary: Some("https://databayt.org".into()) });
+    let n = got.len();
+    assert_eq!(
+        got[n - 2],
+        Event::Usage {
+            input_tokens: Some(1200),
+            output_tokens: Some(340),
+            cost_usd: Some(0.0421),
+            turns: Some(4),
+            ms: Some(12345),
+        }
+    );
+    assert_eq!(got[n - 1], Event::Done { session: Some(session), ok: true, result: Some("Done.".into()) });
+}
+
+#[test]
+fn tool_summary_picks_a_short_redacted_argument() {
+    use serde_json::json;
+    assert_eq!(tool_summary(&json!({"file_path": "/a/b.rs", "path": "/x"})), Some("/a/b.rs".into()));
+    assert_eq!(tool_summary(&json!({"query": "pricing"})), Some("pricing".into()));
+    assert_eq!(tool_summary(&json!({"command": "  ls \n -la  "})), Some("ls -la".into()));
+    assert_eq!(tool_summary(&json!({"command": "x".repeat(300)})).map(|s| s.len()), Some(80));
+    assert_eq!(tool_summary(&json!({"path": "p".repeat(300)})).map(|s| s.len()), Some(120));
+    assert_eq!(tool_summary(&json!({"command": "run API_KEY=hunter2hunter2"})), Some("run API_KEY=…".into()));
+    assert_eq!(tool_summary(&json!({})), None);
+    assert_eq!(tool_summary(&json!({"command": ""})), None);
+}
+
+#[test]
+fn a_result_without_numbers_emits_no_usage() {
+    let got = events(DriverKind::Claude, include_str!("fixtures/claude.jsonl"));
+    assert!(!got.iter().any(|e| matches!(e, Event::Usage { .. })));
+}
+
+#[test]
+fn opencode_step_finish_reports_usage() {
+    let line = r#"{"type":"step_finish","part":{"tokens":{"input":7,"output":3},"cost":0.001}}"#;
+    assert_eq!(
+        parse_line(DriverKind::Opencode, line),
+        vec![Event::Usage { input_tokens: Some(7), output_tokens: Some(3), cost_usd: Some(0.001), turns: None, ms: None }]
+    );
 }

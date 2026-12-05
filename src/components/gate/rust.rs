@@ -319,14 +319,41 @@ async fn record(line: Line) -> Result<Line, GateError> {
 
 /// `finish` — how a prompt's run ended. The reader folds it into the prompt by id.
 #[tauri::command]
-async fn finish(id: String, outcome: String, ms: u64, session_id: Option<String>) -> Result<(), GateError> {
+async fn finish(
+    id: String,
+    outcome: String,
+    ms: u64,
+    session_id: Option<String>,
+    trace: Option<serde_json::Value>,
+) -> Result<(), GateError> {
     if !ledger::valid_outcome(&outcome) {
         return Err(GateError::Invalid("the outcome is pending, ok, fail or fallback"));
     }
-    off_thread(move || ledger::append(&ledger::path_in(&machine()?), &Entry::Finish { id, outcome, ms, session_id })).await?;
+    off_thread(move || ledger::append(&ledger::path_in(&machine()?), &Entry::Finish { id, outcome, ms, session_id, trace: ledger::bounded_trace(trace) })).await?;
     DIRTY.store(true, Ordering::SeqCst);
     KICK.notify_one();
     Ok(())
+}
+
+/// `record_reject` — the person undid an autocorrect (`from` was changed to `to`, they put it back).
+/// Local only: it is never uploaded, only read by the learn step.
+#[tauri::command]
+async fn record_reject(from: String, to: String, source: String) -> Result<(), GateError> {
+    off_thread(move || {
+        let entry = ledger::reject_entry(station::now_ms(), &from, &to, &source)?;
+        ledger::append(&ledger::path_in(&machine()?), &entry)
+    })
+    .await
+}
+
+/// `record_edit` — a dictated word was changed before the send. Local only.
+#[tauri::command]
+async fn record_edit(heard: String, sent: String, dept: String) -> Result<(), GateError> {
+    off_thread(move || {
+        let entry = ledger::edit_entry(station::now_ms(), &heard, &sent, &dept)?;
+        ledger::append(&ledger::path_in(&machine()?), &entry)
+    })
+    .await
 }
 
 /// `pool` — entries that could complete `prefix`, the department's own first. The page ranks them.
@@ -339,7 +366,7 @@ async fn pool(prefix: String, dept: String, limit: Option<usize>) -> Result<Vec<
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("gate")
-        .invoke_handler(tauri::generate_handler![vocab, packs, categories, record, finish, pool])
+        .invoke_handler(tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool])
         .setup(|_app, _api| {
             tauri::async_runtime::spawn(background());
             Ok(())

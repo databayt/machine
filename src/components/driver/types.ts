@@ -13,7 +13,11 @@ export type DriverStatus = { kind: DriverKind, installed: boolean, path: string 
 /**
  * What the UI sees while a job runs. Normalized across drivers.
  */
-export type Event = { "kind": "started", session: string, } | { "kind": "text", text: string, } | { "kind": "tool", name: string, } | { "kind": "done", session: string | null, ok: boolean, result: string | null, } | { "kind": "error", message: string, };
+export type Event = { "kind": "started", session: string, } | { "kind": "text", text: string, } | { "kind": "tool", name: string, 
+/**
+ * A short, credential-redacted argument (path, command head, url…), ≤120 chars.
+ */
+summary: string | null, } | { "kind": "route", driver: string, route: string | null, lane: string | null, model: string | null, effort: string | null, agent: string | null, permission: string | null, data_class: string | null, context: string | null, } | { "kind": "init", model: string | null, tools: Array<string>, mcp: Array<string>, } | { "kind": "fallback", from: string, to: string, reason: string, } | { "kind": "usage", input_tokens: number | null, output_tokens: number | null, cost_usd: number | null, turns: number | null, ms: number | null, } | { "kind": "done", session: string | null, ok: boolean, result: string | null, } | { "kind": "error", message: string, };
 
 /**
  * One unit of work: a prompt, where to run it, and which session to resume.

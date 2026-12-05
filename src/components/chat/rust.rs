@@ -316,6 +316,8 @@ struct RunSetup {
     suffix: String,
     /// The repo this run is in as code mode (its folder is the clone), else none.
     code_repo: Option<String>,
+    /// The engine lane of the route the turn runs as (shown in the `route` trace event).
+    lane: Option<String>,
 }
 
 /// What a turn runs as: the pack's route for it, or (old callers) the one the `mode` names.
@@ -360,6 +362,42 @@ fn with_suffix(prompt: String, suffix: &str) -> String {
         prompt
     } else {
         format!("{prompt}\n\n{suffix}")
+    }
+}
+
+/// The route a turn runs as, by the same rule as [`resolve_turn`] (`route` wins, then the `mode`'s
+/// `plan` / `do`); `None` when there is none. Used only to report it.
+fn turn_route<'a>(meta: &'a pack::PackMeta, route: Option<&str>, mode: Option<&str>) -> Option<&'a pack::Route> {
+    match (route, mode) {
+        (Some(id), _) => meta.routes.iter().find(|r| r.id == id),
+        (None, Some(_)) => {
+            let id = if PermissionMode::parse(mode) == PermissionMode::Plan { "plan" } else { "do" };
+            meta.routes.iter().find(|r| r.id == id)
+        }
+        (None, None) => None,
+    }
+}
+
+/// The value after `flag` in `[flag, value, …]` extras (the last one wins, as an override is appended).
+fn flag_value(extras: &[String], flag: &str) -> Option<String> {
+    extras.iter().rposition(|f| f == flag).and_then(|i| extras.get(i + 1)).cloned()
+}
+
+/// The `route` trace event of a turn: what is about to be spawned, from the prepared run.
+#[allow(clippy::too_many_arguments)] // one field of the event each
+fn route_event(kind: DriverKind, route: Option<&str>, mode: Option<&str>, setup: &RunSetup, class: DataClass, context: Option<&str>) -> Event {
+    let driver = serde_json::to_value(kind).ok().and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+    let route_id = route.map(str::to_owned).or_else(|| mode.map(|_| if PermissionMode::parse(mode) == PermissionMode::Plan { "plan".to_owned() } else { "do".to_owned() }));
+    Event::Route {
+        driver,
+        route: route_id,
+        lane: setup.lane.clone(),
+        model: flag_value(&setup.extras, "--model"),
+        effort: flag_value(&setup.extras, "--effort"),
+        agent: flag_value(&setup.extras, "--agent"),
+        permission: Some(setup.permission.flag().to_owned()),
+        data_class: Some(if class == DataClass::Private { "private" } else { "own" }.to_owned()),
+        context: context.map(str::to_owned),
     }
 }
 
@@ -566,6 +604,7 @@ fn prepare_run(
     let dirs = task_extras(kind, &extras, &pack::pack_dirs(&meta));
     extras.extend(dirs);
     let (permission, flags, suffix) = resolve_turn(&meta, kind, route, mode, brain.is_free())?;
+    let lane = turn_route(&meta, route, mode).and_then(|r| r.lane.clone());
     // The chip's pick or the formula's own model and effort win over the route's, for this run only.
     extras.extend(pack::with_override(flags, brain.is_free(), over.model.as_deref(), over.effort.as_deref()));
     if let Some(id) = task_id {
@@ -586,6 +625,7 @@ fn prepare_run(
         permission,
         suffix,
         code_repo,
+        lane,
     })
 }
 
@@ -648,6 +688,7 @@ async fn ask(
         _ => None,
     };
     let context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref());
+    let seat_context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), None);
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort } };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
@@ -692,9 +733,10 @@ async fn ask(
     let mut seen = session.clone();
     let mut notice = sticky.map(|b| still_notice(b, arabic));
     let make_job = |setup: RunSetup| -> Result<Job, ChatError> {
-        // A web seat gets the person's words only: no department preface or workspace context leaves the machine.
+        // A web seat gets the person's words and the one `Context:` line (names only: no local path,
+        // no department preface or workspace context leaves the machine).
         let text = if seat.is_some() {
-            prompt.clone()
+            with_context(prompt.clone(), seat_context.as_deref())
         } else {
             with_route_line(with_context(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), context.as_deref()), &route_line)
         };
@@ -708,7 +750,7 @@ async fn ask(
     // another agent, or on a web seat that gets the person's words only.
     let make_alt_job = |setup: RunSetup, alt: DriverKind, alt_seat: Option<&str>| -> Result<Job, ChatError> {
         let text = if alt_seat.is_some() {
-            prompt.clone()
+            with_context(prompt.clone(), seat_context.as_deref())
         } else {
             with_route_line(with_context(assemble_prompt(&prompt, &inputs, false, &setup.suffix), context.as_deref()), &route_line)
         };
@@ -720,12 +762,16 @@ async fn ask(
         Ok(job)
     };
     let code_line = setup.code_repo.as_deref().map(code_note);
+    let ctx_sent = if seat.is_some() { seat_context.as_deref() } else { context.as_deref() };
+    let route_trace = route_event(kind, inputs.route.as_deref(), inputs.mode.as_deref(), &setup, class, ctx_sent);
     let job = make_job(setup)?;
     // The first turn says when the gate moved the request to another department.
     let moved = if session.is_none() { dept_note(&selected, requested.as_deref(), &inputs.department) } else { None };
     for text in lead_notes(moved, code_line, notice.take()) {
         let _ = channel.send(Event::Text { text });
     }
+    // One `route` event: what this turn is about to run as, for the trace under the reply.
+    let _ = channel.send(route_trace);
     // Attempt 0 on the chosen route (held back while it might turn out to be "Claude unavailable").
     let gated = kind == DriverKind::Claude && !first.is_free();
     // Any other driver (Codex, Opencode, Agy, Hermes, Free) is held the same way: one that ends before
@@ -883,7 +929,7 @@ impl Gate {
             return vec![event];
         }
         match &event {
-            Event::Started { .. } => self.held.push(event),
+            Event::Started { .. } | Event::Init { .. } | Event::Usage { .. } => self.held.push(event),
             Event::Text { text } if driver::classify_unavailable(text).is_some() => self.held.push(event),
             Event::Done { ok: false, result: Some(r), .. } if driver::classify_unavailable(r).is_some() => {
                 self.hit = driver::classify_unavailable(r);
@@ -1294,7 +1340,21 @@ enum Cause {
     Failed { driver: DriverKind, message: String },
 }
 
+/// A failure message as a fallback reason: redacted, one line, at most 200 characters.
+fn fallback_reason(message: &str) -> String {
+    let (clean, _) = crate::gate::redact::redact(message);
+    clean.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect()
+}
+
 impl Cause {
+    /// Why the ladder is climbed, in a few words (the first `fallback` event's reason).
+    fn reason(&self) -> String {
+        match self {
+            Self::Unavailable(why) => reason_text(why, false),
+            Self::Failed { message, .. } => fallback_reason(message),
+        }
+    }
+
     /// The driver that failed, which the ladder leaves out.
     fn driver(&self) -> DriverKind {
         match self {
@@ -1383,6 +1443,9 @@ async fn climb(
     let (routes, installed, seats) = ladder_inputs().await;
     let rungs = ladder_after(cause.driver(), false, &routes, &installed, &seats);
     let mut tried: Vec<(String, String)> = Vec::new();
+    // Where the ladder stands, and why it left it: the first rung leaves the driver that failed.
+    let mut from = ladder::rung_name(&Rung::Agent(cause.driver()));
+    let mut left_because = cause.reason();
     for rung in rungs {
         let label = rung_label(&rung, &seats);
         let prepared = match &rung {
@@ -1402,9 +1465,14 @@ async fn climb(
             }
         };
         let _ = channel.send(Event::Text { text: cause.hop_notice(&rung, &label, arabic) });
+        let _ = channel.send(Event::Fallback { from: from.clone(), to: label.clone(), reason: left_because.clone() });
         let end = run_rung(&job, matches!(rung, Rung::Route(_)), rx, ctx, channel, seen, clock).await;
         match end {
-            RunEnd::Failed(message) => tried.push((label, message)),
+            RunEnd::Failed(message) => {
+                from.clone_from(&label);
+                left_because = fallback_reason(&message);
+                tried.push((label, message));
+            }
             other => {
                 // Only a free route sticks for the rest of the session.
                 if let (Rung::Route(route), Some(id)) = (&rung, seen.as_deref()) {

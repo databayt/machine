@@ -11,7 +11,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tauri::{
     Runtime,
     plugin::{Builder, TauriPlugin},
@@ -177,6 +177,44 @@ pub enum Event {
     },
     Tool {
         name: String,
+        /// A short, credential-redacted argument (path, command head, url…), ≤120 chars.
+        summary: Option<String>,
+    },
+    /// Which route one turn took: written by `chat::ask` right before the spawn.
+    Route {
+        driver: String,
+        route: Option<String>,
+        lane: Option<String>,
+        model: Option<String>,
+        effort: Option<String>,
+        agent: Option<String>,
+        permission: Option<String>,
+        data_class: Option<String>,
+        context: Option<String>,
+    },
+    /// What the CLI reported on start (claude `system/init`).
+    Init {
+        model: Option<String>,
+        tools: Vec<String>,
+        mcp: Vec<String>,
+    },
+    /// A rung of the fallback ladder was left for the next one.
+    Fallback {
+        from: String,
+        to: String,
+        reason: String,
+    },
+    /// Tokens, cost and time of the run; `null` where the driver does not report it.
+    Usage {
+        #[ts(type = "number | null")]
+        input_tokens: Option<u64>,
+        #[ts(type = "number | null")]
+        output_tokens: Option<u64>,
+        cost_usd: Option<f64>,
+        #[ts(type = "number | null")]
+        turns: Option<u64>,
+        #[ts(type = "number | null")]
+        ms: Option<u64>,
     },
     Done {
         session: Option<String>,
@@ -507,6 +545,7 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
 }
 
 /// Turns one line of a driver's JSON stream into zero or more events.
+#[allow(clippy::too_many_lines)] // one arm per driver
 #[must_use]
 pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
     let Ok(v) = serde_json::from_str::<Value>(line) else {
@@ -515,25 +554,57 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
     let s = |v: &Value| v.as_str().map(str::to_owned);
     match kind {
         DriverKind::Claude | DriverKind::Free => match v["type"].as_str() {
-            Some("system") if v["subtype"] == "init" => s(&v["session_id"])
-                .map(|session| Event::Started { session })
-                .into_iter()
-                .collect(),
+            Some("system") if v["subtype"] == "init" => {
+                let names = |key: &str, field: Option<&str>| -> Vec<String> {
+                    v[key]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|x| match field {
+                            Some(f) => s(&x[f]),
+                            None => s(x),
+                        })
+                        .collect()
+                };
+                let mut out: Vec<Event> = s(&v["session_id"])
+                    .map(|session| Event::Started { session })
+                    .into_iter()
+                    .collect();
+                out.push(Event::Init {
+                    model: s(&v["model"]),
+                    tools: names("tools", None),
+                    mcp: names("mcp_servers", Some("name")),
+                });
+                out
+            }
             Some("assistant") => v["message"]["content"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(|part| match part["type"].as_str() {
                     Some("text") => s(&part["text"]).map(|text| Event::Text { text }),
-                    Some("tool_use") => s(&part["name"]).map(|name| Event::Tool { name }),
+                    Some("tool_use") => s(&part["name"]).map(|name| Event::Tool {
+                        name,
+                        summary: tool_summary(&part["input"]),
+                    }),
                     _ => None,
                 })
                 .collect(),
-            Some("result") => vec![Event::Done {
-                session: s(&v["session_id"]),
-                ok: v["is_error"] == false,
-                result: s(&v["result"]),
-            }],
+            Some("result") => {
+                let mut out = usage_event(
+                    v["usage"]["input_tokens"].as_u64(),
+                    v["usage"]["output_tokens"].as_u64(),
+                    v["total_cost_usd"].as_f64(),
+                    v["num_turns"].as_u64(),
+                    v["duration_ms"].as_u64(),
+                );
+                out.push(Event::Done {
+                    session: s(&v["session_id"]),
+                    ok: v["is_error"] == false,
+                    result: s(&v["result"]),
+                });
+                out
+            }
             _ => Vec::new(),
         },
         DriverKind::Codex => match v["type"].as_str() {
@@ -548,17 +619,29 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
                     .collect(),
                 Some("command_execution") => vec![Event::Tool {
                     name: "shell".into(),
+                    summary: tool_summary(&json!({ "command": v["item"]["command"] })),
                 }],
                 Some(other) => vec![Event::Tool {
                     name: other.to_owned(),
+                    summary: None,
                 }],
                 None => Vec::new(),
             },
-            Some("turn.completed") => vec![Event::Done {
-                session: None,
-                ok: true,
-                result: None,
-            }],
+            Some("turn.completed") => {
+                let mut out = usage_event(
+                    v["usage"]["input_tokens"].as_u64(),
+                    v["usage"]["output_tokens"].as_u64(),
+                    None,
+                    None,
+                    None,
+                );
+                out.push(Event::Done {
+                    session: None,
+                    ok: true,
+                    result: None,
+                });
+                out
+            }
             Some("error") => s(&v["message"])
                 .map(|message| Event::Error { message })
                 .into_iter()
@@ -601,12 +684,56 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
                 .into_iter()
                 .collect(),
             Some("tool_use") => s(&v["part"]["tool"])
-                .map(|name| Event::Tool { name })
+                .map(|name| Event::Tool {
+                    name,
+                    summary: tool_summary(&v["part"]["state"]["input"]),
+                })
                 .into_iter()
                 .collect(),
+            // opencode closes a step with its token counts and cost.
+            Some("step_finish") => usage_event(
+                v["part"]["tokens"]["input"].as_u64(),
+                v["part"]["tokens"]["output"].as_u64(),
+                v["part"]["cost"].as_f64(),
+                None,
+                None,
+            ),
             _ => Vec::new(),
         },
     }
+}
+
+/// One `usage` event, or none when the driver reported nothing at all.
+fn usage_event(
+    input_tokens: Option<u64>,
+    output_tokens: Option<u64>,
+    cost_usd: Option<f64>,
+    turns: Option<u64>,
+    ms: Option<u64>,
+) -> Vec<Event> {
+    if input_tokens.is_none() && output_tokens.is_none() && cost_usd.is_none() && turns.is_none() && ms.is_none() {
+        return Vec::new();
+    }
+    vec![Event::Usage { input_tokens, output_tokens, cost_usd, turns, ms }]
+}
+
+/// The longest summary a tool event carries.
+const SUMMARY_MAX: usize = 120;
+/// A shell command is cut shorter: it is the likeliest place for a pasted secret.
+const COMMAND_MAX: usize = 80;
+
+/// A short, redacted argument of a tool call: the first of `file_path`, `path`, `command` (head),
+/// `url`, `pattern`, `query` that is a non-empty string.
+#[must_use]
+pub fn tool_summary(input: &Value) -> Option<String> {
+    let (key, raw) = ["file_path", "path", "command", "url", "pattern", "query"]
+        .into_iter()
+        .find_map(|k| input[k].as_str().filter(|v| !v.trim().is_empty()).map(|v| (k, v)))?;
+    let flat = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    // Redact the whole text first, then cut: a cut can never split a secret into an unmatched half.
+    let (clean, _) = crate::gate::redact::redact(&flat);
+    let clean = crate::gate::redact::redact_summary(&clean);
+    Some(clean.chars().take(if key == "command" { COMMAND_MAX } else { SUMMARY_MAX }).collect())
 }
 
 /// Hermes one-shot output is the final response as plain text with no events, so the whole

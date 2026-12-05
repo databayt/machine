@@ -23,21 +23,39 @@ export async function downloadModel(onProgress: (e: ModelEvent) => void, model?:
   await invoke("plugin:voice|download_model", { model: model ?? null, onProgress: channel })
 }
 
+/** What a transcription may be told: the language and model, and what the chat is about (hotwords). */
+export type TranscribeOptions = {
+  lang?: VoiceLang
+  model?: VoiceModel
+  /** The department whose phrases lead the hotwords. */
+  dept?: string
+  repo?: string
+  sub?: string
+  block?: string
+  /** A live draft: base model, one greedy pass; Rust refuses it at once when another draft is running. */
+  partial?: boolean
+}
+
 export async function transcribe(
   pcm: Float32Array,
   sampleRate: number,
-  lang: VoiceLang,
+  lang: VoiceLang | TranscribeOptions,
   model?: VoiceModel,
   /** Optional: the department whose phrases lead the hotwords. */
   department?: string,
 ): Promise<Transcript> {
+  const o: TranscribeOptions = typeof lang === "string" ? { lang, model, dept: department } : lang
   const body = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)
   return invoke<Transcript>("plugin:voice|transcribe", body, {
     headers: {
       "x-rate": String(sampleRate),
-      "x-lang": lang,
-      ...(model ? { "x-model": model } : {}),
-      ...(department ? { "x-dept": department } : {}),
+      "x-lang": o.lang ?? "auto",
+      ...(o.model ? { "x-model": o.model } : {}),
+      ...(o.dept ? { "x-dept": o.dept } : {}),
+      ...(o.repo ? { "x-repo": o.repo } : {}),
+      ...(o.sub ? { "x-sub": o.sub } : {}),
+      ...(o.block ? { "x-block": o.block } : {}),
+      ...(o.partial ? { "x-partial": "1" } : {}),
     },
   })
 }

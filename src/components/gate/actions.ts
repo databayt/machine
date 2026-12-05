@@ -68,12 +68,38 @@ export async function gateRecord(line: LedgerLine): Promise<LedgerLine | null> {
 }
 
 /** How a prompt's run ended. Never throws. */
-export async function gateFinish(id: string, outcome: Outcome, ms: number, sessionId: string | null = null): Promise<void> {
+export async function gateFinish(
+  id: string,
+  outcome: Outcome,
+  ms: number,
+  sessionId: string | null = null,
+  trace: unknown = null
+): Promise<void> {
   if (!isTauri()) return
   try {
-    await invoke("plugin:gate|finish", { id, outcome, ms: Math.max(0, Math.round(ms)), sessionId })
+    await invoke("plugin:gate|finish", { id, outcome, ms: Math.max(0, Math.round(ms)), sessionId, trace })
   } catch {
     // the ledger is a record, not part of the run
+  }
+}
+
+/** The person undid an autocorrect (`from` was changed to `to`). Local ledger only; never throws. */
+export async function recordReject(from: string, to: string, source: "typed" | "voice" = "typed"): Promise<void> {
+  if (!isTauri()) return
+  try {
+    await invoke("plugin:gate|record_reject", { from, to, source })
+  } catch {
+    // the ledger is a record, not part of the typing
+  }
+}
+
+/** A dictated word was edited before the send. Local ledger only; never throws. */
+export async function recordEdit(heard: string, sent: string, dept: string): Promise<void> {
+  if (!isTauri()) return
+  try {
+    await invoke("plugin:gate|record_edit", { heard, sent, dept })
+  } catch {
+    // the ledger is a record, not part of the typing
   }
 }
 

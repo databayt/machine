@@ -71,7 +71,7 @@ fn a_request_is_checked_against_its_file_name_the_seats_and_the_prompt_limit() {
 fn a_reply_is_the_final_answer_or_the_seats_own_error() {
     let text = |t: &str| Event::Text { text: t.to_owned() };
     let done = |ok, r: Option<&str>| Event::Done { session: None, ok, result: r.map(str::to_owned) };
-    let tool = Event::Tool { name: "ChatGPT (web)".to_owned() };
+    let tool = Event::Tool { name: "ChatGPT (web)".to_owned(), summary: None };
     let good = reply_from("r", &[tool.clone(), text("a"), done(true, Some("final"))]);
     assert_eq!(good, Reply::answer("r", "final".to_owned()));
     assert_eq!(reply_from("r", &[text("only text")]).text.as_deref(), Some("only text"));

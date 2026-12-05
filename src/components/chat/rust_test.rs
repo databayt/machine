@@ -604,7 +604,7 @@ fn gate_lets_a_real_run_through_in_order() {
     for e in fixture_events(include_str!("../driver/fixtures/claude-error-other.jsonl")) {
         shown.extend(gate.push(e));
     }
-    assert_eq!(shown.len(), 3);
+    assert_eq!(shown.len(), 4); // started, init, text, done;
     assert_eq!(gate.finish(), Ok(Vec::new()));
 }
 
@@ -939,7 +939,7 @@ fn a_rung_gate_flushes_a_clean_empty_finish_and_commits_on_tools() {
     assert_eq!(gate.push(Event::Done { session: Some("s".into()), ok: true, result: Some("ok".into()) }).len(), 0);
     assert_eq!(gate.finish().map(|v| v.len()), Ok(2));
     let mut gate = RungGate::default();
-    assert_eq!(gate.push(Event::Tool { name: "Read".into() }).len(), 1);
+    assert_eq!(gate.push(Event::Tool { name: "Read".into(), summary: None }).len(), 1);
     assert!(gate.committed);
 }
 
@@ -1177,4 +1177,45 @@ fn a_missing_repo_or_bad_index_gives_no_blocks() {
     assert_eq!(blocks_from_index("{}", "hogwarts"), Vec::<BlockEntry>::new());
     assert_eq!(blocks_from_index("not json", "hogwarts"), Vec::<BlockEntry>::new());
     assert_eq!(blocks_from_index("", "hogwarts"), Vec::<BlockEntry>::new());
+}
+
+#[test]
+fn the_route_event_reports_what_the_run_was_set_to() {
+    let setup = RunSetup {
+        cwd: "/tmp".into(),
+        extras: ["--model", "haiku", "--effort", "low", "--agent", "scout", "--model", "opus"].map(String::from).to_vec(),
+        env: Vec::new(),
+        timeout: None,
+        permission: PermissionMode::Plan,
+        suffix: String::new(),
+        code_repo: None,
+        lane: Some("judge".into()),
+    };
+    let got = route_event(DriverKind::Claude, Some("plan"), None, &setup, DataClass::Own, Some("Context: tech › web"));
+    assert_eq!(
+        got,
+        Event::Route {
+            driver: "claude".into(),
+            route: Some("plan".into()),
+            lane: Some("judge".into()),
+            model: Some("opus".into()), // the later flag (the chip's override) wins
+            effort: Some("low".into()),
+            agent: Some("scout".into()),
+            permission: Some("plan".into()),
+            data_class: Some("own".into()),
+            context: Some("Context: tech › web".into()),
+        }
+    );
+    // The old `mode` names the route when no id came.
+    let Event::Route { route, data_class, .. } = route_event(DriverKind::Codex, None, Some("auto"), &setup, DataClass::Private, None) else { panic!() };
+    assert_eq!((route.as_deref(), data_class.as_deref()), (Some("do"), Some("private")));
+}
+
+#[test]
+fn a_fallback_reason_is_one_short_redacted_line() {
+    let long = format!("boom\n  {} sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "x ".repeat(300));
+    let r = fallback_reason(&long);
+    assert!(!r.contains('\n') && r.chars().count() <= 200 && !r.contains("sk-ant"), "{r}");
+    assert_eq!(Cause::Unavailable(Unavailable::NotSignedIn).reason(), "not signed in");
+    assert_eq!(Cause::Failed { driver: DriverKind::Codex, message: "no key".into() }.reason(), "no key");
 }

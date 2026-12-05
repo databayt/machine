@@ -51,6 +51,8 @@ pub enum VoiceError {
     Speak(String),
     #[error("تنزيل النموذج جارٍ بالفعل · the model is already downloading")]
     Busy,
+    #[error("المسودة الحية مشغولة · a live draft is already running")]
+    PartialBusy,
 }
 
 impl Serialize for VoiceError {
@@ -131,6 +133,60 @@ pub fn clean_transcript(raw: &str) -> String {
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
+
+/// Who is transcribing: at most one live draft at a time, and none while a final pass runs
+/// (finals take priority; a draft that cannot start is dropped, never queued).
+#[derive(Debug, Default)]
+pub struct Flight {
+    partial: std::sync::atomic::AtomicBool,
+    finals: std::sync::atomic::AtomicUsize,
+}
+
+/// Held for the length of one pass; dropping it frees the slot.
+pub enum Pass<'a> {
+    Partial(&'a Flight),
+    Final(&'a Flight),
+}
+
+impl Flight {
+    /// A slot for a live draft, or [`VoiceError::PartialBusy`] when a draft or a final is running.
+    ///
+    /// # Errors
+    /// [`VoiceError::PartialBusy`].
+    pub fn partial(&self) -> Result<Pass<'_>, VoiceError> {
+        use std::sync::atomic::Ordering::{AcqRel, Acquire};
+        if self.finals.load(Acquire) > 0 || self.partial.swap(true, AcqRel) {
+            return Err(VoiceError::PartialBusy);
+        }
+        // A final may have started between the check and the swap: it wins.
+        if self.finals.load(Acquire) > 0 {
+            self.partial.store(false, std::sync::atomic::Ordering::Release);
+            return Err(VoiceError::PartialBusy);
+        }
+        Ok(Pass::Partial(self))
+    }
+
+    /// A final pass: never refused.
+    #[must_use]
+    pub fn final_pass(&self) -> Pass<'_> {
+        self.finals.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        Pass::Final(self)
+    }
+}
+
+impl Drop for Pass<'_> {
+    fn drop(&mut self) {
+        use std::sync::atomic::Ordering::Release;
+        match self {
+            Pass::Partial(f) => f.partial.store(false, Release),
+            Pass::Final(f) => {
+                f.finals.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
+            }
+        }
+    }
+}
+
+static FLIGHT: Flight = Flight { partial: std::sync::atomic::AtomicBool::new(false), finals: std::sync::atomic::AtomicUsize::new(0) };
 
 fn header<'a>(request: &'a Request<'_>, name: &str) -> Option<&'a str> {
     request.headers().get(name).and_then(|v| v.to_str().ok())
@@ -214,19 +270,24 @@ async fn download_model(
 }
 
 /// `transcribe` — raw body: little-endian f32 mono samples. Headers: `x-rate` (Hz of the
-/// samples), `x-lang` (`ar` / `en` / `auto`), optional `x-model` (`base` default / `small`) and
-/// optional `x-dept` (the department whose phrases become the first hotwords).
+/// samples), `x-lang` (`ar` / `en` / `auto`), optional `x-model` (`base` default / `small`),
+/// optional `x-dept` (the department whose phrases become hotwords) and `x-repo`, `x-sub`, `x-block`
+/// (what the chat is about: their names lead the hotwords). `x-partial: 1` is a live draft: it always
+/// runs on the `base` model, one greedy pass, and returns [`VoiceError::PartialBusy`] at once when a
+/// draft or a final pass is already running.
 #[tauri::command]
 async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err(VoiceError::Invalid("send raw PCM bytes"));
     };
+    let partial = header(&request, "x-partial").is_some_and(|v| v.trim() == "1");
+    let _pass = if partial { FLIGHT.partial()? } else { FLIGHT.final_pass() };
     let rate: u32 = header(&request, "x-rate")
         .and_then(|v| v.parse().ok())
         .ok_or(VoiceError::Invalid("x-rate header"))?;
     let hint = parse_hint(header(&request, "x-lang"));
     let pcm = audio::prepare(bytes, rate)?;
-    let model = Model::parse(header(&request, "x-model"))?;
+    let model = if partial { Model::DEFAULT } else { Model::parse(header(&request, "x-model"))? };
     let path = model::model_path(model);
     if !cfg!(feature = "voice") {
         return Err(VoiceError::NotBuilt);
@@ -235,15 +296,60 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
         return Err(VoiceError::NoModel);
     }
     let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
-    let words = hotwords::hotword_list(&vocab, header(&request, "x-dept"));
+    let scope = scope_of(&request);
+    let words = hotwords::hotword_list_in(&vocab, &scope.as_scope());
     let cfg = engine::load_config();
-    let local = engine::WhisperLocal { path };
-    let remote = if engine::wants_vibevoice(cfg, pcm.len()) {
+    let local = engine::WhisperLocal { path, partial };
+    // A draft never leaves the computer and never waits for a remote worker.
+    let remote = if !partial && engine::wants_vibevoice(cfg, pcm.len()) {
         engine::VibeVoiceRemote::from_process().ok()
     } else {
         None
     };
     engine::with_fallback(remote.as_ref(), &local, &pcm, hint, &words).await
+}
+
+/// The hotword inputs the headers and kun's files give, owned.
+struct OwnedScope {
+    department: Option<String>,
+    repo_blocks: Vec<String>,
+    block: Option<String>,
+    sub_keywords: Vec<String>,
+}
+
+impl OwnedScope {
+    fn as_scope(&self) -> hotwords::Scope<'_> {
+        hotwords::Scope {
+            department: self.department.as_deref(),
+            repo_blocks: &self.repo_blocks,
+            block: self.block.as_deref(),
+            sub_keywords: &self.sub_keywords,
+        }
+    }
+}
+
+/// Reads `x-dept`, `x-repo`, `x-sub` and `x-block` (each only when a plain name) and looks the
+/// repo's blocks up in `~/.claude/kun-index.json` and the sub's keywords in the department's pack.
+fn scope_of(request: &Request<'_>) -> OwnedScope {
+    let department = hotwords::plain_id(header(request, "x-dept"));
+    let repo = hotwords::plain_id(header(request, "x-repo"));
+    let sub = hotwords::plain_id(header(request, "x-sub"));
+    let block = hotwords::plain_id(header(request, "x-block")).map(str::to_owned);
+    let repo_blocks = repo
+        .and_then(|r| {
+            let json = dirs::home_dir().and_then(|h| std::fs::read_to_string(h.join(".claude/kun-index.json")).ok())?;
+            Some(hotwords::block_names_from_index(&json, r))
+        })
+        .unwrap_or_default();
+    let sub_keywords = department
+        .zip(sub)
+        .and_then(|(d, s)| {
+            let dir = crate::pack::kun_dir().ok()?;
+            let json = std::fs::read_to_string(dir.join("departments").join(d).join("pack.json")).ok()?;
+            Some(hotwords::sub_keywords_from_pack(&json, s))
+        })
+        .unwrap_or_default();
+    OwnedScope { department: department.map(str::to_owned), repo_blocks, block, sub_keywords }
 }
 
 /// `voice_engine` — the saved `voice.engine`: `auto`, `whisper` or `vibevoice`.

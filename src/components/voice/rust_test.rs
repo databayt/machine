@@ -179,3 +179,25 @@ async fn status_reports_the_build() {
     );
     assert!(status.models_dir.ends_with("models"));
 }
+
+#[test]
+fn one_draft_at_a_time_and_finals_win() {
+    let f = Flight::default();
+    let first = f.partial().unwrap();
+    assert!(matches!(f.partial(), Err(VoiceError::PartialBusy)));
+    drop(first);
+    let again = f.partial().unwrap();
+    drop(again);
+    // A final pass is never refused, and it keeps drafts out while it runs (and several may overlap).
+    let a = f.final_pass();
+    let b = f.final_pass();
+    assert!(matches!(f.partial(), Err(VoiceError::PartialBusy)));
+    drop(a);
+    assert!(matches!(f.partial(), Err(VoiceError::PartialBusy)));
+    drop(b);
+    assert!(f.partial().is_ok());
+    // A running draft does not stop a final.
+    let draft = f.partial().unwrap();
+    let _final = f.final_pass();
+    drop(draft);
+}
