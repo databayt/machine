@@ -97,14 +97,24 @@ impl Serialize for TaskError {
 /// What the machine looks like right now. Blocking (git, filesystem): call off the async thread.
 #[must_use]
 pub fn gather_facts(host: &impl Host) -> Facts {
-    Facts {
-        me: host.login(),
-        repos: host.repos(),
-        items: host.item_states().unwrap_or_default(),
-        allowed_items: host.allowed_items(),
-        allowed_repos: host.allowed_repos(),
-        gate: host.gate(),
-    }
+    // The probes do not depend on each other and `repos` (a git fetch per clone) dominates: run
+    // them side by side so the call costs the slowest probe, not the sum.
+    std::thread::scope(|s| {
+        let repos = s.spawn(|| host.repos());
+        let items = s.spawn(|| host.item_states().unwrap_or_default());
+        let allowed_items = s.spawn(|| host.allowed_items());
+        let gate = s.spawn(|| host.gate());
+        let me = host.login();
+        let allowed_repos = host.allowed_repos();
+        Facts {
+            me,
+            repos: repos.join().unwrap_or_default(),
+            items: items.join().unwrap_or_default(),
+            allowed_items: allowed_items.join().unwrap_or_default(),
+            allowed_repos,
+            gate: gate.join().unwrap_or_default(),
+        }
+    })
 }
 
 /// The folder a run starts in: the profile's workspace, else the department's pack folder.
@@ -207,7 +217,7 @@ pub async fn task_by_id(id: &str) -> Result<Task, TaskError> {
     if !valid_task_id(id) {
         return Err(TaskError::Invalid("task id is invalid"));
     }
-    let facts = facts_now().await?;
+    let facts = facts_now(false).await?;
     let (task, _) = find_task(&HttpApi::from_process()?, &facts, &departments_to_search(), id).await?;
     Ok(task)
 }
@@ -435,8 +445,16 @@ fn clear_held(id: &str) {
     }
 }
 
-async fn facts_now() -> Result<Facts, TaskError> {
-    tokio::task::spawn_blocking(|| gather_facts(&RealHost))
+/// The machine's facts, 60 s TTL. Concurrent callers share one gathering. `start`, `release`, `done`,
+/// `post_receipt` and `submit_work` drop it ([`forget_facts`]); `start` also bypasses it to re-check.
+static FACTS: crate::ttl::Ttl<(), Facts> = crate::ttl::Ttl::new(std::time::Duration::from_secs(60));
+
+fn forget_facts() {
+    FACTS.invalidate();
+}
+
+async fn facts_now(refresh: bool) -> Result<Facts, TaskError> {
+    tokio::task::spawn_blocking(move || FACTS.get_or_compute(&(), refresh, || gather_facts(&RealHost)))
         .await
         .map_err(|e| TaskError::Local(e.to_string()))
 }
@@ -447,14 +465,14 @@ async fn tasks(department: String) -> Result<TasksView, TaskError> {
     if !pack::valid_name(&department) {
         return Err(TaskError::Invalid("department name is invalid"));
     }
-    let facts = facts_now().await?;
+    let facts = facts_now(false).await?;
     view_with(&HttpApi::from_process()?, &facts, &department).await
 }
 
 /// `start` — re-checks the gate, claims, writes `TASK.md`. The chat opens with `?task=<id>`.
 #[tauri::command]
 async fn start(id: String) -> Result<Task, TaskError> {
-    let facts = facts_now().await?;
+    let facts = facts_now(true).await?;
     let dir = tokio::task::spawn_blocking(work_dir)
         .await
         .map_err(|e| TaskError::Local(e.to_string()))??;
@@ -467,6 +485,7 @@ async fn start(id: String) -> Result<Task, TaskError> {
         aware_path().as_deref(),
     )
     .await?;
+    forget_facts();
     host::set_held_task(Some(&task.id)).map_err(TaskError::Local)?;
     Ok(task)
 }
@@ -474,7 +493,9 @@ async fn start(id: String) -> Result<Task, TaskError> {
 /// `release` — gives the task back.
 #[tauri::command]
 async fn release(id: String) -> Result<(), TaskError> {
-    release_with(&HttpApi::from_process()?, &id).await?;
+    let done = release_with(&HttpApi::from_process()?, &id).await;
+    forget_facts();
+    done?;
     clear_held(&id);
     Ok(())
 }
@@ -482,7 +503,9 @@ async fn release(id: String) -> Result<(), TaskError> {
 /// `done` — sends the task to review with a summary; the CEO closes the issue.
 #[tauri::command]
 async fn done(id: String, summary: String) -> Result<(), TaskError> {
-    finish_with(&HttpApi::from_process()?, &id, &summary).await?;
+    let sent = finish_with(&HttpApi::from_process()?, &id, &summary).await;
+    forget_facts();
+    sent?;
     clear_held(&id);
     Ok(())
 }
@@ -492,11 +515,13 @@ async fn done(id: String, summary: String) -> Result<(), TaskError> {
 #[tauri::command]
 async fn post_receipt(receipt: Receipt) -> Result<(), TaskError> {
     let dir = outbox::dir().ok_or_else(|| TaskError::Local("could not find the machine folder".into()))?;
-    outbox::deliver(&HttpApi::from_process()?, &dir, receipt, outbox::now_secs()).await.map(|_| ())
+    let sent = outbox::deliver(&HttpApi::from_process()?, &dir, receipt, outbox::now_secs()).await.map(|_| ());
+    forget_facts();
+    sent
 }
 
 /// `receipts_pending` — the receipts saved but not yet in kun's hands (offline, a timeout, a refusal).
-#[tauri::command]
+#[tauri::command(async)]
 fn receipts_pending() -> Vec<outbox::PendingView> {
     outbox::dir().map(|d| outbox::views(&d)).unwrap_or_default()
 }
@@ -510,7 +535,7 @@ async fn receipts_retry() -> Result<Vec<outbox::PendingView>, TaskError> {
 }
 
 /// `receipts_discard` — forgets one pending receipt.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
 fn receipts_discard(receipt_id: String) -> Vec<outbox::PendingView> {
     let Some(dir) = outbox::dir() else { return Vec::new() };
@@ -559,7 +584,9 @@ async fn submit_work(
     let on_event: Arc<dyn Fn(upload::SubmitEvent) + Send + Sync> = Arc::new(move |e| {
         let _ = channel.send(e);
     });
-    upload::submit_with(&api, &upload::put_client()?, &outbox_dir, &id, &picked, &notes, on_event).await
+    let sent = upload::submit_with(&api, &upload::put_client()?, &outbox_dir, &id, &picked, &notes, on_event).await;
+    forget_facts();
+    sent
 }
 
 /// `issues` — the open GitHub issues of the org, ranked for the department. Empty with a reason when

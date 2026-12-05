@@ -49,9 +49,22 @@ impl Serialize for UpdaterError {
     }
 }
 
+/// The last good `update_check` answer, kept 10 minutes. The lock is held across the network call, so
+/// concurrent callers share one request. A failed check is never kept; `update_install` ignores it.
+static CHECKED: tokio::sync::Mutex<Option<(std::time::Instant, Option<UpdateInfo>)>> = tokio::sync::Mutex::const_new(None);
+
+const CHECK_TTL: Duration = Duration::from_mins(10);
+
 /// `update_check` — the newer version, or nothing when this one is current.
 #[tauri::command]
 async fn update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<UpdateInfo>, UpdaterError> {
+    let mut slot = CHECKED.lock().await;
+    if let Some((at, answer)) = slot.as_ref()
+        && at.elapsed() < CHECK_TTL
+    {
+        // `staged` can change after the check (the background pass installs it): read it fresh.
+        return Ok(answer.clone().map(|u| UpdateInfo { staged: is_staged(&u.version), ..u }));
+    }
     let updater = app
         .updater()
         .map_err(|e| UpdaterError::Check(e.to_string()))?;
@@ -59,12 +72,14 @@ async fn update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<UpdateInfo
         .check()
         .await
         .map_err(|e| UpdaterError::Check(e.to_string()))?;
-    Ok(found.map(|u| UpdateInfo {
+    let answer = found.map(|u| UpdateInfo {
         staged: is_staged(&u.version),
         version: u.version,
         current: u.current_version,
         notes: u.body,
-    }))
+    });
+    *slot = Some((std::time::Instant::now(), answer.clone()));
+    Ok(answer)
 }
 
 /// `update_install` — downloads, verifies the signature, installs and restarts. Called only after

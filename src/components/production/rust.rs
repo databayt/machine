@@ -292,7 +292,7 @@ async fn production_lock(
 }
 
 /// `production_save_plan` — an accepted plan (JSON text) to `<machine dir>/video/plans/<ms>.json`; returns the path.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn production_save_plan(plan: String) -> Result<String, ProductionError> {
     let v = check_plan(&plan)?;
@@ -411,7 +411,7 @@ pub fn brand_in(kun: &Path, home: &Path, identity: &str) -> Result<Value, Produc
 }
 
 /// `production_brand` — read once per identity, then served from memory.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn production_brand(identity: String) -> Result<Value, ProductionError> {
     if let Some(v) = BRANDS.lock().unwrap_or_else(PoisonError::into_inner).get(&identity) {
@@ -473,7 +473,7 @@ pub fn thumb_of(path: &Path, home: &Path) -> Option<String> {
 }
 
 /// `production_thumb` — a scene's image as a data URL, or null (not an image, too big, outside home).
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn production_thumb(path: String) -> Option<String> {
     let home = dirs::home_dir()?;
@@ -494,7 +494,7 @@ pub fn exist_in(paths: &[String], home: &Path) -> Vec<bool> {
 }
 
 /// `production_exist` — whether each asset path is on disk.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn production_exist(paths: Vec<String>) -> Vec<bool> {
     dirs::home_dir().map_or_else(|| vec![false; paths.len()], |h| exist_in(&paths, &h))

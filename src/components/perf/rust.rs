@@ -18,6 +18,7 @@ fn report(lines: Vec<String>) {
     }
 }
 
+#[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("perf").invoke_handler(tauri::generate_handler![report]).build()
 }

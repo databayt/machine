@@ -340,7 +340,7 @@ async fn request_decide(id: String, decision: String, note: Option<String>) -> R
 }
 
 /// `set_token` — stores the machine token in the OS credential store. Nothing returns it.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn set_token(token: String) -> Result<(), NetError> {
     token::save(&token).map_err(NetError::Store)
@@ -354,7 +354,7 @@ async fn register() -> Result<String, NetError> {
 }
 
 /// `has_token` — whether a machine token is stored.
-#[tauri::command]
+#[tauri::command(async)]
 fn has_token() -> Result<bool, NetError> {
     Ok(token::load().map_err(NetError::Store)?.is_some())
 }

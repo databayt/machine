@@ -563,7 +563,7 @@ async fn server_status() -> ServerStatus {
 }
 
 /// `server_choose` — remember the time and the note while server mode is off.
-#[tauri::command]
+#[tauri::command(async)]
 fn server_choose(minutes: u32, message: bool) -> Result<ServerSettings, ServerError> {
     choose_with(&machine_dir()?, minutes, message)
 }

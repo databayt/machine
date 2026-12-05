@@ -144,29 +144,52 @@ pub fn local_paths(root: &Path) -> Vec<PathBuf> {
 #[must_use]
 pub(super) fn local_repos_with(root: &Path, fetch: bool) -> Vec<LocalRepo> {
     let state = state::load(root);
-    local_paths(root)
-        .into_iter()
-        .map(|dir| {
-            if fetch {
-                git::fetch(&dir);
-            }
-            let name = dir
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let entry = state.get(&name);
-            let (ahead, behind) = git::ahead_behind(&dir);
-            LocalRepo {
-                mode: entry.map_or(RepoMode::Keep, |e| e.mode),
-                sprint: entry.and_then(|e| e.sprint.clone()),
-                branch: git::branch(&dir),
-                behind,
-                ahead,
-                dirty: git::porcelain(&dir).is_ok_and(|(t, u)| t + u > 0),
-                name,
-            }
-        })
-        .collect()
+    let state = &state;
+    let dirs = local_paths(root);
+    // Each clone costs several git spawns (a fetch, when asked, is a network trip): probe them in
+    // parallel, a few threads at a time, so the page waits for the slowest clone, not the sum.
+    let per = dirs.len().div_ceil(PROBE_THREADS).max(1);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = dirs
+            .chunks(per)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|dir| probe_clone(dir, state, fetch))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    })
+}
+
+/// How many clones are probed at once.
+const PROBE_THREADS: usize = 8;
+
+fn probe_clone(dir: &Path, state: &state::State, fetch: bool) -> LocalRepo {
+    if fetch {
+        git::fetch(dir);
+    }
+    let name = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let entry = state.get(&name);
+    let (ahead, behind) = git::ahead_behind(dir);
+    LocalRepo {
+        mode: entry.map_or(RepoMode::Keep, |e| e.mode),
+        sprint: entry.and_then(|e| e.sprint.clone()),
+        branch: git::branch(dir),
+        behind,
+        ahead,
+        dirty: git::porcelain(dir).is_ok_and(|(t, u)| t + u > 0),
+        name,
+    }
 }
 
 /// [`local_repos_with`] without a fetch.
@@ -371,6 +394,7 @@ pub async fn sync_all(
             clone_in(base, root, name, None, false, &mut emit).await
         };
     }
+    super::invalidate_rows();
     Ok(())
 }
 

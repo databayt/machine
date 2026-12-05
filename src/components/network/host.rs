@@ -119,9 +119,18 @@ fn pull_ff(dir: &Path) -> Result<(), String> {
 
 /// The clones under the workspace's `repos/` folder, read by the repos feature after a fetch.
 fn scan_repos(root: &Path) -> Vec<LocalRepo> {
-    for dir in repos::local_paths(root) {
-        let _ = git(&dir, &["fetch", "--quiet"]);
-    }
+    // One fetch per clone is a network trip: run them side by side, a few at a time.
+    let dirs = repos::local_paths(root);
+    let per = dirs.len().div_ceil(8).max(1);
+    std::thread::scope(|scope| {
+        for chunk in dirs.chunks(per) {
+            scope.spawn(move || {
+                for dir in chunk {
+                    let _ = git(dir, &["fetch", "--quiet"]);
+                }
+            });
+        }
+    });
     repos::local_repos(root)
         .into_iter()
         .map(|r| LocalRepo {

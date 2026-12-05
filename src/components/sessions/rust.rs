@@ -438,34 +438,34 @@ pub fn touch(
 }
 
 /// `list` — every session, newest first.
-#[tauri::command]
+#[tauri::command(async)]
 fn list() -> Result<Vec<Session>, SessionsError> {
     list_in(&machine_dir()?)
 }
 
 /// `get` — one session.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn get(id: String) -> Result<Session, SessionsError> {
     get_in(&machine_dir()?, &id)
 }
 
 /// `rename` — change a session's title.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn rename(id: String, title: String) -> Result<Session, SessionsError> {
     rename_in(&machine_dir()?, &id, &title)
 }
 
 /// `set_context` — re-file a session under another sub-department and block (overwrites; `null` clears).
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn set_context(id: String, sub: Option<String>, block: Option<String>) -> Result<Session, SessionsError> {
     set_context_in(&machine_dir()?, &id, sub.as_deref(), block.as_deref())
 }
 
 /// `remove` — forget a session (the CLI's own transcript is left alone).
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn remove(id: String) -> Result<(), SessionsError> {
     delete_in(&machine_dir()?, &id)

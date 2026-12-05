@@ -39,7 +39,7 @@ use model::{
 use smtp::RealSmtp;
 
 /// The two mailboxes and whether each is connected on this computer.
-#[tauri::command]
+#[tauri::command(async)]
 #[must_use]
 pub fn accounts() -> Vec<MailAccount> {
     service::accounts(&OsStore)
@@ -58,7 +58,7 @@ pub async fn connect(address: String, password: String) -> Result<(), MailError>
 ///
 /// # Errors
 /// `bad_address`, `store`.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)] // Tauri hands owned arguments
 pub fn disconnect(address: String) -> Result<(), MailError> {
     service::disconnect(&OsStore, &address)

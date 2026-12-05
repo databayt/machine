@@ -599,7 +599,7 @@ pub fn fallback_get(session: &str) -> Option<Brain> {
 
 /// `brain_fallback_state` — the free route `session` fell back to because Claude was unavailable,
 /// or null when it is on its chosen route. The model chip shows "(fallback)" from this.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)] // a Tauri command takes owned arguments
 fn brain_fallback_state(session: String) -> Option<Brain> {
     fallback_get(&session)

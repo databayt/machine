@@ -74,6 +74,13 @@ static RUNNING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(|| tokio::sync:
 static INDEX: Mutex<Option<Index>> = Mutex::new(None);
 static DIRTY: AtomicBool = AtomicBool::new(true);
 
+/// Runs blocking disk work (ledger, vocabulary, the index build) off the async workers.
+async fn off_thread<T: Send + 'static>(f: impl FnOnce() -> Result<T, GateError> + Send + 'static) -> Result<T, GateError> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| GateError::Io(e.to_string()))?
+}
+
 fn machine() -> Result<PathBuf, GateError> {
     pack::machine_dir().map_err(|e| GateError::Io(e.to_string()))
 }
@@ -238,21 +245,24 @@ pub fn pack_in(kun: &std::path::Path, dept: &str) -> Result<GatePack, GateError>
 /// `vocab` — the learned vocabulary (empty defaults when the file is missing).
 #[tauri::command]
 async fn vocab() -> Result<Vocab, GateError> {
-    Ok(vocab::cached(&vocab::path_beside(&machine()?)))
+    off_thread(|| Ok(vocab::cached(&vocab::path_beside(&machine()?)))).await
 }
 
 /// `packs` — the packs of the departments this machine may use, for scoring.
 #[tauri::command]
 async fn packs() -> Result<Vec<GatePack>, GateError> {
-    let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
-    let allowed: Vec<String> = profile::current()
-        .map(|r| r.profile.departments.into_iter().map(|d| d.name).collect())
-        .unwrap_or_default();
-    Ok(pack::departments_in(&kun)
-        .into_iter()
-        .filter(|d| allowed.contains(d))
-        .filter_map(|d| pack_in(&kun, &d).ok())
-        .collect())
+    off_thread(|| {
+        let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
+        let allowed: Vec<String> = profile::current()
+            .map(|r| r.profile.departments.into_iter().map(|d| d.name).collect())
+            .unwrap_or_default();
+        Ok(pack::departments_in(&kun)
+            .into_iter()
+            .filter(|d| allowed.contains(d))
+            .filter_map(|d| pack_in(&kun, &d).ok())
+            .collect())
+    })
+    .await
 }
 
 /// The most `categories.json` may weigh: a bigger file is refused.
@@ -286,15 +296,22 @@ pub fn categories_in(kun: &std::path::Path) -> Result<serde_json::Value, GateErr
 /// `categories` — the shared category file the gate matches a prompt against.
 #[tauri::command]
 async fn categories() -> Result<serde_json::Value, GateError> {
-    let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
-    categories_in(&kun)
+    off_thread(|| {
+        let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
+        categories_in(&kun)
+    })
+    .await
 }
 
 /// `record` — appends one prompt to the ledger. The time and the hash are stamped here.
 #[tauri::command]
 async fn record(line: Line) -> Result<Line, GateError> {
-    let done = ledger::complete(line, &login(), station::iso_utc_ms(station::now_ms()))?;
-    ledger::append(&ledger::path_in(&machine()?), &Entry::Line(done.clone()))?;
+    let done = off_thread(move || {
+        let done = ledger::complete(line, &login(), station::iso_utc_ms(station::now_ms()))?;
+        ledger::append(&ledger::path_in(&machine()?), &Entry::Line(done.clone()))?;
+        Ok(done)
+    })
+    .await?;
     DIRTY.store(true, Ordering::SeqCst);
     KICK.notify_one();
     Ok(done)
@@ -306,7 +323,7 @@ async fn finish(id: String, outcome: String, ms: u64, session_id: Option<String>
     if !ledger::valid_outcome(&outcome) {
         return Err(GateError::Invalid("the outcome is pending, ok, fail or fallback"));
     }
-    ledger::append(&ledger::path_in(&machine()?), &Entry::Finish { id, outcome, ms, session_id })?;
+    off_thread(move || ledger::append(&ledger::path_in(&machine()?), &Entry::Finish { id, outcome, ms, session_id })).await?;
     DIRTY.store(true, Ordering::SeqCst);
     KICK.notify_one();
     Ok(())
@@ -316,7 +333,7 @@ async fn finish(id: String, outcome: String, ms: u64, session_id: Option<String>
 #[tauri::command]
 async fn pool(prefix: String, dept: String, limit: Option<usize>) -> Result<Vec<PoolEntry>, GateError> {
     let limit = limit.unwrap_or(POOL_LIMIT).clamp(1, POOL_MAX);
-    with_index(|i| i.candidates(&prefix, &dept, limit))
+    off_thread(move || with_index(|i| i.candidates(&prefix, &dept, limit))).await
 }
 
 #[must_use]

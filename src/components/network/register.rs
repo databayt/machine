@@ -184,7 +184,9 @@ pub async fn register_real(api: &impl Registrar) -> Result<String, RegisterError
     // Kept under the login kun answered with, not the one settings held: on a first run settings
     // hold none yet, and the heartbeat reads the token of the login saved just below (machine#32).
     let login = register_with(api, &gh, &who, |login, token| {
-        super::token::store(&crate::profile::OsStore, login, token)
+        let stored = super::token::store(&crate::profile::OsStore, login, token);
+        super::token::forget();
+        stored
     })
     .await?;
     if login != saved.login {

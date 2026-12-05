@@ -1093,13 +1093,13 @@ pub fn departments_in(kun: &Path) -> Vec<String> {
 }
 
 /// `departments` — which department packs exist.
-#[tauri::command]
+#[tauri::command(async)]
 fn departments() -> Result<Vec<String>, PackError> {
     Ok(departments_in(&kun_dir()?))
 }
 
 /// `info` — one department's title, fallback quick actions, formula and routes.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn info(department: String) -> Result<PackInfo, PackError> {
     info_in(&kun_dir()?, &department)
@@ -1235,14 +1235,14 @@ pub fn formulas_in(kun: &Path, dept: &str) -> Result<Vec<FormulaMeta>, PackError
 }
 
 /// `formulas` — the department's formulas for the slash menu; read-only.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn formulas(department: String) -> Result<Vec<FormulaMeta>, PackError> {
     formulas_in(&kun_dir()?, &department)
 }
 
 /// `station_log` — appends a tap or a dismissal to `~/.kun/machine/station-log.jsonl`.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn station_log(
     department: String,
@@ -1296,7 +1296,7 @@ pub fn workspace(profile: &crate::profile::MachineProfile) -> Result<Workspace, 
 
 /// `prepare` — builds the working folder and returns its path. A signed-in profile gets its
 /// workspace, anyone else the department folder.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn prepare(department: String) -> Result<String, PackError> {
     let resolved = crate::profile::current().map_err(|e| PackError::Profile(e.to_string()))?;

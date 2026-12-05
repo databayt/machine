@@ -119,7 +119,10 @@ impl HttpApi {
     }
 
     async fn send(&self, builder: reqwest::RequestBuilder) -> Result<String, ApiError> {
-        let token = super::token::load()
+        // The credential store can take ~100 ms on a cold read: keep it off the async workers.
+        let token = tokio::task::spawn_blocking(super::token::load)
+            .await
+            .map_err(|e| ApiError::Transport(e.to_string()))?
             .map_err(ApiError::Transport)?
             .ok_or(ApiError::NoToken)?;
         Self::finish(builder.bearer_auth(token)).await

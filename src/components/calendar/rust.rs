@@ -93,7 +93,7 @@ pub async fn rsvp(address: String, uid: String, answer: Answer, ics: Option<Stri
 ///
 /// # Errors
 /// `invalid` when the text holds no event, `bad_address`.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)] // Tauri hands owned arguments
 pub fn invite(address: String, ics: String) -> Result<Invite, CalError> {
     service::invite(&address, &ics)

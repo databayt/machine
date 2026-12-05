@@ -804,7 +804,7 @@ pub fn classify_failure(events: &[Event]) -> Option<Unavailable> {
 }
 
 /// `drivers` — which agent CLIs this machine has.
-#[tauri::command]
+#[tauri::command(async)]
 fn drivers() -> Vec<DriverStatus> {
     detect()
 }

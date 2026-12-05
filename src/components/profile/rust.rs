@@ -696,20 +696,20 @@ pub fn secret_env(
 }
 
 /// `profile` — this machine's profile (the full-access default when there is none).
-#[tauri::command]
+#[tauri::command(async)]
 fn profile() -> Result<MachineProfile, ProfileError> {
     current().map(|r| r.profile)
 }
 
 /// `set_secret` — stores a secret the profile lists in the OS credential store.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn set_secret(name: String, value: String) -> Result<(), ProfileError> {
     store_secret(&OsStore, &current()?, &name, &value)
 }
 
 /// `has_secret` — whether a listed secret is stored. The value never leaves Rust.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn has_secret(name: String) -> Result<bool, ProfileError> {
     secret_present(&OsStore, &current()?, &name)

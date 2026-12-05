@@ -326,14 +326,14 @@ pub fn load_effective() -> Result<Settings, SettingsError> {
 }
 
 /// `load` — the saved settings, or defaults, with the department the machine acts on.
-#[tauri::command]
+#[tauri::command(async)]
 fn load_settings() -> Result<Settings, SettingsError> {
     load_effective()
 }
 
 /// `save` — validate, check the department against the profile of the login being saved, store.
 /// Without a readable profile (kun not cloned yet) only the name check applies.
-#[tauri::command]
+#[tauri::command(async)]
 fn save(settings: Settings) -> Result<Settings, SettingsError> {
     let mut settings = settings.validated()?;
     if let Ok(r) = crate::pack::kun_dir()
@@ -350,7 +350,7 @@ fn save(settings: Settings) -> Result<Settings, SettingsError> {
 }
 
 /// `detect` — which agent CLIs are installed here.
-#[tauri::command]
+#[tauri::command(async)]
 fn detect() -> Vec<DriverStatus> {
     driver::detect()
 }

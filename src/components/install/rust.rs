@@ -1656,7 +1656,7 @@ async fn install_start<R: Runtime>(app: AppHandle<R>, pick: Option<Pick>) -> Res
 }
 
 /// `install_cancel` — stops the run that is going. True when one was.
-#[tauri::command]
+#[tauri::command(async)]
 fn install_cancel() -> bool {
     match &run_state().cancel {
         Some(c) => {
@@ -1669,7 +1669,7 @@ fn install_cancel() -> bool {
 
 /// `install_state` — what the screen shows, for a reload. The first read after the app starts folds in what
 /// the last run saved (the pick, and whether a run was cut short).
-#[tauri::command]
+#[tauri::command(async)]
 fn install_state() -> InstallSnapshot {
     let mut run = run_state();
     if !run.hydrated && !run.snap.running {

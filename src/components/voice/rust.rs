@@ -177,6 +177,7 @@ async fn download_model(
         })
         .await;
         BUSY.store(false, Ordering::Release);
+        tts::forget_voices().await;
         result.map(|_| ())
     }
     #[cfg(not(feature = "voice"))]
@@ -220,17 +221,18 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
 }
 
 /// `voice_engine` — the saved `voice.engine`: `auto`, `whisper` or `vibevoice`.
-#[tauri::command]
+#[tauri::command(async)]
 fn voice_engine() -> engine::EngineSetting {
     engine::load_config().engine
 }
 
 /// `set_voice_engine` — save `voice.engine`.
 #[tauri::command]
-#[allow(clippy::needless_pass_by_value)]
-fn set_voice_engine(engine: String) -> Result<(), VoiceError> {
+async fn set_voice_engine(engine: String) -> Result<(), VoiceError> {
     let setting = engine::EngineSetting::parse(&engine).ok_or(VoiceError::Invalid("engine must be auto, whisper or vibevoice"))?;
-    engine::save_engine(setting)
+    let saved = engine::save_engine(setting);
+    tts::forget_voices().await;
+    saved
 }
 
 /// `~/.kun` (the vocabulary file lives beside the machine folder).
@@ -249,7 +251,7 @@ async fn speak(text: String, lang: String) -> Result<(), VoiceError> {
 }
 
 /// `stop_speaking` — cut off a reply being read.
-#[tauri::command]
+#[tauri::command(async)]
 fn stop_speaking() {
     tts::stop();
 }

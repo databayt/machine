@@ -747,7 +747,7 @@ async fn run_node_result(name: &str, args: Vec<String>, timeout: Duration) -> Re
 }
 
 /// `support_state` — the cases, the bench, today's knowledge and each job's last run.
-#[tauri::command]
+#[tauri::command(async)]
 fn support_state() -> SupportState {
     dirs::home_dir().map(|h| read_state(&h.join(".claude"))).unwrap_or_default()
 }
@@ -802,7 +802,7 @@ async fn support_run(job: String) -> Result<String, SupportError> {
 }
 
 /// `support_draft` — the text of a draft under `~/.cache/support`.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn support_draft(path: String) -> Result<String, SupportError> {
     let home = dirs::home_dir().ok_or_else(|| SupportError::Run("could not find the home folder".to_owned()))?;
@@ -811,7 +811,7 @@ fn support_draft(path: String) -> Result<String, SupportError> {
 }
 
 /// `support_edit` — opens a draft in the default editor.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn support_edit(path: String) -> Result<(), SupportError> {
     let home = dirs::home_dir().ok_or_else(|| SupportError::Run("could not find the home folder".to_owned()))?;
@@ -830,7 +830,7 @@ fn support_edit(path: String) -> Result<(), SupportError> {
 }
 
 /// `support_open_issue` — opens a databayt GitHub link in the browser.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn support_open_issue(url: String) -> Result<(), SupportError> {
     if !valid_issue_url(&url) {
@@ -877,7 +877,7 @@ async fn support_kb_draft(case_id: String, symptom: String, keywords: Vec<String
 }
 
 /// `support_guides` — the guide slugs a knowledge entry can point at (none when hogwarts is not on this computer).
-#[tauri::command]
+#[tauri::command(async)]
 fn support_guides() -> Vec<GuideSlug> {
     let Some(path) = dirs::home_dir().map(|h| h.join("hogwarts/src/components/chatbot/support-index.json")) else { return Vec::new() };
     match fs::metadata(&path) {
@@ -887,7 +887,7 @@ fn support_guides() -> Vec<GuideSlug> {
 }
 
 /// `support_scorecard` — the scorecard on disk (empty before the first compute).
-#[tauri::command]
+#[tauri::command(async)]
 fn support_scorecard() -> Scorecard {
     dirs::home_dir().map(|h| read_scorecard(&h.join(".claude"))).unwrap_or_default()
 }

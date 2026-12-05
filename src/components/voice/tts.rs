@@ -93,7 +93,33 @@ pub async fn availability() -> (bool, Option<String>) {
     (cfg!(windows) || which_espeak().is_some() || which_in_path("spd-say").is_some(), None)
 }
 
+/// The installed `say` voices, read once (`say -v ?` takes ~2 s) and kept for 10 minutes. The lock is
+/// held while reading, so concurrent callers share one run. [`forget_voices`] drops it.
+static VOICES: tokio::sync::Mutex<Option<(std::time::Instant, Vec<SayVoice>)>> = tokio::sync::Mutex::const_new(None);
+
+const VOICES_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Drops the cached voice list (the engine setting or a model changed).
+pub async fn forget_voices() {
+    *VOICES.lock().await = None;
+}
+
 async fn list_voices() -> Vec<SayVoice> {
+    let mut slot = VOICES.lock().await;
+    if let Some((at, voices)) = slot.as_ref()
+        && at.elapsed() < VOICES_TTL
+    {
+        return voices.clone();
+    }
+    let voices = read_voices().await;
+    // An empty list is a failed read, not an answer: ask again next time.
+    if !voices.is_empty() {
+        *slot = Some((std::time::Instant::now(), voices.clone()));
+    }
+    voices
+}
+
+async fn read_voices() -> Vec<SayVoice> {
     match crate::quiet::hidden(Command::new("/usr/bin/say"))
         .args(["-v", "?"])
         .stdin(Stdio::null())

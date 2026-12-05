@@ -1734,7 +1734,7 @@ async fn refine(
 }
 
 /// `repo_menu` — the repositories this machine's profile may use, hogwarts first; the same in every department.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value, unused_variables)]
 fn repo_menu(department: String) -> Vec<repo_menu::RepoEntry> {
     profile::current().map(|r| repo_menu::allowed_menu(&r.profile)).unwrap_or_default()
@@ -1769,7 +1769,7 @@ async fn cli_sessions(repo: String) -> Result<Vec<sessions::CliSession>, ChatErr
 }
 
 /// `stop` — cancels a running job. True when it was running.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn stop(job_id: String) -> bool {
     cancel(&job_id)

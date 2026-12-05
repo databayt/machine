@@ -302,7 +302,7 @@ async fn readiness_uninstall_terminal(id: String) -> Result<Option<String>, Read
 }
 
 /// `readiness_cancel` — stops the run that is going; false when none is.
-#[tauri::command]
+#[tauri::command(async)]
 fn readiness_cancel() -> bool {
     run::cancel()
 }
@@ -389,7 +389,7 @@ async fn readiness_bootstrap() -> Result<FixOutcome, ReadinessError> {
 }
 
 /// `readiness_bootstrap_line` — the installer one-liner for this computer's OS, to show and copy.
-#[tauri::command]
+#[tauri::command(async)]
 fn readiness_bootstrap_line() -> &'static str {
     fix::bootstrap_line(cfg!(windows))
 }

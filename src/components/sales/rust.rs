@@ -1003,7 +1003,7 @@ async fn sales_log(company_id: String, kind: String, note: Option<String>, wave:
 }
 
 /// `sales_draft` — the newest saved draft for a school, read-only; none when there is none.
-#[tauri::command]
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn sales_draft(company_id: String) -> Result<Option<Draft>, SalesError> {
     if !valid_company_id(&company_id) {

@@ -48,6 +48,15 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| RepoError::Git(e.to_string()))?
 }
 
+/// The rows of the last `list` without a fetch. TTL 30 s, keyed by (root, org args, profile repos).
+/// `list` with `fetch` bypasses it and refreshes it; every write command here, and `sync_all`, drops it.
+static ROWS: crate::ttl::Ttl<String, Vec<RepoRow>> = crate::ttl::Ttl::new(std::time::Duration::from_secs(30));
+
+/// Drops the cached rows: a clone, pull, mode change, removal, remote or root change.
+pub(crate) fn invalidate_rows() {
+    ROWS.invalidate();
+}
+
 /// `list` — the org list TS passes in (or the profile's repos when it is empty) merged with what is
 /// on disk. `fetch` refreshes ahead/behind from the network first.
 #[tauri::command]
@@ -60,15 +69,9 @@ async fn list(org: Vec<OrgRepoArg>, fetch: Option<bool>) -> Result<Vec<RepoRow>,
     } else {
         Vec::new()
     };
-    blocking(move || {
-        Ok(ops::rows(
-            &root,
-            &org,
-            &profile_repos,
-            fetch.unwrap_or(false),
-        ))
-    })
-    .await
+    let fetch = fetch.unwrap_or(false);
+    let key = format!("{}|{org:?}|{profile_repos:?}", root.display());
+    blocking(move || Ok(ROWS.get_or_compute(&key, fetch, || ops::rows(&root, &org, &profile_repos, fetch)))).await
 }
 
 /// The path of kun's org list: the repos this login may see and the outside repos we reference.
@@ -100,40 +103,50 @@ async fn clone(
     depth: Option<u32>,
     channel: Channel<SyncEvent>,
 ) -> Result<(), RepoError> {
-    ops::clone_or_adopt_in(GITHUB_BASE, &repos_root()?, &name, depth, true, &mut |e| {
+    let done = ops::clone_or_adopt_in(GITHUB_BASE, &repos_root()?, &name, depth, true, &mut |e| {
         let _ = channel.send(e);
     })
-    .await
+    .await;
+    invalidate_rows();
+    done
 }
 
 /// `pull` — `git pull --ff-only`, streaming progress.
 #[tauri::command]
 async fn pull(name: String, channel: Channel<SyncEvent>) -> Result<(), RepoError> {
-    ops::pull_in(&repos_root()?, &name, true, &mut |e| {
+    let done = ops::pull_in(&repos_root()?, &name, true, &mut |e| {
         let _ = channel.send(e);
     })
-    .await
+    .await;
+    invalidate_rows();
+    done
 }
 
 /// `set_mode` — `keep`, or `sprint` with the sprint's name.
 #[tauri::command]
 async fn set_mode(name: String, mode: RepoMode, sprint: Option<String>) -> Result<(), RepoError> {
     let root = repos_root()?;
-    blocking(move || ops::set_mode_in(&root, &name, mode, sprint)).await
+    let done = blocking(move || ops::set_mode_in(&root, &name, mode, sprint)).await;
+    invalidate_rows();
+    done
 }
 
 /// `remove` — deletes the clone, or rejects with the typed list of what would be lost.
 #[tauri::command]
 async fn remove(name: String) -> Result<(), RepoError> {
     let root = repos_root()?;
-    blocking(move || ops::remove_in(&root, &name)).await
+    let done = blocking(move || ops::remove_in(&root, &name)).await;
+    invalidate_rows();
+    done
 }
 
 /// `set_remote` — only `https://github.com/databayt/<name>[.git]`.
 #[tauri::command]
 async fn set_remote(name: String, url: String) -> Result<(), RepoError> {
     let root = repos_root()?;
-    blocking(move || ops::set_remote_in(&root, &name, &url)).await
+    let done = blocking(move || ops::set_remote_in(&root, &name, &url)).await;
+    invalidate_rows();
+    done
 }
 
 /// `open_remote` — the repo's GitHub URL; the page opens it.
@@ -147,7 +160,9 @@ async fn open_remote(name: String) -> Result<String, RepoError> {
 #[tauri::command]
 async fn sweep_sprint(current_sprint: String) -> Result<SweepReport, RepoError> {
     let root = repos_root()?;
-    blocking(move || ops::sweep_in(&root, &current_sprint)).await
+    let done = blocking(move || ops::sweep_in(&root, &current_sprint)).await;
+    invalidate_rows();
+    done
 }
 
 /// `get_root` — where the clones live and how that was decided.
@@ -174,7 +189,7 @@ async fn move_blockers(path: String) -> Result<Vec<MoveBlock>, RepoError> {
 async fn set_root(path: String, move_clones: bool) -> Result<RootInfo, RepoError> {
     let default = ops::default_root()?;
     let setting = ops::setting_file()?;
-    blocking(move || {
+    let done = blocking(move || {
         root::set_root(
             &setting,
             ops::installer_file().as_deref(),
@@ -184,7 +199,9 @@ async fn set_root(path: String, move_clones: bool) -> Result<RootInfo, RepoError
             Some(pinned_kun().as_path()),
         )
     })
-    .await
+    .await;
+    invalidate_rows();
+    done
 }
 
 /// The clones' folders, for callers that need them as paths (agent chat's `--add-dir`).
