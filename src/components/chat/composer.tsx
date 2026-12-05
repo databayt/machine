@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpIcon,
   SettingsIcon,
@@ -58,6 +58,20 @@ import {
 } from "./keywords";
 import { SlashMenu, slashOptionId } from "./slash";
 import type { GateSource } from "../gate/types";
+import { recordEdit, recordReject } from "../gate/actions";
+import { completeTerm, detectTerms } from "../gate/spell";
+import {
+  type AppliedFix,
+  type SpellKit,
+  editsOf,
+  lastWord,
+  liveFix,
+  mergeSpans,
+  pairKey,
+  polishDictation,
+  segments,
+  undoFix,
+} from "./live-pure";
 
 /** A brief an option writes into the box; a new object (`n`) is a new fill. */
 export interface Fill {
@@ -99,6 +113,10 @@ export function Composer({
   settings,
   plus: plusRows,
   onOpenSource,
+  spell,
+  voice,
+  block,
+  onFocusHere,
 }: {
   lang: Locale;
   /** The /social/publish pattern: a gear beside send that opens the settings panel above the box (the film). */
@@ -152,6 +170,14 @@ export function Composer({
   plus?: PlusRow[] | null;
   /** A `source` row was tapped: opens the gear on the tab that draws it. Without it, source rows are hidden. */
   onOpenSource?: (source: string) => void;
+  /** Live spelling: the gate dictionary, the known terms (skills, agents, repos, blocks, people) and what the text may name. */
+  spell?: SpellKit;
+  /** What the chat is about, for the dictation's hotwords and the edits it learns from. */
+  voice?: { dept: string; repo: string; sub: string; block: string };
+  /** The focused block, to tell a detected one from it. */
+  block?: string;
+  /** A repo or block the text names was tapped ("focus here"): the home switches to it. Never automatic. */
+  onFocusHere?: (kind: "repo" | "block", term: string) => void;
 }) {
   const isAr = lang === "ar";
   const t = tr(isAr);
@@ -228,6 +254,21 @@ export function Composer({
   const ghostSeq = useRef(0);
   const ghostRef = useRef(ghost);
   ghostRef.current = ghost;
+  const textRef = useRef(text);
+  textRef.current = text;
+  const spellRef = useRef(spell);
+  spellRef.current = spell;
+  /** The last autocorrect: Backspace right after it puts the original word back. */
+  const applied = useRef<AppliedFix | null>(null);
+  /** The caret to set once the text a fix wrote is in the box. */
+  const pendingCaret = useRef<number | null>(null);
+  /** The word just fixed, flashed for 300 ms. */
+  const [flash, setFlash] = useState<[number, number] | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The live grey draft while dictating; appended at the end of the box like the final text. */
+  const [voiceDraft, setVoiceDraft] = useState<string | null>(null);
+  /** The text as the dictation left it, to learn what the person changed before sending. */
+  const heardFull = useRef<string | null>(null);
 
   useEffect(() => {
     onDraft?.(text);
@@ -235,7 +276,7 @@ export function Composer({
 
   // Ghost text: 150 ms after the last key, the pool completes the line under a caret that is at the end. A stale
   // answer is dropped; a slash command, a long text and an empty box have none.
-  const ghosting = !!ghost;
+  const ghosting = !!ghost || !!spell;
   useEffect(() => {
     const seq = ++ghostSeq.current;
     const line = text.slice(text.lastIndexOf("\n") + 1);
@@ -244,24 +285,45 @@ export function Composer({
       return;
     }
     const h = setTimeout(() => {
-      void ghostRef
-        .current?.(line)
+      void Promise.resolve(ghostRef.current?.(line) ?? null)
         .catch(() => null)
         .then((g) => {
-          if (seq === ghostSeq.current) setGhostText(g ? { forText: text, text: g } : null);
+          if (seq !== ghostSeq.current) return;
+          if (g) return setGhostText({ forText: text, text: g });
+          // The pool has nothing: complete the word under the caret from the known terms (a skill, repo or block name).
+          const sp = spellRef.current;
+          const done = sp ? completeTerm(lastWord(line), sp.known) : null;
+          setGhostText(done?.tail ? { forText: text, text: done.tail } : null);
         });
     }, 150);
     return () => clearTimeout(h);
   }, [text, caret, ghosting]);
 
+  // A fix wrote the text: the caret goes where the fix says, not to the end.
+  useLayoutEffect(() => {
+    const at = pendingCaret.current;
+    const el = ref.current;
+    if (at === null || !el) return;
+    pendingCaret.current = null;
+    el.setSelectionRange(at, at);
+  }, [text]);
+  useEffect(() => () => {
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+  }, []);
+
   // `field-sizing: content` is not in Safari yet.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // While a dictation draft is on screen the sizer under the box sets the height (the textarea fills it).
+    if (voiceDraft && !busy) {
+      el.style.height = "";
+      return;
+    }
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`;
     setOverflowing(el.scrollHeight > MAX_HEIGHT_PX);
-  }, [text]);
+  }, [text, voiceDraft, busy]);
 
   // After a pause the station reads the draft; a stale answer is dropped. Text the composer wrote
   // itself, a slash command and short drafts are never probed.
@@ -299,10 +361,23 @@ export function Composer({
   const chipShown = chip && chip.forText === text && !slashOpen && !busy ? chip : null;
   // The route's words travel on the chip; they count only while the chip still belongs to this text.
   const routeWords = chip && chip.forText === text ? chip.words : undefined;
+  // What the text names: repos, blocks, skills, subs, departments. They are underlined like skills; a repo or block that is
+  // not the focused one offers a one-tap "focus here" (never a silent switch).
+  const detected = useMemo(() => (spell && text && !overflowing ? detectTerms(text, spell.detect) : []), [spell, text, overflowing]);
   const spans = useMemo(
-    () => (!overflowing && text ? underlineSpans(skillMatches ? skillMatches(text) : [], text, routeWords) : []),
-    [skillMatches, text, overflowing, routeWords],
+    () =>
+      !overflowing && text
+        ? mergeSpans(underlineSpans(skillMatches ? skillMatches(text) : [], text, routeWords), detected.map((d) => [d.start, d.end] as [number, number]))
+        : [],
+    [skillMatches, text, overflowing, routeWords, detected],
   );
+  const focusOffer = useMemo(
+    () => detected.find((d) => (d.kind === "repo" && d.term !== repo) || (d.kind === "block" && d.term !== block)) ?? null,
+    [detected, repo, block],
+  );
+  const flashing = flash && !overflowing ? flash : null;
+  const polish = useMemo(() => (spell?.vocab ? (v: string) => polishDictation(v, spell.vocab!, spell.known) : undefined), [spell]);
+  const setDraftNow = useCallback((d: string | null) => setVoiceDraft(d), []);
 
   /** Caret at the first open slot of a filled prompt (selected, so typing replaces it), else at the end. */
   const placeCaret = (out: string) =>
@@ -410,16 +485,20 @@ export function Composer({
   const composedShown = settings?.open && settings.composed && !hasText && !busy ? settings.composed : null;
   /** The ghost completion: only for the text it was asked for, with the caret at the end, and nothing else open. */
   const ghostShown =
-    ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy ? ghostText : null;
+    ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? ghostText : null;
   const draftComposed = async () => {
     const out = await settings?.onDraftComposed?.().catch(() => null);
     if (out) writeFilled(out);
   };
   const submit = () => {
     if (busy || !hasText) return;
-    const voice = dictated.current !== null && text.includes(dictated.current);
+    const voiced = dictated.current !== null && text.includes(dictated.current);
+    // A dictated word the person changed before sending is a lesson: heard -> sent (the gate learns pairs seen twice).
+    const heard = heardFull.current;
+    heardFull.current = null;
+    if (heard && voice?.dept) for (const p of editsOf(heard, text)) void recordEdit(p.heard, p.sent, voice.dept);
     dictated.current = null;
-    onSend(withReferences(text, [...repoChips, ...attached]), voice ? "voice" : "typed");
+    onSend(withReferences(text, [...repoChips, ...attached]), voiced ? "voice" : "typed");
     dismissed.current = null;
     setText("");
     beforeRefine.current = null;
@@ -502,6 +581,23 @@ export function Composer({
             {chipShown.kind === "skill"
               ? [`/${chipShown.name}`, ...(chipShown.detail ?? [])].join(" · ")
               : [chipShown.label, ...chipShown.facts].join(" · ")}
+          </span>
+        </button>
+      )}
+      {focusOffer && onFocusHere && !busy && (focusOffer.kind === "repo" || focusOffer.kind === "block") && (
+        <button
+          type="button"
+          tabIndex={-1}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            onFocusHere(focusOffer.kind as "repo" | "block", focusOffer.term);
+          }}
+          dir={isAr ? "rtl" : "ltr"}
+          className="absolute bottom-full end-5 mb-1.5 flex max-w-[45%] items-center gap-1.5 text-xs text-muted-foreground/80 transition-colors hover:text-foreground"
+        >
+          <span aria-hidden>⌖</span>
+          <span className="truncate" dir="auto">
+            {t(copy.focusHere).replace("{term}", focusOffer.term)}
           </span>
         </button>
       )}
@@ -752,14 +848,32 @@ export function Composer({
           </Popover>
 
           <div className="relative min-w-0 flex-1 self-center">
-            {spans.length > 0 && (
+            {(spans.length > 0 || flashing) && (
               <div
                 aria-hidden
                 dir="auto"
                 className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6 text-transparent"
               >
-                {highlight(text, spans)}
+                {highlight(text, spans, flashing)}
               </div>
+            )}
+            {voiceDraft && !busy && (
+              <>
+                {/* In flow, invisible: it gives the box the height of the text plus the draft (up to six lines). */}
+                <div aria-hidden dir="auto" className="pointer-events-none invisible max-h-[168px] overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6">
+                  {text}
+                  {text.trim() ? " " : ""}
+                  {voiceDraft}
+                </div>
+                <div
+                  aria-hidden
+                  dir="auto"
+                  className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6 text-transparent"
+                >
+                  {text}
+                  <span className="text-muted-foreground/60">{text.trim() ? " " : ""}{voiceDraft}</span>
+                </div>
+              </>
             )}
             {ghostShown && (
               <div
@@ -775,8 +889,24 @@ export function Composer({
               ref={ref}
               value={text}
               onChange={(e) => {
-                setText(e.target.value);
-                setCaret(e.target.selectionStart);
+                const next = e.target.value;
+                let out = next;
+                let at = e.target.selectionStart;
+                // Autocorrect on a word boundary (a space or punctuation just typed). Not mid-IME, not a paste.
+                const sp = spellRef.current;
+                const fix = sp?.vocab && !(e.nativeEvent as InputEvent).isComposing ? liveFix(textRef.current, next, at, sp.vocab, sp.known, sp.rejected) : null;
+                applied.current = fix ? fix.applied : null;
+                setFlash(null);
+                if (fix) {
+                  out = fix.text;
+                  at = fix.caret;
+                  pendingCaret.current = at;
+                  setFlash([fix.fix.start, fix.fix.end]);
+                  if (flashTimer.current) clearTimeout(flashTimer.current);
+                  flashTimer.current = setTimeout(() => setFlash(null), 300);
+                }
+                setText(out);
+                setCaret(at);
                 setRefineError(false);
               }}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
@@ -790,6 +920,22 @@ export function Composer({
                 }
                 // Mid-composition (IME) every key belongs to the input method.
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                // Backspace right after an autocorrect puts the original word back, and the pair is not offered again.
+                if (e.key === "Backspace" && !e.metaKey && !e.ctrlKey && !e.altKey && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
+                  const back = undoFix(e.currentTarget.value, e.currentTarget.selectionStart, applied.current);
+                  if (back) {
+                    e.preventDefault();
+                    applied.current = null;
+                    spellRef.current?.rejected.add(pairKey(back.from, back.to));
+                    spellRef.current?.rejected.add(pairKey(back.from.toLowerCase(), back.to.toLowerCase()));
+                    void recordReject(back.from, back.to, "typed");
+                    pendingCaret.current = back.caret;
+                    setFlash(null);
+                    setText(back.text);
+                    setCaret(back.caret);
+                    return;
+                  }
+                }
                 if (slashOpen) {
                   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                     e.preventDefault();
@@ -859,9 +1005,12 @@ export function Composer({
               aria-controls={slashOpen ? listId : undefined}
               aria-activedescendant={slashOpen ? slashOptionId(listId, slashAt) : undefined}
               aria-autocomplete="list"
-              placeholder={t(copy.placeholder)}
+              placeholder={voiceDraft ? "" : t(copy.placeholder)}
               aria-label={t(copy.placeholder)}
-              className="relative block w-full resize-none bg-transparent px-1 py-2 text-[17px] leading-6 outline-none placeholder:text-muted-foreground"
+              className={cn(
+                "relative block w-full resize-none bg-transparent px-1 py-2 text-[17px] leading-6 outline-none placeholder:text-muted-foreground",
+                voiceDraft && !busy && "absolute inset-0 h-full",
+              )}
             />
           </div>
 
@@ -869,9 +1018,15 @@ export function Composer({
             <span className="contents">
               <VoiceButton
                 lang={lang}
+                context={voice}
+                polish={polish}
+                onDraft={setDraftNow}
                 onTranscript={(v) => {
                   dictated.current = v.trim() || dictated.current;
-                  setText((prev) => (prev.trim() ? `${prev.trim()} ${v}` : v));
+                  const base = textRef.current.trim();
+                  const next = base ? `${base} ${v}` : v;
+                  heardFull.current = next;
+                  setText(next);
                 }}
               />
             </span>
@@ -940,19 +1095,25 @@ export function Composer({
   );
 }
 
-/** The text with each span underlined, the rest unchanged: it mirrors the textarea under it. */
-function highlight(text: string, spans: [number, number][]) {
-  const out: React.ReactNode[] = [];
-  let at = 0;
-  spans.forEach(([a, b], i) => {
-    if (a > at) out.push(text.slice(at, a));
-    out.push(
-      <span key={i} className="underline decoration-foreground/30 decoration-1 underline-offset-4">
-        {text.slice(a, b)}
-      </span>,
-    );
-    at = b;
-  });
-  out.push(text.slice(at));
-  return <Fragment>{out}</Fragment>;
+/** The text with each span underlined and the fixed word flashing, the rest unchanged: it mirrors the textarea under it. */
+function highlight(text: string, spans: [number, number][], flash: [number, number] | null) {
+  return (
+    <Fragment>
+      {segments(text, spans, flash).map((p, i) =>
+        p.line || p.flash ? (
+          <span
+            key={i}
+            className={cn(
+              p.line && "underline decoration-foreground/30 decoration-1 underline-offset-4",
+              p.flash && "rounded-sm bg-foreground/10 transition-colors",
+            )}
+          >
+            {p.text}
+          </span>
+        ) : (
+          p.text
+        ),
+      )}
+    </Fragment>
+  );
 }

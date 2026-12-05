@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 
+import { BoxIcon, ListTreeIcon } from "lucide-react"
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
@@ -14,8 +16,10 @@ import { stationCompose, stationSettings } from "../pack/actions"
 import { rowCompose, viewOfSource } from "../sales/pure"
 import { socialSourceOf, socialViewOfSource } from "../social/pure"
 import { copy as chatCopy, tr } from "../chat/config"
+import { MenuSelect } from "../chat/department-select"
 import {
   type Composed,
+  type GearFocus,
   type L,
   type PlusRow,
   type SettingGroup,
@@ -23,6 +27,7 @@ import {
   crmRecord,
   firstTab,
   gearPickKey,
+  hasFocus,
   initialPicks,
   isLedgerDoc,
   parseCompose,
@@ -42,6 +47,11 @@ const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.Social
 const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
 
 const copy = {
+  focus: { en: "Focus", ar: "التركيز" },
+  sub: { en: "Sub-department", ar: "القسم الفرعي" },
+  block: { en: "Block", ar: "الكتلة" },
+  allOf: { en: "All of {dept}", ar: "كل {dept}" },
+  wholeRepo: { en: "Whole repo", ar: "المستودع كله" },
   crmLabel: { en: "CRM record", ar: "سجل العميل" },
   crmPlaceholder: { en: "twenty:company:…", ar: "twenty:company:…" },
   crmInvalid: {
@@ -67,6 +77,8 @@ export interface GearOptions {
   onFilm: (id: string | null) => void
   /** The choices' slots (without the reserved `new`), whenever they change: every later fill carries them. */
   onSettings: (slots: Record<string, string> | null) => void
+  /** The sub-department and block selects, shown first in the panel (and alone when the station sends no settings). */
+  focus?: GearFocus | null
 }
 
 export interface Gear {
@@ -183,7 +195,55 @@ export function useGear(o: GearOptions): Gear {
     panel = <SupportPanel lang={lang} />
   }
 
-  return { available: panel !== null, panel, composed, composedRef, plus, openTab, openSource }
+  // The Focus group leads every panel, and is the whole panel when the station sent none (an older kun, a department with no tabs).
+  const focusGroup = hasFocus(o.focus) ? <FocusGroup focus={o.focus} lang={lang} busy={busy} /> : null
+  const full: React.ReactNode = focusGroup ? (
+    <>
+      {focusGroup}
+      {panel}
+    </>
+  ) : panel
+
+  return { available: full !== null, panel: full, composed, composedRef, plus, openTab, openSource }
+}
+
+/** `Focus  ▤ Sub-department ▾  ▣ Block ▾`: where the person's work is aimed. Its picks re-rank the home at once. */
+function FocusGroup({ focus, lang, busy }: { focus: GearFocus; lang: Locale; busy: boolean }) {
+  const isAr = lang === "ar"
+  const t = tr(isAr)
+  const l = (x: L) => (isAr ? x.ar : x.en)
+  const all = t(copy.allOf).replace("{dept}", l(focus.deptTitle))
+  return (
+    <div dir={isAr ? "rtl" : "ltr"} role="group" aria-label={t(copy.focus)} className="mx-1 mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-border/60 px-2 pt-2 font-sans text-sm">
+      <span className="me-2 w-16 shrink-0 text-xs text-muted-foreground">{t(copy.focus)}</span>
+      {focus.subs.length > 0 && (
+        <MenuSelect
+          isAr={isAr}
+          label={t(copy.sub)}
+          icon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
+          allIcon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
+          options={focus.subs.map((x) => ({ key: x.name, label: l(x.title), icon: <ListTreeIcon className="size-4" aria-hidden /> }))}
+          value={focus.sub || null}
+          onChange={(k) => focus.onSub(k ?? "")}
+          allLabel={all}
+          disabled={busy}
+        />
+      )}
+      {focus.blocks.length > 0 && (
+        <MenuSelect
+          isAr={isAr}
+          label={t(copy.block)}
+          icon={<BoxIcon className="size-4 shrink-0" aria-hidden />}
+          allIcon={<BoxIcon className="size-4 shrink-0" aria-hidden />}
+          options={focus.blocks.map((b) => ({ key: b, label: b, ltr: true, icon: <BoxIcon className="size-4" aria-hidden /> }))}
+          value={focus.block || null}
+          onChange={(k) => focus.onBlock(k ?? "")}
+          allLabel={t(copy.wholeRepo)}
+          disabled={busy}
+        />
+      )}
+    </div>
+  )
 }
 
 /** The generic panel: the tab row, the choice chips and the registry's sources. */

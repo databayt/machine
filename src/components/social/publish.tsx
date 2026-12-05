@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/components/chat/config"
+import { emitChatResult } from "@/components/chat/result"
 
 import { Dot, ErrorLine, Muted, Pill, useAction } from "../support/parts"
 import { socialPublish, socialQueue, socialReview, socialSchedule } from "./actions"
@@ -42,6 +43,17 @@ export function PublishView({ s, isAr }: { s: Social; isAr: boolean }) {
   const done = (o: Outcome) => {
     setOutcome(o)
     void queue.reload()
+    // The home chat learns it too: what went out, where, or when.
+    const lines =
+      o.kind === "sent"
+        ? o.results.map((x) => `- ${x.channel}: ${x.ok ? (isAr ? "أُرسل" : "sent") : (x.error ?? (isAr ? "فشل" : "failed"))}`)
+        : o.kind === "scheduled"
+          ? [`- ${o.at}`]
+          : (o.review.links ?? []).map((l) => `- ${l.channel}: ${l.url}`)
+    const title =
+      o.kind === "sent" ? (o.ok ? (isAr ? "نُشر المنشور" : "Post published") : isAr ? "فشل النشر" : "Publish failed") : o.kind === "scheduled" ? (isAr ? "جُدول المنشور" : "Post scheduled") : isAr ? "روابط المراجعة جاهزة" : "Review links ready"
+    // A failed send stays in the panel (its text and error are still there); only what went out comes back to the chat.
+    if (o.kind !== "sent" || o.ok) emitChatResult({ session: null, source: "social", title, body: lines.join("\n") })
   }
 
   const sendNow = () =>

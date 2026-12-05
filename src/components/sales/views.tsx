@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { tr } from "@/components/chat/config"
+import { emitChatResult } from "@/components/chat/result"
 import type { Locale } from "@/components/local/config"
 
 import { Card, ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
@@ -257,8 +258,10 @@ export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave |
             disabled={approve.busy}
             onClick={() =>
               void approve.run(async () => {
-                await approveWave(wave.wave)
+                const done = await approveWave(wave.wave)
                 onChange()
+                // The home chat learns it too.
+                emitChatResult({ session: null, source: "sales", title: `${t(copy.wave)} ${num ?? wave.wave} · ${t(copy.approve)}`, body: (done?.stdout ?? "").trim() || `${wave.size} ${t(copy.schools)}` })
               })
             }
           >

@@ -256,3 +256,21 @@ export interface PlusHandlers {
 export function usablePlus(rows: PlusRow[], have: PlusHandlers): PlusRow[] {
   return rows.filter((r) => (r.kind === "attach" ? have.attach.includes(r.id) : r.kind === "action" ? have.formulas.includes(r.id) : have.source))
 }
+
+// ---- the focus group ----------------------------------------------------------------------------------
+
+/** The sub-department and block the person is focused on: the first group of the gear, above kun's own tabs. */
+export interface GearFocus {
+  /** The department's title, for "All of …". */
+  deptTitle: L
+  subs: { name: string; title: L }[]
+  sub: string
+  onSub: (sub: string) => void
+  /** The repo's block names. */
+  blocks: string[]
+  block: string
+  onBlock: (block: string) => void
+}
+
+/** Whether there is anything to focus on: a sub-department to pick, or a block. */
+export const hasFocus = (f: Pick<GearFocus, "subs" | "blocks"> | null | undefined): f is GearFocus => !!f && (f.subs.length > 0 || f.blocks.length > 0)

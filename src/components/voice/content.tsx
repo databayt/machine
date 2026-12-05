@@ -7,13 +7,21 @@ import { DownloadIcon, LoaderIcon, MicIcon, SquareIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
-import { downloadModel, startRecording, transcribe, voiceStatus, type Recording } from "./actions"
+import { downloadModel, transcribe, voiceClean, voiceStatus } from "./actions"
+import { startLiveRecording, type LiveRecording } from "./live"
 import type { ModelEvent, VoiceStatus } from "./types"
 
 interface VoiceButtonProps {
   lang: Locale
+  /** The dictation, finished: fixed words and (for a department that may) a model's cleanup. Never sent by itself. */
   onTranscript: (text: string) => void
   className?: string
+  /** What the chat is about: it leads the speech hotwords and picks the cleanup's department. */
+  context?: { dept?: string; repo?: string; sub?: string; block?: string }
+  /** The live grey draft while recording; null when it is over. */
+  onDraft?: (text: string | null) => void
+  /** The deterministic fix of the final text (gate dictionary, known terms); runs before the model cleanup. */
+  polish?: (text: string) => string
 }
 
 type Phase = "idle" | "recording" | "working" | "downloading"
@@ -22,14 +30,14 @@ type Phase = "idle" | "recording" | "working" | "downloading"
  * Push-to-talk: press and hold (or tap to start, tap to stop). Transcribes locally with
  * whisper; the first use downloads the speech model. Disabled outside the machine app.
  */
-export function VoiceButton({ lang, onTranscript, className }: VoiceButtonProps) {
+export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish }: VoiceButtonProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [status, setStatus] = useState<VoiceStatus | null>(null)
   const [phase, setPhase] = useState<Phase>("idle")
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const recording = useRef<Recording | null>(null)
+  const recording = useRef<LiveRecording | null>(null)
 
   useEffect(() => {
     if (!isTauri()) return
@@ -37,6 +45,16 @@ export function VoiceButton({ lang, onTranscript, className }: VoiceButtonProps)
     voiceStatus().then(setStatus).catch((e) => setError(String(e)))
     return onVoiceFresh(setStatus)
   }, [])
+
+  // The microphone and the draft loop stop with the button (the composer can be swapped while recording).
+  useEffect(
+    () => () => {
+      const rec = recording.current;
+      recording.current = null;
+      void rec?.stop().catch(() => {});
+    },
+    [],
+  )
 
   const t = {
     off: isAr ? "الصوت يعمل داخل تطبيق كن فقط" : "Voice works inside the Kun app only",
@@ -68,17 +86,25 @@ export function VoiceButton({ lang, onTranscript, className }: VoiceButtonProps)
       try {
         const { pcm, sampleRate } = await recording.current.stop()
         recording.current = null
-        const result = await transcribe(pcm, sampleRate, lang)
-        if (result.text) onTranscript(result.text)
+        // One pass over the whole clip, on the more accurate model when it is on disk.
+        const small = status?.models?.some((m) => m.id === "small" && m.ready) ? ("small" as const) : undefined
+        const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
+        if (result.text) {
+          const fixed = polish ? polish(result.text) : result.text
+          // A private department keeps the deterministic text (voiceClean answers null).
+          const cleaned = context?.dept ? await voiceClean(fixed, context.dept) : null
+          onTranscript(cleaned ?? fixed)
+        }
       } catch (e) {
         setError(String(e))
       } finally {
+        onDraft?.(null)
         setPhase("idle")
       }
       return
     }
     try {
-      recording.current = await startRecording()
+      recording.current = await startLiveRecording({ lang, context: context ?? {}, onDraft: (d) => onDraft?.(d) })
       setPhase("recording")
     } catch {
       setError(isAr ? "تعذّر الوصول إلى الميكروفون — اسمح به من إعدادات النظام." : "Cannot reach the microphone — allow it in system settings.")

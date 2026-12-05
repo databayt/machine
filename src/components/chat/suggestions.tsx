@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import {
   ActivityIcon,
+  ArrowUpRightIcon,
   BadgeCheckIcon,
   BoxIcon,
   CameraIcon,
@@ -35,6 +36,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { copy, tr } from "./config";
 import { type HomeOption, iconKey } from "./options";
 
 /** The lucide icons a formula may name (`icon` in its header), by `iconKey`; anything else falls back. */
@@ -105,6 +107,7 @@ export function Suggestions({
   onDismiss?: (option: HomeOption) => void;
   disabled?: boolean;
 }) {
+  const t = tr(isAr);
   // Options the person cleared with ✕ — gone for this visit.
   const [cleared, setCleared] = useState<string[]>([]);
   const shown = options.filter((o) => !cleared.includes(o.key));
@@ -125,6 +128,9 @@ export function Suggestions({
               <span dir="auto" className="truncate">
                 {o.label}
               </span>
+              {/* A row that opens a page or runs a tool says so with one quiet mark; a fill or a prompt has none. */}
+              {o.kind === "open" && <ArrowUpRightIcon className="size-3.5 shrink-0 rtl:-scale-x-100" strokeWidth={1.5} aria-label={t(copy.optionOpens)} />}
+              {o.kind === "run" && <PlayIcon className="size-3.5 shrink-0" strokeWidth={1.5} aria-label={t(copy.optionRuns)} />}
             </button>
             <button
               type="button"

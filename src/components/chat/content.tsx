@@ -8,7 +8,7 @@ import { ArrowDownIcon, InfoIcon, RotateCcwIcon } from "lucide-react";
 
 import type { Locale } from "@/components/local/config";
 import type { Event } from "../driver/types";
-import { board as loadBoard, fill as fillFormula, formulas as loadFormulas, matchText, packInfo, stationLog, stationStage } from "../pack/actions";
+import { board as loadBoard, fill as fillFormula, formulas as loadFormulas, loadBoardAll, matchText, packInfo, runQuick, stationLog, stationStage } from "../pack/actions";
 import type { Board, BoardSprint, FormulaMeta, Match, PackInfo, Route } from "../pack/types";
 import type { CatalogItem } from "../catalog/types";
 import { loadCatalog } from "../menu/data";
@@ -20,8 +20,9 @@ import { OpenInMachine, useInMachine } from "../shell/content";
 import { storedLang, swapLocale } from "../shell/lang";
 import { speak } from "../voice/actions";
 import { brainFallbackState } from "../brain/actions";
-import { gateFinish, gatePool, prepare, speakReplyIfAvailable } from "../gate/actions";
+import { gateFinish, gatePool, gateVocab, prepare, speakReplyIfAvailable } from "../gate/actions";
 import { complete, topPrompts } from "../gate/pool-pure";
+import type { Vocab } from "../gate/types";
 import { speakSummary } from "../gate/pure";
 import type { GateSource, Outcome, PoolEntry } from "../gate/types";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
@@ -41,12 +42,21 @@ import { detectBlock, shortTitle } from "./block-name";
 import { ContextLine, useWorkingContext } from "./context";
 import { copy as gabrielCopy } from "../gabriel/config";
 import { planWorthy } from "../gabriel/pure";
-import { mentionTarget, readTarget, writeTarget } from "./target-pure";
+import { KUN, mentionTarget, readTarget, writeTarget } from "./target-pure";
 import { useTargetRows } from "./use-target-rows";
 import { copy, greeting, tr } from "./config";
 import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
-import { type Focus, focusIssue, focusKey, refineFocus, stationFocus } from "./focus";
+import { type Focus, focusIssue, refineFocus, stationFocus } from "./focus";
 import { type HomeOption, mergeHome, optionsFromBoard, optionsFromQuick, usableMatch } from "./options";
+import { ctxKey, fetchKey, makeCtx } from "./context-vector";
+import { type BoardAll, type ScoredOption, explain, rank } from "./score";
+import { type HomeLog, EMPTY_LOG, bumpShown, logItems, logKey, parseLog, recordDismiss, recordPick, serializeLog, shownKey } from "./home-log";
+import { buildKnown, detectSources, openHref, poolItems, sameList, targetCtx, typedTerms } from "./home-ctx";
+import type { SpellKit } from "./live-pure";
+import { emptyTrace, traceGate, traceOptions, traceReduce, type RunTrace } from "./trace-pure";
+import { type ChatResult, emitChatResult, onChatResult } from "./result";
+import { TraceFold } from "./trace";
+import type { GearFocus } from "../gear/pure";
 import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
 import type { TurnItem } from "../turn/pure";
@@ -130,8 +140,30 @@ export default function ChatContent({
   const [speakReplies] = useReadAloud();
   /** The brief an option or ✨ writes into the home composer. */
   const [fill, setFill] = useState<Fill | null>(null);
-  /** The station's departure board for the department and repo (the key says whose it is). */
-  const [board, setBoard] = useState<{ key: string; base: string; value: Board } | null>(null);
+  /** The station's superset of candidates (`board --all`) for the department and repo; `value` null = an older kun: the old board below serves. */
+  const [boardAll, setBoardAll] = useState<{ key: string; value: BoardAll | null } | null>(null);
+  /** The older single board, read only when `board --all` is not there (the fallback path). */
+  const [board, setBoard] = useState<{ base: string; value: Board } | null>(null);
+  /** Where chat turns go (kun, a code agent, a seat): part of the context vector. */
+  const [target, setTarget] = useState<string>(KUN);
+  /** The gate's dictionary and hotwords: the live spelling's first source. */
+  const [vocab, setVocab] = useState<Vocab | null>(null);
+  /** What the box names (repos, blocks, skills, subs), 150 ms after the last key: the vector's `typed`. */
+  const [typed, setTyped] = useState<string[]>([]);
+  const typedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** `from→to` pairs the person undid this session. */
+  const rejected = useRef(new Set<string>());
+  /** What the home remembers about each option (shown, picked, dismissed); the ref is the truth, the state is what ranking reads. */
+  const [homeLog, setHomeLog] = useState<HomeLog>(EMPTY_LOG);
+  const logRef = useRef<HomeLog>(EMPTY_LOG);
+  /** The board the shown counts were last bumped for. */
+  const bumpedFor = useRef<unknown>(null);
+  /** The "why these options" lines of the home as it stands: the trace of the next first message keeps them. */
+  const explainRef = useRef<string[]>([]);
+  /** A quick action's tool is running. */
+  const [running, setRunning] = useState(false);
+  /** Results that arrived while a run was streaming: they join the transcript after it. */
+  const pendingResults = useRef<ChatResult[]>([]);
   /** The sprint the last board of a department and repo printed: the open issue of the person's own task is read from it. */
   const [sprintOf, setSprintOf] = useState<{ base: string; sprint: BoardSprint | null }>({ base: "", sprint: null });
   /** The formula the box was last filled from: its `record` says what accepting the plan creates. */
@@ -140,9 +172,21 @@ export default function ChatContent({
   const carry = useRef<{ dept: string; route: string | null } | null>(null);
   /** The composer's text, for a held task's Submit. */
   const draft = useRef("");
+  const detectRef = useRef<ReturnType<typeof detectSources> | null>(null);
   const onDraft = useCallback((text: string) => {
     draft.current = text;
+    if (typedTimer.current) clearTimeout(typedTimer.current);
+    typedTimer.current = setTimeout(() => {
+      const next = detectRef.current ? typedTerms(text, detectRef.current) : [];
+      setTyped((was) => (sameList(was, next) ? was : next));
+    }, 150);
   }, []);
+  useEffect(
+    () => () => {
+      if (typedTimer.current) clearTimeout(typedTimer.current);
+    },
+    [],
+  );
   /** Where the next prompt runs, silently: the option's or refine's route, else the pack default. */
   const [routeId, setRouteId] = useState<string | null>(null);
   const fillN = useRef(0);
@@ -262,16 +306,16 @@ export default function ChatContent({
   }, [formulaList, catalog, ctx.dept, hidden, isAr]);
 
   const routes = pinned?.routes ?? pack?.routes ?? [];
-  const base = `${ctx.dept}|${ctx.repo}`;
+  const fKey = fetchKey({ dept: ctx.dept, repo: ctx.repo });
   const level = health.health?.level ?? "none";
   // The person's focus: the tab's sub-department, the repo's block and the open issue (the started task, else their own
   // open sprint task). The sprint comes from the board itself, so it is read from the last board of this department and
   // repo and the board is asked again only when the issue reference really changes: no loop.
   const issueIn = useMemo(
-    () => focusIssue({ task, sprint: sprintOf.base === base ? sprintOf.sprint : null, login: ctx.profile?.login, dept: ctx.dept }),
-    [task, sprintOf, base, ctx.profile?.login, ctx.dept],
+    () => focusIssue({ task, sprint: sprintOf.base === fKey ? sprintOf.sprint : null, login: ctx.profile?.login, dept: ctx.dept }),
+    [task, sprintOf, fKey, ctx.profile?.login, ctx.dept],
   );
-  const sprintNow = sprintOf.base === base ? sprintOf.sprint : null;
+  const sprintNow = sprintOf.base === fKey ? sprintOf.sprint : null;
   const blockPath = ctx.block ? (ctx.blocks.find((b) => b.name === ctx.block)?.path ?? "") : "";
   const focus: Focus = {
     sub: ctx.sub,
@@ -286,7 +330,6 @@ export default function ChatContent({
   /** The latest focus for the callbacks (fills, matches, refine), so none of them reads a stale one. */
   const focusRef = useRef(focus);
   focusRef.current = focus;
-  const boardKey = `${base}|${focusKey(focus)}`;
 
   // A new chat (or another department) starts on the pack's default route, unless ✨ just moved the
   // department on purpose and brought its route along.
@@ -300,20 +343,72 @@ export default function ChatContent({
     } else setRouteId(null);
   }, [ctx.dept, isEmpty]);
 
-  // The departure board: asked when the home shows, and again when the repo or the health light changes.
-  // It never blocks the home: an empty answer means the pack's quick actions show instead.
+  // The station's candidates: asked when the home shows, and again only when the department or repo (or the health light)
+  // changes. Sub, block, target, model, effort and gear picks re-rank these locally, with no spawn. It never blocks the home: a
+  // kun with no `--all` falls back to the older board, and an empty answer means the pack's quick actions show instead.
   useEffect(() => {
     if (!inApp || !ctx.dept || !isEmpty) return;
     let live = true;
-    void loadBoard(ctx.dept, ctx.repo || null, level === "none" ? null : level, stationFocus(focusRef.current)).then((value) => {
+    const lvl = level === "none" ? null : level;
+    const keep = (sprint: BoardSprint | null) => setSprintOf((was) => (was.base === fKey && was.sprint === sprint ? was : { base: fKey, sprint }));
+    void (async () => {
+      const all = await loadBoardAll(ctx.dept, ctx.repo || null, lvl, stationFocus(focusRef.current));
       if (!live) return;
-      setBoard({ key: boardKey, base, value });
-      setSprintOf((was) => (was.base === base && was.sprint === value.sprint ? was : { base, sprint: value.sprint }));
-    });
+      if (all && all.candidates.length > 0) {
+        setBoardAll({ key: fKey, value: all });
+        keep(all.sprint);
+        return;
+      }
+      const value = await loadBoard(ctx.dept, ctx.repo || null, lvl, stationFocus(focusRef.current));
+      if (!live) return;
+      setBoardAll({ key: fKey, value: null });
+      setBoard({ base: fKey, value });
+      keep(value.sprint);
+    })();
     return () => {
       live = false;
     };
-  }, [inApp, ctx.dept, ctx.repo, level, isEmpty, boardKey, base]);
+  }, [inApp, ctx.dept, ctx.repo, level, isEmpty, fKey]);
+
+  // The chat's target (kun, a code agent, a seat) is part of the vector: it follows the picker.
+  useEffect(() => {
+    setTarget(readTarget());
+    const sync = () => setTarget(readTarget());
+    window.addEventListener("kun:chat-target", sync);
+    return () => window.removeEventListener("kun:chat-target", sync);
+  }, []);
+  // The gate's vocabulary: the live spelling's dictionary and hotwords (cached by the gate).
+  useEffect(() => {
+    if (inApp !== true) return;
+    void gateVocab().then(setVocab).catch(() => {});
+  }, [inApp]);
+  // What the home remembers about this department's options.
+  useEffect(() => {
+    if (!inApp || !ctx.dept) return;
+    try {
+      logRef.current = parseLog(localStorage.getItem(shownKey(ctx.dept)), localStorage.getItem(logKey(ctx.dept)));
+    } catch {
+      logRef.current = EMPTY_LOG;
+    }
+    setHomeLog(logRef.current);
+  }, [inApp, ctx.dept]);
+  // A new chat reads the counts the last home bumped, so a row shown three times and never tapped goes stale.
+  useEffect(() => {
+    if (isEmpty) setHomeLog(logRef.current);
+  }, [isEmpty]);
+  const saveLog = useCallback(
+    (next: HomeLog) => {
+      logRef.current = next;
+      try {
+        const out = serializeLog(next);
+        localStorage.setItem(shownKey(ctx.dept), out.shown);
+        localStorage.setItem(logKey(ctx.dept), out.log);
+      } catch {
+        // private mode: the counts last until the page closes
+      }
+    },
+    [ctx.dept],
+  );
 
   // The gate's pool: what this department's people send again and again. It feeds the empty box's suggestions
   // and the ghost text; Rust rebuilds it after every record, so it is read again whenever a new chat opens.
@@ -335,6 +430,9 @@ export default function ChatContent({
     },
     [ctx.dept],
   );
+
+  /** The department's repeated prompts, as the ranker's pool. */
+  const poolList = useMemo(() => (pool.dept === ctx.dept ? poolItems(pool.list, ctx.dept) : []), [pool, ctx.dept]);
 
   useEffect(() => {
     if (!inApp || !resume) return;
@@ -363,6 +461,9 @@ export default function ChatContent({
     void stop(jobId);
   };
   const last = messages.at(-1);
+  /** The last real turn: a result an app sent back is not one (Accept, the wizard and the follow-ups belong to the turn before it). */
+  const lastIdx = messages.findLastIndex((m) => !m.result);
+  const lastTurn = lastIdx >= 0 ? messages[lastIdx] : undefined;
   const {
     ref: scrollRef,
     onScroll,
@@ -446,10 +547,11 @@ export default function ChatContent({
    * message is answered aloud, in at most 300 characters, when the voice feature can (and read-aloud is not already on).
    */
   const closeGate = useCallback(
-    async (gateId: string, end: Outcome | null, startedAt: number, sid: string | null, source: GateSource | undefined, finalText: string) => {
+    async (gateId: string, end: Outcome | null, startedAt: number, sid: string | null, source: GateSource | undefined, finalText: string, trace: RunTrace) => {
       let outcome: Outcome = end ?? "fail";
       if (outcome === "ok" && sid && (await brainFallbackState(sid).catch(() => null))) outcome = "fallback";
-      void gateFinish(gateId, outcome, Date.now() - startedAt, sid);
+      // The trace goes to the local ledger line only (sync strips it before upload).
+      void gateFinish(gateId, outcome, Date.now() - startedAt, sid, trace);
       if (source === "voice" && outcome !== "fail" && !speakRef.current && finalText.trim()) {
         void speakReplyIfAvailable(speakSummary(parseTurn(finalText).prose), isAr ? "ar" : "en");
       }
@@ -520,6 +622,12 @@ export default function ChatContent({
       let end: Outcome | null = null;
       let seenSession: string | null = opts?.session !== undefined ? opts.session : session;
       let finalText = "";
+      // How this run goes, folded under its reply: the gate, then every channel event.
+      let trace: RunTrace = emptyTrace();
+      const keepTrace = () => {
+        const snap = trace;
+        patchLast((m) => ({ ...m, trace: snap }));
+      };
       const track = (e: Event) => {
         if (e.kind === "started") seenSession = e.session;
         else if (e.kind === "text") finalText = finalText ? `${finalText}\n\n${e.text}` : e.text;
@@ -528,6 +636,11 @@ export default function ChatContent({
           if (e.result && e.ok) finalText = e.result;
           end = e.ok ? "ok" : "fail";
         } else if (e.kind === "error") end = "fail";
+        const nextTrace = traceReduce(trace, e, Date.now());
+        if (nextTrace !== trace) {
+          trace = nextTrace;
+          keepTrace();
+        }
         onEvent(e);
       };
       try {
@@ -547,6 +660,9 @@ export default function ChatContent({
             });
             askText = g.prompt;
             gateId = g.id;
+            trace = traceGate(trace, g.gate, g.stages.refine ?? null);
+            if (opts.gate.mode === "full" && explainRef.current.length) trace = traceOptions(trace, explainRef.current);
+            keepTrace();
             if (opts.gate.mode === "full") {
               setFirstScores(g.gate.scores ?? null);
               setFirstDept(g.department ?? askDept ?? ctx.dept);
@@ -576,14 +692,16 @@ export default function ChatContent({
         end = "fail";
         patchLast((m) => ({ ...m, streaming: false, error: String(err) }));
       } finally {
+        const finalTrace = trace;
         patchLast((m) => ({
           ...m,
           streaming: false,
           tools: m.live ? [...m.tools, m.live] : m.tools,
           live: null,
+          trace: finalTrace,
         }));
         setJobId(null);
-        if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText);
+        if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText, finalTrace);
       }
     },
     [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate],
@@ -636,6 +754,17 @@ export default function ChatContent({
   // One gear for every department, from `station settings`: Video keeps its film strip as the whole panel.
   // It is a hook, so it sits above the early returns; the stage handler is defined further down.
   const onStageRef = useRef<(name: string) => void>(() => {});
+  // The sub-department and block selects live first in the gear (moved out of the line under the composer).
+  const deptNow = ctx.profile?.departments.find((d) => d.name === ctx.dept);
+  const gearFocus: GearFocus = {
+    deptTitle: { en: deptNow?.title ?? ctx.dept, ar: deptNow?.title_ar || deptNow?.title || ctx.dept },
+    subs: (deptNow?.subs ?? []).map((x) => ({ name: x.name, title: { en: x.title, ar: x.title_ar || x.title } })),
+    sub: ctx.sub,
+    onSub: ctx.setSub,
+    blocks: ctx.blocks.map((b) => b.name),
+    block: ctx.block,
+    onBlock: ctx.setBlock,
+  };
   const gear = useGear({
     dept: ctx.dept,
     repo: ctx.repo,
@@ -647,7 +776,113 @@ export default function ChatContent({
     onStage: (name) => onStageRef.current(name),
     onFilm,
     onSettings,
+    focus: gearFocus,
   })
+
+  // ---- the context vector: one key for everything the home reads ----
+  const rawCtx = makeCtx({
+    dept: ctx.dept,
+    repo: ctx.repo,
+    sub: ctx.sub,
+    block: ctx.block,
+    issue: focus.issue,
+    target: targetCtx(target),
+    model: formulaModel ?? "",
+    effort: formulaEffort ?? "",
+    gearPicks: gear.composed?.picks ?? {},
+    health: level === "none" ? "" : level,
+    lang: isAr ? "ar" : "en",
+    typed,
+  });
+  const cKey = ctxKey(rawCtx);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says when the vector changed
+  const chatCtx = useMemo(() => rawCtx, [cKey]);
+
+  // What the text may name and what live spelling never "corrects": skills, agents, repos, blocks, departments, subs, the
+  // person's own names and the gate's vocabulary.
+  const termInputs = useMemo(
+    () => ({
+      catalog,
+      hidden: hidden ?? [],
+      repos: ctx.repos,
+      blocks: ctx.blocks,
+      depts: ctx.profile?.departments ?? [],
+      people: [ctx.profile?.login ?? "", ...(ctx.profile?.name ?? "").split(/\s+/)].filter((x) => x.length > 2),
+      vocab,
+    }),
+    [catalog, hidden, ctx.repos, ctx.blocks, ctx.profile, vocab],
+  );
+  const detect = useMemo(() => detectSources(termInputs), [termInputs]);
+  detectRef.current = detect;
+  const known = useMemo(() => buildKnown(termInputs), [termInputs]);
+  const spellKit = useMemo<SpellKit>(() => ({ vocab, known, detect, rejected: rejected.current }), [vocab, known, detect]);
+
+  // "For you" rows: what only this person can unblock now. They are scored (waiting), not pinned.
+  const turnOptions = useMemo<HomeOption[]>(
+    () =>
+      (turn?.items ?? []).map((it) => ({
+        key: `turn:${it.id}`,
+        formula: null,
+        logId: null,
+        label: it.why ? `${it.title} · ${it.why}` : it.title,
+        icon: null,
+        set: {},
+        prompt: it.prompt,
+        route: null,
+        refine: false,
+        labelEn: it.title,
+      })),
+    [turn],
+  );
+  const turnByKey = useMemo(() => new Map<string, TurnItem>((turn?.items ?? []).map((it) => [`turn:${it.id}`, it])), [turn]);
+
+  // The home's three rows: the station's candidates re-ranked by the vector on every change, synchronously.
+  const scored = useMemo<ScoredOption[] | null>(() => {
+    const all = boardAll?.key === fKey ? boardAll.value : null;
+    if (!all) return null;
+    return rank(all.candidates, chatCtx, all.weights, { pool: poolList, turn: turnOptions, log: logItems(homeLog), nowMs: Date.now() });
+  }, [boardAll, fKey, chatCtx, poolList, turnOptions, homeLog]);
+  // Why these three: the trace of the next first message keeps it. The shown counts grow once per board, never per re-rank.
+  useEffect(() => {
+    explainRef.current = scored ? explain(scored) : [];
+    if (!scored || !isEmpty || bumpedFor.current === boardAll) return;
+    bumpedFor.current = boardAll;
+    if (scored.length) saveLog(bumpShown(logRef.current, scored.map((o) => o.id)));
+  }, [scored, isEmpty, boardAll, saveLog]);
+
+  // Results an app, plugin or tool sent back into the chat (`kun:chat-result`) join the open conversation. While a run
+  // is streaming they wait: the stream patches the last message.
+  const busyNow = jobId !== null;
+  const busyRef = useRef(busyNow);
+  busyRef.current = busyNow;
+  const emptyRef = useRef(true);
+  emptyRef.current = messages.length === 0;
+  const addResult = useCallback(
+    (r: ChatResult) => {
+      // The home becomes the transcript and its box is a new one: the text being typed goes along.
+      if (emptyRef.current && draft.current.trim()) setFill({ text: draft.current, focus: false, n: ++fillN.current });
+      setMessages((all) => [
+        ...all,
+        { role: "assistant", text: r.body, tools: [], live: null, local: true, result: { source: r.source, title: r.title }, trace: r.trace },
+      ]);
+      requestAnimationFrame(() => scrollToBottom());
+    },
+    [scrollToBottom],
+  );
+  useEffect(
+    () =>
+      onChatResult((r) => {
+        if (r.session && sessionRef.current && r.session !== sessionRef.current) return;
+        if (busyRef.current) pendingResults.current.push(r);
+        else addResult(r);
+      }),
+    [addResult],
+  );
+  useEffect(() => {
+    if (busyNow || !pendingResults.current.length) return;
+    const list = pendingResults.current.splice(0);
+    for (const r of list) addResult(r);
+  }, [busyNow, addResult]);
 
   /** A "Your turn" row: switch to its department, put the prepared prompt in the box, open the gear. */
   const pickTurn = async (item: TurnItem) => {
@@ -678,10 +913,9 @@ export default function ChatContent({
   if (!inApp) return <OpenInMachine lang={lang} />;
 
   const empty = messages.length === 0;
-  // The board of this department and repo stays up while a changed focus asks for the next one: no flicker.
-  const boardOptions: HomeOption[] = board?.base === base ? optionsFromBoard(board.value, isAr) : [];
-  const quickOptions: HomeOption[] = board?.base === base ? optionsFromQuick(pack?.quick_actions ?? [], ctx.repo, isAr) : [];
-  // The prompts this department keeps sending come first (the same rows, the same three); the board fills the rest.
+  // The older path, for a kun with no `board --all`: the board of this department and repo, the pool and "for you", merged.
+  const boardOptions: HomeOption[] = board?.base === fKey ? optionsFromBoard(board.value, isAr) : [];
+  const quickOptions: HomeOption[] = board?.base === fKey || boardAll?.key === fKey ? optionsFromQuick(pack?.quick_actions ?? [], ctx.repo, isAr) : [];
   const poolOptions: HomeOption[] =
     pool.dept === ctx.dept
       ? topPrompts(pool.list, ctx.dept, Date.now(), 3).map((text) => ({
@@ -697,22 +931,7 @@ export default function ChatContent({
           labelEn: text,
         }))
       : [];
-  // "For you" leads the quick actions: what only this person can unblock now (machine#28), then the usual rows.
-  const turnOptions: HomeOption[] = (turn?.items ?? []).map((it) => ({
-    key: `turn:${it.id}`,
-    formula: null,
-    logId: null,
-    label: it.why ? `${it.title} · ${it.why}` : it.title,
-    icon: null,
-    set: {},
-    prompt: it.prompt,
-    route: null,
-    refine: false,
-    labelEn: it.title,
-  }));
-  const turnByKey = new Map<string, TurnItem>((turn?.items ?? []).map((it) => [`turn:${it.id}`, it]));
-  // Ranked, not concatenated: "for you", then the board in its order (it ranks by the focus), the pool only in the slots left.
-  const options: HomeOption[] = mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
+  const options: HomeOption[] = scored && scored.length > 0 ? scored : mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
   const chosen =
     routes.find((r) => r.id === routeId) ??
     routes.find((r) => r.id === pack?.default_route) ??
@@ -726,7 +945,7 @@ export default function ChatContent({
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
     // The main gate: a new chat's first message gets the whole pipeline; a reply, a filled formula and a work order are only
     // corrected and recorded; a task's run and a stage chat are not the gate's.
-    const fresh = messages.length === 0 && !session && !stationRef.current;
+    const fresh = !messages.some((m) => !m.result) && !session && !stationRef.current;
     const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const) };
     // Delegation by name: a first message that starts "ask Codex to…" moves the target (and the picker) to that agent.
     // The gate still runs as ever; rows not loaded yet means no mention, never a wait.
@@ -787,7 +1006,21 @@ export default function ChatContent({
   };
   /** A tap: a formula option fills the box with the station's script (no model) and the person presses Send; a quick action writes its brief and refines. */
   const pickOption = async (o: HomeOption) => {
-    if (o.logId) void stationLog(ctx.dept, ctx.repo || null, o.logId, "pick");
+    if (o.logId) {
+      void stationLog(ctx.dept, ctx.repo || null, o.logId, "pick");
+      saveLog(recordPick(logRef.current, o.logId));
+      setHomeLog(logRef.current);
+    }
+    // An option that opens an app page or runs a tool does it at once (only the pack's own tools; Rust checks the id).
+    if (o.kind === "open" && "open" in o) {
+      const href = openHref(lang, (o as ScoredOption).open);
+      if (href) router.push(href);
+      return;
+    }
+    if (o.kind === "run") {
+      void runOption(o);
+      return;
+    }
     if (o.formula) {
       try {
         const f = await fillWith(ctx.dept, o.formula, o.set);
@@ -802,9 +1035,42 @@ export default function ChatContent({
     setFill({ text: o.prompt ?? "", focus: true, refine: routes.length > 0 && o.refine, n: ++fillN.current });
     if (o.route && routes.some((r) => r.id === o.route)) setRouteId(o.route);
   };
-  const dismissOption = (o: HomeOption) => {
-    if (o.logId) void stationLog(ctx.dept, ctx.repo || null, o.logId, "dismiss");
+  /** A quick action's tool: runs, then its output comes back into the chat as a result (with a small trace). */
+  const runOption = async (o: HomeOption) => {
+    if (running) return;
+    setRunning(true);
+    const t0 = Date.now();
+    try {
+      const res = await runQuick(ctx.dept, ctx.repo || null, o.logId ?? o.key);
+      let trace = traceOptions(emptyTrace(), explainRef.current);
+      trace = traceReduce(trace, { kind: "tool", name: "run", summary: o.logId ?? o.key }, t0);
+      trace = traceReduce(trace, { kind: "usage", ms: Date.now() - t0 }, Date.now());
+      trace = traceReduce(trace, { kind: "done", ok: res.ok, session: null }, Date.now());
+      emitChatResult({
+        session: null,
+        source: ctx.dept,
+        title: res.ok ? o.label : `${o.label} · ${t(copy.resultFailed)}`,
+        body: res.output.trim() || (res.ok ? t(copy.resultRan) : t(copy.resultFailed)),
+        trace,
+      });
+    } finally {
+      setRunning(false);
+    }
   };
+  const dismissOption = (o: HomeOption) => {
+    if (o.logId) {
+      void stationLog(ctx.dept, ctx.repo || null, o.logId, "dismiss");
+      saveLog(recordDismiss(logRef.current, o.logId, Date.now()));
+      setHomeLog(logRef.current);
+    }
+  };
+  /** "Focus here": the text names a repo or block other than the focused one; one tap moves the focus (never silently). */
+  const focusHere = (kind: "repo" | "block", term: string) => {
+    if (kind === "repo") void ctx.setRepo(term);
+    else ctx.setBlock(term);
+  };
+  /** What the box needs for live spelling, dictation and "focus here". */
+  const liveProps = { spell: spellKit, voice: { dept: ctx.dept, repo: ctx.repo, sub: ctx.sub, block: ctx.block }, block: ctx.block, onFocusHere: focusHere };
   /**
    * The panel's request, started: the filled formula is sent, the panel closes and the transcript shows one compact
    * line with the sentence (the full prompt is behind it). A request never continues a stage chat.
@@ -1063,9 +1329,9 @@ export default function ChatContent({
   const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
   const askSummary = () => setFill({ text: draft.current, focus: true, n: ++fillN.current });
   /** The question card docks in the composer's slot while the last turn is asking. */
-  const openQuestions = last?.role === "assistant" && !!last.asked && !busy && !last.streaming ? last.asked : null;
+  const openQuestions = lastTurn?.role === "assistant" && !!lastTurn.asked && !busy && !lastTurn.streaming ? lastTurn.asked : null;
   /** The route the wizard's reply runs on: the turn that asked (the plan route), so the session carries on. */
-  const asking = last?.route ?? chosen?.id ?? null;
+  const asking = lastTurn?.route ?? chosen?.id ?? null;
   /** Submit: the answers go back into the same session at once. */
   const answerWizard = (items: Answered[]) => void send(answersMessage(items), undefined, asking, { answers: items });
   /** Cancel / Esc: the run is told to go on with sensible defaults. */
@@ -1080,11 +1346,6 @@ export default function ChatContent({
       local={ctx.local}
       repo={ctx.repo}
       onRepo={ctx.setRepo}
-      sub={ctx.sub}
-      onSub={ctx.setSub}
-      blocks={ctx.blocks}
-      block={ctx.block}
-      onBlock={ctx.setBlock}
       health={health}
       onAsk={(p) => void send(p, undefined, working?.id ?? null)}
       disabled={busy}
@@ -1157,6 +1418,7 @@ export default function ChatContent({
                   onAttachVideo={(p) => void attachVideo(p)}
                   plus={gear.plus}
                   onOpenSource={gear.openSource}
+                  {...liveProps}
                   autoFocus
                 />
                 {contextLine}
@@ -1174,7 +1436,7 @@ export default function ChatContent({
                   void (item ? pickTurn(item) : pickOption(o));
                 }}
                 onDismiss={dismissOption}
-                disabled={busy}
+                disabled={busy || running}
               />
               )}
             </div>
@@ -1191,11 +1453,23 @@ export default function ChatContent({
                     <StageTurn
                       key={`${i}.${m.text}`}
                       view={view}
-                      active={i === messages.length - 1 && !busy}
+                      active={i === lastIdx && !busy}
                       isAr={isAr}
                       onAnswer={(items) => void answerStage(i, view, items)}
                       onDiscuss={() => void askStage(view.film, view.stage, null, view.fallback)}
                     />
+                  );
+                }
+                if (m.role === "assistant" && m.result) {
+                  return (
+                    <AgentTurn key={i}>
+                      <p dir="auto" className="text-sm text-muted-foreground">
+                        {t(copy.resultFrom).replace("{source}", m.result.source)}
+                        {m.result.title ? ` · ${m.result.title}` : ""}
+                      </p>
+                      {m.text && <Prose text={m.text} />}
+                      <TraceFold trace={m.trace} isAr={isAr} />
+                    </AgentTurn>
                   );
                 }
                 const note = splitNote(m.streaming ? hideBlocks(m.text) : m.text);
@@ -1221,7 +1495,7 @@ export default function ChatContent({
                         className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-destructive"
                       >
                         <span dir="auto">{m.error}</span>
-                        {i === messages.length - 1 && !busy && (
+                        {i === lastIdx && !busy && (
                           <button
                             type="button"
                             onClick={retry}
@@ -1240,16 +1514,17 @@ export default function ChatContent({
                       <SpecCard
                         spec={m.spec}
                         isAr={isAr}
-                        canLock={i === messages.length - 1 && !busy}
-                        error={i === messages.length - 1 ? lockError : null}
+                        canLock={i === lastIdx && !busy}
+                        error={i === lastIdx ? lockError : null}
                         onLock={() => void lockSpec(i, m)}
                       />
                     )}
                     {!m.streaming && m.text && !m.error && (
                       <TurnActions text={m.text} isAr={isAr} />
                     )}
+                    {!m.streaming && <TraceFold trace={m.trace} isAr={isAr} />}
                     {/* Under the latest answer: carry this chat into a code agent's terminal. A private department offers Claude Code only, and so does a department whose pack has not been read yet. */}
-                    {i === messages.length - 1 && !busy && !m.streaming && m.text && !m.error && !m.local && (
+                    {i === lastIdx && !busy && !m.streaming && m.text && !m.error && !m.local && (
                       // its own line: the closed control is an inline button and would sit against Accept
                       <div>
                         <ContinueIn
@@ -1259,7 +1534,7 @@ export default function ChatContent({
                           session={session}
                         />
                         {/* A plan becomes GitHub issues: a private chat (customers, money, people) is never offered it. */}
-                        {i === messages.length - 1 && splitOk && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
+                        {i === lastIdx && splitOk && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
                           <button
                             type="button"
                             className="ms-4 shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -1273,7 +1548,7 @@ export default function ChatContent({
                     {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && firstUserText && (
                       <SplitPlanCard ask={firstUserText} repo={ctx.repo || null} lang={lang} onCancel={() => setSplitOpen(false)} />
                     )}
-                    {i === messages.length - 1 && filing && (
+                    {i === lastIdx && filing && (
                       <FiledCheck
                         key={filing.n}
                         lang={lang}
@@ -1285,7 +1560,7 @@ export default function ChatContent({
                     )}
                     {showAccept({
                       ranInPlan: !!m.plan,
-                      last: i === messages.length - 1,
+                      last: i === lastIdx,
                       busy,
                       streaming: !!m.streaming,
                       hasText: !!m.text,
@@ -1314,7 +1589,7 @@ export default function ChatContent({
         <div className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
           {openQuestions && (
             <div className="pb-1 max-sm:-mx-2">
-              <Wizard key={`${messages.length}.${last?.text.length}`} questions={openQuestions} isAr={isAr} onSubmit={answerWizard} onCancel={declineWizard} />
+              <Wizard key={`${messages.length}.${lastTurn?.text.length}`} questions={openQuestions} isAr={isAr} onSubmit={answerWizard} onCancel={declineWizard} />
             </div>
           )}
           {/* The composer stays mounted (its draft survives) but out of sight while the card is open. */}
@@ -1349,6 +1624,7 @@ export default function ChatContent({
             onAttachVideo={(p) => void attachVideo(p)}
             plus={gear.plus}
             onOpenSource={gear.openSource}
+            {...liveProps}
             autoFocus
           />
           {contextLine}

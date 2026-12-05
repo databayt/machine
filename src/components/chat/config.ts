@@ -104,6 +104,15 @@ export const copy = {
     ar: "المحادثة والجلسات والإعدادات تعمل على جهازك داخل التطبيق فقط.",
   },
   openButton: { en: "Browse the catalog", ar: "تصفّح الكتالوج" },
+  focusHere: { en: "Focus on {term}", ar: "التركيز على {term}" },
+  traceShow: { en: "Show how this ran", ar: "أظهر كيف جرى التنفيذ" },
+  traceHide: { en: "Hide how this ran", ar: "أخفِ كيف جرى التنفيذ" },
+  traceLabel: { en: "How this ran", ar: "كيف جرى التنفيذ" },
+  resultFrom: { en: "From {source}", ar: "من {source}" },
+  resultRan: { en: "Ran", ar: "نُفّذ" },
+  resultFailed: { en: "Failed", ar: "فشل" },
+  optionOpens: { en: "Opens a page", ar: "يفتح صفحة" },
+  optionRuns: { en: "Runs a tool", ar: "يشغّل أداة" },
 } satisfies Record<string, Copy | Record<string, Copy>>
 
 /** Rotating words of the orange working line — they claim no action; the rows above name the step. */

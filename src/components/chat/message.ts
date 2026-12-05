@@ -3,6 +3,7 @@ import type { AskQuestion } from "./ask-pure.ts"
 import type { PlanView, SpecView } from "./block-pure.ts"
 import type { Remember } from "./remember-pure.ts"
 import type { StageView } from "./stage-pure.ts"
+import type { RunTrace } from "./trace-pure.ts"
 
 /** One answered question, as the `⎿` block lists it. */
 export interface AnswerLine {
@@ -46,4 +47,8 @@ export interface Message {
   stage?: StageView | null
   /** Never retried, no turn actions. */
   local?: boolean
+  /** On the assistant turn: how the run went (gate, route, model, tools, fallbacks, cost), folded closed under it. In memory only: the app keeps no transcript to save it in. */
+  trace?: RunTrace
+  /** A result an app, plugin or tool sent back into the chat (`kun:chat-result`): who sent it and its title. */
+  result?: { source: string; title: string }
 }

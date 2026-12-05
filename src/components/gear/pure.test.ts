@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { CRM_RE, crmRecord, firstTab, gearPickKey, hiddenSources, isLedgerDoc, parsePlus, parseSettings, shownTabs, tabForSource, usablePlus } from "./pure.ts"
+import { CRM_RE, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, isLedgerDoc, parsePlus, parseSettings, shownTabs, tabForSource, usablePlus } from "./pure.ts"
 import { pickKey } from "../production/settings-pure.ts"
 
 const L = (en: string) => ({ en, ar: en })
@@ -114,4 +114,19 @@ test("the Sales views are gear tabs: each sales-<view> source is drawn, a bogus 
   assert.deepEqual(shownTabs(d).map((t) => t.id), ["today", "wave", "pipeline", "funding"])
   assert.equal(firstTab({ ...d, tabs: shownTabs(d) }), "today")
   assert.equal(tabForSource(d, "sales-wave")?.id, "wave")
+})
+
+test("hasFocus: only with a sub-department or a block to pick", () => {
+  const f = { deptTitle: L("Tech"), subs: [], sub: "", onSub: () => {}, blocks: [], block: "", onBlock: () => {} }
+  assert.equal(hasFocus(null), false)
+  assert.equal(hasFocus(undefined), false)
+  assert.equal(hasFocus(f), false)
+  assert.equal(hasFocus({ ...f, blocks: ["mail"] }), true)
+  assert.equal(hasFocus({ ...f, subs: [{ name: "web", title: L("Web") }] }), true)
+})
+
+test("a gear document with no tabs still lets the plus rows through (the focus group needs no settings)", () => {
+  const raw = { error: "no settings", plus: [{ kind: "attach", id: "image" }] }
+  assert.equal(parseSettings(raw), null)
+  assert.deepEqual(parsePlus(raw), [{ kind: "attach", id: "image", label: null }])
 })

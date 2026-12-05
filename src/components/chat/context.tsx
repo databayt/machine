@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BoxIcon, CheckIcon, ChevronDownIcon, CloudIcon, ListTreeIcon, LoaderIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, CloudIcon, LoaderIcon, SearchIcon } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { listBlocks, repoMenu } from "./actions";
 import { tr } from "./config";
 import { DepartmentSelect, row, trigger } from "./department-select";
 import { filterRepos, pickRepo, repoLabel } from "./repos";
-import { RepoIcon, RepoLogo } from "./repo-logo";
+import { RepoLogo } from "./repo-logo";
 import type { BlockEntry, RepoEntry } from "./types";
 
 const remembered = (key: string): string => {
@@ -35,14 +35,6 @@ const remember = (key: string, value: string) => {
   } catch {
     // private mode: the pick lasts until the page closes
   }
-};
-
-const COPY = {
-  allOf: { en: "All of {dept}", ar: "كل {dept}" },
-  sub: { en: "Sub-department", ar: "القسم الفرعي" },
-  block: { en: "Block", ar: "الكتلة" },
-  wholeRepo: { en: "Whole repo", ar: "المستودع كله" },
-  searchBlocks: { en: "Search blocks", ar: "ابحث في الكتل" },
 };
 
 /**
@@ -169,7 +161,10 @@ export function useWorkingContext(enabled: boolean): {
   return { profile, dept, chooseDept: choose, repos, local, repo, setRepo, sub, setSub, blocks, block, setBlock };
 }
 
-/** `▣ Department ▾   ▤ Repository ▾`: two selects under the composer, each opening its own menu. */
+/**
+ * `▣ Department ▾   ▤ Repository ▾`: two selects under the composer, each opening its own menu. The sub-department and the
+ * block are not here: they are the "Focus" group at the top of the settings gear.
+ */
 export function ContextLine({
   lang,
   profile,
@@ -179,11 +174,6 @@ export function ContextLine({
   local,
   repo,
   onRepo,
-  sub = "",
-  onSub,
-  blocks = [],
-  block = "",
-  onBlock,
   health,
   onAsk,
   disabled,
@@ -197,13 +187,6 @@ export function ContextLine({
   local: Set<string> | null;
   repo: string;
   onRepo: (repo: string) => Promise<void>;
-  /** The picked sub-department ("" = all of the department) and its setter. */
-  sub?: string;
-  onSub?: (sub: string) => void;
-  /** The repo's blocks, the picked one ("" = the whole repo) and its setter. */
-  blocks?: readonly BlockEntry[];
-  block?: string;
-  onBlock?: (block: string) => void;
   /** The department's health light; hidden when its pack declares none. */
   health?: DeptHealth;
   /** Sends a prompt to the agent (the home suggestions' path). */
@@ -215,9 +198,6 @@ export function ContextLine({
   const [repoOpen, setRepoOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [cloning, setCloning] = useState<string | null>(null);
-  const [subOpen, setSubOpen] = useState(false);
-  const [blockOpen, setBlockOpen] = useState(false);
-  const [blockQuery, setBlockQuery] = useState("");
   const departments = profile?.departments ?? [];
   const current = departments.find((d) => d.name === dept);
   if (!current) return null;
@@ -231,17 +211,6 @@ export function ContextLine({
       .catch(() => {})
       .finally(() => setCloning(null));
   };
-  const subs = current.subs ?? [];
-  const subTitle = (x: { title: string; title_ar: string | null }) => (isAr && x.title_ar) || x.title;
-  const deptTitle = (isAr && current.title_ar) || current.title;
-  const shownSub = subs.find((x) => x.name === sub);
-  const bq = blockQuery.trim().toLowerCase();
-  const shownBlocks = blocks.filter((b) => !bq || b.name.toLowerCase().includes(bq));
-  const pickBlock = (b: string) => {
-    setBlockOpen(false);
-    setBlockQuery("");
-    onBlock?.(b);
-  };
   const remote = (r: string) => local !== null && !local.has(r);
 
   return (
@@ -253,38 +222,6 @@ export function ContextLine({
         onChange={onDept}
         disabled={disabled}
       />
-
-      {subs.length > 0 && onSub && (
-        <Popover open={subOpen} onOpenChange={setSubOpen}>
-          <PopoverTrigger asChild>
-            <button type="button" disabled={disabled} aria-label={t(COPY.sub)} className={trigger}>
-              <ListTreeIcon className="size-4 shrink-0" aria-hidden />
-              <span className="truncate">{shownSub ? subTitle(shownSub) : t(COPY.allOf).replace("{dept}", deptTitle)}</span>
-              <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent side="bottom" align="start" dir={isAr ? "rtl" : "ltr"} className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5">
-            <ul>
-              {[{ name: "", label: t(COPY.allOf).replace("{dept}", deptTitle) }, ...subs.map((x) => ({ name: x.name, label: subTitle(x) }))].map((x) => (
-                <li key={x.name || "all"}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSubOpen(false);
-                      onSub(x.name);
-                    }}
-                    className={row}
-                  >
-                    <ListTreeIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="flex-1 truncate">{x.label}</span>
-                    {x.name === sub && <CheckIcon className="size-4 shrink-0" aria-hidden />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </PopoverContent>
-        </Popover>
-      )}
 
       {repos.length > 0 && (
       <Popover
@@ -343,58 +280,6 @@ export function ContextLine({
       </Popover>
       )}
 
-      {repos.length > 0 && blocks.length > 0 && onBlock && (
-        <Popover
-          open={blockOpen}
-          onOpenChange={(o) => {
-            setBlockOpen(o);
-            if (!o) setBlockQuery("");
-          }}
-        >
-          <PopoverTrigger asChild>
-            <button type="button" disabled={disabled} aria-label={t(COPY.block)} className={trigger}>
-              <BoxIcon className="size-4 shrink-0" aria-hidden />
-              <span dir="ltr" className="truncate">{block || t(COPY.wholeRepo)}</span>
-              <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent side="bottom" align="start" dir={isAr ? "rtl" : "ltr"} className="w-72 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5">
-            <label className="flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 focus-within:border-foreground/40">
-              <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              <input
-                autoFocus
-                value={blockQuery}
-                onChange={(e) => setBlockQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && shownBlocks[0]) pickBlock(shownBlocks[0].name);
-                }}
-                placeholder={t(COPY.searchBlocks)}
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-              />
-            </label>
-            <ul className="mt-1.5 max-h-64 overflow-y-auto border-t border-border/60 pt-1.5">
-              {!bq && (
-                <li>
-                  <button type="button" onClick={() => pickBlock("")} className={row}>
-                    <RepoIcon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="flex-1 truncate">{t(COPY.wholeRepo)}</span>
-                    {!block && <CheckIcon className="size-4 shrink-0" aria-hidden />}
-                  </button>
-                </li>
-              )}
-              {shownBlocks.map((b) => (
-                <li key={b.name}>
-                  <button type="button" onClick={() => pickBlock(b.name)} className={row}>
-                    <BoxIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span dir="ltr" className="flex-1 truncate">{b.name}</span>
-                    {b.name === block && <CheckIcon className="size-4 shrink-0" aria-hidden />}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </PopoverContent>
-        </Popover>
-      )}
     </div>
   );
 }

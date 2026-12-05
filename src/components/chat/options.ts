@@ -1,4 +1,5 @@
-// chat — the home options: the station's board first, the pack's quick actions as the fallback.
+// chat — the home options. The ranker (`score.ts`) builds them from the station's `board --all`; this file keeps the row type
+// and the older path (`optionsFromBoard`, `optionsFromQuick`, `mergeHome`) that still serves a kun with no `--all`.
 // Pure: no React, no IPC (node --test src/components/chat/options.test.ts).
 import type { Board, BoardOption, QuickAction } from "../pack/types.ts"
 
@@ -28,6 +29,8 @@ export interface HomeOption {
   refine: boolean
   /** The English label, the text a failed fill falls back to. */
   labelEn: string
+  /** What a tap does; absent on the older path (formula: fill, else prompt). */
+  kind?: "fill" | "prompt" | "open" | "run"
 }
 
 const clean = (s: string | null | undefined) => (s ?? "").trim()
