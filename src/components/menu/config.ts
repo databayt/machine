@@ -43,6 +43,8 @@ export const copy = {
   docs: { en: "Docs", ar: "الوثائق" },
   catalogHint: { en: "Browse and install Kun, item by item", ar: "تصفّح كن وثبّته عنصراً عنصراً" },
   engine: { en: "Engine", ar: "المحرك" },
+  jobs: { en: "Jobs", ar: "المهام المجدولة" },
+  jobsHint: { en: "Every scheduled job, its health and its log", ar: "كل مهمة مجدولة وصحتها وسجلها" },
   engineHint: { en: "Version, updates and health", ar: "الإصدار والتحديثات والصحة" },
   start: { en: "Start", ar: "ابدأ" },
   repos: { en: "Repos", ar: "المستودعات" },

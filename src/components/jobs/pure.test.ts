@@ -1,0 +1,62 @@
+// node --test src/components/jobs/pure.test.ts
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { byRank, countJobs, doneLine, groupJobs, itemHref, jobByKey, platformLabel, rankOf, relative, summary, toneOf, whenLine } from "./pure.ts"
+import type { Job } from "./types.ts"
+
+const job = (key: string, over: Partial<Job> = {}): Job => ({
+  key, platform: "launchd", repo: "databayt/kun", owner: "kun", schedule: "daily", cron: null, next: null, purpose: "", state: "ok", why: "",
+  needsHuman: false, lastOk: null, issue: null, label: null, logs: null, paused: false, actions: ["run", "log"], ...over,
+})
+
+test("rank: red, needs a person, stale and warn, running, paused, unknown, ok", () => {
+  const list = [
+    job("ok"), job("unknown", { state: "unknown" }), job("paused", { state: "paused" }), job("running", { state: "running" }),
+    job("warn", { state: "warn" }), job("stale", { state: "stale" }), job("human", { state: "unknown", needsHuman: true }), job("red", { state: "red" }),
+  ]
+  assert.deepEqual([...list].sort(byRank).map((j) => j.key), ["red", "human", "stale", "warn", "running", "paused", "unknown", "ok"])
+  assert.equal(rankOf({ state: "red", needsHuman: true }), 0)
+})
+
+test("tone: one colour per state", () => {
+  assert.deepEqual(["red", "warn", "stale", "running", "ok", "paused", "unknown", "x"].map((s) => toneOf({ state: s })), ["red", "amber", "amber", "amber", "green", "blue", "gray", "gray"])
+})
+
+test("groups follow the platform order, are sorted inside and skip the empty ones", () => {
+  const list = [job("c", { platform: "cf" }), job("b", { platform: "gh", state: "red" }), job("a", { platform: "launchd" }), job("z", { platform: "launchd", state: "red" }), job("n", { platform: "newthing" })]
+  const g = groupJobs(list)
+  assert.deepEqual(g.map((x) => x.platform), ["launchd", "gh", "cf", "newthing"])
+  assert.deepEqual(g[0].jobs.map((j) => j.key), ["z", "a"])
+})
+
+test("counts and the quiet line leave out zeros but keep the total", () => {
+  const list = [job("a", { state: "red" }), job("b", { state: "red" }), job("c", { state: "paused" }), job("d")]
+  assert.deepEqual(countJobs(list), { red: 2, paused: 1, total: 4 })
+  assert.equal(summary(countJobs(list), false), "2 red · 1 paused · 4 jobs")
+  assert.equal(summary({ red: 0, paused: 0, total: 9 }, false), "9 jobs")
+  assert.equal(summary({ red: 1, paused: 0, total: 9 }, true), "1 متعطّلة · 9 مهمة")
+})
+
+test("relative time reads both ways and tolerates nothing", () => {
+  const now = Date.parse("2026-12-05T10:00:00Z")
+  assert.equal(relative("2026-12-05T12:00:00Z", now, false), "in 2 hours")
+  assert.equal(relative("2026-12-02T10:00:00Z", now, false), "3 days ago")
+  assert.equal(relative(null, now, false), "")
+  assert.equal(relative("garbage", now, false), "")
+  assert.ok(relative("2026-12-05T12:00:00Z", now, true).length > 0)
+  assert.equal(whenLine({ schedule: "Mon 09:30", next: "2026-12-07T10:00:00Z" }, now, false), "Mon 09:30 · in 2 days")
+  assert.equal(whenLine({ schedule: "always on", next: null }, now, false), "always on")
+})
+
+test("lookup, labels and the address", () => {
+  const list = [job("a b/c")]
+  assert.equal(jobByKey(list, "a b/c")?.key, "a b/c")
+  assert.equal(jobByKey(list, null), null)
+  assert.equal(jobByKey(list, "x"), null)
+  assert.equal(itemHref("ar", "gh:databayt/kun/x.yml"), "/ar/jobs/?item=gh%3Adatabayt%2Fkun%2Fx.yml")
+  assert.equal(platformLabel("launchd", false), "On this Mac")
+  assert.equal(platformLabel("launchd", true), "على الجهاز")
+  assert.equal(platformLabel("newthing", false), "newthing")
+  assert.equal(doneLine("pause", false), "Paused.")
+})

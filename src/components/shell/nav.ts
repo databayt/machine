@@ -127,6 +127,8 @@ export function trailOf(pathname: string, params: Params): Trail {
     return { parent: "support", child: view, leaf: view ? params.get("item") || null : null }
   }
   if (rest === "/settings") return { ...none, parent: "settings", child: params.get("view") === "general" ? "general" : null }
+  // Jobs: one job (`?item=<key>`) is its leaf.
+  if (rest === "/jobs") return { parent: "settings", child: "jobs", leaf: params.get("item") || null }
   if (rest in SETTINGS_ROUTES) return { ...none, parent: "settings", child: SETTINGS_ROUTES[rest] }
   return none
 }
@@ -193,6 +195,7 @@ export function backHref(pathname: string, params: Params): string {
       // An item goes back to its folder, a folder to `.claude`.
       return params.get("item") ? `/${lang}/root/?dir=${encodeURIComponent(leaf)}` : `/${lang}/root/?dir=.claude`
     }
+    if (parent === "settings" && child === "jobs") return `/${lang}/jobs/`
     if (parent === "support") return `/${lang}/support/?view=${encodeURIComponent(child)}`
     if (parent === "calendar") return `/${lang}/calendar/?view=${encodeURIComponent(child)}`
     if (parent === "messages") return messagesHref(lang, child)
@@ -234,6 +237,7 @@ export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "config", label: copy.configuration, hint: copy.configHint, href: (l) => `/${l}/config/`, app: true },
   { id: "health", label: copy.healthUpdates, hint: copy.healthHint, href: (l) => `/${l}/health/`, app: true },
   { id: "engine", label: copy.engine, hint: copy.engineHint, href: (l) => `/${l}/engine/`, app: true, engine: true },
+  { id: "jobs", label: copy.jobs, hint: copy.jobsHint, href: (l) => `/${l}/jobs/`, app: true, engine: true },
 ]
 
 export function settingsChildren(inApp: boolean, engine: boolean): SettingsChild[] {

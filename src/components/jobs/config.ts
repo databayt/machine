@@ -1,0 +1,52 @@
+// jobs — every string the screen shows, ar + en.
+import type { Copy } from "../chat/config.ts"
+
+export const copy = {
+  title: { en: "Jobs", ar: "المهام المجدولة" },
+  loading: { en: "Loading…", ar: "جارٍ التحميل…" },
+  failed: { en: "Could not read the jobs.", ar: "تعذّرت قراءة المهام." },
+  notFound: { en: "That job is not in the list.", ar: "هذه المهمة ليست في القائمة." },
+  none: { en: "No scheduled jobs.", ar: "لا مهام مجدولة." },
+  red: { en: "red", ar: "متعطّلة" },
+  paused: { en: "paused", ar: "متوقفة" },
+  jobs: { en: "jobs", ar: "مهمة" },
+  // groups, by platform
+  launchd: { en: "On this Mac", ar: "على الجهاز" },
+  hermes: { en: "Hermes", ar: "هيرمس" },
+  gh: { en: "GitHub", ar: "غيت هب" },
+  cf: { en: "Cloudflare", ar: "كلاود فلير" },
+  // states
+  ok: { en: "Healthy", ar: "سليمة" },
+  warn: { en: "Warning", ar: "تحذير" },
+  stale: { en: "Stale", ar: "متأخرة" },
+  running: { en: "Running", ar: "تعمل الآن" },
+  unknown: { en: "Unknown", ar: "غير معروفة" },
+  needsYou: { en: "needs you", ar: "تحتاجك" },
+  // detail
+  purpose: { en: "Purpose", ar: "الغرض" },
+  platform: { en: "Platform", ar: "المنصة" },
+  repo: { en: "Repo", ar: "المستودع" },
+  owner: { en: "Owner", ar: "المالك" },
+  schedule: { en: "Schedule", ar: "الجدول" },
+  cron: { en: "Cron", ar: "كرون" },
+  next: { en: "Next run", ar: "التشغيل القادم" },
+  lastOk: { en: "Last good run", ar: "آخر نجاح" },
+  never: { en: "never", ar: "لم يحدث" },
+  why: { en: "Why", ar: "السبب" },
+  issue: { en: "Open the issue", ar: "افتح البلاغ" },
+  watchOnly: { en: "Watch only: Cloudflare crons can be seen here, not operated.", ar: "للمراقبة فقط: تُرى مهام كلاود فلير هنا ولا تُدار." },
+  // actions
+  run: { en: "Run now", ar: "شغّل الآن" },
+  pause: { en: "Pause", ar: "أوقف" },
+  resume: { en: "Resume", ar: "استأنف" },
+  confirmPause: { en: "Pause this job? It will not fire until resumed.", ar: "إيقاف هذه المهمة؟ لن تعمل حتى تستأنفها." },
+  yes: { en: "Pause it", ar: "أوقفها" },
+  cancel: { en: "Cancel", ar: "إلغاء" },
+  working: { en: "Working…", ar: "جارٍ التنفيذ…" },
+  doneRun: { en: "Started.", ar: "بدأت." },
+  donePause: { en: "Paused.", ar: "أُوقفت." },
+  doneResume: { en: "Resumed.", ar: "استُؤنفت." },
+  log: { en: "Log", ar: "السجل" },
+  noLog: { en: "The log is empty.", ar: "السجل فارغ." },
+  logFailed: { en: "Could not read the log.", ar: "تعذّرت قراءة السجل." },
+} satisfies Record<string, Copy>
