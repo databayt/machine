@@ -1067,7 +1067,8 @@ async fn sales_funding_status(id: String, status: String, note: Option<String>) 
 }
 
 /// `sales_open_url` — opens a program's web link in the system browser; nothing else is opened.
-#[tauri::command]
+/// Async so the process it spawns never runs on the main thread.
+#[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn sales_open_url(url: String) -> Result<(), SalesError> {
     funding::check_open_url(&url)?;

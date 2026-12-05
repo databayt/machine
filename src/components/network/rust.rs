@@ -145,7 +145,7 @@ pub async fn sync_once<H: Host + 'static>(
         .map_err(|_| NetError::Join)?;
     let (h, repos_report) = (Arc::clone(host), report.clone());
     let (repos, current_task, os, readiness, resources, share) = tokio::task::spawn_blocking(move || {
-        (h.repos(), h.current_task(), std::env::consts::OS, h.readiness(), h.resources(), h.share())
+        (h.fetch_repos(), h.current_task(), std::env::consts::OS, h.readiness(), h.resources(), h.share())
     })
     .await
     .map_err(|_| NetError::Join)?;

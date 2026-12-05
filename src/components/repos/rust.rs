@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 
 use tauri::{
-    Runtime,
+    AppHandle, Emitter, Runtime,
     ipc::Channel,
     plugin::{Builder, TauriPlugin},
 };
@@ -48,9 +48,11 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| RepoError::Git(e.to_string()))?
 }
 
-/// The rows of the last `list` without a fetch. TTL 30 s, keyed by (root, org args, profile repos).
+/// The rows of the last `list` without a fetch, keyed by (root, org args, profile repos): 30 s in memory,
+/// and on disk, so a launch answers from the last run and refreshes behind it (`repos://fresh`).
 /// `list` with `fetch` bypasses it and refreshes it; every write command here, and `sync_all`, drops it.
-static ROWS: crate::ttl::Ttl<String, Vec<RepoRow>> = crate::ttl::Ttl::new(std::time::Duration::from_secs(30));
+static ROWS: crate::ttl::swr::Swr<String, Vec<RepoRow>> =
+    crate::ttl::swr::Swr::new("repos_list", std::time::Duration::from_secs(30));
 
 /// Drops the cached rows: a clone, pull, mode change, removal, remote or root change.
 pub(crate) fn invalidate_rows() {
@@ -58,9 +60,11 @@ pub(crate) fn invalidate_rows() {
 }
 
 /// `list` — the org list TS passes in (or the profile's repos when it is empty) merged with what is
-/// on disk. `fetch` refreshes ahead/behind from the network first.
+/// on disk. `fetch` refreshes ahead/behind from the network first. Rows may come from the last run's
+/// snapshot; a changed answer follows as `repos://fresh` with `{ org, fetch, rows }` (`org`: this call
+/// passed an org list).
 #[tauri::command]
-async fn list(org: Vec<OrgRepoArg>, fetch: Option<bool>) -> Result<Vec<RepoRow>, RepoError> {
+async fn list<R: Runtime>(app: AppHandle<R>, org: Vec<OrgRepoArg>, fetch: Option<bool>) -> Result<Vec<RepoRow>, RepoError> {
     let root = repos_root()?;
     let profile_repos = if org.is_empty() {
         crate::profile::current()
@@ -71,7 +75,21 @@ async fn list(org: Vec<OrgRepoArg>, fetch: Option<bool>) -> Result<Vec<RepoRow>,
     };
     let fetch = fetch.unwrap_or(false);
     let key = format!("{}|{org:?}|{profile_repos:?}", root.display());
-    blocking(move || Ok(ROWS.get_or_compute(&key, fetch, || ops::rows(&root, &org, &profile_repos, fetch)))).await
+    let has_org = !org.is_empty();
+    let (rows, _) = ROWS
+        .get(
+            &key,
+            fetch,
+            move |_| {
+                let (root, org, profile_repos) = (root.clone(), org.clone(), profile_repos.clone());
+                async move { blocking(move || Ok(ops::rows(&root, &org, &profile_repos, fetch))).await }
+            },
+            move |rows| {
+                let _ = app.emit("repos://fresh", serde_json::json!({ "org": has_org, "fetch": fetch, "rows": rows }));
+            },
+        )
+        .await?;
+    Ok(rows)
 }
 
 /// The path of kun's org list: the repos this login may see and the outside repos we reference.

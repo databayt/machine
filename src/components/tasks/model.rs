@@ -175,7 +175,7 @@ pub struct TasksResponse {
     pub wip_limit: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export, export_to = "tasks/types.ts")]
 pub enum ReadyState {
@@ -188,7 +188,7 @@ pub enum ReadyState {
 }
 
 /// What the gate says about one task.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "tasks/types.ts")]
 pub struct Readiness {
@@ -203,7 +203,7 @@ pub struct Readiness {
 }
 
 /// The answer of `tasks(department)`: the server's response plus a verdict per task id.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TasksView {
     #[serde(flatten)]
     pub tasks: TasksResponse,

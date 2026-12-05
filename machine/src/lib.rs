@@ -3,6 +3,23 @@
 
 include!(concat!(env!("OUT_DIR"), "/features.rs"));
 
+use tauri::Manager;
+
+const MAIN: &str = "main";
+
+/// The main window is shown by this time even if its page has not reported loaded.
+const SHOW_AT_LATEST: std::time::Duration = std::time::Duration::from_millis(1500);
+
+/// Shows and focuses the main window; harmless when it is already visible.
+fn show_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(w) = app.get_webview_window(MAIN)
+        && !w.is_visible().unwrap_or(false)
+    {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
 /// Starts the desktop app.
 ///
 /// # Panics
@@ -14,7 +31,23 @@ pub fn run() {
     register(
         tauri::Builder::default()
             .plugin(tauri_plugin_updater::Builder::new().build())
-            .plugin(tauri_plugin_dialog::init()),
+            .plugin(tauri_plugin_dialog::init())
+            .on_page_load(|webview, payload| {
+                // The window is created hidden (no white or blank flash while the page loads): it
+                // appears once the main page has loaded. Child webviews (web seats) have other labels.
+                if webview.label() == MAIN && payload.event() == tauri::webview::PageLoadEvent::Finished {
+                    show_main(webview.app_handle());
+                }
+            })
+            .setup(|app| {
+                // A page that never finishes loading must not leave the app invisible.
+                let app = app.handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(SHOW_AT_LATEST).await;
+                    show_main(&app);
+                });
+                Ok(())
+            }),
     )
     .run(tauri::generate_context!())
     .expect("machine failed to start");

@@ -46,7 +46,7 @@ pub fn gather(host: &impl Host) -> Facts {
     Facts {
         driver_installed: host.driver_installed(),
         outdated: host.outdated_items(),
-        repos: host.repos(),
+        repos: host.fetch_repos(),
         workspace_ready: host.workspace_ready(),
         disk_free_bytes: host.disk_free_bytes(),
         kun_behind: host.kun_behind(),

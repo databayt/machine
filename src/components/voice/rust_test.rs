@@ -167,7 +167,7 @@ fn speech_text_is_cleaned() {
 
 #[tokio::test]
 async fn status_reports_the_build() {
-    let status = voice_status().await;
+    let status = status_now().await;
     assert_eq!(status.built, cfg!(feature = "voice"));
     assert_eq!(status.model_mb, 141);
     assert_eq!(status.models.len(), 2);

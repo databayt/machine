@@ -15,9 +15,11 @@ pub mod model;
 #[path = "tts.rs"]
 pub mod tts;
 
-use serde::Serialize;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
 use tauri::{
-    Runtime,
+    AppHandle, Emitter, Runtime,
     ipc::{Channel, InvokeBody, Request},
     plugin::{Builder, TauriPlugin},
 };
@@ -58,7 +60,7 @@ impl Serialize for VoiceError {
 }
 
 /// What the UI needs to decide which controls to show.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "voice/types.ts")]
 pub struct VoiceStatus {
     /// Whisper is compiled in.
@@ -76,7 +78,7 @@ pub struct VoiceStatus {
 }
 
 /// One selectable speech model.
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "voice/types.ts")]
 pub struct ModelStatus {
     /// `base` or `small`.
@@ -134,9 +136,32 @@ fn header<'a>(request: &'a Request<'_>, name: &str) -> Option<&'a str> {
     request.headers().get(name).and_then(|v| v.to_str().ok())
 }
 
-/// `voice_status` — what is ready on this machine.
+/// The last `voice_status`, kept in memory 60 s and on disk 24 h: `say -v ?` costs a second or more, so
+/// a launch answers from the last run's snapshot and refreshes behind it (`voice://fresh`).
+static STATUS: crate::ttl::swr::Swr<(), VoiceStatus> =
+    crate::ttl::swr::Swr::new("voice_status", Duration::from_secs(60)).max_age(Duration::from_hours(24));
+
+/// `voice_status` — what is ready on this machine. Served from the snapshot when there is one; a
+/// changed answer follows as a `voice://fresh` event carrying the new [`VoiceStatus`].
 #[tauri::command]
-async fn voice_status() -> VoiceStatus {
+async fn voice_status<R: Runtime>(app: AppHandle<R>) -> VoiceStatus {
+    let served: Result<_, std::convert::Infallible> = STATUS
+        .get(
+            &(),
+            false,
+            |_| async { Ok(status_now().await) },
+            move |fresh| {
+                let _ = app.emit("voice://fresh", fresh);
+            },
+        )
+        .await;
+    match served {
+        Ok((status, _)) => status,
+        Err(never) => match never {},
+    }
+}
+
+async fn status_now() -> VoiceStatus {
     let (tts, arabic_voice) = tts::availability().await;
     VoiceStatus {
         built: cfg!(feature = "voice"),
@@ -178,6 +203,7 @@ async fn download_model(
         .await;
         BUSY.store(false, Ordering::Release);
         tts::forget_voices().await;
+        STATUS.invalidate();
         result.map(|_| ())
     }
     #[cfg(not(feature = "voice"))]

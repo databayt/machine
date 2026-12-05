@@ -54,7 +54,7 @@ pub struct OrgRepoArg {
 }
 
 /// One row of the repos page: an org (or profile) repo merged with what is on disk.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "repos/types.ts")]
 pub struct RepoRow {
     pub name: String,

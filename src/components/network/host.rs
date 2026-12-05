@@ -20,7 +20,13 @@ pub trait Host: Send + Sync {
     fn allowed_items(&self) -> Option<Vec<String>>;
     /// Repos the profile may use; empty means any.
     fn allowed_repos(&self) -> Vec<String>;
+    /// The clones as git last saw them: local state only, no network. Behind/ahead count against the
+    /// remote refs the last fetch left, so they can lag by up to one fetch.
     fn repos(&self) -> Vec<LocalRepo>;
+    /// [`Self::repos`] after a `git fetch` in every clone (a network trip per clone: seconds).
+    fn fetch_repos(&self) -> Vec<LocalRepo> {
+        self.repos()
+    }
     fn repo_paths(&self) -> Vec<PathBuf>;
     fn workspace_ready(&self) -> bool;
     fn disk_free_bytes(&self) -> Option<u64>;
@@ -117,9 +123,9 @@ fn pull_ff(dir: &Path) -> Result<(), String> {
     }
 }
 
-/// The clones under the workspace's `repos/` folder, read by the repos feature after a fetch.
-fn scan_repos(root: &Path) -> Vec<LocalRepo> {
-    // One fetch per clone is a network trip: run them side by side, a few at a time.
+/// `git fetch` in every clone under `root`. One fetch per clone is a network trip: run them side by
+/// side, a few at a time.
+fn fetch_all(root: &Path) {
     let dirs = repos::local_paths(root);
     let per = dirs.len().div_ceil(8).max(1);
     std::thread::scope(|scope| {
@@ -131,6 +137,10 @@ fn scan_repos(root: &Path) -> Vec<LocalRepo> {
             });
         }
     });
+}
+
+/// The clones under the workspace's `repos/` folder, read by the repos feature (no network).
+fn scan_repos(root: &Path) -> Vec<LocalRepo> {
     repos::local_repos(root)
         .into_iter()
         .map(|r| LocalRepo {
@@ -246,6 +256,15 @@ impl Host for RealHost {
 
     fn repos(&self) -> Vec<LocalRepo> {
         repos_root().map(|r| scan_repos(&r)).unwrap_or_default()
+    }
+
+    fn fetch_repos(&self) -> Vec<LocalRepo> {
+        repos_root()
+            .map(|r| {
+                fetch_all(&r);
+                scan_repos(&r)
+            })
+            .unwrap_or_default()
     }
 
     fn repo_paths(&self) -> Vec<PathBuf> {

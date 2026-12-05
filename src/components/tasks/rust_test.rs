@@ -582,6 +582,16 @@ async fn an_order_assigned_to_me_outside_my_department_is_in_the_queue_and_start
     assert_eq!(started.department, "video");
 }
 
+/// The tasks snapshot on disk is JSON of the view: it must read back as the same view.
+#[tokio::test]
+async fn a_view_survives_the_snapshot_round_trip() {
+    let mut s = server(vec![task(1)], 0);
+    s.tasks.mine = vec![task(2)];
+    let view = view_with(&s, &ready_facts(), "tech").await.unwrap();
+    let back: TasksView = serde_json::from_value(serde_json::to_value(&view).unwrap()).unwrap();
+    assert_eq!(back, view);
+}
+
 #[test]
 fn any_4xx_with_a_reason_is_a_refusal_and_a_bare_one_is_not() {
     let e = |status, body: &str| refusal(ApiError::Status { status, body: body.into() });

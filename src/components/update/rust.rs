@@ -14,16 +14,16 @@ use std::{
     time::Duration,
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Runtime,
+    AppHandle, Emitter, Runtime,
     plugin::{Builder, TauriPlugin},
 };
 use tauri_plugin_updater::UpdaterExt;
 use ts_rs::TS;
 
 /// A newer version that is ready to install.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "update/types.ts")]
 pub struct UpdateInfo {
     /// True when this version is already installed on disk and only a restart is missing.
@@ -49,22 +49,21 @@ impl Serialize for UpdaterError {
     }
 }
 
-/// The last good `update_check` answer, kept 10 minutes. The lock is held across the network call, so
-/// concurrent callers share one request. A failed check is never kept; `update_install` ignores it.
-static CHECKED: tokio::sync::Mutex<Option<(std::time::Instant, Option<UpdateInfo>)>> = tokio::sync::Mutex::const_new(None);
+/// The last good `update_check` answer: 10 minutes in memory, and on disk keyed by the running version
+/// (a snapshot from before an update never offers the version just installed). A launch answers from
+/// the snapshot at once and re-checks behind it, emitting `update://fresh` (an `Option<UpdateInfo>`,
+/// null when none) if the answer changed. A failed check is never kept; `update_install` ignores it.
+static CHECKED: crate::ttl::swr::Swr<String, Option<UpdateInfo>> =
+    crate::ttl::swr::Swr::new("update_check", CHECK_TTL);
 
 const CHECK_TTL: Duration = Duration::from_mins(10);
 
-/// `update_check` — the newer version, or nothing when this one is current.
-#[tauri::command]
-async fn update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<UpdateInfo>, UpdaterError> {
-    let mut slot = CHECKED.lock().await;
-    if let Some((at, answer)) = slot.as_ref()
-        && at.elapsed() < CHECK_TTL
-    {
-        // `staged` can change after the check (the background pass installs it): read it fresh.
-        return Ok(answer.clone().map(|u| UpdateInfo { staged: is_staged(&u.version), ..u }));
-    }
+/// `staged` can change after the check (the background pass installs it): read it fresh.
+fn with_staged(answer: Option<UpdateInfo>) -> Option<UpdateInfo> {
+    answer.map(|u| UpdateInfo { staged: is_staged(&u.version), ..u })
+}
+
+async fn check_now<R: Runtime>(app: &AppHandle<R>) -> Result<Option<UpdateInfo>, UpdaterError> {
     let updater = app
         .updater()
         .map_err(|e| UpdaterError::Check(e.to_string()))?;
@@ -72,14 +71,33 @@ async fn update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<UpdateInfo
         .check()
         .await
         .map_err(|e| UpdaterError::Check(e.to_string()))?;
-    let answer = found.map(|u| UpdateInfo {
+    Ok(found.map(|u| UpdateInfo {
         staged: is_staged(&u.version),
         version: u.version,
         current: u.current_version,
         notes: u.body,
-    });
-    *slot = Some((std::time::Instant::now(), answer.clone()));
-    Ok(answer)
+    }))
+}
+
+/// `update_check` — the newer version, or nothing when this one is current.
+#[tauri::command]
+async fn update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<UpdateInfo>, UpdaterError> {
+    let key = env!("CARGO_PKG_VERSION").to_owned();
+    let emitter = app.clone();
+    let (answer, _) = CHECKED
+        .get(
+            &key,
+            false,
+            move |_| {
+                let app = app.clone();
+                async move { check_now(&app).await }
+            },
+            move |fresh| {
+                let _ = emitter.emit("update://fresh", with_staged(fresh.clone()));
+            },
+        )
+        .await?;
+    Ok(with_staged(answer))
 }
 
 /// `update_install` — downloads, verifies the signature, installs and restarts. Called only after

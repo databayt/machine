@@ -5,6 +5,9 @@
 //! on the gate and then read what it stored. [`Ttl::invalidate`] drops the slot and also stops any
 //! computation already running from storing its (now stale) answer.
 
+#[path = "swr.rs"]
+pub mod swr;
+
 use std::{
     sync::{
         Mutex, MutexGuard,
@@ -79,6 +82,21 @@ impl<K: PartialEq + Clone, V: Clone> Ttl<K, V> {
             *lock(&self.slot) = Some((key.clone(), Instant::now(), value.clone()));
         }
         Ok(value)
+    }
+
+    /// Bumped by every [`Self::invalidate`].
+    #[must_use]
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
+    }
+
+    /// Stores `value` without taking the gate (a background gathering that ran beside the callers),
+    /// unless an invalidate happened since `generation`.
+    pub fn put_if(&self, generation: u64, key: &K, value: V) {
+        let mut slot = lock(&self.slot);
+        if self.generation() == generation {
+            *slot = Some((key.clone(), Instant::now(), value));
+        }
     }
 
     /// Forgets the slot; a computation in flight will not store its answer.
