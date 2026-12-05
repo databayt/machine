@@ -35,10 +35,10 @@ test("wrapText breaks on a budget and keeps every word", () => {
   assert.equal(wrapText("one two three four", 9).join(" "), "one two three four")
 })
 
-test("eight departments, nineteen subs, 86 formulas; the repos match the packs", () => {
+test("eight departments, nineteen subs, 90 formulas; the repos match the packs", () => {
   assert.equal(DEPTS.length, 8)
   assert.equal(DEPTS.reduce((n, d) => n + d.subs.length, 0), 19)
-  assert.equal(DEPTS.reduce((n, d) => n + d.formulas, 0), 86)
+  assert.equal(DEPTS.reduce((n, d) => n + d.formulas, 0), 90)
   assert.equal(Math.max(...DEPTS.map((d) => d.formulas)), FORMULA_MAX)
   assert.equal(PACKS.length, DEPTS.length)
   for (const d of DEPTS) {

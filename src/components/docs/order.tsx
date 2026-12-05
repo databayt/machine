@@ -47,8 +47,8 @@ const copy = {
 
   shapeHead: { en: "The shape of the company", ar: "شكل الشركة" },
   shapeLead: {
-    en: "Eight departments, nineteen sub-departments and 86 formulas. Each department may touch only the repos its pack names, and each repo is cut into blocks. Everything the gate does later starts from this tree.",
-    ar: "ثمانية أقسام وتسعة عشر قسماً فرعياً و86 صيغة. كل قسم لا يلمس إلا المستودعات التي تذكرها حزمته، وكل مستودع مقسّم إلى بلوكات. وكل ما تفعله البوابة بعد ذلك يبدأ من هذه الشجرة.",
+    en: "Eight departments, nineteen sub-departments and 90 formulas. Each department may touch only the repos its pack names, and each repo is cut into blocks. Everything the gate does later starts from this tree.",
+    ar: "ثمانية أقسام وتسعة عشر قسماً فرعياً و90 صيغة. كل قسم لا يلمس إلا المستودعات التي تذكرها حزمته، وكل مستودع مقسّم إلى بلوكات. وكل ما تفعله البوابة بعد ذلك يبدأ من هذه الشجرة.",
   },
   shapeAlt: { en: "Eight departments with their sub-departments, joined by lines to the repos they may touch, each repo with its block count", ar: "ثمانية أقسام مع أقسامها الفرعية، موصولة بخطوط بالمستودعات التي يحق لها لمسها، ولكل مستودع عدد بلوكاته" },
   shapeCap: {

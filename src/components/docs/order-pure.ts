@@ -265,7 +265,7 @@ export const DEPT_REPOS: Record<(typeof DEPT_IDS)[number], string[]> = {
 }
 
 export const DEPTS: { id: (typeof DEPT_IDS)[number]; ar: string; formulas: number; subs: string[]; repos: string[] }[] = [
-  { id: "tech", ar: "التقنية", formulas: 3, subs: ["web", "mobile", "infra"], repos: DEPT_REPOS.tech },
+  { id: "tech", ar: "التقنية", formulas: 7, subs: ["web", "mobile", "infra"], repos: DEPT_REPOS.tech },
   { id: "sales", ar: "المبيعات", formulas: 13, subs: ["leads", "deals"], repos: DEPT_REPOS.sales },
   { id: "marketing", ar: "التسويق", formulas: 12, subs: ["copywriting", "translation", "relations"], repos: DEPT_REPOS.marketing },
   { id: "video", ar: "الفيديو", formulas: 38, subs: ["voiceover", "edit", "capture"], repos: DEPT_REPOS.video },
@@ -287,7 +287,7 @@ export const REPO_BLOCKS: { repo: string; count: number; samples: string[] }[] =
   { repo: "catalog", count: 0, samples: [] },
 ]
 
-export const FORMULA_TOTAL = 86
+export const FORMULA_TOTAL = 90
 export const FORMULA_MAX = 38
 
 /** Below this width the shape is stacked and the edges are dropped (each department lists its repos instead). */
@@ -459,7 +459,7 @@ export const FIRST = {
     },
     {
       lines: [
-        { en: "What comes back and where it is logged. Anything addressed to a person is a draft that waits for the owner's yes.", ar: "ما يعود وأين يُسجَّل. أي شيء موجّه إلى شخص يبقى مسودة تنتظر موافقة المالك." },
+        { en: "What comes back and the check that proves it: the commit on main with Refs #N, the test or build that passed, and the live page watched after a deploy.", ar: "ما يعود والفحص الذي يثبته: الالتزام على main مع Refs #N، والاختبار أو البناء الذي نجح، والصفحة الحية بعد النشر." },
         { en: "- The root cause, with the evidence that proves it", ar: "- السبب الجذري، مع الدليل الذي يثبته" },
         { en: "- The fix, and a test that fails without it", ar: "- الإصلاح، واختبار يفشل بدونه" },
         { en: "- Done when: The failing case is reproduced before the fix and passes after it", ar: "- يكتمل حين: تُعاد الحالة الفاشلة قبل الإصلاح وتنجح بعده" },
