@@ -1,0 +1,189 @@
+// node --test src/components/chat/score.test.ts
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import { makeCtx } from "./context-vector.ts"
+import { DEFAULT_WEIGHTS, explain, familyOf, fillVars, rank, type BoardCandidate } from "./score.ts"
+import type { HomeOption } from "./options.ts"
+
+const NOW = Date.parse("2026-12-05T12:00:00Z")
+const zero = { waiting: 0, continue: 0, sprint: 0, drive: 0, due: 0, habit: 0, repo: 0 }
+const cand = (over: Partial<BoardCandidate> & { id: string }): BoardCandidate => ({
+  kind: "formula", action: "fill", role: "start", label: { en: over.id, ar: over.id }, icon: null, route: null, lane: null,
+  set: {}, prompt: null, open: null, exec: null, repos: [], subs: [], blocks: [], terms: [], base: { ...zero }, why: [], health_only: false,
+  ...over,
+})
+const ids = (o: { id: string }[]) => o.map((x) => x.id)
+const run = (cands: BoardCandidate[], ctx = makeCtx({ dept: "tech", repo: "kun" }), extras: Partial<Parameters<typeof rank>[3]> = {}) =>
+  rank(cands, ctx, DEFAULT_WEIGHTS, { nowMs: NOW, ...extras })
+
+// Four flat candidates with equal base: only the context decides.
+const four = [
+  cand({ id: "a.web", subs: ["web"], terms: ["landing page"] }),
+  cand({ id: "b.api", subs: ["api"], terms: ["endpoint"] }),
+  cand({ id: "c.mail", blocks: ["mail"], terms: ["inbox"] }),
+  cand({ id: "d.cal", blocks: ["calendar"], terms: ["meeting"] }),
+]
+
+test("with no focus the order is deterministic: ties break on id", () => {
+  assert.deepEqual(ids(run(four)), ["a.web", "b.api", "c.mail"])
+})
+
+test("re-ranks when ONLY the sub changes", () => {
+  const web = ids(run(four, makeCtx({ dept: "tech", repo: "kun", sub: "web" })))
+  const api = ids(run(four, makeCtx({ dept: "tech", repo: "kun", sub: "api" })))
+  assert.equal(web[0], "a.web")
+  assert.equal(api[0], "b.api")
+  assert.notDeepEqual(web, api)
+})
+
+test("a sub named in a candidate's terms counts too", () => {
+  const c = [cand({ id: "z.x", terms: ["web", "site"] }), cand({ id: "a.y" })]
+  assert.equal(run(c, makeCtx({ sub: "web" }))[0]!.id, "z.x")
+})
+
+test("re-ranks when ONLY the block changes", () => {
+  const mail = run(four, makeCtx({ dept: "tech", repo: "kun", block: "mail" }))
+  const cal = run(four, makeCtx({ dept: "tech", repo: "kun", block: "calendar" }))
+  assert.equal(mail[0]!.id, "c.mail")
+  assert.equal(cal[0]!.id, "d.cal")
+  assert.ok(mail[0]!.why.some((w) => w.startsWith("block: mail")))
+})
+
+test("re-ranks when ONLY the target changes", () => {
+  const lanes = [
+    cand({ id: "a.research", lane: "research" }),
+    cand({ id: "b.build", lane: "build" }),
+    cand({ id: "c.work", lane: "work" }),
+  ]
+  const base = makeCtx({ dept: "tech", repo: "kun" })
+  const driver = ids(run(lanes, { ...base, target: { kind: "driver", id: "codex" } }))
+  const seat = ids(run(lanes, { ...base, target: { kind: "seat", id: "chatgpt" } }))
+  const kun = ids(run(lanes, base))
+  assert.deepEqual(driver, ["b.build", "c.work", "a.research"])
+  assert.deepEqual(seat, ["a.research", "b.build", "c.work"])
+  assert.deepEqual(kun, ["a.research", "b.build", "c.work"], "kun fits all lanes equally: id order")
+})
+
+test("typed terms re-rank the same way toggles do", () => {
+  const out = run(four, makeCtx({ typed: ["endpoint"] }))
+  assert.equal(out[0]!.id, "b.api")
+  assert.equal(out[0]!.sig.typed, 1)
+})
+
+test("the issue signal needs a prompt that uses {issue}, and the issue", () => {
+  const c = [cand({ id: "a.x" }), cand({ id: "z.fix", kind: "quick", action: "prompt", prompt: "Fix {issue}" })]
+  assert.equal(run(c)[0]!.id, "a.x")
+  const out = run(c, makeCtx({ issue: "databayt/kun#7" }))
+  assert.equal(out[0]!.id, "z.fix")
+  assert.equal(out[0]!.prompt, "Fix databayt/kun#7")
+})
+
+test("turn items are scored, not pinned", () => {
+  const turn: HomeOption = { key: "turn.one", formula: "turn.one", logId: "turn.one", label: "Continue", icon: null, set: {}, prompt: null, route: null, refine: false, labelEn: "Continue" }
+  // A strong sprint candidate (3 + 2) outranks a waiting turn item? waiting weight 5 wins by default...
+  const strong = cand({ id: "s.sprint", base: { ...zero, sprint: 1, drive: 1, due: 1, continue: 1 } }) // 3+2+2+3 = 10
+  const out = run([strong], makeCtx(), { turn: [turn] })
+  assert.deepEqual(ids(out), ["s.sprint", "turn.one"], "the turn item (5) sits below the board's 10: not pinned first")
+  assert.equal(out[1]!.sig.waiting, 1)
+  assert.equal(out[1]!.role, "waiting")
+  // And it does lead when nothing beats it.
+  assert.equal(run([cand({ id: "q.idle" })], makeCtx(), { turn: [turn] })[0]!.id, "turn.one")
+})
+
+test("a turn item the board already has gains waiting instead of duplicating", () => {
+  const turn: HomeOption = { key: "a.web", formula: "a.web", logId: "a.web", label: "Web", icon: null, set: {}, prompt: null, route: null, refine: false, labelEn: "Web" }
+  const out = run(four, makeCtx(), { turn: [turn] })
+  assert.equal(ids(out).filter((i) => i === "a.web").length, 1)
+  assert.equal(out[0]!.id, "a.web")
+  assert.equal(out[0]!.sig.waiting, 1)
+})
+
+test("diversity: at most two from one family while others exist", () => {
+  const c = [
+    cand({ id: "video.film.plan", base: { ...zero, sprint: 1 } }),
+    cand({ id: "video.film.cut", base: { ...zero, sprint: 1 } }),
+    cand({ id: "video.film.render", base: { ...zero, sprint: 1 } }),
+    cand({ id: "sales.quote" }),
+  ]
+  assert.deepEqual(ids(run(c)), ["video.film.cut", "video.film.plan", "sales.quote"])
+  // With nothing else left the family backfills.
+  assert.equal(run(c.slice(0, 3)).length, 3)
+  assert.equal(familyOf("video.film.plan"), "video.film")
+  assert.equal(familyOf("solo"), "solo")
+})
+
+test("a prompt with an unfilled variable is dropped; filled ones are substituted", () => {
+  const c = [
+    cand({ id: "q.block", kind: "quick", action: "prompt", prompt: "Review the {block} block of {repo}" }),
+    cand({ id: "q.plain", kind: "quick", action: "prompt", prompt: "Hello" }),
+  ]
+  assert.deepEqual(ids(run(c, makeCtx({ repo: "kun" }))), ["q.plain"])
+  const out = run(c, makeCtx({ repo: "kun", block: "mail" }))
+  assert.equal(out.find((o) => o.id === "q.block")!.prompt, "Review the mail block of kun")
+  assert.equal(out[0]!.id, "q.block", "a prompt that names the block scores for it")
+  assert.equal(fillVars("{sub}", makeCtx({})), null)
+})
+
+test("server base signals are weighted; dismiss and stale subtract", () => {
+  const c = [cand({ id: "a.x", base: { ...zero, sprint: 1 } }), cand({ id: "b.y", base: { ...zero, sprint: 1 } })]
+  assert.equal(run(c)[0]!.id, "a.x")
+  const log = [{ id: "a.x", picks: 0, dismissals: 1, shown: 1, lastDismissMs: NOW - 86_400_000 }]
+  const out = run(c, makeCtx(), { log })
+  assert.equal(out[0]!.id, "b.y")
+  assert.equal(out[1]!.sig.dismiss, 1)
+  // An old dismissal no longer counts.
+  const old = run(c, makeCtx(), { log: [{ ...log[0]!, lastDismissMs: NOW - 8 * 86_400_000 }] })
+  assert.equal(old[0]!.id, "a.x")
+  // Shown three times, never picked.
+  const stale = run(c, makeCtx(), { log: [{ id: "a.x", picks: 0, dismissals: 0, shown: 3, lastDismissMs: 0 }] })
+  assert.equal(stale[0]!.id, "b.y")
+  assert.equal(stale[1]!.sig.stale, 1)
+  const picked = run(c, makeCtx(), { log: [{ id: "a.x", picks: 1, dismissals: 0, shown: 5, lastDismissMs: 0 }] })
+  assert.equal(picked[0]!.id, "a.x")
+})
+
+test("pool prompts join as prompt candidates and lift a matching candidate", () => {
+  const pool = [{ text: "deploy kun to production", count: 9, lastMs: NOW - 86_400_000 }]
+  const c = [cand({ id: "a.x" }), cand({ id: "z.deploy", terms: ["deploy"] })]
+  const out = run(c, makeCtx(), { pool })
+  const z = out.find((o) => o.id === "z.deploy")!
+  assert.ok(z.sig.pool > 0)
+  assert.ok(out.findIndex((o) => o.id === "z.deploy") < out.findIndex((o) => o.id === "a.x"), "the matching candidate outranks the plain one")
+  const p = out.find((o) => o.kind === "prompt")!
+  assert.equal(p.prompt, "deploy kun to production")
+  assert.equal(p.refine, true)
+})
+
+test("open and run options carry their targets; labels follow the language", () => {
+  const c = [
+    cand({ id: "app.sales", kind: "quick", action: "open", open: "/sales", label: { en: "Sales", ar: "المبيعات" } }),
+    cand({ id: "app.tool", kind: "quick", action: "run", exec: { argv: ["node", "x.mjs"] } }),
+  ]
+  const en = run(c)
+  assert.equal(en.find((o) => o.id === "app.sales")!.open, "/sales")
+  assert.equal(en.find((o) => o.id === "app.sales")!.label, "Sales")
+  assert.deepEqual(en.find((o) => o.id === "app.tool")!.exec, { argv: ["node", "x.mjs"] })
+  assert.equal(run(c, makeCtx({ lang: "ar" })).find((o) => o.id === "app.sales")!.label, "المبيعات")
+})
+
+test("health-only candidates show only when the machine is not green", () => {
+  const c = [cand({ id: "h.fix", health_only: true }), cand({ id: "z.other" })]
+  assert.deepEqual(ids(run(c, makeCtx({ health: "green" }))), ["z.other"])
+  assert.deepEqual(ids(run(c, makeCtx({ health: "red" }))), ["h.fix", "z.other"])
+})
+
+test("rank is pure: the same input gives the same output, and input is untouched", () => {
+  const before = JSON.stringify(four)
+  const a = run(four, makeCtx({ sub: "web" }))
+  const b = run(four, makeCtx({ sub: "web" }))
+  assert.deepEqual(a, b)
+  assert.equal(JSON.stringify(four), before)
+})
+
+test("explain gives one short line per option with its reasons", () => {
+  const out = run(four, makeCtx({ block: "mail" }))
+  const lines = explain(out)
+  assert.equal(lines.length, out.length)
+  assert.match(lines[0]!, /^1\. c\.mail \(c\.mail\) · \d+\.\d · .*block: mail/)
+})
