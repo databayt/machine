@@ -110,6 +110,12 @@ pub struct Case {
     pub read_at: Option<String>,
     /// The privacy scrub held the reading back (optional in the file).
     pub read_blocked: bool,
+    /// What the classifier decided: `guide`, `change` or `both` (missing until it has; anything else reads as missing).
+    pub kind: Option<String>,
+    /// The privacy scrub held the English formula back (optional in the file).
+    pub formula_blocked: bool,
+    /// The Gabriel plan opened for the case (missing until there is one).
+    pub plan_id: Option<String>,
 }
 
 /// What came with a case, counted by kind.
@@ -261,6 +267,9 @@ pub fn parse_cases(text: &str) -> CaseList {
             media: media_of(c, "media"),
             read_at: opt_text(c, "readAt"),
             read_blocked: c.get("readBlocked").and_then(Value::as_bool).unwrap_or(false),
+            kind: opt_text(c, "kind").filter(|k| ["guide", "change", "both"].contains(&k.as_str())),
+            formula_blocked: c.get("formulaBlocked").and_then(Value::as_bool).unwrap_or(false),
+            plan_id: opt_text(c, "planId"),
         })
         .filter(|c| !c.id.is_empty())
         .collect();
@@ -679,16 +688,16 @@ pub fn draft_in(path: &str, home: &Path) -> Result<PathBuf, SupportError> {
     Ok(real)
 }
 
-/// The biggest reading the app shows, in bytes.
+/// The biggest reading or formula the app shows, in bytes.
 const MAX_READING_BYTES: u64 = 256 * 1024;
 
-/// The reading of a case: `<home>/.cache/support/<school>/readings/<caseId>.md`. The case id and its school come from
-/// `cases.json` and must be plain names (no separators, no `..`), so nothing can point outside the readings folder.
+/// A per-case Markdown file: `<home>/.cache/support/<school>/<dir>/<caseId>.md`. The case id and its school come from
+/// `cases.json` and must be plain names (no separators, no `..`), so nothing can point outside the cache.
 ///
 /// # Errors
-/// On an id or school that is not a plain name, a symlink out of the cache, or a reading that is too big.
-/// A case with no reading (or an unknown case) is `Ok(None)`.
-pub fn reading_in(case_id: &str, claude: &Path, home: &Path) -> Result<Option<String>, SupportError> {
+/// On an id or school that is not a plain name, a symlink out of the cache, or a file that is too big.
+/// A case with no file (or an unknown case) is `Ok(None)`.
+fn case_markdown_in(dir: &str, case_id: &str, claude: &Path, home: &Path) -> Result<Option<String>, SupportError> {
     if !valid_id(case_id) {
         return Err(bad("not a valid case id"));
     }
@@ -697,20 +706,36 @@ pub fn reading_in(case_id: &str, claude: &Path, home: &Path) -> Result<Option<St
     if !valid_id(&case.school) {
         return Err(bad("not a valid school name"));
     }
-    let file = home.join(".cache/support").join(&case.school).join("readings").join(format!("{case_id}.md"));
+    let file = home.join(".cache/support").join(&case.school).join(dir).join(format!("{case_id}.md"));
     let Ok(real) = file.canonicalize() else { return Ok(None) };
-    let root = home.join(".cache/support").canonicalize().map_err(|_| bad("there are no readings on this computer"))?;
+    let root = home.join(".cache/support").canonicalize().map_err(|_| bad("there is nothing under ~/.cache/support on this computer"))?;
     if !real.starts_with(&root) {
-        return Err(bad("a reading must be under ~/.cache/support"));
+        return Err(bad("the file must be under ~/.cache/support"));
     }
-    let meta = fs::metadata(&real).map_err(|_| bad("the reading was not found"))?;
+    let meta = fs::metadata(&real).map_err(|_| bad("the file was not found"))?;
     if !meta.is_file() {
         return Ok(None);
     }
     if meta.len() > MAX_READING_BYTES {
-        return Err(bad("the reading is too big to show"));
+        return Err(bad("the file is too big to show"));
     }
-    fs::read_to_string(real).map(Some).map_err(|e| SupportError::Run(format!("could not read the reading: {e}")))
+    fs::read_to_string(real).map(Some).map_err(|e| SupportError::Run(format!("could not read the file: {e}")))
+}
+
+/// The reading of a case: `<home>/.cache/support/<school>/readings/<caseId>.md`.
+///
+/// # Errors
+/// See [`case_markdown_in`].
+pub fn reading_in(case_id: &str, claude: &Path, home: &Path) -> Result<Option<String>, SupportError> {
+    case_markdown_in("readings", case_id, claude, home)
+}
+
+/// The English formula the classifier wrote for a case: `<home>/.cache/support/<school>/prompts/<caseId>.md`.
+///
+/// # Errors
+/// See [`case_markdown_in`].
+pub fn formula_in(case_id: &str, claude: &Path, home: &Path) -> Result<Option<String>, SupportError> {
+    case_markdown_in("prompts", case_id, claude, home)
 }
 
 /// Only an issue or page on the databayt GitHub opens from here.
@@ -887,6 +912,14 @@ fn support_reading(case_id: String) -> Result<Option<String>, SupportError> {
     reading_in(&case_id, &home.join(".claude"), &home)
 }
 
+/// `support_formula` — the English formula the classifier wrote for a case (Markdown), or nothing when there is none.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn support_formula(case_id: String) -> Result<Option<String>, SupportError> {
+    let home = dirs::home_dir().ok_or_else(|| SupportError::Run("could not find the home folder".to_owned()))?;
+    formula_in(&case_id, &home.join(".claude"), &home)
+}
+
 /// `support_edit` — opens a draft in the default editor.
 #[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
@@ -1039,7 +1072,7 @@ async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("support")
         .invoke_handler(tauri::generate_handler![
-            support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_edit,
+            support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit,
             support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard,
             support_scorecard_compute, support_wa_chats
         ])

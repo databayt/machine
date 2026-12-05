@@ -54,7 +54,19 @@ readAt: string | null,
 /**
  * The privacy scrub held the reading back (optional in the file).
  */
-readBlocked: boolean, };
+readBlocked: boolean, 
+/**
+ * What the classifier decided: `guide`, `change` or `both` (missing until it has; anything else reads as missing).
+ */
+kind: string | null, 
+/**
+ * The privacy scrub held the English formula back (optional in the file).
+ */
+formulaBlocked: boolean, 
+/**
+ * The Gabriel plan opened for the case (missing until there is one).
+ */
+planId: string | null, };
 
 export type CaseList = { updated: string | null, cases: Array<Case>, };
 

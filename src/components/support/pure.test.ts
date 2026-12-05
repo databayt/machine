@@ -2,14 +2,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { THRESHOLDS, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
+import { THRESHOLDS, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
 import type { Case, JobRun, SupportState } from "./types.ts"
 
 const NOW = Date.parse("2026-11-29T18:00:00Z")
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString()
 const c = (id: string, over: Partial<Case> = {}): Case => ({
   id, school: "alabidae", issue: null, url: null, title: id, topic: "login", stage: "triage", lane: "script", tier: 1,
-  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null, door: null, senderRole: null, inboxId: null, media: null, readAt: null, readBlocked: false, ...over,
+  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null, door: null, senderRole: null, inboxId: null, media: null, readAt: null, readBlocked: false, kind: null, formulaBlocked: false, planId: null, ...over,
 })
 
 test("open and waiting: done cases leave both, waiting means a human", () => {
@@ -182,4 +182,17 @@ test("media summary lists only the kinds that came, in a fixed order", () => {
   assert.deepEqual(mediaSummary({ image: 0, video: 0, audio: 0, file: 0 }), [])
   assert.deepEqual(mediaSummary(null), [])
   assert.deepEqual(mediaSummary(undefined), [])
+})
+
+test("verdictLabel names the classifier's verdict in both languages", () => {
+  assert.equal(verdictLabel("en", "guide"), "Guide")
+  assert.equal(verdictLabel("ar", "guide"), "دليل")
+  assert.equal(verdictLabel("en", "change"), "Code change")
+  assert.equal(verdictLabel("ar", "change"), "تعديل برمجي")
+  assert.equal(verdictLabel("en", "both"), "Guide + change")
+  assert.equal(verdictLabel("ar", "both"), "دليل + تعديل")
+  assert.equal(verdictLabel("en", null), null)
+  assert.equal(verdictLabel("en", undefined), null)
+  assert.equal(verdictLabel("en", "wizard"), null)
+  assert.equal(planLine("en", "p-9"), "Plan p-9 — waiting for approval")
 })

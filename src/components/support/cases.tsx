@@ -5,14 +5,15 @@ import { useEffect, useState } from "react"
 import { ExternalLink, Image as ImageIcon, Mic, Paperclip, Video } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import type { Locale } from "@/components/local/config"
 
 import { CardGrid, NavCard } from "../shell/cards"
-import { editDraft, openIssue, pullCases, readDraft, readReading, requestSend } from "./actions"
+import { editDraft, openIssue, pullCases, readDraft, readFormula, readReading, requestSend } from "./actions"
 import { CaseActions } from "./case-actions"
 import { copy } from "./config"
 import { Card, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
-import { ago, doorLabel, mediaSummary, slaClock, slaOf, type MediaKind } from "./pure"
+import { ago, doorLabel, mediaSummary, planLine, slaClock, slaOf, verdictLabel, type MediaKind } from "./pure"
 import type { Case } from "./types"
 
 const href = (lang: Locale, view: string, id: string) => `/${lang}/support/?view=${view}&item=${encodeURIComponent(id)}`
@@ -77,6 +78,49 @@ const Reading = ({ c, t }: { c: Case; t: T }) => {
           </p>
         </Card>
       ) : null}
+    </>
+  )
+}
+
+/** The classifier's verdict as a chip, its English formula (closed until opened, never fetched when held back), and the plan waiting. */
+const Verdict = ({ c, lang, t }: { c: Case; lang: Locale; t: T }) => {
+  const label = verdictLabel(lang === "ar" ? "ar" : "en", c.kind)
+  const [text, setText] = useState<string | null>(null)
+  const readable = !!label && !c.formulaBlocked
+  useEffect(() => {
+    setText(null)
+    if (!readable) return
+    let live = true
+    void readFormula(c.id).then((s) => live && setText(s))
+    return () => {
+      live = false
+    }
+  }, [c.id, c.kind, readable])
+  if (!label && !c.planId) return null
+  return (
+    <>
+      {label && (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <Badge variant="secondary">{label}</Badge>
+        </span>
+      )}
+      {c.formulaBlocked ? (
+        <span className="text-destructive text-xs">{t(copy.formulaBlocked)}</span>
+      ) : text ? (
+        <Collapsible>
+          <CollapsibleTrigger className="text-muted-foreground hover:text-foreground text-xs transition-colors">{t(copy.formula)}</CollapsibleTrigger>
+          <CollapsibleContent>
+            <Card>
+              <p dir="ltr" className="text-muted-foreground max-h-72 overflow-y-auto whitespace-pre-wrap text-start text-sm leading-relaxed">
+                {text}
+              </p>
+            </Card>
+          </CollapsibleContent>
+        </Collapsible>
+      ) : null}
+      {c.planId && (
+        <Muted className="text-xs">{planLine(lang === "ar" ? "ar" : "en", c.planId)}</Muted>
+      )}
     </>
   )
 }
@@ -237,6 +281,7 @@ export function CaseDetail({ c, lang, now, t, onChange }: { c: Case; lang: Local
         </span>
         <Door c={c} lang={lang} />
         <Reading c={c} t={t} />
+        <Verdict c={c} lang={lang} t={t} />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           <Field label={t(copy.stage)}>{word(copy.stages, c.stage, t)}</Field>
           <Field label={t(copy.lane)}>{word(copy.lanesNames, c.lane, t)}</Field>

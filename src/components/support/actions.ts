@@ -50,6 +50,15 @@ export async function readReading(caseId: string): Promise<string | null> {
     return null
   }
 }
+/** The English formula the classifier wrote for a case (Markdown); null when there is none, outside the app or on any failure. */
+export async function readFormula(caseId: string): Promise<string | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<string | null>("plugin:support|support_formula", { caseId })
+  } catch {
+    return null
+  }
+}
 /** Opens a draft in the default editor. */
 export const editDraft = (path: string) => call("support_edit", { path }).then(() => undefined)
 /** Opens a databayt GitHub link in the browser. */

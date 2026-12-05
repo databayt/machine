@@ -134,6 +134,14 @@ export const copy = {
   status: { en: "Loop status", ar: "حالة الحلقة" },
   statusFailed: { en: "The loop did not answer.", ar: "لم تُجب الحلقة." },
   reading: { en: "Reading…", ar: "قيد القراءة…" },
+  verdicts: {
+    guide: { en: "Guide", ar: "دليل" },
+    change: { en: "Code change", ar: "تعديل برمجي" },
+    both: { en: "Guide + change", ar: "دليل + تعديل" },
+  } satisfies Record<string, Copy>,
+  formula: { en: "Formula", ar: "الصيغة" },
+  formulaBlocked: { en: "formula held by privacy scrub", ar: "الصيغة محجوبة بفحص الخصوصية" },
+  planWaiting: { en: "Plan {id} — waiting for approval", ar: "الخطة {id} — بانتظار الموافقة" },
   readBlocked: { en: "held by privacy scrub", ar: "محجوب بفحص الخصوصية" },
   doors: {
     report: { en: "Report", ar: "بلاغ" },

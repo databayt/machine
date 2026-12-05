@@ -221,6 +221,15 @@ export function doorLabel(lang: "ar" | "en", door: string | null | undefined): s
   return c ? c[lang] : null
 }
 
+/** The classifier's verdict (guide, change or both) in the reader's language; none when the row has none or an unknown one. */
+export function verdictLabel(lang: "ar" | "en", kind: string | null | undefined): string | null {
+  const c = kind ? (copy.verdicts as Record<string, Copy>)[kind] : undefined
+  return c ? c[lang] : null
+}
+
+/** The line that says a case's plan is waiting, with its id filled in. */
+export const planLine = (lang: "ar" | "en", id: string): string => copy.planWaiting[lang].replace("{id}", id)
+
 /** The kinds of media a case can carry, in the order they show. */
 export const MEDIA_KINDS = ["audio", "video", "image", "file"] as const
 export type MediaKind = (typeof MEDIA_KINDS)[number]

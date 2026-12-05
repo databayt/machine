@@ -375,3 +375,44 @@ fn a_reading_is_read_from_its_case_and_nothing_escapes() {
         assert!(reading_in("a-3", &claude, home.path()).is_err(), "a symlink out is refused");
     }
 }
+
+#[test]
+fn verdict_formula_and_plan_fields_are_optional_and_round_trip() {
+    let old = &parse_cases(CASES).cases[1];
+    assert_eq!((old.kind.clone(), old.formula_blocked, old.plan_id.clone()), (None, false, None), "an old row has no verdict");
+    let row = r#"{"cases":[{"id":"a-1","kind":"both","formulaBlocked":true,"planId":"p-9"},{"id":"a-2","kind":"wizard","planId":null},{"id":"a-3","kind":"guide"}]}"#;
+    let list = parse_cases(row);
+    let a = &list.cases[0];
+    assert_eq!((a.kind.as_deref(), a.formula_blocked, a.plan_id.as_deref()), (Some("both"), true, Some("p-9")));
+    assert_eq!((list.cases[1].kind.clone(), list.cases[1].plan_id.clone()), (None, None), "an unknown kind or a null plan id is missing");
+    assert_eq!(list.cases[2].kind.as_deref(), Some("guide"));
+    let json = serde_json::to_value(a).unwrap();
+    assert_eq!((json["kind"].as_str(), json["formulaBlocked"].as_bool(), json["planId"].as_str()), (Some("both"), Some(true), Some("p-9")));
+    assert_eq!(parse_cases(&serde_json::json!({ "cases": [json] }).to_string()).cases[0], *a);
+}
+
+#[test]
+fn a_formula_is_read_from_its_case_and_nothing_escapes() {
+    let home = tempfile::tempdir().unwrap();
+    let claude = home.path().join(".claude");
+    fs::create_dir_all(claude.join("state/support")).unwrap();
+    let cases = r#"{"cases":[{"id":"a-1","school":"alabidae"},{"id":"a-2","school":"../evil"},{"id":"a-3","school":"alabidae"}]}"#;
+    fs::write(claude.join("state/support/cases.json"), cases).unwrap();
+    let dir = home.path().join(".cache/support/alabidae/prompts");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("a-1.md"), "## Task\nfix it").unwrap();
+    assert_eq!(formula_in("a-1", &claude, home.path()).unwrap().as_deref(), Some("## Task\nfix it"));
+    assert_eq!(formula_in("a-3", &claude, home.path()).unwrap(), None, "no formula yet");
+    assert_eq!(formula_in("nope", &claude, home.path()).unwrap(), None, "unknown case");
+    for bad in ["../a-1", "a/b", "a\\b", "..", "", "a-1/../../x"] {
+        assert!(formula_in(bad, &claude, home.path()).is_err(), "{bad}");
+    }
+    assert!(formula_in("a-2", &claude, home.path()).is_err(), "a school with a separator is refused");
+    #[cfg(unix)]
+    {
+        let secret = home.path().join("secret.md");
+        fs::write(&secret, "secret").unwrap();
+        std::os::unix::fs::symlink(&secret, dir.join("a-3.md")).unwrap();
+        assert!(formula_in("a-3", &claude, home.path()).is_err(), "a symlink out is refused");
+    }
+}
