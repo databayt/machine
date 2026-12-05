@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
 import { viewOfSource } from "../sales/pure"
+import { socialSourceOf, socialViewOfSource } from "../social/pure"
 import { copy as chatCopy, tr } from "../chat/config"
 import {
   type Composed,
@@ -37,6 +38,7 @@ import {
 // The panels open with the settings, never on the home's first paint: each loads when it is first shown.
 const ProductionStrip = dynamic(() => import("../production/content").then((m) => m.ProductionStrip))
 const SalesPanel = dynamic(() => import("../sales/panel").then((m) => m.SalesPanel))
+const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.SocialPanel))
 const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
 
 const copy = {
@@ -262,7 +264,7 @@ function GearPanel({
         className={cn(
           "mx-1 mt-2 overflow-y-auto border-t border-border/60 px-2 pb-1 pt-3",
           // The desk sizes itself; a Sales view (rows, numbers, the pipeline) gets more room than a row of chips.
-          current?.source === "support-panel" ? null : viewOfSource(current?.source ?? null) ? "max-h-[min(70vh,36rem)] overflow-x-auto" : "max-h-[min(50vh,24rem)]",
+          current?.source === "support-panel" ? null : viewOfSource(current?.source ?? null) || socialViewOfSource(current?.source ?? null) ? "max-h-[min(70vh,36rem)] overflow-x-auto" : "max-h-[min(50vh,24rem)]",
         )}
       >
         {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
@@ -290,6 +292,16 @@ function GearPanel({
                 <SupportPanel lang={lang} />
               ) : viewOfSource(x.source) ? (
                 <SalesPanel view={viewOfSource(x.source)!} lang={lang} />
+              ) : socialViewOfSource(x.source) ? (
+                <SocialPanel
+                  view={socialViewOfSource(x.source)!}
+                  lang={lang}
+                  // A tab hands its work to the next one: the tab that draws that view opens.
+                  onView={(v) => {
+                    const next = tabForSource(doc, socialSourceOf(v))
+                    if (next) onTab(next.id)
+                  }}
+                />
               ) : x.source === "crm" ? (
                 <div className="space-y-1.5 font-sans">
                   <input

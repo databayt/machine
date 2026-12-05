@@ -193,6 +193,12 @@ export const GEAR_SOURCES: readonly string[] = [
   "sales-templates",
   "sales-pipeline",
   "sales-funding",
+  // Marketing: the social pipeline, one tab per stage.
+  "social-calendar",
+  "social-draft",
+  "social-media",
+  "social-publish",
+  "social-measure",
 ]
 
 /** Whether the document draws from the film ledger. */

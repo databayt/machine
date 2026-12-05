@@ -1,0 +1,68 @@
+// social — the shapes of kun's /api/machine/social/* answers (hand-written: Rust passes the JSON through untouched).
+
+export type L = { en: string; ar: string }
+
+export type Product = { id: string; label: L }
+export type Channel = { id: string; label: L; wired: boolean; /** The products wired on this channel. */ products: string[] }
+export type SocialConfig = { products: Product[]; channels: Channel[] }
+
+export type SlotState = "planned" | "drafted" | "queued" | "published"
+export type Slot = {
+  /** `<brand>#NNN` */
+  key: string
+  seq: number
+  week: number
+  slot: number
+  /** YYYY-MM-DD */
+  date: string
+  theme: string
+  kind: string
+  pillar: string
+  feature: string
+  persona: string
+  angle: string
+  slotGuide: string
+  state: SlotState
+  draftId?: string
+}
+
+export type AnsweredDraft = {
+  id: string
+  brand: string
+  brief: string
+  ar: string
+  en: string
+  mediaUrls: string[]
+  requestedBy: string | null
+  turn: number
+  instruction: string | null
+  createdAt: string
+  answeredAt: string | null
+  slot: string | null
+  feature: string | null
+}
+
+export type DraftStatus = "pending" | "answered" | "failed" | "consumed" | "dismissed" | "superseded"
+export type DraftRead = { status?: DraftStatus; ar?: string; en?: string; note?: string; mediaUrls?: string[]; turn?: number; pendingAhead?: number }
+
+/** A draft this person asked for that has no answer yet (kept across tabs while the app is open). */
+export type PendingDraft = { id: string; product: string; brief: string; turn: number }
+
+export type BrandMedia = { id: string; title: string; url: string; type: string; feature: string | null }
+
+export type QueuedVariant = { id: string; kind: "scheduled" | "published"; brand: string; channel: string; text: string; mediaUrls: string[]; when: string }
+
+export type ChannelOutcome = { channel: string; ok: boolean; error?: string; externalId?: string }
+export type PostResult = { ok: boolean; error?: string; results?: ChannelOutcome[] }
+export type ScheduleResult = { ok: boolean; count?: number; at?: string }
+export type ReviewResult = { ok: boolean; via?: string; links?: { channel: string; url: string }[]; delivered?: boolean; deliveryError?: string }
+
+export type LedgerRow = { id: string; brand: string; channel: string; text: string; status: string; when: string | null; reach: number | null }
+
+/** What the Draft form holds (a calendar slot fills it). */
+export type DraftForm = { product: string; brief: string; slot: string | null; feature: string | null }
+
+/** What the Publish composer holds. */
+export type Composer = { product: string; text: string; channels: string[]; media: string[] }
+
+export type PostBody = { product: string; text: string; channels: string[]; mediaUrls?: string[]; scheduledFor?: string }

@@ -1,0 +1,206 @@
+#![allow(clippy::assert_is_empty, clippy::unused_async_trait_impl)] // the `Api` fake implements async trait methods that never await
+use std::sync::Mutex;
+
+use serde_json::json;
+
+use super::*;
+use crate::network::api::{Api, ApiError};
+
+/// A canned kun: answers by `METHOD path`, records every call with its body.
+struct Fake {
+    answers: Vec<(String, Result<String, ApiError>)>,
+    calls: Mutex<Vec<(String, String)>>,
+}
+
+impl Fake {
+    fn new(answers: Vec<(&str, Result<&str, ApiError>)>) -> Self {
+        Self { answers: answers.into_iter().map(|(k, v)| (k.to_owned(), v.map(str::to_owned))).collect(), calls: Mutex::new(Vec::new()) }
+    }
+    #[allow(clippy::needless_pass_by_value)]
+    fn call(&self, key: String, body: String) -> Result<String, ApiError> {
+        self.calls.lock().unwrap().push((key.clone(), body));
+        match self.answers.iter().find(|(k, _)| *k == key) {
+            Some((_, Ok(t))) => Ok(t.clone()),
+            Some((_, Err(ApiError::Status { status, body }))) => Err(ApiError::Status { status: *status, body: body.clone() }),
+            Some((_, Err(e))) => Err(ApiError::Transport(e.to_string())),
+            None => Err(ApiError::Status { status: 404, body: "{}".to_owned() }),
+        }
+    }
+    fn calls(&self) -> Vec<(String, String)> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+impl Api for Fake {
+    async fn get(&self, path: &str) -> Result<String, ApiError> {
+        self.call(format!("GET {path}"), String::new())
+    }
+    async fn post(&self, path: &str, body: String) -> Result<String, ApiError> {
+        self.call(format!("POST {path}"), body)
+    }
+}
+
+fn status(code: u16, body: &str) -> ApiError {
+    ApiError::Status { status: code, body: body.to_owned() }
+}
+
+fn block_on<F: std::future::Future>(f: F) -> F::Output {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(f)
+}
+
+fn post_body() -> Value {
+    json!({ "product": "balqalam", "text": "hello", "channels": ["facebook"], "mediaUrls": ["https://cdn.example/a.png"] })
+}
+
+#[test]
+fn api_message_turns_codes_into_sentences() {
+    assert_eq!(remote::api_message(&status(403, r#"{"error":"forbidden"}"#)), "your account does not have the marketing department");
+    assert_eq!(remote::api_message(&status(401, r#"{"error":"unauthorized"}"#)), "kun did not accept this computer's token");
+    assert_eq!(remote::api_message(&status(429, r#"{"error":"rate_limited"}"#)), "too many requests, try again in a minute");
+    assert_eq!(remote::api_message(&status(500, "<html>")), "kun answered 500");
+    assert_eq!(remote::api_message(&ApiError::NoToken), ApiError::NoToken.to_string());
+}
+
+#[test]
+fn a_400_shows_kuns_own_error_text() {
+    let e = status(400, r#"{"ok":false,"error":"Post content cannot be empty."}"#);
+    assert_eq!(remote::api_message(&e), "Post content cannot be empty.");
+    let long = status(400, &json!({ "ok": false, "error": "x".repeat(900) }).to_string());
+    assert_eq!(remote::api_message(&long).chars().count(), 300);
+}
+
+#[test]
+fn names_ids_and_slots_are_plain() {
+    assert!(valid_name("balqalam") && valid_name("how-to.v2") && !valid_name("") && !valid_name("a b") && !valid_name("../x") && !valid_name(&"a".repeat(61)));
+    assert!(valid_id("cm0abc_9-Z") && !valid_id("a/b") && !valid_id("") && !valid_id("a?b"));
+    assert!(valid_slot("balqalam#012") && !valid_slot("balqalam#12") && !valid_slot("#012") && !valid_slot("Bal#012") && !valid_slot("a#0a1"));
+}
+
+#[test]
+fn a_draft_request_is_checked_before_it_leaves() {
+    let ok = json!({ "product": "balqalam", "brief": "a post about reports", "slot": "balqalam#003", "feature": "reports", "mediaUrls": ["https://c/a.png"] });
+    assert!(check_draft(&ok).is_ok());
+    for (what, body) in [
+        ("not an object", json!([])),
+        ("no product", json!({ "brief": "enough" })),
+        ("short brief", json!({ "product": "p", "brief": "ab" })),
+        ("long brief", json!({ "product": "p", "brief": "x".repeat(2001) })),
+        ("bad slot", json!({ "product": "p", "brief": "enough", "slot": "x" })),
+        ("bad feature", json!({ "product": "p", "brief": "enough", "feature": "a b" })),
+        ("not a link", json!({ "product": "p", "brief": "enough", "mediaUrls": ["javascript:alert(1)"] })),
+        ("11 media", json!({ "product": "p", "brief": "enough", "mediaUrls": vec!["https://c/a.png"; 11] })),
+    ] {
+        assert!(check_draft(&body).is_err(), "{what}");
+    }
+}
+
+#[test]
+fn a_refinement_needs_an_id_and_an_instruction() {
+    assert!(check_refine(&json!({ "parentId": "cm0abc", "instruction": "sharper hook" })).is_ok());
+    assert!(check_refine(&json!({ "parentId": "../x", "instruction": "sharper hook" })).is_err());
+    assert!(check_refine(&json!({ "parentId": "cm0abc", "instruction": "ab" })).is_err());
+    assert!(check_refine(&json!({ "parentId": "cm0abc", "instruction": "x".repeat(1001) })).is_err());
+}
+
+#[test]
+fn a_post_is_checked_before_it_leaves() {
+    assert!(check_post(&post_body(), false).is_ok());
+    assert!(check_post(&post_body(), true).is_err(), "a schedule needs its time");
+    let mut timed = post_body();
+    timed["scheduledFor"] = json!("2026-12-08T09:00:00.000Z");
+    assert!(check_post(&timed, true).is_ok());
+    for (what, key, value) in [
+        ("empty text", "text", json!("   ")),
+        ("long text", "text", json!("x".repeat(4001))),
+        ("no channels", "channels", json!([])),
+        ("a bad channel", "channels", json!(["face book"])),
+        ("11 media", "mediaUrls", json!(vec!["https://c/a.png"; 11])),
+    ] {
+        let mut b = post_body();
+        b[key] = value;
+        assert!(check_post(&b, false).is_err(), "{what}");
+    }
+}
+
+#[test]
+fn reads_use_get_and_filters_are_checked() {
+    let api = Fake::new(vec![
+        ("GET /api/machine/social/config", Ok(r#"{"ok":true,"products":[],"channels":[]}"#)),
+        ("GET /api/machine/social/calendar?brand=balqalam", Ok(r#"{"ok":true,"slots":[]}"#)),
+        ("GET /api/machine/social/media?brand=balqalam&feature=reports", Ok(r#"{"ok":true,"media":[]}"#)),
+        ("GET /api/machine/social/draft?id=cm0abc", Ok(r#"{"ok":true,"status":"pending"}"#)),
+        ("GET /api/machine/social/queue", Ok(r#"{"ok":true,"variants":[]}"#)),
+    ]);
+    assert_eq!(block_on(remote::config(&api)).unwrap()["products"], json!([]));
+    assert!(block_on(remote::calendar(&api, Some("balqalam"))).is_ok());
+    assert!(block_on(remote::media(&api, Some("balqalam"), Some("reports"))).is_ok());
+    assert_eq!(block_on(remote::draft_read(&api, "cm0abc")).unwrap()["status"], "pending");
+    assert!(block_on(remote::queue(&api)).is_ok());
+    let sent = api.calls().len();
+    assert!(block_on(remote::calendar(&api, Some("a&b=c"))).is_err());
+    assert!(block_on(remote::draft_read(&api, "a/../b")).is_err());
+    assert_eq!(api.calls().len(), sent, "nothing is sent for a bad filter or id");
+    // No filter at all: no query string.
+    let bare = Fake::new(vec![("GET /api/machine/social/calendar", Ok(r#"{"ok":true,"slots":[]}"#))]);
+    assert!(block_on(remote::calendar(&bare, None)).is_ok());
+    assert!(block_on(remote::calendar(&bare, Some(""))).is_ok());
+}
+
+#[test]
+fn writes_are_posts_with_the_body_as_given() {
+    let api = Fake::new(vec![
+        ("POST /api/machine/social/draft", Ok(r#"{"ok":true,"id":"cm0abc"}"#)),
+        ("POST /api/machine/social/draft/refine", Ok(r#"{"ok":true,"id":"cm0abd"}"#)),
+        ("POST /api/machine/social/schedule", Ok(r#"{"ok":true,"count":1,"at":"2026-12-08T09:00:00.000Z"}"#)),
+        ("POST /api/machine/social/review", Ok(r#"{"ok":true,"via":"hermes:slack","links":[{"channel":"facebook","url":"https://k/a"}],"delivered":true}"#)),
+    ]);
+    let ask = json!({ "product": "balqalam", "brief": "about reports" });
+    assert_eq!(block_on(remote::draft_request(&api, &ask)).unwrap()["id"], "cm0abc");
+    assert_eq!(block_on(remote::draft_refine(&api, &json!({ "parentId": "cm0abc", "instruction": "shorter" }))).unwrap()["id"], "cm0abd");
+    let mut timed = post_body();
+    timed["scheduledFor"] = json!("2026-12-08T09:00:00.000Z");
+    assert_eq!(block_on(remote::schedule(&api, &timed)).unwrap()["count"], 1);
+    assert_eq!(block_on(remote::review(&api, &post_body())).unwrap()["links"][0]["channel"], "facebook");
+    let calls = api.calls();
+    assert_eq!(serde_json::from_str::<Value>(&calls[0].1).unwrap(), ask);
+    assert_eq!(serde_json::from_str::<Value>(&calls[2].1).unwrap(), timed);
+}
+
+#[test]
+fn a_bad_write_is_refused_before_anything_is_sent() {
+    let api = Fake::new(vec![]);
+    assert!(block_on(remote::draft_request(&api, &json!({ "product": "p", "brief": "x" }))).is_err());
+    assert!(block_on(remote::publish(&api, &json!({ "product": "p", "text": "", "channels": ["facebook"] }))).is_err());
+    assert!(block_on(remote::schedule(&api, &post_body())).is_err());
+    assert!(api.calls().is_empty());
+}
+
+#[test]
+fn kuns_input_error_reads_as_its_text() {
+    let api = Fake::new(vec![("POST /api/machine/social/schedule", Err(status(400, r#"{"ok":false,"error":"Pick a time in the future."}"#)))]);
+    let mut timed = post_body();
+    timed["scheduledFor"] = json!("2020-01-01T00:00:00.000Z");
+    assert_eq!(block_on(remote::schedule(&api, &timed)).unwrap_err().to_string(), "Pick a time in the future.");
+    let denied = Fake::new(vec![("GET /api/machine/social/measure", Err(status(403, r#"{"error":"forbidden"}"#)))]);
+    assert_eq!(block_on(remote::measure(&denied)).unwrap_err().to_string(), "your account does not have the marketing department");
+    // An ok:false on a 200 is the same sentence.
+    let odd = Fake::new(vec![("GET /api/machine/social/drafts", Ok(r#"{"ok":false,"error":"Forbidden: contributors only."}"#))]);
+    assert_eq!(block_on(remote::drafts(&odd)).unwrap_err().to_string(), "Forbidden: contributors only.");
+    let junk = Fake::new(vec![("GET /api/machine/social/drafts", Ok("<html>"))]);
+    assert!(block_on(remote::drafts(&junk)).is_err());
+}
+
+#[test]
+fn a_partial_publish_keeps_each_channels_outcome() {
+    let body = r#"{"ok":false,"results":[{"channel":"facebook","ok":true,"externalId":"1_2"},{"channel":"instagram","ok":false,"error":"token expired"}]}"#;
+    for answer in [Ok(body), Err(status(400, body))] {
+        let api = Fake::new(vec![("POST /api/machine/social/publish", answer)]);
+        let v = block_on(remote::publish(&api, &post_body())).unwrap();
+        assert_eq!(v["results"].as_array().unwrap().len(), 2);
+        assert_eq!(v["results"][1]["error"], "token expired");
+    }
+    let plain = Fake::new(vec![("POST /api/machine/social/publish", Err(status(400, r#"{"ok":false,"error":"A selected channel is not wired yet."}"#)))]);
+    assert_eq!(block_on(remote::publish(&plain, &post_body())).unwrap_err().to_string(), "A selected channel is not wired yet.");
+    let sent = Fake::new(vec![("POST /api/machine/social/publish", Ok(r#"{"ok":true,"results":[{"channel":"facebook","ok":true}]}"#))]);
+    assert_eq!(block_on(remote::publish(&sent, &post_body())).unwrap()["ok"], true);
+}
