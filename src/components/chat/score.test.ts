@@ -187,3 +187,30 @@ test("explain gives one short line per option with its reasons", () => {
   assert.equal(lines.length, out.length)
   assert.match(lines[0]!, /^1\. c\.mail \(c\.mail\) · \d+\.\d · .*block: mail/)
 })
+
+test("at most one 'For you' row among the three, however high it scores", () => {
+  const turn = (id: string): HomeOption => ({ key: id, formula: null, logId: id, label: id, icon: null, set: {}, prompt: `do ${id}`, route: null, refine: true, labelEn: id })
+  const out = run([cand({ id: "a.x" }), cand({ id: "b.y" })], makeCtx({ dept: "tech" }), { turn: [turn("t1"), turn("t2"), turn("t3")] })
+  assert.equal(out.filter((o) => o.id.startsWith("t")).length, 1)
+  assert.deepEqual(ids(out).slice(1), ["a.x", "b.y"])
+})
+
+test("re-ranks when ONLY the effort or model changes", () => {
+  const lanes = [cand({ id: "a.research", lane: "research" }), cand({ id: "b.judge", lane: "judge" }), cand({ id: "c.build", lane: "build" })]
+  const base = makeCtx({ dept: "tech", repo: "kun" })
+  assert.equal(run(lanes, { ...base, effort: "high" })[0]!.id, "b.judge")
+  assert.equal(run(lanes, { ...base, effort: "low" })[0]!.id, "a.research")
+  assert.equal(run(lanes, { ...base, model: "sonnet" })[0]!.id, "c.build")
+})
+
+test("re-ranks when ONLY a gear pick changes", () => {
+  const c = [cand({ id: "a.deploy", terms: ["deploy"] }), cand({ id: "b.fix", terms: ["fix bug"] })]
+  const base = makeCtx({ dept: "tech" })
+  assert.equal(run(c, { ...base, gearPicks: { kind: "Fix a bug" } })[0]!.id, "b.fix")
+  assert.equal(run(c, { ...base, gearPicks: { kind: "Deploy" } })[0]!.id, "a.deploy")
+})
+
+test("a picked block with no block data still lifts code work by half", () => {
+  const c = [cand({ id: "a.research", lane: "research" }), cand({ id: "b.build", lane: "build" })]
+  assert.equal(run(c, makeCtx({ dept: "tech", block: "atom" }))[0]!.id, "b.build")
+})

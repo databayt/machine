@@ -651,6 +651,7 @@ export default function ChatContent({
               source: opts.gate.source,
               selectedDept: sessionDept.current ?? ctx.dept,
               repo: ctx.repo || null,
+              rejected: rejected.current,
               lang: isAr ? "ar" : "en",
               catalog,
               hidden: hidden ?? [],

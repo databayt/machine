@@ -1113,9 +1113,12 @@ pub struct QuickRun {
 /// The `exec.argv` of the quick action `id` in a pack's JSON; none when the action, `exec` or
 /// `argv` is missing, or any argv entry is not a string.
 #[must_use]
-pub fn quick_exec_argv(pack_json: &str, id: &str) -> Option<Vec<String>> {
+pub fn quick_exec_argv(pack_json: &str, dept: &str, id: &str) -> Option<Vec<String>> {
     let v: Value = serde_json::from_str(pack_json).ok()?;
-    let action = v.get("quickActions")?.as_array()?.iter().find(|q| q.get("id").and_then(Value::as_str) == Some(id))?;
+    // The id the board gives it: its own `id`, else `quick.<department>.<index>` (station.mjs does the same).
+    let action = v.get("quickActions")?.as_array()?.iter().enumerate().find(|(i, q)| {
+        q.get("id").and_then(Value::as_str).map_or_else(|| format!("quick.{dept}.{i}") == id, |own| own == id)
+    })?.1;
     let argv = action.get("exec")?.get("argv")?.as_array()?;
     argv.iter().map(|a| a.as_str().map(str::to_owned)).collect()
 }
@@ -1205,7 +1208,7 @@ pub async fn run_quick(dept: &str, repo: Option<&str>, id: &str) -> Result<Quick
     let home = dirs::home_dir().ok_or(PackError::NoHome)?;
     let raw = fs::read_to_string(kun.join("departments").join(dept).join("pack.json"))
         .map_err(|_| PackError::Station("the department has no pack".to_owned()))?;
-    let argv = quick_exec_argv(&raw, id).ok_or_else(|| PackError::Station(format!("`{id}` is not a runnable action")))?;
+    let argv = quick_exec_argv(&raw, dept, id).ok_or_else(|| PackError::Station(format!("`{id}` is not a runnable action")))?;
     let argv = quick_argv_checked(&argv, &home, &kun).map_err(PackError::Station)?;
     let cwd = repo
         .filter(|r| valid_name(r))

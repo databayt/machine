@@ -152,6 +152,23 @@ export function targetFit(kind: ChatCtx["target"]["kind"], lane: string | null):
   return lane === "research" || lane === "lookup" || lane === "text" ? 1 : lane === "judge" ? 0.5 : 0
 }
 
+/** Effort fit: the chosen model or effort says how deep the work is. Opus or high effort suits judge/work, Haiku or low
+ *  suits research/lookup/mechanical, Sonnet or medium suits build. Null when neither is set. */
+export function effortFit(model: string, effort: string, lane: string | null): number | null {
+  const e = (effort || "").toLowerCase()
+  const m = (model || "").toLowerCase()
+  const depth = /high|max/.test(e) ? "deep" : e === "low" ? "light" : e === "medium" ? "mid" : m.includes("opus") ? "deep" : m.includes("haiku") ? "light" : m.includes("sonnet") ? "mid" : null
+  if (!depth || !lane) return depth ? 0.5 : null
+  const deep = lane === "judge" || lane === "work" || lane === "captain"
+  const light = lane === "research" || lane === "lookup" || lane === "mechanical" || lane === "text"
+  if (depth === "deep") return deep ? 1 : light ? 0 : 0.5
+  if (depth === "light") return light ? 1 : deep ? 0 : 0.5
+  return lane === "build" ? 1 : 0.5
+}
+
+/** At most this many "For you" rows among the three, so the board always has room to answer a toggle. */
+export const TURN_MAX = 1
+
 const UNHEALTHY = (h: string) => !!h && !["green", "ok", "healthy"].includes(h.toLowerCase())
 
 function phraseHit(termsN: string[], phraseN: string): boolean {
@@ -212,6 +229,7 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
 
   // "For you": the turn's rows become candidates carrying waiting=1. A row the board already has just gains the signal.
   const waiting = new Set<string>()
+  const fromTurn = new Set<string>()
   for (const t of extras.turn ?? []) {
     const id = t.logId ?? t.key
     if (!id) continue
@@ -224,6 +242,7 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
     }
     items.set(id, { c, home: { ...t, key: id }, prompt: t.prompt, set: t.set, termsN: [], pooled: false })
     waiting.add(id)
+    fromTurn.add(id)
   }
 
   // The most-used pool prompts join as prompt candidates; their pool signal is their own weight.
@@ -243,7 +262,9 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
     items.set(id, { c, home, prompt: text, set: {}, termsN: c.terms.map(norm), pooled: true, poolSig: poolW[i]! })
   }
 
-  const typedN = [...new Set(ctx.typed.map(norm).filter(Boolean))]
+  // Gear picks count like typed words: a picked "Fix a bug" lifts the formulas that say it.
+  const gearWords = Object.values(ctx.gearPicks ?? {}).flatMap((v) => tokenize(String(v)).map((t) => t.norm)).filter((t) => t.length >= 3)
+  const typedN = [...new Set([...ctx.typed, ...gearWords].map(norm).filter(Boolean))]
   const subN = norm(ctx.sub)
   const blockN = norm(ctx.block)
   const nowMs = extras.nowMs
@@ -259,9 +280,13 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
     const lc = (a: string[]) => (a ?? []).map(norm)
     const text = `${it.prompt ?? ""} ${Object.values(it.set).join(" ")}`
     sig.sub = ctx.sub && (lc(c.subs).includes(subN) || phraseHit(it.termsN, subN) || hasVar(c.prompt, "sub")) ? 1 : 0
-    sig.block = ctx.block && (lc(c.blocks).includes(blockN) || phraseHit(it.termsN, blockN) || hasVar(c.prompt, "block")) ? 1 : 0
+    // A block named by the candidate is a full hit; with no block data, a picked block still means code work, so the
+    // build/work lanes get half.
+    sig.block = !ctx.block ? 0 : lc(c.blocks).includes(blockN) || phraseHit(it.termsN, blockN) || hasVar(c.prompt, "block") ? 1 : c.lane === "build" || c.lane === "work" ? 0.5 : 0
     sig.issue = ctx.issue && (hasVar(c.prompt, "issue") || Object.values(c.set ?? {}).some((v) => hasVar(v, "issue"))) ? 1 : 0
-    sig.target = targetFit(ctx.target.kind, c.lane)
+    const tf = targetFit(ctx.target.kind, c.lane)
+    const ef = effortFit(ctx.model, ctx.effort, c.lane)
+    sig.target = ef === null ? tf : (tf + ef) / 2
 
     let hit = 0
     for (const t of typedN) if (phraseHit(it.termsN, t) || (text && padded(text).includes(` ${t} `))) hit++
@@ -317,8 +342,13 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
   const out: ScoredOption[] = []
   const skipped: ScoredOption[] = []
   const per = new Map<string, number>()
+  let turns = 0
   for (const o of scored) {
     if (out.length >= MAX_OPTIONS) break
+    if (fromTurn.has(o.id)) {
+      if (turns >= TURN_MAX) { skipped.push(o); continue }
+      turns++
+    }
     const f = familyOf(o.id)
     const n = per.get(f) ?? 0
     if (n >= FAMILY_MAX) { skipped.push(o); continue }

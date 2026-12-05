@@ -133,6 +133,8 @@ export interface PrepareInput {
   source: GateSource
   selectedDept: string
   repo: string | null
+  /** Autocorrects the person undid this session ("from→to", lower or as typed): the gate must not redo them at send. */
+  rejected?: ReadonlySet<string>
   lang: "ar" | "en"
   catalog: SkillItem[]
   hidden?: readonly string[]
@@ -167,6 +169,17 @@ export interface Prepared {
   stages: Stages & { record: number }
 }
 
+/** The vocabulary minus the dictionary fixes the person undid while typing ("from→to" keys, as `pairKey` writes them). */
+export function withoutRejected<V extends { dictionary: Record<string, string> }>(vocab: V, rejected: ReadonlySet<string> | undefined): V {
+  if (!rejected?.size) return vocab
+  const dictionary: Record<string, string> = {}
+  for (const [from, to] of Object.entries(vocab.dictionary)) {
+    if (rejected.has(`${from}→${to}`) || rejected.has(`${from.toLowerCase()}→${to.toLowerCase()}`)) continue
+    dictionary[from] = to
+  }
+  return { ...vocab, dictionary }
+}
+
 /** The silent pipeline for one send. Every failure along the way falls back to the plain text: a send is never lost to the gate. */
 export async function prepare(i: PrepareInput): Promise<Prepared> {
   const t0 = performance.now()
@@ -177,7 +190,8 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
   const split = splitReferences(i.raw)
   const block = split?.block ?? ""
   const attachments = split ? split.rows.map(rowTitle) : undefined
-  let gate = runGate({ raw: split?.body ?? i.raw, source: i.source, selectedDept: i.selectedDept, packs, vocab, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
+  const kept = withoutRejected(vocab, i.rejected)
+  let gate = runGate({ raw: split?.body ?? i.raw, source: i.source, selectedDept: i.selectedDept, packs, vocab: kept, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
   if (split) gate = { ...gate, raw: i.raw }
   const t2 = performance.now()
   const id = crypto.randomUUID()

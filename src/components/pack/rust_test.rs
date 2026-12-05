@@ -1197,11 +1197,15 @@ mod quick_tests {
             {"id":"a.one","prompt":"p"},
             {"id":"a.two","exec":{"argv":["node","~/.claude/scripts/a.mjs","go"]}},
             {"id":"a.bad","exec":{"argv":["node",3]}}]}"#;
-        assert_eq!(quick_exec_argv(json, "a.two"), Some(argv(&["node", "~/.claude/scripts/a.mjs", "go"])));
-        assert_eq!(quick_exec_argv(json, "a.one"), None);
-        assert_eq!(quick_exec_argv(json, "a.bad"), None);
-        assert_eq!(quick_exec_argv(json, "nope"), None);
-        assert_eq!(quick_exec_argv("not json", "a.two"), None);
+        assert_eq!(quick_exec_argv(json, "a", "a.two"), Some(argv(&["node", "~/.claude/scripts/a.mjs", "go"])));
+        assert_eq!(quick_exec_argv(json, "a", "a.one"), None);
+        assert_eq!(quick_exec_argv(json, "a", "a.bad"), None);
+        assert_eq!(quick_exec_argv(json, "a", "nope"), None);
+        assert_eq!(quick_exec_argv("not json", "a", "a.two"), None);
+        // An action with no id answers to the board's own id: quick.<department>.<index>.
+        let anon = r#"{"quickActions":[{"label_en":"x"},{"label_en":"y","exec":{"argv":["node","~/.claude/scripts/b.mjs"]}}]}"#;
+        assert_eq!(quick_exec_argv(anon, "biz", "quick.biz.1"), Some(argv(&["node", "~/.claude/scripts/b.mjs"])));
+        assert_eq!(quick_exec_argv(anon, "biz", "quick.biz.0"), None);
     }
 
     #[test]
