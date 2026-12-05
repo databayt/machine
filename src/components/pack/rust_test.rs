@@ -1152,3 +1152,80 @@ fn the_run_environment_names_come_from_the_references() {
     assert_eq!(meta_in(kun.path(), "sales").unwrap().mcp, ["twenty", "leaky", "helper", "local", "nope"]);
     assert!(meta_in(kun.path(), "tech").unwrap().mcp.is_empty());
 }
+
+mod quick_tests {
+    use super::super::station::*;
+    use std::fs;
+
+    fn argv(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    fn fx() -> (tempfile::TempDir, tempfile::TempDir) {
+        let home = tempfile::tempdir().unwrap();
+        let kun = tempfile::tempdir().unwrap();
+        fs::create_dir_all(home.path().join(".claude/scripts")).unwrap();
+        fs::write(home.path().join(".claude/scripts/a.mjs"), "").unwrap();
+        fs::write(home.path().join(".claude/scripts/a.sh"), "").unwrap();
+        fs::create_dir_all(kun.path().join("scripts")).unwrap();
+        fs::write(kun.path().join("scripts/k.mjs"), "").unwrap();
+        fs::create_dir_all(home.path().join("other")).unwrap();
+        fs::write(home.path().join("other/o.mjs"), "").unwrap();
+        (home, kun)
+    }
+
+    #[test]
+    fn validator_matches_station_rule() {
+        let (home, kun) = fx();
+        let ok = |a: &[&str]| quick_argv_checked(&argv(a), home.path(), kun.path());
+        let good = ok(&["node", "~/.claude/scripts/a.mjs", "--x", "1"]).unwrap();
+        assert_eq!(good[0], "node");
+        assert_eq!(&good[2..], ["--x", "1"]);
+        assert!(ok(&["node", &kun.path().join("scripts/k.mjs").display().to_string()]).is_ok());
+        assert!(ok(&["sh", "~/.claude/scripts/a.mjs"]).is_err());
+        assert!(ok(&["node"]).is_err());
+        assert!(ok(&["node", "~/.claude/scripts/a.sh"]).is_err());
+        assert!(ok(&["node", "~/other/o.mjs"]).is_err());
+        assert!(ok(&["node", "~/.claude/scripts/../../other/o.mjs"]).is_err());
+        assert!(ok(&["node", "~/.claude/scripts/missing.mjs"]).is_err());
+        assert!(ok(&["node", "relative/a.mjs"]).is_err());
+    }
+
+    #[test]
+    fn exec_argv_is_read_by_id() {
+        let json = r#"{"quickActions":[
+            {"id":"a.one","prompt":"p"},
+            {"id":"a.two","exec":{"argv":["node","~/.claude/scripts/a.mjs","go"]}},
+            {"id":"a.bad","exec":{"argv":["node",3]}}]}"#;
+        assert_eq!(quick_exec_argv(json, "a.two"), Some(argv(&["node", "~/.claude/scripts/a.mjs", "go"])));
+        assert_eq!(quick_exec_argv(json, "a.one"), None);
+        assert_eq!(quick_exec_argv(json, "a.bad"), None);
+        assert_eq!(quick_exec_argv(json, "nope"), None);
+        assert_eq!(quick_exec_argv("not json", "a.two"), None);
+    }
+
+    #[test]
+    fn output_is_capped_on_a_char_boundary() {
+        assert_eq!(cap_output("out\n", "err\n"), "out\nerr");
+        assert_eq!(cap_output("", "err"), "err");
+        let big = "ع".repeat(QUICK_OUTPUT_CAP);
+        let capped = cap_output(&big, "");
+        assert!(capped.len() <= QUICK_OUTPUT_CAP);
+        assert!(capped.chars().all(|c| c == 'ع'));
+    }
+
+    #[test]
+    fn board_all_flag_and_parse() {
+        let base = argv(&["board", "--dept", "tech", "--json"]);
+        assert_eq!(with_all(base.clone(), false), base);
+        assert_eq!(with_all(base, true), argv(&["board", "--dept", "tech", "--all", "--json"]));
+        let out = r#"{"options":[],"weights":{"waiting":5},"candidates":[{"id":"tech.deploy"}]}"#;
+        let b = parse_board_all(out, "tech", Some("kun"));
+        assert!(b.weights.is_some());
+        assert_eq!(b.candidates.as_ref().and_then(|c| c.as_array()).map(Vec::len), Some(1));
+        let plain = parse_board_all(r#"{"options":[]}"#, "tech", None);
+        assert!(plain.candidates.is_none() && plain.weights.is_none());
+        // the plain parser never carries them
+        assert!(parse_board(out, "tech", None).candidates.is_none());
+    }
+}

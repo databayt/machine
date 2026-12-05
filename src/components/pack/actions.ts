@@ -3,6 +3,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import { forget, shared } from "@/lib/once"
 
+import type { BoardAll } from "../chat/score"
 import type { SyncEvent } from "../repos/types"
 import type { Board, Filled, FormulaMeta, Health, LogEvent, Match, PackInfo, Questions, StationFocus } from "./types"
 
@@ -28,6 +29,40 @@ export async function board(
     return await shared(`pack:board:${JSON.stringify([department, repo, healthLevel, focus])}`, 2_000, () => invoke<Board>("plugin:pack|board", { department, repo, healthLevel, focus }))
   } catch (e) {
     return { ...empty, error: String(e) }
+  }
+}
+
+/**
+ * Every candidate the station scored for the home (`board --all`), with its weights; the client ranks
+ * them. Null on any failure, or when the station is older and sends no candidates.
+ */
+export async function loadBoardAll(
+  dept: string,
+  repo: string | null,
+  health: string | null,
+  focus: StationFocus,
+): Promise<BoardAll | null> {
+  if (!isTauri()) return null
+  try {
+    const b = await shared(`pack:boardAll:${JSON.stringify([dept, repo, health, focus])}`, 2_000, () =>
+      invoke<BoardAll>("plugin:pack|board", { department: dept, repo, healthLevel: health, focus, all: true }),
+    )
+    return b && Array.isArray(b.candidates) ? b : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Runs one quick action's script (the pack's own `exec`, checked in Rust; only the id travels).
+ * Never rejects: a failure is `{ ok: false, output }`.
+ */
+export async function runQuick(dept: string, repo: string | null, id: string): Promise<{ ok: boolean; output: string }> {
+  if (!isTauri()) return { ok: false, output: "not in the app" }
+  try {
+    return await invoke<{ ok: boolean; output: string }>("plugin:pack|run_quick", { department: dept, repo, id })
+  } catch (e) {
+    return { ok: false, output: String(e) }
   }
 }
 

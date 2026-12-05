@@ -1219,3 +1219,42 @@ fn a_fallback_reason_is_one_short_redacted_line() {
     assert_eq!(Cause::Unavailable(Unavailable::NotSignedIn).reason(), "not signed in");
     assert_eq!(Cause::Failed { driver: DriverKind::Codex, message: "no key".into() }.reason(), "no key");
 }
+
+#[test]
+fn voice_clean_guard_keeps_corrections_and_drops_rewrites() {
+    let input = "deploy the hog warts app today";
+    assert_eq!(clean_guard(input, "  deploy the Hogwarts app today \n"), Some("deploy the Hogwarts app today".into()));
+    // a rewrite: far longer, far shorter, empty or a CLI error line
+    assert_eq!(clean_guard(input, &"x".repeat(input.len() * 2)), None);
+    assert_eq!(clean_guard(input, "deploy"), None);
+    assert_eq!(clean_guard(input, "   "), None);
+    assert_eq!(clean_guard("", "anything"), None);
+    // exactly the 0.5x and 1.5x edges stay in
+    assert!(clean_guard("abcdefghij", "abcde").is_some());
+    assert!(clean_guard("abcdefghij", "abcdefghijklmno").is_some());
+    assert!(clean_guard("abcdefghij", "abcd").is_none());
+    assert!(clean_guard("abcdefghij", "abcdefghijklmnop").is_none());
+    // characters, not bytes: Arabic stays comparable
+    assert!(clean_guard("افتح صفحة المبيعات", "افتح صفحة المبيعات").is_some());
+}
+
+#[test]
+fn voice_clean_is_refused_for_private_free_and_bad_lengths() {
+    assert!(clean_allowed(DataClass::Own, Brain::Claude, "hello"));
+    assert!(!clean_allowed(DataClass::Private, Brain::Claude, "hello"));
+    assert!(!clean_allowed(DataClass::Own, Brain::Claude, "   "));
+    assert!(!clean_allowed(DataClass::Own, Brain::Claude, &"a".repeat(CLEAN_MAX_CHARS + 1)));
+    assert!(clean_allowed(DataClass::Own, Brain::Claude, &"a".repeat(CLEAN_MAX_CHARS)));
+    for free in [Brain::Nvidia, Brain::OpenRouter, Brain::OmniRoute] {
+        assert!(!clean_allowed(DataClass::Own, free, "hello"));
+    }
+}
+
+#[test]
+fn voice_clean_prompt_names_the_hotwords_and_the_text() {
+    let words: Vec<String> = (0..80).map(|i| format!("w{i}")).collect();
+    let p = clean_prompt("fix me", &words);
+    assert!(p.starts_with("Fix speech-recognition errors only."));
+    assert!(p.contains("w59") && !p.contains("w60"));
+    assert!(p.ends_with("\n\nfix me"));
+}

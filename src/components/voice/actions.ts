@@ -134,3 +134,17 @@ export async function startRecording(): Promise<Recording> {
     },
   }
 }
+
+/**
+ * A dictation with its speech-recognition errors fixed (one fast Claude turn, 10 s at most), or null
+ * when the raw text should stand: a private department, a free route, empty or long text, a failure,
+ * or an answer that is a rewrite. Never rejects.
+ */
+export async function voiceClean(text: string, dept: string): Promise<string | null> {
+  if (!isTauri() || !text.trim()) return null
+  try {
+    return await invoke<string | null>("plugin:chat|voice_clean", { text, department: dept })
+  } catch {
+    return null
+  }
+}

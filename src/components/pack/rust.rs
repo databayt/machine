@@ -1190,8 +1190,23 @@ async fn board(
     repo: Option<String>,
     health_level: Option<String>,
     focus: Option<station::StationFocus>,
+    all: Option<bool>,
 ) -> station::Board {
-    station::board(&department, repo.as_deref(), health_level.as_deref(), &focus.unwrap_or_default()).await
+    station::board(
+        &department,
+        repo.as_deref(),
+        health_level.as_deref(),
+        &focus.unwrap_or_default(),
+        all.unwrap_or(false),
+    )
+    .await
+}
+
+/// `run_quick` — runs the `exec` of one quick action of the department's pack (only the id comes
+/// from the webview; the script and its arguments are the pack's, checked like the station's).
+#[tauri::command]
+async fn run_quick(department: String, repo: Option<String>, id: String) -> Result<station::QuickRun, PackError> {
+    station::run_quick(&department, repo.as_deref(), &id).await
 }
 
 /// `fill` — one formula filled by the station's script, nothing sent anywhere.
@@ -1416,6 +1431,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             health,
             health_fix,
             board,
+            run_quick,
             fill,
             questions,
             match_text,
