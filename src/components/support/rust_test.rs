@@ -311,3 +311,20 @@ fn whatsapp_rows_become_chats_and_junk_is_skipped() {
         ]
     );
 }
+
+#[test]
+fn door_and_sender_are_optional_and_round_trip() {
+    let list = parse_cases(CASES);
+    let old = &list.cases[1];
+    assert_eq!((old.door.clone(), old.sender_role.clone(), old.inbox_id.clone()), (None, None, None), "an old row has no door");
+    let a = &list.cases[0];
+    assert_eq!((a.door.as_deref(), a.sender_role.as_deref(), a.inbox_id.as_deref()), (Some("whatsapp"), Some("teacher"), Some("alabidae-wa-1")));
+    let json = serde_json::to_value(a).unwrap();
+    assert_eq!(json["door"], "whatsapp");
+    assert_eq!(json["senderRole"], "teacher");
+    assert_eq!(json["inboxId"], "alabidae-wa-1");
+    let back = parse_cases(&serde_json::json!({ "cases": [json] }).to_string());
+    assert_eq!(back.cases[0], *a, "what we serialise parses back to the same case");
+    let row = serde_json::to_value(old).unwrap();
+    assert!(row["door"].is_null() && row["senderRole"].is_null());
+}

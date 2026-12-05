@@ -1,4 +1,6 @@
 // support — the pure half: what the loop's state means for the screen (no React, no IPC, so node can test it).
+import type { Copy } from "../chat/config.ts"
+import { copy } from "./config.ts"
 import type { BenchView, Case, Gate, JobRun, KbEntry, Scorecard, StageBench, SupportState, Week } from "./types.ts"
 
 /** The stages of a case, in the order they run (the same list the Rust side checks against). */
@@ -212,3 +214,9 @@ export const weeksNewestFirst = (s: Scorecard): Week[] => [...s.weeks].sort((a, 
 
 /** A time in minutes as a short span ("12 min", "3 h"); unknown reads as a dash. */
 export const minutes = (v: number | null, isAr: boolean): string => (v === null ? "—" : span(v, isAr))
+
+/** The door a case came through, in the reader's language; none when the row has no door or an unknown one. */
+export function doorLabel(lang: "ar" | "en", door: string | null | undefined): string | null {
+  const c = door ? (copy.doors as Record<string, Copy>)[door] : undefined
+  return c ? c[lang] : null
+}

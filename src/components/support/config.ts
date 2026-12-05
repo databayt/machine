@@ -133,6 +133,11 @@ export const copy = {
   needsHuman: { en: "needs a person", ar: "يحتاج إنساناً" },
   status: { en: "Loop status", ar: "حالة الحلقة" },
   statusFailed: { en: "The loop did not answer.", ar: "لم تُجب الحلقة." },
+  doors: {
+    report: { en: "Report", ar: "بلاغ" },
+    chatbot: { en: "Chatbot", ar: "المساعد" },
+    whatsapp: { en: "WhatsApp", ar: "واتساب" },
+  } satisfies Record<string, Copy>,
   stages: {
     ingest: { en: "Ingest", ar: "الاستلام" },
     triage: { en: "Triage", ar: "الفرز" },

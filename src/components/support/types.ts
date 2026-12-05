@@ -30,7 +30,19 @@ closedBy: string | null,
 /**
  * Abdout's quality mark: `up` or `down`; anything else reads as unmarked.
  */
-quality: string | null, };
+quality: string | null, 
+/**
+ * The door the case came through: `report`, `chatbot` or `whatsapp` (missing on old rows).
+ */
+door: string | null, 
+/**
+ * Who sent it, e.g. `teacher`, `parent`, `admin` (missing when unknown).
+ */
+senderRole: string | null, 
+/**
+ * The inbox the case landed in (missing when unknown).
+ */
+inboxId: string | null, };
 
 export type CaseList = { updated: string | null, cases: Array<Case>, };
 

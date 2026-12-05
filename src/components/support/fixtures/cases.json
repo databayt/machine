@@ -15,7 +15,10 @@
       "slaDueAt": "2026-11-29T20:00:00Z",
       "waitingOn": "human",
       "draftPath": "/Users/x/.cache/support/alabidae-20261129-001.md",
-      "updatedAt": "2026-11-29T17:30:00Z"
+      "updatedAt": "2026-11-29T17:30:00Z",
+      "door": "whatsapp",
+      "senderRole": "teacher",
+      "inboxId": "alabidae-wa-1"
     },
     {
       "id": "alabidae-20261129-002",

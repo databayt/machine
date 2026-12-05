@@ -2,14 +2,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { THRESHOLDS, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, jobTone, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
+import { THRESHOLDS, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, jobTone, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
 import type { Case, JobRun, SupportState } from "./types.ts"
 
 const NOW = Date.parse("2026-11-29T18:00:00Z")
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString()
 const c = (id: string, over: Partial<Case> = {}): Case => ({
   id, school: "alabidae", issue: null, url: null, title: id, topic: "login", stage: "triage", lane: "script", tier: 1,
-  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null, ...over,
+  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null, door: null, senderRole: null, inboxId: null, ...over,
 })
 
 test("open and waiting: done cases leave both, waiting means a human", () => {
@@ -164,4 +164,15 @@ test("weeks list newest first and times read as spans", () => {
   assert.equal(minutes(null, false), "—")
   assert.equal(minutes(49, false), "49 min")
   assert.equal(minutes(125, false), "2 h")
+})
+
+test("the door reads in the reader's language; no or unknown door has no label", () => {
+  assert.equal(doorLabel("en", "report"), "Report")
+  assert.equal(doorLabel("ar", "report"), "بلاغ")
+  assert.equal(doorLabel("ar", "chatbot"), "المساعد")
+  assert.equal(doorLabel("en", "whatsapp"), "WhatsApp")
+  assert.equal(doorLabel("ar", "whatsapp"), "واتساب")
+  assert.equal(doorLabel("en", null), null)
+  assert.equal(doorLabel("en", undefined), null)
+  assert.equal(doorLabel("en", "carrier-pigeon"), null)
 })

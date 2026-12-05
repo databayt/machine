@@ -98,6 +98,12 @@ pub struct Case {
     pub closed_by: Option<String>,
     /// Abdout's quality mark: `up` or `down`; anything else reads as unmarked.
     pub quality: Option<String>,
+    /// The door the case came through: `report`, `chatbot` or `whatsapp` (missing on old rows).
+    pub door: Option<String>,
+    /// Who sent it, e.g. `teacher`, `parent`, `admin` (missing when unknown).
+    pub sender_role: Option<String>,
+    /// The inbox the case landed in (missing when unknown).
+    pub inbox_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -226,6 +232,9 @@ pub fn parse_cases(text: &str) -> CaseList {
             send_requested: c.get("sendRequested").and_then(Value::as_bool).unwrap_or(false),
             closed_by: opt_text(c, "closedBy").filter(|s| CLOSERS.contains(&s.as_str())),
             quality: opt_text(c, "quality").filter(|s| MARKS.contains(&s.as_str())),
+            door: opt_text(c, "door"),
+            sender_role: opt_text(c, "senderRole"),
+            inbox_id: opt_text(c, "inboxId"),
         })
         .filter(|c| !c.id.is_empty())
         .collect();

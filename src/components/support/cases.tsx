@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react"
 import { ExternalLink } from "lucide-react"
 
+import { Badge } from "@/components/ui/badge"
 import type { Locale } from "@/components/local/config"
 
 import { CardGrid, NavCard } from "../shell/cards"
@@ -11,13 +12,29 @@ import { editDraft, openIssue, pullCases, readDraft, requestSend } from "./actio
 import { CaseActions } from "./case-actions"
 import { copy } from "./config"
 import { Card, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
-import { ago, slaClock, slaOf } from "./pure"
+import { ago, doorLabel, slaClock, slaOf } from "./pure"
 import type { Case } from "./types"
 
 const href = (lang: Locale, view: string, id: string) => `/${lang}/support/?view=${view}&item=${encodeURIComponent(id)}`
 
 /** One line a case is known by: its title, in the direction its own text reads. */
 const Title = ({ c }: { c: Case }) => <span dir="auto">{c.title || c.id}</span>
+
+/** The door a case came through as a small badge, and who sent it as muted text beside it; nothing for an old row. */
+const Door = ({ c, lang }: { c: Case; lang: Locale }) => {
+  const label = doorLabel(lang === "ar" ? "ar" : "en", c.door)
+  if (!label && !c.senderRole) return null
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 align-middle">
+      {label && <Badge variant="secondary">{label}</Badge>}
+      {c.senderRole && (
+        <span dir="auto" className="text-muted-foreground text-xs">
+          {c.senderRole}
+        </span>
+      )}
+    </span>
+  )
+}
 
 /** The open cases as cards: the title, and the deadline on the end. Overdue and at-risk cases read in the warning colour. */
 export function CaseCards({ cases, lang, view, now, t, empty, column }: { cases: Case[]; lang: Locale; view: string; now: number; t: T; empty: string; column?: boolean }) {
@@ -34,7 +51,12 @@ export function CaseCards({ cases, lang, view, now, t, empty, column }: { cases:
             key={c.id}
             href={href(lang, view, c.id)}
             name={<Title c={c} />}
-            hint={[c.school, word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : ""].filter(Boolean).join(" · ")}
+            hint={
+              <>
+                <Door c={c} lang={lang} />{" "}
+                {[c.school, word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : ""].filter(Boolean).join(" · ")}
+              </>
+            }
             state={<span className={sla.atRisk ? "text-destructive" : undefined}>{slaClock(sla, isAr)}</span>}
           />
         )
@@ -147,6 +169,7 @@ export function Waiting({ cases, lang, now, t, onChange }: { cases: Case[]; lang
                 </span>
                 <span className={"shrink-0 text-sm tabular-nums " + (sla.atRisk ? "text-destructive" : "text-muted-foreground")}>{slaClock(sla, lang === "ar")}</span>
               </div>
+              <Door c={c} lang={lang} />
               <DraftGate c={c} t={t} onChange={onChange} />
             </Card>
           </li>
@@ -167,6 +190,7 @@ export function CaseDetail({ c, lang, now, t, onChange }: { c: Case; lang: Local
         <span className="font-medium" dir="auto">
           {c.title || c.id}
         </span>
+        <Door c={c} lang={lang} />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           <Field label={t(copy.stage)}>{word(copy.stages, c.stage, t)}</Field>
           <Field label={t(copy.lane)}>{word(copy.lanesNames, c.lane, t)}</Field>
