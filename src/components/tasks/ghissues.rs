@@ -303,10 +303,16 @@ fn search_args(department: &str) -> Vec<String> {
 /// The marker kun's sprint and CEO generators put at the head of every issue they open.
 const GENERATED_MARK: &str = "<!-- kun: task=";
 
-/// True when the body carries the generator's marker.
+/// True when the body carries a sprint task's kun line: `<!-- kun: task=…; …; weight=…; … -->`, the one
+/// sprint.mjs writes for every task the sprint/CEO generator plans. An issue filed by hand through
+/// ensure.mjs carries only `<!-- kun: task=<slug> -->` and is not generated.
 #[must_use]
 pub fn is_generated(body: &str) -> bool {
-    body.contains(GENERATED_MARK)
+    body.match_indices(GENERATED_MARK).any(|(at, _)| {
+        let rest = &body[at..];
+        let line = rest.find("-->").map_or(rest, |end| &rest[..end]);
+        line.contains("; weight=")
+    })
 }
 
 /// The argv of the newest-first search for the generated issues of a lane: the department's
@@ -785,7 +791,9 @@ mod tests {
 
     #[test]
     fn marker_decides_generated() {
-        assert!(is_generated("<!-- kun: task=databayt/kun#1; dept=tech -->\nBody"));
+        assert!(is_generated("Body\n<!-- kun: task=s3-gen-video-3; repos=; items=; after=; formula=; weight=2; due=; crm= -->"));
+        assert!(!is_generated("<!-- kun: task=machine-issues-tab-simple-card -->\nfiled by hand through ensure.mjs"));
+        assert!(!is_generated("<!-- kun: task=x -->\nweight=3 later in the body"));
         assert!(!is_generated("A human wrote this"));
         assert!(!is_generated("<!-- kun-toolkit: [] -->"));
     }

@@ -42,7 +42,7 @@ export function MenuPanel({
         )}
       >
         <AppSidebar lang={lang} current="issues" className="lg:self-auto lg:pt-0" />
-        <MenuHome lang={lang} active={visible} onNavigate={onNavigate} />
+        <MenuHome lang={lang} active={visible} onNavigate={onNavigate} issuesPage />
       </nav>
       <Footer lang={lang} inApp={inApp} showEngine={showEngine} health={health} />
     </>
