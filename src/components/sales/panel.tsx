@@ -20,8 +20,43 @@ export function SalesPanel({ view, lang }: { view: View; lang: Locale }) {
   if (view === "pipeline") return <PipelineView lang={lang} />
   if (view === "funding") return <FundingView lang={lang} />
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
-  if (view === "today") return <TodayView today={state.today} names={names} namesError={namesError} lang={lang} onChange={() => void reload()} />
-  if (view === "wave") return <WaveView wave={state.wave} names={names} lang={lang} onChange={() => void reload()} />
-  if (view === "funnel") return <FunnelView metrics={state.metrics} lang={lang} />
+  const onChange = () => void reload()
+  // Today carries the wave: a wave waiting for its yes, or being sent by hand, is today's work too.
+  if (view === "today")
+    return (
+      <div className="flex flex-col gap-5">
+        {state.wave ? (
+          <Section label={t(copy.wave)}>
+            <WaveView wave={state.wave} names={names} lang={lang} onChange={onChange} />
+          </Section>
+        ) : null}
+        <Section label={state.wave ? t(copy.people) : null}>
+          <TodayView today={state.today} names={names} namesError={namesError} lang={lang} onChange={onChange} />
+        </Section>
+      </div>
+    )
+  if (view === "wave") return <WaveView wave={state.wave} names={names} lang={lang} onChange={onChange} />
+  // Numbers: the funnel (money first), then which opener gets replies.
+  if (view === "funnel")
+    return (
+      <div className="flex flex-col gap-5">
+        <FunnelView metrics={state.metrics} lang={lang} />
+        {state.metrics.variants.length > 0 ? (
+          <Section label={t(copy.templates)}>
+            <TemplatesView metrics={state.metrics} lang={lang} />
+          </Section>
+        ) : null}
+      </div>
+    )
   return <TemplatesView metrics={state.metrics} lang={lang} />
+}
+
+/** A quiet label over a part of a tab; no label, no heading. */
+function Section({ label, children }: { label: string | null; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      {label ? <span className="text-muted-foreground text-xs">{label}</span> : null}
+      {children}
+    </section>
+  )
 }

@@ -398,6 +398,12 @@ export function TemplatesView({ metrics, lang }: { metrics: Metrics; lang: Local
   )
 }
 
+/** "WARM" → "Interested": a CRM stage in a sales lead's words, the raw value when there is none. */
+function stageWord(stage: string, t: T): string {
+  const w = copy.stageWords[stage.toLowerCase() as keyof typeof copy.stageWords]
+  return w ? t(w) : stage
+}
+
 // --- pipeline ---------------------------------------------------------------------------------
 
 export function PipelineView({ lang }: { lang: Locale }) {
@@ -424,7 +430,7 @@ export function PipelineView({ lang }: { lang: Locale }) {
         <li key={g.stage} className="min-w-0">
           <Card>
             <div className="flex items-baseline justify-between gap-3">
-              <Num className="font-medium">{g.stage}</Num>
+              <span className="font-medium">{stageWord(g.stage, t)}</span>
               <Num className="text-muted-foreground text-sm">{g.companies.length}</Num>
             </div>
             <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto text-sm">

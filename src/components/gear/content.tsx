@@ -254,6 +254,51 @@ function GearPanel({
     writeSaved(storeKey, next)
   }
   const current = doc.tabs.find((x) => x.id === tab)
+  /** The choice chips of a tab, one row per group. */
+  const chips = (x: (typeof doc.tabs)[number]) => (
+    <>
+      {x.groups.map((g) => (
+        <div key={g.key} className="flex items-center gap-3">
+          <span className="w-20 shrink-0 text-xs text-muted-foreground">{l(g.label)}</span>
+          <div className="flex flex-wrap gap-1.5">
+            {visibleOptions(g, false).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={picks[g.key] === opt.value}
+                title={opt.hint ? l(opt.hint) : undefined}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(g, opt.value)}
+                className={cn(
+                  "rounded-full px-3 py-1 text-sm transition-colors duration-150",
+                  picks[g.key] === opt.value ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {l(opt.label)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  )
+  /** The school's CRM record id: it reaches the formula as the `crm` slot. */
+  const recordField = (
+    <div className="space-y-1.5 font-sans">
+      <input
+        value={recordText}
+        onChange={(e) => setRecordText(e.target.value)}
+        placeholder={t(copy.crmPlaceholder)}
+        aria-label={t(copy.crmLabel)}
+        aria-invalid={recordText.trim() !== "" && !record}
+        dir="ltr"
+        spellCheck={false}
+        autoComplete="off"
+        className="w-full rounded-lg border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus:border-foreground/40"
+      />
+      {recordText.trim() !== "" && !record && <p className="text-xs text-muted-foreground">{t(copy.crmInvalid)}</p>}
+    </div>
+  )
 
   return (
     // The film strip is English only and pinned left to right; this panel's labels come in both languages, so it follows the app's.
@@ -302,46 +347,10 @@ function GearPanel({
                     if (next) onTab(next.id)
                   }}
                 />
-              ) : x.source === "crm" ? (
-                <div className="space-y-1.5 font-sans">
-                  <input
-                    value={recordText}
-                    onChange={(e) => setRecordText(e.target.value)}
-                    placeholder={t(copy.crmPlaceholder)}
-                    aria-label={t(copy.crmLabel)}
-                    aria-invalid={recordText.trim() !== "" && !record}
-                    dir="ltr"
-                    spellCheck={false}
-                    autoComplete="off"
-                    className="w-full rounded-lg border border-border bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus:border-foreground/40"
-                  />
-                  {recordText.trim() !== "" && !record && <p className="text-xs text-muted-foreground">{t(copy.crmInvalid)}</p>}
-                </div>
               ) : (
                 <div className="space-y-2.5 font-sans">
-                  {x.groups.map((g) => (
-                    <div key={g.key} className="flex items-center gap-3">
-                      <span className="w-20 shrink-0 text-xs text-muted-foreground">{l(g.label)}</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {visibleOptions(g, false).map((opt) => (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            aria-pressed={picks[g.key] === opt.value}
-                            title={opt.hint ? l(opt.hint) : undefined}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => choose(g, opt.value)}
-                            className={cn(
-                              "rounded-full px-3 py-1 text-sm transition-colors duration-150",
-                              picks[g.key] === opt.value ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            {l(opt.label)}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                  {x.groups.length > 0 ? chips(x) : null}
+                  {x.source === "crm" ? recordField : null}
                 </div>
               )}
             </TabsContent>

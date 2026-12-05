@@ -9,7 +9,8 @@ export const copy = {
   today: { en: "Today", ar: "اليوم" },
   wave: { en: "Wave", ar: "الموجة" },
   funnel: { en: "Funnel", ar: "القمع" },
-  templates: { en: "Templates", ar: "القوالب" },
+  templates: { en: "Openers", ar: "الرسائل الافتتاحية" },
+  people: { en: "Follow up", ar: "المتابعة" },
   pipeline: { en: "Pipeline", ar: "المسار" },
   funding: { en: "Funding", ar: "التمويل" },
   // today
