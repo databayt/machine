@@ -2707,6 +2707,7 @@ dependencies = [
  "ts-rs",
  "walkdir",
  "whisper-rs",
+ "winreg 0.56.0",
 ]
 
 [[package]]

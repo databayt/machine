@@ -96,6 +96,7 @@ fn node_dirs() -> Vec<PathBuf> {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
+    dirs.extend(crate::driver::current_path_dirs());
     dirs
 }
 
@@ -118,7 +119,13 @@ pub(super) fn prepend_path(prefix: &[PathBuf], inherited: Option<std::ffi::OsStr
 /// Git for Windows' `bin` and `usr\bin` come first so a plain `bash` is Git Bash, never `System32\bash.exe`
 /// (WSL), then the npm and `.local` installer folders.
 pub(super) fn provision_path() -> std::ffi::OsString {
-    prepend_path(&provision_prefix(), std::env::var_os("PATH"))
+    let mut path = prepend_path(&provision_prefix(), std::env::var_os("PATH"));
+    // Last: a tool the person installed while the app was open (Windows only, empty elsewhere).
+    let now = crate::driver::current_path_dirs();
+    if !now.is_empty() {
+        path = std::env::join_paths(std::env::split_paths(&path).chain(now)).unwrap_or(path);
+    }
+    path
 }
 
 /// The folders [`provision_path`] puts first, before the inherited PATH.

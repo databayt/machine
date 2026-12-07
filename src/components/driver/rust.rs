@@ -317,7 +317,47 @@ pub(crate) fn search_dirs() -> Vec<PathBuf> {
     if let Some(path) = std::env::var_os("PATH") {
         dirs.extend(std::env::split_paths(&path));
     }
+    dirs.extend(current_path_dirs());
     dirs
+}
+
+/// The folders on the PATH Windows would give a new program now: the machine's, then the person's. A running
+/// app keeps the PATH it was started with, so a tool installed a moment ago is only on this one. They go
+/// last: what the app already finds keeps its place. Empty elsewhere.
+#[cfg(windows)]
+pub(crate) fn current_path_dirs() -> Vec<PathBuf> {
+    use winreg::{RegKey, enums};
+    let read = |root, key: &str| RegKey::predef(root).open_subkey(key).and_then(|k| k.get_value::<String, _>("Path")).unwrap_or_default();
+    let machine = read(enums::HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment");
+    let person = read(enums::HKEY_CURRENT_USER, "Environment");
+    [machine, person].iter().flat_map(|raw| registry_path_dirs(raw, |name| std::env::var(name).ok())).collect()
+}
+
+#[cfg(not(windows))]
+pub(crate) fn current_path_dirs() -> Vec<PathBuf> {
+    Vec::new()
+}
+
+/// A registry `Path` value as folders: split on `;`, quotes and blanks dropped, `%NAME%` filled from `var`.
+/// An entry naming an unknown variable is dropped: it is no folder.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn registry_path_dirs(raw: &str, var: impl Fn(&str) -> Option<String>) -> Vec<PathBuf> {
+    raw.split(';')
+        .map(|e| e.trim().trim_matches('"'))
+        .filter(|e| !e.is_empty())
+        .filter_map(|entry| {
+            let mut out = String::new();
+            let mut rest = entry;
+            while let Some((before, after)) = rest.split_once('%') {
+                let (name, tail) = after.split_once('%')?;
+                out.push_str(before);
+                out.push_str(&var(name)?);
+                rest = tail;
+            }
+            out.push_str(rest);
+            Some(PathBuf::from(out))
+        })
+        .collect()
 }
 
 /// Where Homebrew and the system keep their programs: `/opt/homebrew/bin` (Apple silicon),

@@ -63,6 +63,8 @@ mailcraft-time = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0"
 [target.'cfg(windows)'.dependencies]
 # skill links without admin rights: symlink_dir, then a directory junction, then a copy.
 junction = "=2.1.0"
+# the PATH as it is now, not as it was when the app started (driver::current_path_dirs).
+winreg = "0.56"
 
 [features]
 default = ["voice"]
@@ -75,6 +77,8 @@ tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
 
 [lints.rust]
+# `#[allow]`s name clippy lints newer than the MSRV (CI runs 1.95, laptops run stable).
+unknown_lints = "allow"
 unsafe_code = "warn"
 unreachable_pub = "warn"
 

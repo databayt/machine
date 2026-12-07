@@ -526,3 +526,20 @@ fn opencode_step_finish_reports_usage() {
         vec![Event::Usage { input_tokens: Some(7), output_tokens: Some(3), cost_usd: Some(0.001), turns: None, ms: None }]
     );
 }
+
+#[test]
+fn a_registry_path_becomes_folders() {
+    let var = |n: &str| (n.eq_ignore_ascii_case("SystemRoot")).then(|| r"C:\Windows".to_owned());
+    let dirs = registry_path_dirs(r#"%SystemRoot%\system32;;"C:\Program Files\GitHub CLI\" ; C:\Program Files\nodejs\;%NOPE%\bin;C:\50%"#, var);
+    let want: Vec<PathBuf> = [r"C:\Windows\system32", r"C:\Program Files\GitHub CLI\", r"C:\Program Files\nodejs\"].map(PathBuf::from).to_vec();
+    assert_eq!(dirs, want);
+    assert!(registry_path_dirs("", |_| None).is_empty());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_gives_the_path_as_it_is_now() {
+    // Every Windows has System32 on the machine PATH, stored as `%SystemRoot%\system32`.
+    let dirs = current_path_dirs();
+    assert!(dirs.iter().any(|d| d.to_string_lossy().to_ascii_lowercase().ends_with(r"\system32")), "{dirs:?}");
+}
