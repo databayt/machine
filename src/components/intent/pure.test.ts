@@ -111,3 +111,9 @@ test("a 400-character text is predicted in under 5 ms (median of 200 runs, after
   console.log(`predict median over 200 runs: ${median.toFixed(3)} ms`)
   assert.ok(median < 5, `median ${median} ms`)
 })
+
+test("a page or a file named in the text says where, with no repo picked", () => {
+  assert.equal(predict("add a button", input({ repo: null }))?.missing?.id, "where")
+  assert.equal(predict("add a button on the settings page", input({ repo: null }))?.missing, null)
+  assert.equal(predict("أضف زر في صفحة الإعدادات", input({ repo: null }))?.missing, null)
+})

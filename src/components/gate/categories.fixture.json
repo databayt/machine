@@ -43,7 +43,11 @@
             "en": "where it goes (repo, page or file)",
             "ar": "مكانه (المستودع أو الصفحة أو الملف)"
           },
-          "context": "repo"
+          "context": "repo",
+          "any": {
+            "en": ["page", "screen", "file", "folder"],
+            "ar": ["صفحة", "شاشة", "ملف", "مجلد"]
+          }
         }
       ],
       "deliverable": [
@@ -71,12 +75,7 @@
           "check the diff",
           "review the diff"
         ],
-        "ar": [
-          "راجع",
-          "مراجعة",
-          "راجع الكود",
-          "دقق"
-        ]
+        "ar": ["راجع", "مراجعة", "راجع الكود", "دقق"]
       },
       "requires": [
         {
@@ -96,21 +95,14 @@
               "change",
               "changes"
             ],
-            "ar": [
-              "ملف",
-              "تغيير",
-              "التغييرات",
-              "كتلة"
-            ]
+            "ar": ["ملف", "تغيير", "التغييرات", "كتلة"]
           }
         }
       ],
       "deliverable": [
         "Findings ranked by severity, each with file:line and a failure scenario"
       ],
-      "acceptance": [
-        "Every finding is verified against the code, none guessed"
-      ]
+      "acceptance": ["Every finding is verified against the code, none guessed"]
     },
     {
       "id": "debugging",
@@ -231,9 +223,7 @@
         "Findings with a source for each claim",
         "A short recommendation, or why there is none"
       ],
-      "acceptance": [
-        "Every fact is cited or marked as unverified"
-      ]
+      "acceptance": ["Every fact is cited or marked as unverified"]
     },
     {
       "id": "planning",
@@ -268,9 +258,7 @@
         "Ordered steps, each with an owner and a check that proves it done",
         "The risks and the first step to take today"
       ],
-      "acceptance": [
-        "Each step is small enough to finish in a day"
-      ]
+      "acceptance": ["Each step is small enough to finish in a day"]
     },
     {
       "id": "analysis",
@@ -292,15 +280,7 @@
           "how many",
           "how much"
         ],
-        "ar": [
-          "حلل",
-          "تحليل",
-          "الارقام",
-          "المؤشرات",
-          "لماذا",
-          "كم عدد",
-          "كم"
-        ]
+        "ar": ["حلل", "تحليل", "الارقام", "المؤشرات", "لماذا", "كم عدد", "كم"]
       },
       "requires": [
         {
@@ -413,9 +393,7 @@
         "The draft, Arabic first with the English mirrored",
         "Where it goes and when"
       ],
-      "acceptance": [
-        "The draft fits the channel's length and format"
-      ]
+      "acceptance": ["The draft fits the channel's length and format"]
     },
     {
       "id": "documentation",
@@ -434,22 +412,14 @@
           "explain how",
           "guide"
         ],
-        "ar": [
-          "وثق",
-          "توثيق",
-          "دليل",
-          "اشرح كيف",
-          "الوثائق"
-        ]
+        "ar": ["وثق", "توثيق", "دليل", "اشرح كيف", "الوثائق"]
       },
       "requires": [],
       "deliverable": [
         "The page in content/docs (MDX), not a chat answer",
         "Links to the code it describes"
       ],
-      "acceptance": [
-        "Every claim matches the code as it is today"
-      ]
+      "acceptance": ["Every claim matches the code as it is today"]
     },
     {
       "id": "automation",
@@ -470,14 +440,7 @@
           "recurring",
           "job"
         ],
-        "ar": [
-          "اتمتة",
-          "كل يوم",
-          "كل اسبوع",
-          "جدولة",
-          "تلقائيا",
-          "مهمة متكررة"
-        ]
+        "ar": ["اتمتة", "كل يوم", "كل اسبوع", "جدولة", "تلقائيا", "مهمة متكررة"]
       },
       "requires": [
         {
@@ -487,23 +450,8 @@
             "ar": "متى تعمل وما الذي يبدأها"
           },
           "any": {
-            "en": [
-              "every",
-              "daily",
-              "weekly",
-              "when",
-              "after",
-              "at",
-              "on"
-            ],
-            "ar": [
-              "كل",
-              "يوميا",
-              "اسبوعيا",
-              "عندما",
-              "بعد",
-              "الساعة"
-            ]
+            "en": ["every", "daily", "weekly", "when", "after", "at", "on"],
+            "ar": ["كل", "يوميا", "اسبوعيا", "عندما", "بعد", "الساعة"]
           }
         }
       ],
@@ -534,21 +482,13 @@
           "check it works",
           "smoke test"
         ],
-        "ar": [
-          "اختبر",
-          "اختبار",
-          "تحقق",
-          "تأكد انه يعمل",
-          "فحص"
-        ]
+        "ar": ["اختبر", "اختبار", "تحقق", "تأكد انه يعمل", "فحص"]
       },
       "requires": [],
       "deliverable": [
         "The tests, or the verification steps run, with their output"
       ],
-      "acceptance": [
-        "Results are reported as they came out, failures included"
-      ]
+      "acceptance": ["Results are reported as they came out, failures included"]
     },
     {
       "id": "communication",
@@ -614,9 +554,7 @@
       "deliverable": [
         "The message, ready to send, in the recipient's language"
       ],
-      "acceptance": [
-        "It answers what the recipient asked, nothing more"
-      ]
+      "acceptance": ["It answers what the recipient asked, nothing more"]
     },
     {
       "id": "general",
