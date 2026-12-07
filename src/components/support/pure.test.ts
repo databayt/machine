@@ -3,7 +3,9 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { THRESHOLDS, deskNotice, noticeText, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
-import type { Case, Groups, JobRun, SupportState } from "./types.ts"
+import { APPROVAL_MS, HARD_REASONS, IN_FLIGHT_MS, applyGate, canSendHere, errorWord, fixCountsLine, fixRefusalText, fixSentence, isInAppDoor, previewVerdict, sendErrorText, sendOf, sendPhase, sendReasonText } from "./pure.ts"
+import { copy } from "./config.ts"
+import type { Case, FixDry, FixView, Groups, JobRun, SendMeta, SupportState } from "./types.ts"
 
 const NOW = Date.parse("2026-11-29T18:00:00Z")
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString()
@@ -94,7 +96,7 @@ test("retire is offered until an entry is retired; the home counts", () => {
   assert.equal(canRetire({ id: "k", symptom: "", guideSlug: "", status: "retired", createdAt: null }), false)
   const state = {
     cases: { updated: null, cases: [c("a"), c("b", { waitingOn: "human", slaDueAt: at(1) }), c("d", { stage: "done" })] },
-    bench: { updated: null, stages: [] }, kb: { date: null, entries: [{ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }] }, runs: [], health: { whatsapp: null, inbox: null }, groups: { enabled: false, available: false, status: "unknown", lastReadAt: null },
+    bench: { updated: null, stages: [] }, kb: { date: null, entries: [{ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }] }, runs: [], health: { whatsapp: null, inbox: null }, groups: { enabled: false, available: false, status: "unknown", lastReadAt: null }, sends: [],
   } satisfies SupportState
   assert.deepEqual(counts(state, NOW), { open: 2, waiting: 1, atRisk: 1, kb: 1 })
 })
@@ -223,4 +225,109 @@ test("the notice is a plain sentence in both languages, with the last good read 
   assert.equal(noticeText({ kind: "error", lastReadAt: null }, "en", NOW), "Reading the school groups failed.")
   assert.equal(noticeText({ kind: "stale", lastReadAt: null }, "en", NOW), "The school groups are not being read.")
   assert.ok(!noticeText(stale, "en", NOW).includes("{time}"))
+})
+
+// ---- send ----
+
+const meta = (over: Partial<SendMeta> = {}): SendMeta => ({ caseId: "a", approved: false, approvedAt: null, unknown: null, unknownAt: null, ...over })
+
+test("a case with no send state, or an approval within two hours, or a fresh send in flight", () => {
+  assert.equal(sendPhase(null, NOW), "idle")
+  assert.equal(sendPhase(meta(), NOW), "idle")
+  assert.equal(sendPhase(meta({ approved: true, approvedAt: at(-1) }), NOW), "approved")
+  assert.equal(sendPhase(meta({ approved: true, approvedAt: null }), NOW), "approved", "an approval with no time still counts until the loop drops it")
+  assert.equal(sendPhase(meta({ approved: true, approvedAt: new Date(NOW - APPROVAL_MS - 1000).toISOString() }), NOW), "idle", "after two hours it is back to a person")
+  assert.equal(sendPhase(meta({ approved: true, approvedAt: at(-1), unknown: "in-flight", unknownAt: new Date(NOW - 30_000).toISOString() }), NOW), "sending")
+})
+
+test("in flight is not unknown until it is old; any other reason is unknown at once", () => {
+  const old = new Date(NOW - IN_FLIGHT_MS - 1000).toISOString()
+  assert.equal(sendPhase(meta({ unknown: "in-flight", unknownAt: old }), NOW), "unknown", "the send died mid-press")
+  assert.equal(sendPhase(meta({ unknown: "in-flight", unknownAt: null }), NOW), "unknown", "no time: be careful")
+  assert.equal(sendPhase(meta({ unknown: "row-not-confirmed", unknownAt: at(0) }), NOW), "unknown")
+  assert.equal(sendPhase(meta({ approved: true, approvedAt: at(-1), unknown: "other" }), NOW), "unknown", "unknown wins over an approval")
+})
+
+test("sendOf finds a case's row", () => {
+  assert.equal(sendOf([meta({ caseId: "x" }), meta({ caseId: "a" })], "a")?.caseId, "a")
+  assert.equal(sendOf([], "a"), null)
+})
+
+test("a preview confirms when ready or while a person sits at the Mac, withholds Confirm for reasons that never pass", () => {
+  assert.deepEqual(previewVerdict({ ready: true, reason: null }), { canConfirm: true, reason: null, warn: false })
+  assert.deepEqual(previewVerdict({ ready: false, reason: "user-active" }), { canConfirm: true, reason: "user-active", warn: false }, "normal, not a warning")
+  assert.deepEqual(previewVerdict({ ready: false, reason: "locked" }), { canConfirm: true, reason: "locked", warn: true }, "it will wait")
+  assert.deepEqual(previewVerdict({ ready: false, reason: null }), { canConfirm: true, reason: "other", warn: true })
+  for (const r of HARD_REASONS) assert.equal(previewVerdict({ ready: false, reason: r }).canConfirm, false, r)
+})
+
+test("every reason send.mjs can give, and every error word, has a sentence in both languages", () => {
+  for (const r of ["no-school", "no-text-file", "no-reply-chat", "read-only-chat", "empty-text", "too-long", "unfilled-tag", "pin-like", "db-error", "no-chat-title", "duplicate-title", "lock-held", "locked", "user-active", "not-running", "cannot-read-title", "cannot-read-composer", "wrong-chat-open", "cannot-open-chat", "composer-not-empty", "title-changed", "fill-failed", "composer-mismatch", "submit-failed", "row-not-confirmed", "wrong-chat", "no-access", "no-result", "other"]) {
+    assert.ok(copy.sendReasons[r as keyof typeof copy.sendReasons], r)
+    assert.ok(sendReasonText(r, "ar") && sendReasonText(r, "en"))
+  }
+  assert.equal(sendReasonText("something new", "en"), copy.sendReasons.other.en, "an unknown word falls back")
+  for (const w of ["bad-input", "not-here", "not-ready", "busy", "changed", "unknown-send", "refused", "timeout", "failed", "no-proposal"]) {
+    assert.ok(copy.sendErrors[w as keyof typeof copy.sendErrors], w)
+  }
+  assert.equal(sendErrorText("nope", "en"), copy.sendErrors.failed.en)
+})
+
+test("an error is its word, or failed: a script's message never shows", () => {
+  assert.equal(errorWord("changed"), "changed")
+  assert.equal(errorWord(new Error("busy")), "busy")
+  assert.equal(errorWord("c1: refused - the draft changed (hash mismatch) Ahmed +249123"), "failed")
+  assert.equal(errorWord(undefined), "failed")
+})
+
+test("the in-app doors deliver at once; every other case is a WhatsApp case at the send stage with a draft", () => {
+  assert.ok(isInAppDoor("report") && isInAppDoor("chatbot"))
+  assert.ok(!isInAppDoor("whatsapp") && !isInAppDoor(null))
+  const base = { door: "whatsapp", stage: "send", draftPath: "/d.md" }
+  assert.ok(canSendHere(base))
+  assert.ok(canSendHere({ ...base, door: null }), "an old row has no door")
+  assert.ok(!canSendHere({ ...base, door: "report" }) && !canSendHere({ ...base, door: "chatbot" }))
+  assert.ok(!canSendHere({ ...base, stage: "review" }) && !canSendHere({ ...base, draftPath: null }))
+})
+
+// ---- apply ----
+
+const view = (over: Partial<FixView> = {}): FixView => ({ verb: "place-student", people: [{ arg: "who", name: "Test Student" }], sectionName: null, sections: null, role: null, ...over })
+const dry = (over: Partial<FixDry> = {}): FixDry => ({ ok: true, refused: null, fix: view(), counts: [], sections: null, windowOpen: true, liveClasses: 0, hash: "0123456789abcdef", ...over })
+
+test("the fix reads in plain words with the real name, or the tag when there is no name", () => {
+  assert.equal(fixSentence(view(), "en"), "Put Test Student in the grade's only section.")
+  assert.equal(fixSentence(view({ sectionName: "5 A" }), "en"), "Put Test Student in 5 A.")
+  assert.equal(fixSentence(view({ people: [{ arg: "who", name: "[STUDENT_1]" }] }), "en"), "Put [STUDENT_1] in the grade's only section.")
+  const move = view({ verb: "move-classes", people: [{ arg: "from", name: "One" }, { arg: "to", name: "Two" }], sections: "all" })
+  assert.equal(fixSentence(move, "en"), "Move classes (all) from One to Two.")
+  assert.equal(fixSentence({ ...move, sections: "5 A,5 B" }, "en"), "Move classes (5 A,5 B) from One to Two.")
+  assert.equal(fixSentence(view({ verb: "set-role", role: "ADMIN" }), "en"), "Make Test Student an admin.")
+  assert.equal(fixSentence(view({ verb: "set-role", role: "TEACHER" }), "ar"), "اجعل Test Student معلماً.")
+  assert.equal(fixSentence(view({ verb: "first-login" }), "en"), "Create a first sign-in for Test Student.")
+  assert.equal(fixSentence(view({ verb: "nuke" }), "en"), "", "an unknown verb says nothing")
+})
+
+test("the counts read as a line, zeros left out, unknown names kept", () => {
+  assert.equal(fixCountsLine({ counts: [{ name: "timetables", n: 12 }, { name: "sessions", n: 0 }, { name: "subjectTeachers", n: 2 }] }, "en"), "12 timetable slots · 2 subject links")
+  assert.equal(fixCountsLine({ counts: [{ name: "widgets", n: 3 }] }, "en"), "3 widgets")
+  assert.equal(fixCountsLine({ counts: [] }, "ar"), "")
+})
+
+test("Apply is open only with a hash, the window open and no live class; otherwise it says why", () => {
+  assert.deepEqual(applyGate(dry()), { ok: true, hash: "0123456789abcdef" })
+  assert.deepEqual(applyGate(dry({ windowOpen: false })), { ok: false, why: "window" })
+  assert.deepEqual(applyGate(dry({ liveClasses: 2 })), { ok: false, why: "live" })
+  assert.deepEqual(applyGate(dry({ windowOpen: false, liveClasses: 2 })), { ok: false, why: "window" }, "the window is the first reason")
+  assert.deepEqual(applyGate(dry({ ok: false, refused: "already-placed", hash: null })), { ok: false, why: "refused" })
+  assert.deepEqual(applyGate(dry({ hash: null })), { ok: false, why: "refused" })
+})
+
+test("every word fix.mjs can refuse with has a sentence in both languages", () => {
+  for (const w of ["bad-args", "unknown-school", "unknown-verb", "no-mask", "unknown-tag", "wrong-kind", "not-found", "ambiguous", "window-closed", "live-class", "need-expect", "hash-mismatch", "rolled-back", "backup-failed", "db-error", "no-grade", "already-placed", "grade-has-no-section", "needs-section", "section-not-in-grade", "same-teacher", "target-inactive", "section-not-found", "nothing-to-move", "splits-combined-class", "clash", "role-not-supported", "already-that-role", "suspended", "no-login", "already-has-login", "inactive", "issue-login-failed", "other"]) {
+    assert.ok(fixRefusalText(w, "en") && fixRefusalText(w, "ar"), w)
+  }
+  assert.equal(fixRefusalText(null, "en"), copy.fixRefusals.other.en)
+  assert.equal(fixRefusalText("new-word", "ar"), copy.fixRefusals.other.ar)
+  assert.equal(copy.fixWindow.en, "Changes to the school wait until 21:00")
 })

@@ -302,3 +302,42 @@ fn the_fixed_settings_address_is_the_full_disk_access_pane() {
     assert_eq!(FULL_DISK_ACCESS, "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
     assert_eq!((FIRST_TICK, EVERY), (Duration::from_mins(1), Duration::from_mins(5)));
 }
+
+#[test]
+fn sending_needs_macos_the_loop_and_whatsapp_but_not_the_setting_or_job_run() {
+    let kun = tempfile::tempdir().unwrap();
+    let home = tempfile::tempdir().unwrap();
+    assert!(!outgoing_available_in(true, kun.path(), home.path()), "nothing installed");
+    fs::create_dir_all(kun.path().join("scripts/support")).unwrap();
+    fs::write(kun.path().join("scripts/support/loop.mjs"), "").unwrap();
+    assert!(!outgoing_available_in(true, kun.path(), home.path()), "no WhatsApp database yet");
+    let db = whatsapp_db(home.path());
+    fs::create_dir_all(db.parent().unwrap()).unwrap();
+    fs::write(&db, "").unwrap();
+    assert!(outgoing_available_in(true, kun.path(), home.path()), "no job-run.sh and no setting are needed");
+    assert!(!outgoing_available_in(false, kun.path(), home.path()), "not macOS");
+}
+
+#[test]
+fn the_send_timer_runs_only_when_a_reply_is_approved() {
+    let approved = r#"{"c1":{"note":"x"},"c2":{"approved":{"hash":"h","at":"2026-12-07T10:00:00Z"}}}"#;
+    assert!(outgoing_due(true, Some(approved)));
+    assert!(!outgoing_due(false, Some(approved)), "cannot send here");
+    assert!(!outgoing_due(true, None), "no meta file");
+    assert!(!outgoing_due(true, Some("not json")));
+    assert!(!outgoing_due(true, Some(r#"{"c1":{"sendUnknown":{"reason":"in-flight"}},"c2":{"approved":null}}"#)), "unknown is not approved");
+    assert!(!outgoing_due(true, Some("{}")));
+}
+
+#[tokio::test]
+async fn the_send_timer_shares_the_ingest_latch() {
+    let gate = Gate::new();
+    let _ingest = gate.enter().expect("an ingest holds the latch");
+    let ran = AtomicUsize::new(0);
+    let run = || async {
+        ran.fetch_add(1, Ordering::SeqCst);
+        Ok::<_, SupportError>(String::new())
+    };
+    assert_eq!(tick_with(&gate, true, run).await, Tick::Busy, "that minute is skipped");
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+}

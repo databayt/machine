@@ -40,6 +40,10 @@ pub const FIRST_READ_GRACE_SECS: u64 = 10 * 60;
 const WA_REASONS: [&str; 3] = ["no-access", "missing", "error"];
 const INBOX_REASONS: [&str; 3] = ["off", "http", "error"];
 
+/// The first look for an approved reply comes this long after launch, then one every minute.
+pub const OUTGOING_FIRST: Duration = Duration::from_secs(45);
+pub const OUTGOING_EVERY: Duration = Duration::from_mins(1);
+
 /// The pane System Settings opens for Full Disk Access.
 pub const FULL_DISK_ACCESS: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles";
 
@@ -324,6 +328,28 @@ pub fn gates_now() -> Gates {
     Gates { enabled: prefs.read_groups, since: prefs.read_groups_since, available }
 }
 
+/// Sending needs macOS, kun's `scripts/support/loop.mjs` and `WhatsApp` Desktop's database. Unlike reading it does not need the
+/// "read the school groups" setting or `job-run.sh`: a person's approved reply goes out whatever that switch says.
+#[must_use]
+pub fn outgoing_available_in(macos: bool, kun: &Path, home: &Path) -> bool {
+    macos && kun.join("scripts/support/loop.mjs").is_file() && whatsapp_db(home).is_file()
+}
+
+/// Whether the minute timer runs `outgoing` now: only when sending can work here and `cases-meta.json` holds an approved reply
+/// (`meta` is its text, `None` when there is no file).
+#[must_use]
+pub fn outgoing_due(available: bool, meta: Option<&str>) -> bool {
+    available && meta.is_some_and(super::send::has_approved)
+}
+
+/// The timer's decision, read again every minute from this Mac.
+#[must_use]
+pub fn outgoing_due_now() -> bool {
+    let (Ok(kun), Some(home)) = (crate::pack::kun_dir(), dirs::home_dir()) else { return false };
+    let available = outgoing_available_in(cfg!(target_os = "macos"), &kun, &home);
+    outgoing_due(available, fs::read_to_string(home.join(".claude/state/support/cases-meta.json")).ok().as_deref())
+}
+
 // ---------------------------------------------------------------------------------------------
 // One ingest at a time
 // ---------------------------------------------------------------------------------------------
@@ -410,6 +436,20 @@ pub async fn background() {
             () = tokio::time::sleep(EVERY) => {}
             () = KICK.notified() => tokio::time::sleep(KICK_DELAY).await,
         }
+    }
+}
+
+/// The send timer: started once beside [`background`]. Every minute, when a reply is approved, it runs `outgoing` (which sends at
+/// most one). It shares [`INGEST`] with the ingest timer, so the two never write `cases.json` together; a busy latch skips the
+/// minute. Only fixed words are logged.
+pub async fn outgoing_background() {
+    tokio::time::sleep(OUTGOING_FIRST).await;
+    loop {
+        match tick_with(&INGEST, outgoing_due_now(), super::send::run_outgoing).await {
+            Tick::Failed(e) => tracing::warn!("support: sending an approved reply failed: {e}"),
+            Tick::Ran | Tick::Skipped | Tick::Busy => {}
+        }
+        tokio::time::sleep(OUTGOING_EVERY).await;
     }
 }
 

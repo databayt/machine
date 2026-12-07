@@ -12,6 +12,7 @@ import type { Locale } from "@/components/local/config"
 import { promptHref } from "../menu/config"
 import { closeCase, draftKnowledge, guideSlugs, markCase } from "./actions"
 import { copy } from "./config"
+import { ApplyRow } from "./send"
 import { Muted, Pill, useAction, type T } from "./parts"
 import { canClose, cleanSlug, deriveKeywords, diagnosePrompt, isClosed, type Closer, type Outcome } from "./pure"
 import type { Case, GuideSlug } from "./types"
@@ -202,6 +203,7 @@ export function CaseActions({ c, lang, t, onChange }: { c: Case; lang: Locale; t
           <Link href={promptHref(lang, diagnosePrompt(c))}>{t(copy.diagnose)}</Link>
         </Button>
       </div>
+      {!isClosed(c) && <ApplyRow c={c} lang={lang} t={t} onChange={onChange} />}
       {isClosed(c) && c.closedBy && (
         <Muted className="text-xs">
           {t(copy.closedBy)}: {t(copy.closers[c.closedBy as Closer] ?? { en: c.closedBy, ar: c.closedBy })}

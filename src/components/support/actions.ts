@@ -4,7 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import { forget, shared } from "@/lib/once"
 
 import { parseOutcome, type Closer, type Mark, type Outcome } from "./pure"
-import type { GuideSlug, Scorecard, SupportState, WaChat } from "./types"
+import type { Approval, FixApplied, FixDry, FixView, GuideSlug, Scorecard, SendPreview, SupportState, WaChat } from "./types"
 
 export const emptyState: SupportState = {
   cases: { updated: null, cases: [] },
@@ -13,6 +13,7 @@ export const emptyState: SupportState = {
   runs: [],
   health: { whatsapp: null, inbox: null },
   groups: { enabled: false, available: false, status: "unknown", lastReadAt: null },
+  sends: [],
 }
 
 /** The cases, bench, today's knowledge and each job's last run; null outside the app or on any failure. */
@@ -29,6 +30,12 @@ function call(cmd: string, args?: Record<string, unknown>): Promise<string> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   // Any support command may change what `support_state` reads: the next read goes to rust.
   return invoke<string>("plugin:support|" + cmd, args).finally(() => forget("support:"))
+}
+
+/** A typed command: rejects with one fixed error word (see `errorWord`), and the next state read goes to rust. */
+function typed<R>(cmd: string, args?: Record<string, unknown>): Promise<R> {
+  if (!isTauri()) return Promise.reject(new Error("failed"))
+  return invoke<R>("plugin:support|" + cmd, args).finally(() => forget("support:"))
 }
 
 /** What `loop.mjs status` prints. */
@@ -110,3 +117,25 @@ export const computeScorecard = () => {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<Scorecard>("plugin:support|support_scorecard_compute")
 }
+
+/** The exact text a WhatsApp case would send, the chat it goes to and whether the Mac could send it now. Sends nothing. */
+export const previewSend = (caseId: string) => typed<SendPreview>("support_send_preview", { caseId })
+/** A person's yes to exactly the previewed text (its hash); the reply goes out once the Mac is free. */
+export const approveSend = (caseId: string, hash: string) => typed<Approval>("support_send_approve", { caseId, hash })
+/** Takes an approval back. */
+export const cancelSend = (caseId: string) => typed<null>("support_send_cancel", { caseId }).then(() => undefined)
+/** A person looked at the group after an unknown send. */
+export const clearUnknownSend = (caseId: string) => typed<null>("support_send_clear", { caseId }).then(() => undefined)
+/** The fix the loop proposed for a case (names looked up on this Mac); null when there is none, outside the app or on any failure. */
+export async function fixProposal(caseId: string): Promise<FixView | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<FixView | null>("plugin:support|support_fix_proposal", { caseId })
+  } catch {
+    return null
+  }
+}
+/** The dry run of that fix: only reads, and says what would change. */
+export const fixDry = (caseId: string) => typed<FixDry>("support_fix_dry", { caseId })
+/** Applies the fix, bound to the hash of the dry run the person saw. */
+export const fixApply = (caseId: string, hash: string) => typed<FixApplied>("support_fix_apply", { caseId, hash })

@@ -4,8 +4,9 @@
 //! truth of each `support:<job>` in `runs/`. A missing or broken file is an empty answer, never a panic: the loop may not have run yet.
 //!
 //! The commands that act run `node <kun>/scripts/support/<script>.mjs …` (or `job-run.sh`) with no shell, every argument one vector
-//! entry, every name checked against a fixed list or a strict pattern first. `send` only asks the loop to print the exact
-//! command for the person and mark the case; nothing here ever sends a `WhatsApp` message. Drafts are read (and opened in the
+//! entry, every name checked against a fixed list or a strict pattern first. The app never sends a `WhatsApp` message
+//! itself: [`send`] asks the loop to preview a reply, records a person's yes to its exact text, and a minute timer lets the loop's
+//! `outgoing` send one approved reply once the Mac is free; the same module runs the fixes the loop proposes. Drafts are read (and opened in the
 //! default editor) only from under `~/.cache/support`.
 
 use std::{
@@ -29,7 +30,11 @@ use crate::pack::{self, health};
 #[path = "reader.rs"]
 pub mod reader;
 
+#[path = "send.rs"]
+pub mod send;
+
 use reader::{Gates, Groups, Health};
+use send::{Approval, FixApplied, FixDry, FixView, SendMeta, SendPreview};
 
 /// The stages of a case, in the order they run.
 pub const STAGES: [&str; 9] = ["ingest", "triage", "diagnose", "draft", "fix", "review", "send", "kb", "done"];
@@ -217,6 +222,8 @@ pub struct SupportState {
     pub health: Health,
     /// Whether reading the school groups works, as one word, and the setting.
     pub groups: Groups,
+    /// Each case's send state from `cases-meta.json`: approved replies waiting for the Mac, sends that ended unknown.
+    pub sends: Vec<SendMeta>,
 }
 
 fn text_of(v: &Value, key: &str) -> String {
@@ -373,6 +380,7 @@ pub fn read_state_with(claude: &Path, gates: &Gates, now: u64) -> SupportState {
     let health = reader::read_health(claude);
     SupportState {
         groups: reader::groups_of(&health, gates, now),
+        sends: send::read_sends(claude),
         health,
         cases: read(dir.join("cases.json")).map(|t| parse_cases(&t)).unwrap_or_default(),
         bench: read(dir.join("bench.json")).map(|t| parse_bench(&t)).unwrap_or_default(),
@@ -911,6 +919,55 @@ async fn support_send(case_id: String) -> Result<String, SupportError> {
     run_node(LOOP, send_args(&case_id)?, ACT_TIMEOUT).await
 }
 
+/// `support_send_preview` — the exact text that would go out, the chat it goes to and whether the Mac could send it now. Sends nothing.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_send_preview(case_id: String) -> Result<SendPreview, SupportError> {
+    send::preview(&case_id).await
+}
+
+/// `support_send_approve` — a person's yes to exactly the previewed text (its hash); the reply goes out once the Mac is free.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_send_approve(case_id: String, hash: String) -> Result<Approval, SupportError> {
+    send::approve(&case_id, &hash).await
+}
+
+/// `support_send_cancel` — takes an approval back.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_send_cancel(case_id: String) -> Result<(), SupportError> {
+    send::cancel(&case_id).await
+}
+
+/// `support_send_clear` — a person looked at the group after a send ended unknown.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_send_clear(case_id: String) -> Result<(), SupportError> {
+    send::clear_unknown(&case_id).await
+}
+
+/// `support_fix_proposal` — the fix the loop proposed for a case (names looked up on this Mac), or nothing.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn support_fix_proposal(case_id: String) -> Result<Option<FixView>, SupportError> {
+    send::proposal_of(&case_id)
+}
+
+/// `support_fix_dry` — the dry run of that fix: only reads, and says what would change.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_fix_dry(case_id: String) -> Result<FixDry, SupportError> {
+    send::fix_dry(&case_id).await
+}
+
+/// `support_fix_apply` — applies the proposed fix, bound to the hash of the dry run the person saw.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_fix_apply(case_id: String, hash: String) -> Result<FixApplied, SupportError> {
+    send::fix_apply(&case_id, &hash).await
+}
+
 /// `support_kb_retire` — retires one knowledge entry (the UI asks first).
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
@@ -1130,10 +1187,12 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![
             support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit,
             support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard,
-            support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access
+            support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access, support_send_preview, support_send_approve,
+            support_send_cancel, support_send_clear, support_fix_proposal, support_fix_dry, support_fix_apply
         ])
         .setup(|_app, _api| {
             tauri::async_runtime::spawn(reader::background());
+            tauri::async_runtime::spawn(reader::outgoing_background());
             Ok(())
         })
         .build()

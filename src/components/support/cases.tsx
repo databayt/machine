@@ -11,10 +11,11 @@ import type { Locale } from "@/components/local/config"
 import { CardGrid, NavCard } from "../shell/cards"
 import { editDraft, openIssue, pullCases, readDraft, readFormula, readReading, requestSend } from "./actions"
 import { CaseActions } from "./case-actions"
+import { SendRow } from "./send"
 import { copy } from "./config"
 import { Card, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
-import { ago, doorLabel, mediaSummary, planLine, slaClock, slaOf, verdictLabel, type MediaKind } from "./pure"
-import type { Case } from "./types"
+import { ago, canSendHere, doorLabel, isInAppDoor, mediaSummary, planLine, sendOf, slaClock, slaOf, verdictLabel, type MediaKind } from "./pure"
+import type { Case, SendMeta } from "./types"
 
 const href = (lang: Locale, view: string, id: string) => `/${lang}/support/?view=${view}&item=${encodeURIComponent(id)}`
 
@@ -175,8 +176,11 @@ export function Refresh({ t, onChange }: { t: T; onChange: () => void }) {
   )
 }
 
-/** The draft's text with Send and Edit. Send asks the loop for the exact command; it prints it, nothing is sent from here. */
-export function DraftGate({ c, t, onChange }: { c: Case; t: T; onChange: () => void }) {
+/**
+ * The draft's text with Send and Edit. A WhatsApp case at the send stage gets the real Send row (preview, confirm, the Mac sends it when
+ * free). A report or chatbot case keeps the old Send: its `send` delivers at once through the hogwarts inbox.
+ */
+export function DraftGate({ c, sends, lang, now, t, onChange }: { c: Case; sends: SendMeta[]; lang: Locale; now: number; t: T; onChange: () => void }) {
   const [text, setText] = useState<string | null>(null)
   const [readError, setReadError] = useState(false)
   const [printed, setPrinted] = useState<string | null>(null)
@@ -210,19 +214,22 @@ export function DraftGate({ c, t, onChange }: { c: Case; t: T; onChange: () => v
           {text}
         </p>
       )}
+      {canSendHere(c) && <SendRow c={c} meta={sendOf(sends, c.id)} now={now} lang={lang} t={t} onChange={onChange} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Pill
-          variant="default"
-          disabled={send.busy || c.sendRequested || !c.draftPath}
-          onClick={() =>
-            void send.run(async () => {
-              setPrinted(await requestSend(c.id))
-              onChange()
-            })
-          }
-        >
-          {c.sendRequested ? t(copy.sendRequested) : t(copy.send)}
-        </Pill>
+        {isInAppDoor(c.door) && (
+          <Pill
+            variant="default"
+            disabled={send.busy || c.sendRequested || !c.draftPath}
+            onClick={() =>
+              void send.run(async () => {
+                setPrinted(await requestSend(c.id))
+                onChange()
+              })
+            }
+          >
+            {c.sendRequested ? t(copy.sendRequested) : t(copy.send)}
+          </Pill>
+        )}
         {c.draftPath && (
           <Pill disabled={edit.busy} onClick={() => void edit.run(() => editDraft(c.draftPath!))}>
             {t(copy.edit)}
@@ -243,7 +250,7 @@ export function DraftGate({ c, t, onChange }: { c: Case; t: T; onChange: () => v
 }
 
 /** "Waiting on me": each case at the human gate, its draft right there. */
-export function Waiting({ cases, lang, now, t, onChange }: { cases: Case[]; lang: Locale; now: number; t: T; onChange: () => void }) {
+export function Waiting({ cases, sends, lang, now, t, onChange }: { cases: Case[]; sends: SendMeta[]; lang: Locale; now: number; t: T; onChange: () => void }) {
   if (cases.length === 0) return <Muted>{t(copy.noWaiting)}</Muted>
   return (
     <ul className="flex flex-col gap-3">
@@ -259,7 +266,7 @@ export function Waiting({ cases, lang, now, t, onChange }: { cases: Case[]; lang
                 <span className={"shrink-0 text-sm tabular-nums " + (sla.atRisk ? "text-destructive" : "text-muted-foreground")}>{slaClock(sla, lang === "ar")}</span>
               </div>
               <Door c={c} lang={lang} />
-              <DraftGate c={c} t={t} onChange={onChange} />
+              <DraftGate c={c} sends={sends} lang={lang} now={now} t={t} onChange={onChange} />
             </Card>
           </li>
         )
@@ -269,7 +276,7 @@ export function Waiting({ cases, lang, now, t, onChange }: { cases: Case[]; lang
 }
 
 /** One case: stage, lane, tier, the deadline's clock, the issue; and the draft gate when it waits on a person. */
-export function CaseDetail({ c, lang, now, t, onChange }: { c: Case; lang: Locale; now: number; t: T; onChange: () => void }) {
+export function CaseDetail({ c, sends, lang, now, t, onChange }: { c: Case; sends: SendMeta[]; lang: Locale; now: number; t: T; onChange: () => void }) {
   const isAr = lang === "ar"
   const sla = slaOf(c, now)
   const open = useAction()
@@ -313,7 +320,7 @@ export function CaseDetail({ c, lang, now, t, onChange }: { c: Case; lang: Local
       {c.waitingOn === "human" && c.stage !== "done" && (
         <Card>
           <span className="text-muted-foreground text-sm">{t(copy.draft)}</span>
-          <DraftGate c={c} t={t} onChange={onChange} />
+          <DraftGate c={c} sends={sends} lang={lang} now={now} t={t} onChange={onChange} />
         </Card>
       )}
     </div>

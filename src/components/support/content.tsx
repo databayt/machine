@@ -54,7 +54,7 @@ export default function Support({ lang }: { lang: Locale }) {
     const c = caseById(cases, item)
     return (
       <PageShell title={c?.title ?? t(copy.title)}>
-        {c ? <CaseDetail c={c} lang={lang} now={now} t={t} onChange={again} /> : <Muted>{t(copy.notFound)}</Muted>}
+        {c ? <CaseDetail c={c} sends={state.sends} lang={lang} now={now} t={t} onChange={again} /> : <Muted>{t(copy.notFound)}</Muted>}
       </PageShell>
     )
   }
@@ -69,7 +69,7 @@ export default function Support({ lang }: { lang: Locale }) {
   if (view === "waiting")
     return (
       <PageShell title={t(copy.waiting)}>
-        <Waiting cases={waitingCases(cases)} lang={lang} now={now} t={t} onChange={again} />
+        <Waiting cases={waitingCases(cases)} sends={state.sends} lang={lang} now={now} t={t} onChange={again} />
       </PageShell>
     )
   if (view === "knowledge")

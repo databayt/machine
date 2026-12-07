@@ -65,7 +65,7 @@ export function SupportPanel({ lang }: { lang: Locale }): React.JSX.Element {
         ))}
       </div>
       <div role="tabpanel" className="max-h-[55vh] overflow-y-auto overscroll-contain">
-        {tab === "waiting" && <Waiting cases={waitingCases(cases)} lang={lang} now={now} t={t} onChange={again} />}
+        {tab === "waiting" && <Waiting cases={waitingCases(cases)} sends={state.sends} lang={lang} now={now} t={t} onChange={again} />}
         {tab === "open" && (
           <div className="flex flex-col gap-3">
             <CaseCards cases={openCases(cases)} lang={lang} view="open" now={now} t={t} empty={t(copy.noCases)} column />

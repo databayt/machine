@@ -1,7 +1,7 @@
 // support — the pure half: what the loop's state means for the screen (no React, no IPC, so node can test it).
 import type { Copy } from "../chat/config.ts"
 import { copy } from "./config.ts"
-import type { BenchView, Case, Gate, Groups, JobRun, KbEntry, Scorecard, StageBench, SupportState, Week } from "./types.ts"
+import type { BenchView, Case, FixDry, FixView, Gate, Groups, JobRun, KbEntry, Scorecard, SendMeta, SendPreview, StageBench, SupportState, Week } from "./types.ts"
 
 /** The stages of a case, in the order they run (the same list the Rust side checks against). */
 export const STAGES = ["ingest", "triage", "diagnose", "draft", "fix", "review", "send", "kb", "done"] as const
@@ -256,4 +256,108 @@ export function noticeText(n: DeskNotice, lang: "ar" | "en", now: number): strin
   const when = n.lastReadAt ? ago(n.lastReadAt, now, lang === "ar") : null
   if (n.kind === "stale") return when ? copy.groupsStale[lang].replace("{time}", when) : copy.groupsStaleNever[lang]
   return when ? copy.groupsError[lang].replace("{time}", when) : copy.groupsErrorNever[lang]
+}
+
+// ---------------------------------------------------------------------------------------------
+// Send and apply
+// ---------------------------------------------------------------------------------------------
+
+// Where a case's reply stands on its way out.
+export type SendPhase = "idle" | "approved" | "sending" | "unknown"
+
+// The loop drops an approval older than this (`loop.mjs outgoing`): after it a person must read the reply again.
+export const APPROVAL_MS = 2 * 3_600_000
+// An `in-flight` mark older than this means the send died mid-press: it counts as unknown.
+export const IN_FLIGHT_MS = 5 * MIN
+
+export const sendOf = (sends: SendMeta[], id: string): SendMeta | null => sends.find((m) => m.caseId === id) ?? null
+
+// `in-flight` is written before every send and removed after it, so a fresh one is "sending now", not a warning.
+export function sendPhase(m: SendMeta | null, now: number): SendPhase {
+  if (!m) return "idle"
+  if (m.unknown === "in-flight") {
+    const at = time(m.unknownAt)
+    return at !== null && now - at <= IN_FLIGHT_MS ? "sending" : "unknown"
+  }
+  if (m.unknown) return "unknown"
+  if (!m.approved) return "idle"
+  const at = time(m.approvedAt)
+  return at !== null && now - at > APPROVAL_MS ? "idle" : "approved"
+}
+
+// Reasons that can never pass by waiting: the draft or the school's setup must change first. Confirm is withheld for these.
+export const HARD_REASONS = ["no-school", "no-text-file", "no-reply-chat", "read-only-chat", "empty-text", "too-long", "unfilled-tag", "pin-like"] as const
+
+// What a preview allows. `ready` and `user-active` (a person sits at the Mac: normal) confirm with no warning; a reason that can
+// never pass withholds Confirm; any other reason lets the person approve, and the reply waits.
+export interface PreviewVerdict {
+  canConfirm: boolean
+  /// The check's reason, when the screen should say something about it.
+  reason: string | null
+  /// A reason to word as a warning (true) or as the quiet note it is (false).
+  warn: boolean
+}
+export function previewVerdict(p: Pick<SendPreview, "ready" | "reason">): PreviewVerdict {
+  if (p.ready) return { canConfirm: true, reason: null, warn: false }
+  const reason = p.reason ?? "other"
+  if (reason === "user-active") return { canConfirm: true, reason, warn: false }
+  if ((HARD_REASONS as readonly string[]).includes(reason)) return { canConfirm: false, reason, warn: true }
+  return { canConfirm: true, reason, warn: true }
+}
+
+// The words an error to the screen is, as Rust sends them; anything else reads as `failed`.
+export const ERROR_WORDS = ["bad-input", "not-here", "not-ready", "busy", "changed", "unknown-send", "refused", "timeout", "failed", "no-proposal"] as const
+export function errorWord(e: unknown): string {
+  const s = e instanceof Error ? e.message : String(e)
+  return (ERROR_WORDS as readonly string[]).includes(s) ? s : "failed"
+}
+
+// The doors whose `send` delivers at once (the loop's `deliver`); every other case is a WhatsApp case.
+export const isInAppDoor = (door: string | null | undefined): boolean => door === "report" || door === "chatbot"
+// A WhatsApp case whose reply can be previewed and approved: at the send stage with a draft.
+export const canSendHere = (c: Pick<Case, "door" | "stage" | "draftPath">): boolean => !isInAppDoor(c.door) && c.stage === "send" && c.draftPath !== null
+
+const fill = (template: string, values: Record<string, string>): string => template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? "")
+
+// What a proposed fix says to do, in plain words with each person's name (or tag).
+export function fixSentence(v: FixView, lang: "ar" | "en"): string {
+  const name = (arg: string): string => v.people.find((p) => p.arg === arg)?.name ?? ""
+  const template = (copy.fixSentences as Record<string, Copy>)[v.verb]
+  if (!template) return ""
+  const role = v.role ? ((copy.fixRoles as Record<string, Copy>)[v.role]?.[lang] ?? v.role) : ""
+  const sections = v.sections === "all" ? copy.fixAll[lang] : (v.sections ?? "")
+  return fill(template[lang], { who: name("who"), from: name("from"), to: name("to"), section: v.sectionName ?? copy.fixSectionOnly[lang], sections, role })
+}
+
+// "12 timetable slots · 2 subject links" from a dry run's counts, zero counts left out.
+export function fixCountsLine(d: Pick<FixDry, "counts">, lang: "ar" | "en"): string {
+  return d.counts
+    .filter((c) => c.n > 0)
+    .map((c) => `${c.n} ${(copy.fixCounts as Record<string, Copy>)[c.name]?.[lang] ?? c.name}`)
+    .join(" · ")
+}
+
+// May the dry run be applied now? Only with a plan hash, the window open and no class live; otherwise why not.
+export type ApplyGate = { ok: true; hash: string } | { ok: false; why: "refused" | "window" | "live" }
+export function applyGate(d: Pick<FixDry, "ok" | "hash" | "windowOpen" | "liveClasses">): ApplyGate {
+  if (!d.ok || !d.hash) return { ok: false, why: "refused" }
+  if (!d.windowOpen) return { ok: false, why: "window" }
+  if (d.liveClasses > 0) return { ok: false, why: "live" }
+  return { ok: true, hash: d.hash }
+}
+
+// The sentence for a refusal word of fix.mjs (or `other`).
+export const fixRefusalText = (word: string | null, lang: "ar" | "en"): string => {
+  const map = copy.fixRefusals as Record<string, Copy>
+  return (map[word ?? "other"] ?? map.other)[lang]
+}
+// The sentence for a send check's reason.
+export const sendReasonText = (reason: string, lang: "ar" | "en"): string => {
+  const map = copy.sendReasons as Record<string, Copy>
+  return (map[reason] ?? map.other)[lang]
+}
+// The sentence for an error word.
+export const sendErrorText = (word: string, lang: "ar" | "en"): string => {
+  const map = copy.sendErrors as Record<string, Copy>
+  return (map[word] ?? map.failed)[lang]
 }
