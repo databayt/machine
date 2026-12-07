@@ -20,9 +20,10 @@ import { OpenInMachine, useInMachine } from "../shell/content";
 import { storedLang, swapLocale } from "../shell/lang";
 import { speak } from "../voice/actions";
 import { brainFallbackState } from "../brain/actions";
-import { gateFinish, gatePool, gateVocab, prepare, speakReplyIfAvailable } from "../gate/actions";
+import { gateCategories, gateFinish, gatePacks, gatePool, gateVocab, prepare, speakReplyIfAvailable, withoutRejected } from "../gate/actions";
 import { complete, topPrompts } from "../gate/pool-pure";
-import type { Vocab } from "../gate/types";
+import type { CategoryFile, GatePack, Vocab } from "../gate/types";
+import { hintLabel, predict } from "../intent/pure";
 import { speakSummary } from "../gate/pure";
 import type { GateSource, Outcome, PoolEntry } from "../gate/types";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
@@ -148,6 +149,8 @@ export default function ChatContent({
   const [target, setTarget] = useState<string>(KUN);
   /** The gate's dictionary and hotwords: the live spelling's first source. */
   const [vocab, setVocab] = useState<Vocab | null>(null);
+  /** The gate's packs and task categories, read once for the hint under the first message (the gate's own cache serves `prepare`). */
+  const [gateKit, setGateKit] = useState<{ packs: GatePack[]; categories: CategoryFile } | null>(null);
   /** What the box names (repos, blocks, skills, subs), 150 ms after the last key: the vector's `typed`. */
   const [typed, setTyped] = useState<string[]>([]);
   const typedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -382,6 +385,17 @@ export default function ChatContent({
     if (inApp !== true) return;
     void gateVocab().then(setVocab).catch(() => {});
   }, [inApp]);
+  // The packs and categories the hint reads. Unreadable (outside the app, or the files missing): there is simply no hint.
+  useEffect(() => {
+    if (inApp !== true) return;
+    let live = true;
+    void Promise.all([gatePacks(), gateCategories()])
+      .then(([packs, categories]) => live && packs.length && categories.categories.length && setGateKit({ packs, categories }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [inApp]);
   // What the home remembers about this department's options.
   useEffect(() => {
     if (!inApp || !ctx.dept) return;
@@ -429,6 +443,32 @@ export default function ChatContent({
       return complete(prefix, list, ctx.dept, Date.now())[0]?.completion ?? null;
     },
     [ctx.dept],
+  );
+
+  /**
+   * What the gate would still ask of the first message (ghost text, never inserted). The same inputs `prepare` reads at send time,
+   * and only where `sendRouted` would run the full gate: a reply, a task's chat, a stage chat or a filled formula has none.
+   */
+  const hint = useCallback(
+    (text: string): string | null => {
+      if (!gateKit || !vocab || task || session || stageChat.current || stationRef.current || messages.some((m) => !m.result)) return null;
+      try {
+        const p = predict(text, {
+          packs: gateKit.packs,
+          categories: gateKit.categories,
+          vocab: withoutRejected(vocab, rejected.current),
+          catalog,
+          hidden: hidden ?? [],
+          selectedDept: sessionDept.current ?? ctx.dept,
+          repo: ctx.repo || null,
+          actor: { id: ctx.profile?.login ?? "", role: ctx.dept, kind: "user" },
+        });
+        return p?.missing ? hintLabel(text, p.missing.label) : null;
+      } catch {
+        return null;
+      }
+    },
+    [gateKit, vocab, task, session, messages, catalog, hidden, ctx.dept, ctx.repo, ctx.profile?.login],
   );
 
   /** The department's repeated prompts, as the ranker's pool. */
@@ -1409,6 +1449,7 @@ export default function ChatContent({
                   repo={ctx.repo}
                   onRefine={routes.length ? refineText : undefined}
                   ghost={ghost}
+                  hint={hint}
                   onDraft={onDraft}
                   onProbe={probe}
                   onAcceptChip={acceptChip}

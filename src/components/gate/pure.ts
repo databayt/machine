@@ -92,14 +92,40 @@ export function bare(norm: string): string {
   return norm.length >= 5 && PROCLITIC.test(norm) ? normWord(norm.slice(1)) : norm
 }
 
-export const wordsOf = (term: string): string[] => tokenize(term).map((t) => t.norm)
+const termWords = new Map<string, readonly string[]>()
+
+/**
+ * The folded words of a term. Kept: a gate pass reads every keyword of every pack, and the home box runs one at each pause
+ * in typing. The terms come from the packs, so the set is small; it starts again if something feeds it free text.
+ */
+export function wordsOf(term: string): readonly string[] {
+  let w = termWords.get(term)
+  if (!w) {
+    if (termWords.size >= 20_000) termWords.clear()
+    w = tokenize(term).map((t) => t.norm)
+    termWords.set(term, w)
+  }
+  return w
+}
+
+const presentIn = new WeakMap<string[], Set<string>>()
+
+/** Every form a token of the text can match as. One set per folded text: `toks` and `bares` are made together and never changed. */
+function present(toks: string[], bares: string[]): Set<string> {
+  let s = presentIn.get(toks)
+  if (!s) presentIn.set(toks, (s = new Set([...toks, ...bares])))
+  return s
+}
 
 /** The token indices where the consecutive words `w` start. A token also matches without its one-letter prefix. */
-export function find(toks: string[], bares: string[], w: string[]): number[] {
+export function find(toks: string[], bares: string[], w: readonly string[]): number[] {
   const at: number[] = []
-  if (!w.length) return at
+  // This runs for every keyword of every pack, and nearly all of them are not in the text: one lookup says so.
+  if (!w.length || !present(toks, bares).has(w[0]!)) return at
   for (let i = 0; i + w.length <= toks.length; i++) {
-    if (w.every((x, k) => toks[i + k] === x || bares[i + k] === x)) at.push(i)
+    let k = 0
+    while (k < w.length && (toks[i + k] === w[k] || bares[i + k] === w[k])) k++
+    if (k === w.length) at.push(i)
   }
   return at
 }
@@ -125,7 +151,7 @@ export interface SubHit {
   parent: boolean
 }
 
-const spanOf = (toks: string[], bares: string[], w: string[]): { at: number; len: number }[] => find(toks, bares, w).map((at) => ({ at, len: w.length }))
+const spanOf = (toks: string[], bares: string[], w: readonly string[]): { at: number; len: number }[] => find(toks, bares, w).map((at) => ({ at, len: w.length }))
 
 /**
  * The words of every sub-department found in the text. A sub's name and keywords count; a word that a
@@ -283,7 +309,7 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
 }
 
 /** The folded word lists of a formula's trigger phrases, English and Arabic, empty ones dropped. */
-function triggerWords(f: GateFormula): string[][] {
+function triggerWords(f: GateFormula): (readonly string[])[] {
   return [...(f.triggers?.en ?? []), ...(f.triggers?.ar ?? [])].map(wordsOf).filter((w) => w.length)
 }
 

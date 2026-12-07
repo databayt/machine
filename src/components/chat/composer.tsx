@@ -56,6 +56,7 @@ import {
   slashFilter,
   underlineSpans,
 } from "./keywords";
+import { hasArabic } from "../intent/pure";
 import { SlashMenu, slashOptionId } from "./slash";
 import type { GateSource } from "../gate/types";
 import { recordEdit, recordReject } from "../gate/actions";
@@ -104,6 +105,7 @@ export function Composer({
   onDraft,
   onProbe,
   ghost,
+  hint,
   onAcceptChip,
   onDismissChip,
   skillMatches,
@@ -155,6 +157,11 @@ export function Composer({
   onDismissChip?: (chip: Chip) => void;
   /** The completion of the line under the caret (the gate's pool), shown as muted ghost text; Tab accepts. Null: none. */
   ghost?: (prefix: string) => Promise<string | null>;
+  /**
+   * The next missing piece of a first message, as muted text after the caret (the gate's own reading, offline, synchronous).
+   * It gets the text as it would be sent, references block included. A hint, not a completion: Tab does not insert it.
+   */
+  hint?: (text: string) => string | null;
   /** The skills the text names (underlined inline); pure and cheap, it runs on every change. */
   skillMatches?: (text: string) => SkillMatch[];
   /** The "/" menu's rows: formulas, the pack's skills, the other skills. */
@@ -250,10 +257,12 @@ export function Composer({
   /** The last dictated piece: the next send is `voice` while the box still holds it. */
   const dictated = useRef<string | null>(null);
   /** The completion shown after the caret, for the text it was asked for. */
-  const [ghostText, setGhostText] = useState<{ forText: string; text: string } | null>(null);
+  const [ghostText, setGhostText] = useState<{ forText: string; text: string; hint?: boolean } | null>(null);
   const ghostSeq = useRef(0);
   const ghostRef = useRef(ghost);
   ghostRef.current = ghost;
+  const hintRef = useRef(hint);
+  hintRef.current = hint;
   const textRef = useRef(text);
   textRef.current = text;
   const spellRef = useRef(spell);
@@ -276,7 +285,7 @@ export function Composer({
 
   // Ghost text: 150 ms after the last key, the pool completes the line under a caret that is at the end. A stale
   // answer is dropped; a slash command, a long text and an empty box have none.
-  const ghosting = !!ghost || !!spell;
+  const ghosting = !!ghost || !!spell || !!hint;
   useEffect(() => {
     const seq = ++ghostSeq.current;
     const line = text.slice(text.lastIndexOf("\n") + 1);
@@ -293,11 +302,15 @@ export function Composer({
           // The pool has nothing: complete the word under the caret from the known terms (a skill, repo or block name).
           const sp = spellRef.current;
           const done = sp ? completeTerm(lastWord(line), sp.known) : null;
-          setGhostText(done?.tail ? { forText: text, text: done.tail } : null);
+          if (done?.tail) return setGhostText({ forText: text, text: done.tail });
+          // Nothing to complete: the gate's reading of the request says what it still lacks (a hint, never inserted). The
+          // references go with the text as they would be sent, so an attachment or a picked repo counts as it does on Send.
+          const said = hintRef.current?.(withReferences(text, [...repoChips, ...attached]));
+          setGhostText(said ? { forText: text, text: (/\s$/.test(text) ? "" : " ") + said, hint: true } : null);
         });
     }, 150);
     return () => clearTimeout(h);
-  }, [text, caret, ghosting]);
+  }, [text, caret, ghosting, repoChips, attached]);
 
   // A fix wrote the text: the caret goes where the fix says, not to the end.
   useLayoutEffect(() => {
@@ -882,7 +895,15 @@ export function Composer({
                 className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6 text-transparent"
               >
                 {text}
-                <span className="text-muted-foreground/60">{ghostShown.text}</span>
+                {ghostShown.hint ? (
+                  // The hint's language follows the typed text, not the screen: isolated, so it reads in its own direction.
+                  <span className="text-muted-foreground/60">
+                    {ghostShown.text.match(/^\s*/)?.[0]}
+                    <bdi dir={hasArabic(ghostShown.text) ? "rtl" : "ltr"}>{ghostShown.text.trimStart()}</bdi>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground/60">{ghostShown.text}</span>
+                )}
               </div>
             )}
             <textarea
@@ -965,7 +986,7 @@ export function Composer({
                   void acceptChip(chipShown);
                   return;
                 }
-                if (ghostShown && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                if (ghostShown && !ghostShown.hint && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
                   e.preventDefault();
                   const at = text + ghostShown.text;
                   setText(at);
