@@ -6,6 +6,10 @@ export interface KunLine {
   formula: string | null
   repos: string[]
   items: string[]
+  /** The task keys this one waits for. */
+  after: string[]
+  /** The issue it was split from, `repo#number`. */
+  parent: string | null
   weight: number | null
   due: string | null
 }
@@ -18,7 +22,7 @@ const list = (v: string | undefined): string[] =>
 
 /** The kun comment of a body (not the `kun-toolkit` one); every field empty when there is none. */
 export function parseKunLine(body: string | null | undefined): KunLine {
-  const out: KunLine = { task: null, formula: null, repos: [], items: [], weight: null, due: null }
+  const out: KunLine = { task: null, formula: null, repos: [], items: [], after: [], parent: null, weight: null, due: null }
   const m = /<!--\s*kun:\s*([\s\S]*?)-->/.exec(body ?? "")
   if (!m) return out
   const kv = new Map<string, string>()
@@ -34,6 +38,8 @@ export function parseKunLine(body: string | null | undefined): KunLine {
   out.formula = one("formula")
   out.repos = list(kv.get("repos"))
   out.items = list(kv.get("items"))
+  out.after = list(kv.get("after"))
+  out.parent = one("parent")
   out.weight = w && Number.isFinite(Number(w)) ? Number(w) : null
   out.due = one("due")
   return out

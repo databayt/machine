@@ -20,14 +20,14 @@ const MAX_BODY: usize = 60_000;
 const MAX_ISSUES: usize = 100;
 
 /// One person on an issue.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Person {
     pub login: String,
     pub avatar: String,
 }
 
 /// One open issue, shaped for the banner.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Issue {
     pub repo: String,
@@ -46,7 +46,7 @@ pub struct Issue {
 }
 
 /// What `issues` answers: the list, and why it is empty when `gh` could not say.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssuesView {
     pub issues: Vec<Issue>,
     pub reason: Option<String>,
@@ -436,24 +436,17 @@ pub async fn issues(department: &str, repos: Option<Vec<String>>) -> IssuesView 
 }
 
 /// The newest open issues the sprint/CEO generators opened for a lane (department + repo; either may
-/// be empty), newest first. Never an error.
-pub async fn generated(department: &str, repo: &str) -> IssuesView {
-    match run(&generated_args(department, repo), None).await {
-        Err(reason) => IssuesView {
-            issues: Vec::new(),
-            reason: Some(reason),
-        },
-        Ok(json) => match parse(&json) {
-            Ok(all) => IssuesView {
-                issues: all.into_iter().filter(|i| is_generated(&i.body)).collect(),
-                reason: None,
-            },
-            Err(e) => IssuesView {
-                issues: Vec::new(),
-                reason: Some(format!("gh answered something unexpected: {e}")),
-            },
-        },
-    }
+/// be empty), newest first.
+///
+/// # Errors
+/// The reason `gh` gave, so a failure is never kept as "no issues".
+pub async fn generated(department: &str, repo: &str) -> Result<IssuesView, String> {
+    let json = run(&generated_args(department, repo), None).await?;
+    let all = parse(&json).map_err(|e| format!("gh answered something unexpected: {e}"))?;
+    Ok(IssuesView {
+        issues: all.into_iter().filter(|i| is_generated(&i.body)).collect(),
+        reason: None,
+    })
 }
 
 /// One hit of [`find_issue_by_text`].

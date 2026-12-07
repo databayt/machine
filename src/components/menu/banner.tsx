@@ -36,13 +36,15 @@ import type { SpotlightItem } from "./spotlight";
  * time to go. Opacity is faster than the blur and lands first: the headline sits in a clipped box,
  * and a blur still carrying ink at the box edge would be cut off in a straight line.
  */
-const SMOKE_SPREAD_MS = 300;
-const SMOKE_FADE_MS = 340;
+const SMOKE_SPREAD_MS = 90;
+const SMOKE_FADE_MS = 130;
 /** The last letter starts a full spread late; the cushion keeps the swap off that exact frame. */
-const SMOKE_MS = SMOKE_SPREAD_MS + SMOKE_FADE_MS + 60;
+const SMOKE_MS = SMOKE_SPREAD_MS + SMOKE_FADE_MS + 20;
 
 /** The entrance — every letter starts as a random one and flips until its turn, left to right. */
 const REVEAL_MS_PER_CHAR = 26;
+/** …but a long title is whole by this time: it has to be read, not watched. */
+const REVEAL_MAX_MS = 450;
 const FLIP_MS = 55;
 
 /**
@@ -148,13 +150,18 @@ export function Banner({
   );
   const issueMode = slides.length > 0;
   const count = issueMode ? slides.length : live.length;
-  const issue = issueMode ? slides[index % slides.length] : null;
+  // Held by key, not by place: a fresh list that puts a newer issue first must not swap the one being read.
+  const [held, setHeld] = useState<string | null>(null);
+  const heldAt = held ? slides.findIndex((s) => s.key === held) : -1;
+  const at = heldAt >= 0 ? heldAt : index % Math.max(1, count);
+  const issue = issueMode ? slides[at] : null;
   const item = issueMode ? undefined : live[index % Math.max(1, live.length)];
 
   const onIndex = useRef(onIndexChange);
   onIndex.current = onIndexChange;
   const issueKey = issue?.key ?? null;
   useEffect(() => {
+    setHeld(issueKey);
     onIndex.current?.(issue);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issueKey]);
@@ -197,9 +204,13 @@ export function Banner({
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    const next = ((issueMode ? at : index) + delta + count) % count;
+    // What is under the card follows the press at once; only the headline takes its time.
+    if (issueMode) onIndex.current?.(slides[next]);
     const go = () => {
       stepTimer.current = null;
-      setIndex((i) => (i + delta + count) % count);
+      setIndex(next);
+      setHeld(issueMode ? slides[next].key : null);
       setLeaving(false);
     };
     if (reduce) return go();
@@ -402,6 +413,7 @@ function SortingHeadline({
     scramble();
     setRevealed(0);
 
+    const perChar = Math.min(REVEAL_MS_PER_CHAR, REVEAL_MAX_MS / Math.max(1, pieces.length));
     const start = performance.now();
     let lastFlip = start;
     let frame = 0;
@@ -409,7 +421,7 @@ function SortingHeadline({
     const step = (now: number) => {
       const done = Math.min(
         pieces.length,
-        Math.floor((now - start) / REVEAL_MS_PER_CHAR),
+        Math.floor((now - start) / perChar),
       );
       setRevealed(done);
       if (done >= pieces.length) return;
@@ -419,7 +431,7 @@ function SortingHeadline({
           noise.current[i] = pieces[i].ch === " " ? " " : pick();
         }
         lastFlip = now;
-        // `revealed` only changes every REVEAL_MS_PER_CHAR, so on its own it would hold the paint
+        // `revealed` only changes every `perChar`, so on its own it would hold the paint
         // still between steps and the noise would sit frozen.
         repaint((n) => n + 1);
       }
@@ -442,7 +454,7 @@ function SortingHeadline({
         "min-h-[2.7em] text-xl font-light sm:text-2xl",
         // `translate`, not `transform` — Tailwind v4 sets the standalone CSS property, so a
         // transition list naming `transform` animates the blur and snaps the lift.
-        "transition-[filter,translate] duration-500 ease-out motion-reduce:transition-none",
+        "transition-[filter,translate] duration-200 ease-out motion-reduce:transition-none",
         leaving ? "-translate-y-1.5 blur-[6px]" : "translate-y-0 blur-none",
       )}
       style={{ fontFamily: '"thmanyah sans", sans-serif' }}

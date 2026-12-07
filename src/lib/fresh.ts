@@ -4,6 +4,7 @@ import { isTauri } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 
 import { forget } from "@/lib/once"
+import type { IssuesView } from "@/components/tasks/issues"
 import type { RepoRow } from "@/components/repos/types"
 import type { TasksView } from "@/components/tasks/actions"
 import type { UpdateInfo } from "@/components/update/types"
@@ -32,6 +33,13 @@ export function onFresh<T>(event: string, cb: (payload: T) => void): () => void 
 export function onTasksFresh(department: string, cb: (view: TasksView) => void): () => void {
   return onFresh<{ department: string; view: TasksView }>("tasks://fresh", (p) => {
     if (p.department === department) cb(p.view)
+  })
+}
+
+/** The generated issues of one lane (department + repo), fresh. Other lanes' events are ignored. */
+export function onIssuesFresh(department: string, repo: string, cb: (view: IssuesView) => void): () => void {
+  return onFresh<{ department: string; repo: string; view: IssuesView }>("issues://fresh", (p) => {
+    if (p.department === department && p.repo === repo) cb(p.view)
   })
 }
 

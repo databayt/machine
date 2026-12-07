@@ -684,10 +684,31 @@ async fn issues(department: String, repos: Option<Vec<String>>) -> ghissues::Iss
     ghissues::issues(&department, repos).await
 }
 
-/// `generated_issues` — the newest open issues kun's generators opened for a lane (department + repo).
+/// The lane's generated issues: the last-known list answers at once (also right after a launch) while
+/// `gh`, which takes a couple of seconds, is asked behind it.
+static GENERATED: crate::ttl::swr::Swr<(String, String), ghissues::IssuesView> =
+    crate::ttl::swr::Swr::new("generated-issues", std::time::Duration::from_secs(30));
+
+/// `generated_issues` — the newest open issues kun's generators opened for a lane (department + repo). A
+/// changed list follows as `issues://fresh` with `{ department, repo, view }`. Never an error: a failed
+/// `gh` is an empty list with a reason, and is not kept.
 #[tauri::command]
-async fn generated_issues(department: String, repo: String) -> ghissues::IssuesView {
-    ghissues::generated(&department, &repo).await
+async fn generated_issues<R: Runtime>(app: AppHandle<R>, department: String, repo: String) -> ghissues::IssuesView {
+    let key = (department.clone(), repo.clone());
+    let build = {
+        let (department, repo) = key.clone();
+        move |_: Mode| {
+            let (department, repo) = (department.clone(), repo.clone());
+            async move { ghissues::generated(&department, &repo).await }
+        }
+    };
+    let announce = move |view: &ghissues::IssuesView| {
+        let _ = app.emit("issues://fresh", serde_json::json!({ "department": department, "repo": repo, "view": view }));
+    };
+    match GENERATED.get(&key, false, build, announce).await {
+        Ok((view, _)) => view,
+        Err(reason) => ghissues::IssuesView { issues: Vec::new(), reason: Some(reason) },
+    }
 }
 
 /// `find_issue_by_text` — issues of the org mentioning `text`, created since `since` (`YYYY-MM-DD`): did the
@@ -700,7 +721,9 @@ async fn find_issue_by_text(text: String, since: Option<String>) -> Result<Vec<g
 /// `take` — assigns the issue to the signed-in GitHub account; answers who is on it now.
 #[tauri::command]
 async fn take(repo: String, number: u32) -> Result<Vec<ghissues::Person>, ghissues::IssueError> {
-    ghissues::take(&repo, number).await
+    let now = ghissues::take(&repo, number).await?;
+    GENERATED.invalidate();
+    Ok(now)
 }
 
 /// `assignees` — who can be assigned on `databayt/<repo>`, sorted by login.
@@ -712,7 +735,9 @@ async fn assignees(repo: String) -> Result<Vec<ghissues::Person>, ghissues::Issu
 /// `assign` — assigns the issue to the given GitHub login; answers who is on it now.
 #[tauri::command]
 async fn assign(repo: String, number: u32, login: String) -> Result<Vec<ghissues::Person>, ghissues::IssueError> {
-    ghissues::assign(&repo, number, &login).await
+    let now = ghissues::assign(&repo, number, &login).await?;
+    GENERATED.invalidate();
+    Ok(now)
 }
 
 /// `reply` — comments on the issue; the text goes to `gh` on stdin.

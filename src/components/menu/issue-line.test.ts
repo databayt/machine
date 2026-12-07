@@ -10,6 +10,8 @@ test("reads a real generated line", () => {
     formula: "tech.repo.check",
     repos: ["hogwarts"],
     items: [],
+    after: [],
+    parent: null,
     weight: 2,
     due: null,
   })
@@ -24,7 +26,7 @@ test("comma lists and a due date", () => {
 })
 
 test("no line, or only the toolkit comment: everything empty", () => {
-  const empty = { task: null, formula: null, repos: [], items: [], weight: null, due: null }
+  const empty = { task: null, formula: null, repos: [], items: [], after: [], parent: null, weight: null, due: null }
   assert.deepEqual(parseKunLine("just text"), empty)
   assert.deepEqual(parseKunLine(null), empty)
   assert.deepEqual(parseKunLine('<!-- kun-toolkit: {"a":1} -->'), empty)

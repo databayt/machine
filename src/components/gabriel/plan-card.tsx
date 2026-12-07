@@ -6,15 +6,18 @@
 // Refresh that reads each child's state.
 import { useEffect, useRef, useState } from "react"
 
+import { forget, shared } from "@/lib/once"
 import { tr } from "../chat/config"
 import { openExternal } from "../web/actions"
-import { gabrielOpen, gabrielPlan, gabrielStatus, type PlanOpened, type PlanPreview, type PlanStatus } from "./actions"
+import { gabrielOpen, gabrielPlan, gabrielStatus, type PlanOpened, type PlanPreview, type PlanStatus, type PlanStep } from "./actions"
 import { copy } from "./config"
 import { stateLabel } from "./pure"
 
 const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
 /** The planner takes 1 to 4000 characters. */
 const MAX_ASK = 4000
+/** A preview is one model run of a few minutes: leaving the card and coming back does not pay for it again. */
+const KEEP_MS = 30 * 60_000
 
 type Phase =
   | { kind: "planning" }
@@ -25,7 +28,20 @@ type Phase =
 
 const message = (e: unknown) => String(e instanceof Error ? e.message : e)
 
-export function PlanCard({ ask, repo, lang, onCancel }: { ask: string; repo: string | null; lang: "en" | "ar"; onCancel?: () => void }) {
+export function PlanCard({
+  ask,
+  repo,
+  lang,
+  onCancel,
+  onPick,
+}: {
+  ask: string
+  repo: string | null
+  lang: "en" | "ar"
+  onCancel?: () => void
+  /** The ask is already an issue: a step is a button that hands itself over, and nothing can be opened (it would file the issue twice). */
+  onPick?: (step: PlanStep) => void
+}) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const [phase, setPhase] = useState<Phase>({ kind: "planning" })
@@ -37,7 +53,12 @@ export function PlanCard({ ask, repo, lang, onCancel }: { ask: string; repo: str
   const job = useRef<{ attempt: number; promise: Promise<PlanPreview> } | null>(null)
 
   useEffect(() => {
-    if (job.current?.attempt !== attempt) job.current = { attempt, promise: gabrielPlan(ask.trim().slice(0, MAX_ASK), repo) }
+    if (job.current?.attempt !== attempt) {
+      const text = ask.trim().slice(0, MAX_ASK)
+      const key = `gabriel_split:${repo ?? ""}:${text}`
+      if (attempt > 0) forget(key)
+      job.current = { attempt, promise: onPick ? shared(key, KEEP_MS, () => gabrielPlan(text, repo)) : gabrielPlan(text, repo) }
+    }
     let live = true
     setPhase({ kind: "planning" })
     job.current.promise
@@ -153,9 +174,15 @@ export function PlanCard({ ask, repo, lang, onCancel }: { ask: string; repo: str
       <ol className="flex flex-col gap-2">
         {order.map((s) => (
           <li key={s.n} className="flex min-w-0 flex-col">
-            <span className="text-sm">
-              {s.n}. <bdi>{s.title}</bdi>
-            </span>
+            {onPick ? (
+              <button type="button" className="text-start text-base outline-none focus-visible:underline focus-visible:underline-offset-4" onClick={() => onPick(s)}>
+                {s.n}. <bdi>{s.title}</bdi>
+              </button>
+            ) : (
+              <span className="text-sm">
+                {s.n}. <bdi>{s.title}</bdi>
+              </span>
+            )}
             <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
               <bdi dir="ltr">
                 {s.dept}
@@ -177,9 +204,11 @@ export function PlanCard({ ask, repo, lang, onCancel }: { ask: string; repo: str
         ))}
       </ol>
       <div className="flex items-center gap-4">
-        <button type="button" className={quiet} disabled={opening} onClick={() => void open(plan)}>
-          {t(opening ? copy.opening : copy.open)}
-        </button>
+        {!onPick && (
+          <button type="button" className={quiet} disabled={opening} onClick={() => void open(plan)}>
+            {t(opening ? copy.opening : copy.open)}
+          </button>
+        )}
         <button type="button" className={quiet} disabled={opening} onClick={onCancel}>
           {t(copy.cancel)}
         </button>

@@ -12,7 +12,7 @@ export default function IssuesPage({ lang }: { lang: Locale }): React.JSX.Elemen
   const t = tr(lang === "ar")
   return (
     <PageShell title={t(copy.issues)} className="max-w-6xl">
-      <MenuHome lang={lang} active issuesPage />
+      <MenuHome lang={lang} active />
     </PageShell>
   )
 }

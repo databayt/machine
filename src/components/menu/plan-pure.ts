@@ -73,16 +73,16 @@ const pair = (v: unknown): Pair => {
 }
 
 /**
- * The task-list lines (`- [ ]`, `- [x]`, `* [ ]`, `1. [ ]`) under a heading named "Steps" (any level,
+ * The task-list lines (`- [ ]`, `- [x]`, `* [ ]`, `1. [ ]`) under a heading of this name (any level,
  * any case) up to the next heading. No such heading: none.
  */
-export function parseSteps(body: string | null | undefined): Step[] {
+export function parseChecklist(body: string | null | undefined, heading: string): Step[] {
   const out: Step[] = []
   let inside = false
   for (const line of (body ?? "").split(/\r?\n/)) {
     const h = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line)
     if (h) {
-      inside = h[1].replace(/:\s*$/, "").trim().toLowerCase() === "steps"
+      inside = h[1].replace(/:\s*$/, "").trim().toLowerCase() === heading
       continue
     }
     if (!inside) continue
@@ -91,6 +91,9 @@ export function parseSteps(body: string | null | undefined): Step[] {
   }
   return out
 }
+
+/** The issue's own "## Steps". */
+export const parseSteps = (body: string | null | undefined): Step[] => parseChecklist(body, "steps")
 
 /** A tolerant reader of `station.mjs plan --json`: null on `{error}` or anything that is not a plan. */
 export function parsePlan(raw: unknown): Plan | null {
