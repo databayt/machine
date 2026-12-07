@@ -1,6 +1,6 @@
 # Gabriel Architecture — Context and Evolution
 
-> **Status**: A-bis-augmenting analysis. Ready for WorkIntent contract design.
+> **Status**: the contracts of phase 1 are in the code (machine#85). The later phases are proposals.
 
 ## 1. What Gabriel Is, And Is Not
 
@@ -50,11 +50,11 @@ Machine provides the interfaces, sessions, terminals, AI-agent drivers, plugins,
 
 **Active components that Gabriel coordinates:**
 - Chat entry points (`src/components/chat/`)
-- UI routing and context (`src/lib.rs`, feature registration)
+- UI routing and context (`src/components/shell/`; features register through `machine/build.rs`)
 - Task execution (`src/components/tasks/`)
 - Jobs and workflows (`src/components/jobs/`)
-- Profile and authentication (`src/components/auth/`)
-- Settings and local state (`src/settings/`)
+- Profile and authentication (`src/components/profile/`, `src/components/signin/`)
+- Settings and local state (`src/components/settings/`)
 - Execution receipts, logs, evidence (`~/.kun/machine/prompts.jsonl`)
 
 **Key patterns to preserve:**
@@ -76,11 +76,10 @@ Kun describes and governs:
 - Roles, permissions, boundaries, and operating policies
 
 **Existing sources of truth:**
-- `~/.kun/departments/*/pack.json` — department packs with formulas, vocabulary, items, repos
-- `~/.kun/categories.json` — task categories (trigger, require, deliverable, acceptance)
-- `~/.kun/categories.cases.json` — test cases for each category
-- `~/.kun/departments/<dept>/formulas/*.md` — department-specific prompt formulas
-- `~/.kun/vocab.json` — global vocabulary and misroutes
+- `~/kun/departments/*/pack.json` — department packs with formulas, vocabulary, items, repos
+- `~/kun/departments/_shared/categories.json` — task categories (trigger, require, deliverable, acceptance)
+- `~/kun/departments/<dept>/formulas/*.md` — department-specific prompt formulas
+- `~/.kun/gate-vocab.json` — the learned vocabulary and misroutes of this machine
 - `~/.kun/machine/prompts.jsonl` — historical flow (ledger) for learning
 
 **Kun is authoritative.** Gabriel must read Kun, not create an alternative model of the organization.
@@ -136,92 +135,27 @@ chat message
 
 ```
 work entry (chat, issue, etc.)
-  → workIntentAnalysis (New: WorkIntent contract)
   → Gate (existing)
-  → awarenessContextCompiler (New: AwarenessContext)
+  → workIntent (the gate's TaskSpec as a WorkIntent)
+  → awareness (AwarenessContext)
   → gabrielPlanEnhanced (Extended Gabriel)
     OR directExecution (New: intelligence tells Machine "go")
   → model reasoning OR deterministic execution
   → plan OR execution route chosen
   → user approval if needed
-  →ículoPlan (existing)
+  → gabrielOpen (existing)
   OR executeTasks (existing steps mechanism)
 ```
 
-### Key New Contracts Needed
+### The contracts
 
-#### A. WorkIntent Contract
+They live in `src/components/gabriel/intelligence.ts` (types only, no Rust twin) and are built by `src/components/gabriel/intent-pure.ts`.
 
-**Location:** `src/components/gabriel/intelligence.ts:WorkIntent`
+- **`WorkIntent`**: one piece of work entering Machine, whatever door it came through: `origin`, `sourceRef`, `actor`, `objective`, `status`, `parentId`, `contextRefs`. The structured task is `spec`, the gate's own `TaskSpec` (`src/components/gate/types.ts`), carried whole. `WorkIntent` never restates its fields.
+- **`ContextReference`**: one fact the intent was derived from, with the gate's own words for its kind and authority (`explicit`, `selected`, `inferred`, `provided`). It never grants access to anything.
+- **`AwarenessContext`**: a plain snapshot of the situation (department, repo, block, issue, health, language, target), taken from the home's context vector. No model call.
 
-**Purpose:** Common representation of work regardless of origin.
-
-**Fields:**
-- `version`, `id` — schema and instance identifiers
-- `origin` — "chat", "voice", "terminal", "issue", "loop", "integration"
-- `sourceRef` — specific source ID if unique
-- `actor` — who initiated (id, role, authority)
-- `original`, `corrected`, `spec` — input handling
-- `objective` — interpreted/cleaned objective
-- `status` — draft/proposed/accepted/rejected
-- `parentId` — parent-child work relationships
-- `contextRefs` — context provenance (see B)
-
-**Important:** Do not duplicate `TaskSpec` fields! WorkIntent represents the incoming intention; TaskSpec represents structured task where appropriate.
-
-#### B. AwarenessContext Contract
-
-**Location:** `src/components/gabriel/intelligence.ts:AwarenessContext`
-
-**Purpose:** Deterministic snapshot of current operation.
-
-**Fields:**
-- `ts` — snapshot timestamp
-- `profile` — user, department, mandate
-- `workspace` — repo, block, branch, path
-- `activeWork` — GitHub issues in play
-- `environment` — on battery, offline, high-load
-- `recentEvents` — session highlights
-
-**Nuance:** Continuous awareness does NOT mean continuous model inference. Use event-driven updates, snapshots, indexes, cached state, and draft only invoke a model when actual reasoning is needed.
-
-#### C. ContextReference Contract
-
-**Location:** `src/components/gabriel/intelligence.ts:ContextReference`
-
-**Purpose:** Traceable, auditable context provenance.
-
-**Fields:**
-- `id` — unique identifier
-- `kind` — "code", "issue", "config", "crm", "ledger", "repo", "block"
-- `source` — specific source ID
-- `authority` — explicit, selected, inferred, provided
-- `reason` — why included
-- `classification` — public, internal, private, sensitive
-- `ts` — freshness timestamp
-
-**Usage:** Each context item includes its reference when constructing prompted output. This enables traceability and educational learning ("Why did Gabriel use this context?").
-
-#### D. IntelligenceRequest Contract
-
-**Location:** `src/components/gabriel/intelligence.ts:IntelligenceRequest`
-
-**Purpose:** Generic request shape for model providers.
-
-**Fields:**
-- `id`, `intent`, `context`, `prompt`, `expect` — the core payload
-- `preferences` — model routing (model name, effort, localOnly flag)
-
-**Note:** This contract is model-agnostic. It does not prescribe a particular provider interface yet. That comes from the provider abstraction layer.
-
-#### E. IntelligenceResponse Contract
-
-**Location:** `src/components/gabriel/intelligence.ts:IntelligenceResponse`
-
-**Purpose:** Generic response shape for model providers.
-
-**Fields:**
-- `requestId`, `model`, `content`, `structured`, `confidence`, `explanation`
+There is no separate request or response contract for models: choosing a provider, its keys and its fallbacks is `src/components/brain/`, and running an agent is `src/components/driver/`.
 
 ## 5. Existing Sources of Evidence
 
@@ -230,10 +164,9 @@ Gabriel draws from these existing sources. Do not duplicate them.
 | Source | Purpose | How to Use |
 |--------|---------|------------|
 | `~/.kun/machine/prompts.jsonl` (ledger) | Historical flow, mistyped intent, misroutes, learned patterns | Compile awareness context; analyze success/failure patterns for learning |
-| `~/.kun/vocab.json` | Global vocabulary; misroutes; language preferences | Build initial awareness for language/department routing |
-| `~/.kun/departments/*/pack.json` | Department formulas, vocabulary, items, repos | Branch-level awareness (dept, mandate) |
-| `~/.kun/categories.json` | Task categories (trigger phrases, require info, acceptance criteria) | Intent understanding; formula selection |
-| `~/.kun/gate-vocab.json` | Personal learning; custom phrases, hairballs | User-specific awareness |
+| `~/kun/departments/*/pack.json` | Department formulas, vocabulary, items, repos | Branch-level awareness (dept, mandate) |
+| `~/kun/departments/_shared/categories.json` | Task categories (trigger phrases, require info, acceptance criteria) | Intent understanding; formula selection |
+| `~/.kun/gate-vocab.json` | Personal learning: corrections, phrases, misroutes | User-specific awareness |
 | Kun's GitHub issues | Canonical work records | Source of truth for ongoing work; never duplicate in a Gabriel task DB |
 
 ## 6. Where Gabriel Does NOT Replace
@@ -250,12 +183,12 @@ Gabriel draws from these existing sources. Do not duplicate them.
 
 ## 7. Implementation Phases
 
-This document is **Phase 0: Context and Contracts**.
+Phase 1 is in the code.
 
 Next phases will be defined after the contracts are vetted:
 
 - **Phase 1:** WorkIntent + AwarenessContext contracts, compiler, tests
-- **Phase 2:** Provider abstraction layer (Rust + TypeScript), local inference wiring
+- **Phase 2:** local inference as one more route of `brain/`, not a second provider layer
 - **Phase 3:** Integration with Gate and existing flow
 - **Phase 4:** From GitHub issue vertical slice to full execution
 - **Phase 5:** Learning and evaluation hooks
