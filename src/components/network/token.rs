@@ -81,7 +81,7 @@ pub fn load() -> Result<Option<String>, String> {
 
 /// The token read from the credential store (~100 ms a read on macOS), kept 60 s per login so a burst
 /// of API calls pays once. [`save`] and the registration drop it.
-static TOKEN: crate::ttl::Ttl<String, Option<String>> = crate::ttl::Ttl::new(std::time::Duration::from_secs(60));
+static TOKEN: crate::ttl::Ttl<String, Option<String>> = crate::ttl::Ttl::new(std::time::Duration::from_mins(1));
 
 /// Forgets the cached token: a new one was stored.
 pub fn forget() {

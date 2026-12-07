@@ -336,7 +336,7 @@ mod tests {
     #[tokio::test]
     async fn no_snapshot_computes_inline_and_writes_the_file() {
         let tmp = tempfile::tempdir().unwrap();
-        let c = leak(tmp.path(), Duration::from_secs(60));
+        let c = leak(tmp.path(), Duration::from_mins(1));
         let (v, src) = c.get(&key(), false, |_| async { Ok::<_, ()>(7) }, |_| {}).await.unwrap();
         assert_eq!((v, src), (7, Source::Computed));
         assert_eq!(on_disk(tmp.path()), Some(serde_json::json!(7)));
@@ -433,7 +433,7 @@ mod tests {
     #[tokio::test]
     async fn an_error_is_not_stored() {
         let tmp = tempfile::tempdir().unwrap();
-        let c = leak(tmp.path(), Duration::from_secs(60));
+        let c = leak(tmp.path(), Duration::from_mins(1));
         assert!(c.get(&key(), false, |_| async { Err::<u32, _>("down") }, |_| {}).await.is_err());
         assert!(on_disk(tmp.path()).is_none());
     }

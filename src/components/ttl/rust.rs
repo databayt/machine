@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn caches_then_invalidates() {
-        let c: Ttl<u8, u32> = Ttl::new(Duration::from_secs(60));
+        let c: Ttl<u8, u32> = Ttl::new(Duration::from_mins(1));
         assert_eq!(c.get_or_compute(&1, false, || 10), 10);
         assert_eq!(c.get_or_compute(&1, false, || 20), 10);
         assert_eq!(c.get_or_compute(&2, false, || 30), 30);

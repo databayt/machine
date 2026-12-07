@@ -195,7 +195,7 @@ fn header<'a>(request: &'a Request<'_>, name: &str) -> Option<&'a str> {
 /// The last `voice_status`, kept in memory 60 s and on disk 24 h: `say -v ?` costs a second or more, so
 /// a launch answers from the last run's snapshot and refreshes behind it (`voice://fresh`).
 static STATUS: crate::ttl::swr::Swr<(), VoiceStatus> =
-    crate::ttl::swr::Swr::new("voice_status", Duration::from_secs(60)).max_age(Duration::from_hours(24));
+    crate::ttl::swr::Swr::new("voice_status", Duration::from_mins(1)).max_age(Duration::from_hours(24));
 
 /// `voice_status` — what is ready on this machine. Served from the snapshot when there is one; a
 /// changed answer follows as a `voice://fresh` event carrying the new [`VoiceStatus`].

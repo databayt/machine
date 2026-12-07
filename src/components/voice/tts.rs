@@ -97,7 +97,7 @@ pub async fn availability() -> (bool, Option<String>) {
 /// held while reading, so concurrent callers share one run. [`forget_voices`] drops it.
 static VOICES: tokio::sync::Mutex<Option<(std::time::Instant, Vec<SayVoice>)>> = tokio::sync::Mutex::const_new(None);
 
-const VOICES_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+const VOICES_TTL: std::time::Duration = std::time::Duration::from_mins(10);
 
 /// Drops the cached voice list (the engine setting or a model changed).
 pub async fn forget_voices() {

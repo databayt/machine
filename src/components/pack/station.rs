@@ -1099,7 +1099,7 @@ mod tests;
 // ---- quick actions that run a script ----------------------------------------------------------
 
 /// How long a quick action's script may run.
-pub const QUICK_TIMEOUT: Duration = Duration::from_secs(60);
+pub const QUICK_TIMEOUT: Duration = Duration::from_mins(1);
 /// The most output (stdout then stderr) a quick run hands back.
 pub const QUICK_OUTPUT_CAP: usize = 16 * 1024;
 

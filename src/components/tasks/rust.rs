@@ -455,7 +455,7 @@ fn clear_held(id: &str) {
 
 /// The machine's facts, 60 s TTL. Concurrent callers share one gathering. `start`, `release`, `done`,
 /// `post_receipt` and `submit_work` drop it ([`forget_facts`]); `start` also bypasses it to re-check.
-static FACTS: crate::ttl::Ttl<(), Facts> = crate::ttl::Ttl::new(std::time::Duration::from_secs(60));
+static FACTS: crate::ttl::Ttl<(), Facts> = crate::ttl::Ttl::new(std::time::Duration::from_mins(1));
 
 /// The last `tasks` answer per department (one slot): 10 s in memory, and on disk so a launch shows
 /// the last run's board at once while a fresh one is built behind it (`tasks://fresh`).
@@ -465,7 +465,7 @@ static VIEW: crate::ttl::swr::Swr<String, TasksView> =
 /// When the clones were last fetched. The background pass fetches at most once in [`FETCH_EVERY`].
 static LAST_FETCH: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
-const FETCH_EVERY: std::time::Duration = std::time::Duration::from_secs(120);
+const FETCH_EVERY: std::time::Duration = std::time::Duration::from_mins(2);
 
 /// How long after a cold, snapshot-less answer the first background fetch runs.
 const FIRST_FETCH: std::time::Duration = std::time::Duration::from_secs(5);
