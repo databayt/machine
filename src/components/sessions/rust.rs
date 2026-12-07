@@ -437,6 +437,12 @@ pub fn touch(
     upsert_in(&machine_dir()?, id, title, department, repo, driver, task, sub, block)
 }
 
+/// The agent a recorded session was started on; `None` when the app has no record of it.
+#[must_use]
+pub fn driver_of(id: &str) -> Option<DriverKind> {
+    get_in(&machine_dir().ok()?, id).ok().map(|s| s.driver)
+}
+
 /// `list` — every session, newest first.
 #[tauri::command(async)]
 fn list() -> Result<Vec<Session>, SessionsError> {

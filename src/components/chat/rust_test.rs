@@ -1258,3 +1258,13 @@ fn voice_clean_prompt_names_the_hotwords_and_the_text() {
     assert!(p.contains("w59") && !p.contains("w60"));
     assert!(p.ends_with("\n\nfix me"));
 }
+
+#[test]
+fn a_session_resumes_only_on_the_agent_that_started_it() {
+    assert!(same_agent(Some(DriverKind::Codex), DriverKind::Codex));
+    assert!(!same_agent(Some(DriverKind::Claude), DriverKind::Codex));
+    assert!(!same_agent(Some(DriverKind::Codex), DriverKind::Claude));
+    // Not recorded by the app: one of Claude Code's own sessions.
+    assert!(same_agent(None, DriverKind::Claude));
+    assert!(!same_agent(None, DriverKind::Codex));
+}

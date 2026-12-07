@@ -1533,6 +1533,7 @@ export default function ChatContent({
                           turns={messages.filter((x) => !x.local && x.text.trim()).map((x) => ({ role: x.role, text: x.text }))}
                           privateChat={pack?.data !== "own"}
                           session={session}
+                          task={task}
                         />
                         {/* A plan becomes GitHub issues: a private chat (customers, money, people) is never offered it. */}
                         {i === lastIdx && splitOk && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (

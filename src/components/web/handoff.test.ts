@@ -70,3 +70,10 @@ test("the Terminal address names the chat it came from, when there is one", () =
   assert.equal(u.searchParams.get("from"), "sess 1")
   assert.equal(new URL(carryHref("en", "x", "/p/a.md", null), "http://x").searchParams.has("from"), false)
 })
+
+test("the Terminal address keeps the task the chat is about, when there is one", () => {
+  const u = new URL(carryHref("en", "c", "/p/a.md", "s1", "databayt/machine#55"), "http://x")
+  assert.equal(u.searchParams.get("task"), "databayt/machine#55")
+  assert.equal(u.searchParams.get("from"), "s1")
+  assert.equal(new URL(carryHref("en", "c", "/p/a.md", "s1"), "http://x").searchParams.has("task"), false)
+})

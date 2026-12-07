@@ -668,6 +668,9 @@ async fn ask(
     let kind = pick_driver(&resolved, driver, settings.driver);
     // A web seat (`driver: "web"` + `seat`) is a free chat site driven inside the app: it needs its seat.
     let seat = web_seat(kind, seat.as_deref())?;
+    // A later turn stays one for the data gate below even when its session cannot be resumed on this agent.
+    let resumed = session.is_some();
+    let session = resumable(session, kind).await;
     let selected = profile::effective_department(&resolved.profile, &settings.department);
     let requested = department.clone().filter(|d| !d.is_empty());
     let department = department_for(&resolved.profile, &settings.department, department.as_deref());
@@ -701,7 +704,7 @@ async fn ask(
         Some(id) => started_task_is_private(&inputs.resolved, &inputs.department, id).await,
         None => false,
     };
-    let class = run_class_in(&inputs.department, class_formula(session.is_some(), timing.formula.as_deref()), task_private).await?;
+    let class = run_class_in(&inputs.department, class_formula(resumed, timing.formula.as_deref()), task_private).await?;
     let private = class == DataClass::Private;
     if private && !private_allowed(kind, configured, seat.is_some()) {
         let _ = channel.send(Event::Error { message: private_refusal(arabic) });
@@ -727,7 +730,7 @@ async fn ask(
     let setup = inputs.setup(first).await?;
     clock.setup = Some(station::now_ms());
     let title = session_title(&prompt, title.as_deref());
-    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), kind, task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone() };
+    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone() };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
@@ -891,7 +894,6 @@ struct RunCtx {
     title: String,
     department: String,
     repo: Option<String>,
-    kind: DriverKind,
     /// The task the ask ran for (`inputs.task_id`), so the saved chat remembers it.
     task: Option<String>,
     /// The sub-department the ask was filed under.
@@ -959,15 +961,16 @@ impl Gate {
     }
 }
 
-/// Records the session and sends the event to the UI.
-fn deliver(event: Event, ctx: &RunCtx, seen: &mut Option<String>, channel: &Channel<Event>) {
+/// Records the session under the agent that really ran it (`kind`: a fallback is not the chosen one) and
+/// sends the event to the UI.
+fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<String>, channel: &Channel<Event>) {
     let id = match &event {
         Event::Started { session } => Some(session.clone()),
         Event::Done { session: Some(s), .. } => Some(s.clone()),
         _ => None,
     };
     if let Some(id) = id {
-        if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), ctx.kind, ctx.task.as_deref(), ctx.sub.as_deref(), ctx.block.as_deref()) {
+        if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), kind, ctx.task.as_deref(), ctx.sub.as_deref(), ctx.block.as_deref()) {
             tracing::warn!("could not record session: {e}");
         }
         *seen = Some(id);
@@ -994,7 +997,7 @@ async fn run_job(
         let emit = |event: Event| {
             clock.first_event.get_or_insert_with(station::now_ms);
             for e in gate.push(event) {
-                deliver(e, ctx, seen, channel);
+                deliver(e, job.driver, ctx, seen, channel);
             }
         };
         tokio::select! {
@@ -1007,7 +1010,7 @@ async fn run_job(
         Err(_) => {}
         Ok(held) => {
             for e in held {
-                deliver(e, ctx, seen, channel);
+                deliver(e, job.driver, ctx, seen, channel);
             }
         }
     }
@@ -1023,6 +1026,26 @@ async fn ready_routes() -> Vec<Brain> {
 /// route, on its first attempt, that failed as "Claude unavailable", and never private work.
 fn should_fall_back(kind: DriverKind, configured: Brain, attempt: u8, why: Option<&Unavailable>, private: bool) -> bool {
     !private && kind == DriverKind::Claude && !configured.is_free() && attempt == 0 && why.is_some()
+}
+
+/// The session to resume on `kind`: an agent only knows its own sessions, so one another agent started is
+/// dropped and the run starts fresh. A session the app has no record of is one of Claude Code's own (the
+/// `cli_sessions` list).
+async fn resumable(session: Option<String>, kind: DriverKind) -> Option<String> {
+    let id = session?;
+    let owner = tokio::task::spawn_blocking({
+        let id = id.clone();
+        move || sessions::driver_of(&id)
+    })
+    .await
+    .ok()
+    .flatten();
+    same_agent(owner, kind).then_some(id)
+}
+
+/// Whether `kind` can resume a session started by `owner` (`None`: not recorded, so Claude Code's own).
+fn same_agent(owner: Option<DriverKind>, kind: DriverKind) -> bool {
+    owner.unwrap_or(DriverKind::Claude) == kind
 }
 
 /// The formula that may speak for a run's class: only the one that opens a session. The UI keeps naming
@@ -1289,7 +1312,7 @@ async fn run_rung(job: &Job, own_session: bool, rx: &mut oneshot::Receiver<()>, 
             clock.first_event.get_or_insert_with(station::now_ms);
             let Some(event) = (if own_session { Some(event) } else { sessionless(event) }) else { return };
             for e in gate.push(event) {
-                deliver(e, ctx, seen, channel);
+                deliver(e, job.driver, ctx, seen, channel);
             }
         };
         tokio::select! {
@@ -1304,7 +1327,7 @@ async fn run_rung(job: &Job, own_session: bool, rx: &mut oneshot::Receiver<()>, 
         (Ok(_), Some(Err(e))) if !delivered => RunEnd::Failed(e.to_string()),
         (Ok(held), Some(result)) => {
             for e in held {
-                deliver(e, ctx, seen, channel);
+                deliver(e, job.driver, ctx, seen, channel);
             }
             RunEnd::Finished(result)
         }

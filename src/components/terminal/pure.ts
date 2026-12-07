@@ -19,7 +19,7 @@ import type { SessionInfo } from "./types.ts"
 const LANE_DRIVER: Record<string, DriverKind> = { c: "claude", x: "codex", a: "agy", o: "opencode", h: "hermes", f: "free" }
 export const laneDriver = (lane: string): DriverKind | null => LANE_DRIVER[lane] ?? null
 
-/** A session id fit to travel as a terminal's origin (Rust takes `[A-Za-z0-9_.#:/-]`, 128 at most); anything else is dropped. */
+/** A session id or task ref fit to travel as a terminal's link (Rust takes `[A-Za-z0-9_.#:/-]`, 128 at most); anything else is dropped. */
 export const safeOrigin = (raw: string | null | undefined): string | undefined => (raw && raw.length <= 128 && /^[A-Za-z0-9_.#:/-]+$/.test(raw) ? raw : undefined)
 
 /** The terminals open on one launcher, in the list's order. */

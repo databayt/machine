@@ -283,25 +283,26 @@ const NO_BLURB = { en: "", ar: "" }
 /**
  * The one way in from another page: `/<lang>/terminal/?open=<lane>&context=<path>` opens a new tab on that
  * lane, whose agent reads the saved conversation first. It happens once: the parameters (and `from`, the chat it
- * came from, kept as the terminal's origin) are taken off the address straight away, so a reload (or Back) does not open it again. Rust re-checks both: the lane
+ * came from, kept as the terminal's origin, and `task`, the issue it is about) are taken off the address straight away, so a reload (or Back) does not open it again. Rust re-checks both: the lane
  * must take an opening prompt, and the path must be a file in the app's handoff folder.
  */
-function OpenFromLink({ lang, onOpen }: { lang: Locale; onOpen: (lane: string, context: string, origin?: string) => void }) {
+function OpenFromLink({ lang, onOpen }: { lang: Locale; onOpen: (lane: string, context: string, origin?: string, task?: string) => void }) {
   const router = useRouter()
   const params = useSearchParams()
   const lane = params.get("open")
   const context = params.get("context")
   const from = params.get("from")
+  const task = params.get("task")
   const seen = useRef<string | null>(null)
   useEffect(() => {
     if (!lane || !context) return
     // React runs effects twice in development: the same link is opened once.
-    const key = `${lane}\n${context}\n${from ?? ""}`
+    const key = `${lane}\n${context}\n${from ?? ""}\n${task ?? ""}`
     if (seen.current === key) return
     seen.current = key
     router.replace(`/${lang}/terminal/`)
-    onOpen(lane, context, safeOrigin(from))
-  }, [lane, context, from, lang, router, onOpen])
+    onOpen(lane, context, safeOrigin(from), safeOrigin(task))
+  }, [lane, context, from, task, lang, router, onOpen])
   return null
 }
 
@@ -577,10 +578,10 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   }
   // A conversation carried over from another page: a new tab on that agent, which reads it first.
   const openWithContext = useCallback(
-    async (lane: string, context: string, origin?: string) => {
+    async (lane: string, context: string, origin?: string, task?: string) => {
       setError(null)
       try {
-        await terminalOpen(lane, lastGrid.cols, lastGrid.rows, undefined, context, origin)
+        await terminalOpen(lane, lastGrid.cols, lastGrid.rows, undefined, context, origin, task)
         enter()
       } catch (e) {
         setError(String(e instanceof Error ? e.message : e))
@@ -606,7 +607,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   return (
     <>
       <Suspense fallback={null}>
-        <OpenFromLink lang={lang} onOpen={(lane, context, origin) => void openWithContext(lane, context, origin)} />
+        <OpenFromLink lang={lang} onOpen={(lane, context, origin, task) => void openWithContext(lane, context, origin, task)} />
       </Suspense>
       {mode === "windowed" && (
         <div className={cn("flex h-full min-h-0 min-w-0 flex-col", box, SHELL_TOP)}>

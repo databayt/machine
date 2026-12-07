@@ -46,10 +46,6 @@ export interface AskOptions {
   block?: string | null
 }
 
-/** Which driver/seat each session was started on: a session never carries over to another target. */
-const sessionTarget = new Map<string, string>()
-const targetKey = (driver?: string | null, seat?: string | null) => `${driver ?? "kun"}:${seat ?? ""}`
-
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
@@ -63,15 +59,7 @@ export async function ask(
   const picked = driver === undefined ? askArgs(readTarget()) : {}
   driver = driver ?? picked.driver
   seat = seat ?? picked.seat
-  const key = targetKey(driver, seat)
-  // Switching the target mid-chat starts a fresh session on the new one.
-  if (session && sessionTarget.has(session) && sessionTarget.get(session) !== key) session = null
-  if (session) sessionTarget.set(session, key)
-  channel.onmessage = (event) => {
-    const s = (event as { session?: unknown }).session
-    if (typeof s === "string" && s && !sessionTarget.has(s)) sessionTarget.set(s, key)
-    onEvent(event)
-  }
+  // The session always goes along: Rust knows which agent started it, and starts fresh on any other.
   await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, channel })
 }
 
