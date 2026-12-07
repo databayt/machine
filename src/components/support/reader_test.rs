@@ -300,5 +300,5 @@ async fn a_failed_tick_is_a_result_and_frees_the_gate() {
 #[test]
 fn the_fixed_settings_address_is_the_full_disk_access_pane() {
     assert_eq!(FULL_DISK_ACCESS, "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
-    assert_eq!((FIRST_TICK, EVERY), (Duration::from_secs(60), Duration::from_secs(300)));
+    assert_eq!((FIRST_TICK, EVERY), (Duration::from_mins(1), Duration::from_mins(5)));
 }
