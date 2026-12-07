@@ -11,6 +11,8 @@ export const emptyState: SupportState = {
   bench: { updated: null, stages: [] },
   kb: { date: null, entries: [] },
   runs: [],
+  health: { whatsapp: null, inbox: null },
+  groups: { enabled: false, available: false, status: "unknown", lastReadAt: null },
 }
 
 /** The cases, bench, today's knowledge and each job's last run; null outside the app or on any failure. */
@@ -31,6 +33,10 @@ function call(cmd: string, args?: Record<string, unknown>): Promise<string> {
 
 /** What `loop.mjs status` prints. */
 export const loopStatus = () => call("support_status")
+/** Turns "read the school groups" on or off; on reads at once instead of waiting for the next five minutes. */
+export const setReadGroups = (on: boolean) => call("support_groups_set", { on }).then(() => undefined)
+/** Opens System Settings at Privacy & Security → Full Disk Access (macOS). */
+export const openFullDiskAccess = () => call("support_open_access").then(() => undefined)
 /** Pins a stage to a lane, or `clear` to let the bench decide again. */
 export const pinStage = (stage: string, lane: string) => call("support_pin", { stage, lane })
 /** Asks the loop for the exact send command and marks the case; resolves with the command text. Sends nothing. */

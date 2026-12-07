@@ -3,11 +3,12 @@
 // support — the Lanes view (each stage: who runs it, how each lane scored, pin it) and the jobs with Run now.
 import { useEffect, useState } from "react"
 
-import { loopStatus, pinStage, runJob } from "./actions"
+import { Switch } from "../ui/switch"
+import { loopStatus, pinStage, runJob, setReadGroups } from "./actions"
 import { copy } from "./config"
 import { Card, Dot, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
 import { ago, JOBS, jobTone, LANES, percent, PIN_STAGES, stageRow } from "./pure"
-import type { BenchView, JobRun, StageBench } from "./types"
+import type { BenchView, Groups, JobRun, StageBench } from "./types"
 
 function Bars({ row, t }: { row: StageBench; t: T }) {
   if (row.lanes.length === 0) return <Muted className="text-xs">{t(copy.noBench)}</Muted>
@@ -141,9 +142,43 @@ function LoopStatus({ t }: { t: T }) {
   )
 }
 
-export function Jobs({ runs, now, isAr, t, onChange }: { runs: JobRun[]; now: number; isAr: boolean; t: T; onChange: () => void }) {
+/** The switch for reading the school groups every 5 minutes (off until turned on), and when the last read worked. Shown only where this computer can read. */
+function ReadGroups({ groups, now, isAr, t, onChange }: { groups: Groups; now: number; isAr: boolean; t: T; onChange: () => void }) {
+  const act = useAction()
+  if (!groups.available) return null
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate font-medium">{t(copy.groupsRead)}</span>
+          <span className="text-muted-foreground text-xs">{t(copy.groupsReadHint)}</span>
+        </span>
+        <Switch
+          checked={groups.enabled}
+          busy={act.busy}
+          aria-label={t(copy.groupsRead)}
+          onCheckedChange={(on) =>
+            void act.run(async () => {
+              await setReadGroups(on)
+              onChange()
+            })
+          }
+        />
+      </div>
+      {groups.enabled && (
+        <span className="text-muted-foreground text-xs">
+          {t(copy.groupsLast)}: {groups.lastReadAt ? ago(groups.lastReadAt, now, isAr) : t(copy.groupsNoRead)}
+        </span>
+      )}
+      <ErrorLine error={act.error} />
+    </Card>
+  )
+}
+
+export function Jobs({ runs, groups, now, isAr, t, onChange }: { runs: JobRun[]; groups: Groups; now: number; isAr: boolean; t: T; onChange: () => void }) {
   return (
     <>
+      <ReadGroups groups={groups} now={now} isAr={isAr} t={t} onChange={onChange} />
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {JOBS.map((j) => (
           <Job key={j} job={j} run={runs.find((r) => r.job === j)} now={now} isAr={isAr} t={t} onChange={onChange} />

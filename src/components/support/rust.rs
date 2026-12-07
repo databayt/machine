@@ -26,10 +26,15 @@ use ts_rs::TS;
 
 use crate::pack::{self, health};
 
+#[path = "reader.rs"]
+pub mod reader;
+
+use reader::{Gates, Groups, Health};
+
 /// The stages of a case, in the order they run.
 pub const STAGES: [&str; 9] = ["ingest", "triage", "diagnose", "draft", "fix", "review", "send", "kb", "done"];
 /// The lanes a stage can run on (and be pinned to).
-pub const LANES: [&str; 7] = ["script", "server", "hermes", "free", "haiku", "claude", "human"];
+pub const LANES: [&str; 8] = ["script", "server", "open", "hermes", "free", "haiku", "claude", "human"];
 /// The support jobs ("support:<job>" in the run ledger).
 pub const JOBS: [&str; 6] = ["ingest", "sla", "promote", "digest", "ledger", "bench"];
 
@@ -208,6 +213,10 @@ pub struct SupportState {
     pub bench: BenchView,
     pub kb: KbView,
     pub runs: Vec<JobRun>,
+    /// What the loop wrote about reading (`health.json`); unknown parts are empty.
+    pub health: Health,
+    /// Whether reading the school groups works, as one word, and the setting.
+    pub groups: Groups,
 }
 
 fn text_of(v: &Value, key: &str) -> String {
@@ -350,12 +359,21 @@ pub fn parse_run(job: &str, text: Option<&str>) -> JobRun {
     }
 }
 
-/// Everything the place shows, from `<claude>/state`. Never fails.
+/// Everything the place shows, from `<claude>/state`, with reading switched off. Never fails.
 #[must_use]
 pub fn read_state(claude: &Path) -> SupportState {
+    read_state_with(claude, &Gates::default(), reader::now_secs())
+}
+
+/// Like [`read_state`], with the setting and the computer's ability to read, at `now` (seconds since the epoch).
+#[must_use]
+pub fn read_state_with(claude: &Path, gates: &Gates, now: u64) -> SupportState {
     let read = |p: PathBuf| fs::read_to_string(p).ok();
     let dir = claude.join("state/support");
+    let health = reader::read_health(claude);
     SupportState {
+        groups: reader::groups_of(&health, gates, now),
+        health,
         cases: read(dir.join("cases.json")).map(|t| parse_cases(&t)).unwrap_or_default(),
         bench: read(dir.join("bench.json")).map(|t| parse_bench(&t)).unwrap_or_default(),
         kb: read(dir.join("kb-today.json")).map(|t| parse_kb(&t)).unwrap_or_default(),
@@ -843,7 +861,34 @@ async fn run_node_result(name: &str, args: Vec<String>, timeout: Duration) -> Re
 /// `support_state` — the cases, the bench, today's knowledge and each job's last run.
 #[tauri::command(async)]
 fn support_state() -> SupportState {
-    dirs::home_dir().map(|h| read_state(&h.join(".claude"))).unwrap_or_default()
+    dirs::home_dir().map(|h| read_state_with(&h.join(".claude"), &reader::gates_now(), reader::now_secs())).unwrap_or_default()
+}
+
+/// `support_groups_set` — turns "read the school groups" on or off. Turning it on reads without waiting for the next tick.
+#[tauri::command(async)]
+fn support_groups_set(on: bool) -> Result<(), SupportError> {
+    let dir = pack::machine_dir().map_err(|e| SupportError::Run(e.to_string()))?;
+    reader::set_reading_in(&dir, on, reader::now_secs()).map_err(|e| SupportError::Run(format!("could not save the setting: {e}")))?;
+    if on {
+        reader::kick();
+    }
+    Ok(())
+}
+
+/// `support_open_access` — opens System Settings at Privacy & Security → Full Disk Access (macOS only; the address is fixed).
+#[tauri::command(async)]
+fn support_open_access() -> Result<(), SupportError> {
+    if !cfg!(target_os = "macos") {
+        return Err(bad("Full Disk Access is a macOS setting"));
+    }
+    let status = crate::quiet::hidden(std::process::Command::new("/usr/bin/open"))
+        .arg(reader::FULL_DISK_ACCESS)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map_err(|e| SupportError::Run(format!("could not open System Settings: {e}")))?;
+    if status.success() { Ok(()) } else { Err(SupportError::Run("System Settings did not open".to_owned())) }
 }
 
 /// `support_status` — what `loop.mjs status` prints.
@@ -877,7 +922,18 @@ async fn support_kb_retire(id: String) -> Result<String, SupportError> {
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 async fn support_run(job: String) -> Result<String, SupportError> {
-    let (name, sub) = job_args(&job)?;
+    // The timer reads the groups through the same job: one ingest at a time.
+    let _held = if job == "ingest" {
+        Some(reader::INGEST.enter().ok_or_else(|| SupportError::Run("ingest is already running".to_owned()))?)
+    } else {
+        None
+    };
+    run_ledger(&job).await
+}
+
+/// The job through `job-run.sh`, so the run ledger records it (what "Run now" and the timer both run).
+async fn run_ledger(job: &str) -> Result<String, SupportError> {
+    let (name, sub) = job_args(job)?;
     let (kun, home) = env_dirs()?;
     let wrapper = home.join(".claude/bin/job-run.sh");
     if !wrapper.is_file() {
@@ -1074,8 +1130,12 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![
             support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit,
             support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard,
-            support_scorecard_compute, support_wa_chats
+            support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access
         ])
+        .setup(|_app, _api| {
+            tauri::async_runtime::spawn(reader::background());
+            Ok(())
+        })
         .build()
 }
 

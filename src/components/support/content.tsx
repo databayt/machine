@@ -18,9 +18,11 @@ import { CaseCards, CaseDetail, Refresh, Waiting } from "./cases"
 import { copy } from "./config"
 import { Knowledge } from "./kb"
 import { Jobs, Lanes } from "./lanes"
-import { Muted } from "./parts"
+import { openFullDiskAccess } from "./actions"
+import { ErrorLine, Muted, Pill, useAction, type T } from "./parts"
 import { Trial } from "./trial"
-import { caseById, counts, openCases, viewOf, waitingCases } from "./pure"
+import type { Groups } from "./types"
+import { caseById, counts, deskNotice, noticeText, openCases, viewOf, waitingCases } from "./pure"
 import { useSupport } from "./use-support"
 
 export default function Support({ lang }: { lang: Locale }) {
@@ -85,7 +87,7 @@ export default function Support({ lang }: { lang: Locale }) {
   if (view === "jobs")
     return (
       <PageShell title={t(copy.jobs)} className="max-w-6xl">
-        <Jobs runs={state.runs} now={now} isAr={isAr} t={t} onChange={again} />
+        <Jobs runs={state.runs} groups={state.groups} now={now} isAr={isAr} t={t} onChange={again} />
       </PageShell>
     )
 
@@ -100,6 +102,7 @@ export default function Support({ lang }: { lang: Locale }) {
   const base = `/${lang}/support/?view=`
   return (
     <PageShell title={t(copy.title)}>
+      <ReadingNotice groups={state.groups} lang={lang} now={now} t={t} />
       <HomeOptions
         options={[
           { key: "waiting", href: base + "waiting", label: t(copy.waiting), state: String(n.waiting), Icon: InboxIcon },
@@ -109,6 +112,26 @@ export default function Support({ lang }: { lang: Locale }) {
         clear={t(copy.clear)}
       />
     </PageShell>
+  )
+}
+
+/** One quiet line, only when reading the school groups needs a person (no access, stale or failing); a healthy read shows nothing. */
+function ReadingNotice({ groups, lang, now, t }: { groups: Groups; lang: Locale; now: number; t: T }) {
+  const act = useAction()
+  const notice = deskNotice(groups)
+  if (!notice) return null
+  return (
+    <div className="flex w-full flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <Muted>{noticeText(notice, lang, now)}</Muted>
+        {notice.kind === "no-access" && (
+          <Pill disabled={act.busy} onClick={() => void act.run(openFullDiskAccess)}>
+            {t(copy.groupsOpenSettings)}
+          </Pill>
+        )}
+      </div>
+      <ErrorLine error={act.error} />
+    </div>
   )
 }
 

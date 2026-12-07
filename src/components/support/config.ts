@@ -125,6 +125,20 @@ export const copy = {
   pinned: { en: "pinned", ar: "مثبّت" },
   livePass: { en: "Live pass", ar: "النجاح الحي" },
   noBench: { en: "No bench yet", ar: "لا قياس بعد" },
+  // reading the school groups
+  groupsNoAccess: {
+    en: "Kun needs Full Disk Access to read the school groups. Turn it on for Kun in System Settings, then reopen Kun.",
+    ar: "يحتاج كن إلى «الوصول الكامل إلى القرص» ليقرأ مجموعات المدرسة. فعّله لكن من إعدادات النظام ثم أعد فتح كن.",
+  },
+  groupsOpenSettings: { en: "Open System Settings", ar: "افتح إعدادات النظام" },
+  groupsStale: { en: "The school groups were last read {time}.", ar: "آخر قراءة لمجموعات المدرسة كانت {time}." },
+  groupsStaleNever: { en: "The school groups are not being read.", ar: "لا تُقرأ مجموعات المدرسة." },
+  groupsError: { en: "Reading the school groups failed. Last good read: {time}.", ar: "تعذّرت قراءة مجموعات المدرسة. آخر قراءة ناجحة: {time}." },
+  groupsErrorNever: { en: "Reading the school groups failed.", ar: "تعذّرت قراءة مجموعات المدرسة." },
+  groupsRead: { en: "Read the school groups", ar: "اقرأ مجموعات المدرسة" },
+  groupsReadHint: { en: "Every 5 minutes while Kun is open", ar: "كل ٥ دقائق ما دام كن مفتوحاً" },
+  groupsLast: { en: "Last read", ar: "آخر قراءة" },
+  groupsNoRead: { en: "No read yet", ar: "لا قراءة بعد" },
   // jobs
   runNow: { en: "Run now", ar: "شغّل" },
   running: { en: "Running…", ar: "جارٍ التشغيل…" },
@@ -162,6 +176,7 @@ export const copy = {
   lanesNames: {
     script: { en: "Script", ar: "سكربت" },
     server: { en: "Server", ar: "الخادم" },
+    open: { en: "Open model", ar: "نموذج مفتوح" },
     hermes: { en: "Hermes", ar: "هيرمز" },
     free: { en: "Free", ar: "مجاني" },
     haiku: { en: "Haiku", ar: "هايكو" },

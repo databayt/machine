@@ -76,9 +76,40 @@ export type CaseList = { updated: string | null, cases: Array<Case>, };
 export type Gate = { closedShare: number | null, qualityShare: number | null, privacyIncidents: number, medianFirstReplyMin: number | null, pass: boolean, reasons: Array<string>, };
 
 /**
+ * What the desk and the jobs view show about reading.
+ */
+export type Groups = { 
+/**
+ * The setting: "read the school groups".
+ */
+enabled: boolean, 
+/**
+ * This computer can read at all (macOS, the support scripts, `WhatsApp` Desktop); the switch shows only then.
+ */
+available: boolean, status: ReadStatus, 
+/**
+ * When the last successful `WhatsApp` read ran (empty when the last one failed or there is none).
+ */
+lastReadAt: string | null, };
+
+/**
  * A guide a knowledge entry can point at (a row of the hogwarts `support-index.json`).
  */
 export type GuideSlug = { slug: string, titleEn: string, titleAr: string, };
+
+/**
+ * `health.json`; a part the file does not have is `None` (unknown).
+ */
+export type Health = { whatsapp: WhatsappHealth | null, inbox: InboxHealth | null, };
+
+/**
+ * The last inbox read, from `health.json`.
+ */
+export type InboxHealth = { ok: boolean, 
+/**
+ * `off`, `http` or `error` when it failed (an unknown reason reads as `error`); empty when it worked. `off` is not an error.
+ */
+reason: string | null, detail: string, at: string | null, };
 
 /**
  * The last run of one support job, from the run ledger (`status` is `none` before its first run).
@@ -104,6 +135,11 @@ export type LaneScore = { lane: string, score: number, n: number, };
 export type Media = { image: number, video: number, audio: number, file: number, };
 
 /**
+ * Whether reading works, as one word.
+ */
+export type ReadStatus = "ok" | "no-access" | "stale" | "error" | "off" | "unknown";
+
+/**
  * `scorecard.json`; `gate` is empty until the loop has computed one.
  */
 export type Scorecard = { updated: string | null, baseline: Baseline, weeks: Array<Week>, gate: Gate | null, };
@@ -114,7 +150,15 @@ export type StageBench = { stage: string, holder: string, pinned: string | null,
  */
 lanes: Array<LaneScore>, };
 
-export type SupportState = { cases: CaseList, bench: BenchView, kb: KbView, runs: Array<JobRun>, };
+export type SupportState = { cases: CaseList, bench: BenchView, kb: KbView, runs: Array<JobRun>, 
+/**
+ * What the loop wrote about reading (`health.json`); unknown parts are empty.
+ */
+health: Health, 
+/**
+ * Whether reading the school groups works, as one word, and the setting.
+ */
+groups: Groups, };
 
 /**
  * One `WhatsApp` chat on this computer, for the composer's + → `WhatsApp` picker.
@@ -133,3 +177,16 @@ export type Week = {
  * The Monday, `YYYY-MM-DD`.
  */
 week: string, cases: number, closedAli: number, closedAliAgent: number, escalated: number, open: number, medianFirstReplyMin: number | null, p90FirstReplyMin: number | null, medianCloseMin: number | null, qualityUp: number, qualityDown: number, privacyBlocks: number, };
+
+/**
+ * The last `WhatsApp` read, from `health.json`.
+ */
+export type WhatsappHealth = { ok: boolean, 
+/**
+ * `no-access`, `missing` or `error` when the read failed (a failure with no known reason reads as `error`); empty when it worked.
+ */
+reason: string | null, 
+/**
+ * When the read ran (success or not). A tick can succeed with no new messages, so judge by this, not `lastMessageAt`.
+ */
+at: string | null, lastMessageAt: string | null, };

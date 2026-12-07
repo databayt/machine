@@ -74,7 +74,7 @@ export function SupportPanel({ lang }: { lang: Locale }): React.JSX.Element {
         )}
         {tab === "knowledge" && <Knowledge entries={state.kb.entries} t={t} onChange={again} />}
         {tab === "lanes" && <Lanes bench={state.bench} t={t} onChange={again} />}
-        {tab === "jobs" && <Jobs runs={state.runs} now={now} isAr={isAr} t={t} onChange={again} />}
+        {tab === "jobs" && <Jobs runs={state.runs} groups={state.groups} now={now} isAr={isAr} t={t} onChange={again} />}
         {tab === "trial" && <Trial cases={cases} lang={lang} now={now} t={t} onChange={again} />}
       </div>
     </div>

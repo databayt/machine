@@ -1,12 +1,12 @@
 // support — the pure half: what the loop's state means for the screen (no React, no IPC, so node can test it).
 import type { Copy } from "../chat/config.ts"
 import { copy } from "./config.ts"
-import type { BenchView, Case, Gate, JobRun, KbEntry, Scorecard, StageBench, SupportState, Week } from "./types.ts"
+import type { BenchView, Case, Gate, Groups, JobRun, KbEntry, Scorecard, StageBench, SupportState, Week } from "./types.ts"
 
 /** The stages of a case, in the order they run (the same list the Rust side checks against). */
 export const STAGES = ["ingest", "triage", "diagnose", "draft", "fix", "review", "send", "kb", "done"] as const
 /** The lanes a stage can run on or be pinned to. */
-export const LANES = ["script", "server", "hermes", "free", "haiku", "claude", "human"] as const
+export const LANES = ["script", "server", "open", "hermes", "free", "haiku", "claude", "human"] as const
 /** The support jobs (`support:<job>` in the run ledger). */
 export const JOBS = ["ingest", "sla", "promote", "digest", "ledger", "bench"] as const
 /** A stage that can be pinned: every stage but the closed one. */
@@ -238,4 +238,22 @@ export type MediaKind = (typeof MEDIA_KINDS)[number]
 export function mediaSummary(media: Case["media"] | undefined): { kind: MediaKind; n: number }[] {
   if (!media) return []
   return MEDIA_KINDS.map((kind) => ({ kind, n: media[kind] })).filter((m) => m.n > 0)
+}
+
+/** The one line the Support home may show about reading the school groups: nothing when it works, is off or cannot run here. */
+export type DeskNotice = { kind: "no-access" } | { kind: "stale" | "error"; lastReadAt: string | null }
+
+export function deskNotice(g: Groups): DeskNotice | null {
+  if (!g.enabled || !g.available) return null
+  if (g.status === "no-access") return { kind: "no-access" }
+  if (g.status === "stale" || g.status === "error") return { kind: g.status, lastReadAt: g.lastReadAt }
+  return null
+}
+
+/** The sentence for a notice, in `lang`; a stale or failed read names when the last good one was. */
+export function noticeText(n: DeskNotice, lang: "ar" | "en", now: number): string {
+  if (n.kind === "no-access") return copy.groupsNoAccess[lang]
+  const when = n.lastReadAt ? ago(n.lastReadAt, now, lang === "ar") : null
+  if (n.kind === "stale") return when ? copy.groupsStale[lang].replace("{time}", when) : copy.groupsStaleNever[lang]
+  return when ? copy.groupsError[lang].replace("{time}", when) : copy.groupsErrorNever[lang]
 }

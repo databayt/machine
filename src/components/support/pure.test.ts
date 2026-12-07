@@ -2,8 +2,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { THRESHOLDS, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
-import type { Case, JobRun, SupportState } from "./types.ts"
+import { THRESHOLDS, deskNotice, noticeText, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
+import type { Case, Groups, JobRun, SupportState } from "./types.ts"
 
 const NOW = Date.parse("2026-11-29T18:00:00Z")
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString()
@@ -94,7 +94,7 @@ test("retire is offered until an entry is retired; the home counts", () => {
   assert.equal(canRetire({ id: "k", symptom: "", guideSlug: "", status: "retired", createdAt: null }), false)
   const state = {
     cases: { updated: null, cases: [c("a"), c("b", { waitingOn: "human", slaDueAt: at(1) }), c("d", { stage: "done" })] },
-    bench: { updated: null, stages: [] }, kb: { date: null, entries: [{ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }] }, runs: [],
+    bench: { updated: null, stages: [] }, kb: { date: null, entries: [{ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }] }, runs: [], health: { whatsapp: null, inbox: null }, groups: { enabled: false, available: false, status: "unknown", lastReadAt: null },
   } satisfies SupportState
   assert.deepEqual(counts(state, NOW), { open: 2, waiting: 1, atRisk: 1, kb: 1 })
 })
@@ -195,4 +195,32 @@ test("verdictLabel names the classifier's verdict in both languages", () => {
   assert.equal(verdictLabel("en", undefined), null)
   assert.equal(verdictLabel("en", "wizard"), null)
   assert.equal(planLine("en", "p-9"), "Plan p-9 — waiting for approval")
+})
+
+const groups = (over: Partial<Groups> = {}): Groups => ({ enabled: true, available: true, status: "ok", lastReadAt: null, ...over })
+
+test("the desk says something only when reading needs a person", () => {
+  assert.equal(deskNotice(groups()), null, "healthy shows nothing")
+  assert.equal(deskNotice(groups({ status: "unknown" })), null)
+  assert.equal(deskNotice(groups({ status: "off", enabled: false })), null, "off is a choice, not a fault")
+  assert.deepEqual(deskNotice(groups({ status: "no-access" })), { kind: "no-access" })
+  assert.deepEqual(deskNotice(groups({ status: "stale", lastReadAt: "2026-11-29T17:00:00Z" })), { kind: "stale", lastReadAt: "2026-11-29T17:00:00Z" })
+  assert.deepEqual(deskNotice(groups({ status: "error" })), { kind: "error", lastReadAt: null })
+  assert.equal(deskNotice(groups({ status: "no-access", available: false })), null, "a computer that cannot read has nothing to fix")
+  assert.equal(deskNotice(groups({ status: "stale", enabled: false })), null, "reading is switched off")
+})
+
+test("the notice is a plain sentence in both languages, with the last good read when there is one", () => {
+  const no = { kind: "no-access" } as const
+  assert.match(noticeText(no, "en", NOW), /Full Disk Access/)
+  assert.match(noticeText(no, "en", NOW), /reopen Kun/)
+  assert.match(noticeText(no, "ar", NOW), /الوصول الكامل إلى القرص/)
+  assert.match(noticeText(no, "ar", NOW), /أعد فتح كن/)
+  const stale = { kind: "stale", lastReadAt: "2026-11-29T16:00:00Z" } as const
+  assert.equal(noticeText(stale, "en", NOW), "The school groups were last read 2 h ago.")
+  assert.match(noticeText(stale, "ar", NOW), /منذ ساعتان/)
+  assert.match(noticeText({ kind: "error", lastReadAt: "2026-11-29T17:30:00Z" }, "en", NOW), /Last good read: 30 min ago/)
+  assert.equal(noticeText({ kind: "error", lastReadAt: null }, "en", NOW), "Reading the school groups failed.")
+  assert.equal(noticeText({ kind: "stale", lastReadAt: null }, "en", NOW), "The school groups are not being read.")
+  assert.ok(!noticeText(stale, "en", NOW).includes("{time}"))
 })
