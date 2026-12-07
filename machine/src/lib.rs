@@ -10,13 +10,18 @@ const MAIN: &str = "main";
 /// The main window is shown by this time even if its page has not reported loaded.
 const SHOW_AT_LATEST: std::time::Duration = std::time::Duration::from_millis(1500);
 
-/// Shows and focuses the main window; harmless when it is already visible.
+/// Shows and focuses the main window, filling the screen; harmless when it is already visible. On a Mac it
+/// opens in native full screen (the green button or the menu leaves it); elsewhere it is maximized, since
+/// full screen there would take the title bar, and the close button, away.
 fn show_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(w) = app.get_webview_window(MAIN)
         && !w.is_visible().unwrap_or(false)
     {
+        let _ = w.maximize();
         let _ = w.show();
         let _ = w.set_focus();
+        #[cfg(target_os = "macos")]
+        let _ = w.set_fullscreen(true);
     }
 }
 
