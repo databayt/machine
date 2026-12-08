@@ -375,3 +375,9 @@ test("the name column fits the longest command, skill or argument, within bounds
   assert.equal(nameColumn([e("path", "x".repeat(40)), e("formula", "y".repeat(40)), e("command", "new")]), 8)
   assert.equal(nameColumn([e("argument", "opus", "Opus 5.5 long name")]), 19)
 })
+
+test("the app's bare Claude families are shown with their version", () => {
+  const claude = { kind: "claude", models: [{ id: "opus", name: "Opus" }, { id: "haiku", name: "Haiku" }], free_text: false, efforts: [] }
+  const [kun] = buildLanes(rows, { claude })
+  assert.deepEqual(kun!.models!.map((m) => [m.id, m.name]), [["opus", "Opus 5.5"], ["haiku", "Haiku 5.5"]])
+})

@@ -6,6 +6,7 @@ import { command as C, fill } from "./command-config.ts"
 import type { Copy } from "./config.ts"
 import { slashContext, slashFilter, type SlashEntry } from "./keywords.ts"
 import { logoOf } from "./logo-pure.ts"
+import { familyOf, modelName } from "./model-pure.ts"
 import { ALIASES, KUN, isFable, laneOf, safePickValue, type Pick, type Target, type TargetRow } from "./target-pure.ts"
 
 export type CommandName = "model" | "effort" | "agent" | "ask" | "video" | "image" | "blender" | "filmcraft" | "status" | "new" | "help"
@@ -141,7 +142,8 @@ export function buildLanes(rows: readonly TargetRow[], read: Readonly<Record<str
       target: r.target,
       name: r.name,
       group: r.group,
-      models: dm ? cleanModels(dm.models) : null,
+      // The app sends Claude's families bare ("Opus"); they are shown with their version, as the chip shows them.
+      models: dm ? cleanModels(dm.models).map((m) => (kind === "claude" && familyOf(m.id) === m.id ? { ...m, name: modelName(m.id) } : m)) : null,
       freeText: !!dm?.free_text,
       efforts: (dm?.efforts ?? []).filter((e) => !!safePickValue(e)),
     }

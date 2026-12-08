@@ -369,7 +369,7 @@ export function mentionEntries(r: MentionRows): SlashEntry[] {
   const list = places(r.sources ?? null)
   const cloudIds = (r.sources ?? []).filter((s) => s.kind === "cloud").map((s) => s.id)
   const scope = scopeOf(f, cloudIds)
-  const note = (id: string, title: string): SlashEntry[] => [entry({ kind: "note", id, name: id, title, group: 8 })]
+  const note = (id: string, title: string, group: SlashEntry["group"] = 8): SlashEntry[] => [entry({ kind: "note", id, name: id, title, group })]
   const fileRows = (files: readonly PathMatch[], q: string) => {
     if (q.endsWith("/") && files.length)
       out.push(entry({ kind: "path", id: `here:${q}`, name: q, title: tr(M.thisFolder), hint: q, value: q, dir: true, complete: true, group: 4 }))
@@ -389,7 +389,7 @@ export function mentionEntries(r: MentionRows): SlashEntry[] {
   }
 
   if (scope?.kind === "repo") {
-    if (!r.repos) return note("loading", tr(M.reposLoading))
+    if (!r.repos) return note("loading", tr(M.reposLoading), 7)
     repoRows(filterRepos(r.repos, scope.q, SCOPE_REPOS))
     return out
   }

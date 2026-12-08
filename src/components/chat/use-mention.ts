@@ -31,14 +31,8 @@ import {
   type RepoPick,
 } from "./mention-pure"
 
-/** The names: the company's repos and the ones we reference (the built-in names when kun is out of reach). Read once a minute at most. */
-const readRepoNames = () =>
-  shared("chat:mention:repos", 60_000, async () => {
-    const org = await orgRepos().catch(() => null)
-    return org
-      ? { org: org.repos, refs: org.references, fallback: [] as string[] }
-      : { org: null, refs: [], fallback: await repoMenu("").then((m) => m.map((r) => r.name), () => [] as string[]) }
-  })
+/** The company's repos and the ones we reference, from kun; null when it is out of reach. Read once a minute at most. */
+const readOrg = () => shared("chat:mention:repos", 60_000, () => orgRepos().catch(() => null))
 
 /** Which of them are cloned here, and where. It asks git about every clone, so it is slower than the names. */
 const readClones = () =>
@@ -47,10 +41,16 @@ const readClones = () =>
     return { local: new Set(local.filter((r) => r.local).map((r) => r.name)), root: root?.root ?? null }
   })
 
-/** The repos, given to `show` as soon as the names are known and again with the clones' folders. */
+/** The repos, given to `show` as they are known: the app's own names at once, kun's full list, then the clones' folders. */
 async function readRepoPicks(show: (picks: RepoPick[]) => void): Promise<void> {
+  const org = readOrg()
   const clones = readClones().catch(() => null)
-  const names = await readRepoNames()
+  const own = repoMenu("").then((m) => m.map((r) => r.name), () => [] as string[])
+  let full = false
+  void own.then((fallback) => !full && fallback.length && show(buildRepoPicks({ org: null, fallback, local: null, root: null })))
+  const got = await org
+  const names = { org: got?.repos ?? null, refs: got?.references ?? [], fallback: got ? [] : await own }
+  full = true
   show(buildRepoPicks({ ...names, local: null, root: null }))
   const here = await clones
   if (here) show(buildRepoPicks({ ...names, ...here }))
