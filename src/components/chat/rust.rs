@@ -275,7 +275,8 @@ pub(crate) fn tagged_dirs(raw: &[String], home: &Path, root: &Path, profile: &pr
             out.push(dir);
         }
     }
-    out
+    // Compared in canonical form, handed over in the plain one: agents add `/` to a folder, which names nothing after `\\?\`.
+    out.iter().map(|d| crate::files::plain(d)).collect()
 }
 
 /// The first prompt of a task run points at the seed instead of pasting it.

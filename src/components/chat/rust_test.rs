@@ -1518,6 +1518,11 @@ fn home_world() -> (tempfile::TempDir, PathBuf, PathBuf) {
     (tmp, home, root)
 }
 
+/// The form `tagged_dirs` hands over: on Windows without the `\\?\` a canonical path starts with.
+fn plain(paths: &[PathBuf]) -> Vec<PathBuf> {
+    paths.iter().map(|p| crate::files::plain(p)).collect()
+}
+
 fn strings(paths: &[PathBuf]) -> Vec<String> {
     paths.iter().map(|p| p.display().to_string()).collect()
 }
@@ -1545,7 +1550,7 @@ fn tagged_folders_must_exist_and_never_widen_to_home_or_root_or_a_repo_the_profi
     let mut all = given.clone();
     all.extend(["relative/dir".to_owned(), String::new(), "/tmp/a\0b".to_owned()]);
     let got = tagged_dirs(&all, &home, &root, p);
-    assert_eq!(got, [home.join("docs"), home.join("with space"), home.join("مجلد"), root.join("kun")], "deduplicated, files, missing, home, its parents, `/`, the repos root and a repo the profile lacks are out");
+    assert_eq!(got, plain(&[home.join("docs"), home.join("with space"), home.join("مجلد"), root.join("kun")]), "deduplicated, files, missing, home, its parents, `/`, the repos root and a repo the profile lacks are out");
     // An engine profile may use every repo.
     assert_eq!(tagged_dirs(&strings(&[root.join("hogwarts")]), &home, &root, &resolved(DriverKind::Claude, false).profile).len(), 1);
     // At most eight.
@@ -1608,14 +1613,14 @@ fn a_synced_cloud_folder_or_one_inside_may_be_granted_but_not_the_folder_that_ho
         home.join("Library"),
         home.clone(),
     ]);
-    assert_eq!(tagged_dirs(&given, &home, &root, p), [drive.clone(), drive.join("My Drive/Contracts")]);
+    assert_eq!(tagged_dirs(&given, &home, &root, p), plain(&[drive.clone(), drive.join("My Drive/Contracts")]));
     assert!(tagged_dirs(&strings(&[home.join("Library/CloudStorage")]), &home, &root, p).is_empty());
 
     // iCloud Drive's parent is not granted either; the drive itself is.
     let icloud = home.join("Library/Mobile Documents/com~apple~CloudDocs");
     std::fs::create_dir_all(&icloud).unwrap();
     assert!(tagged_dirs(&strings(&[home.join("Library/Mobile Documents")]), &home, &root, p).is_empty());
-    assert_eq!(tagged_dirs(&strings(std::slice::from_ref(&icloud)), &home, &root, p), [std::fs::canonicalize(&icloud).unwrap()]);
+    assert_eq!(tagged_dirs(&strings(std::slice::from_ref(&icloud)), &home, &root, p), plain(&[std::fs::canonicalize(&icloud).unwrap()]));
 }
 
 #[test]
