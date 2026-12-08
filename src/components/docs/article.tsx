@@ -10,6 +10,7 @@ import type { Locale } from "@/components/local/config"
 import { Group, PageCards, Prose } from "./cards"
 import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
+import { chatSlots } from "./slots"
 import { ModelCards } from "./model-panel"
 import Chain from "./order"
 import { Strip, useFitWords } from "./strip"
@@ -108,7 +109,7 @@ export function Article({
         {b.models && <ModelCards ids={b.models} lang={lang} />}
         {(b.flow || b.phases) && (
           <div className="h-full shrink-0 overflow-y-auto">
-            <Flow flow={b.flow} phases={b.phases} details={b.details} lang={lang} />
+            <Flow flow={b.flow} phases={b.phases} details={b.details} slots={b.details ? chatSlots(lang) : undefined} lang={lang} />
           </div>
         )}
       </Group>,

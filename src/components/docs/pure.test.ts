@@ -205,6 +205,7 @@ test("every model says what it is set to, in both languages, with logos that are
     ...(["auto", "ask", "off"] as const).map((fallback) => ({ ...DEFAULTS, fallback })),
     ...["agent:claude", "agent:codex", "agent:agy", "agent:opencode", "agent:hermes", "seat:chatgpt", "seat:gemini", "seat:unheard-of"].map((target) => ({ ...DEFAULTS, target })),
     { ...DEFAULTS, aloud: true },
+    ...(["haiku", "local", "both", "off"] as const).map((front) => ({ ...DEFAULTS, front, local: true })),
   ]
   for (const id of Object.keys(MODELS) as ModelId[]) for (const l of lives) {
     const { text, logos } = MODELS[id].now(l)
@@ -212,6 +213,13 @@ test("every model says what it is set to, in both languages, with logos that are
     for (const f of logos) assert.ok(existsSync(join(SRC, "../../public", f)), f)
   }
   assert.equal(MODELS.first.now({ ...DEFAULTS, front: "both" }).text.en, "MiniCPM5 2B, then Haiku 5.5")
+  // Haiku with the 2B behind it (ready on this computer) says so; with no 2B, or any other mode, the line is as it was.
+  assert.equal(MODELS.first.now({ ...DEFAULTS, front: "haiku", local: true }).text.en, "Haiku 5.5, then MiniCPM5 2B")
+  assert.equal(MODELS.first.now({ ...DEFAULTS, front: "haiku", local: true }).text.ar, "Haiku 5.5 ثم MiniCPM5 2B")
+  assert.equal(MODELS.first.now({ ...DEFAULTS, front: "haiku", local: false }).text.en, "Haiku 5.5")
+  assert.equal(MODELS.first.now({ ...DEFAULTS, front: "local", local: true }).text.en, "MiniCPM5 2B")
+  assert.equal(MODELS.first.now({ ...DEFAULTS, front: "off", local: true }).text.en, "Off")
+  assert.equal(MODELS.first.now({ ...DEFAULTS, front: "both", local: true }).text.en, "MiniCPM5 2B, then Haiku 5.5")
   // What /model fixed for the one who answers wins over the policy, and only for that one.
   const pick = { model: "claude-opus-5-5", effort: null, label: "Opus 5.5" }
   assert.equal(MODELS.claude.now({ ...DEFAULTS, policy: "sonnet", pick }).text.en, "Opus 5.5")

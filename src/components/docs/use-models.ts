@@ -1,11 +1,13 @@
 "use client"
 
-// docs/use-models — what the app is set to now, for the guide's model lines: the stored settings, who the chat sends to (and the model /model
+// docs/use-models — what the app is set to now, for the guide's model lines: the stored settings, whether the 2B is ready here, who the chat sends to (and the model /model
 // fixed for it) and read-aloud. Read once for the whole page; a panel asks for another read while it is open. Nothing is written here.
 import { createContext, use, useCallback, useEffect, useState } from "react"
 
 import { readPick, readTarget } from "../chat/target-pure"
+import { localState } from "../front/choice"
 import { useReadAloud } from "../menu/use-read-aloud"
+import { localStatus } from "../ondevice/actions"
 import { loadSettings } from "../settings/actions"
 import { DEFAULTS, type Live } from "./models"
 
@@ -19,8 +21,9 @@ export function useLiveModels(): { live: Live; refresh: () => void } {
     const target = readTarget()
     const chat = { target, pick: readPick(target) }
     setLive((l) => ({ ...l, ...chat }))
-    loadSettings()
-      .then((s) => s && setLive({ ...chat, front: s.front ?? "haiku", policy: s.model_policy, fallback: s.fallback }))
+    // The 2B's state is a read that never rejects (null outside the app: not installed).
+    Promise.all([loadSettings(), localStatus()])
+      .then(([s, status]) => s && setLive({ ...chat, front: s.front ?? "haiku", policy: s.model_policy, fallback: s.fallback, local: localState(status).usable }))
       .catch(() => {})
   }, [])
   useEffect(() => {

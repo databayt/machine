@@ -52,7 +52,7 @@ const copy = {
 const head = { margin: 0, fontSize: 12, fontWeight: 600, letterSpacing: 0, color: "var(--muted-foreground)" } as const
 const body = { margin: 0, fontSize: 14, lineHeight: 1.6 } as const
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 10, paddingBlockStart: 16, borderBlockStart: "1px solid var(--border)" }}>
       <h3 style={{ ...head, fontSize: 13, color: "var(--foreground)" }}>{title}</h3>

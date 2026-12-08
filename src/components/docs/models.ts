@@ -13,8 +13,10 @@ export interface Live {
   target: Target
   pick: Pick | null
   aloud: boolean
+  /** The 2B (MiniCPM5) is installed and fit on this computer (front/choice.ts `localState`): Haiku then has it behind it. */
+  local: boolean
 }
-export const DEFAULTS: Live = { front: "haiku", policy: "auto", fallback: "auto", target: KUN, pick: null, aloud: false }
+export const DEFAULTS: Live = { front: "haiku", policy: "auto", fallback: "auto", target: KUN, pick: null, aloud: false, local: false }
 
 /** The control that changes it; a model without one is fixed by the app. */
 export type Control = "front" | "target" | "policy" | "fallback" | "aloud"
@@ -52,14 +54,16 @@ export const MODELS: Record<ModelId, Model> = {
     name: { en: "First layer", ar: "الطبقة الأولى" },
     when: { en: "Reads what the gate left open.", ar: "تقرأ ما تركته البوابة مفتوحاً." },
     control: "front",
-    now: ({ front }) =>
+    now: ({ front, local }) =>
       front === "off"
         ? { text: { en: "Off", ar: "متوقفة" }, logos: [] }
         : front === "local"
           ? { text: same("MiniCPM5 2B"), logos: [BMB] }
           : front === "both"
             ? { text: { en: "MiniCPM5 2B, then Haiku 5.5", ar: "MiniCPM5 2B ثم Haiku 5.5" }, logos: [BMB, CLAUDE] }
-            : { text: same("Haiku 5.5"), logos: [CLAUDE] },
+            : local
+              ? { text: { en: "Haiku 5.5, then MiniCPM5 2B", ar: "Haiku 5.5 ثم MiniCPM5 2B" }, logos: [CLAUDE, BMB] }
+              : { text: same("Haiku 5.5"), logos: [CLAUDE] },
   },
   brief: {
     name: { en: "The brief", ar: "الموجز" },
