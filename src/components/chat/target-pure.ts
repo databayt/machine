@@ -81,7 +81,7 @@ export function writeTarget(target: Target): void {
 }
 
 /** Other names a person calls an agent by, besides its row name. */
-const ALIASES: Record<string, string[]> = {
+export const ALIASES: Record<string, string[]> = {
   "agent:claude": ["claude code", "claude"],
   "agent:codex": ["codex"],
   "agent:agy": ["antigravity", "agy", "gemini cli"],
@@ -116,3 +116,100 @@ export function mentionTarget(text: string, rows: TargetRow[]): Target | null {
   }
   return null
 }
+
+// ---- the sticky model and effort of each target (`/model`, `/effort`) ----
+
+/** One JSON map `{ [target]: { model, effort, label } }`, beside TARGET_KEY. */
+export const PICK_KEY = "kun.chat.pick"
+
+/** What the person fixed for one target. `label` is the model's short name, kept so the chip needs no lookup. */
+export interface Pick {
+  model: string | null
+  effort: string | null
+  label: string | null
+}
+
+/** A model or effort value the CLIs may be handed: no spaces, no flags, no shell. Fable is never one. */
+const PICK_VALUE = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,99}$/
+export const isFable = (s: string | null | undefined): boolean => /fable/i.test(s ?? "")
+export const safePickValue = (s: string | null | undefined): string | null => {
+  const v = (s ?? "").trim()
+  return PICK_VALUE.test(v) && !isFable(v) ? v : null
+}
+
+const clean = (raw: unknown): Pick | null => {
+  if (!raw || typeof raw !== "object") return null
+  const r = raw as Record<string, unknown>
+  const model = typeof r.model === "string" ? safePickValue(r.model) : null
+  const effort = typeof r.effort === "string" ? safePickValue(r.effort) : null
+  const label = model && typeof r.label === "string" && !isFable(r.label) ? r.label.slice(0, 60) : null
+  return model || effort ? { model, effort, label } : null
+}
+
+/** The stored map: unknown targets, bad values and Fable are dropped. */
+export function parsePicks(raw: string | null | undefined): Record<Target, Pick> {
+  const out: Record<Target, Pick> = {}
+  try {
+    const v = JSON.parse(raw ?? "{}") as Record<string, unknown>
+    if (!v || typeof v !== "object") return out
+    for (const [t, p] of Object.entries(v)) {
+      if (parseTarget(t) !== t) continue
+      const c = clean(p)
+      if (c) out[t] = c
+    }
+  } catch {
+    /* damaged: no picks */
+  }
+  return out
+}
+
+/** The map with `patch` merged into one target's pick; a null field clears it; an empty pick is removed. Pure. */
+export function withPick(map: Record<Target, Pick>, target: Target, patch: Partial<Pick>): Record<Target, Pick> {
+  const t = parseTarget(target)
+  const cur = map[t] ?? { model: null, effort: null, label: null }
+  const next = clean({ ...cur, ...patch, ...(patch.model === null ? { label: null } : {}) })
+  const out = { ...map }
+  if (next) out[t] = next
+  else delete out[t]
+  return out
+}
+
+/** A pick as Rust takes it: `driver` is the agent it was made for, and it is dropped when another one runs. */
+export interface RunPick {
+  driver: DriverKind
+  model: string | null
+  effort: string | null
+}
+
+/** What `ask` is handed for a target: null when nothing is fixed, and for a seat. Kun's picks are Claude's models. */
+export function pickArg(target: Target, p: Pick | null | undefined): RunPick | null {
+  if (!p || (!p.model && !p.effort)) return null
+  const driver = target === KUN ? "claude" : askArgs(target).driver
+  return driver && driver !== "web" ? { driver, model: p.model, effort: p.effort } : null
+}
+
+export function readPicks(): Record<Target, Pick> {
+  try {
+    return parsePicks(globalThis.localStorage?.getItem(PICK_KEY))
+  } catch {
+    return {}
+  }
+}
+
+export const readPick = (target: Target): Pick | null => readPicks()[parseTarget(target)] ?? null
+
+/** Fixes (or, with null fields, clears) one target's model and effort; the same event as the target, so the picker follows. */
+export function writePick(target: Target, patch: Partial<Pick>): void {
+  try {
+    globalThis.localStorage?.setItem(PICK_KEY, JSON.stringify(withPick(readPicks(), target, patch)))
+    globalThis.dispatchEvent?.(new Event("kun:chat-target"))
+  } catch {
+    /* private mode: the choice lasts until the page closes */
+  }
+}
+
+/** The target an explicit driver and seat name (the inverse of `askArgs`). Claude by name is Kun's own run only when no driver is given. */
+export const targetOfRun = (driver: string | undefined, seat: string | undefined): Target => (driver === "web" && seat ? `seat:${seat}` : driver ? `agent:${driver}` : KUN)
+
+/** Claude Code and Kun's own run are the same agent for a handoff: only a different lane counts as a change. */
+export const laneOf = (target: Target): string => (target === KUN || target === "agent:claude" ? "claude" : target)

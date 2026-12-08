@@ -5,9 +5,11 @@
 //! event stream. The parsing is pure (`parse_line`) so it is tested against fixtures.
 
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
     process::Stdio,
-    time::Duration,
+    sync::{LazyLock, Mutex, PoisonError},
+    time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
@@ -245,7 +247,7 @@ impl Serialize for DriverError {
 }
 
 const DEFAULT_TIMEOUT_SECS: u32 = 30 * 60;
-const MAX_PROMPT_BYTES: usize = 64 * 1024;
+pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
 const MAX_EXTRA_ARGS: usize = 32;
 /// The only flags a caller may add, each with one value.
 const EXTRA_FLAGS: [&str; 6] = ["--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent"];
@@ -438,8 +440,31 @@ pub fn detect() -> Vec<DriverStatus> {
         .collect()
 }
 
-/// Extra flags are `--add-dir <dir>` / `--settings <file>` pairs and only for claude; the
-/// environment may not touch the variables that decide which binary or config runs.
+/// A model id the person or a CLI's own list may name: 1 to 128 characters of `[A-Za-z0-9._:/@#-]`, never
+/// starting with `-` (it would read as a flag), never Fable (kun rule: it bills usage credits unattended).
+#[must_use]
+pub fn valid_model_id(m: &str) -> bool {
+    (1..=128).contains(&m.len())
+        && !m.starts_with('-')
+        && !m.to_ascii_lowercase().contains("fable")
+        && m.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '@' | '#' | '-'))
+}
+
+/// An effort level as a CLI takes it: a short lowercase word (`low`, `high`, `xhigh`, `max`…). Whether a
+/// driver supports it is [`args_for`]'s business; an odd one is dropped there, never an error.
+#[must_use]
+pub fn valid_effort(e: &str) -> bool {
+    (1..=12).contains(&e.len()) && e.chars().all(|c| c.is_ascii_lowercase())
+}
+
+/// The value of `flag` in `[flag, value, …]` extras (the last one wins).
+fn pair_value<'a>(extras: &'a [String], flag: &str) -> Option<&'a str> {
+    extras.as_chunks::<2>().0.iter().rev().find(|p| p[0] == flag).map(|p| p[1].as_str())
+}
+
+/// Extra flags are `--add-dir <dir>` / `--settings <file>` pairs and only for claude-like drivers. The
+/// other agents take a `--model <id>` and an `--effort <level>` (mapped in [`args_for`]) and nothing else;
+/// the environment may not touch the variables that decide which binary or config runs.
 fn validate_extras(job: &Job) -> Result<(), DriverError> {
     // Fable bills usage credits with no consent prompt and never runs unattended (kun rule),
     // so a model string naming it is refused for every driver, wherever it hides.
@@ -449,11 +474,7 @@ fn validate_extras(job: &Job) -> Result<(), DriverError> {
     }
     if !job.extra_args.is_empty() {
         let tame = |a: &String| a.len() <= 4096 && !a.chars().any(char::is_control);
-        // Opencode takes exactly one model (`--model <id>` becomes `-m <id>`): the ladder's free model.
-        let opencode_model = job.driver == DriverKind::Opencode
-            && job.extra_args.len() == 2
-            && job.extra_args[0] == "--model";
-        if !job.driver.claude_like() && !opencode_model {
+        if job.driver == DriverKind::Web {
             return Err(DriverError::Invalid("extra args are claude-only"));
         }
         if job.extra_args.len() > MAX_EXTRA_ARGS
@@ -463,12 +484,22 @@ fn validate_extras(job: &Job) -> Result<(), DriverError> {
             return Err(DriverError::Invalid("extra args"));
         }
         for pair in job.extra_args.as_chunks::<2>().0 {
-            if !EXTRA_FLAGS.contains(&pair[0].as_str())
-                || pair[1].is_empty()
-                || pair[1].starts_with('-')
-            {
-                return Err(DriverError::Invalid("extra args"));
+            let ok = if job.driver.claude_like() {
+                EXTRA_FLAGS.contains(&pair[0].as_str()) && !pair[1].is_empty() && !pair[1].starts_with('-')
+            } else {
+                // The other agents: a model and an effort, once each, nothing else.
+                match pair[0].as_str() {
+                    "--model" => valid_model_id(&pair[1]),
+                    "--effort" => valid_effort(&pair[1]),
+                    _ => false,
+                }
+            };
+            if !ok {
+                return Err(DriverError::Invalid(if job.driver.claude_like() { "extra args" } else { "extra args are claude-only" }));
             }
+        }
+        if !job.driver.claude_like() && ["--model", "--effort"].iter().any(|f| job.extra_args.as_chunks::<2>().0.iter().filter(|p| p[0] == *f).count() > 1) {
+            return Err(DriverError::Invalid("extra args"));
         }
     }
     for (name, value) in &job.env {
@@ -518,6 +549,11 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
             let mut a: Vec<String> = ["-p", job.prompt.as_str(), "--output-format", "stream-json", "--mode", "auto"]
                 .map(String::from)
                 .to_vec();
+            for flag in ["--model", "--effort"] {
+                if let Some(v) = pair_value(&job.extra_args, flag).filter(|v| flag == "--model" || valid_effort(v)) {
+                    a.extend([flag.to_string(), v.to_owned()]);
+                }
+            }
             if let Some(s) = &job.session {
                 a.extend(["--conversation".to_string(), s.clone()]);
             }
@@ -530,6 +566,10 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
             let mut a = Vec::new();
             if let Some(s) = &job.session {
                 a.extend(["--resume".to_string(), s.clone()]);
+            }
+            // Hermes takes a model (`-m`) and no effort: an effort is dropped.
+            if let Some(m) = pair_value(&job.extra_args, "--model") {
+                a.extend(["-m".to_string(), m.to_owned()]);
             }
             a.push(format!("--oneshot={}", job.prompt));
             return Ok(a);
@@ -560,10 +600,11 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
         DriverKind::Codex => ["exec", "--json", "--sandbox", "workspace-write"]
             .map(String::from)
             .to_vec(),
+        // Opencode takes a model (`-m provider/model#variant`) and no effort: an effort is dropped.
         DriverKind::Opencode => {
             let mut a = vec!["run".to_string(), "--format".into(), "json".into()];
-            if let Some(model) = job.extra_args.get(1) {
-                a.extend(["-m".to_string(), model.clone()]);
+            if let Some(model) = pair_value(&job.extra_args, "--model") {
+                a.extend(["-m".to_string(), model.to_owned()]);
             }
             if job.session.is_some() {
                 a.push("--session".into());
@@ -576,6 +617,16 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
         match job.driver {
             DriverKind::Codex => args.extend(["resume".to_string(), s.clone()]),
             _ => args.push(s.clone()),
+        }
+    }
+    // Codex: `-m <model>` and `-c model_reasoning_effort="<effort>"`. After `resume <id>` they are the
+    // subcommand's own options (`codex exec resume --help` lists both); before the `--` either way.
+    if job.driver == DriverKind::Codex {
+        if let Some(m) = pair_value(&job.extra_args, "--model") {
+            args.extend(["-m".to_string(), m.to_owned()]);
+        }
+        if let Some(e) = pair_value(&job.extra_args, "--effort").filter(|e| valid_effort(e)) {
+            args.extend(["-c".to_string(), format!("model_reasoning_effort=\"{e}\"")]);
         }
     }
     // `--` ends option parsing, so a prompt that starts with "-" is never read as a flag.
@@ -970,6 +1021,160 @@ pub fn classify_failure(events: &[Event]) -> Option<Unavailable> {
     }
 }
 
+/// One model a driver can run: the id its CLI takes after `--model` / `-m`, and a name to show.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "driver/types.ts")]
+pub struct ModelRow {
+    pub id: String,
+    pub name: String,
+}
+
+/// The models a driver offers (`driver_models`). `free_text`: the list is not the whole story (an agent
+/// with its own providers, or one whose list could not be read), so the person may type a model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "driver/types.ts")]
+pub struct DriverModels {
+    pub kind: DriverKind,
+    pub models: Vec<ModelRow>,
+    pub free_text: bool,
+    /// The effort levels the driver takes after `--effort`; empty when it has none.
+    pub efforts: Vec<String>,
+}
+
+/// Claude's effort levels (`--effort`); Antigravity takes the same words.
+const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
+/// How long a read model list stands, and how long one CLI may take to print it.
+const MODELS_TTL: Duration = Duration::from_hours(1);
+const MODELS_TIMEOUT: Duration = Duration::from_secs(15);
+
+fn rows(list: impl IntoIterator<Item = (String, String)>) -> Vec<ModelRow> {
+    let mut out: Vec<ModelRow> = Vec::new();
+    for (id, name) in list {
+        let id = id.trim().to_owned();
+        if valid_model_id(&id) && !name.to_ascii_lowercase().contains("fable") && !out.iter().any(|r| r.id == id) {
+            let name = if name.trim().is_empty() { id.clone() } else { name.trim().to_owned() };
+            out.push(ModelRow { id, name });
+        }
+    }
+    out
+}
+
+/// Codex's `~/.codex/models_cache.json`: the models it lists (`visibility` other than `hide`), and the
+/// effort levels those support, in the order they first appear. Unreadable JSON gives nothing.
+#[must_use]
+pub fn parse_codex_models(json: &str) -> (Vec<ModelRow>, Vec<String>) {
+    let Ok(v) = serde_json::from_str::<Value>(json) else {
+        return (Vec::new(), Vec::new());
+    };
+    let shown: Vec<&Value> = v["models"].as_array().into_iter().flatten().filter(|m| m["visibility"].as_str() != Some("hide")).collect();
+    let models = rows(shown.iter().filter_map(|m| {
+        let id = m["slug"].as_str()?;
+        Some((id.to_owned(), m["display_name"].as_str().unwrap_or(id).to_owned()))
+    }));
+    let mut efforts: Vec<String> = Vec::new();
+    for m in shown.iter().filter(|m| m["slug"].as_str().is_some_and(|s| models.iter().any(|r| r.id == s))) {
+        for level in m["supported_reasoning_levels"].as_array().into_iter().flatten().filter_map(|l| l["effort"].as_str()) {
+            if valid_effort(level) && !efforts.iter().any(|e| e == level) {
+                efforts.push(level.to_owned());
+            }
+        }
+    }
+    (models, efforts)
+}
+
+/// `agy models`: tab-separated `id<TAB>name` lines after a progress line ("Fetching available models...").
+/// A line without a tab is not a model.
+#[must_use]
+pub fn parse_agy_models(out: &str) -> Vec<ModelRow> {
+    rows(out.lines().filter_map(|l| l.split_once('\t')).map(|(id, name)| (id.to_owned(), name.to_owned())))
+}
+
+/// `opencode models`: one `provider/model` id per line.
+#[must_use]
+pub fn parse_opencode_models(out: &str) -> Vec<ModelRow> {
+    rows(out.lines().map(|l| (l.trim().to_owned(), String::new())))
+}
+
+/// Remembers a read model list for [`MODELS_TTL`]. Only a list that was read is kept: a failure is retried.
+#[derive(Default)]
+struct ModelCache(HashMap<&'static str, (Instant, DriverModels)>);
+
+impl ModelCache {
+    fn get(&self, kind: DriverKind, now: Instant) -> Option<DriverModels> {
+        self.0.get(kind.binary()).filter(|(at, _)| now.saturating_duration_since(*at) < MODELS_TTL).map(|(_, m)| m.clone())
+    }
+
+    fn put(&mut self, kind: DriverKind, now: Instant, models: DriverModels) {
+        self.0.insert(kind.binary(), (now, models));
+    }
+}
+
+static MODEL_CACHE: LazyLock<Mutex<ModelCache>> = LazyLock::new(Mutex::default);
+
+/// The model list a driver prints for itself (`agy models`, `opencode models`), read the way a run
+/// is spawned: no parent-session markers, the installers' dirs on PATH, stdin closed, 15 seconds at most.
+async fn list_output(kind: DriverKind) -> Option<String> {
+    let dirs = search_dirs();
+    let bin = find_driver(kind, &dirs)?;
+    let mut cmd = crate::quiet::hidden(Command::new(bin));
+    for key in own_session_markers() {
+        cmd.env_remove(key);
+    }
+    cmd.env("PATH", run_path(&dirs)).arg("models").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    if let Some(home) = dirs::home_dir() {
+        cmd.current_dir(home);
+    }
+    let out = tokio::time::timeout(MODELS_TIMEOUT, cmd.output()).await.ok()?.ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Reads the models of `kind`; `None` when they could not be read.
+async fn read_models(kind: DriverKind) -> Option<DriverModels> {
+    let efforts_of = |list: &[&str]| list.iter().map(|e| (*e).to_owned()).collect::<Vec<_>>();
+    match kind {
+        DriverKind::Claude => Some(DriverModels {
+            kind,
+            models: rows([("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")].map(|(i, n)| (i.to_owned(), n.to_owned()))),
+            free_text: false,
+            efforts: efforts_of(&EFFORTS),
+        }),
+        DriverKind::Codex => {
+            let home = std::env::var_os("CODEX_HOME").filter(|h| !h.is_empty()).map(PathBuf::from).or_else(|| dirs::home_dir().map(|h| h.join(".codex")))?;
+            let json = tokio::fs::read_to_string(home.join("models_cache.json")).await.ok()?;
+            let (models, efforts) = parse_codex_models(&json);
+            (!models.is_empty()).then_some(DriverModels { kind, models, free_text: false, efforts })
+        }
+        DriverKind::Agy => {
+            let models = parse_agy_models(&list_output(kind).await?);
+            (!models.is_empty()).then_some(DriverModels { kind, models, free_text: false, efforts: efforts_of(&EFFORTS) })
+        }
+        DriverKind::Opencode => {
+            let models = parse_opencode_models(&list_output(kind).await?);
+            (!models.is_empty()).then_some(DriverModels { kind, models, free_text: true, efforts: Vec::new() })
+        }
+        // Hermes has no list: the person types a model (`-m provider/model`).
+        DriverKind::Hermes => Some(DriverModels { kind, models: Vec::new(), free_text: true, efforts: Vec::new() }),
+        DriverKind::Free | DriverKind::Web => Some(DriverModels { kind, models: Vec::new(), free_text: false, efforts: Vec::new() }),
+    }
+}
+
+/// `driver_models` — what `kind` can run, for the model picker. Cached for an hour; a list that cannot be
+/// read is empty and free text (nothing is cached, so the next ask tries again).
+#[tauri::command]
+async fn driver_models(kind: DriverKind) -> DriverModels {
+    let hit = MODEL_CACHE.lock().unwrap_or_else(PoisonError::into_inner).get(kind, Instant::now());
+    if let Some(models) = hit {
+        return models;
+    }
+    match read_models(kind).await {
+        Some(models) => {
+            MODEL_CACHE.lock().unwrap_or_else(PoisonError::into_inner).put(kind, Instant::now(), models.clone());
+            models
+        }
+        None => DriverModels { kind, models: Vec::new(), free_text: true, efforts: Vec::new() },
+    }
+}
+
 /// `drivers` — which agent CLIs this machine has.
 #[tauri::command(async)]
 fn drivers() -> Vec<DriverStatus> {
@@ -979,7 +1184,7 @@ fn drivers() -> Vec<DriverStatus> {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("driver")
-        .invoke_handler(tauri::generate_handler![drivers])
+        .invoke_handler(tauri::generate_handler![drivers, driver_models])
         .build()
 }
 

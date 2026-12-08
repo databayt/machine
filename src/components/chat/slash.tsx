@@ -3,11 +3,13 @@
 import { Fragment } from "react";
 
 import { cn } from "@/lib/utils";
+import { command as commandCopy } from "./command-config";
 import { copy, tr } from "./config";
 import type { SlashEntry } from "./keywords";
 import { iconFor } from "./suggestions";
 
-const GROUP = { 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills } as const;
+// Group 3 (an argument's completions) has no heading: the box already says what is being completed.
+const GROUP = { [-1]: commandCopy.slashCommands, 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills, 3: null } as const;
 
 /** The id the textarea names in `aria-activedescendant`. */
 export const slashOptionId = (listId: string, i: number) => `${listId}-${i}`;
@@ -36,7 +38,7 @@ export function SlashMenu({
     <div
       id={listId}
       role="listbox"
-      aria-label={t(copy.slashLabel)}
+      aria-label={t(commandCopy.slashLabel)}
       dir={isAr ? "rtl" : "ltr"}
       className="absolute inset-x-2 bottom-full z-20 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-border/60 bg-background p-1.5 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.25)]"
     >
@@ -44,8 +46,8 @@ export function SlashMenu({
         const Icon = e.kind === "formula" ? iconFor({ icon: e.icon ?? null, label: e.title, labelEn: e.title, prompt: null }) : null;
         return (
           <Fragment key={`${e.kind}:${e.id}`}>
-            {(i === 0 || entries[i - 1]!.group !== e.group) && (
-              <div className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{t(GROUP[e.group])}</div>
+            {(i === 0 || entries[i - 1]!.group !== e.group) && GROUP[e.group] && (
+              <div className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{t(GROUP[e.group]!)}</div>
             )}
             <div
               id={slashOptionId(listId, i)}
@@ -64,13 +66,27 @@ export function SlashMenu({
             >
               {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
               <span className="min-w-0 flex-1">
-                <span className="block truncate" dir="auto">
-                  {e.kind === "skill" ? `/${e.name}` : e.title}
-                </span>
-                {(e.kind === "formula" ? e.hint : e.title !== e.name ? e.title : "") && (
-                  <span className="block truncate text-xs text-muted-foreground" dir="auto">
-                    {e.kind === "formula" ? e.hint : e.title}
-                  </span>
+                {/* A command or a model id is left-to-right text: its own isolate keeps it from flipping in an Arabic line. */}
+                {e.kind === "command" || e.kind === "argument" ? (
+                  <>
+                    <bdi className="block truncate">{e.kind === "command" ? `/${e.name}` : e.title}</bdi>
+                    {e.hint && (
+                      <span className="block truncate text-xs text-muted-foreground" dir="auto">
+                        {e.hint}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="block truncate" dir="auto">
+                      {e.kind === "skill" ? `/${e.name}` : e.title}
+                    </span>
+                    {(e.kind === "formula" ? e.hint : e.title !== e.name ? e.title : "") && (
+                      <span className="block truncate text-xs text-muted-foreground" dir="auto">
+                        {e.kind === "formula" ? e.hint : e.title}
+                      </span>
+                    )}
+                  </>
                 )}
               </span>
             </div>

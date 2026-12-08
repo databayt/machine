@@ -52,10 +52,9 @@ import {
   type SlashEntry,
   firstOpenSlot,
   shouldProbe,
-  slashContext,
-  slashFilter,
   underlineSpans,
 } from "./keywords";
+import { type CommandName, slashMenu } from "./command-pure";
 import { applyOption, cleanOptions, hasArabic, moveHighlight } from "../intent/pure";
 import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
 import { SlashMenu, slashOptionId } from "./slash";
@@ -115,6 +114,9 @@ export function Composer({
   onDismissChip,
   skillMatches,
   slashEntries,
+  commandTools,
+  commandArgs,
+  onCommandOpen,
   onPickFormula,
   onAttachVideo,
   settings,
@@ -180,6 +182,12 @@ export function Composer({
   skillMatches?: (text: string) => SkillMatch[];
   /** The "/" menu's rows: formulas, the pack's skills, the other skills. */
   slashEntries?: SlashEntry[];
+  /** The tools installed here (a tool's command is offered only for one that is); null until known. */
+  commandTools?: ReadonlySet<string> | null;
+  /** The completions of a command's argument (`/model op`): rows already filtered; empty closes the menu. */
+  commandArgs?: (command: CommandName, fragment: string) => SlashEntry[];
+  /** A command's argument is being typed: the caller may read what the completions need (models are read lazily). */
+  onCommandOpen?: (command: CommandName) => void;
   /** A formula picked from the "/" menu: filled with no slots; the prompt, or null. */
   onPickFormula?: (id: string) => Promise<string | null>;
   /** A video chosen through + → Videos (its absolute path): the film's source for a formula that has the slot. */
@@ -401,12 +409,14 @@ export function Composer({
     if (!text.trim()) dismissed.current = null;
   }, [text]);
 
-  const slash = useMemo(() => slashContext(text, caret), [text, caret]);
-  const slashKey = slash ? `${slash.start}:${slash.fragment}` : null;
-  const slashItems = useMemo(
-    () => (slash && slashEntries ? slashFilter(slash.fragment, slashEntries) : []),
-    [slash, slashEntries],
-  );
+  // The menu of the word after "/" (commands at the message start, formulas, skills) or of a command's argument (`/model op`).
+  const menu = useMemo(() => slashMenu(text, caret, slashEntries, commandTools ?? null, commandArgs), [text, caret, slashEntries, commandTools, commandArgs]);
+  const slashKey = menu ? menu.key : null;
+  const slashItems = menu?.items ?? [];
+  const argCommand = menu?.kind === "argument" ? (/^\s*\/([A-Za-z-]+)/.exec(text)?.[1]?.toLowerCase() as CommandName | undefined) : undefined;
+  useEffect(() => {
+    if (argCommand) onCommandOpen?.(argCommand);
+  }, [argCommand, onCommandOpen]);
   const slashOpen = slashItems.length > 0 && slashKey !== slashOff;
   useEffect(() => setSlashIdx(0), [slashKey]);
   const slashAt = Math.min(slashIdx, Math.max(slashItems.length - 1, 0));
@@ -465,17 +475,41 @@ export function Composer({
     setChip(null);
     onDismissChip?.(c);
   };
+  /** Sends text as it stands (a command picked from the menu): the box empties like after Send. */
+  const sendNow = (raw: string) => {
+    if (busy) return;
+    onSend(raw, "typed");
+    dismissed.current = null;
+    setText("");
+    beforeRefine.current = null;
+  };
   const pickSlash = async (e: SlashEntry) => {
-    if (!slash) return;
+    if (!menu) return;
     if (e.kind === "formula") {
       const out = await onPickFormula?.(e.id).catch(() => null);
       if (out) writeFilled(out);
       else setSlashOff(slashKey);
       return;
     }
+    // A command or one of its arguments that needs nothing more runs now; otherwise it is written and the menu goes on
+    // (a command that takes an argument opens that argument's rows).
+    if (e.kind === "command" || e.kind === "argument") {
+      const done = e.kind === "command" ? `/${e.name}` : `${text.slice(0, menu.start)}${e.value ?? ""}`;
+      if (e.complete) return sendNow(done);
+      const ins = `${done} `;
+      setWritten(ins);
+      requestAnimationFrame(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(ins.length, ins.length);
+        setCaret(ins.length);
+      });
+      return;
+    }
     const ins = `/${e.name} `;
-    const out = text.slice(0, slash.start) + ins + text.slice(caret);
-    const at = slash.start + ins.length;
+    const out = text.slice(0, menu.start) + ins + text.slice(caret);
+    const at = menu.start + ins.length;
     setWritten(out);
     requestAnimationFrame(() => {
       const el = ref.current;
@@ -1058,7 +1092,10 @@ export function Composer({
                     setSlashIdx((slashAt + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
                     return;
                   }
-                  if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey)) {
+                  // A command typed out in full ("/model") is sent by Enter, so a bare /model shows the current choice; Tab still picks.
+                  // The same for "/model " with nothing after it and no row chosen: Enter must not pick the first row by accident.
+                  const bare = !!menu && (menu.exact || (menu.kind === "argument" && !menu.fragment.trim() && slashAt === 0));
+                  if ((e.key === "Enter" && !bare) || (e.key === "Tab" && !e.shiftKey)) {
                     e.preventDefault();
                     void pickSlash(slashItems[slashAt]!);
                     return;

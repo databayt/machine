@@ -543,3 +543,184 @@ fn windows_gives_the_path_as_it_is_now() {
     let dirs = current_path_dirs();
     assert!(dirs.iter().any(|d| d.to_string_lossy().to_ascii_lowercase().ends_with(r"\system32")), "{dirs:?}");
 }
+
+fn picked(kind: DriverKind, session: Option<&str>, extra: &[&str]) -> Job {
+    Job { extra_args: extra.iter().map(|s| (*s).to_owned()).collect(), ..job(kind, "hi", session) }
+}
+
+fn strs(a: &[&str]) -> Vec<String> {
+    a.iter().map(|s| (*s).to_owned()).collect()
+}
+
+#[test]
+fn a_pinned_model_does_not_break_the_other_agents() {
+    // What Settings > Model = Opus used to hand every driver (`chat::prepare_run` through `pack::with_override`).
+    let pinned = crate::pack::with_override(Vec::new(), false, Some("opus"), None);
+    assert_eq!(pinned, ["--model", "opus"]);
+    for kind in [DriverKind::Codex, DriverKind::Agy, DriverKind::Hermes, DriverKind::Opencode] {
+        let j = Job { extra_args: pinned.clone(), ..job(kind, "hi", None) };
+        assert!(args_for(&j).is_ok(), "{kind:?} refused the pinned model");
+    }
+}
+
+#[test]
+fn codex_maps_model_and_effort_fresh_and_resumed() {
+    let extra = ["--model", "gpt-5.6-luna", "--effort", "high"];
+    assert_eq!(
+        args_for(&picked(DriverKind::Codex, None, &extra)).unwrap(),
+        strs(&["exec", "--json", "--sandbox", "workspace-write", "-m", "gpt-5.6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
+    );
+    assert_eq!(
+        args_for(&picked(DriverKind::Codex, Some("s-1"), &extra)).unwrap(),
+        strs(&["exec", "--json", "--sandbox", "workspace-write", "resume", "s-1", "-m", "gpt-5.6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
+    );
+    // Neither: the argv is the old one.
+    assert_eq!(args_for(&picked(DriverKind::Codex, None, &[])).unwrap(), strs(&["exec", "--json", "--sandbox", "workspace-write", "--", "hi"]));
+}
+
+#[test]
+fn agy_maps_model_and_effort_fresh_and_resumed() {
+    let extra = ["--model", "gemini-4-hydrogen-high", "--effort", "max"];
+    let base = ["-p", "hi", "--output-format", "stream-json", "--mode", "auto", "--model", "gemini-4-hydrogen-high", "--effort", "max"];
+    assert_eq!(args_for(&picked(DriverKind::Agy, None, &extra)).unwrap(), strs(&base));
+    let mut resumed = strs(&base);
+    resumed.extend(strs(&["--conversation", "c-1"]));
+    assert_eq!(args_for(&picked(DriverKind::Agy, Some("c-1"), &extra)).unwrap(), resumed);
+}
+
+#[test]
+fn opencode_and_hermes_take_a_model_and_drop_the_effort() {
+    let extra = ["--model", "opencode/deepseek-v4.1-flash-free#fast", "--effort", "high"];
+    assert_eq!(
+        args_for(&picked(DriverKind::Opencode, None, &extra)).unwrap(),
+        strs(&["run", "--format", "json", "-m", "opencode/deepseek-v4.1-flash-free#fast", "--", "hi"])
+    );
+    assert_eq!(
+        args_for(&picked(DriverKind::Opencode, Some("ses_1"), &extra)).unwrap(),
+        strs(&["run", "--format", "json", "-m", "opencode/deepseek-v4.1-flash-free#fast", "--session", "ses_1", "--", "hi"])
+    );
+    let hermes = ["--model", "anthropic/claude-sonnet-4", "--effort", "high"];
+    assert_eq!(args_for(&picked(DriverKind::Hermes, None, &hermes)).unwrap(), strs(&["-m", "anthropic/claude-sonnet-4", "--oneshot=hi"]));
+    assert_eq!(
+        args_for(&picked(DriverKind::Hermes, Some("s_1"), &hermes)).unwrap(),
+        strs(&["--resume", "s_1", "-m", "anthropic/claude-sonnet-4", "--oneshot=hi"])
+    );
+    // An effort alone is dropped, not an error.
+    assert_eq!(args_for(&picked(DriverKind::Hermes, None, &["--effort", "high"])).unwrap(), strs(&["--oneshot=hi"]));
+}
+
+#[test]
+fn claude_and_free_keep_their_flags_as_they_were() {
+    for kind in [DriverKind::Claude, DriverKind::Free] {
+        let args = args_for(&picked(kind, Some("s-1"), &["--model", "opus", "--effort", "high"])).unwrap();
+        assert_eq!(
+            args,
+            strs(&["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--model", "opus", "--effort", "high", "--resume", "s-1", "--", "hi"])
+        );
+    }
+}
+
+#[test]
+fn other_agents_still_refuse_every_other_flag_and_odd_models() {
+    for kind in [DriverKind::Codex, DriverKind::Agy, DriverKind::Hermes, DriverKind::Opencode] {
+        for bad in [
+            &["--add-dir", "/tmp"][..],
+            &["--settings", "/tmp/s.json"],
+            &["--mcp-config", "/tmp/m.json"],
+            &["--agent", "x"],
+            &["--model", "-x"],
+            &["--model", ""],
+            &["--model", "a b"],
+            &["--model", "a;b"],
+            &["--model", "a\nb"],
+            &["--effort", "HIGH"],
+            &["--model", "a", "--model", "b"],
+            &["--model"],
+        ] {
+            assert!(args_for(&picked(kind, None, bad)).is_err(), "{kind:?} {bad:?}");
+        }
+        let long = "m".repeat(129);
+        assert!(args_for(&picked(kind, None, &["--model", &long])).is_err(), "{kind:?} 129 chars");
+        let edge = "m".repeat(128);
+        assert!(args_for(&picked(kind, None, &["--model", &edge])).is_ok(), "{kind:?} 128 chars");
+        assert!(args_for(&picked(kind, None, &["--model", "A-z_0.9:x/y@z#v"])).is_ok(), "{kind:?} charset");
+    }
+}
+
+#[test]
+fn model_ids_follow_the_charset_and_never_name_fable() {
+    for ok in ["opus", "gpt-5.6-luna", "openai/gpt-5@2#high", "a:b"] {
+        assert!(valid_model_id(ok), "{ok}");
+    }
+    for bad in ["", "-m", "a b", "x$y", "claude-Fable-1", "FABLE", "é"] {
+        assert!(!valid_model_id(bad), "{bad}");
+    }
+    assert!(valid_effort("xhigh") && !valid_effort("") && !valid_effort("High") && !valid_effort("a\"b"));
+}
+
+#[test]
+fn fable_is_refused_in_every_mapped_flag_too() {
+    for kind in DriverKind::ALL {
+        for extra in [&["--model", "gpt-fable-1"][..], &["--effort", "fable"]] {
+            assert!(matches!(args_for(&picked(kind, None, extra)), Err(DriverError::Invalid("model"))), "{kind:?} {extra:?}");
+        }
+    }
+}
+
+const CODEX_CACHE: &str = r#"{"models":[
+  {"slug":"gpt-hidden","display_name":"Hidden","visibility":"hide","supported_reasoning_levels":[{"effort":"ultra"}]},
+  {"slug":"gpt-6-luna","display_name":"GPT-6-Luna","visibility":"list","supported_reasoning_levels":[{"effort":"low"},{"effort":"high"}]},
+  {"slug":"gpt-5.6-luna","display_name":"GPT-5.6-Luna","supported_reasoning_levels":[{"effort":"high"},{"effort":"max"}]},
+  {"slug":"gpt-fable","display_name":"Fable","visibility":"list","supported_reasoning_levels":[{"effort":"min"}]}
+]}"#;
+
+#[test]
+fn codex_models_come_from_its_cache_without_the_hidden_ones() {
+    let (models, efforts) = parse_codex_models(CODEX_CACHE);
+    let ids: Vec<&str> = models.iter().map(|m| m.id.as_str()).collect();
+    assert_eq!(ids, ["gpt-6-luna", "gpt-5.6-luna"]);
+    assert_eq!(models[0].name, "GPT-6-Luna");
+    assert_eq!(efforts, ["low", "high", "max"]);
+    assert_eq!(parse_codex_models("not json"), (Vec::new(), Vec::new()));
+    assert_eq!(parse_codex_models("{}"), (Vec::new(), Vec::new()));
+}
+
+#[test]
+fn agy_models_skip_the_progress_line_and_split_on_the_tab() {
+    let out = "Fetching available models...\ngemini-4-hydrogen-high\tGemini 4 Hydrogen (High)\ngemini-fable-x\tFable\nbad id\tNope\nlonely\n";
+    assert_eq!(parse_agy_models(out), vec![ModelRow { id: "gemini-4-hydrogen-high".into(), name: "Gemini 4 Hydrogen (High)".into() }]);
+    assert!(parse_agy_models("Fetching available models...\n").is_empty());
+}
+
+#[test]
+fn opencode_models_are_one_id_per_line() {
+    let out = "cloudflare-workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast\n\n  opencode/big-pickle \nopencode/fable-1\nopencode/big-pickle\nwith space\n";
+    let ids: Vec<String> = parse_opencode_models(out).into_iter().map(|m| m.id).collect();
+    assert_eq!(ids, ["cloudflare-workers-ai/@cf/meta/llama-3.3-70b-instruct-fp8-fast", "opencode/big-pickle"]);
+}
+
+#[test]
+fn the_model_cache_keeps_a_list_for_an_hour() {
+    let now = Instant::now();
+    let list = DriverModels { kind: DriverKind::Agy, models: Vec::new(), free_text: false, efforts: Vec::new() };
+    let mut cache = ModelCache::default();
+    assert!(cache.get(DriverKind::Agy, now).is_none());
+    cache.put(DriverKind::Agy, now, list.clone());
+    assert_eq!(cache.get(DriverKind::Agy, now + Duration::from_secs(3599)), Some(list));
+    assert!(cache.get(DriverKind::Agy, now + MODELS_TTL).is_none());
+    assert!(cache.get(DriverKind::Codex, now).is_none());
+}
+
+#[tokio::test]
+async fn claude_hermes_free_and_web_lists_need_no_process() {
+    let claude = read_models(DriverKind::Claude).await.unwrap();
+    assert_eq!(claude.models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["opus", "sonnet", "haiku"]);
+    assert_eq!(claude.efforts, ["low", "medium", "high", "xhigh", "max"]);
+    assert!(!claude.free_text);
+    let hermes = read_models(DriverKind::Hermes).await.unwrap();
+    assert!(hermes.models.is_empty() && hermes.free_text);
+    for kind in [DriverKind::Free, DriverKind::Web] {
+        let m = read_models(kind).await.unwrap();
+        assert!(m.models.is_empty() && !m.free_text && m.efforts.is_empty());
+    }
+}

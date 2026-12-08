@@ -55,6 +55,8 @@ export interface Message {
    * the person's turn and the reply.
    */
   front?: "answer" | "split"
+  /** A chat command (`/model`, `/status`…) or its reply: written locally, no model ran, so it never makes the next message less than the first. Always with `local` and `front`. */
+  command?: boolean
   /** A result an app, plugin or tool sent back into the chat (`kun:chat-result`): who sent it and its title. */
   result?: { source: string; title: string }
 }

@@ -132,17 +132,24 @@ export function slashContext(text: string, caret: number): { start: number; frag
 
 /** One row of the slash menu. */
 export interface SlashEntry {
-  kind: "formula" | "skill"
+  /** `command` (a chat command: `/model`) and `argument` (a completion of one: `opus`) come before the formulas and skills. */
+  kind: "formula" | "skill" | "command" | "argument"
   /** A formula id, or a catalog id. */
   id: string
-  /** What is typed after "/": a skill's name, a formula's id. */
+  /** What is typed after "/": a skill's name, a formula's id, a command's name. */
   name: string
   title: string
   hint: string
   keywords: string[]
-  /** 0 the department's formulas, 1 its pack's skills, 2 the other skills. */
-  group: 0 | 1 | 2
+  /** -1 the commands, 0 the department's formulas, 1 its pack's skills, 2 the other skills, 3 an argument's completions (no heading). */
+  group: -1 | 0 | 1 | 2 | 3
   icon?: string | null
+  /** A command's name, on a command row and on each of its argument rows. */
+  command?: string
+  /** An argument row: the text written after the command. */
+  value?: string
+  /** Picking this row runs the command as it stands (nothing more is needed); otherwise it is written into the box and the menu goes on. */
+  complete?: boolean
 }
 
 /**

@@ -6,6 +6,16 @@
 export type DriverKind = "claude" | "codex" | "opencode" | "agy" | "hermes" | "free" | "web";
 
 /**
+ * The models a driver offers (`driver_models`). `free_text`: the list is not the whole story (an agent
+ * with its own providers, or one whose list could not be read), so the person may type a model.
+ */
+export type DriverModels = { kind: DriverKind, models: Array<ModelRow>, free_text: boolean, 
+/**
+ * The effort levels the driver takes after `--effort`; empty when it has none.
+ */
+efforts: Array<string>, };
+
+/**
  * Whether a driver is usable on this machine.
  */
 export type DriverStatus = { kind: DriverKind, installed: boolean, path: string | null, };
@@ -40,6 +50,11 @@ permission_mode: PermissionMode,
  * The web seat a [`DriverKind::Web`] job asks (`chatgpt`, `deepseek`, `glm`, `gemini`, …).
  */
 seat?: string, };
+
+/**
+ * One model a driver can run: the id its CLI takes after `--model` / `-m`, and a name to show.
+ */
+export type ModelRow = { id: string, name: string, };
 
 /**
  * How much Claude may do on its own in a run. `Plan` makes the first answer a plan.

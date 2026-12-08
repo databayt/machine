@@ -30,7 +30,7 @@ import { speakSummary } from "../gate/pure";
 import type { GateSource, Outcome, PoolEntry } from "../gate/types";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
 import { hideBlocks, parseTurn, planFile, specFile } from "./block-pure";
-import { ask, refine, stop } from "./actions";
+import { ask, refine, runState, stop } from "./actions";
 import { splitNote } from "./activity-pure";
 import { type Answered, DECLINED_MESSAGE, answersMessage, isAnswersMessage, parseAnswers } from "./ask-pure";
 import type { Message } from "./message";
@@ -45,7 +45,11 @@ import { detectBlock, shortTitle } from "./block-name";
 import { ContextLine, useWorkingContext } from "./context";
 import { copy as gabrielCopy } from "../gabriel/config";
 import { planWorthy } from "../gabriel/pure";
-import { KUN, mentionTarget, readTarget, writeTarget } from "./target-pure";
+import { KUN, laneOf, mentionTarget, readPick, readTarget, writePick, writeTarget } from "./target-pure";
+import { addBusAnswer, attachBusAnswers, formatHandoff, type BusAnswer } from "./bus-pure";
+import { type ArgEnv, type CommandName, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, splitAsk, statusReply } from "./command-pure";
+import { command as commandCopy, fill as fillText } from "./command-config";
+import { useCommandData } from "./use-command-data";
 import { useTargetRows } from "./use-target-rows";
 import { copy, greeting, tr } from "./config";
 import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
@@ -141,6 +145,8 @@ export default function ChatContent({
   const [splitOk, setSplitOk] = useState(false);
   /** Agents installed here and the chat seats, for "ask Codex to…" at the start of a first message. */
   const targetRows = useTargetRows(inApp === true);
+  // What the chat commands read (agents, seats, tools; models only when a command needs them).
+  const cmdData = useCommandData(inApp === true, isAr ? "كُن" : "Kun");
   const [resumed, setResumed] = useState<string | null>(resumeTitle ?? null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [speakReplies] = useReadAloud();
@@ -247,6 +253,10 @@ export default function ChatContent({
   const sessionCtx = useRef<{ sub: string; block: string } | null>(null);
   /** Sends the person stopped while the gate was still preparing them (refine runs first when the text is loose). */
   const stoppedRef = useRef(new Set<string>());
+  /** Another model's answers (`/ask`) waiting for this chat's next normal turn, sent once as data. */
+  const busAnswers = useRef<BusAnswer[]>([]);
+  /** The agent lane the chat's last run went to: a different one on the next run gets the chat's last turns as a handoff. */
+  const lastRunLane = useRef<string | null>(null);
   /** A message whose split card the person closed: sent again as it is, it goes on without the front layer (no second card). */
   const frontSkip = useRef<string | null>(null);
 
@@ -319,8 +329,25 @@ export default function ChatContent({
         keywords: i.keywords,
         group: kit.has(i.id) ? 1 : 2,
       }));
-    return [...formulas, ...skills.sort((a, b) => a.group - b.group || a.name.localeCompare(b.name))];
-  }, [formulaList, catalog, ctx.dept, hidden, isAr]);
+    // A command wins over a skill of the same name: the skill's row is not offered.
+    return [
+      ...commandEntries(isAr, cmdData.snap.toolIds),
+      ...formulas,
+      ...skills.filter((x) => !hiddenByCommand(x.name, cmdData.snap.toolIds)).sort((a, b) => a.group - b.group || a.name.localeCompare(b.name)),
+    ];
+  }, [formulaList, catalog, ctx.dept, hidden, isAr, cmdData.snap.toolIds]);
+  /** The rows for a command's argument (`/model op`): the models, efforts, agents or targets that fit. */
+  const commandArgs = useCallback(
+    (command: CommandName, fragment: string) => completeArgs(command, fragment, { isAr, lanes: cmdData.snap.lanes, rows: cmdData.snap.rows, current: target }),
+    [isAr, cmdData.snap.lanes, cmdData.snap.rows, target],
+  );
+  const loadCommandModels = cmdData.load;
+  const onCommandOpen = useCallback(
+    (command: CommandName) => {
+      if (command === "model" || command === "effort") void loadCommandModels(true);
+    },
+    [loadCommandModels],
+  );
 
   const routes = pinned?.routes ?? pack?.routes ?? [];
   const fKey = fetchKey({ dept: ctx.dept, repo: ctx.repo });
@@ -471,7 +498,7 @@ export default function ChatContent({
    */
   const hint = useCallback(
     async (text: string): Promise<IntentHint | null> => {
-      if (!gateKit || task || session || stageChat.current || stationRef.current || messages.some((m) => !m.result)) return null;
+      if (!gateKit || task || session || stageChat.current || stationRef.current || messages.some((m) => !m.result && !m.command)) return null;
       const before = hintState.current;
       const out = await readHint(
         text,
@@ -526,8 +553,8 @@ export default function ChatContent({
     void stop(jobId);
   };
   const last = messages.at(-1);
-  /** The last real turn: a result an app sent back is not one (Accept, the wizard and the follow-ups belong to the turn before it). */
-  const lastIdx = messages.findLastIndex((m) => !m.result);
+  /** The last real turn: a result an app sent back, or a command and its reply, is not one (Accept, the wizard and the follow-ups belong to the turn before it). */
+  const lastIdx = messages.findLastIndex((m) => !m.result && !m.command);
   const lastTurn = lastIdx >= 0 ? messages[lastIdx] : undefined;
   const {
     ref: scrollRef,
@@ -646,6 +673,12 @@ export default function ChatContent({
          * what the person said; the agent is asked what the gate made of it.
          */
         gate?: { source: GateSource; mode: "full" | "record"; /** What the person picked from the box's options: they count while their words are in the text. */ picks?: IntentPick[] };
+        /** What the agent is asked, when it is not what the bubble shows (a tool command: the bubble keeps what was typed). */
+        askAs?: string;
+        /** A tool's run (`/blender`, `/filmcraft`): Claude with that tool loaded. */
+        tool?: "blender" | "filmcraft";
+        /** Run on this target for this send only, without moving the chat's (a tool run is Claude's). */
+        target?: string;
       },
     ) => {
       const text = prompt.trim();
@@ -680,7 +713,7 @@ export default function ChatContent({
       ]);
       requestAnimationFrame(() => scrollToBottom());
       const startedAt = Date.now();
-      let askText = text;
+      let askText = opts?.askAs ?? text;
       let askRoute = route ?? null;
       let askDept = sessionDept.current;
       let gateId = "";
@@ -782,7 +815,20 @@ export default function ChatContent({
         const askBlock = resumedCtx ? resumedCtx.block : ctx.block || detectBlock(text, ctx.blocks.map((b) => b.name));
         const askSub = resumedCtx ? resumedCtx.sub : ctx.sub;
         const title = opts?.title ?? (opts?.gate ? shortTitle(text, askBlock) : null);
-        await ask(askText, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null }, track);
+        // Which lane this run goes to decides two things. An agent that takes over from another gets the chat so far, once
+        // (Rust drops it where it is not allowed; a chat that held private work is never handed to another agent, even when
+        // the department was changed since). Another model's answers (`/ask`) go along as data, once, never to a web seat.
+        const runTarget = opts?.target ?? readTarget();
+        const toSeat = runTarget.startsWith("seat:");
+        const lane = laneOf(runTarget);
+        const handoff =
+          lastRunLane.current && lastRunLane.current !== lane && !toSeat && !(lane !== "claude" && base.some((m) => m.trace?.route?.dataClass === "private"))
+            ? formatHandoff(base.filter((m) => !m.local && !m.error && m.text.trim()).map((m) => ({ role: m.role, text: m.text }))) || null
+            : null;
+        lastRunLane.current = lane;
+        const bus = attachBusAnswers(askText, busAnswers.current, { toSeat, toClaude: lane === "claude" });
+        if (bus.used) busAnswers.current = [];
+        await ask(bus.prompt, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null }, track);
       } catch (err) {
         end = "fail";
         patchLast((m) => ({ ...m, streaming: false, error: String(err) }));
@@ -807,6 +853,13 @@ export default function ChatContent({
     const i = messages.findLastIndex((m) => m.role === "user" && !m.local);
     if (i >= 0) {
       const u = messages[i]!;
+      // A tool's turn (`/blender …`) runs again as the command, so the tool is loaded again.
+      const cmd = parseCommand(u.text, cmdData.snap.toolIds);
+      if (cmd && !busy) {
+        setMessages(messages.slice(0, i));
+        void runCommand(cmd, u.text, messages.slice(0, i));
+        return;
+      }
       const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
       void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, again ? { gate: { source: "typed", mode: "full" } } : undefined);
     }
@@ -824,6 +877,8 @@ export default function ChatContent({
     sessionDept.current = null;
     sessionCtx.current = null;
     frontSkip.current = null;
+    busAnswers.current = [];
+    lastRunLane.current = null;
     setPinned(null);
     if (resume) router.replace(`/${lang}/`);
   };
@@ -1406,17 +1461,155 @@ export default function ChatContent({
       // the box keeps what it has; the next fill carries the source
     }
   };
+  /** A command and its reply, written locally: no model runs, and the next message is still a chat's first. */
+  const say = (typed: string, body: string) => {
+    setMessages((all) => [
+      ...all,
+      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true },
+      { role: "assistant", text: body, tools: [], live: null, local: true, front: "answer", command: true },
+    ]);
+    requestAnimationFrame(() => scrollToBottom());
+  };
+  /**
+   * `/ask`: one run on another agent or seat, as its own pair of turns. It moves nothing of this chat: not the target, the
+   * session, the department or the title (the run is given its own target and no session). The answer waits as data for the
+   * chat's next normal turn.
+   */
+  const runAsk = async (typed: string, row: { target: string; name: string }, prompt: string) => {
+    if (busy) return;
+    const id = crypto.randomUUID();
+    setJobId(id);
+    setMessages((all) => [
+      ...all,
+      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true },
+      { role: "assistant", text: "", tools: [], live: null, streaming: true, local: true, front: "answer", command: true },
+    ]);
+    requestAnimationFrame(() => scrollToBottom());
+    const from = row.target === KUN ? "kun" : row.target.slice(row.target.indexOf(":") + 1);
+    let answer = "";
+    let ok = false;
+    let failure: string | null = null;
+    let wasPrivate = false;
+    const settle = (m: Message): Message => (m.live ? { ...m, tools: [...m.tools, m.live], live: null } : m);
+    try {
+      await ask(prompt, { jobId: id, session: null, repo: ctx.repo || null, department: sessionDept.current, target: row.target }, (e) => {
+        if (e.kind === "route") wasPrivate = e.data_class === "private";
+        if (e.kind === "text") {
+          answer = answer ? `${answer}\n\n${e.text}` : e.text;
+          patchLast((m) => ({ ...settle(m), text: answer }));
+        } else if (e.kind === "tool") patchLast((m) => ({ ...settle(m), live: e.name }));
+        else if (e.kind === "done") {
+          ok = e.ok;
+          if (e.ok && e.result) answer = e.result;
+          if (!e.ok && e.result !== "stopped") failure = e.result || fillText(t(commandCopy.askFailed), { name: row.name });
+        } else if (e.kind === "error") failure = e.message;
+      });
+    } catch (err) {
+      failure = String(err instanceof Error ? err.message : err);
+    } finally {
+      const text = parseTurn(answer).prose || answer;
+      if (ok && !failure && answer.trim()) busAnswers.current = addBusAnswer(busAnswers.current, { from, text: answer, private: wasPrivate });
+      patchLast((m) => ({
+        ...settle(m),
+        streaming: false,
+        live: null,
+        text: ok && !failure ? `${text}\n\n${fillText(t(commandCopy.askFrom), { name: row.name })}` : text,
+        error: failure ?? undefined,
+      }));
+      setJobId(null);
+    }
+  };
+  /** The chat commands. Each reads what it needs through the existing actions; none runs a model except the tool commands and `/ask`. */
+  const runCommand = async (cmd: ParsedCommand, typed: string, before?: Message[]) => {
+    const withModels = cmd.name === "model" || cmd.name === "effort";
+    const snap = await cmdData.load(withModels);
+    const current = readTarget();
+    const run = cmd.name === "status" || withModels || cmd.name === "agent" ? await runState() : null;
+    const base: ArgEnv = { isAr, lanes: snap.lanes, rows: snap.rows, current };
+    const env: ReplyEnv = { ...base, pick: readPick(current), run };
+    switch (cmd.name) {
+      case "help":
+        return say(typed, commandReply.help(isAr, snap.toolIds));
+      case "new":
+        return newChat();
+      case "status":
+        return say(
+          typed,
+          statusReply({ isAr, current, pick: env.pick, rows: snap.rows, installed: snap.installed, seats: snap.seats, tools: snap.tools, run, lanes: snap.lanes }),
+        );
+      case "model": {
+        const m = matchModel(cmd.arg, snap.lanes, buildChoices(snap.lanes));
+        // A pick sets the target and its model; a name that is unclear, unknown or refused changes nothing.
+        if (m.kind === "auto") writePick(m.lane?.target ?? current, { model: null });
+        else if (m.kind === "pick") {
+          const to = landing(m.choice, current);
+          if (to !== current) writeTarget(to);
+          if (m.choice.model) writePick(to, { model: m.choice.model, label: m.choice.label });
+        } else if (m.kind === "free") {
+          if (m.lane.target !== current) writeTarget(m.lane.target);
+          writePick(m.lane.target, { model: m.model, label: m.model });
+        }
+        return say(typed, commandReply.model(env, cmd.arg, m));
+      }
+      case "effort": {
+        const lane = snap.lanes.find((l) => l.target === current);
+        const m = matchEffort(cmd.arg, lane?.efforts ?? []);
+        if (m.kind === "auto") writePick(current, { effort: null });
+        else if (m.kind === "pick") writePick(current, { effort: m.effort });
+        return say(typed, commandReply.effort(env, cmd.arg, m));
+      }
+      case "agent": {
+        if (!cmd.arg) return say(typed, commandReply.agent(env, "", null));
+        const m = matchRow(cmd.arg, snap.rows);
+        if (m.kind === "pick" && m.row.target !== current) writeTarget(m.row.target);
+        return say(typed, commandReply.agent(env, cmd.arg, m));
+      }
+      case "ask": {
+        const list = commandReply.agent(env, "", null).split("\n").slice(1).join("\n");
+        if (!cmd.arg) return say(typed, `${commandReply.usage(isAr, availableCommands(snap.toolIds).find((c) => c.name === "ask")!)}\n${list}`);
+        const sp = splitAsk(cmd.arg, snap.rows);
+        if (!sp.row) return say(typed, `${fillText(t(commandCopy.askUnknown), { q: sp.word })}\n${list}`);
+        if (!sp.prompt) return say(typed, fillText(t(commandCopy.askNoPrompt), { name: sp.row.name }));
+        return void runAsk(typed, sp.row, sp.prompt);
+      }
+      case "video": {
+        // The Video department and its film strip: the department's settings panel. Nothing is said when it opens.
+        const ok = ctx.dept === "video" || (await ctx.chooseDept("video"));
+        if (!ok) return say(typed, t(commandCopy.videoGone));
+        setSettingsOpen(true);
+        return;
+      }
+      case "blender":
+      case "filmcraft": {
+        if (!cmd.arg) return say(typed, t(cmd.name === "blender" ? commandCopy.toolHelpBlender : commandCopy.toolHelpFilmcraft));
+        // An ordinary turn of this chat, on Claude with the tool's server loaded. The bubble keeps what was typed.
+        const brief = cmd.arg;
+        const askAs = cmd.name === "blender" ? `/blender ${brief}` : `/edit ${brief} (use FilmCraft)`;
+        void send(typed, before, chosen?.id ?? null, undefined, {
+          askAs,
+          tool: cmd.name,
+          target: laneOf(current) === "claude" ? current : KUN,
+          title: shortTitle(brief, ctx.block || null),
+        });
+        return;
+      }
+    }
+  };
   /**
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
    * anything else, a filled formula and any reply in a running chat send.
    */
   const submitText = async (text: string, source: GateSource = "typed") => {
+    // A chat command is answered here, before the stage chat, the formula match, the gate and the front layer: no model runs.
+    // Anything else that starts with a slash goes on exactly as before (skills keep working).
+    const cmd = parseCommand(text, cmdData.snap.toolIds);
+    if (cmd && !busy) return void runCommand(cmd, text.trim());
     // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
     const picks = hintState.current.picks;
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
-    if (!busy && messages.length === 0 && !stationRef.current) {
+    if (!busy && messages.every((m) => m.command) && !stationRef.current) {
       const m = await matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current));
       if (usableMatch(m)) {
         const prompt = await applyMatch({ ...m, id: m.id });
@@ -1522,6 +1715,9 @@ export default function ChatContent({
                   onDismissChip={dismissChip}
                   skillMatches={skillMatches}
                   slashEntries={slashEntries}
+                  commandTools={cmdData.snap.toolIds}
+                  commandArgs={commandArgs}
+                  onCommandOpen={onCommandOpen}
                   onPickFormula={pickFormula}
                   onAttachVideo={(p) => void attachVideo(p)}
                   plus={gear.plus}
@@ -1748,6 +1944,9 @@ export default function ChatContent({
             onDismissChip={dismissChip}
             skillMatches={skillMatches}
             slashEntries={slashEntries}
+            commandTools={cmdData.snap.toolIds}
+            commandArgs={commandArgs}
+            onCommandOpen={onCommandOpen}
             onPickFormula={pickFormula}
             onAttachVideo={(p) => void attachVideo(p)}
             plus={gear.plus}

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 
 import { drivers } from "../driver/actions"
 import { webSeats } from "../web/actions"
-import { KUN, readTarget, targetName, targetRows, writeTarget, type Target } from "./target-pure"
+import { KUN, readPick, readTarget, targetName, targetRows, writeTarget, type Pick, type Target } from "./target-pure"
 
 const words = {
   label: { en: "Send to", ar: "أرسل إلى" },
@@ -22,13 +22,20 @@ const words = {
 export function TargetPicker({ isAr }: { isAr: boolean }) {
   const t = (c: { en: string; ar: string }) => (isAr ? c.ar : c.en)
   const [target, setTarget] = useState<Target>(KUN)
+  // The model (and effort) fixed for this target by /model and /effort: shown quietly beside the name.
+  const [pick, setPick] = useState<Pick | null>(null)
   const [open, setOpen] = useState(false)
   const [installed, setInstalled] = useState<Set<string> | null>(null)
   const [seats, setSeats] = useState<{ id: string; name: string }[]>([])
 
   useEffect(() => {
-    setTarget(readTarget())
-    const sync = () => setTarget(readTarget())
+    const read = () => {
+      const t = readTarget()
+      setTarget(t)
+      setPick(readPick(t))
+    }
+    read()
+    const sync = read
     window.addEventListener("kun:chat-target", sync)
     return () => window.removeEventListener("kun:chat-target", sync)
   }, [])
@@ -46,9 +53,10 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
 
   const kunName = t(words.kun)
   const rows = useMemo(() => targetRows(installed, seats, kunName), [installed, seats, kunName])
-  const pick = (v: Target) => {
+  const choose = (v: Target) => {
     writeTarget(v)
     setTarget(v)
+    setPick(readPick(v))
     setOpen(false)
   }
   const item = "flex w-full items-center rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted"
@@ -59,7 +67,7 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
       <>
         <p className="px-3 pt-2 pb-1 text-xs text-muted-foreground">{title}</p>
         {list.map((r) => (
-          <button key={r.target} type="button" onClick={() => pick(r.target)} className={cn(item, r.target === target && "bg-muted")}>
+          <button key={r.target} type="button" onClick={() => choose(r.target)} className={cn(item, r.target === target && "bg-muted")}>
             <bdi>{r.name}</bdi>
           </button>
         ))}
@@ -82,11 +90,16 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
           )}
         >
           <bdi className="max-w-24 truncate">{targetName(target, rows, kunName)}</bdi>
+          {(pick?.model || pick?.effort) && (
+            <bdi className="max-w-28 truncate text-xs font-normal opacity-60" dir="ltr">
+              {[pick.label || pick.model, pick.effort].filter(Boolean).join(" · ")}
+            </bdi>
+          )}
           <ChevronDownIcon className="size-3.5" aria-hidden />
         </button>
       </PopoverTrigger>
       <PopoverContent side="top" align="end" sideOffset={10} className="max-h-[var(--radix-popover-content-available-height)] w-52 overflow-y-auto rounded-2xl p-1.5">
-        <button type="button" onClick={() => pick(KUN)} className={cn(item, target === KUN && "bg-muted")}>
+        <button type="button" onClick={() => choose(KUN)} className={cn(item, target === KUN && "bg-muted")}>
           {kunName}
         </button>
         {group("agent", t(words.agents))}
