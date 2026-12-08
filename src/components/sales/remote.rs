@@ -216,11 +216,12 @@ pub async fn crm_list(api: &impl Api, repo: &str, sub: &str, q: Option<&str>) ->
     api.get(&path).await.map(|t| crm::parse_list(&t)).map_err(|e| run(&e))
 }
 
-/// Adds a record; a duplicate comes back as data with its matches and nothing is created.
+/// Adds a record. The same phone (`duplicate`) or a similar name (`similar`) comes back as data with its matches and nothing is
+/// created; `confirm` passes a similar name only.
 ///
 /// # Errors
 /// When the repo, sub, name, phone or city is not acceptable, or kun refuses.
-pub async fn crm_add(api: &impl Api, repo: &str, sub: &str, name: &str, phone: Option<&str>, city: Option<&str>) -> Result<CrmAdded, SalesError> {
+pub async fn crm_add(api: &impl Api, repo: &str, sub: &str, name: &str, phone: Option<&str>, city: Option<&str>, confirm: bool) -> Result<CrmAdded, SalesError> {
     crm::check_scope(repo, sub)?;
     let name = crm::clean_name(name)?;
     let phone = crm::clean_phone(phone)?;
@@ -231,6 +232,9 @@ pub async fn crm_add(api: &impl Api, repo: &str, sub: &str, name: &str, phone: O
     }
     if let Some(c) = city {
         body["city"] = json!(c);
+    }
+    if confirm {
+        body["confirm"] = json!(true);
     }
     answer(api.post("/api/machine/sales/crm/add", body.to_string()).await).map(|t| crm::parse_added(&t))
 }
@@ -512,26 +516,28 @@ mod tests {
     #[test]
     fn an_add_sends_what_was_typed_and_a_duplicate_is_data() {
         let api = Mock::new(vec![(&format!("POST {PATH}/add"), Ok(&format!(r#"{{"ok":false,"reason":"duplicate","matches":[{{"id":"{ID}","name":"School","stage":"WARM"}}]}}"#)))]);
-        let r = block_on(crm_add(&api, "hogwarts", "leads", "  School ", Some("+249 91 234 5678"), Some(" Wad Madani "))).unwrap();
+        let r = block_on(crm_add(&api, "hogwarts", "leads", "  School ", Some("+249 91 234 5678"), Some(" Wad Madani "), false)).unwrap();
         assert!(!r.ok && r.reason.as_deref() == Some("duplicate") && r.matches.len() == 1);
         let sent = serde_json::from_str::<Value>(&api.calls()[0].1).unwrap();
         assert_eq!(sent, json!({"repo": "hogwarts", "sub": "leads", "name": "School", "phone": "+249912345678", "city": "Wad Madani"}));
         // Blank optional fields are not sent at all.
         let again = Mock::new(vec![(&format!("POST {PATH}/add"), Ok(&format!(r#"{{"ok":true,"id":"{ID}"}}"#)))]);
-        assert_eq!(block_on(crm_add(&again, "kun", "leads", "Co", Some(" "), None)).unwrap().id.as_deref(), Some(ID));
+        assert_eq!(block_on(crm_add(&again, "kun", "leads", "Co", Some(" "), None, false)).unwrap().id.as_deref(), Some(ID));
         assert_eq!(serde_json::from_str::<Value>(&again.calls()[0].1).unwrap(), json!({"repo": "kun", "sub": "leads", "name": "Co"}));
+        assert!(block_on(crm_add(&again, "kun", "leads", "Co", None, None, true)).unwrap().ok);
+        assert_eq!(serde_json::from_str::<Value>(&again.calls()[1].1).unwrap()["confirm"], json!(true));
     }
 
     #[test]
     fn an_add_is_checked_and_a_refusal_with_a_status_is_still_data() {
         let api = Mock::new(vec![]);
-        assert!(block_on(crm_add(&api, "hogwarts", "leads", " ", None, None)).is_err());
-        assert!(block_on(crm_add(&api, "hogwarts", "leads", "A", Some("0912345678"), None)).is_err());
+        assert!(block_on(crm_add(&api, "hogwarts", "leads", " ", None, None, false)).is_err());
+        assert!(block_on(crm_add(&api, "hogwarts", "leads", "A", Some("0912345678"), None, false)).is_err());
         assert!(api.calls().is_empty());
         let conflict = Mock::new(vec![(&format!("POST {PATH}/add"), Err(ApiError::Status { status: 409, body: r#"{"ok":false,"reason":"duplicate","matches":[]}"#.to_owned() }))]);
-        assert_eq!(block_on(crm_add(&conflict, "kun", "leads", "A", None, None)).unwrap().reason.as_deref(), Some("duplicate"));
+        assert_eq!(block_on(crm_add(&conflict, "kun", "leads", "A", None, None, false)).unwrap().reason.as_deref(), Some("duplicate"));
         let broken = Mock::new(vec![(&format!("POST {PATH}/add"), Err(status(503, "crm_not_configured")))]);
-        assert!(block_on(crm_add(&broken, "kun", "leads", "A", None, None)).unwrap_err().to_string().starts_with("the CRM is not set up"));
+        assert!(block_on(crm_add(&broken, "kun", "leads", "A", None, None, false)).unwrap_err().to_string().starts_with("the CRM is not set up"));
     }
 
     #[test]

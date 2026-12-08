@@ -91,10 +91,10 @@ export function crmList(repo: string, sub: string, q?: string): Promise<CrmList>
   return invoke<CrmList>("plugin:sales|sales_crm_list", { repo, sub, q: q ?? null })
 }
 
-/** Adds a record. A duplicate resolves with `ok: false` and its matches (nothing is created); the phone is sent and never read back. */
-export function crmAdd(repo: string, sub: string, name: string, phone: string, city: string): Promise<CrmAdded> {
+/** Adds a record. The same phone (`duplicate`) or a similar name (`similar`, passed with `confirm`) resolves with `ok: false` and its matches; the phone is sent and never read back. */
+export function crmAdd(repo: string, sub: string, name: string, phone: string, city: string, confirm: boolean): Promise<CrmAdded> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
-  return invoke<CrmAdded>("plugin:sales|sales_crm_add", { repo, sub, name, phone: phone || null, city: city || null })
+  return invoke<CrmAdded>("plugin:sales|sales_crm_add", { repo, sub, name, phone: phone || null, city: city || null, confirm })
 }
 
 /** The one thing a record update changes. */

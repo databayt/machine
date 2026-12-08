@@ -1153,8 +1153,8 @@ async fn sales_crm_list(repo: String, sub: String, q: Option<String>) -> Result<
 /// `sales_crm_add` — a new record; a duplicate comes back as data with its matches and nothing is created.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-async fn sales_crm_add(repo: String, sub: String, name: String, phone: Option<String>, city: Option<String>) -> Result<crm::CrmAdded, SalesError> {
-    remote::crm_add(&kun()?, &repo, &sub, &name, phone.as_deref(), city.as_deref()).await
+async fn sales_crm_add(repo: String, sub: String, name: String, phone: Option<String>, city: Option<String>, confirm: bool) -> Result<crm::CrmAdded, SalesError> {
+    remote::crm_add(&kun()?, &repo, &sub, &name, phone.as_deref(), city.as_deref(), confirm).await
 }
 
 /// `sales_crm_update` — one change to a record (`stage`, `owner_id` or `phone`, exactly one). A guarded stage answers `confirm`

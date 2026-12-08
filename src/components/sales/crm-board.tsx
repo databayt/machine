@@ -290,7 +290,7 @@ function AskDialog({ ask, repo, sub, list, t, isAr, onClose, onYes, onChange }: 
   )
 }
 
-/** Name, phone, city. A duplicate lists what it matched and creates nothing. */
+/** Name, phone, city. The same phone is refused with its record; a similar name is listed, and the person may add anyway. */
 function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: string; t: T; word: (s: string) => string; onClose: () => void; onAdded: () => void }) {
   const act = useAction()
   const [name, setName] = useState("")
@@ -298,6 +298,9 @@ function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: 
   const [city, setCity] = useState("")
   const [bad, setBad] = useState(false)
   const [matches, setMatches] = useState<CrmMatch[]>([])
+  // The name the similar records were listed for: a changed name is checked again.
+  const [similarTo, setSimilarTo] = useState("")
+  const anyway = matches.length > 0 && similarTo !== "" && similarTo === name.trim()
   const submit = () => {
     const typed = phone.trim()
     const sendable = typed ? internationalPhone(typed) : ""
@@ -305,10 +308,10 @@ function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: 
     if (!name.trim()) return
     setMatches([])
     void act.run(async () => {
-      const r = await crmAdd(repo, sub, name.trim(), sendable, city.trim())
-      setPhone("")
+      const r = await crmAdd(repo, sub, name.trim(), sendable, city.trim(), anyway)
       if (r.ok) return onAdded()
-      if (r.reason === "duplicate") setMatches(r.matches)
+      setSimilarTo(r.reason === "similar" ? name.trim() : "")
+      if (r.reason === "duplicate" || r.reason === "similar") setMatches(r.matches)
       else throw new Error(t(copy.refused))
     })
   }
@@ -322,7 +325,7 @@ function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: 
       {bad ? <p className="text-destructive text-xs">{t(copy.phoneBad)}</p> : null}
       {matches.length > 0 ? (
         <div className="text-xs">
-          <p className="text-muted-foreground">{t(copy.addDuplicate)}</p>
+          <p className="text-muted-foreground">{t(similarTo ? copy.addSimilar : copy.addDuplicate)}</p>
           <ul>
             {matches.map((m) => (
               <li key={m.id} dir="auto" className="truncate">
@@ -338,7 +341,7 @@ function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: 
           {t(copy.cancel)}
         </Pill>
         <Button type="submit" size="sm" className="rounded-full" disabled={act.busy || !name.trim()}>
-          {act.busy ? t(copy.adding) : t(copy.add)}
+          {act.busy ? t(copy.adding) : t(anyway ? copy.addAnyway : copy.add)}
         </Button>
       </div>
     </form>
