@@ -4,7 +4,7 @@
 import { Muted, ErrorLine, Pill, useAction } from "../support/parts"
 import { tr } from "@/components/chat/config"
 
-import { socialCalendar, socialDraftRead } from "./actions"
+import { socialCalendar, socialDraftRead, socialDrafts } from "./actions"
 import { copy } from "./config"
 import { Chip, Num } from "./parts"
 import { canDraft, composerFromSlotDraft, dayText, formFromSlot, groupByWeek, labelOf } from "./pure"
@@ -26,7 +26,9 @@ export function CalendarView({ s, isAr, onView }: { s: Social; isAr: boolean; on
         await slots.reload()
         throw new Error(t(copy.draftNotReady))
       }
-      s.replaceComposer(composerFromSlotDraft(s.composer, x.key, { id: x.draftId, ar: d.ar, en: d.en, mediaUrls: d.mediaUrls }, (s.config?.products ?? []).map((p) => p.id)))
+      // The planned time is on the drafts list only; without it the box stays empty.
+      const plannedFor = (await socialDrafts().catch(() => [])).find((y) => y.id === x.draftId)?.plannedFor
+      s.replaceComposer(composerFromSlotDraft(s.composer, x.key, { id: x.draftId, ar: d.ar, en: d.en, mediaUrls: d.mediaUrls, plannedFor }, (s.config?.products ?? []).map((p) => p.id)))
       onView("publish")
     })
   if (slots.error) return <ErrorLine error={slots.error} />

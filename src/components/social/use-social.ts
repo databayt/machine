@@ -22,7 +22,7 @@ const empty: State = {
   config: null,
   configError: null,
   form: { product: "", brief: "", slot: null, feature: null },
-  composer: { product: "", text: "", channels: [], media: [], draftId: null },
+  composer: { product: "", text: "", channels: [], media: [], draftId: null, when: "" },
   pending: [],
 }
 

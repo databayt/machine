@@ -30,7 +30,6 @@ export function PublishView({ s, isAr }: { s: Social; isAr: boolean }) {
   const act = useAction()
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [confirm, setConfirm] = useState(false)
-  const [when, setWhen] = useState("")
   const [problem, setProblem] = useState<string | null>(null)
 
   const problemText = (p: ReturnType<typeof composerProblem>) => (p === "text" ? t(copy.needText) : p === "channels" ? t(copy.needChannels) : p === "long" ? t(copy.tooLong) : null)
@@ -67,7 +66,7 @@ export function PublishView({ s, isAr }: { s: Social; isAr: boolean }) {
     })
   const schedule = () => {
     if (!ready()) return
-    const at = scheduleIso(when)
+    const at = scheduleIso(c.when)
     if (!at) return setProblem(t(copy.needTime))
     void act.run(async () => {
       const r = c.draftId ? await socialApprove(approveBody(c, at)) : await socialSchedule(postBody(c, at))
@@ -79,7 +78,6 @@ export function PublishView({ s, isAr }: { s: Social; isAr: boolean }) {
       }
       done({ kind: "scheduled", at: r.at ?? at })
       s.clearComposer()
-      setWhen("")
     })
   }
   const review = () => {
@@ -139,7 +137,7 @@ export function PublishView({ s, isAr }: { s: Social; isAr: boolean }) {
           >
             {t(act.busy ? copy.sending : copy.sendNow)}
           </Button>
-          <Input type="datetime-local" dir="ltr" value={when} aria-label={t(copy.when)} onChange={(e) => setWhen(e.target.value)} className="h-8 w-auto" />
+          <Input type="datetime-local" dir="ltr" value={c.when} aria-label={t(copy.when)} onChange={(e) => s.setComposer({ when: e.target.value })} className="h-8 w-auto" />
           <Pill disabled={act.busy} onClick={schedule}>
             {t(copy.schedule)}
           </Pill>

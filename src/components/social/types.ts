@@ -40,6 +40,8 @@ export type AnsweredDraft = {
   answeredAt: string | null
   slot: string | null
   feature: string | null
+  /** The instant a content pack planned the post for; absent from an older kun. */
+  plannedFor?: string | null
 }
 
 export type DraftStatus = "pending" | "answered" | "failed" | "consumed" | "dismissed" | "superseded"
@@ -64,7 +66,8 @@ export type DraftForm = { product: string; brief: string; slot: string | null; f
 
 /** What the Publish composer holds. */
 /** `draftId` is the draft the text came from: while it is set, Send claims that draft on the server. */
-export type Composer = { product: string; text: string; channels: string[]; media: string[]; draftId: string | null }
+/** `when` is the schedule box, a `datetime-local` value in the person's own clock ("" for none). */
+export type Composer = { product: string; text: string; channels: string[]; media: string[]; draftId: string | null; when: string }
 
 export type ApproveBody = PostBody & { draftId: string; mode: "now" | "schedule" }
 export type DismissReason = "hook" | "two-posts" | "untrue" | "register" | "cta" | "length" | "other"

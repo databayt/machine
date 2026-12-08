@@ -3,7 +3,7 @@ import { test } from "node:test"
 
 import {
   addPending, approveBody, briefOk, clearedComposer, composerFromSlotDraft, partialSend, withProduct, withText, brandOfSlot, canDraft, channelsFor, composerFromDraft, composerProblem, dropPending, excerpt, formFromSlot, groupByWeek, isVideoUrl, keepChannels, labelOf, mediaSet,
-  postBody, reachText, scheduleIso, settled, socialViewOfSource, sortDrafts, sortLedger, sortQueue, toggleChannel, toggleMedia, whenText,
+  plannedLocal, postBody, reachText, scheduleIso, settled, socialViewOfSource, sortDrafts, sortLedger, sortQueue, toggleChannel, toggleMedia, whenText,
 } from "./pure.ts"
 import type { AnsweredDraft, Slot, SocialConfig } from "./types.ts"
 
@@ -80,17 +80,17 @@ test("channels: wired for that product only; a product change keeps what still a
 })
 
 test("Use moves the chosen copy and the media into the composer", () => {
-  const c = { product: "kun", text: "", channels: ["facebook"], media: [], draftId: null }
+  const c = { product: "kun", text: "", channels: ["facebook"], media: [], draftId: null, when: "" }
   const d = draft({ brand: "balqalam", mediaUrls: ["https://c/a.png", "https://c/a.png"] })
   const ar = composerFromDraft(c, d, "ar", ["balqalam", "kun"])
-  assert.deepEqual(ar, { product: "balqalam", text: "نص", channels: [], media: ["https://c/a.png"], draftId: "d1" })
+  assert.deepEqual(ar, { product: "balqalam", text: "نص", channels: [], media: ["https://c/a.png"], draftId: "d1", when: "" })
   assert.equal(composerFromDraft(c, d, "en", ["balqalam"]).text, "text")
   const other = composerFromDraft(c, draft({ brand: "unknown" }), "en", ["kun"])
   assert.deepEqual([other.product, other.channels], ["kun", ["facebook"]], "an unknown brand keeps the product and its channels")
 })
 
 test("the composer says what is missing and builds kun's body", () => {
-  const ok = { product: "balqalam", text: "  hello ", channels: ["facebook"], media: ["https://c/a.png"], draftId: null }
+  const ok = { product: "balqalam", text: "  hello ", channels: ["facebook"], media: ["https://c/a.png"], draftId: null, when: "" }
   assert.equal(composerProblem(ok), null)
   assert.equal(composerProblem({ ...ok, text: "  " }), "text")
   assert.equal(composerProblem({ ...ok, channels: [] }), "channels")
@@ -132,7 +132,7 @@ test("text helpers: excerpt, dates, reach", () => {
   assert.equal(reachText("120 / 340"), "120 / 340")
 })
 
-const held = { product: "balqalam", text: "نص", channels: ["facebook"], media: ["https://c/a.png"], draftId: "d1" }
+const held = { product: "balqalam", text: "نص", channels: ["facebook"], media: ["https://c/a.png"], draftId: "d1", when: "" }
 const avail = channelsFor(config, "kun")
 
 test("the composer holds a draft's id until the product changes, the text empties or it is cleared", () => {
@@ -145,7 +145,7 @@ test("the composer holds a draft's id until the product changes, the text emptie
   assert.deepEqual(withProduct(held, "kun", avail).channels, ["facebook"])
   assert.equal(withProduct(withProduct(held, "kun", avail), "balqalam", avail).text, "", "away and back never leaves a draft's text to send unclaimed")
   assert.equal(withProduct({ ...held, draftId: null, text: "typed" }, "kun", avail).text, "typed", "typed text stays")
-  assert.deepEqual(clearedComposer(held), { product: "balqalam", text: "", channels: ["facebook"], media: [], draftId: null })
+  assert.deepEqual(clearedComposer(held), { product: "balqalam", text: "", channels: ["facebook"], media: [], draftId: null, when: "" })
 })
 
 test("approveBody is the post plus the draft and the mode", () => {
@@ -156,9 +156,9 @@ test("approveBody is the post plus the draft and the mode", () => {
 })
 
 test("a drafted slot's Publish fills the composer: brand from the key, Arabic first, else English", () => {
-  const base = { product: "kun", text: "", channels: ["facebook"], media: [], draftId: null }
+  const base = { product: "kun", text: "", channels: ["facebook"], media: [], draftId: null, when: "" }
   const ar = composerFromSlotDraft(base, "balqalam#004", { id: "d4", ar: "نص", en: "text", mediaUrls: ["https://c/a.png"] }, ["balqalam", "kun"])
-  assert.deepEqual(ar, { product: "balqalam", text: "نص", channels: [], media: ["https://c/a.png"], draftId: "d4" })
+  assert.deepEqual(ar, { product: "balqalam", text: "نص", channels: [], media: ["https://c/a.png"], draftId: "d4", when: "" })
   assert.equal(composerFromSlotDraft(base, "balqalam#004", { id: "d4", ar: "  ", en: "text" }, ["balqalam"]).text, "text")
   const same = composerFromSlotDraft(base, "kun#001", { id: "d5", en: "text" }, ["kun"])
   assert.deepEqual([same.product, same.channels, same.media], ["kun", ["facebook"], []])
@@ -170,4 +170,19 @@ test("only a send that landed somewhere and failed elsewhere is partial", () => 
   assert.equal(partialSend([{ ok: true }, { ok: true }]), false)
   assert.equal(partialSend([{ ok: false }, { ok: false }]), false)
   assert.equal(partialSend([]), false)
+})
+
+test("a planned draft fills the schedule box, and one that has passed does not", () => {
+  const at = new Date(Date.now() + 86_400_000)
+  at.setSeconds(0, 0)
+  const c = { product: "balqalam", text: "", channels: ["facebook"], media: [], draftId: null, when: "" }
+  const used = composerFromDraft(c, draft({ plannedFor: at.toISOString() }), "ar", ["balqalam"])
+  assert.equal(scheduleIso(used.when), at.toISOString(), "the box gives back the same instant in any clock")
+  assert.equal(composerFromSlotDraft(c, "balqalam#dabc123", { id: "d", ar: "x", plannedFor: at.toISOString() }, ["balqalam"]).when, used.when)
+  assert.equal(composerFromDraft(used, draft({}), "ar", ["balqalam"]).when, "", "the next draft does not inherit it")
+  assert.equal(clearedComposer(used).when, "")
+  assert.equal(plannedLocal("2020-01-01T00:00:00Z"), "")
+  assert.equal(plannedLocal("nonsense"), "")
+  const s = sortDrafts([draft({ id: "new", answeredAt: "2026-12-08T00:00:00Z" }), draft({ id: "later", plannedFor: "2026-12-20T18:30:00Z" }), draft({ id: "soon", plannedFor: "2026-12-09T18:30:00Z" })])
+  assert.deepEqual(s.map((d) => d.id), ["soon", "later", "new"])
 })

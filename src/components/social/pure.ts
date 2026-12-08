@@ -48,8 +48,13 @@ export const canDraft = (s: Slot): boolean => s.state === "planned" || s.state =
 
 // ---- drafts -----------------------------------------------------------------------------------
 
-/** Newest answer first. */
-export const sortDrafts = (drafts: AnsweredDraft[]): AnsweredDraft[] => [...drafts].sort((a, b) => (b.answeredAt ?? b.createdAt).localeCompare(a.answeredAt ?? a.createdAt))
+/** Posts with a planned day first, soonest first; then the newest answer first. */
+export const sortDrafts = (drafts: AnsweredDraft[]): AnsweredDraft[] =>
+  [...drafts].sort((a, b) => {
+    if (a.plannedFor && b.plannedFor) return a.plannedFor.localeCompare(b.plannedFor)
+    if (a.plannedFor || b.plannedFor) return a.plannedFor ? -1 : 1
+    return (b.answeredAt ?? b.createdAt).localeCompare(a.answeredAt ?? a.createdAt)
+  })
 
 /** Whether the brief is long enough to ask with, and short enough. */
 export const briefOk = (brief: string): boolean => {
@@ -88,14 +93,14 @@ export const toggleChannel = (selected: string[], id: string): string[] => (sele
 /** The composer after "Use" on a draft: the chosen language's copy, the draft's media, the draft's brand when kun knows it. */
 export function composerFromDraft(c: Composer, d: AnsweredDraft, lang: "ar" | "en", products: string[]): Composer {
   const product = products.includes(d.brand) ? d.brand : c.product
-  return { ...c, product, text: lang === "ar" ? d.ar : d.en, media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id }
+  return { ...c, product, text: lang === "ar" ? d.ar : d.en, media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id, when: plannedLocal(d.plannedFor) }
 }
 
 /** The composer after a calendar slot's Publish: the slot's brand, the draft's Arabic copy (else English), its media and its id. */
-export function composerFromSlotDraft(c: Composer, slotKey: string, d: { id: string; ar?: string; en?: string; mediaUrls?: string[] }, products: string[]): Composer {
+export function composerFromSlotDraft(c: Composer, slotKey: string, d: { id: string; ar?: string; en?: string; mediaUrls?: string[]; plannedFor?: string | null }, products: string[]): Composer {
   const brand = brandOfSlot(slotKey)
   const product = products.includes(brand) ? brand : c.product
-  return { ...c, product, text: d.ar?.trim() ? d.ar : (d.en ?? ""), media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id }
+  return { ...c, product, text: d.ar?.trim() ? d.ar : (d.en ?? ""), media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id, when: plannedLocal(d.plannedFor) }
 }
 
 /** The composer's change of text: emptying it completely lets go of the draft, so new copy never claims an old one. */
@@ -109,7 +114,7 @@ export const withProduct = (c: Composer, product: string, available: Channel[]):
 })
 
 /** The composer with nothing in it: no text, no media, no draft (the product and channels stay). */
-export const clearedComposer = (c: Composer): Composer => ({ ...c, text: "", media: [], draftId: null })
+export const clearedComposer = (c: Composer): Composer => ({ ...c, text: "", media: [], draftId: null, when: "" })
 
 /** Why the composer cannot be sent yet, or null. */
 export function composerProblem(c: Composer): "text" | "channels" | "long" | null {
@@ -134,6 +139,14 @@ export function approveBody(c: Composer, scheduledFor?: string): ApproveBody {
 
 /** Whether a send reached some channels and not others: the composer must clear, so a retry cannot repost where it landed. */
 export const partialSend = (results: { ok: boolean }[]): boolean => results.some((r) => r.ok) && results.some((r) => !r.ok)
+
+/** A planned instant as the schedule box's value, in the person's own clock; "" when there is none or it has passed. */
+export function plannedLocal(iso: string | null | undefined, now: number = Date.now()): string {
+  const d = new Date(iso ?? "")
+  if (!(d.getTime() > now)) return ""
+  const p = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 /** A `datetime-local` value ("2026-12-08T09:30", the person's own clock) as an ISO instant; null when it is empty, not a date, or not in the future. */
 export function scheduleIso(local: string, now: number = Date.now()): string | null {
