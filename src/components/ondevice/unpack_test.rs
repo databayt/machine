@@ -73,27 +73,42 @@ fn outside_is_empty(s: &Setup) {
     assert_eq!(siblings.len(), 2, "only the archive and the folder: {siblings:?}");
 }
 
+/// The macOS and Linux builds ship `libggml.dylib -> libggml.1.dylib` style links; a Windows computer unpacks a zip with
+/// none, so the links (and the executable bit) are asserted where a link can be made.
 #[test]
 fn a_runner_archive_unpacks_with_its_links_and_its_executable_bit() {
     let s = setup("r.tar.gz");
-    tar_gz(&s.archive, &[
+    let mut entries = vec![
         E { name: "llama-b13056/", kind: EntryType::Directory, link: None, body: b"", mode: 0o755 },
         E { name: "llama-b13056/llama-server", kind: EntryType::Regular, link: None, body: b"bin", mode: 0o755 },
         file("llama-b13056/libggml.1.2.0.dylib", b"lib"),
-        link("llama-b13056/libggml.1.dylib", "libggml.1.2.0.dylib"),
-        link("llama-b13056/libggml.dylib", "libggml.1.dylib"),
-    ]);
+    ];
+    if cfg!(unix) {
+        entries.push(link("llama-b13056/libggml.1.dylib", "libggml.1.2.0.dylib"));
+        entries.push(link("llama-b13056/libggml.dylib", "libggml.1.dylib"));
+    }
+    tar_gz(&s.archive, &entries);
     unpack(&s.archive, Pack::TarGz, &s.dest).unwrap();
     let bin = find_binary(&s.dest, "llama-server").unwrap();
     assert_eq!(bin, s.dest.join("llama-b13056/llama-server"));
     assert_eq!(fs::read(&bin).unwrap(), b"bin");
-    assert_eq!(fs::read(s.dest.join("llama-b13056/libggml.dylib")).unwrap(), b"lib", "the link resolves inside the folder");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::read(s.dest.join("llama-b13056/libggml.dylib")).unwrap(), b"lib", "the link resolves inside the folder");
         assert_eq!(fs::metadata(&bin).unwrap().permissions().mode() & 0o777, 0o755);
         assert!(fs::symlink_metadata(s.dest.join("llama-b13056/libggml.1.dylib")).unwrap().file_type().is_symlink());
     }
+}
+
+/// Where a link cannot be made, one in an archive is refused outright (and nothing is written for it).
+#[cfg(not(unix))]
+#[test]
+fn a_link_is_refused_where_links_cannot_be_made() {
+    let s = setup("l.tar.gz");
+    tar_gz(&s.archive, &[file("a/real", b"1"), link("a/ln", "real")]);
+    assert!(matches!(unpack(&s.archive, Pack::TarGz, &s.dest), Err(UnpackError::Kind(_))));
+    assert!(fs::symlink_metadata(s.dest.join("a/ln")).is_err(), "no link was made");
 }
 
 #[test]
@@ -119,6 +134,7 @@ fn a_link_that_points_outside_is_refused() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_link_inside_the_folder_is_fine_even_with_dots() {
     let s = setup("l.tar.gz");
@@ -133,6 +149,12 @@ fn nothing_is_written_through_a_link_the_archive_made() {
     let s = setup("t.tar.gz");
     tar_gz(&s.archive, &[link("d", "."), file("d/x", b"through")]);
     assert!(unpack(&s.archive, Pack::TarGz, &s.dest).is_err());
+}
+
+/// Needs a link that can really be made, so only where symlinks exist.
+#[cfg(unix)]
+#[test]
+fn a_link_already_made_is_never_followed() {
     let s = setup("t2.tar.gz");
     tar_gz(&s.archive, &[link("d", "target"), file("target", b"1"), file("d", b"overwrite")]);
     assert!(unpack(&s.archive, Pack::TarGz, &s.dest).is_err(), "a name already taken by a link is not opened");

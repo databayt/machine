@@ -14,12 +14,18 @@ fn sha(b: &[u8]) -> String {
     hex(&Sha256::digest(b))
 }
 
+/// The runner's executable as this computer's asset names it (`llama-server.exe` in the Windows zip).
+fn server() -> &'static str {
+    server_name(cfg!(windows))
+}
+
 fn runner_archive(extra: &[(&str, &[u8])]) -> Vec<u8> {
     let mut out = Vec::new();
     {
         let gz = flate2::write::GzEncoder::new(&mut out, flate2::Compression::fast());
         let mut b = tar::Builder::new(gz);
-        for (name, body) in [("llama-b13056/llama-server", &b"#!/bin/sh\n"[..]), ("llama-b13056/libx.dylib", b"lib")].iter().chain(extra.iter()) {
+        let exe = format!("llama-b13056/{}", server());
+        for (name, body) in [(exe.as_str(), &b"#!/bin/sh\n"[..]), ("llama-b13056/libx.dylib", b"lib")].iter().chain(extra.iter()) {
             let mut h = tar::Header::new_gnu();
             h.set_path(name).unwrap();
             h.set_size(body.len() as u64);
@@ -125,7 +131,7 @@ async fn a_fresh_install_downloads_both_unpacks_and_records_what_it_made() {
     install(&w, &AtomicBool::new(false)).await.unwrap();
     let m = read_manifest(&w.dirs).unwrap();
     assert!(m.model_downloaded);
-    assert_eq!(m.binary, "b13056/llama-b13056/llama-server");
+    assert_eq!(m.binary, format!("b13056/llama-b13056/{}", server()));
     assert!(runner_binary(&w.dirs).is_some());
     assert_eq!(fs::read(real_model_file(&w)).unwrap(), w.model);
     assert!(!w.dirs.archive(&w.plan.asset).exists(), "the archive is deleted once unpacked");
@@ -249,7 +255,7 @@ async fn an_archive_entry_that_escapes_stops_the_install_and_leaves_no_runner() 
     {
         let gz = flate2::write::GzEncoder::new(&mut out, flate2::Compression::fast());
         let mut b = tar::Builder::new(gz);
-        for name in ["llama-b13056/llama-server", "../../evil"] {
+        for name in [format!("llama-b13056/{}", server()).as_str(), "../../evil"] {
             let mut h = tar::Header::new_gnu();
             h.as_gnu_mut().unwrap().name[..name.len()].copy_from_slice(name.as_bytes());
             h.set_size(1);

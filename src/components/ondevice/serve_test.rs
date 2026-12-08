@@ -250,7 +250,7 @@ async fn real_run_on_this_computer() {
     let sup = sup();
     let text = "a mother cannot see her son's homework";
     for (op, text) in [("decide", text), ("decide", "hi"), ("decide", "اكتب منشور عن بداية العام الدراسي")] {
-        let r = ask(sup, &c, op, text, None, Duration::from_secs(60)).await;
+        let r = ask(sup, &c, op, text, None, Duration::from_mins(1)).await;
         println!("{op} {text:?} -> {}", serde_json::to_string(&r).unwrap());
         let pid = std::process::Command::new("pgrep").args(["-f", &format!("--port {port}")]).output().map(|o| String::from_utf8_lossy(&o.stdout).lines().next().unwrap_or("").to_owned()).unwrap_or_default();
         let rss = std::process::Command::new("ps").args(["-o", "rss=", "-p", &pid]).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default();

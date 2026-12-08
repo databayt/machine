@@ -51,7 +51,7 @@ impl Api for Mock {
         };
         async move {
             if hang {
-                tokio::time::sleep(Duration::from_secs(3600)).await;
+                tokio::time::sleep(Duration::from_hours(1)).await;
             }
             out
         }

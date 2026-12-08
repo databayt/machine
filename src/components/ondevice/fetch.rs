@@ -17,7 +17,7 @@ use tokio::io::AsyncWriteExt as _;
 use crate::voice::model::sha256_file;
 
 /// A chunk that takes longer than this has stalled; the partial file is kept.
-pub const STALL: Duration = Duration::from_secs(60);
+pub const STALL: Duration = Duration::from_mins(1);
 
 /// What to fetch and where it ends up.
 pub struct Job<'a> {
