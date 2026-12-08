@@ -58,3 +58,9 @@ test("an empty focus sends nothing and refines nothing; a set one sends only wha
   assert.equal(focusKey(f), "web|admission|databayt/kun#4")
   assert.notEqual(focusKey(f), focusKey({ ...f, block: "" }))
 })
+
+test("a private task is the focus by its number only", () => {
+  const sp = sprint([task({ title: "A client's name", issue: "databayt/kun#7", owner: "abdout", private: true })])
+  assert.deepEqual(focusIssue({ task: null, sprint: sp, login: "abdout", dept: "tech" }), { ref: "databayt/kun#7", title: null })
+  assert.deepEqual(focusIssue({ task: "databayt/kun#7", sprint: sp, login: "", dept: "tech" }), { ref: "databayt/kun#7", title: null })
+})

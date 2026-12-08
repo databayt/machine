@@ -28,6 +28,9 @@ use ts_rs::TS;
 
 use crate::{network::api::Api, settings::FrontMode};
 
+#[path = "aware.rs"]
+pub mod aware;
+
 /// The planner calls a model.
 const PLAN_TIMEOUT: Duration = Duration::from_mins(5);
 /// Opening replays saved steps and creates issues: no model.

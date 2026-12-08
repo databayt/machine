@@ -35,6 +35,7 @@ use crate::{
         ladder::{self, Rung, RungGate, rung_error_text},
     },
     driver::{self, DriverError, DriverKind, Event, Job, PermissionMode, Unavailable},
+    gabriel::aware::{self, Aware},
     network::{host::Host, valid_task_id},
     pack::{self, DataClass, PackError, Workspace, station::{self, RunClock}},
     profile::{self, CodeAccess, OsStore, ProfileError, Resolved},
@@ -372,6 +373,8 @@ struct RunSetup {
     code_repo: Option<String>,
     /// The engine lane of the route the turn runs as (shown in the `route` trace event).
     lane: Option<String>,
+    /// The model route this setup was made for: it is the climb's rung, not always the configured one.
+    brain: Brain,
 }
 
 /// What a turn runs as: the pack's route for it, or (old callers) the one the `mode` names.
@@ -682,6 +685,7 @@ fn prepare_run(
         suffix,
         code_repo,
         lane,
+        brain,
     })
 }
 
@@ -720,6 +724,7 @@ async fn ask(
     tool: Option<String>,
     dirs: Option<Vec<String>>,
     private: Option<bool>,
+    aware: Option<Aware>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     // The message cites a CRM record (client data): it can raise the run to private, never lower it.
@@ -782,6 +787,17 @@ async fn ask(
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged } };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
+    // The awareness block (sprint, own task, lead, who is online): rendered once, and only when this run could carry
+    // it on the Claude route; each job below asks again with the route it is really built for.
+    let aware_block = match aware {
+        Some(a) if aware::allowed(kind, Brain::Claude, seat.is_some(), !resumed, settings.aware) => {
+            let a = aware::with_dept(a, &inputs.department);
+            let (dept, me) = (a.dept.clone(), inputs.resolved.profile.login.clone());
+            let lead = tokio::task::spawn_blocking(move || aware::lead_from_kun(&dept, &me)).await.ok().flatten();
+            aware::render(&aware::with_lead(a, lead))
+        }
+        _ => None,
+    };
     // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
     // from kun's files and the started task, never from a flag the webview sends.
     if !valid_job_id(&job_id) {
@@ -854,7 +870,8 @@ async fn ask(
         let text = if seat.is_some() {
             with_context(prompt.clone(), seat_context.as_deref())
         } else {
-            with_handoff(with_route_line(with_context(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), context.as_deref()), &route_line), handoff.as_deref())
+            let block = aware_for(aware_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed, settings.aware);
+            with_handoff(with_route_line(with_context(with_aware(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), block), context.as_deref()), &route_line), handoff.as_deref())
         };
         let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), setup.extras, setup.env)?;
         job.seat.clone_from(&seat);
@@ -1505,6 +1522,20 @@ fn context_line(department: &str, sub: Option<&str>, repo: Option<&str>, block: 
 fn with_context(prompt: String, line: Option<&str>) -> String {
     match line {
         Some(l) => format!("{l}\n\n{prompt}"),
+        None => prompt,
+    }
+}
+
+/// The awareness block for the job being built, or none: `route` is the route of this job's own setup (a rung of the
+/// ladder can differ from the configured one), and the fallback ladder's other agents and seats never ask.
+fn aware_for(block: Option<&str>, kind: DriverKind, route: Brain, has_seat: bool, is_new: bool, setting: bool) -> Option<&str> {
+    block.filter(|_| aware::allowed(kind, route, has_seat, is_new, setting))
+}
+
+/// `{block}\n\n{prompt}`; the prompt unchanged when there is no block.
+fn with_aware(prompt: String, block: Option<&str>) -> String {
+    match block {
+        Some(b) => format!("{b}\n\n{prompt}"),
         None => prompt,
     }
 }

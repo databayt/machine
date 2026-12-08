@@ -1,7 +1,7 @@
 // chat — the person's focus: the department tab's sub-department, the repo's block and the open issue.
 // It re-ranks the home options (the station's board) and rides along into prompt refine.
 // Pure: no React, no IPC (node --test src/components/chat/focus.test.ts).
-import type { BoardSprint, StationFocus } from "../pack/types.ts"
+import type { BoardSprint, SprintTask, StationFocus } from "../pack/types.ts"
 import type { RefineFocus } from "./types.ts"
 
 /** What the person is focused on. Every part may be empty; an empty focus changes nothing anywhere. */
@@ -36,6 +36,9 @@ export function issueRefOf(s: string | null | undefined): string | null {
   return ISSUE_REF.test(t) ? t : null
 }
 
+/** A task's title; null for a private one, because the title goes into refine's prompt and that can run on a free route. */
+const openTitle = (t: SprintTask): string | null => (t.private === false ? t.title.trim() || null : null)
+
 /**
  * The issue in focus: the started task first, else the person's own open task of this department's sprint, else none.
  * `sprint` is the one the board last printed for this department; a task whose formula belongs to another department is not this one's.
@@ -50,7 +53,7 @@ export function focusIssue(i: {
   const started = issueRefOf(i.task)
   if (started) {
     const known = tasks.find((t) => t.issue === started)
-    return { ref: started, title: known?.title?.trim() || null }
+    return { ref: started, title: known ? openTitle(known) : null }
   }
   const login = (i.login ?? "").trim().toLowerCase()
   if (!login) return null
@@ -62,7 +65,7 @@ export function focusIssue(i: {
       (!t.formula || t.formula.startsWith(`${i.dept}.`)),
   )
   const ref = issueRefOf(own?.issue)
-  return ref && own ? { ref, title: own.title.trim() || null } : null
+  return ref && own ? { ref, title: openTitle(own) } : null
 }
 
 /** The focus as one value: when it is equal, nothing needs asking again. */

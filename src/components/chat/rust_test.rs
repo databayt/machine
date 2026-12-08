@@ -1191,6 +1191,7 @@ fn the_route_event_reports_what_the_run_was_set_to() {
         suffix: String::new(),
         code_repo: None,
         lane: Some("judge".into()),
+        brain: Brain::Claude,
     };
     let got = route_event(DriverKind::Claude, Some("plan"), None, &setup, DataClass::Own, Some("Context: tech › web"));
     assert_eq!(
@@ -1622,6 +1623,8 @@ fn an_archive_path_is_never_a_granted_folder() {
     let (_t, home, root) = home_world();
     let p = &resolved(DriverKind::Claude, false).profile;
     // Even a folder on disk with that name is not what "hidrive:archive" means: the text is not an absolute path.
+    // Windows refuses ":" in a name, so no such folder can exist there.
+    #[cfg(unix)]
     std::fs::create_dir_all(home.join("hidrive:archive/hogwarts")).unwrap();
     let given = vec!["hidrive:archive".to_owned(), "hidrive:archive/hogwarts/".to_owned(), "archive:hogwarts".to_owned(), "drive:My Drive/Contracts".to_owned()];
     assert!(tagged_dirs(&given, &home, &root, p).is_empty());
@@ -1651,4 +1654,50 @@ fn a_raised_run_meets_the_existing_private_gate() {
     assert!(!should_fall_back(DriverKind::Claude, Brain::Claude, 0, Some(&Unavailable::NotSignedIn), private));
     assert!(ladder(private, &[Brain::Claude, Brain::Nvidia], &[DriverKind::Claude, DriverKind::Codex], &[]).is_empty());
     assert!(handoff_block(Some("earlier turns"), true, DriverKind::Claude, private).is_none());
+}
+
+#[test]
+fn the_awareness_block_goes_before_the_words_after_the_context_line() {
+    let block = "Company context (for orientation; confirm before acting on it):\n- Sprint 3, 11 days left.";
+    let text = with_context(with_aware("Working in kun for the tech department.\n\nfix it".into(), Some(block)), Some("Context: tech › web"));
+    assert_eq!(text, format!("Context: tech › web\n\n{block}\n\nWorking in kun for the tech department.\n\nfix it"));
+    assert_eq!(with_aware("fix it".into(), None), "fix it");
+    assert_eq!(with_context(with_aware("fix it".into(), None), None), "fix it", "absent behaves as today");
+}
+
+#[test]
+fn the_block_follows_the_route_the_job_is_built_for_not_the_configured_one() {
+    let block = Some("Company context:\n- Sprint 3.");
+    // The configured route is Claude: the first job carries it.
+    assert_eq!(aware_for(block, DriverKind::Claude, Brain::Claude, false, true, true), block);
+    // A climb that lands on a free route builds the same job on another route: no block, whatever was configured.
+    for free in [Brain::Nvidia, Brain::OpenRouter, Brain::OmniRoute] {
+        assert_eq!(aware_for(block, DriverKind::Claude, free, false, true, true), None, "{free:?}");
+    }
+    // A sticky fallback (a session that already fell back) is a resumed session on a free route.
+    assert_eq!(aware_for(block, DriverKind::Claude, Brain::Nvidia, false, false, true), None);
+    // A resumed session, a web seat, another agent, or the setting off.
+    assert_eq!(aware_for(block, DriverKind::Claude, Brain::Claude, false, false, true), None);
+    assert_eq!(aware_for(block, DriverKind::Claude, Brain::Claude, true, true, true), None);
+    assert_eq!(aware_for(block, DriverKind::Claude, Brain::Claude, false, true, false), None);
+    for other in [DriverKind::Codex, DriverKind::Opencode, DriverKind::Agy, DriverKind::Hermes, DriverKind::Free, DriverKind::Web] {
+        assert_eq!(aware_for(block, other, Brain::Claude, false, true, true), None, "{other:?}");
+    }
+    assert_eq!(aware_for(None, DriverKind::Claude, Brain::Claude, false, true, true), None);
+}
+
+#[test]
+fn the_ladder_builds_a_route_rung_with_its_own_brain() {
+    // `climb` builds a `Rung::Route(b)` job through `make_job` with a setup made for `b`: only a Claude route may carry
+    // the block; the agent and seat rungs use `make_alt_job`, which never takes one.
+    let block = Some("Company context:\n- Sprint 3.");
+    let rungs = ladder_after(DriverKind::Claude, false, &[Brain::Claude, Brain::Nvidia, Brain::OmniRoute], &[DriverKind::Claude, DriverKind::Codex], &[]);
+    let mut routes = 0;
+    for rung in rungs {
+        if let Rung::Route(b) = rung {
+            routes += 1;
+            assert_eq!(aware_for(block, DriverKind::Claude, b, false, true, true).is_some(), !b.is_free(), "{b:?}");
+        }
+    }
+    assert!(routes > 0, "the ladder has a route rung to check");
 }
