@@ -55,6 +55,9 @@ function triggersOf(description: string): string[] {
   return m ? m[1]!.split(/[,،]/).map((x) => x.trim()).filter(Boolean) : []
 }
 
+/** Plain text order: the same on every computer and in Rust (`localeCompare` follows the system's language data). */
+export const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
 const isSkill = (i: SkillItem) => i.id.startsWith("skill:")
 
 /** The catalog ids of the department's own kit: its pack's dependencies. */
@@ -94,7 +97,7 @@ export function matchSkills(text: string, items: SkillItem[], dept: string, hidd
     }
     if (best >= SKILL_MIN_SCORE) out.push({ id: item.id, name: item.name, score: best, spans: mergeSpans(spans) })
   }
-  return out.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+  return out.sort((a, b) => b.score - a.score || byText(a.name, b.name))
 }
 
 /** Sorted, with overlapping or touching spans joined. */

@@ -1,6 +1,6 @@
 // gate — the deterministic pipeline: capture → correct → keywords → score → route → enhance → ledger line.
 // Pure: no React, no IPC (node --test src/components/gate/pure.test.ts).
-import { PROBE_MIN_WORDS, matchSkills, normWord, tokenize, type SkillItem } from "../chat/keywords.ts"
+import { PROBE_MIN_WORDS, byText, matchSkills, normWord, tokenize, type SkillItem } from "../chat/keywords.ts"
 import type { Gate, GateCategory, GateFormula, GatePack, GateSub, GateSource, LedgerLine, DeptScore, Stages, TaskSpec, Vocab } from "./types.ts"
 
 /** A keyword of the pack is worth this much. */
@@ -213,7 +213,7 @@ export function pickSub(text: string, packs: GatePack[], dept: string, formulaId
   const points = new Map<string, number>()
   for (const h of subHits(text, packs)) if (h.dept === dept) points.set(h.sub, (points.get(h.sub) ?? 0) + KEYWORD_POINTS)
   if (formulaId) for (const s of pack.sub_rules as GateSub[]) if (s.formulas?.includes(formulaId)) points.set(s.name, (points.get(s.name) ?? 0) + FORMULA_POINTS)
-  const ranked = [...points.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const ranked = [...points.entries()].sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))
   const [top, next] = ranked
   return top && top[1] > (next?.[1] ?? 0) ? top[0] : null
 }
@@ -272,7 +272,7 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
   const spentF = new Set<number>()
   const triggers = packs
     .flatMap((p) => (p.formulas ?? []).flatMap((f) => triggerWords(f).map((w) => ({ dept: p.department, id: f.id, w }))))
-    .sort((a, b) => b.w.length - a.w.length || a.id.localeCompare(b.id))
+    .sort((a, b) => b.w.length - a.w.length || byText(a.id, b.id))
   const hit = new Set<string>()
   for (const { dept, id, w } of triggers) {
     if (hit.has(id)) continue
@@ -300,7 +300,7 @@ export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptS
     const w = wordsOf(m.phrase)
     if (known.has(m.from) && w.length && find(toks, bares, w).length) add(m.from, -MISROUTE_POINTS, `misroute:${m.phrase}`)
   }
-  const ranked = [...scores.entries()].map(([d, s]) => [d, Math.round(s * 100) / 100] as const).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  const ranked = [...scores.entries()].map(([d, s]) => [d, Math.round(s * 100) / 100] as const).sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))
   const [top, second] = ranked
   const score = top?.[1] ?? 0
   const margin = Math.round((score - (second?.[1] ?? 0)) * 100) / 100
