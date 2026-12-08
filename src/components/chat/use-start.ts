@@ -219,7 +219,11 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
   auto.current = () => startGear(true)
 
   // Another department (not one a start is switching to itself): a pending request must never run in the wrong place.
+  // The last department is compared: React may run an effect again with nothing changed (a development run does), and that must clear nothing.
+  const lastDept = useRef(deptNow)
   useEffect(() => {
+    if (lastDept.current === deptNow) return
+    lastDept.current = deptNow
     if (intended.current === deptNow) {
       intended.current = null
       return
