@@ -48,12 +48,19 @@ The chat is `/` (`?s=<session>`, `?prompt=`, `?task=`). The tree lives in `src/c
 ## Feature-colocated Rust
 
 A feature is one folder, `src/components/<feature>/`, holding its UI (`content.tsx`, `actions.ts`,
-`types.ts`) **and** its Rust (`rust.rs`, split siblings, `rust_test.rs`, optional `capability.json`).
-`machine/build.rs` scans `../src/components/*/rust.rs` (folders without one — `ui`, `atom`, `local` —
-are skipped), turns each into a module and, if it declares `#[tauri::command]`s, an inlined Tauri
-plugin with `allow-*` permissions. The shell never names a feature. ts-rs writes each feature's
-`types.ts` next to its `rust.rs` (`machine/.cargo/config.toml`). The generated capability grants the
-`main` window local IPC only. `MACHINE_ONLY=driver,chat cargo build` limits a build to some features.
+`types.ts`) **and** its Rust. The Rust entry file is `mod.rs` (the module list and `plugin()`); its siblings
+take the same names as the TypeScript ones (`actions.rs`, `queries.rs`, `validation.rs`, `types.rs`,
+`config.rs`), plus `<file>_test.rs` and an optional `capability.json`. Features not moved yet still have
+`rust.rs` ([#110](https://github.com/databayt/machine/issues/110)); a feature never has both.
+`machine/build.rs` scans `../src/components/*/` for an entry file (folders without one — `ui`, `atom`,
+`local` — are skipped), turns each into a module and, if it declares `#[tauri::command]`s, an inlined Tauri
+plugin with `allow-*` permissions. The plugin's name must be the folder's name: the build stops otherwise.
+The shell names no feature's commands. ts-rs writes each feature's `types.ts` into its folder
+(`machine/.cargo/config.toml`). The generated capability grants the `main` window local IPC only.
+`MACHINE_ONLY=driver,chat cargo build` limits a build to some features.
+
+A source file holds at most 300 lines (`pnpm size`). Files that were longer when the rule came are listed in
+`scripts/file-size.json` and may only shrink; run `node scripts/file-size.mjs --update` after a split.
 
 ## License
 

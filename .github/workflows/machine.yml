@@ -1,6 +1,7 @@
 name: Machine
 
 # The machine desktop app: Rust/Tauri shell in machine/, static Next.js UI in src/. Whole repo, no path filter.
+#   ui      — file size, typecheck, TypeScript tests
 #   rust    — fmt, clippy -D warnings, tests (Linux: the cheapest runner, same code)
 #   windows — tests on Windows, then the UNSIGNED per-user NSIS installer (what updates use) and the
 #             fallback .msi, uploaded as build artifacts. Building NSIS here compiles
@@ -23,6 +24,20 @@ env:
   RUST_MSRV: "1.95"
 
 jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm size
+      - run: pnpm typecheck
+      - run: pnpm test
+
   rust:
     runs-on: ubuntu-latest
     concurrency:
