@@ -49,8 +49,13 @@ export function useReadiness(isAr: boolean) {
   const [view, setView] = useState<ReadinessView | null>(null)
   const [live, setLive] = useState<Live>({})
   const [percent, setPercent] = useState<number | null>(null)
-  const [running, setRunning] = useState<Running | null>(null)
-  const [progress, setProgress] = useState<string | null>(null)
+  const [own, setRunning] = useState<Running | null>(null)
+  const [ownProgress, setProgress] = useState<string | null>(null)
+  // The launch doctor running by itself holds the one-run lock: the page shows it as a run, never a Busy error.
+  const [bgDoctor, setBgDoctor] = useState(false)
+  const [bgProgress, setBgProgress] = useState<string | null>(null)
+  const running: Running | null = own ?? (bgDoctor ? "doctor" : null)
+  const progress = ownProgress ?? (bgDoctor ? bgProgress : null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [agentText, setAgentText] = useState("")
@@ -62,6 +67,7 @@ export function useReadiness(isAr: boolean) {
     if (!mounted.current || !v) return null
     setView(v)
     setPercent(v.percent)
+    setBgDoctor(v.doctorRunning)
     return v
   }, [])
 
@@ -83,6 +89,19 @@ export function useReadiness(isAr: boolean) {
         await m.listen<RunEvent>("readiness:event", (e) => {
           const ev = e.payload
           if (ev.type === "step") setLive((l) => ({ ...l, [ev.id]: { status: ev.status, detail: ev.detail } }))
+          else if (ev.type === "progress") setBgProgress(ev.label)
+          else if (ev.type === "start") setBgProgress(`${ev.mode} · ${ev.total}`)
+        }),
+        await m.listen<{ phase: string }>("readiness:doctor", (e) => {
+          if (e.payload.phase === "start") {
+            setBgProgress(null)
+            setBgDoctor(true)
+          } else {
+            setBgDoctor(false)
+            setBgProgress(null)
+            setLive({})
+            void load()
+          }
         }),
         await m.listen("readiness:gate", () => {
           setLive({})
@@ -136,7 +155,7 @@ export function useReadiness(isAr: boolean) {
       setLog((l) => [...l, { id: e.id, text: `${e.status}${e.detail ? ` · ${e.detail}` : ""}` }].slice(-200))
     } else if (e.type === "progress") setProgress(e.label)
     else if (e.type === "start") setProgress(`${e.mode} · ${e.total}`)
-    else if (e.type === "done") setPercent(e.percent)
+    // No `done` percent: the number comes from the step states after the run (`load`), the same as the gate list.
     else if (e.type === "log") setLog((l) => [...l, { id: null, text: e.line }].slice(-200))
     else if (e.type === "error") setError(e.message)
   }, [])
@@ -306,7 +325,9 @@ export function useReadiness(isAr: boolean) {
     removed: view?.removed ?? [],
     percent,
     running,
-    busy: running !== null,
+    // Only a run the person (or the first-run setup) started blocks the buttons. The launch doctor does not: pressing
+    // one stops the doctor and starts the person's action (`acquire_person` in rust.rs).
+    busy: own !== null,
     auto,
     progress,
     error,

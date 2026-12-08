@@ -331,7 +331,10 @@ impl Host for RealHost {
     }
 
     fn pull_kun(&self) -> Result<(), String> {
-        pull_ff(&pack::kun_dir().map_err(|e| e.to_string())?)
+        let dir = pack::kun_dir().map_err(|e| e.to_string())?;
+        // Setup rewrites copies under `.agents/skills`; put back the untouched ones so the pull is not refused.
+        let _ = crate::engine::restore_skill_mirror(&dir);
+        pull_ff(&dir)
     }
 
     fn sweep(&self) -> Vec<String> {

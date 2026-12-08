@@ -193,12 +193,15 @@ pub fn shell_quote(text: &str) -> String {
 /// `readiness_state` — the catalog's steps for this computer with where each stands.
 #[tauri::command]
 async fn readiness_state() -> Result<ReadinessView, ReadinessError> {
-    tokio::task::spawn_blocking(|| {
+    let mut view = tokio::task::spawn_blocking(|| {
         let (catalog, state) = load_all();
         catalog::view(catalog.as_ref(), &Scope::current(), state.as_ref())
     })
     .await
-    .map_err(|e| ReadinessError::Other(e.to_string()))
+    .map_err(|e| ReadinessError::Other(e.to_string()))?;
+    // A page opened while the launch doctor runs missed its start event.
+    view.doctor_running = run::doctor_going();
+    Ok(view)
 }
 
 /// `readiness_cards` — how ready each launcher lane and each web seat is, from the latest state alone
@@ -231,7 +234,7 @@ async fn readiness_run(
             "uninstalling goes through readiness_uninstall",
         ));
     }
-    let _guard = run::acquire()?;
+    let _guard = acquire_person().await?;
     let scope = tokio::task::spawn_blocking(Scope::current)
         .await
         .map_err(|e| ReadinessError::Other(e.to_string()))?;
@@ -267,7 +270,7 @@ async fn readiness_uninstall(
             only.push(id);
         }
     }
-    let _guard = run::acquire()?;
+    let _guard = acquire_person().await?;
     let scope = tokio::task::spawn_blocking(Scope::current)
         .await
         .map_err(|e| ReadinessError::Other(e.to_string()))?;
@@ -319,7 +322,7 @@ async fn readiness_fix(
     };
     match fix::plan(fix::LineShell::host(), step, &kun)? {
         fix::Action::Provision(only) => {
-            let _guard = run::acquire()?;
+            let _guard = acquire_person().await?;
             let scope = tokio::task::spawn_blocking(Scope::current)
                 .await
                 .map_err(|e| ReadinessError::Other(e.to_string()))?;
@@ -417,7 +420,7 @@ async fn heal_with_agent(
     if ids.is_empty() {
         return Err(ReadinessError::Invalid("nothing to heal"));
     }
-    let _guard = run::acquire()?;
+    let _guard = acquire_person().await?;
     heal_run(&ids, |e| {
         let _ = channel.send(e);
     })
@@ -711,7 +714,7 @@ async fn run_gate(
     channel: &Channel<RunEvent>,
 ) -> Result<GateView, ReadinessError> {
     if !only.is_empty() {
-        let _guard = run::acquire()?;
+        let _guard = acquire_person().await?;
         run::provision(&crate::engine::kun_dir(), mode, only, &scope, &mut |e| {
             let _ = channel.send(e);
         })
@@ -776,6 +779,30 @@ async fn retry_until<T>(mut try_take: impl FnMut() -> Option<T>, limit: Duration
     }
 }
 
+/// The lock as the background doctor, waiting up to `limit` for the run that holds it to end.
+async fn acquire_doctor_within(limit: Duration, step: Duration) -> Option<run::Guard> {
+    retry_until(|| run::acquire_doctor().ok(), limit, step).await
+}
+
+/// How long a person's action waits for a pre-empted doctor to stop.
+const PREEMPT_WAIT: Duration = Duration::from_secs(20);
+
+/// The lock for an action the person started. A background doctor is told to stop and given a moment;
+/// a run the person started, the first-run setup and an agent heal are never pre-empted: those are Busy.
+async fn acquire_person() -> Result<run::Guard, ReadinessError> {
+    let busy = match run::acquire() {
+        Ok(guard) => return Ok(guard),
+        Err(e) => e,
+    };
+    if !run::preempt_doctor() {
+        return Err(busy);
+    }
+    let guard = acquire_within(PREEMPT_WAIT, Duration::from_millis(100)).await.ok_or(busy)?;
+    // The doctor may have ended before it saw the stop: its leftover must not stop this run.
+    run::drain_cancel().await;
+    Ok(guard)
+}
+
 /// The one-run lock, waiting up to `limit` for the run that holds it to end.
 async fn acquire_within(limit: Duration, step: Duration) -> Option<run::Guard> {
     retry_until(|| run::acquire().ok(), limit, step).await
@@ -800,16 +827,25 @@ async fn doctor_then_first_run<R: Runtime>(app: AppHandle<R>) {
         if !ids.is_empty() {
             // Another run is going: wait for it to end instead of marking the doctor as done. A marker
             // written now would make the next launch skip the doctor and the first-run auto setup.
-            let Some(_guard) = acquire_within(Duration::from_mins(10), Duration::from_secs(5)).await else {
+            let Some(guard) = acquire_doctor_within(Duration::from_mins(10), Duration::from_secs(5)).await else {
                 return;
             };
+            // The page learns the lock is taken, so it shows a run and never offers a button that would find it Busy.
+            let _ = app.emit("readiness:doctor", serde_json::json!({ "phase": "start" }));
             let sink = app.clone();
             let result = run::provision(&crate::engine::kun_dir(), Mode::Check, &ids, &scope, &mut |e| {
                 let _ = sink.emit("readiness:event", e);
             })
             .await;
-            if let Err(e) = result {
+            drop(guard);
+            let cancelled = matches!(&result, Ok(s) if s.cancelled);
+            if let Err(e) = &result {
                 tracing::debug!("the automatic doctor did not run: {e}");
+            }
+            let _ = app.emit("readiness:doctor", serde_json::json!({ "phase": "end", "cancelled": cancelled }));
+            // A cancelled doctor (a person's action pre-empted it) leaves no marker: it runs again next launch.
+            if cancelled {
+                return;
             }
         }
         if let Some(m) = &marker {

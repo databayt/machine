@@ -96,6 +96,8 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
   const [note, setNote] = useState("")
   const load = r.load
   const busy = r.busy
+  // The timer is not the person: it also waits for the launch doctor, which a run of its own would stop.
+  const quietNow = r.running === null
 
   // --- the step re-checks itself: one cheap `--check --only <id>` every 15 s while this card is on screen
   const probing = useRef(false)
@@ -115,13 +117,13 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
   useEffect(() => {
     alive.current = true
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible" && !busy) void probe()
+      if (document.visibilityState === "visible" && quietNow) void probe()
     }, PROBE_EVERY_MS)
     return () => {
       alive.current = false
       clearInterval(timer)
     }
-  }, [probe, busy])
+  }, [probe, quietNow])
 
   // --- a sign-in page inside the app
   const [task, setTask] = useState<{ id: string; index: number } | null>(null)

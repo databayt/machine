@@ -343,12 +343,109 @@ pub async fn read_status(dir: &Path) -> Result<EngineStatus, EngineError> {
     Ok(status)
 }
 
+/// Where the setup step `mirror-agents.mjs` writes copies of `.claude/skills` (relative to the kun clone).
+const MIRROR: &str = ".agents/skills";
+const MIRROR_SOURCE: &str = ".claude/skills";
+
+/// The `(status, path)` entries of `git status --porcelain -z`. A rename or copy carries its origin as one
+/// more entry, which is dropped. Pure.
+#[must_use]
+pub fn parse_porcelain_z(raw: &[u8]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut parts = raw.split(|b| *b == 0).filter(|p| !p.is_empty());
+    while let Some(entry) = parts.next() {
+        let text = String::from_utf8_lossy(entry);
+        let Some((status, path)) = text.split_at_checked(3) else {
+            continue;
+        };
+        let status = status.trim_end().to_owned();
+        if status.starts_with(['R', 'C']) || status.ends_with(['R', 'C']) {
+            parts.next();
+        }
+        out.push((status, path.to_owned()));
+    }
+    out
+}
+
+/// A mirror path that is safe to compare and touch: under `.agents/skills`, plain components only.
+fn mirror_rel(path: &str) -> Option<&str> {
+    let rel = path.strip_prefix(MIRROR)?.strip_prefix('/')?;
+    let plain = !rel.is_empty()
+        && Path::new(rel)
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)));
+    plain.then_some(rel)
+}
+
+/// Whether both are plain files (no link, so nothing outside the clone is read) with the same bytes.
+fn same_bytes(a: &Path, b: &Path) -> bool {
+    let plain = |p: &Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file());
+    plain(a) && plain(b) && matches!((std::fs::read(a), std::fs::read(b)), (Ok(x), Ok(y)) if x == y)
+}
+
+/// Before a pull of the kun clone: puts back the `.agents/skills` files that `mirror-agents.mjs` rewrote,
+/// so a fast-forward that touches them is not refused. A file is restored only when its bytes equal the same
+/// path under `.claude/skills` (tracked: back to `HEAD`; untracked or newly staged: removed); a person's own
+/// edit and every other file stay as they are. Best effort: a failure here shows up as the pull's own message.
+/// Blocking. Returns how many files it restored.
+#[must_use]
+pub fn restore_skill_mirror(dir: &Path) -> usize {
+    let Ok(git) = find_tool("git") else { return 0 };
+    let run = |args: &[&str]| {
+        crate::quiet::hidden(std::process::Command::new(&git))
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .stdin(Stdio::null())
+            .output()
+    };
+    // `all` lists untracked files one by one, never as a folder.
+    let Ok(status) = run(&[
+        "status",
+        "--porcelain",
+        "-z",
+        "--untracked-files=all",
+        "--",
+        MIRROR,
+    ]) else {
+        return 0;
+    };
+    if !status.status.success() {
+        return 0;
+    }
+    let mut restored = 0;
+    for (code, path) in parse_porcelain_z(&status.stdout) {
+        let Some(rel) = mirror_rel(&path) else {
+            continue;
+        };
+        if !same_bytes(&dir.join(&path), &dir.join(MIRROR_SOURCE).join(rel)) {
+            continue;
+        }
+        let done = if code == "??" {
+            std::fs::remove_file(dir.join(&path)).is_ok()
+        } else if code.starts_with('A') {
+            // New in the index and not in HEAD: `rm -f` drops both the entry and the copy.
+            run(&["rm", "-f", "--quiet", "--", &path]).is_ok_and(|o| o.status.success())
+        } else if code.contains(['M', 'T']) {
+            run(&["checkout", "HEAD", "--", &path]).is_ok_and(|o| o.status.success())
+        } else {
+            false
+        };
+        restored += usize::from(done);
+    }
+    restored
+}
+
 /// Fast-forwards the checkout. Never resets or forces.
 ///
 /// # Errors
 /// If there is no checkout, git is missing or the pull times out.
 pub async fn pull(dir: &Path) -> Result<UpdateReport, EngineError> {
     check_checkout(dir)?;
+    // The kun clone's skill mirror is rewritten by setup and would block the fast-forward.
+    let mirror = dir.to_owned();
+    let _ = tokio::task::spawn_blocking(move || restore_skill_mirror(&mirror)).await;
     let before = git(dir, &["rev-parse", "--short", "HEAD"], GIT_TIMEOUT)
         .await
         .ok()
@@ -374,7 +471,11 @@ pub async fn pull(dir: &Path) -> Result<UpdateReport, EngineError> {
 /// If bash is unavailable, the script is missing or it times out.
 pub async fn run_health(dir: &Path) -> Result<HealthReport, EngineError> {
     check_checkout(dir)?;
-    let name = if cfg!(windows) { "health.ps1" } else { "health.sh" };
+    let name = if cfg!(windows) {
+        "health.ps1"
+    } else {
+        "health.sh"
+    };
     let script = dir.join(".claude/scripts").join(name);
     if !script.is_file() {
         return Err(EngineError::NoCheckout(script.display().to_string()));
@@ -382,7 +483,8 @@ pub async fn run_health(dir: &Path) -> Result<HealthReport, EngineError> {
     let mut cmd;
     if cfg!(windows) {
         cmd = crate::quiet::hidden(Command::new("powershell.exe"));
-        cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]).arg(&script);
+        cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(&script);
     } else {
         cmd = crate::quiet::hidden(Command::new(find_tool("bash")?));
         cmd.arg(&script);

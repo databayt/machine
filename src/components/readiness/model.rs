@@ -442,6 +442,7 @@ pub struct StepView {
 }
 
 /// Everything the Readiness page draws.
+#[allow(clippy::struct_excessive_bools)] // four independent flags the page reads one by one
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "readiness/types.ts")]
@@ -468,6 +469,8 @@ pub struct ReadinessView {
     pub removed: Vec<String>,
     /// The doctor's verdict; `None` when kun has no catalog on this computer.
     pub gate: Option<GateView>,
+    /// The launch doctor is running in the background now (the page may have opened mid-run).
+    pub doctor_running: bool,
 }
 
 /// The doctor's level: green (nothing missing), orange (only extras missing), red (a core step

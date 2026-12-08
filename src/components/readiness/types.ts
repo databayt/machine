@@ -152,7 +152,11 @@ removed: Array<string>,
 /**
  * The doctor's verdict; `None` when kun has no catalog on this computer.
  */
-gate: GateView | null, };
+gate: GateView | null, 
+/**
+ * The launch doctor is running in the background now (the page may have opened mid-run).
+ */
+doctorRunning: boolean, };
 
 /**
  * One line of the runner's NDJSON, plus two the app adds (`log`, `error`).

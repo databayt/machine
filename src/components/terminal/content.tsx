@@ -136,6 +136,8 @@ function TerminalView({ session, active, ended }: { session: SessionInfo; active
         lineHeight: 1.3,
         fontFamily: FONT,
         theme: LIGHT,
+        // Programs print 24-bit cream and pale colors that vanish on the white theme: xterm lifts any text below 4.5:1 (WCAG AA).
+        minimumContrastRatio: 4.5,
         allowProposedApi: false,
       })
       const fit = new FitAddon()

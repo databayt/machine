@@ -100,7 +100,7 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
           <button className={quiet} disabled={r.busy} onClick={() => r.run("check", ids)}>
             {t(wizard.check)}
           </button>
-          {(r.running === "check" || r.running === "complete" || r.running === "maintain") && (
+          {(r.running === "check" || r.running === "complete" || r.running === "maintain" || r.running === "doctor") && (
             <button className={quiet} onClick={() => r.cancel()}>
               {t(wizard.cancel)}
             </button>

@@ -169,7 +169,8 @@ pub(super) fn view(
             }
         })
         .collect();
-    let percent = state.map_or(0.0, |s| s.percent);
+    let gate = catalog.map(|c| gate_view(state, c, scope));
+    let percent = state.map_or(0.0, |s| percent_of(s, catalog, scope));
     ReadinessView {
         catalog_found: catalog.is_some(),
         catalog_version: catalog.map(|c| c.version.clone()).unwrap_or_default(),
@@ -180,13 +181,40 @@ pub(super) fn view(
         human: state.map(|s| s.human.clone()).unwrap_or_default(),
         at: state.map(|s| s.at.clone()).unwrap_or_default(),
         has_state: state.is_some(),
-        complete: state.is_some_and(|s| s.percent >= 100.0),
+        // Never complete while a gate step fails: the number and the gate list say the same thing.
+        complete: state.is_some() && percent >= 100.0 && gate.as_ref().is_none_or(|g| g.failing.is_empty()),
         os: scope.os.clone(),
         role: scope.role.clone(),
         departments: scope.departments.clone(),
         removed: state.map(|s| s.removed.clone()).unwrap_or_default(),
-        gate: catalog.map(|c| gate_view(state, c, scope)),
+        gate,
+        doctor_running: false,
     }
+}
+
+/// How ready this computer is, from the step states alone: the same ones the gate reads. With a catalog it
+/// counts the steps that apply to this person; a step the state never checked is not passing, one the person
+/// removed (or the runner skipped) is not counted, and the number stays under 100 while a gate step fails.
+/// Without a catalog it is the runner's own number.
+pub(super) fn percent_of(state: &ReadinessState, catalog: Option<&Catalog>, scope: &Scope) -> f64 {
+    let Some(catalog) = catalog else { return state.percent };
+    let (mut applicable, mut passed) = (0_u32, 0_u32);
+    for step in ordered(catalog, scope) {
+        let status = state.steps.iter().find(|x| x.id == step.id).map(|x| x.status);
+        if state.removed.contains(&step.id) || status == Some(StepStatus::Skip) {
+            continue;
+        }
+        applicable += 1;
+        if matches!(status, Some(StepStatus::Pass | StepStatus::Fixed | StepStatus::Updated | StepStatus::UpdateAvailable)) {
+            passed += 1;
+        }
+    }
+    if applicable == 0 {
+        return 0.0;
+    }
+    // Rounded down: 299 of 300 reads 99, never 100.
+    let pct = (f64::from(passed) * 100.0 / f64::from(applicable)).floor();
+    if pct >= 100.0 && !gate_view(Some(state), catalog, scope).failing.is_empty() { 99.0 } else { pct }
 }
 
 /// Whether the gate covers this step for this person: the step is flagged `gate`, applies to this
@@ -432,7 +460,7 @@ pub(super) fn beat(
         gate: catalog.and_then(|c| gate_beat(gate_view(Some(state), c, scope), now)),
         // Clamped, then rounded: the heartbeat carries a whole percent.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        percent: state.percent.clamp(0.0, 100.0).round() as u32,
+        percent: catalog.map_or(state.percent, |c| percent_of(state, Some(c), scope)).clamp(0.0, 100.0).round() as u32,
         failing: state.failing.clone(),
         catalog_version: state.catalog_version.clone(),
     }

@@ -139,7 +139,9 @@ fn the_view_merges_state_into_the_ordered_steps() {
     let s = state_fixture();
     let v = catalog::view(Some(&c), &scope(&[], "member"), Some(&s));
     assert!(v.catalog_found && v.has_state && !v.complete);
-    assert!((v.percent - 62.5).abs() < f64::EPSILON);
+    // The runner wrote 62.5; two of the six steps for this computer pass, and the number says so.
+    assert!((v.percent - 33.0).abs() < f64::EPSILON);
+    assert!(!v.doctor_running);
     let claude = v.steps.iter().find(|x| x.step.id == "claude.cli").unwrap();
     assert_eq!(claude.status, StepStatus::Fail);
     assert_eq!(claude.detail, "claude not found");
@@ -342,13 +344,46 @@ async fn a_timeout_is_an_error() {
     assert!(matches!(result, Err(ReadinessError::Failed(_))));
 }
 
-#[test]
-fn one_run_at_a_time() {
+/// The lock is one global, so every scenario that holds it runs in this one test.
+#[tokio::test]
+async fn one_run_at_a_time_and_only_the_background_doctor_gives_way() {
     let first = run::acquire().unwrap();
     assert!(matches!(run::acquire(), Err(ReadinessError::Busy)));
+    assert!(!run::doctor_going() && !run::preempt_doctor());
+    // A run the person started (or a heal, or the first-run setup) is never pre-empted.
+    assert!(matches!(super::acquire_person().await, Err(ReadinessError::Busy)));
     assert!(run::cancel());
     drop(first);
     assert!(run::acquire().is_ok());
+
+    // The doctor is waiting for a stop: a person's action stops it, waits for the lock, then runs.
+    let doctor = run::acquire_doctor().unwrap();
+    assert!(run::doctor_going());
+    let ended = tokio::spawn(async move {
+        run::cancel_handle().notified().await;
+        drop(doctor);
+    });
+    let mine = super::acquire_person().await.unwrap();
+    ended.await.unwrap();
+    assert!(!run::doctor_going());
+    drop(mine);
+
+    // The doctor has not started waiting yet (its child is still starting): the stop is kept, not lost,
+    // and what is left over after the doctor ends does not stop the person's own run.
+    let doctor = run::acquire_doctor().unwrap();
+    assert!(run::preempt_doctor());
+    let listening = tokio::time::timeout(Duration::from_secs(1), run::cancel_handle().notified()).await;
+    assert!(listening.is_ok(), "the stop waited for the doctor");
+    assert!(run::preempt_doctor());
+    let later = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        drop(doctor);
+    });
+    let mine = super::acquire_person().await.unwrap();
+    later.await.unwrap();
+    let stale = tokio::time::timeout(Duration::ZERO, run::cancel_handle().notified()).await;
+    assert!(stale.is_err(), "a leftover stop would cancel the next run");
+    drop(mine);
 }
 
 fn step(id: &str, fix: &str) -> super::model::Step {
@@ -1394,4 +1429,41 @@ fn a_seats_steps_are_found_by_prefix() {
     assert_eq!(ids, ["seat.chatgpt.signin", "seat.chatgpt.plan", "seat.chatgpt.config"]);
     assert_eq!(catalog::seat_step_ids(&card_catalog(), &scope(&[], "member"), "glm"), ["seat.glm.signin"], "windows-only step filtered");
     assert!(catalog::seat_step_ids(&card_catalog(), &scope(&[], "member"), "chat").is_empty(), "prefix is the whole id plus a dot");
+}
+
+#[test]
+fn the_number_and_the_gate_come_from_the_same_steps() {
+    // The runner's own number says 100 while the catalog has steps it never checked and a gate step fails.
+    let c = tiered_catalog();
+    let sc = Scope { os: "mac".into(), ..scope(&[], "member") };
+    let mut s = state_of(&[("core.a", "pass"), ("old.b", "pass")], &[]);
+    s.percent = 100.0;
+    let v = catalog::view(Some(&c), &sc, Some(&s));
+    assert!(v.percent < 100.0 && !v.complete, "unchecked steps are not passing: {}", v.percent);
+    let b = catalog::beat(&s, Some(&c), &sc, 0);
+    assert!(b.percent < 100, "the heartbeat says what the page says");
+
+    // A failing gate step caps it, even when every other step passes.
+    let mut s = state_of(&[("core.a", "fail"), ("old.b", "pass"), ("extra.c", "pass"), ("off.d", "pass"), ("plain.e", "pass")], &[]);
+    s.percent = 100.0;
+    let v = catalog::view(Some(&c), &sc, Some(&s));
+    assert!(!v.complete && v.percent < 100.0);
+    assert_eq!(v.gate.as_ref().unwrap().core_failing, ["core.a"]);
+}
+
+#[test]
+fn everything_passing_is_a_hundred_and_skips_are_not_counted() {
+    let c = tiered_catalog();
+    let sc = Scope { os: "mac".into(), ..scope(&[], "member") };
+    let s = state_of(&[("core.a", "pass"), ("old.b", "fixed"), ("extra.c", "skip"), ("off.d", "updated"), ("plain.e", "pass")], &[]);
+    let v = catalog::view(Some(&c), &sc, Some(&s));
+    assert!((v.percent - 100.0).abs() < f64::EPSILON && v.complete, "{}", v.percent);
+    // One step removed on purpose that the gate covers: never complete.
+    let s = state_of(&[("core.a", "pass"), ("old.b", "pass"), ("extra.c", "skip"), ("off.d", "pass"), ("plain.e", "pass")], &["extra.c"]);
+    let v = catalog::view(Some(&c), &sc, Some(&s));
+    assert!(v.percent < 100.0 && !v.complete);
+    // Without a catalog the runner's number stands.
+    let mut s = state_of(&[], &[]);
+    s.percent = 40.0;
+    assert!((catalog::view(None, &sc, Some(&s)).percent - 40.0).abs() < f64::EPSILON);
 }

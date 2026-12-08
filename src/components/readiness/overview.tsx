@@ -145,7 +145,7 @@ export default function Overview({ lang }: { lang: Locale }) {
               <button className={quiet} disabled={r.busy} onClick={() => r.run("maintain")}>
                 {t(wizard.update)}
               </button>
-              {(r.running === "check" || r.running === "complete" || r.running === "maintain") && (
+              {(r.running === "check" || r.running === "complete" || r.running === "maintain" || r.running === "doctor") && (
                 <button className={quiet} onClick={() => r.cancel()}>
                   {t(wizard.cancel)}
                 </button>
