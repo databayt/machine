@@ -11,14 +11,15 @@ import { tr } from "@/components/chat/config"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 import { ErrorLine, Muted, Pill, useAction } from "../support/parts"
-import { socialDraftRead, socialDraftRefine, socialDraftRequest, socialDrafts } from "./actions"
+import { socialDismiss, socialDraftRead, socialDraftRefine, socialDraftRequest, socialDrafts } from "./actions"
 import { copy } from "./config"
 import { Chip, Num, ProductSelect, Thumb } from "./parts"
 import { MAX_BRIEF, MAX_INSTRUCTION, briefOk, composerFromDraft, errorText, labelOf, settled, sortDrafts, type SocialView } from "./pure"
-import type { AnsweredDraft } from "./types"
+import type { AnsweredDraft, DismissReason } from "./types"
 import { useLoad, type Social } from "./use-social"
 
 const POLL_MS = 4000
+const REASONS: DismissReason[] = ["hook", "two-posts", "untrue", "register", "cta", "length", "other"]
 
 export function DraftView({ s, isAr, onView }: { s: Social; isAr: boolean; onView: (v: SocialView) => void }) {
   const t = tr(isAr)
@@ -107,6 +108,7 @@ export function DraftView({ s, isAr, onView }: { s: Social; isAr: boolean; onVie
               d={d}
               s={s}
               isAr={isAr}
+              onReload={() => void drafts.reload()}
               onUse={(lang) => {
                 s.replaceComposer(composerFromDraft(s.composer, d, lang, products.map((p) => p.id)))
                 onView("publish")
@@ -119,10 +121,11 @@ export function DraftView({ s, isAr, onView }: { s: Social; isAr: boolean; onVie
   )
 }
 
-function DraftCard({ d, s, isAr, onUse }: { d: AnsweredDraft; s: Social; isAr: boolean; onUse: (lang: "ar" | "en") => void }) {
+function DraftCard({ d, s, isAr, onUse, onReload }: { d: AnsweredDraft; s: Social; isAr: boolean; onUse: (lang: "ar" | "en") => void; onReload: () => void }) {
   const t = tr(isAr)
   const act = useAction()
   const [instruction, setInstruction] = useState("")
+  const [rejecting, setRejecting] = useState(false)
   const refine = () =>
     void act.run(async () => {
       const text = instruction.trim()
@@ -130,6 +133,15 @@ function DraftCard({ d, s, isAr, onUse }: { d: AnsweredDraft; s: Social; isAr: b
       if (!r.id) throw new Error(t(copy.failedDraft))
       s.addPending({ id: r.id, product: d.brand, brief: text, turn: d.turn + 1 })
       setInstruction("")
+      // The refined draft is superseded on the server: the composer must not keep sending it.
+      if (s.composer.draftId === d.id) s.clearComposer()
+    })
+  const reject = (reason: DismissReason) =>
+    void act.run(async () => {
+      await socialDismiss({ draftId: d.id, reason })
+      setRejecting(false)
+      if (s.composer.draftId === d.id) s.clearComposer()
+      onReload()
     })
 
   return (
@@ -167,7 +179,24 @@ function DraftCard({ d, s, isAr, onUse }: { d: AnsweredDraft; s: Social; isAr: b
       <div className="flex flex-wrap gap-2">
         {d.ar ? <Pill onClick={() => onUse("ar")}>{t(copy.useAr)}</Pill> : null}
         {d.en ? <Pill onClick={() => onUse("en")}>{t(copy.useEn)}</Pill> : null}
+        <span className="ms-auto">
+          <Pill variant="ghost" disabled={act.busy} onClick={() => setRejecting((v) => !v)}>
+            {t(copy.reject)}
+          </Pill>
+        </span>
       </div>
+      {rejecting ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-muted-foreground text-xs">{t(copy.rejectWhy)}</p>
+          <div className="flex flex-wrap gap-2">
+            {REASONS.map((r) => (
+              <Pill key={r} disabled={act.busy} onClick={() => reject(r)}>
+                {t(copy.reasons[r])}
+              </Pill>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="flex items-center gap-2">
         <Input dir="auto" value={instruction} maxLength={MAX_INSTRUCTION} placeholder={t(copy.refinePlaceholder)} aria-label={t(copy.refinePlaceholder)} onChange={(e) => setInstruction(e.target.value)} className="h-8" />
         <Pill disabled={act.busy || [...instruction.trim()].length < 3} onClick={refine}>

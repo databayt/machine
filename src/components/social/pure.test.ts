@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
-  addPending, briefOk, brandOfSlot, canDraft, channelsFor, composerFromDraft, composerProblem, dropPending, excerpt, formFromSlot, groupByWeek, isVideoUrl, keepChannels, labelOf, mediaSet,
+  addPending, approveBody, briefOk, clearedComposer, composerFromSlotDraft, partialSend, withProduct, withText, brandOfSlot, canDraft, channelsFor, composerFromDraft, composerProblem, dropPending, excerpt, formFromSlot, groupByWeek, isVideoUrl, keepChannels, labelOf, mediaSet,
   postBody, reachText, scheduleIso, settled, socialViewOfSource, sortDrafts, sortLedger, sortQueue, toggleChannel, toggleMedia, whenText,
 } from "./pure.ts"
 import type { AnsweredDraft, Slot, SocialConfig } from "./types.ts"
@@ -80,17 +80,17 @@ test("channels: wired for that product only; a product change keeps what still a
 })
 
 test("Use moves the chosen copy and the media into the composer", () => {
-  const c = { product: "kun", text: "", channels: ["facebook"], media: [] }
+  const c = { product: "kun", text: "", channels: ["facebook"], media: [], draftId: null }
   const d = draft({ brand: "balqalam", mediaUrls: ["https://c/a.png", "https://c/a.png"] })
   const ar = composerFromDraft(c, d, "ar", ["balqalam", "kun"])
-  assert.deepEqual(ar, { product: "balqalam", text: "نص", channels: [], media: ["https://c/a.png"] })
+  assert.deepEqual(ar, { product: "balqalam", text: "نص", channels: [], media: ["https://c/a.png"], draftId: "d1" })
   assert.equal(composerFromDraft(c, d, "en", ["balqalam"]).text, "text")
   const other = composerFromDraft(c, draft({ brand: "unknown" }), "en", ["kun"])
   assert.deepEqual([other.product, other.channels], ["kun", ["facebook"]], "an unknown brand keeps the product and its channels")
 })
 
 test("the composer says what is missing and builds kun's body", () => {
-  const ok = { product: "balqalam", text: "  hello ", channels: ["facebook"], media: ["https://c/a.png"] }
+  const ok = { product: "balqalam", text: "  hello ", channels: ["facebook"], media: ["https://c/a.png"], draftId: null }
   assert.equal(composerProblem(ok), null)
   assert.equal(composerProblem({ ...ok, text: "  " }), "text")
   assert.equal(composerProblem({ ...ok, channels: [] }), "channels")
@@ -126,5 +126,48 @@ test("text helpers: excerpt, dates, reach", () => {
   assert.equal(whenText("garbage", true), "—")
   assert.notEqual(whenText("2026-12-08T09:30:00Z", false), "—")
   assert.equal(reachText(null), "—")
-  assert.equal(reachText(12345), "12,345")
+  assert.equal(reachText(undefined), "—")
+  assert.equal(reachText(""), "—")
+  assert.equal(reachText("—"), "—")
+  assert.equal(reachText("120 / 340"), "120 / 340")
+})
+
+const held = { product: "balqalam", text: "نص", channels: ["facebook"], media: ["https://c/a.png"], draftId: "d1" }
+const avail = channelsFor(config, "kun")
+
+test("the composer holds a draft's id until the product changes, the text empties or it is cleared", () => {
+  assert.equal(composerFromDraft({ ...held, draftId: null }, draft({ id: "d9" }), "en", ["balqalam"]).draftId, "d9")
+  assert.equal(withText(held, "edited").draftId, "d1", "editing keeps the claim")
+  assert.equal(withText(held, "").draftId, null, "emptying the text lets go")
+  assert.equal(withText({ ...held, draftId: null }, "typed").draftId, null)
+  assert.equal(withProduct(held, "balqalam", avail).draftId, "d1", "the same product keeps it")
+  assert.equal(withProduct(held, "kun", avail).draftId, null, "another product lets go")
+  assert.deepEqual(withProduct(held, "kun", avail).channels, ["facebook"])
+  assert.equal(withProduct(withProduct(held, "kun", avail), "balqalam", avail).text, "", "away and back never leaves a draft's text to send unclaimed")
+  assert.equal(withProduct({ ...held, draftId: null, text: "typed" }, "kun", avail).text, "typed", "typed text stays")
+  assert.deepEqual(clearedComposer(held), { product: "balqalam", text: "", channels: ["facebook"], media: [], draftId: null })
+})
+
+test("approveBody is the post plus the draft and the mode", () => {
+  assert.deepEqual(approveBody({ ...held, text: " hi " }), { product: "balqalam", text: "hi", channels: ["facebook"], mediaUrls: ["https://c/a.png"], draftId: "d1", mode: "now" })
+  const timed = approveBody({ ...held, media: [] }, "2026-12-08T09:00:00.000Z")
+  assert.deepEqual(timed, { product: "balqalam", text: "نص", channels: ["facebook"], scheduledFor: "2026-12-08T09:00:00.000Z", draftId: "d1", mode: "schedule" })
+  assert.equal("draftId" in postBody(held), false, "plain publish never carries a draft")
+})
+
+test("a drafted slot's Publish fills the composer: brand from the key, Arabic first, else English", () => {
+  const base = { product: "kun", text: "", channels: ["facebook"], media: [], draftId: null }
+  const ar = composerFromSlotDraft(base, "balqalam#004", { id: "d4", ar: "نص", en: "text", mediaUrls: ["https://c/a.png"] }, ["balqalam", "kun"])
+  assert.deepEqual(ar, { product: "balqalam", text: "نص", channels: [], media: ["https://c/a.png"], draftId: "d4" })
+  assert.equal(composerFromSlotDraft(base, "balqalam#004", { id: "d4", ar: "  ", en: "text" }, ["balqalam"]).text, "text")
+  const same = composerFromSlotDraft(base, "kun#001", { id: "d5", en: "text" }, ["kun"])
+  assert.deepEqual([same.product, same.channels, same.media], ["kun", ["facebook"], []])
+  assert.equal(composerFromSlotDraft(base, "zzz#001", { id: "d6", en: "t" }, ["kun"]).product, "kun")
+})
+
+test("only a send that landed somewhere and failed elsewhere is partial", () => {
+  assert.equal(partialSend([{ ok: true }, { ok: false }]), true)
+  assert.equal(partialSend([{ ok: true }, { ok: true }]), false)
+  assert.equal(partialSend([{ ok: false }, { ok: false }]), false)
+  assert.equal(partialSend([]), false)
 })

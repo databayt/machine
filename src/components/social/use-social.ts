@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { useInMachine } from "../shell/content"
 import { socialConfig } from "./actions"
-import { addPending, dropPending, keepChannels, channelsFor, toggleChannel, toggleMedia } from "./pure"
+import { addPending, clearedComposer, dropPending, channelsFor, toggleChannel, toggleMedia, withProduct, withText } from "./pure"
 import type { Composer, DraftForm, PendingDraft, SocialConfig } from "./types"
 
 type State = {
@@ -22,7 +22,7 @@ const empty: State = {
   config: null,
   configError: null,
   form: { product: "", brief: "", slot: null, feature: null },
-  composer: { product: "", text: "", channels: [], media: [] },
+  composer: { product: "", text: "", channels: [], media: [], draftId: null },
   pending: [],
 }
 
@@ -80,14 +80,16 @@ export function useSocial() {
     /** The Draft form filled for a calendar slot. */
     fillForm: (f: DraftForm) => set((x) => ({ ...x, form: f })),
     setComposer: (c: Partial<Composer>) => set((x) => ({ ...x, composer: { ...x.composer, ...c } })),
+    /** Typed text: emptying it completely lets go of the draft. */
+    setComposerText: (text: string) => set((x) => ({ ...x, composer: withText(x.composer, text) })),
     /** A product for the composer: the channels that are not wired for it come off. */
     setComposerProduct: (product: string) =>
-      set((x) => ({ ...x, composer: { ...x.composer, product, channels: keepChannels(x.composer.channels, channelsFor(x.config, product)) } })),
+      set((x) => ({ ...x, composer: withProduct(x.composer, product, channelsFor(x.config, product)) })),
     toggleChannel: (id: string) => set((x) => ({ ...x, composer: { ...x.composer, channels: toggleChannel(x.composer.channels, id) } })),
     toggleMedia: (url: string) => set((x) => ({ ...x, composer: { ...x.composer, media: toggleMedia(x.composer.media, url) } })),
     /** Replaces the composer (a draft's copy and media). */
     replaceComposer: (c: Composer) => set((x) => ({ ...x, composer: c })),
-    clearComposer: () => set((x) => ({ ...x, composer: { ...x.composer, text: "", media: [] } })),
+    clearComposer: () => set((x) => ({ ...x, composer: clearedComposer(x.composer) })),
     addPending: (p: PendingDraft) => set((x) => ({ ...x, pending: addPending(x.pending, p) })),
     dropPending: (id: string) => set((x) => ({ ...x, pending: dropPending(x.pending, id) })),
   }

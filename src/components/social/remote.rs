@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{SocialError, bad, check_draft, check_post, check_refine, valid_id, valid_name};
+use super::{SocialError, bad, check_approve, check_dismiss, check_draft, check_post, check_refine, valid_id, valid_name};
 use crate::network::api::{Api, ApiError};
 
 const BASE: &str = "/api/machine/social";
@@ -119,16 +119,34 @@ fn keep_outcomes(text: &str) -> Option<Value> {
     serde_json::from_str::<Value>(text).ok().filter(|v| v.get("results").is_some_and(Value::is_array))
 }
 
-/// # Errors
-/// When the post is plainly wrong, or kun cannot be reached or refuses (a partial send is an answer, not an error).
-pub async fn publish(api: &impl Api, body: &Value) -> Result<Value, SocialError> {
-    check_post(body, false)?;
-    let path = format!("{BASE}/publish");
-    match api.post(&path, body.to_string()).await {
+/// Posts a send and keeps a partial outcome (shared by publish and approve).
+async fn send(api: &impl Api, path: &str, body: &Value) -> Result<Value, SocialError> {
+    match api.post(path, body.to_string()).await {
         Ok(text) => keep_outcomes(&text).map_or_else(|| parse(&text), Ok),
         Err(ApiError::Status { body: text, .. }) if keep_outcomes(&text).is_some() => Ok(keep_outcomes(&text).unwrap_or(Value::Null)),
         Err(e) => Err(run(&e)),
     }
+}
+
+/// # Errors
+/// When the post is plainly wrong, or kun cannot be reached or refuses (a partial send is an answer, not an error).
+pub async fn publish(api: &impl Api, body: &Value) -> Result<Value, SocialError> {
+    check_post(body, false)?;
+    send(api, &format!("{BASE}/publish"), body).await
+}
+
+/// # Errors
+/// When the approval is plainly wrong, or kun cannot be reached or refuses (a partial send is an answer, not an error; the draft stays used).
+pub async fn approve(api: &impl Api, body: &Value) -> Result<Value, SocialError> {
+    check_approve(body)?;
+    send(api, &format!("{BASE}/approve"), body).await
+}
+
+/// # Errors
+/// When the rejection is plainly wrong, or kun cannot be reached or refuses (a draft already handled shows kun's own sentence).
+pub async fn dismiss(api: &impl Api, body: &Value) -> Result<Value, SocialError> {
+    check_dismiss(body)?;
+    post(api, &format!("{BASE}/dismiss"), body).await
 }
 
 /// # Errors

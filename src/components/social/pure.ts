@@ -1,5 +1,5 @@
 // social — the pure half: the view address, queue order, calendar weeks, the composer's rules and times (no React, no IPC, so node can test it).
-import type { AnsweredDraft, Channel, Composer, DraftForm, L, LedgerRow, PendingDraft, PostBody, QueuedVariant, Slot, SocialConfig } from "./types.ts"
+import type { AnsweredDraft, ApproveBody, Channel, Composer, DraftForm, L, LedgerRow, PendingDraft, PostBody, QueuedVariant, Slot, SocialConfig } from "./types.ts"
 
 /** The views of Social; each is a tab of the home page gear when Marketing is the selected department. */
 export const SOCIAL_VIEWS = ["calendar", "draft", "media", "publish", "measure"] as const
@@ -88,8 +88,28 @@ export const toggleChannel = (selected: string[], id: string): string[] => (sele
 /** The composer after "Use" on a draft: the chosen language's copy, the draft's media, the draft's brand when kun knows it. */
 export function composerFromDraft(c: Composer, d: AnsweredDraft, lang: "ar" | "en", products: string[]): Composer {
   const product = products.includes(d.brand) ? d.brand : c.product
-  return { ...c, product, text: lang === "ar" ? d.ar : d.en, media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [] }
+  return { ...c, product, text: lang === "ar" ? d.ar : d.en, media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id }
 }
+
+/** The composer after a calendar slot's Publish: the slot's brand, the draft's Arabic copy (else English), its media and its id. */
+export function composerFromSlotDraft(c: Composer, slotKey: string, d: { id: string; ar?: string; en?: string; mediaUrls?: string[] }, products: string[]): Composer {
+  const brand = brandOfSlot(slotKey)
+  const product = products.includes(brand) ? brand : c.product
+  return { ...c, product, text: d.ar?.trim() ? d.ar : (d.en ?? ""), media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id }
+}
+
+/** The composer's change of text: emptying it completely lets go of the draft, so new copy never claims an old one. */
+export const withText = (c: Composer, text: string): Composer => ({ ...c, text, draftId: text === "" ? null : c.draftId })
+
+/** The composer's change of product: a different product lets go of the draft, and its text and media with it, so a draft's copy is never sent unclaimed. */
+export const withProduct = (c: Composer, product: string, available: Channel[]): Composer => ({
+  ...(product !== c.product && c.draftId ? clearedComposer(c) : c),
+  product,
+  channels: keepChannels(c.channels, available),
+})
+
+/** The composer with nothing in it: no text, no media, no draft (the product and channels stay). */
+export const clearedComposer = (c: Composer): Composer => ({ ...c, text: "", media: [], draftId: null })
 
 /** Why the composer cannot be sent yet, or null. */
 export function composerProblem(c: Composer): "text" | "channels" | "long" | null {
@@ -106,6 +126,14 @@ export function postBody(c: Composer, scheduledFor?: string): PostBody {
   if (scheduledFor) body.scheduledFor = scheduledFor
   return body
 }
+
+/** The body of kun's approve route: the post plus the draft it claims and the mode. Call it only with a `draftId`. */
+export function approveBody(c: Composer, scheduledFor?: string): ApproveBody {
+  return { ...postBody(c, scheduledFor), draftId: c.draftId ?? "", mode: scheduledFor ? "schedule" : "now" }
+}
+
+/** Whether a send reached some channels and not others: the composer must clear, so a retry cannot repost where it landed. */
+export const partialSend = (results: { ok: boolean }[]): boolean => results.some((r) => r.ok) && results.some((r) => !r.ok)
 
 /** A `datetime-local` value ("2026-12-08T09:30", the person's own clock) as an ISO instant; null when it is empty, not a date, or not in the future. */
 export function scheduleIso(local: string, now: number = Date.now()): string | null {
@@ -152,4 +180,5 @@ export function dayText(date: string, isAr: boolean): string {
   return Number.isFinite(d.getTime()) ? d.toLocaleDateString(isAr ? "ar" : "en", { day: "numeric", month: "short", weekday: "short", timeZone: "UTC" }) : date
 }
 
-export const reachText = (reach: number | null | undefined): string => (reach === null || reach === undefined || !Number.isFinite(reach) ? "—" : reach.toLocaleString("en"))
+/** kun's reach text as it is ("120 / 340"); "—" for none or empty. */
+export const reachText = (reach: string | null | undefined): string => (typeof reach === "string" && reach.trim() !== "" ? reach.trim() : "—")

@@ -30,6 +30,10 @@ pub const MAX_MEDIA: usize = 10;
 pub const MAX_URL: usize = 2048;
 /// The most channels one post is sent to.
 pub const MAX_CHANNELS: usize = 12;
+/// The longest note on a rejected draft, in characters.
+pub const MAX_NOTE: usize = 500;
+/// The reasons a draft can be rejected for (kun's list).
+pub const DISMISS_REASONS: [&str; 7] = ["hook", "two-posts", "untrue", "register", "cta", "length", "other"];
 
 #[derive(Debug, thiserror::Error)]
 pub enum SocialError {
@@ -164,6 +168,44 @@ pub fn check_post(body: &Value, scheduled: bool) -> Result<(), SocialError> {
     Ok(())
 }
 
+/// An approval: a post (see [`check_post`]) that claims the draft `draftId`, in mode `now` or `schedule` (which needs `scheduledFor`).
+///
+/// # Errors
+/// When something is plainly wrong, before any request leaves.
+pub fn check_approve(body: &Value) -> Result<(), SocialError> {
+    object(body)?;
+    if !body.get("draftId").and_then(Value::as_str).is_some_and(valid_id) {
+        return Err(bad("not a draft id"));
+    }
+    let scheduled = match body.get("mode").and_then(Value::as_str) {
+        Some("now") => false,
+        Some("schedule") => true,
+        _ => return Err(bad("choose now or schedule")),
+    };
+    check_post(body, scheduled)
+}
+
+/// A rejection: the draft's id, a reason from [`DISMISS_REASONS`] when given, a note of at most 500 characters when given.
+///
+/// # Errors
+/// When something is plainly wrong, before any request leaves.
+pub fn check_dismiss(body: &Value) -> Result<(), SocialError> {
+    object(body)?;
+    if !body.get("draftId").and_then(Value::as_str).is_some_and(valid_id) {
+        return Err(bad("not a draft id"));
+    }
+    match body.get("reason") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(r)) if DISMISS_REASONS.contains(&r.as_str()) => {}
+        Some(_) => return Err(bad("not a reason")),
+    }
+    match body.get("note") {
+        None | Some(Value::Null) => Ok(()),
+        Some(Value::String(n)) if n.chars().count() <= MAX_NOTE => Ok(()),
+        Some(_) => Err(bad("the note is 500 characters at most")),
+    }
+}
+
 fn kun() -> Result<HttpApi, SocialError> {
     HttpApi::from_process().map_err(|e| SocialError::Run(remote::api_message(&e)))
 }
@@ -246,6 +288,20 @@ async fn social_review(body: Value) -> Result<Value, SocialError> {
     remote::review(&kun()?, &body).await
 }
 
+/// `social_approve` — claims the draft on kun, then sends or schedules it (a partial send is an answer, not an error).
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn social_approve(body: Value) -> Result<Value, SocialError> {
+    remote::approve(&kun()?, &body).await
+}
+
+/// `social_dismiss` — rejects a draft with a reason, so it leaves the list.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn social_dismiss(body: Value) -> Result<Value, SocialError> {
+    remote::dismiss(&kun()?, &body).await
+}
+
 /// `social_measure` — the ledger rows: brand, channel, text, status, when, reach.
 #[tauri::command]
 async fn social_measure() -> Result<Value, SocialError> {
@@ -267,6 +323,8 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             social_publish,
             social_schedule,
             social_review,
+            social_approve,
+            social_dismiss,
             social_measure
         ])
         .build()

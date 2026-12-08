@@ -54,15 +54,20 @@ export type QueuedVariant = { id: string; kind: "scheduled" | "published"; brand
 
 export type ChannelOutcome = { channel: string; ok: boolean; error?: string; externalId?: string }
 export type PostResult = { ok: boolean; error?: string; results?: ChannelOutcome[] }
-export type ScheduleResult = { ok: boolean; count?: number; at?: string }
+export type ScheduleResult = { ok: boolean; count?: number; at?: string; results?: ChannelOutcome[] }
 export type ReviewResult = { ok: boolean; via?: string; links?: { channel: string; url: string }[]; delivered?: boolean; deliveryError?: string }
 
-export type LedgerRow = { id: string; brand: string; channel: string; text: string; status: string; when: string | null; reach: number | null }
+export type LedgerRow = { id: string; brand: string; channel: string; text: string; status: string; when: string | null; /** kun's text: "120 / 340" (reach / views) or "—". */ reach: string | null }
 
 /** What the Draft form holds (a calendar slot fills it). */
 export type DraftForm = { product: string; brief: string; slot: string | null; feature: string | null }
 
 /** What the Publish composer holds. */
-export type Composer = { product: string; text: string; channels: string[]; media: string[] }
+/** `draftId` is the draft the text came from: while it is set, Send claims that draft on the server. */
+export type Composer = { product: string; text: string; channels: string[]; media: string[]; draftId: string | null }
+
+export type ApproveBody = PostBody & { draftId: string; mode: "now" | "schedule" }
+export type DismissReason = "hook" | "two-posts" | "untrue" | "register" | "cta" | "length" | "other"
+export type ApproveResult = { ok: boolean; error?: string; results?: ChannelOutcome[]; count?: number; at?: string }
 
 export type PostBody = { product: string; text: string; channels: string[]; mediaUrls?: string[]; scheduledFor?: string }

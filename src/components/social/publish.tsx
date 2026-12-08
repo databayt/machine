@@ -13,10 +13,10 @@ import { tr } from "@/components/chat/config"
 import { emitChatResult } from "@/components/chat/result"
 
 import { Dot, ErrorLine, Muted, Pill, useAction } from "../support/parts"
-import { socialPublish, socialQueue, socialReview, socialSchedule } from "./actions"
+import { socialApprove, socialPublish, socialQueue, socialReview, socialSchedule } from "./actions"
 import { copy } from "./config"
 import { Chip, Num, ProductSelect, Thumb } from "./parts"
-import { MAX_TEXT, composerProblem, excerpt, labelOf, postBody, scheduleIso, sortQueue, whenText } from "./pure"
+import { MAX_TEXT, approveBody, composerProblem, excerpt, labelOf, partialSend, postBody, scheduleIso, sortQueue, whenText } from "./pure"
 import type { ChannelOutcome, QueuedVariant, ReviewResult } from "./types"
 import { useLoad, type Social } from "./use-social"
 
@@ -58,17 +58,25 @@ export function PublishView({ s, isAr }: { s: Social; isAr: boolean }) {
 
   const sendNow = () =>
     void act.run(async () => {
-      const r = await socialPublish(postBody(c))
+      const r = c.draftId ? await socialApprove(approveBody(c)) : await socialPublish(postBody(c))
       const results = r.results ?? []
-      done({ kind: "sent", ok: r.ok && results.every((x) => x.ok), results })
-      if (r.ok && results.every((x) => x.ok)) s.clearComposer()
+      const ok = r.ok && results.every((x) => x.ok)
+      done({ kind: "sent", ok, results })
+      // Whole or partial: what landed must not go out twice. A total failure keeps the text (and the draft, which kun put back).
+      if (ok || partialSend(results)) s.clearComposer()
     })
   const schedule = () => {
     if (!ready()) return
     const at = scheduleIso(when)
     if (!at) return setProblem(t(copy.needTime))
     void act.run(async () => {
-      const r = await socialSchedule(postBody(c, at))
+      const r = c.draftId ? await socialApprove(approveBody(c, at)) : await socialSchedule(postBody(c, at))
+      const results = r.results ?? []
+      if (!r.ok || results.length) {
+        done({ kind: "sent", ok: false, results })
+        if (partialSend(results)) s.clearComposer()
+        return
+      }
       done({ kind: "scheduled", at: r.at ?? at })
       s.clearComposer()
       setWhen("")
@@ -83,7 +91,12 @@ export function PublishView({ s, isAr }: { s: Social; isAr: boolean }) {
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <ProductSelect products={s.config?.products ?? []} value={c.product} onChange={s.setComposerProduct} isAr={isAr} label={t(copy.product)} />
-        <Textarea dir="auto" value={c.text} placeholder={t(copy.textPlaceholder)} aria-label={t(copy.textPlaceholder)} onChange={(e) => s.setComposer({ text: e.target.value })} className="min-h-28" />
+        {c.draftId ? (
+          <button type="button" onClick={s.clearComposer} title={t(copy.removeDraft)} aria-label={t(copy.removeDraft)} className="w-fit cursor-pointer">
+            <Chip tone="run">{t(copy.draftChip)} ×</Chip>
+          </button>
+        ) : null}
+        <Textarea dir="auto" value={c.text} placeholder={t(copy.textPlaceholder)} aria-label={t(copy.textPlaceholder)} onChange={(e) => s.setComposerText(e.target.value)} className="min-h-28" />
         <p className="text-muted-foreground text-end text-xs">
           <Num>
             {[...c.text].length}/{MAX_TEXT}

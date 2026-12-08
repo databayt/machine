@@ -1,7 +1,7 @@
 // social — the TS face of rust.rs. IPC to the local Rust plugin, which asks kun; every call rejects with the reason in words.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { AnsweredDraft, BrandMedia, DraftRead, LedgerRow, PostBody, PostResult, QueuedVariant, ReviewResult, ScheduleResult, SocialConfig, Slot } from "./types"
+import type { AnsweredDraft, ApproveBody, ApproveResult, DismissReason, BrandMedia, DraftRead, LedgerRow, PostBody, PostResult, QueuedVariant, ReviewResult, ScheduleResult, SocialConfig, Slot } from "./types"
 
 const NOT_IN_APP = "not in the machine app"
 
@@ -26,3 +26,5 @@ export const socialPublish = (body: PostBody) => call<PostResult>("social_publis
 export const socialSchedule = (body: PostBody) => call<ScheduleResult>("social_schedule", { body })
 export const socialReview = (body: PostBody) => call<ReviewResult>("social_review", { body })
 export const socialMeasure = async (): Promise<LedgerRow[]> => (await call<{ rows?: LedgerRow[] }>("social_measure")).rows ?? []
+export const socialApprove = (body: ApproveBody) => call<ApproveResult>("social_approve", { body })
+export const socialDismiss = (body: { draftId: string; reason?: DismissReason; note?: string }) => call<{ ok: boolean }>("social_dismiss", { body })

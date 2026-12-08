@@ -204,3 +204,104 @@ fn a_partial_publish_keeps_each_channels_outcome() {
     let sent = Fake::new(vec![("POST /api/machine/social/publish", Ok(r#"{"ok":true,"results":[{"channel":"facebook","ok":true}]}"#))]);
     assert_eq!(block_on(remote::publish(&sent, &post_body())).unwrap()["ok"], true);
 }
+
+fn approve_body(mode: &str) -> Value {
+    let mut b = post_body();
+    b["draftId"] = json!("cm0abc");
+    b["mode"] = json!(mode);
+    if mode == "schedule" {
+        b["scheduledFor"] = json!("2026-12-08T09:00:00.000Z");
+    }
+    b
+}
+
+#[test]
+fn an_approval_is_checked_before_it_leaves() {
+    assert!(check_approve(&approve_body("now")).is_ok());
+    assert!(check_approve(&approve_body("schedule")).is_ok());
+    let mut no_time = approve_body("schedule");
+    no_time.as_object_mut().unwrap().remove("scheduledFor");
+    assert!(check_approve(&no_time).is_err(), "a schedule needs its time");
+    for (what, key, value) in [
+        ("no draft id", "draftId", json!("")),
+        ("a bad draft id", "draftId", json!("../x")),
+        ("no mode", "mode", json!(null)),
+        ("a wrong mode", "mode", json!("later")),
+        ("empty text", "text", json!("  ")),
+        ("no channels", "channels", json!([])),
+        ("11 media", "mediaUrls", json!(vec!["https://c/a.png"; 11])),
+    ] {
+        let mut b = approve_body("now");
+        b[key] = value;
+        assert!(check_approve(&b).is_err(), "{what}");
+    }
+    assert!(check_approve(&json!([])).is_err());
+}
+
+#[test]
+fn a_rejection_is_checked_before_it_leaves() {
+    assert!(check_dismiss(&json!({ "draftId": "cm0abc" })).is_ok());
+    assert!(check_dismiss(&json!({ "draftId": "cm0abc", "reason": "two-posts", "note": "x".repeat(500) })).is_ok());
+    for reason in DISMISS_REASONS {
+        assert!(check_dismiss(&json!({ "draftId": "cm0abc", "reason": reason })).is_ok(), "{reason}");
+    }
+    for (what, body) in [
+        ("no id", json!({ "reason": "hook" })),
+        ("a bad id", json!({ "draftId": "a/b" })),
+        ("an unknown reason", json!({ "draftId": "cm0abc", "reason": "boring" })),
+        ("a long note", json!({ "draftId": "cm0abc", "note": "x".repeat(501) })),
+        ("a note that is no text", json!({ "draftId": "cm0abc", "note": 5 })),
+        ("not an object", json!("cm0abc")),
+    ] {
+        assert!(check_dismiss(&body).is_err(), "{what}");
+    }
+}
+
+#[test]
+fn approve_and_dismiss_post_their_bodies_to_their_routes() {
+    let api = Fake::new(vec![
+        ("POST /api/machine/social/approve", Ok(r#"{"ok":true,"results":[{"channel":"facebook","ok":true}]}"#)),
+        ("POST /api/machine/social/dismiss", Ok(r#"{"ok":true}"#)),
+    ]);
+    let now = approve_body("now");
+    assert_eq!(block_on(remote::approve(&api, &now)).unwrap()["ok"], true);
+    let sched = approve_body("schedule");
+    assert!(block_on(remote::approve(&api, &sched)).is_ok());
+    let rejection = json!({ "draftId": "cm0abc", "reason": "hook", "note": "flat opening" });
+    assert_eq!(block_on(remote::dismiss(&api, &rejection)).unwrap()["ok"], true);
+    let calls = api.calls();
+    assert_eq!(calls.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), ["POST /api/machine/social/approve", "POST /api/machine/social/approve", "POST /api/machine/social/dismiss"]);
+    assert_eq!(serde_json::from_str::<Value>(&calls[0].1).unwrap(), now);
+    assert_eq!(serde_json::from_str::<Value>(&calls[1].1).unwrap(), sched);
+    assert_eq!(serde_json::from_str::<Value>(&calls[2].1).unwrap(), rejection);
+}
+
+#[test]
+fn a_bad_approval_or_rejection_sends_nothing() {
+    let api = Fake::new(vec![]);
+    assert!(block_on(remote::approve(&api, &post_body())).is_err());
+    assert!(block_on(remote::dismiss(&api, &json!({ "draftId": "cm0abc", "reason": "boring" }))).is_err());
+    assert!(api.calls().is_empty());
+}
+
+#[test]
+fn a_partial_approve_keeps_each_channels_outcome() {
+    let body = r#"{"ok":false,"results":[{"channel":"facebook","ok":true,"externalId":"1_2"},{"channel":"instagram","ok":false,"error":"token expired"}]}"#;
+    for answer in [Ok(body), Err(status(400, body))] {
+        let api = Fake::new(vec![("POST /api/machine/social/approve", answer)]);
+        let v = block_on(remote::approve(&api, &approve_body("now"))).unwrap();
+        assert_eq!(v["ok"], false);
+        assert_eq!(v["results"].as_array().unwrap().len(), 2);
+        assert_eq!(v["results"][1]["error"], "token expired");
+    }
+}
+
+#[test]
+fn an_already_handled_draft_shows_kuns_sentence() {
+    let api = Fake::new(vec![
+        ("POST /api/machine/social/approve", Err(status(400, r#"{"ok":false,"error":"Already handled."}"#))),
+        ("POST /api/machine/social/dismiss", Err(status(400, r#"{"ok":false,"error":"Already handled."}"#))),
+    ]);
+    assert_eq!(block_on(remote::approve(&api, &approve_body("now"))).unwrap_err().to_string(), "Already handled.");
+    assert_eq!(block_on(remote::dismiss(&api, &json!({ "draftId": "cm0abc" }))).unwrap_err().to_string(), "Already handled.");
+}

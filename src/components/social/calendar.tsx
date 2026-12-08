@@ -1,13 +1,13 @@
 "use client"
 
 // social — Calendar: the plan's slots, a week at a time, each with its state; "Draft" opens the Draft tab filled for that slot.
-import { Muted, ErrorLine, Pill } from "../support/parts"
+import { Muted, ErrorLine, Pill, useAction } from "../support/parts"
 import { tr } from "@/components/chat/config"
 
-import { socialCalendar } from "./actions"
+import { socialCalendar, socialDraftRead } from "./actions"
 import { copy } from "./config"
 import { Chip, Num } from "./parts"
-import { canDraft, dayText, formFromSlot, groupByWeek, labelOf } from "./pure"
+import { canDraft, composerFromSlotDraft, dayText, formFromSlot, groupByWeek, labelOf } from "./pure"
 import type { Slot } from "./types"
 import { useLoad, type Social } from "./use-social"
 import type { SocialView } from "./pure"
@@ -17,6 +17,18 @@ const tone = { planned: "muted", drafted: "run", queued: "run", published: "ok" 
 export function CalendarView({ s, isAr, onView }: { s: Social; isAr: boolean; onView: (v: SocialView) => void }) {
   const t = tr(isAr)
   const slots = useLoad<Slot[]>(socialCalendar, [], true)
+  const act = useAction()
+  // A drafted slot's Publish: the draft is read first, and only an answered one fills the composer.
+  const publishSlot = (x: Slot) =>
+    void act.run(async () => {
+      const d = x.draftId ? await socialDraftRead(x.draftId).catch(() => null) : null
+      if (!x.draftId || !d || d.status !== "answered" || !(d.ar?.trim() || d.en?.trim())) {
+        await slots.reload()
+        throw new Error(t(copy.draftNotReady))
+      }
+      s.replaceComposer(composerFromSlotDraft(s.composer, x.key, { id: x.draftId, ar: d.ar, en: d.en, mediaUrls: d.mediaUrls }, (s.config?.products ?? []).map((p) => p.id)))
+      onView("publish")
+    })
   if (slots.error) return <ErrorLine error={slots.error} />
   if (!slots.loaded) return <Muted>{t(copy.loading)}</Muted>
   const weeks = groupByWeek(slots.data)
@@ -24,6 +36,7 @@ export function CalendarView({ s, isAr, onView }: { s: Social; isAr: boolean; on
 
   return (
     <div className="flex flex-col gap-4">
+      <ErrorLine error={act.error} />
       {weeks.map((w) => (
         <section key={w.week} className="flex flex-col gap-1">
           <p className="text-muted-foreground text-xs">
@@ -47,7 +60,11 @@ export function CalendarView({ s, isAr, onView }: { s: Social; isAr: boolean; on
                   </p>
                 </div>
                 <Chip tone={tone[x.state] ?? "muted"}>{t(copy.states[x.state] ?? copy.states.planned)}</Chip>
-                {canDraft(x) ? (
+                {x.state === "drafted" && x.draftId ? (
+                  <Pill disabled={act.busy} onClick={() => publishSlot(x)}>
+                    {t(copy.publishIt)}
+                  </Pill>
+                ) : canDraft(x) ? (
                   <Pill
                     onClick={() => {
                       s.fillForm(formFromSlot(x))
