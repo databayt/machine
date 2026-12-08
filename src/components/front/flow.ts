@@ -1,9 +1,11 @@
 // front — the decision logic for a first message, pure: no React, no IPC (node --test src/components/front/flow.test.ts).
-// `frontStage` asks a source (decide, and brief in parallel when the text is loose) and turns the answer into one of three
+// `frontStage` asks a source (decide, and brief in parallel when the text is loose and the source writes briefs; a serial source
+// is asked for the brief after the decision, and only when the message runs on; "This computer" writes none, so its loose text keeps today's refine) and turns the answer into one of three
 // outcomes: an answer, the split card, or "run on" with the gate's result and maybe a brief. It never throws and never
 // widens what the gate decided: the gate's department and formula stand; the model may fill what the gate left open.
 import { alreadyFormula, isLoose, packFor } from "../gate/pure.ts"
 import type { Gate, GatePack } from "../gate/types.ts"
+import { severalJobs } from "./several.ts"
 import type { FrontAsk, FrontBrief, FrontDecision, FrontNote, FrontReply, FrontSource } from "./types.ts"
 
 /** The server refuses longer text (kun's `FRONT_TEXT_MAX` and `FRONT_SPLIT_TEXT_MAX`); counted in UTF-16 units, as it counts. */
@@ -84,7 +86,24 @@ export async function frontStage(i: FrontStageInput): Promise<FrontResult> {
 
   const dept = g.dept
   const ar = i.lang === "ar" || /[؀-ۿ]/.test(i.original)
-  const [d, b] = await Promise.all([safely(source, { op: "decide", text, dept }), i.wantBrief ? safely(source, { op: "brief", text, dept }) : Promise.resolve(null)])
+  const several = severalJobs(text, g.scores)
+  const ask = (op: "decide" | "brief"): FrontAsk => ({ op, text, dept, several })
+  // A source that writes no brief ("This computer": the 2B only decides) is never asked for one: nothing is missing, the refine
+  // runs as it does today, and the trace shows no brief at all.
+  const wantBrief = i.wantBrief && !source.noBrief
+  let d: FrontReply
+  let b: FrontReply | null
+  if (source.serial) {
+    // A slow or composite reader: the decision first, and the brief only when the message runs on (a greeting that is answered
+    // or a message that opens the split card needs none, so it costs no second call). Never two calls at once.
+    d = await safely(source, ask("decide"))
+    const runsOn = d.ok && d.op === "decide" && (d.decision.kind === "delegate" || d.decision.kind === "unsure")
+    b = wantBrief && runsOn ? await safely(source, ask("brief")) : null
+  } else {
+    ;[d, b] = await Promise.all([safely(source, ask("decide")), wantBrief ? safely(source, ask("brief")) : Promise.resolve(null)])
+  }
+  // The source that decided: a source that combines others names the one that answered.
+  base.source = d.source ?? source.name
 
   // A usable brief replaces the refine, whatever the decision turns out to be.
   const brief = b && b.ok && b.op === "brief" && b.brief.task.trim() ? briefText(b.brief, i.original, ar) : null

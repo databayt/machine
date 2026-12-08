@@ -216,6 +216,10 @@ mod front_split {
         let off = Front::steps();
         let (_, seen, _) = run(&off, FrontMode::Off, Some("kun"), DRY_OK, DRY_OK).await;
         assert_eq!((off.calls(), seen.len()), (0, 1), "off makes no call");
+
+        let local = Front::steps();
+        let (_, seen, _) = run(&local, FrontMode::Local, Some("kun"), DRY_OK, DRY_OK).await;
+        assert_eq!((local.calls(), seen.len()), (0, 1), "this computer never sends the split to Haiku: the planner runs as it did");
     }
 
     #[tokio::test]

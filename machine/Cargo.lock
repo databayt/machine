@@ -2676,6 +2676,7 @@ dependencies = [
  "async-imap",
  "base64 0.22.1",
  "dirs 6.0.0",
+ "flate2",
  "fs4",
  "futures-util",
  "insta",
@@ -2694,6 +2695,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "tar",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -2708,6 +2710,7 @@ dependencies = [
  "walkdir",
  "whisper-rs",
  "winreg 0.56.0",
+ "zip",
 ]
 
 [[package]]
@@ -6708,6 +6711,7 @@ checksum = "a9534624d547e3f516ecde0ed9a70d37788f01d340efcfdd03bf3ea8e163c1d0"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.3",
  "indexmap 2.14.2",
  "libc",

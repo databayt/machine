@@ -13,23 +13,36 @@ export interface FrontAsk {
   dept?: string | null
   /** `split` only: the repo the steps are for. */
   repo?: string | null
+  /** The message looks like several jobs (`severalJobs`): a source may refuse to read it, or hand it to a bigger reader. */
+  several?: boolean
 }
 
-/** One answer. `reason` is the server's (`capped`, `daily`, `timeout`, ...) or the app's (`setting`, `no_token`, `offline`, `status`, `bad_json`, `bad_reply`, `too_long`). */
+/**
+ * One answer. `reason` is the server's (`capped`, `daily`, `timeout`, ...) or the app's (`setting`, `no_token`, `offline`,
+ * `status`, `bad_json`, `bad_reply`, `too_long`, and for this computer's model `not_installed`, `too_slow`, `port_busy`,
+ * `start_failed`, `cut_off`, `several`). `source` is who answered, when a source that combines others sets it.
+ */
 export type FrontReply =
-  | { ok: false; reason: string; ms: number }
-  | { ok: true; op: "decide"; decision: FrontDecision; ms: number }
-  | { ok: true; op: "split"; steps: FrontStep[]; ms: number }
-  | { ok: true; op: "brief"; brief: FrontBrief; ms: number }
+  | { ok: false; reason: string; ms: number; source?: string }
+  | { ok: true; op: "decide"; decision: FrontDecision; ms: number; source?: string }
+  | { ok: true; op: "split"; steps: FrontStep[]; ms: number; source?: string }
+  | { ok: true; op: "brief"; brief: FrontBrief; ms: number; source?: string }
 
 /**
- * Who reads a first message. The one seam of the front layer: today the only source is `haiku` (the Rust command, which
- * posts to kun). A local model is a second `FrontSource`, tried or combined by whoever builds the list; nothing else changes.
- * `call` must not reject; a source that cannot answer returns `{ ok: false, reason }`.
+ * Who reads a first message. The one seam of the front layer: `haiku` (the Rust command, which posts to kun) and `local`
+ * (the 2B on this computer) are two sources, chosen or combined by `choice.ts` from the person's setting; nothing else
+ * changes. `call` must not reject; a source that cannot answer returns `{ ok: false, reason }`.
  */
 export interface FrontSource {
-  /** Shown in the trace: `haiku`. */
+  /** Shown in the trace: `haiku`, `local`. A reply's own `source` wins (a source that combines others names the one that answered). */
   name: string
+  /**
+   * True when the reader is slow and has one slot (the 2B): the brief is asked for after the decision, never beside it, and
+   * only when the decision is "run on" (a message that is answered or split needs no brief).
+   */
+  serial?: boolean
+  /** True when this reader writes no brief: a loose text keeps today's refine and no brief is asked for (not a failure). */
+  noBrief?: boolean
   call(ask: FrontAsk): Promise<FrontReply>
 }
 

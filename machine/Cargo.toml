@@ -60,6 +60,12 @@ mailcraft-vcard = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0
 mailcraft-model = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0" }
 mailcraft-time = { git = "https://github.com/UCSLabs/mailcraft", tag = "v0.16.0" }
 
+# the optional local model's runner (llama.cpp release archives): tar.gz on macOS and Linux, zip on Windows. All three are
+# already in Cargo.lock through the updater (tar, flate2) and its zip; unpacking is hand-rolled over them (ondevice/unpack.rs).
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
+zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2"] }
+
 [target.'cfg(windows)'.dependencies]
 # skill links without admin rights: symlink_dir, then a directory junction, then a copy.
 junction = "=2.1.0"

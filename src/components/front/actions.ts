@@ -1,9 +1,13 @@
-// front — the TS face of rust.rs (Tauri IPC). Not server actions. The one source today is Haiku, through the app's
-// own Rust command: it redacts, posts with the machine token and answers `{ ok: false, reason }` for anything that goes
-// wrong, so nothing here can fail a send. Outside the app every call says `offline`.
+// front — the TS face of rust.rs (Tauri IPC). Not server actions. Haiku is called through the app's own Rust command: it
+// redacts, posts with the machine token and answers `{ ok: false, reason }` for anything that goes wrong, so nothing here can
+// fail a send. The other reader is the 2B on this computer (ondevice/actions.ts); `currentFront` picks from the setting.
+// Outside the app every call says `offline`.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
+import { local, localStatus } from "../ondevice/actions"
 import { packInfo } from "../pack/actions"
+import { loadSettings } from "../settings/actions"
+import { chooseSource, localState } from "./choice"
 import { fail, sane } from "./reply"
 import type { FrontAsk, FrontReply, FrontSource } from "./types"
 
@@ -17,8 +21,22 @@ export async function frontCall(ask: FrontAsk): Promise<FrontReply> {
   }
 }
 
-/** Claude Haiku on kun's server. Part 2 adds a local model as another `FrontSource` beside this one. */
+/** Claude Haiku on kun's server. */
 export const haiku: FrontSource = { name: "haiku", call: frontCall }
+
+/**
+ * Who reads this send's first message, from what Settings says now: Haiku, this computer, both, or nobody (null). The 2B's
+ * state is read only when the person chose it. A setting that cannot be read is Haiku, as the Rust side also reads it.
+ */
+export async function currentFront(): Promise<FrontSource | null> {
+  try {
+    const mode = (await loadSettings())?.front ?? "haiku"
+    const status = mode === "local" || mode === "both" ? await localStatus() : null
+    return chooseSource(mode, haiku, local, localState(status))
+  } catch {
+    return haiku
+  }
+}
 
 /** Whether a chat in this department may be offered the split card: only a department whose data is `own` (a plan becomes public issues). */
 export async function splitAllowed(dept: string): Promise<boolean> {

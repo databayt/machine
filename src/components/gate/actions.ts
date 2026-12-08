@@ -209,6 +209,7 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
   let prompt = gate.corrected + block
   let refined = false
   let refinedText: string | null = null
+  let rewrittenBy: "refine" | "front" = "refine"
   let route: string | null = null
   let plan = false
   let department: string | null = null
@@ -254,6 +255,7 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
       text = brief
       refined = true
       refinedText = brief
+      rewrittenBy = "front"
     } else if (looseRefine && i.refine) {
       const r0 = performance.now()
       try {
@@ -272,7 +274,7 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
     // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in the
     // pack's own five headings, so a refined brief is already a formula: it goes as it is (the pack's constraints and the gate's
     // context are appended by Rust's prompt assembly and the route line), with the references block after it.
-    task = buildTask(gate, { id, refined: refinedText, categories, selectedDept: i.selectedDept, attachments })
+    task = buildTask(gate, { id, refined: refinedText, categories, selectedDept: i.selectedDept, attachments, rewrittenBy })
     prompt = alreadyFormula(text) ? text + block : enhance(withText(gate, text), pack, i.lang, task, classify(gate.corrected, categories), split?.rows ?? [])
     route = gate.route
     plan = gate.mode === "plan"

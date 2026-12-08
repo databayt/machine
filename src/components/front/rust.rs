@@ -7,7 +7,7 @@
 //!
 //! The server owns the model, the prompts and the department list. Machine only re-checks what it is handed
 //! (a department in the eight, a route in the three, steps that fit the planner) before the page may act on it.
-//! Part 2 (a local model as a second source) goes behind the same seam on the page: `front/flow.ts`.
+//! The 2B on this computer is the second source (`ondevice/`), behind the same seam on the page: `front/flow.ts`.
 
 use std::time::{Duration, Instant};
 
@@ -85,7 +85,7 @@ pub enum Reply {
 }
 
 impl Reply {
-    fn fail(reason: &str, ms: u64) -> Self {
+    pub(crate) fn fail(reason: &str, ms: u64) -> Self {
         Self::Fail { ok: false, reason: reason.to_owned(), ms }
     }
 
@@ -192,7 +192,8 @@ fn read(op: &str, body: &str, ms: u64) -> Reply {
 
 /// One front-layer call through `api`. Never errors: the reply says why it could not help. `mode` off makes no call at all.
 pub async fn call_with(api: &impl Api, mode: FrontMode, req: &Request, limit: Duration) -> Reply {
-    if mode == FrontMode::Off {
+    // Haiku is the cloud: only when the person chose it (alone, or beside this computer). `local` never reaches it.
+    if !uses_haiku(mode) {
         return Reply::fail("setting", 0);
     }
     if !matches!(req.op.as_str(), "decide" | "split" | "brief") {
@@ -227,6 +228,12 @@ pub async fn call_with(api: &impl Api, mode: FrontMode, req: &Request, limit: Du
     }
 }
 
+/// Whether this setting lets a message go to Haiku.
+#[must_use]
+pub const fn uses_haiku(mode: FrontMode) -> bool {
+    matches!(mode, FrontMode::Haiku | FrontMode::Both)
+}
+
 /// The saved front setting; a damaged settings file reads as the default.
 fn mode() -> FrontMode {
     settings::load().map(|s| s.front).unwrap_or_default()
@@ -236,7 +243,7 @@ fn mode() -> FrontMode {
 #[tauri::command]
 async fn front_call(op: String, text: String, dept: Option<String>, repo: Option<String>) -> Reply {
     let mode = mode();
-    if mode == FrontMode::Off {
+    if !uses_haiku(mode) {
         return Reply::fail("setting", 0);
     }
     let Ok(api) = HttpApi::from_process() else { return Reply::fail("offline", 0) };
@@ -256,7 +263,7 @@ pub(crate) async fn split_steps(api: &impl Api, mode: FrontMode, ask: &str, repo
 /// The saved setting and the real transport, for callers inside the app.
 pub(crate) fn live() -> Option<(HttpApi, FrontMode)> {
     let mode = mode();
-    if mode == FrontMode::Off { None } else { HttpApi::from_process().ok().map(|a| (a, mode)) }
+    if uses_haiku(mode) { HttpApi::from_process().ok().map(|a| (a, mode)) } else { None }
 }
 
 #[must_use]

@@ -98,7 +98,7 @@ export function missingInfo(text: string, cat: GateCategory | null | undefined, 
 }
 
 /** The structured task of one send, from the gate's result. */
-export function buildTask(g: Gate, o: { id: string; refined: string | null; categories: CategoryFile; selectedDept: string; attachments?: string[] }): TaskSpec {
+export function buildTask(g: Gate, o: { id: string; refined: string | null; categories: CategoryFile; selectedDept: string; attachments?: string[]; /** Who rewrote the text: the Sonnet refine (default) or the front layer's brief. */ rewrittenBy?: "refine" | "front" }): TaskSpec {
   const cat = classify(g.corrected, o.categories)
   const workRepo = g.workRepo ?? null
   const named = g.repoNamed ?? null
@@ -107,13 +107,14 @@ export function buildTask(g: Gate, o: { id: string; refined: string | null; cate
   if (g.dept === null) assumptions.push(`${HAND_PICKED}${g.usedDept}, the one picked by hand, because the words did not decide`)
   if (!workRepo && !named) assumptions.push("No repository is selected")
   if (mismatch) assumptions.push(`The text mentions ${named}, but the working repository is ${workRepo}`)
-  if (o.refined) assumptions.push("The request was rewritten by refine before it was sent")
+  const brief = o.rewrittenBy === "front"
+  if (o.refined) assumptions.push(brief ? "The request was rewritten into a brief by the front layer before it was sent" : "The request was rewritten by refine before it was sent")
   const sources: TaskSource[] = [{ kind: g.source, authority: "explicit" }]
   sources.push({ kind: "department", value: g.usedDept, authority: g.dept === null ? "selected" : "inferred" })
   if (workRepo) sources.push({ kind: "repo", value: workRepo, authority: "selected" })
   if (named) sources.push({ kind: "repo-mention", value: named, authority: "inferred" })
   if (g.formula) sources.push({ kind: "formula", value: g.formula, authority: "inferred" })
-  if (o.refined) sources.push({ kind: "refine", authority: "inferred" })
+  if (o.refined) sources.push({ kind: brief ? "brief" : "refine", authority: "inferred" })
   for (const title of o.attachments ?? []) sources.push({ kind: "attachment", value: title, authority: "provided" })
   return {
     version: 1,

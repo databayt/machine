@@ -135,8 +135,9 @@ test("the front layer's note is kept on the trace and shown as one step with its
   const step = steps(t).find((s) => s.label === "Front layer")!
   assert.equal(step.ms, 640)
   assert.match(step.detail, /Haiku/)
-  assert.match(step.detail, /decided delegate/)
-  assert.match(step.detail, /used: dept sales · route plan/)
+  assert.match(step.detail, /decided: handed it to a department/)
+  // The brief is said once, with its wait, inside what was used.
+  assert.match(step.detail, /used: department sales, route plan/)
   assert.match(summaryLine(t, false), /sales · Haiku/)
   assert.ok(steps(t, true).some((s) => s.label === "الطبقة الأمامية"))
 })
@@ -144,8 +145,53 @@ test("the front layer's note is kept on the trace and shown as one step with its
 test("a front layer that was not used says why, and a trace without one reads as before", () => {
   const t = traceFront(emptyTrace(), { source: "haiku", kind: null, applied: null, reason: "timeout", ms: 12000, briefMs: null })
   const step = steps(t).find((s) => s.label === "Front layer")!
-  assert.match(step.detail, /not used: timeout/)
+  assert.match(step.detail, /not used: it took too long/)
   assert.doesNotMatch(summaryLine(t, false), /Haiku/)
   assert.deepEqual(traceFront(emptyTrace(), null), emptyTrace())
   assert.deepEqual(steps(emptyTrace()), [])
+})
+
+test("a brief is named once, with its wait", () => {
+  const note = { source: "haiku", kind: "delegate" as const, applied: "dept video · brief", reason: null, ms: 640, briefMs: 520 }
+  const detail = steps(traceFront(emptyTrace(), note)).find((x) => x.label === "Front layer")!.detail
+  assert.equal(detail.match(/brief/g)?.length, 1)
+  assert.match(detail, /brief 520ms/)
+  const ar = steps(traceFront(emptyTrace(), note), true).find((x) => x.label === "الطبقة الأمامية")!.detail
+  assert.equal(ar.match(/الصياغة/g)?.length, 1)
+  assert.match(ar, /٥٢٠/)
+})
+
+test("the Arabic front line has no English words except identifiers, and those are isolated", () => {
+  const note = { source: "haiku", kind: "delegate" as const, applied: "dept video · route plan · brief", reason: "private, brief: offline", ms: 640, briefMs: 520 }
+  const detail = steps(traceFront(emptyTrace(), note), true).find((x) => x.label === "الطبقة الأمامية")!.detail
+  const bare = detail.replace(/\u2068[^\u2069]*\u2069/g, "")
+  assert.doesNotMatch(bare, /[A-Za-z]/, `Latin outside an isolate: ${bare}`)
+  assert.match(detail, /\u2068video\u2069/)
+  assert.match(detail, /\u2068plan\u2069/)
+  assert.match(detail, /\u2068Haiku\u2069/)
+  assert.doesNotMatch(detail, /delegate|private|offline/)
+  // The English line says the same in plain words.
+  const en = steps(traceFront(emptyTrace(), note)).find((x) => x.label === "Front layer")!.detail
+  assert.match(en, /not used: this department's chats are private, brief: no connection/)
+  assert.doesNotMatch(en, /offline/)
+})
+
+test("the local source is named for the person", () => {
+  const note = { source: "local", kind: "answer" as const, applied: "answer", reason: null, ms: 9000, briefMs: null }
+  assert.match(steps(traceFront(emptyTrace(), note)).find((x) => x.label === "Front layer")!.detail, /^This computer · decided: answered it · used: the answer$/)
+  assert.match(summaryLine(traceFront(emptyTrace(), note), false), /This computer/)
+  assert.match(summaryLine(traceFront(emptyTrace(), note), true), /هذا الجهاز/)
+})
+
+test("a stopped send does not credit the front layer", () => {
+  const note = { source: "haiku", kind: "delegate" as const, applied: "dept video · brief", reason: null, ms: 640, briefMs: 520 }
+  const t = traceFront(emptyTrace(), note, true)
+  assert.equal(t.front?.applied, null)
+  assert.equal(t.front?.reason, "stopped")
+  assert.doesNotMatch(summaryLine(t, false), /Haiku/)
+  const detail = steps(t).find((x) => x.label === "Front layer")!.detail
+  assert.doesNotMatch(detail, /(?<!not )used:/)
+  assert.match(detail, /not used: the send was stopped/)
+  // A send that was not stopped keeps its note whole.
+  assert.equal(traceFront(emptyTrace(), note, false).front?.applied, "dept video · brief")
 })

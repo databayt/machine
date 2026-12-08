@@ -246,6 +246,11 @@ fn the_front_layer_switch_round_trips_in_lowercase() {
     let text = fs::read_to_string(d.path().join("settings.json")).unwrap();
     assert!(text.contains(r#""front": "off""#), "{text}");
     assert_eq!(serde_json::to_value(Settings::default()).unwrap()["front"], "haiku");
+    for (mode, word) in [(FrontMode::Haiku, "haiku"), (FrontMode::Local, "local"), (FrontMode::Both, "both"), (FrontMode::Off, "off")] {
+        fs::write(d.path().join("settings.json"), format!(r#"{{"front":"{word}"}}"#)).unwrap();
+        assert_eq!(load_in(d.path()).unwrap().front, mode, "{word}");
+        assert_eq!(serde_json::to_value(mode).unwrap(), word);
+    }
     // An unknown value is a damaged file, not a silent default: the person is told.
     fs::write(d.path().join("settings.json"), r#"{"front":"gpt"}"#).unwrap();
     assert!(matches!(load_in(d.path()), Err(SettingsError::Corrupt(_))));

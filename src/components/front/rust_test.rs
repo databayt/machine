@@ -94,6 +94,29 @@ async fn a_decision_comes_back_with_its_wait() {
 }
 
 #[tokio::test]
+async fn this_computer_never_reaches_haiku_for_any_op() {
+    for mode in [FrontMode::Local] {
+        for op in ["decide", "brief", "split"] {
+            let api = Mock::says(json!({}));
+            let r = call_with(&api, mode, &req(op, "do two things for the school"), LIMIT).await;
+            assert_eq!(reason(&r), "setting", "{op}");
+            assert_eq!(api.calls(), 0, "{op}: Haiku was not called");
+        }
+        let api = Mock::says(json!({}));
+        assert!(split_steps(&api, mode, "ask", Some("kun")).await.is_none());
+        assert_eq!(api.calls(), 0);
+    }
+}
+
+#[tokio::test]
+async fn both_still_uses_haiku_when_the_app_asks_it() {
+    let api = Mock::says(json!({"kind": "answer", "dept": null, "route": null, "reply": "Hello there, how can I help you today?"}));
+    let r = call_with(&api, FrontMode::Both, &req("decide", "hello there"), LIMIT).await;
+    assert_ne!(reason(&r), "setting");
+    assert_eq!(api.calls(), 1);
+}
+
+#[tokio::test]
 async fn the_off_setting_makes_no_call() {
     let api = Mock::says(json!({}));
     let r = call_with(&api, FrontMode::Off, &req("decide", "hello there"), LIMIT).await;

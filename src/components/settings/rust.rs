@@ -52,8 +52,9 @@ pub struct Settings {
     /// keeps working. kun's per-OS script reads `server.minutes` and `server.message` from this
     /// very file, so those two keys must keep their names. Missing in older files, which read as off.
     pub server: ServerSettings,
-    /// The chat's front layer: `haiku` lets a small cloud model read a new chat's first message before it goes to
-    /// Claude; `off` sends it straight on. Missing in older files, which read as `haiku`.
+    /// Who reads a new chat's first message before it goes to Claude: `haiku` (a small cloud model on kun's server), `local`
+    /// (a small model on this computer, an optional download; the message never goes to Haiku), `both` (this computer first,
+    /// Haiku for what it is unsure about) or `off` (straight on). Missing in older files, which read as `haiku`.
     pub front: FrontMode,
 }
 
@@ -139,6 +140,10 @@ pub enum FrontMode {
     /// Claude Haiku, on kun's server (`POST /api/machine/front`).
     #[default]
     Haiku,
+    /// The 2B on this computer alone. Nothing is sent to Haiku, not even the split of a message that holds several jobs.
+    Local,
+    /// The 2B first; Haiku when it is unsure, fails or times out, or when the message looks like several jobs.
+    Both,
     /// No call: every first message goes straight on, as before the front layer existed.
     Off,
 }

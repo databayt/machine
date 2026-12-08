@@ -55,7 +55,7 @@ import { type HomeLog, EMPTY_LOG, bumpShown, logItems, logKey, parseLog, recordD
 import { buildKnown, detectSources, openHref, poolItems, sameList, targetCtx, typedTerms } from "./home-ctx";
 import type { SpellKit } from "./live-pure";
 import { emptyTrace, traceFront, traceGate, traceOptions, traceReduce, type RunTrace } from "./trace-pure";
-import { haiku, splitAllowed as frontSplitAllowed } from "../front/actions";
+import { currentFront, splitAllowed as frontSplitAllowed } from "../front/actions";
 import { isFresh } from "../front/flow";
 import type { FrontOutcome } from "../front/types";
 import { type ChatResult, emitChatResult, onChatResult } from "./result";
@@ -669,6 +669,9 @@ export default function ChatContent({
       let finalText = "";
       // What the front layer made of a first message: run on (as ever), answer it, or open the split card.
       let front: FrontOutcome = { kind: "run", note: null };
+      // A message whose split card was closed goes on without the front layer once; the next send, whatever it says, is a normal one.
+      const skipFront = frontSkip.current === text;
+      frontSkip.current = null;
       // How this run goes, folded under its reply: the gate, then every channel event.
       let trace: RunTrace = emptyTrace();
       const keepTrace = () => {
@@ -706,15 +709,13 @@ export default function ChatContent({
               route: route ?? null,
               refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
-              front: opts.gate.mode === "full" && readTarget() === KUN && frontSkip.current !== text ? haiku : null,
+              front: opts.gate.mode === "full" && readTarget() === KUN && !skipFront ? await currentFront() : null,
               splitAllowed: frontSplitAllowed,
             });
-            if (frontSkip.current === text) frontSkip.current = null;
             askText = g.prompt;
             gateId = g.id;
             front = g.front;
             trace = traceGate(trace, g.gate, g.stages.refine ?? null);
-            trace = traceFront(trace, g.front.note);
             if (opts.gate.mode === "full" && explainRef.current.length) trace = traceOptions(trace, explainRef.current);
             keepTrace();
             if (opts.gate.mode === "full") {
@@ -732,7 +733,13 @@ export default function ChatContent({
             // the gate never costs a send: the person's own text goes as typed
           }
         }
-        if (stoppedRef.current.delete(id)) {
+        // A stopped send did not use what the front layer made of it: its note says so. (Applied after the stop check, never before.)
+        const stopped = stoppedRef.current.delete(id);
+        if (front.note) {
+          trace = traceFront(trace, front.note, stopped);
+          keepTrace();
+        }
+        if (stopped) {
           track({ kind: "done", session: null, ok: false, result: "stopped" });
           return;
         }
@@ -795,6 +802,7 @@ export default function ChatContent({
     lastFill.current = null;
     sessionDept.current = null;
     sessionCtx.current = null;
+    frontSkip.current = null;
     setPinned(null);
     if (resume) router.replace(`/${lang}/`);
   };

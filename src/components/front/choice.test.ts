@@ -1,0 +1,252 @@
+// node --test src/components/front/choice.test.ts
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { test } from "node:test"
+
+import { EMPTY_VOCAB, runGate } from "../gate/pure.ts"
+import type { Gate, GatePack } from "../gate/types.ts"
+import { both, chooseSource, localOnly, localState, unavailable } from "./choice.ts"
+import { frontStage, type FrontStageInput } from "./flow.ts"
+import { severalJobs } from "./several.ts"
+import type { FrontAsk, FrontBrief, FrontDecision, FrontReply, FrontSource } from "./types.ts"
+
+const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("../gate/packs.fixture.json", import.meta.url), "utf8"))
+const gateFor = (raw: string): Gate => runGate({ raw, source: "typed", selectedDept: "tech", packs: PACKS, vocab: EMPTY_VOCAB, catalog: [], hidden: [], repo: null })
+
+const decide = (d: Partial<FrontDecision>, ms = 640): FrontReply => ({ ok: true, op: "decide", decision: { kind: "unsure", dept: null, route: null, reply: "", ...d }, ms })
+const brief = (ms = 700, b: Partial<FrontBrief> = {}): FrontReply => ({ ok: true, op: "brief", brief: { task: "Show the grades", details: ["parents asked"], missing: [], ...b }, ms })
+const failed = (reason: string, ms = 0): FrontReply => ({ ok: false, reason, ms })
+const sales = (): FrontReply => decide({ kind: "delegate", dept: "sales", route: "plan" })
+
+/** A source that records every ask and answers by op; `busy` counts the calls in flight at once. */
+function fake(name: string, answers: { decide?: FrontReply | (() => never); brief?: FrontReply | (() => never) }, delayMs = 0): FrontSource & { asks: FrontAsk[]; maxBusy: number } {
+  const src = {
+    name,
+    asks: [] as FrontAsk[],
+    maxBusy: 0,
+    busy: 0,
+    async call(ask: FrontAsk): Promise<FrontReply> {
+      src.asks.push(ask)
+      src.busy++
+      src.maxBusy = Math.max(src.maxBusy, src.busy)
+      if (delayMs) await new Promise((r) => setTimeout(r, delayMs))
+      src.busy--
+      const a = ask.op === "brief" ? answers.brief : answers.decide
+      if (typeof a === "function") return a()
+      return a ?? failed("bad_reply")
+    },
+  }
+  return src
+}
+
+const READY = { usable: true } as const
+const ASK = (op: "decide" | "brief", several = false): FrontAsk => ({ op, text: "a mother cannot see the homework", dept: null, several })
+
+// --- the setting picks the reader ----------------------------------------------------------------------------------
+
+test("haiku and off: as before; the old values keep working and an absent one reads as haiku", () => {
+  const h = fake("haiku", {}), l = fake("local", {})
+  assert.equal(chooseSource("haiku", h, l, READY), h)
+  assert.equal(chooseSource(undefined, h, l, READY), h)
+  assert.equal(chooseSource(null, h, l, { usable: false, why: "not_installed" }), h)
+  assert.equal(chooseSource("off", h, l, READY), null)
+  assert.equal(chooseSource("off", h, l, { usable: false, why: "x" }), null)
+})
+
+test("this computer: the 2B alone; right, unsure, failing, slow and not installed never reach Haiku", async () => {
+  const cases: [string, FrontReply][] = [
+    ["right", sales()],
+    ["unsure", decide({ kind: "unsure" })],
+    ["timeout", failed("timeout", 20000)],
+    ["failing", failed("bad_reply")],
+    ["cut off", failed("cut_off")],
+  ]
+  for (const [name, answer] of cases) {
+    const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: answer })
+    const src = chooseSource("local", h, l, READY)!
+    const r = await src.call(ASK("decide"))
+    assert.equal(h.asks.length, 0, `${name}: Haiku was never asked`)
+    assert.equal(l.asks.length, 1)
+    assert.equal(r.source, "local", name)
+    assert.equal(r.ok, answer.ok, name)
+  }
+  for (const why of ["not_installed", "too_slow"]) {
+    const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: sales() })
+    const src = chooseSource("local", h, l, { usable: false, why })!
+    const r = await src.call(ASK("decide"))
+    assert.deepEqual([r.ok, r.ok ? null : r.reason], [false, why], "it says so, plainly")
+    assert.equal(h.asks.length + l.asks.length, 0, `${why}: nothing was asked of anyone`)
+  }
+})
+
+test("this computer: a message of several jobs is not shown to the 2B or to Haiku", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: sales() })
+  const r = await localOnly(l).call(ASK("decide", true))
+  assert.deepEqual([r.ok, r.ok ? null : r.reason], [false, "several"])
+  assert.equal(l.asks.length + h.asks.length, 0)
+})
+
+test("this computer writes no brief: it is refused before anyone is asked, and the source says so", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: sales(), brief: brief() })
+  const src = localOnly(l)
+  assert.equal(src.noBrief, true)
+  const r = await src.call(ASK("brief"))
+  assert.deepEqual([r.ok, r.ok ? null : r.reason], [false, "no_brief"])
+  assert.equal(l.asks.length + h.asks.length, 0)
+})
+
+test("both: the 2B answers when it is sure, and Haiku is not asked", async () => {
+  const h = fake("haiku", { decide: decide({ kind: "delegate", dept: "tech", route: "do" }), brief: brief(100) }), l = fake("local", { decide: sales(), brief: brief(9000) })
+  const src = both(h, l)
+  const d = await src.call(ASK("decide"))
+  assert.equal(d.source, "local")
+  assert.equal(d.ok && d.op === "decide" && d.decision.dept, "sales")
+  assert.equal(h.asks.length, 0)
+  assert.notEqual(src.noBrief, true, "under both a brief is Haiku's")
+  const b = await src.call(ASK("brief"))
+  assert.equal(b.source, "haiku", "the brief is always Haiku's")
+  assert.deepEqual(l.asks.map((a) => a.op), ["decide"], "the 2B never writes one")
+})
+
+test("both: Haiku is asked when the 2B is unsure, fails, times out or is cut off, and its brief follows", async () => {
+  for (const answer of [decide({ kind: "unsure" }, 11000), failed("timeout", 20000), failed("bad_reply", 300), failed("port_busy"), failed("not_installed")]) {
+    const h = fake("haiku", { decide: sales(), brief: brief(100) }), l = fake("local", { decide: answer, brief: brief(9000) })
+    const src = both(h, l)
+    const d = await src.call(ASK("decide"))
+    assert.equal(d.source, "haiku")
+    assert.equal(d.ok && d.op === "decide" && d.decision.dept, "sales")
+    assert.equal(d.ms, 640 + answer.ms, "the wait is both waits")
+    const b = await src.call(ASK("brief"))
+    assert.equal(b.source, "haiku")
+    assert.deepEqual(l.asks.map((a) => a.op), ["decide"], "the 2B writes no brief")
+  }
+})
+
+test("both: a message of several jobs goes straight to Haiku, and the 2B is not asked", async () => {
+  const h = fake("haiku", { decide: decide({ kind: "split" }) }), l = fake("local", { decide: sales() })
+  const r = await both(h, l).call(ASK("decide", true))
+  assert.equal(r.source, "haiku")
+  assert.equal(l.asks.length, 0)
+  assert.equal(h.asks.length, 1)
+})
+
+test("both when the 2B cannot be used here behaves as Haiku", () => {
+  const h = fake("haiku", {}), l = fake("local", {})
+  for (const why of ["not_installed", "too_slow"]) assert.equal(chooseSource("both", h, l, { usable: false, why }), h)
+})
+
+test("the app's status becomes a state: only ready is usable", () => {
+  assert.deepEqual(localState({ state: "ready" }), { usable: true })
+  assert.deepEqual(localState({ state: "slow" }), { usable: false, why: "too_slow" })
+  for (const s of ["none", "downloading", "paused", "preparing", "failed", "unsupported"] as const) assert.deepEqual(localState({ state: s }), { usable: false, why: "not_installed" })
+  assert.deepEqual(localState(null), { usable: false, why: "not_installed" })
+})
+
+// --- through the flow ----------------------------------------------------------------------------------------------
+
+const OPEN = "can you help me with something about the quarter"
+const LOOSE_MANY = "fix the login bug and then tell support what to answer the schools"
+
+function input(source: FrontSource | null, text = OPEN, over: Partial<FrontStageInput> = {}): FrontStageInput {
+  const gate = gateFor(text)
+  return { gate, packs: PACKS, original: text, hasRefs: false, wantBrief: true, lang: "en", source, rerun: () => gate, splitAllowed: async () => true, ...over }
+}
+
+test("flow: this computer decides and nothing more: no brief, today's refine, no failure in the note, Haiku never asked", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: sales(), brief: brief(900) }, 20)
+  const g = gateFor(OPEN)
+  assert.ok(g.dept === null || g.loose, "the fixture text is left open by the gate")
+  const r = await frontStage(input(chooseSource("local", h, l, READY)))
+  assert.equal(r.kind, "run")
+  assert.deepEqual(l.asks.map((a) => a.op), ["decide"], "only the decision")
+  assert.equal(h.asks.length, 0)
+  assert.equal(r.note?.source, "local")
+  assert.ok(r.kind === "run" && r.brief === null, "no brief: the refine runs as it does today")
+  assert.equal(r.note?.briefMs, null)
+  assert.equal(r.note?.reason ?? null, null, "a missing brief is not a failure")
+  assert.equal(r.note?.applied?.includes("brief") ?? false, false)
+})
+
+test("flow: both decides on the 2B, then Haiku writes the brief, one call at a time", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief(300) }, 10), l = fake("local", { decide: sales() }, 10)
+  const r = await frontStage(input(chooseSource("both", h, l, READY)))
+  assert.deepEqual(l.asks.map((a) => a.op), ["decide"])
+  assert.deepEqual(h.asks.map((a) => a.op), ["brief"], "Haiku was asked for the brief only")
+  assert.equal(l.maxBusy + h.maxBusy, 2)
+  assert.equal(r.note?.source, "local", "the trace names who decided")
+  assert.ok(r.kind === "run" && r.brief?.includes("Show the grades"))
+})
+
+test("flow: a greeting the 2B answers makes no Haiku call under both, and none under this computer", async () => {
+  for (const mode of ["local", "both"] as const) {
+    const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: decide({ kind: "answer", reply: "Hello! How can I help?" }) })
+    const r = await frontStage(input(chooseSource(mode, h, l, READY), "hi"))
+    assert.equal(r.kind, "answer", mode)
+    assert.deepEqual(l.asks.map((a) => a.op), ["decide"])
+    assert.equal(h.asks.length, 0, `${mode}: Haiku was never called`)
+    assert.equal(r.note?.source, "local")
+  }
+})
+
+test("flow: under both, an unsure 2B still gets Haiku's brief once the message runs on", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief(300) }), l = fake("local", { decide: decide({ kind: "unsure" }) })
+  const r = await frontStage(input(chooseSource("both", h, l, READY)))
+  assert.ok(r.kind === "run" && r.brief !== null)
+  assert.deepEqual(h.asks.map((a) => a.op), ["decide", "brief"])
+})
+
+test("flow: this computer never reaches Haiku, the split included: several jobs run on to today's path", async () => {
+  const h = fake("haiku", { decide: decide({ kind: "split" }), brief: brief() }), l = fake("local", { decide: decide({ kind: "split" }), brief: brief() })
+  const text = "fix the login bug and then tell support what to answer the schools"
+  assert.equal(severalJobs(text), true)
+  const r = await frontStage(input(chooseSource("local", h, l, READY), text))
+  assert.equal(r.kind, "run", "no split card: that needs a reader that can split")
+  assert.equal(h.asks.length + l.asks.length, 0)
+  assert.equal(r.note?.reason, "several")
+  assert.equal(r.note?.source, "local")
+})
+
+test("flow: both sends a message of several jobs to Haiku, which opens the split card", async () => {
+  const h = fake("haiku", { decide: decide({ kind: "split" }) }), l = fake("local", { decide: sales() })
+  const r = await frontStage(input(chooseSource("both", h, l, READY), LOOSE_MANY))
+  assert.equal(r.kind, "split")
+  assert.equal(l.asks.length, 0)
+  assert.equal(r.note?.source, "haiku")
+})
+
+test("flow: both falls back to Haiku when the 2B is unsure and the note names Haiku", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief(300) }), l = fake("local", { decide: decide({ kind: "unsure" }) })
+  const r = await frontStage(input(chooseSource("both", h, l, READY)))
+  assert.equal(r.note?.source, "haiku")
+  assert.deepEqual(h.asks.map((a) => a.op), ["decide", "brief"])
+  assert.deepEqual(l.asks.map((a) => a.op), ["decide"])
+})
+
+test("flow: this computer that is too slow leaves the send as it was, with the reason, and Haiku untouched", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief() })
+  const r = await frontStage(input(chooseSource("local", h, fake("local", {}), { usable: false, why: "too_slow" })))
+  assert.equal(r.kind, "run")
+  assert.equal(r.note?.reason, "too_slow")
+  assert.equal(h.asks.length, 0)
+})
+
+test("flow: Haiku alone still asks decision and brief together", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief() }, 15)
+  await frontStage(input(h))
+  assert.equal(h.maxBusy, 2)
+})
+
+test("several jobs, in English and Arabic", () => {
+  const yes = [
+    "have marketing draft the launch post and sales prepare the price sheet",
+    "fix the login bug and then tell support what to answer the schools",
+    "record a demo of the admission flow and write a post to go with it",
+    "research three competitors, then decide our price for next year",
+    "خلي التسويق يكتب المنشور والمبيعات تجهز عرض السعر",
+    "اكتب منشور عن المدرسة ثم صمم صورة له",
+  ]
+  const no = ["a mother cannot see her son's homework", "how many months of runway do we have left", "hi", "الأهل يقولون الدرجات لا تظهر", "اكتب نص إعلان لموسم التسجيل", ""]
+  for (const t of yes) assert.equal(severalJobs(t, gateFor(t).scores), true, t)
+  for (const t of no) assert.equal(severalJobs(t, gateFor(t).scores), false, t)
+  assert.equal(severalJobs("launch the new page", { tech: 3, marketing: 2 }), true, "the gate's own scores count")
+})

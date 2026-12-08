@@ -10,7 +10,7 @@ export type FallbackPolicy = "auto" | "ask" | "off";
 /**
  * Who reads a new chat's first message before it reaches the person's Claude plan (Settings, beside "Send to").
  */
-export type FrontMode = "haiku" | "off";
+export type FrontMode = "haiku" | "local" | "both" | "off";
 
 /**
  * The model Settings pins runs to. Never Fable.
@@ -83,8 +83,9 @@ fallback: FallbackPolicy,
  */
 server: ServerSettings, 
 /**
- * The chat's front layer: `haiku` lets a small cloud model read a new chat's first message before it goes to
- * Claude; `off` sends it straight on. Missing in older files, which read as `haiku`.
+ * Who reads a new chat's first message before it goes to Claude: `haiku` (a small cloud model on kun's server), `local`
+ * (a small model on this computer, an optional download; the message never goes to Haiku), `both` (this computer first,
+ * Haiku for what it is unsure about) or `off` (straight on). Missing in older files, which read as `haiku`.
  */
 front: FrontMode, };
 

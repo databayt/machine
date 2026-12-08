@@ -196,7 +196,7 @@ export interface CategoryFile {
 
 /** Where one fact of the task came from, and how sure it is. */
 export interface TaskSource {
-  kind: "typed" | "voice" | "department" | "repo" | "repo-mention" | "formula" | "refine" | "attachment"
+  kind: "typed" | "voice" | "department" | "repo" | "repo-mention" | "formula" | "refine" | "brief" | "attachment"
   value?: string
   authority: "explicit" | "selected" | "inferred" | "provided"
 }
