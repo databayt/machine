@@ -207,7 +207,7 @@ export interface StepSlots {
  * `details` (by each card's English text) makes the cards of the chart clickable: a card with an entry opens its dialog (step-dialog.tsx),
  * by click and by Enter or Space. A flowchart without `details` stays plain. `slots` adds the optional message and discuss parts.
  */
-export function Flow({ flow, phases, details, slots, lang }: { flow?: FlowStep[]; phases?: Phase[]; details?: Record<string, StepDetail>; slots?: (step: FlowStep, key: string) => StepSlots; lang: Locale }) {
+export function Flow({ flow, phases, details, slots, lang }: { flow?: FlowStep[]; phases?: Phase[]; details?: Record<string, StepDetail>; slots?: (step: FlowStep, part: Text, detail: StepDetail) => StepSlots; lang: Locale }) {
   const t = tr(lang === "ar")
   const of = useMemo(() => (phases ? layoutPhases(phases) : layout(flow!)), [flow, phases])
   const cards = useMemo(() => cardsOf(of), [of])
@@ -230,7 +230,7 @@ export function Flow({ flow, phases, details, slots, lang }: { flow?: FlowStep[]
   const detail = step && details?.[step.text.en]
   // The part a card is in is the number before the colon in its id (`n6:3.1.0`): the 7th phase.
   const part = shown && phases ? phases[Number(shown.match(/^n(\d+):/)?.[1] ?? 0)]?.head : undefined
-  const extra = step && shown ? slots?.(step, shown) : undefined
+  const extra = step && detail ? slots?.(step, part ?? { en: "", ar: "" }, detail) : undefined
   useLayoutEffect(() => {
     const el = box.current!
     const read = () => setDrawn(measure(el, of.edges))

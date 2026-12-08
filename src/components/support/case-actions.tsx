@@ -2,6 +2,7 @@
 
 // support — what a person does with one case: diagnose it with the agent, record who closed it, mark the quality, save the answer as knowledge.
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { Locale } from "@/components/local/config"
 
+import { handOffClick } from "../chat/handoff"
 import { promptHref } from "../menu/config"
 import { closeCase, draftKnowledge, guideSlugs, markCase } from "./actions"
 import { copy } from "./config"
@@ -196,11 +198,12 @@ function KnowledgeForm({ c, t }: { c: Case; t: T }) {
 
 /** One case's actions, bare: Diagnose always; the close row while it is open; the mark once it is closed; the knowledge form. */
 export function CaseActions({ c, lang, t, onChange }: { c: Case; lang: Locale; t: T; onChange: () => void }) {
+  const router = useRouter()
   return (
     <div className="flex flex-col gap-4">
       <div>
         <Button asChild size="sm" variant="outline" className="rounded-full">
-          <Link href={promptHref(lang, diagnosePrompt(c))}>{t(copy.diagnose)}</Link>
+          <Link href={promptHref(lang, diagnosePrompt(c))} onClick={handOffClick(router, lang, diagnosePrompt(c))}>{t(copy.diagnose)}</Link>
         </Button>
       </div>
       {!isClosed(c) && <ApplyRow c={c} lang={lang} t={t} onChange={onChange} />}

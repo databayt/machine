@@ -1,7 +1,7 @@
 "use client"
 
 // docs/discuss — the line that starts a chat about a step: one field and a Send button. Presentational only: `onSend` is the caller's
-// (it builds the prompt with discuss-pure.ts and starts the chat). Not wired into the dialog yet.
+// (slots.tsx builds the prompt with discuss-pure.ts and starts the chat). The words stay until it says the chat started.
 import { SendIcon } from "lucide-react"
 import { useState } from "react"
 
@@ -17,13 +17,16 @@ const copy = {
   send: { en: "Send", ar: "أرسل" },
 } satisfies Record<string, Text>
 
-export function Discuss({ lang, onSend, disabled }: { lang: Locale; onSend: (text: string) => void; disabled?: boolean }) {
+export function Discuss({ lang, onSend, disabled }: { lang: Locale; onSend: (text: string) => Promise<boolean>; disabled?: boolean }) {
   const t = tr(lang === "ar")
   const [text, setText] = useState("")
-  const send = () => {
-    if (disabled) return
-    onSend(text.trim())
-    setText("")
+  const [sending, setSending] = useState(false)
+  const send = async () => {
+    if (disabled || sending) return
+    setSending(true)
+    const started = await onSend(text.trim())
+    setSending(false)
+    if (started) setText("")
   }
   return (
     <Section title={t(copy.title)}>
@@ -37,14 +40,14 @@ export function Discuss({ lang, onSend, disabled }: { lang: Locale; onSend: (tex
           placeholder={t(copy.placeholder)}
           aria-label={t(copy.title)}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && (e.preventDefault(), send())}
+          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && (e.preventDefault(), void send())}
           className="focus-visible:ring-2 focus-visible:ring-foreground/60"
           style={{ flex: 1, minWidth: 0, padding: "8px 12px", fontSize: 14, borderRadius: 10, border: "1px solid rgb(128 128 128 / 0.35)", background: "rgb(128 128 128 / 0.12)", color: "inherit", outline: "none" }}
         />
         <button
           type="button"
           disabled={disabled}
-          onClick={send}
+          onClick={() => void send()}
           className="focus-visible:ring-2 focus-visible:ring-foreground/60"
           style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 14px", fontSize: 14, fontWeight: 600, borderRadius: 10, border: 0, background: "var(--foreground)", color: "var(--background)", cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1, outline: "none" }}
         >

@@ -214,3 +214,34 @@ test("a picked block with no block data still lifts code work by half", () => {
   const c = [cand({ id: "a.research", lane: "research" }), cand({ id: "b.build", lane: "build" })]
   assert.equal(run(c, makeCtx({ dept: "tech", block: "atom" }))[0]!.id, "b.build")
 })
+
+// ---- sprint urgency: the person's own open tasks, a little higher as the end or the due date nears ----------------
+
+import { urgencyByFormula, urgencyOf } from "./score.ts"
+
+test("urgencyOf: 0 a week away or more, rising evenly, 1 on the day and past it, the nearer of due and sprint end", () => {
+  const now = Date.parse("2026-12-08T12:00:00Z")
+  assert.equal(urgencyOf({ due: null }, "2026-12-30", now), 0)
+  assert.equal(urgencyOf({ due: null }, null, now), 0)
+  assert.equal(urgencyOf({ due: "2026-12-08" }, null, now) > 0.9, true)
+  assert.equal(urgencyOf({ due: "2026-12-01" }, null, now), 1)
+  assert.equal(urgencyOf({ due: null }, "2026-12-12", now) < urgencyOf({ due: "2026-12-10" }, "2026-12-30", now), true)
+  assert.equal(urgencyOf({ due: "2026-12-14" }, "2026-12-30", now), urgencyOf({ due: "2026-12-14" }, null, now))
+})
+
+test("the own open task's formula ranks a little higher near the end; another person's, a done task and no sprint change nothing", () => {
+  const flat = [cand({ id: "a.one" }), cand({ id: "b.two" }), cand({ id: "c.three" }), cand({ id: "d.four" })]
+  const sp = (over: object = {}) => ({ end: "2026-12-10", login: "Abdout", tasks: [{ formula: "d.four", owner: "abdout", due: null, state: "todo", ...over }] })
+  const base = run(flat, undefined, { sprint: null })
+  assert.deepEqual(ids(base), ["a.one", "b.two", "c.three"])
+  const lifted = run(flat, undefined, { sprint: sp() })
+  assert.equal(lifted[0]!.id, "d.four")
+  assert.ok(lifted[0]!.why.includes("your task, due soon"))
+  assert.equal(lifted[0]!.sig.urgent! <= 1, true)
+  assert.deepEqual(ids(run(flat, undefined, { sprint: sp({ owner: "aseel" }) })), ids(base))
+  assert.deepEqual(ids(run(flat, undefined, { sprint: sp({ state: "done" }) })), ids(base))
+  assert.deepEqual(ids(run(flat, undefined, { sprint: { ...sp(), end: "2027-03-01" } })), ids(base))
+  // Deterministic: the same clock gives the same order.
+  assert.deepEqual(ids(run(flat, undefined, { sprint: sp() })), ids(lifted))
+  assert.equal(urgencyByFormula(null, NOW).size, 0)
+})

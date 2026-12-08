@@ -58,14 +58,14 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
   },
   "Tap one, or go on": {
     why: T(
-      "A tap writes the request into the box and leaves the send to you, so you can read and change it first. A formula is filled by the station's script with no model. A quick action's brief is refined.",
-      "اللمس يكتب الطلب في المربع ويترك الإرسال لك، فتقرؤه وتعدّله أولاً. تملأ الصيغةَ سكربتُ المحطة بلا نموذج، أما موجز الإجراء السريع فيُنقَّح.",
+      "A tap is a finished choice, so it starts. The station's script fills the formula with no model. Only a required detail that is still empty is asked, with real choices, and no agent starts before you answer.",
+      "اللمس اختيار مكتمل، فيبدأ العمل. تملأ الصيغةَ سكربتُ المحطة بلا نموذج. ولا يُسأل إلا عن تفصيل مطلوب ما زال فارغاً، بخيارات حقيقية، ولا يبدأ أي وكيل قبل أن تجيب.",
     ),
     fails: T(
-      "If the station cannot fill the formula, the option's English name goes in the box instead. A page option opens the page at once. A tool option runs only a tool of the department's own pack (Rust checks the id) and puts its output in the chat as a result.",
-      "إن تعذّر على المحطة ملء الصيغة وُضع اسم الخيار بالإنجليزية في المربع. وخيار الصفحة يفتحها فوراً. وخيار الأداة لا يشغّل إلا أداة من حزمة القسم نفسه (يتحقق Rust من المعرّف) ويضع ناتجها في المحادثة كنتيجة.",
+      "If the station cannot fill the formula, nothing starts and the option's English name goes in the box. Esc closes the questions and leaves the request in the chat with Continue. A tap during a run does nothing. A page option opens its page, and a tool option runs only a tool of the department's own pack.",
+      "إن تعذّر على المحطة ملء الصيغة لم يبدأ شيء ووُضع اسم الخيار بالإنجليزية في المربع. ويغلق Esc الأسئلة ويُبقي الطلب في المحادثة مع «تابع». واللمس أثناء تشغيل لا يفعل شيئاً. وخيار الصفحة يفتح صفحته، وخيار الأداة لا يشغّل إلا أداة من حزمة القسم نفسه.",
     ),
-    refs: { code: ["chat/content.tsx runOption"] },
+    refs: { code: ["chat/start.ts Starter", "intent/actions.ts intentQuestions", "chat/content.tsx runOption"], issues: ["machine#106"] },
   },
 
   // ---- 2. Set the scene ----
@@ -158,7 +158,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "تكتب اختياراتك الطلب كاملاً عبر المحطة، فتحمل لمسات قليلة كل تفصيل تحتاجه الصيغة. وتُحفظ الاختيارات لكل قسم.",
     ),
     fails: T(
-      "Every change asks the station to compose again. If that fails, nothing is composed and the round button has no request to send.",
+      "Every change asks the station to compose again. If that fails, nothing is composed, and there is no request to send.",
       "كل تغيير يطلب من المحطة أن تكتب الطلب من جديد. وإن فشل ذلك لم يُكتب شيء ولم يجد الزر الدائري طلباً يرسله.",
     ),
     refs: { code: ["pack/actions.ts stationCompose"] },
@@ -180,14 +180,14 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
   },
   "The round button sends it": {
     why: T(
-      "The station already wrote the request, so it skips the gate and the front layer.",
-      "كتبت المحطة الطلب أصلاً، فيتجاوز البوابة والطبقة الأولى.",
+      "Enough means the kind is chosen and every required detail is known. Then a ring fills for 5 seconds, and any touch in the panel starts it again, so it never leaves while you are choosing. The station already wrote the request, so it skips the gate and the first layer.",
+      "الاكتفاء يعني أن النوع مختار وكل تفصيل مطلوب معروف. عندها تمتلئ حلقة خلال 5 ثوانٍ، وأي لمسة في اللوحة تعيدها من البداية، فلا يذهب الطلب وأنت تختار. وقد كتبت المحطة الطلب أصلاً، فيتجاوز البوابة والطبقة الأولى.",
     ),
     fails: T(
-      "If the station cannot fill the formula, nothing is sent and the panel stays open. While another run is going, the button does nothing.",
-      "إن تعذّر على المحطة ملء الصيغة لم يُرسل شيء وبقيت اللوحة مفتوحة. وما دام تشغيل آخر جارياً لا يفعل الزر شيئاً.",
+      "The chat asks at most three things you did not choose, each on its default. Back to settings opens the panel again. Esc stops the ring, and remembered choices alone never start it. If the station cannot fill the formula, nothing is sent and the panel opens again.",
+      "تسأل المحادثة عن ثلاثة أشياء على الأكثر لم تخترها، وكلٌّ على قيمته الافتراضية. وتفتح «العودة إلى الإعدادات» اللوحة من جديد. ويوقف Esc الحلقة، ولا تبدؤها الاختيارات المحفوظة وحدها. وإن تعذّر على المحطة ملء الصيغة لم يُرسل شيء وفُتحت اللوحة ثانية.",
     ),
-    refs: { code: ["chat/content.tsx fillWith"] },
+    refs: { code: ["gear/use-enough.ts useEnough", "chat/start.ts Starter"], issues: ["machine#106"] },
   },
   "Tab puts it in the box": {
     why: T(
@@ -359,8 +359,8 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "تقرر هل تعرف المحطة الطلب كله كإحدى صيغها. ولا تُسأل إلا عن رسالة أولى ليس لها صيغة بعد.",
     ),
     why: T(
-      "A formula is a ready script. When one fits with enough confidence, the box is filled with no model and nothing is sent.",
-      "الصيغة سكربت جاهز. وحين تناسب بثقة كافية يُملأ المربع بلا نموذج ولا يُرسل شيء.",
+      "A formula is a ready script. When one fits with enough confidence, the request is written with no model and starts after its questions.",
+      "الصيغة سكربت جاهز. وحين تناسب بثقة كافية يُكتب الطلب بلا نموذج ويبدأ بعد أسئلته.",
     ),
     fails: T(
       "If the station is unsure (confidence under 0.6), cannot be reached, or cannot fill the formula, the message goes on to the gate as you typed it.",
@@ -368,16 +368,16 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
     ),
     refs: { code: ["chat/options.ts usableMatch", "chat/content.tsx matchText"] },
   },
-  "The formula fills the box": {
+  "The formula asks, then runs": {
     why: T(
-      "You confirm what the formula wrote before anything runs. The second Enter is the send.",
-      "تتأكد مما كتبته الصيغة قبل أن يعمل أي شيء. وEnter الثانية هي الإرسال.",
+      "The station is sure what you want, so a second Enter would only slow you down. The questions are the check: they use no model, and no agent starts until you answer or skip them.",
+      "المحطة متأكدة مما تريد، فلن تفعل Enter ثانية إلا أن تبطئك. والأسئلة هي المراجعة: لا تستخدم نموذجاً، ولا يبدأ أي وكيل حتى تجيب عنها أو تتخطاها.",
     ),
     fails: T(
-      "If the text names another department, the department switches silently and its route comes along. If the fill fails, the message is sent as you typed it.",
-      "إن سمّى النص قسماً آخر تبدّل القسم بصمت وجاء مساره معه. وإن فشل الملء أُرسلت الرسالة كما كتبتها.",
+      "If the text names another department, the department switches silently first. If you may not use it, or the fill fails, the message is sent as you typed it. Files and folders you attached go with the request.",
+      "إن سمّى النص قسماً آخر تبدّل القسم بصمت أولاً. وإن لم يكن مسموحاً لك أو فشل الملء أُرسلت الرسالة كما كتبتها. وتذهب الملفات والمجلدات المرفقة مع الطلب.",
     ),
-    refs: { code: ["chat/content.tsx fillWith"] },
+    refs: { code: ["chat/start-pure.ts pickQuestions", "chat/use-start.ts settled"], issues: ["machine#106"] },
   },
   "“Ask Codex to …” moves it": {
     why: T(
@@ -647,14 +647,14 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
   },
   "The work starts": {
     why: T(
-      "Running in the repo's own folder loads that repo's CLAUDE.md, hooks, skills and MCP, as if you typed it in a terminal there.",
-      "التشغيل في مجلد المستودع نفسه يحمّل ملف CLAUDE.md وخطافاته ومهاراته وMCP الخاصة به، كأنك كتبته في طرفية هناك.",
+      "Running in the repo's own folder loads that repo's CLAUDE.md, hooks, skills and MCP, as if you typed it in a terminal there. The company context is at most six short lines, so the agent knows what the work belongs to.",
+      "التشغيل في مجلد المستودع نفسه يحمّل ملف CLAUDE.md وخطافاته ومهاراته وMCP الخاصة به، كأنك كتبته في طرفية هناك. وسياق الشركة ستة أسطر قصيرة على الأكثر، فيعرف الوكيل إلى ماذا ينتمي العمل.",
     ),
     fails: T(
-      "This happens only when the agent is Claude, the turn names a repo, your profile may write code, and it is not a task. The folder must be a git checkout of that databayt repo. Otherwise the run starts in its generated folder.",
-      "يحدث هذا فقط حين يكون الوكيل Claude ويسمّي الدور مستودعاً ويسمح ملفك بكتابة الكود وليس مهمة. ويجب أن يكون المجلد نسخة git من ذلك المستودع في databayt. وإلا بدأ التشغيل في مجلده المولَّد.",
+      "This happens only when the agent is Claude, the turn names a repo, your profile may write code, and it is not a task. The folder must be a git checkout of that databayt repo. Otherwise the run starts in its generated folder. Only a new chat on Claude carries the company context, and a private task gives its number, never its title.",
+      "يحدث هذا فقط حين يكون الوكيل Claude ويسمّي الدور مستودعاً ويسمح ملفك بكتابة الكود وليس مهمة. ويجب أن يكون المجلد نسخة git من ذلك المستودع في databayt. وإلا بدأ التشغيل في مجلده المولَّد. ولا يحمل سياق الشركة إلا محادثة جديدة على Claude، والمهمة الخاصة تعطي رقمها لا عنوانها.",
     ),
-    refs: { code: ["chat/rust.rs is_databayt_checkout"] },
+    refs: { code: ["chat/rust.rs is_databayt_checkout", "gabriel/aware.rs render"], issues: ["machine#106"] },
   },
 
   // ---- 9. Answer ----

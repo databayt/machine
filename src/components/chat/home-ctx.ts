@@ -31,6 +31,18 @@ export interface TermInputs {
   /** The person's own names (login, display name): never corrected away. */
   people?: readonly string[]
   vocab?: Vocab | null
+  /** Sprint task titles dictation should know (`sprintWords` makes them: never a private task's). */
+  sprintTitles?: readonly string[]
+}
+
+/** The titles of the sprint tasks that may be shown: a task is private unless it says `private === false` (an older kun sends no flag). */
+export function sprintWords(tasks: readonly { title?: string | null; private?: boolean | null }[] | null | undefined): string[] {
+  const out: string[] = []
+  for (const t of tasks ?? []) {
+    const title = (t.title ?? "").trim()
+    if (t.private === false && title) out.push(title)
+  }
+  return [...new Set(out)]
 }
 
 const names = (list: readonly Named[]): string[] => list.flatMap((x) => [x.name, x.title ?? "", x.title_ar ?? ""]).filter(Boolean)
@@ -54,7 +66,9 @@ export function buildKnown(i: TermInputs): KnownTerms {
   const of = (prefix: string) => i.catalog.filter((c) => c.id.startsWith(prefix) && !hidden.has(c.id) && !hidden.has(c.name)).map((c) => c.name)
   const d = detectSources(i)
   return knownTerms({
-    skills: of("skill:"),
+    // Sprint titles join the everyday terms, not the names: a word of a title is never "corrected", and it is reached only by a
+    // swapped pair of letters, so "school" never turns into "schools".
+    skills: [...of("skill:"), ...(i.sprintTitles ?? [])],
     agents: of("agent:"),
     repos: d.repos,
     blocks: d.blocks,

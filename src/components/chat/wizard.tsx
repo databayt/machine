@@ -20,15 +20,27 @@ export function Wizard({
   isAr,
   onSubmit,
   onCancel,
+  initial,
+  submitLabel,
+  onSkip,
+  onBack,
 }: {
   questions: readonly AskQuestion[]
   isAr: boolean
   onSubmit: (answers: Answered[]) => void
   /** ✕ or Esc: the run goes on with its defaults. */
   onCancel: () => void
+  /** The chat's own questions: the choice each starts on (its default). */
+  initial?: readonly (number | null)[]
+  /** The chat's own questions: the last button reads this ("Run") in place of Submit. */
+  submitLabel?: string
+  /** Skip: the request runs as it is. Shown only when given. */
+  onSkip?: () => void
+  /** Back to settings (a request from the gear). Shown only when given. */
+  onBack?: () => void
 }) {
   const t = tr(isAr)
-  const [s, dispatch] = useReducer(reduce, questions, (qs: readonly AskQuestion[]) => initState(qs))
+  const [s, dispatch] = useReducer(reduce, questions, (qs: readonly AskQuestion[]) => initState(qs, undefined, initial))
   const root = useRef<HTMLDivElement>(null)
   const outcome = useRef({ onSubmit, onCancel })
   outcome.current = { onSubmit, onCancel }
@@ -131,7 +143,7 @@ export function Wizard({
               </div>
             )
           })}
-          {last && (
+          {(last || q.options.length === 0) && (
             <div className="py-4">
               <input
                 value={s.typed[s.tab]}
@@ -148,7 +160,17 @@ export function Wizard({
         </div>
       </div>
 
-      <div className="flex shrink-0 justify-end pt-4">
+      <div className="flex shrink-0 items-center justify-end gap-2 pt-4">
+        {onBack && (
+          <button type="button" onClick={onBack} className="me-auto h-[42px] rounded-full px-3 text-[15px] text-[color:var(--ask-muted)] hover:text-[color:var(--ask-ink)]">
+            {t(copy.startBack)}
+          </button>
+        )}
+        {onSkip && (
+          <button type="button" onClick={onSkip} className="h-[42px] rounded-full px-4 text-[15px] text-[color:var(--ask-muted)] hover:text-[color:var(--ask-ink)]">
+            {t(copy.startSkip)}
+          </button>
+        )}
         <button
           type="button"
           tabIndex={-1}
@@ -161,7 +183,7 @@ export function Wizard({
               : "bg-[color:var(--ask-button)] text-[color:var(--ask-button-fg)]",
           )}
         >
-          {last ? t(copy.wizSubmit) : t(copy.wizNext)}
+          {last ? (submitLabel ?? t(copy.wizSubmit)) : t(copy.wizNext)}
           {!last && <ArrowRightIcon className="size-5 rtl:rotate-180" strokeWidth={1.5} aria-hidden />}
         </button>
       </div>

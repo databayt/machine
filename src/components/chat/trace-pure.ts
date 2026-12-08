@@ -81,6 +81,8 @@ export interface RunTrace {
   gate: TraceGate | null
   /** What the front layer did for this send (its source, decision and wait), or why it was not used. Local only, like the rest of the trace. */
   front?: FrontNote | null
+  /** The company context this run carried (a new chat on Claude): a short line of what it held. Null when none went. */
+  aware?: string | null
   /** "Why these three": the lines `explain` wrote when the person tapped an option. */
   options: string[]
   route: TraceRoute | null
@@ -169,6 +171,11 @@ export function traceGate(trace: RunTrace, g: TraceGateInput, refineMs: number |
 export function traceFront(trace: RunTrace, note: FrontNote | null | undefined, stopped = false): RunTrace {
   if (!note) return trace
   return { ...trace, front: stopped ? { ...note, applied: null, reason: "stopped" } : { ...note } }
+}
+
+/** The company context line of a run that carried it; empty leaves the trace as it was. */
+export function traceAware(trace: RunTrace, line: string | null | undefined): RunTrace {
+  return line ? { ...trace, aware: line } : trace
 }
 
 /** The "why these three" lines (`explain(options)`), kept on the trace. */
@@ -289,8 +296,8 @@ export interface TraceStep {
 }
 
 const L = {
-  en: { na: "not reported", gate: "Understood", fixes: "Corrected", options: "Why these options", route: "Route", routeKey: "route", model: "Model", modelKey: "model", fallback: "Fallback", usage: "Usage", error: "Error", front: "Front layer", used: "used", notUsed: "not used", asked: "decided", in: "in", out: "out", turns: "turns", tools: "tools", mcp: "mcp", effort: "effort", lane: "lane", agent: "agent", permission: "permission", data: "data", context: "context", driver: "driver", refine: "refine" },
-  ar: { na: "غير متاح", gate: "الفهم", fixes: "تصحيح", options: "سبب هذه الخيارات", route: "المسار", routeKey: "المسار", model: "النموذج", modelKey: "النموذج", fallback: "بديل", usage: "الاستهلاك", error: "خطأ", front: "الطبقة الأمامية", used: "استُخدمت", notUsed: "لم تُستخدم", asked: "قرّرت", in: "دخل", out: "خرج", turns: "دورات", tools: "أدوات", mcp: "mcp", effort: "الجهد", lane: "المسار الفرعي", agent: "الوكيل", permission: "الصلاحية", data: "البيانات", context: "السياق", driver: "المشغّل", refine: "الصياغة" },
+  en: { na: "not reported", gate: "Understood", fixes: "Corrected", options: "Why these options", aware: "Company context", route: "Route", routeKey: "route", model: "Model", modelKey: "model", fallback: "Fallback", usage: "Usage", error: "Error", front: "Front layer", used: "used", notUsed: "not used", asked: "decided", in: "in", out: "out", turns: "turns", tools: "tools", mcp: "mcp", effort: "effort", lane: "lane", agent: "agent", permission: "permission", data: "data", context: "context", driver: "driver", refine: "refine" },
+  ar: { na: "غير متاح", gate: "الفهم", fixes: "تصحيح", options: "سبب هذه الخيارات", aware: "سياق الشركة", route: "المسار", routeKey: "المسار", model: "النموذج", modelKey: "النموذج", fallback: "بديل", usage: "الاستهلاك", error: "خطأ", front: "الطبقة الأمامية", used: "استُخدمت", notUsed: "لم تُستخدم", asked: "قرّرت", in: "دخل", out: "خرج", turns: "دورات", tools: "أدوات", mcp: "mcp", effort: "الجهد", lane: "المسار الفرعي", agent: "الوكيل", permission: "الصلاحية", data: "البيانات", context: "السياق", driver: "المشغّل", refine: "الصياغة" },
 } as const
 
 /** The full step list, in the order things happened. Missing fields read "not reported". */
@@ -315,6 +322,7 @@ export function steps(t: RunTrace, isAr = false): TraceStep[] {
     const bits = [who, f.kind ? `${s.asked}: ${w.kind[f.kind] ?? iso(f.kind, isAr)}` : null, f.applied ? `${s.used}: ${appliedText(f.applied, f.briefMs, isAr)}` : null, f.reason ? `${s.notUsed}: ${reasonText(f.reason, isAr)}` : null].filter(Boolean)
     out.push({ label: s.front, detail: bits.join(" · ") || s.na, ...(f.ms !== null ? { ms: f.ms } : {}), kind: "gate" })
   }
+  if (t.aware) out.push({ label: s.aware, detail: t.aware, kind: "gate" })
   if (t.options.length) out.push({ label: s.options, detail: t.options.join("\n"), kind: "gate" })
   const r = t.route
   if (r) {

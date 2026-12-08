@@ -85,7 +85,7 @@ export const STAGE_OF: Record<string, Place> = {
   "Is it a command?": "typed",
   "It is answered on the spot": "after",
   "Does a first message name a formula?": "reading",
-  "The formula fills the box": "reading",
+  "The formula asks, then runs": "reading",
   "“Ask Codex to …” moves it": "typed",
   "Which message is it?": "typed",
   "Corrected and recorded": "corrected",

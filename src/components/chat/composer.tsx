@@ -94,6 +94,9 @@ export interface Fill {
   n: number;
 }
 
+/** The circumference of the auto-start ring (r = 16). */
+const RING_C = 2 * Math.PI * 16;
+
 /** About six lines of text before the box scrolls. */
 const MAX_HEIGHT_PX = 168;
 
@@ -152,6 +155,8 @@ export function Composer({
     composed?: { sentence: string } | null;
     /** The round button: starts the composed request (it is sent, the panel closes). */
     onStart?: () => void;
+    /** The ring around the round button: how near the request is to starting by itself, 0..1; null or absent: none. */
+    progress?: number | null;
     /** Tab: the composed request's filled prompt (the panel closes), to drop into the box for editing; null when it could not be filled. */
     onDraftComposed?: () => Promise<string | null>;
   };
@@ -173,7 +178,8 @@ export function Composer({
   /** After a pause on a draft of three words or more: the formula or skill the text names, or null. */
   onProbe?: (text: string) => Promise<Chip | null>;
   /** Tab on a formula chip: fills it (the station's script) and returns the prompt, or null. */
-  onAcceptChip?: (chip: Extract<Chip, { kind: "formula" }>) => Promise<string | null>;
+  /** `sent`: the box's words with its References block and folders, so a request the chip starts carries what the message would have. */
+  onAcceptChip?: (chip: Extract<Chip, { kind: "formula" }>, sent: { text: string; dirs: string[] }) => Promise<string | null>;
   /** Esc on a formula chip: the station logs the dismissal. */
   onDismissChip?: (chip: Chip) => void;
   /** The completion of the line under the caret (the gate's pool), shown as muted ghost text; Tab accepts. Null: none. */
@@ -522,8 +528,13 @@ export function Composer({
       placeCaret(out);
       return;
     }
-    const out = await onAcceptChip?.(c).catch(() => null);
+    // The chip starts a request: the same private check a send makes comes first, and the attachments go with it.
+    const refs = mergeAttachments([...repoChips, ...attached], []);
+    const stop = canSend?.(text, attached.some((a) => a.kind === "crm")) ?? null;
+    if (stop) return setNotice(stop);
+    const out = await onAcceptChip?.(c, { text: withReferences(text, refs), dirs: dirsOf(refs) }).catch(() => null);
     if (out) writeFilled(out);
+    else if (attached.length) setAttached([]);
   };
   const dismissChip = (c: Chip) => {
     if (c.kind === "formula") dismissed.current = c.id;
@@ -653,6 +664,7 @@ export function Composer({
   refineRef.current = refine;
   const hasText = !!text.trim();
   /** The open panel composes a request and the box is empty: the chip line shows and the round button sends it. */
+  const ring = settings?.progress === null || settings?.progress === undefined ? null : Math.min(1, Math.max(0, settings.progress));
   const composedShown = settings?.open && settings.composed && !hasText && !busy ? settings.composed : null;
   /** The ghost completion: only for the text it was asked for, with the caret at the end, and nothing else open. */
   const ghostShown =
@@ -1352,11 +1364,17 @@ export function Composer({
             <button
               type="button"
               onClick={settings?.onStart}
-              aria-label={t(copy.send)}
-              title={t(copy.send)}
-              className={cn(icon, "bg-foreground text-background hover:bg-foreground/85")}
+              aria-label={ring !== null ? t(copy.ringLabel) : t(copy.send)}
+              title={ring !== null ? t(copy.ringLabel) : t(copy.send)}
+              className={cn(icon, "relative bg-foreground text-background hover:bg-foreground/85")}
             >
               <ArrowUpIcon className="size-5" strokeWidth={2.5} aria-hidden />
+              {ring !== null && (
+                // Drawn inside the button's own box: no layout shift. The progress already moves in steps under reduced motion, so no transition.
+                <svg viewBox="0 0 36 36" aria-hidden className="pointer-events-none absolute inset-0 size-full -rotate-90">
+                  <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" strokeOpacity="0.85" strokeWidth="2" strokeLinecap="round" strokeDasharray={`${ring * RING_C} ${RING_C}`} />
+                </svg>
+              )}
             </button>
           ) : settings?.available && !hasText ? (
             <button

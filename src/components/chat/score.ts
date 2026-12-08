@@ -52,7 +52,7 @@ export type BoardAll = Board & { weights: Record<string, number>; candidates: Bo
 /** The station's weights (`engine.json board.weights`); used when the board sent none. */
 export const DEFAULT_WEIGHTS: Record<string, number> = {
   waiting: 5, continue: 3, sprint: 3, drive: 2, due: 2, habit: 1,
-  repo: 2, sub: 2, block: 3, issue: 3, target: 2, pool: 1, typed: 2, dismiss: -2, stale: -1,
+  repo: 2, sub: 2, block: 3, issue: 3, target: 2, pool: 1, typed: 2, dismiss: -2, stale: -1, urgent: 1,
 }
 
 const DAY_MS = 86_400_000
@@ -69,7 +69,52 @@ const HALF_LIFE_DAYS = 30
 export interface PoolItem { text: string; count: number; lastMs: number }
 export interface LogItem { id: string; picks: number; dismissals: number; shown: number; lastDismissMs: number }
 
+/** The person's own sprint, for the urgency signal: only open tasks of theirs that name a formula count. */
+export interface SprintUrgency {
+  /** The sprint's last day, `YYYY-MM-DD`. */
+  end: string | null
+  login: string
+  tasks: readonly { formula: string | null; owner: string | null; due: string | null; state: string | null }[]
+}
+
+/** Urgency starts this many days before the sprint's end or a task's due date. */
+export const URGENT_DAYS = 7
+const OVER_STATES = new Set(["done", "closed"])
+
+const endOfDay = (ymd: string | null | undefined): number | null => {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec((ymd ?? "").trim())
+  const t = m ? Date.parse(`${m[1]}T23:59:59Z`) : NaN
+  return Number.isFinite(t) ? t : null
+}
+
+/**
+ * How near the sprint's end or the task's due date is, 0..1: 0 a week away or more, rising evenly, 1 on the day or past it. One
+ * signal with a cap (its weight is 1, a tenth of what a waiting row gets): it lifts a task's formula a little, never above a choice
+ * the person made. Deterministic: the clock is `nowMs`.
+ */
+export function urgencyOf(task: { due: string | null }, sprintEnd: string | null, nowMs: number): number {
+  const ends = [endOfDay(task.due), endOfDay(sprintEnd)].filter((x): x is number => x !== null)
+  if (!ends.length) return 0
+  const days = (Math.min(...ends) - nowMs) / DAY_MS
+  return Math.min(1, Math.max(0, 1 - days / URGENT_DAYS))
+}
+
+/** The urgency of each formula the person's own open sprint tasks name (the nearest wins). */
+export function urgencyByFormula(s: SprintUrgency | null | undefined, nowMs: number): Map<string, number> {
+  const out = new Map<string, number>()
+  const me = (s?.login ?? "").trim().toLowerCase()
+  if (!s || !me) return out
+  for (const t of s.tasks) {
+    if (!t.formula || (t.owner ?? "").trim().toLowerCase() !== me || OVER_STATES.has((t.state ?? "").trim().toLowerCase())) continue
+    const u = urgencyOf(t, s.end, nowMs)
+    if (u > (out.get(t.formula) ?? 0)) out.set(t.formula, u)
+  }
+  return out
+}
+
 export interface RankExtras {
+  /** The person's own sprint: their open tasks rank a little higher as the end or a due date nears. */
+  sprint?: SprintUrgency | null
   /** The gate's pool prompts (frequency, recency). */
   pool?: PoolItem[]
   /** "For you": the turn's items. They are scored (waiting), not pinned. */
@@ -268,6 +313,7 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
   const subN = norm(ctx.sub)
   const blockN = norm(ctx.block)
   const nowMs = extras.nowMs
+  const urgent = urgencyByFormula(extras.sprint, nowMs)
 
   const scored: ScoredOption[] = []
   for (const [id, it] of items) {
@@ -303,6 +349,7 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
     }
 
     const l = log.get(id)
+    sig.urgent = urgent.get(id) ?? 0
     sig.dismiss = l && l.dismissals > 0 && l.lastDismissMs > 0 && nowMs - l.lastDismissMs <= DISMISS_DAYS * DAY_MS ? 1 : 0
     sig.stale = l && l.shown >= STALE_SHOWN && l.picks === 0 ? 1 : 0
 
@@ -312,12 +359,12 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
       const part = weightOf(w, k) * v
       score += part
     }
-    for (const k of ["sub", "block", "issue", "target", "typed", "pool", "dismiss", "stale"]) {
+    for (const k of ["sub", "block", "issue", "target", "typed", "pool", "urgent", "dismiss", "stale"]) {
       if (!sig[k]) continue
       const label =
         k === "sub" ? `sub: ${ctx.sub}` : k === "block" ? `block: ${ctx.block}` : k === "issue" ? `issue: ${ctx.issue}` :
         k === "target" ? `target: ${ctx.target.kind}${c.lane ? ` ${c.lane}` : ""}` : k === "typed" ? `typed: ${typedN.join(", ")}` :
-        k === "pool" ? "often asked" : k === "dismiss" ? "dismissed recently" : "shown, never tapped"
+        k === "pool" ? "often asked" : k === "urgent" ? "your task, due soon" : k === "dismiss" ? "dismissed recently" : "shown, never tapped"
       if (weightOf(w, k) !== 0) why.push(label)
     }
     score = Math.round(score * 1e6) / 1e6

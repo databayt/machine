@@ -106,6 +106,7 @@ export function Suggestions({
   isAr,
   onPick,
   onDismiss,
+  onEdit,
   disabled,
   highlighted = null,
   listId,
@@ -114,6 +115,8 @@ export function Suggestions({
   isAr: boolean;
   onPick: (option: HomeOption) => void;
   onDismiss?: (option: HomeOption) => void;
+  /** A tap sends; the pencil (a sibling of the row's button, shown on hover and on focus) puts the text in the box to edit first. */
+  onEdit?: (option: HomeOption) => void;
   disabled?: boolean;
   highlighted?: number | null;
   listId?: string;
@@ -156,6 +159,18 @@ export function Suggestions({
               {o.kind === "open" && <ArrowUpRightIcon className="size-3.5 shrink-0 rtl:-scale-x-100" strokeWidth={1.5} aria-label={t(copy.optionOpens)} />}
               {o.kind === "run" && <PlayIcon className="size-3.5 shrink-0" strokeWidth={1.5} aria-label={t(copy.optionRuns)} />}
             </button>
+            {onEdit && !o.transient && o.kind !== "open" && o.kind !== "run" && (
+              <button
+                type="button"
+                onClick={() => onEdit(o)}
+                disabled={disabled}
+                aria-label={`${t(copy.editInBox)}: ${o.label}`}
+                title={t(copy.editInBox)}
+                className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-0"
+              >
+                <PenLineIcon className="size-4" aria-hidden />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

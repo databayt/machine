@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { EMPTY_VOCAB } from "../gate/pure.ts"
 import { fixWord } from "../gate/spell.ts"
-import { buildKnown, detectSources, openHref, poolItems, sameList, targetCtx, typedTerms } from "./home-ctx.ts"
+import { buildKnown, detectSources, openHref, poolItems, sameList, sprintWords, targetCtx, typedTerms } from "./home-ctx.ts"
 
 const inputs = {
   catalog: [{ id: "skill:deploy", name: "deploy" }, { id: "skill:secret", name: "secret" }, { id: "agent:react", name: "react" }],
@@ -73,4 +73,25 @@ test("openHref keeps to in-app paths", () => {
   assert.equal(openHref("en", "/a/../b"), null)
   assert.equal(openHref("en", "sales"), null)
   assert.equal(openHref("en", null), null)
+})
+
+test("dictation knows the sprint's task titles, but a private task's title never reaches it", () => {
+  const tasks = [
+    { title: "Quarterlyreview", private: false },
+    { title: "Zeppelinquote", private: true },
+    { title: "Mysteryitem" },
+    { title: "  ", private: false },
+  ]
+  assert.deepEqual(sprintWords(tasks), ["Quarterlyreview"])
+  assert.deepEqual(sprintWords(null), [])
+  const known = buildKnown({ ...inputs, sprintTitles: sprintWords(tasks) })
+  assert.equal(fixWord("quarterlyreview", inputs.vocab, known), null, "a public title is a known word")
+  assert.equal(known.has("zeppelinquote"), false)
+  assert.equal(known.has("mysteryitem"), false)
+  assert.equal(known.has("quarterlyreview"), true)
+  // A real multi-word title adds its words as everyday terms: near misses of ordinary words are not "corrected" into them.
+  const real = buildKnown({ ...inputs, sprintTitles: ["Quotes for the schools in their free month"] })
+  for (const w of ["school", "lost", "them", "form", "month", "there", "freed"]) assert.equal(fixWord(w, inputs.vocab, real), null, w)
+  const ar = buildKnown({ ...inputs, sprintTitles: ["متابعة المدارس في الشهر المجاني"] })
+  for (const w of ["المدرسة", "الشهور", "متابعه"]) assert.equal(fixWord(w, inputs.vocab, ar)?.to === "المدارس" || fixWord(w, inputs.vocab, ar)?.to === "متابعة" ? w : null, null, w)
 })

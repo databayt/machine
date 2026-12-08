@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 
-import { promptHref } from "../menu/config"
+import { handOffHome } from "../chat/handoff"
 import { issuePrompt } from "../menu/issue-line"
 import { getProfile } from "../profile/actions"
 import { useInMachine } from "../shell/content"
@@ -199,7 +199,7 @@ function Row({ issue, login, isAr, lang, busy, error, onTaken, run, onDialog }: 
   const sub = [`#${issue.number}`, ago ? `${t(copy.updated)} ${ago}` : "", who].filter(Boolean).join(" · ")
   const act = () =>
     onMe
-      ? router.push(promptHref(lang, issuePrompt(issue)))
+      ? handOffHome(router, lang, issuePrompt(issue))
       : void run(async () => onTaken(await takeIssue(issue.repo, issue.number)))
   return (
     <div className="flex min-w-0 flex-col gap-0.5">

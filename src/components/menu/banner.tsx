@@ -12,6 +12,7 @@ import { tr } from "../chat/config";
 import { takeIssue } from "../tasks/actions";
 import { issueKey, type BannerIssue, type Person } from "../tasks/issues";
 import { openExternal } from "../web/actions";
+import { handOffClick, handOffHome } from "../chat/handoff";
 import { copy, promptHref } from "./config";
 import { stripDeptPrefix } from "./toolkit";
 import { runStart } from "./data";
@@ -245,7 +246,7 @@ export function Banner({
       }
     }
     onNavigate?.();
-    router.push(promptHref(lang, issuePrompt(i)));
+    handOffHome(router, lang, issuePrompt(i));
   }
 
   /** Open on GitHub (green), then Take (or Continue once it is mine). */
@@ -293,10 +294,13 @@ export function Banner({
       <div className="overflow-hidden rounded-md border border-[#54aeff66] bg-background">
         <div dir="auto" className="p-4">
           {issue ? (
-            // The headline is a link: it fills the home chat box with a prompt to fix this issue.
+            // The headline is a link: a click hands the chat the finished request to fix this issue (it starts); the address only fills the box.
             <Link
               href={promptHref(lang, issuePrompt(issue))}
-              onClick={() => onNavigate?.()}
+              onClick={(e) => {
+                onNavigate?.()
+                handOffClick(router, lang, issuePrompt(issue))(e)
+              }}
               className="block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <SortingHeadline

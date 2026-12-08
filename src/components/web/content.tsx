@@ -14,7 +14,7 @@ import type { Locale } from "@/components/local/config"
 import { onTasksFresh } from "@/lib/fresh"
 
 import { tr } from "../chat/config"
-import { promptHref } from "../menu/config"
+import { handOffHome } from "../chat/handoff"
 import { loadTasks } from "../menu/data"
 import { useDepartment } from "../menu/use-department"
 import { BackButton } from "../shell/back"
@@ -178,7 +178,7 @@ function Next({ lang, id, name }: { lang: Locale; id: string; name: string }) {
     try {
       const text = transcriptText(await webTranscript(id), name)
       if (!text) return setEmpty(true)
-      router.push(promptHref(lang, handoffPrompt(next, name, text, task)))
+      handOffHome(router, lang, handoffPrompt(next, name, text, task))
     } catch {
       setEmpty(true)
     } finally {

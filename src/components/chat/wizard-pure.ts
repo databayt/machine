@@ -56,12 +56,16 @@ export const typeRow = (q: AskQuestion): number => q.options.length
 export const chatRow = (q: AskQuestion): number => q.options.length + 1
 
 /** `cursor` opens the highlight elsewhere than the first option (a stage the agent owns starts on "Chat about this"). */
-export function initState(questions: readonly AskQuestion[], cursor?: "chat"): WState {
+export function initState(questions: readonly AskQuestion[], cursor?: "chat", initial?: readonly (number | null)[]): WState {
   return {
     questions,
     tab: 0,
     cursor: cursor === "chat" && questions[0] ? chatRow(questions[0]) : 0,
-    picks: questions.map(() => null),
+    // `initial` preselects a choice per question (the chat's own questions start on their defaults); an agent's start empty.
+    picks: questions.map((q, i) => {
+      const p = initial?.[i]
+      return p !== null && p !== undefined && p >= 0 && p < q.options.length ? p : null
+    }),
     checked: questions.map((q) => q.options.map(() => false)),
     typed: questions.map(() => ""),
     typing: false,

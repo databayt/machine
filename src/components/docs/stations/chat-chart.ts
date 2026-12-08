@@ -10,7 +10,7 @@ export const CHAT_CHART: Phase[] = [
       K("You open Kun", "تفتح كُن", ["Your last department, repo and choices come back.", "يعود آخر قسم ومستودع واختيارات لك."], "chat/context.tsx useWorkingContext", "none", "start"),
       K("It gathers what you may want", "يجمع ما قد تريده", ["The department's actions, the work you left, and the requests you repeat.", "إجراءات القسم، والعمل الذي تركته، والطلبات التي تكررها."], "chat/content.tsx loadBoardAll"),
       K("It shows the best three", "يعرض أفضل ثلاثة", ["Ranked again on every change. One you hide stays away for 7 days.", "يُعاد ترتيبها مع كل تغيير. وما تخفيه يغيب 7 أيام."], "chat/score.ts rank"),
-      K("Tap one, or go on", "المس واحداً أو تابع", ["It fills the box, opens a page or runs a tool. A tap never sends a message.", "يملأ المربع أو يفتح صفحة أو يشغّل أداة. واللمس لا يرسل رسالة أبداً."], "chat/content.tsx pickOption"),
+      K("Tap one, or go on", "المس واحداً أو تابع", ["A tap starts it: what is missing is asked first, then it runs. The pencil puts it in the box instead.", "اللمس يبدؤه: يُسأل عمّا ينقص أولاً ثم يعمل. والقلم يضعه في المربع بدلاً من ذلك."], "chat/content.tsx pickOption"),
     ],
   },
   {
@@ -31,7 +31,7 @@ export const CHAT_CHART: Phase[] = [
         B("new", "جديد", [K("Fine-tune it in the New tab", "اضبطه في تبويب «جديد»", ["Pick the kind, the format, the voice and more. Your choices write the full request.", "اختر النوع والشكل والأسلوب وغيرها. واختياراتك تكتب الطلب كاملاً."], "gear/content.tsx stationCompose")]),
       ]),
       Q("Send it as it is?", "ترسله كما هو؟", [
-        B("yes", "نعم", [K("The round button sends it", "الزر الدائري يرسله", ["At once, past the gate, straight to Run (part 8).", "فوراً، متجاوزاً البوابة، إلى التشغيل مباشرة (الجزء 8)."], "chat/content.tsx startComposed", "none", "end")]),
+        B("yes", "نعم", [K("The round button sends it", "الزر الدائري يرسله", ["Or it goes by itself, 5 seconds after it has enough. The chat asks about the rest, then runs (part 8).", "أو يذهب وحده بعد 5 ثوانٍ من اكتفائه. وتسأل المحادثة عن الباقي ثم تشغّل (الجزء 8)."], "chat/use-start.ts startGear", "none", "end")]),
         B("edit", "أعدّله", [K("Tab puts it in the box", "Tab يضعه في المربع", ["The whole request, ready to change.", "الطلب كاملاً، جاهزاً للتعديل."], "chat/content.tsx draftComposed")]),
       ]),
     ],
@@ -43,7 +43,7 @@ export const CHAT_CHART: Phase[] = [
       K("It reads your intent", "يقرأ قصدك", ["It says what is still missing and offers up to three answers to pick.", "يقول ما لا يزال ناقصاً ويعرض حتى ثلاث إجابات لتختار."], "intent/hint.ts readHint"),
       K("Spelling is fixed as you go", "يُصحَّح الإملاء أثناء الكتابة", ["On each space. Backspace brings your own word back.", "مع كل مسافة. وBackspace يعيد كلمتك."], "chat/live-pure.ts liveFix"),
       K("Names are underlined", "توضع خطوط تحت الأسماء", ["The repos, blocks and skills you name. One tap focuses on one.", "المستودعات والبلوكات والمهارات التي تذكرها. وبلمسة تركّز على أحدها."], "gate/spell.ts detectTerms"),
-      K("A ready formula is offered", "تُعرض صيغة جاهزة", ["Or a skill, once you have three words. Tab takes it, Esc drops it.", "أو مهارة، متى كتبت ثلاث كلمات. Tab يأخذها وEsc يتركها."], "chat/keywords.ts shouldProbe"),
+      K("A ready formula is offered", "تُعرض صيغة جاهزة", ["Or a skill, once you have three words. Tab starts a formula or takes a skill, Esc drops it.", "أو مهارة، متى كتبت ثلاث كلمات. Tab يبدأ الصيغة أو يأخذ المهارة، وEsc يتركها."], "chat/keywords.ts shouldProbe"),
       K("Type / for commands", "اكتب / للأوامر", ["/model, /effort, /agent, /ask and more, then formulas and skills.", "/model و/effort و/agent و/ask وغيرها، ثم الصيغ والمهارات."], "chat/command-pure.ts commandEntries"),
       K("Refine rewrites it", "إعادة الصياغة تكتبه من جديد", ["Only when you ask. ⌘Z brings your words back.", "حين تطلب فقط. و⌘Z يعيد كلماتك."], "chat/content.tsx refineText", "refine"),
     ],
@@ -64,7 +64,7 @@ export const CHAT_CHART: Phase[] = [
         B("yes", "نعم", [K("It is answered on the spot", "يُجاب في الحال", ["For example, /model shows and changes the model.", "مثلاً: ‎/model يعرض النموذج ويغيّره."], "chat/command-pure.ts parseCommand", "none", "end")]),
         B("no", "لا", [
           Q("Does a first message name a formula?", "هل تسمّي الرسالة الأولى صيغة؟", [
-            B("yes", "نعم", [K("The formula fills the box", "تملأ الصيغة المربع", ["Nothing is sent. Read it, then press Enter again.", "لا يُرسل شيء. اقرأها ثم اضغط Enter ثانية."], "chat/content.tsx applyMatch", "none", "end")]),
+            B("yes", "نعم", [K("The formula asks, then runs", "تسأل الصيغة ثم تعمل", ["Only what is missing is asked, with real choices. There is no second Enter (part 8).", "لا يُسأل إلا عمّا ينقص، بخيارات حقيقية. ولا Enter ثانية (الجزء 8)."], "chat/start.ts Starter", "none", "end")]),
             B("no", "لا", [K("“Ask Codex to …” moves it", "«اطلب من Codex …» ينقلها", ["Name any agent or chat model at the start and it answers instead.", "سمِّ أي وكيل أو نموذج في البداية فيجيب هو."], "chat/target-pure.ts mentionTarget", "who")]),
           ]),
         ]),
@@ -83,7 +83,7 @@ export const CHAT_CHART: Phase[] = [
       Q("Did it leave something open?", "هل تركت شيئاً مفتوحاً؟", [
         B("no", "لا", [K("Nobody else is asked", "لا يُسأل أحد غيرها", ["The message is clear. It goes on to the request.", "الرسالة واضحة. وتمضي إلى بناء الطلب."], "front/flow.ts gateLeftOpen", "none", "end")]),
         B("yes", "نعم", [
-          K("The first layer reads it", "تقرؤها الطبقة الأولى", ["A small, fast model, before any agent starts.", "نموذج صغير وسريع، قبل أن يبدأ أي وكيل."], "front/flow.ts frontStage", "first"),
+          K("The first layer reads it", "تقرؤها الطبقة الأولى", ["Haiku, a small, fast model. If it cannot be reached, the 2B on this computer decides.", "Haiku، نموذج صغير وسريع. وإن تعذّر الوصول إليه قرر نموذج 2B على هذا الجهاز."], "front/flow.ts frontStage", "first"),
           Q("What does it decide?", "ماذا تقرر؟", [
             B("small talk", "حديث عابر", [K("It answers", "تجيب", ["No agent starts.", "لا يبدأ أي وكيل."], "front/flow.ts frontStage", "first", "end")]),
             B("several jobs", "عدة مهام", [K("Split into steps opens", "تُفتح «قسّمها إلى خطوات»", ["You see the plan before anything is opened.", "ترى الخطة قبل أن يُفتح شيء."], "front/flow.ts frontStage", "none", "end")]),
@@ -106,7 +106,7 @@ export const CHAT_CHART: Phase[] = [
       K("The route picks the model", "المسار يختار النموذج", ["Plan and Do use Opus, Quick uses Sonnet. A formula can differ, and /model wins over all.", "الخطة والتنفيذ على Opus، والسريع على Sonnet. وقد تختلف الصيغة، و/model يغلب الجميع."], "chat/rust.rs model_flags", "claude"),
       Q("Is Claude available?", "هل Claude متاح؟", [
         B("no", "لا", [K("Others take over", "يتولى غيره", ["Free routes first, then other agents, then chat models. Never for private work.", "المسارات المجانية أولاً، ثم وكلاء آخرون، ثم نماذج المحادثة. ولا يحدث للعمل الخاص."], "chat/rust.rs ladder_after", "fallback")]),
-        B("yes", "نعم", [K("The work starts", "يبدأ العمل", ["In the repo's own folder, when your profile may write code.", "في مجلد المستودع نفسه، حين يسمح ملفك بكتابة الكود."], "chat/rust.rs code_cwd", "claude")]),
+        B("yes", "نعم", [K("The work starts", "يبدأ العمل", ["In the repo's own folder. A new chat also knows the sprint, your task and who is online.", "في مجلد المستودع نفسه. وتعرف المحادثة الجديدة السبرنت ومهمتك ومن هو متصل."], "chat/rust.rs code_cwd", "claude")]),
       ]),
     ],
   },
@@ -118,7 +118,7 @@ export const CHAT_CHART: Phase[] = [
         B("a plan", "خطة", [K("Accept starts the work", "«اعتمد الخطة» يبدأ العمل", ["In the same session.", "في الجلسة نفسها."], "chat/accept.ts acceptMessage")]),
         B("questions", "أسئلة", [K("Answer card by card", "أجب بطاقة بعد أخرى", ["Your answers go back into the same session.", "تعود إجاباتك إلى الجلسة نفسها."], "chat/content.tsx answerWizard")]),
         B("an error", "خطأ", [K("Retry sends it again", "«أعد المحاولة» يرسله ثانية", ["The same words.", "الكلمات نفسها."], "chat/content.tsx retry")]),
-        B("an answer", "إجابة", [K("A folded line tells the story", "سطر مطوي يروي ما جرى", ["What was understood, the model, the tools and any fallback.", "ما فُهم، والنموذج، والأدوات، وأي بديل."], "chat/trace-pure.ts traceFront")]),
+        B("an answer", "إجابة", [K("A folded line tells the story", "سطر مطوي يروي ما جرى", ["What was understood, the company context, the model, the tools and any fallback.", "ما فُهم، وسياق الشركة، والنموذج، والأدوات، وأي بديل."], "chat/trace-pure.ts traceFront")]),
       ]),
       K("It can speak", "يستطيع أن يتكلم", ["If you spoke, it reads you a short summary.", "إن تكلمتَ قرأ لك ملخصاً قصيراً."], "chat/content.tsx speakReplyIfAvailable", "aloud"),
       K("The ledger learns", "يتعلّم السجل", ["The result is recorded, and it teaches the gate new words.", "تُسجَّل النتيجة، وتعلّم البوابة كلمات جديدة."], "chat/content.tsx gateFinish", "none", "end"),

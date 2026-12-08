@@ -1,0 +1,44 @@
+"use client"
+
+// chat — the two settings the chat reads by itself: the questions before a run, and the company context of a new chat.
+import { type MutableRefObject, useEffect, useRef } from "react"
+
+import { loadSettings } from "../settings/actions"
+import { flagsFrom } from "./start-pure"
+
+export interface Flags {
+  askFirst: boolean
+  aware: boolean
+}
+
+/** The two settings the chat reads: `askFirst` fresh at each start (true when it cannot be read), `aware` kept fresh when the window comes back. */
+export function useFlags(inApp: boolean): { flags: MutableRefObject<Flags>; readAskFirst: () => Promise<boolean> } {
+  const flags = useRef<Flags>({ askFirst: true, aware: true })
+  const read = async () => {
+    const s = (await loadSettings()) as unknown as { askFirst?: boolean; aware?: boolean } | null
+    if (s) flags.current = flagsFrom(s)
+    return s
+  }
+  useEffect(() => {
+    if (!inApp) return
+    const again = () => {
+      if (document.visibilityState !== "hidden") void read().catch(() => {})
+    }
+    again()
+    window.addEventListener("focus", again)
+    document.addEventListener("visibilitychange", again)
+    return () => {
+      window.removeEventListener("focus", again)
+      document.removeEventListener("visibilitychange", again)
+    }
+  }, [inApp])
+  const readAskFirst = async () => {
+    try {
+      await read()
+      return flags.current.askFirst
+    } catch {
+      return true
+    }
+  }
+  return { flags, readAskFirst }
+}

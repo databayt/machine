@@ -17,6 +17,7 @@ import { PlanCard } from "../gabriel/plan-card"
 import { assignIssue, issueAssignees } from "../tasks/actions"
 import type { BannerIssue, Person } from "../tasks/issues"
 import { openExternal } from "../web/actions"
+import { handOffClick, handOffHome } from "../chat/handoff"
 import { copy, promptHref } from "./config"
 import { splitAsk, stepPrompt, type Execution } from "./execution"
 import { collectKit, type KitItem } from "./issue-kit"
@@ -56,7 +57,7 @@ export function ForIssue({
   const router = useRouter()
   const go = (prompt: string) => {
     onNavigate?.()
-    router.push(promptHref(lang, prompt))
+    handOffHome(router, lang, prompt)
   }
   const shown = exec.steps.slice(0, MAX_STEPS)
   const more = exec.steps.length - shown.length
@@ -143,7 +144,14 @@ export function ForIssue({
               </p>
             )}
             <Assign lang={lang} issue={issue} />
-            <Link href={promptHref(lang, issuePrompt(issue))} onClick={() => onNavigate?.()} className={line}>
+            <Link
+              href={promptHref(lang, issuePrompt(issue))}
+              onClick={(e) => {
+                onNavigate?.()
+                handOffClick(router, lang, issuePrompt(issue))(e)
+              }}
+              className={line}
+            >
               {t(copy.execKun)}
             </Link>
             {long && <LongBar lang={lang} long={long} />}

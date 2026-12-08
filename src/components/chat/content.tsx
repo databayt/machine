@@ -23,11 +23,12 @@ import { brainFallbackState } from "../brain/actions";
 import { gateCategories, gateFinish, gatePacks, gatePool, gateVocab, prepare, speakReplyIfAvailable } from "../gate/actions";
 import { complete, topPrompts } from "../gate/pool-pure";
 import type { CategoryFile, GatePack, Vocab } from "../gate/types";
-import { intentOptions, intentRead } from "../intent/actions";
+import { intentOptions, intentQuestions, intentRead } from "../intent/actions";
 import { EMPTY_HINT_STATE, type HintState, readHint } from "../intent/hint";
 import type { IntentControl, IntentHint, IntentPick, IntentView } from "../intent/types";
 import { speakSummary } from "../gate/pure";
 import type { GateSource, Outcome, PoolEntry } from "../gate/types";
+import { splitReferences } from "./attach";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
 import { hideBlocks, parseTurn, planFile, specFile } from "./block-pure";
 import { ask, refine, runState, stop } from "./actions";
@@ -69,9 +70,9 @@ import { type HomeOption, intentRows, mergeHome, optionsFromBoard, optionsFromQu
 import { ctxKey, fetchKey, makeCtx } from "./context-vector";
 import { type BoardAll, type ScoredOption, explain, rank } from "./score";
 import { type HomeLog, EMPTY_LOG, bumpShown, logItems, logKey, parseLog, recordDismiss, recordPick, serializeLog, shownKey } from "./home-log";
-import { buildKnown, detectSources, openHref, poolItems, sameList, targetCtx, typedTerms } from "./home-ctx";
+import { buildKnown, detectSources, openHref, poolItems, sameList, sprintWords, targetCtx, typedTerms } from "./home-ctx";
 import type { SpellKit } from "./live-pure";
-import { emptyTrace, traceFront, traceGate, traceOptions, traceReduce, type RunTrace } from "./trace-pure";
+import { emptyTrace, traceAware, traceFront, traceGate, traceOptions, traceReduce, type RunTrace } from "./trace-pure";
 import { currentFront, splitAllowed as frontSplitAllowed } from "../front/actions";
 import { isFresh } from "../front/flow";
 import type { FrontOutcome } from "../front/types";
@@ -82,7 +83,14 @@ import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
 import type { TurnItem } from "../turn/pure";
 import { useTurn } from "../turn/use-turn";
-import { checkNow, registerMachine } from "../network/actions";
+import { checkNow, getTeam, registerMachine } from "../network/actions";
+import type { TeamResponse } from "../network/types";
+import { loadSettings } from "../settings/actions";
+import type { Aware } from "../gabriel/types";
+import { awareLine, awareOf, carriesAware } from "./aware-pure";
+import { useFlags } from "./use-flags";
+import { type StartInputs, useStart } from "./use-start";
+import { addressAction } from "./start-pure";
 import { updateInstall, updateRestart } from "../update/actions";
 import { useDeptHealth } from "../pack/health";
 import { AgentTurn, AnswerBlock, DeclinedLine, Prose, RequestLine, TurnActions, UserTurn } from "./turn";
@@ -151,6 +159,34 @@ export default function ChatContent({
   const health = useDeptHealth(inApp === true ? ctx.dept : "");
   const turn = useTurn(inApp === true, isAr);
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef<Message[]>([]);
+  messagesRef.current = messages;
+  /** The words in the box, as a state: the gear's ring waits while there are any. */
+  const [boxHas, setBoxHas] = useState(false);
+  /** The department's people online, cached and never awaited before a send. */
+  const teamRef = useRef<TeamResponse | null>(null);
+  /** What the company context is built from, read at send time. */
+  const awareIn = useRef<{ ctx: import("./context-vector").ChatCtx | null; login: string; sprint: BoardSprint | null }>({ ctx: null, login: "", sprint: null });
+  /** What a started request reads of the chat (the newest render's), and the settings it reads fresh. */
+  const startIn = useRef<StartInputs>(null as unknown as StartInputs);
+  const { flags, readAskFirst } = useFlags(inApp === true);
+  const { starter, view: startView, cardAt, startRequest, startGear, autoStart } = useStart(inApp === true, startIn, readAskFirst, ctx.dept, messages.length === 0, pack?.department ?? null);
+  useEffect(() => {
+    if (inApp !== true || !ctx.dept) return;
+    let live = true;
+    const read = () =>
+      void getTeam(ctx.dept)
+        .then((t) => {
+          if (live) teamRef.current = t;
+        })
+        .catch(() => {});
+    read();
+    const timer = setInterval(read, 5 * 60_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [inApp, ctx.dept]);
   /** An accepted plan that asked the agent to file an issue: what to look for, and since when. */
   const [filing, setFiling] = useState<{ query: string; since: string; n: number } | null>(null);
   const [session, setSession] = useState<string | null>(resume ?? null);
@@ -215,6 +251,7 @@ export default function ChatContent({
   const detectRef = useRef<ReturnType<typeof detectSources> | null>(null);
   const onDraft = useCallback((text: string) => {
     draft.current = text;
+    setBoxHas(text.trim().length > 0);
     // An empty box starts the message again: nothing picked, nothing passed over.
     if (!text.trim()) hintState.current = EMPTY_HINT_STATE;
     if (typedTimer.current) clearTimeout(typedTimer.current);
@@ -280,6 +317,8 @@ export default function ChatContent({
   const busAnswers = useRef<BusAnswer[]>([]);
   /** The folders this chat may open (tagged with @ or attached): kept for every later turn, so a resumed session has the same access. New chat clears them. */
   const chatDirs = useRef<string[]>([]);
+  /** A discussion's repo, for the whole chat (a resumed chat runs in the folder it began in). Null: the repo picked. */
+  const chatRepo = useRef<string | null>(null);
   /** A CRM record is in this chat: it is private until New chat (Kun or Claude only, nothing public). The ref is read at send time; the state redraws what depends on it. */
   const chatPrivate = useRef(false);
   const [privChat, setPrivChat] = useState(false);
@@ -723,6 +762,8 @@ export default function ChatContent({
         gate?: { source: GateSource; mode: "full" | "record"; /** What the person picked from the box's options: they count while their words are in the text. */ picks?: IntentPick[] };
         /** What the agent is asked, when it is not what the bubble shows (a tool command: the bubble keeps what was typed). */
         askAs?: string;
+        /** The person's own words, when the text is a filled formula (the company context reads them for a related task, never the formula). */
+        words?: string;
         /** The folders this message tags or attaches; with the chat's earlier ones they go to `ask`. */
         dirs?: string[];
         /** A tool's run (`/blender`, `/filmcraft`): Claude with that tool loaded. */
@@ -733,6 +774,8 @@ export default function ChatContent({
     ) => {
       const text = prompt.trim();
       if (!text || busy) return;
+      // Any send ends a pending request of the one way to start: it can never run later, in another chat.
+      starter.cancelPending();
       // A private chat goes to Kun or Claude only: a send that would go elsewhere stops here, before anything starts.
       const priv = answerPrivate(hasCrm(text), chatPrivate.current);
       const stop = privacyStop({ priv, target: opts?.target ?? readTarget() });
@@ -822,7 +865,7 @@ export default function ChatContent({
               raw: seen.text,
               source: opts.gate.source,
               selectedDept: sessionDept.current ?? ctx.dept,
-              repo: ctx.repo || null,
+              repo: (chatRepo.current ?? ctx.repo) || null,
               rejected: rejected.current,
               lang: isAr ? "ar" : "en",
               catalog,
@@ -897,7 +940,19 @@ export default function ChatContent({
         lastRunLane.current = lane;
         const bus = attachBusAnswers(askText, busAnswers.current, { toSeat, toClaude: lane === "claude" });
         if (bus.used) busAnswers.current = [];
-        await ask(bus.prompt, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current }, track);
+        // The company context: a NEW chat on Kun's own Claude run only, never a resumed chat, another agent or a web seat, and never
+        // with the setting off. The team is whatever was cached (nothing waits). `related` comes from the person's own words only.
+        const askSession = opts?.session !== undefined ? opts.session : session;
+        let aware: Aware | null = null;
+        const air = awareIn.current;
+        if (air.ctx && lane === "claude" && carriesAware({ target: runTarget, session: askSession, resumed: !!resumedCtx, setting: flags.current.aware })) {
+          aware = awareOf(air.ctx, air.login, new Date(), { sprint: air.sprint, team: teamRef.current, text: opts?.words !== undefined ? opts.words : opts?.gate ? seen.text : "" });
+          if (aware) {
+            trace = traceAware(trace, awareLine(aware, isAr));
+            keepTrace();
+          }
+        }
+        await ask(bus.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current }, track);
       } catch (err) {
         end = "fail";
         {
@@ -917,7 +972,7 @@ export default function ChatContent({
         if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText, finalTrace);
       }
     },
-    [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate, markPrivate],
+    [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate, markPrivate, starter],
   );
 
   /** Runs the last prompt again, in place of the failed answer. */
@@ -950,6 +1005,8 @@ export default function ChatContent({
 
   const newChat = () => {
     if (busy) return;
+    starter.clear();
+    cardAt.current = null;
     setMessages([]);
     setSession(null);
     setResumed(null);
@@ -962,6 +1019,7 @@ export default function ChatContent({
     frontSkip.current = null;
     busAnswers.current = [];
     chatDirs.current = [];
+    chatRepo.current = null;
     chatPrivate.current = false;
     setPrivChat(false);
     // What `s` in the model picker set for this chat goes with it.
@@ -1021,6 +1079,9 @@ export default function ChatContent({
     onFilm,
     onSettings,
     focus: gearFocus,
+    onAutoStart: () => autoStart.current(),
+    fillInput: (id, set) => ({ set: slotsFor(id, set), focus: stationFocus(focusRef.current) }),
+    holdAutoStart: boxHas,
   })
 
   // ---- the context vector: one key for everything the home reads ----
@@ -1039,6 +1100,7 @@ export default function ChatContent({
     typed,
   });
   const cKey = ctxKey(rawCtx);
+  awareIn.current = { ctx: rawCtx, login: ctx.profile?.login ?? "", sprint: sprintNow };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says when the vector changed
   const chatCtx = useMemo(() => rawCtx, [cKey]);
 
@@ -1053,8 +1115,10 @@ export default function ChatContent({
       depts: ctx.profile?.departments ?? [],
       people: [ctx.profile?.login ?? "", ...(ctx.profile?.name ?? "").split(/\s+/)].filter((x) => x.length > 2),
       vocab,
+      // Dictation knows the titles of the sprint's tasks, except a private one's.
+      sprintTitles: sprintWords(sprintNow?.tasks),
     }),
-    [catalog, hidden, ctx.repos, ctx.blocks, ctx.profile, vocab],
+    [catalog, hidden, ctx.repos, ctx.blocks, ctx.profile, vocab, sprintNow],
   );
   const detect = useMemo(() => detectSources(termInputs), [termInputs]);
   detectRef.current = detect;
@@ -1084,8 +1148,14 @@ export default function ChatContent({
   const scored = useMemo<ScoredOption[] | null>(() => {
     const all = boardAll?.key === fKey ? boardAll.value : null;
     if (!all) return null;
-    return rank(all.candidates, chatCtx, all.weights, { pool: poolList, turn: turnOptions, log: logItems(homeLog), nowMs: Date.now() });
-  }, [boardAll, fKey, chatCtx, poolList, turnOptions, homeLog]);
+    return rank(all.candidates, chatCtx, all.weights, {
+      pool: poolList,
+      turn: turnOptions,
+      log: logItems(homeLog),
+      nowMs: Date.now(),
+      sprint: sprintNow ? { end: sprintNow.end, login: ctx.profile?.login ?? "", tasks: sprintNow.tasks } : null,
+    });
+  }, [boardAll, fKey, chatCtx, poolList, turnOptions, homeLog, sprintNow, ctx.profile?.login]);
   // Why these three: the trace of the next first message keeps it. The shown counts grow once per board, never per re-rank.
   useEffect(() => {
     explainRef.current = scored ? explain(scored) : [];
@@ -1204,7 +1274,7 @@ export default function ChatContent({
   /** The route that carries work on: the first that is not plan mode. */
   const working = workingRoute(routes);
   /** Sends on the chosen route. A reply to a plan stays on the plan route: it answers or changes the plan. */
-  const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = [], dirs: string[] = []) => {
+  const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = [], dirs: string[] = [], route?: string | null): Promise<void> | void => {
     // A filled work order is for someone else: sending it asks the lead to create the issue, not to do the work.
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
     // The main gate: a new chat's first message gets the whole pipeline; a reply, a filled formula and a work order are only
@@ -1224,10 +1294,11 @@ export default function ChatContent({
       if (to && privacyStop({ priv: answerPrivate(hasCrm(text), chatPrivate.current), target: to })) return say(text.trim(), stopLine("agent", isAr));
       if (to && to !== readTarget()) writeTarget(to);
     }
-    void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null, undefined, { ...(gate ? { gate } : {}), dirs });
+    const done = send(order ? orderMessage(text, order.id) : text, undefined, route ?? chosen?.id ?? null, undefined, { ...(gate ? { gate } : {}), dirs });
     const query = order ? filedQuery("issue", null, text) : null;
     if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
     if (order) stationRef.current = null;
+    return done;
   };
   /** Accept: the plan becomes work. Only this switches to the working route. */
   const accept = async (m: Message) => {
@@ -1298,17 +1369,33 @@ export default function ChatContent({
       void runOption(o);
       return;
     }
+    // A tap is a finished choice: it starts at once (the card, the fill, the questions about what is missing, the run).
+    if (o.formula) {
+      // The station's script is unavailable: the option's own English name goes into the box.
+      startRequest({ dept: ctx.dept, formula: o.formula, set: o.set, sentence: o.label, route: o.route, from: "option", fallback: () => writeFilled(o.labelEn, o.route, null) });
+      return;
+    }
+    if (o.prompt?.trim()) {
+      // A plain prompt goes through the gate, as a typed message does. If nothing starts, the text is in the box.
+      startRequest({ dept: ctx.dept, prompt: o.prompt, sentence: o.label, route: o.route, from: "option" });
+      return;
+    }
+    stationRef.current = null;
+    setFill({ text: o.prompt ?? "", focus: true, refine: routes.length > 0 && o.refine, n: ++fillN.current });
+    if (o.route && routes.some((r) => r.id === o.route)) setRouteId(o.route);
+  };
+  /** The pencil: the same fill goes into the box for editing, nothing is sent (what a tap did before it started at once). */
+  const editOption = async (o: HomeOption) => {
+    stationRef.current = null;
     if (o.formula) {
       try {
         const f = await fillWith(ctx.dept, o.formula, o.set);
         writeFilled(f.prompt, f.route ?? o.route, { id: f.id, record: f.record }, f);
       } catch {
-        // The station's script is unavailable: the option's own English name is the request.
         writeFilled(o.labelEn, o.route, null);
       }
       return;
     }
-    stationRef.current = null;
     setFill({ text: o.prompt ?? "", focus: true, refine: routes.length > 0 && o.refine, n: ++fillN.current });
     if (o.route && routes.some((r) => r.id === o.route)) setRouteId(o.route);
   };
@@ -1348,33 +1435,37 @@ export default function ChatContent({
   };
   /** What the box needs for live spelling, dictation and "focus here". */
   const liveProps = { spell: spellKit, voice: { dept: ctx.dept, repo: ctx.repo, sub: ctx.sub, block: ctx.block }, block: ctx.block, onFocusHere: focusHere };
-  /**
-   * The panel's request, started: the filled formula is sent, the panel closes and the transcript shows one compact
-   * line with the sentence (the full prompt is behind it). A request never continues a stage chat.
-   */
-  const startComposed = async () => {
-    const c = gear.composedRef.current;
-    if (!c?.formula || busy) return;
-    try {
-      // `new` is reserved for this fill: it keeps a new-film request off the stage formulas.
-      const f = await fillWith(ctx.dept, c.formula, c.set);
-      stationRef.current = { id: f.id, record: f.record };
-      void stationLog(ctx.dept, ctx.repo || null, f.id, "pick");
-      setSettingsOpen(false);
-      const sentence = (isAr ? c.sentence.ar : c.sentence.en) || f.id;
-      const fresh = stageChat.current !== null;
-      stageChat.current = null;
-      if (fresh) setSession(null);
-      await send(f.prompt, fresh ? [] : undefined, f.route ?? c.route, { card: { sentence } }, {
-        title: sentence,
-        formula: f.id,
-        model: familyOf(f.model),
-        effort: f.effort,
-        ...(fresh ? { session: null } : {}),
-      });
-    } catch {
-      // the station's script is unavailable: nothing is sent
-    }
+  startIn.current = {
+    isAr,
+    dept: ctx.dept,
+    repo: ctx.repo,
+    repos: ctx.repos,
+    packDept: pack?.department ?? null,
+    chooseDept: ctx.chooseDept,
+    busy: () => busyRef.current,
+    messages: () => messagesRef.current,
+    setMessages,
+    scrollToBottom: () => scrollToBottom(),
+    draft,
+    setBoxHas,
+    slotsFor,
+    focus: () => stationFocus(focusRef.current),
+    tapped: () => void (tapRef.current = Date.now()),
+    remember: (id, slots, prompt) => void (lastFill.current = { id, set: slots, prompt }),
+    setStation: (v) => void (stationRef.current = v),
+    stage: stageChat,
+    task: !!task,
+    setSession,
+    setFiling,
+    send: (prompt, base, route, extra, opts) => send(prompt, base, route, extra, opts),
+    sendRouted: (text, source, picks, dirs, route) => sendRouted(text, source, picks, dirs, route),
+    routeIds: () => routes.map((r) => r.id),
+    planRoute: () => routes.find((r) => r.mode === "plan")?.id ?? null,
+    setChatRepo: (repo) => void (chatRepo.current = repo),
+    setSettingsOpen,
+    gear,
+    newChat: () => newChatRef.current(),
+    fillBox: (text) => setFill({ text, focus: true, n: ++fillN.current }),
   };
   /** Tab: the same fill goes into the box for editing (the panel closes); the person sends it. */
   const draftComposed = async (): Promise<string | null> => {
@@ -1413,6 +1504,7 @@ export default function ChatContent({
   /** Brings a stage into the chat as a local turn. Another stage's (or any other) chat gives way to a new chat first. */
   const openStage = async (film: string, stage: string) => {
     if (busy) return;
+    starter.clear();
     const view = await stageView(film, stage);
     if (!view) return;
     const cur = stageChat.current;
@@ -1547,7 +1639,27 @@ export default function ChatContent({
     return top ? { kind: "skill", forText: text, name: top.name } : null;
   };
   /** Tab on the chip: the station's script fills the box (no model). */
-  const acceptChip = (c: Extract<Chip, { kind: "formula" }>) => applyMatch(c.match);
+  const acceptChip = async (c: Extract<Chip, { kind: "formula" }>, sent: { text: string; dirs: string[] }): Promise<string | null> => {
+    // The chip is a match the station is sure of: it starts like a tap (the box keeps nothing; its words come back if nothing starts).
+    const typedWords = draft.current;
+    const sp = splitReferences(sent.text);
+    // The box is emptied now (a chat that is already open keeps its box); the words come back if nothing starts.
+    setFill({ text: "", focus: false, n: ++fillN.current });
+    startRequest({
+      dept: c.match.dept || ctx.dept,
+      formula: c.match.id,
+      set: c.match.set ?? {},
+      sentence: typedWords.trim() || c.label,
+      from: "chip",
+      refs: sp?.block,
+      dirs: sent.dirs,
+      words: typedWords.trim(),
+      // The words come back with their References block: the attachments are not lost.
+      fallback: () => setFill({ text: sent.text, focus: true, n: ++fillN.current }),
+      refused: () => setFill({ text: sent.text, focus: true, n: ++fillN.current }),
+    });
+    return null;
+  };
   const dismissChip = (c: Chip) => {
     if (c.kind === "formula") void stationLog(ctx.dept, ctx.repo || null, c.id, "dismiss");
   };
@@ -1839,6 +1951,8 @@ export default function ChatContent({
   };
   /** The composer's check before it clears the box: a sentence when the send must stop. */
   const canSend = (text: string, withCrm: boolean): string | null => {
+    // A request is starting (its card, fill, questions or run): nothing else is sent, and the words stay in the box.
+    if (starter.starting) return t(copy.startWait);
     const stop = privateStopFor(text, parseCommand(text, cmdData.snap.toolIds), withCrm);
     return stop ? stopLine(stop, isAr) : null;
   };
@@ -1858,14 +1972,27 @@ export default function ChatContent({
     if (!busy && messages.every((m) => m.command) && !stationRef.current) {
       const m = await matchText(ctx.dept, readable(text).text, ctx.repo || null, stationFocus(focusRef.current));
       if (usableMatch(m)) {
-        const prompt = await applyMatch({ ...m, id: m.id });
-        if (prompt !== null) {
-          setFill({ text: prompt, focus: true, n: ++fillN.current });
-          return;
-        }
+        const sp = splitReferences(text);
+        // No second Enter: the match starts (the card, the questions for what is missing, the run). If the fill fails, the
+        // person's own words go as they always did.
+        startRequest({
+          dept: m.dept || ctx.dept,
+          formula: m.id,
+          set: m.set ?? {},
+          sentence: (sp?.body ?? text).trim(),
+          from: "typed",
+          refs: sp?.block,
+          dirs,
+          source,
+          picks,
+          words: readable(sp?.body ?? text).text.trim(),
+          fallback: () => void sendRouted(text, source, picks, dirs),
+          refused: () => setFill({ text, focus: true, n: ++fillN.current }),
+        });
+        return;
       }
     }
-    sendRouted(text, source, picks, dirs);
+    void sendRouted(text, source, picks, dirs);
   };
   /** A held work order's Submit: clear the box, or put the caret in it to ask for the summary line. */
   const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
@@ -1907,7 +2034,8 @@ export default function ChatContent({
         onToggle: toggleSettings,
         panel: gear.panel,
         composed: gear.composed?.formula ? { sentence: (isAr ? gear.composed.sentence.ar : gear.composed.sentence.en) || gear.composed.formula } : null,
-        onStart: () => void startComposed(),
+        onStart: () => startGear(false),
+        progress: gear.enough.progress,
         onDraftComposed: draftComposed,
       }
     : undefined
@@ -1962,7 +2090,7 @@ export default function ChatContent({
                   canSend={canSend}
                   onStop={stopJob}
                   busy={busy}
-                  initialText={prompt}
+                  initialText={addressAction(prompt)?.text}
                   fill={fill}
                   repo={ctx.repo}
                   onRefine={routes.length ? refineText : undefined}
@@ -2007,6 +2135,10 @@ export default function ChatContent({
                   void (item ? pickTurn(item) : pickOption(o));
                 }}
                 onDismiss={(o) => (o.transient ? intentControl.current?.skip() : dismissOption(o))}
+                onEdit={(o) => {
+                  const item = turnByKey.get(o.key);
+                  void (item ? pickTurn(item) : editOption(o));
+                }}
                 disabled={busy || running}
                 highlighted={intentList ? intentView!.highlighted : null}
                 listId={intentList ? intentView!.listId : undefined}
@@ -2019,7 +2151,22 @@ export default function ChatContent({
                 if (m.role === "user" && m.declined) return <DeclinedLine key={i} text={t(copy.wizDeclined)} />;
                 if (m.role === "user" && (m.answers?.length || isAnswersMessage(m.text)))
                   return <AnswerBlock key={i} isAr={isAr} lines={m.answers?.length ? m.answers : parseAnswers(m.text)} />;
-                if (m.role === "user" && m.card) return <RequestLine key={i} sentence={m.card.sentence} prompt={m.text} isAr={isAr} />;
+                if (m.role === "user" && m.card) {
+                  const line = <RequestLine key={i} sentence={m.card.sentence} prompt={m.text} isAr={isAr} />;
+                  // Esc closed the questions: the card stays, with Continue. Nothing has started.
+                  if (startView.phase !== "paused" || i !== cardAt.current) return line;
+                  return (
+                    <Fragment key={i}>
+                      {line}
+                      <li className="flex items-center justify-end gap-3 text-sm text-muted-foreground">
+                        <span>{t(copy.startPaused)}</span>
+                        <button type="button" onClick={() => starter.resume()} className="rounded-full bg-foreground px-3 py-1 font-medium text-background hover:bg-foreground/85">
+                          {t(copy.startContinue)}
+                        </button>
+                      </li>
+                    </Fragment>
+                  );
+                }
                 if (m.role === "assistant" && m.stage) {
                   const view = m.stage;
                   return (
@@ -2193,13 +2340,28 @@ export default function ChatContent({
 
       {!empty && (
         <div className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
+          {startView.phase === "asking" && startView.pending && (
+            <div className="pb-1 max-sm:-mx-2">
+              <Wizard
+                key={`start.${startView.pending.sentence}.${startView.pending.shown.length}`}
+                questions={startView.pending.asks}
+                initial={startView.pending.initial}
+                isAr={isAr}
+                submitLabel={t(copy.startRun)}
+                onSubmit={(items) => void starter.answer(items)}
+                onCancel={() => starter.pause()}
+                onSkip={() => void starter.skip()}
+                onBack={startView.pending.req.from === "gear" ? () => starter.back() : undefined}
+              />
+            </div>
+          )}
           {openQuestions && (
             <div className="pb-1 max-sm:-mx-2">
               <Wizard key={`${messages.length}.${lastTurn?.text.length}`} questions={openQuestions} isAr={isAr} onSubmit={answerWizard} onCancel={declineWizard} />
             </div>
           )}
           {/* The composer stays mounted (its draft survives) but out of sight while the card is open. */}
-          <div className={openQuestions ? "hidden" : undefined}>
+          <div className={openQuestions || startView.phase === "asking" ? "hidden" : undefined}>
           {away && (
             <button
               type="button"
