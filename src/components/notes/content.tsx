@@ -18,6 +18,7 @@ import { OfficeCrumbs } from "../office/crumbs"
 import { PageShell } from "../shell/page"
 import { notesCreate, notesRead, notesRemove, notesSync, notesWrite } from "./actions"
 import { AUTOSAVE_MS, copy } from "./config"
+import NotesLoading, { NotesSkeleton } from "./loading"
 import { errorText, joinNote, notesHref, splitNote } from "./pure"
 import { NoteTile } from "./tile"
 import { onNotesChanged, useNotes } from "./use-notes"
@@ -62,7 +63,7 @@ export default function Notes({ lang }: { lang: Locale }): React.JSX.Element | n
     }
   }, [reload])
 
-  if (inApp === null) return null
+  if (inApp === null) return <NotesLoading />
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>
@@ -222,7 +223,7 @@ function Editor({ lang, path, onSaved }: { lang: Locale; path: string; onSaved: 
         {t(errorText(error))}
       </p>
     ) : (
-      <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>
+      <NotesSkeleton item />
     )
 
   return (
@@ -251,7 +252,7 @@ function Editor({ lang, path, onSaved }: { lang: Locale; path: string; onSaved: 
 function Tiles({ lang, notes }: { lang: Locale; notes: NoteFile[] | null }) {
   const t = tr(lang === "ar")
   const list = useMemo(() => notes ?? [], [notes])
-  if (notes === null) return <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>
+  if (notes === null) return <NotesSkeleton />
   if (list.length === 0) return <p className="text-muted-foreground text-sm">{t(copy.empty)}</p>
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

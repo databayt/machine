@@ -13,6 +13,7 @@ import { getRoot, orgRepos } from "../repos/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
 import { copy, selectedLine, tr } from "./config"
+import { RepositoriesSkeleton } from "./loading"
 import { usePickedRepos, type PickedRepo } from "./picked"
 import { RepoRowItem, RepoTile, type RepoItem } from "./tile"
 import { ViewToggle, useReposView } from "./view"
@@ -90,6 +91,8 @@ export default function Repositories({ lang }: { lang: Locale }) {
   }, [org, fallback, refs, local, t])
 
   if (inApp === false) return <OpenInMachine lang={lang} />
+  // Until the first answer (the org list, or the offline fallback) there is nothing to draw but its outline.
+  const first = inApp === null || (org === null && !offline)
 
   const on = (key: string) => picked.some((p) => p.key === key)
   const pick = (i: RepoItem) => {
@@ -128,6 +131,7 @@ export default function Repositories({ lang }: { lang: Locale }) {
           </button>
         </p>
       )}
+      {first && <RepositoriesSkeleton view={view} />}
       {items.rows.length > 0 && section(t(copy.databayt), items.rows)}
       {items.rows.length > 0 && items.references.length > 0 && <hr className="border-foreground/10" />}
       {items.references.length > 0 && section(t(copy.references), items.references)}

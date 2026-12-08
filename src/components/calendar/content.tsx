@@ -24,6 +24,7 @@ import { PageShell } from "../shell/page"
 import { calCreate, calEvent, calEvents, calCalendars, calRemove, calRsvp, calUpdate } from "./actions"
 import { copy } from "./config"
 import { MonthGrid, TimeGrid, type Ctx } from "./grid"
+import CalendarLoading from "./loading"
 import {
   addressOf,
   defaultBox,
@@ -129,7 +130,7 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sheet, q.view, q.day, q.box, today, isAr, lang])
 
-  if (inApp === null) return null
+  if (inApp === null) return <CalendarLoading />
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>
@@ -212,8 +213,8 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
               {t(errorText(error))}
             </p>
           )}
-          {loading && events.length === 0 && error === null && <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>}
-          <div className={cn("transition-opacity", loading && events.length > 0 && "opacity-60")}>
+          {/* The grid needs no events to be useful: it stays, dimmed, while a range loads. The outline is only for opening the page. */}
+          <div className={cn("transition-opacity", loading && "opacity-60")}>
             {q.view === "month" ? (
               <MonthGrid ctx={ctx} {...monthGrid(q.day, weekStart)} events={events} />
             ) : (

@@ -18,6 +18,7 @@ import { PageShell } from "../shell/page"
 import { Card, Grid, hoverAction, PluginCard, type Actions } from "./card"
 import { copy } from "./config"
 import { Detail } from "./detail"
+import { PluginsSkeleton } from "./loading"
 import { DeptFilter, useDeptFilter } from "./filters"
 import { CONNECTORS, isInstalled as isInstalledPlugin, servesDept, type Connector } from "./registry"
 
@@ -93,7 +94,7 @@ export default function Plugins({ lang }: { lang: Locale }) {
     const waiting = inApp === null || (inApp && !view)
     return (
       <PageShell title={t(copy.title)}>
-        {!waiting && <div className="bg-background text-muted-foreground w-fit rounded-2xl p-4 text-sm">{t(copy.notFound)}</div>}
+        {waiting ? <PluginsSkeleton item /> : <div className="bg-background text-muted-foreground w-fit rounded-2xl p-4 text-sm">{t(copy.notFound)}</div>}
       </PageShell>
     )
   }

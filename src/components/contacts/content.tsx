@@ -21,6 +21,7 @@ import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
 import { contactsAdd, contactsList, contactsRemove } from "./actions"
 import { copy } from "./config"
+import ContactsLoading, { ContactsSkeleton } from "./loading"
 import { errorText, filterContacts, sortContacts } from "./pure"
 import type { Contact } from "./types"
 
@@ -65,7 +66,7 @@ export default function Contacts({ lang }: { lang: Locale }): React.JSX.Element 
 
   const shown = useMemo(() => sortContacts(filterContacts(list ?? [], q), lang), [list, q, lang])
 
-  if (inApp === null) return null
+  if (inApp === null) return <ContactsLoading />
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>
@@ -90,7 +91,7 @@ export default function Contacts({ lang }: { lang: Locale }): React.JSX.Element 
         </p>
       )}
       {list === null || loaded !== address ? (
-        error === null && <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>
+        error === null && <ContactsSkeleton />
       ) : shown.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t(list.length === 0 ? copy.empty : copy.noMatch)}</p>
       ) : (
