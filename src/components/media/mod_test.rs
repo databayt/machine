@@ -1,8 +1,12 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::*;
+use super::{
+    manifest::{map_cdn_index, map_manifest},
+    actions::valid_repo,
+    queries::{MANIFEST, find_manifest, load_local},
+};
 
 fn fixture() -> Value {
     json!({

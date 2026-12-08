@@ -1,0 +1,148 @@
+use std::path::{Path, PathBuf};
+
+use tauri::{Runtime, ipc::Invoke};
+
+use super::{
+    config::ACT_TIMEOUT,
+    queries::{call_for, failure, list_with, tail_text},
+    types::{JobList, JobsError},
+    validation::{check_action, log_lines, valid_key},
+};
+use crate::{
+    pack,
+    server::{Runner, SystemRunner},
+};
+
+/// `run`, `pause` or `resume` for one job, only when a fresh list has it and it offers the verb.
+///
+/// # Errors
+/// A missing or older kun, a key that is not valid or not listed, a verb the job does not offer, or the script's line.
+pub async fn act_with<R: Runner>(
+    runner: &R,
+    kun: &Path,
+    verb: &str,
+    key: &str,
+) -> Result<(), JobsError> {
+    if !matches!(verb, "run" | "pause" | "resume") {
+        return Err(JobsError::NotAllowed);
+    }
+    if !valid_key(key) {
+        return Err(JobsError::BadKey);
+    }
+    let listed = list_with(runner, kun).await;
+    if !listed.available {
+        return Err(listed.error.map_or(JobsError::NoEngine, JobsError::Run));
+    }
+    check_action(&listed.jobs, key, verb)?;
+    let call = call_for(
+        kun,
+        &[verb.to_owned(), key.to_owned(), "--json".to_owned()],
+        ACT_TIMEOUT,
+    )?;
+    match runner.run(&call).await {
+        Ok(out) if out.code == Some(0) => Ok(()),
+        Ok(out) => Err(JobsError::Run(failure(&out))),
+        Err(e) => Err(JobsError::Run(e)),
+    }
+}
+
+/// The log tail of one job, as plain text: only for a listed job that offers `log`.
+///
+/// # Errors
+/// As [`act_with`].
+pub async fn log_with<R: Runner>(
+    runner: &R,
+    kun: &Path,
+    key: &str,
+    lines: Option<u32>,
+) -> Result<String, JobsError> {
+    if !valid_key(key) {
+        return Err(JobsError::BadKey);
+    }
+    let listed = list_with(runner, kun).await;
+    if !listed.available {
+        return Err(listed.error.map_or(JobsError::NoEngine, JobsError::Run));
+    }
+    check_action(&listed.jobs, key, "log")?;
+    let verb = vec![
+        "log".to_owned(),
+        key.to_owned(),
+        "--lines".to_owned(),
+        log_lines(lines).to_string(),
+    ];
+    let call = call_for(kun, &verb, ACT_TIMEOUT)?;
+    match runner.run(&call).await {
+        Ok(out) if out.code == Some(0) => Ok(tail_text(&out.stdout)),
+        Ok(out) => Err(JobsError::Run(failure(&out))),
+        Err(e) => Err(JobsError::Run(e)),
+    }
+}
+// ---------------------------------------------------------------- commands
+
+fn kun() -> Result<PathBuf, JobsError> {
+    pack::kun_dir().map_err(|_| JobsError::NoEngine)
+}
+
+fn runner_in(kun: &Path) -> SystemRunner {
+    SystemRunner {
+        cwd: kun.to_path_buf(),
+    }
+}
+
+/// `jobs_list` — every scheduled job. Never an error: no kun, an older kun or a failure is `available: false`.
+#[tauri::command]
+async fn jobs_list() -> JobList {
+    match kun() {
+        Ok(k) => list_with(&runner_in(&k), &k).await,
+        Err(e) => JobList::unavailable(Some(e.to_string())),
+    }
+}
+
+/// `jobs_run` — run the job now.
+#[tauri::command]
+async fn jobs_run(key: String) -> Result<(), JobsError> {
+    let k = kun()?;
+    act_with(&runner_in(&k), &k, "run", &key).await
+}
+
+/// `jobs_pause` — stop the job from firing until it is resumed.
+#[tauri::command]
+async fn jobs_pause(key: String) -> Result<(), JobsError> {
+    let k = kun()?;
+    act_with(&runner_in(&k), &k, "pause", &key).await
+}
+
+/// `jobs_resume` — let a paused job fire again.
+#[tauri::command]
+async fn jobs_resume(key: String) -> Result<(), JobsError> {
+    let k = kun()?;
+    act_with(&runner_in(&k), &k, "resume", &key).await
+}
+
+/// `jobs_log` — the last lines of the job's log (80 by default).
+#[tauri::command]
+async fn jobs_log(key: String, lines: Option<u32>) -> Result<String, JobsError> {
+    let k = kun()?;
+    log_with(&runner_in(&k), &k, &key, lines).await
+}
+
+/// `jobs_open_issue` — opens a job's databayt issue in the browser.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn jobs_open_issue(url: String) -> Result<(), JobsError> {
+    if !url.starts_with("https://github.com/databayt/")
+        || url.len() > 200
+        || url.chars().any(|c| c.is_control() || c == ' ')
+    {
+        return Err(JobsError::Run(
+            "only databayt GitHub links open from here".to_owned(),
+        ));
+    }
+    crate::brain::providers::open_url(&url).map_err(JobsError::Run)
+}
+
+/// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
+/// visibility, and two features may both have a `list`.
+pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![jobs_list, jobs_run, jobs_pause, jobs_resume, jobs_log, jobs_open_issue]
+}
