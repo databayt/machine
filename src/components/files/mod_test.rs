@@ -1,8 +1,20 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
-use std::fs;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
-use super::*;
+use super::{
+    archive::{Archive, archive_remote, archive_rest, detect_archive, has_archive_remote},
+    cloud::{Tag, cloud_complete, cloud_tag, split_source, synced_rest},
+    complete::{complete_in, lexical, name_rank, offer, offer_with, tags_in, tags_with},
+    config::MAX_TEXT,
+    queries::{list_in, read_in},
+    synced::{sources_in, synced_in},
+    *,
+};
 
 /// A throwaway sandbox root with a little tree, and an outside folder next to it.
 fn world() -> (tempfile::TempDir, PathBuf, PathBuf) {
