@@ -17,6 +17,7 @@ import { PAGES, type FlowStep, type Text } from "./config"
 import { Panel } from "./model-panel"
 import { MODELS } from "./models"
 import type { StepDetail } from "./stations/chat-detail"
+import { switchesOf } from "./switches-pure"
 
 /** Opens a guide page by its id (the Docs' own navigation, content.tsx). Without a provider the dialog shows no link. */
 export const DocsNavContext = createContext<((id: string) => void) | null>(null)
@@ -44,6 +45,7 @@ const copy = {
   code: { en: "Code", ar: "الكود" },
   issues: { en: "Issues and decisions", ar: "القضايا والقرارات" },
   settings: { en: "Settings", ar: "الإعدادات" },
+  below: { en: "Its switches are just below.", ar: "مفاتيحها في الأسفل مباشرة." },
   fixed: { en: "Set by the app. You do not change it here.", ar: "يحدده التطبيق. ولا تغيّره من هنا." },
   more: { en: "Read more", ar: "اقرأ المزيد" },
   close: { en: "Close", ar: "إغلاق" },
@@ -157,7 +159,7 @@ export function StepDialog({ open, onOpenChange, lang, step, part, detail, messa
                 <Panel control={model.control} lang={lang} />
               </div>
             ) : (
-              <p style={body}>{t(copy.fixed)}</p>
+              <p style={body}>{t(switchesOf(step.text.en).length ? copy.below : copy.fixed)}</p>
             )}
           </Section>
 

@@ -406,10 +406,19 @@ export function Composer({
     if (flashTimer.current) clearTimeout(flashTimer.current);
   }, []);
 
+  // The questions hide the box (it stays mounted): out of sight it measures 0, so it is measured again when it comes back.
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSeen(el.offsetWidth > 0));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // `field-sizing: content` is not in Safari yet.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !el.offsetWidth) return;
     // While a dictation draft is on screen the sizer under the box sets the height (the textarea fills it).
     if (voiceDraft && !busy) {
       el.style.height = "";
@@ -418,7 +427,7 @@ export function Composer({
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT_PX)}px`;
     setOverflowing(el.scrollHeight > MAX_HEIGHT_PX);
-  }, [text, voiceDraft, busy]);
+  }, [text, voiceDraft, busy, seen]);
 
   // After a pause the station reads the draft; a stale answer is dropped. Text the composer wrote
   // itself, a slash command and short drafts are never probed.
