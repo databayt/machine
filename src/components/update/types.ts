@@ -5,6 +5,7 @@
  */
 export type UpdateInfo = { 
 /**
- * True when this version is already installed on disk and only a restart is missing.
+ * True when this version is already installed on disk (macOS, Linux) or downloaded and verified
+ * (Windows, installs when the app quits) and only a restart or a quit is missing.
  */
 staged: boolean, version: string, current: string, notes: string | null, };

@@ -1,5 +1,7 @@
 //! The updater is only as safe as its config: the endpoint, a real public key, and signed artifacts.
 
+use super::{QuitInstall, at_quit};
+
 fn conf() -> serde_json::Value {
     serde_json::from_str(include_str!("../../../machine/tauri.conf.json")).unwrap()
 }
@@ -24,4 +26,28 @@ fn the_release_workflow_signs_with_secrets_only() {
     assert!(wf.contains("TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}"));
     assert!(wf.contains("TAURI_SIGNING_PRIVATE_KEY_PASSWORD"));
     assert!(wf.contains("tags:") && wf.contains("v*") && wf.contains("macos-latest"));
+}
+
+#[test]
+fn windows_installs_quietly_so_a_quit_shows_no_installer() {
+    assert_eq!(
+        conf()["plugins"]["updater"]["windows"]["installMode"],
+        "quiet"
+    );
+}
+
+#[test]
+fn a_quit_installs_only_a_ready_update_and_only_a_restart_reopens() {
+    assert_eq!(at_quit(false, false), QuitInstall::Skip);
+    assert_eq!(at_quit(false, true), QuitInstall::Skip);
+    assert_eq!(at_quit(true, false), QuitInstall::Silent);
+    assert_eq!(at_quit(true, true), QuitInstall::Reopen);
+}
+
+#[test]
+fn restart_now_goes_through_the_exit_event_that_installs() {
+    let src = include_str!("rust.rs");
+    let body = src.split("fn update_restart").nth(1).unwrap();
+    let body = &body[..body.find("\n}").unwrap()];
+    assert!(body.contains("app.request_restart()"));
 }

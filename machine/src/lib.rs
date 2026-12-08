@@ -56,6 +56,7 @@ pub fn run() {
                 Ok(())
             }),
     )
-    .run(tauri::generate_context!())
-    .expect("machine failed to start");
+    .build(tauri::generate_context!())
+    .expect("machine failed to start")
+    .run(|app, event| update::on_run_event(app, &event));
 }

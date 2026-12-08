@@ -27,7 +27,7 @@ export async function updateInstall(): Promise<void> {
   return invoke<void>("plugin:update|update_install")
 }
 
-/** Restarts into the version already installed in the background (macOS, Linux). */
+/** Restarts into the version already staged in the background (macOS, Linux: installed; Windows: installed by this restart). */
 export async function updateRestart(): Promise<void> {
   if (!isTauri()) return
   return invoke<void>("plugin:update|update_restart")

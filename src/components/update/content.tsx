@@ -8,7 +8,7 @@ import type { Locale } from "@/components/local/config"
 import type { HealthReport } from "../network/types"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
-import { updateInstall, type UpdateInfo } from "./actions"
+import { updateInstall, updateRestart, type UpdateInfo } from "./actions"
 import { useUpdateCheck } from "./use-check"
 
 export { useUpdateCheck }
@@ -45,7 +45,7 @@ export default function HealthContent({ lang }: { lang: Locale }) {
     setInstalling(true)
     setFailure(null)
     try {
-      await updateInstall()
+      await (update?.staged ? updateRestart() : updateInstall())
     } catch (e) {
       setFailure(String(e))
       setInstalling(false)
@@ -69,9 +69,10 @@ export default function HealthContent({ lang }: { lang: Locale }) {
             <p>
               {t("Version", "الإصدار")} <span dir="ltr" className="font-medium">{update.version}</span> {t("is ready; you have", "جاهز؛ لديك")} <span dir="ltr">{update.current}</span>.
             </p>
+            {update.staged && <p className="text-xs text-muted-foreground">{t("Already downloaded. It takes effect the next time you open Kun, or restart now.", "تم التنزيل. يسري عند فتح كن في المرة القادمة، أو أعد التشغيل الآن.")}</p>}
             {update.notes && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{update.notes}</p>}
             <button className="inline-flex h-9 items-center rounded-full bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50" disabled={installing} onClick={install}>
-              {installing ? t("Installing…", "جارٍ التثبيت…") : t("Install and restart", "ثبّت وأعد التشغيل")}
+              {installing ? t("Installing…", "جارٍ التثبيت…") : update.staged ? t("Restart now", "أعد التشغيل الآن") : t("Install and restart", "ثبّت وأعد التشغيل")}
             </button>
           </div>
         ) : (
