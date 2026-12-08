@@ -168,3 +168,34 @@ export function adoption(m: Pick<MachineStatus, "activeDays7" | "prompts7">, isA
   if (m.prompts7 != null) parts.push(isAr ? `${m.prompts7} ${m.prompts7 === 1 ? "طلب" : "طلبات"}` : `${m.prompts7} ${m.prompts7 === 1 ? "prompt" : "prompts"}`)
   return parts.join(" · ")
 }
+
+// ---- the team list -------------------------------------------------------------------------------
+
+/** A machine counts as online when kun said so and it was seen within this many ms (a snapshot can be old). */
+export const ONLINE_WINDOW_MS = 15 * 60_000
+
+/** `online` recomputed against `now`: the stored flag AND a last-seen time inside the window. */
+export function withOnline<T extends Pick<MachineStatus, "online" | "lastSeenAt">>(m: T, now: number): T {
+  const seen = m.lastSeenAt ? new Date(m.lastSeenAt).getTime() : Number.NaN
+  const online = m.online && Number.isFinite(seen) && now - seen <= ONLINE_WINDOW_MS
+  return online === m.online ? m : { ...m, online }
+}
+
+/** Online first, then machines that have connected, then never-connected ones, then by name. */
+export function sortMachines<T extends Pick<MachineStatus, "online" | "lastSeenAt" | "name">>(list: T[]): T[] {
+  const rank = (m: T) => (m.online ? 0 : m.lastSeenAt ? 1 : 2)
+  return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
+}
+
+/** The list as the page shows it: online recomputed for `now`, then sorted. */
+export function derive<T extends Pick<MachineStatus, "online" | "lastSeenAt" | "name">>(list: T[], now: number): T[] {
+  return sortMachines(list.map((m) => withOnline(m, now)))
+}
+
+/** The card's resources line: an offline machine says why (never connected, or last seen when); online stays as is. */
+export function resourcesLine(m: Pick<MachineStatus, "online" | "lastSeenAt" | "resources">, now: number, isAr: boolean, lastSeenLabel: string, self = false): string {
+  if (self || m.online) return summary(m.resources, isAr)
+  if (!m.lastSeenAt) return isAr ? "لم يتصل بعد" : "Not connected yet"
+  const when = ago(m.lastSeenAt, now, isAr ? "ar" : "en")
+  return m.resources ? `${lastSeenLabel} ${when} · ${summary(m.resources, isAr)}` : `${lastSeenLabel} ${when}`
+}

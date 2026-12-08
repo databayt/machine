@@ -2,7 +2,7 @@
 
 import { SearchIcon } from "lucide-react"
 import { useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
@@ -24,9 +24,8 @@ import { useMachines } from "./use-machines"
 /** `/registry/` → the registered machines; `?item=<login>` → one machine. Read in the client (static export). */
 export default function Machines({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
-  const filter = useDeptFilter()
-  const names = useMemo(() => filter.options.map((o) => o.name), [filter.options])
-  const m = useMachines(names)
+  const filter = useDeptFilter(true)
+  const m = useMachines()
   const item = useSearchParams().get("item")
   const [sendOpen, setSendOpen] = useState(false)
   const [target, setTarget] = useState<string | null>(null)

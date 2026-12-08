@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { MachineStatus } from "../network/types.ts"
-import { ago, buildParams, cpuName, DEFAULT_FORM, duration, failureOf, gateLine, gb, poolTotals, registerCodeOf, summary } from "./format.ts"
+import { ago, buildParams, cpuName, DEFAULT_FORM, derive, duration, failureOf, gateLine, gb, poolTotals, registerCodeOf, resourcesLine, sortMachines, summary, withOnline } from "./format.ts"
 
 const GIB = 1024 ** 3
 
@@ -88,4 +88,32 @@ test("a registration answer is read as its code", () => {
   assert.equal(registerCodeOf(new Error("gh_not_signed_in")), "gh_not_signed_in")
   assert.equal(registerCodeOf("bad_github_token"), "bad_github_token")
   assert.equal(registerCodeOf("something odd"), "other")
+})
+
+const NOW = Date.parse("2026-12-08T12:00:00Z")
+const mk = (name: string, online: boolean, lastSeenAt: string | null) => ({ name, online, lastSeenAt, resources: null })
+
+test("a snapshot's online flag only counts when the last seen time is recent", () => {
+  assert.equal(withOnline(mk("a", true, "2026-12-08T11:50:00Z"), NOW).online, true)
+  assert.equal(withOnline(mk("a", true, "2026-12-08T11:30:00Z"), NOW).online, false)
+  assert.equal(withOnline(mk("a", true, null), NOW).online, false)
+  assert.equal(withOnline(mk("a", false, "2026-12-08T11:59:00Z"), NOW).online, false)
+})
+
+test("online first, then machines that connected, then never-connected, then by name", () => {
+  const list = [mk("zed", false, null), mk("bob", false, "2026-12-01T00:00:00Z"), mk("amy", false, null), mk("cat", true, "2026-12-08T11:59:00Z"), mk("al", false, "2026-12-02T00:00:00Z")]
+  assert.deepEqual(sortMachines(list).map((x) => x.name), ["cat", "al", "bob", "amy", "zed"])
+  // A stale "online" snapshot drops below the live ones once recomputed.
+  const old = [mk("old", true, "2026-12-01T00:00:00Z"), mk("live", true, "2026-12-08T11:58:00Z")]
+  assert.deepEqual(derive(old, NOW).map((x) => x.name), ["live", "old"])
+})
+
+test("an offline machine says why on its resources line", () => {
+  assert.equal(resourcesLine(mk("a", false, null), NOW, false, "Last seen"), "Not connected yet")
+  assert.equal(resourcesLine(mk("a", false, null), NOW, true, "آخر ظهور"), "لم يتصل بعد")
+  assert.equal(resourcesLine(mk("a", false, "2026-12-06T12:00:00Z"), NOW, false, "Last seen"), "Last seen 2 days ago")
+  const r = { ...mk("a", false, "2026-12-06T12:00:00Z"), resources: { ramTotal: 16 * GIB } }
+  assert.equal(resourcesLine(r, NOW, false, "Last seen"), "Last seen 2 days ago · 16 GB RAM")
+  assert.equal(resourcesLine(mk("a", true, null), NOW, false, "Last seen"), "No readings yet")
+  assert.equal(resourcesLine(mk("a", false, null), NOW, false, "Last seen", true), "No readings yet")
 })

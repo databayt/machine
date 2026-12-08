@@ -118,6 +118,12 @@ impl HttpApi {
         Ok(Self { base, client })
     }
 
+    /// The API base URL this transport talks to (a dev build and production differ).
+    #[must_use]
+    pub fn base(&self) -> &str {
+        &self.base
+    }
+
     async fn send(&self, builder: reqwest::RequestBuilder) -> Result<String, ApiError> {
         // The credential store can take ~100 ms on a cold read: keep it off the async workers.
         let token = tokio::task::spawn_blocking(super::token::load)

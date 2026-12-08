@@ -518,3 +518,29 @@ fn gh_output_is_one_printable_token_or_nothing() {
     assert_eq!(register::clean_gh_token("two words"), None);
     assert_eq!(register::clean_gh_token(&"x".repeat(501)), None);
 }
+
+const ROSTER: &str = r#"{"machines":[{"login":"ali","name":"Ali","os":"macos","departments":[],"lastSeenAt":null,"healthOk":null,"currentTask":null,"resources":null,"share":null,"online":false,"readinessPercent":null,"gate":null},{"login":"sara","name":"Sara","os":"windows","departments":["sales"],"lastSeenAt":"2026-12-01T10:00:00Z","healthOk":true,"currentTask":null,"online":true}]}"#;
+
+#[tokio::test]
+async fn the_whole_roster_is_one_call_without_a_query() {
+    let api = Mock::ok(ROSTER);
+    let got = team_with(&api, None).await.unwrap();
+    assert_eq!(got.machines.len(), 2);
+    assert_eq!(api.seen.lock().unwrap().as_slice(), [("GET /api/machine/team".to_owned(), String::new())]);
+}
+
+#[tokio::test]
+async fn one_department_keeps_its_query_and_a_bad_name_is_refused() {
+    let api = Mock::ok(ROSTER);
+    team_with(&api, Some("sales")).await.unwrap();
+    assert_eq!(api.seen.lock().unwrap()[0].0, "GET /api/machine/team?department=sales");
+    assert!(matches!(team_with(&api, Some("../x")).await, Err(NetError::Invalid(_))));
+    assert_eq!(api.seen.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn the_roster_survives_the_snapshot_round_trip() {
+    let got: TeamResponse = serde_json::from_str(ROSTER).unwrap();
+    let again: TeamResponse = serde_json::from_str(&serde_json::to_string(&got).unwrap()).unwrap();
+    assert_eq!(got, again);
+}

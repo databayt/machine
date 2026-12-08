@@ -190,7 +190,10 @@ async fn run_real() -> Result<HealthReport, NetError> {
     // No token yet: register through GitHub first, so the first heartbeat is already known to kun.
     if matches!(token::load(), Ok(None)) {
         match register::register_real(&api).await {
-            Ok(login) => tracing::info!("registered with kun as {login}"),
+            Ok(login) => {
+                ROSTER.invalidate();
+                tracing::info!("registered with kun as {login}");
+            }
             Err(e) => tracing::debug!("not registered yet: {e}"),
         }
     }
@@ -239,14 +242,56 @@ async fn check_now() -> Result<HealthReport, NetError> {
     run_real().await
 }
 
-/// `team` — every machine's status in a department.
-#[tauri::command]
-async fn team(department: String) -> Result<TeamResponse, NetError> {
-    if !crate::pack::valid_name(&department) {
-        return Err(NetError::Invalid("department name is invalid"));
+/// The whole roster, kept in memory 10 s and on disk (no max age: an old list beats an empty one,
+/// the page marks stale machines offline by their last-seen time). Keyed by the API base URL so a
+/// dev build and production never share a snapshot. A changed answer follows as `team://fresh`.
+static ROSTER: crate::ttl::swr::Swr<String, TeamResponse> =
+    crate::ttl::swr::Swr::new("team", Duration::from_secs(10));
+
+/// The path of the team call: no department = the whole roster in one call.
+///
+/// # Errors
+/// `NetError::Invalid` when the department name is not valid.
+pub fn team_path(department: Option<&str>) -> Result<String, NetError> {
+    match department {
+        None => Ok("/api/machine/team".to_owned()),
+        Some(d) if crate::pack::valid_name(d) => Ok(format!("/api/machine/team?department={d}")),
+        Some(_) => Err(NetError::Invalid("department name is invalid")),
     }
+}
+
+/// kun's team answer, over the transport (so a mock tests it).
+///
+/// # Errors
+/// On an invalid department or a failed call.
+pub async fn team_with(api: &impl Api, department: Option<&str>) -> Result<TeamResponse, NetError> {
+    Ok(api::get_json(api, &team_path(department)?).await?)
+}
+
+/// `team` — every machine's status: one department, or (no `department`) the whole roster in one
+/// call, answered from the snapshot at once and refreshed behind it (`team://fresh`).
+#[tauri::command]
+async fn team<R: Runtime>(app: tauri::AppHandle<R>, department: Option<String>) -> Result<TeamResponse, NetError> {
     let api = HttpApi::from_process()?;
-    Ok(api::get_json(&api, &format!("/api/machine/team?department={department}")).await?)
+    let Some(d) = department else {
+        let key = api.base().to_owned();
+        let api = Arc::new(api);
+        let (got, _) = ROSTER
+            .get(
+                &key,
+                false,
+                move |_| {
+                    let api = Arc::clone(&api);
+                    async move { team_with(&*api, None).await }
+                },
+                move |fresh| {
+                    let _ = app.emit("team://fresh", fresh);
+                },
+            )
+            .await?;
+        return Ok(got);
+    };
+    team_with(&api, Some(&d)).await
 }
 
 /// `messages` — the inbox (unread first). Reading marks them read on the server.
@@ -343,14 +388,18 @@ async fn request_decide(id: String, decision: String, note: Option<String>) -> R
 #[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn set_token(token: String) -> Result<(), NetError> {
-    token::save(&token).map_err(NetError::Store)
+    let saved = token::save(&token).map_err(NetError::Store);
+    ROSTER.invalidate();
+    saved
 }
 
 /// `register` — gets this machine's token from kun with the signed-in `gh` account. Returns the login.
 #[tauri::command]
 async fn register() -> Result<String, NetError> {
     let api = HttpApi::from_process()?;
-    Ok(register::register_real(&api).await?)
+    let login = register::register_real(&api).await?;
+    ROSTER.invalidate();
+    Ok(login)
 }
 
 /// `has_token` — whether a machine token is stored.

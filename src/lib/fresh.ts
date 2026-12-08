@@ -4,6 +4,7 @@ import { isTauri } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 
 import { forget } from "@/lib/once"
+import type { TeamResponse } from "@/components/network/types"
 import type { IssuesView } from "@/components/tasks/issues"
 import type { RepoRow } from "@/components/repos/types"
 import type { TasksView } from "@/components/tasks/actions"
@@ -60,4 +61,9 @@ export function onUpdateFresh(cb: (info: UpdateInfo | null) => void): () => void
     forget("update_check")
     cb(info)
   })
+}
+
+/** The whole team roster fresh (a changed answer behind a cached one). */
+export function onTeamFresh(cb: (team: TeamResponse) => void): () => void {
+  return onFresh<TeamResponse>("team://fresh", cb)
 }

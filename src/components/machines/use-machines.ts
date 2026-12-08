@@ -5,6 +5,8 @@
 // when the network plugin says a message arrived (kun writes one when a job of mine finishes).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { onTeamFresh } from "@/lib/fresh"
+
 import { getTeam, hasMachineToken, registerMachine } from "../network/actions"
 import type { MachineStatus } from "../network/types"
 import { poolJobs, poolStatus, type DonorStatus, type PoolList } from "../pool/actions"
@@ -14,7 +16,7 @@ import { loadSettings, saveSettings } from "../settings/actions"
 import type { Settings, ShareSettings } from "../settings/types"
 import { useInMachine } from "../shell/content"
 import { useTerminalFix } from "../terminal/use-fix"
-import { failureOf, registerCodeOf, type Failure, type RegisterCode } from "./format"
+import { derive, failureOf, registerCodeOf, type Failure, type RegisterCode } from "./format"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 export interface Me {
@@ -26,46 +28,47 @@ export interface Me {
 const SLOW = 30_000
 const FAST = 5_000
 
-export function useMachines(departments: string[]) {
+// The last answers, kept for the life of the page so coming back paints the list on the first frame.
+let lastMachines: MachineStatus[] | null = null
+let lastMe: Me | null = null
+let lastSettings: Settings | null = null
+
+export function useMachines() {
   const inApp = useInMachine()
   const openFix = useTerminalFix()
-  const [machines, setMachines] = useState<MachineStatus[] | null>(null)
+  const [machines, setMachines] = useState<MachineStatus[] | null>(lastMachines)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [registering, setRegistering] = useState(false)
   const [registerError, setRegisterError] = useState<RegisterCode | "other" | null>(null)
   const [signInOpened, setSignInOpened] = useState(false)
-  const [me, setMe] = useState<Me | null>(null)
-  const [settings, setSettings] = useState<Settings | null>(null)
+  const [me, setMe] = useState<Me | null>(lastMe)
+  const [settings, setSettings] = useState<Settings | null>(lastSettings)
   const [donor, setDonor] = useState<DonorStatus | null>(null)
   const [jobs, setJobs] = useState<PoolList | null>(null)
   /** Ids of my jobs that turned done since the page opened and were not dismissed. */
   const [finished, setFinished] = useState<string[]>([])
   const seen = useRef<Map<string, string>>(new Map())
-  const key = departments.join(",")
+
+  /** Keeps a list that is already shown: only a newer answer replaces it, a failure never empties it. */
+  const show = useCallback((list: MachineStatus[]) => {
+    lastMachines = list
+    setMachines(list)
+    setFailure(null)
+  }, [])
 
   const loadTeam = useCallback(async () => {
-    let lastError: string | null = null
-    const answers = await Promise.all(
-      departments.map((d) =>
-        getTeam(d).catch((e) => {
-          lastError = String(e)
-          return null
-        }),
-      ),
-    )
-    const ok = answers.filter((a) => a !== null)
-    if (ok.length === 0) {
-      // Nothing came back: say why (no token yet, a refused token, or no connection).
+    try {
+      const answer = await getTeam()
+      if (answer) return show(answer.machines)
+    } catch (e) {
+      if (lastMachines) return
+      // Nothing to show: say why (no token yet, a refused token, or no connection).
       const has = await hasMachineToken().catch(() => null)
-      setFailure(failureOf(lastError, has))
+      if (!lastMachines) setFailure(failureOf(String(e), has))
       return
     }
-    setFailure(null)
-    const byLogin = new Map<string, MachineStatus>()
-    for (const a of ok) for (const m of a.machines) byLogin.set(m.login, m)
-    setMachines([...byLogin.values()].sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for the list
-  }, [key])
+    if (!lastMachines) setFailure(failureOf(null, await hasMachineToken().catch(() => null)))
+  }, [show])
 
   const loadMine = useCallback(async () => {
     const [list, status] = await Promise.all([poolJobs().catch(() => null), poolStatus().catch(() => null)])
@@ -84,8 +87,14 @@ export function useMachines(departments: string[]) {
 
   const loadSelf = useCallback(async () => {
     const [p, s] = await Promise.all([getProfile().catch(() => null), loadSettings().catch(() => null)])
-    if (s) setSettings(s)
-    if (p) setMe({ login: s?.login || p.login, name: p.name, os: p.os })
+    if (s) {
+      lastSettings = s
+      setSettings(s)
+    }
+    if (p) {
+      lastMe = { login: s?.login || p.login, name: p.name, os: p.os }
+      setMe(lastMe)
+    }
   }, [])
 
   useEffect(() => {
@@ -118,15 +127,19 @@ export function useMachines(departments: string[]) {
     }
   }, [inApp, loadMine])
 
+  useEffect(() => (inApp ? onTeamFresh((t) => show(t.machines)) : undefined), [inApp, show])
+
   /** The team, with this machine added when kun has not heard from it yet. */
   const all = useMemo<MachineStatus[] | null>(() => {
     if (!machines) return null
-    if (!me || machines.some((m) => m.login === me.login)) return machines
+    // A snapshot can be old: online is the flag AND a recent last-seen time; then online first.
+    const list = derive(machines, Date.now())
+    if (!me || list.some((m) => m.login === me.login)) return list
     const self: MachineStatus = {
       login: me.login, name: me.name || me.login, os: me.os, departments: [], lastSeenAt: null, healthOk: null, currentTask: null,
       resources: null, share: settings?.share ?? null, online: true, readinessPercent: null, gate: null,
     }
-    return [self, ...machines]
+    return [self, ...list]
   }, [machines, me, settings])
 
   /** Registers this machine through GitHub, then reads the team again. */

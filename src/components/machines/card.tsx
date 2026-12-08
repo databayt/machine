@@ -11,7 +11,7 @@ import type { MachineStatus } from "../network/types"
 import { Logo } from "../plugins/card"
 import { DEPARTMENTS } from "../plugins/registry"
 import { copy } from "./config"
-import { adoption, summary } from "./format"
+import { adoption, resourcesLine } from "./format"
 
 type T = (c: Copy) => string
 
@@ -73,7 +73,7 @@ export function MachineCard({
         <span className="text-muted-foreground truncate text-sm">
           <bdi>{m.name}</bdi> · {osAndDepartments(m, t)}
         </span>
-        <span className="text-muted-foreground truncate text-xs">{summary(m.resources, isAr)}</span>
+        <span className="text-muted-foreground truncate text-xs">{resourcesLine(m, Date.now(), isAr, t(copy.lastSeen), self)}</span>
         {used && <span className="text-muted-foreground truncate text-xs">{used}</span>}
       </Link>
       {self && onShare ? (

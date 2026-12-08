@@ -16,8 +16,8 @@ export interface DeptOption {
   title: Copy
 }
 
-/** The options: the profile's departments inside the app, else the eight. The default is the machine's department, else All. */
-export function useDeptFilter(): { options: DeptOption[]; value: string; set: (name: string) => void } {
+/** The options: the profile's departments inside the app, else the eight. The default is the machine's department, else All (`defaultAll`: always All). */
+export function useDeptFilter(defaultAll = false): { options: DeptOption[]; value: string; set: (name: string) => void } {
   const inApp = useInMachine()
   const { dept } = useDepartment()
   const [options, setOptions] = useState<DeptOption[]>(DEPARTMENTS)
@@ -37,7 +37,7 @@ export function useDeptFilter(): { options: DeptOption[]; value: string; set: (n
   // Page state only: picking one never changes the saved department.
   // The machine's department (settings), else the machine ID's default, else All.
   const mine = dept || home
-  const value = picked ?? (options.some((o) => o.name === mine) ? mine : "all")
+  const value = picked ?? (!defaultAll && options.some((o) => o.name === mine) ? mine : "all")
   return { options, value, set: setPicked }
 }
 

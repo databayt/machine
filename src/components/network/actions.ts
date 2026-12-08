@@ -23,10 +23,10 @@ export async function checkNow(): Promise<HealthReport | null> {
   return invoke<HealthReport>("plugin:network|check_now")
 }
 
-/** Every machine of a department, from kun. */
-export async function getTeam(department: string): Promise<TeamResponse | null> {
+/** Every machine of a department, from kun; no department = the whole roster in one call (cached, refreshed behind). */
+export async function getTeam(department?: string): Promise<TeamResponse | null> {
   if (!isTauri()) return null
-  return invoke<TeamResponse>("plugin:network|team", { department })
+  return invoke<TeamResponse>("plugin:network|team", { department: department ?? null })
 }
 
 /** Stores the machine token in the OS credential store. It is never read back. */
