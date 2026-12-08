@@ -19,6 +19,7 @@ import { rowCompose, sourceOf as salesSourceOf, viewOfSource } from "../sales/pu
 import { socialSourceOf, socialViewOfSource } from "../social/pure"
 import { supportViewOfSource } from "../support/pure"
 import { copy as chatCopy, tr } from "../chat/config"
+import { type EnoughKit, type FillInput, type GearEnough, useEnough } from "./use-enough"
 import { MenuSelect, subIcon } from "../chat/department-select"
 import {
   type Composed,
@@ -90,6 +91,15 @@ export interface GearOptions {
   onSettings: (slots: Record<string, string> | null) => void
   /** The sub-department and block selects, shown first in the panel (and alone when the station sends no settings). */
   focus?: GearFocus | null
+  /**
+   * The composed request has enough and its five seconds passed (see `./enough`): the chat starts it, as the round button
+   * would (and does nothing when it is busy or the box has text). Absent: nothing starts by itself, no process runs.
+   */
+  onAutoStart?: () => void
+  /** What a fill of the composed formula takes from the chat: its slots (the chat's `slotsFor`) and its focus. Default: the panel's own slots, no focus. */
+  fillInput?: FillInput
+  /** Something outside the panel asks it to wait: text in the chat box. The clock holds while it is true and starts its five seconds again after. */
+  holdAutoStart?: boolean
 }
 
 export interface Gear {
@@ -106,6 +116,8 @@ export interface Gear {
   openTab: (id: string) => void
   /** Opens the gear on the tab that draws a source. */
   openSource: (source: string) => void
+  /** How near the request is to starting by itself (the ring, the level, what the chat will ask). Idle without `onAutoStart`. */
+  enough: GearEnough
 }
 
 /**
@@ -120,9 +132,12 @@ export function useGear(o: GearOptions): Gear {
   const [tabMemory, setTabMemory] = useState<Record<string, string>>({})
   const [composed, setComposed] = useState<Composed | null>(null)
   const composedRef = useRef<Composed | null>(null)
+  // The clock of "enough" hears of every composition the panels make (the hook is below, once sub and block are known).
+  const heardRef = useRef<(c: Composed | null) => void>(() => {})
   const onCompose = useCallback((c: Composed | null) => {
     composedRef.current = c
     setComposed(c)
+    heardRef.current(c)
   }, [])
   const onSettingsRef = useRef(onSettings)
   onSettingsRef.current = onSettings
@@ -154,6 +169,17 @@ export function useGear(o: GearOptions): Gear {
   const ledger = dept === "video" || (doc !== null && isLedgerDoc(doc))
   const sub = o.focus?.sub ?? ""
   const block = o.focus?.block ?? ""
+  const kit = useEnough({ onAutoStart: o.onAutoStart, fillInput: o.fillInput, hold: o.holdAutoStart, dept, repo, sub, block, lang, busy, open, composed })
+  heardRef.current = kit.composed
+  // Another film is not the request that was being tuned. The strip lists `onFilm` as an effect dependency: keep it stable.
+  const resetEnough = kit.enough.reset
+  const onFilmReset = useCallback(
+    (id: string | null) => {
+      resetEnough()
+      onFilm(id)
+    },
+    [resetEnough, onFilm],
+  )
   // The tabs the generic panel can draw, then those that fit the sub, the repo and the block.
   const shown = useMemo<SettingsDoc | null>(() => {
     if (!doc || ledger) return null
@@ -192,11 +218,13 @@ export function useGear(o: GearOptions): Gear {
         repo={repo}
         busy={busy}
         onStage={onStage}
-        onFilm={onFilm}
+        onFilm={onFilmReset}
         open={open}
         onOpenChange={onOpenChange}
         onSettings={onSettings}
         onCompose={onCompose}
+        onTouch={kit.touch}
+        holds={kit.panel}
         refresh={refresh}
       />
     )
@@ -216,6 +244,7 @@ export function useGear(o: GearOptions): Gear {
         onOpenChange={onOpenChange}
         onCompose={onCompose}
         onSettings={onSettings}
+        kit={kit}
       />
     )
   } else if (dept === "support" && !doc) {
@@ -230,7 +259,7 @@ export function useGear(o: GearOptions): Gear {
     </>
   ) : null)
 
-  return { available: full !== null, panel: full, composed, composedRef, plus, openTab, openSource }
+  return { available: full !== null, panel: full, composed, composedRef, plus, openTab, openSource, enough: kit.enough }
 }
 
 /** The first row on its own: the selects, flush with the panel's edges, when there are no tabs to share it with. */
@@ -306,6 +335,7 @@ function GearPanel({
   onOpenChange,
   onCompose,
   onSettings,
+  kit,
 }: {
   dept: string
   repo: string
@@ -320,6 +350,8 @@ function GearPanel({
   onOpenChange: (open: boolean) => void
   onCompose: (c: Composed | null) => void
   onSettings: (slots: Record<string, string> | null) => void
+  /** The clock of "enough": the person's own touches go to it, and the panel tells it when something holds it. */
+  kit: EnoughKit
 }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
@@ -342,13 +374,19 @@ function GearPanel({
   const onSettingsRef = useRef(onSettings)
   onSettingsRef.current = onSettings
 
-  // Esc closes the panel, as on the film strip.
+  // Esc closes the panel, as on the film strip; while the ring runs, the first Esc only stops it (until the next touch).
+  const ringing = kit.ringing
+  const stop = kit.enough.stop
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onOpenChange(false)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      if (ringing) stop()
+      else onOpenChange(false)
+    }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [open, onOpenChange])
+  }, [open, onOpenChange, ringing, stop])
 
   // Every change of the visible choices composes the request again; its slots (never `new`) go to every later fill.
   // The key is the choices themselves, so a sub or block switch that leaves them as they were starts nothing; with
@@ -377,6 +415,7 @@ function GearPanel({
     if (c) onComposeRef.current(c)
   }, [])
   const choose = (g: SettingGroup, value: string) => {
+    kit.touch(g.key, picks[g.key] !== value)
     const next = { ...saved, [g.key]: value }
     setSaved(next)
     writeSaved(storeKey, next)
@@ -414,7 +453,10 @@ function GearPanel({
     <div className="space-y-1.5 font-sans">
       <input
         value={recordText}
-        onChange={(e) => setRecordText(e.target.value)}
+        onChange={(e) => {
+          kit.touch("record", crmRecord(e.target.value) !== record)
+          setRecordText(e.target.value)
+        }}
         placeholder={t(copy.crmPlaceholder)}
         aria-label={t(copy.crmLabel)}
         aria-invalid={recordText.trim() !== "" && !record}
@@ -461,7 +503,7 @@ function GearPanel({
 
   return (
     // The film strip is English only and pinned left to right; this panel's labels come in both languages, so it follows the app's.
-    <div dir={isAr ? "rtl" : "ltr"} className="relative leading-5">
+    <div dir={isAr ? "rtl" : "ltr"} className="relative leading-5" {...kit.panel}>
       <div role="region" aria-label={t(chatCopy.settings)} className="mx-1 mt-2 border-t border-border/60 pb-1 pt-2">
         {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
         <Tabs value={tab} onValueChange={onTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">

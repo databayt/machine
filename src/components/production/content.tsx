@@ -43,6 +43,8 @@ export function ProductionStrip({
   onCompose,
   refresh,
   selects,
+  onTouch,
+  holds,
 }: {
   isAr: boolean
   repo: string
@@ -63,6 +65,10 @@ export function ProductionStrip({
   refresh: number
   /** The sub and block selects: drawn at the start of the tabs row, as in the generic panel. */
   selects?: React.ReactNode
+  /** The person chose a setting of a NEW film's request (the clock of "enough" counts only these). `changed`: the choice is not what it was. */
+  onTouch?: (key: string, changed: boolean) => void
+  /** Props for the panel's root: what holds the clock of "enough" (a field with focus, an open list, a moving pointer). */
+  holds?: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }
 }) {
   const t = tr(isAr)
   const l = (x: L) => (isAr ? x.ar : x.en)
@@ -179,7 +185,10 @@ export function ProductionStrip({
   const choose = (g: SettingGroup, value: string) => {
     const next = { ...picks, [g.key]: value }
     setPicks(next)
-    if (!id) return writeSaved(pickKey(null), next)
+    if (!id) {
+      onTouch?.(g.key, picks[g.key] !== value)
+      return writeSaved(pickKey(null), next)
+    }
     if (g.key === "kind") return
     const local = () => writeSaved(pickKey(id), next)
     // An open film's choice re-locks the stage that owns it; a kun that cannot falls back to saving it here.
@@ -188,7 +197,7 @@ export function ProductionStrip({
   }
 
   return (
-    <div dir={isAr ? "rtl" : "ltr"} className="relative leading-5">
+    <div dir={isAr ? "rtl" : "ltr"} className="relative leading-5" {...holds}>
       <div role="region" aria-label={t(copy.label)} className="mx-1 mt-2 border-t border-border/60 pb-1 pt-2">
         <Tabs value={shownTab} onValueChange={setTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
           {/* One row, as in the generic panel: sub, block, then the tabs. It stays put; only the content scrolls. */}
