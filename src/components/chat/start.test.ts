@@ -8,7 +8,7 @@ import { HANDOFF_TTL_MS, handOff, handoffPlans, hasHandoff, onHandoff, takeHando
 import { Starter } from "./start.ts"
 import { hasCrm } from "./private-pure.ts"
 import { REF_HEAD, splitReferences } from "./attach.ts"
-import { IDLE, addressAction, flagsFrom, gateFor, promptWithRefs, askOf, handoffPlan, pickQuestions, type FilledLite, type RunJob, type StartDeps, type StartReq } from "./start-pure.ts"
+import { IDLE, addressAction, flagsFrom, gateFor, promptWithRefs, askOf, handoffPlan, pickQuestions, usableRepo, type FilledLite, type RunJob, type StartDeps, type StartReq } from "./start-pure.ts"
 import { initState, reduce, collect } from "./wizard-pure.ts"
 
 const filled = (set: Record<string, string>, id = "sales.quote"): FilledLite => ({
@@ -463,4 +463,15 @@ test("a discussion's handoff keeps its plan and repo; an ordinary one has none",
   handOff({ prompt: "fix it" })
   assert.equal(handoffPlans(), false)
   assert.deepEqual(takeHandoff(), { prompt: "fix it" })
+})
+
+test("a discussion names its repo only where Rust would accept it: cloned here, and in the profile or with engine access", () => {
+  const here = new Set(["machine"])
+  const p = (repos: string[], engine = false) => ({ repos, access: { engine } })
+  assert.equal(usableRepo("machine", here, p(["machine"])), true)
+  assert.equal(usableRepo("machine", here, p([], true)), true)
+  assert.equal(usableRepo("machine", here, p(["hogwarts"])), false)
+  assert.equal(usableRepo("machine", new Set(["hogwarts"]), p(["machine"])), false)
+  assert.equal(usableRepo("machine", null, p(["machine"])), false)
+  assert.equal(usableRepo("machine", here, null), false)
 })

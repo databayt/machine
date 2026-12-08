@@ -159,3 +159,7 @@ export const flagsFrom = (s: { askFirst?: boolean; aware?: boolean } | null | un
   askFirst: s?.askFirst !== false,
   aware: s?.aware !== false,
 })
+
+/** Whether Rust will run in this repo: it is cloned here and the profile lists it (or has engine access). Else a discussion runs with no repo: a refused repo would end it in an error. */
+export const usableRepo = (repo: string, local: ReadonlySet<string> | null, profile: { repos: readonly string[]; access: { engine: boolean } } | null): boolean =>
+  !!local?.has(repo) && !!profile && (profile.access.engine || profile.repos.includes(repo))

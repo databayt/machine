@@ -90,7 +90,7 @@ import type { Aware } from "../gabriel/types";
 import { awareLine, awareOf, carriesAware } from "./aware-pure";
 import { useFlags } from "./use-flags";
 import { type StartInputs, useStart } from "./use-start";
-import { addressAction } from "./start-pure";
+import { addressAction, usableRepo } from "./start-pure";
 import { updateInstall, updateRestart } from "../update/actions";
 import { useDeptHealth } from "../pack/health";
 import { AgentTurn, AnswerBlock, DeclinedLine, Prose, RequestLine, TurnActions, UserTurn } from "./turn";
@@ -170,7 +170,7 @@ export default function ChatContent({
   /** What a started request reads of the chat (the newest render's), and the settings it reads fresh. */
   const startIn = useRef<StartInputs>(null as unknown as StartInputs);
   const { flags, readAskFirst } = useFlags(inApp === true);
-  const { starter, view: startView, cardAt, startRequest, startGear, autoStart } = useStart(inApp === true, startIn, readAskFirst, ctx.dept, messages.length === 0, pack?.department ?? null);
+  const { starter, view: startView, cardAt, startRequest, startGear, autoStart } = useStart(inApp === true, startIn, readAskFirst, ctx.dept, messages.length === 0, ctx.local && ctx.profile ? (pack?.department ?? null) : null);
   useEffect(() => {
     if (inApp !== true || !ctx.dept) return;
     let live = true;
@@ -1463,7 +1463,7 @@ export default function ChatContent({
     sendRouted: (text, source, picks, dirs, route) => sendRouted(text, source, picks, dirs, route),
     routeIds: () => routes.map((r) => r.id),
     planRoute: () => routes.find((r) => r.mode === "plan")?.id ?? null,
-    setChatRepo: (repo) => void (chatRepo.current = repo),
+    setChatRepo: (repo) => void (chatRepo.current = repo && usableRepo(repo, ctx.local, ctx.profile) ? repo : repo === null ? null : ""),
     setSettingsOpen,
     gear,
     newChat: () => newChatRef.current(),
@@ -1513,6 +1513,7 @@ export default function ChatContent({
     const same = cur?.film === film && cur.stage === stage;
     if (!same) {
       setSession(storedSession(film, stage));
+      chatRepo.current = null;
       setResumed(null);
       stationRef.current = null;
       lastFill.current = null;

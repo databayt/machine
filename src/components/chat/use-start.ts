@@ -65,7 +65,7 @@ export interface StartInputs {
   /** The department's first plan-mode route, or null. */
   planRoute: () => string | null
   /** The repo of this whole chat, over the one picked (a reply must run in the folder the chat began in). */
-  setChatRepo: (repo: string) => void
+  setChatRepo: (repo: string | null) => void
   setSettingsOpen: (open: boolean) => void
   gear: Pick<Gear, "composedRef" | "enough">
   newChat: () => void
@@ -82,7 +82,7 @@ async function settled(inputs: MutableRefObject<StartInputs>, dept: string, repo
   return false
 }
 
-export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, readAskFirst: () => Promise<boolean>, deptNow: string, emptyNow: boolean, packNow: string | null) {
+export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, readAskFirst: () => Promise<boolean>, deptNow: string, emptyNow: boolean, planReady: string | null) {
   const [view, setView] = useState<StartView>(IDLE)
   const deps = useRef<StartDeps | null>(null)
   const starter = useMemo(() => new Starter(() => deps.current!), [])
@@ -146,7 +146,10 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
       const all = p.messages()
       const fresh = p.stage.current !== null
       p.stage.current = null
-      if (fresh) p.setSession(null)
+      if (fresh) {
+        p.setSession(null)
+        p.setChatRepo(null)
+      }
       const base = fresh ? [] : at !== null && all[at]?.card ? all.slice(0, at) : all
       const order = f.record === "issue"
       const gate = gateFor(req, { task: p.task, stage: fresh, order })
@@ -231,8 +234,8 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
   take.current = (late) => {
     const p = inputs.current
     if (!p.dept) return // not ready: it waits in the slot for the next try
-    // A discussion needs the department's routes; they are a moment behind the page. After 3 s it goes to the box.
-    if (handoffPlans() && p.packDept !== p.dept && !late) return void setTimeout(() => hasHandoff() && take.current(true), 3000)
+    // A discussion needs the department's routes, the profile and the repos here; they are a moment behind the page. After 3 s it goes to the box.
+    if (handoffPlans() && planReady !== p.dept && !late) return void setTimeout(() => hasHandoff() && take.current(true), 3000)
     const plan = handoffPlan({ busy: p.busy(), empty: p.messages().length === 0, boxText: p.draft.current })
     // A finished chat gives way: the request stays in the slot for the new chat (the effect asks again when the chat is empty).
     if (plan === "reset") return p.newChat()
@@ -253,7 +256,7 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
     }
     tryTake()
     return onHandoff(tryTake)
-  }, [inApp, deptNow, emptyNow, packNow])
+  }, [inApp, deptNow, emptyNow, planReady])
 
   return { starter, view, cardAt, startRequest, startGear, autoStart: auto }
 }
