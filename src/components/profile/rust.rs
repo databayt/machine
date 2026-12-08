@@ -163,6 +163,8 @@ fn home_cards(kun: &Path) -> Vec<HomeCard> {
 #[ts(export, export_to = "profile/types.ts")]
 pub struct MachineProfile {
     pub login: String,
+    /// The GitHub login: the profile's `github`, else the kun login.
+    pub github: String,
     pub name: String,
     pub os: String,
     pub driver: DriverKind,
@@ -213,6 +215,8 @@ impl Default for RawAccess {
 #[derive(Debug, Deserialize)]
 struct RawProfile {
     login: String,
+    #[serde(default)]
+    github: Option<String>,
     #[serde(default)]
     name: String,
     #[serde(default)]
@@ -348,6 +352,7 @@ pub fn resolve_in(
         Ok(Resolved {
             profile: MachineProfile {
                 login: login.to_owned(),
+                github: login.to_owned(),
                 name: String::new(),
                 os: default_os(),
                 driver: fallback_driver,
@@ -406,6 +411,7 @@ pub fn resolve_in(
     let a = raw.access;
     Ok(Resolved {
         profile: MachineProfile {
+            github: raw.github.filter(|g| !g.is_empty()).unwrap_or_else(|| raw.login.clone()),
             login: raw.login,
             name: raw.name,
             os: if raw.os.is_empty() {

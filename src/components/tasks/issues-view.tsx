@@ -66,10 +66,10 @@ export function IssuesTab({ dept, repo, lang }: { dept: string; repo: string; la
   useVisibleInterval(() => void load(), inApp ? REFRESH_MS : null)
   useEffect(() => {
     let live = true
-    // The GitHub name learned from an earlier Take; else the kun login, which is often the same.
+    // The GitHub name learned from an earlier Take; else the profile's.
     const known = readGithub()
     if (known) setLogin(known)
-    else void getProfile().then((p) => live && setLogin(p?.login ?? null))
+    else void getProfile().then((p) => live && setLogin(p?.github || p?.login || null))
     return () => {
       live = false
     }

@@ -151,6 +151,7 @@ use crate::profile::{
 
 fn profile(code: CodeAccess) -> MachineProfile {
     MachineProfile {
+        github: String::new(),
         department: String::new(),
         login: "moed".into(),
         name: "معد".into(),

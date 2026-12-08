@@ -92,6 +92,7 @@ fn profile_of(names: &[&str]) -> MachineProfile {
     use crate::profile::{Access, Department};
     MachineProfile {
         login: "moed".into(),
+        github: String::new(),
         name: String::new(),
         os: "macos".into(),
         driver: DriverKind::Claude,

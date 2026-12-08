@@ -41,7 +41,11 @@ href: string, };
 /**
  * What the UI knows about this machine.
  */
-export type MachineProfile = { login: string, name: string, os: string, driver: DriverKind, departments: Array<Department>, 
+export type MachineProfile = { login: string, 
+/**
+ * The GitHub login: the profile's `github`, else the kun login.
+ */
+github: string, name: string, os: string, driver: DriverKind, departments: Array<Department>, 
 /**
  * The default department: the registry's `department` when it is one of `departments`, else
  * the first. Empty only when the machine has no department at all.

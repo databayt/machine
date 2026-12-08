@@ -164,6 +164,7 @@ fn the_ts_shape_is_the_contract() {
             "department",
             "departments",
             "driver",
+            "github",
             "hidden",
             "login",
             "name",

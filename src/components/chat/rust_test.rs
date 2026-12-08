@@ -74,6 +74,7 @@ fn resolved(driver: DriverKind, locked: bool) -> Resolved {
     Resolved {
         profile: MachineProfile {
             login: "moed".into(),
+            github: String::new(),
             name: String::new(),
             os: "windows".into(),
             driver,
