@@ -279,7 +279,7 @@ function FocusSelects({ focus, lang, busy }: { focus: GearFocus; lang: Locale; b
           allLabel={all}
           noAll={focus.defaultSub !== null}
           disabled={busy}
-          className="-ms-2"
+          className={cn("-ms-2", focus.blocks.length > 0 ? null : "me-3")}
         />
       )}
       {focus.blocks.length > 0 && (
@@ -293,7 +293,7 @@ function FocusSelects({ focus, lang, busy }: { focus: GearFocus; lang: Locale; b
           onChange={(k) => focus.onBlock(k ?? "")}
           allLabel={t(copy.allBlocks)}
           disabled={busy}
-          className={hasSub ? undefined : "-ms-2"}
+          className={cn("me-3", hasSub ? null : "-ms-2")}
         />
       )}
     </div>
@@ -471,7 +471,7 @@ function GearPanel({
           {/* One row, no horizontal padding, on one baseline: sub, block, then the tabs. It stays put; only the content scrolls. */}
           <div className="flex flex-wrap items-center gap-x-1 gap-y-1 font-sans text-sm">
             {selects}
-            <TabsList className={cn("h-auto w-fit flex-wrap justify-start gap-x-4 gap-y-1 rounded-none bg-transparent p-0", selects ? "ms-3" : null)}>
+            <TabsList className="h-auto w-fit flex-wrap justify-start gap-x-4 gap-y-1 rounded-none bg-transparent p-0">
               {doc.tabs.map((x) => (
                 <TabsTrigger
                   key={x.id}

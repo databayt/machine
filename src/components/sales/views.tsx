@@ -301,8 +301,9 @@ function MessagePreview({ body, t }: { body: string; t: T }) {
   const [open, setOpen] = useState(false)
   const parts = body.split(/(\{\w+\})/g)
   return (
-    <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="w-full text-start">
-      <p dir="auto" className={cn("bg-muted/60 whitespace-pre-wrap rounded-xl px-3 py-1.5 text-sm leading-relaxed", !open && "line-clamp-1")}>
+    <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="bg-muted/60 w-full rounded-xl px-3 py-1.5 text-start">
+      {/* The padding is the button's: on the clamped paragraph it would show a sliver of the second line. */}
+      <p dir="auto" className={cn("whitespace-pre-wrap text-sm leading-relaxed", !open && "line-clamp-1")}>
         {parts.map((part, i) => {
           const key = /^\{(\w+)\}$/.exec(part)?.[1]
           if (!key) return part

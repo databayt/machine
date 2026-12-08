@@ -99,6 +99,7 @@ export const copy = {
     call: { en: "Call", ar: "مكالمة" },
     won: { en: "Won", ar: "ربحناه" },
   } satisfies Record<string, Copy>,
+  noName: { en: "No name yet", ar: "بلا اسم بعد" },
   unnamed: { en: "School name not loaded", ar: "لم يُحمَّل اسم المدرسة" },
   namesFailed: { en: "School names could not be loaded from the CRM:", ar: "تعذّر تحميل أسماء المدارس من نظام العملاء:" },
   asOf: { en: "As of", ar: "حتى" },

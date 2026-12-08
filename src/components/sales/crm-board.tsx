@@ -151,12 +151,13 @@ function Row({ rec, repo, sub, list, t, word, onPick, onAsk, onPaid, onChange, o
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p dir="auto" className="truncate text-sm font-medium">
-            {rec.name || rec.id.slice(0, 8)}
+          {/* <bdi>: an Arabic name keeps its own order and still starts at the row's edge in the English app. */}
+          <p className="truncate text-sm font-medium">
+            <bdi>{rec.name || t(copy.noName)}</bdi>
           </p>
           {sub2 ? (
-            <p dir="auto" className="text-muted-foreground truncate text-xs">
-              {sub2}
+            <p className="text-muted-foreground truncate text-xs">
+              <bdi>{sub2}</bdi>
             </p>
           ) : null}
         </div>
