@@ -39,14 +39,14 @@ test("the seven stations of the orderchain are complete pages under the chain", 
   }
 })
 
-test("every parent names an existing page, depth stays within 2, and a page follows its parent", () => {
+test("every parent names an existing page, depth stays within 3, and a page follows its parent", () => {
   PAGES.forEach((p, i) => {
     if (p.parent) {
       const at = PAGES.findIndex((q) => q.id === p.parent)
       assert.ok(at >= 0, `${p.id}: parent ${p.parent} does not exist`)
       assert.ok(at < i, `${p.id}: comes before its parent ${p.parent}`)
     }
-    assert.ok(depthOf(p, PAGES) <= 2, `${p.id}: deeper than 2`)
+    assert.ok(depthOf(p, PAGES) <= 3, `${p.id}: deeper than 3`)
   })
   assert.equal(depthOf(PAGES.find((p) => p.id === "order")!, PAGES), 0)
   assert.equal(depthOf(PAGES.find((p) => p.id === "order-gate")!, PAGES), 1)
@@ -110,4 +110,9 @@ test("the orderchain comes first, and the path of a page climbs its parents", ()
   const deep = PAGES.find((p) => depthOf(p, PAGES) === 2)!
   assert.deepEqual(pathOf(deep.id, PAGES), [PAGES.find((p) => p.id === deep.parent)!.parent, deep.parent, deep.id])
   assert.deepEqual(pathOf("nope", PAGES), [])
+})
+
+test("the six doors, in order; the chat keeps its own pages", () => {
+  assert.deepEqual(childrenOf("order-doors", PAGES).map((p) => p.title.en), ["Chat", "Issues", "Jobs", "WhatsApp", "Slack", "Terminal"])
+  assert.equal(childrenOf("order-doors-chat", PAGES).length, 5)
 })

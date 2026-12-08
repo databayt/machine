@@ -1,8 +1,7 @@
-// docs/stations/doors — station 1 of the orderchain: the chat door, written from the code as it stands.
-// The station page is a short overview; its six children hold the detail, each with its own flowchart and tracking rows.
+// docs/stations/doors — station 1 of the orderchain: the six doors. Chat is written from the code as it stands and has pages of its
+// own; issues, jobs, WhatsApp, Slack and the terminal live in kun's scripts and get one page each.
 // A code reference is "<path under src/components> <identifier>": the identifier really occurs in that file and is the thing
 // that does the step (chat/content.tsx submitText). No line numbers: they go stale. An issue is "kun#269".
-// The other doors (terminal, Slack, GitHub issue) live in kun's scripts, so their page cites no code of this repo.
 import type { FlowStep, Page, Track } from "../config.ts"
 import { B, R, S, T } from "./helpers.ts"
 
@@ -166,9 +165,34 @@ const DOORS_PAGE: Page = {
   id: "order-doors",
   parent: "order",
   title: T("Doors", "الأبواب"),
+  lead: T("A door is where a request enters the company. There are six, and each one ends in work that leaves a record.", "الباب هو المكان الذي يدخل منه الطلب إلى الشركة. وهي ستة أبواب، ينتهي كل منها بعمل يترك أثراً."),
+  blocks: [
+    {
+      head: T("The six doors", "الأبواب الستة"),
+      items: [
+        T("Chat: the box on the home screen.", "المحادثة: المربع في الشاشة الرئيسية."),
+        T("Issues: a GitHub issue the owner says yes to.", "القضايا: قضية على GitHub يوافق عليها المالك."),
+        T("Jobs: work that starts by the clock.", "المهام: عمل يبدأ في موعده."),
+        T("WhatsApp: fixed commands from the owner's phone.", "WhatsApp: أوامر ثابتة من هاتف المالك."),
+        T("Slack: a message that becomes a run, answered in its thread.", "Slack: رسالة تصبح تشغيلاً، ويأتي الرد في سلسلتها."),
+        T("Terminal: Claude Code, where most requests start.", "الطرفية: Claude Code، ومنها يبدأ معظم الطلبات."),
+      ],
+    },
+    {
+      head: T("Through the gate", "عبر البوابة"),
+      lines: [T("Only the chat passes through the gate today. The terminal, Slack, WhatsApp and issues are planned to follow.", "المحادثة وحدها تمرّ عبر البوابة اليوم. ومن المخطط أن تتبعها الطرفية وSlack وWhatsApp والقضايا.")],
+      track: [R("Terminal, Slack, WhatsApp and issue requests get a department from the gate", "طلبات الطرفية وSlack وWhatsApp والقضايا تنال قسماً من البوابة", "kun#269", "planned")],
+    },
+  ],
+}
+
+const CHAT_PAGE: Page = {
+  id: "order-doors-chat",
+  parent: "order-doors",
+  title: T("Chat", "المحادثة"),
   lead: T(
-    "A door is where a request enters the company. The chat on the home screen is the only door that passes through the gate.",
-    "الباب هو المكان الذي يدخل منه الطلب إلى الشركة. والمحادثة في الشاشة الرئيسية هي الباب الوحيد الذي يمرّ عبر البوابة.",
+    "The box on the home screen. It is the only door that passes through the gate today.",
+    "المربع في الشاشة الرئيسية. وهو الباب الوحيد الذي يمرّ عبر البوابة اليوم.",
   ),
   blocks: [
     {
@@ -177,10 +201,6 @@ const DOORS_PAGE: Page = {
         T(
           "The chat door takes what you type and what you say into one box. It helps while you type, hands your words to the gate, and shows the run that follows.",
           "يأخذ باب المحادثة ما تكتبه وما تقوله في مربع واحد. ويساعدك أثناء الكتابة، ويسلّم كلماتك إلى البوابة، ويعرض التشغيل الذي يليها.",
-        ),
-        T(
-          "Three more doors reach a run without the gate: the terminal, Slack and a GitHub issue.",
-          "وتصل ثلاثة أبواب أخرى إلى تشغيل بلا بوابة: الطرفية وSlack وقضية GitHub.",
         ),
       ],
     },
@@ -208,14 +228,13 @@ const DOORS_PAGE: Page = {
           "يعمل باب المحادثة كما تصفه الصفحات أدناه. وتُعلَّم الثغرات في الصفحة التي تخصها.",
         ),
       ],
-      track: [R("Terminal, Slack/WhatsApp and issue asks get a department from the gate", "طلبات الطرفية وSlack/WhatsApp والقضايا تنال قسماً من البوابة", "kun#269", "planned")],
     },
   ],
 }
 
 const HOME_PAGE: Page = {
   id: "order-doors-home",
-  parent: "order-doors",
+  parent: "order-doors-chat",
   title: T("The home screen", "الشاشة الرئيسية"),
   lead: T(
     "The home screen is the chat before the first message: a greeting, the box, two selects, up to three options and a gear.",
@@ -282,7 +301,7 @@ const HOME_PAGE: Page = {
 
 const TYPING_PAGE: Page = {
   id: "order-doors-typing",
-  parent: "order-doors",
+  parent: "order-doors-chat",
   title: T("Typing", "الكتابة"),
   lead: T(
     "You type in one box. While you type it can finish a sentence, suggest a formula and fix a spelling, but none of that sends anything.",
@@ -334,7 +353,7 @@ const TYPING_PAGE: Page = {
 
 const VOICE_PAGE: Page = {
   id: "order-doors-voice",
-  parent: "order-doors",
+  parent: "order-doors-chat",
   title: T("Voice", "الصوت"),
   lead: T(
     "Tap the mic, speak, tap again. The words land in the box, and nothing is sent until you press Enter.",
@@ -385,7 +404,7 @@ const VOICE_PAGE: Page = {
 
 const SEND_PAGE: Page = {
   id: "order-doors-send",
-  parent: "order-doors",
+  parent: "order-doors-chat",
   title: T("From Enter to the run", "من Enter إلى التشغيل"),
   lead: T(
     "Enter starts a chain of choices: what the message is, which gate mode it gets, and whether the run can start.",
@@ -445,7 +464,7 @@ const SEND_PAGE: Page = {
 
 const AFTER_PAGE: Page = {
   id: "order-doors-after",
-  parent: "order-doors",
+  parent: "order-doors-chat",
   title: T("After the run starts", "بعد أن يبدأ التشغيل"),
   lead: T(
     "A run streams its answer into the chat and then ends in one of five ways. Each one leaves its own control under the answer.",
@@ -494,33 +513,159 @@ const AFTER_PAGE: Page = {
   ],
 }
 
-const OTHERS_PAGE: Page = {
-  id: "order-doors-others",
+// ---- the other five doors: they live in kun's scripts, so they cite no code of this repo ----------------------
+
+const ISSUES_PAGE: Page = {
+  id: "order-doors-issues",
   parent: "order-doors",
-  title: T("The other doors", "الأبواب الأخرى"),
-  lead: T(
-    "Three more doors already reach a Claude Code run, but none passes through the gate, so none gets a department or a formula. Bringing them through the gate is the plan on kun#269.",
-    "ثلاثة أبواب أخرى تصل بالفعل إلى تشغيل Claude Code، لكن لا يمرّ أيّ منها عبر البوابة، فلا ينال قسماً ولا صيغة. وإدخالها عبر البوابة هو الخطة في kun#269.",
-  ),
+  title: T("Issues", "القضايا"),
+  lead: T("A teammate writes the request as a GitHub issue. Nothing runs until the owner says yes on it.", "يكتب الزميل الطلب في قضية على GitHub. ولا يعمل شيء حتى يوافق المالك عليها."),
   blocks: [
     {
-      head: T("The three doors", "الأبواب الثلاثة"),
-      items: [
-        T("Terminal: every Claude Code prompt fires a hook that matches the repos, blocks and skills your words name and prints a one-line kun-route hint. About 97% of all asks come this way.", "الطرفية: كل طلب في Claude Code يُطلق خطافاً يطابق المستودعات والبلوكات والمهارات التي تسمّيها كلماتك ويطبع تلميح kun-route من سطر واحد. ونحو 97% من الطلبات تأتي من هنا."),
-        T("Slack: Hermes reads the message with a free model and hands real work to a bridge. The bridge takes the listed Slack users only (the owner by default), runs one job at a time, 15 a day, 30 minutes at most. Hermes can reach WhatsApp too, but the bridge is wired for Slack.", "Slack: يقرأ Hermes الرسالة بنموذج مجاني ويسلّم العمل الفعلي إلى جسر. ولا يقبل الجسر إلا مستخدمي Slack المذكورين (المالك افتراضياً)، ويشغّل مهمة واحدة في كل مرة، و15 في اليوم، و30 دقيقة كحد أقصى. ويصل Hermes إلى WhatsApp أيضاً، لكن الجسر مضبوط على Slack."),
-        T("GitHub issue: an open issue labelled queue runs after the approver's “yes” or «نعم» on it, 5 a day. Editing the issue after the question voids the yes, and the queue runs from the owner's Mac only.", "قضية GitHub: القضية المفتوحة بوسم queue تعمل بعد «yes» أو «نعم» من الموافِق عليها، 5 في اليوم. وتعديل القضية بعد السؤال يُبطل الموافقة، ولا يعمل الطابور إلا من حاسوب المالك."),
+      head: T("From an issue to a run", "من القضية إلى التشغيل"),
+      flow: [
+        S("start", "An open issue in kun with the queue label", "قضية مفتوحة في kun بوسم queue"),
+        S("ask", "Can its author write to the repo?", "هل لكاتبها حق الكتابة في المستودع؟", undefined, undefined, [
+          B("no", "لا", [S("fail", "Refused: the queue is for the team", "تُرفض: الطابور للفريق")]),
+          B("yes", "نعم", [S("step", "The owner is asked on the issue", "يُسأل المالك على القضية")]),
+        ]),
+        S("ask", "Did the owner answer yes or نعم?", "هل أجاب المالك بـ yes أو نعم؟", undefined, undefined, [
+          B("not yet", "ليس بعد", [S("end", "It waits", "تنتظر")]),
+          B("yes", "نعم", [S("step", "Claude Code runs it on the owner's Mac", "ينفّذها Claude Code على حاسوب المالك")]),
+        ]),
+        S("end", "The issue is labelled done or failed", "تُوسم القضية بأنها تمّت أو فشلت"),
       ],
     },
     {
-      head: T("Not the same thing", "ليس الشيء نفسه"),
-      lines: [
-        T(
-          "The code folder src/components/door/ is something else: a spool folder on this computer where other programs drop a question as a file, and Machine asks a web seat and writes the answer back.",
-          "مجلد الكود src/components/door/ شيء آخر: مجلد تبادل على هذا الحاسوب تضع فيه برامج أخرى سؤالاً في ملف، فتسأل الآلة مقعد ويب وتكتب الإجابة عائدة.",
-        ),
+      head: T("Limits", "الحدود"),
+      items: [
+        T("Five runs a day, 30 minutes each at most.", "خمسة تشغيلات في اليوم، و30 دقيقة لكل منها كحد أقصى."),
+        T("Editing the issue after the question cancels the yes.", "تعديل القضية بعد السؤال يلغي الموافقة."),
+        T("The owner starts the queue himself. It does not run on a timer yet.", "يشغّل المالك الطابور بنفسه. ولا يعمل بموعد بعد."),
       ],
     },
   ],
 }
 
-export const DOORS: Page[] = [DOORS_PAGE, HOME_PAGE, TYPING_PAGE, VOICE_PAGE, SEND_PAGE, AFTER_PAGE, OTHERS_PAGE]
+const JOBS_PAGE: Page = {
+  id: "order-doors-jobs",
+  parent: "order-doors",
+  title: T("Jobs", "المهام"),
+  lead: T("Work nobody has to ask for: cron jobs that start by the clock.", "عمل لا يحتاج إلى من يطلبه: مهام مجدولة تبدأ في موعدها."),
+  blocks: [
+    {
+      head: T("Where they run", "أين تعمل"),
+      items: [
+        T("This Mac: launchd, the system's own scheduler.", "هذا الحاسوب: launchd، مجدول النظام نفسه."),
+        T("Hermes: small scripts that post their result to Slack.", "Hermes: نصوص صغيرة ترسل نتيجتها إلى Slack."),
+        T("GitHub Actions and Cloudflare: jobs that run without the Mac.", "GitHub Actions وCloudflare: مهام تعمل بلا الحاسوب."),
+      ],
+    },
+    {
+      head: T("When a job on the Mac misses or fails", "حين تفوت مهمة على الحاسوب أو تفشل"),
+      flow: [
+        S("start", "A supervisor looks every 5 minutes", "مراقب يفحص كل 5 دقائق"),
+        S("ask", "Did the job miss its time or fail?", "هل فات المهمة موعدها أو فشلت؟", undefined, undefined, [
+          B("no", "لا", [S("end", "Nothing to do", "لا شيء يُفعل")]),
+          B("yes", "نعم", [S("step", "It runs the job again, if the job allows it", "يعيد تشغيل المهمة، إن كانت تسمح بذلك")]),
+        ]),
+        S("ask", "Is it still broken?", "هل ما زالت معطلة؟", undefined, undefined, [
+          B("no", "لا", [S("end", "The job is fine again", "عادت المهمة سليمة")]),
+          B("yes", "نعم", [S("end", "One GitHub issue and one Slack message", "قضية واحدة على GitHub ورسالة واحدة على Slack")]),
+        ]),
+      ],
+    },
+    {
+      head: T("In the app", "في التطبيق"),
+      lines: [T("Settings, then Jobs, lists every job with its health. From there you can run one, pause it, resume it or read its log.", "الإعدادات ثم المهام تعرض كل مهمة وحالتها. ومن هناك تشغّل مهمة أو توقفها أو تستأنفها أو تقرأ سجلها.")],
+      track: [
+        R("Every scheduled job in one list", "كل المهام المجدولة في قائمة واحدة", "jobs/actions.ts jobsList", "works"),
+        R("Run, pause and resume", "تشغيل وإيقاف واستئناف", "jobs/actions.ts jobsRun", "works"),
+      ],
+    },
+  ],
+}
+
+const WHATSAPP_PAGE: Page = {
+  id: "order-doors-whatsapp",
+  parent: "order-doors",
+  title: T("WhatsApp", "واتساب"),
+  lead: T("The owner sends a short command to himself on WhatsApp, and the Mac answers. No model is involved.", "يرسل المالك أمراً قصيراً إلى نفسه على WhatsApp، فيجيب الحاسوب. ولا يتدخل أي نموذج."),
+  blocks: [
+    {
+      head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
+      flow: [
+        S("start", "A message in the owner's own chat", "رسالة في محادثة المالك مع نفسه"),
+        S("step", "Hermes receives it on the Mac", "يستقبلها Hermes على الحاسوب"),
+        S("step", "It runs the fixed command the message names", "يشغّل الأمر الثابت الذي تسمّيه الرسالة"),
+        S("end", "The result comes back in the same chat", "تعود النتيجة في المحادثة نفسها"),
+      ],
+    },
+    {
+      head: T("Limits", "الحدود"),
+      items: [
+        T("Only the owner's number can give a command.", "رقم المالك وحده يستطيع إعطاء أمر."),
+        T("A command must finish in 30 seconds.", "يجب أن ينتهي الأمر خلال 30 ثانية."),
+        T("It cannot start a Claude Code run yet. That works from Slack only.", "لا يستطيع بدء تشغيل Claude Code بعد. فذلك يعمل من Slack فقط."),
+      ],
+    },
+  ],
+}
+
+const SLACK_PAGE: Page = {
+  id: "order-doors-slack",
+  parent: "order-doors",
+  title: T("Slack", "سلاك"),
+  lead: T("Ask in Slack, and Claude Code does the work on the Mac and answers in the same thread.", "اطلب في Slack، فينجز Claude Code العمل على الحاسوب ويجيب في السلسلة نفسها."),
+  blocks: [
+    {
+      head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
+      flow: [
+        S("start", "A message to the bot", "رسالة إلى البوت"),
+        S("step", "Hermes reads it with a free model", "يقرأها Hermes بنموذج مجاني"),
+        S("ask", "Is it real work?", "هل هي عمل فعلي؟", undefined, undefined, [
+          B("no", "لا", [S("end", "Hermes answers by itself", "يجيب Hermes بنفسه")]),
+          B("yes", "نعم", [S("step", "The bridge picks the repo and the lane from the words", "يختار الجسر المستودع والمسار من الكلمات")]),
+        ]),
+        S("step", "Claude Code runs it on the Mac", "ينفّذها Claude Code على الحاسوب"),
+        S("end", "The answer arrives in the thread. A follow-up there continues the same session", "تصل الإجابة في السلسلة. والمتابعة فيها تكمل الجلسة نفسها"),
+      ],
+    },
+    {
+      head: T("Limits", "الحدود"),
+      items: [
+        T("Only the listed Slack users, the owner by default.", "مستخدمو Slack المذكورون فقط، والمالك افتراضياً."),
+        T("One run at a time, 15 a day, 30 minutes each at most.", "تشغيل واحد في كل مرة، و15 في اليوم، و30 دقيقة لكل منها كحد أقصى."),
+        T("Risky actions are refused, never waved through.", "تُرفض الأفعال الخطرة، ولا تُمرَّر أبداً."),
+      ],
+    },
+  ],
+}
+
+const TERMINAL_PAGE: Page = {
+  id: "order-doors-terminal",
+  parent: "order-doors",
+  title: T("Terminal", "الطرفية"),
+  lead: T("Claude Code in a terminal. About 97% of all requests start here.", "Claude Code في الطرفية. ومنها يبدأ نحو 97% من الطلبات."),
+  blocks: [
+    {
+      head: T("From a prompt to the work", "من الطلب إلى العمل"),
+      flow: [
+        S("start", "You type a prompt and press Enter", "تكتب طلباً وتضغط Enter"),
+        S("step", "A hook finds the repos, blocks and skills your words name", "يجد خطاف المستودعات والبلوكات والمهارات التي تسمّيها كلماتك"),
+        S("step", "It adds a one-line hint: which lane, which repo, which block", "يضيف تلميحاً من سطر واحد: أي مسار وأي مستودع وأي بلوك"),
+        S("end", "Claude Code decides and does the work", "يقرر Claude Code وينجز العمل"),
+      ],
+    },
+    {
+      head: T("Good to know", "من المفيد أن تعرف"),
+      items: [
+        T("The hint never blocks a prompt. It has 3 seconds, then the prompt goes on without it.", "لا يوقف التلميح أي طلب. أمامه 3 ثوانٍ، ثم يمضي الطلب بدونه."),
+        T("It shares its word list with the gate, so both learn the same words.", "يشترك مع البوابة في قائمة الكلمات، فيتعلم الاثنان الكلمات نفسها."),
+        T("It names a department only when your words do.", "لا يسمّي قسماً إلا إذا سمّته كلماتك."),
+      ],
+    },
+  ],
+}
+
+export const DOORS: Page[] = [DOORS_PAGE, CHAT_PAGE, HOME_PAGE, TYPING_PAGE, VOICE_PAGE, SEND_PAGE, AFTER_PAGE, ISSUES_PAGE, JOBS_PAGE, WHATSAPP_PAGE, SLACK_PAGE, TERMINAL_PAGE]
