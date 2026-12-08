@@ -208,7 +208,7 @@ impl Index {
         let category = classify(&corrected, cats);
         let formula = gate.formula.as_deref().and_then(|id| self.formulas.get(&gate.used_dept)?.get(id));
         let seen = Seen { raw: &raw, corrected: &corrected };
-        let outcome = evaluate(formula.map(|f| f.slots.as_slice()), cats, category, &task.missing, &seen, &req.picks, &req.skipped);
+        let outcome = evaluate(formula, cats, category, &task.missing, &seen, &req.picks, &req.skipped);
         // A pick that still stands fills its slot, so the task no longer lists it as missing.
         task.missing.retain(|m| !picked(&m.id, &req.picks, &seen));
         Ok(Analysis { gate, task, outcome, formula, category, raw, corrected })

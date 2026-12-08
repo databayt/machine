@@ -174,6 +174,7 @@ const SALES_QUOTE: &str = r#"---
     "market": { "choice": ["sa", "ae", "eg"], "choice_ar": ["السعودية", "الإمارات", "مصر"], "default": "sa", "q": { "en": "Which market?", "ar": "أي سوق؟" } },
     "market_name": { "json": "content/media/markets.json", "path": "{{market}}.name.en" },
     "record_id": { "ask": "the CRM record id of the school" },
+    "contact": { "ask": "who the offer goes to" },
     "minimum": { "mul": ["price", "students"] },
     "repo": { "context": "repo", "default": "hogwarts" }
   },
@@ -255,11 +256,11 @@ fn slots_are_read_in_the_order_written() {
     let (id, f) = slots::parse_slots(SALES_QUOTE).unwrap();
     assert_eq!(id, "sales.quote.school");
     let got: Vec<(&str, bool)> = f.slots.iter().map(|s| (s.id.as_str(), s.required)).collect();
-    // `serde_json` sorts keys: written order is students, market, record_id. Computed and context slots are not slots to ask.
-    assert_eq!(got, [("students", true), ("market", false), ("record_id", true)]);
+    // `serde_json` sorts keys: written order is students, market, contact; a record id is never asked. Computed and context slots are not slots to ask.
+    assert_eq!(got, [("students", true), ("market", false), ("contact", true)]);
     assert_eq!(f.repo.as_deref(), Some("hogwarts"));
     assert_eq!(f.slots[0].label.ar, "كم طالبا؟");
-    assert_eq!(f.slots[2].label.en, "the CRM record id of the school", "no q: the ask is the label");
+    assert_eq!(f.slots[2].label.en, "who the offer goes to", "no q: the ask is the label");
     assert_eq!(f.slots[1].choices.len(), 3);
     assert!(slots::parse_slots("not a formula").is_none());
 }
@@ -270,6 +271,10 @@ fn required_slots_come_before_optional_ones_then_ready() {
     let idx = index_in(dir.path(), &["sales"]);
     let mut r = req("quote a school for 250 students");
     r.selected_dept = "sales".into();
+    // The words after the phrase answer the first free-text slot, and only that one.
+    let a = idx.read(&r).unwrap();
+    assert_eq!((a.outcome.filled.as_slice(), a.outcome.next.as_ref().unwrap().id.as_str()), (["students".to_owned()].as_slice(), "contact"));
+    r.text = "quote a school".into();
     let a = idx.read(&r).unwrap();
     assert_eq!(a.gate.formula.as_deref(), Some("sales.quote.school"));
     assert_eq!(a.outcome.next.as_ref().unwrap().id, "students", "free text has no word test: still open");
@@ -277,19 +282,20 @@ fn required_slots_come_before_optional_ones_then_ready() {
     // Passed over: the next one is asked, and the request is still not ready.
     r.skipped = vec!["students".into()];
     let a = idx.read(&r).unwrap();
-    assert_eq!(a.outcome.next.as_ref().unwrap().id, "record_id");
+    assert_eq!(a.outcome.next.as_ref().unwrap().id, "contact");
     assert!(!a.outcome.ready && a.outcome.filled.is_empty());
     r.skipped.clear();
+    r.text = "quote a school for 250 students".into();
     r.picks = vec![pick("students", "250")];
     let a = idx.read(&r).unwrap();
-    assert_eq!(a.outcome.next.as_ref().unwrap().id, "record_id", "required first, even though market is written before it");
+    assert_eq!(a.outcome.next.as_ref().unwrap().id, "contact", "required first, even though market is written before it");
     assert!(a.outcome.next.as_ref().unwrap().required);
-    r.picks.push(pick("record_id", "250"));
+    r.picks.push(pick("contact", "250"));
     let a = idx.read(&r).unwrap();
     let n = a.outcome.next.as_ref().unwrap();
     assert_eq!((n.id.as_str(), n.required, n.kind), ("market", false, "choice"));
     assert!(a.outcome.ready, "only an optional slot is open");
-    assert_eq!(a.outcome.filled, ["students", "record_id"]);
+    assert_eq!(a.outcome.filled, ["students", "contact"]);
     // A value of the choice, said in the text, fills it.
     r.text = "quote a school for 250 students in ae".into();
     let a = idx.read(&r).unwrap();
@@ -335,19 +341,23 @@ fn a_pick_counts_only_while_its_words_are_in_the_text() {
 }
 
 #[test]
-fn a_free_text_slot_is_filled_by_the_category_requirement_with_its_id() {
+fn words_past_the_phrase_and_the_picks_answer_the_free_text() {
     let dir = tempfile::tempdir().unwrap();
     let idx = index_in(dir.path(), &["tech"]);
     let a = idx.read(&req("fix the page")).unwrap();
     assert_eq!(a.gate.formula.as_deref(), Some("tech.web.fix"));
-    // `page` has no category twin: open until picked. `symptom` has one, in the debugging category.
+    // "page" is a word of the debugging category's symptom test, but here it is the formula's own phrase.
+    assert!(a.outcome.filled.is_empty());
     assert_eq!(a.outcome.next.as_ref().unwrap().id, "page");
     assert_eq!(a.outcome.next.as_ref().unwrap().kind, "page");
     let a = idx.read(&req("fix the page, it shows a blank error")).unwrap();
     assert_eq!(a.outcome.filled, ["symptom"]);
     assert_eq!(a.outcome.next.as_ref().unwrap().id, "page");
-    let mut r = req("fix the page /admission, it fails");
+    // The picked page and its "in" say nothing about the symptom.
+    let mut r = req("fix the page in /admission");
     r.picks = vec![pick("page", "/admission")];
+    assert_eq!(next_id(&r, &idx).as_deref(), Some("symptom"));
+    r.text = "fix the page in /admission, it fails".into();
     let a = idx.read(&r).unwrap();
     assert!(a.outcome.ready && a.outcome.next.is_none());
 }
@@ -542,6 +552,7 @@ fn routes_are_walked_from_src_app_in_a_temp_dir() {
         "[lang]/(marketing)/pricing/page.tsx",
         "[lang]/(marketing)/about/team/page.tsx",
         "[lang]/admission/[id]/page.tsx",
+        "[lang]/s/[subdomain]/(school)/attendance/page.tsx",
         "[lang]/@modal/photo/page.tsx",
         "[lang]/_private/page.tsx",
         "[lang]/api/route.ts",
@@ -553,19 +564,19 @@ fn routes_are_walked_from_src_app_in_a_temp_dir() {
         fs::create_dir_all(f.parent().unwrap()).unwrap();
         fs::write(f, "export default function P() { return null }").unwrap();
     }
-    assert_eq!(options::walk_routes(dir.path()), ["/", "/pricing", "/about/team"], "shallow first; groups collapse; [id], @slot, _private, node_modules and hidden are not pages");
+    assert_eq!(options::walk_routes(dir.path()), ["/", "/attendance", "/pricing", "/about/team"], "shallow first; groups collapse; [id], @slot, _private, node_modules and hidden are not pages");
     assert!(options::walk_routes(&dir.path().join("missing")).is_empty());
 }
 
 #[test]
 fn a_walk_stops_at_a_fixed_size() {
     let dir = tempfile::tempdir().unwrap();
-    for i in 0..350 {
-        let d = dir.path().join("src").join("app").join(format!("p{i:03}"));
+    for i in 0..2050 {
+        let d = dir.path().join("src").join("app").join(format!("p{i:04}"));
         fs::create_dir_all(&d).unwrap();
         fs::write(d.join("page.tsx"), "").unwrap();
     }
-    assert_eq!(options::walk_routes(dir.path()).len(), 300);
+    assert_eq!(options::walk_routes(dir.path()).len(), 2000);
 }
 
 #[test]
@@ -731,4 +742,48 @@ fn the_labelled_categories_are_read() {
         .count();
     eprintln!("categories: {right} of {}", cases.len());
     assert!(right * 100 >= cases.len() * 90, "{right} of {}", cases.len());
+}
+
+/// What this computer would offer, from its real packs, repositories and catalog:
+/// `cargo test --lib intent::tests::live -- --ignored --nocapture`. `INTENT_OUT=<file>` keeps the answers as JSON.
+#[test]
+#[ignore = "reads this computer's own kun checkout and repositories"]
+fn live() {
+    let t = Instant::now();
+    let idx = Index::from_disk();
+    eprintln!("index: {} ms", t.elapsed().as_millis());
+    let _ = options::repo_names();
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let mut kept = serde_json::Map::new();
+    for (text, dept, repo, picks) in [
+        ("add a button", "tech", None, vec![]),
+        ("add a button in hogwarts", "tech", None, vec![pick("where", "hogwarts")]),
+        ("أضف زر", "tech", None, vec![]),
+        ("fix the page", "tech", Some("hogwarts"), vec![]),
+        ("quote a school", "sales", None, vec![]),
+        ("automate the nightly sync", "tech", Some("kun"), vec![]),
+        ("write a post about exams", "marketing", None, vec![]),
+        ("fix the page atten", "tech", Some("hogwarts"), vec![]),
+        ("quote a school with 300 students", "sales", None, vec![]),
+        ("fix the page /login", "tech", Some("hogwarts"), vec![pick("page", "/login")]),
+    ] {
+        let mut r = req(text);
+        r.selected_dept = dept.into();
+        r.repo = repo.map(str::to_owned);
+        r.picks = picks;
+        let reading = idx.read(&r).unwrap();
+        let slot = reading.outcome.next.as_ref().map(|n| n.id.clone()).unwrap_or_default();
+        let ask = OptionsRequest { request: r, slot };
+        let mut got = idx.options_with(&ask, |a, k| idx.live_sources(a, k)).unwrap();
+        if got.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(800));
+            got = idx.options_with(&ask, |a, k| idx.live_sources(a, k)).unwrap();
+        }
+        let next = reading.outcome.next.as_ref().map(|n| (n.id.as_str(), n.kind, n.label.en.as_str()));
+        eprintln!("{text} [{dept}] formula {:?}, next {next:?}, ready {}\n    {:?}", reading.gate.formula, reading.outcome.ready, got.iter().map(|o| o.insert.as_str()).collect::<Vec<_>>());
+        kept.insert(text.to_owned(), json!({ "read": reading, "options": got }));
+    }
+    if let Ok(out) = std::env::var("INTENT_OUT") {
+        fs::write(out, Value::Object(kept).to_string()).unwrap();
+    }
 }

@@ -27,8 +27,8 @@ use crate::ttl::Ttl;
 /// The most options one answer carries.
 pub const MAX_OPTIONS: usize = 3;
 /// The most pages kept of one repository, and the most folders looked at to find them.
-const MAX_ROUTES: usize = 300;
-const MAX_DIRS: usize = 4000;
+const MAX_ROUTES: usize = 2000;
+const MAX_DIRS: usize = 20_000;
 /// How deep below `src/app` a page may sit.
 const MAX_DEPTH: usize = 10;
 
@@ -46,6 +46,11 @@ pub struct Opt {
 
 /// Words that already lead to a place or a name: the option's own "in" or "for" is left out after one of them.
 const LEADS: [&str; 10] = ["in", "on", "at", "to", "for", "of", "في", "على", "الى", "ل"];
+
+/// Whether a folded word is one of [`LEADS`].
+pub(super) fn is_lead(norm: &str) -> bool {
+    LEADS.iter().any(|l| words_of(l).first().is_some_and(|w| w == norm))
+}
 
 /// Whether the text is Arabic: any Arabic letter in it (the page's own test for the language of an ask).
 #[must_use]
@@ -130,14 +135,20 @@ pub fn schools() -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The pages of a repository: `src/app/**/page.tsx` as routes. `[lang]` and route groups `(x)` are dropped; a route with
+/// The pages of a repository: `src/app/**/page.tsx` as routes. `[lang]`, a tenant's `s/[subdomain]` and route groups `(x)` are dropped; a route with
 /// another dynamic part (`[id]`), a parallel slot (`@x`) or a private folder (`_x`) is not a page to name. `node_modules`
-/// and hidden folders are skipped, links are not followed, and the walk stops at a fixed size. Sorted, no repeats.
+/// and hidden folders are skipped, links are not followed, and the walk stops at a fixed size. Lately changed first, then short routes, no repeats.
 #[must_use]
 pub fn walk_routes(repo: &Path) -> Vec<String> {
     let app = repo.join("src").join("app");
     let skip = |name: &str| name == "node_modules" || name.starts_with('.');
-    let mut out: Vec<String> = Vec::new();
+    // The day a page last changed: what was worked on lately is what a person is likely to mean. Days, so that a fresh
+    // clone (every file the same minute) falls back to the plain order.
+    let day = |e: &walkdir::DirEntry| {
+        let t = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+        t.map_or(0, |t| t.as_secs() / 86_400)
+    };
+    let mut out: Vec<(u64, String)> = Vec::new();
     let walker = WalkDir::new(&app).max_depth(MAX_DEPTH).sort_by_file_name().into_iter().filter_entry(|e| e.depth() == 0 || !skip(&e.file_name().to_string_lossy()));
     for (seen, entry) in walker.filter_map(Result::ok).enumerate() {
         if seen >= MAX_DIRS || out.len() >= MAX_ROUTES {
@@ -154,6 +165,11 @@ pub fn walk_routes(repo: &Path) -> Vec<String> {
             if s == "[lang]" || (s.starts_with('(') && s.ends_with(')')) {
                 continue;
             }
+            // A school's own site (`s/[subdomain]/attendance`) is named by its pages: the tenant part is not typed.
+            if s == "[subdomain]" {
+                parts.clear();
+                continue;
+            }
             if s.contains('[') || s.starts_with('@') || s.starts_with('_') {
                 is_page = false;
                 break;
@@ -161,12 +177,12 @@ pub fn walk_routes(repo: &Path) -> Vec<String> {
             parts.push(s.into_owned());
         }
         if is_page {
-            out.push(format!("/{}", parts.join("/")));
+            out.push((day(&entry), format!("/{}", parts.join("/"))));
         }
     }
-    out.sort_by(|a, b| a.matches('/').count().cmp(&b.matches('/').count()).then_with(|| cmp16(a, b)));
-    out.dedup();
-    out
+    out.sort_by(|(da, a), (db, b)| db.cmp(da).then_with(|| a.matches('/').count().cmp(&b.matches('/').count())).then_with(|| cmp16(a, b)));
+    let mut seen = std::collections::HashSet::new();
+    out.into_iter().map(|(_, r)| r).filter(|r| seen.insert(r.clone())).collect()
 }
 
 // ---- building the options -------------------------------------------------------------------------
@@ -201,7 +217,7 @@ fn partial(text: &str) -> Option<String> {
 fn rank(cands: Vec<Cand>, typed: &str, seen: &Seen<'_>) -> Vec<Opt> {
     let part = partial(typed);
     let toks = super::fold::tokenize(typed);
-    let leads = |back: usize| toks.len().checked_sub(back).and_then(|i| toks.get(i)).is_some_and(|t| LEADS.iter().any(|l| words_of(l).first() == Some(&t.norm)));
+    let leads = |back: usize| toks.len().checked_sub(back).and_then(|i| toks.get(i)).is_some_and(|t| is_lead(&t.norm));
     let mut keep: Vec<(bool, Cand)> = cands
         .into_iter()
         .filter(|c| {

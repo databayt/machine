@@ -183,6 +183,10 @@ fn label_of(v: &Value, id: &str, ask: Option<&str>) -> Label {
 /// One slot of a formula header. Required: it has `ask` and neither `default` nor `context`. Optional: it has a
 /// `choice` list of two or more (one value is no choice). Anything else is computed from other slots or files and is never offered (None).
 fn slot_of(id: &str, v: &Value) -> Option<Slot> {
+    // A record's id is looked up, not typed from memory: asking for it in the box helps nobody.
+    if id.ends_with("_id") {
+        return None;
+    }
     let ask = v.get("ask").and_then(text_of);
     let present = |k: &str| v.get(k).is_some_and(|x| !x.is_null());
     let ar = v.get("choice_ar").and_then(Value::as_array);
@@ -207,6 +211,30 @@ fn slot_of(id: &str, v: &Value) -> Option<Slot> {
 pub struct Formula {
     pub slots: Vec<Slot>,
     pub repo: Option<String>,
+    /// The folded words of its trigger phrases, both languages.
+    pub triggers: Vec<Vec<String>>,
+}
+
+/// Words said beyond the formula's own phrase before they count as the answer to its first free-text slot.
+const SAID_WORDS: usize = 2;
+
+impl Formula {
+    /// Whether the text goes on past the phrase that named the formula ("write a post | about exams"). The words of a
+    /// standing pick, and the one that leads to it ("in /login"), answer their own slot and are not counted.
+    #[must_use]
+    pub fn goes_on(&self, seen: &Seen<'_>, picks: &[Pick]) -> bool {
+        let phrase = self.triggers.iter().filter(|w| seen.has(w)).map(Vec::len).max().unwrap_or(0);
+        let said = seen.corrected;
+        let spent: usize = picks
+            .iter()
+            .filter_map(|p| {
+                let w = words_of(&p.value);
+                let at = *said.find(&w).first()?;
+                Some(w.len() + usize::from(at > 0 && super::options::is_lead(&said.toks[at - 1])))
+            })
+            .sum();
+        phrase > 0 && said.toks.len() >= phrase + spent + SAID_WORDS
+    }
 }
 
 /// The askable slots of one formula file, in the order written; none when the file is not a formula.
@@ -218,7 +246,15 @@ pub fn parse_slots(raw: &str) -> Option<(String, Formula)> {
     let end = rest.find("\n---")?;
     let h: Header = serde_json::from_str(&rest[..end]).ok()?;
     let repo = h.slots.iter().find(|(k, _)| k == "repo").and_then(|(_, v)| v.get("default")).and_then(text_of);
-    Some((id, Formula { slots: h.slots.iter().filter_map(|(k, v)| slot_of(k, v)).collect(), repo }))
+    let triggers = ["en", "ar"]
+        .iter()
+        .filter_map(|l| header.get("triggers")?.get(l)?.as_array())
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(words_of)
+        .filter(|w| !w.is_empty())
+        .collect();
+    Some((id, Formula { slots: h.slots.iter().filter_map(|(k, v)| slot_of(k, v)).collect(), repo, triggers }))
 }
 
 /// The slots of every formula of a department, by formula id. A folder that cannot be read gives none.
@@ -262,29 +298,34 @@ pub fn picked(id: &str, picks: &[Pick], seen: &Seen<'_>) -> bool {
 ///
 /// A matched formula (`formula` is its slots) uses its own slots, required ones first and then the optional ones, each
 /// group in the order written; with no formula the category's requirements are the slots. A slot is filled when:
-/// a pick for it is still in the text; a choice slot's text holds one of its values or Arabic labels; or, for a
-/// free-text required slot, which has no reliable word test, the category's requirement with the same id is satisfied
-/// (it is not in `missing`, the category's own gaps before any pick). A slot in `skipped` stays open but is not asked.
+/// a pick for it is still in the text; a choice slot's text holds one of its values or Arabic labels; or, for the first
+/// free-text slot, which has no reliable word test, the text goes on past the formula's phrase ([`Formula::goes_on`]). The
+/// category's own word test is not used for a formula: "page" in "fix the page" would pass for the symptom.
+/// A slot in `skipped` stays open but is not asked.
 #[must_use]
-pub fn evaluate(formula: Option<&[Slot]>, cats: &Categories, category: Option<&Category>, missing: &[Missing], seen: &Seen<'_>, picks: &[Pick], skipped: &[String]) -> Outcome {
+pub fn evaluate(formula: Option<&Formula>, cats: &Categories, category: Option<&Category>, missing: &[Missing], seen: &Seen<'_>, picks: &[Pick], skipped: &[String]) -> Outcome {
     let slots: Vec<Slot> = match formula {
-        Some(f) => f.iter().filter(|s| s.required).chain(f.iter().filter(|s| !s.required)).cloned().collect(),
+        Some(f) => f.slots.iter().filter(|s| s.required).chain(f.slots.iter().filter(|s| !s.required)).cloned().collect(),
         None => category.map(|c| c.requires.iter().map(slot_of_require).collect()).unwrap_or_default(),
     };
-    let requirement_met = |id: &str| category.is_some_and(|c| c.requires.iter().any(|r| r.id == id) && !missing.iter().any(|m| m.id == id));
     let is_filled = |s: &Slot| {
         picked(&s.id, picks, seen)
             || if formula.is_none() {
                 !missing.iter().any(|m| m.id == s.id)
             } else {
-                said(s, seen) || (s.required && requirement_met(&s.id))
+                said(s, seen)
             }
     };
     let mut filled = Vec::new();
     let mut next: Option<Next> = None;
     let mut ready = true;
+    // The words after the formula's phrase answer one free-text slot, the first: asking for what was just said is worse
+    // than not asking.
+    let mut spare = formula.is_some_and(|f| f.goes_on(seen, picks));
     for s in &slots {
-        if is_filled(s) {
+        let free = formula.is_some() && s.required && kind_of(&s.id, Some(s), cats) == Kind::Text;
+        let answered = free && std::mem::take(&mut spare);
+        if answered || is_filled(s) {
             filled.push(s.id.clone());
             continue;
         }
