@@ -8,8 +8,8 @@ import { enhance, EMPTY_VOCAB, packFor } from "../gate/pure.ts"
 import type { GatePack } from "../gate/types.ts"
 import { buildTask, runGate } from "../intent/recorded.ts"
 import {
-  barPct, CHANNELS, chainLayout, columnsOf, CONTEXT_EXAMPLE, CONTEXT_STEPS, contextLine, dagLayout, depthOf, DEPT_IDS, DEPTS, FIRST, FORMULA_MAX, hubLayout, HUB_BREAK, picks, PLAN_STEPS, prefaceLine, PROMPT_HEADS, rankScores,
-  REPO_BLOCKS, SENDS, shapeLayout, SHAPE_BREAK, STATIONS, STEPS, wrapText,
+  barPct, CHANNELS, columnsOf, CONTEXT_EXAMPLE, CONTEXT_STEPS, contextLine, depthOf, DEPT_IDS, DEPTS, FIRST, FORMULA_MAX, picks, PLAN_STEPS, prefaceLine, PROMPT_HEADS, rankScores,
+  REPO_BLOCKS, SENDS, STATIONS, STEPS,
 } from "./order-pure.ts"
 
 /** The pick rule of the reader (intent/read.rs PICK_MIN_SCORE and PICK_MIN_MARGIN). */
@@ -18,27 +18,6 @@ const PICK_MIN_MARGIN = 1
 
 const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("../gate/packs.fixture.json", import.meta.url), "utf8"))
 const ARABIC = /[؀-ۿ]/
-
-test("the chain: seven stations, horizontal from 900px, vertical below; the loop has square corners", () => {
-  assert.equal(STATIONS.length, 7)
-  const h = chainLayout(1000, 330)
-  assert.equal(h.vertical, false)
-  assert.equal(h.boxes.length, 7)
-  assert.ok(h.boxes.every((b, i) => i === 0 || b.x > h.boxes[i - 1].x))
-  assert.ok(!/[CQ]/.test(h.loop))
-  const v = chainLayout(400, 900)
-  assert.equal(v.vertical, true)
-  assert.ok(v.boxes.every((b, i) => i === 0 || b.y > v.boxes[i - 1].y))
-  assert.ok(!/[CQ]/.test(v.loop))
-  assert.equal(chainLayout(900, 290).vertical, false)
-  assert.equal(chainLayout(899, 900).vertical, true)
-})
-
-test("wrapText breaks on a budget and keeps every word", () => {
-  assert.deepEqual(wrapText("a bb ccc dddd", 5), ["a bb", "ccc", "dddd"])
-  assert.deepEqual(wrapText("", 5), [])
-  assert.equal(wrapText("one two three four", 9).join(" "), "one two three four")
-})
 
 test("eight departments, twenty subs, 92 formulas; the repos match the packs", () => {
   assert.equal(DEPTS.length, 8)
@@ -58,27 +37,6 @@ test("eight departments, twenty subs, 92 formulas; the repos match the packs", (
   const drawn = new Set(REPO_BLOCKS.map((r) => r.repo))
   for (const d of DEPTS) for (const r of d.repos) assert.ok(drawn.has(r), r)
   for (const r of REPO_BLOCKS) assert.ok(r.samples.length <= 3 && r.samples.length <= r.count)
-})
-
-test("the shape: stacked below 720px with no edges; side by side above with one square-cornered edge per department-repo pair; all inside the box", () => {
-  const pairs = DEPTS.reduce((n, d) => n + d.repos.length, 0)
-  const inside = (boxes: { x: number; y: number; w: number; h: number }[], W: number, H: number) =>
-    boxes.every((b) => b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0 && b.x + b.w <= W + 0.001 && b.y + b.h <= H + 0.001)
-  for (const [w, h] of [[1000, 540], [720, 540]] as const) {
-    const l = shapeLayout(w, h)
-    assert.equal(l.vertical, false)
-    assert.equal(l.edges.length, pairs)
-    assert.ok(l.edges.every((e) => !/[CQ]/.test(e.d)))
-    assert.ok(inside([...l.depts, ...l.repos], w, h))
-    assert.ok(l.depts.every((b) => b.x + b.w < l.repos[0].x))
-  }
-  const v = shapeLayout(400, 1100)
-  assert.equal(v.vertical, true)
-  assert.equal(v.edges.length, 0)
-  assert.ok(inside([...v.depts, ...v.repos], 400, 1100))
-  assert.ok(v.depts.every((b, i) => i === 0 || b.y > v.depts[i - 1].y))
-  assert.ok(v.repos[0].y > v.depts[7].y + v.depts[7].h)
-  assert.equal(shapeLayout(SHAPE_BREAK - 1, 1100).vertical, true)
 })
 
 test("context strings quote chat/rust.rs: the line, the preface, and the four narrowing steps", () => {
@@ -143,39 +101,10 @@ test("Gabriel's plan: five columns, no loops, exactly one owner step and it is l
   assert.throws(() => depthOf([{ id: 1, title: { en: "a", ar: "أ" }, dept: "x", lane: "free", dep: [9] }]), /does not exist/)
 })
 
-test("the DAG layout gives every step a box and every dependency an edge, in both orientations", () => {
-  for (const [w, h] of [[1000, 430], [400, 760]] as const) {
-    const l = dagLayout(STEPS, w, h)
-    assert.equal(l.vertical, w < 600)
-    assert.equal(l.pos.size, STEPS.length)
-    assert.equal(l.edges.length, STEPS.reduce((n, s) => n + s.dep.length, 0))
-    for (const b of l.pos.values()) assert.ok(b.w > 0 && b.h > 0)
-  }
-})
-
 test("the delegation timeline: seven numbered rows, each with a tool and Arabic", () => {
   assert.deepEqual(PLAN_STEPS.map((s) => s.n), [1, 2, 3, 4, 5, 6, 7])
   for (const s of PLAN_STEPS) assert.ok(s.tool && ARABIC.test(s.who.ar) && ARABIC.test(s.note.ar) && ARABIC.test(s.model.ar))
   assert.equal(PLAN_STEPS[0].tool, "gabriel plan --dry --json")
-})
-
-test("the hub: spokes to three groups with square corners, inside the box, stacked below 720px", () => {
-  const inside = (b: { x: number; y: number; w: number; h: number }, W: number, H: number) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W + 0.001 && b.y + b.h <= H + 0.001
-  for (const [w, h, vertical] of [[1000, 380, false], [720, 380, false], [400, 500, true]] as const) {
-    const l = hubLayout(w, h)
-    assert.equal(l.vertical, vertical)
-    assert.equal(l.groups.length, 3)
-    assert.deepEqual(l.groups.map((g) => g.id), CHANNELS.map((c) => c.id))
-    assert.ok(inside(l.ring, w, h) && inside(l.composer, w, h))
-    assert.ok(l.composer.x > l.ring.x && l.composer.x + l.composer.w < l.ring.x + l.ring.w)
-    for (const g of l.groups) {
-      assert.ok(inside(g.box, w, h))
-      assert.ok(!/[CQ]/.test(g.d))
-    }
-    const ys = l.groups.map((g) => g.box.y)
-    assert.deepEqual([...ys].sort((a, b) => a - b), ys)
-  }
-  assert.equal(hubLayout(HUB_BREAK - 1, 500).vertical, true)
 })
 
 test("the channels match the chat's targets; seven sends cover seats, agents, Kun and the fallback", () => {
@@ -194,3 +123,4 @@ test("the channels match the chat's targets; seven sends cover seats, agents, Ku
   assert.equal(mentionTarget("اطلب من codex يراجع النموذج", rows), words.target)
   for (const s of SENDS) assert.ok(s.name.ar && ARABIC.test(s.note.ar))
 })
+

@@ -1,89 +1,132 @@
 "use client"
 
-// docs/article — one page of the guide: the banner, its blocks (or the drawn orderchain), a slot for its children and the
-// previous/next links. Both views draw it; it is a `@container`, so its type and grids follow the width of the pane it
-// sits in, not the window's.
-import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react"
+// docs/article — one page of the guide as the content of the strip: the blue banner (a tall column), then one group per block
+// (a plain heading above its cards in a row), the page's children when the icons view brings them, and the previous/next links.
+// The Finder passes its columns in front; the icons view passes none. Left to right, right to left in Arabic, by itself.
+import { useRef } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
+import { Card, Group, ListCard, Para } from "./cards"
 import { PAGES, type Page } from "./config"
-import { Flow, TrackTable } from "./flow"
-import OrderView from "./order"
+import { Flow, StatusDot } from "./flow"
+import { orderGroups } from "./order"
+import { FsContext, Strip, useFitWords } from "./strip"
+import { listAsCards, neighbours } from "./story-pure"
 
 export const blue = "text-blue-600 underline-offset-4 transition-colors hover:underline dark:text-blue-400"
-const stationNav = { prev: { en: "Previous station", ar: "المحطة السابقة" }, next: { en: "Next station", ar: "المحطة التالية" } }
-const pageNav = { prev: { en: "Previous page", ar: "الصفحة السابقة" }, next: { en: "Next page", ar: "الصفحة التالية" } }
+const link = "text-start text-blue-600 underline underline-offset-4 dark:text-blue-400"
+const copy = {
+  kids: { en: "Pages in this one", ar: "صفحات داخل هذه الصفحة" },
+  prev: { en: "Previous", ar: "السابق" },
+  next: { en: "Next", ar: "التالي" },
+  up: { en: "Up to", ar: "إلى" },
+  first: { en: "From the start", ar: "من البداية" },
+}
+export { FsContext }
+
+/** The first column of the content: the title, then the description under it. The longest word of the title always fits. */
+function Banner({ page, lang }: { page: Page; lang: Locale }) {
+  const t = tr(lang === "ar")
+  const title = useRef<HTMLHeadingElement>(null)
+  useFitWords(title)
+  return (
+    <header className="flex h-full w-[19rem] shrink-0 flex-col gap-4 rounded-2xl bg-[#1240e0] p-6 font-docs text-white">
+      <h1 ref={title} className="font-docs-head text-3xl leading-[1.1] font-bold tracking-[-0.02em]">
+        {t(page.heading ?? page.title)}
+      </h1>
+      <p className="text-[17px] leading-relaxed text-[#dfe6ff]">{t(page.lead)}</p>
+    </header>
+  )
+}
 
 export function Article({
   page,
   lang,
   onPick,
+  columns,
+  rest,
   children,
 }: {
   page: Page
   lang: Locale
-  /** Open another page: a station of the chain figure, a child, previous or next. */
+  /** Open another page: a station of the chain, a child, the previous or next page. */
   onPick: (id: string) => void
-  /** Where a page's children are listed, before previous/next: the icons view draws them as tiles, the columns view in its next column. */
+  /** The Finder's columns, drawn in front of the content in the same strip. */
+  columns?: React.ReactNode
+  /** The index of the child the strip rests on after a new page: the first of the last two columns. */
+  rest?: number
+  /** The page's children as tiles (the icons view); the columns view lists them in its next column. */
   children?: React.ReactNode
 }) {
   const t = tr(lang === "ar")
-  // The stations of a chain sit side by side under their parent: step from one to the next at the foot of the page.
-  const parent = page.parent ? PAGES.find((p) => p.id === page.parent) : undefined
-  const nav = parent && parent.parent ? pageNav : stationNav
-  const siblings = page.parent ? PAGES.filter((p) => p.parent === page.parent) : []
-  const at = siblings.findIndex((p) => p.id === page.id)
-  const prev = at > 0 ? siblings[at - 1] : null
-  const next = at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null
+  const nb = neighbours(page, PAGES)
+  const groups: React.ReactNode[] = []
+  if (page.view === "order")
+    orderGroups(lang, onPick).forEach((o) =>
+      groups.push(
+        <Group key={o.key} head={t(o.head)}>
+          {o.lead && <Para>{t(o.lead)}</Para>}
+          {o.body}
+        </Group>,
+      ),
+    )
+  page.blocks.forEach((b, k) => {
+    const items = b.items?.map(t)
+    groups.push(
+      <Group key={`b${k}`} head={b.head && t(b.head)}>
+        {b.lines?.map((l) => <Para key={l.en}>{t(l)}</Para>)}
+        {items && (listAsCards(items) ? items.map((x, i) => <Card key={i} className="w-60">{x}</Card>) : <ListCard items={items} />)}
+        {b.flow && (
+          <div className="max-h-full shrink-0 overflow-y-auto">
+            <Flow flow={b.flow} lang={lang} />
+          </div>
+        )}
+        {b.track?.map((r) => (
+          <Card key={r.text.en} className="w-60">
+            <p>{t(r.text)}</p>
+            <code dir="ltr" className="mt-2 block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+              {r.code}
+            </code>
+            <div className="mt-2">
+              <StatusDot status={r.status} lang={lang} word />
+            </div>
+          </Card>
+        ))}
+      </Group>,
+    )
+  })
+  if (children)
+    groups.push(
+      <Group key="kids" head={t(copy.kids)}>
+        <Card className="w-[min(44rem,80vw)]">{children}</Card>
+      </Group>,
+    )
+  const nextLabel = nb.kind === "up" ? copy.up : nb.kind === "first" ? copy.first : copy.next
 
   return (
-    // The orderchain artifact's look: cobalt title strip, Space Grotesk titles, Inter text, cobalt accents.
-    <article className="@container flex flex-col gap-8 font-docs text-base [--primary-foreground:#fff] [--primary:#1240e0] dark:[--primary:#5b7cff] [&_h1]:font-docs-head [&_h2]:font-docs-head [&_h3]:font-docs-head [&_p]:max-w-[70ch]">
-      <header className="flex flex-col gap-3 bg-[#1240e0] px-6 py-8 text-white @min-[40rem]:px-10 @min-[40rem]:py-11">
-        <h1 className="text-balance text-3xl font-bold leading-[1.05] tracking-[-0.02em] @min-[40rem]:text-5xl">{t(page.heading ?? page.title)}</h1>
-        <p className="text-[17px] leading-relaxed text-[#dfe6ff]">{t(page.lead)}</p>
-      </header>
-      {page.view === "order" && <OrderView lang={lang} onStation={onPick} />}
-      {page.blocks.map((b, i) => (
-        <section key={i} className="flex flex-col gap-3">
-          {b.head && <h2 className="text-xl font-semibold tracking-[-0.02em]">{t(b.head)}</h2>}
-          {b.lines?.map((l) => (
-            <p key={l.en} className="leading-relaxed">
-              {t(l)}
-            </p>
-          ))}
-          {b.flow && <Flow flow={b.flow} lang={lang} />}
-          {b.track && <TrackTable rows={b.track} lang={lang} />}
-          {b.items && (
-            <ul className="flex list-disc flex-col gap-2 ps-5 leading-relaxed marker:text-muted-foreground">
-              {b.items.map((it) => (
-                <li key={it.en}>{t(it)}</li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
-      {children}
-      {(prev || next) && (
-        <nav className="flex items-center justify-between gap-4 border-t pt-4 text-sm">
-          {prev ? (
-            <button type="button" onClick={() => onPick(prev.id)} className={`flex items-center gap-1.5 ${blue}`}>
-              <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
-              {t(nav.prev)}: {t(prev.title)}
-            </button>
-          ) : (
-            <span />
-          )}
-          {next && (
-            <button type="button" onClick={() => onPick(next.id)} className={`flex items-center gap-1.5 ${blue}`}>
-              {t(nav.next)}: {t(next.title)}
-              <ArrowRightIcon className="size-3.5 rtl:rotate-180" aria-hidden />
-            </button>
-          )}
-        </nav>
-      )}
-    </article>
+    <Strip lang={lang} label={t(page.title)} rest={rest ?? 0} restKey={page.id}>
+      {columns}
+      <div className="flex h-full min-w-0 shrink-0 items-stretch gap-12 px-4 pb-3 pt-1.5 font-docs">
+        <Banner page={page} lang={lang} />
+        {groups}
+        {(nb.prev || nb.next) && (
+          <nav className="flex h-full shrink-0 flex-col gap-2 pe-8 pt-10 text-sm" aria-label={t(page.title)}>
+            <div className="min-h-7" aria-hidden />
+            {nb.prev && (
+              <button type="button" onClick={() => onPick(nb.prev!.id)} className={link}>
+                {t(copy.prev)}: {t(nb.prev.title)}
+              </button>
+            )}
+            {nb.next && (
+              <button type="button" onClick={() => onPick(nb.next!.id)} className={link}>
+                {t(nextLabel)}: {t(nb.next.title)}
+              </button>
+            )}
+          </nav>
+        )}
+      </div>
+    </Strip>
   )
 }

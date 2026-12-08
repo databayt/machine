@@ -3,7 +3,7 @@
 // docs — the built-in guide, in two views like Root: the Finder's columns with a reading pane (default), or tiles.
 // Typed data (config.ts), no browser, no fetch. The open page is one id, kept when the view changes.
 import { ArrowLeftIcon } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
@@ -11,7 +11,7 @@ import type { Locale } from "@/components/local/config"
 import { DocIcon, FolderIcon } from "../catalog/icons"
 import { Tile, TileGrid } from "../catalog/tile"
 import { PageShell } from "../shell/page"
-import { Article, blue } from "./article"
+import { Article, blue, FsContext } from "./article"
 import { childrenOf, copy, PAGES, type Page } from "./config"
 import Finder from "./finder"
 import { IndexLink } from "./layout"
@@ -28,6 +28,10 @@ export default function DocsContent({ lang }: { lang: Locale }) {
   const page = PAGES.find((p) => p.id === id) ?? PAGES[0]
   const parent = page.parent ? PAGES.find((p) => p.id === page.parent) : undefined
   const open = !columns && id !== null
+
+  // Full screen is held here, above the strip, so a new page keeps it.
+  const [fsOn, setFsOn] = useState(false)
+  const fs = useMemo(() => ({ on: fsOn, set: setFsOn }), [fsOn])
 
   // A new page (or the grid) opens at its top, not where the last one was scrolled to.
   const top = useRef<HTMLDivElement>(null)
@@ -47,12 +51,13 @@ export default function DocsContent({ lang }: { lang: Locale }) {
   )
 
   return (
-    // Columns fill the window under Back's line; tiles read in a column of their own.
-    <PageShell title={t(copy.title)} className={columns ? "min-h-0 max-w-none flex-1" : "max-w-[1240px]"} aside={aside}>
+    // Columns and an opened page fill the window under Back's line; the grid of tiles reads in a column of its own.
+    <FsContext value={fs}>
+    <PageShell title={t(copy.title)} className={columns || open ? "min-h-0 max-w-none flex-1" : "max-w-[1240px]"} aside={aside}>
       {columns ? (
         <Finder lang={lang} id={page.id} onPick={setId} />
       ) : (
-        <div ref={top} className="contents">
+        <div ref={top} className={open ? "min-h-0 flex-1" : "contents"}>
           {open ? (
             <Article page={page} lang={lang} onPick={setId}>
               {childrenOf(page.id).length > 0 && <PageTiles pages={childrenOf(page.id)} lang={lang} onPick={setId} />}
@@ -63,6 +68,7 @@ export default function DocsContent({ lang }: { lang: Locale }) {
         </div>
       )}
     </PageShell>
+    </FsContext>
   )
 }
 

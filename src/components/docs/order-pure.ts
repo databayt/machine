@@ -1,6 +1,5 @@
-// docs/order — pure data and geometry for "Orderchain" page (no React, no IPC): the seven stations, the shape of the
-// company, how it becomes context, the first message worked through, delegation (Gabriel's plan as a graph) and the
-// channels one box reaches. Plain relative imports with extensions so `node --test` runs it. Every user-facing string is { en, ar }.
+// docs/order — pure data for the "Orderchain" page (no React, no IPC): the seven stations, the shape of the company, how it
+// becomes context, the first message worked through, delegation (Gabriel's plan) and the channels one box reaches. Plain relative imports with extensions so `node --test` runs it. Every user-facing string is { en, ar }.
 
 export interface T {
   en: string
@@ -47,76 +46,6 @@ export const STATIONS: { id: string; name: T; note: T; hot?: boolean }[] = [
     note: { en: "Accepts the work, scores it and learns. New words and misroutes flow back to sharpen the gate.", ar: "يقبل العمل ويقيّمه ويتعلّم. والكلمات الجديدة وأخطاء التوجيه تعود لتشحذ البوابة." },
   },
 ]
-
-export interface Box {
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
-export interface ChainLayout {
-  vertical: boolean
-  boxes: Box[]
-  gap: number
-  /** The dashed learning loop from the ledger back to the gate: straight segments, square corners. */
-  loop: string
-  /** Where the loop's caption sits. */
-  loopLabel: { x: number; y: number }
-}
-
-/** Horizontal from 900px wide (room for the notes), vertical below. */
-export const CHAIN_BREAK = 900
-
-export function chainLayout(W: number, H: number): ChainLayout {
-  const n = STATIONS.length
-  const boxes: Box[] = []
-  let gap: number
-  let loop: string
-  let loopLabel: { x: number; y: number }
-  const vertical = W < CHAIN_BREAK
-  if (!vertical) {
-    const m = 16
-    gap = Math.max(12, W * 0.018)
-    const w = (W - 2 * m - gap * (n - 1)) / n
-    for (let i = 0; i < n; i++) boxes.push({ x: m + i * (w + gap), y: 16, w, h: 210 })
-    const a = boxes[6]
-    const b = boxes[1]
-    const yb = a.y + a.h
-    const ly = yb + 48
-    const ax = a.x + a.w / 2
-    const bx = b.x + b.w / 2
-    loop = `M${ax},${yb} V${ly} H${bx} V${yb + 6}`
-    loopLabel = { x: (ax + bx) / 2, y: ly - 8 }
-  } else {
-    const m = 14
-    gap = 16
-    const w = W - 2 * m - 40
-    const h = (H - 30 - gap * (n - 1)) / n
-    for (let i = 0; i < n; i++) boxes.push({ x: m, y: 10 + i * (h + gap), w, h })
-    const a = boxes[6]
-    const b = boxes[1]
-    const rx = W - m - 6
-    loop = `M${a.x + a.w},${a.y + a.h / 2} H${rx} V${b.y + b.h / 2} H${b.x + b.w + 6}`
-    loopLabel = { x: rx - 6, y: (a.y + b.y) / 2 }
-  }
-  return { vertical, boxes, gap, loop, loopLabel }
-}
-
-/** Greedy word wrap on a character budget; never returns an empty list for non-empty text. */
-export function wrapText(text: string, max: number): string[] {
-  const lines: string[] = []
-  let cur = ""
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = cur ? `${cur} ${word}` : word
-    if (next.length > max && cur) {
-      lines.push(cur)
-      cur = word
-    } else cur = next
-  }
-  if (cur) lines.push(cur)
-  return lines
-}
 
 // ---- the gate ----
 
@@ -193,63 +122,6 @@ export function columnsOf(steps: Step[]): Step[][] {
   return cols
 }
 
-export interface DagLayout {
-  vertical: boolean
-  pos: Map<number, Box>
-  edges: { from: number; to: number; d: string }[]
-}
-
-/** Left to right from 600px wide; top to bottom (one row per column) below. */
-export function dagLayout(steps: Step[], W: number, H: number): DagLayout {
-  const cols = columnsOf(steps)
-  const C = cols.length
-  const vertical = W < 600
-  const pos = new Map<number, Box>()
-  if (!vertical) {
-    const m = 8
-    const g = W * 0.035
-    const cw = (W - 2 * m - g * (C - 1)) / C
-    const nh = 92
-    cols.forEach((c, i) => {
-      const total = c.length * nh + (c.length - 1) * 22
-      const y0 = (H - total) / 2
-      c.forEach((s, j) => pos.set(s.id, { x: m + i * (cw + g), y: y0 + j * (nh + 22), w: cw, h: nh }))
-    })
-  } else {
-    const m = 6
-    const g = 40
-    const rh = (H - g * (C - 1) - 12) / C
-    cols.forEach((c, i) => {
-      const gw = 10
-      const cw = (W - 2 * m - gw * (c.length - 1)) / c.length
-      c.forEach((s, j) => pos.set(s.id, { x: m + j * (cw + gw), y: 6 + i * (rh + g), w: cw, h: rh }))
-    })
-  }
-  const edges: DagLayout["edges"] = []
-  for (const s of steps)
-    for (const d of s.dep) {
-      const a = pos.get(d)
-      const b = pos.get(s.id)
-      if (!a || !b) continue
-      if (!vertical) {
-        const x1 = a.x + a.w
-        const y1 = a.y + a.h / 2
-        const x2 = b.x - 2
-        const y2 = b.y + b.h / 2
-        const mx = (x1 + x2) / 2
-        edges.push({ from: d, to: s.id, d: `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}` })
-      } else {
-        const x1 = a.x + a.w / 2
-        const y1 = a.y + a.h
-        const x2 = b.x + b.w / 2
-        const y2 = b.y - 2
-        const my = (y1 + y2) / 2
-        edges.push({ from: d, to: s.id, d: `M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}` })
-      }
-    }
-  return { vertical, pos, edges }
-}
-
 // ---- the shape of the company ----
 
 /** The repos a department's pack may touch, as written in kun/departments/<dept>/pack.json `repos`. */
@@ -291,56 +163,6 @@ export const FORMULA_TOTAL = 92
 export const FORMULA_MAX = 38
 
 /** Below this width the shape is stacked and the edges are dropped (each department lists its repos instead). */
-export const SHAPE_BREAK = 720
-
-export interface ShapeLayout {
-  vertical: boolean
-  depts: Box[]
-  repos: Box[]
-  /** Square-cornered edges from a department to each repo it may touch (empty when stacked). */
-  edges: { dept: number; repo: number; d: string }[]
-  /** Column captions: where they are drawn. */
-  heads: { depts: { x: number; y: number }; repos: { x: number; y: number } }
-}
-
-export function shapeLayout(W: number, H: number): ShapeLayout {
-  const m = 12
-  const top = 30
-  const gap = 8
-  const nd = DEPTS.length
-  const nr = REPO_BLOCKS.length
-  if (W < SHAPE_BREAK) {
-    const dh = 72
-    const rh = 70
-    const w = W - 2 * m
-    const depts: Box[] = DEPTS.map((_, i) => ({ x: m, y: top + i * (dh + gap), w, h: dh }))
-    const y2 = top + nd * dh + (nd - 1) * gap + 34
-    const repos: Box[] = REPO_BLOCKS.map((_, i) => ({ x: m, y: y2 + i * (rh + gap), w, h: rh }))
-    return { vertical: true, depts, repos, edges: [], heads: { depts: { x: m, y: 16 }, repos: { x: m, y: y2 - 12 } } }
-  }
-  const dw = Math.round(W * 0.34)
-  const rw = Math.round(W * 0.3)
-  const dh = (H - top - m - gap * (nd - 1)) / nd
-  const rh = (H - top - m - gap * (nr - 1)) / nr
-  const depts: Box[] = DEPTS.map((_, i) => ({ x: m, y: top + i * (dh + gap), w: dw, h: dh }))
-  const repos: Box[] = REPO_BLOCKS.map((_, i) => ({ x: W - m - rw, y: top + i * (rh + gap), w: rw, h: rh }))
-  const x1 = m + dw
-  const x2 = W - m - rw
-  const step = (x2 - x1 - 28) / (nd - 1)
-  const edges: ShapeLayout["edges"] = []
-  DEPTS.forEach((d, i) => {
-    const tx = x1 + 14 + i * step
-    const ya = depts[i].y + depts[i].h / 2
-    for (const r of d.repos) {
-      const j = REPO_BLOCKS.findIndex((x) => x.repo === r)
-      if (j < 0) continue
-      const yb = repos[j].y + repos[j].h / 2
-      edges.push({ dept: i, repo: j, d: `M${x1},${ya} H${tx} V${yb} H${x2}` })
-    }
-  })
-  return { vertical: false, depts, repos, edges, heads: { depts: { x: m, y: 16 }, repos: { x: x2, y: 16 } } }
-}
-
 // ---- how the shape becomes context ----
 
 export interface ContextStep {
@@ -565,8 +387,6 @@ export const LANE_MODELS: { lanes: string; model: string }[] = [
 
 // ---- one box, every channel ----
 
-export const HUB_BREAK = 720
-
 export interface HubGroup {
   id: "kun" | "agents" | "seats"
   title: T
@@ -580,50 +400,6 @@ export const CHANNELS: HubGroup[] = [
   { id: "agents", title: { en: "Coding agents", ar: "وكلاء البرمجة" }, form: "agent:<driver>", items: ["Claude Code", "Codex", "Antigravity", "opencode", "Hermes", "free"] },
   { id: "seats", title: { en: "Web seats", ar: "مقاعد الويب" }, form: "seat:<id>", items: ["ChatGPT", "DeepSeek", "Gemini", "GLM"] },
 ]
-
-export interface HubLayout {
-  vertical: boolean
-  ring: Box
-  composer: Box
-  ringTop: { x: number; y: number }
-  ringBottom: { x: number; y: number }
-  groups: { id: HubGroup["id"]; box: Box; d: string }[]
-}
-
-export function hubLayout(W: number, H: number): HubLayout {
-  const m = 12
-  if (W < HUB_BREAK) {
-    const ring: Box = { x: m, y: m, w: W - 2 * m, h: 130 }
-    const composer: Box = { x: ring.x + 16, y: ring.y + 38, w: ring.w - 32, h: 54 }
-    const bx = m + 14
-    const gx = m + 30
-    const gw = W - gx - m
-    const hs = [66, 124, 88]
-    let y = ring.y + ring.h + 34
-    const groups = CHANNELS.map((g, i) => {
-      const box: Box = { x: gx, y, w: gw, h: hs[i] }
-      y += hs[i] + 12
-      return { id: g.id, box, d: `M${bx},${ring.y + ring.h} V${box.y + box.h / 2} H${gx}` }
-    })
-    return { vertical: true, ring, composer, ringTop: { x: ring.x + ring.w / 2, y: ring.y + 22 }, ringBottom: { x: ring.x + ring.w / 2, y: ring.y + ring.h - 14 }, groups }
-  }
-  const ring: Box = { x: m, y: m, w: Math.round(W * 0.34), h: H - 2 * m }
-  const composer: Box = { x: ring.x + 16, y: ring.y + ring.h / 2 - 40, w: ring.w - 32, h: 80 }
-  const gw = Math.round(W * 0.4)
-  const gx = W - m - gw
-  const avail = H - 2 * m - 2 * 12
-  const hs = [0.2, 0.45, 0.35].map((f) => avail * f)
-  const rx = ring.x + ring.w
-  const bx = (rx + gx) / 2
-  const cy = ring.y + ring.h / 2
-  let y = m
-  const groups = CHANNELS.map((g, i) => {
-    const box: Box = { x: gx, y, w: gw, h: hs[i] }
-    y += hs[i] + 12
-    return { id: g.id, box, d: `M${rx},${cy} H${bx} V${box.y + box.h / 2} H${gx}` }
-  })
-  return { vertical: false, ring, composer, ringTop: { x: ring.x + ring.w / 2, y: ring.y + 26 }, ringBottom: { x: ring.x + ring.w / 2, y: ring.y + ring.h - 18 }, groups }
-}
 
 export type SendKind = "seat" | "agent" | "kun" | "fallback" | "any"
 export type SendHow = "picker" | "words" | "fallback" | "any"
