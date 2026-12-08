@@ -12,7 +12,7 @@ import type { Locale } from "@/components/local/config"
 import { Card, ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
 import { approveWave, logTouch, openWhatsapp, salesPipeline } from "./actions"
 import { copy } from "./config"
-import { asOfText, barWidth, convLine, errorText, groupByStage, money, pct, rateLine, sentTarget, sortRows, topBottleneck } from "./pure"
+import { asOfText, barWidth, convLine, errorText, groupByStage, money, pct, rateLine, sentTarget, sortRows, topBottleneck, waveLine } from "./pure"
 import { DraftViewer, RowActions, type StartFormula } from "./row-actions"
 import type { Owner } from "./pure"
 import type { Company, Metrics, Today, Wave } from "./types"
@@ -106,7 +106,7 @@ export function TodayView({ today, names, owners, mine, namesError, lang, onChan
 }
 
 /** WhatsApp's own mark, in its brand green. */
-function WhatsappIcon({ className }: { className?: string }) {
+export function WhatsappIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden className={className} fill="#25D366">
       <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
@@ -233,6 +233,25 @@ export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave |
   if (!wave) return <Muted>{t(copy.noWave)}</Muted>
   const num = /^w(\d+)$/i.exec(wave.wave)?.[1]
   const lane = copy.lanes[wave.lane.toLowerCase() as keyof typeof copy.lanes]
+  const list = (
+    <ul className="divide-foreground/10 flex flex-col divide-y">
+      {wave.rows.map((r) => {
+        const named = !!names[r.companyId]
+        const seg = copy.stageWords[r.segment.toLowerCase() as keyof typeof copy.stageWords]
+        // Approved: each school is sent by hand from here until the WhatsApp sender (kun#236) takes over.
+        if (wave.approved)
+          return <WaveSendRow key={r.companyId} name={named ? names[r.companyId] : t(copy.unnamed)} named={named} segment={seg ? t(seg) : r.segment} owner={owners[r.companyId]?.name ?? ""} companyId={r.companyId} t={t} onChange={onChange} />
+        return (
+          <li key={r.companyId} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5 text-sm">
+            <span dir="auto" className={cn("truncate", !named && "text-muted-foreground")}>
+              {named ? names[r.companyId] : t(copy.unnamed)}
+            </span>
+            <span className="text-muted-foreground shrink-0 text-xs">{[seg ? t(seg) : r.segment, owners[r.companyId]?.name].filter(Boolean).join(" · ")}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
   return (
     <div className="flex flex-col gap-3">
       {/* One line: which wave, how it goes out, how many schools; approval on the far end (its time on hover). */}
@@ -271,35 +290,19 @@ export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave |
       </div>
       <ErrorLine error={approve.error} />
       {wave.previews.length === 0 ? <Muted>{t(copy.noPreview)}</Muted> : wave.previews.map((p) => <MessagePreview key={p.variantId} body={p.body} t={t} />)}
-      <ul className="divide-foreground/10 flex flex-col divide-y">
-        {wave.rows.map((r) => {
-          const named = !!names[r.companyId]
-          const seg = copy.stageWords[r.segment.toLowerCase() as keyof typeof copy.stageWords]
-          // Approved: each school is sent by hand from here until the WhatsApp sender (kun#236) takes over.
-          if (wave.approved)
-            return <WaveSendRow key={r.companyId} name={named ? names[r.companyId] : t(copy.unnamed)} named={named} segment={seg ? t(seg) : r.segment} owner={owners[r.companyId]?.name ?? ""} companyId={r.companyId} t={t} onChange={onChange} />
-          return (
-            <li key={r.companyId} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5 text-sm">
-              <span dir="auto" className={cn("truncate", !named && "text-muted-foreground")}>
-                {named ? names[r.companyId] : t(copy.unnamed)}
-              </span>
-              <span className="text-muted-foreground shrink-0 text-xs">{[seg ? t(seg) : r.segment, owners[r.companyId]?.name].filter(Boolean).join(" · ")}</span>
-            </li>
-          )
-        })}
-      </ul>
+      {/* Unapproved, the schools hide behind their count; approved, they are open: that is where each one is sent. */}
+      {wave.approved ? list : <SchoolsFold count={wave.rows.length} t={t}>{list}</SchoolsFold>}
     </div>
   )
 }
 
-/** The wave's message, folded to three lines; its blanks ({school}, {video}) read as small labelled tags. */
+/** The wave's message folded to one line; a tap opens it. Its blanks ({school}, {video}) read as small labelled tags. */
 function MessagePreview({ body, t }: { body: string; t: T }) {
   const [open, setOpen] = useState(false)
   const parts = body.split(/(\{\w+\})/g)
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-muted-foreground text-xs">{t(copy.message)}</span>
-      <p dir="auto" className={cn("bg-muted/60 whitespace-pre-wrap rounded-xl px-3 py-2 text-sm leading-relaxed", !open && "line-clamp-3")}>
+    <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="w-full text-start">
+      <p dir="auto" className={cn("bg-muted/60 whitespace-pre-wrap rounded-xl px-3 py-1.5 text-sm leading-relaxed", !open && "line-clamp-1")}>
         {parts.map((part, i) => {
           const key = /^\{(\w+)\}$/.exec(part)?.[1]
           if (!key) return part
@@ -311,10 +314,32 @@ function MessagePreview({ body, t }: { body: string; t: T }) {
           )
         })}
       </p>
-      <button type="button" className="text-muted-foreground hover:text-foreground w-fit text-xs" onClick={() => setOpen((o) => !o)}>
-        {open ? t(copy.showLess) : t(copy.showAll)}
+    </button>
+  )
+}
+
+/** The school list behind its count (a tap opens it). */
+function SchoolsFold({ count, t, children }: { count: number; t: T; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="flex flex-col gap-1">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:text-foreground w-fit text-xs">
+        <Num>{count}</Num> {t(copy.schools)} {open ? "▴" : "▾"}
       </button>
+      {open ? children : null}
     </div>
+  )
+}
+
+/** Today's one line for a wave that still waits for its yes; a tap opens Leads › Wave. */
+export function WaveWaitsLine({ wave, lang, onWave }: { wave: Wave; lang: Locale; onWave?: () => void }) {
+  const text = waveLine(wave, lang === "ar")
+  return onWave ? (
+    <button type="button" onClick={onWave} className="text-start text-sm font-medium hover:underline">
+      {text} ›
+    </button>
+  ) : (
+    <p className="text-sm font-medium">{text}</p>
   )
 }
 

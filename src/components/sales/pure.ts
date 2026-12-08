@@ -1,9 +1,14 @@
 // sales — the pure half: sorting, percentages, intervals and the view address (no React, no IPC, so node can test it).
 import { type Composed, type L, CRM_RE } from "../gear/pure.ts"
-import type { Bottleneck, Company, Conv, FundingProgram, Opened, SalesState, TodayRow, Wave } from "./types.ts"
+import { copy } from "./config.ts"
+import type { Bottleneck, Company, Conv, CrmRecord, CrmStage, FundingProgram, JobRequest, Opened, SalesState, TodayRow, Wave } from "./types.ts"
+
+/** The products and sub-areas a CRM board can be asked for (kun refuses the rest). */
+export const REPOS = ["hogwarts", "mkan", "kun"] as const
+export const SUBS = ["leads", "deals", "payments"] as const
 
 /** The views of Sales; each is a tab of the home page gear when Sales is the selected department. */
-export const VIEWS = ["today", "wave", "funnel", "templates", "pipeline", "funding"] as const
+export const VIEWS = ["today", "wave", "funnel", "templates", "pipeline", "funding", "due"] as const
 export type View = (typeof VIEWS)[number]
 export const viewOf = (v: string | null): View | null => VIEWS.find((x) => x === v) ?? null
 /** The tab source a view is drawn for (`departments/sales/settings.json` names it): `sales-<view>`. */
@@ -276,3 +281,156 @@ export function filterMine<T extends { companyId: string }>(rows: T[], owners: R
 
 /** "Mine" starts on for a teammate's laptop once there is someone to filter to; a person's own choice wins. */
 export const mineDefault = (teammate: boolean, saved: string | null): boolean => (saved === "on" ? true : saved === "off" ? false : teammate)
+
+
+// --- the CRM board -----------------------------------------------------------------------------
+
+export interface BoardGroup {
+  stage: string
+  records: CrmRecord[]
+}
+
+/**
+ * The records under their stage, in the server's stage order (the product's own ladder, not ours). A stage with no record is left
+ * out; a record whose stage the server did not list goes last under its own name. Names sort inside a group.
+ */
+export function boardGroups(stages: Pick<CrmStage, "id">[], records: CrmRecord[]): BoardGroup[] {
+  const by = new Map<string, CrmRecord[]>()
+  for (const r of records) by.set(r.stage, [...(by.get(r.stage) ?? []), r])
+  const known = new Set(stages.map((s) => s.id))
+  const order = [...stages.map((s) => s.id), ...[...by.keys()].filter((k) => !known.has(k)).sort()]
+  return order
+    .filter((id) => by.has(id))
+    .map((stage) => ({ stage, records: [...(by.get(stage) ?? [])].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)) }))
+}
+
+/** The stage words a CRM stage id reads as: the plain copy, or the raw id for a stage kun adds later. */
+export const stageKey = (stage: string): string => stage.toLowerCase()
+
+/** A stage that asks for a yes first (the server's `why`); null when moving there is free or the stage is unknown. */
+export const guardOf = (stages: CrmStage[], stage: string): CrmStage["why"] => stages.find((s) => s.id === stage)?.why ?? null
+
+/** The records with one record's stage changed (the optimistic move); the input is untouched. */
+export const withStage = (records: CrmRecord[], id: string, stage: string): CrmRecord[] => records.map((r) => (r.id === id ? { ...r, stage } : r))
+
+/** Undoes an optimistic move, but only when the record is still where the move put it (a reload may already have corrected it). */
+export const rollbackStage = (records: CrmRecord[], id: string, moved: string, back: string): CrmRecord[] =>
+  records.map((r) => (r.id === id && r.stage === moved ? { ...r, stage: back } : r))
+
+/** The options of a record's stage select: every stage of the server's list, plus the record's own when the list lacks it. */
+export function stageOptions(stages: Pick<CrmStage, "id">[], current: string): string[] {
+  const ids = stages.map((s) => s.id)
+  return ids.includes(current) ? ids : [current, ...ids]
+}
+
+/**
+ * A typed phone as kun takes it: international (`+249…` or `00249…`), 8 to 15 digits, the first not 0; sent as `+<digits>`.
+ * Null for blank or anything else (the Rust side checks the same). The number is never kept or shown after it is sent.
+ */
+export function internationalPhone(text: string): string | null {
+  const p = text.trim()
+  if (!/^\+?[\d\s().-]+$/.test(p) || (p.includes("+") && !p.startsWith("+")) || p.length > 32) return null
+  const digits = p.replace(/\D/g, "")
+  const national = p.startsWith("+") ? digits : digits.startsWith("00") ? digits.slice(2) : null
+  return national && national.length >= 8 && national.length <= 15 && !national.startsWith("0") ? `+${national}` : null
+}
+
+/** Mkan's deals and payments are made from a tenant's pick, so their phone is not editable here (kun refuses it). */
+export const canEditPhone = (repo: string, sub: string): boolean => !(repo === "mkan" && sub !== "leads")
+
+// --- the team's jobs ----------------------------------------------------------------------------
+
+/** What the gear's settings say about one job: its key, its short label and the question to ask before it acts (null: none). */
+export interface JobSpec {
+  key: string
+  label: L
+  confirm: L | null
+}
+
+/** One job's live facts, from the engine's own list or kun's: `Job` and `TeamJob` both fit. */
+export interface JobFacts {
+  key: string
+  state: string
+  paused: boolean
+  lastOk: string | null
+  next: string | null
+  actions: string[]
+}
+
+/** The row a job is on screen: its spec, its facts (unknown to the list: gray and nothing to press) and the request still waiting for the Mac. */
+export interface JobRow {
+  spec: JobSpec
+  facts: JobFacts
+  pending: JobRequest | null
+}
+
+/** Sync is the button at the top of the Jobs tab, not a row. */
+export const SYNC_KEY = "sales-sync"
+
+/** The first request waiting for this job, whichever verb. */
+export const pendingFor = (pending: JobRequest[], key: string): JobRequest | null => pending.find((p) => p.key === key) ?? null
+
+/** The rows, in the settings' order, joined to the facts and the pending requests; the Sync job is left out. */
+export function jobRows(specs: JobSpec[], facts: JobFacts[], pending: JobRequest[]): JobRow[] {
+  const by = new Map(facts.map((f) => [f.key, f]))
+  return specs
+    .filter((s) => s.key !== SYNC_KEY)
+    .map((spec) => ({ spec, facts: by.get(spec.key) ?? { key: spec.key, state: "unknown", paused: false, lastOk: null, next: null, actions: [] }, pending: pendingFor(pending, spec.key) }))
+}
+
+/** The verb the loop switch sends: pause while it runs, resume while it is paused; null when the row does not allow it. */
+export function loopVerb(f: Pick<JobFacts, "paused" | "actions">): "pause" | "resume" | null {
+  const verb = f.paused ? "resume" : "pause"
+  return f.actions.includes(verb) ? verb : null
+}
+
+/** Whether the row can be run now (the row allows it and no request is waiting for the Mac). */
+export const canRun = (f: Pick<JobFacts, "actions">, pending: JobRequest | null): boolean => !pending && f.actions.includes("run")
+
+/** Only running a job that has a confirm text asks first; pausing and resuming never do (kun's rule). */
+export const asksFirst = (verb: string, confirm: L | null): boolean => confirm !== null && verb === "run"
+
+const LOCALES = (isAr: boolean) => (isAr ? "ar" : "en")
+
+/** "2 hr. ago" / "قبل ساعتين": short and in the page's language; empty for a time that does not parse. */
+export function agoText(iso: string | null | undefined, now: number, isAr: boolean): string {
+  const at = iso ? Date.parse(iso) : Number.NaN
+  if (Number.isNaN(at)) return ""
+  const diff = at - now
+  const fmt = new Intl.RelativeTimeFormat(LOCALES(isAr), { numeric: "auto", style: "short" })
+  for (const [unit, ms] of [["day", 86_400_000], ["hour", 3_600_000], ["minute", 60_000]] as const) if (Math.abs(diff) >= ms) return fmt.format(Math.round(diff / ms), unit)
+  return fmt.format(0, "minute")
+}
+
+/** "07:00" for a time on the same day as `now`, else "Tue 07:00"; Latin digits in both languages; empty for a time that does not parse. `tz` is for tests. */
+export function clockText(iso: string | null | undefined, now: number, isAr: boolean, tz?: string): string {
+  const at = iso ? Date.parse(iso) : Number.NaN
+  if (Number.isNaN(at)) return ""
+  const day = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(ms)
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(at)
+  if (day(at) === day(now)) return time
+  return `${new Intl.DateTimeFormat(LOCALES(isAr), { weekday: "short", timeZone: tz }).format(at)} ${time}`
+}
+
+/** "2 hr. ago · next 07:00": what happened and what is next; either part is left out when unknown. */
+export function jobLine(f: Pick<JobFacts, "lastOk" | "next">, now: number, isAr: boolean, tz?: string): string {
+  const ago = agoText(f.lastOk, now, isAr)
+  const next = clockText(f.next, now, isAr, tz)
+  const t = (c: { en: string; ar: string }) => (isAr ? c.ar : c.en)
+  return [ago, next && `${t(copy.nextWord)} ${next}`].filter(Boolean).join(" · ")
+}
+
+// --- Today's wave line ----------------------------------------------------------------------------
+
+/** A wave that still waits for its yes: Today shows it as one line that opens Leads › Wave. */
+export const waveWaits = (w: Wave | null): w is Wave => !!w && w.approved === null
+
+/** "Wave 2 waits · 10 schools"; the number is the wave's own (`w2`), else the id as written. */
+export function waveLine(w: Pick<Wave, "wave" | "size">, isAr: boolean): string {
+  const t = (c: { en: string; ar: string }) => (isAr ? c.ar : c.en)
+  const n = /^w(\d+)$/i.exec(w.wave)?.[1] ?? w.wave
+  return `${t(copy.wave)} ${n} ${t(copy.waveWaits)} · ${w.size} ${t(copy.schools)}`
+}
+
+/** Today's rows of one kind (the Due tab shows `payment`). */
+export const rowsOfKind = (rows: TodayRow[], kind: string): TodayRow[] => rows.filter((r) => r.kind === kind)

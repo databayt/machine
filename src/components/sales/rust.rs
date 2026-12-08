@@ -40,6 +40,8 @@ use crate::profile::{self, OsStore};
 
 #[path = "funding.rs"]
 pub mod funding;
+#[path = "crm.rs"]
+pub mod crm;
 #[path = "remote.rs"]
 pub mod remote;
 
@@ -1139,9 +1141,62 @@ fn sales_open_url(url: String) -> Result<(), SalesError> {
     crate::brain::providers::open_url(&url).map_err(SalesError::Run)
 }
 
+// --- the CRM board and the team's jobs: kun's routes on every machine, the owner's Mac included ---
+
+/// `sales_crm_list` — one board: the sub's stages and records (at most 50), or with `q` a search of the name over every stage.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_crm_list(repo: String, sub: String, q: Option<String>) -> Result<crm::CrmList, SalesError> {
+    remote::crm_list(&kun()?, &repo, &sub, q.as_deref()).await
+}
+
+/// `sales_crm_add` — a new record; a duplicate comes back as data with its matches and nothing is created.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_crm_add(repo: String, sub: String, name: String, phone: Option<String>, city: Option<String>) -> Result<crm::CrmAdded, SalesError> {
+    remote::crm_add(&kun()?, &repo, &sub, &name, phone.as_deref(), city.as_deref()).await
+}
+
+/// `sales_crm_update` — one change to a record (`stage`, `owner_id` or `phone`, exactly one). A guarded stage answers `confirm`
+/// with its why until it is sent again with `confirm: true`; a hogwarts PAID answers `use_paid`. Both are answers, not errors.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_crm_update(repo: String, sub: String, id: String, stage: Option<String>, owner_id: Option<String>, phone: Option<String>, confirm: Option<bool>) -> Result<crm::CrmChanged, SalesError> {
+    let change = crm::Change::of(stage.as_deref(), owner_id.as_deref(), phone.as_deref())?;
+    remote::crm_update(&kun()?, &repo, &sub, &id, &change, confirm.unwrap_or(false)).await
+}
+
+/// `sales_crm_note` — a note on a record.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_crm_note(repo: String, sub: String, id: String, note: String) -> Result<(), SalesError> {
+    remote::crm_note(&kun()?, &repo, &sub, &id, &note).await
+}
+
+/// `sales_crm_whatsapp` — reads the phone at this click and opens `wa.me/<digits>`; nothing of the number is returned.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_crm_whatsapp(repo: String, sub: String, id: String) -> Result<(), SalesError> {
+    let url = remote::whatsapp_url(&remote::crm_phone(&kun()?, &repo, &sub, &id).await?)?;
+    crate::brain::providers::open_url(&url).map_err(SalesError::Run)
+}
+
+/// `sales_jobs_list` — the team's jobs as the Mac last pushed them, with the requests still waiting for it.
+#[tauri::command]
+async fn sales_jobs_list() -> Result<crm::TeamJobs, SalesError> {
+    remote::team_jobs(&kun()?).await
+}
+
+/// `sales_jobs_ask` — asks the Mac to `run`, `pause` or `resume` a job; a job that wants a yes answers `confirm` with its why.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_jobs_ask(key: String, verb: String, confirm: Option<bool>) -> Result<crm::CrmChanged, SalesError> {
+    remote::team_job_ask(&kun()?, &key, &verb, confirm.unwrap_or(false)).await
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url]).build()
+    Builder::new("sales").invoke_handler(tauri::generate_handler![sales_state, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_ask]).build()
 }
 
 #[cfg(test)]

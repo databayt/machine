@@ -213,3 +213,116 @@ test("a row formula composes the crm record id and nothing else", () => {
   assert.deepEqual(c.set, { crm: `twenty:company:${id}` })
   assert.equal(rowCompose("sales.quote.school", "../x", { en: "", ar: "" }), null)
 })
+
+// --- the board, the jobs and today's wave line ---
+
+import { SYNC_KEY, agoText, asksFirst, boardGroups, canEditPhone, canRun, clockText, guardOf, internationalPhone, jobLine, jobRows, loopVerb, pendingFor, rollbackStage, rowsOfKind, stageOptions, waveLine, waveWaits, withStage } from "./pure.ts"
+import type { CrmRecord, CrmStage, JobRequest } from "./types.ts"
+
+const rec = (id: string, name: string, stage: string): CrmRecord => ({ id, name, stage, ownerId: "", owner: "", line: "" })
+const stg = (id: string, why: CrmStage["why"] = null): CrmStage => ({ id, inSub: true, why })
+
+test("due is a view and a gear source", () => {
+  assert.equal(viewOf("due"), "due")
+  assert.equal(viewOfSource("sales-due"), "due")
+})
+
+test("a board groups by the server's stage order, drops empty stages and keeps strangers last", () => {
+  const g = boardGroups([{ id: "PROSPECT" }, { id: "SHORTLISTED" }, { id: "CONTACTED" }], [rec("3", "b", "CONTACTED"), rec("1", "z", "PROSPECT"), rec("2", "a", "PROSPECT"), rec("9", "x", "ODD")])
+  assert.deepEqual(g.map((x) => x.stage), ["PROSPECT", "CONTACTED", "ODD"])
+  assert.deepEqual(g[0].records.map((r) => r.name), ["a", "z"])
+  assert.deepEqual(boardGroups([], []), [])
+})
+
+test("an optimistic move rolls back only while the record is still where the move put it", () => {
+  const rs = [rec("1", "a", "PROSPECT"), rec("2", "b", "PROSPECT")]
+  const moved = withStage(rs, "1", "WARM")
+  assert.equal(moved[0].stage, "WARM")
+  assert.equal(rs[0].stage, "PROSPECT", "the input is untouched")
+  assert.equal(rollbackStage(moved, "1", "WARM", "PROSPECT")[0].stage, "PROSPECT")
+  assert.equal(rollbackStage(withStage(rs, "1", "DEMO"), "1", "WARM", "PROSPECT")[0].stage, "DEMO")
+})
+
+test("a guarded stage is the one with a why; the select always holds the record's own stage", () => {
+  const stages = [stg("PROSPECT"), stg("SHORTLISTED", { en: "Starts outreach", ar: "x" })]
+  assert.equal(guardOf(stages, "SHORTLISTED")?.en, "Starts outreach")
+  assert.equal(guardOf(stages, "PROSPECT"), null)
+  assert.equal(guardOf(stages, "NOPE"), null)
+  assert.deepEqual(stageOptions(stages, "PROSPECT"), ["PROSPECT", "SHORTLISTED"])
+  assert.deepEqual(stageOptions(stages, "ODD"), ["ODD", "PROSPECT", "SHORTLISTED"])
+})
+
+test("a phone is international and goes out as +digits", () => {
+  assert.equal(internationalPhone("+249 91 234 5678"), "+249912345678")
+  assert.equal(internationalPhone("00249912345678"), "+249912345678")
+  assert.equal(internationalPhone("0912345678"), null)
+  assert.equal(internationalPhone("249912345678"), null)
+  assert.equal(internationalPhone("+0912345678"), null)
+  assert.equal(internationalPhone("+1234567"), null)
+  assert.equal(internationalPhone("+1234567890123456"), null)
+  assert.equal(internationalPhone("+249abc912345"), null)
+  assert.equal(internationalPhone(""), null)
+})
+
+test("mkan's deals and payments have no phone edit; everything else has", () => {
+  assert.equal(canEditPhone("mkan", "leads"), true)
+  assert.equal(canEditPhone("mkan", "deals"), false)
+  assert.equal(canEditPhone("mkan", "payments"), false)
+  assert.equal(canEditPhone("hogwarts", "payments"), true)
+})
+
+const req = (key: string, verb = "run"): JobRequest => ({ id: key, key, verb, by: "ali", at: "t" })
+const facts = (key: string, over: Partial<{ paused: boolean; actions: string[] }> = {}) => ({ key, state: "ok", paused: false, lastOk: null, next: null, actions: ["run", "pause", "resume"], ...over })
+
+test("job rows follow the settings, skip Sync, join facts and find pending requests", () => {
+  const specs = [{ key: SYNC_KEY, label: { en: "Sync", ar: "م" }, confirm: null }, { key: "a", label: { en: "A", ar: "أ" }, confirm: null }, { key: "b", label: { en: "B", ar: "ب" }, confirm: null }]
+  const rows = jobRows(specs, [facts("a")], [req("a")])
+  assert.deepEqual(rows.map((r) => r.spec.key), ["a", "b"])
+  assert.equal(rows[0].pending?.id, "a")
+  assert.equal(rows[1].facts.state, "unknown")
+  assert.deepEqual(rows[1].facts.actions, [], "a job the list does not know has nothing to press")
+  assert.equal(pendingFor([req("x")], "y"), null)
+})
+
+test("the loop switch sends pause while it runs and resume while paused, only when the row allows it", () => {
+  assert.equal(loopVerb(facts("a")), "pause")
+  assert.equal(loopVerb(facts("a", { paused: true })), "resume")
+  assert.equal(loopVerb(facts("a", { actions: ["run"] })), null)
+  assert.equal(canRun(facts("a"), null), true)
+  assert.equal(canRun(facts("a"), req("a")), false)
+  assert.equal(canRun(facts("a", { actions: ["pause"] }), null), false)
+})
+
+test("only running a job that has a confirm text asks first", () => {
+  const c = { en: "Files an issue", ar: "x" }
+  assert.equal(asksFirst("run", c), true)
+  assert.equal(asksFirst("pause", c), false)
+  assert.equal(asksFirst("resume", c), false)
+  assert.equal(asksFirst("run", null), false)
+})
+
+test("a job line reads 'ago · next' and leaves out what it does not know", () => {
+  const now = Date.parse("2026-12-08T09:00:00Z")
+  assert.equal(clockText("2026-12-08T07:00:00Z", now, false, "UTC"), "07:00")
+  assert.match(clockText("2026-12-09T07:00:00Z", now, false, "UTC"), /^Wed 07:00$/)
+  assert.equal(clockText("nope", now, false), "")
+  assert.match(agoText("2026-12-08T07:00:00Z", now, false), /2 hr\. ago|2 hours ago/)
+  assert.equal(agoText(null, now, false), "")
+  assert.match(jobLine({ lastOk: "2026-12-08T07:00:00Z", next: "2026-12-08T10:00:00Z" }, now, false, "UTC"), /ago · next 10:00$/)
+  assert.equal(jobLine({ lastOk: null, next: "2026-12-08T10:00:00Z" }, now, false, "UTC"), "next 10:00")
+  assert.equal(jobLine({ lastOk: null, next: null }, now, true), "")
+})
+
+test("Today shows a wave that waits as one line, an approved one not at all", () => {
+  const w = { wave: "w2", createdAt: null, lane: "whatsapp", size: 10, rows: [], approved: null, previews: [] }
+  assert.equal(waveWaits(w), true)
+  assert.equal(waveWaits({ ...w, approved: { by: "a", at: "t" } }), false)
+  assert.equal(waveWaits(null), false)
+  assert.equal(waveLine(w, false), "Wave 2 waits · 10 schools")
+  assert.match(waveLine(w, true), /^الموجة 2 /)
+})
+
+test("the Due tab keeps today's payments only", () => {
+  const rows = [row("a", "payment", 1), row("b", "reply", 9), row("c", "payment", 5)]
+  assert.deepEqual(rowsOfKind(rows, "payment").map((r) => r.companyId), ["a", "c"])
+})

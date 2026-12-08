@@ -20,6 +20,50 @@ import type { Draft } from "./types"
 /** Starts a department formula in the chat for this school: the formula id, the company id (the record, never a name) and the request's sentence. */
 export type StartFormula = (formula: string, companyId: string, sentence: L) => void
 
+/** "Mark paid?": one confirmation, then the touch is logged as paid (which also writes the payment ledger on the Mac). */
+export function PaidConfirm({ companyId, t, open, onOpenChange, onChange }: { companyId: string; t: T; open: boolean; onOpenChange: (open: boolean) => void; onChange: () => void }) {
+  const act = useAction()
+  return (
+    <Dialog open={open} onOpenChange={(o) => !act.busy && onOpenChange(o)}>
+      <DialogContent>
+        <DialogTitle>{t(copy.confirmPaid)}</DialogTitle>
+        <DialogDescription className="text-muted-foreground mt-1 text-sm">{t(copy.confirmPaidHint)}</DialogDescription>
+        <div className="mt-4 flex flex-col gap-3">
+          <ErrorLine error={act.error} />
+          <div className="flex justify-end gap-2">
+            <Pill disabled={act.busy} onClick={() => onOpenChange(false)}>
+              {t(copy.cancel)}
+            </Pill>
+            <Pill
+              variant="default"
+              disabled={act.busy}
+              onClick={() =>
+                void act.run(async () => {
+                  await logTouch(companyId, "paid")
+                  onOpenChange(false)
+                  onChange()
+                })
+              }
+            >
+              {act.busy ? t(copy.saving) : t(copy.confirm)}
+            </Pill>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** The menu items that start a department formula for this school (Quote, Proposal, Qualify); none when the gear gave no starter. */
+export function FormulaItems({ companyId, t, onFormula }: { companyId: string; t: T; onFormula?: StartFormula }) {
+  if (!onFormula) return null
+  return ROW_FORMULAS.map((f) => (
+    <DropdownMenuItem key={f.key} onSelect={() => onFormula(f.id, companyId, copy.formulaSentence[f.key])}>
+      {t(copy[f.key])}
+    </DropdownMenuItem>
+  ))
+}
+
 export function RowActions({ companyId, t, onChange, size = "pill", onFormula }: { companyId: string; t: T; onChange: () => void; size?: "pill" | "small" | "menu"; onFormula?: StartFormula }) {
   const act = useAction()
   const [noteOpen, setNoteOpen] = useState(false)
@@ -27,7 +71,7 @@ export function RowActions({ companyId, t, onChange, size = "pill", onFormula }:
   const [note, setNote] = useState("")
   const small = size === "small"
 
-  const record = (kind: "replied" | "paid" | "note", close?: () => void) =>
+  const record = (kind: "replied" | "note", close?: () => void) =>
     void act.run(async () => {
       await logTouch(companyId, kind, { note: kind === "note" ? cleanNote(note) : undefined })
       close?.()
@@ -118,23 +162,7 @@ export function RowActions({ companyId, t, onChange, size = "pill", onFormula }:
         </DialogContent>
       </Dialog>
 
-      <Dialog open={paidOpen} onOpenChange={(o) => !act.busy && setPaidOpen(o)}>
-        <DialogContent>
-          <DialogTitle>{t(copy.confirmPaid)}</DialogTitle>
-          <DialogDescription className="text-muted-foreground mt-1 text-sm">{t(copy.confirmPaidHint)}</DialogDescription>
-          <div className="mt-4 flex flex-col gap-3">
-            <ErrorLine error={act.error} />
-            <div className="flex justify-end gap-2">
-              <Pill disabled={act.busy} onClick={() => setPaidOpen(false)}>
-                {t(copy.cancel)}
-              </Pill>
-              <Pill variant="default" disabled={act.busy} onClick={() => record("paid", () => setPaidOpen(false))}>
-                {act.busy ? t(copy.saving) : t(copy.confirm)}
-              </Pill>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PaidConfirm companyId={companyId} t={t} open={paidOpen} onOpenChange={setPaidOpen} onChange={onChange} />
     </>
   )
 }

@@ -12,6 +12,7 @@ use super::{
     Approval, Approved, Company, Logged, MAX_TEXT, SalesError, SalesState, Wave, is_open_stage, parse_companies, parse_metrics, parse_previews, parse_today, parse_wave, text_of,
     valid_company_id, valid_wave, wa_url_text, bad, list, opt_text,
 };
+use super::crm::{self, Change, CrmAdded, CrmChanged, CrmList, TeamJobs};
 use crate::network::api::{Api, ApiError};
 
 /// Names go to kun this many at a time (its limit per request).
@@ -180,6 +181,122 @@ pub async fn funding_status(api: &impl Api, id: &str, status: &str, note: Option
         body["note"] = json!(n);
     }
     api.post("/api/machine/sales/funding/status", body.to_string()).await.map(|_| ()).map_err(|e| run(&e))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The CRM board and the team's jobs: kun's one implementation, used by every machine (the owner's Mac too)
+// ---------------------------------------------------------------------------------------------
+
+/// An answer that is a refusal in kun's own words (`{"ok":false,"reason":…}`) is data, whatever status carried it;
+/// anything else that failed is an error with a plain sentence.
+fn answer(r: Result<String, ApiError>) -> Result<String, SalesError> {
+    match r {
+        Ok(text) => Ok(text),
+        Err(ApiError::Status { body, .. }) if refusal(&body) => Ok(body),
+        Err(e) => Err(run(&e)),
+    }
+}
+
+fn refusal(body: &str) -> bool {
+    serde_json::from_str::<Value>(body).is_ok_and(|v| v.get("ok").and_then(Value::as_bool) == Some(false) && v.get("reason").is_some_and(Value::is_string))
+}
+
+/// One board: the sub's stages and records, or with `q` a search of the name over every stage.
+///
+/// # Errors
+/// When the repo, sub or search is not acceptable, or kun refuses.
+pub async fn crm_list(api: &impl Api, repo: &str, sub: &str, q: Option<&str>) -> Result<CrmList, SalesError> {
+    crm::check_scope(repo, sub)?;
+    let q = crm::clean_query(q)?;
+    let mut path = format!("/api/machine/sales/crm?repo={repo}&sub={sub}");
+    if !q.is_empty() {
+        path.push_str("&q=");
+        path.push_str(&super::pct_encode(&q));
+    }
+    api.get(&path).await.map(|t| crm::parse_list(&t)).map_err(|e| run(&e))
+}
+
+/// Adds a record; a duplicate comes back as data with its matches and nothing is created.
+///
+/// # Errors
+/// When the repo, sub, name, phone or city is not acceptable, or kun refuses.
+pub async fn crm_add(api: &impl Api, repo: &str, sub: &str, name: &str, phone: Option<&str>, city: Option<&str>) -> Result<CrmAdded, SalesError> {
+    crm::check_scope(repo, sub)?;
+    let name = crm::clean_name(name)?;
+    let phone = crm::clean_phone(phone)?;
+    let city = crm::clean_city(city)?;
+    let mut body = json!({ "repo": repo, "sub": sub, "name": name });
+    if let Some(p) = phone {
+        body["phone"] = json!(p);
+    }
+    if let Some(c) = city {
+        body["city"] = json!(c);
+    }
+    answer(api.post("/api/machine/sales/crm/add", body.to_string()).await).map(|t| crm::parse_added(&t))
+}
+
+/// Changes one thing on a record (its stage, owner or phone). A guarded stage answers `confirm` with its why until it is
+/// sent again with `confirm`; a paid move on hogwarts answers `use_paid`. Both are data.
+///
+/// # Errors
+/// When the repo, sub, id or change is not acceptable, or kun refuses.
+pub async fn crm_update(api: &impl Api, repo: &str, sub: &str, id: &str, change: &Change, confirm: bool) -> Result<CrmChanged, SalesError> {
+    crm::check_scope(repo, sub)?;
+    crm::check_id(id)?;
+    let mut body = json!({ "repo": repo, "sub": sub, "id": id });
+    body[change.field()] = json!(change.value());
+    if confirm {
+        body["confirm"] = json!(true);
+    }
+    answer(api.post("/api/machine/sales/crm/update", body.to_string()).await).map(|t| crm::parse_changed(&t))
+}
+
+/// Leaves a note on a record (kun adds the person's login).
+///
+/// # Errors
+/// When the repo, sub, id or note is not acceptable, or kun refuses.
+pub async fn crm_note(api: &impl Api, repo: &str, sub: &str, id: &str, note: &str) -> Result<(), SalesError> {
+    crm::check_scope(repo, sub)?;
+    crm::check_id(id)?;
+    let note = crm::clean_note(note)?;
+    api.post("/api/machine/sales/crm/note", json!({ "repo": repo, "sub": sub, "id": id, "note": note }).to_string()).await.map(|_| ()).map_err(|e| run(&e))
+}
+
+/// The digits of one record's phone, for the one click of the `WhatsApp` button.
+///
+/// # Errors
+/// When the repo, sub or id is not acceptable, or kun refuses.
+pub async fn crm_phone(api: &impl Api, repo: &str, sub: &str, id: &str) -> Result<String, SalesError> {
+    crm::check_scope(repo, sub)?;
+    crm::check_id(id)?;
+    let text = api.get(&format!("/api/machine/sales/crm/phone?repo={repo}&sub={sub}&id={id}")).await.map_err(|e| run(&e))?;
+    Ok(serde_json::from_str::<Value>(&text).ok().map(|v| text_of(&v, "digits")).unwrap_or_default())
+}
+
+/// The team's jobs as the Mac last pushed them, and the requests still waiting for it.
+///
+/// # Errors
+/// When kun cannot be reached or refuses.
+pub async fn team_jobs(api: &impl Api) -> Result<TeamJobs, SalesError> {
+    api.get("/api/machine/sales/jobs").await.map(|t| crm::parse_team_jobs(&t)).map_err(|e| run(&e))
+}
+
+/// Asks the Mac to run, pause or resume a job; a job that wants a yes answers `confirm` with its why. Data, not an error.
+///
+/// # Errors
+/// When the key or verb is not acceptable, or kun refuses.
+pub async fn team_job_ask(api: &impl Api, key: &str, verb: &str, confirm: bool) -> Result<CrmChanged, SalesError> {
+    if !crm::valid_job_key(key) {
+        return Err(bad("not a job"));
+    }
+    if !crm::VERBS.contains(&verb) {
+        return Err(bad("not something a job can do"));
+    }
+    let mut body = json!({ "key": key, "verb": verb });
+    if confirm {
+        body["confirm"] = json!(true);
+    }
+    answer(api.post("/api/machine/sales/jobs", body.to_string()).await).map(|t| crm::parse_changed(&t))
 }
 
 #[cfg(test)]
@@ -365,5 +482,111 @@ mod tests {
         assert!(api.calls().is_empty());
         let down = Mock::new(vec![("GET /api/machine/sales/funding", Err(status(403, "forbidden")))]);
         assert_eq!(block_on(funding(&down)).unwrap_err().to_string(), "your account does not have the sales department");
+    }
+
+    // --- the CRM board and the team's jobs ---
+
+    const PATH: &str = "/api/machine/sales/crm";
+
+    #[test]
+    fn a_board_is_asked_by_repo_sub_and_an_encoded_search() {
+        let body = format!(r#"{{"canAdd":true,"canOwn":true,"stages":[{{"id":"PROSPECT","inSub":true,"why":null}}],"members":[],"records":[{{"id":"{ID}","name":"School","stage":"PROSPECT","ownerId":"","owner":"","line":""}}],"more":false}}"#);
+        let api = Mock::new(vec![(&format!("GET {PATH}?repo=hogwarts&sub=leads"), Ok(&body)), (&format!("GET {PATH}?repo=kun&sub=deals&q=%D9%86%D9%88%D8%B1"), Ok(&body))]);
+        let l = block_on(crm_list(&api, "hogwarts", "leads", None)).unwrap();
+        assert!(l.can_add && l.records.len() == 1);
+        block_on(crm_list(&api, "kun", "deals", Some(" نور "))).unwrap();
+        assert_eq!(api.calls().len(), 2);
+    }
+
+    #[test]
+    fn a_board_is_checked_before_anything_is_sent() {
+        let api = Mock::new(vec![]);
+        assert!(block_on(crm_list(&api, "souq", "leads", None)).is_err());
+        assert!(block_on(crm_list(&api, "mkan", "../x", None)).is_err());
+        assert!(block_on(crm_list(&api, "mkan", "leads", Some(&"x".repeat(81)))).is_err());
+        assert!(api.calls().is_empty());
+        let down = Mock::new(vec![(&format!("GET {PATH}?repo=mkan&sub=leads"), Err(status(403, "forbidden")))]);
+        assert_eq!(block_on(crm_list(&down, "mkan", "leads", None)).unwrap_err().to_string(), "your account does not have the sales department");
+    }
+
+    #[test]
+    fn an_add_sends_what_was_typed_and_a_duplicate_is_data() {
+        let api = Mock::new(vec![(&format!("POST {PATH}/add"), Ok(&format!(r#"{{"ok":false,"reason":"duplicate","matches":[{{"id":"{ID}","name":"School","stage":"WARM"}}]}}"#)))]);
+        let r = block_on(crm_add(&api, "hogwarts", "leads", "  School ", Some("+249 91 234 5678"), Some(" Wad Madani "))).unwrap();
+        assert!(!r.ok && r.reason.as_deref() == Some("duplicate") && r.matches.len() == 1);
+        let sent = serde_json::from_str::<Value>(&api.calls()[0].1).unwrap();
+        assert_eq!(sent, json!({"repo": "hogwarts", "sub": "leads", "name": "School", "phone": "+249912345678", "city": "Wad Madani"}));
+        // Blank optional fields are not sent at all.
+        let again = Mock::new(vec![(&format!("POST {PATH}/add"), Ok(&format!(r#"{{"ok":true,"id":"{ID}"}}"#)))]);
+        assert_eq!(block_on(crm_add(&again, "kun", "leads", "Co", Some(" "), None)).unwrap().id.as_deref(), Some(ID));
+        assert_eq!(serde_json::from_str::<Value>(&again.calls()[0].1).unwrap(), json!({"repo": "kun", "sub": "leads", "name": "Co"}));
+    }
+
+    #[test]
+    fn an_add_is_checked_and_a_refusal_with_a_status_is_still_data() {
+        let api = Mock::new(vec![]);
+        assert!(block_on(crm_add(&api, "hogwarts", "leads", " ", None, None)).is_err());
+        assert!(block_on(crm_add(&api, "hogwarts", "leads", "A", Some("0912345678"), None)).is_err());
+        assert!(api.calls().is_empty());
+        let conflict = Mock::new(vec![(&format!("POST {PATH}/add"), Err(ApiError::Status { status: 409, body: r#"{"ok":false,"reason":"duplicate","matches":[]}"#.to_owned() }))]);
+        assert_eq!(block_on(crm_add(&conflict, "kun", "leads", "A", None, None)).unwrap().reason.as_deref(), Some("duplicate"));
+        let broken = Mock::new(vec![(&format!("POST {PATH}/add"), Err(status(503, "crm_not_configured")))]);
+        assert!(block_on(crm_add(&broken, "kun", "leads", "A", None, None)).unwrap_err().to_string().starts_with("the CRM is not set up"));
+    }
+
+    #[test]
+    fn an_update_carries_one_change_and_a_confirm_only_when_given() {
+        let api = Mock::new(vec![(&format!("POST {PATH}/update"), Ok(r#"{"ok":false,"reason":"confirm","why":{"en":"Starts outreach","ar":"يبدأ"}}"#))]);
+        let stage = Change::of(Some("SHORTLISTED"), None, None).unwrap();
+        let r = block_on(crm_update(&api, "hogwarts", "leads", ID, &stage, false)).unwrap();
+        assert!(!r.ok && r.reason.as_deref() == Some("confirm") && r.why.is_some());
+        block_on(crm_update(&api, "hogwarts", "leads", ID, &stage, true)).unwrap();
+        let calls = api.calls();
+        assert_eq!(serde_json::from_str::<Value>(&calls[0].1).unwrap(), json!({"repo": "hogwarts", "sub": "leads", "id": ID, "stage": "SHORTLISTED"}));
+        assert_eq!(serde_json::from_str::<Value>(&calls[1].1).unwrap(), json!({"repo": "hogwarts", "sub": "leads", "id": ID, "stage": "SHORTLISTED", "confirm": true}));
+        let owner = Change::of(None, Some(OWNER), None).unwrap();
+        block_on(crm_update(&api, "mkan", "deals", ID, &owner, false)).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&api.calls()[2].1).unwrap()["ownerId"], OWNER);
+        assert!(block_on(crm_update(&api, "mkan", "deals", "x", &owner, false)).is_err());
+        assert_eq!(api.calls().len(), 3);
+    }
+
+    #[test]
+    fn a_paid_move_says_use_paid_as_data() {
+        let api = Mock::new(vec![(&format!("POST {PATH}/update"), Ok(r#"{"ok":false,"reason":"use_paid"}"#))]);
+        let paid = Change::of(Some("PAID"), None, None).unwrap();
+        assert_eq!(block_on(crm_update(&api, "hogwarts", "payments", ID, &paid, false)).unwrap().reason.as_deref(), Some("use_paid"));
+    }
+
+    #[test]
+    fn a_note_and_a_phone_go_through_their_routes() {
+        let api = Mock::new(vec![(&format!("POST {PATH}/note"), Ok(r#"{"ok":true}"#)), (&format!("GET {PATH}/phone?repo=kun&sub=leads&id={ID}"), Ok(r#"{"digits":"249912345678"}"#))]);
+        block_on(crm_note(&api, "kun", "leads", ID, "  called  ")).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&api.calls()[0].1).unwrap(), json!({"repo": "kun", "sub": "leads", "id": ID, "note": "called"}));
+        assert!(block_on(crm_note(&api, "kun", "leads", ID, " ")).is_err());
+        assert!(block_on(crm_note(&api, "kun", "leads", ID, &"x".repeat(501))).is_err());
+        let d = block_on(crm_phone(&api, "kun", "leads", ID)).unwrap();
+        assert_eq!(whatsapp_url(&d).unwrap(), "https://wa.me/249912345678");
+        assert!(block_on(crm_phone(&api, "kun", "leads", "../x")).is_err());
+        assert_eq!(api.calls().len(), 2);
+    }
+
+    #[test]
+    fn the_teams_jobs_are_read_and_asked_by_key_and_verb() {
+        let api = Mock::new(vec![
+            ("GET /api/machine/sales/jobs", Ok(r#"{"jobs":[{"key":"sales-sync","state":"ok","paused":false,"lastOk":null,"next":null,"actions":["run"]}],"pushedAt":null,"pending":[{"id":"r","key":"sales-sync","verb":"run","by":"ali","at":"t"}]}"#)),
+            ("POST /api/machine/sales/jobs", Ok(r#"{"ok":false,"reason":"confirm","why":{"en":"Files a public issue","ar":"x"}}"#)),
+        ]);
+        let t = block_on(team_jobs(&api)).unwrap();
+        assert_eq!((t.jobs.len(), t.pending.len()), (1, 1));
+        let r = block_on(team_job_ask(&api, "hermes:mkan-demand-match", "run", false)).unwrap();
+        assert_eq!(r.reason.as_deref(), Some("confirm"));
+        block_on(team_job_ask(&api, "hermes:mkan-demand-match", "run", true)).unwrap();
+        let calls = api.calls();
+        assert_eq!(serde_json::from_str::<Value>(&calls[1].1).unwrap(), json!({"key": "hermes:mkan-demand-match", "verb": "run"}));
+        assert_eq!(serde_json::from_str::<Value>(&calls[2].1).unwrap(), json!({"key": "hermes:mkan-demand-match", "verb": "run", "confirm": true}));
+        assert!(block_on(team_job_ask(&api, "a b", "run", false)).is_err());
+        assert!(block_on(team_job_ask(&api, "sales-sync", "delete", false)).is_err());
+        assert_eq!(api.calls().len(), 3);
     }
 }

@@ -1,7 +1,7 @@
 // sales — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Approved, Company, Draft, FundingState, Logged, Me, Opened, SalesState } from "./types"
+import type { Approved, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [] },
@@ -81,4 +81,55 @@ export function setFundingStatus(id: string, status: string, note?: string): Pro
 export function openUrl(url: string): Promise<void> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<void>("plugin:sales|sales_open_url", { url })
+}
+
+// --- the CRM board and the team's jobs (kun's routes on every machine; the Rust side checks every argument again) ---
+
+/** One board: the stages and at most 50 records of a repo and sub, or with `q` a search of the name over every stage. Rejects with the reason. */
+export function crmList(repo: string, sub: string, q?: string): Promise<CrmList> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<CrmList>("plugin:sales|sales_crm_list", { repo, sub, q: q ?? null })
+}
+
+/** Adds a record. A duplicate resolves with `ok: false` and its matches (nothing is created); the phone is sent and never read back. */
+export function crmAdd(repo: string, sub: string, name: string, phone: string, city: string): Promise<CrmAdded> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<CrmAdded>("plugin:sales|sales_crm_add", { repo, sub, name, phone: phone || null, city: city || null })
+}
+
+/** The one thing a record update changes. */
+export type CrmChange = { stage: string } | { ownerId: string } | { phone: string }
+
+/** Changes one thing. `ok: false` with reason `confirm` (and its why) or `use_paid` resolves as an answer; only a failure rejects. */
+export function crmUpdate(repo: string, sub: string, id: string, change: CrmChange, confirm = false): Promise<CrmChanged> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  const c = change as { stage?: string; ownerId?: string; phone?: string }
+  return invoke<CrmChanged>("plugin:sales|sales_crm_update", { repo, sub, id, stage: c.stage ?? null, ownerId: c.ownerId ?? null, phone: c.phone ?? null, confirm })
+}
+
+export function crmNote(repo: string, sub: string, id: string, note: string): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<void>("plugin:sales|sales_crm_note", { repo, sub, id, note })
+}
+
+/** Opens WhatsApp for a record; the number is read at this click and never returns here. */
+export function crmWhatsapp(repo: string, sub: string, id: string): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<void>("plugin:sales|sales_crm_whatsapp", { repo, sub, id })
+}
+
+/** The team's jobs as the Mac pushed them, with the requests still waiting for it; null outside the app or on a failure. */
+export async function teamJobsList(): Promise<TeamJobs | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<TeamJobs>("plugin:sales|sales_jobs_list")
+  } catch {
+    return null
+  }
+}
+
+/** Asks the Mac to run, pause or resume a job. `ok: false` with reason `confirm` resolves as an answer. */
+export function teamJobsAsk(key: string, verb: "run" | "pause" | "resume", confirm = false): Promise<CrmChanged> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<CrmChanged>("plugin:sales|sales_jobs_ask", { key, verb, confirm })
 }

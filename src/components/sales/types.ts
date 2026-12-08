@@ -30,6 +30,49 @@ owner: string, };
 export type Conv = { rate: number, lo: number, hi: number, n: number, };
 
 /**
+ * What an add answered: created (`ok`, with the id), or refused as `duplicate` with the matches. A refusal is data.
+ */
+export type CrmAdded = { ok: boolean, id: string | null, reason: string | null, matches: Array<CrmMatch>, };
+
+/**
+ * What an update answered: done, or `confirm` (with why) or `use_paid`. A refusal is data.
+ */
+export type CrmChanged = { ok: boolean, reason: string | null, why: Why | null, };
+
+/**
+ * The board of one repo and sub.
+ */
+export type CrmList = { canAdd: boolean, canOwn: boolean, stages: Array<CrmStage>, members: Array<CrmMember>, records: Array<CrmRecord>, 
+/**
+ * More records match than the 50 sent.
+ */
+more: boolean, };
+
+/**
+ * A record a new one would duplicate.
+ */
+export type CrmMatch = { id: string, name: string, stage: string, };
+
+/**
+ * A workspace member who can own a record.
+ */
+export type CrmMember = { id: string, name: string, };
+
+/**
+ * One record as the board needs it: no phone, no email. `line` is one short non-contact detail (city, need, finding).
+ */
+export type CrmRecord = { id: string, name: string, stage: string, ownerId: string, owner: string, line: string, };
+
+/**
+ * One stage of the product's pipeline, in the server's order. `in_sub` says whether this sub shows it (the rest are only targets).
+ */
+export type CrmStage = { id: string, inSub: boolean, 
+/**
+ * Set when moving a record here needs a yes first (then it is sent again with `confirm`).
+ */
+why: Why | null, };
+
+/**
  * A saved draft, read-only.
  */
 export type Draft = { wave: string, touch: number, text: string, };
@@ -41,6 +84,11 @@ export type FundingProgram = { id: string, name: string, type: string, status: s
 export type FundingState = { asOf: string | null, wave: FundingWave | null, programs: Array<FundingProgram>, };
 
 export type FundingWave = { id: string, approved: FundingApproval | null, programIds: Array<string>, };
+
+/**
+ * A request waiting for the Mac (`id` is kun's; `by` is a login).
+ */
+export type JobRequest = { id: string, key: string, verb: string, by: string, at: string, };
 
 /**
  * What `log.ts` recorded.
@@ -81,6 +129,24 @@ export type SalesState = { today: Today, wave: Wave | null, metrics: Metrics, };
 
 export type StageStat = { id: string, labelEn: string, labelAr: string, count: number, conv: Conv | null, };
 
+/**
+ * One team job as the Mac last pushed it.
+ */
+export type TeamJob = { key: string, 
+/**
+ * `ok`, `warn`, `red`, `stale`, `paused`, `running` or `unknown` (the same words as the Jobs page).
+ */
+state: string, paused: boolean, lastOk: string | null, next: string | null, 
+/**
+ * A subset of `run`, `pause`, `resume`: what this row allows.
+ */
+actions: Array<string>, };
+
+/**
+ * The team's jobs and the requests still waiting.
+ */
+export type TeamJobs = { jobs: Array<TeamJob>, pushedAt: string | null, pending: Array<JobRequest>, };
+
 export type Today = { asOf: string | null, rows: Array<TodayRow>, };
 
 /**
@@ -103,3 +169,8 @@ export type Wave = { wave: string, createdAt: string | null, lane: string, size:
 previews: Array<Preview>, };
 
 export type WaveRow = { companyId: string, lane: string, segment: string, variantId: string, };
+
+/**
+ * A sentence in both languages (why a move asks for a yes).
+ */
+export type Why = { en: string, ar: string, };
