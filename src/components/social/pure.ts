@@ -1,8 +1,8 @@
-// social — the pure half: the view address, queue order, calendar weeks, the composer's rules and times (no React, no IPC, so node can test it).
-import type { AnsweredDraft, ApproveBody, Channel, Composer, DraftForm, L, LedgerRow, PendingDraft, PostBody, QueuedVariant, Slot, SocialConfig } from "./types.ts"
+// social — the pure half: the view address, calendar weeks, drafts, the post bodies and times (no React, no IPC, so node can test it). The queue's own half is queue-pure.ts.
+import type { AnsweredDraft, ApproveBody, Channel, L, LedgerRow, PendingDraft, PostBody, Product, QueueItem, Slot, SocialConfig } from "./types.ts"
 
 /** The views of Social; each is a tab of the home page gear when Marketing is the selected department. */
-export const SOCIAL_VIEWS = ["calendar", "draft", "media", "publish", "measure"] as const
+export const SOCIAL_VIEWS = ["queue", "post", "calendar", "draft", "media", "measure"] as const
 export type SocialView = (typeof SOCIAL_VIEWS)[number]
 /** The tab source a view is drawn for (kun's registry sends it): `social-<view>`. */
 export const SOCIAL_SOURCE_PREFIX = "social-"
@@ -40,8 +40,13 @@ export function groupByWeek(slots: Slot[]): Week[] {
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([week, list]) => ({ week, slots: [...list].sort((a, b) => a.seq - b.seq || a.key.localeCompare(b.key)) }))
 }
 
-/** What a slot's Draft button fills the Draft form with: the brand is the product, the angle the brief. */
-export const formFromSlot = (s: Slot): DraftForm => ({ product: brandOfSlot(s.key), brief: s.angle, slot: s.key, feature: s.feature || null })
+/** The request a calendar slot's Draft button files at once: the brand is the product, the angle the brief. */
+export const draftBodyFromSlot = (s: Slot): { product: string; brief: string; slot: string; feature?: string } => ({
+  product: brandOfSlot(s.key),
+  brief: s.angle.trim(),
+  slot: s.key,
+  ...(s.feature ? { feature: s.feature } : {}),
+})
 
 /** Whether a slot can still be drafted (a queued or published one is done). */
 export const canDraft = (s: Slot): boolean => s.state === "planned" || s.state === "drafted"
@@ -69,7 +74,7 @@ export const settled = (status: string | undefined): boolean => status !== undef
 export const addPending = (list: PendingDraft[], p: PendingDraft): PendingDraft[] => (list.some((x) => x.id === p.id) ? list : [...list, p])
 export const dropPending = (list: PendingDraft[], id: string): PendingDraft[] => list.filter((x) => x.id !== id)
 
-// ---- media + composer ------------------------------------------------------------------------
+// ---- media + channels -------------------------------------------------------------------------
 
 /** Adds a url to the set, or removes it when it is there; the set never passes [`MAX_MEDIA`]. */
 export function toggleMedia(set: string[], url: string, max = MAX_MEDIA): string[] {
@@ -85,62 +90,57 @@ export const isVideoUrl = (url: string): boolean => /\.(mp4|mov|webm|m4v)(\?|#|$
 /** The channels a product can be sent on: wired, and wired for that product. */
 export const channelsFor = (config: SocialConfig | null, product: string): Channel[] => (config?.channels ?? []).filter((c) => c.wired && c.products.includes(product))
 
-/** Selected channels that survive a change of product, in the order of the list. */
-export const keepChannels = (selected: string[], available: Channel[]): string[] => available.map((c) => c.id).filter((id) => selected.includes(id))
-
 export const toggleChannel = (selected: string[], id: string): string[] => (selected.includes(id) ? selected.filter((c) => c !== id) : [...selected, id])
 
-/** The composer after "Use" on a draft: the chosen language's copy, the draft's media, the draft's brand when kun knows it. */
-export function composerFromDraft(c: Composer, d: AnsweredDraft, lang: "ar" | "en", products: string[]): Composer {
-  const product = products.includes(d.brand) ? d.brand : c.product
-  return { ...c, product, text: lang === "ar" ? d.ar : d.en, media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id, when: plannedLocal(d.plannedFor) }
+/** The channels a waiting post starts with: the one wired channel when there is exactly one, else none (the person picks). */
+export const defaultChannels = (available: Channel[]): string[] => (available.length === 1 ? [(available[0] as Channel).id] : [])
+
+/** The product (brand) of an id, with its logo and Page name when kun sent them. */
+export const productOf = (config: SocialConfig | null, id: string): Product | null => {
+  const k = id.toLowerCase()
+  return config?.products.find((p) => p.id === id) ?? config?.products.find((p) => p.id.toLowerCase() === k) ?? null
 }
 
-/** The composer after a calendar slot's Publish: the slot's brand, the draft's Arabic copy (else English), its media and its id. */
-export function composerFromSlotDraft(c: Composer, slotKey: string, d: { id: string; ar?: string; en?: string; mediaUrls?: string[]; plannedFor?: string | null }, products: string[]): Composer {
-  const brand = brandOfSlot(slotKey)
-  const product = products.includes(brand) ? brand : c.product
-  return { ...c, product, text: d.ar?.trim() ? d.ar : (d.en ?? ""), media: mediaSet(d.mediaUrls ?? []), channels: product === c.product ? c.channels : [], draftId: d.id, when: plannedLocal(d.plannedFor) }
+/** The channel a gear option names (`Facebook`, `X`): kun's ids are lowercase, the menu's values are display words. */
+export const channelOf = (config: SocialConfig | null, value: string): Channel | null => {
+  const k = value.toLowerCase()
+  return config?.channels.find((c) => c.id.toLowerCase() === k) ?? null
 }
 
-/** The composer's change of text: emptying it completely lets go of the draft, so new copy never claims an old one. */
-export const withText = (c: Composer, text: string): Composer => ({ ...c, text, draftId: text === "" ? null : c.draftId })
+/** The picture a brand's byline shows: the Page's avatar, else the logo; `invert` only for a bare mark (never for a real avatar). */
+export function markOf(p: Product | null): { src: string | null; invert: boolean; name: string | null } {
+  if (!p) return { src: null, invert: false, name: null }
+  const src = p.avatar || p.logo || null
+  return { src, invert: !p.avatar && !!p.logo && p.logoInvertsOnDark === true, name: p.pageName || null }
+}
 
-/** The composer's change of product: a different product lets go of the draft, and its text and media with it, so a draft's copy is never sent unclaimed. */
-export const withProduct = (c: Composer, product: string, available: Channel[]): Composer => ({
-  ...(product !== c.product && c.draftId ? clearedComposer(c) : c),
-  product,
-  channels: keepChannels(c.channels, available),
-})
-
-/** The composer with nothing in it: no text, no media, no draft (the product and channels stay). */
-export const clearedComposer = (c: Composer): Composer => ({ ...c, text: "", media: [], draftId: null, when: "" })
-
-/** Why the composer cannot be sent yet, or null. */
-export function composerProblem(c: Composer): "text" | "channels" | "long" | null {
-  const n = [...c.text.trim()].length
+/** Why a waiting post cannot be sent yet, or null. */
+export function postProblem(text: string, channels: string[]): "text" | "channels" | "long" | null {
+  const n = [...text.trim()].length
   if (n === 0) return "text"
   if (n > MAX_TEXT) return "long"
-  return c.channels.length === 0 ? "channels" : null
+  return channels.length === 0 ? "channels" : null
 }
 
-/** The body kun's publish routes take. */
-export function postBody(c: Composer, scheduledFor?: string): PostBody {
-  const body: PostBody = { product: c.product, text: c.text.trim(), channels: c.channels }
-  if (c.media.length) body.mediaUrls = c.media
+/** The body of kun's approve route for a waiting draft: always claims the draft by its id (a draft is never sent unclaimed). */
+export function approveFor(item: Pick<QueueItem, "id" | "brand" | "mediaUrls">, text: string, channels: string[], scheduledFor?: string, media: string[] = item.mediaUrls): ApproveBody {
+  const body: ApproveBody = { product: item.brand, text: text.trim(), channels, draftId: item.id, mode: scheduledFor ? "schedule" : "now" }
+  if (media.length) body.mediaUrls = media
   if (scheduledFor) body.scheduledFor = scheduledFor
   return body
 }
 
-/** The body of kun's approve route: the post plus the draft it claims and the mode. Call it only with a `draftId`. */
-export function approveBody(c: Composer, scheduledFor?: string): ApproveBody {
-  return { ...postBody(c, scheduledFor), draftId: c.draftId ?? "", mode: scheduledFor ? "schedule" : "now" }
+/** The body of kun's review route for a waiting draft. */
+export function reviewFor(item: Pick<QueueItem, "brand" | "mediaUrls">, text: string, channels: string[], media: string[] = item.mediaUrls): PostBody {
+  const body: PostBody = { product: item.brand, text: text.trim(), channels }
+  if (media.length) body.mediaUrls = media
+  return body
 }
 
-/** Whether a send reached some channels and not others: the composer must clear, so a retry cannot repost where it landed. */
+/** Whether a send reached some channels and not others: such a draft is spent, a retry would repost where it landed. */
 export const partialSend = (results: { ok: boolean }[]): boolean => results.some((r) => r.ok) && results.some((r) => !r.ok)
 
-/** A planned instant as the schedule box's value, in the person's own clock; "" when there is none or it has passed. */
+/** A planned instant as a `datetime-local` value, in the person's own clock; "" when there is none or it has passed. */
 export function plannedLocal(iso: string | null | undefined, now: number = Date.now()): string {
   const d = new Date(iso ?? "")
   if (!(d.getTime() > now)) return ""
@@ -160,13 +160,6 @@ export function scheduleIso(local: string, now: number = Date.now()): string | n
 const time = (iso: string): number => {
   const t = new Date(iso).getTime()
   return Number.isFinite(t) ? t : 0
-}
-
-/** Scheduled first, soonest first; then published, newest first. */
-export function sortQueue(v: QueuedVariant[]): QueuedVariant[] {
-  const sched = v.filter((x) => x.kind === "scheduled").sort((a, b) => time(a.when) - time(b.when))
-  const done = v.filter((x) => x.kind !== "scheduled").sort((a, b) => time(b.when) - time(a.when))
-  return [...sched, ...done]
 }
 
 /** Newest first; a row with no date last. */

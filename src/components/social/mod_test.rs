@@ -130,12 +130,14 @@ fn reads_use_get_and_filters_are_checked() {
         ("GET /api/machine/social/media?brand=balqalam&feature=reports", Ok(r#"{"ok":true,"media":[]}"#)),
         ("GET /api/machine/social/draft?id=cm0abc", Ok(r#"{"ok":true,"status":"pending"}"#)),
         ("GET /api/machine/social/queue", Ok(r#"{"ok":true,"variants":[]}"#)),
+        ("GET /api/machine/social/queue?all=1", Ok(r#"{"ok":true,"variants":[]}"#)),
     ]);
     assert_eq!(block_on(remote::config(&api)).unwrap()["products"], json!([]));
     assert!(block_on(remote::calendar(&api, Some("balqalam"))).is_ok());
     assert!(block_on(remote::media(&api, Some("balqalam"), Some("reports"))).is_ok());
     assert_eq!(block_on(remote::draft_read(&api, "cm0abc")).unwrap()["status"], "pending");
-    assert!(block_on(remote::queue(&api)).is_ok());
+    assert!(block_on(remote::queue(&api, false)).is_ok());
+    assert!(block_on(remote::queue(&api, true)).is_ok());
     let sent = api.calls().len();
     assert!(block_on(remote::calendar(&api, Some("a&b=c"))).is_err());
     assert!(block_on(remote::draft_read(&api, "a/../b")).is_err());
@@ -304,4 +306,59 @@ fn an_already_handled_draft_shows_kuns_sentence() {
     ]);
     assert_eq!(block_on(remote::approve(&api, &approve_body("now"))).unwrap_err().to_string(), "Already handled.");
     assert_eq!(block_on(remote::dismiss(&api, &json!({ "draftId": "cm0abc" }))).unwrap_err().to_string(), "Already handled.");
+}
+
+fn move_body() -> Value {
+    json!({ "op": "move", "items": [
+        { "kind": "scheduled", "id": "cm0abc", "from": "2026-12-09T20:30:00.000Z", "at": "2026-12-10T20:30:00.000Z" },
+        { "kind": "draft", "id": "cm0abd", "from": null, "at": "2026-12-09T20:30:00.000Z" }
+    ] })
+}
+
+#[test]
+fn a_queue_change_is_checked_before_it_leaves() {
+    assert!(check_queue_op(&move_body()).is_ok());
+    assert!(check_queue_op(&json!({ "op": "edit", "kind": "draft", "id": "cm0abc", "text": "new", "lang": "ar" })).is_ok());
+    assert!(check_queue_op(&json!({ "op": "edit", "kind": "scheduled", "id": "cm0abc", "text": "new" })).is_ok());
+    assert!(check_queue_op(&json!({ "op": "unschedule", "id": "cm0abc" })).is_ok());
+    assert!(check_queue_op(&json!({ "op": "remove", "id": "cm0abc" })).is_ok());
+    let item = |o: Value| json!({ "op": "move", "items": [o] });
+    let ok = json!({ "kind": "draft", "id": "cm0abc", "from": null, "at": "2026-12-09T20:30:00.000Z" });
+    for (what, body) in [
+        ("not an object", json!("move")),
+        ("no op", json!({ "id": "cm0abc" })),
+        ("unknown op", json!({ "op": "burn", "id": "cm0abc" })),
+        ("empty move", json!({ "op": "move", "items": [] })),
+        ("51 moves", json!({ "op": "move", "items": vec![ok.clone(); 51] })),
+        ("bad kind", item(json!({ "kind": "published", "id": "cm0abc", "from": null, "at": "2026-12-09T20:30:00.000Z" }))),
+        ("bad id", item(json!({ "kind": "draft", "id": "a/b", "from": null, "at": "2026-12-09T20:30:00.000Z" }))),
+        ("no at", item(json!({ "kind": "draft", "id": "cm0abc", "from": null }))),
+        ("from is a number", item(json!({ "kind": "draft", "id": "cm0abc", "from": 5, "at": "2026-12-09T20:30:00.000Z" }))),
+        ("edit with no text", json!({ "op": "edit", "kind": "draft", "id": "cm0abc", "text": "  " })),
+        ("edit too long", json!({ "op": "edit", "kind": "draft", "id": "cm0abc", "text": "x".repeat(4001) })),
+        ("edit bad lang", json!({ "op": "edit", "kind": "draft", "id": "cm0abc", "text": "x", "lang": "fr" })),
+        ("edit bad kind", json!({ "op": "edit", "kind": "variant", "id": "cm0abc", "text": "x" })),
+        ("remove bad id", json!({ "op": "remove", "id": "" })),
+    ] {
+        assert!(check_queue_op(&body).is_err(), "{what}");
+    }
+    assert!(check_queue_op(&json!({ "op": "move", "items": vec![ok; 50] })).is_ok(), "50 is the limit");
+}
+
+#[test]
+fn a_queue_change_posts_its_body_and_a_bad_one_sends_nothing() {
+    let api = Fake::new(vec![("POST /api/machine/social/queue", Ok(r#"{"ok":true}"#))]);
+    let body = move_body();
+    assert_eq!(block_on(remote::queue_op(&api, &body)).unwrap()["ok"], true);
+    assert_eq!(serde_json::from_str::<Value>(&api.calls()[0].1).unwrap(), body);
+    assert!(block_on(remote::queue_op(&api, &json!({ "op": "remove", "id": "a b" }))).is_err());
+    assert_eq!(api.calls().len(), 1, "nothing is sent for a bad change");
+}
+
+#[test]
+fn a_refused_move_shows_kuns_sentence() {
+    let stale = Fake::new(vec![("POST /api/machine/social/queue", Err(status(409, r#"{"ok":false,"error":"The queue changed, look again."}"#)))]);
+    assert_eq!(block_on(remote::queue_op(&stale, &move_body())).unwrap_err().to_string(), "The queue changed, look again.");
+    let on200 = Fake::new(vec![("POST /api/machine/social/queue", Ok(r#"{"ok":false,"error":"Already sent."}"#))]);
+    assert_eq!(block_on(remote::queue_op(&on200, &move_body())).unwrap_err().to_string(), "Already sent.");
 }

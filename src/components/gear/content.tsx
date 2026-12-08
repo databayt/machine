@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
 import { rowCompose, sourceOf as salesSourceOf, viewOfSource } from "../sales/pure"
-import { socialSourceOf, socialViewOfSource } from "../social/pure"
+import { socialViewOfSource } from "../social/pure"
 import { supportViewOfSource } from "../support/pure"
 import { copy as chatCopy, tr } from "../chat/config"
 import { type EnoughKit, type FillInput, type GearEnough, useEnough } from "./use-enough"
@@ -362,8 +362,8 @@ function GearPanel({
   const storeKey = gearPickKey(dept, null)
   // What the person chose, over every tab ever shown; what counts is only the choices of the tabs on screen.
   const [saved, setSaved] = useState<Record<string, string>>(() => readSaved(storeKey))
-  // A conditional tab (Sales' Pitch) counts only while it is the open one: the round button starts what is on screen.
-  const picks = useMemo(() => initialPicks({ ...doc, tabs: countedTabs(doc.tabs, tab) }, false, saved), [doc, saved, tab])
+  // A tab conditioned on the block (Sales' Pitch) counts only while it is the open one; one conditioned on the sub or repo counts whenever it fits.
+  const picks = useMemo(() => initialPicks({ ...doc, tabs: countedTabs(doc.tabs, tab, { sub: sel.sub, repo: sel.repo, block: sel.block }) }, false, saved), [doc, saved, tab, sel.sub, sel.repo, sel.block])
   const picksKey = JSON.stringify(picks)
   /** What the person typed in the CRM field; the pick `record` is set only while it is a record id. */
   const [recordText, setRecordText] = useState("")
@@ -396,7 +396,7 @@ function GearPanel({
     void (async () => {
       const shownPicks = JSON.parse(picksKey) as Record<string, string>
       const sent = record ? { ...shownPicks, record } : shownPicks
-      const c = Object.keys(sent).length ? parseCompose(await stationCompose(dept, repo || null, null, sent)) : null
+      const c = Object.keys(sent).length ? parseCompose(await stationCompose(dept, repo || null, null, sent, sel.sub || null)) : null
       if (!live) return
       // The record id reaches the formula as the `crm` slot.
       const out = c && record ? { ...c, set: { ...c.set, crm: record } } : c
@@ -407,7 +407,7 @@ function GearPanel({
       live = false
     }
     // With no choices on screen a row's own request (Quote on one school) is all there is: another sub drops it.
-  }, [picksKey, record, dept, repo, picksKey === "{}" ? sel.sub : ""])
+  }, [picksKey, record, dept, repo, sel.sub])
 
   /** A Sales row asked to start a formula: the request is composed with the school's record as the `crm` slot, and the round button starts it (it sends and closes the panel). */
   const startFormula = useCallback((formula: string, companyId: string, sentence: L) => {
@@ -484,15 +484,8 @@ function GearPanel({
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
     if (isJobsSource(x.source)) return <SalesJobs jobs={jobs} lang={lang} />
     if (view) return <SalesPanel view={view} lang={lang} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
-    if (social)
-      return (
-        <SocialPanel
-          view={social}
-          lang={lang}
-          // A tab hands its work to the next one: the tab that draws that view opens.
-          onView={(v) => openSourceTab(socialSourceOf(v))}
-        />
-      )
+    // The Post tab's brand, platform and type are this panel's own choices: the groups, what is picked, and how a pick is made.
+    if (social) return <SocialPanel view={social} lang={lang} picks={{ groups: x.groups, picks, choose }} />
     return (
       <div className="space-y-2.5 font-sans">
         {x.groups.length > 0 ? chips(x) : null}
@@ -531,7 +524,8 @@ function GearPanel({
           </div>
 
           {doc.tabs.map((x) => (
-            <TabsContent key={x.id} value={x.id} className="m-0 max-h-[min(38vh,20rem)] overflow-auto">
+            // The Queue shows a post and its strip: it gets more room than the other tabs.
+            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto", x.source === "social-queue" || x.source === "social-post" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
               {/* A tab's code loads on its first open: only its own content waits, never the row. */}
               <Suspense fallback={null}>{body(x)}</Suspense>
             </TabsContent>

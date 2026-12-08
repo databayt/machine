@@ -1,7 +1,7 @@
 // social — the TS face of mod.rs. IPC to the local Rust plugin, which asks kun; every call rejects with the reason in words.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { AnsweredDraft, ApproveBody, ApproveResult, DismissReason, BrandMedia, DraftRead, LedgerRow, PostBody, PostResult, QueuedVariant, ReviewResult, ScheduleResult, SocialConfig, Slot } from "./types"
+import type { AnsweredDraft, ApproveBody, ApproveResult, DismissReason, BrandMedia, DraftRead, LedgerRow, PostBody, PostResult, QueueOp, QueuedVariant, ReviewResult, ScheduleResult, SocialConfig, Slot } from "./types"
 
 const NOT_IN_APP = "not in the machine app"
 
@@ -21,7 +21,10 @@ export const socialDraftRead = (id: string) => call<DraftRead>("social_draft_rea
 export const socialDraftRequest = (body: { product: string; brief: string; mediaUrls?: string[]; slot?: string; feature?: string }) => call<{ id?: string }>("social_draft_request", { body })
 export const socialDraftRefine = (body: { parentId: string; instruction: string }) => call<{ id?: string }>("social_draft_refine", { body })
 export const socialMedia = async (brand: string, feature?: string): Promise<BrandMedia[]> => (await call<{ media?: BrandMedia[] }>("social_media", { brand, feature: feature ?? null })).media ?? []
-export const socialQueue = async (): Promise<QueuedVariant[]> => (await call<{ variants?: QueuedVariant[] }>("social_queue")).variants ?? []
+/** Every variant, sending and failed ones too (`?all=1`); an older kun answers the scheduled and published ones only. */
+export const socialQueue = async (): Promise<QueuedVariant[]> => (await call<{ variants?: QueuedVariant[] }>("social_queue", { all: true })).variants ?? []
+/** One change to the queue: move (dates stay, posts move), edit the text, unschedule, remove. Rejects with kun's sentence. */
+export const socialQueueOp = (body: QueueOp) => call<{ ok: boolean }>("social_queue_op", { body })
 export const socialPublish = (body: PostBody) => call<PostResult>("social_publish", { body })
 export const socialSchedule = (body: PostBody) => call<ScheduleResult>("social_schedule", { body })
 export const socialReview = (body: PostBody) => call<ReviewResult>("social_review", { body })

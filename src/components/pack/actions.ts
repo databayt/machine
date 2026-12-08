@@ -110,11 +110,11 @@ export async function stationSettings(department: string, repo: string | null, p
   }
 }
 
-/** The request the choices compose (`station.mjs compose`; `set` carries CHOICE keys). The raw JSON, null on any failure. */
-export async function stationCompose(department: string, repo: string | null, project: string | null, set: Record<string, string> | null): Promise<unknown> {
+/** The request the choices compose (`station.mjs compose`; `set` carries CHOICE keys; `sub` is the sub on screen, which decides the tabs that count). The raw JSON, null on any failure. */
+export async function stationCompose(department: string, repo: string | null, project: string | null, set: Record<string, string> | null, sub: string | null = null): Promise<unknown> {
   if (!isTauri()) return null
   try {
-    return await shared(`pack:compose:${JSON.stringify([department, repo, project, set])}`, 2_000, () => invoke<unknown>("plugin:pack|station_compose", { department, repo, project, set }))
+    return await shared(`pack:compose:${JSON.stringify([department, repo, project, sub, set])}`, 2_000, () => invoke<unknown>("plugin:pack|station_compose", { department, repo, project, sub, set }))
   } catch {
     return null
   }

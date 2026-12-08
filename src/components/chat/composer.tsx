@@ -51,6 +51,7 @@ import {
   withReferences,
 } from "./attach";
 import { copy, tr } from "./config";
+import { ComposerChip } from "./composer-chip";
 import {
   type Chip,
   type SkillMatch,
@@ -146,8 +147,10 @@ export function Composer({
   modelPicker,
   next,
   onNextUsed,
+  chip: topChip,
 }: {
   lang: Locale;
+  chip?: { label: string; onRemove: () => void } | null;
   /** The /social/publish pattern: a gear beside send that opens the settings panel above the box (the film). */
   settings?: {
     available: boolean;
@@ -683,8 +686,8 @@ export function Composer({
   /** The open panel composes a request and the box is empty: the chip line shows and the round button sends it. */
   const ring = settings?.progress === null || settings?.progress === undefined ? null : Math.min(1, Math.max(0, settings.progress));
   const composedShown = settings?.open && settings.composed && !hasText && !busy ? settings.composed : null;
-  /** The suggested next message, or what is left of it: never over a menu or a dictation, and not again once Esc closed it. */
-  const nextRest = next && next !== nextOff ? restOf(next, text) : null;
+  /** The suggested next message, or what is left of it: never over a menu, a dictation or an attached draft, and not again once Esc closed it. */
+  const nextRest = next && next !== nextOff && !topChip ? restOf(next, text) : null;
   const nextShown = nextRest && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? nextRest : null;
   /** The ghost completion: only for the text it was asked for, with the caret at the end, and nothing else open. */
   const ghostShown: typeof ghostText =
@@ -890,6 +893,7 @@ export function Composer({
         }}
         className="flex min-h-[60px] w-full flex-col rounded-[30px] border border-border/60 bg-background p-2 shadow-[0_4px_16px_-10px_rgb(0_0_0/0.10)] transition-shadow focus-within:shadow-[0_4px_18px_-10px_rgb(0_0_0/0.14)]"
       >
+        {topChip && <ComposerChip label={topChip.label} onRemove={topChip.onRemove} removeLabel={t(copy.remove)} isAr={isAr} />}
         {repoChips.length + attached.length > 0 && (
           <ul
             dir={isAr ? "rtl" : "ltr"}

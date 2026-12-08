@@ -1,7 +1,8 @@
-// docs/stations/department/marketing — the Marketing folder: its three parts and their ready requests.
+// docs/stations/department/marketing — the Marketing folder: its six parts and their ready requests.
 // Written from kun/departments/marketing/pack.json and its formulas.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
+import { MARKETING_SOCIAL } from "./marketing-social.ts"
 
 const ID = "order-department-marketing"
 
@@ -18,9 +19,12 @@ export const MARKETING: Page[] = [
       {
         head: T("Inside Marketing", "داخل التسويق"),
         cards: [
-          C(`${ID}-copywriting`, "PenLine", "Posts, case studies and approval.", "منشورات وقصص نجاح واعتماد."),
-          C(`${ID}-translation`, "Languages", "A message the team can forward.", "رسالة يعيد الفريق توجيهها."),
-          C(`${ID}-relations`, "Users", "Pages, calendar, numbers and carousels.", "الصفحات والتقويم والأرقام والكاروسيل."),
+          C(`${ID}-social`, "Share2", "The post queue: calendar, review and publishing.", "طابور المنشورات: التقويم والمراجعة والنشر."),
+          C(`${ID}-copywriting`, "PenLine", "A post for a brand, or about a feature.", "منشور لعلامة، أو عن ميزة."),
+          C(`${ID}-campaigns`, "Megaphone", "Share kits and case studies.", "حزم المشاركة وقصص النجاح."),
+          C(`${ID}-analytics`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
+          C(`${ID}-translation`, "Languages", "Arabic first, English mirrored.", "العربية أولاً والإنجليزية مرآتها."),
+          C(`${ID}-relations`, "Users", "The brand pages and their connection.", "صفحات العلامات وربطها."),
           C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
@@ -42,20 +46,18 @@ export const MARKETING: Page[] = [
       },
     ],
   },
+  ...MARKETING_SOCIAL,
   {
     id: `${ID}-copywriting`,
     parent: ID,
     title: T("Copywriting", "كتابة المحتوى"),
-    lead: T("Copywriting writes the words, Arabic first, and sends them for approval. Marketing opens on this part.", "كتابة المحتوى تكتب الكلام بالعربية أولاً وترسله للاعتماد. ويفتح التسويق على هذا الجزء."),
+    lead: T("Copywriting writes the words, Arabic first, and sends them for approval.", "كتابة المحتوى تكتب الكلام بالعربية أولاً وترسله للاعتماد."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
           C(`${ID}-copywriting-write`, "PenLine", "A post for a brand and a channel.", "منشور لعلامة وقناة."),
           C(`${ID}-copywriting-feature`, "Sparkles", "A post about one product feature.", "منشور عن ميزة واحدة في المنتج."),
-          C(`${ID}-copywriting-case`, "Award", "A school's story, for outreach.", "قصة مدرسة، للتواصل مع غيرها."),
-          C(`${ID}-copywriting-approve`, "ClipboardCheck", "Bring waiting drafts to the queue.", "أحضر المسودات المنتظرة إلى الطابور."),
-          C(`${ID}-copywriting-publish`, "Send", "Send the approved posts out.", "أرسل المنشورات المعتمدة."),
         ],
       },
     ],
@@ -72,8 +74,8 @@ export const MARKETING: Page[] = [
     needs: [
       T("The topic, in one line.", "الموضوع، في سطر واحد."),
       T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر."),
-      T("The channel: Facebook, Instagram, LinkedIn, TikTok or WhatsApp.", "القناة: Facebook أو Instagram أو LinkedIn أو TikTok أو WhatsApp."),
-      T("The shape (post, carousel, reel or story) and the voice (calm, warm or precise), if you care.", "الشكل (منشور أو كاروسيل أو ريل أو ستوري) والنبرة (هادئة أو دافئة أو دقيقة)، إن أردت."),
+      T("The channel: Facebook, Instagram, LinkedIn, TikTok, WhatsApp, X or Snapchat.", "القناة: Facebook أو Instagram أو LinkedIn أو TikTok أو WhatsApp أو X أو Snapchat."),
+      T("The shape (text only, text and image, text and images, text and video, image only, video only, carousel, story or reel) and the voice (calm, warm or precise), if you care.", "الشكل (نص فقط أو نص وصورة أو نص وصور أو نص وفيديو أو صورة فقط أو فيديو فقط أو كاروسيل أو ستوري أو ريل) والنبرة (هادئة أو دافئة أو دقيقة)، إن أردت."),
     ],
     rules: [
       T("It drafts only. It does not pick topics, make media, approve or publish.", "يصوغ المسودة فقط. لا يختار موضوعاً ولا يصنع وسائط ولا يعتمد ولا ينشر."),
@@ -105,69 +107,22 @@ export const MARKETING: Page[] = [
       T("It stops at a draft. Approval and publishing are separate steps.", "يتوقف عند المسودة. والاعتماد والنشر خطوتان منفصلتان."),
     ],
   }),
-  ready(`${ID}-copywriting`, "case", T("Case study", "قصة نجاح"), T("For turning a paying school into a kit to reach schools we have never messaged.", "لتحويل مدرسة مشتركة إلى حزمة نصل بها إلى مدارس لم نراسلها."), {
-    flow: [
-      S("start", "You pick the paying school and the channel", "تختار المدرسة المشتركة والقناة"),
-      S("step", "It takes the facts from memory and production data", "يأخذ الوقائع من الذاكرة وبيانات الإنتاج"),
-      S("step", "It tells the story from the school's side", "يروي القصة من جهة المدرسة"),
-      S("step", "It writes one message, one post and a 5-slide outline", "يكتب رسالة ومنشوراً ومخططاً من خمس شرائح"),
-      S("end", "Drafts only: the school must approve the wording first", "مسودات فقط: على المدرسة أن توافق على الصياغة أولاً"),
-    ],
-    say: [T("“Case study”", "«قصة نجاح»"), T("“Success story”", "«دراسة حالة»")],
-    needs: [
-      T("The paying school the story is about.", "المدرسة المشتركة التي تدور حولها القصة."),
-      T("The channel: WhatsApp, Facebook or LinkedIn. WhatsApp if you do not choose.", "القناة: WhatsApp أو Facebook أو LinkedIn. وWhatsApp إن لم تختر."),
-    ],
-    rules: [
-      T("Only facts the school would confirm. No invented quote, number or result.", "وقائع تؤكدها المدرسة فقط. لا اقتباس ولا رقم ولا نتيجة مختلَقة."),
-      T("The reader is a school owner or principal who has never heard of us. The call to action is a free one-month trial.", "القارئ مالك مدرسة أو مديرها لم يسمع بنا. والدعوة هي تجربة مجانية لشهر."),
-      T("It uses the school-facing name Balqalam in the copy, never Hogwarts.", "يستخدم في النص اسم Balqalam الموجّه للمدارس، ولا يذكر Hogwarts."),
-      T("No real names, faces or data of students or parents. Staff names only with consent on record.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. وأسماء الموظفين بموافقتهم المسجّلة فقط."),
-      T("Every piece stays marked draft until the owner records a yes.", "تبقى كل قطعة معلّمة مسودة حتى يسجّل المالك موافقته."),
-    ],
-  }),
-  ready(`${ID}-copywriting`, "approve", T("Review the drafts", "راجع المسودات"), T("For the drafts that wait for a human yes.", "للمسودات التي تنتظر موافقة بشرية."), {
-    flow: [
-      S("start", "You choose the brand", "تختار العلامة"),
-      S("step", "It brings the waiting drafts to the review queue", "يحضر المسودات المنتظرة إلى طابور المراجعة"),
-      S("step", "It checks each draft against the copy rules", "يفحص كل مسودة وفق قواعد الصياغة"),
-      S("step", "It reads each draft to you", "يقرأ لك كل مسودة"),
-      S("end", "A numbered list, and you say approve, change or drop", "قائمة مرقّمة، وتقول: اعتمد أو عدّل أو احذف"),
-    ],
-    say: [T("“Review the drafts”", "«راجع المسودات»"), T("“What waits for approval?”", "«ما ينتظر الاعتماد؟»")],
-    needs: [T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر.")],
-    rules: [
-      T("It only stages the drafts. Only the owner records a yes or a no.", "يجهّز المسودات فقط. والمالك وحده يسجّل نعم أو لا."),
-      T("It never approves for the owner, and never edits a draft after it is approved.", "لا يعتمد عن المالك أبداً، ولا يعدّل مسودة بعد اعتمادها."),
-      T("No real names, faces or data of students or parents in any draft.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور في أي مسودة."),
-    ],
-  }),
-  ready(`${ID}-copywriting`, "publish", T("Publish approved", "انشر المعتمد"), T("For sending the approved drafts to their channels.", "لإرسال المسودات المعتمدة إلى قنواتها."), {
-    flow: [
-      S("start", "You choose the brand", "تختار العلامة"),
-      S("step", "It lists the approved drafts", "يعدّد المسودات المعتمدة"),
-      S("ask", "Does the draft have a recorded yes, unchanged since?", "هل للمسودة موافقة مسجّلة، ولم تتغير بعدها؟", undefined, undefined, [
-        B("no", "لا", [S("end", "It skips the draft and says why in the table", "يتخطى المسودة ويذكر السبب في الجدول")]),
-        B("yes", "نعم", [S("step", "It delivers it, now or on its own schedule", "يسلّمها الآن أو في موعدها")]),
-      ]),
-      S("end", "A table of published and skipped, with each live link", "جدول بالمنشور والمتخطّى، مع رابط كل منشور حي"),
-    ],
-    say: [T("“Publish the approved posts”", "«انشر المعتمد»"), T("“Post the approved”", "«انشر المنشورات المعتمدة»")],
-    needs: [T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر.")],
-    rules: [
-      T("It refuses a draft without a recorded yes.", "يرفض أي مسودة بلا موافقة مسجّلة."),
-      T("It publishes nothing that was changed after its approval.", "لا ينشر ما تغيّر بعد اعتماده."),
-      T("Delivery goes only through publishing, never by hand.", "التسليم يمرّ عبر النشر وحده، لا باليد أبداً."),
-    ],
-  }),
   {
-    id: `${ID}-translation`,
+    id: `${ID}-campaigns`,
     parent: ID,
-    title: T("Translation", "الترجمة"),
-    lead: T("Translation makes one message that every teammate forwards from their own WhatsApp.", "الترجمة تصنع رسالة واحدة يعيد كل زميل توجيهها من واتساب الخاص به."),
-    blocks: [{ head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-translation-kit`, "Share2", "One message and image to forward.", "رسالة وصورة واحدة لإعادة التوجيه.")] }],
+    title: T("Campaigns", "الحملات"),
+    lead: T("Campaigns turn one idea into a push: a message the team forwards, a school's story for outreach, and a social run as a campaign.", "الحملات تحوّل فكرة واحدة إلى دفعة: رسالة يعيد الفريق توجيهها، وقصة مدرسة للتواصل، ومنشوراً كاملاً كحملة."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-campaigns-kit`, "Share2", "One message and image to forward.", "رسالة وصورة واحدة لإعادة التوجيه."),
+          C(`${ID}-campaigns-case`, "Award", "A school's story, for outreach.", "قصة مدرسة، للتواصل مع غيرها."),
+        ],
+      },
+    ],
   },
-  ready(`${ID}-translation`, "kit", T("Team share kit", "حزمة مشاركة"), T("For a short message and an image brief that the team forwards, because our brand pages have few followers.", "لرسالة قصيرة ووصف صورة يعيد الفريق توجيههما، لأن صفحات علاماتنا قليلة المتابعين."), {
+  ready(`${ID}-campaigns`, "kit", T("Team share kit", "حزمة مشاركة"), T("For a short message and an image brief that the team forwards, because our brand pages have few followers.", "لرسالة قصيرة ووصف صورة يعيد الفريق توجيههما، لأن صفحات علاماتنا قليلة المتابعين."), {
     flow: [
       S("start", "You say what the message is about", "تقول موضوع الرسالة"),
       S("step", "It names the one person a teammate would send it to", "يسمّي الشخص الذي سيرسلها إليه الزميل"),
@@ -189,20 +144,102 @@ export const MARKETING: Page[] = [
       T("No real names, faces or data of students or parents. No invented number, price or date.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. ولا رقم ولا سعر ولا تاريخ مختلَق."),
     ],
   }),
+  ready(`${ID}-campaigns`, "case", T("Case study", "قصة نجاح"), T("For turning a paying school into a kit to reach schools we have never messaged.", "لتحويل مدرسة مشتركة إلى حزمة نصل بها إلى مدارس لم نراسلها."), {
+    flow: [
+      S("start", "You pick the paying school and the channel", "تختار المدرسة المشتركة والقناة"),
+      S("step", "It takes the facts from memory and production data", "يأخذ الوقائع من الذاكرة وبيانات الإنتاج"),
+      S("step", "It tells the story from the school's side", "يروي القصة من جهة المدرسة"),
+      S("step", "It writes one message, one post and a 5-slide outline", "يكتب رسالة ومنشوراً ومخططاً من خمس شرائح"),
+      S("end", "Drafts only: the school must approve the wording first", "مسودات فقط: على المدرسة أن توافق على الصياغة أولاً"),
+    ],
+    say: [T("“Case study”", "«قصة نجاح»"), T("“Success story”", "«دراسة حالة»")],
+    needs: [
+      T("The paying school the story is about.", "المدرسة المشتركة التي تدور حولها القصة."),
+      T("The channel: WhatsApp, Facebook or LinkedIn. WhatsApp if you do not choose.", "القناة: WhatsApp أو Facebook أو LinkedIn. وWhatsApp إن لم تختر."),
+    ],
+    rules: [
+      T("Only facts the school would confirm. No invented quote, number or result.", "وقائع تؤكدها المدرسة فقط. لا اقتباس ولا رقم ولا نتيجة مختلَقة."),
+      T("The reader is a school owner or principal who has never heard of us. The call to action is a free one-month trial.", "القارئ مالك مدرسة أو مديرها لم يسمع بنا. والدعوة هي تجربة مجانية لشهر."),
+      T("It uses the school-facing name Balqalam in the copy, never Hogwarts.", "يستخدم في النص اسم Balqalam الموجّه للمدارس، ولا يذكر Hogwarts."),
+      T("No real names, faces or data of students or parents. Staff names only with consent on record.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. وأسماء الموظفين بموافقتهم المسجّلة فقط."),
+      T("Every piece stays marked draft until the owner records a yes.", "تبقى كل قطعة معلّمة مسودة حتى يسجّل المالك موافقته."),
+    ],
+  }),
+  {
+    id: `${ID}-analytics`,
+    parent: ID,
+    title: T("Analytics", "التحليلات"),
+    lead: T("Analytics reads the numbers back: reach, engagement and visits for the latest posts.", "التحليلات تقرأ الأرقام: الوصول والتفاعل والزيارات لآخر المنشورات."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-analytics-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
+        ],
+      },
+    ],
+  },
+  ready(`${ID}-analytics`, "measure", T("Post numbers", "أداء المنشورات"), T("For reading back how the latest posts did.", "لقراءة أداء آخر المنشورات."), {
+    flow: [
+      S("start", "You choose the brand and the channel", "تختار العلامة والقناة"),
+      S("step", "It reads the numbers the channel gave", "يقرأ الأرقام التي أعطتها القناة"),
+      S("ask", "Is there enough data to judge a post?", "هل البيانات كافية للحكم على منشور؟", undefined, undefined, [
+        B("no", "لا", [S("step", "It writes “too early” for that post", "يكتب «مبكر جداً» لذلك المنشور")]),
+        B("yes", "نعم", [S("step", "It compares reach, engagement and visits", "يقارن الوصول والتفاعل والزيارات")]),
+      ]),
+      S("end", "One line, a table, and what to do more of or stop", "سطر واحد، وجدول، وما نزيده وما نوقفه"),
+    ],
+    say: [T("“How did the posts do?”", "«كيف كان أداء المنشورات؟»"), T("“Did anyone see it?”", "«هل شاهدها أحد؟»")],
+    needs: [T("The brand and the channel. Balqalam on Facebook if you do not choose.", "العلامة والقناة. وBalqalam على Facebook إن لم تختر.")],
+    rules: [
+      T("Numbers only: it writes no copy and publishes nothing.", "أرقام فقط: لا يكتب نصاً ولا ينشر شيئاً."),
+      T("Only numbers the channel gave. Never rounded up, never guessed.", "الأرقام التي أعطتها القناة فقط. لا تُقرَّب لأعلى ولا تُخمَّن."),
+      T("Test posts are left out, and it says how many.", "تُستبعد منشورات الاختبار، ويذكر كم استبعد."),
+      T("Conversations with school decision-makers come first, reach second. If nobody counted them, it writes “not counted”, never 0.", "محادثات أصحاب القرار في المدارس أولاً، ثم الوصول. وإن لم يحصها أحد يكتب «لم تُحسب» لا صفراً."),
+    ],
+  }),
+  {
+    id: `${ID}-translation`,
+    parent: ID,
+    title: T("Translation", "الترجمة"),
+    lead: T("Translation keeps the two languages together: the Arabic first, the English mirrored.", "الترجمة تُبقي اللغتين معاً: العربية أولاً والإنجليزية مرآتها."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-translation-mirror`, "Languages", "A post in Arabic, mirrored in English.", "منشور بالعربية، تعكسه الإنجليزية."),
+        ],
+      },
+    ],
+  },
+  ready(`${ID}-translation`, "mirror", T("Arabic first, English mirrored", "العربية أولاً والإنجليزية مرآتها"), T("For one post that must read the same in both languages.", "لمنشور واحد يجب أن يُقرأ بالمعنى نفسه في اللغتين."), {
+    flow: [
+      S("start", "You give the topic, the brand and the channel", "تعطي الموضوع والعلامة والقناة"),
+      S("step", "It writes the post in Arabic first, in the voice of that brand", "يكتب المنشور بالعربية أولاً، بنبرة تلك العلامة"),
+      S("step", "It mirrors it in English, with the same claims and no more", "يعكسه بالإنجليزية، بالادعاءات نفسها دون زيادة"),
+      S("end", "A draft in both languages, marked not approved", "مسودة باللغتين، معلّمة بأنها غير معتمدة"),
+    ],
+    say: [T("“Draft a post”", "«اكتب منشوراً»"), T("“Write the caption”", "«اكتب الكابشن»")],
+    needs: [
+      T("The topic, in one line.", "الموضوع، في سطر واحد."),
+      T("The brand and the channel. Balqalam on Facebook if you do not choose.", "العلامة والقناة. وBalqalam على Facebook إن لم تختر."),
+    ],
+    rules: [
+      T("It is the same request as drafting a post: Arabic is written first and English follows it.", "هو الطلب نفسه لصياغة منشور: تُكتب العربية أولاً وتتبعها الإنجليزية."),
+      T("The English never adds a claim the Arabic does not make.", "لا تضيف الإنجليزية ادعاءً لا تقوله العربية."),
+      T("It drafts only. It does not approve or publish.", "يصوغ المسودة فقط. لا يعتمد ولا ينشر."),
+    ],
+  }),
   {
     id: `${ID}-relations`,
     parent: ID,
     title: T("Public relations", "العلاقات العامة"),
-    lead: T("Public relations connects the brand pages, plans the calendar and reads the numbers.", "العلاقات العامة تربط صفحات العلامات وتخطّط التقويم وتقرأ الأرقام."),
+    lead: T("Public relations connects the brand pages and keeps their connection healthy.", "العلاقات العامة تربط صفحات العلامات وتُبقي ربطها سليماً."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
           C(`${ID}-relations-connect`, "Link", "Connect or repair a brand's Page.", "اربط صفحة علامة أو أصلح ربطها."),
-          C(`${ID}-relations-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
-          C(`${ID}-relations-week`, "CalendarDays", "What to publish this week.", "ماذا ننشر هذا الأسبوع."),
-          C(`${ID}-relations-run`, "Workflow", "One post, up to the approval gate.", "منشور واحد، حتى بوابة الاعتماد."),
-          C(`${ID}-relations-carousel`, "GalleryHorizontal", "A multi-slide carousel for a brand.", "كاروسيل متعدد الشرائح لعلامة."),
         ],
       },
     ],
@@ -223,82 +260,6 @@ export const MARKETING: Page[] = [
       T("It is connection work, not content.", "هو عمل ربط، لا محتوى."),
       T("A token or a key is never printed. They stay in the Keychain.", "لا يُطبع توكن ولا مفتاح أبداً. تبقى في Keychain."),
       T("It posts nothing to test the connection unless you say yes.", "لا ينشر شيئاً لاختبار الربط ما لم توافق."),
-    ],
-  }),
-  ready(`${ID}-relations`, "measure", T("Post numbers", "أداء المنشورات"), T("For reading back how the latest posts did.", "لقراءة أداء آخر المنشورات."), {
-    flow: [
-      S("start", "You choose the brand and the channel", "تختار العلامة والقناة"),
-      S("step", "It reads the numbers the channel gave", "يقرأ الأرقام التي أعطتها القناة"),
-      S("ask", "Is there enough data to judge a post?", "هل البيانات كافية للحكم على منشور؟", undefined, undefined, [
-        B("no", "لا", [S("step", "It writes “too early” for that post", "يكتب «مبكر جداً» لذلك المنشور")]),
-        B("yes", "نعم", [S("step", "It compares reach, engagement and visits", "يقارن الوصول والتفاعل والزيارات")]),
-      ]),
-      S("end", "One line, a table, and what to do more of or stop", "سطر واحد، وجدول، وما نزيده وما نوقفه"),
-    ],
-    say: [T("“How did the posts do?”", "«كيف كان أداء المنشورات؟»"), T("“Did anyone see it?”", "«هل شاهدها أحد؟»")],
-    needs: [T("The brand and the channel. Balqalam on Facebook if you do not choose.", "العلامة والقناة. وBalqalam على Facebook إن لم تختر.")],
-    rules: [
-      T("Numbers only: it writes no copy and publishes nothing.", "أرقام فقط: لا يكتب نصاً ولا ينشر شيئاً."),
-      T("Only numbers the channel gave. Never rounded up, never guessed.", "الأرقام التي أعطتها القناة فقط. لا تُقرَّب لأعلى ولا تُخمَّن."),
-      T("Test posts are left out, and it says how many.", "تُستبعد منشورات الاختبار، ويذكر كم استبعد."),
-      T("Conversations with school decision-makers come first, reach second. If nobody counted them, it writes “not counted”, never 0.", "محادثات أصحاب القرار في المدارس أولاً، ثم الوصول. وإن لم يحصها أحد يكتب «لم تُحسب» لا صفراً."),
-    ],
-  }),
-  ready(`${ID}-relations`, "week", T("Week's calendar", "تقويم الأسبوع"), T("For planning what a brand publishes this week. You get a plan, and nothing is written or published.", "لتخطيط ما تنشره علامة هذا الأسبوع. تصلك خطة، ولا يُكتب شيء ولا يُنشر."), {
-    flow: [
-      S("start", "You choose the brand", "تختار العلامة"),
-      S("step", "It reads what was published and what slipped", "يقرأ ما نُشر وما تأخر"),
-      S("step", "It puts the drafts that wait into the slots first", "يضع المسودات المنتظرة في الخانات أولاً"),
-      S("step", "It plans a new draft only where none fits", "يخطّط مسودة جديدة حيث لا تناسب أي مسودة"),
-      S("end", "A table for the week, and one question for you", "جدول للأسبوع، وسؤال واحد لك"),
-    ],
-    say: [T("“This week's calendar”", "«تقويم الأسبوع»"), T("“What do we publish this week?”", "«ماذا ننشر هذا الأسبوع؟»")],
-    needs: [T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر.")],
-    rules: [
-      T("It plans only: no copy, no media, no publishing.", "يخطّط فقط: لا نص ولا وسائط ولا نشر."),
-      T("A topic comes from something real: a feature that ships, a result, a question people ask. No invented number or date.", "الموضوع من شيء حقيقي: ميزة صدرت أو نتيجة أو سؤال يسأله الناس. ولا رقم ولا تاريخ مختلَق."),
-      T("Each Balqalam slot names the reader and the one doubt it answers. The same doubt is not answered twice in a week.", "كل خانة Balqalam تسمّي القارئ والشك الواحد الذي تجيب عنه. ولا يُجاب الشك نفسه مرتين في أسبوع."),
-      T("One slot a week is a share kit. Fewer, better slots beat a full week.", "خانة واحدة كل أسبوع حزمة مشاركة. وخانات أقل وأجود خير من أسبوع ممتلئ."),
-    ],
-  }),
-  ready(`${ID}-relations`, "run", T("Post, end to end", "منشور كامل"), T("For taking one post all the way to the approval gate.", "لأخذ منشور واحد كله حتى بوابة الاعتماد."), {
-    flow: [
-      S("start", "You give the brand, the channel and the topic", "تعطي العلامة والقناة والموضوع"),
-      S("step", "It picks a slot on the calendar", "يختار خانة في التقويم"),
-      S("step", "It writes the copy, Arabic first, English mirrored", "يكتب النص بالعربية أولاً ثم الإنجليزية"),
-      S("step", "It makes the media", "يصنع الوسائط"),
-      S("step", "It puts the draft in the review queue", "يضع المسودة في طابور المراجعة"),
-      S("end", "It stops at the gate: you approve, change or drop", "يتوقف عند البوابة: تعتمد أو تعدّل أو تحذف"),
-    ],
-    say: [T("“A post, start to finish”", "«منشور من البداية للنهاية»"), T("“Run a social post”", "«شغّل منشور تواصل»")],
-    needs: [
-      T("The topic, in one line.", "الموضوع، في سطر واحد."),
-      T("The brand and the channel. Balqalam on Facebook if you do not choose.", "العلامة والقناة. وBalqalam على Facebook إن لم تختر."),
-      T("The repo, hogwarts if you do not choose.", "المستودع، وهو hogwarts إن لم تختر."),
-    ],
-    rules: [
-      T("It stops at the approval gate. Nothing is published before a recorded human yes.", "يتوقف عند بوابة الاعتماد. ولا يُنشر شيء قبل موافقة بشرية مسجّلة."),
-      T("Delivery goes only through publishing.", "التسليم يمرّ عبر النشر وحده."),
-      T("Claims only from what the product does. No real names, faces or data of students or parents. No invented number, price or date.", "لا ادعاء إلا مما يفعله المنتج. ولا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. ولا رقم ولا سعر ولا تاريخ مختلَق."),
-    ],
-  }),
-  ready(`${ID}-relations`, "carousel", T("Carousel", "كاروسيل"), T("For a multi-slide post that explains one thing.", "لمنشور متعدد الشرائح يشرح أمراً واحداً."), {
-    flow: [
-      S("start", "You give the brand and what the carousel explains", "تعطي العلامة وما يشرحه الكاروسيل"),
-      S("step", "It reads the code and docs behind each claim", "يقرأ الشيفرة والوثائق خلف كل ادعاء"),
-      S("step", "It writes the deck: Arabic first, one idea per slide", "يكتب السلايدات: بالعربية أولاً، وفكرة لكل شريحة"),
-      S("step", "It draws the slides at the platform sizes", "يرسم الشرائح بمقاسات المنصة"),
-      S("end", "The slides and the deck text, marked not approved", "الشرائح ونص السلايدات، معلّمة بأنها غير معتمدة"),
-    ],
-    say: [T("“Make a carousel”", "«اعمل كاروسيل»"), T("“Slides for Instagram”", "«سلايدات للانستغرام»")],
-    needs: [
-      T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر."),
-      T("What the carousel explains, in one line.", "ما يشرحه الكاروسيل، في سطر واحد."),
-    ],
-    rules: [
-      T("It stops at the review queue. Approval is the owner's.", "يتوقف عند طابور المراجعة. والاعتماد للمالك."),
-      T("Claims only from what the product does, with the file named.", "لا ادعاء إلا مما يفعله المنتج، مع ذكر الملف."),
-      T("No real names, faces or data of students or parents. No invented number or date.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. ولا رقم ولا تاريخ مختلَق."),
     ],
   }),
   ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a marketing work order on GitHub that is assigned to you.", "لأمر عمل تسويقي على GitHub أُسند إليك."), {

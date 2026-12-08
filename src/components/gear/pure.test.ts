@@ -2,7 +2,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { CRM_RE, GEAR_SOURCES, countedTabs, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, initialPicks, isLedgerDoc, jobsFor, parsePlus, parseSettings, shownTabs, tabAmong, tabForSource, tabsFor, usablePlus } from "./pure.ts"
+import type { SettingTab } from "./pure.ts"
+import { CRM_RE, panelChoices, GEAR_SOURCES, countedTabs, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, initialPicks, isLedgerDoc, jobsFor, parsePlus, parseSettings, shownTabs, tabAmong, tabForSource, tabsFor, usablePlus } from "./pure.ts"
 import { pickKey } from "../production/settings-pure.ts"
 
 const L = (en: string) => ({ en, ar: en })
@@ -272,4 +273,24 @@ test("a Jobs tab shows only when the selection has a job", () => {
 
 test("every support view, the issues and the jobs are drawn by the generic panel", () => {
   for (const s of ["support-panel", "support-open", "support-knowledge", "support-trial", "support-jobs", "dept-issues", "team-jobs"]) assert.ok(GEAR_SOURCES.includes(s), s)
+})
+
+test("countedTabs: a tab conditioned on the sub or repo counts whenever it fits; only a block-conditioned one waits", () => {
+  const tab = (id: string, when: SettingTab["when"]): SettingTab => ({ id, label: { en: id, ar: id }, source: null, groups: [], when: when ?? null })
+  const tabs = [tab("plain", null), tab("post", { subs: ["social"], repos: null, blocks: null }), tab("pitch", { subs: null, repos: null, blocks: "any" }), tab("hog", { subs: null, repos: ["hogwarts"], blocks: null })]
+  const ids = (open: string | null, sel?: { sub: string; repo: string; block: string }) => countedTabs(tabs, open, sel).map((t) => t.id)
+  assert.deepEqual(ids("plain", { sub: "social", repo: "hogwarts", block: "" }), ["plain", "post", "hog"])
+  assert.deepEqual(ids("plain", { sub: "copywriting", repo: "hogwarts", block: "" }), ["plain", "hog"], "another sub: Post does not fit")
+  assert.deepEqual(ids("plain", { sub: "social", repo: "mkan", block: "" }), ["plain", "post"], "another repo")
+  assert.deepEqual(ids("pitch", { sub: "social", repo: "hogwarts", block: "x" }), ["plain", "post", "pitch", "hog"], "the open block tab counts")
+  assert.deepEqual(ids("plain"), ["plain", "post", "hog"], "no selection: the open tab rule plus the non-block ones")
+})
+
+test("panelChoices: the Post picks go with the request; a formula or no pick adds nothing", () => {
+  const c = { formula: null, picks: { brand: "Mkan", channel: "Facebook", format: "reel" }, sentence: { en: "Mkan · Facebook · Reel", ar: "مكان · فيسبوك · ريل" } }
+  assert.equal(panelChoices(c, false), "\n\n## Panel choices\n- Mkan · Facebook · Reel\n- brand: Mkan, channel: Facebook, format: reel")
+  assert.match(panelChoices(c, true), /مكان · فيسبوك · ريل/)
+  assert.equal(panelChoices({ ...c, formula: "marketing.draft.write" }, false), "")
+  assert.equal(panelChoices({ ...c, picks: {} }, false), "")
+  assert.equal(panelChoices(null, false), "")
 })

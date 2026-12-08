@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{SocialError, bad, check_approve, check_dismiss, check_draft, check_post, check_refine, valid_id, valid_name};
+use super::{SocialError, bad, check_approve, check_dismiss, check_draft, check_post, check_queue_op, check_refine, valid_id, valid_name};
 use crate::network::api::{Api, ApiError};
 
 const BASE: &str = "/api/machine/social";
@@ -107,10 +107,21 @@ pub async fn media(api: &impl Api, brand: Option<&str>, feature: Option<&str>) -
     get(api, &format!("{BASE}/media{}", query(&[("brand", brand), ("feature", feature)])?)).await
 }
 
+/// The queue. `all` asks for the sending and failed variants too, with their reason and link (`?all=1`); an older kun ignores it.
+///
 /// # Errors
 /// When kun cannot be reached or refuses.
-pub async fn queue(api: &impl Api) -> Result<Value, SocialError> {
-    get(api, &format!("{BASE}/queue")).await
+pub async fn queue(api: &impl Api, all: bool) -> Result<Value, SocialError> {
+    get(api, &format!("{BASE}/queue{}", if all { "?all=1" } else { "" })).await
+}
+
+/// One change to the queue: `move`, `edit`, `unschedule` or `remove` (see [`check_queue_op`]). kun answers `{ok}` or its own sentence.
+///
+/// # Errors
+/// When the change is plainly wrong, or kun cannot be reached or refuses (a stale `from` shows kun's sentence).
+pub async fn queue_op(api: &impl Api, body: &Value) -> Result<Value, SocialError> {
+    check_queue_op(body)?;
+    post(api, &format!("{BASE}/queue"), body).await
 }
 
 /// A send that reached some channels and not others answers `ok: false` with each channel's outcome: that is a result to

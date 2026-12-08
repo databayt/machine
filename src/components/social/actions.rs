@@ -59,10 +59,17 @@ async fn social_media(brand: Option<String>, feature: Option<String>) -> Result<
     remote::media(&kun()?, brand.as_deref(), feature.as_deref()).await
 }
 
-/// `social_queue` — the scheduled and the published variants.
+/// `social_queue` — the variants; with `all` also the sending and failed ones (their reason and link).
 #[tauri::command]
-async fn social_queue() -> Result<Value, SocialError> {
-    remote::queue(&kun()?).await
+async fn social_queue(all: Option<bool>) -> Result<Value, SocialError> {
+    remote::queue(&kun()?, all.unwrap_or(false)).await
+}
+
+/// `social_queue_op` — one change to the queue: move (dates stay, posts move), edit the text, unschedule, remove.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn social_queue_op(body: Value) -> Result<Value, SocialError> {
+    remote::queue_op(&kun()?, &body).await
 }
 
 /// `social_publish` — sends the post now.
@@ -116,6 +123,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         social_draft_refine,
         social_media,
         social_queue,
+        social_queue_op,
         social_publish,
         social_schedule,
         social_review,

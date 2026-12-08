@@ -519,7 +519,7 @@
       "شهادة عميل"
      ]
     },
-    "body": "## Task\nTurn the paying school {{school}} into a Balqalam case study kit for outreach to schools we have never messaged: one {{channel}} message, one post, and a 5-slide carousel outline. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: Balqalam (school-facing name; never \"Hogwarts\" in the copy). Repo: {{repo}}. Today: {{today}}.\n- The reader is a school owner or principal in Sudan or Saudi Arabia who has never heard of us.\n- The kit feeds sales outreach (the never-messaged schools in the CRM), so the call to action is a free one-month trial.\n\n## References\n- The school's record: what it uses, since when, how many students. Take facts from the org memory and the production data, never from guesses.\n- The price comes from the pricing skill; quote it only if the message needs it, never restate tiers.\n- Follow the draft skill for copy rules and the carousel skill for the slide outline.\n\n## Constraints\n- Only facts the school would confirm: usage, start date, what changed for them. No invented quote, number or result.\n- No real names, faces or data of students or parents. Staff names only with their consent on record.\n- The school must approve the wording before any of it is used. Mark every piece DRAFT until the owner records that yes.\n- It stops at a draft; approval and publishing are separate steps.\n\n## Deliverable\n- The {{channel}} message (short, one call to action), the post, and the 5-slide outline, each Arabic first with the English mirror.\n- The source of every fact, and one question to the owner: send the wording to {{school}} for approval?"
+    "body": "## Task\nTurn the paying school {{school}} into a Balqalam case study kit for outreach to schools we have never messaged: one {{channel}} message, one post, and a 5-slide carousel outline. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: Balqalam (school-facing name; never \"Hogwarts\" in the copy). Repo: {{repo}}. Today: {{today}}.\n- The reader is a school owner or principal in Sudan or Saudi Arabia who has never heard of us.\n- The kit feeds sales outreach (the never-messaged schools in the CRM), so the call to action is a free one-month trial.\n\n## References\n- The school's record: what it uses, since when, how many students. Take facts from the org memory and the production data, never from guesses.\n- The price comes from the pricing skill; quote it only if the message needs it, never restate tiers.\n- Follow the draft skill for copy rules and the carousel skill for the slide outline.\n\n## Constraints\n- Only facts the school would confirm: usage, start date, what changed for them. No invented quote, number or result.\n- No real names, faces or data of students or parents. Staff names only with their consent on record.\n- Tell it from the school's side: what its week was like, what it doubted, what it did, what it can do now. The school is the one who acts; Balqalam is the help.\n- Answer one doubt from the table in content/docs/social/balqalam.mdx. It must fail to make sense if the product is taken out.\n- The school must approve the wording before any of it is used. Mark every piece DRAFT until the owner records that yes.\n- It stops at a draft; approval and publishing are separate steps.\n\n## Deliverable\n- The {{channel}} message (short, one call to action), the post, and the 5-slide outline, each Arabic first with the English mirror.\n- The source of every fact, and one question to the owner: send the wording to {{school}} for approval, with one question for it: \"What almost stopped you from starting?\""
    },
    {
     "id": "marketing.draft.approve",
@@ -655,7 +655,7 @@
       "أرقام المنشور"
      ]
     },
-    "body": "## Task\nRead back how the latest posts of brand {{brand}} did on {{channel}}: reach, engagement and visits.\n\n## Context\n- Brand: {{brand}}; channel: {{channel}}; today: {{today}}\n\n## References\n- Follow the measure skill: the numbers per post and per channel, and the kill criteria.\n\n## Constraints\n- Use the measure skill. Numbers only: write no copy and publish nothing.\n- Do not judge a post before the data is enough; say \"too early\" when it is.\n- Report only numbers the channel gave; never round up or guess.\n\n## Deliverable\n- A table: post, reach, engagement, visits.\n- What to do more of and what to stop, only where the data supports it."
+    "body": "## Task\nRead back how the latest posts of brand {{brand}} did on {{channel}}: reach, engagement and visits.\n\n## Context\n- Brand: {{brand}}; channel: {{channel}}; today: {{today}}\n\n## References\n- Follow the measure skill: the numbers per post and per channel, and the kill criteria.\n\n## Constraints\n- Use the measure skill. Numbers only: write no copy and publish nothing.\n- Do not judge a post before the data is enough; say \"too early\" when it is.\n- Report only numbers the channel gave; never round up or guess.\n- Leave out test posts (\"hello world\", a pasted prompt) and say how many you left out.\n- Conversations with school decision-makers come first, reach second. If nobody counted them, write \"not counted\", never 0.\n\n## Deliverable\n- One line first: real posts published, drafts still waiting, conversations started.\n- A table: post, reach, engagement, visits.\n- What to do more of and what to stop, only where the data supports it."
    },
    {
     "id": "marketing.post.publish",
@@ -701,7 +701,7 @@
       "انشروا على واتساب"
      ]
     },
-    "body": "## Task\nMake one WhatsApp share kit for brand {{brand}} about: {{topic}} — a short message and one image brief that every teammate forwards from their own WhatsApp to the schools and groups they know. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; repo: {{repo}}; today: {{today}}.\n- Our brand pages have almost no followers; reach comes from people forwarding. The message must read well as a forward from a person, not as an ad.\n\n## References\n- Read the code and docs behind every claim in repo {{repo}} and keep the file names.\n- Follow the draft skill (WhatsApp copy-out shape) and the higgs or carousel skill for the image brief.\n\n## Constraints\n- Under 60 words, one link with UTM tags, one call to action.\n- No real names, faces or data of students or parents. No invented number, price or date.\n- Never post into a group we do not run (the Al-Ibda parents group is read-only). Each teammate decides where they forward.\n- It stops at a draft; the owner approves before anyone forwards it.\n\n## Deliverable\n- The message (Arabic, then English), the image brief, and the UTM link.\n- A one-line note for the team on who to forward it to, and a question to the owner: approve for the team?"
+    "body": "## Task\nMake one WhatsApp share kit for brand {{brand}} about: {{topic}} — a short message and one image brief that every teammate forwards from their own WhatsApp to the schools and groups they know. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; repo: {{repo}}; today: {{today}}.\n- Our brand pages have almost no followers; reach comes from people forwarding. The message must read well as a forward from a person, not as an ad.\n\n## References\n- Read the code and docs behind every claim in repo {{repo}} and keep the file names.\n- Follow the draft skill (WhatsApp copy-out shape) and the higgs or carousel skill for the image brief.\n\n## Constraints\n- Pass the forward test before writing (content/docs/social/copy.mdx): name the one person a teammate would send it to and what that person can use the same day, even if they never buy; and it cannot be retold without the product.\n- Start from a useful thing (a checklist, a message to copy, a question to ask), not from a feature.\n- Under 60 words, one link with UTM tags, one call to action.\n- No real names, faces or data of students or parents. No invented number, price or date.\n- Never post into a group we do not run (the Al-Ibda parents group is read-only). Each teammate decides where they forward.\n- It stops at a draft; the owner approves before anyone forwards it.\n\n## Deliverable\n- The message (Arabic, then English), the image brief, and the UTM link.\n- The two forward-test answers, one line each.\n- A one-line note for the team on who to forward it to, and a question to the owner: approve for the team?"
    },
    {
     "id": "marketing.social.run",
@@ -747,10 +747,31 @@
       "أي علامة عليها دور"
      ]
     },
-    "body": "## Task\nPlan what brand {{brand}} publishes this week: the topic, the channel and the day of each slot.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; today: {{today}}\n- What was already published and what slipped come from the calendar itself.\n\n## References\n- Follow the calendar skill: slots per brand, shipped against planned.\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Use the calendar skill. It plans; it writes no copy, renders no media and publishes nothing.\n- A topic comes from something real: a feature that ships, a result, a question people ask. Never invent a number or a date.\n- Fewer, better slots beat a full week.\n\n## Deliverable\n- A table for the week: day, brand, channel, topic, and what it needs (copy, media, a check).\n- What slipped from last week, and the one question for the owner."
+    "body": "## Task\nPlan what brand {{brand}} publishes this week: the topic, the channel and the day of each slot.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; today: {{today}}\n- What was already published and what slipped come from the calendar itself.\n\n## References\n- Follow the calendar skill: slots per brand, shipped against planned.\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Use the calendar skill. It plans; it writes no copy, renders no media and publishes nothing.\n- A topic comes from something real: a feature that ships, a result, a question people ask. Never invent a number or a date.\n- Drafts already waiting for approval fill slots first. Plan a new draft only where none of them fits, and say how many wait.\n- Each Balqalam slot names the reader and the one doubt it answers (the table in content/docs/social/balqalam.mdx); do not answer the same doubt twice in a week.\n- One slot a week is a share kit: useful to the reader even if they never buy.\n- Fewer, better slots beat a full week.\n\n## Deliverable\n- A table for the week: day, brand, channel, topic, the reader and the doubt it answers, and what it needs (copy, media, a check).\n- What slipped from last week, and the one question for the owner."
    }
   ],
   "sub_rules": [
+   {
+    "name": "social",
+    "keywords": {
+     "en": [
+      "social queue",
+      "post queue"
+     ],
+     "ar": [
+      "السوشيال ميديا",
+      "طابور المنشورات"
+     ]
+    },
+    "formulas": [
+     "marketing.week.plan",
+     "marketing.social.run",
+     "marketing.carousel.make",
+     "marketing.draft.approve",
+     "marketing.post.publish",
+     "marketing.page.connect"
+    ]
+   },
    {
     "name": "copywriting",
     "keywords": {
@@ -765,10 +786,42 @@
     },
     "formulas": [
      "marketing.draft.write",
-     "marketing.feature.post",
+     "marketing.feature.post"
+    ]
+   },
+   {
+    "name": "campaigns",
+    "keywords": {
+     "en": [
+      "campaigns",
+      "marketing campaign"
+     ],
+     "ar": [
+      "الحملات",
+      "حملة تسويقية"
+     ]
+    },
+    "formulas": [
+     "marketing.share.kit",
      "marketing.case.study",
-     "marketing.draft.approve",
-     "marketing.post.publish"
+     "marketing.social.run"
+    ]
+   },
+   {
+    "name": "analytics",
+    "keywords": {
+     "en": [
+      "social analytics",
+      "post analytics",
+      "post metrics"
+     ],
+     "ar": [
+      "تحليلات المنشورات",
+      "أرقام المنشورات"
+     ]
+    },
+    "formulas": [
+     "marketing.post.measure"
     ]
    },
    {
@@ -782,9 +835,7 @@
       "ترجمة"
      ]
     },
-    "formulas": [
-     "marketing.share.kit"
-    ]
+    "formulas": []
    },
    {
     "name": "relations",
@@ -798,11 +849,7 @@
      ]
     },
     "formulas": [
-     "marketing.page.connect",
-     "marketing.post.measure",
-     "marketing.week.plan",
-     "marketing.social.run",
-     "marketing.carousel.make"
+     "marketing.page.connect"
     ]
    }
   ]

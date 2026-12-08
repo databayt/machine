@@ -1,13 +1,14 @@
 // social — every string the Marketing views in the home page gear show, ar + en.
 import type { Copy } from "../chat/config.ts"
+import { postCopy } from "./config-post.ts"
 
 export const copy = {
+  ...postCopy,
   loading: { en: "Loading…", ar: "جارٍ التحميل…" },
   // the views (the gear's Marketing tabs)
   calendar: { en: "Calendar", ar: "التقويم" },
   draft: { en: "Draft", ar: "المسودة" },
   media: { en: "Media", ar: "الوسائط" },
-  publish: { en: "Publish", ar: "النشر" },
   measure: { en: "Measure", ar: "القياس" },
   // shared
   product: { en: "Product", ar: "المنتج" },

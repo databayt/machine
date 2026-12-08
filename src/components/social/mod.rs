@@ -1,4 +1,4 @@
-//! social — the Marketing department's gear tabs (Calendar, Draft, Media, Publish, Measure), read and written through kun.
+//! social — the Marketing department's gear tabs (Queue, Post, Calendar, Draft, Media, Measure), read and written through kun.
 //!
 //! Every call goes to kun's `/api/machine/social/*` routes with the machine's bearer token (the network feature's client);
 //! kun holds the page tokens and writes the ledger, so nothing here touches a channel directly. Bodies and answers pass through
@@ -14,7 +14,7 @@ mod validation;
 
 pub use config::{DISMISS_REASONS, MAX_BRIEF, MAX_CHANNELS, MAX_INSTRUCTION, MAX_MEDIA, MAX_NOTE, MAX_TEXT, MAX_URL};
 pub use types::SocialError;
-pub use validation::{check_approve, check_dismiss, check_draft, check_post, check_refine, valid_id, valid_name, valid_slot};
+pub use validation::{check_approve, check_dismiss, check_draft, check_post, check_queue_op, check_refine, valid_id, valid_name, valid_slot};
 use validation::bad;
 
 #[cfg(test)]

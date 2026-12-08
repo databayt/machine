@@ -533,25 +533,6 @@ fn settings_args_plain(dept: &str, repo: Option<&str>, project: Option<&str>) ->
     Ok(a)
 }
 
-/// The arguments of `compose`, after the script path. The `set` keys are choice keys (`ratio`), and
-/// their values may hold spaces, `:` and `+` (`9:16`, `burned in`): the slot rule already allows them.
-///
-/// # Errors
-/// On a bad department, repo, film id or `set` entry.
-pub fn compose_args(
-    dept: &str,
-    repo: Option<&str>,
-    project: Option<&str>,
-    set: &BTreeMap<String, String>,
-) -> Result<Vec<String>, PackError> {
-    let mut a = vec!["compose".to_owned()];
-    a.extend(common(dept, repo, "")?);
-    a.extend(project_args(project)?);
-    a.extend(set_args(set)?);
-    a.push("--json".to_owned());
-    Ok(a)
-}
-
 /// The arguments of `stage`, after the script path.
 ///
 /// # Errors
@@ -902,20 +883,6 @@ pub async fn settings(dept: &str, repo: Option<&str>, project: Option<&str>) -> 
     }
 }
 
-/// A request composed from choices (no model), passed through.
-///
-/// # Errors
-/// As [`settings`].
-pub async fn compose(
-    dept: &str,
-    repo: Option<&str>,
-    project: Option<&str>,
-    set: &BTreeMap<String, String>,
-) -> Result<Value, PackError> {
-    let args = compose_args(dept, repo, project, set)?;
-    object_of(&run_station(args, FILL_TIMEOUT).await.map_err(PackError::Station)?)
-}
-
 /// One production stage of a film, passed through.
 ///
 /// # Errors
@@ -1120,6 +1087,10 @@ pub(super) fn log_event_in(
     let login = if crate::profile::valid_login(login) { login } else { "" };
     append_line(&log_path(machine), &log_line(&iso_utc(now), login, dept, repo, id, event))
 }
+
+#[path = "station_compose.rs"]
+mod compose_part;
+pub use compose_part::{compose, compose_args};
 
 #[cfg(test)]
 #[path = "station_test.rs"]

@@ -161,3 +161,63 @@ pub fn check_dismiss(body: &Value) -> Result<(), SocialError> {
         Some(_) => Err(bad("the note is 500 characters at most")),
     }
 }
+
+/// The most posts one `move` carries (kun's limit).
+const MAX_MOVES: usize = 50;
+
+fn instant(v: Option<&Value>) -> bool {
+    v.and_then(Value::as_str).is_some_and(|t| (10..=40).contains(&t.len()))
+}
+
+fn queue_kind(body: &Value) -> Result<(), SocialError> {
+    match body.get("kind").and_then(Value::as_str) {
+        Some("scheduled" | "draft") => Ok(()),
+        _ => Err(bad("not a kind of post")),
+    }
+}
+
+/// A change to the queue. `move`: 1 to 50 items, each a kind (`scheduled` or `draft`), an id, the `from` instant it was read
+/// at (null for none) and the `at` instant it moves to. `edit`: a kind, an id, a text of 1 to 4000 characters and a language
+/// (`ar` or `en`) when given. `unschedule` and `remove`: an id.
+///
+/// # Errors
+/// When something is plainly wrong, before any request leaves.
+pub fn check_queue_op(body: &Value) -> Result<(), SocialError> {
+    object(body)?;
+    let id_ok = |v: &Value| v.get("id").and_then(Value::as_str).is_some_and(valid_id);
+    match body.get("op").and_then(Value::as_str) {
+        Some("move") => {
+            let items = body.get("items").and_then(Value::as_array).ok_or_else(|| bad("nothing to move"))?;
+            if items.is_empty() || items.len() > MAX_MOVES {
+                return Err(bad("move 1 to 50 posts at a time"));
+            }
+            for it in items {
+                queue_kind(it)?;
+                if !id_ok(it) {
+                    return Err(bad("not a post id"));
+                }
+                if !(matches!(it.get("from"), None | Some(Value::Null)) || instant(it.get("from"))) || !instant(it.get("at")) {
+                    return Err(bad("choose when to send it"));
+                }
+            }
+            Ok(())
+        }
+        Some("edit") => {
+            queue_kind(body)?;
+            if !id_ok(body) {
+                return Err(bad("not a post id"));
+            }
+            if !(1..=MAX_TEXT).contains(&text_len(body, "text")) {
+                return Err(bad("the post is 1 to 4000 characters"));
+            }
+            match body.get("lang") {
+                None | Some(Value::Null) => Ok(()),
+                Some(Value::String(l)) if l == "ar" || l == "en" => Ok(()),
+                Some(_) => Err(bad("the language is ar or en")),
+            }
+        }
+        Some("unschedule" | "remove") if id_ok(body) => Ok(()),
+        Some("unschedule" | "remove") => Err(bad("not a post id")),
+        _ => Err(bad("not a change to the queue")),
+    }
+}

@@ -1,0 +1,62 @@
+"use client"
+
+// social — a post as a Facebook feed card: the Page's picture and name, the time, the copy, the media, the action bar. Filled with
+// a real post; the placeholders for a post type are post-shape.tsx.
+import { MessageCircleIcon, ShareIcon, ThumbsUpIcon } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+import { tr } from "@/components/chat/config"
+
+import { copy } from "./config"
+import { PlatformIcon } from "./platform-icon"
+import { PostMedia } from "./post-media"
+
+export type PostMark = { src: string | null; invert: boolean; name: string | null }
+
+export function PostCard({ mark, name, when, channel, text, media, isAr, full, active = true, textSlot, mediaClass, className }: { mark: PostMark; name: string; when: string; channel: string | null; text: string; media: string[]; isAr: boolean; full?: boolean; active?: boolean; /** Replaces the words (the dialog puts its editor here). */ textSlot?: React.ReactNode; mediaClass?: string; className?: string }) {
+  const t = tr(isAr)
+  const page = mark.name || name
+  return (
+    <article className={cn("bg-card text-card-foreground flex min-w-0 flex-col overflow-hidden rounded-xl border shadow-sm", className)}>
+      <header className="flex items-center gap-2 p-3 pb-2">
+        {mark.src ? (
+          // eslint-disable-next-line @next/next/no-img-element -- CDN url in a static export
+          <img src={mark.src} alt="" className={cn("size-9 shrink-0 rounded-full", mark.invert ? "bg-muted object-contain p-1 dark:invert" : "object-cover")} />
+        ) : (
+          <span className="bg-muted text-muted-foreground grid size-9 shrink-0 place-items-center rounded-full text-sm font-medium">{[...page][0]}</span>
+        )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span dir="auto" className="truncate text-sm font-semibold">
+            {page}
+          </span>
+          <span className="text-muted-foreground flex items-center gap-1 text-xs">
+            <bdi className="tabular-nums">{when}</bdi>
+            {channel ? <PlatformIcon id={channel} className="size-3" /> : null}
+          </span>
+        </div>
+      </header>
+      {textSlot ? (
+        <div className="px-3 pb-2">{textSlot}</div>
+      ) : text ? (
+        <p dir="auto" className={cn("px-3 pb-2 text-start text-sm leading-6 whitespace-pre-wrap", full ? null : "line-clamp-6")}>
+          {text}
+        </p>
+      ) : null}
+      {media.length ? <PostMedia urls={media} active={active} natural={full} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className={full ? undefined : (mediaClass ?? "h-56")} /> : null}
+      <footer aria-hidden className="text-muted-foreground mt-auto flex items-center justify-around border-t p-2 text-xs">
+        <span className="flex items-center gap-1">
+          <ThumbsUpIcon className="size-3.5" />
+          {t(copy.like)}
+        </span>
+        <span className="flex items-center gap-1">
+          <MessageCircleIcon className="size-3.5" />
+          {t(copy.comment)}
+        </span>
+        <span className="flex items-center gap-1">
+          <ShareIcon className="size-3.5" />
+          {t(copy.share)}
+        </span>
+      </footer>
+    </article>
+  )
+}

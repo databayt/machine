@@ -6,7 +6,7 @@ import { tr } from "@/components/chat/config"
 import { ErrorLine, Muted } from "../support/parts"
 import { socialMeasure } from "./actions"
 import { copy } from "./config"
-import { Chip, Num } from "./parts"
+import { Chip, Num, Stamp } from "./parts"
 import { excerpt, labelOf, reachText, sortLedger, whenText } from "./pure"
 import type { LedgerRow } from "./types"
 import { useLoad, type Social } from "./use-social"
@@ -45,7 +45,7 @@ export function MeasureView({ s, isAr }: { s: Social; isAr: boolean }) {
               <Chip tone={tone(r.status)}>{r.status}</Chip>
             </td>
             <td className="text-muted-foreground py-2 pe-3 text-xs whitespace-nowrap">
-              <Num>{whenText(r.when, isAr)}</Num>
+              <Stamp>{whenText(r.when, isAr)}</Stamp>
             </td>
             <td className="py-2 pe-3">
               <Num>{reachText(r.reach)}</Num>

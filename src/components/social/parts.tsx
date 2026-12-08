@@ -16,6 +16,11 @@ export function Num({ children, className }: { children: React.ReactNode; classN
   )
 }
 
+/** A date or a time of day: shaped by its own script (Arabic reads right to left, with its digits where the language puts them), never forced left to right. */
+export function Stamp({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <bdi className={cn("tabular-nums", className)}>{children}</bdi>
+}
+
 const tones = { muted: "bg-muted text-muted-foreground", ok: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400", run: "bg-amber-500/15 text-amber-700 dark:text-amber-400", fail: "bg-red-500/15 text-red-700 dark:text-red-400" }
 
 export function Chip({ children, tone = "muted" }: { children: React.ReactNode; tone?: keyof typeof tones }) {

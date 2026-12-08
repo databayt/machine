@@ -1,8 +1,8 @@
 "use client"
 
 // social — one view of Marketing's social pipeline inside the home page gear (a tab whose source is `social-<view>`). Bare: no
-// title, no page; the gear's tab row is the navigation. A tab hands work to the next one (a slot to Draft, a draft to Publish)
-// through `onView`, which the gear turns into a tab switch; the shared form and composer live in use-social.
+// title, no page; the gear's tab row is the navigation. The Post tab's brand, platform and type are the gear's own choices
+// (`picks`), passed in by the gear. The shared store (kun's config, the asks still waiting) lives in use-social.
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
@@ -12,15 +12,15 @@ import { copy } from "./config"
 import { DraftView } from "./draft"
 import { MeasureView } from "./measure"
 import { MediaView } from "./media"
-import { PublishView } from "./publish"
+import { PostView, type PostPicks } from "./post"
 import type { SocialView } from "./pure"
+import { QueueView } from "./queue"
 import { useSocial } from "./use-social"
 
-export function SocialPanel({ view, lang, onView }: { view: SocialView; lang: Locale; onView?: (v: SocialView) => void }) {
+export function SocialPanel({ view, lang, picks }: { view: SocialView; lang: Locale; picks?: PostPicks }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const s = useSocial()
-  const go = onView ?? (() => undefined)
 
   if (!s.inApp) return null
   if (s.configError) {
@@ -34,9 +34,10 @@ export function SocialPanel({ view, lang, onView }: { view: SocialView; lang: Lo
   if (!s.config) return <Muted>{t(copy.loading)}</Muted>
   if (s.config.products.length === 0) return <Muted>{t(copy.noProducts)}</Muted>
 
-  if (view === "calendar") return <CalendarView s={s} isAr={isAr} onView={go} />
-  if (view === "draft") return <DraftView s={s} isAr={isAr} onView={go} />
+  if (view === "queue") return <QueueView s={s} isAr={isAr} />
+  if (view === "post") return <PostView s={s} isAr={isAr} picks={picks ?? { groups: [], picks: {}, choose: () => undefined }} />
+  if (view === "calendar") return <CalendarView s={s} isAr={isAr} />
+  if (view === "draft") return <DraftView s={s} isAr={isAr} />
   if (view === "media") return <MediaView s={s} isAr={isAr} />
-  if (view === "publish") return <PublishView s={s} isAr={isAr} />
   return <MeasureView s={s} isAr={isAr} />
 }

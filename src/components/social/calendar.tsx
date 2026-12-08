@@ -1,36 +1,48 @@
 "use client"
 
-// social — Calendar: the plan's slots, a week at a time, each with its state; "Draft" opens the Draft tab filled for that slot.
+// social — Calendar: the plan's slots, a week at a time, each with its state; "Draft" files the request for that slot, "Publish" opens its draft.
+import { useState } from "react"
+
 import { Muted, ErrorLine, Pill, useAction } from "../support/parts"
 import { tr } from "@/components/chat/config"
 
-import { socialCalendar, socialDraftRead, socialDrafts } from "./actions"
+import { socialCalendar, socialDraftRequest } from "./actions"
 import { copy } from "./config"
-import { Chip, Num } from "./parts"
-import { canDraft, composerFromSlotDraft, dayText, formFromSlot, groupByWeek, labelOf } from "./pure"
+import { Chip, Num, Stamp } from "./parts"
+import { PostDialog } from "./post-dialog"
+import { briefOk, canDraft, dayText, draftBodyFromSlot, groupByWeek, labelOf } from "./pure"
 import type { Slot } from "./types"
+import { useQueue } from "./use-queue"
 import { useLoad, type Social } from "./use-social"
-import type { SocialView } from "./pure"
 
 const tone = { planned: "muted", drafted: "run", queued: "run", published: "ok" } as const
 
-export function CalendarView({ s, isAr, onView }: { s: Social; isAr: boolean; onView: (v: SocialView) => void }) {
+export function CalendarView({ s, isAr }: { s: Social; isAr: boolean }) {
   const t = tr(isAr)
   const slots = useLoad<Slot[]>(socialCalendar, [], true)
+  const q = useQueue(true)
   const act = useAction()
-  // A drafted slot's Publish: the draft is read first, and only an answered one fills the composer.
-  const publishSlot = (x: Slot) =>
+  const [open, setOpen] = useState<string | null>(null)
+  // A slot's Draft files the request at once: no form, nothing to confirm; the pending line shows until it is answered.
+  const draftSlot = (x: Slot) =>
     void act.run(async () => {
-      const d = x.draftId ? await socialDraftRead(x.draftId).catch(() => null) : null
-      if (!x.draftId || !d || d.status !== "answered" || !(d.ar?.trim() || d.en?.trim())) {
-        await slots.reload()
-        throw new Error(t(copy.draftNotReady))
-      }
-      // The planned time is on the drafts list only; without it the box stays empty.
-      const plannedFor = (await socialDrafts().catch(() => [])).find((y) => y.id === x.draftId)?.plannedFor
-      s.replaceComposer(composerFromSlotDraft(s.composer, x.key, { id: x.draftId, ar: d.ar, en: d.en, mediaUrls: d.mediaUrls, plannedFor }, (s.config?.products ?? []).map((p) => p.id)))
-      onView("publish")
+      const body = draftBodyFromSlot(x)
+      if (!briefOk(body.brief)) throw new Error(t(copy.briefShort))
+      const r = await socialDraftRequest(body)
+      if (!r.id) throw new Error(t(copy.failedDraft))
+      s.addPending({ id: r.id, product: body.product, brief: body.brief, turn: 1, slot: x.key })
     })
+  // A drafted slot's Publish opens that draft in the post dialog; a draft that is not there (or not answered) says so.
+  const publishSlot = (x: Slot) => {
+    const item = q.items.find((i) => i.source === "draft" && i.id === x.draftId)
+    if (!item) {
+      void slots.reload()
+      void q.reload()
+      return act.run(async () => Promise.reject(new Error(t(copy.draftNotReady))))
+    }
+    setOpen(item.key)
+  }
+  const opened = open ? q.items.find((i) => i.key === open) : null
   if (slots.error) return <ErrorLine error={slots.error} />
   if (!slots.loaded) return <Muted>{t(copy.loading)}</Muted>
   const weeks = groupByWeek(slots.data)
@@ -48,7 +60,7 @@ export function CalendarView({ s, isAr, onView }: { s: Social; isAr: boolean; on
             {w.slots.map((x) => (
               <li key={x.key} className="flex items-start gap-3 py-2">
                 <span className="text-muted-foreground w-24 shrink-0 text-xs">
-                  <Num>{dayText(x.date, isAr)}</Num>
+                  <Stamp>{dayText(x.date, isAr)}</Stamp>
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <p dir="auto" className="truncate text-sm font-medium">
@@ -67,20 +79,20 @@ export function CalendarView({ s, isAr, onView }: { s: Social; isAr: boolean; on
                     {t(copy.publishIt)}
                   </Pill>
                 ) : canDraft(x) ? (
-                  <Pill
-                    onClick={() => {
-                      s.fillForm(formFromSlot(x))
-                      onView("draft")
-                    }}
-                  >
-                    {t(copy.draftIt)}
-                  </Pill>
+                  s.pending.some((p) => p.slot === x.key) ? (
+                    <Chip tone="run">{t(copy.pendingLine)}</Chip>
+                  ) : (
+                    <Pill disabled={act.busy} onClick={() => draftSlot(x)}>
+                      {t(copy.draftIt)}
+                    </Pill>
+                  )
                 ) : null}
               </li>
             ))}
           </ul>
         </section>
       ))}
+      {opened && s.config ? <PostDialog item={opened} s={s} q={q} isAr={isAr} onClose={() => setOpen(null)} /> : null}
     </div>
   )
 }

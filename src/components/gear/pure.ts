@@ -156,6 +156,17 @@ export interface Composed {
   missing: string[]
 }
 
+/**
+ * The panel's choices as words for the request, when they compose no formula (Marketing's Post tab: brand, channel, type): the
+ * request carries them or they are lost. A composed formula already carries its own; no choices, no words.
+ */
+export function panelChoices(c: Pick<Composed, "formula" | "picks" | "sentence"> | null, isAr: boolean): string {
+  const keys = c && !c.formula ? Object.keys(c.picks) : []
+  if (!c || keys.length === 0) return ""
+  const line = isAr ? c.sentence.ar : c.sentence.en
+  return `\n\n## Panel choices\n${line ? `- ${line}\n` : ""}- ${keys.map((k) => `${k}: ${c.picks[k]}`).join(", ")}`
+}
+
 function strMap(v: unknown): Record<string, string> {
   const out: Record<string, string> = {}
   if (isObj(v)) for (const [k, x] of Object.entries(v)) if (typeof x === "string") out[k] = x
@@ -231,7 +242,8 @@ export const jobsFor = (doc: Pick<SettingsDoc, "jobs">, sel: Pick<Selection, "su
   (doc.jobs ?? []).filter((j) => (!j.subs || sel.sub === "" || j.subs.includes(sel.sub)) && (!j.repos || j.repos.includes(sel.repo)))
 
 /** The tabs whose choices count in the composed request: every tab with no condition, and a conditional one only while it is open. */
-export const countedTabs = (tabs: readonly SettingTab[], open: string | null): SettingTab[] => tabs.filter((t) => !t.when || t.id === open)
+export const countedTabs = (tabs: readonly SettingTab[], open: string | null, sel?: Selection): SettingTab[] =>
+  tabs.filter((t) => !t.when || t.id === open || (!t.when.blocks && (!sel || tabFits(t, sel))))
 
 /** The tab to show: the one asked for when it is on screen, else `open` when on screen, else the first (see [`firstTab`]). */
 export const tabAmong = (doc: SettingsDoc, wanted: string | null | undefined): string | null =>
@@ -293,10 +305,11 @@ export const GEAR_SOURCES: readonly string[] = [
   "sales-pipeline",
   "sales-funding",
   // Marketing: the social pipeline, one tab per stage.
+  "social-queue",
+  "social-post",
   "social-calendar",
   "social-draft",
   "social-media",
-  "social-publish",
   "social-measure",
 ]
 

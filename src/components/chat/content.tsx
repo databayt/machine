@@ -45,6 +45,9 @@ import { useSuggest } from "./use-suggest";
 import { type Family, familyOf } from "./model-pure";
 import { Composer, type Fill } from "./composer";
 import { useGear } from "../gear/content";
+import { copy as socialCopy } from "../social/config";
+import { fileRefine } from "../social/send-refine";
+import { getRefineTarget, routeRefine, setRefineTarget, useRefineTarget } from "../social/refine-target";
 import { filmData, lockStage, savePlan } from "../production/actions";
 import { fillSlots, stageFormula } from "../production/pure";
 import { type StageView, parseStage, splitAnswers, stageFromStatus, stageSessionKey } from "./stage-pure";
@@ -79,7 +82,7 @@ import { isFresh } from "../front/flow";
 import type { FrontOutcome } from "../front/types";
 import { type ChatResult, emitChatResult, onChatResult } from "./result";
 import { TraceFold } from "./trace";
-import type { GearFocus } from "../gear/pure";
+import { panelChoices, type GearFocus } from "../gear/pure";
 import { parseRefined } from "./refine";
 import { Suggestions } from "./suggestions";
 import type { TurnItem } from "../turn/pure";
@@ -903,6 +906,7 @@ export default function ChatContent({
             // the gate never costs a send: the person's own text goes as typed
           }
         }
+        if (!opts?.askAs && !stageChat.current) askText += panelChoices(gear.composedRef.current, isAr);
         // A stopped send did not use what the front layer made of it: its note says so. (Applied after the stop check, never before.)
         const stopped = stoppedRef.current.delete(id);
         if (front.note) {
@@ -1072,6 +1076,13 @@ export default function ChatContent({
     block: ctx.block,
     onBlock: ctx.setBlock,
   };
+  // The draft attached for "Change with Kun": its chip, and it lets go when the department changes.
+  const refineTarget = useRefineTarget();
+  const refineChip = refineTarget && refineTarget.dept === ctx.dept ? { label: t(socialCopy.refineChip).replace("{brand}", refineTarget.label), onRemove: () => setRefineTarget(null) } : null;
+  useEffect(() => {
+    const cur = getRefineTarget();
+    if (cur && cur.dept !== ctx.dept) setRefineTarget(null);
+  }, [ctx.dept]);
   const gear = useGear({
     dept: ctx.dept,
     repo: ctx.repo,
@@ -1961,8 +1972,17 @@ export default function ChatContent({
   const canSend = (text: string, withCrm: boolean): string | null => {
     // A request is starting (its card, fill, questions or run): nothing else is sent, and the words stay in the box.
     if (starter.starting) return t(copy.startWait);
+    // A draft is attached ("Change with Kun"): words too short or too long for the refine stay in the box, with the reason.
+    if (routeRefine(text, getRefineTarget(), ctx.dept).kind === "short" && !parseCommand(text, cmdData.snap.toolIds)) return t(socialCopy.refineShort);
     const stop = privateStopFor(text, parseCommand(text, cmdData.snap.toolIds), withCrm);
     return stop ? stopLine(stop, isAr) : null;
+  };
+  /** The attached draft's change request: filed as the draft's next turn, one short line in the chat; on failure the words return to the box. */
+  const sendRefine = async (text: string, body: { parentId: string; instruction: string } | null) => {
+    const why = body ? await fileRefine(body) : t(socialCopy.refineShort);
+    if (!why) return say(text.trim(), t(socialCopy.refineLine));
+    say("", t(socialCopy.refineFailed).replace("{why}", why));
+    setFill({ text, focus: true, n: ++fillN.current });
   };
   const submitText = async (text: string, source: GateSource = "typed", dirs: string[] = []) => {
     // A chat command is answered here, before the stage chat, the formula match, the gate and the front layer: no model runs.
@@ -1972,6 +1992,9 @@ export default function ChatContent({
     const stop = privateStopFor(text, cmd);
     if (stop && !busy) return say(text.trim(), stopLine(stop, isAr));
     if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
+    // A draft is attached: this message is the change asked of Kun, never the agent's.
+    const toKun = routeRefine(text, getRefineTarget(), ctx.dept);
+    if (toKun.kind !== "agent" && !busy) return void sendRefine(text, toKun.kind === "refine" ? toKun.body : null);
     // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
     const picks = hintState.current.picks;
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
@@ -2123,6 +2146,7 @@ export default function ChatContent({
                   onAttachVideo={(p) => void attachVideo(p)}
                   plus={gear.plus}
                   onOpenSource={gear.openSource}
+                  chip={refineChip}
                   {...liveProps}
                   autoFocus
                 />
@@ -2409,6 +2433,7 @@ export default function ChatContent({
             onAttachVideo={(p) => void attachVideo(p)}
             plus={gear.plus}
             onOpenSource={gear.openSource}
+            chip={refineChip}
             {...liveProps}
             autoFocus
           />

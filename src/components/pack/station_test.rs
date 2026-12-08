@@ -341,7 +341,7 @@ fn settings_compose_stage_args_are_exact() {
     assert_eq!(settings_args("video", Some(""), Some("")).unwrap(), ["settings", "--dept", "video", "--all", "--json"]);
     assert_eq!(settings_args_plain("video", None, None).unwrap(), ["settings", "--dept", "video", "--json"]);
     assert_eq!(
-        compose_args("video", Some("mkan"), Some("f-1"), &set(&[("ratio", "9:16"), ("captions", "burned in"), ("length", "2:00 + b")])).unwrap(),
+        compose_args("video", Some("mkan"), Some("f-1"), None, &set(&[("ratio", "9:16"), ("captions", "burned in"), ("length", "2:00 + b")])).unwrap(),
         [
             "compose", "--dept", "video", "--repo", "mkan", "--project", "f-1", "--set", "captions=burned in",
             "--set", "length=2:00 + b", "--set", "ratio=9:16", "--json"
@@ -357,16 +357,16 @@ fn settings_compose_stage_args_are_exact() {
 fn settings_compose_stage_args_refuse_bad_input() {
     let none = BTreeMap::new();
     assert!(matches!(settings_args("../x", None, None), Err(PackError::BadName)));
-    assert!(matches!(compose_args("a b", None, None, &none), Err(PackError::BadName)));
+    assert!(matches!(compose_args("a b", None, None, None, &none), Err(PackError::BadName)));
     assert!(matches!(stage_args("../x", "f-1", "edit"), Err(PackError::BadName)));
     assert!(settings_args("video", None, Some("../x")).is_err());
-    assert!(compose_args("video", None, Some("-rf"), &none).is_err());
+    assert!(compose_args("video", None, Some("-rf"), None, &none).is_err());
     assert!(stage_args("video", "a b", "edit").is_err());
     assert!(stage_args("video", "", "edit").is_err());
     assert!(stage_args("video", "f-1", "publishing").is_err());
     assert!(stage_args("video", "f-1", "--json").is_err());
-    assert!(compose_args("video", None, None, &set(&[("Bad Key", "x")])).is_err());
-    assert!(compose_args("video", None, None, &set(&[("ratio", "a\nb")])).is_err());
+    assert!(compose_args("video", None, None, None, &set(&[("Bad Key", "x")])).is_err());
+    assert!(compose_args("video", None, None, None, &set(&[("ratio", "a\nb")])).is_err());
     assert_eq!(STAGE_KEYS.len(), 14);
 }
 
@@ -535,4 +535,13 @@ fn a_task_with_no_private_flag_reads_as_private() {
     // The typed struct fails safe too, wherever it is read from JSON.
     let t: SprintTask = serde_json::from_str(r#"{"id":"a","title":"t","formula":null,"issue":null,"owner":null,"points":null,"due":null,"state":null}"#).unwrap();
     assert!(t.private);
+}
+
+#[test]
+fn compose_sends_the_sub_on_screen_and_nothing_for_all() {
+    let none = BTreeMap::new();
+    let a = compose_args("marketing", Some("hogwarts"), None, Some("social"), &none).unwrap();
+    assert!(a.windows(2).any(|w| w == ["--sub", "social"]));
+    assert!(!compose_args("marketing", None, None, Some(""), &none).unwrap().contains(&"--sub".to_owned()));
+    assert!(compose_args("marketing", None, None, Some("bad sub"), &none).is_err());
 }

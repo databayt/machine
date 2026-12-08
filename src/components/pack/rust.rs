@@ -1261,9 +1261,10 @@ async fn station_compose(
     department: String,
     repo: Option<String>,
     project: Option<String>,
+    sub: Option<String>,
     set: Option<BTreeMap<String, String>>,
 ) -> Result<Value, PackError> {
-    station::compose(&department, repo.as_deref(), project.as_deref(), &set.unwrap_or_default()).await
+    station::compose(&department, repo.as_deref(), project.as_deref(), sub.as_deref(), &set.unwrap_or_default()).await
 }
 
 /// `station_stage` — one production stage of a film, read by the script (no model).

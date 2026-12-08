@@ -1,0 +1,60 @@
+"use client"
+
+// social — one slide of the Queue: the post's media on one side, its words on the other. A click on the words opens the post.
+import { cn } from "@/lib/utils"
+import { tr } from "@/components/chat/config"
+
+import { copy } from "./config"
+import { Chip, Stamp } from "./parts"
+import { PlatformIcon } from "./platform-icon"
+import { PostMedia } from "./post-media"
+import { markOf, productOf, whenText } from "./pure"
+import { stateTone } from "./queue-pure"
+import type { QueueItem, SocialConfig } from "./types"
+
+export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: { item: QueueItem; config: SocialConfig; isAr: boolean; index: number; near: boolean; active: boolean; onOpen: () => void }) {
+  const t = tr(isAr)
+  const product = productOf(config, item.brand)
+  const mark = markOf(product)
+  const name = mark.name || (product ? (isAr ? product.label.ar : product.label.en) : item.brand)
+  const hasMedia = item.mediaUrls.length > 0
+  return (
+    <div data-index={index} data-key={item.key} className={cn("grid items-stretch gap-4", hasMedia ? "grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : "grid-cols-1")}>
+      {hasMedia ? (
+        near ? (
+          <PostMedia urls={item.mediaUrls} active={active} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className="h-56 rounded-xl" />
+        ) : (
+          <div className="bg-muted/60 h-56 rounded-xl" />
+        )
+      ) : null}
+      <div role="button" tabIndex={0} aria-label={t(copy.openPost)} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="hover:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
+        <div className="flex items-center gap-2">
+          {mark.src ? (
+            // eslint-disable-next-line @next/next/no-img-element -- CDN url in a static export
+            <img src={mark.src} alt="" className={cn("size-8 shrink-0 rounded-full", mark.invert ? "bg-muted object-contain p-1 dark:invert" : "object-cover")} />
+          ) : (
+            <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full text-sm">{[...name][0]}</span>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span dir="auto" className="truncate text-sm font-medium">
+              {name}
+            </span>
+            <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+              {item.channel ? <PlatformIcon id={item.channel} className="size-3.5" /> : null}
+              <Stamp>{item.when ? whenText(item.when, isAr) : t(copy.noDate)}</Stamp>
+            </span>
+          </div>
+          <Chip tone={stateTone(item.state)}>{t(copy.postStates[item.state])}</Chip>
+        </div>
+        <p dir="auto" className="line-clamp-6 text-sm leading-6 whitespace-pre-wrap">
+          {item.text}
+        </p>
+        {item.state === "failed" && item.error ? (
+          <p dir="auto" className="text-destructive line-clamp-3 text-xs">
+            {item.error}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
