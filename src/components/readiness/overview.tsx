@@ -18,7 +18,7 @@ import { copy, doctorCopy, fill, pick, wizard } from "./config"
 import Concierge from "./concierge"
 import { SetupHeadSkeleton, SetupSkeleton } from "./loading"
 import { Messages, SetupButton, button, quiet } from "./parts"
-import { levelShort, levelText } from "./level"
+import { levelShort, levelText, readyWords } from "./level"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import type { GateView, StepView } from "./types"
 import { needsWork, stageList, useReadiness } from "./use-readiness"
@@ -87,11 +87,7 @@ export default function Overview({ lang }: { lang: Locale }) {
     ? ""
     : !view.hasState
       ? t(wizard.neverRun)
-      : failing.length === 0
-        ? t(wizard.ready)
-        : failing.length === 1
-          ? t(wizard.needWorkOne)
-          : fill(wizard.needWork, isAr, failing.length)
+      : readyWords(failing.length, steps.filter((s) => !removed.includes(s.id) && s.status === "pending").length, isAr)
 
   return (
     <PageShell title={t(settingsTitle)}>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { levelShort, levelWords, needsAttention } from "./level.ts"
+import { levelShort, levelWords, needsAttention, readyWords } from "./level.ts"
 
 const gate = (level: "green" | "orange" | "red" | "unknown", core: string[] = [], extra: string[] = []) => ({
   level,
@@ -35,4 +35,14 @@ test("the bell says only the count", () => {
   for (const l of ["green", "orange", "red", "unknown"] as const) {
     for (const ar of [false, true]) assert.doesNotMatch(levelShort(gate(l, ["x"], ["a"]), ar), /[·—]|Can contribute/)
   }
+})
+
+test("the sentence beside the percent names the steps nobody checked", () => {
+  assert.equal(readyWords(0, 0, false), "This computer is ready")
+  assert.equal(readyWords(1, 0, false), "1 step still needs work")
+  assert.equal(readyWords(9, 15, false), "9 steps still need work · 15 not checked yet")
+  assert.equal(readyWords(0, 15, false), "15 steps are not checked yet")
+  assert.equal(readyWords(0, 0, true), "هذا الجهاز جاهز")
+  assert.match(readyWords(9, 15, true), /9.*15/)
+  assert.doesNotMatch(readyWords(0, 15, true), /جاهز/)
 })

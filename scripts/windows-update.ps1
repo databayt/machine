@@ -43,11 +43,20 @@ try {
   $app.Refresh()
   Check (-not $app.HasExited) 'the app kept running meanwhile'
   Check ((Version) -eq $OldVersion) 'nothing is installed while the person works'
+  # The installer ends the app from its exit hook, before Tauri's own cleanup: what the app started must still end.
+  $tree = @($app.Id)
+  do {
+    $n = $tree.Count
+    $tree = @($tree + @(Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -in $tree } | ForEach-Object { [int] $_.ProcessId }) | Sort-Object -Unique)
+  } while ($tree.Count -gt $n)
   $app.CloseMainWindow() | Out-Null
   Check ($app.WaitForExit(30000)) 'closing the window ends the app'
   Check (WaitFor { (Version) -eq $NewVersion } 120) "the quit installed $NewVersion (now $(Version))"
   Start-Sleep 10
   Check (@(Get-Process machine -ErrorAction SilentlyContinue).Count -eq 0) 'the app did not reopen by itself'
+  $left = @(Get-Process -Id $tree -ErrorAction SilentlyContinue)
+  $left | ForEach-Object { Write-Host "      left running: $($_.ProcessName) $($_.Id)" }
+  Check ($left.Count -eq 0) "nothing it started is left running ($($left.Count))"
   $app = Start-Process $exe -PassThru
   Start-Sleep 15
   $app.Refresh()

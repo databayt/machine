@@ -63,3 +63,16 @@ export const levelText: Record<GateLevel, string> = {
 
 /** The sidebar and the tools row show a dot only when something is missing (sidebar) or always (tools). */
 export const needsAttention = (level: GateLevel): boolean => level === "orange" || level === "red"
+
+/**
+ * The sentence beside the percent. It counts the same steps the percent does: a step nobody checked keeps the number
+ * down, so it is named here too, and "ready" is never said beside a number under 100 because of one.
+ */
+export function readyWords(failing: number, unchecked: number, isAr: boolean): string {
+  const work = isAr
+    ? failing === 1 ? "خطوة واحدة ما زالت تحتاج عملاً" : `${failing} خطوات ما زالت تحتاج عملاً`
+    : failing === 1 ? "1 step still needs work" : `${failing} steps still need work`
+  if (unchecked === 0) return failing > 0 ? work : isAr ? "هذا الجهاز جاهز" : "This computer is ready"
+  if (failing === 0) return isAr ? `خطوات لم تُفحص بعد: ${unchecked}` : unchecked === 1 ? "1 step is not checked yet" : `${unchecked} steps are not checked yet`
+  return isAr ? `${work} · لم يُفحص بعد: ${unchecked}` : `${work} · ${unchecked} not checked yet`
+}

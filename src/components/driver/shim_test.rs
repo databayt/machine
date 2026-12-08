@@ -280,6 +280,73 @@ mod windows {
         );
     }
 
+    /// The other tests read shim texts written down here; this one asks the npm on this computer to write one.
+    #[test]
+    fn a_cli_installed_by_the_real_npm_starts_with_a_prompt_of_several_lines() {
+        let dirs = search_dirs();
+        let Some(npm) = find_binary("npm", &dirs) else {
+            assert!(std::env::var_os("CI").is_none(), "CI has npm");
+            return eprintln!("npm is not installed here: skipped");
+        };
+        let tmp = tempfile::tempdir().unwrap();
+        let pkg = tmp.path().join("pkg");
+        let prefix = tmp.path().join("npm global");
+        fs::create_dir_all(&pkg).unwrap();
+        fs::create_dir_all(&prefix).unwrap();
+        fs::write(
+            pkg.join("package.json"),
+            r#"{"name":"kun-shim-probe","version":"1.0.0","bin":{"kun-shim-probe":"cli.js"}}"#,
+        )
+        .unwrap();
+        fs::write(
+            pkg.join("cli.js"),
+            format!("#!/usr/bin/env node\n{PRINT_ARGS}"),
+        )
+        .unwrap();
+        // Files only, no registry: `--install-links` copies the folder the way a download would land.
+        let out = std::process::Command::new(npm)
+            .args([
+                "install",
+                "--global",
+                "--offline",
+                "--install-links",
+                "--no-audit",
+                "--no-fund",
+                "--prefix",
+            ])
+            .arg(&prefix)
+            .arg(&pkg)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+
+        let found = find_binary("kun-shim-probe", std::slice::from_ref(&prefix)).unwrap();
+        assert_eq!(found, prefix.join("kun-shim-probe.cmd"));
+        let (program, lead) = command_for_in(&found, &dirs);
+        assert!(
+            program.ends_with("node.exe"),
+            "node runs it, not the .cmd: {program:?} for {}",
+            fs::read_to_string(&found).unwrap()
+        );
+        let sent = ["-p", "first line\nsecond \"line\"\nالسطر الثالث"];
+        let out = std::process::Command::new(program)
+            .args(&lead)
+            .args(sent)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let got: Vec<String> = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(got, sent);
+    }
+
     #[test]
     fn find_binary_picks_the_cmd_and_every_argument_arrives_unchanged() {
         let (_tmp, dir) = fake_npm();
