@@ -183,6 +183,9 @@ pub struct Sub {
     pub name: String,
     pub title: String,
     pub title_ar: Option<String>,
+    /// The sub a department opens on when none was remembered (`"default": true` in the pack); false when absent.
+    /// More than one is read as the first; a department with none keeps its "All of ..." row.
+    pub default: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -193,6 +196,8 @@ struct RawSub {
     title: String,
     #[serde(default)]
     title_ar: Option<String>,
+    #[serde(default)]
+    default: bool,
 }
 
 /// What the UI shows about a department's pack.
@@ -1081,6 +1086,7 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
                 name: s.name,
                 title: s.title.trim().to_owned(),
                 title_ar: s.title_ar.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()),
+                default: s.default,
             })
             .collect(),
         quick_actions: raw

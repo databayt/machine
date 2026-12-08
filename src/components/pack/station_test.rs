@@ -332,13 +332,14 @@ fn iso_with_milliseconds_pads_them() {
 
 #[test]
 fn settings_compose_stage_args_are_exact() {
-    assert_eq!(settings_args("video", None, None).unwrap(), ["settings", "--dept", "video", "--json"]);
+    assert_eq!(settings_args("video", None, None).unwrap(), ["settings", "--dept", "video", "--all", "--json"]);
     assert_eq!(
         settings_args("video", Some("hogwarts"), Some("f-1")).unwrap(),
-        ["settings", "--dept", "video", "--repo", "hogwarts", "--project", "f-1", "--json"]
+        ["settings", "--dept", "video", "--repo", "hogwarts", "--project", "f-1", "--all", "--json"]
     );
     // An empty project is no project.
-    assert_eq!(settings_args("video", Some(""), Some("")).unwrap(), ["settings", "--dept", "video", "--json"]);
+    assert_eq!(settings_args("video", Some(""), Some("")).unwrap(), ["settings", "--dept", "video", "--all", "--json"]);
+    assert_eq!(settings_args_plain("video", None, None).unwrap(), ["settings", "--dept", "video", "--json"]);
     assert_eq!(
         compose_args("video", Some("mkan"), Some("f-1"), &set(&[("ratio", "9:16"), ("captions", "burned in"), ("length", "2:00 + b")])).unwrap(),
         [

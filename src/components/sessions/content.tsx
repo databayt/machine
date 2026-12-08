@@ -56,7 +56,7 @@ const COPY = {
   allSubs: { en: "All sub-departments", ar: "كل الأقسام الفرعية" },
   allRepos: { en: "All repositories", ar: "كل المستودعات" },
   allBlocks: { en: "All blocks", ar: "كل الكتل" },
-  wholeRepo: { en: "Whole repo", ar: "المستودع كله" },
+  wholeRepo: { en: "All", ar: "الكل" },
   resumeAll: { en: "Resume all", ar: "استئناف الكل" },
   resumeAsk: { en: "Resume {n} sessions in the background?", ar: "استئناف {n} جلسات في الخلفية؟" },
   cancel: { en: "Cancel", ar: "إلغاء" },
@@ -160,7 +160,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const [filter, setFilter] = useState<Filter>(NO_FILTER)
   // Block names per repo (kun's index), loaded once per repo that appears in the list.
   const [names, setNames] = useState<BlockNames>({})
-  // Sessions moved to "Whole repo": their title may still name a block, so inference stays off for them.
+  // Sessions moved to "All": their title may still name a block, so inference stays off for them.
   const [unblocked, setUnblocked] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(localStorage.getItem(UNBLOCKED_KEY) ?? "[]") as string[])
@@ -169,7 +169,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     }
   })
   const blockFor = (s: Session) => (unblocked.has(s.id) ? null : blockOf(s, names))
-  // Moved to "Whole repo": an empty block, which the grouping reads as no block rather than guessing one.
+  // Moved to "All": an empty block, which the grouping reads as no block rather than guessing one.
   const filed = (rows: Session[]) => rows.map((s) => (unblocked.has(s.id) && !s.block ? { ...s, block: "" } : s))
   const asked = useRef(new Set<string>())
   // The row being renamed, its draft, and whether the edit already ended (Enter / Esc before the blur).

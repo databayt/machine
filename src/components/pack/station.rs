@@ -503,7 +503,9 @@ fn project_args(project: Option<&str>) -> Result<Vec<String>, PackError> {
     }
 }
 
-/// The arguments of `settings`, after the script path.
+/// The arguments of `settings`, after the script path. `--all` asks for every tab with its `when` and the `jobs`
+/// list, so a switch of sub or block is answered here with no new process; a kun that does not know the flag
+/// prints the tabs of one sub (or an error), and [`settings`] asks again without it.
 ///
 /// # Errors
 /// On a bad department, repo or film id.
@@ -511,7 +513,15 @@ pub fn settings_args(dept: &str, repo: Option<&str>, project: Option<&str>) -> R
     let mut a = vec!["settings".to_owned()];
     a.extend(common(dept, repo, "")?);
     a.extend(project_args(project)?);
+    a.push("--all".to_owned());
     a.push("--json".to_owned());
+    Ok(a)
+}
+
+/// `settings` as an older kun reads it: no `--all`.
+fn settings_args_plain(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Vec<String>, PackError> {
+    let mut a = settings_args(dept, repo, project)?;
+    a.retain(|x| x != "--all");
     Ok(a)
 }
 
@@ -870,7 +880,17 @@ fn object_of(out: &str) -> Result<Value, PackError> {
 /// A message when the arguments are bad, the script is old or missing, or it answered an error.
 pub async fn settings(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Value, PackError> {
     let args = settings_args(dept, repo, project)?;
-    object_of(&run_station(args, BOARD_TIMEOUT).await.map_err(PackError::Station)?)
+    let first = run_station(args, BOARD_TIMEOUT).await.map_err(PackError::Station).and_then(|out| object_of(&out));
+    match first {
+        // "no settings" is the department's answer, not the flag's: asking again would say it twice.
+        Err(PackError::Station(m)) if m.contains("no settings") => Err(PackError::Station(m)),
+        // A kun that rejects `--all` answers an error: ask once more the old way.
+        Err(_) => {
+            let plain = settings_args_plain(dept, repo, project)?;
+            object_of(&run_station(plain, BOARD_TIMEOUT).await.map_err(PackError::Station)?)
+        }
+        ok => ok,
+    }
 }
 
 /// A request composed from choices (no model), passed through.

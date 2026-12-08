@@ -1100,6 +1100,23 @@
   "lead": "sales",
   "formulas": [
    {
+    "id": "sales.block.pitch",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "pitch the block",
+      "pitch this block",
+      "block pitch"
+     ],
+     "ar": [
+      "اعرض البلوك",
+      "عرض البلوك",
+      "قدم البلوك"
+     ]
+    },
+    "body": "## Task\nPrepare the pitch of one product block, {{block}}, for a lead: {{shape}}. Draft for the owner's review; send nothing.\n\n## Context\n- Block: {{block}} · code and docs at {{block_path}} · repo {{repo}}\n- Lead: CRM record {{record_id}} (read only its stage and its own words; never copy contact details elsewhere)\n- Brand: {{brand}} (the name the lead sees)\n- Language: {{language}}\n- Today: {{today}}\n\n## References\n- The block's own code and docs at {{block_path}}: read them first, they are the only source of what the block does.\n- The CRM record, when one is named, for what the lead has already said.\n\n## Constraints\n- Read the real code and docs of the block before writing a word. Name only what you saw it do.\n- Invent no feature and no price. Never quote a number, a discount or a term; for a price the answer is the approved price (the pricing and proposal skills), not this pitch.\n- Value before payment: lead with one small real result the lead can picture, not a feature list.\n- Nothing is sent. The text is a DRAFT for the owner; nothing is logged as sent.\n- If the block's path is empty or unreadable, say so and stop; do not write a pitch from memory.\n\n## Deliverable\n- The draft: {{shape}}, in the language above.\n- One line naming the files you read to write it.\n- The question \"Shall I log this on the CRM record?\". Nothing is written until the owner says yes."
+   },
+   {
     "id": "sales.followup.today",
     "route": "plan",
     "triggers": {
@@ -1403,7 +1420,8 @@
      "sales.lead.qualify",
      "sales.reply.log",
      "sales.followup.today",
-     "sales.funnel.why"
+     "sales.funnel.why",
+     "sales.wave.approve"
     ]
    },
    {
@@ -1425,10 +1443,32 @@
      "sales.quote.school",
      "sales.request.quote",
      "sales.proposal.write",
-     "sales.payment.collect",
      "sales.sprint.close",
-     "sales.wave.approve",
      "sales.order.call"
+    ]
+   },
+   {
+    "name": "payments",
+    "keywords": {
+     "en": [
+      "payments",
+      "payment",
+      "instalment",
+      "installment",
+      "collect",
+      "overdue",
+      "renewal"
+     ],
+     "ar": [
+      "التحصيل",
+      "الدفعات",
+      "الأقساط",
+      "المتأخرات",
+      "التجديد"
+     ]
+    },
+    "formulas": [
+     "sales.payment.collect"
     ]
    }
   ]
@@ -1664,6 +1704,27 @@
      ]
     },
     "body": "## Task\nOpen an incident for repo {{repo}}: {{what}}. Start at severity {{severity}} and confirm it.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Repo: {{repo}}; today: {{today}}\n- A school that is down is P0.\n\n## References\n- Follow the incident skill: classify, diagnose with the traces and logs, fix or roll back, verify, write the postmortem.\n\n## Constraints\n- Use the incident skill and stop at its gates. A rollback or a production change waits for the owner's yes.\n- No names or personal data in the incident issue.\n- Say plainly what you do not know yet; give no time to recovery that you cannot back.\n\n## Deliverable\n- The severity you confirm, the cause so far, and the next step with its risk.\n- The postmortem draft once recovery is verified, as a question for the owner before it is posted."
+   },
+   {
+    "id": "support.intake.classify",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "classify the case",
+      "classify the intake case",
+      "guide or change",
+      "does this case need a code change",
+      "sort the intake"
+     ],
+     "ar": [
+      "صنّف الحالة",
+      "صنف الحالة",
+      "دليل أو تعديل",
+      "هل تحتاج الحالة تعديل في الكود",
+      "فرز الحالات الواردة"
+     ]
+    },
+    "body": "## Task\nRead case {{case_id}} (arrived through the {{door}} door) and decide what it needs: a guide (an answer from the public help or the knowledge base), a change (a code fix in the hogwarts repo), or both. Then write the work order for it.\n\n## Context\n- The case text, in the person's own words: {{text}}\n- What the attached voice notes, video and screenshots say: {{reading}}\n- The public help guides (slug, title): {{guides}}\n- Today: {{today}}\n\n## References\n- The support-index guides above, and the LIVE knowledge-base entries (scripts/support/kb.mjs list): a case they already answer is a guide.\n- The hogwarts repo at ~/hogwarts for code paths: read it to find where a bug would live; never change it here.\n- The school-support skill: the tiers (0 the bot answers, 1 a drafted reply, 2 a diagnosis on production, 3 a code fix).\n\n## Constraints\n- Write English only. Keep any quoted user text in its original language, inside quotes.\n- No names, phone numbers, emails or PINs anywhere in the answer: describe the person by role only.\n- Never invent a feature: if the guides and the code do not show it exists, say so and choose change.\n- Choose guide only when a guide or a KB entry really answers the case; choose change when the product is wrong or missing something; both when the person needs an answer now and the product also needs fixing.\n- Read only. Do not edit files, post to GitHub or touch production.\n\n## Deliverable\nExactly one JSON object and nothing else:\n{\"kind\":\"guide|change|both\",\"topic\":\"<one of the existing topics: login, live-class, mic-camera, app, accounts, timetable, attendance-grades, fees, other>\",\"tier\":0-3,\"guideSlug\":\"<slug or null>\",\"confidence\":0-1,\"reason\":\"<one line>\",\"formula\":{\"task\":\"\",\"context\":\"\",\"references\":[\"\"],\"constraints\":[\"\"],\"deliverable\":\"\",\"acceptance\":[\"\"]}}\nThe formula is the work order for the next agent: a task, its context (scrubbed wording), references (guide slugs, code paths), constraints, a deliverable, and acceptance checks that can be proven."
    },
    {
     "id": "support.kb.record",

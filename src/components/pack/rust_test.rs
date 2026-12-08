@@ -995,13 +995,13 @@ fn the_formula_class_beats_the_pack_class() {
 fn subs_parse_and_default_empty() {
     let with = meta_of(
         r#"{"subs":[{"name":"voiceover","title":"Voiceover","title_ar":"التعليق الصوتي","keywords":{"en":["narration"]}},
-                    {"name":"../evil","title":"Bad"},{"name":"blank","title":" "},{"name":"plain","title":"Plain"}]}"#,
+                    {"name":"../evil","title":"Bad"},{"name":"blank","title":" "},{"name":"plain","title":"Plain","default":true}]}"#,
     );
     assert_eq!(
         with.subs,
         vec![
-            Sub { name: "voiceover".into(), title: "Voiceover".into(), title_ar: Some("التعليق الصوتي".into()) },
-            Sub { name: "plain".into(), title: "Plain".into(), title_ar: None },
+            Sub { name: "voiceover".into(), title: "Voiceover".into(), title_ar: Some("التعليق الصوتي".into()), default: false },
+            Sub { name: "plain".into(), title: "Plain".into(), title_ar: None, default: true },
         ]
     );
     assert!(meta_of(r#"{"title":"Video"}"#).subs.is_empty());

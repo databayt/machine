@@ -10,14 +10,14 @@ import { iconButton } from "../plugins/card"
 const COPY = {
   move: { en: "Move to block", ar: "انقل إلى كتلة" },
   search: { en: "Search blocks", ar: "ابحث في الكتل" },
-  whole: { en: "Whole repo", ar: "المستودع كله" },
+  whole: { en: "All", ar: "الكل" },
   none: { en: "No block matches.", ar: "لا كتلة مطابقة." },
 }
 
 const row = "hover:bg-muted flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-sm transition-colors"
 
 /**
- * Move to block: the row's box opens the repo's blocks (searchable, "Whole repo" first); a pick
+ * Move to block: the row's box opens the repo's blocks (searchable, "All" first); a pick
  * re-files the session under that block (`onMove(null)` clears it). The current one carries a check.
  */
 export function MoveToBlock({

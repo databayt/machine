@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 
-import { BoxIcon, ListTreeIcon } from "lucide-react"
+import { BoxIcon } from "lucide-react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
@@ -16,25 +16,29 @@ import { stationCompose, stationSettings } from "../pack/actions"
 import { rowCompose, viewOfSource } from "../sales/pure"
 import { socialSourceOf, socialViewOfSource } from "../social/pure"
 import { copy as chatCopy, tr } from "../chat/config"
-import { MenuSelect } from "../chat/department-select"
+import { MenuSelect, subIcon } from "../chat/department-select"
 import {
   type Composed,
   type GearFocus,
   type L,
   type PlusRow,
+  type Selection,
   type SettingGroup,
   type SettingsDoc,
   crmRecord,
-  firstTab,
   gearPickKey,
   hasFocus,
   initialPicks,
   isLedgerDoc,
+  countedTabs,
+  jobsFor,
   parseCompose,
   parsePlus,
   parseSettings,
   shownTabs,
+  tabAmong,
   tabForSource,
+  tabsFor,
   visibleOptions,
   withoutNew,
 } from "./pure"
@@ -43,6 +47,8 @@ import {
 // The panels open with the settings, never on the home's first paint: each loads when it is first shown.
 const ProductionStrip = dynamic(() => import("../production/content").then((m) => m.ProductionStrip))
 const SalesPanel = dynamic(() => import("../sales/panel").then((m) => m.SalesPanel))
+const CrmBoard = dynamic(() => import("../sales/crm-board").then((m) => m.CrmBoard))
+const SalesJobs = dynamic(() => import("../sales/jobs-view").then((m) => m.SalesJobs))
 const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.SocialPanel))
 const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
 
@@ -51,7 +57,7 @@ const copy = {
   sub: { en: "Sub-department", ar: "القسم الفرعي" },
   block: { en: "Block", ar: "الكتلة" },
   allOf: { en: "All of {dept}", ar: "كل {dept}" },
-  wholeRepo: { en: "Whole repo", ar: "المستودع كله" },
+  allBlocks: { en: "All", ar: "الكل" },
   crmLabel: { en: "CRM record", ar: "سجل العميل" },
   crmPlaceholder: { en: "twenty:company:…", ar: "twenty:company:…" },
   crmInvalid: {
@@ -105,7 +111,8 @@ export function useGear(o: GearOptions): Gear {
   const { dept, repo, lang, busy, refresh, open, onOpenChange, onStage, onFilm, onSettings } = o
   const key = `${dept}|${repo}`
   const [loaded, setLoaded] = useState<{ key: string; raw: unknown } | null>(null)
-  const [tabState, setTabState] = useState<{ key: string; id: string } | null>(null)
+  // The tab each dept|repo|sub was left on: a sub or block switch brings its own tab back.
+  const [tabMemory, setTabMemory] = useState<Record<string, string>>({})
   const [composed, setComposed] = useState<Composed | null>(null)
   const composedRef = useRef<Composed | null>(null)
   const onCompose = useCallback((c: Composed | null) => {
@@ -115,6 +122,8 @@ export function useGear(o: GearOptions): Gear {
   const onSettingsRef = useRef(onSettings)
   onSettingsRef.current = onSettings
 
+  // The settings are read once per department and repo (with every tab and its `when`): a switch of sub or block
+  // only filters what is already here, and starts no process.
   useEffect(() => {
     if (!dept) return
     let live = true
@@ -138,16 +147,23 @@ export function useGear(o: GearOptions): Gear {
   const plusAll = useMemo(() => (raw === undefined ? null : parsePlus(raw)), [raw])
   // Video keeps its strip even for an older kun that has no settings document (the strip has its own fallback).
   const ledger = dept === "video" || (doc !== null && isLedgerDoc(doc))
-  const tabs = doc && !ledger ? shownTabs(doc) : []
-  const shown: SettingsDoc | null = doc && tabs.length ? { ...doc, tabs } : null
+  const sub = o.focus?.sub ?? ""
+  const block = o.focus?.block ?? ""
+  // The tabs the generic panel can draw, then those that fit the sub, the repo and the block.
+  const shown = useMemo<SettingsDoc | null>(() => {
+    if (!doc || ledger) return null
+    const tabs = tabsFor({ tabs: shownTabs(doc) }, { sub, repo, block })
+    return tabs.length ? { ...doc, tabs } : null
+  }, [doc, ledger, sub, repo, block])
 
-  const tab = tabState?.key === key && shown?.tabs.some((t) => t.id === tabState.id) ? tabState.id : shown ? firstTab(shown) : null
+  const tabKey = `${key}|${sub}`
+  const tab = shown ? tabAmong(shown, tabMemory[tabKey]) : null
   const openTab = useCallback(
     (id: string) => {
-      setTabState({ key, id })
+      setTabMemory((m) => ({ ...m, [tabKey]: id }))
       onOpenChange(true)
     },
-    [key, onOpenChange],
+    [tabKey, onOpenChange],
   )
   const openSource = useCallback(
     (source: string) => {
@@ -156,11 +172,24 @@ export function useGear(o: GearOptions): Gear {
     },
     [shown, openTab],
   )
+  // Today's "wave waits" line: Leads, on its Wave tab.
+  const focusRef = useRef(o.focus)
+  focusRef.current = o.focus
+  const onWave = useCallback(() => {
+    const f = focusRef.current
+    if (!f || !f.subs.some((x) => x.name === WAVE_SUB)) return
+    setTabMemory((m) => ({ ...m, [`${key}|${WAVE_SUB}`]: WAVE_TAB }))
+    f.onSub(WAVE_SUB)
+  }, [key])
   const plus = plusAll && plusAll.filter((r) => r.kind !== "source" || (shown !== null && tabForSource(shown, r.id) !== null))
 
+  // The sub and block selects lead the first row of the panel; with no panel (the film strip, an older kun, a
+  // department with no tabs) they are a row of their own.
+  const selects = hasFocus(o.focus) ? <FocusSelects focus={o.focus} lang={lang} busy={busy} /> : null
   let panel: React.ReactNode = null
+  let alone: React.ReactNode = null
   if (ledger) {
-    panel = (
+    alone = (
       <ProductionStrip
         isAr={lang === "ar"}
         repo={repo}
@@ -180,10 +209,13 @@ export function useGear(o: GearOptions): Gear {
         key={key}
         dept={dept}
         repo={repo}
+        sel={{ sub, repo, block }}
         lang={lang}
         doc={shown}
         tab={tab}
-        onTab={(id) => setTabState({ key, id })}
+        onTab={(id) => setTabMemory((m) => ({ ...m, [tabKey]: id }))}
+        onWave={onWave}
+        selects={selects}
         open={open}
         onOpenChange={onOpenChange}
         onCompose={onCompose}
@@ -192,41 +224,62 @@ export function useGear(o: GearOptions): Gear {
     )
   } else if (dept === "support" && !doc) {
     // An older kun has no settings document: the desk stays behind the gear, as it always was.
-    panel = <SupportPanel lang={lang} />
+    alone = <SupportPanel lang={lang} />
   }
 
-  // The Focus group leads every panel, and is the whole panel when the station sent none (an older kun, a department with no tabs).
-  const focusGroup = hasFocus(o.focus) ? <FocusGroup focus={o.focus} lang={lang} busy={busy} /> : null
-  const full: React.ReactNode = focusGroup ? (
+  const full: React.ReactNode = panel ?? (selects || alone ? (
     <>
-      {focusGroup}
-      {panel}
+      {selects ? <FocusRow isAr={lang === "ar"}>{selects}</FocusRow> : null}
+      {alone}
     </>
-  ) : panel
+  ) : null)
 
   return { available: full !== null, panel: full, composed, composedRef, plus, openTab, openSource }
 }
 
-/** `Focus  ▤ Sub-department ▾  ▣ Block ▾`: where the person's work is aimed. Its picks re-rank the home at once. */
-function FocusGroup({ focus, lang, busy }: { focus: GearFocus; lang: Locale; busy: boolean }) {
+/** Leads' wave tab: what Today's "wave waits" line opens. */
+const WAVE_SUB = "leads"
+const WAVE_TAB = "wave"
+
+/** The first row on its own: the selects, flush with the panel's edges, when there are no tabs to share it with. */
+function FocusRow({ isAr, children }: { isAr: boolean; children: React.ReactNode }) {
+  return (
+    <div dir={isAr ? "rtl" : "ltr"} className="mx-1 mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-border/60 pt-2 font-sans text-sm">
+      {children}
+    </div>
+  )
+}
+
+/**
+ * `▣ Sub ▾  ▣ Block ▾`: where the person's work is aimed, as the start of the first row. Its picks re-rank the home at
+ * once. The row has no padding, so the first select is pulled back by its own padding to put its icon on the edge.
+ * `display: contents` keeps the group (and its aria-label) out of the row's layout.
+ */
+function FocusSelects({ focus, lang, busy }: { focus: GearFocus; lang: Locale; busy: boolean }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const l = (x: L) => (isAr ? x.ar : x.en)
   const all = t(copy.allOf).replace("{dept}", l(focus.deptTitle))
+  const hasSub = focus.subs.length > 0
+  const CurrentSub = subIcon(focus.sub)
   return (
-    <div dir={isAr ? "rtl" : "ltr"} role="group" aria-label={t(copy.focus)} className="mx-1 mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-border/60 px-2 pt-2 font-sans text-sm">
-      <span className="me-2 w-16 shrink-0 text-xs text-muted-foreground">{t(copy.focus)}</span>
-      {focus.subs.length > 0 && (
+    <div role="group" aria-label={t(copy.focus)} className="contents">
+      {hasSub && (
         <MenuSelect
           isAr={isAr}
           label={t(copy.sub)}
-          icon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
-          allIcon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
-          options={focus.subs.map((x) => ({ key: x.name, label: l(x.title), icon: <ListTreeIcon className="size-4" aria-hidden /> }))}
-          value={focus.sub || null}
+          icon={<CurrentSub className="size-4 shrink-0" aria-hidden />}
+          allIcon={<CurrentSub className="size-4 shrink-0" aria-hidden />}
+          options={focus.subs.map((x) => {
+            const Icon = subIcon(x.name)
+            return { key: x.name, label: l(x.title), icon: <Icon className="size-4" aria-hidden /> }
+          })}
+          value={focus.sub || focus.defaultSub}
           onChange={(k) => focus.onSub(k ?? "")}
           allLabel={all}
+          noAll={focus.defaultSub !== null}
           disabled={busy}
+          className="-ms-2"
         />
       )}
       {focus.blocks.length > 0 && (
@@ -238,22 +291,26 @@ function FocusGroup({ focus, lang, busy }: { focus: GearFocus; lang: Locale; bus
           options={focus.blocks.map((b) => ({ key: b, label: b, ltr: true, icon: <BoxIcon className="size-4" aria-hidden /> }))}
           value={focus.block || null}
           onChange={(k) => focus.onBlock(k ?? "")}
-          allLabel={t(copy.wholeRepo)}
+          allLabel={t(copy.allBlocks)}
           disabled={busy}
+          className={hasSub ? undefined : "-ms-2"}
         />
       )}
     </div>
   )
 }
 
-/** The generic panel: the tab row, the choice chips and the registry's sources. */
+/** The generic panel: one row (selects, then the tabs), the choice chips and the registry's sources. */
 function GearPanel({
   dept,
   repo,
+  sel,
   lang,
   doc,
   tab,
   onTab,
+  onWave,
+  selects,
   open,
   onOpenChange,
   onCompose,
@@ -261,10 +318,14 @@ function GearPanel({
 }: {
   dept: string
   repo: string
+  sel: Selection
   lang: Locale
+  /** The tabs on screen (already narrowed by sub, repo and block) and the department's whole job list. */
   doc: SettingsDoc
   tab: string
   onTab: (id: string) => void
+  onWave: () => void
+  selects: React.ReactNode
   open: boolean
   onOpenChange: (open: boolean) => void
   onCompose: (c: Composed | null) => void
@@ -274,10 +335,15 @@ function GearPanel({
   const t = tr(isAr)
   const l = (x: L) => (isAr ? x.ar : x.en)
   const storeKey = gearPickKey(dept, null)
-  const [picks, setPicks] = useState<Record<string, string>>(() => initialPicks(doc, false, readSaved(storeKey)))
+  // What the person chose, over every tab ever shown; what counts is only the choices of the tabs on screen.
+  const [saved, setSaved] = useState<Record<string, string>>(() => readSaved(storeKey))
+  // A conditional tab (Sales' Pitch) counts only while it is the open one: the round button starts what is on screen.
+  const picks = useMemo(() => initialPicks({ ...doc, tabs: countedTabs(doc.tabs, tab) }, false, saved), [doc, saved, tab])
+  const picksKey = JSON.stringify(picks)
   /** What the person typed in the CRM field; the pick `record` is set only while it is a record id. */
   const [recordText, setRecordText] = useState("")
-  const record = crmRecord(recordText)
+  const hasCrmField = doc.tabs.some((x) => x.source === "crm")
+  const record = hasCrmField ? crmRecord(recordText) : null
   const onComposeRef = useRef(onCompose)
   onComposeRef.current = onCompose
   const onSettingsRef = useRef(onSettings)
@@ -291,11 +357,14 @@ function GearPanel({
     return () => window.removeEventListener("keydown", onKey)
   }, [open, onOpenChange])
 
-  // Every change of the choices composes the request again; its slots (never `new`) go to every later fill.
+  // Every change of the visible choices composes the request again; its slots (never `new`) go to every later fill.
+  // The key is the choices themselves, so a sub or block switch that leaves them as they were starts nothing; with
+  // no visible group (and no CRM record) nothing is composed.
   useEffect(() => {
     let live = true
     void (async () => {
-      const sent = record ? { ...picks, record } : picks
+      const shownPicks = JSON.parse(picksKey) as Record<string, string>
+      const sent = record ? { ...shownPicks, record } : shownPicks
       const c = Object.keys(sent).length ? parseCompose(await stationCompose(dept, repo || null, null, sent)) : null
       if (!live) return
       // The record id reaches the formula as the `crm` slot.
@@ -306,7 +375,8 @@ function GearPanel({
     return () => {
       live = false
     }
-  }, [picks, record, dept, repo])
+    // With no choices on screen a row's own request (Quote on one school) is all there is: another sub drops it.
+  }, [picksKey, record, dept, repo, picksKey === "{}" ? sel.sub : ""])
 
   /** A Sales row asked to start a formula: the request is composed with the school's record as the `crm` slot, and the round button starts it (it sends and closes the panel). */
   const startFormula = useCallback((formula: string, companyId: string, sentence: L) => {
@@ -314,11 +384,10 @@ function GearPanel({
     if (c) onComposeRef.current(c)
   }, [])
   const choose = (g: SettingGroup, value: string) => {
-    const next = { ...picks, [g.key]: value }
-    setPicks(next)
+    const next = { ...saved, [g.key]: value }
+    setSaved(next)
     writeSaved(storeKey, next)
   }
-  const current = doc.tabs.find((x) => x.id === tab)
   /** The choice chips of a tab, one row per group. */
   const chips = (x: (typeof doc.tabs)[number]) => (
     <>
@@ -364,60 +433,65 @@ function GearPanel({
       {recordText.trim() !== "" && !record && <p className="text-xs text-muted-foreground">{t(copy.crmInvalid)}</p>}
     </div>
   )
+  const jobs = jobsFor(doc, sel).map((j) => ({ key: j.key, label: j.label, confirm: j.confirm }))
+  /** What a tab draws. */
+  const body = (x: (typeof doc.tabs)[number]) => {
+    const view = viewOfSource(x.source)
+    const social = socialViewOfSource(x.source)
+    if (x.source === "support-panel") return <SupportPanel lang={lang} />
+    if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
+    if (x.source === "sales-jobs") return <SalesJobs jobs={jobs} lang={lang} />
+    if (view) return <SalesPanel view={view} lang={lang} onFormula={startFormula} onWave={onWave} />
+    if (social)
+      return (
+        <SocialPanel
+          view={social}
+          lang={lang}
+          // A tab hands its work to the next one: the tab that draws that view opens.
+          onView={(v) => {
+            const next = tabForSource(doc, socialSourceOf(v))
+            if (next) onTab(next.id)
+          }}
+        />
+      )
+    return (
+      <div className="space-y-2.5 font-sans">
+        {x.groups.length > 0 ? chips(x) : null}
+        {x.source === "crm" ? recordField : null}
+      </div>
+    )
+  }
 
   return (
     // The film strip is English only and pinned left to right; this panel's labels come in both languages, so it follows the app's.
     <div dir={isAr ? "rtl" : "ltr"} className="relative leading-5">
-      <div
-        role="region"
-        aria-label={t(chatCopy.settings)}
-        className={cn(
-          "mx-1 mt-2 overflow-y-auto border-t border-border/60 px-2 pb-1 pt-3",
-          // The desk sizes itself; a Sales view (rows, numbers, the pipeline) gets more room than a row of chips.
-          current?.source === "support-panel" ? null : viewOfSource(current?.source ?? null) || socialViewOfSource(current?.source ?? null) ? "max-h-[min(70vh,36rem)] overflow-x-auto" : "max-h-[min(50vh,24rem)]",
-        )}
-      >
+      <div role="region" aria-label={t(chatCopy.settings)} className="mx-1 mt-2 border-t border-border/60 pb-1 pt-2">
         {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
         <Tabs value={tab} onValueChange={onTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
-          <TabsList className="h-auto w-fit flex-wrap justify-start gap-x-4 gap-y-1 rounded-none bg-transparent p-0">
-            {doc.tabs.map((x) => (
-              <TabsTrigger
-                key={x.id}
-                value={x.id}
-                // Keep focus in the box: Radix switches on mousedown and skips a prevented event, so switch here.
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  onTab(x.id)
-                }}
-                className="h-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 py-1 font-sans text-sm font-normal text-muted-foreground/70 shadow-none transition-colors duration-150 hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none"
-              >
-                {l(x.label)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          {/* One row, no horizontal padding, on one baseline: sub, block, then the tabs. It stays put; only the content scrolls. */}
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 font-sans text-sm">
+            {selects}
+            <TabsList className={cn("h-auto w-fit flex-wrap justify-start gap-x-4 gap-y-1 rounded-none bg-transparent p-0", selects ? "ms-3" : null)}>
+              {doc.tabs.map((x) => (
+                <TabsTrigger
+                  key={x.id}
+                  value={x.id}
+                  // Keep focus in the box: Radix switches on mousedown and skips a prevented event, so switch here.
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    onTab(x.id)
+                  }}
+                  className="h-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 py-1 font-sans text-sm font-normal text-muted-foreground/70 shadow-none transition-colors duration-150 hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none"
+                >
+                  {l(x.label)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
 
           {doc.tabs.map((x) => (
-            <TabsContent key={x.id} value={x.id} className="m-0">
-              {x.source === "support-panel" ? (
-                <SupportPanel lang={lang} />
-              ) : viewOfSource(x.source) ? (
-                <SalesPanel view={viewOfSource(x.source)!} lang={lang} onFormula={startFormula} />
-              ) : socialViewOfSource(x.source) ? (
-                <SocialPanel
-                  view={socialViewOfSource(x.source)!}
-                  lang={lang}
-                  // A tab hands its work to the next one: the tab that draws that view opens.
-                  onView={(v) => {
-                    const next = tabForSource(doc, socialSourceOf(v))
-                    if (next) onTab(next.id)
-                  }}
-                />
-              ) : (
-                <div className="space-y-2.5 font-sans">
-                  {x.groups.length > 0 ? chips(x) : null}
-                  {x.source === "crm" ? recordField : null}
-                </div>
-              )}
+            <TabsContent key={x.id} value={x.id} className="m-0 max-h-[min(38vh,20rem)] overflow-auto">
+              {body(x)}
             </TabsContent>
           ))}
         </Tabs>

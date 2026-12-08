@@ -2,18 +2,39 @@
 
 import { useState } from "react";
 import {
+  BanknoteIcon,
   BriefcaseIcon,
   CheckIcon,
   ChevronDownIcon,
   ClapperboardIcon,
+  CameraIcon,
   CodeXmlIcon,
+  EyeIcon,
   FlaskConicalIcon,
+  GaugeIcon,
+  GlobeIcon,
   HandCoinsIcon,
+  HandshakeIcon,
+  HeadsetIcon,
   ImageIcon,
+  LanguagesIcon,
   LayoutGridIcon,
   LifeBuoyIcon,
+  ListTreeIcon,
   MegaphoneIcon,
+  MicIcon,
+  MicroscopeIcon,
+  PaletteIcon,
+  PenLineIcon,
+  ScissorsIcon,
   SearchIcon,
+  ServerIcon,
+  SirenIcon,
+  SmartphoneIcon,
+  UserSearchIcon,
+  UsersIcon,
+  VideoIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +55,39 @@ const DEPT_ICONS: Record<string, LucideIcon> = {
   rnd: FlaskConicalIcon,
 };
 export const deptIcon = (name: string): LucideIcon => DEPT_ICONS[name] ?? BriefcaseIcon;
+
+/** Each sub-department's mark, by the name in its pack.json `subs` (every sub of every department); one not listed falls back to the tree. */
+const SUB_ICONS: Record<string, LucideIcon> = {
+  // business
+  vision: EyeIcon,
+  coordination: WorkflowIcon,
+  // image
+  graphics: PaletteIcon,
+  screenshots: CameraIcon,
+  // marketing
+  copywriting: PenLineIcon,
+  translation: LanguagesIcon,
+  relations: UsersIcon,
+  // rnd
+  research: MicroscopeIcon,
+  benchmark: GaugeIcon,
+  // sales, in the order a customer moves
+  leads: UserSearchIcon,
+  deals: HandshakeIcon,
+  payments: BanknoteIcon,
+  // support
+  desk: HeadsetIcon,
+  incidents: SirenIcon,
+  // tech
+  web: GlobeIcon,
+  mobile: SmartphoneIcon,
+  infra: ServerIcon,
+  // video
+  voiceover: MicIcon,
+  edit: ScissorsIcon,
+  capture: VideoIcon,
+};
+export const subIcon = (name: string): LucideIcon => SUB_ICONS[name] ?? ListTreeIcon;
 
 /** A trigger in the row under the composer: icon, label, chevron; tinted while its menu is open. */
 export const trigger =
@@ -120,7 +174,7 @@ export interface MenuOption {
 }
 
 /**
- * A generic `▣ Label ▾` select in the department select's style: an "All" row first (value `null`), then the
+ * A generic `▣ Label ▾` select in the department select's style: an "All" row first (value `null`, unless `noAll`), then the
  * options with a muted count at the end; a search box above more than 8 options.
  */
 export function MenuSelect({
@@ -133,6 +187,8 @@ export function MenuSelect({
   allLabel,
   allIcon,
   disabled,
+  noAll,
+  className,
 }: {
   isAr: boolean;
   /** The trigger's aria-label. */
@@ -145,6 +201,10 @@ export function MenuSelect({
   allLabel: string;
   allIcon: React.ReactNode;
   disabled?: boolean;
+  /** No "All" row: one option is always selected (a sub when its pack names a default). Absent: the row stays, as in Sessions. */
+  noAll?: boolean;
+  /** Added to the trigger (the gear row offsets the first one so its icon sits on the row's edge). */
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -166,7 +226,7 @@ export function MenuSelect({
       }}
     >
       <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={label} className={trigger}>
+        <button type="button" disabled={disabled} aria-label={label} className={cn(trigger, className)}>
           {current ? icon : allIcon}
           <span dir={current?.ltr ? "ltr" : undefined} className="truncate">{current ? current.label : allLabel}</span>
           <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -190,7 +250,7 @@ export function MenuSelect({
           </label>
         )}
         <ul className="max-h-64 overflow-y-auto">
-          {!q && (
+          {!q && !noAll && (
             <li>
               <button type="button" onClick={() => pick(null)} className={row}>
                 <span className="shrink-0 text-muted-foreground">{allIcon}</span>

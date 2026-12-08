@@ -305,7 +305,12 @@ issueLabels: string | null, };
 /**
  * A sub-department: it sits under one of the eight departments (`subs` in the parent's pack.json).
  */
-export type Sub = { name: string, title: string, title_ar: string | null, };
+export type Sub = { name: string, title: string, title_ar: string | null, 
+/**
+ * The sub a department opens on when none was remembered (`"default": true` in the pack); false when absent.
+ * More than one is read as the first; a department with none keeps its "All of ..." row.
+ */
+default: boolean, };
 
 /**
  * A string in both languages.

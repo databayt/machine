@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { CRM_RE, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, isLedgerDoc, parsePlus, parseSettings, shownTabs, tabForSource, usablePlus } from "./pure.ts"
+import { CRM_RE, countedTabs, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, initialPicks, isLedgerDoc, jobsFor, parsePlus, parseSettings, shownTabs, tabAmong, tabForSource, tabsFor, usablePlus } from "./pure.ts"
 import { pickKey } from "../production/settings-pure.ts"
 
 const L = (en: string) => ({ en, ar: en })
@@ -129,4 +129,130 @@ test("a gear document with no tabs still lets the plus rows through (the focus g
   const raw = { error: "no settings", plus: [{ kind: "attach", id: "image" }] }
   assert.equal(parseSettings(raw), null)
   assert.deepEqual(parsePlus(raw), [{ kind: "attach", id: "image", label: null }])
+})
+
+// ---- Sales: which tab shows for a sub, a repo and a block (the contract's table, kun#299) ----------------------
+
+const when = (subs: string[] | null, repos: string[] | null, blocks: "any" | string[] | null = null) => ({ subs, repos, blocks })
+const ALL3 = ["hogwarts", "mkan", "kun"]
+const SALES_RAW = {
+  open: "today",
+  tabs: [
+    { id: "today", label: L("Today"), source: "sales-today", when: when(["deals"], ["hogwarts"]) },
+    { id: "wave", label: L("Wave"), source: "sales-wave", when: when(["leads"], ["hogwarts"]) },
+    { id: "schools", label: L("Schools"), source: "crm-board", when: when(["leads"], ["hogwarts"]) },
+    { id: "tenants", label: L("Tenants"), source: "crm-board", when: when(["leads"], ["mkan"]) },
+    { id: "businesses", label: L("Businesses"), source: "crm-board", when: when(["leads"], ["kun"]) },
+    { id: "board", label: L("Board"), source: "crm-board", when: when(["deals"], ALL3) },
+    { id: "due", label: L("Due"), source: "sales-due", when: when(["payments"], ["hogwarts"]) },
+    { id: "money", label: L("Board"), source: "crm-board", when: when(["payments"], ["mkan", "kun"]) },
+    { id: "numbers", label: L("Numbers"), source: "sales-funnel", when: when(["deals"], ["hogwarts"]) },
+    { id: "pitch", label: L("Pitch"), when: when(["leads", "deals"], null, "any"), groups: [{ key: "pitch", label: L("Pitch"), default: "message", options: [{ value: "message", label: L("Message") }, { value: "demo", label: L("Demo") }] }] },
+    { id: "jobs", label: L("Jobs"), source: "sales-jobs", when: when(null, ALL3) },
+  ],
+  jobs: [
+    { key: "funnel", label: L("Replies"), subs: null, repos: ["hogwarts"], confirm: null },
+    { key: "sales-weekly", label: L("Next wave"), subs: ["leads"], repos: ["hogwarts"], confirm: L("files a public issue") },
+    { key: "mkan-crm-sync-up", label: L("Sync CRM"), subs: null, repos: ["mkan"], confirm: null },
+    { key: "sales-sync", label: L("Sync"), subs: null, repos: null, confirm: null },
+  ],
+}
+// What the contract says is on screen, written out by hand (the order on screen = kun's order).
+const EXPECT: Record<string, Record<string, string[]>> = {
+  leads: { hogwarts: ["wave", "schools"], mkan: ["tenants"], kun: ["businesses"] },
+  deals: { hogwarts: ["today", "board", "numbers"], mkan: ["board"], kun: ["board"] },
+  payments: { hogwarts: ["due"], mkan: ["money"], kun: ["money"] },
+}
+
+test("Sales: every sub x repo shows its tabs, and Jobs everywhere", () => {
+  const d = parseSettings(SALES_RAW)!
+  for (const [sub, repos] of Object.entries(EXPECT)) {
+    for (const [repo, ids] of Object.entries(repos)) {
+      assert.deepEqual(tabsFor(d, { sub, repo, block: "" }).map((t) => t.id), [...ids, "jobs"], `${sub}/${repo}, no block`)
+    }
+  }
+})
+
+test("Sales: picking a block adds Pitch to Leads and Deals only, before Jobs", () => {
+  const d = parseSettings(SALES_RAW)!
+  for (const [sub, repos] of Object.entries(EXPECT)) {
+    for (const [repo, ids] of Object.entries(repos)) {
+      const withPitch = sub === "payments" ? [...ids, "jobs"] : [...ids, "pitch", "jobs"]
+      assert.deepEqual(tabsFor(d, { sub, repo, block: "admission" }).map((t) => t.id), withPitch, `${sub}/${repo}, a block`)
+    }
+  }
+  assert.deepEqual(tabsFor(d, { sub: "deals", repo: "hogwarts", block: "admission" }).map((t) => t.id), ["today", "board", "numbers", "pitch", "jobs"])
+  assert.deepEqual(tabsFor(d, { sub: "leads", repo: "hogwarts", block: "admission" }).map((t) => t.id), ["wave", "schools", "pitch", "jobs"])
+})
+
+test("a repo that is in no list hides its tabs; a list of blocks wants one of them", () => {
+  const d = parseSettings(SALES_RAW)!
+  assert.deepEqual(tabsFor(d, { sub: "deals", repo: "codebase", block: "" }).map((t) => t.id), [], "no repo of the table: nothing")
+  const only = parseSettings({ tabs: [{ id: "a", source: "crm", when: { blocks: ["admission"] } }] })!
+  assert.equal(tabsFor(only, { sub: "", repo: "r", block: "admission" }).length, 1)
+  assert.equal(tabsFor(only, { sub: "", repo: "r", block: "fees" }).length, 0)
+  assert.equal(tabsFor(only, { sub: "", repo: "r", block: "" }).length, 0)
+})
+
+test("a department with no sub picked (All of it) is not narrowed by a tab's subs", () => {
+  const d = parseSettings(SALES_RAW)!
+  assert.equal(tabsFor(d, { sub: "", repo: "mkan", block: "" }).map((t) => t.id).join(), "tenants,board,money,jobs")
+})
+
+test("a document without `when` is unchanged, and has no jobs", () => {
+  const d = parseSettings(RAW)!
+  assert.deepEqual(tabsFor(d, { sub: "anything", repo: "r", block: "b" }).map((t) => t.id), d.tabs.map((t) => t.id))
+  assert.deepEqual(d.tabs.map((t) => t.when), [null, null, null, null, null])
+  assert.deepEqual(d.jobs, [])
+  assert.deepEqual(jobsFor(d, { sub: "deals", repo: "hogwarts" }), [])
+  // An empty or empty-listed `when` is no condition either.
+  const e = parseSettings({ tabs: [{ id: "a", source: "crm", when: {} }, { id: "b", source: "crm", when: { subs: "x" } }] })!
+  assert.deepEqual(e.tabs.map((t) => t.when), [null, null])
+})
+
+test("jobs: narrowed by sub and repo (null = any), in kun's order", () => {
+  const d = parseSettings(SALES_RAW)!
+  assert.deepEqual(jobsFor(d, { sub: "deals", repo: "hogwarts" }).map((j) => j.key), ["funnel", "sales-sync"])
+  assert.deepEqual(jobsFor(d, { sub: "leads", repo: "hogwarts" }).map((j) => j.key), ["funnel", "sales-weekly", "sales-sync"])
+  assert.deepEqual(jobsFor(d, { sub: "leads", repo: "mkan" }).map((j) => j.key), ["mkan-crm-sync-up", "sales-sync"])
+  assert.equal(jobsFor(d, { sub: "leads", repo: "hogwarts" })[1].confirm?.en, "files a public issue")
+})
+
+test("the default sub: only Deals/hogwarts tabs (Today first) open on a fresh start", () => {
+  const d = parseSettings(SALES_RAW)!
+  const sel = { sub: "deals", repo: "hogwarts", block: "" }
+  const shown = { ...d, tabs: tabsFor(d, sel) }
+  assert.equal(tabAmong(shown, null), "today")
+  assert.equal(tabAmong(shown, "numbers"), "numbers", "the remembered tab, while visible")
+})
+
+test("the open tab that disappears: `open` when visible, else the first visible", () => {
+  const d = parseSettings(SALES_RAW)!
+  // Left on Numbers (deals/hogwarts), then switched to Leads: Numbers is gone and `today` is gone, so the first one opens.
+  const leads = { ...d, tabs: tabsFor(d, { sub: "leads", repo: "hogwarts", block: "" }) }
+  assert.equal(tabAmong(leads, "numbers"), "wave")
+  // The named `open` is among the visible ones: it wins over the first.
+  const named = { ...d, open: "board", tabs: tabsFor(d, { sub: "deals", repo: "hogwarts", block: "" }) }
+  assert.equal(tabAmong(named, "wave"), "board")
+})
+
+test("choices follow their tab: a tab that goes takes its picks, nothing is composed with none visible", () => {
+  const d = parseSettings(SALES_RAW)!
+  const withBlock = { ...d, tabs: tabsFor(d, { sub: "deals", repo: "hogwarts", block: "admission" }) }
+  assert.deepEqual(initialPicks(withBlock, false, { pitch: "demo" }), { pitch: "demo" })
+  const noBlock = { ...d, tabs: tabsFor(d, { sub: "deals", repo: "hogwarts", block: "" }) }
+  assert.deepEqual(initialPicks(noBlock, false, { pitch: "demo" }), {}, "Pitch is not on screen: no pick, so no compose")
+  // On screen but not open: the round button must not start a pitch from the Board or Jobs tab.
+  assert.deepEqual(initialPicks({ ...withBlock, tabs: countedTabs(withBlock.tabs, "board") }, false, { pitch: "demo" }), {})
+  assert.deepEqual(initialPicks({ ...withBlock, tabs: countedTabs(withBlock.tabs, "pitch") }, false, { pitch: "demo" }), { pitch: "demo" })
+  // The pick is remembered: the tab comes back with its choice.
+  assert.deepEqual(initialPicks(withBlock, false, { pitch: "demo" }), { pitch: "demo" })
+})
+
+test("the new sources are drawn; an unknown one is still hidden", () => {
+  const d = parseSettings(SALES_RAW)!
+  assert.deepEqual(hiddenSources(d), [])
+  assert.ok(shownTabs(d).some((t) => t.source === "sales-due"))
+  assert.ok(shownTabs(d).some((t) => t.source === "crm-board"))
+  assert.ok(shownTabs(d).some((t) => t.source === "sales-jobs"))
 })

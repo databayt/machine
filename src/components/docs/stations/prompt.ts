@@ -35,8 +35,8 @@ export const PROMPT: Page[] = [
     parent: "order-prompt",
     title: T("The formula library", "مكتبة الصيغ"),
     lead: T(
-      "A formula is a file that holds a department's ready-made prompt for one kind of ask. There are 91 formula files, and their depth is uneven.",
-      "الصيغة ملف يحمل طلباً جاهزاً لقسم ما لنوع واحد من الطلبات. وهناك 91 ملف صيغة، وعمقها متفاوت.",
+      "A formula is a file that holds a department's ready-made prompt for one kind of ask. There are 92 formula files, and their depth is uneven.",
+      "الصيغة ملف يحمل طلباً جاهزاً لقسم ما لنوع واحد من الطلبات. وهناك 92 ملف صيغة، وعمقها متفاوت.",
     ),
     blocks: [
       {

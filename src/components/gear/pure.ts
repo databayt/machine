@@ -29,16 +29,39 @@ export interface SettingGroup {
   options: SettingOption[]
 }
 
+/**
+ * When a tab shows. A missing list is no condition; `blocks: "any"` means some block is picked (a list: one of them).
+ * A tab with no `when` always shows (every department but Sales).
+ */
+export interface TabWhen {
+  subs: string[] | null
+  repos: string[] | null
+  blocks: "any" | string[] | null
+}
+
+/** One job of the department's team list: shown for the subs and repos it names (null: all). `confirm` is the yes it asks first. */
+export interface SettingsJob {
+  key: string
+  label: L
+  subs: string[] | null
+  repos: string[] | null
+  confirm: L | null
+}
+
 export interface SettingTab {
   id: string
   label: L
   /** `ledger`: the tab is drawn from the film ledger (the films, the stages), not from choices. */
   source: string | null
   groups: SettingGroup[]
+  /** Null or absent (the film strip's fallback tabs): the tab always shows. */
+  when?: TabWhen | null
 }
 
 export interface SettingsDoc {
   tabs: SettingTab[]
+  /** Every job of the department; narrow it with [`jobsFor`]. Empty or absent from a kun that sends none. */
+  jobs?: SettingsJob[]
   sentence: L | null
   /** The tab to show first, when kun names one. */
   open: string | null
@@ -80,6 +103,27 @@ function parseGroup(raw: unknown): SettingGroup | null {
   return { key, label: lab(raw.label) ?? { en: key, ar: key }, q: lab(raw.q), stage: str(raw.stage), default: str(raw.default), current: str(raw.current) ?? str(raw.default), options }
 }
 
+/** A list of names; null when absent or not a list (no condition). Entries that are not names are dropped. */
+function nameList(v: unknown): string[] | null {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : null
+}
+
+/** A tab's `when`; null when there is none, or nothing in it conditions anything. */
+function parseWhen(raw: unknown): TabWhen | null {
+  if (!isObj(raw)) return null
+  const subs = nameList(raw.subs)
+  const repos = nameList(raw.repos)
+  const blocks = raw.blocks === "any" ? "any" : nameList(raw.blocks)
+  return subs === null && repos === null && blocks === null ? null : { subs, repos, blocks }
+}
+
+function parseJob(raw: unknown): SettingsJob | null {
+  if (!isObj(raw)) return null
+  const key = str(raw.key)
+  if (!key) return null
+  return { key, label: lab(raw.label) ?? { en: key, ar: key }, subs: nameList(raw.subs), repos: nameList(raw.repos), confirm: lab(raw.confirm) }
+}
+
 /** The `station settings` JSON. Tolerant: a tab with neither groups nor a source is dropped; null when no tab is left. */
 export function parseSettings(raw: unknown): SettingsDoc | null {
   if (!isObj(raw) || raw.error || !Array.isArray(raw.tabs)) return null
@@ -91,9 +135,10 @@ export function parseSettings(raw: unknown): SettingsDoc | null {
     const groups = Array.isArray(t.groups) ? t.groups.map(parseGroup).filter((g): g is SettingGroup => g !== null) : []
     const source = str(t.source)
     if (!source && groups.length === 0) continue
-    tabs.push({ id, label: lab(t.label) ?? { en: id, ar: id }, source, groups })
+    tabs.push({ id, label: lab(t.label) ?? { en: id, ar: id }, source, groups, when: parseWhen(t.when) })
   }
-  return tabs.length ? { tabs, sentence: lab(raw.sentence), open: str(raw.open) } : null
+  const jobs = Array.isArray(raw.jobs) ? raw.jobs.map(parseJob).filter((j): j is SettingsJob => j !== null) : []
+  return tabs.length ? { tabs, jobs, sentence: lab(raw.sentence), open: str(raw.open) } : null
 }
 
 /** What `station compose` made of the choices. `formula` is null when they compose no request. */
@@ -150,6 +195,43 @@ export const visibleOptions = (g: SettingGroup, hasFilm: boolean): SettingOption
 
 export const groupsOf = (doc: SettingsDoc): SettingGroup[] => doc.tabs.flatMap((t) => t.groups)
 
+// ---- which tabs fit the sub, the repo and the block (no process: kun sent every tab once, with its `when`) --------
+
+/** What is selected now. `sub` "" is "All of the department" (a pack with no default sub); `block` "" is "All". */
+export interface Selection {
+  sub: string
+  repo: string
+  block: string
+}
+
+/**
+ * Whether a tab shows. No `when`, or a missing list, is no condition. A sub of "" (All of the department) narrows
+ * nothing; a repo or a block that is not in a given list hides the tab, and `blocks: "any"` wants one picked.
+ */
+export function tabFits(tab: Pick<SettingTab, "when">, sel: Selection): boolean {
+  const w = tab.when
+  if (!w) return true
+  if (w.subs && sel.sub !== "" && !w.subs.includes(sel.sub)) return false
+  if (w.repos && !w.repos.includes(sel.repo)) return false
+  if (w.blocks === "any") return sel.block !== ""
+  if (w.blocks && !w.blocks.includes(sel.block)) return false
+  return true
+}
+
+/** The tabs on screen, in kun's order. A document with no `when` anywhere comes back whole. */
+export const tabsFor = (doc: Pick<SettingsDoc, "tabs">, sel: Selection): SettingTab[] => doc.tabs.filter((t) => tabFits(t, sel))
+
+/** The jobs on screen: those whose subs and repos (null: any) include the selection. The block never narrows a job. */
+export const jobsFor = (doc: Pick<SettingsDoc, "jobs">, sel: Pick<Selection, "sub" | "repo">): SettingsJob[] =>
+  (doc.jobs ?? []).filter((j) => (!j.subs || sel.sub === "" || j.subs.includes(sel.sub)) && (!j.repos || j.repos.includes(sel.repo)))
+
+/** The tabs whose choices count in the composed request: every tab with no condition, and a conditional one only while it is open. */
+export const countedTabs = (tabs: readonly SettingTab[], open: string | null): SettingTab[] => tabs.filter((t) => !t.when || t.id === open)
+
+/** The tab to show: the one asked for when it is on screen, else `open` when on screen, else the first (see [`firstTab`]). */
+export const tabAmong = (doc: SettingsDoc, wanted: string | null | undefined): string | null =>
+  wanted && doc.tabs.some((t) => t.id === wanted) ? wanted : firstTab(doc)
+
 /**
  * The choices on screen: the film's current values (or the defaults), over which saved picks lie when they are
  * still offered. A kind that does not fit (an open film has none by default) is left out.
@@ -186,8 +268,12 @@ export const LEDGER = "ledger"
 export const GEAR_SOURCES: readonly string[] = [
   "support-panel",
   "crm",
+  // Sales: the CRM board (one component for Schools, Tenants, Businesses, Board) and the team's jobs.
+  "crm-board",
+  "sales-jobs",
   // Sales: each view (Today, Wave, Funnel, Templates, Pipeline, Funding) is a tab of the gear, not a page of the sidebar.
   "sales-today",
+  "sales-due",
   "sales-wave",
   "sales-funnel",
   "sales-templates",
@@ -259,12 +345,14 @@ export function usablePlus(rows: PlusRow[], have: PlusHandlers): PlusRow[] {
 
 // ---- the focus group ----------------------------------------------------------------------------------
 
-/** The sub-department and block the person is focused on: the first group of the gear, above kun's own tabs. */
+/** The sub-department and block the person is focused on: the selects at the start of the gear's first row, before kun's tabs. */
 export interface GearFocus {
   /** The department's title, for "All of …". */
   deptTitle: L
   subs: { name: string; title: L }[]
   sub: string
+  /** The pack's default sub: with one the sub select has no "All of ..." row. Null: it keeps the row. */
+  defaultSub: string | null
   onSub: (sub: string) => void
   /** The repo's block names. */
   blocks: string[]

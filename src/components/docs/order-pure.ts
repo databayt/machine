@@ -266,7 +266,7 @@ export const DEPT_REPOS: Record<(typeof DEPT_IDS)[number], string[]> = {
 
 export const DEPTS: { id: (typeof DEPT_IDS)[number]; ar: string; formulas: number; subs: string[]; repos: string[] }[] = [
   { id: "tech", ar: "التقنية", formulas: 7, subs: ["web", "mobile", "infra"], repos: DEPT_REPOS.tech },
-  { id: "sales", ar: "المبيعات", formulas: 13, subs: ["leads", "deals"], repos: DEPT_REPOS.sales },
+  { id: "sales", ar: "المبيعات", formulas: 14, subs: ["leads", "deals", "payments"], repos: DEPT_REPOS.sales },
   { id: "marketing", ar: "التسويق", formulas: 12, subs: ["copywriting", "translation", "relations"], repos: DEPT_REPOS.marketing },
   { id: "video", ar: "الفيديو", formulas: 38, subs: ["voiceover", "edit", "capture"], repos: DEPT_REPOS.video },
   { id: "image", ar: "الصور", formulas: 3, subs: ["graphics", "screenshots"], repos: DEPT_REPOS.image },
@@ -287,7 +287,7 @@ export const REPO_BLOCKS: { repo: string; count: number; samples: string[] }[] =
   { repo: "catalog", count: 0, samples: [] },
 ]
 
-export const FORMULA_TOTAL = 91
+export const FORMULA_TOTAL = 92
 export const FORMULA_MAX = 38
 
 /** Below this width the shape is stacked and the edges are dropped (each department lists its repos instead). */

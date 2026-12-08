@@ -51,7 +51,7 @@ export function useWorkingContext(enabled: boolean): {
   local: Set<string> | null;
   repo: string;
   setRepo: (repo: string) => Promise<void>;
-  /** The sub-department picked under the department; "" = the whole department. */
+  /** The sub-department picked under the department; "" = the whole department (only when its pack names no default). */
   sub: string;
   setSub: (sub: string) => void;
   /** The repo's blocks (kun's index); empty outside the app or when the repo has none. */
@@ -108,7 +108,7 @@ export function useWorkingContext(enabled: boolean): {
     [dept, local, readLocal],
   );
 
-  // Sub-department and block: remembered per department / repo, default none (the whole department / repo).
+  // Sub-department and block: remembered per department / repo; default: the pack's default sub, else none (the whole department / repo).
   const [sub, setSubState] = useState("");
   const [blocks, setBlocks] = useState<BlockEntry[]>([]);
   const [block, setBlockState] = useState("");
@@ -116,7 +116,8 @@ export function useWorkingContext(enabled: boolean): {
   const subs = profile?.departments.find((d) => d.name === dept)?.subs;
   useEffect(() => {
     const saved = remembered(`kun.sub.${dept}`);
-    setSubState(saved && subs?.some((x) => x.name === saved) ? saved : "");
+    // No remembered (or a no longer valid) sub opens the pack's default one (Sales: Deals), else the whole department.
+    setSubState(saved && subs?.some((x) => x.name === saved) ? saved : (subs?.find((x) => x.default)?.name ?? ""));
   }, [dept, subs]);
 
   useEffect(() => {
@@ -163,7 +164,7 @@ export function useWorkingContext(enabled: boolean): {
 
 /**
  * `▣ Department ▾   ▤ Repository ▾`: two selects under the composer, each opening its own menu. The sub-department and the
- * block are not here: they are the "Focus" group at the top of the settings gear.
+ * block are not here: they lead the first row of the settings gear, before its tabs.
  */
 export function ContextLine({
   lang,

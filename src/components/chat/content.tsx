@@ -850,12 +850,15 @@ export default function ChatContent({
   // One gear for every department, from `station settings`: Video keeps its film strip as the whole panel.
   // It is a hook, so it sits above the early returns; the stage handler is defined further down.
   const onStageRef = useRef<(name: string) => void>(() => {});
-  // The sub-department and block selects live first in the gear (moved out of the line under the composer).
+  // The sub-department and block selects lead the gear's first row (moved out of the line under the composer).
   const deptNow = ctx.profile?.departments.find((d) => d.name === ctx.dept);
+  // The pack's default sub: the select has no "All of ..." row for it, and it stands in for a sub not yet read.
+  const defaultSub = deptNow?.subs.find((x) => x.default)?.name ?? "";
   const gearFocus: GearFocus = {
     deptTitle: { en: deptNow?.title ?? ctx.dept, ar: deptNow?.title_ar || deptNow?.title || ctx.dept },
     subs: (deptNow?.subs ?? []).map((x) => ({ name: x.name, title: { en: x.title, ar: x.title_ar || x.title } })),
-    sub: ctx.sub,
+    sub: ctx.sub || defaultSub,
+    defaultSub: defaultSub || null,
     onSub: ctx.setSub,
     blocks: ctx.blocks.map((b) => b.name),
     block: ctx.block,
