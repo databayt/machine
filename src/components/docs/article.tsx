@@ -7,7 +7,7 @@ import { useRef } from "react"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { Group, List, PageCards, Para, Plain } from "./cards"
+import { Group, PageCards, Prose } from "./cards"
 import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import Chain from "./order"
@@ -80,25 +80,35 @@ export function Article({
     const items = b.items?.map(t)
     groups.push(
       <Group key={`b${k}`} head={b.head && t(b.head)}>
-        {b.lines?.map((l) => <Para key={l.en}>{t(l)}</Para>)}
-        {items && <List items={items} />}
+        {(b.lines || items || b.track) && (
+          <Prose>
+            {b.lines?.map((l) => <p key={l.en}>{t(l)}</p>)}
+            {items && (
+              <ul className="list-disc ps-5">
+                {items.map((x, i) => (
+                  <li key={i}>{x}</li>
+                ))}
+              </ul>
+            )}
+            {b.track?.map((r) => (
+              <div key={r.text.en}>
+                <p>{t(r.text)}</p>
+                <code dir="ltr" className="mt-1 block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+                  {r.code}
+                </code>
+                <div className="mt-1">
+                  <StatusDot status={r.status} lang={lang} word />
+                </div>
+              </div>
+            ))}
+          </Prose>
+        )}
         {b.cards && <PageCards cards={b.cards} lang={lang} onPick={onPick} />}
         {b.flow && (
           <div className="h-full shrink-0 overflow-y-auto">
             <Flow flow={b.flow} lang={lang} />
           </div>
         )}
-        {b.track?.map((r) => (
-          <Plain key={r.text.en} className="w-60">
-            <p>{t(r.text)}</p>
-            <code dir="ltr" className="mt-2 block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
-              {r.code}
-            </code>
-            <div className="mt-2">
-              <StatusDot status={r.status} lang={lang} word />
-            </div>
-          </Plain>
-        ))}
       </Group>,
     )
   })
