@@ -67,7 +67,7 @@ import { useMention } from "./use-mention";
 import { resolveTags } from "../files/actions";
 import { applyOption, cleanOptions, hasArabic, moveHighlight } from "../intent/pure";
 import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
-import { SlashMenu, slashOptionId } from "./slash";
+import { SlashMenu, slashOptionId, type MenuPlacement } from "./slash";
 import type { GateSource } from "../gate/types";
 import { recordEdit, recordReject } from "../gate/actions";
 import { completeTerm, detectTerms } from "../gate/spell";
@@ -137,6 +137,9 @@ export function Composer({
   block,
   onFocusHere,
   canSend,
+  menuPlacement = "over",
+  onMenuFlow,
+  modelPicker,
 }: {
   lang: Locale;
   /** The /social/publish pattern: a gear beside send that opens the settings panel above the box (the film). */
@@ -220,6 +223,12 @@ export function Composer({
   onFocusHere?: (kind: "repo" | "block", term: string) => void;
   /** Asked before a send starts: a sentence when it must not (a private chat, an agent that may not read it): the words stay in the box. */
   canSend?: (text: string, withCrm: boolean) => string | null;
+  /** Where the "/" and "@" menus and the model picker open: `over` the lines under the box (the home) or `flow` in the page under it (a chat). */
+  menuPlacement?: MenuPlacement;
+  /** A `flow` menu opened or changed: the chat keeps its end in view. */
+  onMenuFlow?: () => void;
+  /** The model picker a bare `/model` opens, in the menu's place; without it a bare `/model` is answered in the chat. */
+  modelPicker?: (p: { onClose: () => void; placement: MenuPlacement }) => React.ReactNode;
 }) {
   const isAr = lang === "ar";
   const t = tr(isAr);
@@ -285,6 +294,8 @@ export function Composer({
   probeRef.current = onProbe;
   const [slashIdx, setSlashIdx] = useState(0);
   const [slashOff, setSlashOff] = useState<string | null>(null);
+  /** The model picker is open (a bare `/model`): it takes the menu's place and the keyboard until it closes. */
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const listId = useId();
   /** Sets text the composer wrote itself. */
@@ -459,6 +470,11 @@ export function Composer({
   const noteShown = !slashOpen && slashItems.length > 0 && slashKey !== slashOff;
   useEffect(() => setSlashIdx(0), [slashKey]);
   const slashAt = Math.min(slashIdx, Math.max(slashItems.length - 1, 0));
+  // A menu in the page moves the box up: the chat keeps its end in view.
+  const menuShown = pickerOpen || slashOpen || noteShown;
+  useEffect(() => {
+    if (menuShown && menuPlacement === "flow") onMenuFlow?.();
+  }, [menuShown, menuPlacement, onMenuFlow, slashItems.length]);
   const chipShown = chip && chip.forText === text && !slashOpen && !busy ? chip : null;
   // The route's words travel on the chip; they count only while the chip still belongs to this text.
   const routeWords = chip && chip.forText === text ? chip.words : undefined;
@@ -522,7 +538,7 @@ export function Composer({
     setText("");
     beforeRefine.current = null;
   };
-  const pickSlash = async (e: SlashEntry) => {
+  const pickSlash = async (e: SlashEntry, clicked = false) => {
     if (!menu || e.kind === "note") return;
     // A path ends the tag (a file, or "This folder") or goes on into the folder; an asset joins the attachments and the typed "@word" goes.
     if ((e.kind === "path" || e.kind === "asset" || e.kind === "place" || e.kind === "repo" || e.kind === "record") && mention) {
@@ -558,6 +574,8 @@ export function Composer({
       else setSlashOff(slashKey);
       return;
     }
+    // Clicking `/model` opens the picker, the same as sending it bare; Tab still completes it so an argument can follow.
+    if (clicked && e.kind === "command" && e.name === "model" && modelPicker) return openPicker();
     // A command or one of its arguments that needs nothing more runs now; otherwise it is written and the menu goes on
     // (a command that takes an argument opens that argument's rows).
     if (e.kind === "command" || e.kind === "argument") {
@@ -697,8 +715,20 @@ export function Composer({
   };
   /** A send is resolving its "@" tags: Enter and the button do nothing until it is on its way (one second at most). */
   const resolving = useRef(false);
+  /** A bare `/model` opens the picker in place of a reply: the box empties (it held only the command) and the keyboard goes to the picker. */
+  const openPicker = () => {
+    setText("");
+    beforeRefine.current = null;
+    setPickerOpen(true);
+  };
+  const closePicker = () => {
+    setPickerOpen(false);
+    // The box gets the keyboard back, with whatever it holds.
+    requestAnimationFrame(() => ref.current?.focus());
+  };
   const submit = () => {
     if (busy || !hasText || resolving.current) return;
+    if (modelPicker && /^\s*\/model\s*$/i.test(text)) return openPicker();
     const sent = text;
     const stop = canSend?.(sent, attached.some((a) => a.kind === "crm")) ?? null;
     if (stop) return setNotice(stop);
@@ -776,17 +806,6 @@ export function Composer({
   return (
     <>
       <div className="relative">
-      {(slashOpen || noteShown) && (
-        <SlashMenu
-          entries={slashItems}
-          index={slashAt}
-          isAr={isAr}
-          listId={listId}
-          onPick={(e) => void pickSlash(e)}
-          onHover={setSlashIdx}
-          menuLabel={menu?.kind === "mention" ? mentionCopy.label : undefined}
-        />
-      )}
       {/* The composed sentence is not drawn over the box (Abdout, 2026-12-02): Tab still fills it, silently. */}
       {/* Routing is silent: a route chip (the agent the text would go to) is never shown, only Tab-able skill and formula chips. */}
       {chipShown && chipShown.kind !== "route" && (
@@ -1377,6 +1396,20 @@ export function Composer({
           </div>
         )}
       </form>
+      {pickerOpen && modelPicker?.({ onClose: closePicker, placement: menuPlacement })}
+      {!pickerOpen && (slashOpen || noteShown) && (
+        <SlashMenu
+          entries={slashItems}
+          index={slashAt}
+          isAr={isAr}
+          listId={listId}
+          onPick={(e) => void pickSlash(e, true)}
+          onHover={setSlashIdx}
+          menuLabel={menu?.kind === "mention" ? mentionCopy.label : undefined}
+          placement={menuPlacement}
+          query={menu?.fragment ?? ""}
+        />
+      )}
       </div>
     </>
   );

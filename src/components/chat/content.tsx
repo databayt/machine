@@ -51,9 +51,12 @@ import { detectBlock, shortTitle } from "./block-name";
 import { ContextLine, useWorkingContext } from "./context";
 import { copy as gabrielCopy } from "../gabriel/config";
 import { planWorthy } from "../gabriel/pure";
-import { KUN, laneOf, mentionTarget, readPick, readTarget, writePick, writeTarget } from "./target-pure";
+import { KUN, clearChatPick, laneOf, type Target, mentionTarget, readPick, readTarget, setChatPick, writePick, writeTarget } from "./target-pure";
+import { ModelPicker } from "./model-picker";
+import type { Selection } from "./model-picker-pure";
+import type { MenuPlacement } from "./slash";
 import { addBusAnswer, attachBusAnswers, formatHandoff, type BusAnswer } from "./bus-pure";
-import { type ArgEnv, type CommandName, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, parseImage, splitAsk, statusReply, IMAGE_SEATS } from "./command-pure";
+import { type ArgEnv, type CommandName, type ModelMatch, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, parseImage, splitAsk, statusReply, IMAGE_SEATS } from "./command-pure";
 import { command as commandCopy, fill as fillText } from "./command-config";
 import { useCommandData } from "./use-command-data";
 import { useTargetRows } from "./use-target-rows";
@@ -174,6 +177,8 @@ export default function ChatContent({
   const [board, setBoard] = useState<{ base: string; value: Board } | null>(null);
   /** Where chat turns go (kun, a code agent, a seat): part of the context vector. */
   const [target, setTarget] = useState<string>(KUN);
+  /** The model and effort fixed for that target (this chat's own pick first): the `/model` row says it. */
+  const [pickNow, setPickNow] = useState<ReturnType<typeof readPick>>(null);
   /** The gate's dictionary and hotwords: the live spelling's first source. */
   const [vocab, setVocab] = useState<Vocab | null>(null);
   /** The gate's packs and task categories, read once for the hint under the first message (the gate's own cache serves `prepare`). */
@@ -362,11 +367,11 @@ export default function ChatContent({
       }));
     // A command wins over a skill of the same name: the skill's row is not offered.
     return [
-      ...commandEntries(isAr, cmdData.snap.toolIds),
+      ...commandEntries(isAr, cmdData.snap.toolIds, pickNow?.label || pickNow?.model || null),
       ...formulas,
       ...skills.filter((x) => !hiddenByCommand(x.name, cmdData.snap.toolIds)).sort((a, b) => a.group - b.group || a.name.localeCompare(b.name)),
     ];
-  }, [formulaList, catalog, ctx.dept, hidden, isAr, cmdData.snap.toolIds]);
+  }, [formulaList, catalog, ctx.dept, hidden, isAr, cmdData.snap.toolIds, pickNow]);
   /** The rows for a command's argument (`/model op`): the models, efforts, agents or targets that fit. */
   const commandArgs = useCallback(
     (command: CommandName, fragment: string) => completeArgs(command, fragment, { isAr, lanes: cmdData.snap.lanes, rows: cmdData.snap.rows, current: target }),
@@ -452,8 +457,14 @@ export default function ChatContent({
 
   // The chat's target (kun, a code agent, a seat) is part of the vector: it follows the picker.
   useEffect(() => {
-    setTarget(readTarget());
-    const sync = () => setTarget(readTarget());
+    const sync = () => {
+      const t = readTarget();
+      setTarget(t);
+      setPickNow(readPick(t));
+    };
+    // A chat opened from Sessions, or the page opened again, is another chat: it starts from the saved pick.
+    clearChatPick();
+    sync();
     window.addEventListener("kun:chat-target", sync);
     return () => window.removeEventListener("kun:chat-target", sync);
   }, []);
@@ -595,6 +606,11 @@ export default function ChatContent({
   } = useStickToBottom(
     `${messages.length}.${last?.text.length ?? 0}.${last?.tools.length ?? 0}.${last?.live}`,
   );
+
+  /** A menu under the box in a chat grows the bottom bar and shrinks the conversation: a reader at the end stays at the end. */
+  const keepEnd = useCallback(() => {
+    if (!away) requestAnimationFrame(() => scrollToBottom(false));
+  }, [away, scrollToBottom]);
 
   const patchLast = useCallback((f: (m: Message) => Message) => {
     setMessages((all) => all.map((m, i) => (i === all.length - 1 ? f(m) : m)));
@@ -948,6 +964,8 @@ export default function ChatContent({
     chatDirs.current = [];
     chatPrivate.current = false;
     setPrivChat(false);
+    // What `s` in the model picker set for this chat goes with it.
+    clearChatPick();
     // A late result of the chat just left must not land in this one.
     busJobs.current.clear();
     lastRunLane.current = null;
@@ -1677,6 +1695,48 @@ export default function ChatContent({
       setJobId(null);
     }
   };
+  /**
+   * What a `/model` match decides, written: saved for new chats (`/model <name>`, the picker's Enter), or for this chat only
+   * (`s` in the picker: on top of the saved pick, in memory). `to` is where a Default pick lands (the picker may leave another agent);
+   * `effort` is the effort changed with the model (null: back to automatic), undefined when it was not touched.
+   */
+  const writeModelMatch = (m: ModelMatch, current: Target, chat: boolean, to?: Target, effort?: string | null) => {
+    let dest = current;
+    if (m.kind === "auto") {
+      dest = to ?? m.lane?.target ?? current;
+      if (chat) setChatPick(dest, { model: null });
+      else {
+        if (to && to !== current) writeTarget(to);
+        writePick(dest, { model: null });
+      }
+    } else if (m.kind === "pick") {
+      dest = landing(m.choice, current);
+      if (chat) setChatPick(dest, m.choice.model ? { model: m.choice.model, label: m.choice.label } : {});
+      else {
+        if (dest !== current) writeTarget(dest);
+        if (m.choice.model) writePick(dest, { model: m.choice.model, label: m.choice.label });
+      }
+    } else if (m.kind === "free") {
+      dest = m.lane.target;
+      if (chat) setChatPick(dest, { model: m.model, label: m.model });
+      else {
+        if (dest !== current) writeTarget(dest);
+        writePick(dest, { model: m.model, label: m.model });
+      }
+    } else return;
+    if (effort !== undefined) {
+      if (chat) setChatPick(dest, { effort });
+      else writePick(dest, { effort });
+    }
+  };
+  /** The model picker's save: the same writes and the same reply as `/model <name>`, one short line. */
+  const applyModelPick = async (sel: Selection, chat: boolean) => {
+    const current = readTarget();
+    const run = await runState().catch(() => null);
+    const env: ReplyEnv = { isAr, lanes: cmdData.snap.lanes, rows: cmdData.snap.rows, current, pick: readPick(current), run };
+    writeModelMatch(sel.match, current, chat, sel.match.kind === "auto" ? sel.target : undefined, sel.effort);
+    say("/model", commandReply.model(env, "", sel.match, { chat, effort: sel.effort }));
+  };
   /** The chat commands. Each reads what it needs through the existing actions; none runs a model except the tool commands and `/ask`. */
   const runCommand = async (cmd: ParsedCommand, typed: string, before?: Message[], dirs: string[] = []) => {
     const withModels = cmd.name === "model" || cmd.name === "effort";
@@ -1705,15 +1765,7 @@ export default function ChatContent({
           if (why) return say(typed, why);
         }
         // A pick sets the target and its model; a name that is unclear, unknown or refused changes nothing.
-        if (m.kind === "auto") writePick(m.lane?.target ?? current, { model: null });
-        else if (m.kind === "pick") {
-          const to = landing(m.choice, current);
-          if (to !== current) writeTarget(to);
-          if (m.choice.model) writePick(to, { model: m.choice.model, label: m.choice.label });
-        } else if (m.kind === "free") {
-          if (m.lane.target !== current) writeTarget(m.lane.target);
-          writePick(m.lane.target, { model: m.model, label: m.model });
-        }
+        writeModelMatch(m, current, false);
         return say(typed, commandReply.model(env, cmd.arg, m));
       }
       case "effort": {
@@ -1864,6 +1916,22 @@ export default function ChatContent({
   const firstUserText = messages.find((x) => x.role === "user" && !x.local && !x.front)?.text.trim() ?? "";
   const firstAnswerIndex = messages.findIndex((x) => x.role === "assistant" && !x.local && !x.front);
 
+  /** The picker a bare `/model` opens in place of the menu (under the box); reads the lanes that are ready, saves like `/model <name>`. */
+  const modelPicker = (p: { onClose: () => void; placement: MenuPlacement }) => (
+    <ModelPicker
+      isAr={isAr}
+      lanes={cmdData.snap.lanes}
+      current={target}
+      pick={pickNow}
+      privateChat={privChat}
+      effortOf={(x) => readPick(x)?.effort ?? null}
+      placement={p.placement}
+      onSave={(sel, chat) => void applyModelPick(sel, chat)}
+      onClose={p.onClose}
+      onOpen={() => void loadCommandModels(true)}
+    />
+  );
+
   return (
     <div className="flex h-full flex-col overflow-x-clip">
       <div className="relative flex min-h-0 flex-1 flex-col">
@@ -1912,6 +1980,8 @@ export default function ChatContent({
                   slashEntries={slashEntries}
                   commandTools={cmdData.snap.toolIds}
                   commandArgs={commandArgs}
+                  modelPicker={modelPicker}
+                  menuPlacement="over"
                   onCommandOpen={onCommandOpen}
                   onPickFormula={pickFormula}
                   onAttachVideo={(p) => void attachVideo(p)}
@@ -2159,6 +2229,9 @@ export default function ChatContent({
             slashEntries={slashEntries}
             commandTools={cmdData.snap.toolIds}
             commandArgs={commandArgs}
+            modelPicker={modelPicker}
+            menuPlacement="flow"
+            onMenuFlow={keepEnd}
             onCommandOpen={onCommandOpen}
             onPickFormula={pickFormula}
             onAttachVideo={(p) => void attachVideo(p)}

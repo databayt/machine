@@ -10,6 +10,7 @@ export const command = {
 
   // One line each, in the menu and in /help
   descModel: { en: "Choose the model (and the agent that runs it)", ar: "اختر النموذج (والوكيل الذي يشغّله)" },
+  descModelNow: { en: "Switch model (currently {model})", ar: "بدّل النموذج (الحالي: {model})" },
   descEffort: { en: "Choose how hard the model thinks", ar: "اختر مستوى تفكير النموذج" },
   descAgent: { en: "Choose who runs the next messages", ar: "اختر من ينفّذ الرسائل التالية" },
   descAsk: { en: "Ask another agent or chat model once, keep this chat as it is", ar: "اسأل وكيلاً أو نموذجاً آخر مرة واحدة دون تغيير هذه المحادثة" },
@@ -24,9 +25,26 @@ export const command = {
   // Argument rows
   autoModel: { en: "Back to automatic", ar: "العودة إلى التلقائي" },
   autoHint: { en: "Settings decide", ar: "تقرّره الإعدادات" },
-  laneHint: { en: "Same agent, keeps its model", ar: "الوكيل نفسه ويحتفظ بنموذجه" },
+  laneHint: { en: "Uses its own model", ar: "يستخدم نموذجه الخاص" },
   seatHint: { en: "Chat model", ar: "نموذج محادثة" },
   noModels: { en: "Type a model name", ar: "اكتب اسم النموذج" },
+
+  // The model picker (a bare /model)
+  pickerLabel: { en: "Select model", ar: "اختر النموذج" },
+  pickerHint: { en: "Your pick is the default for new chats.", ar: "اختيارك هو الافتراضي للمحادثات الجديدة." },
+  pickerKeys: { en: "↑/↓ to navigate · s for this chat only · Enter to save · Esc to cancel", ar: "↑/↓ للتنقل · s لهذه المحادثة فقط · Enter للحفظ · Esc للإلغاء" },
+  pickerDefault: { en: "Default (recommended)", ar: "الافتراضي (موصى به)" },
+  pickerDefaultDesc: { en: "Settings decide the model", ar: "تقرّر الإعدادات النموذج" },
+  pickerMore: { en: "More models", ar: "نماذج أخرى" },
+  pickerFewer: { en: "Fewer models", ar: "نماذج أقل" },
+  pickerReading: { en: "Reading the other models…", ar: "نقرأ النماذج الأخرى…" },
+  famOpus: { en: "For complex work and everyday tasks", ar: "للأعمال المعقدة والمهام اليومية" },
+  famSonnet: { en: "Quick and efficient for simpler tasks", ar: "سريع وفعّال للمهام الأبسط" },
+  famHaiku: { en: "Fastest, for quick answers", ar: "الأسرع، للإجابات السريعة" },
+  effortLine: { en: "{effort} effort", ar: "الجهد: {effort}" },
+  effortAutoLine: { en: "Automatic effort", ar: "جهد تلقائي" },
+  effortAdjust: { en: "←/→ to adjust", ar: "←/→ للتعديل" },
+  effortNoneLine: { en: "No effort setting", ar: "لا إعداد للجهد" },
 
   // Replies
   helpHead: { en: "Commands start the message. Anything else that starts with a slash is sent as before.", ar: "الأوامر تبدأ بها الرسالة. وأي كلمة أخرى تبدأ بشرطة مائلة تُرسل كما كانت." },
@@ -37,9 +55,14 @@ export const command = {
   moreModels: { en: "and {n} more", ar: "و{n} أخرى" },
   typedModel: { en: "any name you type", ar: "أي اسم تكتبه" },
   notLoaded: { en: "models not read yet", ar: "لم تُقرأ النماذج بعد" },
-  setModel: { en: "Set: {name}, model {model}. It stays until you change it.", ar: "تم: {name}، النموذج {model}. يبقى حتى تغيّره." },
-  setLane: { en: "Set: {name}. It keeps its own model.", ar: "تم: {name}. يحتفظ بنموذجه." },
-  clearedModel: { en: "Back to automatic: {name} uses the model the Settings choose.", ar: "عاد التلقائي: {name} يستخدم النموذج الذي تحدده الإعدادات." },
+  setModel: { en: "Set model to {model} and saved as your default for new chats", ar: "تم ضبط النموذج على {model} وحُفظ افتراضياً للمحادثات الجديدة" },
+  setModelChat: { en: "Set model to {model} for this chat", ar: "تم ضبط النموذج على {model} لهذه المحادثة" },
+  onLane: { en: "{model} on {name}", ar: "{model} على {name}" },
+  setLane: { en: "Switched to {name}, saved as your default for new chats. It keeps its own model.", ar: "تم التحويل إلى {name} وحُفظ افتراضياً للمحادثات الجديدة. يحتفظ بنموذجه." },
+  setLaneChat: { en: "Switched to {name} for this chat. It keeps its own model.", ar: "تم التحويل إلى {name} لهذه المحادثة. يحتفظ بنموذجه." },
+  effortIs: { en: "effort {effort}", ar: "الجهد {effort}" },
+  clearedModel: { en: "Back to automatic: {name} uses the model the Settings choose, saved for new chats", ar: "عاد التلقائي: {name} يستخدم النموذج الذي تحدده الإعدادات، وحُفظ للمحادثات الجديدة" },
+  clearedModelChat: { en: "Back to automatic for this chat: {name} uses the model the Settings choose", ar: "عاد التلقائي لهذه المحادثة: {name} يستخدم النموذج الذي تحدده الإعدادات" },
   ambiguous: { en: "More than one match for “{q}”. Nothing changed. Pick one:", ar: "أكثر من نتيجة لـ «{q}». لم يتغيّر شيء. اختر واحداً:" },
   unknown: { en: "No model called “{q}”. Nothing changed. Choose from:", ar: "لا نموذج باسم «{q}». لم يتغيّر شيء. اختر من:" },
   fable: { en: "That model is not available here. Nothing changed.", ar: "هذا النموذج غير متاح هنا. لم يتغيّر شيء." },

@@ -5,6 +5,7 @@
 import { command as C, fill } from "./command-config.ts"
 import type { Copy } from "./config.ts"
 import { slashContext, slashFilter, type SlashEntry } from "./keywords.ts"
+import { logoOf } from "./logo-pure.ts"
 import { ALIASES, KUN, isFable, laneOf, safePickValue, type Pick, type Target, type TargetRow } from "./target-pure.ts"
 
 export type CommandName = "model" | "effort" | "agent" | "ask" | "video" | "image" | "blender" | "filmcraft" | "status" | "new" | "help"
@@ -125,8 +126,11 @@ export interface Lane {
 /** The driver kind a target runs on, for `driver_models` (Kun is Claude); null for a seat. */
 export const driverOf = (target: Target): string | null => (target === KUN ? "claude" : target.startsWith("agent:") ? target.slice(6) : null)
 
+/** A provider's path is not part of a model's name: "cloudflare-workers-ai/@cf/openai/gpt-oss-120b" is shown as "gpt-oss-120b". The id stays whole. */
+const shortName = (name: string): string => name.slice(name.lastIndexOf("/") + 1) || name
+
 const cleanModels = (m: ModelInfo[] | undefined): ModelInfo[] =>
-  (m ?? []).filter((x) => x && typeof x.id === "string" && safePickValue(x.id) && !isFable(x.name)).map((x) => ({ id: x.id, name: x.name || x.id }))
+  (m ?? []).filter((x) => x && typeof x.id === "string" && safePickValue(x.id) && !isFable(x.name)).map((x) => ({ id: x.id, name: shortName(x.name || x.id) }))
 
 /** The lanes of the target rows, each with its read models. A model read that failed leaves `models` null. */
 export function buildLanes(rows: readonly TargetRow[], read: Readonly<Record<string, DriverModelsLike | null | undefined>>): Lane[] {
@@ -302,19 +306,29 @@ export function commandContext(text: string, caret: number, tools: ReadonlySet<s
   return { command: def.name, start: m[1]!.length, fragment }
 }
 
-/** The menu's command rows (only those usable here). */
-export function commandEntries(isAr: boolean, tools: ReadonlySet<string> | null): SlashEntry[] {
+/** The menu's command rows (only those usable here). `model` is the current pick's label (null: automatic): `/model` says so on its row. */
+export function commandEntries(isAr: boolean, tools: ReadonlySet<string> | null, model?: string | null): SlashEntry[] {
   return availableCommands(tools).map((c) => ({
     kind: "command",
     id: c.name,
     name: c.name,
     title: `/${c.name}`,
-    hint: t(isAr)(c.desc),
+    hint: c.name === "model" && model !== undefined ? fill(t(isAr)(C.descModelNow), { model: model ? isolate(model) : t(isAr)(C.auto) }) : t(isAr)(c.desc),
     keywords: [c.usage, c.desc.en, c.desc.ar],
     group: -1,
     command: c.name,
     complete: c.arg === "none",
   }))
+}
+
+/** The width, in characters, of the name column the menu's command, skill and argument rows share (their descriptions line up). */
+export function nameColumn(entries: readonly SlashEntry[]): number {
+  let longest = 0
+  for (const e of entries) {
+    if (e.kind !== "command" && e.kind !== "skill" && e.kind !== "argument") continue
+    longest = Math.max(longest, (e.kind === "argument" ? e.title : `/${e.name}`).length)
+  }
+  return Math.min(24, Math.max(8, longest + 1))
 }
 
 /** True for a skill that a command of the same name hides. */
@@ -366,7 +380,7 @@ export interface ArgEnv {
   current: Target
 }
 
-const argRow = (command: CommandName, value: string, title: string, hint: string, complete: boolean): SlashEntry => ({
+const argRow = (command: CommandName, value: string, title: string, hint: string, complete: boolean, logo?: string | null): SlashEntry => ({
   kind: "argument",
   id: `${command}:${value}`,
   name: value,
@@ -377,6 +391,7 @@ const argRow = (command: CommandName, value: string, title: string, hint: string
   command,
   value,
   complete,
+  logo,
 })
 
 /** The rows for the argument typed so far. Empty when there is nothing to offer (the menu then closes). */
@@ -389,7 +404,7 @@ export function completeArgs(command: CommandName, fragment: string, env: ArgEnv
         out.push(argRow("model", "auto", tr(C.autoModel), tr(C.autoHint), true))
       for (const c of buildChoices(env.lanes)) {
         if (!fits(fragment, c.model, c.label, c.handle, c.lane)) continue
-        out.push(argRow("model", c.handle, c.label, c.keep ? (c.lane === c.label && c.target.startsWith("seat:") ? tr(C.seatHint) : tr(C.laneHint)) : c.lane, true))
+        out.push(argRow("model", c.handle, c.label, c.keep ? (c.lane === c.label && c.target.startsWith("seat:") ? tr(C.seatHint) : tr(C.laneHint)) : c.lane, true, logoOf(c.target, c.model)))
       }
       return out
     }
@@ -405,7 +420,7 @@ export function completeArgs(command: CommandName, fragment: string, env: ArgEnv
     case "ask":
       return env.rows
         .filter((r) => fits(fragment, ...rowWords(r)))
-        .map((r) => argRow(command, r.target === KUN ? "kun" : r.target.slice(r.target.indexOf(":") + 1), r.name, r.group === "seat" ? tr(C.seatHint) : "", command === "agent"))
+        .map((r) => argRow(command, r.target === KUN ? "kun" : r.target.slice(r.target.indexOf(":") + 1), r.name, r.group === "seat" ? tr(C.seatHint) : "", command === "agent", logoOf(r.target)))
     default:
       return []
   }
@@ -473,9 +488,17 @@ export function modelOverview(env: ReplyEnv): string {
 const candidates = (env: ArgEnv, list: readonly Choice[]): string => list.map((c) => `- ${isolate(c.model ? `${c.lane} ${c.model}` : c.label)}`).join("\n")
 
 export const reply = {
-  /** After `/model <arg>`. `applied` is the target and pick that were written (the caller wrote them), or null when nothing changed. */
-  model(env: ReplyEnv, arg: string, m: ModelMatch): string {
+  /**
+   * After `/model <arg>` and after the picker. `chat` says it was set for this chat only; `effort` is the effort changed with it
+   * (null: back to automatic), left out when it was not touched. One short line, then why it may not apply.
+   */
+  model(env: ReplyEnv, arg: string, m: ModelMatch, opts: { chat?: boolean; effort?: string | null } = {}): string {
     const tr = t(env.isAr)
+    const chat = !!opts.chat
+    const tail = opts.effort === undefined ? "" : ` · ${fill(tr(C.effortIs), { effort: opts.effort ? isolate(opts.effort) : tr(C.auto) })}`
+    /** The model's name, with its lane when that is not Kun's own Claude. */
+    const shown = (label: string, target: Target) =>
+      laneOf(target) === "claude" ? isolate(label) : fill(tr(C.onLane), { model: isolate(label), name: isolate(laneName(env, target)) })
     switch (m.kind) {
       case "empty":
         return modelOverview(env)
@@ -489,18 +512,18 @@ export const reply = {
         return `${fill(tr(C.unknown), { q: arg })}\n${lanesList(env).join("\n")}`
       case "auto": {
         const target = m.lane?.target ?? env.current
-        return [fill(tr(C.clearedModel), { name: isolate(laneName(env, target)) }), ...whyNotApplied(env, target)].join("\n")
+        return [fill(tr(chat ? C.clearedModelChat : C.clearedModel), { name: isolate(laneName(env, target)) }) + tail, ...whyNotApplied(env, target)].join("\n")
       }
       case "free": {
         const p: Pick = { model: m.model, effort: env.pick?.effort ?? null, label: m.model }
-        return [fill(tr(C.setModel), { name: isolate(m.lane.name), model: isolate(m.model) }), ...whyNotApplied(env, m.lane.target), ...pinNote(env, m.lane.target, p)].join("\n")
+        return [fill(tr(chat ? C.setModelChat : C.setModel), { model: shown(m.model, m.lane.target) }) + tail, ...whyNotApplied(env, m.lane.target), ...pinNote(env, m.lane.target, p)].join("\n")
       }
       case "pick": {
         const target = landing(m.choice, env.current)
         const name = isolate(laneName(env, target))
         const p: Pick | null = m.choice.model ? { model: m.choice.model, effort: null, label: m.choice.label } : null
-        const head = m.choice.keep ? fill(tr(C.setLane), { name }) : fill(tr(C.setModel), { name, model: isolate(m.choice.label) })
-        return [head, ...whyNotApplied(env, target), ...pinNote(env, target, p)].join("\n")
+        const head = m.choice.keep ? fill(tr(chat ? C.setLaneChat : C.setLane), { name }) : fill(tr(chat ? C.setModelChat : C.setModel), { model: shown(m.choice.label, target) })
+        return [head + tail, ...whyNotApplied(env, target), ...pinNote(env, target, p)].join("\n")
       }
     }
   },

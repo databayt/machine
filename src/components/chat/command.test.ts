@@ -17,6 +17,7 @@ import {
   matchModel,
   matchRow,
   modelOverview,
+  nameColumn,
   parseCommand,
   reply,
   slashMenu,
@@ -27,7 +28,7 @@ import {
   type DriverModelsLike,
   type ReplyEnv,
 } from "./command-pure.ts"
-import type { SlashEntry } from "./keywords.ts"
+import { matchSpan, type SlashEntry } from "./keywords.ts"
 import { KUN, laneOf, parsePicks, pickArg, targetOfRun, targetRows, withPick } from "./target-pure.ts"
 
 const TOOLS = new Set(["blender", "filmcraft"])
@@ -318,4 +319,59 @@ test("a private answer goes to Claude only", () => {
   assert.ok(other.prompt.includes("fine") && !other.prompt.includes("client data"))
   assert.ok(attachBusAnswers("x", list, { toClaude: true }).prompt.includes("client data"))
   assert.deepEqual(attachBusAnswers("x", [list[0]!]), { prompt: "x", used: false })
+})
+
+test("the /model row says what it is set to now; the others keep their words", () => {
+  const rowOf = (m?: string | null) => commandEntries(false, TOOLS, m).find((e) => e.name === "model")!.hint
+  assert.equal(rowOf("Opus 5.5").replace(/[\u2066-\u2069]/g, ""), "Switch model (currently Opus 5.5)")
+  assert.equal(rowOf(null), "Switch model (currently automatic)")
+  assert.match(commandEntries(true, TOOLS, null).find((e) => e.name === "model")!.hint, /تلقائي/)
+  assert.equal(rowOf(undefined), "Choose the model (and the agent that runs it)")
+  assert.equal(commandEntries(false, TOOLS, "Opus 5.5").find((e) => e.name === "new")!.hint, "Start a new chat")
+})
+
+test("argument rows carry the maker's mark", () => {
+  const e: ArgEnv = { isAr: false, lanes, rows, current: KUN }
+  const m = completeArgs("model", "", e)
+  assert.equal(m.find((r) => r.value === "opus")!.logo, "/logos/claude.svg")
+  assert.equal(m.find((r) => r.value === "gpt-5-codex")!.logo, "/logos/openai.svg")
+  assert.equal(completeArgs("agent", "cod", e).find((r) => r.value === "codex")!.logo, "/logos/openai.svg")
+  assert.equal(completeArgs("ask", "chat", e).find((r) => r.value === "chatgpt")!.logo, "/logos/openai.svg")
+})
+
+test("a reply is one short line: the model, where it was saved, the effort when it changed", () => {
+  const pick = { kind: "pick" as const, choice: choices.find((c) => c.model === "haiku")! }
+  const plain = (s: string) => s.replace(/[\u2066-\u2069]/g, "")
+  assert.equal(plain(reply.model(env(), "haiku", pick)), "Set model to Haiku 5.5 and saved as your default for new chats")
+  assert.equal(plain(reply.model(env(), "", pick, { chat: true })), "Set model to Haiku 5.5 for this chat")
+  assert.equal(plain(reply.model(env(), "", pick, { effort: "high" })), "Set model to Haiku 5.5 and saved as your default for new chats · effort high")
+  assert.equal(plain(reply.model(env(), "", pick, { chat: true, effort: null })), "Set model to Haiku 5.5 for this chat · effort automatic")
+  // A model of another lane names its lane; a lane alone says it keeps its model.
+  const codex = { kind: "pick" as const, choice: choices.find((c) => c.model === "gpt-5-codex")! }
+  assert.match(plain(reply.model(env(), "", codex)), /GPT-5 Codex on Codex/)
+  assert.match(plain(reply.model(env(), "", { kind: "pick", choice: choices.find((c) => c.keep && c.target === "agent:codex")! }, { chat: true })), /Switched to Codex for this chat/)
+  assert.match(reply.model({ ...env(), isAr: true }, "", pick), /[\u0600-\u06FF]/)
+  assert.match(reply.model(env(), "", { kind: "auto", lane: null }, { chat: true }), /for this chat/)
+})
+
+test("the part of a name or description that was typed is found, ignoring case and Arabic marks", () => {
+  assert.deepEqual(matchSpan("/model", "mod"), [1, 4])
+  assert.deepEqual(matchSpan("Switch Model now", "model"), [7, 12])
+  assert.equal(matchSpan("/model", "zzz"), null)
+  assert.equal(matchSpan("/model", ""), null)
+  // Alef forms and diacritics fold; the span points at the original characters.
+  const word = "أُسْتاذ"
+  const s = matchSpan(`قال ${word}`, "استاذ")
+  assert.deepEqual(s, [4, 4 + word.length])
+  assert.equal(matchSpan("مدرسة", "مدرسه")?.[1], 5)
+})
+
+test("the name column fits the longest command, skill or argument, within bounds", () => {
+  const e = (kind: SlashEntry["kind"], name: string, title = name): SlashEntry => ({ kind, id: name, name, title, hint: "", keywords: [], group: 2 })
+  assert.equal(nameColumn([]), 8)
+  assert.equal(nameColumn([e("command", "model"), e("skill", "school-support")]), 16)
+  assert.equal(nameColumn([e("skill", "hyperframes-animation-and-more-things")]), 24)
+  // A path or a formula does not widen it.
+  assert.equal(nameColumn([e("path", "x".repeat(40)), e("formula", "y".repeat(40)), e("command", "new")]), 8)
+  assert.equal(nameColumn([e("argument", "opus", "Opus 5.5 long name")]), 19)
 })

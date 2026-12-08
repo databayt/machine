@@ -77,7 +77,7 @@ export function setReadiness(next: ReadonlySet<Target> | null): void {
   }
 }
 
-/** The target the person saved, ready or not. */
+/** The target the person saved, ready or not (a one-chat pick, `chatOverride`, is not saved and not counted here). */
 export function readSavedTarget(): Target {
   try {
     return parseTarget(globalThis.localStorage?.getItem(TARGET_KEY))
@@ -88,11 +88,13 @@ export function readSavedTarget(): Target {
 
 /** The target a message goes to: the saved one, or Kun while that one is known not to be ready. Kun outside a browser or when storage throws. */
 export function readTarget(): Target {
-  const saved = readSavedTarget()
+  const saved = chatOverride?.target ?? readSavedTarget()
   return readyOnly && saved !== KUN && !readyOnly.has(saved) ? KUN : saved
 }
 
 export function writeTarget(target: Target): void {
+  // A saved choice replaces the one-chat pick.
+  chatOverride = null
   try {
     globalThis.localStorage?.setItem(TARGET_KEY, target)
     globalThis.dispatchEvent?.(new Event("kun:chat-target"))
@@ -217,10 +219,50 @@ export function readPicks(): Record<Target, Pick> {
   }
 }
 
-export const readPick = (target: Target): Pick | null => readPicks()[parseTarget(target)] ?? null
+/** The saved pick of a target, whatever this chat has on top of it. */
+export const readSavedPick = (target: Target): Pick | null => readPicks()[parseTarget(target)] ?? null
+
+/** What one chat has fixed on top of the saved choice (`s` in the model picker): in memory only, so a restart and a new chat drop it. */
+export interface ChatOverride {
+  target: Target
+  /** null: this chat uses the target's automatic model. */
+  pick: Pick | null
+}
+let chatOverride: ChatOverride | null = null
+
+export const readChatOverride = (): ChatOverride | null => chatOverride
+
+const announce = () => {
+  try {
+    globalThis.dispatchEvent?.(new Event("kun:chat-target"))
+  } catch {
+    /* no window */
+  }
+}
+
+/** Sends this chat's messages to `target`, with `patch` on top of the pick that target had (this chat's, else the saved one). Nothing is stored. */
+export function setChatPick(target: Target, patch: Partial<Pick> = {}): void {
+  const t = parseTarget(target)
+  const base = chatOverride?.target === t ? chatOverride.pick : readSavedPick(t)
+  const next = withPick({ [t]: base ?? { model: null, effort: null, label: null } }, t, patch)[t] ?? null
+  chatOverride = { target: t, pick: next }
+  announce()
+}
+
+/** The chat's own pick is dropped (a new chat). */
+export function clearChatPick(): void {
+  if (!chatOverride) return
+  chatOverride = null
+  announce()
+}
+
+/** The pick a run of `target` uses: this chat's own for the target it set, else the saved one. */
+export const readPick = (target: Target): Pick | null => (chatOverride?.target === parseTarget(target) ? chatOverride.pick : readSavedPick(target))
 
 /** Fixes (or, with null fields, clears) one target's model and effort; the same event as the target, so the picker follows. */
 export function writePick(target: Target, patch: Partial<Pick>): void {
+  // A saved pick replaces the one-chat pick.
+  chatOverride = null
   try {
     globalThis.localStorage?.setItem(PICK_KEY, JSON.stringify(withPick(readPicks(), target, patch)))
     globalThis.dispatchEvent?.(new Event("kun:chat-target"))

@@ -12,6 +12,8 @@ import { drivers } from "../driver/actions"
 import { webSeats } from "../web/actions"
 import { readyTargetRows } from "./ready-pure"
 import { useReady } from "./use-ready"
+import { logoOf } from "./logo-pure"
+import { TargetLogo } from "./target-logo"
 import { KUN, readPick, readTarget, targetName, writeTarget, type Pick, type Target } from "./target-pure"
 
 const words = {
@@ -62,7 +64,7 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
     setPick(readPick(v))
     setOpen(false)
   }
-  const item = "flex w-full items-center rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted"
+  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted"
   const group = (g: "agent" | "seat", title: string) => {
     const list = rows.filter((r) => r.group === g)
     if (!list.length) return null
@@ -71,6 +73,7 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
         <p className="px-3 pt-2 pb-1 text-xs text-muted-foreground">{title}</p>
         {list.map((r) => (
           <button key={r.target} type="button" onClick={() => choose(r.target)} className={cn(item, r.target === target && "bg-muted")}>
+            <TargetLogo src={logoOf(r.target)} />
             <bdi>{r.name}</bdi>
           </button>
         ))}
@@ -92,6 +95,7 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
             open && "bg-foreground/5",
           )}
         >
+          <TargetLogo src={logoOf(target, target === "agent:opencode" ? pick?.model : null)} className="size-4 p-px" />
           <bdi className="max-w-24 truncate">{targetName(target, rows, kunName)}</bdi>
           {(pick?.model || pick?.effort) && (
             <bdi className="max-w-28 truncate text-xs font-normal opacity-60" dir="ltr">
@@ -103,7 +107,8 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
       </PopoverTrigger>
       <PopoverContent side="top" align="end" sideOffset={10} className="max-h-[var(--radix-popover-content-available-height)] w-52 overflow-y-auto rounded-2xl p-1.5">
         <button type="button" onClick={() => choose(KUN)} className={cn(item, target === KUN && "bg-muted")}>
-          {kunName}
+          <TargetLogo src={logoOf(KUN)} />
+          <bdi>{kunName}</bdi>
         </button>
         {group("agent", t(words.agents))}
         {group("seat", t(words.seats))}

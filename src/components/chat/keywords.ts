@@ -31,6 +31,33 @@ export function normWord(w: string): string {
   return s
 }
 
+/** One character, folded the way `normWord` folds a word, without the article: "" when it is a mark that folds away. */
+const foldChar = (c: string): string => c.toLowerCase().replace(MARKS, "").replace(ALEF, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+
+/**
+ * The `[start, end)` span of `text` that `query` names, ignoring case, Arabic diacritics and alef forms; null when it is not there.
+ * The offsets point into the original text, so a caller can mark the match with no HTML.
+ */
+export function matchSpan(text: string, query: string): [number, number] | null {
+  const q = [...query.trim()].map(foldChar).join("")
+  if (!q) return null
+  let norm = ""
+  const at: number[] = []
+  let i = 0
+  for (const ch of text) {
+    const f = foldChar(ch)
+    for (let k = 0; k < f.length; k++) at.push(i)
+    norm += f
+    i += ch.length
+  }
+  const hit = norm.indexOf(q)
+  if (hit < 0) return null
+  const last = at[hit + q.length - 1]!
+  // The end is past the whole character the last folded one came from.
+  const lastChar = String.fromCodePoint(text.codePointAt(last)!)
+  return [at[hit]!, last + lastChar.length]
+}
+
 interface Token {
   norm: string
   start: number
@@ -154,6 +181,8 @@ export interface SlashEntry {
   dir?: boolean
   /** An asset row: its thumbnail, when the library gives one. */
   thumb?: string
+  /** A model, agent or seat row: the maker's mark (`/logos/...`). */
+  logo?: string | null
 }
 
 /**

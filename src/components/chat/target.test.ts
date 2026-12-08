@@ -2,7 +2,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { KUN, askArgs, mentionTarget, parseTarget, targetName, targetRows } from "./target-pure.ts"
+import { logoOf, makerLogo } from "./logo-pure.ts"
+import { KUN, askArgs, clearChatPick, mentionTarget, parseTarget, pickArg, readChatOverride, readPick, readTarget, setChatPick, setReadiness, targetName, targetRows, writePick, writeTarget } from "./target-pure.ts"
 
 test("Kun sends nothing extra", () => {
   assert.deepEqual(askArgs(KUN), {})
@@ -54,4 +55,60 @@ test("a mention that is not at the start, not addressed, or not installed is not
   assert.equal(mentionTarget("ask Kun to plan it", rows), null)
   assert.equal(mentionTarget("ask codexx to run", rows), null)
   assert.equal(mentionTarget("", rows), null)
+})
+
+test("a pick for this chat sits on top of the saved choice; a saved write or a new chat drops it", () => {
+  clearChatPick()
+  setChatPick("agent:codex", { model: "gpt-5", label: "GPT-5" })
+  assert.equal(readTarget(), "agent:codex")
+  assert.equal(readPick("agent:codex")?.model, "gpt-5")
+  assert.equal(readPick(KUN), null) // another target still reads its own (saved) pick
+  // The effort joins the model already held for the chat.
+  setChatPick("agent:codex", { effort: "high" })
+  assert.deepEqual(readPick("agent:codex"), { model: "gpt-5", effort: "high", label: "GPT-5" })
+  // The run is handed the chat's pick.
+  assert.deepEqual(pickArg("agent:codex", readPick("agent:codex")), { driver: "codex", model: "gpt-5", effort: "high" })
+  // Automatic for this chat: no model, even where one is saved.
+  setChatPick(KUN, { model: null })
+  assert.equal(readTarget(), KUN)
+  assert.equal(readPick(KUN), null)
+  clearChatPick()
+  assert.equal(readChatOverride(), null)
+  // A saved pick or target replaces it.
+  setChatPick("agent:codex", { model: "gpt-5" })
+  writePick(KUN, { model: "opus" })
+  assert.equal(readChatOverride(), null)
+  setChatPick("agent:codex", {})
+  writeTarget(KUN)
+  assert.equal(readChatOverride(), null)
+  assert.equal(readTarget(), KUN)
+})
+
+test("a chat's own target that is not ready falls back to Kun like a saved one", () => {
+  setChatPick("agent:codex", { model: "gpt-5" })
+  setReadiness(new Set(["agent:claude"]))
+  assert.equal(readTarget(), KUN)
+  setReadiness(new Set(["agent:codex"]))
+  assert.equal(readTarget(), "agent:codex")
+  setReadiness(null)
+  clearChatPick()
+})
+
+test("each target has the maker's mark; a gateway's model is marked by its maker", () => {
+  assert.equal(logoOf(KUN), "/logos/claude-code.svg")
+  assert.equal(logoOf("agent:claude"), "/logos/claude-code.svg")
+  assert.equal(logoOf("agent:codex"), "/logos/openai.svg")
+  assert.equal(logoOf("seat:chatgpt"), "/logos/openai.svg")
+  assert.equal(logoOf("agent:hermes"), "/logos/hermes.png")
+  assert.equal(logoOf("seat:grok"), "/logos/grok.png")
+  assert.equal(logoOf("seat:unknownseat"), null)
+  assert.equal(logoOf(KUN, "sonnet"), "/logos/claude.svg")
+  assert.equal(logoOf("agent:opencode", "anthropic/claude-opus"), "/logos/claude.svg")
+  assert.equal(logoOf("agent:opencode", "deepseek/deepseek-v3"), "/logos/deepseek.svg")
+  assert.equal(logoOf("agent:opencode", "minimax/m2"), "/logos/minimax.svg")
+  assert.equal(logoOf("agent:opencode", "nvidia/nemotron"), "/logos/nvidia.svg")
+  assert.equal(logoOf("agent:opencode", "some/unknown-model"), "/logos/opencode.svg")
+  assert.equal(logoOf("agent:codex", "gpt-5-codex"), "/logos/openai.svg") // a lane that is not a gateway keeps its own mark
+  assert.equal(makerLogo("o3-mini"), "/logos/openai.svg")
+  assert.equal(makerLogo(null), null)
 })
