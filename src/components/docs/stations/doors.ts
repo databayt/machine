@@ -18,7 +18,7 @@ const DOORS_PAGE: Page = {
         { page: "order-doors-issues", mark: "/logos/github.svg", text: T("A GitHub issue the owner says yes to.", "قضية على GitHub يوافق عليها المالك.") },
         { page: "order-doors-jobs", mark: "clock", text: T("Work that starts by the clock.", "عمل يبدأ في موعده.") },
         { page: "order-doors-whatsapp", mark: "/logos/whatsapp.svg", text: T("Fixed commands from the owner's phone.", "أوامر ثابتة من هاتف المالك.") },
-        { page: "order-doors-slack", mark: "/logos/slack.svg", text: T("A message becomes a run, answered in its thread.", "رسالة تصبح تشغيلاً، ويأتي الرد في سلسلتها.") },
+        { page: "order-doors-slack", mark: "/logos/slack.svg", text: T("A message, answered in its own thread.", "رسالة يأتي الرد عليها في سلسلتها.") },
         { page: "order-doors-terminal", mark: "terminal", text: T("Claude Code, where most requests start.", "Claude Code، ومنها يبدأ معظم الطلبات.") },
       ],
     },

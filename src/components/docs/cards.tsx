@@ -54,15 +54,15 @@ export function List({ items }: { items: string[] }) {
   )
 }
 
-/** Pages as the Plugins page shows its cards (mark, name, one line), outlined: two across, read row by row. */
+/** Pages as the Plugins page shows its cards (mark, name, one line), outlined, in one column. */
 export function PageCards({ cards, lang, onPick }: { cards: PageCard[]; lang: Locale; onPick: (id: string) => void }) {
   const t = tr(lang === "ar")
   return (
-    <div className="grid shrink-0 gap-3" style={{ gridTemplateColumns: "repeat(2, 19rem)" }}>
+    <div className="flex max-h-full w-96 shrink-0 flex-col gap-2.5 overflow-y-auto">
       {cards.map((c) => {
         const Icon = c.mark in MARKS ? MARKS[c.mark as keyof typeof MARKS] : null
         return (
-          <button key={c.page} type="button" onClick={() => onPick(c.page)} className="flex min-w-0 cursor-pointer items-start gap-3 rounded-2xl border border-foreground/15 p-4 text-start">
+          <button key={c.page} type="button" onClick={() => onPick(c.page)} className="flex min-w-0 shrink-0 cursor-pointer items-center gap-3 rounded-2xl border border-foreground/15 px-4 py-3 text-start">
             <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", !Icon && "dark:bg-white")}>
               {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
               {Icon ? <Icon className="size-7" strokeWidth={1.5} aria-hidden /> : <img src={c.mark} alt="" className="size-7 object-contain" />}
