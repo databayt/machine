@@ -91,7 +91,7 @@ export function Article({
   return (
     <Strip lang={lang} label={t(page.title)} rest={rest} restKey={page.id}>
       {columns}
-      <div className="flex h-full min-w-0 shrink-0 items-stretch gap-12 px-4 pb-3 pt-1.5 font-docs">
+      <div className="flex h-full min-w-0 shrink-0 items-stretch gap-12 pe-4 pb-3 pt-1.5 font-docs" style={{ paddingInlineStart: 56 }}>
         <Banner page={page} lang={lang} />
         {groups}
         {(nb.prev || nb.next) && (

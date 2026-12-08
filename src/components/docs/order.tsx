@@ -52,15 +52,15 @@ export default function Chain({ lang, onStation }: { lang: Locale; onStation: (i
         })}
       </div>
       {/* The way back: out of the ledger's foot, through the feedback card, up into the gate. */}
-      <div className="relative" style={{ height: 136 }}>
+      <div className="relative" style={{ height: 168 }}>
         <div
           aria-hidden
           className="absolute rounded-b-2xl border-2 border-t-0 border-dashed border-foreground/50"
-          style={{ top: 0, height: 84, insetInlineStart: `${mid(1)}rem`, width: `${mid(6) - mid(1)}rem` }}
+          style={{ top: 0, height: 116, insetInlineStart: `${mid(1)}rem`, width: `${mid(6) - mid(1)}rem` }}
         />
         <span aria-hidden className="absolute size-0 border-x-[7px] border-b-[10px] border-x-transparent border-b-foreground/70" style={{ top: 2, insetInlineStart: `calc(${mid(1)}rem - 6px)` }} />
         {/* Midway, on the page's own colour so the line stops at its edges. */}
-        <div className="absolute flex flex-col justify-center gap-1 rounded-2xl border border-foreground/40 bg-muted px-6 text-[15px] leading-snug" style={{ top: 32, height: 100, insetInlineStart: `${(mid(1) + mid(6)) / 2 - 11}rem`, width: "22rem" }}>
+        <div className="absolute flex flex-col justify-center gap-1 rounded-2xl border border-foreground/40 bg-muted px-6 text-[15px] leading-snug" style={{ top: 64, height: 100, insetInlineStart: `${(mid(1) + mid(6)) / 2 - 11}rem`, width: "22rem" }}>
           <span className="font-docs-head text-xl font-semibold tracking-[-0.01em]">{t(feedback.name)}</span>
           <span className="text-muted-foreground">{t(feedback.note)}</span>
         </div>
