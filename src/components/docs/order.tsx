@@ -1,6 +1,6 @@
 "use client"
 
-// docs/order — "Orderchain": the explainer, in the guide's own plain language: groups of white cards in a row, drawn in HTML so the
+// docs/order — "Orderchain": the explainer, in the guide's own plain language: text in a row, with white cards only for the steps of a drawing and the prompt sample, drawn in HTML so the
 // Arabic page runs right to left by itself. Six sections in the order a request lives: the chain, the shape of the company, how
 // that shape becomes context, the first message worked through, delegation (and a real plan), and the channels one box reaches.
 // The facts and texts live in order-pure.ts and below; nothing here is geometry.
@@ -8,7 +8,7 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
-import { Card, Para } from "./cards"
+import { Card, Para, Plain } from "./cards"
 import type { Text } from "./config"
 import {
   ASK, barPct, CHANNELS, columnsOf, CONTEXT_EXAMPLE, CONTEXT_STEPS, contextLine, DEPTS, FIRST, LADDER, LANE_MODELS, LANES, PLAN_STEPS, prefaceLine, PROMPT_HEADS, rankScores, REPO_BLOCKS, RULES, SENDS, STATIONS, STEPS,
@@ -197,7 +197,7 @@ function Shape({ lang }: { lang: Locale }) {
         <Label>{t(copy.colDept)}</Label>
         <div className="flex gap-4">
           {DEPTS.map((d) => (
-            <Card key={d.id} className="w-52">
+            <Plain key={d.id} className="w-52">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="font-semibold">{d.id}</span>
                 <span className={small}>
@@ -208,7 +208,7 @@ function Shape({ lang }: { lang: Locale }) {
               <p className="mt-2">
                 <span className={small}>{t(copy.mayTouch)}</span> {d.repos.join(" · ")}
               </p>
-            </Card>
+            </Plain>
           ))}
         </div>
       </div>
@@ -216,11 +216,11 @@ function Shape({ lang }: { lang: Locale }) {
         <Label>{t(copy.colRepo)}</Label>
         <div className="flex gap-4">
           {REPO_BLOCKS.map((r) => (
-            <Card key={r.repo} className="w-52">
+            <Plain key={r.repo} className="w-52">
               <span className="block font-semibold">{r.repo}</span>
               <span className="block text-muted-foreground">{r.count ? `${r.count} ${t(copy.blocks)}` : t(copy.noBlocks)}</span>
               <span className={cn(small, "mt-1 block")}>{r.samples.join(" · ")}</span>
-            </Card>
+            </Plain>
           ))}
         </div>
       </div>
@@ -234,7 +234,7 @@ function Context({ lang }: { lang: Locale }) {
   return (
     <>
       {CONTEXT_STEPS.map((s, i) => (
-        <Card key={s.id} className="w-72">
+        <Plain key={s.id} className="w-72">
           <h3 className="font-semibold">
             <span className="me-1.5 text-muted-foreground">{i + 1}</span>
             {t(s.name)}
@@ -246,9 +246,9 @@ function Context({ lang }: { lang: Locale }) {
             <span className={cn(small, "mt-1")}>{t(copy.ctxNow)}</span>
             <span>{s.value}</span>
           </div>
-        </Card>
+        </Plain>
       ))}
-      <Card className="w-72">
+      <Plain className="w-72">
         <Label>{t(copy.ctxLineHead)}</Label>
         <div dir="ltr" className={cn(mono, "whitespace-pre-wrap")}>
           {contextLine(c.dept, c.sub, c.repo, c.block, c.path)}
@@ -259,7 +259,7 @@ function Context({ lang }: { lang: Locale }) {
             {prefaceLine(c.repo, c.dept)}
           </div>
         </div>
-      </Card>
+      </Plain>
       <Para>{t(copy.ctxCap)}</Para>
     </>
   )
@@ -282,7 +282,7 @@ function FirstMessage({ lang }: { lang: Locale }) {
           {ranked.map(([d, v]) => (
             <div key={d} className={cn("grid grid-cols-[5rem_minmax(0,1fr)_1rem] items-center gap-2 text-xs", d === FIRST.pick.dept && "font-semibold")}>
               <span>{d}</span>
-              <div className="h-2 rounded-sm bg-muted">
+              <div className="h-2 rounded-sm bg-foreground/10">
                 <div className="h-full rounded-sm bg-foreground/70" style={{ width: `${barPct(v)}%` }} />
               </div>
               <span className="text-end tabular-nums">{v}</span>
@@ -299,7 +299,7 @@ function FirstMessage({ lang }: { lang: Locale }) {
   ]
   return (
     <>
-      <Card className="w-64">
+      <Plain className="w-64">
         <Label>{t(copy.rulesHead)}</Label>
         <ul className="flex flex-col gap-3">
           {RULES.map((r) => (
@@ -311,10 +311,10 @@ function FirstMessage({ lang }: { lang: Locale }) {
             </li>
           ))}
         </ul>
-      </Card>
+      </Plain>
       {rows.map((r) => (
         <div key={r.k} className="flex items-start">
-          <Card className="w-60">
+          <Plain className="w-60">
             <h3 className="flex items-baseline gap-2 font-semibold">
               <span className="text-muted-foreground" dir="ltr">
                 {r.k}
@@ -323,7 +323,7 @@ function FirstMessage({ lang }: { lang: Locale }) {
             </h3>
             {r.body && <div className="mt-2">{r.body}</div>}
             {r.b && <p className="mt-2 text-muted-foreground">{t(r.b)}</p>}
-          </Card>
+          </Plain>
         </div>
       ))}
       <Card className="w-[26rem]">
@@ -355,7 +355,7 @@ function Delegation({ lang }: { lang: Locale }) {
   return (
     <>
       {PLAN_STEPS.map((s) => (
-        <Card key={s.n} className="w-64">
+        <Plain key={s.n} className="w-64">
           <h3 className="flex items-baseline gap-2 font-semibold">
             <span className="text-muted-foreground" dir="ltr">
               {s.n}
@@ -367,9 +367,9 @@ function Delegation({ lang }: { lang: Locale }) {
           </p>
           <p className="mt-1 text-xs">{t(s.model)}</p>
           <p className="mt-2 text-muted-foreground">{t(s.note)}</p>
-        </Card>
+        </Plain>
       ))}
-      <Card className="w-56">
+      <Plain className="w-56">
         <Label>{t(copy.lanesHead)}</Label>
         <ul className="flex flex-col gap-2" dir="ltr">
           {LANE_MODELS.map((l) => (
@@ -379,7 +379,7 @@ function Delegation({ lang }: { lang: Locale }) {
             </li>
           ))}
         </ul>
-      </Card>
+      </Plain>
     </>
   )
 }
@@ -461,7 +461,7 @@ function Sends({ lang }: { lang: Locale }) {
   return (
     <>
       {SENDS.map((s) => (
-        <Card key={s.n} className="w-56">
+        <Plain key={s.n} className="w-56">
           <span className={small}>
             {t(copy.send)} <span dir="ltr">{s.n}</span>
           </span>
@@ -473,9 +473,9 @@ function Sends({ lang }: { lang: Locale }) {
             </code>
           )}
           <p className="mt-1 text-muted-foreground">{t(s.note)}</p>
-        </Card>
+        </Plain>
       ))}
-      <Card className="w-72">
+      <Plain className="w-72">
         <p>{t(copy.pickDriver)}</p>
         <p className="mt-3">{t(copy.ladderHead)}</p>
         <ol className="mt-1 list-decimal ps-5" dir="ltr">
@@ -483,7 +483,7 @@ function Sends({ lang }: { lang: Locale }) {
             <li key={l.en}>{lang === "ar" ? l.ar : l.en}</li>
           ))}
         </ol>
-      </Card>
+      </Plain>
     </>
   )
 }
@@ -495,7 +495,7 @@ export interface OrderGroup {
   body: React.ReactNode
 }
 
-/** The sections of the orderchain as groups: a heading, its lead as a paragraph card, then the cards. Delegation and the plan are two groups. */
+/** The sections of the orderchain as groups: a heading, its lead as a paragraph, then its pieces. Delegation and the plan are two groups. */
 export function orderGroups(lang: Locale, onStation?: (id: string) => void): OrderGroup[] {
   return [
     { key: "chain", head: copy.chainHead, lead: copy.chainLead, body: <><Chain lang={lang} onStation={onStation} /><Para>{tr(lang === "ar")(copy.chainCap)}</Para></> },

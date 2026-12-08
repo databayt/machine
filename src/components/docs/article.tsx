@@ -8,7 +8,7 @@ import { useRef } from "react"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { Card, Group, ListCard, Para } from "./cards"
+import { Group, List, Para, Plain } from "./cards"
 import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import { orderGroups } from "./order"
@@ -32,7 +32,7 @@ function Banner({ page, lang }: { page: Page; lang: Locale }) {
   const title = useRef<HTMLHeadingElement>(null)
   useFitWords(title)
   return (
-    <header className="flex h-full w-[19rem] shrink-0 flex-col gap-4 rounded-2xl bg-[#1240e0] p-6 font-docs text-white">
+    <header className="flex h-full w-[19rem] shrink-0 flex-col gap-4 bg-[#1240e0] p-6 font-docs text-white">
       <h1 ref={title} className="font-docs-head text-3xl leading-[1.1] font-bold tracking-[-0.02em]">
         {t(page.heading ?? page.title)}
       </h1>
@@ -77,14 +77,14 @@ export function Article({
     groups.push(
       <Group key={`b${k}`} head={b.head && t(b.head)}>
         {b.lines?.map((l) => <Para key={l.en}>{t(l)}</Para>)}
-        {items && (listAsCards(items) ? items.map((x, i) => <Card key={i} className="w-60">{x}</Card>) : <ListCard items={items} />)}
+        {items && (listAsCards(items) ? items.map((x, i) => <Plain key={i} className="w-60">{x}</Plain>) : <List items={items} />)}
         {b.flow && (
           <div className="max-h-full shrink-0 overflow-y-auto">
             <Flow flow={b.flow} lang={lang} />
           </div>
         )}
         {b.track?.map((r) => (
-          <Card key={r.text.en} className="w-60">
+          <Plain key={r.text.en} className="w-60">
             <p>{t(r.text)}</p>
             <code dir="ltr" className="mt-2 block font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
               {r.code}
@@ -92,7 +92,7 @@ export function Article({
             <div className="mt-2">
               <StatusDot status={r.status} lang={lang} word />
             </div>
-          </Card>
+          </Plain>
         ))}
       </Group>,
     )
@@ -100,7 +100,7 @@ export function Article({
   if (children)
     groups.push(
       <Group key="kids" head={t(copy.kids)}>
-        <Card className="w-[min(44rem,80vw)]">{children}</Card>
+        <Plain className="w-[min(44rem,80vw)]">{children}</Plain>
       </Group>,
     )
   const nextLabel = nb.kind === "up" ? copy.up : nb.kind === "first" ? copy.first : copy.next

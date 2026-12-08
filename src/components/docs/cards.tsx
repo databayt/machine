@@ -1,7 +1,7 @@
 "use client"
 
-// docs/cards — the plain pieces a page is made of: a white card (the card token in dark mode), a paragraph card, a list that
-// continues into columns, and a group (a plain heading above a row of cards). No border, shadow, ring or effect on any of them.
+// docs/cards — the plain pieces a page is made of: text straight on the page, a list that continues into columns, and a group
+// (a heading above its row). A white card (the card token in dark mode) is kept for the steps of a drawing and for a sample.
 import { useLayoutEffect, useRef } from "react"
 
 import { cn } from "@/lib/utils"
@@ -17,14 +17,19 @@ export function Card({ className, children, ...rest }: React.ComponentProps<"div
   )
 }
 
-/** One paragraph, in a card about 21rem wide. */
-export const Para = ({ children }: { children: React.ReactNode }) => <Card className="w-[21rem]">{children}</Card>
+/** Text straight on the page: what everything is unless it is a step of a drawing. The end padding keeps neighbours apart. */
+export function Plain({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn("max-h-full shrink-0 overflow-y-auto pe-4 text-sm leading-relaxed", className)}>{children}</div>
+}
+
+/** One paragraph, a reading column wide. */
+export const Para = ({ children }: { children: React.ReactNode }) => <Plain className="w-80">{children}</Plain>
 
 /**
- * A list in one card. Short it is one column; taller than the strip it runs into further columns to the side, and the width is
+ * A list. Short it is one column; taller than the strip it runs into further columns to the side, and the width is
  * measured and set because CSS columns do not make their box wider.
  */
-export function ListCard({ items }: { items: string[] }) {
+export function List({ items }: { items: string[] }) {
   const ref = useRef<HTMLUListElement>(null)
   const strip = useStrip()
   useLayoutEffect(() => {
@@ -42,13 +47,13 @@ export function ListCard({ items }: { items: string[] }) {
     return strip?.onResize(measure)
   }, [strip, items])
   return (
-    <Card>
+    <Plain>
       <ul ref={ref} className="list-disc ps-5 [column-fill:auto] [column-gap:2rem] [column-width:19rem] [&>li]:mb-2 [&>li]:break-inside-avoid">
         {items.map((x, i) => (
           <li key={i}>{x}</li>
         ))}
       </ul>
-    </Card>
+    </Plain>
   )
 }
 
