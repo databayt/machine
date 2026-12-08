@@ -1,5 +1,5 @@
 // gate — shapes shared by the pure pipeline, the IPC wrappers and the page.
-// Hand-written (not ts-rs): the Rust side is gate/rust.rs, gate/ledger.rs and gate/vocab.rs.
+// Hand-written (not ts-rs): the Rust side is gate/mod.rs, gate/ledger.rs and gate/vocab.rs.
 import type { Keywords, Formula, Route } from "../pack/types.ts"
 
 /** Where the words came from: the keyboard, or the microphone. */

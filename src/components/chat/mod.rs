@@ -26,10 +26,8 @@ use tokio::sync::oneshot;
 use ts_rs::TS;
 
 /// Which chat models are ready (see the module).
-#[path = "ready.rs"]
 pub mod ready;
 /// The grey next message after a reply.
-#[path = "suggest.rs"]
 pub mod suggest;
 
 use crate::{
@@ -92,7 +90,6 @@ impl Serialize for ChatError {
     }
 }
 
-#[path = "repo_menu.rs"]
 pub mod repo_menu;
 
 type Cancel = oneshot::Sender<()>;
@@ -2382,5 +2379,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

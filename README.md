@@ -50,8 +50,7 @@ The chat is `/` (`?s=<session>`, `?prompt=`, `?task=`). The tree lives in `src/c
 A feature is one folder, `src/components/<feature>/`, holding its UI (`content.tsx`, `actions.ts`,
 `types.ts`) **and** its Rust. The Rust entry file is `mod.rs` (the module list and `plugin()`); its siblings
 take the same names as the TypeScript ones (`actions.rs`, `queries.rs`, `validation.rs`, `types.rs`,
-`config.rs`), plus `<file>_test.rs` and an optional `capability.json`. Features not moved yet still have
-`rust.rs` ([#110](https://github.com/databayt/machine/issues/110)); a feature never has both.
+`config.rs`), plus `<file>_test.rs` and an optional `capability.json`.
 `machine/build.rs` scans `../src/components/*/` for an entry file (folders without one — `ui`, `atom`,
 `local` — are skipped), turns each into a module and, if it declares `#[tauri::command]`s, an inlined Tauri
 plugin with `allow-*` permissions. The plugin's name must be the folder's name: the build stops otherwise.

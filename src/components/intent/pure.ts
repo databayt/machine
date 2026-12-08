@@ -1,6 +1,6 @@
 // intent — the pure parts of the hint and the options in the home box: whether a draft is worth reading, the label in the language
 // of the typed text, and the small rules of picking (apply an option, which picks still stand, when a free-text slot is passed over).
-// Reading the text is Rust's (intent/rust.rs through intent/actions.ts). Pure: no React, no IPC, no clock (node --test src/components/intent/pure.test.ts).
+// Reading the text is Rust's (intent/mod.rs through intent/actions.ts). Pure: no React, no IPC, no clock (node --test src/components/intent/pure.test.ts).
 import { rowTitle, splitReferences } from "../chat/attach.ts"
 import { normWord, tokenize } from "../chat/keywords.ts"
 import type { Answered, AskQuestion } from "../chat/ask-pure.ts"

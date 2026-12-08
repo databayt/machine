@@ -28,7 +28,6 @@ use ts_rs::TS;
 
 use crate::{network::api::Api, settings::FrontMode};
 
-#[path = "aware.rs"]
 pub mod aware;
 
 /// The planner calls a model.
@@ -504,5 +503,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

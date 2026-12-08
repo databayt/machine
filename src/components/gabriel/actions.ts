@@ -1,4 +1,4 @@
-// gabriel — the TS face of rust.rs (Tauri IPC): Jibril splits an ask into steps. Outside the app these say so.
+// gabriel — the TS face of mod.rs (Tauri IPC): Jibril splits an ask into steps. Outside the app these say so.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { PlanOpened, PlanPreview, PlanStatus } from "./types"

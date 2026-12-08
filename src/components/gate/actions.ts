@@ -1,4 +1,4 @@
-// gate — the TS face of rust.rs (IPC to the local Rust plugin) and the one async step of the pipeline.
+// gate — the TS face of mod.rs (IPC to the local Rust plugin) and the one async step of the pipeline.
 // Not server actions. Outside the machine app every read is empty and every write is a no-op.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

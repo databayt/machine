@@ -1,4 +1,4 @@
-// chat — the TS face of rust.rs. Not server actions: IPC to the local Rust plugin.
+// chat — the TS face of mod.rs. Not server actions: IPC to the local Rust plugin.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import { shared } from "@/lib/once"

@@ -1,5 +1,5 @@
 // docs/guide/start: the Start folder: what Machine is, and what a person does on the first day.
-// Written from README.md, install/, readiness/overview.tsx, network/rust.rs (self-registration), machines/ and menu/banner.tsx.
+// Written from README.md, install/, readiness/overview.tsx, network/mod.rs (self-registration), machines/ and menu/banner.tsx.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 

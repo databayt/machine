@@ -1,5 +1,5 @@
 // front — shapes shared by the pure flow, the IPC wrapper and the chat. Hand-written (not ts-rs): the Rust side is
-// front/rust.rs, which answers in the shapes of kun's `FrontResponse` (src/lib/contract.ts) plus the wait in `ms`, and a
+// front/mod.rs, which answers in the shapes of kun's `FrontResponse` (src/lib/contract.ts) plus the wait in `ms`, and a
 // local reason on failure.
 import type { FrontBrief, FrontDecision, FrontOp, FrontStep } from "../../lib/contract.ts"
 

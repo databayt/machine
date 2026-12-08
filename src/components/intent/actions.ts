@@ -1,4 +1,4 @@
-// intent — the TS face of intent/rust.rs (IPC to the local Rust plugin). Not server actions.
+// intent — the TS face of intent/mod.rs (IPC to the local Rust plugin). Not server actions.
 // Outside the machine app, and when Rust refuses, `read` and `options` answer null and []: the caller falls back to the plain text.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

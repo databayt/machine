@@ -1,6 +1,6 @@
 // node --test src/components/gate/actions.test.ts
 // `prepare` with a fake of the app's IPC: the reader is Rust's, so these tests answer `plugin:intent|read` themselves and check
-// what `prepare` asks it and what it makes of the answer. (What Rust answers is held by intent/rust_test.rs.)
+// what `prepare` asks it and what it makes of the answer. (What Rust answers is held by intent/mod_test.rs.)
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"

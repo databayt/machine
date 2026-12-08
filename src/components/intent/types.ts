@@ -1,5 +1,5 @@
 // intent — the shapes of the two commands of the Rust reader (`plugin:intent|read` and `plugin:intent|options`).
-// They mirror intent/rust.rs and slots.rs; the gate and the task are the shapes in gate/types.ts.
+// They mirror intent/mod.rs and slots.rs; the gate and the task are the shapes in gate/types.ts.
 import type { Gate, TaskSpec } from "../gate/types.ts"
 
 /** A value the person picked for a slot. It counts while its words are still in the text. */

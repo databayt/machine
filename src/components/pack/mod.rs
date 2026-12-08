@@ -28,13 +28,9 @@ use ts_rs::TS;
 
 use crate::driver::{DriverKind, PermissionMode};
 
-#[path = "health.rs"]
 pub mod health;
-#[path = "link.rs"]
 mod link;
-#[path = "station.rs"]
 pub mod station;
-#[path = "workspace.rs"]
 mod workspace;
 
 pub use crate::repos::{SyncEvent, SyncState};
@@ -1453,5 +1449,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

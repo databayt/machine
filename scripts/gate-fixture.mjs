@@ -1,6 +1,6 @@
 // Regenerates src/components/gate/packs.fixture.json from the live department packs in kun.
 //   KUN_DIR=/path/to/kun node scripts/gate-fixture.mjs      (default /Users/abdout/kun)
-// Mirrors the Rust side (gate/rust.rs `packs` + `pack_in` + `formulas_of`, pack/rust.rs `info_in`),
+// Mirrors the Rust side (gate/mod.rs `packs` + `pack_in` + `formulas_of`, pack/mod.rs `info_in`),
 // reduced to the fields the gate scores: keywords, items, repos, routes, formulas, sub_rules, lead. Deterministic:
 // departments sorted by name (those with a prompt.md), formulas sorted by id, array order kept as written.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -49,7 +49,7 @@ function formulasOf(dept) {
   return list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
-/** The subs the gate picks by: name, words and formula ids (gate/rust.rs `subs_of`). */
+/** The subs the gate picks by: name, words and formula ids (gate/mod.rs `subs_of`). */
 function subsOf(raw) {
   return (Array.isArray(raw.subs) ? raw.subs : [])
     .filter((s) => s && validName(s.name))

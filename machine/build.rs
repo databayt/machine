@@ -1,6 +1,6 @@
 //! Wires every feature into the shell, the way codebase generates `__registry__`.
 //!
-//! A feature is `src/components/<feature>/mod.rs` (`rust.rs` until it is moved). Each one becomes a module
+//! A feature is `src/components/<feature>/mod.rs`. Each one becomes a module
 //! (`crate::<feature>`) and, if it declares `#[tauri::command]`s, an inlined Tauri plugin
 //! named after the folder, with `allow-<cmd>` permissions and a default that allows them all.
 //! The optional sibling `capability.json` may list extra permissions the feature needs
@@ -122,23 +122,11 @@ fn main() {
     tauri_build::try_build(attrs).expect("tauri build");
 }
 
-/// A feature's Rust entry file: `mod.rs`, or `rust.rs` in a feature not yet moved to the standard
-/// names (databayt/machine#110). `None` for a folder without Rust.
+/// A feature's Rust entry file, `mod.rs`; `None` for a folder without Rust. The old name `rust.rs` would be
+/// skipped in silence, so it stops the build.
 fn entry_file(dir: &Path) -> Option<&'static str> {
-    let new = dir.join("mod.rs").is_file();
-    let old = dir.join("rust.rs").is_file();
-    assert!(
-        !(new && old),
-        "{} has both mod.rs and rust.rs: keep mod.rs",
-        dir.display()
-    );
-    if new {
-        Some("mod.rs")
-    } else if old {
-        Some("rust.rs")
-    } else {
-        None
-    }
+    assert!(!dir.join("rust.rs").exists(), "{}: the entry file is mod.rs, not rust.rs", dir.display());
+    dir.join("mod.rs").is_file().then_some("mod.rs")
 }
 
 /// The page calls `plugin:<folder>|<command>` and the permissions carry the folder's name, so a plugin

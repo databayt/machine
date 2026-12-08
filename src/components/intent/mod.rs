@@ -24,15 +24,10 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
-#[path = "fold.rs"]
 pub mod fold;
-#[path = "options.rs"]
 pub mod options;
-#[path = "questions.rs"]
 pub mod questions;
-#[path = "read.rs"]
 pub mod read;
-#[path = "slots.rs"]
 pub mod slots;
 
 use crate::{
@@ -392,5 +387,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

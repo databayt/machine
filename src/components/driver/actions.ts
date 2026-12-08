@@ -1,4 +1,4 @@
-// driver — the TS face of rust.rs. Not server actions: in machine these call the
+// driver — the TS face of mod.rs. Not server actions: in machine these call the
 // local Rust plugin over Tauri IPC. In a plain browser they degrade to "not available".
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

@@ -1,4 +1,4 @@
-// front — the TS face of rust.rs (Tauri IPC). Not server actions. Haiku is called through the app's own Rust command: it
+// front — the TS face of mod.rs (Tauri IPC). Not server actions. Haiku is called through the app's own Rust command: it
 // redacts, posts with the machine token and answers `{ ok: false, reason }` for anything that goes wrong, so nothing here can
 // fail a send. The other reader is the 2B on this computer (ondevice/actions.ts); `currentFront` picks from the setting.
 // Outside the app every call says `offline`.

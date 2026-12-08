@@ -1,4 +1,4 @@
-# ts-rs writes each feature's generated TS next to its rust.rs.
+# ts-rs writes each feature's generated TS next to its mod.rs.
 [env]
 TS_RS_EXPORT_DIR = { value = "../src/components", relative = true }
 

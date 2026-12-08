@@ -203,7 +203,7 @@ export const GATE: Page[] = [
               S("ask", "Did the first layer return a brief?", "هل أعادت الطبقة الأولى موجزاً؟", "gate/prepare.ts frontStage", undefined, [
                 B("yes", "نعم", [S("step", "The brief replaces refine", "يحلّ الموجز محل التنقيح")]),
                 B("no", "لا", [
-                  S("step", "Refine runs once", "يعمل التنقيح مرة واحدة", "chat/rust.rs refine"),
+                  S("step", "Refine runs once", "يعمل التنقيح مرة واحدة", "chat/mod.rs refine"),
                   S("ask", "Did refine give a text?", "هل أعطى التنقيح نصاً؟", "gate/prepare.ts parseRefined", undefined, [
                     B("yes", "نعم", [S("step", "The refined text is used", "يُستخدم النص المنقَّح")]),
                     B("no", "لا", [S("step", "Your unrefined text goes on to enhance", "يمضي نصك دون تنقيح إلى التحسين", "gate/pure.ts enhance")]),
@@ -262,13 +262,13 @@ export const GATE: Page[] = [
         flow: [
           S("start", "The gate has built the prompt", "بنت البوابة الطلب", "gate/prepare.ts runPrepare"),
           S("step", "Record: the time and a fingerprint are stamped and one line is added to the ledger", "التسجيل: يُختم الوقت وبصمة ويُلحق سطر واحد بالسجل", "gate/ledger.rs complete"),
-          S("step", "The data class of the run is read from kun's files", "تُقرأ فئة بيانات التشغيل من ملفات كُن", "chat/rust.rs run_class"),
-          S("ask", "Is the work private?", "هل العمل خاص؟", "chat/rust.rs private_allowed", undefined, [
+          S("step", "The data class of the run is read from kun's files", "تُقرأ فئة بيانات التشغيل من ملفات كُن", "chat/mod.rs run_class"),
+          S("ask", "Is the work private?", "هل العمل خاص؟", "chat/mod.rs private_allowed", undefined, [
             B("yes", "نعم", [S("end", "Only Claude with your own sign-in may run it. If Claude is unavailable it waits, and it never falls back", "لا يشغّله إلا Claude بتسجيل دخولك. وإن لم يتوفر Claude ينتظر ولا يرجع إلى غيره")]),
             B("no", "لا", [
-              S("ask", "Is Claude unavailable?", "هل Claude غير متاح؟", "chat/rust.rs should_fall_back", undefined, [
+              S("ask", "Is Claude unavailable?", "هل Claude غير متاح؟", "chat/mod.rs should_fall_back", undefined, [
                 B("no", "لا", [S("step", "The run goes on as chosen", "يمضي التشغيل كما اختير")]),
-                B("yes", "نعم", [S("step", "Settings, Fallback decides", "تقرر الإعدادات، الرجوع", "chat/rust.rs fallback_stop")]),
+                B("yes", "نعم", [S("step", "Settings, Fallback decides", "تقرر الإعدادات، الرجوع", "chat/mod.rs fallback_stop")]),
               ]),
             ]),
           ]),
