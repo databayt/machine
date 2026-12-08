@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { whenIdle } from "@/lib/idle";
 import { ArrowDownIcon, InfoIcon, RotateCcwIcon } from "lucide-react";
-
 import type { Locale } from "@/components/local/config";
 import type { Event } from "../driver/types";
 import { board as loadBoard, fill as fillFormula, formulas as loadFormulas, loadBoardAll, matchText, packInfo, runQuick, stationLog, stationStage } from "../pack/actions";
@@ -44,6 +43,7 @@ import type { Message } from "./message";
 import { useSuggest } from "./use-suggest";
 import { type Family, familyOf } from "./model-pure";
 import { Composer, type Fill } from "./composer";
+import { ChatLoading } from "./loading";
 import { useGear } from "../gear/content";
 import { copy as socialCopy } from "../social/config";
 import { fileRefine } from "../social/send-refine";
@@ -1259,7 +1259,7 @@ export default function ChatContent({
     setSettingsOpen(true);
   };
 
-  if (inApp === null) return null;
+  if (inApp === null) return <ChatLoading />;
   if (!inApp) return <OpenInMachine lang={lang} />;
 
   const empty = messages.length === 0;

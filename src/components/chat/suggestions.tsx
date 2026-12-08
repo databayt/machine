@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   ActivityIcon,
@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 
 import { copy, tr } from "./config";
 import { type HomeOption, iconKey } from "./options";
+import { ROWS_SPACE } from "./loading";
 import { slashOptionId } from "./slash";
 
 /** The lucide icons a formula may name (`icon` in its header), by `iconKey`; anything else falls back. */
@@ -125,7 +126,15 @@ export function Suggestions({
   // Options the person cleared with ✕ — gone for this visit.
   const [cleared, setCleared] = useState<string[]>([]);
   const shown = options.filter((o) => !cleared.includes(o.key));
-  if (shown.length === 0) return null;
+  // The rows' place is kept until the first ones come, so the box above does not jump; given up soon when there are none.
+  const [waiting, setWaiting] = useState(true);
+  const some = options.length > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const id = setTimeout(() => setWaiting(false), some ? 0 : 1500);
+    return () => clearTimeout(id);
+  }, [waiting, some]);
+  if (shown.length === 0) return waiting && !some ? <div aria-hidden className={ROWS_SPACE} /> : null;
   return (
     <ul id={listId} role={listId ? "listbox" : undefined} className="flex w-full flex-col">
       {shown.map((o, i) => {

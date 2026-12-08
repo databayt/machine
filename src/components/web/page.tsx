@@ -14,11 +14,12 @@ import { SHELL_TOP } from "../shell/grid"
 import { PageShell } from "../shell/page"
 import { webPage, type Rect } from "./actions"
 import { copy } from "./config"
+import { WebLoading } from "./loading"
 import { useNativeSlot } from "./slot"
 
 export default function PageView({ lang, id, url, title }: { lang: Locale; id: string; url: string; title: string }) {
   const inApp = useInMachine()
-  if (inApp === null) return null
+  if (inApp === null) return <WebLoading />
   if (!inApp)
     return (
       <PageShell title={title}>

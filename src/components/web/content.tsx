@@ -25,6 +25,7 @@ import { terminalLanes, terminalSaveContext } from "../terminal/actions"
 import { webOpen, webSeats, webStatus, webTranscript, type Rect, type SeatList, type SeatStatus } from "./actions"
 import { copy } from "./config"
 import { carryHref, handoffPrompt, MAX_CONTEXT_CHARS, seedTargets, transcriptText, type Next, type Target } from "./handoff"
+import { WebLoading } from "./loading"
 import { useNativeSlot } from "./slot"
 
 export default function Brainstorm({ lang }: { lang: Locale }) {
@@ -40,7 +41,7 @@ export default function Brainstorm({ lang }: { lang: Locale }) {
       .catch(() => setList({ seats: [], missing: true }))
   }, [inApp])
 
-  if (inApp === null) return null
+  if (inApp === null) return item ? <WebLoading full /> : null
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>
