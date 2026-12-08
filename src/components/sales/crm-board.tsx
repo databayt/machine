@@ -110,7 +110,7 @@ export function CrmBoard({ repo, sub, lang, onFormula }: { repo: string; sub: st
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <Input dir="auto" value={q} placeholder={t(copy.search)} aria-label={t(copy.search)} className="h-8 flex-1 text-sm" onChange={(e) => setQ(e.target.value)} />
+        <Input dir="auto" value={q} placeholder={t(copy.search)} aria-label={t(copy.search)} className="h-8 flex-1 text-sm" onChange={(e) => setQ(e.target.value)} onKeyDown={stayOnEnter} />
         {list.canAdd && !adding ? (
           <Button type="button" size="sm" variant="ghost" className="h-7 rounded-full px-3 text-xs" onClick={() => setAdding(true)}>
             + {t(copy.add)}
@@ -290,6 +290,13 @@ function AskDialog({ ask, repo, sub, list, t, isAr, onClose, onYes, onChange }: 
   )
 }
 
+/** Enter in one of the menu's own inputs must not submit the chat box around it. True when it was that Enter (not an IME's). */
+function stayOnEnter(e: React.KeyboardEvent): boolean {
+  if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return false
+  e.preventDefault()
+  return !e.nativeEvent.isComposing
+}
+
 /** Name, phone, city. The same phone is refused with its record; a similar name is listed, and the person may add anyway. */
 function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: string; t: T; word: (s: string) => string; onClose: () => void; onAdded: () => void }) {
   const act = useAction()
@@ -316,7 +323,8 @@ function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: 
     })
   }
   return (
-    <form className="bg-muted/50 flex flex-col gap-2 rounded-xl p-2" onSubmit={(e) => { e.preventDefault(); submit() }}>
+    // Not a <form>: the menu is already inside the chat box's form, and a nested one submits the box.
+    <div role="group" aria-label={t(copy.add)} className="bg-muted/50 flex flex-col gap-2 rounded-xl p-2" onKeyDown={(e) => { if (stayOnEnter(e) && !act.busy) submit() }}>
       <Input autoFocus dir="auto" value={name} maxLength={120} placeholder={t(copy.addName)} aria-label={t(copy.addName)} className="h-8 text-sm" onChange={(e) => setName(e.target.value)} />
       <div className="grid grid-cols-2 gap-2">
         <Input dir="ltr" type="tel" autoComplete="off" value={phone} maxLength={32} placeholder="+249…" aria-label={t(copy.addPhone)} className="h-8 text-sm" onChange={(e) => { setPhone(e.target.value); setBad(false) }} />
@@ -340,10 +348,10 @@ function AddForm({ repo, sub, t, word, onClose, onAdded }: { repo: string; sub: 
         <Pill disabled={act.busy} onClick={onClose}>
           {t(copy.cancel)}
         </Pill>
-        <Button type="submit" size="sm" className="rounded-full" disabled={act.busy || !name.trim()}>
+        <Button type="button" size="sm" className="rounded-full" disabled={act.busy || !name.trim()} onClick={submit}>
           {act.busy ? t(copy.adding) : t(anyway ? copy.addAnyway : copy.add)}
         </Button>
       </div>
-    </form>
+    </div>
   )
 }

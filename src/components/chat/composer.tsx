@@ -708,6 +708,9 @@ export function Composer({
       <form
         ref={formRef}
         onSubmit={(e) => {
+          // The menu lives in this form, and React bubbles a dialog's submit up to it too (a CRM note, a phone).
+          // Only the box's own submit may send.
+          if (e.target !== e.currentTarget) return;
           e.preventDefault();
           submit();
         }}
