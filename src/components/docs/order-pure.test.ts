@@ -124,3 +124,10 @@ test("the channels match the chat's targets; seven sends cover seats, agents, Ku
   for (const s of SENDS) assert.ok(s.name.ar && ARABIC.test(s.note.ar))
 })
 
+test("every station follows one pattern: a line, then three points, in both languages", () => {
+  assert.equal(STATIONS.length, 7)
+  for (const s of STATIONS) {
+    assert.equal(s.points.length, 3, s.id)
+    for (const x of [s.name, s.note, ...s.points]) assert.ok(x.en.trim() && ARABIC.test(x.ar), `${s.id}: ${x.en}`)
+  }
+})

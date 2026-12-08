@@ -8,42 +8,77 @@ export interface T {
 
 // ---- the chain ----
 
-export const STATIONS: { id: string; name: T; note: T; hot?: boolean }[] = [
+/** Every station reads the same way: what it is for in one line, then three short points. */
+export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
   {
     id: "doors",
     name: { en: "Doors", ar: "الأبواب" },
-    note: { en: "Chat, terminal, voice, Slack or a GitHub issue. Every request starts here.", ar: "محادثة أو طرفية أو صوت أو Slack أو قضية على GitHub. من هنا يبدأ كل طلب." },
+    note: { en: "Where a request comes in.", ar: "من هنا يدخل الطلب." },
+    points: [
+      { en: "Chat or voice", ar: "محادثة أو صوت" },
+      { en: "The terminal", ar: "الطرفية" },
+      { en: "Slack or a GitHub issue", ar: "Slack أو قضية على GitHub" },
+    ],
   },
   {
     id: "gate",
     name: { en: "Gate", ar: "البوابة" },
-    note: { en: "Fixes typos, scores the words for each department and picks the formula. It counts; it never guesses.", ar: "تصحح الأخطاء، وتحسب نقاط الكلمات لكل قسم، وتختار الصيغة. تحسب ولا تخمّن." },
+    note: { en: "Finds the right department.", ar: "تجد القسم المناسب." },
+    points: [
+      { en: "Fixes the typos", ar: "تصحح الأخطاء الإملائية" },
+      { en: "Scores every word", ar: "تحسب نقاط كل كلمة" },
+      { en: "Picks the formula", ar: "تختار الصيغة" },
+    ],
   },
   {
     id: "prompt",
     name: { en: "Prompt", ar: "الطلب" },
-    note: { en: "Turns your words into a clear brief: the goal, the context, what is missing and what done looks like.", ar: "يحوّل كلماتك إلى طلب واضح: الهدف، والسياق، وما ينقص، ومتى يكتمل العمل." },
+    note: { en: "Writes a clear brief.", ar: "يكتب طلباً واضحاً." },
+    points: [
+      { en: "The goal and the context", ar: "الهدف والسياق" },
+      { en: "What is still missing", ar: "ما لا يزال ناقصاً" },
+      { en: "What done looks like", ar: "متى يكتمل العمل" },
+    ],
   },
   {
     id: "jibril",
     name: { en: "Gabriel", ar: "جبريل" },
-    note: { en: "Reads what the gate left open and splits big requests into steps. Anything public or paid waits for the owner's yes.", ar: "يقرأ ما تركته البوابة مفتوحاً، ويقسّم الطلب الكبير إلى خطوات. وكل ما هو علني أو مدفوع ينتظر موافقة المالك." },
-    hot: true,
+    note: { en: "Splits the big requests.", ar: "يقسّم الطلبات الكبيرة." },
+    points: [
+      { en: "Reads what the gate left open", ar: "يقرأ ما تركته البوابة مفتوحاً" },
+      { en: "Puts the steps in order", ar: "يرتّب الخطوات" },
+      { en: "Asks before it spends or posts", ar: "يستأذن قبل الإنفاق أو النشر" },
+    ],
   },
   {
     id: "department",
     name: { en: "Department", ar: "القسم" },
-    note: { en: "Its lead agent does the work, inside the department's own repos and rules.", ar: "ينفّذ وكيله القائد العمل، داخل مستودعات القسم وقواعده." },
+    note: { en: "Does the work.", ar: "ينجز العمل." },
+    points: [
+      { en: "Its lead agent runs each step", ar: "وكيله القائد ينفّذ كل خطوة" },
+      { en: "Only in its own repos", ar: "داخل مستودعاته فقط" },
+      { en: "By its own rules", ar: "وفق قواعده" },
+    ],
   },
   {
     id: "steps",
     name: { en: "Steps", ar: "الخطوات" },
-    note: { en: "Each step is a GitHub issue. It closes only with proof: a commit, a link or a screenshot.", ar: "كل خطوة قضية على GitHub. ولا تُغلق إلا بدليل: إيداع أو رابط أو لقطة شاشة." },
+    note: { en: "Tracks every piece.", ar: "تتابع كل جزء." },
+    points: [
+      { en: "One GitHub issue per step", ar: "قضية على GitHub لكل خطوة" },
+      { en: "A commit, link or screenshot", ar: "إيداع أو رابط أو لقطة شاشة" },
+      { en: "No proof, no close", ar: "لا تُغلق بلا دليل" },
+    ],
   },
   {
     id: "ledger",
     name: { en: "Ledger", ar: "السجل" },
-    note: { en: "Accepts the work, scores it and teaches the gate what it learned.", ar: "يقبل العمل ويقيّمه، ويعلّم البوابة ما تعلّمه." },
+    note: { en: "Closes the loop.", ar: "يغلق الحلقة." },
+    points: [
+      { en: "Accepts the work", ar: "يقبل العمل" },
+      { en: "Scores it", ar: "يقيّمه" },
+      { en: "Teaches the gate new words", ar: "يعلّم البوابة كلمات جديدة" },
+    ],
   },
 ]
 

@@ -151,18 +151,23 @@ function Chain({ lang, onStation }: { lang: Locale; onStation?: (id: string) => 
           const face = (
             <>
               <span className="block font-docs-head text-2xl font-semibold tracking-[-0.01em]">{t(s.name)}</span>
-              <span className="mt-2 block text-muted-foreground">{t(s.note)}</span>
+              <span className="mt-2 block">{t(s.note)}</span>
+              <span className="mt-auto flex flex-col gap-2.5 pt-6 text-muted-foreground">
+                {s.points.map((p) => (
+                  <span key={p.en}>{t(p)}</span>
+                ))}
+              </span>
             </>
           )
           return (
             <div key={s.id} className="flex items-stretch">
               {i > 0 && <Arrow />}
               {onStation ? (
-                <button type="button" onClick={() => onStation(`order-${s.id === "jibril" ? "gabriel" : s.id}`)} className="flex w-[17rem] shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl border border-foreground/15 p-6 text-start text-[17px] leading-relaxed">
+                <button type="button" onClick={() => onStation(`order-${s.id === "jibril" ? "gabriel" : s.id}`)} className="flex min-h-80 w-[17rem] shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl border border-foreground/15 p-6 text-start text-[15px] leading-snug">
                   {face}
                 </button>
               ) : (
-                <Card className="w-[17rem] p-6 text-[17px]">{face}</Card>
+                <Card className="flex min-h-80 w-[17rem] flex-col p-6 text-[15px] leading-snug">{face}</Card>
               )}
             </div>
           )
