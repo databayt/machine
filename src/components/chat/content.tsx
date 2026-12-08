@@ -41,6 +41,7 @@ import { busView, isMine, rememberJob, validBusResult } from "./bus-result-pure"
 import { splitNote } from "./activity-pure";
 import { type Answered, DECLINED_MESSAGE, answersMessage, isAnswersMessage, parseAnswers } from "./ask-pure";
 import type { Message } from "./message";
+import { useSuggest } from "./use-suggest";
 import { type Family, familyOf } from "./model-pure";
 import { Composer, type Fill } from "./composer";
 import { useGear } from "../gear/content";
@@ -627,6 +628,9 @@ export default function ChatContent({
   }, [inApp, resume]);
 
   const busy = jobId !== null;
+  /** Runs that ended well: each one asks for the grey next message. */
+  const [ended, setEnded] = useState(0);
+  const suggested = useSuggest({ ended, messages, busy, off: privChat || !!stageChat.current, dept: ctx.dept });
   /** Stop: a run is stopped in Rust; a send still being prepared (refine runs first) never starts. */
   const stopJob = () => {
     if (!jobId) return;
@@ -969,6 +973,7 @@ export default function ChatContent({
           trace: finalTrace,
         }));
         setJobId(null);
+        if (end === "ok") setEnded((n) => n + 1);
         if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText, finalTrace);
       }
     },
@@ -2396,6 +2401,8 @@ export default function ChatContent({
             commandArgs={commandArgs}
             modelPicker={modelPicker}
             menuPlacement="flow"
+            next={suggested.next}
+            onNextUsed={suggested.used}
             onMenuFlow={keepEnd}
             onCommandOpen={onCommandOpen}
             onPickFormula={pickFormula}

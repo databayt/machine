@@ -28,6 +28,9 @@ use ts_rs::TS;
 /// Which chat models are ready (see the module).
 #[path = "ready.rs"]
 pub mod ready;
+/// The grey next message after a reply.
+#[path = "suggest.rs"]
+pub mod suggest;
 
 use crate::{
     brain::{
@@ -2367,7 +2370,7 @@ async fn ready(fresh: Option<bool>) -> Vec<ready::Ready> {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("chat")
-        .invoke_handler(tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready])
+        .invoke_handler(tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready, suggest::suggest])
         .setup(|app, _api| {
             let handle = app.clone();
             ready::set_notifier(move || {

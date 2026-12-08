@@ -26,6 +26,8 @@ use tokio::{
 use ts_rs::TS;
 
 mod shim;
+/// One small question to Claude beside a chat.
+pub mod quick;
 
 /// Which agent CLI runs the job.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -103,6 +103,16 @@ export async function refine(prompt: string, repo: string | null, department: st
   return safe.restore(out)
 }
 
+/** The person's likely next message after a reply (one small Claude turn, no session), or null. Never throws; an older app has no such command. */
+export async function suggest(conversation: string): Promise<string | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<string | null>("plugin:chat|suggest", { conversation })
+  } catch {
+    return null
+  }
+}
+
 /** Cancels a running job. False when it was not running. */
 export async function stop(jobId: string): Promise<boolean> {
   if (!isTauri()) return false

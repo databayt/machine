@@ -66,6 +66,7 @@ import { mentionCopy } from "./mention-config";
 import { useMention } from "./use-mention";
 import { resolveTags } from "../files/actions";
 import { applyOption, cleanOptions, hasArabic, moveHighlight } from "../intent/pure";
+import { restOf, takesSuggestion } from "./suggest-pure";
 import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
 import { SlashMenu, slashOptionId, type MenuPlacement } from "./slash";
 import type { GateSource } from "../gate/types";
@@ -143,6 +144,8 @@ export function Composer({
   menuPlacement = "over",
   onMenuFlow,
   modelPicker,
+  next,
+  onNextUsed,
 }: {
   lang: Locale;
   /** The /social/publish pattern: a gear beside send that opens the settings panel above the box (the film). */
@@ -184,6 +187,10 @@ export function Composer({
   onDismissChip?: (chip: Chip) => void;
   /** The completion of the line under the caret (the gate's pool), shown as muted ghost text; Tab accepts. Null: none. */
   ghost?: (prefix: string) => Promise<string | null>;
+  /** The likely next message after a reply: grey in the empty box, and its rest while the person types along it. */
+  next?: string | null;
+  /** The person took it. */
+  onNextUsed?: () => void;
   /**
    * What the first message still lacks (Rust reads it, offline): the detail it asks next as muted text after the caret, and up to
    * three options for it. It gets the text as it would be sent, references block included. The words are a hint, not a
@@ -315,6 +322,7 @@ export function Composer({
   /** The completion shown after the caret, for the text it was asked for. */
   const [ghostText, setGhostText] = useState<{ forText: string; text: string; hint?: boolean } | null>(null);
   const ghostSeq = useRef(0);
+  const [nextOff, setNextOff] = useState<string | null>(null);
   const ghostRef = useRef(ghost);
   ghostRef.current = ghost;
   const hintRef = useRef(hint);
@@ -675,9 +683,12 @@ export function Composer({
   /** The open panel composes a request and the box is empty: the chip line shows and the round button sends it. */
   const ring = settings?.progress === null || settings?.progress === undefined ? null : Math.min(1, Math.max(0, settings.progress));
   const composedShown = settings?.open && settings.composed && !hasText && !busy ? settings.composed : null;
+  /** The suggested next message, or what is left of it: never over a menu or a dictation, and not again once Esc closed it. */
+  const nextRest = next && next !== nextOff ? restOf(next, text) : null;
+  const nextShown = nextRest && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? nextRest : null;
   /** The ghost completion: only for the text it was asked for, with the caret at the end, and nothing else open. */
-  const ghostShown =
-    ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? ghostText : null;
+  const ghostShown: typeof ghostText =
+    nextShown && text ? { forText: text, text: nextShown } : ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? ghostText : null;
   /** The detail the box asks, for this text: only with the caret at the end, and nothing else open. */
   const intentShown =
     intent && intent.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? intent : null;
@@ -1249,6 +1260,25 @@ export function Composer({
                     return;
                   }
                 }
+                if (nextShown && next && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                  const el = e.currentTarget;
+                  if (takesSuggestion(e.key, hasArabic(next)) && el.selectionStart === el.selectionEnd) {
+                    e.preventDefault();
+                    const full = text + nextShown;
+                    applied.current = null;
+                    pendingCaret.current = full.length;
+                    setText(full);
+                    setCaret(full.length);
+                    onNextUsed?.();
+                    return;
+                  }
+                  if (e.key === "Escape" && !settings?.open) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setNextOff(next);
+                    return;
+                  }
+                }
                 if (composedShown && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
                   e.preventDefault();
                   void draftComposed();
@@ -1326,13 +1356,13 @@ export function Composer({
               maxLength={4000}
               autoFocus={autoFocus}
               enterKeyHint="send"
-              dir="auto"
+              dir={nextShown && !text ? (hasArabic(nextShown) ? "rtl" : "ltr") : "auto"}
               role="combobox"
               aria-expanded={slashOpen || optionsOpen}
               aria-controls={slashOpen ? listId : optionsOpen ? optionsId : undefined}
               aria-activedescendant={slashOpen ? slashOptionId(listId, slashAt) : optionsOpen && optionAtShown !== null ? slashOptionId(optionsId, optionAtShown) : undefined}
               aria-autocomplete="list"
-              placeholder={voiceDraft ? "" : t(copy.placeholder)}
+              placeholder={voiceDraft ? "" : !text && nextShown ? nextShown : t(copy.placeholder)}
               aria-label={t(copy.placeholder)}
               className={cn(
                 "relative block w-full resize-none bg-transparent px-1 py-2 text-[17px] leading-6 outline-none placeholder:text-muted-foreground",
