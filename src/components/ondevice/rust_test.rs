@@ -348,3 +348,11 @@ fn the_fit_decides_ready_or_slow() {
     fs::write(dirs.fit(), serde_json::to_vec(&fit::judge(5_000, Some(1_000))).unwrap()).unwrap();
     assert_eq!(status_of(&dirs, Some(&asset), &view).reason.as_deref(), Some("memory"));
 }
+
+#[test]
+fn every_setting_but_off_may_ask_the_2b() {
+    assert!(uses_local(FrontMode::Haiku));
+    assert!(uses_local(FrontMode::Both));
+    assert!(uses_local(FrontMode::Local));
+    assert!(!uses_local(FrontMode::Off));
+}

@@ -1,5 +1,6 @@
 //! ondevice — the second reader of a new chat's first message: a small model (MiniCPM5-2B) on this computer, an optional
-//! download. The first reader is Haiku on kun's server (`front/`). Settings → "Quick read" chooses between them.
+//! download. The first reader is Haiku on kun's server (`front/`). Settings → "Quick read" chooses between them: `local` and
+//! `both` use this model first; `haiku` (the default) uses it only when Haiku is not connected, and only if it is installed and fit.
 //!
 //! Nothing is downloaded until the person asks. The runner (`llama-server`, llama.cpp b13056) and the model come down in
 //! the background, resumably; a model file already in `~/.kun/machine/models` is adopted, never changed. Everything this
@@ -452,6 +453,12 @@ fn local_remove() -> Result<Status, String> {
     Ok(local_status())
 }
 
+/// Whether this setting lets a message reach the 2B: every one but `off`.
+#[must_use]
+pub const fn uses_local(mode: FrontMode) -> bool {
+    !matches!(mode, FrontMode::Off)
+}
+
 /// Why the 2B cannot be used right now, or the details to use it.
 fn usable() -> Result<serve::Ctx, &'static str> {
     let dirs = dirs().ok_or("not_installed")?;
@@ -463,11 +470,11 @@ fn usable() -> Result<serve::Ctx, &'static str> {
 }
 
 /// `local_call` — the decision on the 2B; any other op is refused (`bad_request`). Never fails the caller: the reply says why it could not help.
-/// Only when the setting is `local` or `both`, only when it is installed and fit, and only to 127.0.0.1.
+/// Any setting but `off` may ask (`haiku` asks only after Haiku was not connected: the page decides), only when it is installed and fit, and only to 127.0.0.1.
 #[tauri::command]
 async fn local_call(op: String, text: String, dept: Option<String>) -> Reply {
     let mode = settings::load().map(|s| s.front).unwrap_or_default();
-    if !matches!(mode, FrontMode::Local | FrontMode::Both) {
+    if !uses_local(mode) {
         return Reply::fail("setting", 0);
     }
     match usable() {

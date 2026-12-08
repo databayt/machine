@@ -25,13 +25,14 @@ export async function frontCall(ask: FrontAsk): Promise<FrontReply> {
 export const haiku: FrontSource = { name: "haiku", call: frontCall }
 
 /**
- * Who reads this send's first message, from what Settings says now: Haiku, this computer, both, or nobody (null). The 2B's
- * state is read only when the person chose it. A setting that cannot be read is Haiku, as the Rust side also reads it.
+ * Who reads this send's first message, from what Settings says now: Haiku (with the 2B behind it when Haiku is not connected), this
+ * computer, both, or nobody (null). The 2B's state is read unless the person chose off. A setting that cannot be read is Haiku, as the Rust side also reads it.
  */
 export async function currentFront(): Promise<FrontSource | null> {
   try {
     const mode = (await loadSettings())?.front ?? "haiku"
-    const status = mode === "local" || mode === "both" ? await localStatus() : null
+    // Haiku mode reads it too, for the 2B's fallback; localStatus never rejects, and a failed read is "not installed".
+    const status = mode === "off" ? null : await localStatus()
     return chooseSource(mode, haiku, local, localState(status))
   } catch {
     return haiku

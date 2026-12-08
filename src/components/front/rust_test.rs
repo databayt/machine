@@ -2,7 +2,7 @@ use std::{future::Future, sync::Mutex, time::Duration};
 
 use serde_json::{Value, json};
 
-use super::{ENDPOINT, LIMIT, Reply, Request, SPLIT_TEXT_MAX, TEXT_MAX, call_with, split_steps};
+use super::{ENDPOINT, LIMIT, Reply, Request, SPLIT_TEXT_MAX, TEXT_MAX, call_with, split_steps, uses_haiku};
 use crate::{
     network::api::{Api, ApiError},
     settings::FrontMode,
@@ -250,4 +250,12 @@ async fn only_a_known_department_and_a_plain_repo_go_out() {
     let api = Mock::says(json!({"ok": false, "reason": "off"}));
     call_with(&api, FrontMode::Haiku, &Request { dept: Some("finance".into()), repo: Some("a b;c".into()), ..req("split", "split this up please") }, LIMIT).await;
     assert_eq!(api.body(), json!({"op": "split", "text": "split this up please"}));
+}
+
+#[test]
+fn only_haiku_and_both_may_reach_haiku_and_local_never_does() {
+    assert!(uses_haiku(FrontMode::Haiku));
+    assert!(uses_haiku(FrontMode::Both));
+    assert!(!uses_haiku(FrontMode::Local));
+    assert!(!uses_haiku(FrontMode::Off));
 }

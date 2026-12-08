@@ -1,7 +1,7 @@
 "use client"
 
 // front — the one Settings row for the chat's front layer, beside "Send to": who reads a new chat's first message before it
-// goes to Claude. Four choices; and, only when this computer is one of them, the state of the optional download (about 1.6 GB):
+// goes to Claude. Four choices; and, unless it is Off, the state of the optional download (about 1.6 GB):
 // size, progress, Pause, Resume, Remove. Nothing is downloaded until the person presses Download. The words are in row-pure.ts.
 import { useCallback, useEffect, useState } from "react"
 
@@ -25,7 +25,7 @@ export function FrontRow({ isAr }: { isAr: boolean }) {
       .catch(() => setMode(null))
   }, [])
 
-  const local = mode === "local" || mode === "both"
+  const local = mode !== null && mode !== "off"
   const refresh = useCallback(() => {
     void localStatus().then(setStatus)
   }, [])

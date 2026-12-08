@@ -6,7 +6,7 @@ import { test } from "node:test"
 import { EMPTY_VOCAB } from "../gate/pure.ts"
 import type { Gate, GatePack } from "../gate/types.ts"
 import { runGate } from "../intent/recorded.ts"
-import { both, chooseSource, localOnly, localState, unavailable } from "./choice.ts"
+import { NOT_CONNECTED, SKIP_MS, both, chooseSource, haikuFirst, localOnly, localState, makeSkip, unavailable } from "./choice.ts"
 import { frontStage, type FrontStageInput } from "./flow.ts"
 import { severalJobs } from "./several.ts"
 import type { FrontAsk, FrontBrief, FrontDecision, FrontReply, FrontSource } from "./types.ts"
@@ -47,9 +47,13 @@ const ASK = (op: "decide" | "brief", several = false): FrontAsk => ({ op, text: 
 
 test("haiku and off: as before; the old values keep working and an absent one reads as haiku", () => {
   const h = fake("haiku", {}), l = fake("local", {})
-  assert.equal(chooseSource("haiku", h, l, READY), h)
-  assert.equal(chooseSource(undefined, h, l, READY), h)
-  assert.equal(chooseSource(null, h, l, { usable: false, why: "not_installed" }), h)
+  const unusable = { usable: false, why: "not_installed" } as const
+  assert.equal(chooseSource("haiku", h, l, unusable), h, "no usable 2B: plain Haiku")
+  assert.equal(chooseSource(undefined, h, l, unusable), h)
+  assert.equal(chooseSource(null, h, l, unusable), h)
+  assert.equal(chooseSource("haiku", h, l, READY)?.name, "haiku", "a usable 2B stands behind Haiku")
+  assert.notEqual(chooseSource("haiku", h, l, READY), h)
+  assert.equal(chooseSource("haiku", h, l, READY)?.serial ?? false, false, "decide and brief stay parallel")
   assert.equal(chooseSource("off", h, l, READY), null)
   assert.equal(chooseSource("off", h, l, { usable: false, why: "x" }), null)
 })
@@ -141,6 +145,111 @@ test("the app's status becomes a state: only ready is usable", () => {
   assert.deepEqual(localState({ state: "slow" }), { usable: false, why: "too_slow" })
   for (const s of ["none", "downloading", "paused", "preparing", "failed", "unsupported"] as const) assert.deepEqual(localState({ state: s }), { usable: false, why: "not_installed" })
   assert.deepEqual(localState(null), { usable: false, why: "not_installed" })
+})
+
+// --- Haiku first, the 2B when Haiku is not connected -------------------------------------------------------------
+
+const clock = () => {
+  const c = { t: 1000, now: () => c.t }
+  return c
+}
+
+test("haiku first: every not-connected reason falls back to the 2B, tagged local, with both waits", async () => {
+  assert.deepEqual([...NOT_CONNECTED].sort(), ["billing", "capped", "daily", "ledger", "model_error", "no_token", "off", "offline", "status"])
+  for (const reason of NOT_CONNECTED) {
+    const h = fake("haiku", { decide: failed(reason, 300) }), l = fake("local", { decide: sales() })
+    const r = await haikuFirst(h, l, makeSkip(clock().now)).call(ASK("decide"))
+    assert.equal(r.source, "local", reason)
+    assert.equal(r.ok && r.op === "decide" && r.decision.dept, "sales", reason)
+    assert.equal(r.ms, 300 + 640, `${reason}: both waits`)
+  }
+})
+
+test("haiku first: any other failure stays a failure and the 2B is never asked", async () => {
+  for (const reason of ["timeout", "bad_reply", "too_long", "secret", "setting", "error", "bad_json", "bad_request"]) {
+    const h = fake("haiku", { decide: failed(reason, 50) }), l = fake("local", { decide: sales() })
+    const skip = makeSkip(clock().now)
+    const r = await haikuFirst(h, l, skip).call(ASK("decide"))
+    assert.deepEqual([r.ok, r.ok ? null : r.reason, r.source], [false, reason, "haiku"], reason)
+    assert.equal(l.asks.length, 0, reason)
+    assert.equal(skip.active(), null, `${reason}: Haiku is not skipped`)
+  }
+})
+
+test("haiku first: a working Haiku is untouched, and the 2B is not asked", async () => {
+  const h = fake("haiku", { decide: sales() }), l = fake("local", { decide: decide({ kind: "unsure" }) })
+  const r = await haikuFirst(h, l, makeSkip(clock().now)).call(ASK("decide"))
+  assert.equal(r.source, "haiku")
+  assert.equal(l.asks.length, 0)
+})
+
+test("haiku first: several jobs and briefs never reach the 2B, and keep Haiku's reason", async () => {
+  const h = fake("haiku", { decide: failed("offline", 10), brief: failed("capped", 10) }), l = fake("local", { decide: sales(), brief: brief() })
+  const src = haikuFirst(h, l, makeSkip(clock().now))
+  const many = await src.call(ASK("decide", true))
+  assert.deepEqual([many.ok, many.ok ? null : many.reason, many.source], [false, "offline", "haiku"])
+  const b = await src.call(ASK("brief"))
+  assert.deepEqual([b.ok, b.ok ? null : b.reason], [false, "offline"], "brief fails at once with the remembered reason")
+  assert.equal(l.asks.length, 0)
+})
+
+test("haiku first: a 2B that fails too gives Haiku's own reason, tagged haiku", async () => {
+  for (const second of [failed("timeout", 20000), failed("not_installed"), failed("bad_reply")]) {
+    const h = fake("haiku", { decide: failed("no_token", 100) }), l = fake("local", { decide: second })
+    const r = await haikuFirst(h, l, makeSkip(clock().now)).call(ASK("decide"))
+    assert.deepEqual([r.ok, r.ok ? null : r.reason, r.source], [false, "no_token", "haiku"])
+    assert.equal(r.ms, 100 + second.ms)
+  }
+})
+
+test("haiku first: after a not-connected failure Haiku is skipped for 60 s, then asked again", async () => {
+  const c = clock()
+  const h = fake("haiku", { decide: failed("offline", 5), brief: failed("offline", 5) }), l = fake("local", { decide: sales() })
+  const src = haikuFirst(h, l, makeSkip(c.now))
+  await src.call(ASK("decide"))
+  assert.equal(h.asks.length, 1)
+  c.t += SKIP_MS - 1
+  const during = await src.call(ASK("decide"))
+  assert.equal(h.asks.length, 1, "Haiku was not asked inside the window")
+  assert.equal(during.source, "local")
+  const brief1 = await src.call(ASK("brief"))
+  assert.deepEqual([brief1.ok, brief1.ok ? null : brief1.reason], [false, "offline"])
+  assert.equal(h.asks.length, 1)
+  c.t += 1
+  await src.call(ASK("decide"))
+  assert.equal(h.asks.length, 2, "asked again once the window closed")
+})
+
+test("haiku first: decide and brief run together, one failing never breaks the other's handling", async () => {
+  const h = fake("haiku", { decide: sales(), brief: failed("status", 5) }), l = fake("local", { decide: sales() })
+  const skip = makeSkip(clock().now)
+  const src = haikuFirst(h, l, skip)
+  const [d, b] = await Promise.all([src.call(ASK("decide")), src.call(ASK("brief"))])
+  assert.deepEqual([d.ok, d.source], [true, "haiku"], "the decision Haiku already gave stands")
+  assert.deepEqual([b.ok, b.ok ? null : b.reason], [false, "status"])
+  assert.equal(skip.active(), "status")
+  // a second failure inside the window neither extends it nor changes the reason
+  skip.trip("offline")
+  assert.equal(skip.active(), "status")
+})
+
+test("this computer never calls Haiku, whatever the 2B says", async () => {
+  const h = fake("haiku", { decide: sales() }), l = fake("local", { decide: failed("offline") })
+  const r = await chooseSource("local", h, l, READY)!.call(ASK("decide"))
+  assert.equal(r.source, "local")
+  assert.equal(h.asks.length, 0)
+})
+
+test("flow: Haiku not connected, the 2B decides; the trace names the 2B and no brief is lost to a failure", async () => {
+  const h = fake("haiku", { decide: failed("no_token", 40), brief: failed("no_token", 40) }), l = fake("local", { decide: sales() })
+  const r = await frontStage(input(chooseSource("haiku", h, l, READY, makeSkip(clock().now))))
+  assert.equal(r.note?.source, "local")
+  assert.equal(r.note?.kind, "delegate")
+  assert.equal(r.note?.briefMs, 40)
+  assert.equal(r.note?.reason, "no_token", "the brief's failure is on the note")
+  assert.ok(r.kind === "run" && r.brief === null, "today's refine follows")
+  const placed = r.kind === "run" ? r.gate.why.join(" ") : ""
+  assert.ok(!placed.includes("front:haiku"), "the placement is not credited to Haiku")
 })
 
 // --- through the flow ----------------------------------------------------------------------------------------------

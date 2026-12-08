@@ -159,7 +159,7 @@ export async function frontStage(i: FrontStageInput): Promise<FrontResult> {
             reason = "unreadable"
           }
           if (placed) {
-            next = { ...placed, dept: dec.dept, loose: isLoose({ corrected: placed.corrected, dept: dec.dept }), why: [...placed.why, `front:${source.name}`] }
+            next = { ...placed, dept: dec.dept, loose: isLoose({ corrected: placed.corrected, dept: dec.dept }), why: [...placed.why, `front:${base.source}`] }
             applied.push(`dept ${dec.dept}`)
           }
         }

@@ -64,11 +64,16 @@ const failure: Record<string, Pair> = {
 
 const num = (n: number, isAr: boolean) => (isAr ? n.toLocaleString("ar-EG") : String(n))
 
-/** What the row shows under the choices when a local choice is picked. `status` null: the app cannot say. */
+/** What the row shows under the choices when the 2B can be used (every choice but Off). `status` null: the app cannot say. */
 export function shownFor(mode: FrontMode, status: LocalStatus | null, isAr: boolean): Shown {
-  if (mode !== "local" && mode !== "both") return { line: null, actions: [], percent: null }
+  if (mode === "off") return { line: null, actions: [], percent: null }
   if (!status) return { line: null, actions: [], percent: null }
-  const fallback = mode === "both" ? { en: "Until then, Haiku reads your messages.", ar: `إلى ذلك الحين يقرأ ${iso("Haiku", true)} رسائلك.` } : { en: "Until then, your messages go straight on, and never to Haiku.", ar: `إلى ذلك الحين تذهب رسائلك مباشرة، ولا تذهب إلى ${iso("Haiku", true)}.` }
+  const fallbacks: Record<"haiku" | "both" | "local", Pair> = {
+    haiku: { en: "It is used only when Haiku cannot be reached.", ar: `يُستخدم فقط عندما لا يمكن الوصول إلى ${iso("Haiku", true)}.` },
+    both: { en: "Until then, Haiku reads your messages.", ar: `إلى ذلك الحين يقرأ ${iso("Haiku", true)} رسائلك.` },
+    local: { en: "Until then, your messages go straight on, and never to Haiku.", ar: `إلى ذلك الحين تذهب رسائلك مباشرة، ولا تذهب إلى ${iso("Haiku", true)}.` },
+  }
+  const fallback = fallbacks[mode]
   const progress = `${num(status.percent, isAr)}٪`.replace("٪", isAr ? "٪" : "%")
   const withSize = (c: Pair) => `${pick(c, isAr)} ${pick(fallback, isAr)}`
   switch (status.state) {
@@ -84,7 +89,7 @@ export function shownFor(mode: FrontMode, status: LocalStatus | null, isAr: bool
       return { line: pick({ en: "Getting it ready on this computer…", ar: "جارٍ تجهيزه على هذا الجهاز…" }, isAr), actions: [], percent: 100 }
     case "ready":
       return {
-        line: pick({ en: "Ready on this computer.", ar: "جاهز على هذا الجهاز." }, isAr) + (status.fit_ms ? ` ${pick({ en: `About ${Math.round(status.fit_ms / 1000)} seconds a message.`, ar: `نحو ${num(Math.round(status.fit_ms / 1000), true)} ثانية للرسالة.` }, isAr)}` : ""),
+        line: pick({ en: "Ready on this computer.", ar: "جاهز على هذا الجهاز." }, isAr) + (mode === "haiku" ? ` ${pick(fallback, isAr)}` : "") + (status.fit_ms ? ` ${pick({ en: `About ${Math.round(status.fit_ms / 1000)} seconds a message.`, ar: `نحو ${num(Math.round(status.fit_ms / 1000), true)} ثانية للرسالة.` }, isAr)}` : ""),
         actions: ["remove"],
         percent: null,
       }

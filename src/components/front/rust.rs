@@ -7,7 +7,8 @@
 //!
 //! The server owns the model, the prompts and the department list. Machine only re-checks what it is handed
 //! (a department in the eight, a route in the three, steps that fit the planner) before the page may act on it.
-//! The 2B on this computer is the second source (`ondevice/`), behind the same seam on the page: `front/flow.ts`.
+//! The 2B on this computer is the second source (`ondevice/`), behind the same seam on the page: `front/flow.ts`. This
+//! command is Haiku only: `local` never reaches it. Under `haiku` the page asks the 2B itself when Haiku is not connected.
 
 use std::time::{Duration, Instant};
 
@@ -192,7 +193,7 @@ fn read(op: &str, body: &str, ms: u64) -> Reply {
 
 /// One front-layer call through `api`. Never errors: the reply says why it could not help. `mode` off makes no call at all.
 pub async fn call_with(api: &impl Api, mode: FrontMode, req: &Request, limit: Duration) -> Reply {
-    // Haiku is the cloud: only when the person chose it (alone, or beside this computer). `local` never reaches it.
+    // Haiku is the cloud: only when the person chose it (alone, or beside this computer; `haiku` also falls back to the 2B on the page). `local` never reaches it.
     if !uses_haiku(mode) {
         return Reply::fail("setting", 0);
     }

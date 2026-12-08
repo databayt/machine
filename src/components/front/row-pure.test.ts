@@ -15,8 +15,8 @@ test("four choices, each with a word in both languages", () => {
   assert.match(noteOf("local", false), /never leaves this computer/)
 })
 
-test("nothing about the download shows unless a local choice is picked", () => {
-  for (const m of ["haiku", "off"] as const) assert.deepEqual(shownFor(m, st("none"), false), { line: null, actions: [], percent: null })
+test("nothing about the download shows when Off is picked", () => {
+  assert.deepEqual(shownFor("off", st("none"), false), { line: null, actions: [], percent: null })
   assert.deepEqual(shownFor("local", null, false), { line: null, actions: [], percent: null })
 })
 
@@ -26,6 +26,20 @@ test("not downloaded: the size, and a Download button; nothing is started by cho
   assert.deepEqual(s.actions, ["download"])
   assert.match(s.line!, /never to Haiku/, "this computer never falls back to Haiku, and says so")
   assert.match(shownFor("both", st("none"), false).line!, /Haiku reads your messages/)
+})
+
+test("haiku: the optional download shows, says when it is used, and never claims messages skip Haiku", () => {
+  const none = shownFor("haiku", st("none"), false)
+  assert.match(none.line!, /about 1\.6 GB/)
+  assert.match(none.line!, /only when Haiku cannot be reached/)
+  assert.doesNotMatch(none.line!, /never to Haiku|straight on/)
+  assert.deepEqual(none.actions, ["download"], "it is offered, never started")
+  assert.deepEqual(shownFor("haiku", st("downloading", { percent: 42 }), false), { line: "Downloading 42%", actions: ["pause"], percent: 42 })
+  const ready = shownFor("haiku", st("ready", { fit_ms: 11000 }), false)
+  assert.match(ready.line!, /Ready.*only when Haiku cannot be reached.*About 11 seconds/)
+  assert.deepEqual(ready.actions, ["remove"])
+  assert.match(shownFor("haiku", st("slow", { reason: "slow" }), false).line!, /too slow.*only when Haiku cannot be reached/)
+  assert.deepEqual(shownFor("haiku", null, false), { line: null, actions: [], percent: null })
 })
 
 test("downloading, paused, preparing, ready: progress and the buttons that fit", () => {
@@ -56,7 +70,7 @@ test("each failure is a plain sentence, and a dropped connection can be resumed"
 
 test("Arabic: no Latin word outside an isolate, and every button has a label", () => {
   const states: LocalStatus[] = [st("none"), st("downloading", { percent: 5 }), st("paused", { percent: 5 }), st("preparing"), st("ready", { fit_ms: 9000 }), st("slow", { reason: "slow" }), st("slow", { reason: "memory" }), st("failed", { reason: "network" }), st("failed", { reason: "checksum" }), st("unsupported")]
-  for (const mode of ["local", "both"] as const) {
+  for (const mode of ["local", "both", "haiku"] as const) {
     for (const s of states) {
       const line = shownFor(mode, s, true).line ?? ""
       const bare = line.replace(/⁨[^⁩]*⁩/g, "")
@@ -65,4 +79,5 @@ test("Arabic: no Latin word outside an isolate, and every button has a label", (
   }
   for (const a of ["download", "pause", "resume", "remove", "again"] as const) assert.ok(buttonLabel[a].ar && buttonLabel[a].en)
   assert.match(shownFor("both", st("none"), true).line!, /⁨Haiku⁩/)
+  assert.match(shownFor("haiku", st("none"), true).line!, /⁨Haiku⁩/)
 })
