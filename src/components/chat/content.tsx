@@ -1029,7 +1029,7 @@ export default function ChatContent({
       : [];
   const options: HomeOption[] = scored && scored.length > 0 ? scored : mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
   /** While the box asks for a detail of the message, its options take the place of the rows. */
-  const intentList = useMemo(() => (intentView?.options.length ? intentRows(intentView.slot, intentView.options) : null), [intentView]);
+  const intentList = intentView?.options.length ? intentRows(intentView.slot, intentView.options) : null;
   const chosen =
     routes.find((r) => r.id === routeId) ??
     routes.find((r) => r.id === pack?.default_route) ??
