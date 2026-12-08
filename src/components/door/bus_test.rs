@@ -592,7 +592,7 @@ async fn a_cancelled_picture_script_leaves_no_process_behind() {
     let pidfile = t.path().join("pids");
     let mut cmd = Command::new(&script);
     cmd.arg(&pidfile);
-    let task = tokio::spawn(async move { run_script(cmd, "a prompt", Duration::from_secs(60)).await });
+    let task = tokio::spawn(async move { run_script(cmd, "a prompt", Duration::from_mins(1)).await });
     let parent = t.path().join("pids.parent");
     for _ in 0..200 {
         if parent.exists() && std::fs::read_to_string(&pidfile).is_ok_and(|s| !s.trim().is_empty()) {

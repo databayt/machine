@@ -365,7 +365,7 @@ mod fake {
         let t0 = Instant::now();
         assert!(check_due(DriverKind::Opencode, false, t0));
         assert!(!check_due(DriverKind::Opencode, false, t0 + Duration::from_secs(599)));
-        assert!(check_due(DriverKind::Opencode, true, t0 + Duration::from_secs(600)), "fresh skips the cache");
+        assert!(check_due(DriverKind::Opencode, true, t0 + Duration::from_mins(10)), "fresh skips the cache");
         assert!(!check_due(DriverKind::Opencode, false, t0 + Duration::from_secs(700)));
         assert!(check_due(DriverKind::Opencode, false, t0 + Duration::from_secs(1300)));
     }
