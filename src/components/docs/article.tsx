@@ -54,11 +54,26 @@ export function Article({
 }) {
   const t = tr(lang === "ar")
   const nb = neighbours(page, PAGES)
+  const nextLabel = nb.kind === "up" ? copy.up : nb.kind === "first" ? copy.first : copy.next
+  const links = (
+    <>
+      {nb.prev && (
+        <button type="button" onClick={() => onPick(nb.prev!.id)} className={link}>
+          {t(copy.prev)}: {t(nb.prev.title)}
+        </button>
+      )}
+      {nb.next && (
+        <button type="button" onClick={() => onPick(nb.next!.id)} className={link}>
+          {t(nextLabel)}: {t(nb.next.title)}
+        </button>
+      )}
+    </>
+  )
   const groups: React.ReactNode[] = []
   if (page.view === "order")
     groups.push(
       <Group key="chain" top>
-        <Chain lang={lang} onStation={onPick} />
+        <Chain lang={lang} onStation={onPick} foot={links} />
       </Group>,
     )
   page.blocks.forEach((b, k) => {
@@ -86,27 +101,17 @@ export function Article({
       </Group>,
     )
   })
-  const nextLabel = nb.kind === "up" ? copy.up : nb.kind === "first" ? copy.first : copy.next
 
   return (
     <Strip lang={lang} label={t(page.title)} rest={rest} restKey={page.id}>
       {columns}
-      <div className="flex h-full min-w-0 shrink-0 items-stretch gap-12 pe-4 pb-3 pt-1.5 font-docs" style={{ paddingInlineStart: 56 }}>
+      <div className="flex h-full min-w-0 shrink-0 items-stretch gap-12 pb-3 pt-1.5 font-docs" style={{ paddingInline: "56px 48px" }}>
         <Banner page={page} lang={lang} />
         {groups}
-        {(nb.prev || nb.next) && (
-          <nav className="flex h-full shrink-0 flex-col gap-2 pe-8 text-sm" aria-label={t(page.title)}>
+        {page.view !== "order" && (
+          <nav className="flex h-full shrink-0 flex-col gap-2 text-sm" aria-label={t(page.title)}>
             <div className="min-h-7" aria-hidden />
-            {nb.prev && (
-              <button type="button" onClick={() => onPick(nb.prev!.id)} className={link}>
-                {t(copy.prev)}: {t(nb.prev.title)}
-              </button>
-            )}
-            {nb.next && (
-              <button type="button" onClick={() => onPick(nb.next!.id)} className={link}>
-                {t(nextLabel)}: {t(nb.next.title)}
-              </button>
-            )}
+            {links}
           </nav>
         )}
       </div>

@@ -22,7 +22,7 @@ function Arrow() {
 }
 
 /** The seven stations as clickable cards in a row, and the feedback that runs from the ledger back to the gate. */
-export default function Chain({ lang, onStation }: { lang: Locale; onStation: (id: string) => void }) {
+export default function Chain({ lang, onStation, foot }: { lang: Locale; onStation: (id: string) => void; foot: React.ReactNode }) {
   const t = tr(lang === "ar")
   // Seven cards of 17rem and six arrows of 2rem: the loop runs from the middle of the last card back to the middle of the second.
   const mid = (k: number) => 8.5 + 19 * k
@@ -64,6 +64,10 @@ export default function Chain({ lang, onStation }: { lang: Locale; onStation: (i
           <span className="font-docs-head text-xl font-semibold tracking-[-0.01em]">{t(feedback.name)}</span>
           <span className="text-muted-foreground">{t(feedback.note)}</span>
         </div>
+        {/* The way on, in the corner: flush with the ledger card's end and the feedback card's foot. */}
+        <nav className="absolute end-0 flex flex-col items-end gap-2 text-sm" style={{ bottom: 4 }}>
+          {foot}
+        </nav>
       </div>
     </div>
   )
