@@ -27,7 +27,7 @@ export default function Chain({ lang, onStation, foot }: { lang: Locale; onStati
   // Seven cards of 17rem and six arrows of 2rem: the loop runs from the middle of the last card back to the middle of the second.
   const mid = (k: number) => 8.5 + 19 * k
   return (
-    <div className="flex flex-col">
+    <div className="relative flex flex-col self-stretch">
       <div className="flex items-stretch">
         {STATIONS.map((s, i) => {
           const face = (
@@ -64,11 +64,9 @@ export default function Chain({ lang, onStation, foot }: { lang: Locale; onStati
           <span className="font-docs-head text-xl font-semibold tracking-[-0.01em]">{t(feedback.name)}</span>
           <span className="text-muted-foreground">{t(feedback.note)}</span>
         </div>
-        {/* The way on, in the corner: flush with the ledger card's end and the feedback card's foot. */}
-        <nav className="absolute end-0 flex flex-col items-end gap-2 text-sm" style={{ bottom: 4 }}>
-          {foot}
-        </nav>
       </div>
+      {/* The way on: at the foot of the page, flush with the ledger card's end. */}
+      <nav className="absolute end-0 bottom-0 flex flex-col items-end gap-2 text-sm">{foot}</nav>
     </div>
   )
 }
