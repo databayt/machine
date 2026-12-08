@@ -1,6 +1,6 @@
-// docs/flow-pure — where the cards of a flowchart go, with no DOM. The main path is a U: down the first leg, across the floor, and up
-// the second (a long path goes on over the top into a third). At a question the path follows the answer that goes on; every other answer
-// stands beside the question, and one that rejoins meets the path again before its next card. Tested in flow-pure.test.ts.
+// docs/flow-pure — where the cards of a flowchart go, with no DOM. The main path always reads from the top down. When a column is full the
+// line goes back up and the next column starts at the top again. At a question the path follows the answer that goes on; every other
+// answer stands beside the question, and one that rejoins meets the path again before its next card. Tested in flow-pure.test.ts.
 import type { FlowStep, Text } from "./config.ts"
 
 export interface Node {
@@ -13,7 +13,7 @@ export interface Row {
   sides: Layout[]
 }
 /**
- * `path`: the next card in the same leg. `turn`: the first card of the next leg, along the floor or over the top. `side`: an answer
+ * `path`: the next card in the same leg. `turn`: the first card of the next leg, by the line that goes back up. `side`: an answer
  * beside its question. `join`: a side answer that meets the path again just before `to`.
  */
 export interface Edge {
@@ -23,7 +23,7 @@ export interface Edge {
   label?: Text
 }
 export interface Layout {
-  /** Down, up, down… Each is in reading order. */
+  /** The columns, each from the top down. */
   legs: Row[][]
   edges: Edge[]
   entry: string
@@ -45,10 +45,10 @@ const MOST = 4
 /** How many cards a row stacks: its own, or its side answers when they are more. */
 export const weight = (r: Row): number => Math.max(1, r.sides.reduce((n, s) => n + s.legs[0].reduce((m, x) => m + weight(x), 0), 0))
 
-/** Cuts the path into legs of about the same height, the first never the shorter. Three cards or more always turn. */
+/** Cuts the path into legs of about the same height, the first never the shorter. A path that fits one column stays in it. */
 export function legsOf(rows: Row[]): Row[][] {
   let left = rows.reduce((n, r) => n + weight(r), 0)
-  let legs = rows.length < 3 ? 1 : Math.min(rows.length, Math.max(2, Math.ceil(left / MOST)))
+  let legs = Math.min(rows.length, Math.ceil(left / MOST))
   const out: Row[][] = []
   let i = 0
   while (i < rows.length) {

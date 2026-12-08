@@ -42,19 +42,52 @@ const CHAT_PAGE: Page = {
         S("start", "You write and press Enter", "تكتب وتضغط Enter", "chat/composer.tsx submit"),
         S("ask", "Is it the first message?", "هل هي الرسالة الأولى؟", "chat/content.tsx sendRouted", undefined, [
           B("no", "لا", [S("step", "It is corrected and recorded, and stays in the same department", "تُصحَّح وتُسجَّل، وتبقى في القسم نفسه", "gate/prepare.ts runPrepare")]),
-          B("yes", "نعم", [S("step", "The gate picks the department and the formula", "تختار البوابة القسم والصيغة", "gate/prepare.ts runPrepare")]),
+          B("yes", "نعم", [
+            S("step", "The gate picks the department and the formula. No model is called", "تختار البوابة القسم والصيغة. ولا يُستدعى أي نموذج", "gate/prepare.ts runPrepare"),
+            S("step", "If something is still open, the first layer reads it: Haiku 5.5 or the 2B on this computer", "إن بقي شيء مفتوح تقرؤه الطبقة الأولى: Haiku 5.5 أو نموذج 2B على هذا الجهاز", "front/flow.ts frontStage"),
+          ]),
         ]),
         S("ask", "Can the run start?", "هل يمكن أن يبدأ التشغيل؟", "chat/rust.rs ask", undefined, [
           B("no", "لا", [S("fail", "Private work runs only on Claude, with your own sign-in", "العمل الخاص لا يعمل إلا على Claude وبتسجيل دخولك أنت", "chat/rust.rs private_allowed")]),
-          B("yes", "نعم", [S("sub", "It runs on the agent you picked in Settings", "يعمل على الوكيل الذي اخترته في الإعدادات", "chat/rust.rs ask")]),
+          B("yes", "نعم", [S("step", "It runs on the agent you picked in Settings", "يعمل على الوكيل الذي اخترته في الإعدادات", "chat/rust.rs ask")]),
         ]),
         S("end", "The answer streams into the chat", "تتدفق الإجابة في المحادثة", "chat/content.tsx onEvent"),
       ],
     },
     {
+      head: T("Compose with the menu", "ألّف الطلب من القائمة"),
+      flow: [
+        S("start", "Leave the box empty and press the gear", "اترك المربع فارغاً واضغط الترس", "chat/composer.tsx composedShown"),
+        S("step", "Choose the sub-department and the block", "اختر القسم الفرعي والبلوك", "gear/content.tsx MenuSelect"),
+        S("step", "Open the New tab and pick the choices, such as the kind of work", "افتح تبويب «جديد» واختر الخيارات، مثل نوع العمل", "gear/content.tsx stationCompose"),
+        S("ask", "Do you want to edit it first?", "هل تريد تعديله أولاً؟", undefined, undefined, [
+          B("yes", "نعم", [S("end", "Press Tab. The full request lands in the box", "اضغط Tab فينزل الطلب كاملاً في المربع", "chat/content.tsx draftComposed")]),
+          B("no", "لا", [S("end", "Press the round button. It is sent at once, without the gate", "اضغط الزر الدائري فيُرسل فوراً، بلا بوابة", "chat/content.tsx startComposed")]),
+        ]),
+      ],
+    },
+    {
+      head: T("The selects", "القوائم"),
+      items: [
+        T("Department, under the box: whose work this is.", "القسم، تحت المربع: لمن هذا العمل."),
+        T("Repo, under the box: where the work happens. One that is not on this computer is cloned when you pick it.", "المستودع، تحت المربع: أين يجري العمل. وما ليس على هذا الجهاز يُستنسخ حين تختاره."),
+        T("Sub-department, first in the menu: a part of the department, such as Web in Tech.", "القسم الفرعي، أول القائمة: جزء من القسم، مثل الويب في التقنية."),
+        T("Block, beside it: one feature of the repo, or All.", "البلوك، بجانبه: ميزة واحدة من المستودع، أو الكل."),
+        T("Each one remembers your choice, and all four travel with your message.", "يتذكر كل منها اختيارك، وترافق الأربعة رسالتك."),
+      ],
+    },
+    {
+      head: T("The tabs", "التبويبات"),
+      items: [
+        T("New: the choices that write a request for you.", "جديد: الخيارات التي تكتب لك طلباً."),
+        T("Work tabs: the department's own work, such as Issues in Tech, Funnel and Waves in Sales, or Draft and Publish in Marketing.", "تبويبات العمل: عمل القسم نفسه، مثل المسائل في التقنية، والقمع والموجات في المبيعات، والمسودة والنشر في التسويق."),
+        T("Jobs: the scheduled jobs of the department, where it has some.", "المهام: المهام المجدولة للقسم، إن وُجدت."),
+        T("Some tabs show only for a certain sub-department, repo or block.", "بعض التبويبات لا يظهر إلا لقسم فرعي أو مستودع أو بلوك معيّن."),
+      ],
+    },
+    {
       head: T("The box", "المربع"),
       items: [
-        T("Department and Repo sit under it, and each remembers your choice.", "القسم والمستودع تحته، ويتذكر كل منهما اختيارك."),
         T("Up to three options suggest what to do next. A tap never sends a message.", "حتى ثلاثة خيارات تقترح ما تفعله بعد ذلك. واللمس لا يرسل رسالة أبداً."),
         T("Type / for formulas and skills, and press Tab to take the grey text.", "اكتب / للصيغ والمهارات، واضغط Tab لتأخذ النص الرمادي."),
         T("Press + to add files, links or a WhatsApp chat.", "اضغط + لإضافة ملفات أو روابط أو محادثة WhatsApp."),
@@ -93,11 +126,11 @@ const ISSUES_PAGE: Page = {
         S("start", "An open issue in kun with the queue label", "قضية مفتوحة في kun بوسم queue"),
         S("ask", "Can its author write to the repo?", "هل لكاتبها حق الكتابة في المستودع؟", undefined, undefined, [
           B("no", "لا", [S("fail", "Refused: the queue is for the team", "تُرفض: الطابور للفريق")]),
-          B("yes", "نعم", [S("data", "The owner is asked on the issue", "يُسأل المالك على القضية")]),
+          B("yes", "نعم", [S("step", "The owner is asked on the issue", "يُسأل المالك على القضية")]),
         ]),
         S("ask", "Did the owner answer yes or نعم?", "هل أجاب المالك بـ yes أو نعم؟", undefined, undefined, [
           B("not yet", "ليس بعد", [S("end", "It waits", "تنتظر")]),
-          B("yes", "نعم", [S("sub", "Claude Code runs it on the owner's Mac", "ينفّذها Claude Code على حاسوب المالك")]),
+          B("yes", "نعم", [S("step", "Claude Code runs it on the owner's Mac", "ينفّذها Claude Code على حاسوب المالك")]),
         ]),
         S("end", "The issue is labelled done or failed", "تُوسم القضية بأنها تمّت أو فشلت"),
       ],
@@ -133,7 +166,7 @@ const JOBS_PAGE: Page = {
         S("start", "A supervisor looks every 5 minutes", "مراقب يفحص كل 5 دقائق"),
         S("ask", "Did the job miss its time or fail?", "هل فات المهمة موعدها أو فشلت؟", undefined, undefined, [
           B("no", "لا", [S("end", "Nothing to do", "لا شيء يُفعل")]),
-          B("yes", "نعم", [S("sub", "It runs the job again, if the job allows it", "يعيد تشغيل المهمة، إن كانت تسمح بذلك")]),
+          B("yes", "نعم", [S("step", "It runs the job again, if the job allows it", "يعيد تشغيل المهمة، إن كانت تسمح بذلك")]),
         ]),
         S("ask", "Is it still broken?", "هل ما زالت معطلة؟", undefined, undefined, [
           B("no", "لا", [S("end", "The job is fine again", "عادت المهمة سليمة")]),
@@ -162,8 +195,8 @@ const WHATSAPP_PAGE: Page = {
       head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
       flow: [
         S("start", "A message in the owner's own chat", "رسالة في محادثة المالك مع نفسه"),
-        S("data", "Hermes receives it on the Mac", "يستقبلها Hermes على الحاسوب"),
-        S("sub", "It runs the fixed command the message names", "يشغّل الأمر الثابت الذي تسمّيه الرسالة"),
+        S("step", "Hermes receives it on the Mac", "يستقبلها Hermes على الحاسوب"),
+        S("step", "It runs the fixed command the message names", "يشغّل الأمر الثابت الذي تسمّيه الرسالة"),
         S("end", "The result comes back in the same chat", "تعود النتيجة في المحادثة نفسها"),
       ],
     },
@@ -188,12 +221,12 @@ const SLACK_PAGE: Page = {
       head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
       flow: [
         S("start", "A message to the bot", "رسالة إلى البوت"),
-        S("sub", "Hermes reads it with a free model", "يقرأها Hermes بنموذج مجاني"),
+        S("step", "Hermes reads it with a free model", "يقرأها Hermes بنموذج مجاني"),
         S("ask", "Is it real work?", "هل هي عمل فعلي؟", undefined, undefined, [
           B("no", "لا", [S("end", "Hermes answers by itself", "يجيب Hermes بنفسه")]),
           B("yes", "نعم", [S("step", "The bridge picks the repo and the lane from the words", "يختار الجسر المستودع والمسار من الكلمات")]),
         ]),
-        S("sub", "Claude Code runs it on the Mac", "ينفّذها Claude Code على الحاسوب"),
+        S("step", "Claude Code runs it on the Mac", "ينفّذها Claude Code على الحاسوب"),
         S("end", "The answer arrives in the thread. A follow-up there continues the same session", "تصل الإجابة في السلسلة. والمتابعة فيها تكمل الجلسة نفسها"),
       ],
     },
@@ -218,8 +251,8 @@ const TERMINAL_PAGE: Page = {
       head: T("From a prompt to the work", "من الطلب إلى العمل"),
       flow: [
         S("start", "You type a prompt and press Enter", "تكتب طلباً وتضغط Enter"),
-        S("sub", "A hook finds the repos, blocks and skills your words name", "يجد خطاف المستودعات والبلوكات والمهارات التي تسمّيها كلماتك"),
-        S("data", "It adds a one-line hint: which lane, which repo, which block", "يضيف تلميحاً من سطر واحد: أي مسار وأي مستودع وأي بلوك"),
+        S("step", "A hook finds the repos, blocks and skills your words name", "يجد خطاف المستودعات والبلوكات والمهارات التي تسمّيها كلماتك"),
+        S("step", "It adds a one-line hint: which lane, which repo, which block", "يضيف تلميحاً من سطر واحد: أي مسار وأي مستودع وأي بلوك"),
         S("end", "Claude Code decides and does the work", "يقرر Claude Code وينجز العمل"),
       ],
     },

@@ -9,12 +9,11 @@ const S = (kind: FlowStep["kind"], en: string, branches?: [string, FlowStep[]][]
 const shape = (l: Layout): string[] => l.legs.map((leg) => leg.map((r) => r.node.step.text.en + (r.sides.length ? `[${r.sides.map((s) => shape(s).join("/")).join("|")}]` : "")).join(" "))
 const ids = (l: Layout): string[] => l.legs.flat().flatMap((r) => [r.node.id, ...r.sides.flatMap(ids)])
 
-test("a straight path makes a U: down one leg, along the floor, up the next", () => {
-  const four = layout([S("start", "a"), S("step", "b"), S("step", "c"), S("end", "d")])
-  assert.deepEqual(shape(four), ["a b", "c d"])
-  assert.deepEqual(four.edges.map((e) => e.kind), ["path", "turn", "path"])
-  assert.deepEqual(shape(layout([S("start", "a"), S("step", "b"), S("step", "c"), S("step", "d"), S("end", "e")])), ["a b c", "d e"])
-  assert.deepEqual(shape(layout([S("start", "a"), S("end", "b")])), ["a b"])
+test("a path reads down one column, and a long one starts again at the top of the next", () => {
+  assert.deepEqual(shape(layout([S("start", "a"), S("step", "b"), S("step", "c"), S("end", "d")])), ["a b c d"])
+  const five = layout([S("start", "a"), S("step", "b"), S("step", "c"), S("step", "d"), S("end", "e")])
+  assert.deepEqual(shape(five), ["a b c", "d e"])
+  assert.deepEqual(five.edges.map((e) => e.kind), ["path", "path", "turn", "path"])
 })
 
 test("the path follows the answer that goes on; the others stand beside the question", () => {

@@ -42,7 +42,7 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
     name: { en: "Gabriel", ar: "جبريل" },
     note: { en: "Splits the big requests.", ar: "يقسّم الطلبات الكبيرة." },
     points: [
-      { en: "Reads what the gate left open", ar: "يقرأ ما تركته البوابة مفتوحاً" },
+      { en: "First layer: Haiku 5.5 or a 2B", ar: "الطبقة الأولى: Haiku 5.5 أو 2B" },
       { en: "Puts the steps in order", ar: "يرتّب الخطوات" },
       { en: "Asks before it spends or posts", ar: "يستأذن قبل الإنفاق أو النشر" },
     ],

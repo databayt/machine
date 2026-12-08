@@ -92,8 +92,8 @@ const AGENTS_PAGE: Page = {
       flow: [
         S("start", "You open Agents and find the agent's row", "تفتح الوكلاء وتجد صف الوكيل"),
         S("ask", "Is the agent installed?", "هل الوكيل مثبّت؟", undefined, undefined, [
-          B("no", "لا", [S("input", "Press Install", "اضغط «ثبّت»")]),
-          B("yes", "نعم", [S("input", "Use the switch to turn its letter on or off", "استخدم المفتاح لتشغيل حرفه أو إيقافه")]),
+          B("no", "لا", [S("step", "Press Install", "اضغط «ثبّت»")]),
+          B("yes", "نعم", [S("step", "Use the switch to turn its letter on or off", "استخدم المفتاح لتشغيل حرفه أو إيقافه")]),
         ]),
         S("end", "Open a new terminal for the change to apply", "افتح طرفية جديدة لتسري التغييرات"),
       ],
@@ -214,8 +214,8 @@ const SETUP_PAGE: Page = {
       flow: [
         S("start", "Press Fix everything", "اضغط «أصلح كل شيء»"),
         S("step", "It installs what is missing", "يثبّت ما ينقص"),
-        S("sub", "The doctor fixes the rest", "الطبيب يصلح الباقي"),
-        S("sub", "An agent fixes what is left", "وكيل يصلح ما تبقّى"),
+        S("step", "The doctor fixes the rest", "الطبيب يصلح الباقي"),
+        S("step", "An agent fixes what is left", "وكيل يصلح ما تبقّى"),
         S("ask", "Is anything left that only you can do?", "هل بقي ما لا يفعله غيرك؟", undefined, undefined, [
           B("yes", "نعم", [S("end", "It shows under Your turn, one step at a time", "يظهر تحت «دورك»، خطوة بعد خطوة")]),
           B("no", "لا", [S("end", "The page says This computer is ready", "تقول الصفحة «هذا الجهاز جاهز»")]),

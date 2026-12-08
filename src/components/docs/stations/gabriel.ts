@@ -1,4 +1,4 @@
-// docs/gabriel — a station of the orderchain: the front layer, the split into steps, and the approval rule.
+// docs/gabriel — a station of the orderchain: the first layer, the split into steps, and the approval rule.
 import type { Page } from "../config.ts"
 import { B, S, T } from "./helpers.ts"
 
@@ -8,8 +8,8 @@ export const GABRIEL: Page[] = [
     parent: "order",
     title: T("Gabriel", "جبريل"),
     lead: T(
-      "Gabriel is the planner and the messenger. A small front layer reads a first message the gate left open, and Gabriel splits an ask that spans several departments into steps and holds some steps for the owner's yes.",
-      "جبريل هو المخطِّط والرسول. تقرأ طبقة أمامية صغيرة الرسالة الأولى التي تركتها البوابة مفتوحة، ويقسّم جبريل الطلب الذي يمتد على عدة أقسام إلى خطوات، ويحجز بعض الخطوات لموافقة المالك.",
+      "Gabriel is the planner and the messenger. A small first layer reads a first message the gate left open, and Gabriel splits an ask that spans several departments into steps and holds some steps for the owner's yes.",
+      "جبريل هو المخطِّط والرسول. تقرأ طبقة أولى صغيرة الرسالة الأولى التي تركتها البوابة مفتوحة، ويقسّم جبريل الطلب الذي يمتد على عدة أقسام إلى خطوات، ويحجز بعض الخطوات لموافقة المالك.",
     ),
     blocks: [
       {
@@ -22,8 +22,8 @@ export const GABRIEL: Page[] = [
         ],
         items: [
           T(
-            "The front layer: before any agent runs, a small model reads a first message the gate left open. It answers a greeting, names a department and a route, offers a split, or says it is not sure.",
-            "الطبقة الأمامية: قبل أن يعمل أي وكيل، يقرأ نموذج صغير الرسالة الأولى التي تركتها البوابة مفتوحة. فيرد على تحية، أو يسمّي قسماً ومساراً، أو يعرض تقسيماً، أو يقول إنه غير متأكد.",
+            "The first layer: before any agent runs, a small model reads a first message the gate left open. It answers a greeting, names a department and a route, offers a split, or says it is not sure.",
+            "الطبقة الأولى: قبل أن يعمل أي وكيل، يقرأ نموذج صغير الرسالة الأولى التي تركتها البوابة مفتوحة. فيرد على تحية، أو يسمّي قسماً ومساراً، أو يعرض تقسيماً، أو يقول إنه غير متأكد.",
           ),
           T(
             "The split: an ask for several departments becomes a parent issue and at most 8 step issues, each with one lane and one piece of evidence.",
@@ -74,201 +74,56 @@ export const GABRIEL: Page[] = [
   {
     id: "order-gabriel-front",
     parent: "order-gabriel",
-    title: T("The front layer", "الطبقة الأمامية"),
+    title: T("First layer", "الطبقة الأولى"),
     lead: T(
-      "A small model reads the first message of a new chat when the gate left it open, before any agent runs. It decides one of four things, and anything it cannot use leaves the send exactly as it was.",
-      "يقرأ نموذج صغير الرسالة الأولى في محادثة جديدة حين تتركها البوابة مفتوحة، قبل أن يعمل أي وكيل. ويقرّر أحد أربعة أمور، وأي شيء لا يستطيع التطبيق استخدامه يترك الإرسال كما كان تماماً.",
+      "Two small models can read your first message before any agent starts: Claude Haiku 5.5 on Kun's server, and a 2B model on this computer.",
+      "نموذجان صغيران يستطيعان قراءة رسالتك الأولى قبل أن يبدأ أي وكيل: Claude Haiku 5.5 على خادم كُن، ونموذج 2B على هذا الجهاز.",
     ),
     blocks: [
       {
         head: T("The path of a first message", "مسار الرسالة الأولى"),
         flow: [
-          S("start", "You send the first message of a new chat.", "ترسل الرسالة الأولى في محادثة جديدة.", "chat/content.tsx currentFront"),
-          S("step", "The gate reads the text first. It makes no model call.", "تقرأ البوابة النص أولاً. ولا تستدعي أي نموذج.", "gate/prepare.ts runPrepare"),
-          S("ask", "Is a reader set up for this send?", "هل هناك قارئ لهذا الإرسال؟", "front/actions.ts currentFront", undefined, [
-            B("no", "لا", [S("end", "The message runs on as it always did. There is no trace line.", "تمضي الرسالة كما كانت دائماً. ولا يظهر سطر في أثر التشغيل.")]),
-            B("yes", "نعم", [S("step", "The setting picks the source: Haiku, this computer or both.", "يختار الإعداد المصدر: Haiku أو هذا الجهاز أو الاثنان.", "front/choice.ts chooseSource")]),
-          ]),
+          S("start", "You send the first message of a new chat", "ترسل الرسالة الأولى في محادثة جديدة", "chat/content.tsx currentFront"),
           S("ask", "Did the gate leave something open?", "هل تركت البوابة شيئاً مفتوحاً؟", "front/flow.ts gateLeftOpen", undefined, [
-            B("no", "لا", [S("end", "Nobody is asked. The trace line says why, and the message runs on.", "لا يُسأل أحد. ويقول سطر الأثر السبب، وتمضي الرسالة.", "front/flow.ts frontStage")]),
-            B("yes", "نعم", [S("step", "Ask for the decision. For a loose text, ask for the brief too.", "يُطلب القرار. وللنص الفضفاض يُطلب الموجز أيضاً.", "front/flow.ts frontStage")]),
+            B("no", "لا", [S("end", "No small model is asked. The run starts", "لا يُسأل أي نموذج صغير. ويبدأ التشغيل", "front/flow.ts frontStage")]),
+            B("yes", "نعم", [S("step", "Your setting picks who reads it: Haiku 5.5, the 2B, or both", "يحدد إعدادك من يقرؤها: Haiku 5.5 أو 2B أو الاثنان", "front/choice.ts chooseSource")]),
           ]),
-          S("ask", "What does it decide?", "ماذا يقرّر؟", "front/flow.ts frontStage", undefined, [
-            B("answer", "أجب", [S("end", "If nothing is placed and nothing is attached, the reply shows in the chat and no agent starts. Otherwise the message runs on.", "إن لم يوضع شيء ولم يُرفق شيء، يظهر الرد في المحادثة ولا يبدأ أي وكيل. وإلا تمضي الرسالة.")]),
-            B("split", "قسّم", [S("end", "The Split into steps card opens in place of a run, unless this department's chats are private.", "تُفتح بطاقة «قسّمها إلى خطوات» بدل التشغيل، إلا إذا كانت محادثات هذا القسم خاصة.")]),
-            B("delegate", "فوّض", [S("step", "Fill the department and the route the gate left open.", "يملأ القسم والمسار اللذين تركتهما البوابة مفتوحين.")]),
-            B("unsure or failed", "غير متأكد أو فشل", [S("step", "Nothing changes.", "لا يتغيّر شيء.")]),
+          S("ask", "What does it decide?", "ماذا يقرر؟", "front/flow.ts frontStage", undefined, [
+            B("small talk", "حديث عابر", [S("end", "It answers, and no agent starts", "يجيب، ولا يبدأ أي وكيل")]),
+            B("several jobs", "عدة مهام", [S("end", "The Split into steps card opens", "تُفتح بطاقة «قسّمها إلى خطوات»")]),
+            B("not sure", "غير متأكد", [S("step", "Nothing changes", "لا يتغير شيء")]),
+            B("one job", "مهمة واحدة", [S("step", "It fills in the department and the route", "يملأ القسم والمسار")]),
           ]),
-          S("document", "A loose text goes on with the brief in place of the refine. With no brief, the refine runs once as before.", "يمضي النص الفضفاض ومعه الموجز بدل التنقيح. وإن لم يأتِ موجز يعمل التنقيح مرة واحدة كما كان.", "gate/prepare.ts looseRefine"),
-          S("end", "The message runs on, and the front layer's note is kept on the run's trace.", "تمضي الرسالة، ويُحفظ سجل الطبقة الأمامية في أثر التشغيل.", "chat/trace-pure.ts traceFront"),
+          S("end", "The agent starts", "يبدأ الوكيل", "chat/trace-pure.ts traceFront"),
         ],
       },
       {
-        head: T("When it is not asked", "متى لا تُسأل"),
-        lines: [
-          T(
-            "The front layer reads only the first message of a new chat, and only when the gate left something open. Two groups of reasons leave it out.",
-            "لا تقرأ الطبقة الأمامية إلا الرسالة الأولى في محادثة جديدة، ولا تقرؤها إلا إذا تركت البوابة شيئاً مفتوحاً. وتُخرجها مجموعتان من الأسباب.",
-          ),
-        ],
+        head: T("The two models", "النموذجان"),
         items: [
-          T(
-            "No call and no trace line: the message goes to a code agent or a chat seat you picked, not to Kun's own run.",
-            "لا نداء ولا سطر في الأثر: الرسالة ذاهبة إلى وكيل برمجي أو مقعد محادثة اخترته، لا إلى تشغيل كُن نفسه.",
-          ),
-          T("No call and no trace line: the setting is Off.", "لا نداء ولا سطر في الأثر: الإعداد «إيقاف»."),
-          T(
-            "No call and no trace line: you closed the split card on this message and sent the same words again. It goes on once without the front layer, so the card does not open twice.",
-            "لا نداء ولا سطر في الأثر: أغلقتَ بطاقة التقسيم على هذه الرسالة وأرسلت الكلمات نفسها مرة ثانية. فتمضي مرة واحدة دون الطبقة الأمامية حتى لا تُفتح البطاقة مرتين.",
-          ),
-          T(
-            "No call and no trace line: Rust could not read the text, so the gate has nothing placed and there is nothing for the front layer to complete.",
-            "لا نداء ولا سطر في الأثر: تعذّرت على Rust قراءة النص، فلا شيء وضعته البوابة وليس أمام الطبقة الأمامية ما تُكمله.",
-          ),
-          T(
-            "Skipped with a reason on the trace: the text is empty (empty), or it is already a filled formula that starts with a Task heading (formula).",
-            "تُتخطّى مع سبب في الأثر: النص فارغ (empty)، أو هو صيغة مملوءة تبدأ بعنوان Task (formula).",
-          ),
-          T(
-            "Skipped with a reason on the trace: the gate placed it. It found a department and a formula and the text is not loose (placed). A text is loose when it has fewer than 3 words or no department was found.",
-            "تُتخطّى مع سبب في الأثر: وضعتها البوابة. وجدت قسماً وصيغة والنص ليس فضفاضاً (placed). ويكون النص فضفاضاً إذا قلّ عن 3 كلمات أو لم يُوجد قسم.",
-          ),
-          T(
-            "Skipped with a reason on the trace: the text is over 6000 characters (too_long). The server refuses longer text and never cuts it.",
-            "تُتخطّى مع سبب في الأثر: النص أطول من 6000 حرف (too_long). فالخادم يرفض النص الأطول ولا يقصّه.",
-          ),
+          T("Haiku 5.5: Claude's small model, on Kun's server with the company key. It decides, and it also writes a short brief when your words are few or unclear.", "Haiku 5.5: نموذج Claude الصغير، على خادم كُن بمفتاح الشركة. يقرر، ويكتب أيضاً موجزاً قصيراً حين تكون كلماتك قليلة أو غير واضحة."),
+          T("2B: MiniCPM5-2B, on this computer. It is a free download of about 1.6 GB. It only decides, and your message does not leave this computer for this step.", "2B: نموذج MiniCPM5-2B على هذا الجهاز. تنزيل مجاني بحجم نحو 1.6 جيجابايت. يقرر فقط، ولا تغادر رسالتك هذا الجهاز في هذه الخطوة."),
         ],
       },
       {
-        head: T("The four decisions, what the app accepts, and the brief", "القرارات الأربعة وما يقبله التطبيق والموجز"),
-        lines: [
-          T(
-            "The gate's department and formula always stand. The model proposes, and the app checks every answer again before it acts. A department or route outside the eight departments and the three routes is dropped.",
-            "قسم البوابة وصيغتها يبقيان دائماً. والنموذج يقترح، ويفحص التطبيق كل جواب مرة أخرى قبل أن يعمل به. وأي قسم أو مسار خارج الأقسام الثمانية والمسارات الثلاثة يُسقَط.",
-          ),
-        ],
+        head: T("Choose who reads", "اختر من يقرأ"),
+        lines: [T("Settings, then General, then Quick read of my first message.", "الإعدادات، ثم عام، ثم «قراءة سريعة لرسالتي الأولى».")],
         items: [
-          T(
-            "Answer: greetings and small talk only. The app shows the reply only when the gate placed no department and no formula, nothing is attached, and the reply has words (at most 4000 characters). Otherwise the message runs on (gate_placed). No agent starts and no session begins, so the next message is a first message again.",
-            "أجب: التحيات والحديث العابر فقط. ولا يعرض التطبيق الرد إلا إذا لم تضع البوابة قسماً ولا صيغة، ولم يُرفق شيء، وفي الرد كلام (4000 حرف على الأكثر). وإلا تمضي الرسالة (gate_placed). ولا يبدأ وكيل ولا جلسة، فتُعدّ الرسالة التالية رسالة أولى من جديد.",
-          ),
-          T(
-            "Delegate: it names a department and a route (quick, do or plan). It may fill an empty department, and only one you may use (unauthorised otherwise); the app then reads the gate again for that department. If that read is refused, the gate's own placement stands (unreadable).",
-            "فوّض: يسمّي قسماً ومساراً (quick أو do أو plan). وله أن يملأ قسماً فارغاً، وبشرط أن يكون قسماً يحق لك استخدامه (وإلا unauthorised)؛ ثم يقرأ التطبيق البوابة من جديد لذلك القسم. وإن رُفضت القراءة بقي توزيع البوابة كما هو (unreadable).",
-          ),
-          T(
-            "Delegate, the route: the department's own route with that meaning. Plan is the route that runs read-only; quick and do are the working routes of those names. A formula that names its route keeps it. A department with no such route keeps the gate's route (no_route). A delegate with no known department counts as unsure.",
-            "فوّض، المسار: مسار القسم نفسه الذي يحمل ذلك المعنى. plan هو المسار الذي يعمل للقراءة فقط؛ وquick وdo مساران عاملان بهذين الاسمين. والصيغة التي تسمّي مسارها تحتفظ به. والقسم الذي ليس له مثل هذا المسار يبقى على مسار البوابة (no_route). والتفويض بلا قسم معروف يُعدّ غير متأكد.",
-          ),
-          T(
-            "Split: the message asks two or more departments for different pieces of work. The card opens in place of a run, and nothing opens as an issue until you press Open as issues. A private department is never offered a split, because its steps would become public issues (private). A text over 4000 characters runs on instead (too_long).",
-            "قسّم: تطلب الرسالة من قسمين أو أكثر أعمالاً مختلفة. وتُفتح البطاقة بدل التشغيل، ولا يُفتح شيء كقضية حتى تضغط «افتحها». والقسم الخاص لا يُعرض عليه تقسيم أبداً لأن خطواته ستصير قضايا علنية (private). والنص الأطول من 4000 حرف يمضي بدل ذلك (too_long).",
-          ),
-          T(
-            "Unsure: the old path, unchanged. An answer with no words also counts as unsure.",
-            "غير متأكد: المسار القديم كما هو. والجواب بلا كلام يُعدّ هو أيضاً غير متأكد.",
-          ),
-
-          T(
-            "The brief, what it is: a task line, up to 12 details and up to 8 open questions. Your own words follow it unchanged, so a rewrite never costs you anything.",
-            "الموجز، ما هو: سطر للمهمة، وحتى 12 تفصيلاً، وحتى 8 أسئلة مفتوحة. وتأتي كلماتك بعده كما كتبتها، فلا يكلّفك أي إعادة صياغة شيئاً.",
-          ),
-          T(
-            "The brief, what it replaces: the sonnet refine, which the gate runs for a loose text when no brief is available.",
-            "الموجز، ما يحلّ محله: تنقيح sonnet الذي تشغّله البوابة للنص الفضفاض حين لا يتوفر موجز.",
-          ),
-          T(
-            "The brief, when it is asked, with Haiku: in the same wait as the decision, both at once. With the Both setting: after the decision, and only when the message runs on (delegate or unsure), so a greeting makes no second call.",
-            "الموجز، متى يُطلب، مع Haiku: في الانتظار نفسه الذي يُطلب فيه القرار، الاثنان معاً. ومع «الاثنان»: بعد القرار، وفقط إن مضت الرسالة (فوّض أو غير متأكد)، فلا تكلّف التحية نداءً ثانياً.",
-          ),
-          T(
-            "The brief, when none comes: this computer writes none, and a brief that fails shows as brief: followed by the reason on the trace. Either way the refine runs once as it did before the front layer existed.",
-            "الموجز، إن لم يأتِ: هذا الجهاز لا يكتب موجزاً، والموجز الذي يفشل يظهر في الأثر بعبارة brief: ثم السبب. وفي الحالتين يعمل التنقيح مرة واحدة كما كان قبل الطبقة الأمامية.",
-          ),
+          T("Haiku: the default.", "Haiku: الافتراضي."),
+          T("This computer: the 2B alone. Haiku is never asked, and a message with several jobs skips the 2B.", "هذا الجهاز: نموذج 2B وحده. لا يُسأل Haiku أبداً، والرسالة التي فيها عدة مهام تتخطى 2B."),
+          T("Both: the 2B reads first. Haiku helps when the 2B is unsure, too slow, or sees several jobs.", "الاثنان: يقرأ 2B أولاً. ويساعد Haiku حين لا يكون 2B متأكداً، أو يكون بطيئاً، أو تكون هناك عدة مهام."),
+          T("Off: no small model reads it.", "إيقاف: لا يقرؤها أي نموذج صغير."),
         ],
       },
       {
-        head: T("The four settings", "الإعدادات الأربعة"),
-        lines: [
-          T(
-            "Settings, General: the row Quick read of my first message, next to Send to. A setting that cannot be read counts as Haiku.",
-            "الإعدادات ثم عام: صف «قراءة سريعة لرسالتي الأولى» بجوار «أرسل إلى». والإعداد الذي لا يمكن قراءته يُعدّ Haiku.",
-          ),
-        ],
+        head: T("Limits", "الحدود"),
         items: [
-          T(
-            "Haiku (the default): Claude Haiku 5.5 on Kun's server, with the company key. It decides, and writes the brief in the same wait.",
-            "Haiku (الافتراضي): Claude Haiku 5.5 على خادم كُن بمفتاح الشركة. يقرّر ويكتب الموجز في الانتظار نفسه.",
-          ),
-          T(
-            "This computer: a small model on this computer, an optional download of about 1.6 GB. It only decides and writes no brief. Your first message never goes to Haiku under this setting, not even a split. If the model is not installed or is too slow, the trace says so and nobody else reads the message.",
-            "هذا الجهاز: نموذج صغير على هذا الجهاز، تنزيل اختياري بحجم نحو 1.6 جيجابايت. يقرّر فقط ولا يكتب موجزاً. ولا تذهب رسالتك الأولى إلى Haiku مع هذا الإعداد، ولا حتى للتقسيم. وإن لم يكن النموذج مثبّتاً أو كان بطيئاً جداً يقول الأثر ذلك ولا يقرأ الرسالةَ أحدٌ غيره.",
-          ),
-          T(
-            "Both: this computer reads first. Haiku is asked when this computer is unsure, fails or times out, or when the message looks like several jobs. Haiku writes the brief. If this computer cannot be used, Both acts as Haiku.",
-            "الاثنان: يقرأ هذا الجهاز أولاً. ويُسأل Haiku حين لا يكون هذا الجهاز متأكداً أو يفشل أو تنتهي مهلته، أو حين تبدو الرسالة عدة مهام. ويكتب Haiku الموجز. وإن تعذّر استخدام هذا الجهاز يعمل «الاثنان» كما يعمل Haiku.",
-          ),
-          T(
-            "Off: nobody reads the message and every first message goes straight on.",
-            "إيقاف: لا أحد يقرأ الرسالة، وتمضي كل رسالة أولى مباشرة.",
-          ),
-          T(
-            "Several jobs: the app flags a message with any one of three signs. The gate's plan check passes (two departments score 2 or more, or wording that hands parts to several people). Two different departments are named. Or two action verbs appear anywhere, in English or Arabic.",
-            "عدة مهام: يعلّم التطبيق الرسالة بأي علامة من ثلاث. أن يجتاز فحص الخطة في البوابة (قسمان بنقطتين فأكثر، أو صياغة توزّع أجزاء على عدة أشخاص). أو أن يُذكر قسمان مختلفان. أو أن يظهر فعلا أمر في أي موضع، بالإنجليزية أو العربية.",
-          ),
-          T(
-            "The test is deliberately keen: a wrong flag only costs a wait on the bigger reader.",
-            "والفحص حاد عمداً: فالتعليم الخاطئ لا يكلّف إلا انتظاراً عند القارئ الأكبر.",
-          ),
-          T(
-            "Several jobs, by setting: with Both, Haiku decides it. With This computer, the message is not shown to the small model at all (several) and goes on the old path. With Haiku the flag changes nothing.",
-            "عدة مهام، حسب الإعداد: مع «الاثنان» يقرّر Haiku فيها. ومع «هذا الجهاز» لا تُعرض الرسالة على النموذج الصغير أصلاً (several) وتمضي في المسار القديم. ومع Haiku لا يغيّر التعليم شيئاً.",
-          ),
-        ],
-      },
-      {
-        head: T("What is sent, the limits and where you see it", "ما يُرسل والحدود وأين تراه"),
-        items: [
-          T(
-            "Sent to Haiku: the text with credentials replaced by [redacted] (emails and phone numbers are not touched), the kind of job, the department when it is known, and the repo for a split. It goes with the machine token. The server redacts again and refuses text that still looks like a secret. Nothing is logged here.",
-            "يُرسل إلى Haiku: النص بعد استبدال الأسرار بـ [redacted] (البريد والهاتف لا يُمسّان)، ونوع المهمة، والقسم إن كان معروفاً، والمستودع للتقسيم. ويذهب برمز الجهاز. ويُنقّي الخادم مرة أخرى ويرفض النص الذي ما زال يشبه سراً. ولا يُسجَّل شيء هنا.",
-          ),
-          T(
-            "Haiku may read private first messages (decided 2026-12-07); the worker that does private work is unchanged.",
-            "وقد يقرأ Haiku الرسائل الأولى الخاصة (قرار 2026-12-07)؛ والعامل الذي ينفّذ العمل الخاص لم يتغيّر.",
-          ),
-          T(
-            "Sent to this computer's model: the same redacted text, to the model running on this computer only, on port 18391.",
-            "يُرسل إلى نموذج هذا الجهاز: النص المنقّى نفسه، إلى النموذج العامل على هذا الجهاز وحده، على المنفذ 18391.",
-          ),
-          T(
-            "Length: 6000 characters for a decision or a brief, 4000 for a split, counted in UTF-16 units as the server counts.",
-            "الطول: 6000 حرف للقرار أو الموجز، و4000 للتقسيم، تُحسب بوحدات UTF-16 كما يحسبها الخادم.",
-          ),
-          T(
-            "Time, Haiku: the app waits 12 seconds for one answer (timeout); the server's own limit is 20.",
-            "المهلة مع Haiku: ينتظر التطبيق 12 ثانية لجواب واحد (timeout)، وحدّ الخادم نفسه 20.",
-          ),
-          T(
-            "Time, this computer: 20 seconds per call, starting the model included. If the model is still loading when the 20 seconds end, the call times out and it keeps loading for the next one. A computer is judged too slow when one fixed decision takes over 15 seconds or it has under about 3 GB of memory to spare.",
-            "والمهلة مع هذا الجهاز: 20 ثانية للنداء الواحد بما فيها تشغيل النموذج. وإن كان النموذج ما زال يُحمَّل حين تنتهي الثواني العشرون ينتهي النداء بمهلته ويواصل التحميل للنداء التالي. ويُعدّ الجهاز بطيئاً جداً حين يستغرق قرار واحد ثابت أكثر من 15 ثانية أو حين تقلّ ذاكرته الفارغة عن نحو 3 جيجابايت.",
-          ),
-          T(
-            "Spending: the team shares $10 a month from the plan's included credits, and the server stops at $9.50 (capped, or billing when the API says the credits are gone). Each login has 200 calls a day, counted by UTC day (daily). If the server side is switched off, the reason shown is off.",
-            "الصرف: يتشارك الفريق 10 دولارات شهرياً من رصيد الخطة المضمَّن، ويتوقف الخادم عند 9.50 (capped، أو billing حين يقول الـ API إن الرصيد نفد). ولكل حساب 200 نداء في اليوم، يُحسب باليوم UTC (daily). وإن كان جانب الخادم مُوقَفاً فالسبب الظاهر هو off.",
-          ),
-          T(
-            "Failure: offline, no token, timeout, bad JSON, any non-200 answer, a reply outside the lists, a cap reached. Each comes back as a reason, the message goes on as it always did, and a send is never lost.",
-            "الفشل: دون اتصال، أو بلا رمز، أو انتهاء المهلة، أو JSON معطوب، أو أي جواب غير 200، أو رد خارج القوائم، أو بلوغ سقف. يرجع كل منها سبباً، وتمضي الرسالة كما كانت دائماً، فلا يضيع إرسال.",
-          ),
-          T(
-            "Where you see it: the trace folded under the reply has a Front layer line with who read it, what it decided, what the app used (the answer, the split card, the department, the route, the brief with its wait) and what it did not use and why, with the wait in milliseconds. The closed line names the source when something was used. A send you stopped shows stopped.",
-            "أين تراه: في أثر التشغيل المطوي تحت الرد سطر «الطبقة الأمامية» فيه من قرأ الرسالة، وماذا قرّر، وما استخدمه التطبيق (الجواب أو بطاقة التقسيم أو القسم أو المسار أو الموجز مع انتظاره)، وما لم يستخدمه وسببه، مع الانتظار بالمللي ثانية. ويذكر السطر المغلق المصدر إذا استُخدم شيء. والإرسال الذي أوقفته يظهر فيه stopped.",
-          ),
-          T(
-            "Where it is stored: in the trace on the run's finish line of your local prompt ledger, at most 32 KB. It stays on this computer and is never uploaded.",
-            "أين يُحفظ: في أثر التشغيل على سطر نهاية التشغيل في سجل الطلبات المحلي، بحد أقصى 32 كيلوبايت. ويبقى على هذا الجهاز ولا يُرفع أبداً.",
-          ),
+          T("It reads only the first message of a chat that goes to Kun, up to 6,000 characters.", "لا يقرأ إلا الرسالة الأولى في محادثة موجّهة إلى كُن، وحتى 6,000 حرف."),
+          T("The gate's own choice always stands. A small model only fills what is missing.", "اختيار البوابة يبقى دائماً. والنموذج الصغير يملأ الناقص فقط."),
+          T("Passwords and keys are hidden before anything is sent to Haiku.", "تُخفى كلمات المرور والمفاتيح قبل إرسال أي شيء إلى Haiku."),
+          T("Waiting: 12 seconds for Haiku, 20 for the 2B. If it fails, your message goes on without it.", "الانتظار: 12 ثانية لـ Haiku و20 لـ 2B. وإن فشل تمضي رسالتك بدونه."),
+          T("Haiku has a shared monthly budget and 200 reads a day for each person.", "لـ Haiku ميزانية شهرية مشتركة، و200 قراءة في اليوم لكل شخص."),
+          T("The 2B needs about 3 GB of free memory.", "يحتاج 2B إلى نحو 3 جيجابايت من الذاكرة الفارغة."),
+          T("The folded line under an answer shows who read it and what was used. It calls this the Front layer.", "السطر المطوي تحت الإجابة يبيّن من قرأ الرسالة وما استُخدم. ويسمّيها «الطبقة الأمامية»."),
         ],
       },
     ],
@@ -286,7 +141,7 @@ export const GABRIEL: Page[] = [
         head: T("When an ask is split", "متى يُقسَّم الطلب"),
         items: [
           T(
-            "Machine chat: the first message addresses two or more departments (each scoring 2 or more in the gate), or hands parts to several people ('have marketing … and sales …', 'coordinate', «نسّق»). A link under the first answer opens the card. The front layer can also open it in place of a run.",
+            "Machine chat: the first message addresses two or more departments (each scoring 2 or more in the gate), or hands parts to several people ('have marketing … and sales …', 'coordinate', «نسّق»). A link under the first answer opens the card. The first layer can also open it in place of a run.",
             "محادثة Machine: تخاطب الرسالة الأولى قسمين أو أكثر (كل منهما بنقطتين فأكثر في البوابة)، أو توزّع أجزاء على عدة أشخاص («have marketing … and sales …» أو «coordinate» أو «نسّق»). ويفتح رابط تحت الجواب الأول البطاقة. ويمكن للطبقة الأمامية أن تفتحها بدل التشغيل.",
           ),
           T(
@@ -311,16 +166,16 @@ export const GABRIEL: Page[] = [
         head: T("From ask to opened issues", "من الطلب إلى القضايا المفتوحة"),
         flow: [
           S("start", "The card opens for an ask of 1 to 4000 characters.", "تُفتح البطاقة لطلب من 1 إلى 4000 حرف.", "gabriel/plan-card.tsx PlanCard"),
-          S("sub", "The app runs gabriel plan --dry --json, up to 5 minutes. The preview is saved under ~/.kun/machine/plans.", "يشغّل التطبيق gabriel plan --dry --json، حتى 5 دقائق. ويُحفظ العرض تحت ‎~/.kun/machine/plans.", "gabriel/rust.rs gabriel_plan"),
+          S("step", "The app runs gabriel plan --dry --json, up to 5 minutes. The preview is saved under ~/.kun/machine/plans.", "يشغّل التطبيق gabriel plan --dry --json، حتى 5 دقائق. ويُحفظ العرض تحت ‎~/.kun/machine/plans.", "gabriel/rust.rs gabriel_plan"),
           S("ask", "Is a repo chosen, and is the setting Haiku or Both?", "هل اختير مستودع، وهل الإعداد Haiku أو الاثنان؟", "gabriel/rust.rs dry_plan", undefined, [
-            B("yes", "نعم", [S("sub", "Haiku proposes the steps first. The planner checks them with no model call. If they fail, the decompose call runs.", "يقترح Haiku الخطوات أولاً. ويفحصها المخطِّط دون استدعاء نموذج. وإن فشلت يعمل استدعاء التفكيك.", "front/rust.rs split_steps")]),
-            B("no", "لا", [S("sub", "The decompose call runs: one call on the judge lane.", "يعمل استدعاء التفكيك: نداء واحد على مسار الحكم.")]),
+            B("yes", "نعم", [S("step", "Haiku proposes the steps first. The planner checks them with no model call. If they fail, the decompose call runs.", "يقترح Haiku الخطوات أولاً. ويفحصها المخطِّط دون استدعاء نموذج. وإن فشلت يعمل استدعاء التفكيك.", "front/rust.rs split_steps")]),
+            B("no", "لا", [S("step", "The decompose call runs: one call on the judge lane.", "يعمل استدعاء التفكيك: نداء واحد على مسار الحكم.")]),
           ]),
           S("step", "The steps are validated by code, not by a model.", "تُتحقق الخطوات بالشيفرة لا بنموذج."),
-          S("data", "The card lists each step with its department, lane, what it waits for, and which steps need your yes.", "تسرد البطاقة كل خطوة بقسمها ومسارها وما تنتظره، وأي الخطوات تحتاج موافقتك.", "gabriel/plan-card.tsx PlanCard"),
+          S("step", "The card lists each step with its department, lane, what it waits for, and which steps need your yes.", "تسرد البطاقة كل خطوة بقسمها ومسارها وما تنتظره، وأي الخطوات تحتاج موافقتك.", "gabriel/plan-card.tsx PlanCard"),
           S("ask", "Do you press Open as issues?", "هل تضغط «افتحها كمشكلات»؟", "gabriel/actions.ts gabrielOpen", undefined, [
             B("no", "لا", [S("end", "You cancel. Nothing was opened.", "تلغي. ولم يُفتح شيء.")]),
-            B("yes", "نعم", [S("sub", "gabriel plan --steps-file replays exactly the previewed steps, with no second model call.", "يعيد gabriel plan --steps-file الخطوات المعروضة نفسها بلا استدعاء نموذج ثانٍ.", "gabriel/rust.rs gabriel_open")]),
+            B("yes", "نعم", [S("step", "gabriel plan --steps-file replays exactly the previewed steps, with no second model call.", "يعيد gabriel plan --steps-file الخطوات المعروضة نفسها بلا استدعاء نموذج ثانٍ.", "gabriel/rust.rs gabriel_open")]),
           ]),
           S("step", "The public guard checks the ask and every step. The parent opens with a key from the repo and the ask, so the same ask never opens twice. Each step becomes a sub-issue in its own repo, in dependency order, linked natively to the parent.", "يفحص الحارس العام الطلب وكل خطوة. ويُفتح الأب بمفتاح من المستودع والطلب فلا يُفتح الطلب نفسه مرتين. وتصبح كل خطوة قضية فرعية في مستودعها بترتيب الاعتماديات، مرتبطة أصلاً بالأب."),
           S("end", "The saved preview is deleted, so it cannot be opened a second time.", "يُحذف العرض المحفوظ فلا يمكن فتحه مرة ثانية."),
@@ -423,14 +278,14 @@ export const GABRIEL: Page[] = [
           ]),
           S("ask", "Does it match one of the six rules?", "هل يطابق إحدى القواعد الست؟", undefined, undefined, [
             B("yes", "نعم", [S("fail", "Refused, naming the rule. Only the owner may do it.", "يُرفض مع تسمية القاعدة. فهو من شأن المالك وحده.")]),
-            B("no", "لا", [S("data", "Gabriel posts a fingerprint of the title and body and asks.", "ينشر جبريل بصمة للعنوان والنص ويسأل.")]),
+            B("no", "لا", [S("step", "Gabriel posts a fingerprint of the title and body and asks.", "ينشر جبريل بصمة للعنوان والنص ويسأل.")]),
           ]),
           S("ask", "Did the owner comment yes or «نعم» after the fingerprint, with the ask unedited?", "هل علّق المالك «yes» أو «نعم» بعد البصمة دون أن يُعدَّل الطلب؟", undefined, undefined, [
             B("no", "لا", [S("end", "It waits. Editing the title or body voids an earlier yes and Gabriel asks again.", "ينتظر. وتعديل العنوان أو النص يُبطل أي موافقة سابقة ويسأل جبريل من جديد.")]),
             B("declined", "رفض", [S("fail", "The owner declined.", "رفض المالك.")]),
             B("yes", "نعم", [S("step", "The daily cap is checked: at most 5 runs a day.", "يُفحص السقف اليومي: 5 تشغيلات يومياً على الأكثر.")]),
           ]),
-          S("sub", "The run starts on the lane the ask wanted, held to the build ceiling unless the yes names a lane.", "يبدأ التشغيل على المسار الذي طلبه الطلب، ومقيَّداً بسقف build ما لم يسمِّ الرد مساراً."),
+          S("step", "The run starts on the lane the ask wanted, held to the build ceiling unless the yes names a lane.", "يبدأ التشغيل على المسار الذي طلبه الطلب، ومقيَّداً بسقف build ما لم يسمِّ الرد مساراً."),
           S("end", "Each run has at most 40 turns and 30 minutes, under the mandate.", "لكل تشغيل 40 دوراً و30 دقيقة على الأكثر، تحت التفويض."),
         ],
       },

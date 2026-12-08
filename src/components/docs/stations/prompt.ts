@@ -25,7 +25,7 @@ export const PROMPT: Page[] = [
           T("Packs: all 8 have their own generic skeleton (since kun 9bd6063) and an Arabic one.", "الحزم: لكل الثماني هيكلها العام (منذ kun 9bd6063) وهيكل عربي."),
           T("Live, the 7 days to 2026-12-05: 1 of 12 sends matched a formula. The sample is not yet meaningful.", "الحي، الأيام السبعة حتى 2026-12-05: واحدة من 12 رسالة طابقت صيغة. والعيّنة لا تعني شيئاً بعد."),
           T("Fixed: tech, rnd, image and business carried the sales skeleton (kun 9bd6063, kun#270). A matched formula had no Arabic path, and unfilled slots reached the lead bare (machine 408e582). Nothing kept the formula shape, and now a test does.", "أُصلح: حملت التقنية والبحث والصور والأعمال هيكل المبيعات (kun 9bd6063 وkun#270). وكانت الصيغة المطابقة بلا مسار عربي، وكانت الخانات غير المملوءة تصل عارية إلى القائد (machine 408e582). ولم يكن شيء يحفظ شكل الصيغة، والآن يفعل اختبار."),
-          T("Partly answered: refine runs on sonnet, while the 12-04 decision was Haiku. Since 12-07 the front layer writes the brief of a loose text on Haiku, and refine stays as the fallback.", "أُجيب جزئياً: يعمل التنقيح على sonnet، وقرار 12-04 كان Haiku. ومنذ 12-07 تكتب الطبقة الأمامية موجز النص الفضفاض على Haiku، ويبقى التنقيح بديلاً."),
+          T("Partly answered: refine runs on sonnet, while the 12-04 decision was Haiku. Since 12-07 the first layer writes the brief of a loose text on Haiku, and refine stays as the fallback.", "أُجيب جزئياً: يعمل التنقيح على sonnet، وقرار 12-04 كان Haiku. ومنذ 12-07 تكتب الطبقة الأولى موجز النص الفضفاض على Haiku، ويبقى التنقيح بديلاً."),
         ],
       },
     ],
@@ -91,24 +91,24 @@ export const PROMPT: Page[] = [
           S("start", "Your words reach the gate.", "تصل كلماتك إلى البوابة.", "gate/prepare.ts runPrepare"),
           S("ask", "Is the text loose: under 3 words, or no department?", "هل النص فضفاض: أقل من 3 كلمات أو بلا قسم؟", "gate/pure.ts isLoose", undefined, [
             B("Yes", "نعم", [
-              S("document", "Make a brief first. With the front layer on, Haiku writes it. If it is off or fails, refine runs.", "اكتب موجزاً أولاً. وحين تكون الطبقة الأمامية مفعّلة يكتبه Haiku. وإن كانت موقوفة أو فشلت يعمل التنقيح.", "chat/actions.ts refine"),
+              S("step", "Make a brief first. With the first layer on, Haiku writes it. If it is off or fails, refine runs.", "اكتب موجزاً أولاً. وحين تكون الطبقة الأولى مفعّلة يكتبه Haiku. وإن كانت موقوفة أو فشلت يعمل التنقيح.", "chat/actions.ts refine"),
               S("end", "The brief goes on as the prompt.", "يمضي الموجز كطلب."),
             ]),
             B("No", "لا", [
               S("ask", "Did the gate match a formula of the department?", "هل طابقت البوابة صيغة من القسم؟", "gate/pure.ts enhance", undefined, [
-                B("Yes", "نعم", [S("document", "Fill the formula's own five sections.", "املأ أقسام الصيغة الخمسة نفسها.", "gate/pure.ts parseFormula")]),
-                B("No", "لا", [S("document", "Fill the pack's generic skeleton.", "املأ الهيكل العام للحزمة.")]),
+                B("Yes", "نعم", [S("step", "Fill the formula's own five sections.", "املأ أقسام الصيغة الخمسة نفسها.", "gate/pure.ts parseFormula")]),
+                B("No", "لا", [S("step", "Fill the pack's generic skeleton.", "املأ الهيكل العام للحزمة.")]),
               ]),
             ]),
           ]),
-          S("document", "End the prompt with the line that asks the lead to restate it as the formula, then execute.", "اختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ.", "gate/pure.ts RESTATE"),
+          S("step", "End the prompt with the line that asks the lead to restate it as the formula, then execute.", "اختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ.", "gate/pure.ts RESTATE"),
           S("end", "The prompt goes to the department lead.", "يذهب الطلب إلى قائد القسم."),
         ],
       },
       {
         head: T("If the text is loose", "إذا كان النص فضفاضاً"),
         items: [
-          T("With the front layer on, Haiku writes the brief: a task, details and what is missing. Your own words stay at the end.", "حين تكون الطبقة الأمامية مفعّلة يكتب Haiku الموجز: مهمة وتفاصيل وما ينقص. وتبقى كلماتك في آخره."),
+          T("With the first layer on, Haiku writes the brief: a task, details and what is missing. Your own words stay at the end.", "حين تكون الطبقة الأولى مفعّلة يكتب Haiku الموجز: مهمة وتفاصيل وما ينقص. وتبقى كلماتك في آخره."),
           T("Otherwise refine runs: sonnet, medium effort, at most 240 seconds, plan mode, and no session is kept. It is refused for a private department on a free route.", "وإلا يعمل التنقيح: sonnet وجهد متوسط و240 ثانية كحد أقصى ووضع التخطيط وبلا جلسة محفوظة. ويُرفض لقسم خاص على مسار مجاني."),
         ],
       },

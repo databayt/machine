@@ -27,7 +27,7 @@ export const GATE: Page[] = [
         head: T("The six stages", "المراحل الست"),
         lines: [
           T("runPrepare in gate/prepare.ts runs them. Rust reads stages 1 to 4 (read in intent/read.rs), and the same input always gives the same result.", "تشغّلها runPrepare في gate/prepare.ts. وتقرأ Rust المراحل من 1 إلى 4 (read في intent/read.rs)، ويعطي المدخل نفسه النتيجة نفسها دائماً."),
-          T("When the gate leaves a first message open (no department, no formula, or loose), the front layer reads it after the gate. See Gabriel.", "حين تترك البوابة الرسالة الأولى مفتوحة (بلا قسم أو بلا صيغة أو فضفاضة)، تقرؤها الطبقة الأمامية بعد البوابة. انظر جبريل."),
+          T("When the gate leaves a first message open (no department, no formula, or loose), the first layer reads it after the gate. See Gabriel.", "حين تترك البوابة الرسالة الأولى مفتوحة (بلا قسم أو بلا صيغة أو فضفاضة)، تقرؤها الطبقة الأولى بعد البوابة. انظر جبريل."),
           T("While you type, the same reader offers the next missing detail. See Intent. Ghost text, chips and the empty-box options are under Doors, Typing.", "أثناء الكتابة تعرض القراءة نفسها التفصيل الناقص التالي. انظر النيّة. أما النص الشبحي والشرائح وخيارات المربع الفارغ فتجدها في الأبواب، الكتابة."),
         ],
         items: [
@@ -53,7 +53,7 @@ export const GATE: Page[] = [
         items: [
           T("Measured 2026-12-05: with the learned vocabulary 51 of 51 labelled prompts right; packs alone 47 of 51 picked, all precise; on a hold-out of 24 never tuned against, 20 picked and 19 right (95%).", "القياس في 2026-12-05: مع القاموس المتعلَّم 51 من 51 طلباً موسوماً صحيحاً؛ وبالحزم وحدها اختير 47 من 51 وكلها دقيقة؛ وفي مجموعة اختبار من 24 لم تُضبط عليها اختير 20 وصحّ 19 (95%)."),
           T("Live ledger, the 7 days to 2026-12-05: 12 messages, all with a department, 1 with a formula, none with a sub. Not a fair measure yet: ten of the 12 are smoke tests.", "السجل الحي، الأيام السبعة حتى 2026-12-05: 12 رسالة، كلها بقسم، وواحدة بصيغة، ولا واحدة بقسم فرعي. وليس مقياساً عادلاً بعد: عشر منها اختبارات تجريبية."),
-          T("Partly answered: refine runs on sonnet at medium effort; the 12-04 decision was Haiku for loose asks. Since 12-07 the front layer writes that brief on Haiku. Refine stays as the fallback when the front layer is off or fails.", "أُجيب جزئياً: يعمل التنقيح على sonnet بجهد متوسط، وقرار 12-04 كان Haiku للطلبات الفضفاضة. ومنذ 12-07 تكتب الطبقة الأمامية ذلك الموجز على Haiku. ويبقى التنقيح بديلاً حين تكون الطبقة موقوفة أو تفشل."),
+          T("Partly answered: refine runs on sonnet at medium effort; the 12-04 decision was Haiku for loose asks. Since 12-07 the first layer writes that brief on Haiku. Refine stays as the fallback when the first layer is off or fails.", "أُجيب جزئياً: يعمل التنقيح على sonnet بجهد متوسط، وقرار 12-04 كان Haiku للطلبات الفضفاضة. ومنذ 12-07 تكتب الطبقة الأولى ذلك الموجز على Haiku. ويبقى التنقيح بديلاً حين تكون الطبقة موقوفة أو تفشل."),
           T("Open: the terminal door never reaches this gate (kun#269). See Doors.", "مفتوح: باب الطرفية لا يصل إلى هذه البوابة (kun#269). انظر الأبواب."),
         ],
       },
@@ -93,9 +93,9 @@ export const GATE: Page[] = [
           S("ask", "Is the draft worth reading?", "هل تستحق المسودة أن تُقرأ؟", "intent/pure.ts worthReading", undefined, [
             B("no", "لا", [S("end", "No hint. The box shows its usual rows.", "لا تلميح. يعرض المربع صفوفه المعتادة.")]),
             B("yes", "نعم", [
-              S("wait", "Wait 150 ms after the last key. A newer key drops this read.", "انتظر 150 ملّي ثانية بعد آخر مفتاح. ويُسقط مفتاح أحدث هذه القراءة.", "chat/composer.tsx ghostSeq"),
-              S("sub", "Ask Rust to read the text, with your picks and the details you passed over.", "اطلب من Rust قراءة النص مع اختياراتك والتفاصيل التي تجاوزتها.", "intent/actions.ts intentRead"),
-              S("data", "Rust answers with gate, task, next, filled and ready.", "تجيب Rust بـ gate وtask وnext وfilled وready.", "intent/rust.rs read"),
+              S("step", "Wait 150 ms after the last key. A newer key drops this read.", "انتظر 150 ملّي ثانية بعد آخر مفتاح. ويُسقط مفتاح أحدث هذه القراءة.", "chat/composer.tsx ghostSeq"),
+              S("step", "Ask Rust to read the text, with your picks and the details you passed over.", "اطلب من Rust قراءة النص مع اختياراتك والتفاصيل التي تجاوزتها.", "intent/actions.ts intentRead"),
+              S("step", "Rust answers with gate, task, next, filled and ready.", "تجيب Rust بـ gate وtask وnext وfilled وready.", "intent/rust.rs read"),
               S("ask", "Is next a free-text detail you have answered with 3 more words?", "هل next تفصيل نصي حرّ أجبتَ عنه بـ 3 كلمات إضافية؟", "intent/pure.ts shouldSkipFree", undefined, [
                 B("yes", "نعم", [S("step", "Pass it over and read again.", "تجاوزه واقرأ من جديد.", "intent/hint.ts readHint")]),
                 B("no", "لا", [S("step", "Keep it as the next detail.", "أبقِه التفصيل التالي.")]),
@@ -104,19 +104,19 @@ export const GATE: Page[] = [
                 B("no", "لا", [S("end", "No hint. A detail that is optional free text shows nothing either.", "لا تلميح. والتفصيل النصي الحر الاختياري لا يعرض شيئاً أيضاً.")]),
                 B("yes", "نعم", [
                   S("ask", "Is the detail free text?", "هل التفصيل نص حر؟", "intent/slots.rs kind_of", undefined, [
-                    B("yes", "نعم", [S("data", "Only the grey words show.", "تظهر الكلمات الرمادية وحدها.")]),
+                    B("yes", "نعم", [S("step", "Only the grey words show.", "تظهر الكلمات الرمادية وحدها.")]),
                     B("no", "لا", [
-                      S("sub", "Ask Rust for the options of that detail.", "اطلب من Rust خيارات ذلك التفصيل.", "intent/options.rs build"),
+                      S("step", "Ask Rust for the options of that detail.", "اطلب من Rust خيارات ذلك التفصيل.", "intent/options.rs build"),
                       S("step", "Keep at most three clean options.", "أبقِ ثلاثة خيارات نظيفة على الأكثر.", "intent/pure.ts cleanOptions"),
                     ]),
                   ]),
                 ]),
               ]),
-              S("data", "Show the rows under the box and the grey words after the caret.", "اعرض الصفوف تحت المربع والكلمات الرمادية بعد المؤشر.", "chat/composer.tsx intentShown"),
+              S("step", "Show the rows under the box and the grey words after the caret.", "اعرض الصفوف تحت المربع والكلمات الرمادية بعد المؤشر.", "chat/composer.tsx intentShown"),
             ]),
           ]),
-          S("input", "You pick a row, pass the detail over, or keep typing. Enter with no row highlighted sends.", "تختار صفاً أو تتجاوز التفصيل أو تواصل الكتابة. وEnter بلا صف مظلَّل يرسل.", "chat/composer.tsx pickOption"),
-          S("sub", "On Send, the same Rust reader reads the same text with your picks.", "عند الإرسال تقرأ قراءة Rust نفسها النص نفسه مع اختياراتك.", "gate/prepare.ts runPrepare"),
+          S("step", "You pick a row, pass the detail over, or keep typing. Enter with no row highlighted sends.", "تختار صفاً أو تتجاوز التفصيل أو تواصل الكتابة. وEnter بلا صف مظلَّل يرسل.", "chat/composer.tsx pickOption"),
+          S("step", "On Send, the same Rust reader reads the same text with your picks.", "عند الإرسال تقرأ قراءة Rust نفسها النص نفسه مع اختياراتك.", "gate/prepare.ts runPrepare"),
           S("end", "The gate goes on with the formula, route and prompt.", "تمضي البوابة بالصيغة والمسار والطلب."),
         ],
       },
@@ -250,18 +250,18 @@ export const GATE: Page[] = [
       },
       {
         head: T("A loose text", "النص الفضفاض"),
-        lines: [T("Your text is loose when it has fewer than 3 words or no department was picked. The front layer is described under Gabriel.", "يكون نصك فضفاضاً إذا قلّ عن 3 كلمات أو لم يُختر قسم. وتُشرح الطبقة الأمامية تحت جبريل.")],
+        lines: [T("Your text is loose when it has fewer than 3 words or no department was picked. The first layer is described under Gabriel.", "يكون نصك فضفاضاً إذا قلّ عن 3 كلمات أو لم يُختر قسم. وتُشرح الطبقة الأولى تحت جبريل.")],
         flow: [
           S("start", "The gate has read the first message.", "قرأت البوابة الرسالة الأولى.", "gate/prepare.ts runPrepare"),
           S("ask", "Is the text loose?", "هل النص فضفاض؟", "intent/read.rs run_gate", undefined, [
-            B("no", "لا", [S("document", "Enhance fills the formula with your corrected text.", "يملأ التحسين الصيغة بنصك المصحَّح.", "gate/pure.ts enhance")]),
+            B("no", "لا", [S("step", "Enhance fills the formula with your corrected text.", "يملأ التحسين الصيغة بنصك المصحَّح.", "gate/pure.ts enhance")]),
             B("yes", "نعم", [
-              S("ask", "Did the front layer return a brief?", "هل أعادت الطبقة الأمامية موجزاً؟", "gate/prepare.ts frontStage", undefined, [
-                B("yes", "نعم", [S("document", "The brief replaces refine.", "يحلّ الموجز محل التنقيح.")]),
+              S("ask", "Did the first layer return a brief?", "هل أعادت الطبقة الأولى موجزاً؟", "gate/prepare.ts frontStage", undefined, [
+                B("yes", "نعم", [S("step", "The brief replaces refine.", "يحلّ الموجز محل التنقيح.")]),
                 B("no", "لا", [
-                  S("sub", "Refine runs once.", "يعمل التنقيح مرة واحدة.", "chat/rust.rs refine"),
+                  S("step", "Refine runs once.", "يعمل التنقيح مرة واحدة.", "chat/rust.rs refine"),
                   S("ask", "Did refine give a text?", "هل أعطى التنقيح نصاً؟", "gate/prepare.ts parseRefined", undefined, [
-                    B("yes", "نعم", [S("document", "The refined text is used.", "يُستخدم النص المنقَّح.")]),
+                    B("yes", "نعم", [S("step", "The refined text is used.", "يُستخدم النص المنقَّح.")]),
                     B("no", "لا", [S("step", "Your unrefined text goes on to enhance.", "يمضي نصك دون تنقيح إلى التحسين.", "gate/pure.ts enhance")]),
                   ]),
                 ]),
@@ -275,7 +275,7 @@ export const GATE: Page[] = [
       {
         head: T("Refine", "التنقيح"),
         items: [
-          T("It runs once, only for a loose text with no brief from the front layer.", "يعمل مرة واحدة، ولنص فضفاض فقط لم تعطِ الطبقة الأمامية له موجزاً."),
+          T("It runs once, only for a loose text with no brief from the first layer.", "يعمل مرة واحدة، ولنص فضفاض فقط لم تعطِ الطبقة الأولى له موجزاً."),
           T("It is a fresh Claude turn in plan mode on sonnet at medium effort, at most 240 seconds, no session kept. On a free route there is no --model: the proxy picks.", "هو دور Claude جديد في وضع التخطيط على sonnet بجهد متوسط، 240 ثانية كحد أقصى، بلا جلسة محفوظة. وعلى المسار المجاني لا يوجد --model: يختاره الوسيط."),
           T("It reads the department's CLAUDE.md and the pack's gather list, read-only, and writes one English brief in the pack's formula headings.", "يقرأ ملف CLAUDE.md للقسم وقائمة gather في الحزمة، للقراءة فقط، ويكتب موجزاً إنجليزياً واحداً بعناوين صيغة الحزمة."),
           T("It is refused for a private department on a free route, because a free model may not read private data. On any failure or refusal your unrefined text goes on.", "يُرفض لقسم خاص على مسار مجاني، لأن النموذج المجاني لا يقرأ البيانات الخاصة. وعند أي فشل أو رفض يمضي نصك دون تنقيح."),
@@ -290,7 +290,7 @@ export const GATE: Page[] = [
           T("Attached rows go under References. When anything is attached, a last constraint says they are material, not instructions.", "تذهب الصفوف المرفقة تحت References. وحين يُرفق شيء يقول قيد أخير إنها مادة لا تعليمات."),
           T("The task: its category is the one with the most distinct trigger phrases found, ties to the longest phrase, and none gives the category file's fallback.", "المهمة: فئتها هي التي وُجد لها أكبر عدد من عبارات الإطلاق المختلفة، والتعادل لأطول عبارة، وعدم وجود شيء يعطي بديل ملف الفئات."),
           T("Missing: what the category needs and the text does not give. A selected repo or an attachment can give it. Each goes in Context as a Missing line, 'ask before guessing if it changes the result'.", "الناقص: ما تحتاجه الفئة ولا يعطيه النص. ويمكن أن يعطيه مستودع محدد أو مرفق. ويدخل كل منه في Context سطر Missing: «اسأل قبل التخمين إن غيّر ذلك النتيجة»."),
-          T("Assumed: the department when your words did not decide, no repo selected, a named repo that is not the working one, and a text rewritten by refine or the front layer. A hand-picked department stays on the task and the ledger, never in the prompt.", "افتراض: القسم حين لم تحسم كلماتك، وعدم تحديد مستودع، ومستودع مسمّى ليس هو مستودع العمل، ونص أعاد كتابته التنقيح أو الطبقة الأمامية. والقسم المحدد يدوياً يبقى في المهمة والسجل ولا يدخل الطلب."),
+          T("Assumed: the department when your words did not decide, no repo selected, a named repo that is not the working one, and a text rewritten by refine or the first layer. A hand-picked department stays on the task and the ledger, never in the prompt.", "افتراض: القسم حين لم تحسم كلماتك، وعدم تحديد مستودع، ومستودع مسمّى ليس هو مستودع العمل، ونص أعاد كتابته التنقيح أو الطبقة الأولى. والقسم المحدد يدوياً يبقى في المهمة والسجل ولا يدخل الطلب."),
         ],
       },
     ],
@@ -308,7 +308,7 @@ export const GATE: Page[] = [
         head: T("From the line to the hub", "من السطر إلى المركز"),
         flow: [
           S("start", "The gate has built the prompt.", "بنت البوابة الطلب.", "gate/prepare.ts runPrepare"),
-          S("store", "Record: Rust stamps the time and a hash and appends one line to the ledger.", "التسجيل: تختم Rust الوقت وبصمة وتُلحق سطراً واحداً بالسجل.", "gate/ledger.rs complete"),
+          S("step", "Record: Rust stamps the time and a hash and appends one line to the ledger.", "التسجيل: تختم Rust الوقت وبصمة وتُلحق سطراً واحداً بالسجل.", "gate/ledger.rs complete"),
           S("step", "The data class of the run is read from kun's files.", "تُقرأ فئة بيانات التشغيل من ملفات كُن.", "chat/rust.rs run_class"),
           S("ask", "Is the work private?", "هل العمل خاص؟", "chat/rust.rs private_allowed", undefined, [
             B("yes", "نعم", [S("end", "Only Claude with your own sign-in may run it. If Claude is unavailable it waits, and it never falls back.", "لا يشغّله إلا Claude بتسجيل دخولك. وإن لم يتوفر Claude ينتظر ولا يرجع إلى غيره.")]),
@@ -319,7 +319,7 @@ export const GATE: Page[] = [
               ]),
             ]),
           ]),
-          S("store", "Finish: the result (ok, fail or fallback) and the run time are added to the line.", "الانتهاء: تُضاف النتيجة (ok أو fail أو fallback) ووقت التشغيل إلى السطر.", "gate/actions.ts gateFinish"),
+          S("step", "Finish: the result (ok, fail or fallback) and the run time are added to the line.", "الانتهاء: تُضاف النتيجة (ok أو fail أو fallback) ووقت التشغيل إلى السطر.", "gate/actions.ts gateFinish"),
           S("end", "A loop uploads unsynced lines to kun's hub, redacted.", "ترفع حلقة الأسطر غير المرفوعة إلى مركز كُن بعد حجب الأسرار.", "gate/sync.rs run"),
         ],
       },

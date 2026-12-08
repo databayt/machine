@@ -37,7 +37,7 @@ const CONNECT_PAGE: Page = {
         S("start", "You press + on a card", "تضغط + على بطاقة"),
         S("ask", "Can the app add it on this computer?", "هل يستطيع التطبيق إضافتها على هذا الجهاز؟", undefined, undefined, [
           B("yes", "نعم", [S("step", "It is added as a local server", "تُضاف كخادم محلي")]),
-          B("no", "لا", [S("input", "The service's own page opens. Connect it there", "تُفتح صفحة الخدمة نفسها. اربطها هناك")]),
+          B("no", "لا", [S("step", "The service's own page opens. Connect it there", "تُفتح صفحة الخدمة نفسها. اربطها هناك")]),
         ]),
         S("end", "The card shows as installed once the agents can see it", "تظهر البطاقة مثبّتة حين يراها الوكلاء"),
       ],
@@ -74,7 +74,7 @@ const APPS_PAGE: Page = {
         S("ask", "Does the app need you to sign in?", "هل يحتاج التطبيق إلى تسجيل دخولك؟", undefined, undefined, [
           B("no", "لا", [S("end", "The card shows Installed", "تعرض البطاقة «مثبّت»")]),
           B("yes", "نعم", [
-            S("data", "A Sign in button appears on the card", "يظهر زر «سجّل الدخول» على البطاقة"),
+            S("step", "A Sign in button appears on the card", "يظهر زر «سجّل الدخول» على البطاقة"),
             S("end", "Press it and finish the sign-in it opens", "اضغطه وأكمل تسجيل الدخول الذي يفتح"),
           ]),
         ]),
