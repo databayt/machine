@@ -7,7 +7,7 @@ import { useRef } from "react"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { Group, List, Para, Plain } from "./cards"
+import { Group, List, PageCards, Para, Plain } from "./cards"
 import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import Chain from "./order"
@@ -82,6 +82,7 @@ export function Article({
       <Group key={`b${k}`} head={b.head && t(b.head)}>
         {b.lines?.map((l) => <Para key={l.en}>{t(l)}</Para>)}
         {items && <List items={items} />}
+        {b.cards && <PageCards cards={b.cards} lang={lang} onPick={onPick} />}
         {b.flow && (
           <div className="h-full shrink-0 overflow-y-auto">
             <Flow flow={b.flow} lang={lang} />

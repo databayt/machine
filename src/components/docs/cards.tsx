@@ -1,12 +1,18 @@
 "use client"
 
 // docs/cards — the plain pieces a page is made of: text straight on the page, a list that continues into columns, and a group
-// (a heading above its row). Only the steps of a drawing are outlined (flow.tsx, order.tsx).
+// (a heading above its row). Only the steps of a drawing (flow.tsx, order.tsx) and cards that open a page are outlined.
+import { ClockIcon, MessageSquareIcon, SquareTerminalIcon } from "lucide-react"
 import { useLayoutEffect, useRef } from "react"
 
+import { tr } from "@/components/chat/config"
+import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
+import { PAGES, type PageCard } from "./config"
 import { useStrip } from "./strip"
+
+const MARKS = { chat: MessageSquareIcon, clock: ClockIcon, terminal: SquareTerminalIcon }
 
 /** Text straight on the page: what everything is unless it is a step of a drawing. The end padding keeps neighbours apart. */
 export function Plain({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -45,6 +51,30 @@ export function List({ items }: { items: string[] }) {
         ))}
       </ul>
     </Plain>
+  )
+}
+
+/** Pages as the Plugins page shows its cards (mark, name, one line), outlined: two across, read row by row. */
+export function PageCards({ cards, lang, onPick }: { cards: PageCard[]; lang: Locale; onPick: (id: string) => void }) {
+  const t = tr(lang === "ar")
+  return (
+    <div className="grid shrink-0 gap-3" style={{ gridTemplateColumns: "repeat(2, 19rem)" }}>
+      {cards.map((c) => {
+        const Icon = c.mark in MARKS ? MARKS[c.mark as keyof typeof MARKS] : null
+        return (
+          <button key={c.page} type="button" onClick={() => onPick(c.page)} className="flex min-w-0 cursor-pointer items-start gap-3 rounded-2xl border border-foreground/15 p-4 text-start">
+            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", !Icon && "dark:bg-white")}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
+              {Icon ? <Icon className="size-7" strokeWidth={1.5} aria-hidden /> : <img src={c.mark} alt="" className="size-7 object-contain" />}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate font-semibold">{t(PAGES.find((p) => p.id === c.page)!.title)}</span>
+              <span className="text-sm leading-snug text-muted-foreground">{t(c.text)}</span>
+            </span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

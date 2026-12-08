@@ -129,3 +129,11 @@ test("the first column is folders only, mirroring the app's menu, in order", () 
   assert.deepEqual(childrenOf("office", PAGES).map((p) => p.id), ["messages", "calendar", "notes", "contacts", "meetings"])
   assert.equal(childrenOf("wallet", PAGES).length, 5)
 })
+
+test("a card opens a page that exists, with its line in both languages and a mark that is on disk", () => {
+  for (const p of PAGES) for (const b of p.blocks) for (const c of b.cards ?? []) {
+    assert.ok(PAGES.some((q) => q.id === c.page), `${p.id}: no page ${c.page}`)
+    assert.ok(c.text.en.trim() && /[؀-ۿ]/.test(c.text.ar), `${p.id}: ${c.page}`)
+    if (c.mark.startsWith("/")) assert.ok(existsSync(join(SRC, "../../public", c.mark)), c.mark)
+  }
+})

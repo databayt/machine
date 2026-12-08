@@ -30,10 +30,20 @@ export interface Block {
   lines?: Text[]
   /** A list of steps or items; each is one line. */
   items?: Text[]
+  /** Pages as cards, each with a mark, a name (the page's own title) and one line. A click opens the page. */
+  cards?: PageCard[]
   /** A flowchart drawn under the lines (flow.tsx). */
   flow?: FlowStep[]
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
+}
+
+export interface PageCard {
+  /** The page's id. */
+  page: string
+  text: Text
+  /** A brand's own mark (`/logos/<file>`), or a line icon for what has none. */
+  mark: `/logos/${string}` | "chat" | "clock" | "terminal"
 }
 
 /** Where a behaviour stands: it works in the code today, it is a known gap, or it is planned for later. */

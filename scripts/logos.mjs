@@ -37,6 +37,7 @@ const SIMPLE = {
   "opencode.svg": [current, "opencode"],
   "obs.svg": [current, "obsstudio"],
   "webstorm.svg": [current, "webstorm"],
+  "whatsapp.svg": [current, "whatsapp"],
   // v13: OpenAI's mark is black today; the v13 hex is the old purple, so it is overridden.
   "openai.svg": [v13, "openai", "000000"],
   "adobe.svg": [v13, "adobe"],

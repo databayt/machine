@@ -13,13 +13,13 @@ const DOORS_PAGE: Page = {
   blocks: [
     {
       head: T("The six doors", "الأبواب الستة"),
-      items: [
-        T("Chat: the box on the home screen.", "المحادثة: المربع في الشاشة الرئيسية."),
-        T("Issues: a GitHub issue the owner says yes to.", "القضايا: قضية على GitHub يوافق عليها المالك."),
-        T("Jobs: work that starts by the clock.", "المهام: عمل يبدأ في موعده."),
-        T("WhatsApp: fixed commands from the owner's phone.", "WhatsApp: أوامر ثابتة من هاتف المالك."),
-        T("Slack: a message that becomes a run, answered in its thread.", "Slack: رسالة تصبح تشغيلاً، ويأتي الرد في سلسلتها."),
-        T("Terminal: Claude Code, where most requests start.", "الطرفية: Claude Code، ومنها يبدأ معظم الطلبات."),
+      cards: [
+        { page: "order-doors-chat", mark: "chat", text: T("The box on the home screen.", "المربع في الشاشة الرئيسية.") },
+        { page: "order-doors-issues", mark: "/logos/github.svg", text: T("A GitHub issue the owner says yes to.", "قضية على GitHub يوافق عليها المالك.") },
+        { page: "order-doors-jobs", mark: "clock", text: T("Work that starts by the clock.", "عمل يبدأ في موعده.") },
+        { page: "order-doors-whatsapp", mark: "/logos/whatsapp.svg", text: T("Fixed commands from the owner's phone.", "أوامر ثابتة من هاتف المالك.") },
+        { page: "order-doors-slack", mark: "/logos/slack.svg", text: T("A message becomes a run, answered in its thread.", "رسالة تصبح تشغيلاً، ويأتي الرد في سلسلتها.") },
+        { page: "order-doors-terminal", mark: "terminal", text: T("Claude Code, where most requests start.", "Claude Code، ومنها يبدأ معظم الطلبات.") },
       ],
     },
     {
