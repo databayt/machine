@@ -1,7 +1,7 @@
 "use client"
 
 // support — small pieces the views share: a muted line, a tone dot, one action with its busy and error state.
-import { useState } from "react"
+import { createContext, useContext, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -20,8 +20,20 @@ export function Muted({ children, className }: { children: React.ReactNode; clas
   return <p className={cn("text-muted-foreground text-sm", className)}>{children}</p>
 }
 
+/** True inside the settings panel's tabs: the views draw flat rows (the Sales look), not grey cards in columns. The Support page never sets it. */
+const FlatContext = createContext(false)
+export const FlatProvider = FlatContext.Provider
+export const useFlat = () => useContext(FlatContext)
+
 export function Card({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("bg-background flex min-w-0 flex-col gap-3 rounded-2xl p-4", className)}>{children}</div>
+  const flat = useFlat()
+  return <div className={cn(flat ? "flex min-w-0 flex-col gap-1.5 py-2.5" : "bg-background flex min-w-0 flex-col gap-3 rounded-2xl p-4", className)}>{children}</div>
+}
+
+/** A list of rows: flat and divided in the panel, the given grid on the page. */
+export function RowList({ children, grid = "grid grid-cols-1 gap-3 md:grid-cols-2" }: { children: React.ReactNode; grid?: string }) {
+  const flat = useFlat()
+  return <ul className={flat ? "divide-foreground/10 flex flex-col divide-y" : grid}>{children}</ul>
 }
 
 /** One label and its value in a case's grid. */

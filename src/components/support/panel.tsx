@@ -1,11 +1,12 @@
 "use client"
 
 // support — the Support place inside the chat box: the gear beside send (the Video department's pattern)
-// opens this panel above the box. One row of tabs (Waiting, Open, Knowledge, Lanes, Run now, Trial), each
-// with its count, over the view it names; the views are the place's own components.
+// opens this panel above the box. With a `view` (the gear's own tab: Waiting, Open, Knowledge, Trial, Run now) the panel draws that one
+// bare view as flat rows, like Sales; with none (an older kun with no settings document) it keeps its own nested row of tabs.
 import { useState } from "react"
 
 import { cn } from "@/lib/utils"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
@@ -13,22 +14,50 @@ import { CaseCards, Refresh, Waiting } from "./cases"
 import { copy } from "./config"
 import { Knowledge } from "./kb"
 import { Jobs, Lanes } from "./lanes"
-import { Muted } from "./parts"
-import { counts, openCases, waitingCases, type View } from "./pure"
+import { FlatProvider, Muted } from "./parts"
+import { counts, openCases, waitingCases, type SupportView, type View } from "./pure"
 import { Trial } from "./trial"
 import { useSupport } from "./use-support"
 
 const TABS: View[] = ["waiting", "open", "knowledge", "lanes", "jobs", "trial"]
 
-export function SupportPanel({ lang }: { lang: Locale }): React.JSX.Element {
+export function SupportPanel({ view, lang }: { view?: SupportView; lang: Locale }): React.JSX.Element {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const { state, failed, now, reload } = useSupport()
   const [tab, setTab] = useState<View>("waiting")
   const again = () => void reload()
 
-  if (!state) return <div className="p-4"><Muted>{t(failed ? copy.failed : copy.loading)}</Muted></div>
+  if (!state) return <div className={view ? undefined : "p-4"}><Muted>{t(failed ? copy.failed : copy.loading)}</Muted></div>
   const cases = state.cases.cases
+
+  if (view)
+    return (
+      <FlatProvider value>
+        <div className="flex flex-col gap-3" dir={isAr ? "rtl" : "ltr"}>
+          {view === "waiting" && <Waiting cases={waitingCases(cases)} sends={state.sends} lang={lang} now={now} t={t} onChange={again} />}
+          {view === "open" && (
+            <>
+              <CaseCards cases={openCases(cases)} lang={lang} view="open" now={now} t={t} empty={t(copy.noCases)} column />
+              <Refresh t={t} onChange={again} />
+            </>
+          )}
+          {view === "knowledge" && <Knowledge entries={state.kb.entries} t={t} onChange={again} />}
+          {view === "trial" && <Trial cases={cases} lang={lang} now={now} t={t} onChange={again} />}
+          {view === "jobs" && (
+            <>
+              <Jobs runs={state.runs} groups={state.groups} now={now} isAr={isAr} t={t} onChange={again} />
+              <Collapsible>
+                <CollapsibleTrigger className="text-muted-foreground hover:text-foreground text-xs transition-colors">{t(copy.lanes)}</CollapsibleTrigger>
+                <CollapsibleContent>
+                  <Lanes bench={state.bench} t={t} onChange={again} />
+                </CollapsibleContent>
+              </Collapsible>
+            </>
+          )}
+        </div>
+      </FlatProvider>
+    )
   const n = counts(state, now)
   const badge: Partial<Record<View, string>> = {
     waiting: String(n.waiting),

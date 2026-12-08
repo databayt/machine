@@ -29,8 +29,8 @@ const copy = {
 
   shapeHead: { en: "The shape of the company", ar: "شكل الشركة" },
   shapeLead: {
-    en: "Eight departments, twenty sub-departments and 92 formulas. Each department may touch only the repos its pack names, and each repo is cut into blocks. Everything the gate does later starts from this tree.",
-    ar: "ثمانية أقسام وعشرون قسماً فرعياً و92 صيغة. كل قسم لا يلمس إلا المستودعات التي تذكرها حزمته، وكل مستودع مقسّم إلى بلوكات. وكل ما تفعله البوابة بعد ذلك يبدأ من هذه الشجرة.",
+    en: "Eight departments, twenty-one sub-departments and 92 formulas. Each department may touch only the repos its pack names, and each repo is cut into blocks. Everything the gate does later starts from this tree.",
+    ar: "ثمانية أقسام وواحد وعشرون قسماً فرعياً و92 صيغة. كل قسم لا يلمس إلا المستودعات التي تذكرها حزمته، وكل مستودع مقسّم إلى بلوكات. وكل ما تفعله البوابة بعد ذلك يبدأ من هذه الشجرة.",
   },
   shapeCap: {
     en: "A sub-department is data inside its parent's pack, not an agent. A block is a folder an agent can be pointed at; the counts come from the kun index, and catalog is not in it yet.",

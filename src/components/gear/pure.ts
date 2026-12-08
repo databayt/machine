@@ -31,7 +31,7 @@ export interface SettingGroup {
 
 /**
  * When a tab shows. A missing list is no condition; `blocks: "any"` means some block is picked (a list: one of them).
- * A tab with no `when` always shows (every department but Sales).
+ * A tab with no `when` always shows.
  */
 export interface TabWhen {
   subs: string[] | null
@@ -218,8 +218,13 @@ export function tabFits(tab: Pick<SettingTab, "when">, sel: Selection): boolean 
   return true
 }
 
-/** The tabs on screen, in kun's order. A document with no `when` anywhere comes back whole. */
-export const tabsFor = (doc: Pick<SettingsDoc, "tabs">, sel: Selection): SettingTab[] => doc.tabs.filter((t) => tabFits(t, sel))
+const JOB_SOURCES: readonly string[] = ["team-jobs", "sales-jobs"]
+/** Whether a source draws the team's jobs. */
+export const isJobsSource = (source: string | null): boolean => source !== null && JOB_SOURCES.includes(source)
+
+/** The tabs on screen, in kun's order. A Jobs tab with no job for the selection is left out: an empty tab says nothing. */
+export const tabsFor = (doc: Pick<SettingsDoc, "tabs" | "jobs">, sel: Selection): SettingTab[] =>
+  doc.tabs.filter((t) => tabFits(t, sel) && (!isJobsSource(t.source) || jobsFor(doc, sel).length > 0))
 
 /** The jobs on screen: those whose subs and repos (null: any) include the selection. The block never narrows a job. */
 export const jobsFor = (doc: Pick<SettingsDoc, "jobs">, sel: Pick<Selection, "sub" | "repo">): SettingsJob[] =>
@@ -266,11 +271,19 @@ export function firstTab(doc: SettingsDoc): string | null {
 export const LEDGER = "ledger"
 /** The sources the generic panel can draw. Any other source ("schools", "calendar", …) hides its tab for now. */
 export const GEAR_SOURCES: readonly string[] = [
+  // Support: one tab per view of the desk. `support-panel` is Waiting; older apps know only that id and draw the whole desk.
   "support-panel",
-  "crm",
-  // Sales: the CRM board (one component for Schools, Tenants, Businesses, Board) and the team's jobs.
-  "crm-board",
+  "support-open",
+  "support-knowledge",
+  "support-trial",
+  "support-jobs",
+  // Every department: its open issues, and the jobs its settings list (`sales-jobs` is the id Sales started with).
+  "dept-issues",
+  "team-jobs",
   "sales-jobs",
+  "crm",
+  // Sales: the CRM board (one component for Schools, Tenants, Businesses, Board).
+  "crm-board",
   // Sales: each view (Today, Wave, Funnel, Templates, Pipeline, Funding) is a tab of the gear, not a page of the sidebar.
   "sales-today",
   "sales-due",

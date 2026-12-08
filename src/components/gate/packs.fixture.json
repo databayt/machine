@@ -3030,6 +3030,24 @@
   ],
   "sub_rules": [
    {
+    "name": "production",
+    "keywords": {
+     "en": [
+      "film production"
+     ],
+     "ar": [
+      "إنتاج فيلم"
+     ]
+    },
+    "formulas": [
+     "video.film.plan",
+     "video.film.continue",
+     "video.film.run",
+     "video.script.only",
+     "video.versions.fanout"
+    ]
+   },
+   {
     "name": "voiceover",
     "keywords": {
      "en": [

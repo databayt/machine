@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { mergeIssues, type GhIssue } from "./issues.ts"
+import { filterIssues, mergeIssues, priorityOf, sortIssues, type GhIssue } from "./issues.ts"
 import type { Task } from "./types.ts"
 
 const gh = (repo: string, number: number, extra: Partial<GhIssue> = {}): GhIssue => ({
@@ -53,4 +53,36 @@ test("no gh, kun alone still fills the banner; neither is empty", () => {
 
 test("a repeated gh row is dropped", () => {
   assert.equal(mergeIssues([gh("kun", 1), gh("kun", 1)], []).length, 1)
+})
+
+test("priorityOf reads P0..P3 in every label spelling", () => {
+  assert.equal(priorityOf(["sales", "P2"]), 2)
+  assert.equal(priorityOf(["P0-critical"]), 0)
+  assert.equal(priorityOf(["priority/p1"]), 1)
+  assert.equal(priorityOf(["priority:P3"]), 3)
+  assert.equal(priorityOf(["P3", "P1"]), 1)
+  assert.equal(priorityOf(["dept:p1x", "P4", "pipeline", "bug"]), null)
+  assert.equal(priorityOf([]), null)
+})
+
+test("sortIssues: priority, none last, newest update, then key", () => {
+  const mk = (repo: string, n: number, labels: string[], updatedAt: string) => mergeIssues([gh(repo, n, { labels, updatedAt })], [])[0]
+  const list = [
+    mk("a", 1, [], "2026-12-05T00:00:00Z"),
+    mk("a", 2, ["P1"], "2026-12-01T00:00:00Z"),
+    mk("a", 3, ["P1"], "2026-12-03T00:00:00Z"),
+    mk("a", 4, ["priority/p0"], "2026-11-01T00:00:00Z"),
+    mk("b", 5, ["P1"], "2026-12-03T00:00:00Z"),
+  ]
+  assert.deepEqual(sortIssues(list).map((i) => i.key), ["a#4", "a#3", "b#5", "a#2", "a#1"])
+  assert.equal(list[0].key, "a#1", "the input is not reordered")
+})
+
+test("filterIssues: all, mine (case-insensitive), free", () => {
+  const p = (login: string) => ({ login, avatar: "" })
+  const list = [gh("k", 1, { assignees: [p("Ali")] }), gh("k", 2), gh("k", 3, { assignees: [p("sam"), p("ali")] })]
+  assert.equal(filterIssues(list, "all", "ali").length, 3)
+  assert.deepEqual(filterIssues(list, "mine", "ali").map((i) => i.number), [1, 3])
+  assert.deepEqual(filterIssues(list, "free", "ali").map((i) => i.number), [2])
+  assert.deepEqual(filterIssues(list, "mine", null), [])
 })

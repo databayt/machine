@@ -2,6 +2,7 @@
 
 // support — the cases: the open list, the draft gate (Send / Edit) and one case's detail.
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { ExternalLink, Image as ImageIcon, Mic, Paperclip, Video } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -13,7 +14,7 @@ import { editDraft, openIssue, pullCases, readDraft, readFormula, readReading, r
 import { CaseActions } from "./case-actions"
 import { SendRow } from "./send"
 import { copy } from "./config"
-import { Card, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
+import { Card, ErrorLine, Field, Muted, Pill, RowList, useAction, useFlat, word, type T } from "./parts"
 import { ago, canSendHere, doorLabel, isInAppDoor, mediaSummary, planLine, sendOf, slaClock, slaOf, verdictLabel, type MediaKind } from "./pure"
 import type { Case, SendMeta } from "./types"
 
@@ -130,6 +131,32 @@ const Verdict = ({ c, lang, t }: { c: Case; lang: Locale; t: T }) => {
 export function CaseCards({ cases, lang, view, now, t, empty, column }: { cases: Case[]; lang: Locale; view: string; now: number; t: T; empty: string; column?: boolean }) {
   if (cases.length === 0) return <Muted>{empty}</Muted>
   const isAr = lang === "ar"
+  const flat = useFlat()
+  if (flat)
+    // The settings panel: Sales-style rows. Title, then stage · deadline · sender on the muted line; the state in words.
+    return (
+      <RowList>
+        {cases.map((c) => {
+          const sla = slaOf(c, now)
+          const line = [word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : "", slaClock(sla, isAr), c.senderRole ?? "", c.school].filter(Boolean)
+          return (
+            <li key={c.id} className="min-w-0">
+              <Link href={href(lang, view, c.id)} className="flex min-w-0 items-center gap-2 py-2 no-underline outline-none focus-visible:ring-2 focus-visible:ring-foreground/40">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm">
+                    <bdi>{c.title || c.id}</bdi>
+                  </p>
+                  <p className={"truncate text-xs " + (sla.atRisk ? "text-destructive" : "text-muted-foreground")}>
+                    {line.join(" · ")}
+                    {sla.atRisk && !sla.overdue ? ` · ${t(copy.atRisk)}` : ""}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          )
+        })}
+      </RowList>
+    )
   return (
     // `column`: one card per row, for a narrow host (the panel in the chat box) where the window-wide
     // breakpoints would still split the list in two and leave each title a few letters.
@@ -251,19 +278,20 @@ export function DraftGate({ c, sends, lang, now, t, onChange }: { c: Case; sends
 
 /** "Waiting on me": each case at the human gate, its draft right there. */
 export function Waiting({ cases, sends, lang, now, t, onChange }: { cases: Case[]; sends: SendMeta[]; lang: Locale; now: number; t: T; onChange: () => void }) {
+  const flat = useFlat()
   if (cases.length === 0) return <Muted>{t(copy.noWaiting)}</Muted>
   return (
-    <ul className="flex flex-col gap-3">
+    <RowList grid="flex flex-col gap-3">
       {cases.map((c) => {
         const sla = slaOf(c, now)
         return (
           <li key={c.id}>
             <Card>
               <div className="flex items-start justify-between gap-3">
-                <span className="min-w-0 font-medium" dir="auto">
+                <span className={flat ? "min-w-0 text-sm" : "min-w-0 font-medium"} dir="auto">
                   {c.title || c.id}
                 </span>
-                <span className={"shrink-0 text-sm tabular-nums " + (sla.atRisk ? "text-destructive" : "text-muted-foreground")}>{slaClock(sla, lang === "ar")}</span>
+                <span className={"shrink-0 tabular-nums " + (flat ? "text-xs " : "text-sm ") + (sla.atRisk ? "text-destructive" : "text-muted-foreground")}>{slaClock(sla, lang === "ar")}</span>
               </div>
               <Door c={c} lang={lang} />
               <DraftGate c={c} sends={sends} lang={lang} now={now} t={t} onChange={onChange} />
@@ -271,7 +299,7 @@ export function Waiting({ cases, sends, lang, now, t, onChange }: { cases: Case[
           </li>
         )
       })}
-    </ul>
+    </RowList>
   )
 }
 

@@ -140,7 +140,7 @@ export const DEPTS: { id: (typeof DEPT_IDS)[number]; ar: string; formulas: numbe
   { id: "tech", ar: "التقنية", formulas: 7, subs: ["web", "mobile", "infra"], repos: DEPT_REPOS.tech },
   { id: "sales", ar: "المبيعات", formulas: 14, subs: ["leads", "deals", "payments"], repos: DEPT_REPOS.sales },
   { id: "marketing", ar: "التسويق", formulas: 12, subs: ["copywriting", "translation", "relations"], repos: DEPT_REPOS.marketing },
-  { id: "video", ar: "الفيديو", formulas: 38, subs: ["voiceover", "edit", "capture"], repos: DEPT_REPOS.video },
+  { id: "video", ar: "الفيديو", formulas: 38, subs: ["production", "voiceover", "edit", "capture"], repos: DEPT_REPOS.video },
   { id: "image", ar: "الصور", formulas: 3, subs: ["graphics", "screenshots"], repos: DEPT_REPOS.image },
   { id: "support", ar: "الدعم", formulas: 12, subs: ["desk", "incidents"], repos: DEPT_REPOS.support },
   { id: "business", ar: "الأعمال", formulas: 3, subs: ["vision", "coordination"], repos: DEPT_REPOS.business },

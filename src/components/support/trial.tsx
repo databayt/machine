@@ -8,7 +8,7 @@ import type { Locale } from "@/components/local/config"
 import { computeScorecard, emptyScorecard, scorecard } from "./actions"
 import { CaseCards } from "./cases"
 import { copy } from "./config"
-import { Card, Dot, ErrorLine, Field, Muted, Pill, useAction, type T } from "./parts"
+import { Card, Dot, ErrorLine, Field, Muted, Pill, RowList, useAction, type T } from "./parts"
 import { THRESHOLDS, gateChecks, minutes, percent, toMark, weeksNewestFirst, type GateKey } from "./pure"
 import type { Case, Gate, Scorecard, Week } from "./types"
 
@@ -127,11 +127,11 @@ export function Trial({ cases, lang, now, t, onChange }: { cases: Case[]; lang: 
           <Muted className="text-xs">
             {t(copy.baseline)}: {t(copy.median)} {minutes(card.baseline.medianFirstReplyMin, isAr)} · p90 {minutes(card.baseline.p90FirstReplyMin, isAr)}
           </Muted>
-          <ul className="flex flex-col gap-3">
+          <RowList grid="flex flex-col gap-3">
             {weeksNewestFirst(card).map((w) => (
               <WeekRow key={w.week} w={w} t={t} isAr={isAr} />
             ))}
-          </ul>
+          </RowList>
           <div className="flex flex-wrap items-center gap-3">
             {run}
             {card.updated && (

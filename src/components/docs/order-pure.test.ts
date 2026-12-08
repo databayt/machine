@@ -19,9 +19,9 @@ const PICK_MIN_MARGIN = 1
 const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("../gate/packs.fixture.json", import.meta.url), "utf8"))
 const ARABIC = /[؀-ۿ]/
 
-test("eight departments, twenty subs, 92 formulas; the repos match the packs", () => {
+test("eight departments, twenty-one subs, 92 formulas; the repos match the packs", () => {
   assert.equal(DEPTS.length, 8)
-  assert.equal(DEPTS.reduce((n, d) => n + d.subs.length, 0), 20)
+  assert.equal(DEPTS.reduce((n, d) => n + d.subs.length, 0), 21)
   assert.equal(DEPTS.reduce((n, d) => n + d.formulas, 0), 92)
   assert.equal(Math.max(...DEPTS.map((d) => d.formulas)), FORMULA_MAX)
   assert.equal(PACKS.length, DEPTS.length)

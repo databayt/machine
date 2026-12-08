@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { THRESHOLDS, deskNotice, noticeText, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases } from "./pure.ts"
+import { THRESHOLDS, deskNotice, noticeText, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases, supportViewOfSource, SUPPORT_SOURCES } from "./pure.ts"
 import { APPROVAL_MS, HARD_REASONS, IN_FLIGHT_MS, applyGate, canSendHere, errorWord, fixCountsLine, fixRefusalText, fixSentence, isInAppDoor, previewVerdict, sendErrorText, sendOf, sendPhase, sendReasonText } from "./pure.ts"
 import { copy } from "./config.ts"
 import type { Case, FixDry, FixView, Groups, JobRun, SendMeta, SupportState } from "./types.ts"
@@ -330,4 +330,17 @@ test("every word fix.mjs can refuse with has a sentence in both languages", () =
   assert.equal(fixRefusalText(null, "en"), copy.fixRefusals.other.en)
   assert.equal(fixRefusalText("new-word", "ar"), copy.fixRefusals.other.ar)
   assert.equal(copy.fixWindow.en, "Changes to the school wait until 21:00")
+})
+
+test("supportViewOfSource maps the gear tab sources, keeping support-panel as waiting", () => {
+  assert.equal(supportViewOfSource("support-panel"), "waiting")
+  assert.equal(supportViewOfSource("support-open"), "open")
+  assert.equal(supportViewOfSource("support-knowledge"), "knowledge")
+  assert.equal(supportViewOfSource("support-trial"), "trial")
+  assert.equal(supportViewOfSource("support-jobs"), "jobs")
+  assert.equal(supportViewOfSource("sales-jobs"), null)
+  assert.equal(supportViewOfSource("toString"), null)
+  assert.equal(supportViewOfSource(null), null)
+  assert.equal(SUPPORT_SOURCES.length, 5)
+  assert.ok(SUPPORT_SOURCES.every((s) => supportViewOfSource(s) !== null))
 })

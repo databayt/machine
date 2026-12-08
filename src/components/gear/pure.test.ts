@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { CRM_RE, countedTabs, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, initialPicks, isLedgerDoc, jobsFor, parsePlus, parseSettings, shownTabs, tabAmong, tabForSource, tabsFor, usablePlus } from "./pure.ts"
+import { CRM_RE, GEAR_SOURCES, countedTabs, crmRecord, firstTab, gearPickKey, hasFocus, hiddenSources, initialPicks, isLedgerDoc, jobsFor, parsePlus, parseSettings, shownTabs, tabAmong, tabForSource, tabsFor, usablePlus } from "./pure.ts"
 import { pickKey } from "../production/settings-pure.ts"
 
 const L = (en: string) => ({ en, ar: en })
@@ -255,4 +255,21 @@ test("the new sources are drawn; an unknown one is still hidden", () => {
   assert.ok(shownTabs(d).some((t) => t.source === "sales-due"))
   assert.ok(shownTabs(d).some((t) => t.source === "crm-board"))
   assert.ok(shownTabs(d).some((t) => t.source === "sales-jobs"))
+})
+
+test("a Jobs tab shows only when the selection has a job", () => {
+  const doc = {
+    tabs: [
+      { id: "issues", label: L("Issues"), source: "dept-issues", groups: [] },
+      { id: "jobs", label: L("Jobs"), source: "team-jobs", groups: [] },
+    ],
+    jobs: [{ key: "k", label: L("K"), subs: ["infra"], repos: null, confirm: null }],
+  }
+  const ids = (sub: string) => tabsFor(doc, { sub, repo: "kun", block: "" }).map((t) => t.id)
+  assert.deepEqual(ids("infra"), ["issues", "jobs"])
+  assert.deepEqual(ids("web"), ["issues"])
+})
+
+test("every support view, the issues and the jobs are drawn by the generic panel", () => {
+  for (const s of ["support-panel", "support-open", "support-knowledge", "support-trial", "support-jobs", "dept-issues", "team-jobs"]) assert.ok(GEAR_SOURCES.includes(s), s)
 })

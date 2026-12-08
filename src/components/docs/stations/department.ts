@@ -60,7 +60,7 @@ export const DEPARTMENT: Page[] = [
           T("support: private, 12. Subs: desk (7), incidents (3).", "الدعم: خاص، 12. الفرعية: desk (7) وincidents (3)."),
           T("business: private, 3. Subs: vision (2), coordination (1).", "الأعمال: خاص، 3. الفرعية: vision (2) وcoordination (1)."),
           T("marketing: own, 12. Subs: copywriting (5), translation (1), relations (5).", "التسويق: ملك، 12. الفرعية: copywriting (5) وtranslation (1) وrelations (5)."),
-          T("video: own, 38. Subs: voiceover (2), edit (5), capture (2).", "الفيديو: ملك، 38. الفرعية: voiceover (2) وedit (5) وcapture (2)."),
+          T("video: own, 38. Subs: production (5), voiceover (2), edit (5), capture (2).", "الفيديو: ملك، 38. الفرعية: production (5) وvoiceover (2) وedit (5) وcapture (2)."),
           T("image: own by default, 3. Subs: graphics (1), screenshots (1).", "الصور: ملك افتراضياً، 3. الفرعية: graphics (1) وscreenshots (1)."),
           T("rnd: own by default, 3. Subs: research (1), benchmark (1).", "البحث والتطوير: ملك افتراضياً، 3. الفرعية: research (1) وbenchmark (1)."),
         ],

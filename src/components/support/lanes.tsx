@@ -1,12 +1,15 @@
 "use client"
 
 // support — the Lanes view (each stage: who runs it, how each lane scored, pin it) and the jobs with Run now.
+import { PlayIcon } from "lucide-react"
 import { useEffect, useState } from "react"
+
+import { Button } from "@/components/ui/button"
 
 import { Switch } from "../ui/switch"
 import { loopStatus, pinStage, runJob, setReadGroups } from "./actions"
 import { copy } from "./config"
-import { Card, Dot, ErrorLine, Field, Muted, Pill, useAction, word, type T } from "./parts"
+import { Card, Dot, ErrorLine, Field, Muted, Pill, RowList, useAction, useFlat, word, type T } from "./parts"
 import { ago, JOBS, jobTone, LANES, percent, PIN_STAGES, stageRow } from "./pure"
 import type { BenchView, Groups, JobRun, StageBench } from "./types"
 
@@ -74,17 +77,44 @@ function Stage({ stage, row, t, onChange }: { stage: string; row: StageBench; t:
 
 export function Lanes({ bench, t, onChange }: { bench: BenchView; t: T; onChange: () => void }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+    <RowList>
       {PIN_STAGES.map((s) => (
         <Stage key={s} stage={s} row={stageRow(bench, s)} t={t} onChange={onChange} />
       ))}
-    </ul>
+    </RowList>
   )
 }
 
 function Job({ job, run, now, isAr, t, onChange }: { job: string; run: JobRun | undefined; now: number; isAr: boolean; t: T; onChange: () => void }) {
   const act = useAction()
   const tone = run ? jobTone(run) : "none"
+  const flat = useFlat()
+  const start = () =>
+    void act.run(async () => {
+      await runJob(job)
+      onChange()
+    })
+  const status = `${tone === "none" ? t(copy.never) : `${run?.status} · ${ago(run?.ts, now, isAr)}`}${run?.needsHuman ? ` · ${t(copy.needsHuman)}` : ""}`
+  if (flat)
+    return (
+      <li className="flex min-w-0 flex-col gap-1 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Dot tone={act.busy ? "run" : tone} />
+          <div className="min-w-0 flex-1">
+            <p dir="auto" className="truncate text-sm">
+              {word(copy.jobNames, job, t)}
+            </p>
+            <p dir="auto" className="text-muted-foreground truncate text-xs">
+              {act.busy ? t(copy.running) : status}
+            </p>
+          </div>
+          <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 rounded-full" aria-label={t(copy.runNow)} title={t(copy.runNow)} disabled={act.busy} onClick={start}>
+            <PlayIcon className="size-4" aria-hidden />
+          </Button>
+        </div>
+        <ErrorLine error={act.error} />
+      </li>
+    )
   return (
     <li>
       <Card>
@@ -93,15 +123,7 @@ function Job({ job, run, now, isAr, t, onChange }: { job: string; run: JobRun | 
             <Dot tone={act.busy ? "run" : tone} />
             <span className="truncate font-medium">{word(copy.jobNames, job, t)}</span>
           </span>
-          <Pill
-            disabled={act.busy}
-            onClick={() =>
-              void act.run(async () => {
-                await runJob(job)
-                onChange()
-              })
-            }
-          >
+          <Pill disabled={act.busy} onClick={start}>
             {act.busy ? t(copy.running) : t(copy.runNow)}
           </Pill>
         </div>
@@ -144,13 +166,14 @@ function LoopStatus({ t }: { t: T }) {
 
 /** The switch for reading the school groups every 5 minutes (off until turned on), and when the last read worked. Shown only where this computer can read. */
 function ReadGroups({ groups, now, isAr, t, onChange }: { groups: Groups; now: number; isAr: boolean; t: T; onChange: () => void }) {
+  const flat = useFlat()
   const act = useAction()
   if (!groups.available) return null
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate font-medium">{t(copy.groupsRead)}</span>
+          <span className={flat ? "truncate text-sm" : "truncate font-medium"}>{t(copy.groupsRead)}</span>
           <span className="text-muted-foreground text-xs">{t(copy.groupsReadHint)}</span>
         </span>
         <Switch
@@ -179,11 +202,11 @@ export function Jobs({ runs, groups, now, isAr, t, onChange }: { runs: JobRun[];
   return (
     <>
       <ReadGroups groups={groups} now={now} isAr={isAr} t={t} onChange={onChange} />
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <RowList>
         {JOBS.map((j) => (
           <Job key={j} job={j} run={runs.find((r) => r.job === j)} now={now} isAr={isAr} t={t} onChange={onChange} />
         ))}
-      </ul>
+      </RowList>
       <LoopStatus t={t} />
     </>
   )

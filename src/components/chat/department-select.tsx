@@ -10,6 +10,7 @@ import {
   CameraIcon,
   CodeXmlIcon,
   EyeIcon,
+  FilmIcon,
   FlaskConicalIcon,
   GaugeIcon,
   GlobeIcon,
@@ -83,6 +84,7 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   mobile: SmartphoneIcon,
   infra: ServerIcon,
   // video
+  production: FilmIcon,
   voiceover: MicIcon,
   edit: ScissorsIcon,
   capture: VideoIcon,

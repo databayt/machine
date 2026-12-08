@@ -1,9 +1,10 @@
 "use client"
 
 // gear — the settings panel above the chat box, for every department. Kun sends it as data (`station settings`:
-// the tabs and the choices, and the "+" menu's `plus` list). Video keeps its film strip as the WHOLE panel (the
-// "ledger" entry of the registry below); every other department gets the same tab row and chips, with a tab's
-// source drawn from the registry: the support desk, a CRM record field, the Sales views. A source nobody draws yet hides its tab.
+// the tabs and the choices, and the "+" menu's `plus` list). Every department has the same first row (sub, block, tabs)
+// and the same height; a tab's source is drawn from the registry below: the department's issues and jobs, the support
+// desk, the Sales and social views. Video's film strip draws its own tabs in that frame, because it owns the open film.
+// A source nobody draws yet hides its tab.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 
@@ -15,6 +16,7 @@ import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
 import { rowCompose, sourceOf as salesSourceOf, viewOfSource } from "../sales/pure"
 import { socialSourceOf, socialViewOfSource } from "../social/pure"
+import { supportViewOfSource } from "../support/pure"
 import { copy as chatCopy, tr } from "../chat/config"
 import { MenuSelect, subIcon } from "../chat/department-select"
 import {
@@ -29,6 +31,7 @@ import {
   gearPickKey,
   hasFocus,
   initialPicks,
+  isJobsSource,
   isLedgerDoc,
   countedTabs,
   jobsFor,
@@ -50,6 +53,7 @@ const SalesPanel = dynamic(() => import("../sales/panel").then((m) => m.SalesPan
 const CrmBoard = dynamic(() => import("../sales/crm-board").then((m) => m.CrmBoard))
 const SalesJobs = dynamic(() => import("../sales/jobs-view").then((m) => m.SalesJobs))
 const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.SocialPanel))
+const IssuesTab = dynamic(() => import("../tasks/issues-view").then((m) => m.IssuesTab))
 const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
 
 const copy = {
@@ -152,7 +156,7 @@ export function useGear(o: GearOptions): Gear {
   // The tabs the generic panel can draw, then those that fit the sub, the repo and the block.
   const shown = useMemo<SettingsDoc | null>(() => {
     if (!doc || ledger) return null
-    const tabs = tabsFor({ tabs: shownTabs(doc) }, { sub, repo, block })
+    const tabs = tabsFor({ tabs: shownTabs(doc), jobs: doc.jobs }, { sub, repo, block })
     return tabs.length ? { ...doc, tabs } : null
   }, [doc, ledger, sub, repo, block])
 
@@ -174,14 +178,15 @@ export function useGear(o: GearOptions): Gear {
   )
   const plus = plusAll && plusAll.filter((r) => r.kind !== "source" || (shown !== null && tabForSource(shown, r.id) !== null))
 
-  // The sub and block selects lead the first row of the panel; with no panel (the film strip, an older kun, a
-  // department with no tabs) they are a row of their own.
+  // The sub and block selects lead the first row of the panel; with no tabs to share it with (an older kun, a
+  // department with no settings) they are a row of their own.
   const selects = hasFocus(o.focus) ? <FocusSelects focus={o.focus} lang={lang} busy={busy} /> : null
   let panel: React.ReactNode = null
   let alone: React.ReactNode = null
   if (ledger) {
-    alone = (
+    panel = (
       <ProductionStrip
+        selects={selects}
         isAr={lang === "ar"}
         repo={repo}
         busy={busy}
@@ -226,8 +231,6 @@ export function useGear(o: GearOptions): Gear {
 
   return { available: full !== null, panel: full, composed, composedRef, plus, openTab, openSource }
 }
-
-/** Leads' wave tab: what Today's "wave waits" line opens. */
 
 /** The first row on its own: the selects, flush with the panel's edges, when there are no tabs to share it with. */
 function FocusRow({ isAr, children }: { isAr: boolean; children: React.ReactNode }) {
@@ -429,9 +432,11 @@ function GearPanel({
   const body = (x: (typeof doc.tabs)[number]) => {
     const view = viewOfSource(x.source)
     const social = socialViewOfSource(x.source)
-    if (x.source === "support-panel") return <SupportPanel lang={lang} />
+    const support = supportViewOfSource(x.source)
+    if (support) return <SupportPanel view={support} lang={lang} />
+    if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
-    if (x.source === "sales-jobs") return <SalesJobs jobs={jobs} lang={lang} />
+    if (isJobsSource(x.source)) return <SalesJobs jobs={jobs} lang={lang} />
     if (view) return <SalesPanel view={view} lang={lang} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
     if (social)
       return (

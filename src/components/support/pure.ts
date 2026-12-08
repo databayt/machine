@@ -17,6 +17,18 @@ export const VIEWS = ["open", "waiting", "knowledge", "lanes", "jobs", "trial"] 
 export type View = (typeof VIEWS)[number]
 export const viewOf = (v: string | null): View | null => VIEWS.find((x) => x === v) ?? null
 
+/** The gear's own tabs of the Support department: one view each. `support-panel` is kept for the first tab on purpose: older released apps know only that id. */
+export type SupportView = "waiting" | "open" | "knowledge" | "trial" | "jobs"
+const SOURCE_VIEW: Record<string, SupportView> = {
+  "support-panel": "waiting",
+  "support-open": "open",
+  "support-knowledge": "knowledge",
+  "support-trial": "trial",
+  "support-jobs": "jobs",
+}
+export const SUPPORT_SOURCES: readonly string[] = Object.keys(SOURCE_VIEW)
+export const supportViewOfSource = (source: string | null): SupportView | null => (source !== null && Object.hasOwn(SOURCE_VIEW, source) ? SOURCE_VIEW[source] : null)
+
 /** A case within this many minutes of its deadline is at risk. */
 export const RISK_MINUTES = 120
 

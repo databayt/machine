@@ -86,3 +86,40 @@ export function mergeIssues(gh: GhIssue[], tasks: Task[]): BannerIssue[] {
   }
   return out
 }
+
+/** The priority a label set names, 0 (P0) to 3 (P3): `P1`, `P0-critical`, `priority/p2`, `priority:p3`. Null when none; the most urgent wins. */
+export function priorityOf(labels: readonly string[]): number | null {
+  let best: number | null = null
+  for (const l of labels) {
+    const m = /^(?:priority[/: -]?)?p([0-3])(?:$|[^a-z0-9])/i.exec(l.trim())
+    if (m && (best === null || Number(m[1]) < best)) best = Number(m[1])
+  }
+  return best
+}
+
+type Sortable = { key: string; labels: string[]; updatedAt: string }
+
+/** Priority first (P0 on top, none last), then the newest update, then the key; a new array. */
+export function sortIssues<T extends Sortable>(list: readonly T[]): T[] {
+  const time = (s: string) => {
+    const t = Date.parse(s)
+    return Number.isNaN(t) ? 0 : t
+  }
+  return [...list].sort((a, b) => {
+    const pa = priorityOf(a.labels) ?? 99
+    const pb = priorityOf(b.labels) ?? 99
+    return pa - pb || time(b.updatedAt) - time(a.updatedAt) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+  })
+}
+
+export type IssueFilter = "all" | "mine" | "free"
+
+/** All; the issues on `login` (case-insensitive; none when it is unknown); or the ones nobody holds. */
+export function filterIssues<T extends { assignees: Person[] }>(list: readonly T[], filter: IssueFilter, login: string | null | undefined): T[] {
+  if (filter === "free") return list.filter((i) => i.assignees.length === 0)
+  if (filter === "mine") {
+    const me = (login ?? "").toLowerCase()
+    return me ? list.filter((i) => i.assignees.some((p) => p.login.toLowerCase() === me)) : []
+  }
+  return [...list]
+}

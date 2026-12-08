@@ -190,10 +190,10 @@ test("a formula whose body is missing or not five sections leaves enhance as it 
 
 const subOf = (raw: string, selectedDept = "business") => runGate({ raw, source: "typed", selectedDept, packs: PACKS, vocab: EMPTY_VOCAB, catalog: [] })
 
-test("every real pack carries 2-3 subs with words, and the fixture reads them", () => {
+test("every real pack carries 2-4 subs with words, and the fixture reads them", () => {
   for (const p of PACKS) {
     const n = p.sub_rules?.length ?? 0
-    assert.ok(n >= 2 && n <= 3, `${p.department} has ${n} subs`)
+    assert.ok(n >= 2 && n <= 4, `${p.department} has ${n} subs`)
     for (const s of p.sub_rules ?? []) assert.ok(s.keywords.en.length + s.keywords.ar.length > 0, `${s.name} has words`)
   }
   const names = PACKS.flatMap((p) => (p.sub_rules ?? []).map((s) => s.name))
