@@ -10,6 +10,7 @@ import type { Locale } from "@/components/local/config"
 import { Group, PageCards, Prose } from "./cards"
 import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
+import { ModelCards } from "./model-panel"
 import Chain from "./order"
 import { Strip, useFitWords } from "./strip"
 import { neighbours } from "./story-pure"
@@ -104,9 +105,10 @@ export function Article({
           </Prose>
         )}
         {b.cards && <PageCards cards={b.cards} lang={lang} onPick={onPick} />}
-        {b.flow && (
+        {b.models && <ModelCards ids={b.models} lang={lang} />}
+        {(b.flow || b.phases) && (
           <div className="h-full shrink-0 overflow-y-auto">
-            <Flow flow={b.flow} lang={lang} />
+            <Flow flow={b.flow} phases={b.phases} lang={lang} />
           </div>
         )}
       </Group>,

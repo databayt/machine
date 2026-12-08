@@ -1,5 +1,6 @@
 // docs — the guide, as typed data. Short, plain, second person; en + ar. Add a page by adding an object to PAGES.
 
+import type { ModelId } from "./models.ts"
 import { ISSUES } from "./guide/issues.ts"
 import { OFFICE } from "./guide/office.ts"
 import { PLUGINS } from "./guide/plugins.ts"
@@ -32,10 +33,19 @@ export interface Block {
   items?: Text[]
   /** Pages as cards, each with a mark, a name (the page's own title) and one line. A click opens the page. */
   cards?: PageCard[]
+  /** Models as cards, each with what it is set to; one that can be changed opens its control (model-panel.tsx). */
+  models?: ModelId[]
   /** A flowchart drawn under the lines (flow.tsx). */
   flow?: FlowStep[]
+  /** One long flowchart in named parts. Each part starts a new column at the top; the path runs through all of them. */
+  phases?: Phase[]
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
+}
+
+export interface Phase {
+  head: Text
+  steps: FlowStep[]
 }
 
 export interface PageCard {
@@ -60,6 +70,10 @@ export interface FlowStep {
   /** The file (and line) that does this step. */
   code?: string
   status?: Status
+  /** One muted line under the text: what you see, how long it takes. */
+  note?: Text
+  /** The model that does the step, or `none` when plain code does. */
+  model?: ModelId | "none"
   branches?: { label: Text; steps: FlowStep[] }[]
 }
 

@@ -5,7 +5,8 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
 import { childrenOf, depthOf, pathOf, PAGES } from "./config.ts"
-import type { FlowStep } from "./config.ts"
+import type { Block, FlowStep } from "./config.ts"
+import { DEFAULTS, MODELS, type Live, type ModelId } from "./models.ts"
 
 test("every guide page has an id, both languages, and something to read", () => {
   const ids = new Set<string>()
@@ -54,6 +55,8 @@ test("every parent names an existing page, depth stays within 2, and a page foll
 })
 
 const SRC = join(import.meta.dirname, "..")
+/** Every sequence of steps a block draws: its chart, or the parts of a long one. */
+const flowsOf = (b: Block): FlowStep[][] => [...(b.flow ? [b.flow] : []), ...(b.phases ?? []).map((p) => p.steps)]
 /** Every code reference in the guide: flow steps (through their branches) and track rows. */
 function codes(): { page: string; code: string }[] {
   const out: { page: string; code: string }[] = []
@@ -64,7 +67,7 @@ function codes(): { page: string; code: string }[] {
     }
   }
   for (const p of PAGES) for (const b of p.blocks) {
-    if (b.flow) walk(p.id, b.flow)
+    for (const f of flowsOf(b)) walk(p.id, f)
     for (const r of b.track ?? []) out.push({ page: p.id, code: r.code })
   }
   return out
@@ -90,6 +93,7 @@ test("flowcharts and tracking rows have both languages", () => {
   const walk = (page: string, steps: FlowStep[]) => {
     for (const s of steps) {
       both(page, s.text)
+      if (s.note) both(page, s.note)
       assert.match(s.text.ar, /[؀-ۿ]/, `${page}: the Arabic is not Arabic: ${s.text.ar}`)
       for (const b of s.branches ?? []) {
         both(page, b.label)
@@ -98,7 +102,7 @@ test("flowcharts and tracking rows have both languages", () => {
     }
   }
   for (const p of PAGES) for (const b of p.blocks) {
-    if (b.flow) walk(p.id, b.flow)
+    for (const f of flowsOf(b)) walk(p.id, f)
     for (const r of b.track ?? []) both(p.id, r.text)
   }
 })
@@ -136,4 +140,43 @@ test("a card opens a page that exists, with its line in both languages and a mar
     assert.ok(c.text.en.trim() && /[؀-ۿ]/.test(c.text.ar), `${p.id}: ${c.page}`)
     if (c.mark.startsWith("/")) assert.ok(existsSync(join(SRC, "../../public", c.mark)), c.mark)
   }
+})
+
+test("the Chat page: nine parts, each card with its detail and model, and every model of the app in it", () => {
+  const chat = PAGES.find((p) => p.id === "order-doors-chat")!
+  const phases = chat.blocks.find((b) => b.phases)!.phases!
+  assert.equal(phases.length, 9)
+  const used = new Set<string>()
+  let cards = 0
+  const walk = (steps: FlowStep[]) => {
+    for (const s of steps) {
+      cards += 1
+      if (s.kind !== "ask") assert.ok(s.note && s.model && s.code, s.text.en)
+      if (s.model) used.add(s.model)
+      for (const b of s.branches ?? []) walk(b.steps)
+    }
+  }
+  for (const p of phases) walk(p.steps)
+  assert.ok(cards >= 45, `${cards} cards`)
+  for (const id of Object.keys(MODELS)) assert.ok(used.has(id), `${id} is not in the chart`)
+})
+
+test("every model says what it is set to, in both languages, with logos that are on disk, for every setting", () => {
+  const lives: Live[] = [
+    ...(["haiku", "local", "both", "off"] as const).map((front) => ({ ...DEFAULTS, front })),
+    ...(["auto", "opus", "sonnet"] as const).map((policy) => ({ ...DEFAULTS, policy })),
+    ...(["auto", "ask", "off"] as const).map((fallback) => ({ ...DEFAULTS, fallback })),
+    ...["agent:claude", "agent:codex", "agent:agy", "agent:opencode", "agent:hermes", "seat:chatgpt", "seat:gemini", "seat:unheard-of"].map((target) => ({ ...DEFAULTS, target })),
+    { ...DEFAULTS, aloud: true },
+  ]
+  for (const id of Object.keys(MODELS) as ModelId[]) for (const l of lives) {
+    const { text, logos } = MODELS[id].now(l)
+    assert.ok(text.en.trim() && text.ar.trim(), id)
+    for (const f of logos) assert.ok(existsSync(join(SRC, "../../public", f)), f)
+  }
+  assert.equal(MODELS.first.now({ ...DEFAULTS, front: "both" }).text.en, "MiniCPM5 2B, then Haiku 5.5")
+  // What /model fixed for the one who answers wins over the policy, and only for that one.
+  const pick = { model: "claude-opus-5-5", effort: null, label: "Opus 5.5" }
+  assert.equal(MODELS.claude.now({ ...DEFAULTS, policy: "sonnet", pick }).text.en, "Opus 5.5")
+  assert.equal(MODELS.claude.now({ ...DEFAULTS, policy: "sonnet", target: "agent:codex", pick }).text.en, "Sonnet 5.5")
 })

@@ -9,8 +9,9 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
-import type { FlowStep, Status, Text } from "./config"
-import { layout, type Edge, type Layout, type Node } from "./flow-pure"
+import type { FlowStep, Phase, Status, Text } from "./config"
+import { layout, layoutPhases, type Edge, type Layout, type Node } from "./flow-pure"
+import { ModelLine } from "./model-panel"
 
 const WORDS: Record<Status, { en: string; ar: string; dot: string }> = {
   works: { en: "works", ar: "يعمل", dot: "bg-green-600" },
@@ -48,10 +49,14 @@ function Box({ node, lang }: { node: Node; lang: Locale }) {
         title={step.code}
         className={cn("flex shrink-0 items-center gap-3 leading-snug", step.kind === "ask" ? "w-72 justify-center text-center text-[13px] font-semibold" : "w-60 text-sm")}
         // A diamond holds its text in the middle: about 22 letters a line, and each line needs some 40px of height.
-        style={{ ...ROOM[shapeOf(step.kind)], minHeight: step.kind === "ask" ? Math.max(112, Math.ceil(text.length / 22) * 40) : 64 }}
+        style={{ ...ROOM[shapeOf(step.kind)], ...(step.note && { width: 264, paddingBlock: 12 }), minHeight: step.kind === "ask" ? Math.max(112, Math.ceil(text.length / 22) * 40) : 64 }}
       >
         {dot && <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} />}
-        <span className="min-w-0 grow">{text}</span>
+        <span className="flex min-w-0 grow flex-col gap-1">
+          <span className={cn((step.note || step.model) && step.kind !== "ask" && "font-medium")}>{text}</span>
+          {step.note && <span className="text-xs leading-snug text-muted-foreground">{t(step.note)}</span>}
+          {step.model && <span className="pt-0.5"><ModelLine id={step.model} lang={lang} /></span>}
+        </span>
         {state && <StatusDot status={state} lang={lang} />}
       </div>
     </div>
@@ -60,10 +65,16 @@ function Box({ node, lang }: { node: Node; lang: Locale }) {
 
 /** The columns of a layout in a row, each from the top down. The gap leaves the lane where the line goes back up. */
 function Legs({ of, lang }: { of: Layout; lang: Locale }) {
+  const t = tr(lang === "ar")
   return (
     <div className="flex items-start gap-10">
       {of.legs.map((leg, i) => (
-        <div key={i} className="flex shrink-0 flex-col gap-10">
+        <div key={i} className="relative flex shrink-0 flex-col" style={{ gap: of.heads ? 25 : 40 }}>
+          {of.heads?.[i] && (
+            <h3 className="absolute start-3 font-docs-head text-base font-semibold whitespace-nowrap" style={{ top: -HEAD }}>
+              {t(of.heads[i])}
+            </h3>
+          )}
           {leg.map((r) => (
             <div key={r.node.id} className="flex items-center">
               <Box node={r.node} lang={lang} />
@@ -91,7 +102,9 @@ interface Line {
 
 /** How far the lanes under and over the cards run from them, and where a joining line meets the path before a card. */
 const LANE = 20
-const MEET = 18
+const MEET = 14
+/** From the top of a column to the top of its part's name, over the line that comes in. */
+const HEAD = 56
 /** From the middle of a column to the lane before it: half a column (w-72) and half the gap. */
 const UP = 144 + 20
 
@@ -148,9 +161,9 @@ function measure(box: HTMLElement, edges: Edge[]): { shapes: string[]; lines: Li
   return { shapes, lines }
 }
 
-export function Flow({ flow, lang }: { flow: FlowStep[]; lang: Locale }) {
+export function Flow({ flow, phases, lang }: { flow?: FlowStep[]; phases?: Phase[]; lang: Locale }) {
   const t = tr(lang === "ar")
-  const of = useMemo(() => layout(flow), [flow])
+  const of = useMemo(() => (phases ? layoutPhases(phases) : layout(flow!)), [flow, phases])
   const box = useRef<HTMLDivElement>(null)
   const [{ shapes, lines }, setDrawn] = useState<{ shapes: string[]; lines: Line[] }>({ shapes: [], lines: [] })
   useLayoutEffect(() => {
@@ -164,7 +177,7 @@ export function Flow({ flow, lang }: { flow: FlowStep[]; lang: Locale }) {
   }, [of, lang])
   return (
     // The line that goes back up needs room under the cards and over them.
-    <div ref={box} className={cn("relative flex w-max pt-1", of.legs.length > 1 && "pb-8 pt-8")}>
+    <div ref={box} className={cn("relative flex w-max pt-1", of.legs.length > 1 && "pb-8 pt-8")} style={of.heads && { paddingTop: HEAD }}>
       <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible text-muted-foreground/60">
         {shapes.map((d, i) => (
           <path key={`s${i}`} d={d} fill="none" stroke="currentColor" strokeLinejoin="round" />

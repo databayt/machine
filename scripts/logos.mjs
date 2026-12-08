@@ -38,6 +38,8 @@ const SIMPLE = {
   "obs.svg": [current, "obsstudio"],
   "webstorm.svg": [current, "webstorm"],
   "whatsapp.svg": [current, "whatsapp"],
+  "nvidia.svg": [current, "nvidia"],
+  "openrouter.svg": [current, "openrouter"],
   // v13: OpenAI's mark is black today; the v13 hex is the old purple, so it is overridden.
   "openai.svg": [v13, "openai", "000000"],
   "adobe.svg": [v13, "adobe"],
@@ -58,7 +60,10 @@ for (const [file, [pkg, slug, color]] of Object.entries(SIMPLE)) {
   )
 }
 
-/** Vendor assets: file → [url, how to clean it]. */
+/**
+ * Vendor assets: file → [url, how to clean it]. Not here: openbmb.png (the 2B's maker), OpenBMB's avatar from
+ * https://github.com/OpenBMB.png with its white ground made transparent by hand (ffmpeg colorkey), 64x64.
+ */
 const VENDOR = {
   // jq's own site mark. Its dark-mode rule inverts the fills; the app themes the backing instead.
   "jq.svg": ["https://jqlang.org/jq.svg", (s) => s.replace(/<style>[\s\S]*?<\/style>/, "")],

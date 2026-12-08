@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { PAGES, type FlowStep } from "./config.ts"
-import { layout, type Layout } from "./flow-pure.ts"
+import { layout, layoutPhases, type Layout } from "./flow-pure.ts"
 
 const S = (kind: FlowStep["kind"], en: string, branches?: [string, FlowStep[]][]): FlowStep => ({ kind, text: { en, ar: en }, ...(branches ? { branches: branches.map(([l, steps]) => ({ label: { en: l, ar: l }, steps })) } : {}) })
 /** Each leg as its cards' texts, with the side answers in brackets. */
@@ -32,13 +32,21 @@ test("a side answer that goes on meets the path before the card after its questi
 
 test("every flowchart of the guide: each card once, and every card but the first is reached", () => {
   for (const p of PAGES) for (const b of p.blocks) {
-    if (!b.flow) continue
-    const l = layout(b.flow)
+    if (!b.flow && !b.phases) continue
+    const l = b.phases ? layoutPhases(b.phases) : layout(b.flow!)
     const all = ids(l)
     const count = (steps: FlowStep[]): number => steps.reduce((n, s) => n + 1 + (s.branches ?? []).reduce((m, x) => m + count(x.steps), 0), 0)
-    assert.equal(all.length, count(b.flow), p.id)
+    assert.equal(all.length, count(b.phases?.flatMap((x) => x.steps) ?? b.flow!), p.id)
     assert.equal(new Set(all).size, all.length, p.id)
     const reached = new Set(l.edges.map((e) => e.to))
     for (const id of all) assert.ok(id === l.entry || reached.has(id), `${p.id}: ${id} is not reached`)
   }
+})
+
+test("a chart in parts: one path through them all, and every part starts a column with its name", () => {
+  const head = (s: string) => ({ en: s, ar: s })
+  const l = layoutPhases([{ head: head("one"), steps: [S("start", "a"), S("step", "b")] }, { head: head("two"), steps: [S("ask", "q", [["no", [S("end", "x")]], ["yes", [S("step", "y")]]])] }, { head: head("three"), steps: [S("end", "z")] }])
+  assert.deepEqual(shape(l), ["a b", "q[x] y", "z"])
+  assert.deepEqual(Object.entries(l.heads!).map(([i, t]) => [i, t.en]), [["0", "one"], ["1", "two"], ["2", "three"]])
+  assert.deepEqual(l.edges.map((e) => e.kind), ["path", "turn", "side", "path", "turn"])
 })

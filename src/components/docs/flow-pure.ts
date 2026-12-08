@@ -1,7 +1,7 @@
 // docs/flow-pure — where the cards of a flowchart go, with no DOM. The main path always reads from the top down. When a column is full the
 // line goes back up and the next column starts at the top again. At a question the path follows the answer that goes on; every other
 // answer stands beside the question, and one that rejoins meets the path again before its next card. Tested in flow-pure.test.ts.
-import type { FlowStep, Text } from "./config.ts"
+import type { FlowStep, Phase, Text } from "./config.ts"
 
 export interface Node {
   id: string
@@ -25,6 +25,8 @@ export interface Edge {
 export interface Layout {
   /** The columns, each from the top down. */
   legs: Row[][]
+  /** The name over a column, by its place, where a part of a long chart begins. */
+  heads?: Record<number, Text>
   edges: Edge[]
   entry: string
   /** The cards the path goes on from. */
@@ -67,7 +69,12 @@ export function legsOf(rows: Row[]): Row[][] {
 }
 
 /** `turns`: false for an answer beside a question, which stays one leg. */
-export function layout(steps: FlowStep[], prefix = "n", turns = true): Layout {
+export const layout = (steps: FlowStep[], prefix = "n", turns = true): Layout => build([{ steps }], prefix, turns)
+
+/** A long chart in named parts: one path through all of them, and every part starts a column of its own. */
+export const layoutPhases = (phases: Phase[]): Layout => build(phases, "n", true)
+
+function build(parts: { head?: Text; steps: FlowStep[] }[], prefix: string, turns: boolean): Layout {
   const rows: Row[] = []
   const edges: Edge[] = []
   let before: { id: string; label?: Text } | null = null
@@ -98,11 +105,21 @@ export function layout(steps: FlowStep[], prefix = "n", turns = true): Layout {
       walk(step.branches[k].steps, `${id}.${k}.`)
       joins.push(...rejoin)
     })
-  walk(steps, prefix)
+  const starts = parts.map((p, i) => {
+    const at = rows.length
+    walk(p.steps, parts.length > 1 ? `${prefix}${i}:` : prefix)
+    return at
+  })
 
-  const legs = turns ? legsOf(rows) : [rows]
-  const heads = new Set(legs.slice(1).map((l) => l[0].node.id))
-  for (const e of edges) if (e.kind === "path" && heads.has(e.to)) e.kind = "turn"
+  const heads: Record<number, Text> = {}
+  const legs: Row[][] = []
+  parts.forEach((p, i) => {
+    if (p.head) heads[legs.length] = p.head
+    const own = rows.slice(starts[i], starts[i + 1])
+    legs.push(...(turns ? legsOf(own) : [own]))
+  })
+  const tops = new Set(legs.slice(1).map((l) => l[0].node.id))
+  for (const e of edges) if (e.kind === "path" && tops.has(e.to)) e.kind = "turn"
   const last = before as { id: string } | null
-  return { legs, edges, entry: rows[0].node.id, exits: [...(last ? [last.id] : []), ...joins] }
+  return { legs, ...(parts.length > 1 ? { heads } : {}), edges, entry: rows[0].node.id, exits: [...(last ? [last.id] : []), ...joins] }
 }

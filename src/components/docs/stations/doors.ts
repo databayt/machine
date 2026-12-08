@@ -3,6 +3,7 @@
 // A code reference is "<path under src/components> <identifier>": the identifier really occurs in that file and is the thing
 // that does the step (chat/content.tsx submitText). No line numbers: they go stale. An issue is "kun#269".
 import type { Page } from "../config.ts"
+import { CHAT_CHART } from "./chat-chart.ts"
 import { B, R, S, T } from "./helpers.ts"
 
 const DOORS_PAGE: Page = {
@@ -34,37 +35,19 @@ const CHAT_PAGE: Page = {
   id: "order-doors-chat",
   parent: "order-doors",
   title: T("Chat", "المحادثة"),
-  lead: T("The box on the home screen. You write what you want, and the answer comes back in the same place.", "المربع في الشاشة الرئيسية. تكتب ما تريد، وتعود الإجابة في المكان نفسه."),
+  lead: T("The home screen is one control room: choose, fine-tune, type or speak, and the answer comes back in the same place. Parts 2 to 5 of the chart work in any order. Click a model to change it.", "الشاشة الرئيسية غرفة تحكم واحدة: اختر واضبط واكتب أو تكلّم، وتعود الإجابة في المكان نفسه. الأجزاء من 2 إلى 5 في المخطط تعمل بأي ترتيب. اضغط على نموذج لتغييره."),
   blocks: [
     {
-      head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
-      flow: [
-        S("start", "You write and press Enter", "تكتب وتضغط Enter", "chat/composer.tsx submit"),
-        S("ask", "Is it the first message?", "هل هي الرسالة الأولى؟", "chat/content.tsx sendRouted", undefined, [
-          B("no", "لا", [S("step", "It is corrected and recorded, and stays in the same department", "تُصحَّح وتُسجَّل، وتبقى في القسم نفسه", "gate/prepare.ts runPrepare")]),
-          B("yes", "نعم", [
-            S("step", "The gate picks the department and the formula. No model is called", "تختار البوابة القسم والصيغة. ولا يُستدعى أي نموذج", "gate/prepare.ts runPrepare"),
-            S("step", "If something is still open, the first layer reads it: Haiku 5.5 or the 2B on this computer", "إن بقي شيء مفتوح تقرؤه الطبقة الأولى: Haiku 5.5 أو نموذج 2B على هذا الجهاز", "front/flow.ts frontStage"),
-          ]),
-        ]),
-        S("ask", "Can the run start?", "هل يمكن أن يبدأ التشغيل؟", "chat/rust.rs ask", undefined, [
-          B("no", "لا", [S("fail", "Private work runs only on Claude, with your own sign-in", "العمل الخاص لا يعمل إلا على Claude وبتسجيل دخولك أنت", "chat/rust.rs private_allowed")]),
-          B("yes", "نعم", [S("step", "It runs on the agent you picked in Settings", "يعمل على الوكيل الذي اخترته في الإعدادات", "chat/rust.rs ask")]),
-        ]),
-        S("end", "The answer streams into the chat", "تتدفق الإجابة في المحادثة", "chat/content.tsx onEvent"),
-      ],
+      head: T("The models", "النماذج"),
+      models: ["who", "claude", "first", "fallback", "aloud"],
     },
     {
-      head: T("Compose with the menu", "ألّف الطلب من القائمة"),
-      flow: [
-        S("start", "Leave the box empty and press the gear", "اترك المربع فارغاً واضغط الترس", "chat/composer.tsx composedShown"),
-        S("step", "Choose the sub-department and the block", "اختر القسم الفرعي والبلوك", "gear/content.tsx MenuSelect"),
-        S("step", "Open the New tab and pick the choices, such as the kind of work", "افتح تبويب «جديد» واختر الخيارات، مثل نوع العمل", "gear/content.tsx stationCompose"),
-        S("ask", "Do you want to edit it first?", "هل تريد تعديله أولاً؟", undefined, undefined, [
-          B("yes", "نعم", [S("end", "Press Tab. The full request lands in the box", "اضغط Tab فينزل الطلب كاملاً في المربع", "chat/content.tsx draftComposed")]),
-          B("no", "لا", [S("end", "Press the round button. It is sent at once, without the gate", "اضغط الزر الدائري فيُرسل فوراً، بلا بوابة", "chat/content.tsx startComposed")]),
-        ]),
-      ],
+      head: T("Fixed by the app", "يثبّتها التطبيق"),
+      models: ["refine", "hear", "clean"],
+    },
+    {
+      head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
+      phases: CHAT_CHART,
     },
     {
       head: T("The selects", "القوائم"),
@@ -83,24 +66,6 @@ const CHAT_PAGE: Page = {
         T("Work tabs: the department's own work, such as Issues in Tech, Funnel and Waves in Sales, or Draft and Publish in Marketing.", "تبويبات العمل: عمل القسم نفسه، مثل المسائل في التقنية، والقمع والموجات في المبيعات، والمسودة والنشر في التسويق."),
         T("Jobs: the scheduled jobs of the department, where it has some.", "المهام: المهام المجدولة للقسم، إن وُجدت."),
         T("Some tabs show only for a certain sub-department, repo or block.", "بعض التبويبات لا يظهر إلا لقسم فرعي أو مستودع أو بلوك معيّن."),
-      ],
-    },
-    {
-      head: T("The box", "المربع"),
-      items: [
-        T("Up to three options suggest what to do next. A tap never sends a message.", "حتى ثلاثة خيارات تقترح ما تفعله بعد ذلك. واللمس لا يرسل رسالة أبداً."),
-        T("Type / for formulas and skills, and press Tab to take the grey text.", "اكتب / للصيغ والمهارات، واضغط Tab لتأخذ النص الرمادي."),
-        T("Press + to add files, links or a WhatsApp chat.", "اضغط + لإضافة ملفات أو روابط أو محادثة WhatsApp."),
-        T("The mic turns speech into text on this computer. You read it, then send it.", "يحوّل الميكروفون الكلام إلى نص على هذا الحاسوب. تقرؤه ثم ترسله."),
-      ],
-    },
-    {
-      head: T("How a run ends", "كيف ينتهي التشغيل"),
-      items: [
-        T("An answer: a folded line under it shows how the run went.", "إجابة: وتحتها سطر مطوي يبيّن كيف جرى التشغيل."),
-        T("A plan: press Accept and the work starts in the same session.", "خطة: اضغط «اعتمد الخطة» فيبدأ العمل في الجلسة نفسها."),
-        T("Questions: answer them one card at a time.", "أسئلة: أجب عنها بطاقة بعد أخرى."),
-        T("An error: press Retry to send the same words again.", "خطأ: اضغط «أعد المحاولة» لإرسال الكلمات نفسها."),
       ],
     },
     {

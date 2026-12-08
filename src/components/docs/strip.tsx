@@ -151,8 +151,10 @@ export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Loca
     if (!fs.on) return
     const box = frame.current!
     const items = () => Array.from(box.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]")).filter((n) => n.tabIndex >= 0 && !n.hasAttribute("disabled") && n.getClientRects().length > 0)
+    // A model's panel (model-panel.tsx) is drawn outside the frame but belongs to it: it keeps the focus, its own Tab and its own Esc.
+    const PANEL = "[data-slot=popover-content]"
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return
+      if (e.defaultPrevented || document.querySelector(`${PANEL}[data-state=open]`)) return
       if (e.key === "Escape") {
         e.preventDefault()
         e.stopPropagation()
@@ -170,7 +172,7 @@ export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Loca
       else if (!e.shiftKey && at === list[list.length - 1]) (e.preventDefault(), list[0].focus())
     }
     const escaped = (e: FocusEvent) => {
-      if (e.target instanceof Node && !box.contains(e.target)) scroller.current?.focus({ preventScroll: true })
+      if (e.target instanceof Element && !box.contains(e.target) && !e.target.closest(PANEL)) scroller.current?.focus({ preventScroll: true })
     }
     document.addEventListener("keydown", key, true)
     document.addEventListener("focusin", escaped)
