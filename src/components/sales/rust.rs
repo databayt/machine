@@ -220,6 +220,18 @@ pub struct Preview {
     pub lane: String,
     pub lang: String,
     pub body: String,
+    /// The video the `{video}` link stands for (only on the CDN), when the body carries that blank.
+    pub video: Option<PreviewVideo>,
+}
+
+/// The film behind a message's `{video}` blank.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewVideo {
+    pub url: String,
+    pub poster: Option<String>,
+    pub seconds: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -264,22 +276,34 @@ pub fn parse_wave(text: &str) -> Option<Wave> {
     Some(Wave { wave, created_at: opt_text(&v, "createdAt"), lane: text_of(&v, "lane"), size: u32::try_from(rows.len()).unwrap_or(u32::MAX).max(count(&v, "size")), rows, approved, previews: Vec::new() })
 }
 
-/// The bodies of the given variant ids from `variants.json` (a body is a string or a list of lines).
+/// The only host a preview plays from: a message's video is the company's own film.
+const VIDEO_HOST: &str = "https://cdn.databayt.org/";
+
+/// A `video` object read as a preview film: its URL (and poster) must be on the CDN, else there is none.
+fn video_of(v: &Value) -> Option<PreviewVideo> {
+    let on_cdn = |s: String| (s.starts_with(VIDEO_HOST) && !s.chars().any(char::is_whitespace)).then_some(s);
+    let url = on_cdn(text_of(v, "url"))?;
+    let poster = v.get("poster").and_then(Value::as_str).and_then(|p| on_cdn(p.to_owned()));
+    let seconds = v.get("seconds").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok());
+    Some(PreviewVideo { url, poster, seconds })
+}
+
+/// The bodies of the given variant ids from `variants.json` (a body is a string or a list of lines), with the film a `{video}` blank stands for: the variant's own, else the document's `media.video`.
 #[must_use]
 pub fn parse_previews(text: &str, ids: &[String]) -> Vec<Preview> {
     let Some(v) = parse_json(text) else { return Vec::new() };
+    let shared = v.get("media").and_then(|m| m.get("video"));
     list(&v, "variants")
         .iter()
         .filter(|x| ids.contains(&text_of(x, "id")))
-        .map(|x| Preview {
-            variant_id: text_of(x, "id"),
-            lane: text_of(x, "lane"),
-            lang: text_of(x, "lang"),
-            body: match x.get("body") {
+        .map(|x| {
+            let body = match x.get("body") {
                 Some(Value::Array(lines)) => lines.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("\n"),
                 Some(Value::String(s)) => s.clone(),
                 _ => String::new(),
-            },
+            };
+            let video = if body.contains("{video}") { x.get("video").or(shared).and_then(video_of) } else { None };
+            Preview { variant_id: text_of(x, "id"), lane: text_of(x, "lane"), lang: text_of(x, "lang"), body, video }
         })
         .collect()
 }

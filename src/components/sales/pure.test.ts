@@ -207,7 +207,7 @@ test("a row formula composes the crm record id and nothing else", () => {
 
 // --- the board, the jobs and today's wave line ---
 
-import { SYNC_KEY, agoText, asksFirst, boardGroups, canEditPhone, canRun, clockText, guardOf, internationalPhone, jobLine, jobRows, loopVerb, pendingFor, rollbackStage, rowsOfKind, stageOptions, withStage, foldedBody, marketOf, openWaves, rowsAtStep, schoolName, sentIn, stepRate, waveNumber } from "./pure.ts"
+import { SYNC_KEY, agoText, asksFirst, boardGroups, canEditPhone, canRun, clockText, guardOf, internationalPhone, jobLine, jobRows, loopVerb, pendingFor, rollbackStage, rowsOfKind, stageOptions, withStage, shortlist, marketOf, openWaves, rowsAtStep, schoolName, sentIn, stepRate, waveNumber } from "./pure.ts"
 import type { CrmRecord, CrmStage, JobRequest } from "./types.ts"
 
 const rec = (id: string, name: string, stage: string): CrmRecord => ({ id, name, stage, ownerId: "", owner: "", line: "" })
@@ -323,9 +323,19 @@ test("a step's share: measured, or an estimate with ~, or nothing", () => {
   assert.equal(stepRate({ rate: null, expected: null }), "")
 })
 
-test("a folded message skips its greeting, unless that is all there is", () => {
-  assert.equal(foldedBody("Hello\n\nAbout {school}"), "About {school}")
-  assert.equal(foldedBody("Hello"), "Hello")
+test("the shortlist folds to three, shows four or fewer whole, and puts the unsent first once approved", () => {
+  const r = (id: string, sent = false) => ({ id, sent })
+  const ids = (x: { id: string }[]) => x.map((y) => y.id).join("")
+  const ten = "abcdefghij".split("").map((id) => r(id))
+  assert.deepEqual([ids(shortlist(ten, false, false).shown), shortlist(ten, false, false).hidden], ["abc", 7])
+  assert.deepEqual([ids(shortlist(ten, false, true).shown), shortlist(ten, false, true).hidden], ["abcdefghij", 0])
+  assert.equal(shortlist(ten.slice(0, 4), false, false).hidden, 0)
+  assert.equal(shortlist(ten.slice(0, 5), false, false).hidden, 2)
+  const some = [r("a", true), r("b"), r("c", true), r("d"), r("e"), r("f", true)]
+  assert.equal(ids(shortlist(some, true, false).shown), "bde", "the next ones to send lead")
+  assert.equal(ids(shortlist(some, true, true).shown), "bdeacf")
+  assert.equal(ids(shortlist(some, false, true).shown), "abcdef", "before approval the order is the file's")
+  assert.deepEqual(shortlist([], true, false), { shown: [], hidden: 0 })
 })
 
 test("a step lists its own schools, each once", () => {

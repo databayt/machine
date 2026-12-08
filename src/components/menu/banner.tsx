@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
+import { clustersOf, useScramble } from "@/lib/use-scramble";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
@@ -41,24 +42,12 @@ const SMOKE_FADE_MS = 130;
 /** The last letter starts a full spread late; the cushion keeps the swap off that exact frame. */
 const SMOKE_MS = SMOKE_SPREAD_MS + SMOKE_FADE_MS + 20;
 
-/** The entrance — every letter starts as a random one and flips until its turn, left to right. */
-const REVEAL_MS_PER_CHAR = 26;
-/** …but a long title is whole by this time: it has to be read, not watched. */
-const REVEAL_MAX_MS = 450;
-const FLIP_MS = 55;
-
 /**
  * What the noise is made of, per locale. Latin gibberish inside an Arabic line opens a
  * left-to-right run inside a right-to-left one, and bidi then moves it around as it flips.
  */
 const ARABIC_CHARSET = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
 const LATIN_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-/**
- * One rendered unit: a base letter with any combining marks that belong to it. Splitting on code
- * points would tear a shadda off its letter and render it as a floating accent.
- */
-const CLUSTERS = /\P{M}\p{M}*|\p{M}+/gu;
 
 interface Piece {
   ch: string;
@@ -73,7 +62,7 @@ interface Piece {
  */
 function toPieces(template: string | undefined, mark: string): Piece[] {
   const clusters = (s: string, bold: boolean): Piece[] =>
-    (s.match(CLUSTERS) ?? []).map((ch) => ({ ch, bold }));
+    clustersOf(s).map((ch) => ({ ch, bold }));
 
   if (!template) return clusters(mark, true);
 
@@ -394,54 +383,8 @@ function SortingHeadline({
   const charset = locale === "en" ? LATIN_CHARSET : ARABIC_CHARSET;
   const plain = pieces.map((p) => p.ch).join("");
 
-  // Server render and first client render are the real sentence — the noise is seeded in an
-  // effect, after hydration, so `Math.random` never reaches the markup the two must agree on.
-  const [revealed, setRevealed] = useState(pieces.length);
-  const noise = useRef<string[]>([]);
-  const [, repaint] = useState(0);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const pick = () =>
-      charset.charAt(Math.floor(Math.random() * charset.length));
-    const scramble = () => {
-      noise.current = pieces.map((p) => (p.ch === " " ? " " : pick()));
-    };
-
-    scramble();
-    setRevealed(0);
-
-    const perChar = Math.min(REVEAL_MS_PER_CHAR, REVEAL_MAX_MS / Math.max(1, pieces.length));
-    const start = performance.now();
-    let lastFlip = start;
-    let frame = 0;
-
-    const step = (now: number) => {
-      const done = Math.min(
-        pieces.length,
-        Math.floor((now - start) / perChar),
-      );
-      setRevealed(done);
-      if (done >= pieces.length) return;
-
-      if (now - lastFlip >= FLIP_MS) {
-        for (let i = done; i < pieces.length; i += 1) {
-          noise.current[i] = pieces[i].ch === " " ? " " : pick();
-        }
-        lastFlip = now;
-        // `revealed` only changes every `perChar`, so on its own it would hold the paint
-        // still between steps and the noise would sit frozen.
-        repaint((n) => n + 1);
-      }
-
-      frame = requestAnimationFrame(step);
-    };
-
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [pieces, charset]);
+  const chars = useMemo(() => pieces.map((p) => p.ch), [pieces]);
+  const { shown } = useScramble(chars, charset);
 
   // Divided across the sentence, so the leave takes the same time whatever the copy is.
   const stagger = SMOKE_SPREAD_MS / Math.max(1, pieces.length);
@@ -473,7 +416,7 @@ function SortingHeadline({
               transitionDelay: leaving ? `${Math.round(i * stagger)}ms` : "0ms",
             }}
           >
-            {i < revealed ? piece.ch : (noise.current[i] ?? piece.ch)}
+            {shown[i] ?? piece.ch}
           </span>
         ))}
       </span>

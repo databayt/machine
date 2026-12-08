@@ -426,10 +426,16 @@ export const waveNumber = (id: string): string => /^w(\d+)$/i.exec(id)?.[1] ?? i
 /** `gulf-B` → `gulf`: the market is what a person needs, the tier is the loop's own. */
 export const marketOf = (segment: string): string => segment.split("-")[0].toLowerCase()
 
-/** A folded message starts after its greeting: two openers greet the same way and differ below. */
-export function foldedBody(body: string): string {
-  const rest = body.split("\n").slice(1).join("\n").trim()
-  return rest || body
+/** Schools shown before "Read more"; a list of one more than this shows whole (a button for one row is silly). */
+export const SHORTLIST_FIRST = 3
+/**
+ * The shortlist's rows as they are shown: once the wave is approved the schools not yet sent come first (the folded list is then the next ones to send), in their own order;
+ * folded to the first few unless opened or short. `hidden` is how many a "Read more" would add.
+ */
+export function shortlist<T extends { sent: boolean }>(rows: T[], approved: boolean, open: boolean): { shown: T[]; hidden: number } {
+  const ordered = approved ? [...rows.filter((r) => !r.sent), ...rows.filter((r) => r.sent)] : rows
+  const folds = ordered.length > SHORTLIST_FIRST + 1
+  return open || !folds ? { shown: ordered, hidden: 0 } : { shown: ordered.slice(0, SHORTLIST_FIRST), hidden: ordered.length - SHORTLIST_FIRST }
 }
 
 /** A step's share of the one before: "20%" once measured, "~6.8%" while it is an assumption, "" for a step without one. */

@@ -120,6 +120,9 @@ export const copy = {
     email: { en: "Email", ar: "البريد" },
     sms: { en: "SMS", ar: "رسائل نصية" },
   } satisfies Record<string, Copy>,
+  readMore: { en: "Read more", ar: "عرض المزيد" },
+  showLess: { en: "Show less", ar: "عرض أقل" },
+  videoLabel: { en: "The video in the message", ar: "الفيديو في الرسالة" },
   noPreview: { en: "The message text was not found.", ar: "لم يُعثر على نص الرسالة." },
   // funnel
   noNumbers: { en: "No numbers yet.", ar: "لا أرقام بعد." },

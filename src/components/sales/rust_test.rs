@@ -53,6 +53,26 @@ fn previews_are_the_bodies_of_the_variants_the_rows_use() {
 }
 
 #[test]
+fn a_preview_carries_the_video_its_blank_stands_for() {
+    let ids = ["a".to_owned(), "b".to_owned(), "c".to_owned(), "d".to_owned()];
+    let doc = r#"{"media":{"video":{"id":"p@v2","url":"https://cdn.databayt.org/m/p.mp4","poster":"https://cdn.databayt.org/m/p.jpg","seconds":120}},
+      "variants":[
+        {"id":"a","lang":"ar","body":"Hi {video}","video":{"url":"https://cdn.databayt.org/own.mp4"}},
+        {"id":"b","lang":"ar","body":["Hi","{video}"]},
+        {"id":"c","lang":"ar","body":"No film here"},
+        {"id":"d","lang":"ar","body":"Hi {video}","video":{"url":"https://evil.example/x.mp4"}}]}"#;
+    let p = parse_previews(doc, &ids);
+    assert_eq!(p[0].video.as_ref().unwrap().url, "https://cdn.databayt.org/own.mp4", "its own film wins");
+    assert!(p[0].video.as_ref().unwrap().poster.is_none());
+    let b = p[1].video.as_ref().unwrap();
+    assert_eq!((b.url.as_str(), b.poster.as_deref(), b.seconds), ("https://cdn.databayt.org/m/p.mp4", Some("https://cdn.databayt.org/m/p.jpg"), Some(120)), "the document's film backs it up");
+    assert!(p[2].video.is_none(), "no {{video}} in the body, no film");
+    assert!(p[3].video.is_none(), "a foreign URL is no film");
+    let odd = r#"{"media":{"video":{"url":"https://cdn.databayt.org/m/p.mp4","poster":"http://x.test/p.jpg"}},"variants":[{"id":"a","body":"{video}"}]}"#;
+    assert!(parse_previews(odd, &ids)[0].video.as_ref().unwrap().poster.is_none(), "a foreign poster is dropped");
+}
+
+#[test]
 fn every_proposal_is_read_oldest_first_and_knows_what_was_sent() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path();

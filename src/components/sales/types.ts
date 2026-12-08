@@ -156,7 +156,16 @@ renderError: string | null, };
 /**
  * The message a wave sends: one variant's body, as the sender will see it.
  */
-export type Preview = { variantId: string, lane: string, lang: string, body: string, };
+export type Preview = { variantId: string, lane: string, lang: string, body: string, 
+/**
+ * The video the `{video}` link stands for (only on the CDN), when the body carries that blank.
+ */
+video: PreviewVideo | null, };
+
+/**
+ * The film behind a message's `{video}` blank.
+ */
+export type PreviewVideo = { url: string, poster: string | null, seconds: number | null, };
 
 /**
  * What `render.ts` answered for one school: not approved (no text), or the text of the wave's next touch.

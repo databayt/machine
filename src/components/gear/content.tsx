@@ -5,8 +5,9 @@
 // and the same height; a tab's source is drawn from the registry below: the department's issues and jobs, the support
 // desk, the Sales and social views. Video's film strip draws its own tabs in that frame, because it owns the open film.
 // A source nobody draws yet hides its tab.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
+import { TabLabel } from "./tab-label"
 
 import { BoxIcon } from "lucide-react"
 
@@ -323,6 +324,9 @@ function GearPanel({
   const isAr = lang === "ar"
   const t = tr(isAr)
   const l = (x: L) => (isAr ? x.ar : x.en)
+  // How often each tab's word has played its motion: a hover or a pick plays it again.
+  const [plays, setPlays] = useState<Record<string, number>>({})
+  const play = (id: string) => setPlays((m) => ({ ...m, [id]: (m[id] ?? 0) + 1 }))
   const storeKey = gearPickKey(dept, null)
   // What the person chose, over every tab ever shown; what counts is only the choices of the tabs on screen.
   const [saved, setSaved] = useState<Record<string, string>>(() => readSaved(storeKey))
@@ -473,10 +477,12 @@ function GearPanel({
                   onMouseDown={(e) => {
                     e.preventDefault()
                     onTab(x.id)
+                    play(x.id)
                   }}
+                  onPointerEnter={() => play(x.id)}
                   className="h-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 py-1 font-sans text-sm font-normal text-muted-foreground/70 shadow-none transition-colors duration-150 hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none"
                 >
-                  {l(x.label)}
+                  <TabLabel text={l(x.label)} isAr={isAr} run={plays[x.id] ?? 0} />
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -484,7 +490,8 @@ function GearPanel({
 
           {doc.tabs.map((x) => (
             <TabsContent key={x.id} value={x.id} className="m-0 max-h-[min(38vh,20rem)] overflow-auto">
-              {body(x)}
+              {/* A tab's code loads on its first open: only its own content waits, never the row. */}
+              <Suspense fallback={null}>{body(x)}</Suspense>
             </TabsContent>
           ))}
         </Tabs>

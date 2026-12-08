@@ -12,10 +12,10 @@ import type { Locale } from "@/components/local/config"
 import { Card, ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
 import { approveWave, logTouch, openWhatsapp, salesPipeline } from "./actions"
 import { copy } from "./config"
-import { asOfText, barWidth, convLine, errorText, foldedBody, groupByStage, marketOf, money, openWaves, rateLine, rowsAtStep, schoolName, sentIn, sentTarget, sortRows, stepRate, waveNumber } from "./pure"
+import { asOfText, barWidth, convLine, errorText, groupByStage, marketOf, money, openWaves, rateLine, rowsAtStep, schoolName, sentIn, sentTarget, shortlist, sortRows, stepRate, waveNumber } from "./pure"
 import { DraftViewer, RowActions, type StartFormula } from "./row-actions"
 import type { Owner } from "./pure"
-import type { Company, Metrics, SalesState, Today, TodayRow as TodayRowData, Wave } from "./types"
+import type { Company, Metrics, Preview, SalesState, Today, TodayRow as TodayRowData, Wave } from "./types"
 import type { useMine } from "./use-sales"
 
 const lt = (isAr: boolean) => (en: string, ar: string) => (isAr ? ar : en)
@@ -253,41 +253,41 @@ export function WavesView({ waves, names, owners, lang, onChange }: { waves: Wav
   const wave = open.find((w) => w.wave === picked) ?? open[0]
   if (!wave) return <Muted>{t(copy.noWave)}</Muted>
   return (
-    <div className="flex flex-col gap-3">
-      {open.length > 1 ? (
-        <div className="flex flex-wrap gap-2">
-          {open.map((w) => (
+    <WaveView key={wave.wave} wave={wave} names={names} owners={owners} lang={lang} onChange={onChange}>
+      {open.length > 1
+        ? open.map((w) => (
             <button
               key={w.wave}
               type="button"
               aria-pressed={w.wave === wave.wave}
               onClick={() => setPicked(w.wave)}
-              className={cn("rounded-full border px-3 py-1 text-sm", w.wave === wave.wave ? "border-foreground font-medium" : "text-muted-foreground border-border")}
+              className={cn("shrink-0 rounded-full border px-3 py-1 text-sm", w.wave === wave.wave ? "border-foreground font-medium" : "text-muted-foreground border-border")}
             >
               {t(copy.wave)} <Num>{waveNumber(w.wave)}</Num>
             </button>
-          ))}
-        </div>
-      ) : null}
-      <WaveView key={wave.wave} wave={wave} names={names} owners={owners} lang={lang} onChange={onChange} />
-    </div>
+          ))
+        : null}
+    </WaveView>
   )
 }
 
-/** One wave: who, what they will read, and Approve; once approved, each school is sent by hand from its row. */
-function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void }) {
+/** One wave (`children`: the wave pills, on its first row): who, what they will read, and Approve; once approved, each school is sent by hand from its row. */
+function WaveView({ wave, names, owners, lang, onChange, children }: { wave: Wave; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void; children?: React.ReactNode }) {
   const t = tr(lang === "ar")
   const approve = useAction()
+  const [more, setMore] = useState(false)
+  const list = shortlist(wave.rows, wave.approved !== null, more)
   const num = waveNumber(wave.wave)
   const lane = copy.lanes[wave.lane.toLowerCase() as keyof typeof copy.lanes]
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex min-w-0 items-center justify-between gap-3" title={wave.createdAt ? `${t(copy.asOf)} ${asOfText(wave.createdAt)}` : undefined}>
-        <p className="min-w-0 truncate text-base">
+      <div className="flex min-w-0 flex-wrap items-center gap-2" title={wave.createdAt ? `${t(copy.asOf)} ${asOfText(wave.createdAt)}` : undefined}>
+        {children}
+        <p className="me-auto min-w-0 truncate text-sm">
           <span className="font-medium">
             <Num>{wave.size}</Num> {t(copy.schools)}
           </span>
-          <span className="text-muted-foreground text-sm">
+          <span className="text-muted-foreground">
             {" · "}
             {lane ? t(lane) : wave.lane}
             {wave.approved ? (
@@ -323,10 +323,10 @@ function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave; names: 
       </div>
       <ErrorLine error={approve.error} />
       {wave.approved ? null : <Muted className="text-xs">{t(copy.approveHint)}</Muted>}
-      {wave.previews.length === 0 ? <Muted>{t(copy.noPreview)}</Muted> : wave.previews.map((p) => <MessagePreview key={p.variantId} body={p.body} t={t} />)}
+      {wave.previews.length === 0 ? <Muted>{t(copy.noPreview)}</Muted> : wave.previews.map((p) => <MessagePreview key={p.variantId} preview={p} t={t} />)}
       {/* The shortlist itself: always open, it is what the yes is about. */}
       <ul className="divide-foreground/10 flex flex-col divide-y">
-        {wave.rows.map((r) => {
+        {list.shown.map((r) => {
           const named = !!names[r.companyId]
           const name = named ? names[r.companyId] : t(copy.unnamed)
           const market = copy.markets[marketOf(r.segment) as keyof typeof copy.markets]
@@ -340,30 +340,57 @@ function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave; names: 
           )
         })}
       </ul>
+      {list.hidden > 0 || more ? (
+        <button type="button" aria-expanded={more} className="text-muted-foreground self-start text-sm underline-offset-2 hover:underline" onClick={() => setMore((o) => !o)}>
+          {more ? (
+            t(copy.showLess)
+          ) : (
+            <>
+              {t(copy.readMore)} · <Num>{list.hidden}</Num>
+            </>
+          )}
+        </button>
+      ) : null}
     </div>
   )
 }
 
-/** The wave's message folded to one line; a tap opens it. Its blanks ({school}, {video}) read as small labelled tags. */
-function MessagePreview({ body, t }: { body: string; t: T }) {
-  const [open, setOpen] = useState(false)
-  const parts = (open ? body : foldedBody(body)).split(/(\{\w+\})/g)
+/** What a school gets: the video beside the text, as one row. The text is whole; its blanks ({school}, {video}) read as small labelled tags. */
+function MessagePreview({ preview, t }: { preview: Preview; t: T }) {
+  const { body, video, lang } = preview
+  const filled = (text: string) =>
+    text.split(/(\{\w+\})/g).map((part, i) => {
+      const key = /^\{(\w+)\}$/.exec(part)?.[1]
+      if (!key) return part
+      const blank = copy.blanks[key as keyof typeof copy.blanks]
+      return (
+        <span key={i} className="bg-foreground/10 rounded px-1 text-xs">
+          {blank ? t(blank) : key}
+        </span>
+      )
+    })
   return (
-    <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="bg-muted/60 w-full rounded-xl px-3 py-1.5 text-start">
-      {/* The padding is the button's: on the clamped paragraph it would show a sliver of the second line. */}
-      <p dir="auto" className={cn("whitespace-pre-wrap text-sm leading-relaxed", !open && "line-clamp-1")}>
-        {parts.map((part, i) => {
-          const key = /^\{(\w+)\}$/.exec(part)?.[1]
-          if (!key) return part
-          const blank = copy.blanks[key as keyof typeof copy.blanks]
-          return (
-            <span key={i} className="bg-foreground/10 rounded px-1 text-xs">
-              {blank ? t(blank) : key}
-            </span>
-          )
-        })}
-      </p>
-    </button>
+    <div className="flex items-start gap-3">
+      {video ? (
+        <video
+          controls
+          playsInline
+          preload="none"
+          poster={video.poster ?? undefined}
+          src={video.url}
+          aria-label={t(copy.videoLabel)}
+          className="bg-muted aspect-[9/16] w-34 shrink-0 rounded-xl object-cover"
+        />
+      ) : null}
+      {/* Its blank lines are drawn as small gaps, so the whole text fits beside the video. */}
+      <div dir={lang === "ar" ? "rtl" : lang === "en" ? "ltr" : "auto"} className={cn("bg-muted/60 min-w-0 flex-1 space-y-1.5 rounded-xl px-3 py-2 text-start text-sm leading-5", video && "min-h-[15.1rem]")}>
+        {body.split(/\n{2,}/).map((p, i) => (
+          <p key={i} className="whitespace-pre-wrap">
+            {filled(p)}
+          </p>
+        ))}
+      </div>
+    </div>
   )
 }
 
