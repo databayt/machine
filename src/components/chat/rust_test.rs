@@ -1327,11 +1327,11 @@ fn exact_argv_per_agent_with_a_pick_fresh_and_resumed() {
     let o = |k: DriverKind, m: &str, e: &str| over(Some("opus"), Some("max"), Some((k, m, e)));
     assert_eq!(
         argv(DriverKind::Codex, None, &o(DriverKind::Codex, "gpt-6-luna", "high")).unwrap(),
-        strs(&["exec", "--json", "--sandbox", "workspace-write", "-m", "gpt-6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
+        strs(&["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "-m", "gpt-6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
     );
     assert_eq!(
         argv(DriverKind::Codex, Some("t-1"), &o(DriverKind::Codex, "gpt-6-luna", "")).unwrap(),
-        strs(&["exec", "--json", "--sandbox", "workspace-write", "resume", "t-1", "-m", "gpt-6-luna", "--", "hi"])
+        strs(&["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "resume", "t-1", "-m", "gpt-6-luna", "--", "hi"])
     );
     assert_eq!(
         argv(DriverKind::Agy, Some("c-1"), &o(DriverKind::Agy, "gemini-4-hydrogen-low", "low")).unwrap(),

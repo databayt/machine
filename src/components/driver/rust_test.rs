@@ -140,8 +140,8 @@ fn permission_mode_allowlist_and_claude_arg_vector() {
 fn codex_resume_uses_subcommand() {
     let args = args_for(&job(DriverKind::Codex, "hi", Some("thr_1"))).unwrap();
     assert_eq!(
-        &args[..4],
-        ["exec", "--json", "--sandbox", "workspace-write"]
+        &args[..5],
+        ["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write"]
     );
     assert!(args.windows(2).any(|w| w == ["resume", "thr_1"]));
 }
@@ -568,14 +568,14 @@ fn codex_maps_model_and_effort_fresh_and_resumed() {
     let extra = ["--model", "gpt-5.6-luna", "--effort", "high"];
     assert_eq!(
         args_for(&picked(DriverKind::Codex, None, &extra)).unwrap(),
-        strs(&["exec", "--json", "--sandbox", "workspace-write", "-m", "gpt-5.6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
+        strs(&["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "-m", "gpt-5.6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
     );
     assert_eq!(
         args_for(&picked(DriverKind::Codex, Some("s-1"), &extra)).unwrap(),
-        strs(&["exec", "--json", "--sandbox", "workspace-write", "resume", "s-1", "-m", "gpt-5.6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
+        strs(&["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "resume", "s-1", "-m", "gpt-5.6-luna", "-c", "model_reasoning_effort=\"high\"", "--", "hi"])
     );
     // Neither: the argv is the old one.
-    assert_eq!(args_for(&picked(DriverKind::Codex, None, &[])).unwrap(), strs(&["exec", "--json", "--sandbox", "workspace-write", "--", "hi"]));
+    assert_eq!(args_for(&picked(DriverKind::Codex, None, &[])).unwrap(), strs(&["exec", "--json", "--skip-git-repo-check", "--sandbox", "workspace-write", "--", "hi"]));
 }
 
 #[test]

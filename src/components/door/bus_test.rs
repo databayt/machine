@@ -492,6 +492,12 @@ async fn the_reply_is_the_final_text_capped_with_sign_in_and_limit_mapped() {
     let other = ask(&bus, &fake, request(Some(&from), "agent:codex", &json!({}))).await;
     assert_eq!(err(&other), "boom");
     assert!(got.lock().unwrap().last().is_some_and(|r| !r.ok && r.text == "boom"), "a failed one reaches the chat with the error as its text");
+    *fake.events.lock().unwrap() = vec![Event::Done { session: None, ok: false, result: None }];
+    let silent = ask(&bus, &fake, request(Some(&from), "agent:codex", &json!({}))).await;
+    assert!(err(&silent).starts_with("Codex stopped without an answer"));
+    *fake.events.lock().unwrap() = vec![Event::Done { session: None, ok: false, result: Some("Eligibility check failed: Verify your account to continue.".into()) }];
+    let verify = ask(&bus, &fake, request(Some(&from), "agent:agy", &json!({}))).await;
+    assert!(err(&verify).starts_with("login: Antigravity"));
     let mut missing = Fake::new(t.path());
     missing.installed = vec![];
     let none = ask(&bus, &missing, request(Some(&from), "agent:codex", &json!({}))).await;

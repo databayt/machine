@@ -721,6 +721,9 @@ pub fn agent_reply(id: &str, kind: DriverKind, events: &[Event]) -> Reply {
     let mapped = match driver::classify_unavailable(&error) {
         Some(Unavailable::NotSignedIn | Unavailable::NoSubscription) => format!("login: {name} needs a sign-in"),
         Some(Unavailable::UsageLimit { resets_at }) => format!("limit: {name} reached its usage limit{}", resets_at.map(|r| format!(" (resets {r})")).unwrap_or_default()),
+        // Antigravity's account check, and an agent that stopped without a word (Hermes signed out prints only to stderr).
+        None if error.contains("Verify your account") => format!("login: {name} needs its account verified: open it once in a terminal"),
+        None if error.starts_with("the seat ") => format!("{name} stopped without an answer: open it once in a terminal (it may need a sign-in)"),
         None => cap(&error, 2000),
     };
     Reply::failure(id, mapped)

@@ -186,3 +186,50 @@ fn what_the_door_writes_is_owner_only() {
     let dir_mode = std::fs::metadata(t.path().join("in")).unwrap().permissions().mode() & 0o777;
     assert_eq!(dir_mode, 0o700);
 }
+
+/// The live bus, without the app window: a real door in a temporary folder and a real agent that runs kun's
+/// `scripts/bus/live.mjs` through it. Costs real runs, so it is ignored:
+/// `BUS_LIVE_ONLY=codex,post BUS_LIVE_ARGS=--post cargo test --lib live_bus -- --ignored --nocapture`
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "starts real agents"]
+async fn live_bus() {
+    use crate::driver::{self, DriverKind, Job, PermissionMode};
+    let door = tempfile::tempdir().unwrap();
+    let work = tempfile::tempdir().unwrap();
+    let kun = crate::pack::kun_dir().unwrap();
+    bus::global().set_sink(|r| println!("CHAT {:?} from={} ok={} text={}", r.kind, r.from, r.ok, r.text.chars().take(160).collect::<String>()));
+    let dir = door.path().to_path_buf();
+    let serving = tokio::spawn(super::run(dir.clone(), super::WebAsker));
+    while !dir.join("alive").is_file() {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    println!("TARGETS {}", std::fs::read_to_string(dir.join("targets.json")).unwrap());
+    let only = std::env::var("BUS_LIVE_ONLY").unwrap_or_else(|_| "codex".to_owned());
+    let args = std::env::var("BUS_LIVE_ARGS").unwrap_or_default();
+    let job = Job {
+        job_id: "live-1".into(),
+        driver: DriverKind::Claude,
+        prompt: format!("Run this one command with the Bash tool (timeout 600000 ms) and reply with its exact output, nothing else. Do not run anything else: node {}/scripts/bus/live.mjs --only {only} {args}", kun.display()),
+        cwd: work.path().display().to_string(),
+        session: None,
+        timeout_secs: Some(900),
+        extra_args: vec!["--model".into(), "sonnet".into()],
+        env: vec![("KUN_DOOR_DIR".into(), dir.display().to_string())],
+        permission_mode: PermissionMode::Auto,
+        seat: None,
+    };
+    let ctx = bus::CallerCtx { private: false, locked: None, route: crate::brain::Brain::Claude, root_job: "live-1".into(), workspace: None };
+    let (job, guard) = bus::global().attach(&job, &ctx);
+    let mut last = String::new();
+    driver::run(&job, |e| {
+        if let crate::driver::Event::Done { result, ok, .. } = e {
+            last = format!("ok={ok}\n{}", result.unwrap_or_default());
+        }
+    })
+    .await
+    .unwrap();
+    drop(guard);
+    serving.abort();
+    println!("CALLER {last}");
+    assert!(last.contains("pass") && !last.contains("fail   "), "{last}");
+}

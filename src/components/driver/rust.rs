@@ -610,7 +610,9 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
         }
         // Codex: workspace-write sandbox; docs discourage unattended ChatGPT-plan runs,
         // so machine only ever starts codex from the owner's own click.
-        DriverKind::Codex => ["exec", "--json", "--sandbox", if job.permission_mode.read_only() { "read-only" } else { "workspace-write" }]
+        // A department's folder is not a git repo, and Codex refuses to start outside one ("Not inside a trusted
+        // directory") unless told to skip that check; the sandbox still bounds what it may write.
+        DriverKind::Codex => ["exec", "--json", "--skip-git-repo-check", "--sandbox", if job.permission_mode.read_only() { "read-only" } else { "workspace-write" }]
             .map(String::from)
             .to_vec(),
         // Opencode takes a model (`-m provider/model#variant`) and no effort: an effort is dropped.
