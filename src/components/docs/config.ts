@@ -44,7 +44,12 @@ export type Status = "works" | "gap" | "planned"
  * labelled column of its own. Branches that do not end (`end` / `fail`) meet again at the box after the question.
  */
 export interface FlowStep {
-  kind: "start" | "step" | "ask" | "end" | "fail"
+  /**
+   * What the box is, drawn as the standard flowchart shape: `start` / `end` / `fail` a terminator, `ask` a decision (diamond), `step` a
+   * process, `sub` work another program or agent does (double sides), `input` something a person does (slanted top), `data` a message
+   * that comes in or is shown (parallelogram), `document` a written text (wavy foot), `store` something kept (cylinder), `wait` a delay.
+   */
+  kind: "start" | "step" | "sub" | "input" | "data" | "document" | "store" | "wait" | "ask" | "end" | "fail"
   text: Text
   /** The file (and line) that does this step. */
   code?: string

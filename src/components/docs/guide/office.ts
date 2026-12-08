@@ -49,10 +49,10 @@ const MESSAGES_PAGE: Page = {
       head: T("Connect a mailbox", "اربط صندوق بريد"),
       flow: [
         S("start", "Open the account menu of hi@ or sales@ under Office", "افتح قائمة حساب hi@ أو sales@ تحت «المكتب»"),
-        S("step", "Press Connect and type the mailbox password", "اضغط «اربط» واكتب كلمة مرور البريد"),
+        S("input", "Press Connect and type the mailbox password", "اضغط «اربط» واكتب كلمة مرور البريد"),
         S("ask", "Does the mail server accept it?", "هل يقبلها خادم البريد؟", undefined, undefined, [
           B("no", "لا", [S("fail", "You see an error and the mailbox stays disconnected", "يظهر خطأ ويبقى الصندوق غير مربوط")]),
-          B("yes", "نعم", [S("step", "The password is kept in this computer's secure store, never on screen", "تُحفظ كلمة المرور في المخزن الآمن لهذا الجهاز دون أن تظهر على الشاشة")]),
+          B("yes", "نعم", [S("store", "The password is kept in this computer's secure store, never on screen", "تُحفظ كلمة المرور في المخزن الآمن لهذا الجهاز دون أن تظهر على الشاشة")]),
         ]),
         S("end", "The green dot shows it is connected", "تدل النقطة الخضراء على أنه مربوط"),
       ],
@@ -169,7 +169,7 @@ const MEETINGS_PAGE: Page = {
       head: T("From an event to a note", "من الحدث إلى الملاحظة"),
       flow: [
         S("start", "Write an event in Calendar and turn on Kun meeting", "اكتب حدثاً في التقويم وفعّل «اجتماع كن»"),
-        S("step", "Later, open the event and press Join the meeting", "لاحقاً افتح الحدث واضغط «انضم إلى الاجتماع»"),
+        S("input", "Later, open the event and press Join the meeting", "لاحقاً افتح الحدث واضغط «انضم إلى الاجتماع»"),
         S("step", "Your microphone and camera start", "يبدأ الميكروفون والكاميرا"),
         S("step", "Everyone who joins the same event is in the same room", "كل من ينضم إلى الحدث نفسه يكون في الغرفة نفسها"),
         S("end", "Press Leave: a note for the meeting is made and opened", "اضغط «غادر»: تُنشأ ملاحظة للاجتماع وتُفتح"),

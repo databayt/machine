@@ -29,10 +29,10 @@ const ISSUE_PAGE: Page = {
       flow: [
         S("start", "Open Issues and read the card", "افتح المهام واقرأ البطاقة"),
         S("ask", "Do you want to read it on GitHub first?", "هل تريد قراءتها على GitHub أولاً؟", undefined, undefined, [
-          B("yes", "نعم", [S("step", "Press Open to see it in your browser", "اضغط «افتح» لتراها في المتصفح")]),
-          B("no", "لا", [S("step", "Use the arrows to move to another issue", "استخدم الأسهم للانتقال إلى مهمة أخرى")]),
+          B("yes", "نعم", [S("input", "Press Open to see it in your browser", "اضغط «افتح» لتراها في المتصفح")]),
+          B("no", "لا", [S("input", "Use the arrows to move to another issue", "استخدم الأسهم للانتقال إلى مهمة أخرى")]),
         ]),
-        S("step", "Press Take. The issue is assigned to you on GitHub", "اضغط «خذها». تُسند المهمة إليك على GitHub"),
+        S("input", "Press Take. The issue is assigned to you on GitHub", "اضغط «خذها». تُسند المهمة إليك على GitHub"),
         S("end", "The chat opens with the issue already written. Send it", "تفتح المحادثة والمهمة مكتوبة فيها. أرسلها"),
       ],
     },
@@ -75,7 +75,7 @@ const REPLY_PAGE: Page = {
       head: T("Write a reply", "اكتب رداً"),
       flow: [
         S("start", "Open ⋯ and press Reply", "افتح ⋯ واضغط «ردّ»"),
-        S("step", "Write your comment in the box", "اكتب تعليقك في المربع"),
+        S("input", "Write your comment in the box", "اكتب تعليقك في المربع"),
         S("ask", "Ready to post?", "هل أنت جاهز للنشر؟", undefined, undefined, [
           B("no", "لا", [S("end", "Press Cancel. Nothing is posted", "اضغط «إلغاء». لا يُنشر شيء")]),
           B("yes", "نعم", [S("end", "Press Send. The comment appears on the GitHub issue", "اضغط «أرسل». يظهر التعليق في مهمة GitHub")]),

@@ -91,17 +91,17 @@ export const PROMPT: Page[] = [
           S("start", "Your words reach the gate.", "تصل كلماتك إلى البوابة.", "gate/prepare.ts runPrepare"),
           S("ask", "Is the text loose: under 3 words, or no department?", "هل النص فضفاض: أقل من 3 كلمات أو بلا قسم؟", "gate/pure.ts isLoose", undefined, [
             B("Yes", "نعم", [
-              S("step", "Make a brief first. With the front layer on, Haiku writes it. If it is off or fails, refine runs.", "اكتب موجزاً أولاً. وحين تكون الطبقة الأمامية مفعّلة يكتبه Haiku. وإن كانت موقوفة أو فشلت يعمل التنقيح.", "chat/actions.ts refine"),
+              S("document", "Make a brief first. With the front layer on, Haiku writes it. If it is off or fails, refine runs.", "اكتب موجزاً أولاً. وحين تكون الطبقة الأمامية مفعّلة يكتبه Haiku. وإن كانت موقوفة أو فشلت يعمل التنقيح.", "chat/actions.ts refine"),
               S("end", "The brief goes on as the prompt.", "يمضي الموجز كطلب."),
             ]),
             B("No", "لا", [
               S("ask", "Did the gate match a formula of the department?", "هل طابقت البوابة صيغة من القسم؟", "gate/pure.ts enhance", undefined, [
-                B("Yes", "نعم", [S("step", "Fill the formula's own five sections.", "املأ أقسام الصيغة الخمسة نفسها.", "gate/pure.ts parseFormula")]),
-                B("No", "لا", [S("step", "Fill the pack's generic skeleton.", "املأ الهيكل العام للحزمة.")]),
+                B("Yes", "نعم", [S("document", "Fill the formula's own five sections.", "املأ أقسام الصيغة الخمسة نفسها.", "gate/pure.ts parseFormula")]),
+                B("No", "لا", [S("document", "Fill the pack's generic skeleton.", "املأ الهيكل العام للحزمة.")]),
               ]),
             ]),
           ]),
-          S("step", "End the prompt with the line that asks the lead to restate it as the formula, then execute.", "اختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ.", "gate/pure.ts RESTATE"),
+          S("document", "End the prompt with the line that asks the lead to restate it as the formula, then execute.", "اختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ.", "gate/pure.ts RESTATE"),
           S("end", "The prompt goes to the department lead.", "يذهب الطلب إلى قائد القسم."),
         ],
       },

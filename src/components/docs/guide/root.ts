@@ -72,7 +72,7 @@ const REPOS_PAGE: Page = {
       head: T("Removing a clone", "حذف نسخة"),
       flow: [
         S("start", "You press Remove on a cloned repo", "تضغط «حذف» على مستودع مستنسخ"),
-        S("step", "The page asks “Remove this clone?”", "تسأل الصفحة «حذف هذه النسخة؟»"),
+        S("data", "The page asks “Remove this clone?”", "تسأل الصفحة «حذف هذه النسخة؟»"),
         S("ask", "Do you press Yes, remove?", "هل تضغط «نعم، احذف»؟", undefined, undefined, [
           B("no", "لا", [S("end", "Nothing changes", "لا يتغير شيء")]),
           B("yes", "نعم", [

@@ -35,8 +35,8 @@ const MACHINES_PAGE: Page = {
       head: T("If this computer is not registered", "إذا لم يكن هذا الجهاز مسجّلاً"),
       flow: [
         S("start", "The page says “This machine isn't registered”", "تقول الصفحة «هذا الجهاز غير مسجّل»"),
-        S("step", "Press Sign in to GitHub and finish in the window that opens", "اضغط «سجّل الدخول إلى جيت هب» وأكمل في النافذة التي تُفتح"),
-        S("step", "Press Register this machine", "اضغط «سجّل هذا الجهاز»"),
+        S("input", "Press Sign in to GitHub and finish in the window that opens", "اضغط «سجّل الدخول إلى جيت هب» وأكمل في النافذة التي تُفتح"),
+        S("input", "Press Register this machine", "اضغط «سجّل هذا الجهاز»"),
         S("ask", "Does it accept the registration?", "هل يقبل التسجيل؟", undefined, undefined, [
           B("yes", "نعم", [S("end", "The list of machines appears", "تظهر قائمة الأجهزة")]),
           B("no", "لا", [S("fail", "The page says why. Fix it and register again", "تقول الصفحة السبب. أصلحه وسجّل من جديد")]),
@@ -71,9 +71,9 @@ const MACHINE_PAGE: Page = {
       head: T("Sending a job", "إرسال مهمة"),
       flow: [
         S("start", "Press Send a job here, or Send a job under My jobs", "اضغط «أرسل مهمة إلى هنا» أو «أرسل مهمة» تحت المهام"),
-        S("step", "Pick the kind: Transcribe, Render or Encode, and choose files", "اختر النوع: تفريغ صوتي أو تصيير أو ترميز، ثم اختر الملفات"),
-        S("step", "Pick Run on: one machine, or any machine that shares", "اختر «التنفيذ على»: جهازاً بعينه، أو أي جهاز يشارك"),
-        S("step", "Press Send. The files upload, then the job queues", "اضغط «أرسل». تُرفع الملفات ثم تدخل المهمة الطابور"),
+        S("input", "Pick the kind: Transcribe, Render or Encode, and choose files", "اختر النوع: تفريغ صوتي أو تصيير أو ترميز، ثم اختر الملفات"),
+        S("input", "Pick Run on: one machine, or any machine that shares", "اختر «التنفيذ على»: جهازاً بعينه، أو أي جهاز يشارك"),
+        S("input", "Press Send. The files upload, then the job queues", "اضغط «أرسل». تُرفع الملفات ثم تدخل المهمة الطابور"),
         S("end", "In My jobs: Download when done, Cancel while it can still stop", "في المهام: «نزّل» عند الانتهاء، و«إلغاء» ما دام ممكناً"),
       ],
     },

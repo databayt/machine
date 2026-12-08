@@ -35,8 +35,8 @@ const AGENTS_PAGE: Page = {
       flow: [
         S("start", "Open Terminal and press an agent's card", "افتح الطرفية واضغط بطاقة وكيل"),
         S("ask", "Is the agent installed?", "هل الوكيل مثبّت؟", undefined, undefined, [
-          B("no", "لا", [S("step", "The card says not installed. A coloured dot sends you to its setup", "تقول البطاقة «غير مثبّت». ونقطة ملوّنة تقودك إلى إعداده")]),
-          B("yes", "نعم", [S("step", "Its page opens. Press Open terminal", "تفتح صفحته. اضغط «افتح طرفية»")]),
+          B("no", "لا", [S("data", "The card says not installed. A coloured dot sends you to its setup", "تقول البطاقة «غير مثبّت». ونقطة ملوّنة تقودك إلى إعداده")]),
+          B("yes", "نعم", [S("input", "Its page opens. Press Open terminal", "تفتح صفحته. اضغط «افتح طرفية»")]),
         ]),
         S("end", "The terminal opens full screen. Esc leaves it, unless you are typing in the terminal", "تفتح الطرفية بملء الشاشة. ويخرجك Esc منها، إلا إن كنت تكتب داخل الطرفية"),
       ],
@@ -78,8 +78,8 @@ const SEATS_PAGE: Page = {
       head: T("From a seat to the work", "من المقعد إلى العمل"),
       flow: [
         S("start", "On Terminal, press a seat. Brainstorm opens its site", "في الطرفية اضغط مقعداً. يفتح «العصف الذهني» موقعه"),
-        S("step", "Sign in once. It stays signed in", "سجّل الدخول مرة واحدة. ويبقى الدخول محفوظاً"),
-        S("step", "Talk on the site as you normally would", "تحدّث في الموقع كما تفعل عادة"),
+        S("input", "Sign in once. It stays signed in", "سجّل الدخول مرة واحدة. ويبقى الدخول محفوظاً"),
+        S("input", "Talk on the site as you normally would", "تحدّث في الموقع كما تفعل عادة"),
         S("ask", "Does the talk lead to work?", "هل يقود الحديث إلى عمل؟", undefined, undefined, [
           B("no", "لا", [S("end", "Press Back. The seat stays as it was", "اضغط «رجوع». يبقى المقعد كما كان")]),
           B("yes", "نعم", [S("end", "Press Send on and choose where the talk goes", "اضغط «أرسل إلى الخطوة التالية» واختر وجهة الحديث")]),

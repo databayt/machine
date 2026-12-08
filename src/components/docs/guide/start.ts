@@ -65,11 +65,11 @@ const FIRST_DAY_PAGE: Page = {
       flow: [
         S("start", "You open the app", "تفتح التطبيق"),
         S("ask", "Is kun already on this computer?", "هل كن موجود على هذا الحاسوب؟", undefined, undefined, [
-          B("no", "لا", [S("step", "Install opens. You type your computer password and a GitHub code", "يفتح التثبيت. تكتب كلمة مرور جهازك ورمز GitHub")]),
+          B("no", "لا", [S("input", "Install opens. You type your computer password and a GitHub code", "يفتح التثبيت. تكتب كلمة مرور جهازك ورمز GitHub")]),
           B("yes", "نعم", [S("step", "A red doctor opens Settings. Otherwise you land on the chat", "إن كان الطبيب أحمر تفتح الإعدادات، وإلا تصل إلى المحادثة")]),
         ]),
-        S("step", "In Settings, press Fix everything until the card says the computer is ready", "في الإعدادات اضغط «أصلح كل شيء» حتى تقول البطاقة إن الجهاز جاهز"),
-        S("step", "Open Registry and find your computer in the list", "افتح السجل وابحث عن حاسوبك في القائمة"),
+        S("input", "In Settings, press Fix everything until the card says the computer is ready", "في الإعدادات اضغط «أصلح كل شيء» حتى تقول البطاقة إن الجهاز جاهز"),
+        S("input", "Open Registry and find your computer in the list", "افتح السجل وابحث عن حاسوبك في القائمة"),
         S("end", "Open Issues and press Take on the issue you want", "افتح المهام واضغط «خذها» على المهمة التي تريدها"),
       ],
     },

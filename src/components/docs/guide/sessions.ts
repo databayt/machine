@@ -62,7 +62,7 @@ const CHAT_PAGE: Page = {
       head: T("Pick one and send", "اختر وأرسل"),
       flow: [
         S("start", "Press Send to in the chat toolbar", "اضغط «أرسل إلى» في شريط أدوات المحادثة"),
-        S("step", "Choose Kun, a code agent or a chat model", "اختر كُن أو وكيل برمجة أو نموذج محادثة"),
+        S("input", "Choose Kun, a code agent or a chat model", "اختر كُن أو وكيل برمجة أو نموذج محادثة"),
         S("end", "Write and send. Your choice is kept for the next chats", "اكتب وأرسل. ويبقى اختيارك للمحادثات التالية"),
       ],
     },
@@ -88,8 +88,8 @@ const PICK_UP_PAGE: Page = {
       flow: [
         S("start", "Open Sessions", "افتح الجلسات"),
         S("ask", "Do you remember the title?", "هل تذكر العنوان؟", undefined, undefined, [
-          B("yes", "نعم", [S("step", "Type it in Search sessions", "اكتبه في «ابحث في الجلسات»")]),
-          B("no", "لا", [S("step", "Group by Block, Department or Day, or filter by repo", "جمّع حسب الكتلة أو القسم أو اليوم، أو صفِّ حسب المستودع")]),
+          B("yes", "نعم", [S("input", "Type it in Search sessions", "اكتبه في «ابحث في الجلسات»")]),
+          B("no", "لا", [S("input", "Group by Block, Department or Day, or filter by repo", "جمّع حسب الكتلة أو القسم أو اليوم، أو صفِّ حسب المستودع")]),
         ]),
         S("end", "Press the play icon (Resume). The chat opens with its messages", "اضغط أيقونة التشغيل (استئناف). تفتح المحادثة برسائلها"),
       ],
