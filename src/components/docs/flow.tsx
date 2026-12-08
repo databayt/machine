@@ -1,6 +1,6 @@
 "use client"
 
-// docs/flow — a flowchart for the guide, drawn in HTML so it follows the reading direction by itself. A sequence is a row of white
+// docs/flow — a flowchart for the guide, drawn in HTML so it follows the reading direction by itself. A sequence is a row of outlined
 // cards joined by one thin grey line with a small arrowhead; a question (`ask`, semibold) opens one row per answer, stacked after
 // it, each with a small label on its line; answers that go on meet again in a bar before the next card. The code that does a step
 // is its `title`; a dot shows only for a gap or a plan, and a green or red dot marks an end or a failure.
@@ -51,7 +51,7 @@ function Box({ step, lang }: { step: FlowStep; lang: Locale }) {
   const dot = step.kind === "end" ? "bg-green-600" : step.kind === "fail" ? "bg-red-600" : ""
   const state = step.status && step.status !== "works" ? step.status : null
   return (
-    <div title={step.code} className={cn("flex w-44 shrink-0 items-start gap-2 rounded-2xl bg-white px-3 py-2 text-sm leading-snug dark:bg-card", step.kind === "ask" && "font-semibold")}>
+    <div title={step.code} className={cn("flex w-44 shrink-0 items-start gap-2 rounded-2xl border border-foreground/15 px-3 py-2 text-sm leading-snug", step.kind === "ask" && "font-semibold")}>
       {dot && <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", dot)} />}
       <span className="min-w-0 grow">{t(step.text)}</span>
       {state && <StatusDot status={state} lang={lang} />}

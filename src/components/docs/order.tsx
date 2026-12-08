@@ -1,6 +1,6 @@
 "use client"
 
-// docs/order — "Orderchain": the explainer, in the guide's own plain language: text in a row, with white cards only for the steps of a drawing and the prompt sample, drawn in HTML so the
+// docs/order — "Orderchain": the explainer, in the guide's own plain language: text in a row, with outlined cards only for the steps of a drawing and the prompt sample, drawn in HTML so the
 // Arabic page runs right to left by itself. Six sections in the order a request lives: the chain, the shape of the company, how
 // that shape becomes context, the first message worked through, delegation (and a real plan), and the channels one box reaches.
 // The facts and texts live in order-pure.ts and below; nothing here is geometry.
@@ -167,7 +167,7 @@ function Chain({ lang, onStation }: { lang: Locale; onStation?: (id: string) => 
             <div key={s.id} className="flex items-stretch">
               {i > 0 && <Arrow />}
               {onStation ? (
-                <button type="button" onClick={() => onStation(`order-${s.id === "jibril" ? "gabriel" : s.id}`)} className="flex w-44 shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl bg-white p-4 text-start text-sm leading-relaxed dark:bg-card">
+                <button type="button" onClick={() => onStation(`order-${s.id === "jibril" ? "gabriel" : s.id}`)} className="flex w-44 shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl border border-foreground/15 p-4 text-start text-sm leading-relaxed">
                   {face}
                 </button>
               ) : (

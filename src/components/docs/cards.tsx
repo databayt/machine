@@ -1,17 +1,17 @@
 "use client"
 
 // docs/cards — the plain pieces a page is made of: text straight on the page, a list that continues into columns, and a group
-// (a heading above its row). A white card (the card token in dark mode) is kept for the steps of a drawing and for a sample.
+// (a heading above its row). An outlined card is kept for the steps of a drawing and for a sample.
 import { useLayoutEffect, useRef } from "react"
 
 import { cn } from "@/lib/utils"
 
 import { useStrip } from "./strip"
 
-/** A white rounded card, as tall as its content and never taller than the strip (it scrolls inside when it must). */
+/** An outlined rounded card, as tall as its content and never taller than the strip (it scrolls inside when it must). */
 export function Card({ className, children, ...rest }: React.ComponentProps<"div">) {
   return (
-    <div {...rest} className={cn("max-h-full shrink-0 overflow-y-auto rounded-2xl bg-white p-4 text-sm leading-relaxed dark:bg-card", className)}>
+    <div {...rest} className={cn("max-h-full shrink-0 overflow-y-auto rounded-2xl border border-foreground/15 p-4 text-sm leading-relaxed", className)}>
       {children}
     </div>
   )

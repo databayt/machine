@@ -191,7 +191,7 @@ export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Loca
     <StripCtx value={api.current}>
       <div className="relative h-full min-h-0 min-w-0 flex-1">
         <div ref={frame} dir={lang === "ar" ? "rtl" : "ltr"} data-fs={fs.on || undefined} className="relative h-full w-full data-[fs]:fixed data-[fs]:bg-muted data-[fs]:inset-0 data-[fs]:z-[100] data-[fs]:h-auto data-[fs]:w-auto data-[fs]:pt-12">
-          <div ref={scroller} tabIndex={0} role="region" aria-label={label} className="flex h-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-inset">
+          <div ref={scroller} tabIndex={0} role="region" aria-label={label} className="flex h-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-inset">
             {children}
           </div>
           {/* Back's line is covered in full screen, so the way out comes along. */}

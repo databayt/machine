@@ -1,6 +1,6 @@
 "use client"
 
-// docs/article — one page of the guide as the content of the strip: the blue banner (a tall column), then one group per block
+// docs/article — one page of the guide as the content of the strip: the big title with its description, then one group per block
 // (a plain heading above its cards in a row), the page's children when the icons view brings them, and the previous/next links.
 // The Finder passes its columns in front; the icons view passes none. Left to right, right to left in Arabic, by itself.
 import { useRef } from "react"
@@ -32,11 +32,11 @@ function Banner({ page, lang }: { page: Page; lang: Locale }) {
   const title = useRef<HTMLHeadingElement>(null)
   useFitWords(title)
   return (
-    <header className="flex h-full w-[19rem] shrink-0 flex-col gap-4 bg-[#1240e0] p-6 font-docs text-white">
-      <h1 ref={title} className="font-docs-head text-3xl leading-[1.1] font-bold tracking-[-0.02em]">
+    <header className="flex h-full w-96 shrink-0 flex-col gap-5 ps-2 font-docs">
+      <h1 ref={title} className="font-docs-head text-5xl leading-[1.05] font-bold text-balance tracking-[-0.02em]">
         {t(page.heading ?? page.title)}
       </h1>
-      <p className="text-[17px] leading-relaxed text-[#dfe6ff]">{t(page.lead)}</p>
+      <p className="text-[17px] leading-relaxed text-muted-foreground">{t(page.lead)}</p>
     </header>
   )
 }
