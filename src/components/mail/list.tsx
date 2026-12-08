@@ -18,7 +18,7 @@ import type { Locale } from "@/components/local/config"
 
 import { tr } from "../chat/config"
 import { DepartmentSelect, type DepartmentOption, row as menuRow, trigger } from "../chat/department-select"
-import { RepoLogo } from "../chat/repo-logo"
+import { RepoIcon } from "../chat/repo-logo"
 import { repoLabel } from "../chat/repos"
 import type { RepoEntry } from "../chat/types"
 import { copy as menuCopy } from "../menu/config"
@@ -360,7 +360,7 @@ function RepoFilter({ isAr, repos, value, onChange }: { isAr: boolean; repos: re
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" aria-label={t(menuCopy.repository)} className={trigger}>
-          {current ? <RepoLogo name={current.name} className="size-4 shrink-0" /> : <LayoutGridIcon className="size-4 shrink-0" aria-hidden />}
+          {current ? <RepoIcon className="size-4 shrink-0" /> : <LayoutGridIcon className="size-4 shrink-0" aria-hidden />}
           <span dir={current ? "ltr" : undefined} className="truncate">
             {current ? repoLabel(current) : t(copy.allRepos)}
           </span>
@@ -379,7 +379,7 @@ function RepoFilter({ isAr, repos, value, onChange }: { isAr: boolean; repos: re
           {repos.map((r) => (
             <li key={r.name}>
               <button type="button" onClick={() => pick(r.name)} className={menuRow}>
-                <RepoLogo name={r.name} className="size-4 shrink-0" />
+                <RepoIcon className="size-4 shrink-0" />
                 <span dir="ltr" className="flex-1 truncate text-start">
                   {repoLabel(r)}
                 </span>

@@ -11,7 +11,7 @@ import { OpenInMachine, useInMachine } from "../shell/content"
 import { useWorkingContext } from "../chat/context"
 import { ask, listBlocks, stop } from "../chat/actions"
 import { deptIcon, MenuSelect } from "../chat/department-select"
-import { RepoIcon, RepoLogo } from "../chat/repo-logo"
+import { RepoIcon } from "../chat/repo-logo"
 import { iconButton } from "../plugins/card"
 import { DEPARTMENTS } from "../plugins/registry"
 import { listCliSessions, listSessions, removeSession, renameSession, setSessionContext } from "./actions"
@@ -83,14 +83,14 @@ const FILTER_KEY = "kun.sessions.filter"
 
 const quiet = "text-muted-foreground hover:text-foreground rounded-full px-2 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
 
-/** The 40px tile: a lucide mark, with the repo's logo at its bottom-end corner when there is one. */
+/** The 40px tile: a lucide mark, with the repo icon at its bottom-end corner when there is one. */
 function Tile({ icon: Icon, repo }: { icon: LucideIcon; repo?: string | null }) {
   return (
     <span className="bg-muted text-foreground relative flex size-10 shrink-0 items-center justify-center rounded-xl">
       <Icon className="size-5" aria-hidden />
       {repo && (
         <span className="ring-background bg-background absolute -bottom-1 -end-1 flex size-[18px] items-center justify-center overflow-hidden rounded ring-2">
-          <RepoLogo name={repo} className="size-[14px]" />
+          <RepoIcon className="size-[14px]" />
         </span>
       )}
     </span>
@@ -415,7 +415,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const now = Date.now() / 1000
   const busy = runGroup !== null
 
-  /** A group's header: the day, `repo › block` with the repo's logo, or `department › sub` with its icon. */
+  /** A group's header: the day, `repo › block` with the repo icon, or `department › sub` with its icon. */
   const groupTitle = (g: Group): React.ReactNode => {
     if (g.day) return t(COPY.groups[g.day])
     if (view === "department") {
@@ -431,7 +431,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     if (!g.repo) return t(COPY.noRepo)
     return (
       <span className="inline-flex items-center gap-1.5">
-        <RepoLogo name={g.repo} className="size-4" />
+        <RepoIcon className="size-4" />
         <bdi dir="ltr">{g.repo}{g.block && <> › {g.block}</>}</bdi>
       </span>
     )
@@ -507,13 +507,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
             <MenuSelect
               isAr={isAr}
               label={t(COPY.repository)}
-              icon={
-                filter.repo === NO_REPO ? (
-                  <RepoIcon className="size-4 shrink-0" />
-                ) : filter.repo ? (
-                  <RepoLogo name={filter.repo} className="size-4 shrink-0" />
-                ) : null
-              }
+              icon={filter.repo ? <RepoIcon className="size-4 shrink-0" /> : null}
               allIcon={<RepoIcon className="size-4 shrink-0" />}
               allLabel={t(COPY.allRepos)}
               value={filter.repo}
@@ -521,7 +515,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
               options={options.repo.map((o) => ({
                 key: o.key,
                 label: o.key === NO_REPO ? t(COPY.noRepo) : o.key,
-                icon: o.key === NO_REPO ? <RepoIcon className="size-4" /> : <RepoLogo name={o.key} className="size-4" />,
+                icon: <RepoIcon className="size-4" />,
                 count: o.count,
                 ltr: o.key !== NO_REPO,
               }))}

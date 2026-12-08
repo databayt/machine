@@ -1,46 +1,4 @@
-import { cn } from "@/lib/utils";
-
-/** A repo's own mark under `public/logos/repos/`; a repo not listed gets a lettered tile. */
-export const REPO_LOGOS: Record<string, string> = {
-  // hogwarts/public/logo.png
-  hogwarts: "/logos/repos/hogwarts.png",
-  // mkan/public/logo.svg
-  mkan: "/logos/repos/mkan.svg",
-  // codebase/src/app/icon.svg
-  codebase: "/logos/repos/codebase.svg",
-  // machine/machine/icons/icon.png, cropped of its squircle padding
-  kun: "/logos/repos/kun.png",
-  machine: "/logos/repos/kun.png",
-  // marketing/public/logo.png
-  marketing: "/logos/repos/marketing.png",
-};
-
-/**
- * A repo's logo at the size `className` gives it (`size-4`, ...). A white backing only in dark mode, where
- * black marks would vanish. An unmapped repo is a lettered tile in the same box.
- */
-export function RepoLogo({ name, className }: { name: string; className?: string }) {
-  const src = REPO_LOGOS[name];
-  if (src)
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer
-      <img src={src} alt="" aria-hidden className={cn("shrink-0 rounded-[3px] object-contain dark:bg-white", className)} />
-    );
-  return (
-    <span
-      aria-hidden
-      dir="ltr"
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-[3px] text-[10px] font-semibold leading-none text-neutral-800 dark:bg-white",
-        className,
-      )}
-    >
-      {name.charAt(0).toUpperCase()}
-    </span>
-  );
-}
-
-/** GitHub's repo mark (octicon `repo`), as the hogwarts profile uses it. */
+/** GitHub's repo mark (octicon `repo`): the one icon for every repository in the app. */
 export function RepoIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className={className}>
