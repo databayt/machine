@@ -31,19 +31,30 @@ import {
   type RepoPick,
 } from "./mention-pure"
 
-/** The repos of the company and the ones we reference, with the clone's folder when it is here. Read once a minute at most. */
-const readRepoPicks = (): Promise<RepoPick[]> =>
+/** The names: the company's repos and the ones we reference (the built-in names when kun is out of reach). Read once a minute at most. */
+const readRepoNames = () =>
   shared("chat:mention:repos", 60_000, async () => {
-    const [org, local, root] = await Promise.allSettled([orgRepos(), loadRepos(), getRoot()])
-    const names = org.status === "fulfilled" ? null : await repoMenu("").then((m) => m.map((r) => r.name)).catch(() => [])
-    return buildRepoPicks({
-      org: org.status === "fulfilled" ? org.value.repos : null,
-      fallback: names ?? [],
-      refs: org.status === "fulfilled" ? org.value.references : [],
-      local: local.status === "fulfilled" ? new Set(local.value.filter((r) => r.local).map((r) => r.name)) : null,
-      root: root.status === "fulfilled" ? (root.value?.root ?? null) : null,
-    })
+    const org = await orgRepos().catch(() => null)
+    return org
+      ? { org: org.repos, refs: org.references, fallback: [] as string[] }
+      : { org: null, refs: [], fallback: await repoMenu("").then((m) => m.map((r) => r.name), () => [] as string[]) }
   })
+
+/** Which of them are cloned here, and where. It asks git about every clone, so it is slower than the names. */
+const readClones = () =>
+  shared("chat:mention:clones", 60_000, async () => {
+    const [local, root] = await Promise.all([loadRepos(), getRoot().catch(() => null)])
+    return { local: new Set(local.filter((r) => r.local).map((r) => r.name)), root: root?.root ?? null }
+  })
+
+/** The repos, given to `show` as soon as the names are known and again with the clones' folders. */
+async function readRepoPicks(show: (picks: RepoPick[]) => void): Promise<void> {
+  const clones = readClones().catch(() => null)
+  const names = await readRepoNames()
+  show(buildRepoPicks({ ...names, local: null, root: null }))
+  const here = await clones
+  if (here) show(buildRepoPicks({ ...names, ...here }))
+}
 
 /** The three libraries together, loaded once, merged by url (the CDN prefix with no repo selected). */
 const readAllLibraries = (): Promise<MediaItem[]> =>
@@ -124,13 +135,13 @@ export function useMention(ctx: MentionContext | null, base: string | null, enab
   // The repos: after "repo:" or a word, never on a bare "@".
   const wantRepos = open && (scope?.kind === "repo" || (!scope && q !== "" && !isPathQuery(q)))
   useEffect(() => {
-    if (!wantRepos || repos) return
+    if (!wantRepos) return
     let live = true
-    void readRepoPicks().then((l) => live && setRepos(l), () => live && setRepos([]))
+    readRepoPicks((l) => live && setRepos(l)).catch(() => live && setRepos([]))
     return () => {
       live = false
     }
-  }, [wantRepos, repos])
+  }, [wantRepos])
 
   // The CRM: only after "crm:", two letters, 300 ms after the last key; a late answer is dropped; nothing is kept once the menu leaves it.
   const crmQ = open && scope?.kind === "crm" ? scope.q.trim() : null

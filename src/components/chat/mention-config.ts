@@ -12,6 +12,7 @@ export const mentionCopy = {
   cdn: { en: "CDN", ar: "مكتبة الوسائط (CDN)" },
   crm: { en: "CRM", ar: "العملاء (CRM)" },
   crmShort: { en: "Type 2 letters to search the CRM", ar: "اكتب حرفين للبحث في العملاء" },
+  reposLoading: { en: "Reading the repos…", ar: "جارٍ قراءة المستودعات…" },
   crmLoading: { en: "Searching the CRM…", ar: "جارٍ البحث في العملاء…" },
   crmNone: { en: "No record matches", ar: "لا يوجد سجل مطابق" },
   crmError: { en: "The CRM cannot be read:", ar: "تعذرت قراءة العملاء:" },

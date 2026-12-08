@@ -389,7 +389,8 @@ export function mentionEntries(r: MentionRows): SlashEntry[] {
   }
 
   if (scope?.kind === "repo") {
-    repoRows(filterRepos(r.repos ?? null, scope.q, SCOPE_REPOS))
+    if (!r.repos) return note("loading", tr(M.reposLoading))
+    repoRows(filterRepos(r.repos, scope.q, SCOPE_REPOS))
     return out
   }
   if (scope?.kind === "cdn") {

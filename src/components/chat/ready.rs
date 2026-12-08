@@ -185,7 +185,7 @@ fn parse_until(text: &str) -> Option<u64> {
 /// When a stored state stops counting, in epoch seconds; `None` when only a new answer ends it. A limit ends at its time,
 /// or after an hour. A target with no sign-in check (Antigravity, the free lane, a picture seat) is hidden by its own last
 /// run, so it must come back by itself to be tried again: a picture seat's sign-in after an hour, the others after a day.
-/// A restricted account is tried again after a day, a restricted picture seat after a week.
+/// A restricted account is tried again after a week: it is lifted by its owner, not by time.
 fn ends_at(target: &str, s: &Stored) -> Option<u64> {
     let image = target.starts_with("image:");
     let checked = target.starts_with("seat:") || agents().any(|k| probe_kind(k) && agent_target(k) == target);
@@ -194,8 +194,8 @@ fn ends_at(target: &str, s: &Stored) -> Option<u64> {
         State::Limit => return Some(s.until_at.unwrap_or(s.at.saturating_add(LIMIT_SECS))),
         State::Login if checked => return None,
         State::Login if image => LIMIT_SECS,
-        State::Restricted if image => 7 * DAY_SECS,
-        State::Login | State::Restricted => DAY_SECS,
+        State::Restricted => 7 * DAY_SECS,
+        State::Login => DAY_SECS,
     };
     Some(s.at.saturating_add(after))
 }

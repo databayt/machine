@@ -393,13 +393,13 @@ fn a_picture_seat_has_its_own_state_and_comes_back_by_itself() {
 }
 
 #[test]
-fn an_agent_with_no_check_is_tried_again_after_a_day_and_a_checked_one_is_not() {
+fn an_agent_with_no_check_is_tried_again_after_its_wait_and_a_checked_one_is_not() {
     let d = tempfile::tempdir().unwrap();
     let agy = agent_target(DriverKind::Agy);
-    for state in [State::Restricted, State::Login] {
+    for (state, days) in [(State::Restricted, 7), (State::Login, 1)] {
         set_in(d.path(), &agy, state, None, NOW);
-        assert!(blocked_in(d.path(), DriverKind::Agy, "Antigravity", NOW + 3600).is_some());
-        assert!(blocked_in(d.path(), DriverKind::Agy, "Antigravity", NOW + 86_400).is_none());
+        assert!(blocked_in(d.path(), DriverKind::Agy, "Antigravity", NOW + days * 86_400 - 1).is_some());
+        assert!(blocked_in(d.path(), DriverKind::Agy, "Antigravity", NOW + days * 86_400).is_none());
     }
     set_in(d.path(), &agent_target(DriverKind::Codex), State::Login, None, NOW);
     assert!(blocked_in(d.path(), DriverKind::Codex, "Codex", NOW + 30 * 86_400).is_some());

@@ -272,6 +272,8 @@ test("repos: the Repos tab's key, title and url; a clone's folder when it is her
   const lots = Array.from({ length: 9 }, (_, i) => ({ key: `databayt/app${i}`, title: `databayt/app${i}`, url: "u" }))
   assert.equal(mentionEntries({ fragment: "app", files: [], assets: null, repos: lots, isAr: false }).length, 4)
   assert.equal(mentionEntries({ fragment: "repo:", files: [], assets: null, repos: lots, isAr: false }).length, 9)
+  assert.deepEqual(mentionEntries({ fragment: "repo:", files: [], assets: null, repos: null, isAr: false }).map((e) => [e.kind, e.title]), [["note", "Reading the repos…"]])
+  assert.deepEqual(mentionEntries({ fragment: "repo:", files: [], assets: null, repos: [], isAr: false }), [])
   assert.equal(mentionEntries({ fragment: "repo:app3", files: [], assets: null, repos: lots, isAr: false })[0]!.id, "databayt/app3")
   // picking a repo attaches fromRepo, and a local clone counts as a folder for dirs
   const att = fromRepo(picks[0]!)
