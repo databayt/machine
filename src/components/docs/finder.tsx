@@ -19,10 +19,13 @@ export default function Finder({ lang, id, onPick }: { lang: Locale; id: string;
   const path = pathOf(id)
   const page = PAGES.find((p) => p.id === id) ?? PAGES[0]
 
-  // Keep the newest column or pane in view, whichever side the page grows toward.
+  // Every pick slides to the end: the last two columns and the page. The older columns wait one sideways scroll back.
   useEffect(() => {
-    track.current?.lastElementChild?.scrollIntoView({ inline: "nearest", block: "nearest" })
-  }, [path.length])
+    const el = track.current
+    if (!el) return
+    const end = el.scrollWidth - el.clientWidth
+    el.scrollTo({ left: isAr ? -end : end, behavior: "smooth" })
+  }, [id, isAr])
 
   const entry = (p: Page): ColumnEntry => ({ name: p.id, label: t(p.title), kind: childrenOf(p.id).length ? "dir" : "file", size: 0, modified: 0, blocked: false })
   const lists = [PAGES.filter((p) => !p.parent), ...path.map((pid) => childrenOf(pid)).filter((c) => c.length > 0)]
@@ -33,7 +36,7 @@ export default function Finder({ lang, id, onPick }: { lang: Locale; id: string;
         <Column
           key={i}
           flush={i === 0}
-          className="w-52"
+          className="w-40 [&_button]:gap-1.5 [&_button]:px-1.5 [&_button]:text-[13px] [&_ul]:px-1"
           entries={pages.map(entry)}
           selected={path[i]}
           active={i === path.length - 1}
@@ -41,8 +44,9 @@ export default function Finder({ lang, id, onPick }: { lang: Locale; id: string;
           onPick={(e) => onPick(e.name)}
         />
       ))}
-      {/* Keyed by page: each page opens at its top. Never narrower than a reading line, unless the window is. */}
-      <div key={page.id} className="min-w-[min(32rem,100%)] flex-1 overflow-y-auto p-4">
+      {/* Keyed by page: each page opens at its top. At least the track less two columns (2 × w-40), so a third column
+          overflows and the track can slide it away; never narrower than a reading line, unless the window is. */}
+      <div key={page.id} className="min-w-[max(100%-20rem,min(32rem,100%))] flex-1 overflow-y-auto p-4">
         <Article page={page} lang={lang} onPick={onPick} />
       </div>
     </div>

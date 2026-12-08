@@ -273,7 +273,7 @@ function Row({
       <button
         type="button"
         disabled={entry.blocked}
-        title={entry.blocked ? blockedTitle : undefined}
+        title={entry.blocked ? blockedTitle : entry.label}
         aria-current={selected ? "true" : undefined}
         onClick={onPick}
         className={cn(
