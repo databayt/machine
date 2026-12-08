@@ -9,22 +9,19 @@ import { ExternalLink } from "lucide-react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
-import { cn } from "@/lib/utils"
+import { SkeletonText } from "@/components/atom/loading"
+import { ErrorLine, Muted } from "@/components/atom/state"
+import { StatusDot } from "@/components/atom/status"
+import { AppScreen } from "@/components/template/app-screen"
+import { useAction } from "@/lib/use-action"
 
-import { OpenInMachine } from "../shell/content"
-import { PageShell } from "../shell/page"
-import { Card, ErrorLine, Field, Muted, Pill, useAction, type T } from "../support/parts"
+import { Card, Field, Pill, type T } from "../support/parts"
 import { jobsLog, jobsOpenIssue, jobsPause, jobsResume, jobsRun } from "./actions"
 import { copy } from "./config"
-import { countJobs, doneLine, groupJobs, itemHref, jobByKey, platformLabel, relative, summary, toneOf, whenLine, type Tone } from "./pure"
+import { JobsSkeleton } from "./loading"
+import { countJobs, doneLine, groupJobs, itemHref, jobByKey, platformLabel, relative, summary, toneOf, whenLine } from "./pure"
 import type { Job } from "./types"
 import { useJobs } from "./use-jobs"
-
-const TONE: Record<Tone, string> = { red: "bg-red-500", amber: "bg-amber-500", green: "bg-emerald-500", gray: "bg-muted-foreground/40", blue: "bg-sky-500" }
-
-function Dot({ tone }: { tone: Tone }) {
-  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", TONE[tone])} />
-}
 
 export default function Jobs({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
@@ -32,53 +29,36 @@ export default function Jobs({ lang }: { lang: Locale }) {
   const item = useSearchParams().get("item")
   const { inApp, list, failed, now, reload } = useJobs()
 
-  if (inApp === null) return null
-  if (!inApp)
-    return (
-      <PageShell title={t(copy.title)}>
-        <OpenInMachine lang={lang} />
-      </PageShell>
-    )
-  if (!list)
-    return (
-      <PageShell title={t(copy.title)}>
-        <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
-      </PageShell>
-    )
-  if (!list.available)
-    return (
-      <PageShell title={t(copy.title)}>
-        <Muted>{list.error ?? t(copy.failed)}</Muted>
-      </PageShell>
-    )
+  const error = failed ? t(copy.failed) : list && !list.available ? (list.error ?? t(copy.failed)) : null
 
-  if (item) {
-    const job = jobByKey(list.jobs, item)
-    return (
-      <PageShell title={item}>
-        {job ? <JobDetail job={job} isAr={isAr} now={now} t={t} onChange={() => void reload()} /> : <Muted>{t(copy.notFound)}</Muted>}
-      </PageShell>
-    )
-  }
-
-  const groups = groupJobs(list.jobs)
   return (
-    <PageShell title={t(copy.title)} className="max-w-6xl">
-      <div className="flex flex-col gap-6">
-        <Muted>{summary(countJobs(list.jobs), isAr)}</Muted>
-        {groups.length === 0 && <Muted>{t(copy.none)}</Muted>}
-        {groups.map((g) => (
-          <section key={g.platform} aria-label={platformLabel(g.platform, isAr)} className="flex flex-col">
-            <h2 className="text-muted-foreground mb-1 text-xs font-medium">{platformLabel(g.platform, isAr)}</h2>
-            <ul className="flex flex-col">
-              {g.jobs.map((j) => (
-                <JobRow key={j.key} job={j} lang={lang} now={now} isAr={isAr} t={t} />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </PageShell>
+    <AppScreen lang={lang} title={item ?? t(copy.title)} className={item ? undefined : "max-w-6xl"} inApp={inApp} data={list} error={error} loading={<JobsSkeleton item={item !== null} />}>
+      {({ jobs }) => {
+        if (item === null) return <JobList jobs={jobs} lang={lang} now={now} isAr={isAr} t={t} />
+        const job = jobByKey(jobs, item)
+        return job ? <JobDetail job={job} isAr={isAr} now={now} t={t} onChange={() => void reload()} /> : <Muted>{t(copy.notFound)}</Muted>
+      }}
+    </AppScreen>
+  )
+}
+
+function JobList({ jobs, lang, now, isAr, t }: { jobs: Job[]; lang: Locale; now: number; isAr: boolean; t: T }) {
+  const groups = groupJobs(jobs)
+  return (
+    <div className="flex flex-col gap-6">
+      <Muted>{summary(countJobs(jobs), isAr)}</Muted>
+      {groups.length === 0 && <Muted>{t(copy.none)}</Muted>}
+      {groups.map((g) => (
+        <section key={g.platform} aria-label={platformLabel(g.platform, isAr)} className="flex flex-col">
+          <h2 className="text-muted-foreground mb-1 text-xs font-medium">{platformLabel(g.platform, isAr)}</h2>
+          <ul className="flex flex-col">
+            {g.jobs.map((j) => (
+              <JobRow key={j.key} job={j} lang={lang} now={now} isAr={isAr} t={t} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   )
 }
 
@@ -88,7 +68,7 @@ function JobRow({ job, lang, now, isAr, t }: { job: Job; lang: Locale; now: numb
   return (
     <li>
       <Link href={itemHref(lang, job.key)} className="flex min-w-0 items-start gap-3 py-2 no-underline outline-none focus-visible:ring-2 focus-visible:ring-foreground/40">
-        <span className="mt-2"><Dot tone={tone} /></span>
+        <span className="mt-2"><StatusDot tone={tone} /></span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
             <span dir="ltr" className="truncate text-start">{job.key}</span>
@@ -129,7 +109,7 @@ function JobDetail({ job, isAr, now, t, onChange }: { job: Job; isAr: boolean; n
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <div className="flex min-w-0 items-center gap-2">
-        <Dot tone={tone} />
+        <StatusDot tone={tone} />
         <span dir="ltr" className="truncate text-start font-medium">{job.key}</span>
         {stateWord && "en" in stateWord && <span className="text-muted-foreground shrink-0 text-xs">{t(stateWord)}</span>}
       </div>
@@ -221,7 +201,7 @@ function LogTail({ jobKey, t }: { jobKey: string; t: T }) {
       {error ? (
         <Muted>{t(copy.logFailed)}</Muted>
       ) : text === null ? (
-        <Muted>{t(copy.loading)}</Muted>
+        <SkeletonText lines={6} />
       ) : text.trim() === "" ? (
         <Muted>{t(copy.noLog)}</Muted>
       ) : (

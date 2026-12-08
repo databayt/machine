@@ -1,12 +1,17 @@
 "use client"
 
 // support — small pieces the views share: a muted line, a tone dot, one action with its busy and error state.
-import { createContext, useContext, useState } from "react"
+import { createContext, useContext } from "react"
 
 import { cn } from "@/lib/utils"
+import { StatusDot } from "@/components/atom/status"
 import { Button } from "@/components/ui/button"
 
 import type { Copy } from "../chat/config"
+
+// Shared with every screen now; the views here still import them from this file.
+export { ErrorLine, Muted } from "@/components/atom/state"
+export { useAction } from "@/lib/use-action"
 
 export type T = (c: Copy) => string
 
@@ -14,10 +19,6 @@ export type T = (c: Copy) => string
 export function word(map: Record<string, Copy>, key: string, t: T): string {
   const c = map[key]
   return c ? t(c) : key
-}
-
-export function Muted({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <p className={cn("text-muted-foreground text-sm", className)}>{children}</p>
 }
 
 /** True inside the settings panel's tabs: the views draw flat rows (the Sales look), not grey cards in columns. The Support page never sets it. */
@@ -46,36 +47,9 @@ export function Field({ label, children }: { label: string; children: React.Reac
   )
 }
 
-const dot = { ok: "bg-emerald-500", fail: "bg-red-500", run: "bg-amber-500", none: "bg-muted-foreground/40" }
-export function Dot({ tone }: { tone: keyof typeof dot }) {
-  return <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", dot[tone])} />
-}
-
-/** A button that runs an async action, locks while it runs and shows the failure under it. */
-export function useAction() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const run = async <R,>(f: () => Promise<R>): Promise<R | undefined> => {
-    setBusy(true)
-    setError(null)
-    try {
-      return await f()
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e))
-      return undefined
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, run }
-}
-
-export function ErrorLine({ error }: { error: string | null }) {
-  return error ? (
-    <p dir="auto" className="text-destructive line-clamp-3 text-xs">
-      {error}
-    </p>
-  ) : null
+const TONE = { ok: "green", fail: "red", run: "amber", none: "gray" } as const
+export function Dot({ tone }: { tone: keyof typeof TONE }) {
+  return <StatusDot tone={TONE[tone]} />
 }
 
 export function Pill({ children, onClick, disabled, variant = "outline" }: { children: React.ReactNode; onClick: () => void; disabled?: boolean; variant?: "default" | "outline" | "ghost" }) {

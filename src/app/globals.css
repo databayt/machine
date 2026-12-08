@@ -310,3 +310,14 @@
   .glass { background: #f7f9fb; }
   .dark .glass { background: #181d23; }
 }
+
+/* The skeleton's sweep (ui/skeleton.tsx), as in hogwarts: in reading direction, still when motion is reduced. */
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@utility animate-shimmer {
+  animation: shimmer 1.8s ease-in-out infinite;
+  &:where([dir="rtl"], [dir="rtl"] *) { animation-direction: reverse; }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
