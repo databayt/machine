@@ -2,7 +2,7 @@
 
 // docs/cards — the plain pieces a page is made of: text straight on the page, a list that continues into columns, and a group
 // (a heading above its row). Only the steps of a drawing (flow.tsx, order.tsx) and cards that open a page are outlined.
-import { ClockIcon, MessageSquareIcon, SquareTerminalIcon } from "lucide-react"
+import { ClockIcon, SquareTerminalIcon } from "lucide-react"
 import { useLayoutEffect, useRef } from "react"
 
 import { tr } from "@/components/chat/config"
@@ -12,7 +12,18 @@ import { cn } from "@/lib/utils"
 import { PAGES, type PageCard } from "./config"
 import { useStrip } from "./strip"
 
-const MARKS = { chat: MessageSquareIcon, clock: ClockIcon, terminal: SquareTerminalIcon }
+/** Our chatbot's face, as on databayt.org (marketing's robot.png, redrawn so it takes the text's colour). */
+function RobotIcon({ className }: { className?: string; strokeWidth?: number }) {
+  return (
+    <svg viewBox="0 0 512 512" fill="currentColor" className={className} aria-hidden>
+      <circle cx="256" cy="94" r="47" />
+      <path d="M247 130h18v90h-18z" />
+      <path fillRule="evenodd" d="M167 216h178a124 124 0 0 1 0 248H167a124 124 0 0 1 0-248zM158 296a44 44 0 1 0 0 88 44 44 0 0 0 0-88zm196 0a44 44 0 1 0 0 88 44 44 0 0 0 0-88z" />
+    </svg>
+  )
+}
+
+const MARKS = { chat: RobotIcon, clock: ClockIcon, terminal: SquareTerminalIcon }
 
 /** Text straight on the page: what everything is unless it is a step of a drawing. The end padding keeps neighbours apart. */
 export function Plain({ className, children }: { className?: string; children: React.ReactNode }) {
