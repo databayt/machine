@@ -21,6 +21,17 @@ Gabriel today is a narrow boundary to kun's planner:
 4. On Accept, calls `gabriel.mjs plan` (no --dry) with a steps file to open issues
 5. Returns plan state and child issue status
 
+**The front layer (since 2026-12-07, machine `main` 213c59a, not yet in a released app).** Before any agent runs, a small model reads a first message that the gate left open: no department, no formula, or a loose text. Today it is Claude Haiku 5.5 on kun's server with the company key (`POST /api/machine/front`); the app side is `src/components/front/` (`flow.ts` decides, `rust.rs` calls). It decides one of four things:
+
+- `answer`: greetings and small talk only. No agent starts.
+- `delegate`: a department and a route (`quick`, `do`, `plan`). The gate's own department and formula always stand; the front layer fills only what the gate left open.
+- `split`: opens the existing split card. Issues open only when a person presses Open as issues. A private department is never offered a split, because its steps become public issues.
+- `unsure`: the old path.
+
+For a loose text it also writes a brief that keeps the person's own words, which replaces the Sonnet `refine`. Any failure (offline, the 12-second limit, the cap, the setting off) is the old path, so a send is never lost. When a repository is chosen, the split card asks Haiku for the steps; they pass `validateSteps` like the planner's. Without a repository, or if that fails, `gabriel.mjs plan --dry` runs as before. The front layer may read private first messages (decided 2026-12-07); the worker that does private work is unchanged. The setting is one switch in Settings → General, on by default. The cost is $10 a month for the whole team from the plan's included credits: the server stops at $9.50 and each login has 200 calls a day. Decision and measured numbers: kun `.claude/memory/decisions/2026-12-07-chat-front-layer-haiku.md`. Gabriel still proposes and Machine still validates.
+
+Next, not on `main`: an optional on-device model (MiniCPM5-2B, about 1.6 GB) with the choices Haiku, This computer, Both and Off.
+
 **What Gabriel does NOT do:**
 - Understand the organization as a whole
 - Maintain organizational awareness
@@ -119,7 +130,8 @@ Do not casually rename or remove existing stations. Preserve their responsibilit
 chat message
   → gate/pure.ts + gate/ledger.rs
   → categorization, department scoring, formula matching
-  → gabrielPlan(ask, repo)
+  → front layer (only if the gate left it open): answer, delegate, split card, or on
+  → gabrielPlan(ask, repo)   (with a repo, Haiku proposes the steps first)
   → kun/gabriel.mjs plan --dry
   → model generates steps
   → preview saved to ~/.kun/machine/plans/<id>.json

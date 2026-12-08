@@ -28,7 +28,7 @@ export const STATIONS: { id: string; name: T; note: T; hot?: boolean }[] = [
   {
     id: "jibril",
     name: { en: "Gabriel", ar: "جبريل" },
-    note: { en: "Splits a big ask into ordered steps. Anything public, paid or outward waits for the owner's yes.", ar: "يقسّم الطلب الكبير إلى خطوات مرتبة. وكل ما هو علني أو مدفوع أو خارجي ينتظر موافقة المالك." },
+    note: { en: "A small model reads a first message the gate left open. Splits a big ask into ordered steps. Anything public, paid or outward waits for the owner's yes.", ar: "نموذج صغير يقرأ الرسالة الأولى التي تركتها البوابة مفتوحة. ويقسّم الطلب الكبير إلى خطوات مرتبة. وكل ما هو علني أو مدفوع أو خارجي ينتظر موافقة المالك." },
     hot: true,
   },
   {
@@ -507,8 +507,8 @@ export const PLAN_STEPS: PlanStep[] = [
     n: 1,
     who: { en: "You press “Split into steps”", ar: "تضغط «قسّم إلى خطوات»" },
     tool: "gabriel plan --dry --json",
-    model: { en: "judge lane: Opus, one call", ar: "مسار الحكم: Opus، نداء واحد" },
-    note: { en: "Proposes the steps and their order. Nothing is opened yet.", ar: "يقترح الخطوات وترتيبها. ولا يُفتح شيء بعد." },
+    model: { en: "Haiku front layer when a repo is chosen, else judge lane: Opus, one call", ar: "طبقة Haiku الأمامية إن اختير مستودع، وإلا مسار الحكم: Opus، نداء واحد" },
+    note: { en: "Proposes the steps and their order. The rules check them either way. Nothing is opened yet.", ar: "يقترح الخطوات وترتيبها. وتفحصها القواعد في الحالتين. ولا يُفتح شيء بعد." },
   },
   {
     n: 2,

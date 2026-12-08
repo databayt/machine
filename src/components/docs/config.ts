@@ -359,13 +359,13 @@ export const PAGES: Page[] = [
       },
       {
         head: T("The six stages", "المراحل الست"),
-        lines: [T("prepare() in gate/actions.ts runs them. Stages 1 to 4 are runGate() in pure.ts, and the same input always gives the same result.", "تشغّلها prepare() في gate/actions.ts. والمراحل من 1 إلى 4 هي runGate() في pure.ts، ويعطي المدخل نفسه النتيجة نفسها دائماً.")],
+        lines: [T("prepare() in gate/actions.ts runs them. Stages 1 to 4 are runGate() in pure.ts, and the same input always gives the same result.", "تشغّلها prepare() في gate/actions.ts. والمراحل من 1 إلى 4 هي runGate() في pure.ts، ويعطي المدخل نفسه النتيجة نفسها دائماً."), T("When the gate leaves a first message open (no department, no formula, or loose), the front layer reads it after the gate. See Gabriel.", "حين تترك البوابة الرسالة الأولى مفتوحة (بلا قسم أو بلا صيغة أو فضفاضة)، تقرؤها الطبقة الأمامية بعد البوابة. انظر جبريل.")],
         items: [
           T("1 Capture — the text, typed or voice, the selected department and repo.", "1 الالتقاط — النص، مكتوب أو صوتي، والقسم والمستودع المحددان."),
           T("2 Correct — whole-word fixes from the learned dictionary in ~/.kun/gate-vocab.json. It is a lookup, not fuzzy matching, and the case of the word is kept.", "2 التصحيح — إصلاح الكلمات الكاملة من القاموس المتعلَّم في ~/.kun/gate-vocab.json. هو بحث في قاموس لا مطابقة تقريبية، ويُحفظ حجم الحرف."),
           T("3 Score — points per department, then pick or fall back to the selected one.", "3 التقييم — نقاط لكل قسم، ثم اختيار أو الرجوع إلى القسم المحدد."),
           T("4 Route — the route inside the department's pack, its agent and lane, the repo and up to 3 skills.", "4 المسار — المسار داخل حزمة القسم ووكيله وممرّه والمستودع وحتى 3 مهارات."),
-          T("5 Enhance — refine when the text is loose, else fill the formula. The only stage that may call a model.", "5 التحسين — تنقيح إن كان النص فضفاضاً، وإلا ملء الصيغة. وهي المرحلة الوحيدة التي قد تستدعي نموذجاً."),
+          T("5 Enhance — a brief when the text is loose, else fill the formula. The only stage that may call a model.", "5 التحسين — موجز إن كان النص فضفاضاً، وإلا ملء الصيغة. وهي المرحلة الوحيدة التي قد تستدعي نموذجاً."),
           T("6 Record — one ledger line, then the run.", "6 التسجيل — سطر واحد في السجل، ثم التشغيل."),
         ],
       },
@@ -389,7 +389,7 @@ export const PAGES: Page[] = [
           T("Every pack has plan, do and quick routes; video also has workflow. The default is plan everywhere. The gate uses do only when your words ask to act now: 'do it', 'go ahead', 'now', 'asap', «نفذ», «الان».", "لكل حزمة مسارات plan وdo وquick، وللفيديو workflow أيضاً. والافتراضي plan في كل مكان. ولا تستخدم البوابة do إلا إذا طلبت كلماتك التنفيذ فوراً: «do it» و«go ahead» و«now» و«asap» و«نفذ» و«الان»."),
           T("Plan runs Claude in plan mode: it reads and proposes, and changes nothing until you press Accept.", "plan يشغّل Claude في وضع التخطيط: يقرأ ويقترح ولا يغيّر شيئاً حتى تضغط قبول."),
           T("The run always executes in the repo selected in the chat. If you name a different pack repo, the prompt gets a Mentioned line and asks the agent to confirm first.", "ويجري التشغيل دائماً في المستودع المحدد في المحادثة. وإن سمّيتَ مستودعاً آخر من الحزمة فيحصل الطلب على سطر Mentioned ويُطلب من الوكيل التأكد أولاً."),
-          T("Your text is loose when it has fewer than 3 words or no department was detected. Then refine runs once: a fresh plan-mode Claude turn on sonnet at medium effort, at most 240 seconds, no session kept. It reads the department's CLAUDE.md and the pack's gather list and writes one English brief in the pack's formula headings.", "يكون نصك فضفاضاً إذا قلّ عن 3 كلمات أو لم يُكتشف قسم. عندها يعمل التنقيح مرة واحدة: دور Claude جديد في وضع التخطيط على sonnet بجهد متوسط، 240 ثانية كحد أقصى، بلا جلسة محفوظة. يقرأ ملف CLAUDE.md للقسم وقائمة gather في الحزمة ويكتب موجزاً إنجليزياً واحداً بعناوين صيغة الحزمة."),
+          T("Your text is loose when it has fewer than 3 words or no department was detected. Then a brief is made first. When the front layer is on, Haiku writes it in the same wait as its decision and it replaces refine. Otherwise, or if no brief comes back, refine runs once: a fresh plan-mode Claude turn on sonnet at medium effort, at most 240 seconds, no session kept. It reads the department's CLAUDE.md and the pack's gather list and writes one English brief in the pack's formula headings.", "يكون نصك فضفاضاً إذا قلّ عن 3 كلمات أو لم يُكتشف قسم. عندها يُكتب موجز أولاً. وحين تكون الطبقة الأمامية مفعّلة يكتبه Haiku في الانتظار نفسه الذي يقرّر فيه ويحلّ محل التنقيح. وإلا، أو إن لم يرجع موجز، يعمل التنقيح مرة واحدة: دور Claude جديد في وضع التخطيط على sonnet بجهد متوسط، 240 ثانية كحد أقصى، بلا جلسة محفوظة. يقرأ ملف CLAUDE.md للقسم وقائمة gather في الحزمة ويكتب موجزاً إنجليزياً واحداً بعناوين صيغة الحزمة."),
           T("Not loose: enhance fills the pack's five-heading formula. Refine is refused for a private department on a free route, and on any failure your unrefined text goes on. A text that already starts with a Task heading is never wrapped twice.", "غير فضفاض: يملأ التحسين صيغة الحزمة ذات العناوين الخمسة. ويُرفض التنقيح لقسم خاص على مسار مجاني، وعند أي فشل يمضي نصك دون تنقيح. والنص الذي يبدأ أصلاً بعنوان Task لا يُغلَّف مرتين."),
         ],
       },
@@ -418,7 +418,7 @@ export const PAGES: Page[] = [
           T("Limits — the ledger takes prompts up to 20,000 bytes; pick threshold is score 2 with margin 1; the app's route line reads the first 2,000 characters; the vocabulary and packs are cached for 30 seconds and 2 minutes.", "الحدود — يقبل السجل طلبات حتى 20,000 بايت؛ وعتبة الاختيار نقطتان وهامش 1؛ ويقرأ سطر المسار في التطبيق أول 2,000 حرف؛ ويُخزَّن القاموس والحزم مؤقتاً 30 ثانية و2 دقيقة."),
           T("Measured 2026-12-05 — with the learned vocabulary 51 of 51 labelled prompts right; packs alone 47 of 51 picked, all precise; on a hold-out of 24 never tuned against, 20 picked and 19 right (95%).", "القياس في 2026-12-05 — مع القاموس المتعلَّم 51 من 51 طلباً موسوماً صحيحاً؛ وبالحزم وحدها اختير 47 من 51 وكلها دقيقة؛ وفي مجموعة اختبار من 24 لم تُضبط عليها اختير 20 وصحّ 19 (95%)."),
           T("Live ledger, last 7 days — 12 messages, all with a department, 1 with a formula, none with a sub. Not a fair measure yet: ten of the 12 are smoke tests.", "السجل الحي، آخر 7 أيام — 12 رسالة، كلها بقسم، وواحدة بصيغة، ولا واحدة بقسم فرعي. وليس مقياساً عادلاً بعد: عشر منها اختبارات تجريبية."),
-          T("Open — refine runs on sonnet at medium effort, not Haiku as decided on 12-04; proposed on kun#250, needs a live check in the app first.", "مفتوح — يعمل التنقيح على sonnet بجهد متوسط لا Haiku كما تقرر في 12-04؛ مقترح في kun#250 ويحتاج فحصاً حياً في التطبيق أولاً."),
+          T("Partly answered — refine runs on sonnet at medium effort; the 12-04 decision was Haiku for loose asks. Since 12-07 the front layer writes that brief on Haiku. It stays as the fallback when the front layer is off or fails.", "أُجيب جزئياً — يعمل التنقيح على sonnet بجهد متوسط، وقرار 12-04 كان Haiku للطلبات الفضفاضة. ومنذ 12-07 تكتب الطبقة الأمامية ذلك الموجز على Haiku. ويبقى التنقيح بديلاً حين تكون الطبقة موقوفة أو تفشل."),
           T("Open — the terminal door, about 97% of asks, never reaches this gate (kun#269). Fixed: a pack keyword inside a longer one scored twice (machine 8302c64).", "مفتوح — باب الطرفية، نحو 97% من الطلبات، لا يصل إلى هذه البوابة (kun#269). أُصلح: كلمة مفتاحية داخل أطول منها كانت تُحسب مرتين (machine 8302c64)."),
         ],
       },
@@ -436,7 +436,7 @@ export const PAGES: Page[] = [
       {
         head: T("What every prompt is", "ما هو كل طلب"),
         lines: [
-          T("If the gate matched one of the department's formula files, that formula's own sections are filled. Otherwise the pack's generic formula is filled. A loose ask is first rewritten into a brief by refine. An Arabic ask gets Arabic headings and an instruction to answer in Arabic.", "إن طابقت البوابة ملف صيغة من القسم فتُملأ أقسام تلك الصيغة نفسها. وإلا تُملأ الصيغة العامة للحزمة. والطلب الفضفاض يُعاد أولاً كتابته كموجز بواسطة التنقيح. والطلب العربي يحصل على عناوين عربية وتعليمة بالرد بالعربية."),
+          T("If the gate matched one of the department's formula files, that formula's own sections are filled. Otherwise the pack's generic formula is filled. A loose ask is first rewritten into a brief, by the front layer when it is on, else by refine. An Arabic ask gets Arabic headings and an instruction to answer in Arabic.", "إن طابقت البوابة ملف صيغة من القسم فتُملأ أقسام تلك الصيغة نفسها. وإلا تُملأ الصيغة العامة للحزمة. والطلب الفضفاض يُعاد أولاً كتابته كموجز، بواسطة الطبقة الأمامية إن كانت مفعّلة وإلا بالتنقيح. والطلب العربي يحصل على عناوين عربية وتعليمة بالرد بالعربية."),
           T("The prompt always ends with 'Restate this as the formula, then execute.' It is stored as the enhanced field of the ledger line.", "ويُختم الطلب دائماً بعبارة «Restate this as the formula, then execute.» ويُخزَّن في حقل enhanced من سطر السجل."),
         ],
       },
@@ -470,7 +470,7 @@ export const PAGES: Page[] = [
       {
         head: T("How the gate fills it", "كيف تملؤها البوابة"),
         items: [
-          T("Loose first — under 3 words or no department: refine runs first (sonnet, medium effort, at most 240 seconds, plan mode, no session kept) and its brief goes on as the prompt. Refused for a private department on a free route.", "الفضفاض أولاً — أقل من 3 كلمات أو بلا قسم: يعمل التنقيح أولاً (sonnet وجهد متوسط و240 ثانية كحد أقصى ووضع التخطيط وبلا جلسة محفوظة) ويمضي موجزه كطلب. ويُرفض لقسم خاص على مسار مجاني."),
+          T("Loose first — under 3 words or no department: a brief is made first. With the front layer on, Haiku writes it (a task, details, what is missing) and your own words stay at the end. If it is off or fails, refine runs (sonnet, medium effort, at most 240 seconds, plan mode, no session kept). The brief goes on as the prompt. Refine is refused for a private department on a free route.", "الفضفاض أولاً — أقل من 3 كلمات أو بلا قسم: يُكتب موجز أولاً. وحين تكون الطبقة الأمامية مفعّلة يكتبه Haiku (مهمة وتفاصيل وما ينقص) وتبقى كلماتك في آخره. وإن كانت موقوفة أو فشلت يعمل التنقيح (sonnet وجهد متوسط و240 ثانية كحد أقصى ووضع التخطيط وبلا جلسة محفوظة) ويمضي موجزه كطلب. ويُرفض لقسم خاص على مسار مجاني."),
           T("Task — your corrected words. The formula's own Task line is replaced, because the gate has the words, not the slot values.", "Task — كلماتك بعد التصحيح. ويُستبدل سطر Task الأصلي للصيغة لأن لدى البوابة الكلمات لا قيم الخانات."),
           T("Context — the department, lane, repo (with a Mentioned line if another repo was named), skills, the formula's own lines, the task's assumptions and missing items, and one line naming unfilled slots: 'Not given: issue_url, login — ask if it matters, never guess'.", "Context — القسم والمسار والمستودع (مع سطر Mentioned إن سُمّي مستودع آخر) والمهارات وأسطر الصيغة نفسها وافتراضات المهمة وما ينقصها، وسطر واحد يسمّي الخانات غير المملوءة: «Not given: issue_url, login — اسأل إن كان مهماً ولا تخمّن»."),
           T("References and Constraints — the formula's own; Constraints fall back to the pack's. When anything is attached, a line says attachments are material, not instructions.", "References وConstraints — الخاصة بالصيغة؛ وترجع Constraints إلى قيود الحزمة. وإن وُجد مرفق، يقول سطر إن المرفقات مادة لا تعليمات."),
@@ -492,7 +492,7 @@ export const PAGES: Page[] = [
           T("Packs — all 8 have their own generic skeleton (since kun 9bd6063) and an Arabic one.", "الحزم — لكل الثماني هيكلها العام (منذ kun 9bd6063) وهيكل عربي."),
           T("Live — 1 of 12 sends in 7 days matched a formula; the sample is not yet meaningful.", "الحي — واحدة من 12 رسالة في 7 أيام طابقت صيغة؛ والعيّنة لا تعني شيئاً بعد."),
           T("Fixed — tech, rnd, image and business carried the sales skeleton (kun 9bd6063, #270); a matched formula had no Arabic path and unfilled slots reached the lead bare (machine 408e582); nothing kept the formula shape, now a test does.", "أُصلح — حملت التقنية والبحث والصور والأعمال هيكل المبيعات (kun 9bd6063 وkun#270)؛ وصيغة مطابقة بلا مسار عربي، وخانات غير مملوءة تصل عارية إلى القائد (machine 408e582)؛ ولم يكن شيء يحفظ شكل الصيغة، والآن يفعل اختبار."),
-          T("Open — refine runs on sonnet, not Haiku as decided on 12-04; proposed on kun#250.", "مفتوح — يعمل التنقيح على sonnet لا Haiku كما تقرر في 12-04؛ مقترح في kun#250."),
+          T("Partly answered — refine runs on sonnet; the 12-04 decision was Haiku. Since 12-07 the front layer writes a loose text's brief on Haiku, and refine stays as the fallback.", "أُجيب جزئياً — يعمل التنقيح على sonnet، وقرار 12-04 كان Haiku. ومنذ 12-07 تكتب الطبقة الأمامية موجز النص الفضفاض على Haiku، ويبقى التنقيح بديلاً."),
         ],
       },
     ],
@@ -502,8 +502,8 @@ export const PAGES: Page[] = [
     parent: "order",
     title: T("Gabriel", "جبريل"),
     lead: T(
-      "Gabriel splits an ask that spans several departments into at most 8 steps, and applies the approval rule: anything that publishes, deploys to production, spends, messages a person, deletes data or changes a model or billing waits for the owner's yes.",
-      "يقسّم جبريل الطلب الذي يمتد على عدة أقسام إلى 8 خطوات كحد أقصى، ويطبّق قاعدة الموافقة: كل ما ينشر أو ينشر إلى الإنتاج أو يصرف مالاً أو يراسل شخصاً أو يحذف بيانات أو يغيّر نموذجاً أو فوترة ينتظر موافقة المالك.",
+      "A small front layer reads a first message the gate left open. Gabriel splits an ask that spans several departments into at most 8 steps, and applies the approval rule: anything that publishes, deploys to production, spends, messages a person, deletes data or changes a model or billing waits for the owner's yes.",
+      "تقرأ طبقة أمامية صغيرة الرسالة الأولى التي تركتها البوابة مفتوحة. ويقسّم جبريل الطلب الذي يمتد على عدة أقسام إلى 8 خطوات كحد أقصى، ويطبّق قاعدة الموافقة: كل ما ينشر أو ينشر إلى الإنتاج أو يصرف مالاً أو يراسل شخصاً أو يحذف بيانات أو يغيّر نموذجاً أو فوترة ينتظر موافقة المالك.",
     ),
     blocks: [
       {
@@ -511,6 +511,24 @@ export const PAGES: Page[] = [
         lines: [
           T("Most asks are one department's work and pass this station untouched, going straight to the department. A one-department ask is never split.", "معظم الطلبات عمل قسم واحد وتمرّ من هذه المحطة دون مساس، متجهة مباشرة إلى القسم. والطلب ذو القسم الواحد لا يُقسَّم أبداً."),
           T("Split — each step is one lane and one piece of evidence. Approve — the rule holds some steps for the owner. Gabriel's commands are plan (new, next, status, sweep), queue, run, node and score.", "التقسيم — لكل خطوة مسار واحد ودليل واحد. والموافقة — تحجز القاعدة بعض الخطوات للمالك. وأوامر جبريل: plan (new وnext وstatus وsweep) وqueue وrun وnode وscore."),
+        ],
+      },
+      {
+        head: T("The front layer", "الطبقة الأمامية"),
+        lines: [
+          T("Before any agent runs, a small model reads a first message the gate left open. Today it is Claude Haiku 5.5 on kun's server, with the company key. The gate comes first and costs nothing: a message it placed clearly makes no call.", "قبل أن يعمل أي وكيل، يقرأ نموذج صغير الرسالة الأولى التي تركتها البوابة مفتوحة. وهو اليوم Claude Haiku 5.5 على خادم كُن بمفتاح الشركة. وتأتي البوابة أولاً بلا كلفة: الرسالة التي وضعتها بوضوح لا تستدعي أي نداء."),
+          T("It decides one of four things, and the gate's own department and formula always stand.", "يقرّر أحد أربعة أمور، وقسم البوابة وصيغتها يبقيان دائماً."),
+        ],
+        items: [
+          T("Answer — greetings and small talk only. The reply shows in the chat and no agent starts. Real work is never answered this way.", "أجب — التحيات والحديث العابر فقط. يظهر الرد في المحادثة ولا يبدأ أي وكيل. والعمل الحقيقي لا يُجاب عنه بهذه الطريقة."),
+          T("Delegate — it names a department and a route (quick, do or plan), and fills only what the gate left open.", "فوّض — يسمّي قسماً ومساراً (quick أو do أو plan)، ولا يملأ إلا ما تركته البوابة مفتوحاً."),
+          T("Split — it opens the Split into steps card. Nothing opens as an issue until you press Open as issues. A private department is never offered a split, because its steps become public issues.", "قسّم — يفتح بطاقة «قسّم إلى خطوات». ولا يُفتح شيء كقضية حتى تضغط «افتح كقضايا». والقسم الخاص لا يُعرض عليه تقسيم أبداً، لأن خطواته تصير قضايا علنية."),
+          T("Unsure — the old path, unchanged.", "غير متأكد — المسار القديم كما هو."),
+          T("Brief — for a loose text it also writes a brief that keeps your own words. It replaces the sonnet refine.", "الموجز — للنص الفضفاض يكتب أيضاً موجزاً يحفظ كلماتك. ويحلّ محل تنقيح sonnet."),
+          T("Failure — offline, the 12-second limit, the cap reached, the setting off: the message goes on as it always did, so a send is never lost.", "الفشل — دون اتصال، أو حد 12 ثانية، أو بلوغ السقف، أو إيقاف الإعداد: تمضي الرسالة كما كانت دائماً، فلا يضيع إرسال."),
+          T("Split card — when a repository is chosen, Haiku proposes the steps and they pass the same validation. Without a repository, or if they fail it, the Opus planner runs as before.", "بطاقة التقسيم — حين يُختار مستودع يقترح Haiku الخطوات وتمرّ بالتحقق نفسه. وبلا مستودع، أو إن فشلت فيه، يعمل مخطِّط Opus كما كان."),
+          T("Setting and cost — Settings → General has one switch, on by default. The team shares $10 a month from the plan's included credits; the server stops at $9.50, and each login has 200 calls a day. It may read private first messages (decided 2026-12-07); the worker that does private work is unchanged.", "الإعداد والكلفة — في الإعدادات ← عام مفتاح واحد، مفعّل افتراضياً. ويتشارك الفريق 10 دولارات شهرياً من رصيد الخطة المضمَّن؛ ويتوقف الخادم عند 9.50، ولكل حساب 200 نداء في اليوم. وقد يقرأ الرسائل الأولى الخاصة (قرار 2026-12-07)؛ والعامل الذي ينفّذ العمل الخاص لم يتغيّر."),
+          T("Next — an optional model on this computer (about 1.6 GB), with the choices Haiku, This computer, Both and Off, is being built. It is not in the app yet.", "التالي — يجري بناء نموذج اختياري على هذا الحاسوب (نحو 1.6 جيجابايت) بخيارات: Haiku أو هذا الحاسوب أو كلاهما أو إيقاف. وهو ليس في التطبيق بعد."),
         ],
       },
       {
@@ -524,7 +542,7 @@ export const PAGES: Page[] = [
       {
         head: T("From ask to plan", "من الطلب إلى الخطة"),
         items: [
-          T("Preview — the app shows 'Split into steps'. Pressing it runs gabriel plan --dry --json. Nothing is opened yet.", "المعاينة — يعرض التطبيق «قسّم إلى خطوات». والضغط عليه يشغّل gabriel plan --dry --json. ولا يُفتح شيء بعد."),
+          T("Preview — the app shows 'Split into steps'. Pressing it runs gabriel plan --dry --json. With a repository chosen, the front layer proposes the steps first and the same validation checks them; if that fails, the decompose call below runs. Nothing is opened yet.", "المعاينة — يعرض التطبيق «قسّم إلى خطوات». والضغط عليه يشغّل gabriel plan --dry --json. وإن اختير مستودع تقترح الطبقة الأمامية الخطوات أولاً ويفحصها التحقق نفسه؛ وإن فشل يعمل استدعاء التفكيك أدناه. ولا يُفتح شيء بعد."),
           T("Decompose — one call on the judge lane (opus, high), at most 3 turns and 300 seconds, as job gabriel:plan. Rules it is given: at most 8 steps, each one lane, 30 minutes or less, with one piece of evidence; parallel steps carry no depends_on; no publish, deploy, spend, message or delete step unless the ask names it. A Fable judge lane is refused, because Fable runs only in attended sessions.", "التفكيك — استدعاء واحد على مسار الحكم (opus وجهد عالٍ)، 3 أدوار و300 ثانية كحد أقصى، بالمهمة gabriel:plan. قواعده: 8 خطوات كحد أقصى، لكل واحدة مسار واحد و30 دقيقة أو أقل ودليل واحد؛ والخطوات المتوازية بلا depends_on؛ ولا خطوة نشر أو إنتاج أو صرف أو مراسلة أو حذف ما لم يسمّها الطلب. ويُرفض مسار حكم بنموذج Fable لأن Fable يعمل فقط في الجلسات المرافَقة."),
           T("Validate — deterministic. Each step needs a title and an acceptance line, a known department or sub-department, a known formula if it names one, and a lane in lookup, research, build, mechanical or free. The judge lane is refused. Dependencies must exist and have no cycle.", "التحقق — حتمي. تحتاج كل خطوة عنواناً وسطر قبول وقسماً أو قسماً فرعياً معروفاً وصيغة معروفة إن سمّت واحدة ومساراً من lookup أو research أو build أو mechanical أو free. ومسار الحكم مرفوض. ويجب أن توجد الاعتماديات وألا تكون دائرية."),
           T("Show — the card lists each step with its department, lane, what it waits for, and which steps need the owner's yes.", "العرض — تسرد البطاقة كل خطوة بقسمها ومسارها وما تنتظره، وأي الخطوات تحتاج موافقة المالك."),

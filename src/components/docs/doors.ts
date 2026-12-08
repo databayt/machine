@@ -64,10 +64,14 @@ const SEND_FLOW: FlowStep[] = [
   S("step", "Score departments: keyword 3, skill 2, repo 1, misroute −3; pick at 2 with a lead of 1", "تسجيل نقاط الأقسام: كلمة 3 ومهارة 2 ومستودع 1 وخطأ توجيه −3؛ الاختيار عند 2 وتقدّم 1", "gate/pure.ts:202"),
   S("ask", "Fewer than 3 words, or no department?", "أقل من 3 كلمات، أو بلا قسم؟", "gate/pure.ts:360", undefined, [
     B("loose", "فضفاض", [
-      S("step", "Refine: one plan-mode sonnet turn, up to 240 s", "التحسين: دورة sonnet واحدة بوضع الخطة حتى 240 ث", "chat/rust.rs:1680", "gap"),
+      S("step", "Brief from the front layer (Haiku); if it is off or fails, refine: one plan-mode sonnet turn, up to 240 s", "الموجز من الطبقة الأمامية (Haiku)؛ وإن كانت موقوفة أو فشلت، التحسين: دورة sonnet واحدة بوضع الخطة حتى 240 ث", "chat/rust.rs:1680", "gap"),
       S("step", "Refine fails → the words go as they are", "فشل التحسين ← تذهب الكلمات كما هي", "gate/actions.ts:179"),
     ]),
     B("clear", "واضح", [S("step", "No refine", "بلا تحسين", "gate/actions.ts:189")]),
+  ]),
+  S("ask", "Did the gate leave it open (no department, no formula, or loose)?", "هل تركتها البوابة مفتوحة (بلا قسم أو بلا صيغة أو فضفاضة)؟", "front/flow.ts:14", undefined, [
+    B("yes", "نعم", [S("step", "The front layer (Haiku, 12 s) may answer a greeting, open the split card, or fill the department and route; the gate's own pick stands. A private department is never offered a split", "قد تجيب الطبقة الأمامية (Haiku، 12 ث) عن تحية، أو تفتح بطاقة التقسيم، أو تملأ القسم والمسار؛ وتبقى خيارات البوابة. والقسم الخاص لا يُعرض عليه تقسيم", "front/flow.ts:73"), S("step", "Any failure, or the setting off → the message goes on as before", "أي فشل، أو الإعداد موقوف ← تمضي الرسالة كما كانت", "front/rust.rs:194")]),
+    B("no", "لا", [S("step", "No call; the gate's placement stands", "بلا نداء؛ ويبقى توجيه البوابة", "front/flow.ts:14")]),
   ]),
   S("step", "The standard prompt: Task, Context, References, Constraints, Deliverable", "الطلب القياسي: المهمة والسياق والمراجع والقيود والمُخرَج", "gate/pure.ts:488"),
   S("step", "A ledger line in ~/.kun/machine/prompts.jsonl (typed or voice)", "سطر في السجل ~/.kun/machine/prompts.jsonl (typed أو voice)", "gate/rust.rs:306"),
@@ -195,7 +199,7 @@ export const DOORS: Page = {
         T("Tap a formula option → filled → Enter → recorded, runs on the formula's own route and model.", "لمس خيار صيغة ← ملء ← Enter ← تسجيل، ويعمل بمسار الصيغة ونموذجها."),
         T("Tap a quick action → filled and refined → Enter → full gate.", "لمس إجراء سريع ← ملء وتحسين ← Enter ← بوابة كاملة."),
         T("New chat, words match a formula → filled, not sent → Enter → recorded.", "محادثة جديدة وكلمات تطابق صيغة ← ملء دون إرسال ← Enter ← تسجيل."),
-        T("New chat, loose words → refine → standard prompt → run.", "محادثة جديدة وكلمات فضفاضة ← تحسين ← طلب قياسي ← تشغيل."),
+        T("New chat, loose words → brief (front layer, else refine) → standard prompt → run.", "محادثة جديدة وكلمات فضفاضة ← موجز (الطبقة الأمامية، وإلا التحسين) ← طلب قياسي ← تشغيل."),
         T("New chat, clear words → standard prompt → run, no refine.", "محادثة جديدة وكلمات واضحة ← طلب قياسي ← تشغيل بلا تحسين."),
         T("The gate picks another department → the chat moves there, with a note.", "البوابة تختار قسماً آخر ← تنتقل المحادثة إليه مع ملاحظة."),
         T("“Ask Codex to …” → the run goes to Codex.", "«اطلب من Codex …» ← يذهب التشغيل إلى Codex."),
