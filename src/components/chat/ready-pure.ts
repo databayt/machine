@@ -60,7 +60,7 @@ export const hiddenRows = <T extends Pick<TargetRow, "target" | "group">>(rows: 
 export const readyTargetRows = (installed: ReadonlySet<string> | null, seats: { id: string; name: string }[], kunName: string, state: ReadyState): TargetRow[] =>
   readyRows(targetRows(installed, seats, kunName), state)
 
-/** Where a message goes now: the saved target, or Kun while it is known not to be ready. The saved choice itself is never changed. */
+/** Where a message goes now: the saved target, or Kun, without a word, while it is known not to be ready. The saved choice itself is never changed. */
 export const effectiveTarget = (saved: Target, state: ReadyState): Target => (isBlocked(state, saved) ? KUN : saved)
 
 type Words = { en: string; ar: string }
@@ -92,14 +92,6 @@ function todo(target: Target, reason: Reason): Words {
 const withUntil = (r: Ready, isAr: boolean): string => {
   const base = pick(PHRASE[r.reason ?? "unknown"], isAr)
   return r.reason === "limit" && r.until ? `${base} ${isAr ? "حتى" : "until"} ${r.until}` : base
-}
-
-/** The muted line when the saved target is not ready: why, and that the chat uses Kun. Null when nothing needs saying. */
-export function fallbackNote(saved: Target, state: ReadyState, name: string, isAr: boolean): string | null {
-  const r = blockInfo(state, saved)
-  if (!r) return null
-  const so = isAr ? "لذا تستخدم هذه المحادثة كُن" : "so this chat uses Kun"
-  return `${name} ${withUntil(r, isAr)}${isAr ? "،" : ","} ${so}`
 }
 
 /** `/status` → "Not ready": one line per target, with the reason and what to do in a few words. Empty when all are ready. */

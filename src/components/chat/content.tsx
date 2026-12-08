@@ -51,13 +51,13 @@ import { detectBlock, shortTitle } from "./block-name";
 import { ContextLine, useWorkingContext } from "./context";
 import { copy as gabrielCopy } from "../gabriel/config";
 import { planWorthy } from "../gabriel/pure";
-import { KUN, laneOf, mentionTarget, readPick, readSavedTarget, readTarget, writePick, writeTarget } from "./target-pure";
+import { KUN, laneOf, mentionTarget, readPick, readTarget, writePick, writeTarget } from "./target-pure";
 import { addBusAnswer, attachBusAnswers, formatHandoff, type BusAnswer } from "./bus-pure";
 import { type ArgEnv, type CommandName, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, parseImage, splitAsk, statusReply, IMAGE_SEATS } from "./command-pure";
 import { command as commandCopy, fill as fillText } from "./command-config";
 import { useCommandData } from "./use-command-data";
 import { useTargetRows } from "./use-target-rows";
-import { fallbackNote, imageBlockedLine, imageSeat, namedUnready, notReadyLines, plainFailure, targetLabel } from "./ready-pure";
+import { imageBlockedLine, imageSeat, namedUnready, notReadyLines, plainFailure, targetLabel } from "./ready-pure";
 import { refreshReady, useReady } from "./use-ready";
 import { copy, greeting, tr } from "./config";
 import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
@@ -1826,12 +1826,6 @@ export default function ChatContent({
   const answerWizard = (items: Answered[]) => void send(answersMessage(items), undefined, asking, { answers: items });
   /** Cancel / Esc: the run is told to go on with sensible defaults. */
   const declineWizard = () => void send(DECLINED_MESSAGE, undefined, asking, { declined: true });
-  const readyNote = inApp ? fallbackNote(readSavedTarget(), ready, targetLabel(readSavedTarget()), isAr) : null;
-  const readyLine = readyNote ? (
-    <p role="status" className="px-4 pt-1 text-center text-xs text-muted-foreground" dir="auto">
-      {readyNote}
-    </p>
-  ) : null;
   const contextLine = (
     <ContextLine
       lang={lang}
@@ -1927,7 +1921,6 @@ export default function ChatContent({
                   autoFocus
                 />
                 {contextLine}
-                {readyLine}
                 {task && !privChat && (
                   <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
                 )}
@@ -2175,7 +2168,6 @@ export default function ChatContent({
             autoFocus
           />
           {contextLine}
-          {readyLine}
           {task && !privChat && (
             <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
           )}

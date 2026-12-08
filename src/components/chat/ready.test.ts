@@ -9,7 +9,6 @@ import {
   hiddenRows,
   namedUnready,
   readySet,
-  fallbackNote,
   imageBlockedLine,
   imageOffered,
   imageSeat,
@@ -70,7 +69,7 @@ test("naming a target that exists but is hidden gives the reason and what to do"
   assert.equal(namedUnready("ask", "chatgpt x", [], s, false), null)
 })
 
-test("a saved target that is not ready is replaced by Kun with one line, and comes back when it is ready", () => {
+test("a saved target that is not ready is replaced by Kun without a word, and comes back when it is ready", () => {
   const bad = ok({ target: "seat:chatgpt", ready: false, reason: "login" })
   assert.equal(isBlocked(bad, "seat:chatgpt"), true)
   assert.equal(effectiveTarget("seat:chatgpt", bad), KUN)
@@ -78,12 +77,6 @@ test("a saved target that is not ready is replaced by Kun with one line, and com
   assert.equal(effectiveTarget("agent:claude", bad), KUN) // no row in a real answer: not ready
   assert.equal(effectiveTarget("agent:claude", { kind: "missing" }), "agent:claude")
   assert.equal(effectiveTarget("seat:chatgpt", PENDING), "seat:chatgpt") // not known: not blocked
-  assert.equal(fallbackNote("seat:chatgpt", bad, "ChatGPT", false), "ChatGPT needs a sign-in, so this chat uses Kun")
-  assert.equal(fallbackNote("seat:chatgpt", bad, "ChatGPT", true), "ChatGPT يحتاج إلى تسجيل الدخول، لذا تستخدم هذه المحادثة كُن")
-  assert.equal(fallbackNote("agent:codex", ok({ target: "agent:codex", ready: false, reason: "limit", until: "5 pm" }), "Codex", false), "Codex has reached its limit until 5 pm, so this chat uses Kun")
-  assert.equal(fallbackNote(KUN, bad, "Kun", false), null)
-  assert.equal(fallbackNote("seat:deepseek", bad, "DeepSeek", false), "DeepSeek is not ready, so this chat uses Kun") // no row: not ready
-  assert.equal(fallbackNote("seat:chatgpt", { kind: "missing" }, "ChatGPT", false), null)
   // the store the app reads: readTarget() follows it, the saved choice is untouched
   const mem = new Map<string, string>()
   Object.assign(globalThis, { localStorage: { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) } })
