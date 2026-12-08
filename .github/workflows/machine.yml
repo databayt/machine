@@ -144,6 +144,36 @@ jobs:
           $setup = (Get-ChildItem machine/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
           ./scripts/windows-smoke.ps1 -Setup $setup -OldMsi old/Kun_0.3.5_x64_en-US.msi -Kun 'smoke home/kun' -Out smoke
 
+      # The same app, built once more as version 0.0.1 with a feed on this computer and a key made here and thrown away.
+      # It updates to the installer built above. It is never uploaded.
+      - name: An older Kun updates itself on quit
+        shell: pwsh
+        run: |
+          $new = (Get-ChildItem machine/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
+          $version = (Get-Content machine/tauri.conf.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force update-test | Out-Null
+          $setup = Join-Path (Resolve-Path update-test).Path 'new-setup.exe'
+          Copy-Item $new $setup
+          $key = Join-Path $env:RUNNER_TEMP 'update-test.key'
+          pnpm tauri signer generate --ci -p throwaway -w $key | Out-Null
+          pnpm tauri signer sign -f $key -p throwaway $setup | Out-Null
+          if (-not (Test-Path "$setup.sig")) { throw 'the test installer was not signed' }
+          @{
+            version = '0.0.1'
+            bundle  = @{ createUpdaterArtifacts = $false }
+            plugins = @{ updater = @{
+              pubkey = (Get-Content "$key.pub" -Raw).Trim()
+              endpoints = @('http://127.0.0.1:8377/latest.json')
+              dangerousInsecureTransportProtocol = $true
+            } }
+          } | ConvertTo-Json -Depth 6 | Out-File update-test/config.json -Encoding utf8
+          pnpm tauri build --bundles nsis --config update-test/config.json
+          if ($LASTEXITCODE) { throw 'the old version did not build' }
+          # Out of the bundle folder, where the next step or a restored cache would take it for the real one.
+          $old = Join-Path (Resolve-Path update-test).Path 'old-setup.exe'
+          Move-Item (Get-ChildItem machine/target/release/bundle/nsis/*_0.0.1_*-setup.exe | Select-Object -First 1).FullName $old
+          ./scripts/windows-update.ps1 -Old $old -New $setup -OldVersion 0.0.1 -NewVersion $version -Out smoke
+
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

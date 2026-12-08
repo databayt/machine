@@ -140,6 +140,27 @@ jobs:
             machine/target/release/bundle/msi/*_en-US.msi
           if-no-files-found: error
 
+      # `publish` needs this job: a Windows app that does not install, start or quit cleanly is never released.
+      - uses: actions/checkout@v4
+        with:
+          repository: databayt/kun
+          path: smoke home/kun
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install and start the real app
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not (Get-Command jq -ErrorAction SilentlyContinue)) { choco install jq -y --no-progress }
+          gh release download v0.3.5 --repo databayt/machine --pattern Kun_0.3.5_x64_en-US.msi --dir old
+          $env:GH_TOKEN = ''
+          $setup = (Get-ChildItem machine/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName
+          ./scripts/windows-smoke.ps1 -Setup $setup -OldMsi old/Kun_0.3.5_x64_en-US.msi -Kun 'smoke home/kun' -Out smoke
+
   linux:
     runs-on: ubuntu-22.04
     steps:
