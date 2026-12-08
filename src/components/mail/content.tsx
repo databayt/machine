@@ -8,6 +8,9 @@
 // shows a small connect form (the password is checked with the mail server and kept in the OS store; it
 // never comes back to this page). New mail arrives as an event from rust's IDLE watcher. Subjects and
 // bodies render dir="auto" so Arabic reads right-to-left.
+// The mailbox pill (All, hi@, sales@) is owned here, remembered in localStorage: it narrows the merged
+// lists' sources, the count line, the sidebar's sums and the sender of a new message. The toolbar's full
+// screen button lifts the three panes over the app's own sidebar and menu button (lg and up; Esc leaves).
 import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
@@ -29,7 +32,7 @@ import { mailAccounts, mailConnect, mailDisconnect } from "./actions"
 import { Composer } from "./composer"
 import { copy } from "./config"
 import { type Contact, type Ctx, hotTasks, MENU_REPOS } from "./context"
-import { MailList, type MailContext, type Source } from "./list"
+import { BOX_KEY, MailList, type MailContext, remember, remembered, type Source } from "./list"
 import { Mailboxes, useMailboxes } from "./mailboxes"
 import {
   addressOfBox,
@@ -43,6 +46,7 @@ import {
   type Draft,
   errorCode,
   errorText,
+  escLeavesFull,
   folderByRole,
   folderFromParam,
   folderLabel,
@@ -50,6 +54,8 @@ import {
   isAllBox,
   mailQuery,
   type MailRow,
+  onlyMailbox,
+  pickedMailbox,
   replyAllDraft,
   replyDraft,
   rowKey,
@@ -58,7 +64,7 @@ import {
   type Thread,
 } from "./pure"
 import { type DraftKind, Reader } from "./reader"
-import { Toolbar, type SearchProps } from "./toolbar"
+import { type FullProps, Toolbar, type SearchProps } from "./toolbar"
 import type { MailAccount, MailFolder, MailMessage } from "./types"
 import { onNewMail, refreshMail } from "./unread"
 
@@ -146,6 +152,9 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   // The mailbox pane: collapsible on `lg`; below it, one pane at a time.
   const [collapsed, setCollapsed] = useState(false)
   const [mobileBoxes, setMobileBoxes] = useState(false)
+  // The mailbox pill: "all", or a `box` id; a remembered pick that is not connected counts as All.
+  const [box, setBox] = useState(() => remembered(BOX_KEY))
+  const [full, setFull] = useState(false)
 
   // No box is the merged Inbox; an old `?box=hi&folder=X` link still opens that one mailbox's folder.
   const allBox = !params.get("box")?.trim() || isAllBox(params.get("box"))
@@ -158,6 +167,8 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const connected = !!account?.connected
   const connectedList = (accounts ?? []).filter((a) => a.connected).map((a) => a.address)
   const mail = useMailContext(connectedList, dept)
+  // The mailbox the lists and counts narrow to: the pill's pick, or the one an old single-mailbox link opened.
+  const picked = allBox ? pickedMailbox(box, accounts ? connectedList : null) : address
 
   const loadAccounts = useCallback(() => mailAccounts().then(setAccounts).catch(() => setAccounts([])), [])
   useEffect(() => {
@@ -173,6 +184,20 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
     setQuery("")
     setMobileBoxes(false)
   }, [address, folder, allFolder])
+
+  // Esc leaves full screen, unless a menu, popover or dialog already took it. It listens first (capture) and
+  // marks the key handled, so the shell's own Esc (back to Home) does not also fire.
+  useEffect(() => {
+    if (!full) return
+    const onKey = (e: KeyboardEvent) => {
+      const overlay = !!document.querySelector('[data-radix-popper-content-wrapper], [role="dialog"], [role="menu"]')
+      if (!escLeavesFull(e, overlay)) return
+      e.preventDefault()
+      setFull(false)
+    }
+    window.addEventListener("keydown", onKey, true)
+    return () => window.removeEventListener("keydown", onKey, true)
+  }, [full])
 
   // New mail in any mailbox: the list and the counts ask again.
   useEffect(() => onNewMail(() => setTick((n) => n + 1)), [])
@@ -199,7 +224,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
 
   // Which mailbox a new message leaves from: the open one, else the department's own when connected, else the first connected.
   const own = defaultMailbox(dept)
-  const sender = address && connected ? address : connectedList.includes(own) ? own : (connectedList[0] ?? null)
+  const sender = address && connected ? address : picked && connectedList.includes(picked) ? picked : connectedList.includes(own) ? own : (connectedList[0] ?? null)
   const startCompose = (draft: Draft, from: string, reply?: { uid: number; folder: string }) => {
     setNotice(null)
     setCompose({ id: Date.now(), address: from, draft, inReplyTo: reply?.uid, inReplyFolder: reply?.folder })
@@ -225,7 +250,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const sources: Source[] = !accounts
     ? []
     : allBox
-      ? connectedList.flatMap((a) => {
+      ? connectedList.filter((a) => !picked || a === picked).flatMap((a) => {
           const name = foldersMap[a] && folderByRole(foldersMap[a], allFolder!)
           return name ? [{ address: a, folder: name }] : []
         })
@@ -245,6 +270,18 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const connectFor = connecting ?? (!allBox && accounts && !connected ? address : null)
   const reading = !!compose || !!selected || !!connecting
 
+  const fullProps: FullProps = { on: full, onToggle: () => setFull((v) => !v) }
+
+  // The pill's pick is a source choice. An old single-mailbox link goes to the merged view of the same
+  // folder role with the new pick; the open message closes when it belongs to another mailbox.
+  function pickBox(key: string | null) {
+    const next = key ?? "all"
+    setBox(next)
+    remember(BOX_KEY, next)
+    if (!allBox) router.replace(`/${lang}/messages/${allQuery(role)}`)
+    else if (selected && key && selected.address !== addressOfBox(key)) close()
+  }
+
   function back() {
     if (compose) setCompose(null)
     else if (connecting) setConnecting(null)
@@ -253,13 +290,15 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
 
   return (
     <PageShell fill title={t(copy.title)}>
-      <div className="border-border/60 flex min-h-0 flex-1 overflow-hidden lg:border-t">
+      {/* Full screen is the same box turned `fixed` (never another tree), so a message opening neither leaves it nor remounts the list. Menus and popovers portal to body at z-50, under the app's menu button (z-60), so while it is on their wrappers rise above this layer. */}
+      {full && <style>{"[data-radix-popper-content-wrapper]{z-index:110 !important}"}</style>}
+      <div className={cn("border-border/60 flex min-h-0 flex-1 overflow-hidden lg:border-t", full && "bg-background lg:fixed lg:inset-0 lg:z-[100] lg:border-t-0 lg:pt-[env(safe-area-inset-top)]")}>
         <aside className={cn("bg-muted/40 border-border/60 min-h-0 w-full shrink-0 flex-col border-e lg:w-58", mobileBoxes ? "flex" : "hidden", collapsed ? "lg:hidden" : "lg:flex")}>
           <Mailboxes
             lang={lang}
             accounts={accounts}
-            folders={foldersMap}
-            counts={counts}
+            folders={onlyMailbox(foldersMap, picked)}
+            counts={onlyMailbox(counts, picked)}
             current={ALL_FOLDERS.find((r) => r === role) ?? null}
             onBack={() => setMobileBoxes(false)}
             onConnect={setConnecting}
@@ -278,7 +317,9 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             role={role}
             isSent={role === "sent" || role === "drafts"}
             mail={mail}
-            showBox={allBox}
+            showBox={allBox && !picked}
+            box={picked ? boxOf(picked) : null}
+            onBox={pickBox}
             selected={selected}
             notice={notice}
             placeholder={
@@ -310,7 +351,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
         <section aria-label={t(copy.title)} className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", reading ? "flex" : "hidden")}>
           {compose ? (
             <>
-              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} />
+              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} full={fullProps} />
               <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
                 <Composer
                   key={compose.id}
@@ -329,7 +370,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             </>
           ) : connectFor ? (
             <>
-              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} />
+              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} full={fullProps} />
               <div className="px-5 py-4">
                 <ConnectForm
                   key={connectFor}
@@ -352,6 +393,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
               thread={thread}
               lang={lang}
               search={search}
+              full={fullProps}
               onBack={back}
               onCompose={newMessage}
               onClose={() => {
@@ -364,7 +406,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             />
           ) : (
             <>
-              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} />
+              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} full={fullProps} />
               <p className="text-muted-foreground m-auto text-sm">{selected ? t(copy.loading) : t(copy.noMessage)}</p>
             </>
           )}

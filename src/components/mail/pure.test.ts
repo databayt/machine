@@ -19,12 +19,15 @@ import {
   defaultMailbox,
   errorCode,
   errorText,
+  escLeavesFull,
   folderByRole,
   folderFromParam,
   folderLabel,
   hasReplyPrefix,
   mailQuery,
   normalizeSubject,
+  onlyMailbox,
+  pickedMailbox,
   readerDoc,
   replyDraft,
   replySubject,
@@ -342,4 +345,32 @@ test("counts: a folder's numbers by server name, and the line under the title", 
   assert.equal(countOf(undefined, "INBOX"), null)
   assert.equal(countLine(15456, 15195, "en"), "15,456 messages, 15,195 unread")
   assert.ok(countLine(2, 1, "ar").includes("رسالة"))
+})
+
+test("the mailbox filter: a remembered pick counts only while that mailbox is connected", () => {
+  const hi = MAILBOXES[0].address
+  const sales = MAILBOXES[1].address
+  assert.equal(pickedMailbox("all", [hi, sales]), null)
+  assert.equal(pickedMailbox(null, [hi]), null)
+  assert.equal(pickedMailbox("nobody", [hi]), null)
+  assert.equal(pickedMailbox("sales", [hi, sales]), sales)
+  assert.equal(pickedMailbox("sales", [hi]), null)
+  assert.equal(pickedMailbox("sales", null), sales)
+})
+
+test("the mailbox filter narrows a per-mailbox map, and keeps all of it for All", () => {
+  const map = { [MAILBOXES[0].address]: 1, [MAILBOXES[1].address]: 2 }
+  assert.deepEqual(onlyMailbox(map, MAILBOXES[1].address), { [MAILBOXES[1].address]: 2 })
+  assert.equal(onlyMailbox(map, null), map)
+  assert.deepEqual(onlyMailbox(map, "other@x.org"), {})
+  // An old single-mailbox link goes to the merged view of the same role; a role outside the six is the inbox.
+  assert.equal(allQuery("archive"), "?box=all&folder=archive")
+  assert.equal(allQuery("other"), "?box=all")
+})
+
+test("Esc leaves full screen only when nothing else took it", () => {
+  assert.equal(escLeavesFull({ key: "Escape", defaultPrevented: false }, false), true)
+  assert.equal(escLeavesFull({ key: "Escape", defaultPrevented: true }, false), false)
+  assert.equal(escLeavesFull({ key: "Escape", defaultPrevented: false }, true), false)
+  assert.equal(escLeavesFull({ key: "a", defaultPrevented: false }, false), false)
 })

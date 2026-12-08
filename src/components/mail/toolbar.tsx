@@ -1,9 +1,9 @@
 "use client"
 
 // The reader's toolbar, Apple Mail's: compose · reply / reply all / forward · archive / trash / junk ·
-// move to · mark unread · note · the search field at the end. A button with no handler is disabled (no
+// move to · mark unread · note · the search field · full screen at the very end (`lg` and up). A button with no handler is disabled (no
 // message open); only what the mail plugin supports is here (no flag).
-import { Archive, ChevronLeft, FolderInput, MailOpen, NotebookPen, Reply, ReplyAll, Search, ShieldX, SquarePen, Forward, Trash2, X } from "lucide-react"
+import { Archive, ChevronLeft, FolderInput, MailOpen, Maximize2, Minimize2, NotebookPen, Reply, ReplyAll, Search, ShieldX, SquarePen, Forward, Trash2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -18,6 +18,12 @@ export interface SearchProps {
   onTyped: (v: string) => void
   onSubmit: () => void
   onClear: () => void
+}
+
+/** The mail panes filling the app window: on or off, and the switch. */
+export interface FullProps {
+  on: boolean
+  onToggle: () => void
 }
 
 /** What the open message allows; each handler is absent when the action does not apply to it. */
@@ -86,6 +92,7 @@ export function Toolbar({
   onCompose,
   search,
   actions,
+  full,
 }: {
   isAr: boolean
   /** Below `lg` the reader is the whole screen: the chevron returns to the list. */
@@ -93,6 +100,7 @@ export function Toolbar({
   onCompose: () => void
   search: SearchProps
   actions?: MessageActions
+  full: FullProps
 }) {
   const t = tr(isAr)
   const a = actions
@@ -155,6 +163,18 @@ export function Toolbar({
         <NotebookPen />
       </Tool>
       <SearchField s={search} isAr={isAr} className="ms-auto hidden max-w-56 min-w-0 flex-1 2xl:block" />
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        aria-label={t(full.on ? copy.exitFullScreen : copy.fullScreen)}
+        title={t(full.on ? copy.exitFullScreen : copy.fullScreen)}
+        aria-pressed={full.on}
+        onClick={full.onToggle}
+        className="ms-auto hidden lg:inline-flex 2xl:ms-1"
+      >
+        {full.on ? <Minimize2 /> : <Maximize2 />}
+      </Button>
     </div>
   )
 }

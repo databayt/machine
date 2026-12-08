@@ -2,8 +2,9 @@
 
 // The mailbox pane, Apple Mail's left column: six generic folders (Inbox, Drafts, Sent, Archive, Junk,
 // Trash), each spanning every connected account with the counts summed, and the Office (Calendar, Notes,
-// Contacts, the accounts as one quiet row, today's events) so the rest of the office is visible from the
-// mail. `useMailboxes` holds the folders and counts of every connected account; counts ask again with
+// Contacts, the accounts as one quiet row, today's events) directly under the folders, so the rest of the
+// office is visible from the mail; the whole column is one scroller. `folders` and `counts` arrive narrowed to
+// the mailbox filter's pick, so the sums follow it. `useMailboxes` holds the folders and counts of every connected account; counts ask again with
 // `tick` (new mail, a read, a move).
 import { Archive, CalendarDays, ChevronDown, ChevronLeft, FileText, Folder, Inbox, NotebookText, Send, ShieldX, Trash2, Users } from "lucide-react"
 import Link from "next/link"
@@ -128,8 +129,8 @@ export function Mailboxes({
   const t = tr(isAr)
   const connected = (accounts ?? []).filter((a) => a.connected).map((a) => a.address)
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-    <nav aria-label={t(copy.mailboxes)} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+    <nav aria-label={t(copy.mailboxes)} className="flex shrink-0 flex-col gap-0.5 p-2">
       <Button type="button" size="icon-sm" variant="ghost" aria-label={t(copy.back)} title={t(copy.back)} onClick={onBack} className="mb-1 self-start lg:hidden">
         <ChevronLeft className="rtl:rotate-180" />
       </Button>
@@ -139,8 +140,8 @@ export function Mailboxes({
       ))}
     </nav>
 
-    {/* The office stays in view under the folders: calendar, notes, contacts, the accounts, and today's events and meetings. */}
-    <section aria-label={t(copy.office)} className="border-border/60 flex max-h-[45%] shrink-0 flex-col gap-0.5 overflow-y-auto border-t p-2">
+    {/* The office sits right under the folders (one scroller for the column): calendar, notes, contacts, the accounts, and today's events and meetings. */}
+    <section aria-label={t(copy.office)} className="border-border/60 flex shrink-0 flex-col gap-0.5 border-t p-2">
       <Heading>{t(copy.office)}</Heading>
       <Row href={calendarHref(lang)} on={false} icon={CalendarDays} label={t(copy.calendar)} />
       <Row href={`/${lang}/notes/`} on={false} icon={NotebookText} label={t(copy.notes)} />

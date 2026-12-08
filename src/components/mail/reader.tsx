@@ -19,7 +19,7 @@ import { initialOf } from "../meeting/pure"
 import { mailDelete, mailDownload, mailMove, mailRead, mailSetSeen } from "./actions"
 import { copy, READER_SANDBOX } from "./config"
 import { errorText, folderByRole, folderLabel, readerDoc, roleOf, sizeText, whenShort, who } from "./pure"
-import { Toolbar, type MessageActions, type SearchProps } from "./toolbar"
+import { type FullProps, Toolbar, type MessageActions, type SearchProps } from "./toolbar"
 import type { FolderRole, MailFolder, MailMessage, MailSummary } from "./types"
 import { InviteCard } from "../calendar/invite"
 import { refreshMail } from "./unread"
@@ -40,6 +40,7 @@ export function Reader({
   thread,
   lang,
   search,
+  full,
   onBack,
   onCompose,
   onClose,
@@ -55,6 +56,7 @@ export function Reader({
   thread: MailSummary[]
   lang: Locale
   search: SearchProps
+  full: FullProps
   /** Below `lg`: back to the list. */
   onBack: () => void
   onCompose: () => void
@@ -208,7 +210,7 @@ export function Reader({
   const when = msg?.date ? new Intl.DateTimeFormat(isAr ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(msg.date)) : ""
   return (
     <>
-      <Toolbar isAr={isAr} onBack={onBack} onCompose={onCompose} search={search} actions={actions} />
+      <Toolbar isAr={isAr} onBack={onBack} onCompose={onCompose} search={search} actions={actions} full={full} />
 
       {notice && (
         <p role="status" className="text-muted-foreground shrink-0 px-5 pt-3 text-sm break-all" dir="auto">

@@ -1,23 +1,24 @@
 "use client"
 
 // The middle pane: one folder (or the same role of every connected mailbox merged) as conversations.
-// Header: the folder's name and "N messages, M unread"; under it the department and repo filters (the
-// home composer's pills; kept in localStorage for this page only, never in Settings). A row has the blue
+// Header: the folder's name and "N messages, M unread"; under it the mailbox and repo pills (the home
+// composer's select; the mailbox is owned by the page, which narrows `sources`; both are kept in
+// localStorage for this page only, never in Settings). A row has the blue
 // unread dot in the gutter, the sender, the mailbox and time at the end, the subject and two lines of
 // snippet; the open one is filled blue, as in Apple Mail. In the Inbox a flat "Needs you" group of up to
-// five conversations sits above the rest, each with chips saying why. While a filter is on the list
-// reads pages 0-3 of every source at once and Older/Newer step aside; otherwise they page under.
+// five conversations sits above the rest, each with chips saying why. While the repo filter is on the list
+// reads pages 0-3 of every source at once and Older/Newer step aside; otherwise they page under (a
+// mailbox pick only narrows the sources, so paging stays).
 // The search words come from the toolbar (`query`).
-import { CheckIcon, ChevronDownIcon, LayoutGridIcon, ListFilter, PanelLeft, Paperclip, SquarePen } from "lucide-react"
+import { ListFilter, MailIcon, PanelLeft, Paperclip, SquarePen } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Locale } from "@/components/local/config"
 
 import { tr } from "../chat/config"
-import { DepartmentSelect, type DepartmentOption, row as menuRow, trigger } from "../chat/department-select"
+import { type DepartmentOption, MenuSelect } from "../chat/department-select"
 import { RepoIcon } from "../chat/repo-logo"
 import { repoLabel } from "../chat/repos"
 import type { RepoEntry } from "../chat/types"
@@ -25,7 +26,7 @@ import { copy as menuCopy } from "../menu/config"
 import { mailList } from "./actions"
 import { copy, MAILBOXES } from "./config"
 import { classifyThread, type Class, type Ctx, type Focus, needsYou } from "./context"
-import { errorText, mergePages, rowKey, type MailRow, threadsAcross, type Thread, whenShort, who } from "./pure"
+import { boxOf, errorText, mergePages, rowKey, type MailRow, threadsAcross, type Thread, whenShort, who } from "./pure"
 import { SearchField, type SearchProps } from "./toolbar"
 import type { MailPage } from "./types"
 
@@ -44,16 +45,16 @@ export interface MailContext {
 /** How many pages of each source a filtered list reads at once. */
 const FILTER_PAGES = [0, 1, 2, 3]
 
-const DEPT_KEY = "kun.mail.dept"
+export const BOX_KEY = "kun.mail.box"
 const REPO_KEY = "kun.mail.repo"
-const remembered = (key: string): string => {
+export const remembered = (key: string): string => {
   try {
     return localStorage.getItem(key) || "all"
   } catch {
     return "all"
   }
 }
-const remember = (key: string, value: string) => {
+export const remember = (key: string, value: string) => {
   try {
     if (value !== "all") localStorage.setItem(key, value)
     else localStorage.removeItem(key)
@@ -72,6 +73,8 @@ export function MailList({
   role,
   isSent,
   showBox,
+  box,
+  onBox,
   selected,
   notice,
   placeholder,
@@ -96,6 +99,9 @@ export function MailList({
   isSent: boolean
   /** Merged lists name each row's mailbox. */
   showBox: boolean
+  /** The mailbox pill's value: a `box` id (`hi`), or null for All. */
+  box: string | null
+  onBox: (box: string | null) => void
   selected: { address: string; folder: string; uid: number } | null
   notice: string | null
   /** Shown in place of the rows when there is nothing to read (a mailbox not connected). */
@@ -114,16 +120,14 @@ export function MailList({
   const t = tr(isAr)
   const [page, setPage] = useState(0)
   const [unreadOnly, setUnreadOnly] = useState(false)
-  const [dept, setDept] = useState(() => remembered(DEPT_KEY))
   const [repo, setRepo] = useState(() => remembered(REPO_KEY))
   const [data, setData] = useState<{ items: MailRow[]; hasMore: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const key = sources.map((s) => `${s.address}\u0000${s.folder}`).join("|")
 
   // A saved pick that is no longer on a menu counts as All.
-  const deptValue = dept === "all" || !mail || mail.depts.some((d) => d.name === dept) ? dept : "all"
   const repoValue = repo === "all" || !mail || mail.repos.some((r) => r.name === repo) ? repo : "all"
-  const filtered = deptValue !== "all" || repoValue !== "all"
+  const filtered = repoValue !== "all"
 
   // A new folder, mailbox, search or filter starts at the first page.
   useEffect(() => {
@@ -166,9 +170,9 @@ export function MailList({
     () =>
       all.filter((th) => {
         const c = classes.get(rowKey(th.latest.address, th.latest.folder, th.latest.uid))
-        return (deptValue === "all" || c?.dept === deptValue) && (repoValue === "all" || c?.repo === repoValue)
+        return repoValue === "all" || c?.repo === repoValue
       }),
-    [all, classes, deptValue, repoValue],
+    [all, classes, repoValue],
   )
   const incoming = role === "inbox" || (role === "archive" && filtered)
   const needs = useMemo(() => (ctx && incoming && !query && !isSent ? needsYou(kept, ctx) : []), [ctx, incoming, query, isSent, kept])
@@ -273,29 +277,33 @@ export function MailList({
           </Button>
         </div>
         <SearchField s={search} isAr={isAr} className="2xl:hidden" />
-        {mail && (
-          <div className="text-foreground/80 -mx-1 flex min-w-0 items-center gap-1 text-sm">
-            <DepartmentSelect
+        <div className="text-foreground/80 -mx-1 flex min-w-0 items-center gap-1 text-sm">
+          <MenuSelect
+            isAr={isAr}
+            label={t(copy.mailbox)}
+            icon={<MailIcon className="size-4 shrink-0" aria-hidden />}
+            allIcon={<MailIcon className="size-4 shrink-0" aria-hidden />}
+            options={MAILBOXES.map((m) => ({ key: boxOf(m.address), label: `${boxOf(m.address)}@`, icon: <MailIcon className="size-4 shrink-0" aria-hidden />, ltr: true }))}
+            value={box}
+            onChange={onBox}
+            allLabel={t(copy.all)}
+          />
+          {mail && mail.repos.length > 0 && (
+            <MenuSelect
               isAr={isAr}
-              options={mail.depts}
-              value={deptValue}
+              label={t(menuCopy.repository)}
+              icon={<RepoIcon className="size-4 shrink-0" />}
+              allIcon={<RepoIcon className="size-4 shrink-0" />}
+              options={mail.repos.map((r) => ({ key: r.name, label: repoLabel(r), icon: <RepoIcon className="size-4 shrink-0" />, ltr: true }))}
+              value={repoValue === "all" ? null : repoValue}
               onChange={(v) => {
-                setDept(v)
-                remember(DEPT_KEY, v)
+                setRepo(v ?? "all")
+                remember(REPO_KEY, v ?? "all")
               }}
-              all={copy.allDepartments}
+              allLabel={t(copy.all)}
             />
-            <RepoFilter
-              isAr={isAr}
-              repos={mail.repos}
-              value={repoValue}
-              onChange={(v) => {
-                setRepo(v)
-                remember(REPO_KEY, v)
-              }}
-            />
-          </div>
-        )}
+          )}
+        </div>
       </header>
 
       {notice && (
@@ -343,52 +351,5 @@ export function MailList({
         )}
       </div>
     </>
-  )
-}
-
-/** `▤ Repository ▾`: the home composer's repo pill, with "All repos" first. */
-function RepoFilter({ isAr, repos, value, onChange }: { isAr: boolean; repos: readonly RepoEntry[]; value: string; onChange: (repo: string) => void }) {
-  const t = tr(isAr)
-  const [open, setOpen] = useState(false)
-  const current = repos.find((r) => r.name === value)
-  const pick = (name: string) => {
-    setOpen(false)
-    if (name !== value) onChange(name)
-  }
-  if (repos.length === 0) return null
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button type="button" aria-label={t(menuCopy.repository)} className={trigger}>
-          {current ? <RepoIcon className="size-4 shrink-0" /> : <LayoutGridIcon className="size-4 shrink-0" aria-hidden />}
-          <span dir={current ? "ltr" : undefined} className="truncate">
-            {current ? repoLabel(current) : t(copy.allRepos)}
-          </span>
-          <ChevronDownIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" dir={isAr ? "rtl" : "ltr"} className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5">
-        <ul className="max-h-64 overflow-y-auto">
-          <li>
-            <button type="button" onClick={() => pick("all")} className={menuRow}>
-              <LayoutGridIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="flex-1 truncate">{t(copy.allRepos)}</span>
-              {value === "all" && <CheckIcon className="size-4 shrink-0" aria-hidden />}
-            </button>
-          </li>
-          {repos.map((r) => (
-            <li key={r.name}>
-              <button type="button" onClick={() => pick(r.name)} className={menuRow}>
-                <RepoIcon className="size-4 shrink-0" />
-                <span dir="ltr" className="flex-1 truncate text-start">
-                  {repoLabel(r)}
-                </span>
-                {r.name === value && <CheckIcon className="size-4 shrink-0" aria-hidden />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
   )
 }

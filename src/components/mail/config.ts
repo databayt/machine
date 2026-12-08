@@ -78,8 +78,10 @@ export const copy = {
   attachments: { en: "Attachments", ar: "المرفقات" },
   // The three-pane screen: mailbox pane, list, reader toolbar, the office in the sidebar.
   // The list's filters and the "Needs you" group above the rows.
-  allDepartments: { en: "All departments", ar: "كل الأقسام" },
-  allRepos: { en: "All repos", ar: "كل المستودعات" },
+  all: { en: "All", ar: "الكل" },
+  mailbox: { en: "Mailbox", ar: "صندوق البريد" },
+  fullScreen: { en: "Full screen", ar: "ملء الشاشة" },
+  exitFullScreen: { en: "Exit full screen", ar: "إنهاء ملء الشاشة" },
   needsYou: { en: "Needs you", ar: "يحتاجك" },
   chipWaiting: { en: "Waiting on us", ar: "بانتظار ردّنا" },
   chipSprint: { en: "This sprint", ar: "في السبرنت" },

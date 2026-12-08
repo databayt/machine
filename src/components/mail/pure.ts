@@ -302,6 +302,27 @@ export function threadsAcross(rows: MailRow[]): Thread<MailRow>[] {
   return [...byBox.values()].flatMap((g) => threads(g)).sort((a, b) => newestFirst(a.latest, b.latest) || a.latest.address.localeCompare(b.latest.address))
 }
 
+// ---- the mailbox filter ----
+
+/**
+ * The mailbox a remembered `box` value ("all", "hi", "sales") picks: its address, or null for All. A value
+ * that names no mailbox, or one that is not connected (`connected` null: not known yet, so trusted), is All.
+ */
+export function pickedMailbox(value: string | null | undefined, connected: string[] | null): string | null {
+  const address = addressOfBox(value)
+  return address && (!connected || connected.includes(address)) ? address : null
+}
+
+/** A per-mailbox map (folders, counts) narrowed to one mailbox; null keeps every mailbox. */
+export function onlyMailbox<T>(map: Record<string, T>, address: string | null): Record<string, T> {
+  return address ? Object.fromEntries(Object.entries(map).filter(([a]) => a === address)) : map
+}
+
+/** Esc leaves full screen unless something already took it (a menu, popover or dialog closing on it). */
+export function escLeavesFull(e: { key: string; defaultPrevented: boolean }, overlayOpen: boolean): boolean {
+  return e.key === "Escape" && !e.defaultPrevented && !overlayOpen
+}
+
 // ---- counts ----
 
 /** The counts of one folder, or null when unknown. */
