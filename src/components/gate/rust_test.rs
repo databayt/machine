@@ -723,3 +723,52 @@ fn a_finish_trace_is_bounded_and_never_uploaded() {
     let old: Entry = serde_json::from_str(r#"{"k":"finish","id":"a","outcome":"ok","ms":3}"#).unwrap();
     assert!(matches!(old, Entry::Finish { trace: None, .. }));
 }
+
+// ---- the front layer's note stays on this computer -------------------------------------------------
+
+#[test]
+fn what_the_front_layer_did_is_never_uploaded() {
+    // The note lives in the run's trace (the finish line), which the folded ledger line cannot carry to the upload.
+    let note = json!({"front": {"source": "haiku", "kind": "delegate", "applied": "dept tech · route plan · brief", "reason": null, "ms": 640, "briefMs": 700}});
+    let finish = Entry::Finish { id: "a".into(), outcome: "ok".into(), ms: 1, session_id: None, trace: ledger::bounded_trace(Some(note)) };
+    let folded = ledger::fold([Entry::Line(done("a", "one", "2026-12-08T10:00:00.000Z")), finish]);
+    let up = serde_json::to_value(sync::upload_of(&folded[0].line, "me")).unwrap();
+    let wire = up.to_string();
+    for word in ["front", "haiku", "delegate", "briefMs", "applied", "trace"] {
+        assert!(!wire.contains(word), "{word} reached the upload: {wire}");
+    }
+    // The note is kept in the local ledger file, in the finish line.
+    let tmp = tempfile::tempdir().unwrap();
+    let path = ledger::path_in(tmp.path());
+    let again = Entry::Finish { id: "a".into(), outcome: "ok".into(), ms: 1, session_id: None, trace: Some(json!({"front": {"source": "haiku"}})) };
+    ledger::append(&path, &Entry::Line(done("a", "one", "2026-12-08T10:00:00.000Z"))).unwrap();
+    ledger::append(&path, &again).unwrap();
+    assert!(fs::read_to_string(&path).unwrap().contains(r#""front":{"source":"haiku"}"#));
+}
+
+struct Capture(Mutex<Vec<String>>);
+impl Api for Capture {
+    async fn get(&self, _: &str) -> Result<String, ApiError> {
+        Err(ApiError::NoToken)
+    }
+    async fn post(&self, _: &str, body: String) -> Result<String, ApiError> {
+        self.0.lock().unwrap().push(body);
+        Ok(r#"{"accepted":[],"rejected":[]}"#.into())
+    }
+}
+
+#[tokio::test]
+async fn the_batch_a_sync_posts_has_no_front_fields() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = ledger::path_in(tmp.path());
+    ledger::append(&path, &Entry::Line(done("a", "hello there", "2026-12-08T10:00:00.000Z"))).unwrap();
+    let trace = json!({"front": {"source": "haiku", "kind": "answer", "applied": "answer", "ms": 400}, "gate": {"usedDept": "tech"}});
+    ledger::append(&path, &Entry::Finish { id: "a".into(), outcome: "ok".into(), ms: 5, session_id: None, trace: Some(trace) }).unwrap();
+    let api = Capture(Mutex::default());
+    sync::run(&api, &path, "me", "9999-01-01T00:00:00.000Z").await.unwrap();
+    let sent = api.0.lock().unwrap().join("\n");
+    assert!(sent.contains("hello there"), "{sent}");
+    for word in ["front", "haiku", "applied", "usedDept"] {
+        assert!(!sent.contains(word), "{word} was uploaded: {sent}");
+    }
+}

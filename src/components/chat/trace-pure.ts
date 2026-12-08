@@ -1,6 +1,7 @@
 // chat — the run's trace: what the gate understood, which route and model ran, the tools in order, any fallback, the cost.
 // One RunTrace per reply, folded closed under it. Built from the driver's events plus the gate's result.
 // Pure: no React, no IPC (node --test src/components/chat/trace-pure.test.ts).
+import type { FrontNote } from "../front/types.ts"
 
 /** A driver event as the trace reads it: tolerant, so an older driver's `tool` without a summary still folds. */
 export interface TraceEvent {
@@ -78,6 +79,8 @@ export interface TraceUsage {
 
 export interface RunTrace {
   gate: TraceGate | null
+  /** What the front layer did for this send (its source, decision and wait), or why it was not used. Local only, like the rest of the trace. */
+  front?: FrontNote | null
   /** "Why these three": the lines `explain` wrote when the person tapped an option. */
   options: string[]
   route: TraceRoute | null
@@ -159,6 +162,11 @@ export function traceGate(trace: RunTrace, g: TraceGateInput, refineMs: number |
   }
 }
 
+/** The front layer's note for this send, kept on the trace; null leaves the trace as it was. */
+export function traceFront(trace: RunTrace, note: FrontNote | null | undefined): RunTrace {
+  return note ? { ...trace, front: { ...note } } : trace
+}
+
 /** The "why these three" lines (`explain(options)`), kept on the trace. */
 export function traceOptions(trace: RunTrace, lines: string[]): RunTrace {
   return { ...trace, options: [...lines] }
@@ -176,6 +184,9 @@ export function shortModel(m: string | null): string | null {
   return hit ? hit[0].toLowerCase() : m
 }
 
+/** `haiku` -> `Haiku`. */
+const sourceName = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+
 const seconds = (ms: number, isAr: boolean) => digits(`${(ms / 1000).toFixed(1)}`, isAr) + (isAr ? "ث" : "s")
 
 const model = (t: RunTrace) => t.route?.model ?? t.init?.model ?? null
@@ -188,6 +199,7 @@ export function summaryLine(t: RunTrace, isAr: boolean): string {
   const parts: string[] = []
   const dept = t.gate?.usedDept ?? t.gate?.dept ?? null
   if (dept) parts.push(t.gate?.sub ? `${dept} › ${t.gate.sub}` : dept)
+  if (t.front?.applied && t.front.source) parts.push(sourceName(t.front.source))
   const m = shortModel(model(t))
   const eff = t.route?.effort
   if (m) parts.push(eff ? `${m}/${eff}` : m)
@@ -214,8 +226,8 @@ export interface TraceStep {
 }
 
 const L = {
-  en: { na: "not reported", gate: "Understood", fixes: "Corrected", options: "Why these options", route: "Route", routeKey: "route", model: "Model", modelKey: "model", fallback: "Fallback", usage: "Usage", error: "Error", in: "in", out: "out", turns: "turns", tools: "tools", mcp: "mcp", effort: "effort", lane: "lane", agent: "agent", permission: "permission", data: "data", context: "context", driver: "driver", refine: "refine" },
-  ar: { na: "غير متاح", gate: "الفهم", fixes: "تصحيح", options: "سبب هذه الخيارات", route: "المسار", routeKey: "المسار", model: "النموذج", modelKey: "النموذج", fallback: "بديل", usage: "الاستهلاك", error: "خطأ", in: "دخل", out: "خرج", turns: "دورات", tools: "أدوات", mcp: "mcp", effort: "الجهد", lane: "المسار الفرعي", agent: "الوكيل", permission: "الصلاحية", data: "البيانات", context: "السياق", driver: "المشغّل", refine: "الصياغة" },
+  en: { na: "not reported", gate: "Understood", fixes: "Corrected", options: "Why these options", route: "Route", routeKey: "route", model: "Model", modelKey: "model", fallback: "Fallback", usage: "Usage", error: "Error", front: "Front layer", used: "used", notUsed: "not used", asked: "decided", in: "in", out: "out", turns: "turns", tools: "tools", mcp: "mcp", effort: "effort", lane: "lane", agent: "agent", permission: "permission", data: "data", context: "context", driver: "driver", refine: "refine" },
+  ar: { na: "غير متاح", gate: "الفهم", fixes: "تصحيح", options: "سبب هذه الخيارات", route: "المسار", routeKey: "المسار", model: "النموذج", modelKey: "النموذج", fallback: "بديل", usage: "الاستهلاك", error: "خطأ", front: "الطبقة الأمامية", used: "استُخدمت", notUsed: "لم تُستخدم", asked: "قرّرت", in: "دخل", out: "خرج", turns: "دورات", tools: "أدوات", mcp: "mcp", effort: "الجهد", lane: "المسار الفرعي", agent: "الوكيل", permission: "الصلاحية", data: "البيانات", context: "السياق", driver: "المشغّل", refine: "الصياغة" },
 } as const
 
 /** The full step list, in the order things happened. Missing fields read "not reported". */
@@ -232,6 +244,12 @@ export function steps(t: RunTrace, isAr = false): TraceStep[] {
     ].filter(Boolean)
     out.push({ label: s.gate, detail: bits.length ? bits.join(" · ") : s.na, ...(g.refineMs !== null ? { ms: g.refineMs } : {}), kind: "gate" })
     if (g.fixes.length) out.push({ label: s.fixes, detail: g.fixes.map((f) => `${f.from}→${f.to}`).join(", "), kind: "gate" })
+  }
+  const f = t.front
+  if (f) {
+    const who = f.source ? sourceName(f.source) : null
+    const bits = [who, f.kind ? `${s.asked} ${f.kind}` : null, f.applied ? `${s.used}: ${f.applied}` : null, f.reason ? `${s.notUsed}: ${f.reason}` : null, f.briefMs !== null ? `brief ${Math.round(f.briefMs)}ms` : null].filter(Boolean)
+    out.push({ label: s.front, detail: bits.join(" · ") || s.na, ...(f.ms !== null ? { ms: f.ms } : {}), kind: "gate" })
   }
   if (t.options.length) out.push({ label: s.options, detail: t.options.join("\n"), kind: "gate" })
   const r = t.route

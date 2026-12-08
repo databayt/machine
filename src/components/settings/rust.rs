@@ -52,6 +52,9 @@ pub struct Settings {
     /// keeps working. kun's per-OS script reads `server.minutes` and `server.message` from this
     /// very file, so those two keys must keep their names. Missing in older files, which read as off.
     pub server: ServerSettings,
+    /// The chat's front layer: `haiku` lets a small cloud model read a new chat's first message before it goes to
+    /// Claude; `off` sends it straight on. Missing in older files, which read as `haiku`.
+    pub front: FrontMode,
 }
 
 /// The times the screen may stay lit before it goes dark in server mode.
@@ -128,6 +131,18 @@ pub enum FallbackPolicy {
     Off,
 }
 
+/// Who reads a new chat's first message before it reaches the person's Claude plan (Settings, beside "Send to").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "settings/types.ts")]
+pub enum FrontMode {
+    /// Claude Haiku, on kun's server (`POST /api/machine/front`).
+    #[default]
+    Haiku,
+    /// No call: every first message goes straight on, as before the front layer existed.
+    Off,
+}
+
 /// The pool opt-in. On the wire (heartbeat `share`) it is kun's `shareSchema`, so it is camelCase.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default, rename_all = "camelCase")]
@@ -163,6 +178,7 @@ impl Default for Settings {
             model_policy: ModelPolicy::Auto,
             fallback: FallbackPolicy::Auto,
             server: ServerSettings::default(),
+            front: FrontMode::Haiku,
         }
     }
 }

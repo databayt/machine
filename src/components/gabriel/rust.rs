@@ -7,7 +7,9 @@
 //! The script runs as argv, never through a shell, with a timeout and `kill_on_drop`; parsing is pure.
 
 use std::{
-    fs, io,
+    fs,
+    future::Future,
+    io,
     path::{Path, PathBuf},
     process::Stdio,
     sync::atomic::{AtomicU64, Ordering},
@@ -23,6 +25,8 @@ use tauri::{
 };
 use tokio::process::Command;
 use ts_rs::TS;
+
+use crate::{network::api::Api, settings::FrontMode};
 
 /// The planner calls a model.
 const PLAN_TIMEOUT: Duration = Duration::from_mins(5);
@@ -395,6 +399,39 @@ fn explain<T>(parsed: Result<T, GabrielError>, stdout: &str, stderr: &str, ok: b
     }
 }
 
+/// The dry run's answer. A repo is needed for the front layer's steps: they are written for one repo, and without a choice the
+/// planner resolves it from the ask, which only the planner can do. The front layer reads the ask first (its steps go through the
+/// same `--steps-file` dry run and `validateSteps`, no model call there); when it fails or the planner refuses its steps, the
+/// planner runs as it always did. Nothing here opens an issue: opening is `gabriel_open`, after a press.
+async fn dry_plan<A, F, Fut>(front: Option<(&A, FrontMode)>, ask: &str, repo: Option<&str>, dir: &Path, run: F) -> Result<Parsed, GabrielError>
+where
+    A: Api,
+    F: Fn(Vec<String>) -> Fut,
+    Fut: Future<Output = Result<(String, String, bool), GabrielError>>,
+{
+    if let (Some((api, mode)), Some(repo)) = (front, repo)
+        && let Some(steps) = crate::front::split_steps(api, mode, ask, Some(repo)).await
+    {
+        fs::create_dir_all(dir)?;
+        let file = dir.join(format!("{}.front.json", new_id()));
+        let bytes = serde_json::to_vec(&steps).map_err(|e| GabrielError::Parse(e.to_string()))?;
+        let ran = match write_atomic(&file, &bytes) {
+            Ok(()) => run(plan_args(ask, Some(repo), true, Some(&file))).await,
+            Err(e) => Err(e),
+        };
+        let _ = fs::remove_file(&file);
+        if let Ok((stdout, stderr, ok)) = ran
+            && let Ok(parsed) = explain(parse_preview(&stdout), &stdout, &stderr, ok)
+            && parsed.preview.errors.is_empty()
+            && parsed.raw.is_some()
+        {
+            return Ok(parsed);
+        }
+    }
+    let (stdout, stderr, ok) = run(plan_args(ask, repo, true, None)).await?;
+    explain(parse_preview(&stdout), &stdout, &stderr, ok)
+}
+
 /// `gabriel_plan` — a dry run of kun's planner: nothing is opened. The preview is saved so Accept opens
 /// exactly what was shown.
 #[tauri::command]
@@ -404,13 +441,14 @@ async fn gabriel_plan(ask: String, repo: Option<String>) -> Result<PlanPreview, 
     if repo.as_deref().is_some_and(|r| !valid_repo(r)) {
         return Err(GabrielError::BadRepo);
     }
-    let (stdout, stderr, ok) = run_script(plan_args(&ask, repo.as_deref(), true, None), PLAN_TIMEOUT).await?;
-    let Parsed { mut preview, raw } = explain(parse_preview(&stdout), &stdout, &stderr, ok)?;
+    let dir = plans_dir()?;
+    let live = crate::front::live();
+    let front = live.as_ref().map(|(api, mode)| (api, *mode));
+    let Parsed { mut preview, raw } = dry_plan(front, &ask, repo.as_deref(), &dir, |args| run_script(args, PLAN_TIMEOUT)).await?;
     // The answer is for this ask and repo, whatever the script echoed back.
     preview.ask.clone_from(&ask);
     preview.repo.clone_from(&repo);
     if let Some(raw) = raw.filter(|_| preview.errors.is_empty()) {
-        let dir = plans_dir()?;
         preview.id = tauri::async_runtime::spawn_blocking({
             let (ask, repo) = (ask.clone(), repo.clone());
             move || save_plan(&dir, &ask, repo.as_deref(), raw)

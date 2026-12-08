@@ -54,7 +54,10 @@ import { type BoardAll, type ScoredOption, explain, rank } from "./score";
 import { type HomeLog, EMPTY_LOG, bumpShown, logItems, logKey, parseLog, recordDismiss, recordPick, serializeLog, shownKey } from "./home-log";
 import { buildKnown, detectSources, openHref, poolItems, sameList, targetCtx, typedTerms } from "./home-ctx";
 import type { SpellKit } from "./live-pure";
-import { emptyTrace, traceGate, traceOptions, traceReduce, type RunTrace } from "./trace-pure";
+import { emptyTrace, traceFront, traceGate, traceOptions, traceReduce, type RunTrace } from "./trace-pure";
+import { haiku, splitAllowed as frontSplitAllowed } from "../front/actions";
+import { isFresh } from "../front/flow";
+import type { FrontOutcome } from "../front/types";
 import { type ChatResult, emitChatResult, onChatResult } from "./result";
 import { TraceFold } from "./trace";
 import type { GearFocus } from "../gear/pure";
@@ -235,6 +238,8 @@ export default function ChatContent({
   const sessionCtx = useRef<{ sub: string; block: string } | null>(null);
   /** Sends the person stopped while the gate was still preparing them (refine runs first when the text is loose). */
   const stoppedRef = useRef(new Set<string>());
+  /** A message whose split card the person closed: sent again as it is, it goes on without the front layer (no second card). */
+  const frontSkip = useRef<string | null>(null);
 
   // The language chosen in Settings opens the app next time: a stored one that differs from the URL wins.
   useEffect(() => {
@@ -662,6 +667,8 @@ export default function ChatContent({
       let end: Outcome | null = null;
       let seenSession: string | null = opts?.session !== undefined ? opts.session : session;
       let finalText = "";
+      // What the front layer made of a first message: run on (as ever), answer it, or open the split card.
+      let front: FrontOutcome = { kind: "run", note: null };
       // How this run goes, folded under its reply: the gate, then every channel event.
       let trace: RunTrace = emptyTrace();
       const keepTrace = () => {
@@ -698,10 +705,16 @@ export default function ChatContent({
               mode: opts.gate.mode,
               route: route ?? null,
               refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
+              // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
+              front: opts.gate.mode === "full" && readTarget() === KUN && frontSkip.current !== text ? haiku : null,
+              splitAllowed: frontSplitAllowed,
             });
+            if (frontSkip.current === text) frontSkip.current = null;
             askText = g.prompt;
             gateId = g.id;
+            front = g.front;
             trace = traceGate(trace, g.gate, g.stages.refine ?? null);
+            trace = traceFront(trace, g.front.note);
             if (opts.gate.mode === "full" && explainRef.current.length) trace = traceOptions(trace, explainRef.current);
             keepTrace();
             if (opts.gate.mode === "full") {
@@ -721,6 +734,19 @@ export default function ChatContent({
         }
         if (stoppedRef.current.delete(id)) {
           track({ kind: "done", session: null, ok: false, result: "stopped" });
+          return;
+        }
+        // Answered, or the split card in place of a run: no agent starts and no session begins, so the next message is a first message again.
+        if (front.kind !== "run") {
+          const kind = front.kind;
+          setMessages((all) => all.map((m, n) => (n >= base.length ? { ...m, front: kind } : m)));
+          if (front.kind === "answer") {
+            const reply = front.reply;
+            patchLast((m) => ({ ...m, text: reply }));
+            finalText = reply;
+            if (speakRef.current) void speak(reply, isAr ? "ar" : "en").catch(() => {});
+          }
+          end = "ok";
           return;
         }
         // A resumed chat keeps its own sub/block; otherwise the picks (or the block the text names) apply.
@@ -753,7 +779,7 @@ export default function ChatContent({
     const i = messages.findLastIndex((m) => m.role === "user" && !m.local);
     if (i >= 0) {
       const u = messages[i]!;
-      const again = !session && i === 0 && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
+      const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
       void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, again ? { gate: { source: "typed", mode: "full" } } : undefined);
     }
   };
@@ -986,7 +1012,7 @@ export default function ChatContent({
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
     // The main gate: a new chat's first message gets the whole pipeline; a reply, a filled formula and a work order are only
     // corrected and recorded; a task's run and a stage chat are not the gate's.
-    const fresh = !messages.some((m) => !m.result) && !session && !stationRef.current;
+    const fresh = isFresh(messages, session) && !stationRef.current;
     const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const) };
     // Delegation by name: a first message that starts "ask Codex to…" moves the target (and the picker) to that agent.
     // The gate still runs as ever; rows not loaded yet means no mention, never a wait.
@@ -1412,8 +1438,8 @@ export default function ChatContent({
     : undefined
 
   /** The chat's first message and the answer to it: a split plan is about the first and sits under the second. */
-  const firstUserText = messages.find((x) => x.role === "user" && !x.local)?.text.trim() ?? "";
-  const firstAnswerIndex = messages.findIndex((x) => x.role === "assistant" && !x.local);
+  const firstUserText = messages.find((x) => x.role === "user" && !x.local && !x.front)?.text.trim() ?? "";
+  const firstAnswerIndex = messages.findIndex((x) => x.role === "assistant" && !x.local && !x.front);
 
   return (
     <div className="flex h-full flex-col overflow-x-clip">
@@ -1590,6 +1616,21 @@ export default function ChatContent({
                     )}
                     {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && firstUserText && (
                       <SplitPlanCard ask={firstUserText} repo={ctx.repo || null} lang={lang} onCancel={() => setSplitOpen(false)} />
+                    )}
+                    {m.front === "split" && !m.streaming && messages[i - 1]?.text && (
+                      <SplitPlanCard
+                        ask={messages[i - 1]!.text}
+                        repo={ctx.repo || null}
+                        lang={lang}
+                        onCancel={() => {
+                          // Nothing ran: both turns go and the words return to the box (above anything typed since). Sent again as they are, they run as a normal chat.
+                          const words = messages[i - 1]!.text.trim();
+                          const typedSince = draft.current.trim();
+                          frontSkip.current = words;
+                          setMessages((all) => all.filter((_, n) => n !== i && n !== i - 1));
+                          setFill({ text: typedSince && typedSince !== words ? `${words}\n\n${typedSince}` : words, focus: true, n: ++fillN.current });
+                        }}
+                      />
                     )}
                     {i === lastIdx && filing && (
                       <FiledCheck

@@ -6,6 +6,8 @@ import type { SkillItem } from "../chat/keywords.ts"
 import { rowTitle, splitReferences } from "../chat/attach.ts"
 import { parseRefined } from "../chat/refine.ts"
 import * as voice from "../voice/actions"
+import { frontStage } from "../front/flow.ts"
+import type { FrontOutcome, FrontSource } from "../front/types.ts"
 import { EMPTY_VOCAB, alreadyFormula, enhance, newLine, packFor, runGate, sane, withText } from "./pure.ts"
 import { EMPTY_CATEGORIES, buildTask, classify, saneCategories } from "./task.ts"
 import type { CategoryFile, Gate, GatePack, GateSource, LedgerLine, Outcome, PoolEntry, Stages, TaskSpec, Vocab } from "./types.ts"
@@ -147,6 +149,13 @@ export interface PrepareInput {
   route?: string | null
   /** Runs the existing refine once: the refined text and the route ids it may name. Rejects on a refusal or a failure. */
   refine?: (text: string, dept: string) => Promise<string>
+  /**
+   * `full` only: who reads the first message when the gate left something open. Null or absent: nobody does, and the
+   * send is exactly what it was before the front layer.
+   */
+  front?: FrontSource | null
+  /** Whether a chat in this department may be offered the split card (its data is `own`). Only asked when a split is decided. */
+  splitAllowed?: (dept: string) => Promise<boolean>
 }
 
 export interface Prepared {
@@ -165,6 +174,8 @@ export interface Prepared {
   refined: boolean
   /** The structured task of this send (recorded, never shown). */
   task: TaskSpec
+  /** What the front layer did: run on as today (with whatever it filled in), show an answer, or open the split card. Local only. */
+  front: FrontOutcome
   /** Whole milliseconds per step; `refine` only when it ran; `record` is the ledger write (it is not on the ledger line itself). */
   stages: Stages & { record: number }
 }
@@ -201,13 +212,49 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
   let route: string | null = null
   let plan = false
   let department: string | null = null
-  const pack = packFor(packs, gate.usedDept)
+  let pack = packFor(packs, gate.usedDept)
   let task: TaskSpec = buildTask(gate, { id, refined: null, categories, selectedDept: i.selectedDept, attachments })
   let refineMs: number | undefined
+  let front: FrontOutcome = { kind: "run", note: null }
+  let brief: string | null = null
+  // Decided before the front layer may place a department: a loose text still gets its refine when no brief came back.
+  const looseRefine = i.mode === "full" && gate.loose && !!i.refine && !alreadyFormula(gate.corrected)
   let t3 = performance.now()
   if (i.mode === "full") {
+    // The front layer reads what the gate left open, once, and a loose text's brief is asked for in the same wait. The gate's own
+    // department and formula stand; anything it cannot use leaves `front` as "run on" and the send is what it was.
+    const f = await frontStage({
+      gate,
+      packs,
+      original: split?.body ?? i.raw,
+      hasRefs: !!split,
+      wantBrief: looseRefine,
+      lang: i.lang,
+      source: i.front ?? null,
+      rerun: (dept) => {
+        const again = runGate({ raw: split?.body ?? i.raw, source: i.source, selectedDept: dept, packs, vocab: kept, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
+        return split ? { ...again, raw: i.raw } : again
+      },
+      splitAllowed: i.splitAllowed ?? (async () => false),
+    })
+    gate = f.gate
+    pack = packFor(packs, gate.usedDept)
+    front = f.kind === "run" ? { kind: "run", note: f.note } : f.kind === "answer" ? { kind: "answer", reply: f.reply, note: f.note } : { kind: "split", note: f.note }
+    brief = f.kind === "run" ? f.brief : null
+    task = buildTask(gate, { id, refined: null, categories, selectedDept: i.selectedDept, attachments })
+    t3 = performance.now()
+  }
+  if (i.mode === "full" && front.kind !== "run") {
+    // An answer or the split card: no agent runs, so nothing is refined or enhanced. The ledger still keeps the words.
+    prompt = gate.corrected + block
+  } else if (i.mode === "full") {
     let text = gate.corrected
-    if (gate.loose && i.refine && !alreadyFormula(text)) {
+    if (brief) {
+      // The front layer's brief replaces the Sonnet refine: the person's own words are inside it.
+      text = brief
+      refined = true
+      refinedText = brief
+    } else if (looseRefine && i.refine) {
       const r0 = performance.now()
       try {
         const out = parseRefined(await i.refine(text, gate.usedDept), pack?.routes.map((r) => r.id) ?? []).text
@@ -245,5 +292,5 @@ export async function prepare(i: PrepareInput): Promise<Prepared> {
     enhance: Math.round(t4 - t3),
   }
   const line = await gateRecord(newLine(gate, { id, enhanced: prompt, category: task.category?.id ?? null, assumptions: task.assumptions, refined, stages }))
-  return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined, task, stages: { ...stages, record: Math.round(performance.now() - t4) } }
+  return { gate, prompt, department, route, plan, pack, id: line ? id : "", line, refined, task, front, stages: { ...stages, record: Math.round(performance.now() - t4) } }
 }

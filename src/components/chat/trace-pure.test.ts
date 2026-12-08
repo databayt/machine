@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { emptyTrace, shortModel, steps, summaryLine, traceGate, traceOptions, traceReduce, type TraceEvent } from "./trace-pure.ts"
+import { emptyTrace, shortModel, steps, summaryLine, traceFront, traceGate, traceOptions, traceReduce, type TraceEvent } from "./trace-pure.ts"
 
 // A recorded run: the gate picked tech › web, the driver routed to opus/high in plan, four tools, one fallback, usage.
 const events: [TraceEvent, number][] = [
@@ -126,4 +126,26 @@ test("shortModel", () => {
   assert.equal(shortModel("claude-sonnet-5-5"), "sonnet")
   assert.equal(shortModel("gpt-5"), "gpt-5")
   assert.equal(shortModel(null), null)
+})
+
+test("the front layer's note is kept on the trace and shown as one step with its source, decision and wait", () => {
+  const note = { source: "haiku", kind: "delegate" as const, applied: "dept sales · route plan", reason: null, ms: 640, briefMs: 700 }
+  const t = traceFront(traceGate(emptyTrace(), { raw: "x", corrected: "x", usedDept: "sales" }), note)
+  assert.equal(t.front?.source, "haiku")
+  const step = steps(t).find((s) => s.label === "Front layer")!
+  assert.equal(step.ms, 640)
+  assert.match(step.detail, /Haiku/)
+  assert.match(step.detail, /decided delegate/)
+  assert.match(step.detail, /used: dept sales · route plan/)
+  assert.match(summaryLine(t, false), /sales · Haiku/)
+  assert.ok(steps(t, true).some((s) => s.label === "الطبقة الأمامية"))
+})
+
+test("a front layer that was not used says why, and a trace without one reads as before", () => {
+  const t = traceFront(emptyTrace(), { source: "haiku", kind: null, applied: null, reason: "timeout", ms: 12000, briefMs: null })
+  const step = steps(t).find((s) => s.label === "Front layer")!
+  assert.match(step.detail, /not used: timeout/)
+  assert.doesNotMatch(summaryLine(t, false), /Haiku/)
+  assert.deepEqual(traceFront(emptyTrace(), null), emptyTrace())
+  assert.deepEqual(steps(emptyTrace()), [])
 })

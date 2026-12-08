@@ -10,6 +10,7 @@ import { DepartmentSection } from "./department"
 import { TargetPicker } from "../chat/composer-target"
 import { SettingsForm } from "./form"
 import { LanguageToggle } from "./language"
+import { FrontRow } from "../front/row"
 import ServerSection from "../server/content"
 import type { Settings } from "./types"
 
@@ -45,6 +46,7 @@ export default function SettingsContent({ lang }: { lang: Locale }) {
             <h2 className="text-sm font-medium">{isAr ? "أرسل إلى" : "Send to"}</h2>
             <TargetPicker isAr={isAr} />
           </section>
+          <FrontRow isAr={isAr} />
           <DepartmentSection lang={lang} />
           <ServerSection isAr={isAr} />
         </>

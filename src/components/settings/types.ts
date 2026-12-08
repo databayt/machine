@@ -8,6 +8,11 @@ import type { DriverKind } from "../driver/types";
 export type FallbackPolicy = "auto" | "ask" | "off";
 
 /**
+ * Who reads a new chat's first message before it reaches the person's Claude plan (Settings, beside "Send to").
+ */
+export type FrontMode = "haiku" | "off";
+
+/**
  * The model Settings pins runs to. Never Fable.
  */
 export type ModelPolicy = "auto" | "opus" | "sonnet";
@@ -76,7 +81,12 @@ fallback: FallbackPolicy,
  * keeps working. kun's per-OS script reads `server.minutes` and `server.message` from this
  * very file, so those two keys must keep their names. Missing in older files, which read as off.
  */
-server: ServerSettings, };
+server: ServerSettings, 
+/**
+ * The chat's front layer: `haiku` lets a small cloud model read a new chat's first message before it goes to
+ * Claude; `off` sends it straight on. Missing in older files, which read as `haiku`.
+ */
+front: FrontMode, };
 
 /**
  * The pool opt-in. On the wire (heartbeat `share`) it is kun's `shareSchema`, so it is camelCase.

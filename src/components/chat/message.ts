@@ -49,6 +49,12 @@ export interface Message {
   local?: boolean
   /** On the assistant turn: how the run went (gate, route, model, tools, fallbacks, cost), folded closed under it. In memory only: the app keeps no transcript to save it in. */
   trace?: RunTrace
+  /**
+   * The front layer answered this turn (`answer`) or opened the split card in its place (`split`; closing the card
+   * takes both turns away and returns the words to the box), so no agent ran and no session began: what the person types next is a new chat's first message again. Set on both
+   * the person's turn and the reply.
+   */
+  front?: "answer" | "split"
   /** A result an app, plugin or tool sent back into the chat (`kun:chat-result`): who sent it and its title. */
   result?: { source: string; title: string }
 }

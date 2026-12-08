@@ -28,6 +28,8 @@ export const settingsSchema = z.object({
     kinds: z.array(z.enum(["transcribe", "render", "encode"])).max(3),
     idleMinutes: z.number().int().min(1).max(1440),
   }),
+  // The chat's front layer (settings/rust.rs `front`); the row beside "Send to" edits it.
+  front: z.enum(["haiku", "off"]),
   // Server mode (settings/rust.rs `server`); the Server section edits it through its own commands.
   server: z.object({
     enabled: z.boolean(),

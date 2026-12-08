@@ -121,3 +121,108 @@ fn a_plan_is_saved_exactly_and_found_again() {
     assert!(matches!(load_plan(d.path(), "0000000000000000"), Err(GabrielError::NoPlan)));
     assert!(matches!(load_plan(d.path(), "../x"), Err(GabrielError::BadId)));
 }
+
+// ── the front layer's split goes through the same dry run ──────────────────
+
+mod front_split {
+    use std::sync::Mutex;
+
+    use super::*;
+    use crate::network::api::{Api, ApiError};
+
+    struct Front {
+        posts: Mutex<usize>,
+        answer: Result<String, fn() -> ApiError>,
+    }
+    impl Front {
+        fn steps() -> Self {
+            let body = serde_json::json!({"ok": true, "op": "split", "ms": 5, "steps": [
+                {"title": "one", "dept": "tech", "lane": "build", "depends_on": [], "acceptance": "it works", "repo": "kun"},
+                {"title": "two", "dept": "marketing", "lane": "build", "depends_on": [1], "acceptance": "ok", "repo": "kun"}]});
+            Self { posts: Mutex::new(0), answer: Ok(body.to_string()) }
+        }
+        fn down() -> Self {
+            Self { posts: Mutex::new(0), answer: Err(|| ApiError::Transport("offline".into())) }
+        }
+        fn calls(&self) -> usize {
+            *self.posts.lock().unwrap()
+        }
+    }
+    impl Api for Front {
+        fn get(&self, _: &str) -> impl Future<Output = Result<String, ApiError>> + Send {
+            std::future::ready(Err(ApiError::Transport("no get".into())))
+        }
+        fn post(&self, _: &str, _: String) -> impl Future<Output = Result<String, ApiError>> + Send {
+            *self.posts.lock().unwrap() += 1;
+            std::future::ready(match &self.answer {
+                Ok(s) => Ok(s.clone()),
+                Err(e) => Err(e()),
+            })
+        }
+    }
+
+    /// Runs `dry_plan` with a scripted planner: `steps_answer` is what the script prints when it is given a steps file,
+    /// `plain_answer` when it is not. Returns the preview, every argv the script saw and what the steps file held.
+    async fn run(front: &Front, mode: FrontMode, repo: Option<&str>, steps_answer: &str, plain_answer: &str) -> (Result<Parsed, GabrielError>, Vec<Vec<String>>, Vec<Value>) {
+        let dir = tempfile::tempdir().unwrap();
+        let seen: Mutex<Vec<Vec<String>>> = Mutex::default();
+        let held: Mutex<Vec<Value>> = Mutex::default();
+        let out = dry_plan(Some((front, mode)), "split this", repo, dir.path(), |args: Vec<String>| {
+            let steps_file = args.iter().position(|a| a == "--steps-file").map(|i| args[i + 1].clone());
+            if let Some(f) = &steps_file {
+                held.lock().unwrap().push(serde_json::from_str(&fs::read_to_string(f).unwrap()).unwrap());
+            }
+            seen.lock().unwrap().push(args);
+            let text = if steps_file.is_some() { steps_answer } else { plain_answer }.to_owned();
+            async move { Ok((text, String::new(), true)) }
+        })
+        .await;
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0, "the temporary steps file is removed");
+        (out, seen.into_inner().unwrap(), held.into_inner().unwrap())
+    }
+
+    #[tokio::test]
+    async fn the_front_layers_steps_go_through_the_dry_run_and_no_planner_runs() {
+        let front = Front::steps();
+        let (out, seen, held) = run(&front, FrontMode::Haiku, Some("kun"), DRY_OK, INVALID).await;
+        assert_eq!(out.unwrap().preview.steps.len(), 2);
+        assert_eq!(seen.len(), 1, "one script run: the validating dry run, which calls no model");
+        assert!(seen[0].contains(&"--dry".to_owned()) && seen[0].contains(&"--steps-file".to_owned()), "{seen:?}");
+        assert_eq!(held[0].as_array().unwrap().len(), 2);
+        assert_eq!(held[0][1]["depends_on"], serde_json::json!([1]));
+        assert_eq!(front.calls(), 1);
+    }
+
+    #[tokio::test]
+    async fn steps_the_planner_refuses_fall_back_to_the_planner() {
+        let front = Front::steps();
+        let (out, seen, _) = run(&front, FrontMode::Haiku, Some("kun"), INVALID, DRY_OK).await;
+        assert_eq!(out.unwrap().preview.steps.len(), 2);
+        assert_eq!(seen.len(), 2);
+        assert!(seen[0].contains(&"--steps-file".to_owned()) && !seen[1].contains(&"--steps-file".to_owned()), "{seen:?}");
+        // An unreadable answer to the steps file falls back the same way.
+        let (out, seen, _) = run(&front, FrontMode::Haiku, Some("kun"), "not json at all", DRY_OK).await;
+        assert!(out.is_ok() && seen.len() == 2);
+    }
+
+    #[tokio::test]
+    async fn a_failed_or_switched_off_front_layer_runs_the_planner_as_before() {
+        let down = Front::down();
+        let (out, seen, held) = run(&down, FrontMode::Haiku, Some("kun"), INVALID, DRY_OK).await;
+        assert!(out.is_ok());
+        assert_eq!((seen.len(), held.len()), (1, 0));
+        assert!(!seen[0].contains(&"--steps-file".to_owned()));
+
+        let off = Front::steps();
+        let (_, seen, _) = run(&off, FrontMode::Off, Some("kun"), DRY_OK, DRY_OK).await;
+        assert_eq!((off.calls(), seen.len()), (0, 1), "off makes no call");
+    }
+
+    #[tokio::test]
+    async fn without_a_repo_only_the_planner_can_choose_one() {
+        let front = Front::steps();
+        let (out, seen, _) = run(&front, FrontMode::Haiku, None, DRY_OK, DRY_OK).await;
+        assert!(out.is_ok());
+        assert_eq!((front.calls(), seen.len()), (0, 1));
+    }
+}

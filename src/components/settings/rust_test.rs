@@ -226,3 +226,27 @@ fn old_files_read_model_policy_and_fallback_as_automatic_and_both_round_trip() {
     assert!(text.contains("\"model_policy\": \"sonnet\"") && text.contains("\"fallback\": \"ask\""));
     assert_eq!(load_in(d.path()).unwrap(), saved);
 }
+
+#[test]
+fn the_front_layer_is_on_by_default_and_older_files_read_as_on() {
+    assert_eq!(Settings::default().front, FrontMode::Haiku);
+    let d = tempfile::tempdir().unwrap();
+    fs::write(d.path().join("settings.json"), r#"{"person":"هويدا","department":"video"}"#).unwrap();
+    let old = load_in(d.path()).unwrap();
+    assert_eq!(old.front, FrontMode::Haiku, "a file written before the field existed");
+    assert_eq!(old.person, "هويدا");
+}
+
+#[test]
+fn the_front_layer_switch_round_trips_in_lowercase() {
+    let d = tempfile::tempdir().unwrap();
+    let saved = save_in(d.path(), Settings { front: FrontMode::Off, ..Settings::default() }).unwrap();
+    assert_eq!(saved.front, FrontMode::Off);
+    assert_eq!(load_in(d.path()).unwrap().front, FrontMode::Off);
+    let text = fs::read_to_string(d.path().join("settings.json")).unwrap();
+    assert!(text.contains(r#""front": "off""#), "{text}");
+    assert_eq!(serde_json::to_value(Settings::default()).unwrap()["front"], "haiku");
+    // An unknown value is a damaged file, not a silent default: the person is told.
+    fs::write(d.path().join("settings.json"), r#"{"front":"gpt"}"#).unwrap();
+    assert!(matches!(load_in(d.path()), Err(SettingsError::Corrupt(_))));
+}
