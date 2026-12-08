@@ -22,21 +22,13 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
-#[path = "agents.rs"]
 mod agents;
-#[path = "catalog.rs"]
 mod catalog;
-#[path = "concierge.rs"]
 pub mod concierge;
-#[path = "fix.rs"]
 mod fix;
-#[path = "heal.rs"]
 mod heal;
-#[path = "model.rs"]
 pub mod model;
-#[path = "run.rs"]
 mod run;
-#[path = "uninstall.rs"]
 mod uninstall;
 
 use crate::brain::ladder::{self, Rung};
@@ -1087,5 +1079,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

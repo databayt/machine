@@ -1,4 +1,4 @@
-// readiness — the TS face of rust.rs (Tauri IPC). Outside the machine app every read is empty and
+// readiness — the TS face of mod.rs (Tauri IPC). Outside the machine app every read is empty and
 // every write throws: there is no computer to configure.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 

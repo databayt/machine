@@ -19,23 +19,14 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
-#[path = "api.rs"]
 pub mod api;
-#[path = "health.rs"]
 pub mod health;
-#[path = "host.rs"]
 pub mod host;
-#[path = "model.rs"]
 pub mod model;
-#[path = "register.rs"]
 pub mod register;
-#[path = "report.rs"]
 pub mod report;
-#[path = "requests.rs"]
 pub mod requests;
-#[path = "resources.rs"]
 pub mod resources;
-#[path = "token.rs"]
 pub mod token;
 
 use api::{Api, ApiError, HttpApi};
@@ -441,5 +432,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

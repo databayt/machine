@@ -1,4 +1,4 @@
-// network — the TS face of rust.rs (IPC to the local Rust plugin). Null outside the machine app.
+// network — the TS face of mod.rs (IPC to the local Rust plugin). Null outside the machine app.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { forget, shared } from "@/lib/once"

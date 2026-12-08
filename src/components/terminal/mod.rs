@@ -24,7 +24,7 @@
 //! `terminal_write`, `terminal_resize`, `terminal_close`, `terminal_close_others`,
 //! `terminal_rename`, `terminal_set_active`, `terminal_fullscreen`. Events: `terminal://sessions` (the list, whenever it changes),
 //! `terminal://data/<id>` ([`TerminalChunk`]), `terminal://exit/<id>` (exit code or null).
-//! The pure part (`plan`, `shell_quote`, [`Registry`], [`Ring`]) is tested in `rust_test.rs`.
+//! The pure part (`plan`, `shell_quote`, [`Registry`], [`Ring`]) is tested in `mod_test.rs`.
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -1119,5 +1119,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

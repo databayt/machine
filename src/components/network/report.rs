@@ -1,7 +1,7 @@
 //! Report an issue (kun `POST/GET /api/machine/report`): the report block's three calls. The payload is the
 //! one the web dialog builds, so it stays a JSON value here (kun owns its schema); this file is the size and
 //! shape checks and the voice-note upload. Every input is re-validated: the TypeScript side is a convenience,
-//! not a gate. The three commands are in `rust.rs`.
+//! not a gate. The three commands are in `mod.rs`.
 
 use serde::Deserialize;
 

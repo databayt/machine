@@ -22,7 +22,6 @@ use tauri::{
 };
 use ts_rs::TS;
 
-#[path = "block.rs"]
 mod block;
 
 use block::{Launcher, Shell};
@@ -346,5 +345,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

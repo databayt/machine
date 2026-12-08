@@ -1,4 +1,4 @@
-// terminal — the TS face of rust.rs (Tauri IPC). Sessions live in Rust; these only ask and listen.
+// terminal — the TS face of mod.rs (Tauri IPC). Sessions live in Rust; these only ask and listen.
 // A pty needs the machine app; in a browser these say so.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"

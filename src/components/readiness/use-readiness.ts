@@ -326,7 +326,7 @@ export function useReadiness(isAr: boolean) {
     percent,
     running,
     // Only a run the person (or the first-run setup) started blocks the buttons. The launch doctor does not: pressing
-    // one stops the doctor and starts the person's action (`acquire_person` in rust.rs).
+    // one stops the doctor and starts the person's action (`acquire_person` in mod.rs).
     busy: own !== null,
     auto,
     progress,

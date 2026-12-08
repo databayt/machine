@@ -46,7 +46,7 @@ fn a_quit_installs_only_a_ready_update_and_only_a_restart_reopens() {
 
 #[test]
 fn restart_now_goes_through_the_exit_event_that_installs() {
-    let src = include_str!("rust.rs");
+    let src = include_str!("mod.rs");
     let body = src.split("fn update_restart").nth(1).unwrap();
     let body = &body[..body.find("\n}").unwrap()];
     assert!(body.contains("app.request_restart()"));

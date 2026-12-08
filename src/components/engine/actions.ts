@@ -1,4 +1,4 @@
-// engine — the TS face of rust.rs. Not server actions: Tauri IPC, guarded by isTauri().
+// engine — the TS face of mod.rs. Not server actions: Tauri IPC, guarded by isTauri().
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { EngineStatus, HealthReport, LiveState, UpdateReport } from "./types"

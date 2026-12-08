@@ -1,4 +1,4 @@
-// launchers — the TS face of rust.rs (Tauri IPC). Outside the machine app there is no shell to edit.
+// launchers — the TS face of mod.rs (Tauri IPC). Outside the machine app there is no shell to edit.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { LaunchersView } from "./types"

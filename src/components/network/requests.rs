@@ -1,6 +1,6 @@
 //! Requests to Abdout (kun `CONTRACT.md` section 7): a teammate asks for an errand the app cannot do alone
 //! (a GitHub invite, a CRM seat, a mailbox), a lead approves once, the engine Mac runs it. This file is the
-//! wire shapes and the checks; the three commands are in `rust.rs`. Every input is re-validated here: the
+//! wire shapes and the checks; the three commands are in `mod.rs`. Every input is re-validated here: the
 //! TypeScript side is a convenience, not a gate.
 
 use serde::{Deserialize, Serialize};

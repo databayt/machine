@@ -15,7 +15,7 @@ export function launchTarget(v: { catalogFound: boolean; level?: string | null }
   return v.level === "red" ? "settings" : null
 }
 
-/** The phases the scripts name, in the order the checklist shows them (mirrors rust.rs `PHASES`). */
+/** The phases the scripts name, in the order the checklist shows them (mirrors mod.rs `PHASES`). */
 export const PHASES = ["brain", "privileged", "foundation", "github", "agents", "kun"] as const
 
 /** The position of a phase; a name nobody knows goes last. */

@@ -1,4 +1,4 @@
-// update — the TS face of rust.rs (Tauri IPC). Outside the app there is nothing to update.
+// update — the TS face of mod.rs (Tauri IPC). Outside the app there is nothing to update.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { onFresh } from "@/lib/fresh"

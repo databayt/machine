@@ -1,6 +1,6 @@
 //! concierge — what Rust owns of Setup's "Your turn" card: which task pages a step may open, which address
 //! it may hand to the system, what a task page said, and which provider a key task's key belongs to. The
-//! pages themselves are the web feature's (`web::open_task` and friends); the commands are in `rust.rs`.
+//! pages themselves are the web feature's (`web::open_task` and friends); the commands are in `mod.rs`.
 //!
 //! JavaScript never names an address: it names a step, and the address comes from kun's catalog. A key a
 //! sign-in page hands over goes straight to the credential store and is never returned or logged.

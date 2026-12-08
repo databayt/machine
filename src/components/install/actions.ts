@@ -1,4 +1,4 @@
-// install — the TS face of rust.rs (Tauri IPC). Outside the machine app every read is empty.
+// install — the TS face of mod.rs (Tauri IPC). Outside the machine app every read is empty.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { Rect } from "../web/types"

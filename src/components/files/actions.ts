@@ -1,4 +1,4 @@
-// files — the TS face of rust.rs. Local IPC only: outside the machine app there is no disk to read.
+// files — the TS face of mod.rs. Local IPC only: outside the machine app there is no disk to read.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { shared } from "@/lib/once"
