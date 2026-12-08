@@ -1,8 +1,9 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
-use std::{fs, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
-use super::*;
+use super::{storage::read_lock, types::Registry, validation::sha256_hex, *};
+use crate::profile::{CatalogAccess, MachineProfile};
 
 /// A throwaway kun checkout + claude dir + kun home, with a registry built from real files.
 struct World {

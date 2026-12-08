@@ -1,16 +1,18 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 #![allow(clippy::unused_async_trait_impl)] // the fakes implement async trait methods, so `async` is forced and nothing awaits
 
-use std::sync::Mutex;
+use std::{fs, path::PathBuf, sync::Mutex};
 
 use super::{
-    model::{Context, KunBlock, Readiness, ReadyState, Task, TaskComment, TaskStatus, TasksResponse},
+    claim::refusal,
+    model::{Context, KunBlock, Readiness, ReadyState, Task, TaskComment, TaskStatus, TasksResponse, TasksView},
     readiness::{self, Facts, readiness as verdict},
     *,
 };
 use crate::{
     catalog::ItemStatus,
     network::{
+        api::{Api, ApiError},
         host::fake::FakeHost,
         model::{LocalRepo, Receipt, RepoMode},
     },

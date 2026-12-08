@@ -1,0 +1,205 @@
+use serde::Serialize;
+use ts_rs::TS;
+
+use super::metrics::Metrics;
+
+#[derive(Debug, thiserror::Error)]
+pub enum SalesError {
+    #[error("{0}")]
+    Bad(String),
+    #[error("{0}")]
+    Run(String),
+}
+
+impl Serialize for SalesError {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.to_string())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Today
+// ---------------------------------------------------------------------------------------------
+
+/// One thing to do today (a row of `today.json`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct TodayRow {
+    /// One of [`KINDS`].
+    pub kind: String,
+    pub company_id: String,
+    pub stage: String,
+    pub why_en: String,
+    pub why_ar: String,
+    pub priority: f64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Today {
+    pub as_of: Option<String>,
+    pub rows: Vec<TodayRow>,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Wave
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct WaveRow {
+    pub company_id: String,
+    pub lane: String,
+    pub segment: String,
+    pub variant_id: String,
+    /// The first message went out (from the wave's ledger, or the Mac's push).
+    pub sent: bool,
+}
+
+/// The message a wave sends: one variant's body, as the sender will see it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    pub variant_id: String,
+    pub lane: String,
+    pub lang: String,
+    pub body: String,
+    /// The video the `{video}` link stands for (only on the CDN), when the body carries that blank.
+    pub video: Option<PreviewVideo>,
+}
+
+/// The film behind a message's `{video}` blank.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewVideo {
+    pub url: String,
+    pub poster: Option<String>,
+    pub seconds: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Approval {
+    pub by: String,
+    pub at: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Wave {
+    pub wave: String,
+    pub created_at: Option<String>,
+    pub lane: String,
+    pub size: u32,
+    pub rows: Vec<WaveRow>,
+    pub approved: Option<Approval>,
+    /// The bodies of the variants the rows use (an empty list when the templates file is missing).
+    pub previews: Vec<Preview>,
+}
+
+// ---------------------------------------------------------------------------------------------
+// State: what the loop wrote
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct SalesState {
+    pub today: Today,
+    /// Every wave, oldest first: the app shows the ones still to approve or to send.
+    pub waves: Vec<Wave>,
+    pub metrics: Metrics,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Twenty: names, the pipeline, a phone at the click
+// ---------------------------------------------------------------------------------------------
+
+/// A company as the screen needs it: no phone, no email.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Company {
+    pub id: String,
+    pub name: String,
+    pub stage: String,
+    /// The CRM workspace member who owns the account (`accountOwnerId`); empty when nobody does. An id, never a contact detail.
+    pub owner_id: String,
+    /// That member's display name, from the workspace members list; empty when unknown.
+    pub owner: String,
+}
+
+/// What an approval printed: its exit was zero, or `sales_approve` would have failed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+pub struct Approved {
+    pub stdout: String,
+}
+
+/// What `log.ts` recorded.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Logged {
+    pub wave: Option<String>,
+    pub event: String,
+    pub stage: Option<String>,
+}
+
+/// What `render.ts` answered for one school: not approved (no text), or the text of the wave's next touch.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Rendered {
+    pub approved: bool,
+    pub wave: Option<String>,
+    pub lane: Option<String>,
+    pub variant_id: Option<String>,
+    pub touch: Option<u32>,
+    pub text: Option<String>,
+}
+
+/// What opening `WhatsApp` did: whether the wave's text went in, and the wave and touch a "sent" is recorded against.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Opened {
+    pub with_text: bool,
+    pub wave: Option<String>,
+    pub touch: Option<u32>,
+    /// Why the text is missing when rendering failed (the chat was still opened without it).
+    pub render_error: Option<String>,
+}
+
+/// A saved draft, read-only.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Draft {
+    pub wave: String,
+    pub touch: u32,
+    pub text: String,
+}
+
+/// A finished script: its exit status and what it printed.
+pub(super) struct Ran {
+    pub(super) ok: bool,
+    pub(super) stdout: String,
+    pub(super) stderr: String,
+}
+
+/// Who is signed in on this machine, and whether this is a teammate's laptop (the Mac that owns the files is not).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Me {
+    pub login: String,
+    pub teammate: bool,
+}

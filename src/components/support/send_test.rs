@@ -1,4 +1,7 @@
 use super::*;
+use std::fs;
+
+use crate::support::send_config::{MAX_FILE_BYTES, MAX_NAME_CHARS, MAX_PREVIEW_CHARS};
 
 const HASH: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
