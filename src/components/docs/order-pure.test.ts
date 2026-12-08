@@ -3,13 +3,18 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { askArgs, mentionTarget, targetRows } from "../chat/target-pure.ts"
-import { buildTask, saneCategories } from "../gate/task.ts"
-import { enhance, EMPTY_VOCAB, matchFormula, packFor, PICK_MIN_MARGIN, PICK_MIN_SCORE, runGate } from "../gate/pure.ts"
+import { saneCategories } from "../gate/task.ts"
+import { enhance, EMPTY_VOCAB, packFor } from "../gate/pure.ts"
 import type { GatePack } from "../gate/types.ts"
+import { buildTask, runGate } from "../intent/recorded.ts"
 import {
   barPct, CHANNELS, chainLayout, columnsOf, CONTEXT_EXAMPLE, CONTEXT_STEPS, contextLine, dagLayout, depthOf, DEPT_IDS, DEPTS, FIRST, FORMULA_MAX, hubLayout, HUB_BREAK, picks, PLAN_STEPS, prefaceLine, PROMPT_HEADS, rankScores,
   REPO_BLOCKS, SENDS, shapeLayout, SHAPE_BREAK, STATIONS, STEPS, wrapText,
 } from "./order-pure.ts"
+
+/** The pick rule of the reader (intent/read.rs PICK_MIN_SCORE and PICK_MIN_MARGIN). */
+const PICK_MIN_SCORE = 2
+const PICK_MIN_MARGIN = 1
 
 const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("../gate/packs.fixture.json", import.meta.url), "utf8"))
 const ARABIC = /[؀-ۿ]/
@@ -103,7 +108,6 @@ test("the first message: its scores obey the pick rule and match a real run of t
   assert.equal(g.margin, FIRST.pick.margin)
   assert.equal(g.sub, FIRST.pick.sub)
   assert.equal(g.formula, FIRST.formula)
-  assert.equal(matchFormula(g.corrected, packFor(PACKS, "tech")), null)
   assert.equal(g.route, FIRST.route)
   assert.equal(g.lane, FIRST.lane)
   assert.equal(g.corrected, FIRST.corrected)

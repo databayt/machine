@@ -20,10 +20,12 @@ import { OpenInMachine, useInMachine } from "../shell/content";
 import { storedLang, swapLocale } from "../shell/lang";
 import { speak } from "../voice/actions";
 import { brainFallbackState } from "../brain/actions";
-import { gateCategories, gateFinish, gatePacks, gatePool, gateVocab, prepare, speakReplyIfAvailable, withoutRejected } from "../gate/actions";
+import { gateCategories, gateFinish, gatePacks, gatePool, gateVocab, prepare, speakReplyIfAvailable } from "../gate/actions";
 import { complete, topPrompts } from "../gate/pool-pure";
 import type { CategoryFile, GatePack, Vocab } from "../gate/types";
-import { hintLabel, predict } from "../intent/pure";
+import { intentOptions, intentRead } from "../intent/actions";
+import { EMPTY_HINT_STATE, type HintState, readHint } from "../intent/hint";
+import type { IntentControl, IntentHint, IntentPick, IntentView } from "../intent/types";
 import { speakSummary } from "../gate/pure";
 import type { GateSource, Outcome, PoolEntry } from "../gate/types";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
@@ -48,7 +50,7 @@ import { useTargetRows } from "./use-target-rows";
 import { copy, greeting, tr } from "./config";
 import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
 import { type Focus, focusIssue, refineFocus, stationFocus } from "./focus";
-import { type HomeOption, mergeHome, optionsFromBoard, optionsFromQuick, usableMatch } from "./options";
+import { type HomeOption, intentRows, mergeHome, optionsFromBoard, optionsFromQuick, usableMatch } from "./options";
 import { ctxKey, fetchKey, makeCtx } from "./context-vector";
 import { type BoardAll, type ScoredOption, explain, rank } from "./score";
 import { type HomeLog, EMPTY_LOG, bumpShown, logItems, logKey, parseLog, recordDismiss, recordPick, serializeLog, shownKey } from "./home-log";
@@ -178,9 +180,16 @@ export default function ChatContent({
   const carry = useRef<{ dept: string; route: string | null } | null>(null);
   /** The composer's text, for a held task's Submit. */
   const draft = useRef("");
+  /** What the box remembers while a first message is written: the options picked, the details passed over, the free text asked. */
+  const hintState = useRef<HintState>(EMPTY_HINT_STATE);
+  /** The options under the box while it asks for a detail (the composer reports them), and how the rows reach back into it. */
+  const [intentView, setIntentView] = useState<IntentView | null>(null);
+  const intentControl = useRef<IntentControl | null>(null);
   const detectRef = useRef<ReturnType<typeof detectSources> | null>(null);
   const onDraft = useCallback((text: string) => {
     draft.current = text;
+    // An empty box starts the message again: nothing picked, nothing passed over.
+    if (!text.trim()) hintState.current = EMPTY_HINT_STATE;
     if (typedTimer.current) clearTimeout(typedTimer.current);
     typedTimer.current = setTimeout(() => {
       const next = detectRef.current ? typedTerms(text, detectRef.current) : [];
@@ -342,6 +351,11 @@ export default function ChatContent({
   // A new chat (or another department) starts on the pack's default route, unless ✨ just moved the
   // department on purpose and brought its route along.
   const isEmpty = messages.length === 0;
+  // A new chat, and a chat that began, both leave the last message's picks behind.
+  useEffect(() => {
+    hintState.current = EMPTY_HINT_STATE;
+    setIntentView(null);
+  }, [isEmpty]);
   useEffect(() => {
     if (!isEmpty) return;
     const kept = carry.current;
@@ -451,30 +465,36 @@ export default function ChatContent({
   );
 
   /**
-   * What the gate would still ask of the first message (ghost text, never inserted). The same inputs `prepare` reads at send time,
-   * and only where `sendRouted` would run the full gate: a reply, a task's chat, a stage chat or a filled formula has none.
+   * What the first message still lacks (Rust reads it; the grey words are never inserted) and the options for it. The same inputs
+   * `prepare` reads at send time, and only where `sendRouted` would run the full gate: a reply, a task's chat, a stage chat or a
+   * filled formula has none.
    */
   const hint = useCallback(
-    (text: string): string | null => {
-      if (!gateKit || !vocab || task || session || stageChat.current || stationRef.current || messages.some((m) => !m.result)) return null;
-      try {
-        const p = predict(text, {
-          packs: gateKit.packs,
-          categories: gateKit.categories,
-          vocab: withoutRejected(vocab, rejected.current),
-          catalog,
-          hidden: hidden ?? [],
-          selectedDept: sessionDept.current ?? ctx.dept,
-          repo: ctx.repo || null,
-          actor: { id: ctx.profile?.login ?? "", role: ctx.dept, kind: "user" },
-        });
-        return p?.missing ? hintLabel(text, p.missing.label) : null;
-      } catch {
-        return null;
-      }
+    async (text: string): Promise<IntentHint | null> => {
+      if (!gateKit || task || session || stageChat.current || stationRef.current || messages.some((m) => !m.result)) return null;
+      const before = hintState.current;
+      const out = await readHint(
+        text,
+        { selectedDept: sessionDept.current ?? ctx.dept, repo: ctx.repo || null, hidden: hidden ?? [], rejected: [...rejected.current], fallback: gateKit.categories.fallback },
+        before,
+        { read: intentRead, options: intentOptions },
+      );
+      // A pick, a skip, an empty box or a send while Rust was reading changed what is remembered: this answer does not overwrite it.
+      if (hintState.current === before) hintState.current = out.state;
+      return out.hint;
     },
-    [gateKit, vocab, task, session, messages, catalog, hidden, ctx.dept, ctx.repo, ctx.profile?.login],
+    [gateKit, task, session, messages, hidden, ctx.dept, ctx.repo],
   );
+  /** An option was picked: its words are in the box; the pick counts while they stay there. */
+  const onPickOption = useCallback((slot: string, o: { value: string }) => {
+    const rest = hintState.current.picks.filter((p) => p.slot !== slot);
+    hintState.current = { ...hintState.current, picks: [...rest, { slot, value: o.value }] };
+  }, []);
+  /** Esc, or ✕ on a row: the detail is not asked again for this message. */
+  const onSkipSlot = useCallback((slot: string) => {
+    const was = hintState.current;
+    hintState.current = { ...was, skipped: was.skipped.includes(slot) ? was.skipped : [...was.skipped, slot], free: was.free?.slot === slot ? null : was.free };
+  }, []);
 
   /** The department's repeated prompts, as the ranker's pool. */
   const poolList = useMemo(() => (pool.dept === ctx.dept ? poolItems(pool.list, ctx.dept) : []), [pool, ctx.dept]);
@@ -625,7 +645,7 @@ export default function ChatContent({
          * and asks the lead with the playbook prompt; `record` only corrects the text and writes the ledger. The bubble keeps
          * what the person said; the agent is asked what the gate made of it.
          */
-        gate?: { source: GateSource; mode: "full" | "record" };
+        gate?: { source: GateSource; mode: "full" | "record"; /** What the person picked from the box's options: they count while their words are in the text. */ picks?: IntentPick[] };
       },
     ) => {
       const text = prompt.trim();
@@ -706,6 +726,7 @@ export default function ChatContent({
               catalog,
               hidden: hidden ?? [],
               mode: opts.gate.mode,
+              picks: opts.gate.picks,
               route: route ?? null,
               refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
@@ -1007,6 +1028,8 @@ export default function ChatContent({
         }))
       : [];
   const options: HomeOption[] = scored && scored.length > 0 ? scored : mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
+  /** While the box asks for a detail of the message, its options take the place of the rows. */
+  const intentList = useMemo(() => (intentView?.options.length ? intentRows(intentView.slot, intentView.options) : null), [intentView]);
   const chosen =
     routes.find((r) => r.id === routeId) ??
     routes.find((r) => r.id === pack?.default_route) ??
@@ -1015,13 +1038,13 @@ export default function ChatContent({
   /** The route that carries work on: the first that is not plan mode. */
   const working = workingRoute(routes);
   /** Sends on the chosen route. A reply to a plan stays on the plan route: it answers or changes the plan. */
-  const sendRouted = (text: string, source: GateSource = "typed") => {
+  const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = []) => {
     // A filled work order is for someone else: sending it asks the lead to create the issue, not to do the work.
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
     // The main gate: a new chat's first message gets the whole pipeline; a reply, a filled formula and a work order are only
     // corrected and recorded; a task's run and a stage chat are not the gate's.
     const fresh = isFresh(messages, session) && !stationRef.current;
-    const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const) };
+    const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const), picks };
     // Delegation by name: a first message that starts "ask Codex to…" moves the target (and the picker) to that agent.
     // The gate still runs as ever; rows not loaded yet means no mention, never a wait.
     if (fresh && gate && targetRows) {
@@ -1385,6 +1408,8 @@ export default function ChatContent({
    * anything else, a filled formula and any reply in a running chat send.
    */
   const submitText = async (text: string, source: GateSource = "typed") => {
+    // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
+    const picks = hintState.current.picks;
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
@@ -1398,7 +1423,7 @@ export default function ChatContent({
         }
       }
     }
-    sendRouted(text, source);
+    sendRouted(text, source, picks);
   };
   /** A held work order's Submit: clear the box, or put the caret in it to ask for the summary line. */
   const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
@@ -1484,6 +1509,10 @@ export default function ChatContent({
                   onRefine={routes.length ? refineText : undefined}
                   ghost={ghost}
                   hint={hint}
+                  onPickOption={onPickOption}
+                  onSkipSlot={onSkipSlot}
+                  onIntent={setIntentView}
+                  intentControl={intentControl}
                   onDraft={onDraft}
                   onProbe={probe}
                   onAcceptChip={acceptChip}
@@ -1505,14 +1534,18 @@ export default function ChatContent({
               {!settingsOpen && <RequestCards lang={lang} />}
               {!settingsOpen && (
               <Suggestions
-                options={options}
+                options={intentList ?? options}
                 isAr={isAr}
                 onPick={(o) => {
+                  // The options of the detail the box asks: the box writes them in (and keeps the caret).
+                  if (o.transient) return void intentControl.current?.pick(intentList?.findIndex((r) => r.key === o.key) ?? -1);
                   const item = turnByKey.get(o.key);
                   void (item ? pickTurn(item) : pickOption(o));
                 }}
-                onDismiss={dismissOption}
+                onDismiss={(o) => (o.transient ? intentControl.current?.skip() : dismissOption(o))}
                 disabled={busy || running}
+                highlighted={intentList ? intentView!.highlighted : null}
+                listId={intentList ? intentView!.listId : undefined}
               />
               )}
             </div>

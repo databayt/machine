@@ -332,7 +332,16 @@ async fn options(request: OptionsRequest) -> Result<Vec<Opt>, IntentError> {
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("intent").invoke_handler(tauri::generate_handler![read, options]).build()
+    Builder::new("intent").invoke_handler(tauri::generate_handler![read, options])
+        .setup(|_app, _api| {
+            // Folded before the first message is typed, so the first pause does not wait for the disk.
+            tauri::async_runtime::spawn_blocking(|| {
+                let _ = current();
+                let _ = options::repo_names();
+            });
+            Ok(())
+        })
+        .build()
 }
 
 #[cfg(test)]

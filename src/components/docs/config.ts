@@ -359,7 +359,7 @@ export const PAGES: Page[] = [
       },
       {
         head: T("The six stages", "المراحل الست"),
-        lines: [T("prepare() in gate/actions.ts runs them. Stages 1 to 4 are runGate() in pure.ts, and the same input always gives the same result.", "تشغّلها prepare() في gate/actions.ts. والمراحل من 1 إلى 4 هي runGate() في pure.ts، ويعطي المدخل نفسه النتيجة نفسها دائماً."), T("When the gate leaves a first message open (no department, no formula, or loose), the front layer reads it after the gate. See Gabriel.", "حين تترك البوابة الرسالة الأولى مفتوحة (بلا قسم أو بلا صيغة أو فضفاضة)، تقرؤها الطبقة الأمامية بعد البوابة. انظر جبريل.")],
+        lines: [T("prepare() in gate/actions.ts runs them. Rust reads stages 1 to 4 (read() in intent/read.rs), and the same input always gives the same result.", "تشغّلها prepare() في gate/actions.ts. وتقرأ Rust المراحل من 1 إلى 4 (read() في intent/read.rs)، ويعطي المدخل نفسه النتيجة نفسها دائماً."), T("When the gate leaves a first message open (no department, no formula, or loose), the front layer reads it after the gate. See Gabriel.", "حين تترك البوابة الرسالة الأولى مفتوحة (بلا قسم أو بلا صيغة أو فضفاضة)، تقرؤها الطبقة الأمامية بعد البوابة. انظر جبريل.")],
         items: [
           T("1 Capture — the text, typed or voice, the selected department and repo.", "1 الالتقاط — النص، مكتوب أو صوتي، والقسم والمستودع المحددان."),
           T("2 Correct — whole-word fixes from the learned dictionary in ~/.kun/gate-vocab.json. It is a lookup, not fuzzy matching, and the case of the word is kept.", "2 التصحيح — إصلاح الكلمات الكاملة من القاموس المتعلَّم في ~/.kun/gate-vocab.json. هو بحث في قاموس لا مطابقة تقريبية، ويُحفظ حجم الحرف."),

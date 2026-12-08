@@ -674,3 +674,61 @@ fn the_gates_packs_become_the_readers_packs() {
     let g = engine.run_gate(&v, &GateInput { raw: "fix the page", source: "typed", selected_dept: "sales", repo: None, hidden: &[] });
     assert_eq!((g.dept.as_deref(), g.formula.as_deref(), g.route.as_deref()), (Some("tech"), Some("tech.web.fix"), Some("plan")));
 }
+
+// ---- how often the reader is right ---------------------------------------------------------------------
+
+const LABELLED: &str = include_str!("labelled.fixture.json");
+const CATEGORY_CASES: &str = include_str!("../gate/categories.cases.json");
+
+/// The department the reader picks for each labelled text, beside the label (None: honestly ambiguous).
+fn placed(list: &str, learned: bool) -> Vec<(String, Option<String>, Option<String>)> {
+    let (engine, f) = load();
+    let vocab: Vocab = if learned { serde_json::from_value(f["vocab"].clone()).unwrap() } else { Vocab::default() };
+    let folded = engine.fold_vocab(&vocab);
+    let cases: Value = serde_json::from_str(LABELLED).unwrap();
+    cases[list]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| {
+            let text = c["text"].as_str().unwrap();
+            let g = engine.run_gate(&folded, &GateInput { raw: text, source: "typed", selected_dept: "tech", repo: None, hidden: &[] });
+            (text.to_owned(), g.dept, c["dept"].as_str().map(str::to_owned))
+        })
+        .collect()
+}
+
+/// Picked, and picked right.
+fn score(rows: &[(String, Option<String>, Option<String>)]) -> (usize, usize) {
+    let picked: Vec<_> = rows.iter().filter(|r| r.1.is_some()).collect();
+    (picked.len(), picked.iter().filter(|r| r.1 == r.2).count())
+}
+
+#[test]
+fn the_labelled_prompts_go_to_the_department_a_person_would_say() {
+    let learned = placed("labelled", true);
+    let agree = learned.iter().filter(|r| r.1 == r.2).count();
+    assert!(agree * 100 >= learned.len() * 90, "learned: {agree} of {}", learned.len());
+    let plain = placed("labelled", false);
+    let (picked, right) = score(&plain);
+    assert!(picked >= 44 && right * 100 >= picked * 95, "packs alone: {right} right of {picked} picked");
+    assert!(plain.iter().all(|r| r.2.is_some() || r.1.is_none()), "an ambiguous text is left to the person");
+    let (picked, right) = score(&placed("holdout", false));
+    assert!(picked >= 16 && right * 100 >= picked * 90, "holdout: {right} right of {picked} picked");
+}
+
+#[test]
+fn the_labelled_categories_are_read() {
+    let (engine, _) = load();
+    let cases: Value = serde_json::from_str(CATEGORY_CASES).unwrap();
+    let cases = cases.as_array().unwrap();
+    let right = cases
+        .iter()
+        .filter(|c| {
+            let text = fold::Folded::new(c["text"].as_str().unwrap());
+            super::classify(&text, engine.categories()).is_some_and(|k| Some(k.id.as_str()) == c["category"].as_str())
+        })
+        .count();
+    eprintln!("categories: {right} of {}", cases.len());
+    assert!(right * 100 >= cases.len() * 90, "{right} of {}", cases.len());
+}

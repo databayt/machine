@@ -59,8 +59,8 @@ export interface FrontStageInput {
   lang: "ar" | "en"
   /** Null: no front layer (outside the app, a code agent or a chat seat is the target, ...). */
   source: FrontSource | null
-  /** The gate as it would be had this department been chosen by hand. */
-  rerun: (dept: string) => Gate
+  /** The gate as it would be had this department been chosen by hand (Rust reads it again; a refusal rejects and the gate stands). */
+  rerun: (dept: string) => Promise<Gate>
   /** Whether a chat in this department may be offered the split card (its data is `own`). Asked only when a split is decided. */
   splitAllowed: (dept: string) => Promise<boolean>
 }
@@ -151,9 +151,17 @@ export async function frontStage(i: FrontStageInput): Promise<FrontResult> {
       if (g.dept === null && dec.dept) {
         if (!i.packs.some((p) => p.department === dec.dept)) reason = "unauthorised"
         else {
-          const placed = i.rerun(dec.dept)
-          next = { ...placed, dept: dec.dept, loose: isLoose({ corrected: placed.corrected, dept: dec.dept }), why: [...placed.why, `front:${source.name}`] }
-          applied.push(`dept ${dec.dept}`)
+          let placed: Gate | null = null
+          try {
+            placed = await i.rerun(dec.dept)
+          } catch {
+            // the reader refused: the gate's own placement stands
+            reason = "unreadable"
+          }
+          if (placed) {
+            next = { ...placed, dept: dec.dept, loose: isLoose({ corrected: placed.corrected, dept: dec.dept }), why: [...placed.why, `front:${source.name}`] }
+            applied.push(`dept ${dec.dept}`)
+          }
         }
       }
       // The route: the department's own route with that meaning; a formula that names its route keeps it.

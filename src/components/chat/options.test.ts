@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { Board, BoardOption, QuickAction } from "../pack/types.ts"
-import { MATCH_MIN, type HomeOption, homeOptions, iconKey, mergeHome, optionsFromBoard, optionsFromQuick, usableMatch } from "./options.ts"
+import { MATCH_MIN, type HomeOption, homeOptions, iconKey, intentKey, intentRows, mergeHome, optionsFromBoard, optionsFromQuick, usableMatch } from "./options.ts"
 
 const opt = (over: Partial<BoardOption>): BoardOption => ({
   role: "start",
@@ -167,4 +167,15 @@ test("mergeHome: with no board the pool leads and the pack's quick actions follo
   assert.deepEqual(mergeHome([], [row("pool:a")], [], fallback).map((o) => o.key), ["pool:a", "q1", "q2"])
   assert.deepEqual(mergeHome([row("turn:1")], [], [], fallback).map((o) => o.key), ["turn:1", "q1", "q2"])
   assert.deepEqual(mergeHome([], [], [], []), [])
+})
+
+test("intentRows: one transient row per option, in order, keyed by the detail and the value", () => {
+  const o = (value: string, label = value) => ({ value, label, insert: `in ${value}`, replace: 0 })
+  const rows = intentRows("where", [o("hogwarts"), o("mkan", "the mkan repo")])
+  assert.deepEqual(rows.map((r) => r.key), [intentKey("where", "hogwarts"), intentKey("where", "mkan")])
+  assert.deepEqual(rows.map((r) => r.label), ["hogwarts", "the mkan repo"])
+  assert.ok(rows.every((r) => r.transient && r.formula === null && r.prompt === null && !r.refine))
+  assert.deepEqual(intentRows("where", []), [])
+  // the same value for another detail is another row
+  assert.notEqual(intentKey("where", "kun"), intentKey("page", "kun"))
 })

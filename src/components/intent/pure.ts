@@ -1,41 +1,17 @@
-// intent — the hint in the home box: what the gate has understood of a first message so far, and the next piece it still lacks.
-// Pure: no React, no IPC, no clock (node --test src/components/intent/pure.test.ts). Not a second engine: it runs the gate's own
-// steps (runGate → buildTask → workIntent), so the hint says what the gate does on Send.
+// intent — the pure parts of the hint and the options in the home box: whether a draft is worth reading, the label in the language
+// of the typed text, and the small rules of picking (apply an option, which picks still stand, when a free-text slot is passed over).
+// Reading the text is Rust's (intent/rust.rs through intent/actions.ts). Pure: no React, no IPC, no clock (node --test src/components/intent/pure.test.ts).
 import { rowTitle, splitReferences } from "../chat/attach.ts"
-import { workIntent } from "../gabriel/intent-pure.ts"
-import type { Actor, WorkIntent } from "../gabriel/intelligence.ts"
-import { alreadyFormula, runGate } from "../gate/pure.ts"
-import { buildTask } from "../gate/task.ts"
-import type { CategoryFile, GatePack, GateSource, Vocab } from "../gate/types.ts"
-import type { SkillItem } from "../chat/keywords.ts"
+import { normWord, tokenize } from "../chat/keywords.ts"
+import { MAX_OPTIONS } from "../chat/options.ts"
+import { alreadyFormula } from "../gate/pure.ts"
+import type { IntentOption, IntentPick, IntentRequest } from "./types.ts"
 
 /** A longer text is a brief already, not a first line: no hint (the composer stops its own ghost at the same length). */
 export const MAX_CHARS = 400
 
-/** What the gate reads at send time (the same inputs `prepare` loads). */
-export interface PredictInput {
-  packs: GatePack[]
-  categories: CategoryFile
-  /** The vocabulary the gate would use, without the fixes the person undid. */
-  vocab: Vocab
-  catalog: SkillItem[]
-  hidden?: readonly string[]
-  selectedDept: string
-  /** The repo selected in the chat. It fills `where`, as it does on Send. */
-  repo: string | null
-  /** Titles of attachments held outside the text (the references block in the text counts too). */
-  attachments?: string[]
-  source?: GateSource
-  actor?: Actor
-}
-
-export interface Prediction {
-  intent: WorkIntent
-  /** Ids of the category's `requires` that the text, the repo or an attachment already satisfies. */
-  filled: string[]
-  /** The first piece still missing, or null when the request is complete. */
-  missing: { id: string; label: { en: string; ar: string } } | null
-}
+/** Words typed after a free-text slot's hint was shown before the slot is passed over. */
+export const SKIP_AFTER_WORDS = 3
 
 const ARABIC = /[؀-ۿ]/
 
@@ -44,12 +20,18 @@ export const hasArabic = (text: string): boolean => ARABIC.test(text)
 /** The label in the language of the typed text (Arabic letters give Arabic), whatever the screen's language is. */
 export const hintLabel = (text: string, label: { en: string; ar: string }): string => (hasArabic(text) ? label.ar : label.en)
 
-const DEFAULT_ACTOR: Actor = { id: "", role: "", kind: "user" }
+/** What Rust reads of a draft: the words without the references block, and the titles of the rows in the block. */
+export interface Worth {
+  body: string
+  attachments: string[]
+}
 
-/** The gate's reading of a draft, or null when a hint would be noise (too short, a command, a formula, too long, no real category). */
-export function predict(text: string, i: PredictInput): Prediction | null {
+/**
+ * The draft as it is worth reading, or null when a hint would be noise: too short, a command, a filled formula, too long.
+ * The references block is material, not words: `prepare` splits it off the same way before it reads.
+ */
+export function worthReading(text: string): Worth | null {
   if (alreadyFormula(text)) return null
-  // The references block is material, not words: `prepare` splits it off the same way before it scores.
   const split = splitReferences(text)
   const body = split?.body ?? text
   const trimmed = body.trim()
@@ -57,19 +39,90 @@ export function predict(text: string, i: PredictInput): Prediction | null {
   // Arabic joins articles and prepositions to the next word ("أضف زر" is a whole request), so two words are enough there.
   const words = trimmed.split(/\s+/).length
   if (words < (hasArabic(trimmed) ? 2 : 3)) return null
-  const attachments = [...(i.attachments ?? []), ...(split ? split.rows.map(rowTitle) : [])]
-  const gate = runGate({ raw: body, source: i.source ?? "typed", selectedDept: i.selectedDept, packs: i.packs, vocab: i.vocab, catalog: i.catalog, hidden: i.hidden, repo: i.repo })
-  const task = buildTask(gate, { id: "hint", refined: null, categories: i.categories, selectedDept: i.selectedDept, attachments: attachments.length ? attachments : undefined })
-  if (!task.category || task.category.id === i.categories.fallback) return null
-  const cat = i.categories.categories.find((c) => c.id === task.category!.id)
-  if (!cat) return null
-  const lacking = new Set(task.missing.map((m) => m.id))
-  const filled = cat.requires.filter((r) => !lacking.has(r.id)).map((r) => r.id)
-  // `missingInfo` gives labels only: the first missing id maps back to its requirement for both languages.
-  const first = cat.requires.find((r) => r.id === task.missing[0]?.id)
+  return { body, attachments: split ? split.rows.map(rowTitle) : [] }
+}
+
+/**
+ * The text after a pick: `replace` UTF-16 units off its end (the half-typed word the option completes), one space when what is
+ * left does not end in whitespace, then `insert`.
+ */
+export function applyOption(text: string, opt: Pick<IntentOption, "insert" | "replace">): string {
+  const cut = Math.min(Math.max(0, Math.floor(opt.replace) || 0), text.length)
+  const kept = text.slice(0, text.length - cut)
+  return `${kept}${kept && !/\s$/.test(kept) ? " " : ""}${opt.insert}`
+}
+
+/** The picks with this one added: one pick per slot, a new pick for a slot replaces the old one. */
+export const withPick = (picks: readonly IntentPick[], pick: IntentPick): IntentPick[] => [...picks.filter((p) => p.slot !== pick.slot), pick]
+
+/** The prefix-less form of an Arabic word (و ب ل ف ك), as the reader folds it. */
+const bareOf = (norm: string): string => (norm.length >= 5 && /^[وبلفك]/.test(norm) ? normWord(norm.slice(1)) : norm)
+
+/** Whether the folded words of `value` appear one after another in the text, with or without an Arabic one-letter prefix. */
+function said(text: string, value: string): boolean {
+  const w = tokenize(value).map((t) => t.norm)
+  if (!w.length) return false
+  const toks = tokenize(text).map((t) => t.norm)
+  const bares = toks.map(bareOf)
+  for (let i = 0; i + w.length <= toks.length; i++) if (w.every((x, k) => toks[i + k] === x || bares[i + k] === x)) return true
+  return false
+}
+
+/** The picks whose words are still in the text (in any of `texts`: the typed one and the corrected one). Change or delete them and the slot is open again. */
+export const livePicks = (picks: readonly IntentPick[], texts: string | readonly string[]): IntentPick[] => {
+  const all = typeof texts === "string" ? [texts] : texts
+  return picks.filter((p) => all.some((t) => said(t, p.value)))
+}
+
+const wordCount = (text: string): number => text.trim().split(/\s+/).filter(Boolean).length
+
+/**
+ * A free-text slot has no options, only its grey hint. Once the hint was shown for `shownFor` and the person has typed
+ * SKIP_AFTER_WORDS more words on, they are answering it in their own words: the slot is passed over.
+ */
+export const shouldSkipFree = (shownFor: string, now: string): boolean => wordCount(now) - wordCount(shownFor) >= SKIP_AFTER_WORDS
+
+/**
+ * ArrowDown and ArrowUp over the rows of the options. ArrowDown with nothing highlighted enters the first row (the caller checks
+ * that the caret is at the end of the text); it stops at the last row. ArrowUp from the first row leaves the options (null).
+ * `undefined`: not ours, the textarea moves its caret as it always did.
+ */
+export function moveHighlight(highlighted: number | null, rows: number, key: "ArrowDown" | "ArrowUp"): number | null | undefined {
+  if (rows <= 0) return undefined
+  const at = highlighted !== null && highlighted >= 0 && highlighted < rows ? highlighted : null
+  if (key === "ArrowDown") return at === null ? 0 : Math.min(at + 1, rows - 1)
+  if (at === null) return undefined
+  return at === 0 ? null : at - 1
+}
+
+/** The options as shown: a value once, nothing without a label or words to insert, at most three, in the order Rust ranked them. */
+export function cleanOptions(options: readonly IntentOption[]): IntentOption[] {
+  const seen = new Set<string>()
+  const out: IntentOption[] = []
+  for (const o of options) {
+    if (!o || typeof o.value !== "string" || typeof o.label !== "string" || typeof o.insert !== "string") continue
+    if (!o.label.trim() || !o.insert.trim() || seen.has(o.value)) continue
+    seen.add(o.value)
+    out.push({ value: o.value, label: o.label, insert: o.insert, replace: Number.isFinite(o.replace) ? o.replace : 0 })
+    if (out.length === MAX_OPTIONS) break
+  }
+  return out
+}
+
+/** A request with every field present and no null where Rust wants a list or a string. */
+export function requestOf(r: Partial<IntentRequest> & { text: string }): IntentRequest {
   return {
-    intent: workIntent(task, i.actor ?? { ...DEFAULT_ACTOR, role: i.selectedDept }, { status: "draft" }),
-    filled,
-    missing: first ? { id: first.id, label: { en: first.label.en, ar: first.label.ar ?? first.label.en } } : null,
+    text: r.text,
+    source: r.source === "voice" ? "voice" : "typed",
+    selectedDept: r.selectedDept ?? "",
+    repo: r.repo ?? null,
+    hidden: r.hidden ?? [],
+    rejected: r.rejected ?? [],
+    attachments: r.attachments ?? [],
+    picks: r.picks ?? [],
+    skipped: r.skipped ?? [],
+    refined: r.refined ?? null,
+    rewrittenBy: r.rewrittenBy ?? null,
+    id: r.id ?? "",
   }
 }

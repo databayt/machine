@@ -3,8 +3,9 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import { EMPTY_VOCAB, packFor, runGate } from "../gate/pure.ts"
+import { EMPTY_VOCAB, packFor } from "../gate/pure.ts"
 import type { Gate, GatePack } from "../gate/types.ts"
+import { runGate } from "../intent/recorded.ts"
 import { SPLIT_MAX, TEXT_MAX, briefText, frontStage, gateLeftOpen, isFresh, routeFor, type FrontStageInput } from "./flow.ts"
 import { fail, sane } from "./reply.ts"
 import type { FrontAsk, FrontBrief, FrontDecision, FrontReply, FrontSource } from "./types.ts"
@@ -48,7 +49,7 @@ function input(raw: string, src: FrontSource | null, over: Partial<FrontStageInp
     wantBrief: gate.loose,
     lang: "en",
     source: src,
-    rerun: (dept) => gateFor(raw, PACKS, dept),
+    rerun: async (dept) => gateFor(raw, PACKS, dept),
     splitAllowed: async () => true,
     ...over,
   }
@@ -169,7 +170,7 @@ test("delegate to a department this person is not authorised for falls back to t
   const mine = PACKS.filter((p) => p.department !== "sales")
   const src = source({ decide: decide({ kind: "delegate", dept: "sales", route: "plan" }) })
   const gate = gateFor(OPEN_ASK, mine)
-  const out = await frontStage(input(OPEN_ASK, src, { gate, packs: mine, wantBrief: false, rerun: (d) => gateFor(OPEN_ASK, mine, d) }))
+  const out = await frontStage(input(OPEN_ASK, src, { gate, packs: mine, wantBrief: false, rerun: async (d) => gateFor(OPEN_ASK, mine, d) }))
   assert.equal(out.kind, "run")
   assert.equal(out.gate.dept, null)
   assert.equal(out.gate.usedDept, "tech")

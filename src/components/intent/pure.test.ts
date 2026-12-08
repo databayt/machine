@@ -1,119 +1,132 @@
 // node --test src/components/intent/pure.test.ts
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { REF_HEAD } from "../chat/attach.ts"
-import { EMPTY_VOCAB, runGate } from "../gate/pure.ts"
-import { buildTask, saneCategories } from "../gate/task.ts"
-import type { GatePack } from "../gate/types.ts"
-import { MAX_CHARS, hintLabel, predict, type PredictInput } from "./pure.ts"
+import { MAX_CHARS, SKIP_AFTER_WORDS, applyOption, hasArabic, hintLabel, cleanOptions, livePicks, moveHighlight, shouldSkipFree, withPick, worthReading } from "./pure.ts"
 
-const PACKS: GatePack[] = JSON.parse(readFileSync(new URL("../gate/packs.fixture.json", import.meta.url), "utf8"))
-const CATS = saneCategories(JSON.parse(readFileSync(new URL("../gate/categories.fixture.json", import.meta.url), "utf8")))
-
-const input = (over: Partial<PredictInput> = {}): PredictInput => ({ packs: PACKS, categories: CATS, vocab: EMPTY_VOCAB, catalog: [], selectedDept: "tech", repo: null, ...over })
-
-test("English: the next missing piece after 'add a button' is where it goes", () => {
-  const p = predict("add a button", input())
-  assert.equal(p?.intent.spec.category?.id, "implementation")
-  assert.equal(p?.intent.status, "draft")
-  assert.equal(p?.missing?.id, "where")
-  assert.equal(p?.missing?.label.en, "where it goes (repo, page or file)")
-  assert.deepEqual(p?.filled, [])
+test("the label follows the typed letters, whatever the screen is", () => {
+  const label = { en: "where it goes (repo, page or file)", ar: "مكانه (المستودع أو الصفحة أو الملف)" }
+  assert.equal(hintLabel("أضف زر", label), label.ar)
+  assert.equal(hintLabel("add a button", label), label.en)
+  assert.equal(hintLabel("add a زر", label), label.ar)
+  assert.ok(hasArabic("زر") && !hasArabic("button"))
 })
 
-test("English: a debugging text with its symptom is complete, without the symptom it asks for it", () => {
-  const done = predict("fix the login page it shows an error", input())
-  assert.equal(done?.missing, null)
-  assert.deepEqual(done?.filled, ["symptom"])
-  assert.equal(predict("fix the login", input())?.missing?.id, "symptom")
+test("worth reading: three words in English, two in Arabic", () => {
+  assert.deepEqual(worthReading("add a button"), { body: "add a button", attachments: [] })
+  assert.deepEqual(worthReading("أضف زر"), { body: "أضف زر", attachments: [] })
+  assert.equal(worthReading("add button"), null)
+  assert.equal(worthReading("أضف"), null)
+  assert.equal(worthReading(""), null)
+  assert.equal(worthReading("   "), null)
 })
 
-test("Arabic: two words are enough, and the label follows the typed letters", () => {
-  const p = predict("أضف زر", input())
-  assert.equal(p?.intent.spec.category?.id, "implementation")
-  assert.equal(p?.missing?.id, "where")
-  assert.equal(p?.missing?.label.ar, "مكانه (المستودع أو الصفحة أو الملف)")
-  assert.equal(hintLabel("أضف زر", p!.missing!.label), p!.missing!.label.ar)
-  assert.equal(hintLabel("add a button", p!.missing!.label), p!.missing!.label.en)
+test("worth reading: a command, a filled formula and a long text are not read", () => {
+  assert.equal(worthReading("/fix the login page now"), null)
+  assert.equal(worthReading("  /fix the login page now"), null)
+  assert.equal(worthReading("## Task\nadd a button to the page"), null)
+  assert.equal(worthReading("## المهمة\nأضف زر"), null)
+  assert.equal(worthReading(`add a button ${"x ".repeat(MAX_CHARS)}`), null)
+  const edge = `add a button ${"x".repeat(MAX_CHARS - 13)}`
+  assert.equal(edge.length, MAX_CHARS)
+  assert.ok(worthReading(edge))
+  assert.equal(worthReading(`${edge}y`), null)
 })
 
-test("a term inside another word does not fill a slot ('on' in 'cron'), a whole word does", () => {
-  const inside = predict("schedule the cron job nightly", input())
-  assert.equal(inside?.intent.spec.category?.id, "automation")
-  assert.equal(inside?.missing?.id, "trigger")
-  assert.deepEqual(inside?.filled, [])
-  const whole = predict("schedule the cron job on mondays", input())
-  assert.equal(whole?.missing, null)
-  assert.deepEqual(whole?.filled, ["trigger"])
+test("worth reading: the references block is split off, its rows are the attachments", () => {
+  const w = worthReading(`add a button\n\n${REF_HEAD}\n- page.tsx — /tmp/page.tsx`)
+  assert.equal(w?.body.trim(), "add a button")
+  assert.deepEqual(w?.attachments, ["page.tsx"])
+  // the block does not count as words: two words and a block are still too short
+  assert.equal(worthReading(`add button\n\n${REF_HEAD}\n- a.tsx — /tmp/a.tsx`), null)
 })
 
-test("a selected repo fills where", () => {
-  const p = predict("add a button", input({ repo: "machine" }))
-  assert.equal(p?.missing, null)
-  assert.deepEqual(p?.filled, ["where"])
-  assert.deepEqual(p?.intent.contextRefs.find((r) => r.kind === "repo"), { kind: "repo", value: "machine", authority: "selected" })
+test("applyOption: the text, one space, the words", () => {
+  assert.equal(applyOption("add a button", { insert: "in hogwarts", replace: 0 }), "add a button in hogwarts")
+  assert.equal(applyOption("add a button ", { insert: "in hogwarts", replace: 0 }), "add a button in hogwarts")
+  assert.equal(applyOption("add a button\n", { insert: "in hogwarts", replace: 0 }), "add a button\nin hogwarts")
+  assert.equal(applyOption("أضف زر", { insert: "في hogwarts", replace: 0 }), "أضف زر في hogwarts")
 })
 
-test("an attachment counts the way buildTask says: it fills where, target and data, never the symptom", () => {
-  assert.equal(predict("add a button", input({ attachments: ["page.tsx"] }))?.missing, null)
-  assert.equal(predict("review the code", input({ attachments: ["a.diff"] }))?.missing, null)
-  assert.equal(predict("analyze the numbers", input({ attachments: ["sales.csv"] }))?.missing, null)
-  assert.equal(predict("fix the login", input({ attachments: ["shot.png"] }))?.missing?.id, "symptom")
-  // a references block in the text is read as `prepare` reads it: scored without the block, its rows are the attachments
-  const withBlock = `add a button\n\n${REF_HEAD}\n- page.tsx — /tmp/page.tsx`
-  const p = predict(withBlock, input())
-  assert.equal(p?.missing, null)
-  assert.deepEqual(p?.intent.spec.sources.filter((s) => s.kind === "attachment").map((s) => s.value), ["page.tsx"])
+test("applyOption: the half-typed word is cut first, counted in UTF-16 units", () => {
+  assert.equal(applyOption("add a button in hog", { insert: "hogwarts", replace: 3 }), "add a button in hogwarts")
+  assert.equal(applyOption("add a button in hog", { insert: "in hogwarts", replace: 6 }), "add a button in hogwarts")
+  // an emoji is two units
+  assert.equal(applyOption("add 🎬 a", { insert: "a button", replace: 1 }), "add 🎬 a button")
+  assert.equal(applyOption("fix 🎬", { insert: "x", replace: 2 }), "fix x")
+  // more than the text, or nonsense: the whole text goes, never an error
+  assert.equal(applyOption("hog", { insert: "hogwarts", replace: 40 }), "hogwarts")
+  assert.equal(applyOption("hog", { insert: "hogwarts", replace: -2 }), "hog hogwarts")
+  assert.equal(applyOption("hog", { insert: "hogwarts", replace: Number.NaN }), "hog hogwarts")
 })
 
-test("null: too short, a command, a formula, too long, the fallback", () => {
-  assert.equal(predict("", input()), null)
-  assert.equal(predict("fix it", input()), null)
-  assert.equal(predict("add button", input()), null)
-  assert.equal(predict("أضف", input()), null)
-  assert.equal(predict("/fix the login page now", input()), null)
-  assert.equal(predict("## Task\nadd a button to the page", input()), null)
-  assert.equal(predict("## المهمة\nأضف زر", input()), null)
-  assert.equal(predict(`add a button ${"x ".repeat(MAX_CHARS)}`, input()), null)
-  assert.equal(predict("zxqv blorp wibble", input()), null)
-  assert.equal(predict("add a button", input({ categories: { ...CATS, categories: [] } })), null)
+test("withPick: one pick per slot, the latest wins", () => {
+  const a = withPick([], { slot: "where", value: "hogwarts" })
+  const b = withPick(a, { slot: "school", value: "Al-Ibda" })
+  assert.deepEqual(withPick(b, { slot: "where", value: "mkan" }), [
+    { slot: "school", value: "Al-Ibda" },
+    { slot: "where", value: "mkan" },
+  ])
+  assert.deepEqual(a, [{ slot: "where", value: "hogwarts" }], "the old list is not changed")
 })
 
-test("missing agrees with buildTask(...).missing[0] and filled with the rest", () => {
-  for (const text of ["add a button", "fix the login", "review the code", "write a post about term", "analyze the data", "schedule the cron job nightly", "email the school about fees", "أضف زر", "راجع الكود", "fix the login page it shows an error"]) {
-    for (const repo of [null, "machine"]) {
-      const gate = runGate({ raw: text, source: "typed", selectedDept: "tech", packs: PACKS, vocab: EMPTY_VOCAB, catalog: [], repo })
-      const task = buildTask(gate, { id: "x", refined: null, categories: CATS, selectedDept: "tech" })
-      const p = predict(text, input({ repo }))
-      assert.equal(p?.missing?.id, task.missing[0]?.id, `${text} / ${repo}`)
-      if (task.missing[0] && p?.missing) assert.equal(p.missing.label.en, task.missing[0].label)
-      assert.equal(p?.filled.length, (CATS.categories.find((c) => c.id === task.category?.id)?.requires.length ?? 0) - task.missing.length)
-      assert.equal(p?.intent.spec.category?.id, task.category?.id)
-    }
-  }
+test("livePicks: a pick counts while its words are in the text, and only then", () => {
+  const picks = [
+    { slot: "where", value: "in hogwarts" },
+    { slot: "audience", value: "for parents" },
+  ]
+  assert.deepEqual(livePicks(picks, "add a button in hogwarts for parents"), picks)
+  assert.deepEqual(livePicks(picks, "add a button in hogwarts"), [picks[0]])
+  assert.deepEqual(livePicks(picks, "add a button in hogwart"), [], "a changed word opens the slot again")
+  assert.deepEqual(livePicks(picks, ""), [])
+  // words, not letters: "in hogwarts" is not inside "bin hogwartsx"
+  assert.deepEqual(livePicks([picks[0]!], "a bin hogwartsx"), [])
+  // case, marks and the Arabic article do not hide a pick
+  assert.deepEqual(livePicks([{ slot: "where", value: "In HogWarts" }], "add a button in hogwarts"), [{ slot: "where", value: "In HogWarts" }])
+  assert.equal(livePicks([{ slot: "where", value: "في المدرسة" }], "أضف زر في المدرسة").length, 1)
+  // a value that folds to nothing is never found
+  assert.deepEqual(livePicks([{ slot: "x", value: "—" }], "add a button —"), [])
 })
 
-test("a 400-character text is predicted in under 5 ms (median of 200 runs, after warm-up)", () => {
-  const text = ("fix the login page when it shows an error after the user signs in. ".repeat(8) + "x".repeat(400)).slice(0, MAX_CHARS)
-  assert.equal(text.length, MAX_CHARS)
-  const i = input()
-  for (let n = 0; n < 30; n++) predict(text, i)
-  const ms: number[] = []
-  for (let n = 0; n < 200; n++) {
-    const t0 = performance.now()
-    predict(text, i)
-    ms.push(performance.now() - t0)
-  }
-  ms.sort((a, b) => a - b)
-  const median = ms[100]!
-  console.log(`predict median over 200 runs: ${median.toFixed(3)} ms`)
-  assert.ok(median < 5, `median ${median} ms`)
+test("livePicks: the typed text or the corrected one", () => {
+  const p = [{ slot: "where", value: "in hogwarts" }]
+  assert.deepEqual(livePicks(p, ["add a button in hogwart", "add a button in hogwarts"]), p)
+  assert.deepEqual(livePicks(p, ["add a button", "add a button"]), [])
 })
 
-test("a page or a file named in the text says where, with no repo picked", () => {
-  assert.equal(predict("add a button", input({ repo: null }))?.missing?.id, "where")
-  assert.equal(predict("add a button on the settings page", input({ repo: null }))?.missing, null)
-  assert.equal(predict("أضف زر في صفحة الإعدادات", input({ repo: null }))?.missing, null)
+test("a free-text slot is passed over after three more words", () => {
+  assert.equal(SKIP_AFTER_WORDS, 3)
+  assert.equal(shouldSkipFree("fix the login", "fix the login"), false)
+  assert.equal(shouldSkipFree("fix the login", "fix the login it"), false)
+  assert.equal(shouldSkipFree("fix the login", "fix the login it shows"), false)
+  assert.equal(shouldSkipFree("fix the login", "fix the login it shows an"), true)
+  assert.equal(shouldSkipFree("fix the login", "fix the login it shows an error"), true)
+  assert.equal(shouldSkipFree("fix the login", "fix the login  it   shows\nan error now"), true)
+  assert.equal(shouldSkipFree("أضف زر", "أضف زر في الصفحة الرئيسية"), true)
+  // deleting words never passes it over
+  assert.equal(shouldSkipFree("fix the login page", "fix"), false)
+})
+
+test("the arrows: down enters the rows and stops at the last, up leaves from the first", () => {
+  assert.equal(moveHighlight(null, 3, "ArrowDown"), 0)
+  assert.equal(moveHighlight(0, 3, "ArrowDown"), 1)
+  assert.equal(moveHighlight(2, 3, "ArrowDown"), 2)
+  assert.equal(moveHighlight(2, 3, "ArrowUp"), 1)
+  assert.equal(moveHighlight(0, 3, "ArrowUp"), null)
+  // up with nothing highlighted, and any key with no rows, is the textarea's
+  assert.equal(moveHighlight(null, 3, "ArrowUp"), undefined)
+  assert.equal(moveHighlight(null, 0, "ArrowDown"), undefined)
+  assert.equal(moveHighlight(0, 0, "ArrowUp"), undefined)
+  // a highlight past the rows (the list got shorter) counts as none
+  assert.equal(moveHighlight(5, 2, "ArrowDown"), 0)
+  assert.equal(moveHighlight(5, 2, "ArrowUp"), undefined)
+})
+
+test("cleanOptions: a value once, three at most, nothing blank or malformed", () => {
+  const o = (value: string, label = value, insert = `in ${value}`) => ({ value, label, insert, replace: 0 })
+  assert.deepEqual(cleanOptions([o("a"), o("a"), o("b", " "), o("c", "c", " "), o("d"), o("e"), o("f")]).map((x) => x.value), ["a", "d", "e"])
+  assert.deepEqual(cleanOptions([null, { value: 1 }, o("z")] as never).map((x) => x.value), ["z"])
+  assert.equal(cleanOptions([{ ...o("a"), replace: Number.NaN }])[0]!.replace, 0)
+  assert.deepEqual(cleanOptions([]), [])
 })

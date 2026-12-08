@@ -3,8 +3,9 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import { EMPTY_VOCAB, runGate } from "../gate/pure.ts"
+import { EMPTY_VOCAB } from "../gate/pure.ts"
 import type { Gate, GatePack } from "../gate/types.ts"
+import { runGate } from "../intent/recorded.ts"
 import { both, chooseSource, localOnly, localState, unavailable } from "./choice.ts"
 import { frontStage, type FrontStageInput } from "./flow.ts"
 import { severalJobs } from "./several.ts"
@@ -149,7 +150,7 @@ const LOOSE_MANY = "fix the login bug and then tell support what to answer the s
 
 function input(source: FrontSource | null, text = OPEN, over: Partial<FrontStageInput> = {}): FrontStageInput {
   const gate = gateFor(text)
-  return { gate, packs: PACKS, original: text, hasRefs: false, wantBrief: true, lang: "en", source, rerun: () => gate, splitAllowed: async () => true, ...over }
+  return { gate, packs: PACKS, original: text, hasRefs: false, wantBrief: true, lang: "en", source, rerun: async () => gate, splitAllowed: async () => true, ...over }
 }
 
 test("flow: this computer decides and nothing more: no brief, today's refine, no failure in the note, Haiku never asked", async () => {

@@ -484,7 +484,7 @@ export function barPct(v: number): number {
   return Math.max(0, Math.min(100, (v / SCORE_MAX) * 100))
 }
 
-/** Whether a ranked score list picks a department: the winner needs 2 points and a lead of 1 (gate/pure.ts). */
+/** Whether a ranked score list picks a department: the winner needs 2 points and a lead of 1 (intent/read.rs PICK_MIN_SCORE and PICK_MIN_MARGIN). */
 export function picks(ranked: [string, number][], minScore = 2, minMargin = 1): string | null {
   const [top, second] = ranked
   if (!top) return null

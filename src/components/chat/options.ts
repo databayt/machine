@@ -1,6 +1,7 @@
 // chat — the home options. The ranker (`score.ts`) builds them from the station's `board --all`; this file keeps the row type
 // and the older path (`optionsFromBoard`, `optionsFromQuick`, `mergeHome`) that still serves a kun with no `--all`.
 // Pure: no React, no IPC (node --test src/components/chat/options.test.ts).
+import type { IntentOption } from "../intent/types.ts"
 import type { Board, BoardOption, QuickAction } from "../pack/types.ts"
 
 /** The most options the home shows. */
@@ -31,7 +32,19 @@ export interface HomeOption {
   labelEn: string
   /** What a tap does; absent on the older path (formula: fill, else prompt). */
   kind?: "fill" | "prompt" | "open" | "run"
+  /**
+   * A row of the moment: the options of the detail being asked. ✕ on it passes over that detail and never hides the row for
+   * the visit (its owner takes it away), so the next option with the same key still shows.
+   */
+  transient?: boolean
 }
+
+/** The key of an option of the detail `slot`. */
+export const intentKey = (slot: string, value: string): string => `intent:${slot}:${value}`
+
+/** The options of a detail (already cleaned: `cleanOptions`) as rows of the home list, one row each, in order. */
+export const intentRows = (slot: string, options: readonly IntentOption[]): HomeOption[] =>
+  options.map((o) => ({ key: intentKey(slot, o.value), formula: null, logId: null, label: o.label, icon: null, set: {}, prompt: null, route: null, refine: false, labelEn: o.label, transient: true }))
 
 const clean = (s: string | null | undefined) => (s ?? "").trim()
 

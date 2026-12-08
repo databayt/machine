@@ -1,24 +1,8 @@
-// gate — the deterministic pipeline: capture → correct → keywords → score → route → enhance → ledger line.
+// gate — what the page still does with a first message: correct the typed words, write the playbook prompt, the ledger line.
+// Reading it (scoring, the department, the formula, the route, the repo) is Rust's: intent/read.rs, called by `prepare`.
 // Pure: no React, no IPC (node --test src/components/gate/pure.test.ts).
-import { PROBE_MIN_WORDS, byText, matchSkills, normWord, tokenize, type SkillItem } from "../chat/keywords.ts"
-import type { Gate, GateCategory, GateFormula, GatePack, GateSub, GateSource, LedgerLine, DeptScore, Stages, TaskSpec, Vocab } from "./types.ts"
-
-/** A keyword of the pack is worth this much. */
-export const KEYWORD_POINTS = 3
-/** A skill or agent of the pack's items named in the text. */
-export const ITEM_POINTS = 2
-/** A repo of the pack named in the text. */
-export const REPO_POINTS = 1
-/** A formula trigger phrase of the pack named in the text (once per formula). */
-export const FORMULA_POINTS = 3
-/** A misroute subtracts this much from the department that got it wrong. */
-export const MISROUTE_POINTS = 3
-/** A pick needs at least this score... */
-/** The most a single learned word may add: phrases carry the learned signal, a lone word only nudges. */
-export const SINGLE_WORD_MAX = 3
-export const PICK_MIN_SCORE = 2
-/** ...and this lead over the second. */
-export const PICK_MIN_MARGIN = 1
+import { PROBE_MIN_WORDS, tokenize } from "../chat/keywords.ts"
+import type { Gate, GateCategory, GatePack, LedgerLine, Stages, TaskSpec, Vocab } from "./types.ts"
 
 export const EMPTY_VOCAB: Vocab = { version: 1, dictionary: {}, phrases: [], misroutes: [], intents: [], hotwords: [] }
 
@@ -83,347 +67,14 @@ export function correct(text: string, vocab: Vocab): { text: string; fixes: { fr
   return { text: out + text.slice(at), fixes }
 }
 
-// ---- score ----------------------------------------------------------------------------------------
 
-const PROCLITIC = /^[وبلفك]/
-
-/** An Arabic word with its one-letter prefix (و ب ل ف ك) taken off, folded again; other words unchanged. */
-export function bare(norm: string): string {
-  return norm.length >= 5 && PROCLITIC.test(norm) ? normWord(norm.slice(1)) : norm
-}
-
-const termWords = new Map<string, readonly string[]>()
-
-/**
- * The folded words of a term. Kept: a gate pass reads every keyword of every pack, and the home box runs one at each pause
- * in typing. The terms come from the packs, so the set is small; it starts again if something feeds it free text.
- */
-export function wordsOf(term: string): readonly string[] {
-  let w = termWords.get(term)
-  if (!w) {
-    if (termWords.size >= 20_000) termWords.clear()
-    w = tokenize(term).map((t) => t.norm)
-    termWords.set(term, w)
-  }
-  return w
-}
-
-const presentIn = new WeakMap<string[], Set<string>>()
-
-/** Every form a token of the text can match as. One set per folded text: `toks` and `bares` are made together and never changed. */
-function present(toks: string[], bares: string[]): Set<string> {
-  let s = presentIn.get(toks)
-  if (!s) presentIn.set(toks, (s = new Set([...toks, ...bares])))
-  return s
-}
-
-/** The token indices where the consecutive words `w` start. A token also matches without its one-letter prefix. */
-export function find(toks: string[], bares: string[], w: readonly string[]): number[] {
-  const at: number[] = []
-  // This runs for every keyword of every pack, and nearly all of them are not in the text: one lookup says so.
-  if (!w.length || !present(toks, bares).has(w[0]!)) return at
-  for (let i = 0; i + w.length <= toks.length; i++) {
-    let k = 0
-    while (k < w.length && (toks[i + k] === w[k] || bares[i + k] === w[k])) k++
-    if (k === w.length) at.push(i)
-  }
-  return at
-}
-
-/** The folded tokens of a text and their prefix-less forms, as `find` reads them. */
-export function foldText(text: string): { toks: string[]; bares: string[] } {
-  const toks = tokenize(text).map((t) => t.norm)
-  return { toks, bares: toks.map(bare) }
-}
-
-/** Whether the folded words of `term` appear in the text. */
-export function hasTerm(text: string, term: string): boolean {
-  const { toks, bares } = foldText(text)
-  return find(toks, bares, wordsOf(term)).length > 0
-}
-
-/** One hit of a sub-department's word in the text. */
-export interface SubHit {
-  dept: string
-  sub: string
-  term: string
-  /** The same words are already a keyword of the parent: it scores there once, but still names the sub. */
-  parent: boolean
-}
-
-const spanOf = (toks: string[], bares: string[], w: readonly string[]): { at: number; len: number }[] => find(toks, bares, w).map((at) => ({ at, len: w.length }))
-
-/**
- * The words of every sub-department found in the text. A sub's name and keywords count; a word that a
- * parent keyword already spends (same words) scores once, at the parent, and a hit inside a longer parent keyword,
- * formula trigger or other sub word is dropped ("ترجمة الفيديو" is video's, not marketing's translation).
- */
-export function subHits(text: string, packs: GatePack[]): SubHit[] {
-  const toks = tokenize(text).map((t) => t.norm)
-  const bares = toks.map(bare)
-  return subHitsIn(toks, bares, packs)
-}
-
-function subHitsIn(toks: string[], bares: string[], packs: GatePack[]): SubHit[] {
-  const parentKeys = new Set<string>()
-  const longer: { at: number; len: number }[] = []
-  const cands: (SubHit & { at: number; len: number })[] = []
-  for (const p of packs) {
-    for (const term of [...(p.keywords?.en ?? []), ...(p.keywords?.ar ?? [])]) {
-      const w = wordsOf(term)
-      if (!w.length) continue
-      parentKeys.add(`${p.department}:${w.join(" ")}`)
-      longer.push(...spanOf(toks, bares, w))
-    }
-    for (const f of p.formulas ?? []) for (const w of triggerWords(f)) longer.push(...spanOf(toks, bares, w))
-  }
-  const seen = new Set<string>()
-  for (const p of packs) {
-    for (const s of p.sub_rules ?? []) {
-      for (const term of [s.name, ...(s.keywords?.en ?? []), ...(s.keywords?.ar ?? [])]) {
-        const w = wordsOf(term)
-        const key = `${p.department}:${w.join(" ")}`
-        if (!w.length || seen.has(`${s.name}:${key}`)) continue
-        seen.add(`${s.name}:${key}`)
-        for (const sp of spanOf(toks, bares, w)) cands.push({ dept: p.department, sub: s.name, term, parent: parentKeys.has(key), ...sp })
-      }
-    }
-  }
-  const all = [...longer, ...cands.map(({ at, len }) => ({ at, len }))]
-  const kept = cands.filter((c) => !all.some((o) => o.len > c.len && o.at <= c.at && o.at + o.len >= c.at + c.len))
-  // One hit per sub word, however often it was said.
-  const once = new Set<string>()
-  return kept
-    .filter((c) => {
-      const k = `${c.dept}:${c.sub}:${wordsOf(c.term).join(" ")}`
-      if (once.has(k)) return false
-      once.add(k)
-      return true
-    })
-    .map(({ dept, sub, term, parent }) => ({ dept, sub, term, parent }))
-}
-
-/**
- * The sub-department of `pack` the text points at: the sub with the most points (a keyword hit is 3, the matched
- * formula belonging to it 3). Null when nothing hits, or when two subs tie.
- */
-export function pickSub(text: string, packs: GatePack[], dept: string, formulaId: string | null): string | null {
-  const pack = packFor(packs, dept)
-  if (!pack?.sub_rules?.length) return null
-  const points = new Map<string, number>()
-  for (const h of subHits(text, packs)) if (h.dept === dept) points.set(h.sub, (points.get(h.sub) ?? 0) + KEYWORD_POINTS)
-  if (formulaId) for (const s of pack.sub_rules as GateSub[]) if (s.formulas?.includes(formulaId)) points.set(s.name, (points.get(s.name) ?? 0) + FORMULA_POINTS)
-  const ranked = [...points.entries()].sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))
-  const [top, next] = ranked
-  return top && top[1] > (next?.[1] ?? 0) ? top[0] : null
-}
-
-/**
- * Which department the words point at. A pack keyword (English or Arabic) is worth 3, a skill or agent
- * of its items named in the text 2, a repo of the pack 1; `vocab.phrases` add their weight to their
- * department (a multi-word phrase first, and a single word inside a matched multi-word phrase does not
- * count again); `vocab.misroutes` subtract. The pick needs a score of at least 2 and a lead of at least 1
- * over the next department, otherwise `dept` is null and the person's own choice stands.
- */
-export function scoreDepts(text: string, packs: GatePack[], vocab: Vocab): DeptScore {
-  const toks = tokenize(text).map((t) => t.norm)
-  const bares = toks.map(bare)
-  const scores = new Map<string, number>()
-  const why = new Map<string, string[]>()
-  const known = new Set(packs.map((p) => p.department))
-  const add = (dept: string, pts: number, reason: string) => {
-    scores.set(dept, (scores.get(dept) ?? 0) + pts)
-    const list = why.get(dept) ?? []
-    list.push(reason)
-    why.set(dept, list)
-  }
-  // Every pack keyword's spans, so a keyword said only inside a longer one ("code" in "claude code",
-  // "login" in "login problem") is spent by the longer keyword and does not score again.
-  const kwSpans = packs.flatMap((p) =>
-    [...(p.keywords?.en ?? []), ...(p.keywords?.ar ?? [])].flatMap((term) => {
-      const w = wordsOf(term)
-      return w.length ? spanOf(toks, bares, w) : []
-    }),
-  )
-  const inLonger = (at: number, len: number) => kwSpans.some((o) => o.len > len && o.at <= at && o.at + o.len >= at + len)
-  for (const p of packs) {
-    scores.set(p.department, scores.get(p.department) ?? 0)
-    const seen = new Set<string>()
-    for (const term of [...(p.keywords?.en ?? []), ...(p.keywords?.ar ?? [])]) {
-      const w = wordsOf(term)
-      const key = w.join(" ")
-      if (!key || seen.has(key)) continue
-      seen.add(key)
-      if (find(toks, bares, w).some((at) => !inLonger(at, w.length))) add(p.department, KEYWORD_POINTS, `kw:${term}`)
-    }
-    for (const item of p.items ?? []) {
-      const [kind, name = ""] = item.split(":")
-      const w = wordsOf(name)
-      if (w.length && find(toks, bares, w).length) add(p.department, ITEM_POINTS, `${kind}:${name}`)
-    }
-    for (const repo of p.repos ?? []) {
-      const w = wordsOf(repo)
-      if (w.length && find(toks, bares, w).length) add(p.department, REPO_POINTS, `repo:${repo}`)
-    }
-  }
-  // A sub-department's word routes to its parent at the keyword weight.
-  for (const h of subHitsIn(toks, bares, packs)) if (!h.parent) add(h.dept, KEYWORD_POINTS, `sub:${h.sub}:${h.term}`)
-  // Formula triggers: the long phrases first, a word inside a matched one is spent; one hit per formula.
-  const spentF = new Set<number>()
-  const triggers = packs
-    .flatMap((p) => (p.formulas ?? []).flatMap((f) => triggerWords(f).map((w) => ({ dept: p.department, id: f.id, w }))))
-    .sort((a, b) => b.w.length - a.w.length || byText(a.id, b.id))
-  const hit = new Set<string>()
-  for (const { dept, id, w } of triggers) {
-    if (hit.has(id)) continue
-    const at = find(toks, bares, w).filter((i) => w.some((_, k) => !spentF.has(i + k)))
-    if (!at.length) continue
-    for (const i of at) for (let k = 0; k < w.length; k++) spentF.add(i + k)
-    hit.add(id)
-    add(dept, FORMULA_POINTS, `formula:${id}`)
-  }
-  // Learned phrases: the long ones first; a word inside one that matched is spent.
-  const spent = new Set<number>()
-  const phrases = vocab.phrases
-    .filter((p) => known.has(p.dept) && Number.isFinite(p.weight))
-    .map((p) => ({ p, w: wordsOf(p.phrase) }))
-    .filter((x) => x.w.length)
-    .sort((a, b) => b.w.length - a.w.length)
-  for (const { p, w } of phrases) {
-    const at = find(toks, bares, w).filter((i) => w.length > 1 || !spent.has(i))
-    if (!at.length) continue
-    if (w.length > 1) for (const i of at) for (let k = 0; k < w.length; k++) spent.add(i + k)
-    // A lone learned word is a weak hint ("report" is a support skill but also a verb); phrases keep their weight.
-    add(p.dept, w.length > 1 ? p.weight : Math.min(p.weight, SINGLE_WORD_MAX), `phrase:${p.phrase}`)
-  }
-  for (const m of vocab.misroutes) {
-    const w = wordsOf(m.phrase)
-    if (known.has(m.from) && w.length && find(toks, bares, w).length) add(m.from, -MISROUTE_POINTS, `misroute:${m.phrase}`)
-  }
-  const ranked = [...scores.entries()].map(([d, s]) => [d, Math.round(s * 100) / 100] as const).sort((a, b) => b[1] - a[1] || byText(a[0], b[0]))
-  const [top, second] = ranked
-  const score = top?.[1] ?? 0
-  const margin = Math.round((score - (second?.[1] ?? 0)) * 100) / 100
-  const pick = top && score >= PICK_MIN_SCORE && margin >= PICK_MIN_MARGIN ? top[0] : null
-  return { dept: pick, score, margin, why: top ? (why.get(top[0]) ?? []) : [], scores: Object.fromEntries(ranked) }
-}
-
-/** The folded word lists of a formula's trigger phrases, English and Arabic, empty ones dropped. */
-function triggerWords(f: GateFormula): (readonly string[])[] {
-  return [...(f.triggers?.en ?? []), ...(f.triggers?.ar ?? [])].map(wordsOf).filter((w) => w.length)
-}
-
-/**
- * The formula of `pack` the text names: the one with the longest trigger phrase found (words, then
- * characters), ties by id so the same text always gives the same formula. Null when none.
- */
-export function matchFormula(text: string, pack: GatePack | null | undefined): GateFormula | null {
-  if (!pack?.formulas?.length) return null
-  const toks = tokenize(text).map((t) => t.norm)
-  const bares = toks.map(bare)
-  let best: { f: GateFormula; words: number; chars: number } | null = null
-  for (const f of pack.formulas) {
-    for (const w of triggerWords(f)) {
-      if (!find(toks, bares, w).length) continue
-      const cand = { f, words: w.length, chars: w.join(" ").length }
-      if (!best || cand.words > best.words || (cand.words === best.words && (cand.chars > best.chars || (cand.chars === best.chars && f.id < best.f.id)))) best = cand
-    }
-  }
-  return best?.f ?? null
-}
-
-// ---- route ----------------------------------------------------------------------------------------
-
-const ACT_WORDS = new Set(["now", "asap", "نفذ", "نفذها", "نفذه", "الان"])
-const ACT_PAIRS = ["do it", "go ahead", "right now"]
-
-/** Whether the text asks to act now ("do it", "now", "نفذ", "الآن"). */
-export function asksToAct(text: string): boolean {
-  const w = wordsOf(text)
-  if (w.some((x) => ACT_WORDS.has(x))) return true
-  const joined = ` ${w.join(" ")} `
-  return ACT_PAIRS.some((p) => joined.includes(` ${p} `))
-}
-
-/** The pack's default route; `do` (or its first working route) when the text asks to act now. */
-export function pickRoute(text: string, pack: GatePack | null | undefined): GatePack["routes"][number] | null {
-  if (!pack || !pack.routes?.length) return null
-  const byId = (id: string | null) => (id ? pack.routes.find((r) => r.id === id) : undefined)
-  if (asksToAct(text)) return byId("do") ?? pack.routes.find((r) => r.mode !== "plan") ?? byId(pack.default_route) ?? pack.routes[0]!
-  return byId(pack.default_route) ?? pack.routes[0]!
-}
-
-/** A repo of the pack the text names, else the repo already selected. */
-export function repoOf(text: string, pack: GatePack | null | undefined, selected: string | null): string | null {
-  if (pack) {
-    const toks = tokenize(text).map((t) => t.norm)
-    const bares = toks.map(bare)
-    for (const r of pack.repos ?? []) if (find(toks, bares, wordsOf(r)).length) return r
-  }
-  return selected || null
-}
-
-// ---- the whole gate -------------------------------------------------------------------------------
-
-export interface GateInput {
-  raw: string
-  source: GateSource
-  /** The department picked by hand: the tie-breaker. */
-  selectedDept: string
-  /** The packs this machine may use. */
-  packs: GatePack[]
-  vocab: Vocab
-  /** The catalog the keyword matcher reads (skills). */
-  catalog: SkillItem[]
-  hidden?: readonly string[]
-  /** The repo selected in the chat, if any. */
-  repo?: string | null
-}
+// ---- the gate ---------------------------------------------------------------------------------------
 
 export const packFor = (packs: GatePack[], dept: string): GatePack | null => packs.find((p) => p.department === dept) ?? null
 
 /** Fewer than PROBE_MIN_WORDS words, or no department: the text is too loose to route as it is. */
 export const isLoose = (g: Pick<Gate, "corrected" | "dept">): boolean =>
   g.corrected.trim().split(/\s+/).filter(Boolean).length < PROBE_MIN_WORDS || g.dept === null
-
-/** Capture → correct → keywords → score → route. Deterministic; the same input gives the same gate. */
-export function runGate(i: GateInput): Gate {
-  const vocab = sane(i.vocab)
-  const { text: corrected, fixes } = correct(i.raw, vocab)
-  const s = scoreDepts(corrected, i.packs, vocab)
-  const usedDept = s.dept ?? i.selectedDept
-  const pack = packFor(i.packs, usedDept)
-  const formula = matchFormula(corrected, pack)
-  const named = formula?.route ? pack?.routes?.find((r) => r.id === formula.route) : undefined
-  const route = named ?? pickRoute(corrected, pack)
-  const skills = matchSkills(corrected, i.catalog, usedDept, i.hidden ?? []).slice(0, 3).map((m) => m.name)
-  const g: Gate = {
-    source: i.source,
-    raw: i.raw,
-    corrected,
-    fixes,
-    dept: s.dept,
-    usedDept,
-    score: s.score,
-    margin: s.margin,
-    why: s.why,
-    route: route?.id ?? null,
-    mode: route?.mode ?? null,
-    agent: route?.agent ?? pack?.lead ?? null,
-    lane: route?.lane ?? null,
-    skills,
-    repo: repoOf(corrected, pack, i.repo ?? null),
-    workRepo: i.repo || null,
-    repoNamed: repoOf(corrected, pack, null),
-    formula: formula?.id ?? null,
-    sub: pickSub(corrected, i.packs, usedDept, formula?.id ?? null),
-    loose: false,
-    act: asksToAct(corrected),
-    scores: s.scores,
-  }
-  g.loose = isLoose(g)
-  return g
-}
 
 /** The gate for other text (the refined brief), everything else kept. */
 export const withText = (g: Gate, corrected: string): Gate => ({ ...g, corrected })
@@ -509,7 +160,8 @@ export const alreadyFormula = (text: string): boolean => /^\s*##\s*(Task|الم�
  * The playbook prompt, on the pack's own formula skeleton: the (corrected) text under Task, the detected
  * repo, skills, department and lane under Context, References as the pack writes them, the pack's
  * constraints, the Deliverable line; then "Restate this as the formula, then execute." The headings are
- * Arabic when `lang` is ar and the pack has an Arabic formula.
+ * Arabic when `lang` is ar and the pack has an Arabic formula. `picked` names the slots the person picked and that are
+ * still in the text: the matched formula's "Not given" line leaves them out.
  */
 export function enhance(
   g: Gate,
@@ -518,10 +170,12 @@ export function enhance(
   task?: TaskSpec,
   category?: GateCategory | null,
   refs: readonly string[] = [],
+  picked: readonly string[] = [],
 ): string {
   const matched = g.formula ? pack?.formulas?.find((f) => f.id === g.formula) : undefined
   const own = matched ? parseFormula(slotNames(matched.body)) : null
-  if (matched && own) return fill(g, pack, own, lang, task, refs, unfilled((parseFormula(matched.body)?.bodies ?? []).slice(1).join("\n")))
+  // A slot the person picked from the options, and whose words are still in the text, is given: it is not listed as "Not given".
+  if (matched && own) return fill(g, pack, own, lang, task, refs, unfilled((parseFormula(matched.body)?.bodies ?? []).slice(1).join("\n")).filter((s) => !picked.includes(s)))
   const ar = lang === "ar" && !!pack?.formula?.ar?.trim()
   const parsed = parseFormula(ar ? pack?.formula?.ar : pack?.formula?.en) ?? parseFormula(pack?.formula?.en)
   const heads = parsed?.heads ?? [...HEADINGS[ar ? "ar" : "en"]]

@@ -4,9 +4,10 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import { makeCtx } from "../chat/context-vector.ts"
-import { EMPTY_VOCAB, runGate } from "../gate/pure.ts"
-import { buildTask, saneCategories } from "../gate/task.ts"
+import { EMPTY_VOCAB } from "../gate/pure.ts"
+import { saneCategories } from "../gate/task.ts"
 import type { GatePack, GateSource } from "../gate/types.ts"
+import { buildTask, runGate } from "../intent/recorded.ts"
 import { awareness, workIntent } from "./intent-pure.ts"
 import type { Actor } from "./intelligence.ts"
 

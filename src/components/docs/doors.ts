@@ -1,5 +1,5 @@
 // docs/doors — station 1 of the order chain: the chat door, typed and spoken, traced to the code that does each step.
-// Every code reference is a path under src/components (chat/content.tsx:1050 = src/components/chat/content.tsx line 1050).
+// Every code reference is a path under src/components (chat/content.tsx:1073 = src/components/chat/content.tsx line 1050).
 // The other doors (terminal, Slack/WhatsApp, GitHub issue) are kept short in the last section, as the future plan.
 import type { FlowStep, Page, Status, Text, Track } from "./config"
 
@@ -17,11 +17,11 @@ const R = (en: string, ar: string, code: string, status: Status): Track => ({ te
 /** Tapping one of the three home options. */
 const OPTION_FLOW: FlowStep[] = [
   S("start", "Empty chat: up to three options", "محادثة فارغة: حتى ثلاثة خيارات", "chat/options.ts:106"),
-  S("ask", "Which kind of row?", "ما نوع الصف؟", "chat/content.tsx:653", undefined, [
-    B("formula", "صيغة", [S("step", "The station script fills the box", "يملأ نص المحطة المربع", "chat/content.tsx:789"), S("end", "Nothing sent: read, then Enter", "لا يُرسل شيء: اقرأ ثم Enter")]),
+  S("ask", "Which kind of row?", "ما نوع الصف؟", "chat/content.tsx:673", undefined, [
+    B("formula", "صيغة", [S("step", "The station script fills the box", "يملأ نص المحطة المربع", "chat/content.tsx:810"), S("end", "Nothing sent: read, then Enter", "لا يُرسل شيء: اقرأ ثم Enter")]),
     B("quick action", "إجراء سريع", [S("step", "The prompt fills the box, then refine rewrites it", "يملأ الطلب المربع ثم تعيد صياغته التحسين", "chat/options.ts:55", "works"), S("end", "⌘Z brings your words back", "⌘Z يعيد كلماتك")]),
     B("your repeated ask", "طلبك المتكرر", [S("step", "The prompt fills the box as it was", "يملأ الطلب المربع كما كان", "gate/pool-pure.ts:73"), S("end", "Edit or press Enter", "عدّل أو اضغط Enter")]),
-    B("For you", "لك", [S("end", "An update, a link, a setting, or a department switch and a fill", "تحديث أو رابط أو إعداد أو تبديل قسم مع ملء", "chat/content.tsx:653")]),
+    B("For you", "لك", [S("end", "An update, a link, a setting, or a department switch and a fill", "تحديث أو رابط أو إعداد أو تبديل قسم مع ملء", "chat/content.tsx:673")]),
     B("✕", "✕", [S("end", "Hidden for this visit, logged as dismiss", "يُخفى في هذه الزيارة ويُسجَّل كرفض", "chat/suggestions.tsx:129")]),
   ]),
 ]
@@ -49,40 +49,40 @@ const VOICE_FLOW: FlowStep[] = [
 const SEND_FLOW: FlowStep[] = [
   S("start", "Enter (Shift+Enter is a new line)", "Enter (و Shift+Enter سطر جديد)", "chat/composer.tsx:847"),
   S("step", "Empty or busy: nothing happens. Otherwise source = voice if your last dictation is still in the text, else typed; chips become a References block", "فارغ أو مشغول: لا شيء. وإلا فالمصدر voice إن بقي آخر إملاء في النص وإلا typed؛ وتصير الشرائح كتلة مراجع", "chat/composer.tsx:418"),
-  S("ask", "Where are you?", "أين أنت؟", "chat/content.tsx:1046", undefined, [
-    B("stage chat, first reply", "محادثة مرحلة، أول رد", [S("end", "Opens that stage's discussion; no gate", "تفتح نقاش تلك المرحلة؛ بلا بوابة", "chat/content.tsx:1049")]),
+  S("ask", "Where are you?", "أين أنت؟", "chat/content.tsx:1069", undefined, [
+    B("stage chat, first reply", "محادثة مرحلة، أول رد", [S("end", "Opens that stage's discussion; no gate", "تفتح نقاش تلك المرحلة؛ بلا بوابة", "chat/content.tsx:1072")]),
     B("new chat", "محادثة جديدة", [
       S("ask", "Do your words match a formula (≥ 0.6)?", "هل تطابق كلماتك صيغة (≥ 0.6)؟", "chat/options.ts:124", undefined, [
-        B("yes", "نعم", [S("step", "The formula fills the box (may switch department)", "تملأ الصيغة المربع (وقد يتبدّل القسم)", "chat/content.tsx:953"), S("end", "Nothing sent: read it, Enter again", "لا يُرسل شيء: اقرأها ثم Enter مرة أخرى")]),
-        B("no", "لا", [S("step", "Gate mode: full", "وضع البوابة: full", "chat/content.tsx:730")]),
+        B("yes", "نعم", [S("step", "The formula fills the box (may switch department)", "تملأ الصيغة المربع (وقد يتبدّل القسم)", "chat/content.tsx:974"), S("end", "Nothing sent: read it, Enter again", "لا يُرسل شيء: اقرأها ثم Enter مرة أخرى")]),
+        B("no", "لا", [S("step", "Gate mode: full", "وضع البوابة: full", "chat/content.tsx:751")]),
       ]),
     ]),
-    B("reply, filled formula", "رد أو صيغة مملوءة", [S("step", "Gate mode: record — corrected and recorded, not re-routed", "وضع البوابة: record — يُصحَّح ويُسجَّل دون إعادة توجيه", "gate/actions.ts:193")]),
-    B("task, work order, composed card", "مهمة أو أمر عمل أو بطاقة", [S("end", "Sent with no gate", "يُرسل بلا بوابة", "chat/content.tsx:730")]),
+    B("reply, filled formula", "رد أو صيغة مملوءة", [S("step", "Gate mode: record — corrected and recorded, not re-routed", "وضع البوابة: record — يُصحَّح ويُسجَّل دون إعادة توجيه", "gate/actions.ts:360")]),
+    B("task, work order, composed card", "مهمة أو أمر عمل أو بطاقة", [S("end", "Sent with no gate", "يُرسل بلا بوابة", "chat/content.tsx:751")]),
   ]),
   S("step", "“Ask Codex to …” on a first message moves the target to that agent", "«اطلب من Codex …» في الرسالة الأولى ينقل الهدف إلى ذلك الوكيل", "chat/target-pure.ts:99", "gap"),
-  S("step", "Score departments: keyword 3, skill 2, repo 1, misroute −3; pick at 2 with a lead of 1", "تسجيل نقاط الأقسام: كلمة 3 ومهارة 2 ومستودع 1 وخطأ توجيه −3؛ الاختيار عند 2 وتقدّم 1", "gate/pure.ts:202"),
-  S("ask", "Fewer than 3 words, or no department?", "أقل من 3 كلمات، أو بلا قسم؟", "gate/pure.ts:360", undefined, [
+  S("step", "Score departments: keyword 3, skill 2, repo 1, misroute −3; pick at 2 with a lead of 1", "تسجيل نقاط الأقسام: كلمة 3 ومهارة 2 ومستودع 1 وخطأ توجيه −3؛ الاختيار عند 2 وتقدّم 1", "intent/read.rs:878"),
+  S("ask", "Fewer than 3 words, or no department?", "أقل من 3 كلمات، أو بلا قسم؟", "intent/read.rs:727", undefined, [
     B("loose", "فضفاض", [
       S("step", "Brief from the front layer (Haiku); if it is off or fails, refine: one plan-mode sonnet turn, up to 240 s", "الموجز من الطبقة الأمامية (Haiku)؛ وإن كانت موقوفة أو فشلت، التحسين: دورة sonnet واحدة بوضع الخطة حتى 240 ث", "chat/rust.rs:1680", "gap"),
-      S("step", "Refine fails → the words go as they are", "فشل التحسين ← تذهب الكلمات كما هي", "gate/actions.ts:179"),
+      S("step", "Refine fails → the words go as they are", "فشل التحسين ← تذهب الكلمات كما هي", "gate/actions.ts:342"),
     ]),
-    B("clear", "واضح", [S("step", "No refine", "بلا تحسين", "gate/actions.ts:189")]),
+    B("clear", "واضح", [S("step", "No refine", "بلا تحسين", "gate/actions.ts:356")]),
   ]),
   S("ask", "Did the gate leave it open (no department, no formula, or loose)?", "هل تركتها البوابة مفتوحة (بلا قسم أو بلا صيغة أو فضفاضة)؟", "front/flow.ts:14", undefined, [
     B("yes", "نعم", [S("step", "The front layer (Haiku, 12 s) may answer a greeting, open the split card, or fill the department and route; the gate's own pick stands. A private department is never offered a split", "قد تجيب الطبقة الأمامية (Haiku، 12 ث) عن تحية، أو تفتح بطاقة التقسيم، أو تملأ القسم والمسار؛ وتبقى خيارات البوابة. والقسم الخاص لا يُعرض عليه تقسيم", "front/flow.ts:73"), S("step", "Any failure, or the setting off → the message goes on as before", "أي فشل، أو الإعداد موقوف ← تمضي الرسالة كما كانت", "front/rust.rs:194")]),
     B("no", "لا", [S("step", "No call; the gate's placement stands", "بلا نداء؛ ويبقى توجيه البوابة", "front/flow.ts:14")]),
   ]),
-  S("step", "The standard prompt: Task, Context, References, Constraints, Deliverable", "الطلب القياسي: المهمة والسياق والمراجع والقيود والمُخرَج", "gate/pure.ts:488"),
+  S("step", "The standard prompt: Task, Context, References, Constraints, Deliverable", "الطلب القياسي: المهمة والسياق والمراجع والقيود والمُخرَج", "gate/pure.ts:87"),
   S("step", "A ledger line in ~/.kun/machine/prompts.jsonl (typed or voice)", "سطر في السجل ~/.kun/machine/prompts.jsonl (typed أو voice)", "gate/rust.rs:306"),
-  S("ask", "Did the gate pick another department?", "هل اختارت البوابة قسماً آخر؟", "chat/content.tsx:554", undefined, [
+  S("ask", "Did the gate pick another department?", "هل اختارت البوابة قسماً آخر؟", "chat/content.tsx:574", undefined, [
     B("yes", "نعم", [S("step", "The chat moves; a “moved to …” note leads the prompt", "تنتقل المحادثة؛ وملاحظة «نُقل إلى …» تتصدر الطلب", "chat/rust.rs:1433")]),
-    B("no", "لا", [S("step", "The selected department stands", "يبقى القسم المختار", "gate/task.ts:107")]),
+    B("no", "لا", [S("step", "The selected department stands", "يبقى القسم المختار", "intent/read.rs:764")]),
   ]),
   S("ask", "Can the run start?", "هل يبدأ التشغيل؟", "chat/rust.rs:605", undefined, [
     B("private data, non-Claude target", "بيانات خاصة وهدف غير Claude", [S("fail", "Refused before it starts", "يُرفض قبل أن يبدأ", "chat/rust.rs:663")]),
     B("Claude unavailable", "Claude غير متاح", [S("step", "One fallback to a ready free route; private work never moves", "رجوع واحد إلى مسار مجاني جاهز؛ والعمل الخاص لا ينتقل", "chat/rust.rs:748")]),
-    B("gate threw", "تعطلت البوابة", [S("step", "Your raw words are sent, unrecorded", "تُرسل كلماتك الخام دون تسجيل", "chat/content.tsx:561")]),
+    B("gate threw", "تعطلت البوابة", [S("step", "Your raw words are sent, unrecorded", "تُرسل كلماتك الخام دون تسجيل", "chat/content.tsx:581")]),
     B("yes", "نعم", [S("step", "Claude Code on the route's model and effort, in the repo checkout", "Claude Code بنموذج المسار وجهده، داخل نسخة المستودع", "chat/rust.rs:408")]),
   ]),
   S("end", "The answer streams into the chat", "تتدفق الإجابة في المحادثة"),
@@ -91,13 +91,13 @@ const SEND_FLOW: FlowStep[] = [
 /** What can happen after the run starts. */
 const AFTER_FLOW: FlowStep[] = [
   S("start", "The run is streaming", "التشغيل يتدفق"),
-  S("ask", "How does it end?", "كيف ينتهي؟", "chat/content.tsx:415", undefined, [
-    B("you press stop", "تضغط إيقاف", [S("end", "Stopped; the ledger records fail", "يتوقف؛ ويسجّل السجل fail", "chat/content.tsx:529")]),
-    B("error", "خطأ", [S("end", "The error and a Retry button; Retry on a first message re-runs the full gate", "الخطأ وزر إعادة المحاولة؛ وإعادة الرسالة الأولى تعيد البوابة كاملة", "chat/content.tsx:593")]),
+  S("ask", "How does it end?", "كيف ينتهي؟", "chat/content.tsx:429", undefined, [
+    B("you press stop", "تضغط إيقاف", [S("end", "Stopped; the ledger records fail", "يتوقف؛ ويسجّل السجل fail", "chat/content.tsx:549")]),
+    B("error", "خطأ", [S("end", "The error and a Retry button; Retry on a first message re-runs the full gate", "الخطأ وزر إعادة المحاولة؛ وإعادة الرسالة الأولى تعيد البوابة كاملة", "chat/content.tsx:613")]),
     B("a plan", "خطة", [S("end", "Accept sends the go-ahead on the working route", "القبول يرسل الإذن على مسار العمل", "chat/accept.ts:29")]),
-    B("questions", "أسئلة", [S("end", "The wizard replaces the box; answers go to the same session", "يحل المعالج محل المربع؛ وتذهب الإجابات إلى الجلسة نفسها", "chat/content.tsx:1066")]),
+    B("questions", "أسئلة", [S("end", "The wizard replaces the box; answers go to the same session", "يحل المعالج محل المربع؛ وتذهب الإجابات إلى الجلسة نفسها", "chat/content.tsx:1089")]),
     B("an answer", "إجابة", [
-      S("step", "Voice in → the summary is spoken (OS voice, 300 chars)", "دخل بالصوت ← يُقرأ الملخص (صوت النظام، 300 حرف)", "chat/content.tsx:453"),
+      S("step", "Voice in → the summary is spoken (OS voice, 300 chars)", "دخل بالصوت ← يُقرأ الملخص (صوت النظام، 300 حرف)", "chat/content.tsx:467"),
       S("end", "Split into steps, when 2+ departments scored", "تقسيم إلى خطوات، إذا سجّل قسمان أو أكثر", "gabriel/pure.ts:21"),
     ]),
   ]),
@@ -106,17 +106,17 @@ const AFTER_FLOW: FlowStep[] = [
 const TRACK: Track[] = [
   R("Department, sub, repo and block selects under the box; each remembers its choice", "قوائم القسم والقسم الفرعي والمستودع والبلوك تحت المربع؛ وكل منها يتذكر اختياره", "chat/context.tsx:173", "works"),
   R("Home options: at most three, board first, ✕ hides one", "خيارات البداية: ثلاثة على الأكثر، اللوحة أولاً، و✕ يخفي واحداً", "chat/options.ts:106", "works"),
-  R("Formula match fills the box instead of sending", "مطابقة الصيغة تملأ المربع بدل الإرسال", "chat/content.tsx:1050", "works"),
-  R("Full gate on a first message, record on a reply", "بوابة كاملة للرسالة الأولى، وتسجيل للرد", "chat/content.tsx:730", "works"),
+  R("Formula match fills the box instead of sending", "مطابقة الصيغة تملأ المربع بدل الإرسال", "chat/content.tsx:1073", "works"),
+  R("Full gate on a first message, record on a reply", "بوابة كاملة للرسالة الأولى، وتسجيل للرد", "chat/content.tsx:751", "works"),
   R("Voice transcribed on this computer, Arabic and English", "الصوت يُحوَّل إلى نص على هذا الحاسوب، بالعربية والإنجليزية", "voice/rust.rs:220", "works"),
-  R("Spoken summary when you asked by voice", "ملخص منطوق حين تسأل بالصوت", "chat/content.tsx:453", "works"),
+  R("Spoken summary when you asked by voice", "ملخص منطوق حين تسأل بالصوت", "chat/content.tsx:467", "works"),
   R("Refine shows nothing while it runs and no error if it fails", "التحسين لا يُظهر شيئاً أثناء عمله ولا خطأ إن فشل", "chat/composer.tsx:201", "gap"),
   R("Stop while the gate prepares does not cancel refine: it can take up to 240 s to stop", "الإيقاف أثناء تحضير البوابة لا يلغي التحسين: قد يستغرق حتى 240 ث", "chat/rust.rs:1656", "gap"),
   R("“Ask Codex to …” changes the saved target for later chats too", "«اطلب من Codex …» يغيّر الهدف المحفوظ للمحادثات اللاحقة أيضاً", "chat/target-pure.ts:74", "gap"),
   R("A dictation that fills a formula is recorded as typed, and gets no spoken reply", "الإملاء الذي يملأ صيغة يُسجَّل كمكتوب ولا ينال رداً منطوقاً", "chat/composer.tsx:420", "gap"),
   R("Voice does not use the department's hotwords (no department is passed)", "الصوت لا يستخدم كلمات القسم المفضلة (لا يُمرَّر القسم)", "voice/content.tsx:71", "gap"),
   R("Read-aloud has no switch in the app", "القراءة بصوت عالٍ بلا مفتاح في التطبيق", "menu/use-read-aloud.ts:31", "gap"),
-  R("No offline message: an offline send fails as a run error", "لا رسالة لانقطاع الشبكة: الإرسال دون اتصال يفشل كخطأ تشغيل", "chat/content.tsx:1218", "gap"),
+  R("No offline message: an offline send fails as a run error", "لا رسالة لانقطاع الشبكة: الإرسال دون اتصال يفشل كخطأ تشغيل", "chat/content.tsx:1241", "gap"),
   R("Terminal, Slack/WhatsApp and issue asks get a department from the gate", "طلبات الطرفية وSlack/WhatsApp والقضايا تنال قسماً من البوابة", "kun#269", "planned"),
 ]
 

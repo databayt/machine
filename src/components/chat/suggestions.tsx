@@ -36,8 +36,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
 import { copy, tr } from "./config";
 import { type HomeOption, iconKey } from "./options";
+import { slashOptionId } from "./slash";
 
 /** The lucide icons a formula may name (`icon` in its header), by `iconKey`; anything else falls back. */
 const NAMED: Record<string, LucideIcon> = {
@@ -93,6 +96,10 @@ export const iconFor = (o: Pick<HomeOption, "icon" | "label" | "labelEn" | "prom
  * The options under the empty composer: a plain list of at most three, no borders, no dividers, no
  * hover fill. The end of a row is empty until it is hovered; then a ✕ appears that clears that option.
  * A tap writes its prompt into the box to edit and send.
+ *
+ * While the box asks for a detail of the message, the rows are that detail's options (`transient` rows): the box's arrow
+ * keys highlight one (`highlighted`, an index into `options`), and `listId` names the rows for the box's
+ * `aria-activedescendant`. ✕ on such a row never hides it here: it passes over the detail, and the list changes with it.
  */
 export function Suggestions({
   options,
@@ -100,12 +107,16 @@ export function Suggestions({
   onPick,
   onDismiss,
   disabled,
+  highlighted = null,
+  listId,
 }: {
   options: HomeOption[];
   isAr: boolean;
   onPick: (option: HomeOption) => void;
   onDismiss?: (option: HomeOption) => void;
   disabled?: boolean;
+  highlighted?: number | null;
+  listId?: string;
 }) {
   const t = tr(isAr);
   // Options the person cleared with ✕ — gone for this visit.
@@ -113,16 +124,29 @@ export function Suggestions({
   const shown = options.filter((o) => !cleared.includes(o.key));
   if (shown.length === 0) return null;
   return (
-    <ul className="flex w-full flex-col">
-      {shown.map((o) => {
+    <ul id={listId} role={listId ? "listbox" : undefined} className="flex w-full flex-col">
+      {shown.map((o, i) => {
         const Icon = iconFor(o);
+        const on = highlighted === i;
         return (
-          <li key={o.key} className="group flex items-center justify-between gap-2">
+          <li
+            key={o.key}
+            id={listId ? slashOptionId(listId, i) : undefined}
+            role={listId ? "option" : undefined}
+            aria-selected={listId ? on : undefined}
+            className="group flex items-center justify-between gap-2"
+          >
             <button
               type="button"
               onClick={() => onPick(o)}
               disabled={disabled}
-              className="flex min-w-0 flex-1 items-center gap-4 px-2 py-3.5 text-start text-[17px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+              // The box keeps the keyboard while a row is highlighted: a click picks, it never moves the caret off the text.
+              onMouseDown={listId ? (e) => e.preventDefault() : undefined}
+              tabIndex={listId ? -1 : undefined}
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-4 px-2 py-3.5 text-start text-[17px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50",
+                on && "text-foreground",
+              )}
             >
               <Icon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />
               <span dir="auto" className="truncate">
@@ -135,9 +159,12 @@ export function Suggestions({
             <button
               type="button"
               onClick={() => {
-                setCleared((c) => [...c, o.key]);
+                // A row of the moment is taken away by its owner, so a later option with the same key shows again.
+                if (!o.transient) setCleared((c) => [...c, o.key]);
                 onDismiss?.(o);
               }}
+              onMouseDown={listId ? (e) => e.preventDefault() : undefined}
+              tabIndex={listId ? -1 : undefined}
               aria-label={isAr ? `إخفاء: ${o.label}` : `Clear: ${o.label}`}
               className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
             >

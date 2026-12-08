@@ -56,7 +56,8 @@ import {
   slashFilter,
   underlineSpans,
 } from "./keywords";
-import { hasArabic } from "../intent/pure";
+import { applyOption, cleanOptions, hasArabic, moveHighlight } from "../intent/pure";
+import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
 import { SlashMenu, slashOptionId } from "./slash";
 import type { GateSource } from "../gate/types";
 import { recordEdit, recordReject } from "../gate/actions";
@@ -106,6 +107,10 @@ export function Composer({
   onProbe,
   ghost,
   hint,
+  onPickOption,
+  onSkipSlot,
+  onIntent,
+  intentControl,
   onAcceptChip,
   onDismissChip,
   skillMatches,
@@ -158,10 +163,19 @@ export function Composer({
   /** The completion of the line under the caret (the gate's pool), shown as muted ghost text; Tab accepts. Null: none. */
   ghost?: (prefix: string) => Promise<string | null>;
   /**
-   * The next missing piece of a first message, as muted text after the caret (the gate's own reading, offline, synchronous).
-   * It gets the text as it would be sent, references block included. A hint, not a completion: Tab does not insert it.
+   * What the first message still lacks (Rust reads it, offline): the detail it asks next as muted text after the caret, and up to
+   * three options for it. It gets the text as it would be sent, references block included. The words are a hint, not a
+   * completion (Tab does not insert them); an option is picked with the arrows and Enter, Tab, or a tap.
    */
-  hint?: (text: string) => string | null;
+  hint?: (text: string) => Promise<IntentHint | null>;
+  /** An option was picked for a detail: the words are in the box already; the home remembers the pick. */
+  onPickOption?: (slot: string, option: IntentOption) => void;
+  /** Esc, or ✕ on a row, passed over a detail: it is not asked again for this message. */
+  onSkipSlot?: (slot: string) => void;
+  /** What the rows under the box should show, or null when there is nothing to pick. */
+  onIntent?: (view: IntentView | null) => void;
+  /** Lets the rows under the box pick an option or pass over the detail. */
+  intentControl?: { current: IntentControl | null };
   /** The skills the text names (underlined inline); pure and cheap, it runs on every change. */
   skillMatches?: (text: string) => SkillMatch[];
   /** The "/" menu's rows: formulas, the pack's skills, the other skills. */
@@ -263,6 +277,13 @@ export function Composer({
   ghostRef.current = ghost;
   const hintRef = useRef(hint);
   hintRef.current = hint;
+  /** The detail the box asks, and its options, for the text they were asked for. */
+  const [intent, setIntent] = useState<{ forText: string; hint: IntentHint; options: IntentOption[] } | null>(null);
+  /** The highlighted option (null: the caret is in the text). */
+  const [optionAt, setOptionAt] = useState<number | null>(null);
+  /** A skip asks again for the same text. */
+  const [intentTick, setIntentTick] = useState(0);
+  const optionsId = useId();
   const textRef = useRef(text);
   textRef.current = text;
   const spellRef = useRef(spell);
@@ -284,33 +305,51 @@ export function Composer({
   }, [text, onDraft]);
 
   // Ghost text: 150 ms after the last key, the pool completes the line under a caret that is at the end. A stale
-  // answer is dropped; a slash command, a long text and an empty box have none.
+  // answer is dropped; a slash command, a long text and an empty box have none. The reading of the request (what it still
+  // lacks, and the options for it) is asked in the same pause and shows whatever the completion is.
   const ghosting = !!ghost || !!spell || !!hint;
   useEffect(() => {
     const seq = ++ghostSeq.current;
     const line = text.slice(text.lastIndexOf("\n") + 1);
     if (!ghosting || caret !== text.length || text.startsWith("/") || line.trim().length < 2 || text.length > 400 || text === skipProbe.current) {
       setGhostText(null);
+      setIntent(null);
       return;
     }
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const h = setTimeout(() => {
-      void Promise.resolve(ghostRef.current?.(line) ?? null)
-        .catch(() => null)
-        .then((g) => {
-          if (seq !== ghostSeq.current) return;
-          if (g) return setGhostText({ forText: text, text: g });
-          // The pool has nothing: complete the word under the caret from the known terms (a skill, repo or block name).
-          const sp = spellRef.current;
-          const done = sp ? completeTerm(lastWord(line), sp.known) : null;
-          if (done?.tail) return setGhostText({ forText: text, text: done.tail });
-          // Nothing to complete: the gate's reading of the request says what it still lacks (a hint, never inserted). The
-          // references go with the text as they would be sent, so an attachment or a picked repo counts as it does on Send.
-          const said = hintRef.current?.(withReferences(text, [...repoChips, ...attached]));
-          setGhostText(said ? { forText: text, text: (/\s$/.test(text) ? "" : " ") + said, hint: true } : null);
-        });
+      // The references go with the text as they would be sent, so an attachment or a picked repo counts as it does on Send.
+      const said = Promise.resolve(hintRef.current?.(withReferences(text, [...repoChips, ...attached])) ?? null).catch(() => null);
+      void Promise.all([Promise.resolve(ghostRef.current?.(line) ?? null).catch(() => null), said]).then(([g, read]) => {
+        if (seq !== ghostSeq.current) return;
+        const options = read ? cleanOptions(read.options) : [];
+        setIntent(read ? { forText: text, hint: read, options } : null);
+        setOptionAt(null);
+        // The source may still be warming: one more ask for the options, if the text has not changed since.
+        if (read && !options.length && read.retry) {
+          retry = setTimeout(() => {
+            void read.retry?.().then((more) => {
+              if (seq !== ghostSeq.current) return;
+              const next = cleanOptions(more);
+              if (next.length) setIntent({ forText: text, hint: read, options: next });
+            });
+          }, 400);
+        }
+        if (g) return setGhostText({ forText: text, text: g });
+        // The pool has nothing: complete the word under the caret from the known terms (a skill, repo or block name).
+        const sp = spellRef.current;
+        const done = sp ? completeTerm(lastWord(line), sp.known) : null;
+        if (done?.tail) return setGhostText({ forText: text, text: done.tail });
+        // Nothing to complete: what the request still lacks, said in grey (a hint, never inserted). An optional detail has no
+        // grey words: its options show alone.
+        setGhostText(read?.label ? { forText: text, text: (/\s$/.test(text) ? "" : " ") + read.label, hint: true } : null);
+      });
     }, 150);
-    return () => clearTimeout(h);
-  }, [text, caret, ghosting, repoChips, attached]);
+    return () => {
+      clearTimeout(h);
+      if (retry) clearTimeout(retry);
+    };
+  }, [text, caret, ghosting, repoChips, attached, intentTick]);
 
   // A fix wrote the text: the caret goes where the fix says, not to the end.
   useLayoutEffect(() => {
@@ -499,6 +538,58 @@ export function Composer({
   /** The ghost completion: only for the text it was asked for, with the caret at the end, and nothing else open. */
   const ghostShown =
     ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? ghostText : null;
+  /** The detail the box asks, for this text: only with the caret at the end, and nothing else open. */
+  const intentShown =
+    intent && intent.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? intent : null;
+  const optionsShown = intentShown?.options ?? [];
+  const optionsOpen = optionsShown.length > 0;
+  const optionAtShown = optionAt !== null && optionAt < optionsShown.length ? optionAt : null;
+  /** A pick writes its words after the text (the half-typed word it completes is cut), and the caret goes to the end of it. */
+  const pickOption = (i: number) => {
+    const o = optionsShown[i];
+    const slot = intentShown?.hint.slot;
+    if (!o || !slot || busy) return;
+    const next = applyOption(text, o);
+    applied.current = null;
+    beforeRefine.current = null;
+    setFlash(null);
+    pendingCaret.current = next.length;
+    setText(next);
+    setCaret(next.length);
+    setOptionAt(null);
+    setIntent(null);
+    onPickOption?.(slot, o);
+    requestAnimationFrame(() => {
+      const el = ref.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(next.length, next.length);
+      setCaret(next.length);
+    });
+  };
+  /** Passes over the detail being asked: it is not asked again for this message, and the next one is. */
+  const skipSlot = () => {
+    const slot = (intentShown ?? intent)?.hint.slot;
+    if (!slot) return;
+    onSkipSlot?.(slot);
+    setIntent(null);
+    setOptionAt(null);
+    setIntentTick((n) => n + 1);
+  };
+  if (intentControl) intentControl.current = { pick: pickOption, skip: skipSlot };
+  // The rows stay while the next answer is on its way: without this the home's own rows would flash at every key. Only the
+  // answer for this very text can be picked (`optionsShown`).
+  const intentRowsFor = intent?.options.length && text.trim() && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? intent : null;
+  const intentView = useMemo<IntentView | null>(
+    () => (intentRowsFor ? { slot: intentRowsFor.hint.slot, options: intentRowsFor.options, highlighted: optionAtShown, listId: optionsId } : null),
+    [intentRowsFor, optionAtShown, optionsId],
+  );
+  const onIntentRef = useRef(onIntent);
+  onIntentRef.current = onIntent;
+  useEffect(() => {
+    onIntentRef.current?.(intentView);
+  }, [intentView]);
+  useEffect(() => () => onIntentRef.current?.(null), []);
   const draftComposed = async () => {
     const out = await settings?.onDraftComposed?.().catch(() => null);
     if (out) writeFilled(out);
@@ -1011,6 +1102,39 @@ export function Composer({
                   settings.onToggle();
                   return;
                 }
+                // The options of the detail being asked: after every key above, so a menu, a chip or a completion keeps its own keys.
+                if (intentShown && !e.metaKey && !e.ctrlKey && !e.altKey) {
+                  const el = e.currentTarget;
+                  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.shiftKey && optionsOpen) {
+                    // Down enters the options only from the end of the text; once inside, both arrows move.
+                    const atEnd = el.selectionStart === el.selectionEnd && el.selectionEnd === el.value.length;
+                    const to = optionAtShown !== null || (e.key === "ArrowDown" && atEnd) ? moveHighlight(optionAtShown, optionsShown.length, e.key) : undefined;
+                    if (to !== undefined) {
+                      e.preventDefault();
+                      setOptionAt(to);
+                      return;
+                    }
+                  }
+                  // Enter picks a highlighted row and nothing else: with no row highlighted it sends.
+                  if (e.key === "Enter" && !e.shiftKey && optionAtShown !== null) {
+                    e.preventDefault();
+                    pickOption(optionAtShown);
+                    return;
+                  }
+                  // Tab picks the highlighted row, else the first, when no chip and no completion is on offer.
+                  if (e.key === "Tab" && !e.shiftKey && optionsOpen && !chipShown && !(ghostShown && !ghostShown.hint)) {
+                    e.preventDefault();
+                    pickOption(optionAtShown ?? 0);
+                    return;
+                  }
+                  // After the chip's own Escape: the detail is passed over.
+                  if (e.key === "Escape" && (optionsOpen || ghostShown?.hint)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    skipSlot();
+                    return;
+                  }
+                }
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   submit();
@@ -1022,9 +1146,9 @@ export function Composer({
               enterKeyHint="send"
               dir="auto"
               role="combobox"
-              aria-expanded={slashOpen}
-              aria-controls={slashOpen ? listId : undefined}
-              aria-activedescendant={slashOpen ? slashOptionId(listId, slashAt) : undefined}
+              aria-expanded={slashOpen || optionsOpen}
+              aria-controls={slashOpen ? listId : optionsOpen ? optionsId : undefined}
+              aria-activedescendant={slashOpen ? slashOptionId(listId, slashAt) : optionsOpen && optionAtShown !== null ? slashOptionId(optionsId, optionAtShown) : undefined}
               aria-autocomplete="list"
               placeholder={voiceDraft ? "" : t(copy.placeholder)}
               aria-label={t(copy.placeholder)}
