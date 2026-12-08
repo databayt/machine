@@ -15,9 +15,9 @@ export const STATIONS: { id: string; name: T; note: T; points: T[] }[] = [
     name: { en: "Doors", ar: "الأبواب" },
     note: { en: "Where a request comes in.", ar: "من هنا يدخل الطلب." },
     points: [
-      { en: "Chat or voice", ar: "محادثة أو صوت" },
-      { en: "The terminal", ar: "الطرفية" },
-      { en: "Slack or a GitHub issue", ar: "Slack أو قضية على GitHub" },
+      { en: "Chat or the terminal", ar: "المحادثة أو الطرفية" },
+      { en: "WhatsApp or Slack", ar: "WhatsApp أو Slack" },
+      { en: "GitHub issues and cron jobs", ar: "قضايا GitHub والمهام المجدولة" },
     ],
   },
   {
