@@ -1,6 +1,6 @@
 // docs/guide/plugins — the Plugins folder: connecting a plugin and the apps. Written from plugins/{content,card,detail,registry}.tsx and apps/{action,detail,registry}.ts.
 import type { Page } from "../config.ts"
-import { B, S, T } from "../stations/helpers.ts"
+import { B, C, S, T } from "../stations/helpers.ts"
 
 const PLUGINS_PAGE: Page = {
   id: "plugins",
@@ -8,10 +8,10 @@ const PLUGINS_PAGE: Page = {
   lead: T("Plugins and apps are what your agents can use for you.", "الإضافات والتطبيقات هي ما يستطيع وكلاؤك استخدامه لأجلك."),
   blocks: [
     {
-      head: T("The pages", "الصفحات"),
-      items: [
-        T("Connect a plugin: add a service so the agents can use it.", "ربط إضافة: أضف خدمة ليستخدمها الوكلاء."),
-        T("Apps: the programs on this computer, and how to install them.", "التطبيقات: البرامج على هذا الجهاز، وكيف تثبّتها."),
+      head: T("Inside Plugins", "داخل الإضافات"),
+      cards: [
+        C("plugins-connect", "Plug", "Add a service so the agents can use it.", "أضف خدمة ليستخدمها الوكلاء."),
+        C("plugins-apps", "Package", "The programs on this computer, and installing.", "البرامج على هذا الجهاز وتثبيتها."),
       ],
     },
   ],
@@ -24,17 +24,10 @@ const CONNECT_PAGE: Page = {
   lead: T("Each plugin is one card. You add it from the card, and the agents can use it from then on.", "كل إضافة بطاقة واحدة. تضيفها من البطاقة، ويستطيع الوكلاء استخدامها من حينها."),
   blocks: [
     {
-      head: T("What you do", "ما تفعله"),
-      items: [
-        T("Open Plugins. The Department filter starts on your department. Choose All to see everything.", "افتح الإضافات. يبدأ مرشح القسم على قسمك. اختر «الكل» لترى كل شيء."),
-        T("Press a card to read how to connect it and which words send a request to it.", "اضغط بطاقة لتقرأ كيف تربطها وأي كلمات توجّه الطلب إليها."),
-        T("A paid plugin shows “Paid, optional” and its price, with a Set up button. Set up puts the request in the chat box. Nothing runs until you press Send.", "الإضافة المدفوعة تعرض «مدفوع، اختياري» وسعرها مع زر «إعداد». يضع الإعداد الطلب في مربع المحادثة. ولا يعمل شيء حتى تضغط إرسال."),
-      ],
-    },
-    {
       head: T("Adding one", "إضافتها"),
       flow: [
-        S("start", "You press + on a card", "تضغط + على بطاقة"),
+        S("start", "Open Plugins and find the card you want", "افتح الإضافات وابحث عن البطاقة التي تريدها"),
+        S("step", "Press + on the card", "اضغط + على البطاقة"),
         S("ask", "Can the app add it on this computer?", "هل يستطيع التطبيق إضافتها على هذا الجهاز؟", undefined, undefined, [
           B("yes", "نعم", [S("step", "It is added as a local server", "تُضاف كخادم محلي")]),
           B("no", "لا", [S("step", "The service's own page opens. Connect it there", "تُفتح صفحة الخدمة نفسها. اربطها هناك")]),
@@ -43,9 +36,17 @@ const CONNECT_PAGE: Page = {
       ],
     },
     {
+      head: T("What you do", "ما تفعله"),
+      items: [
+        T("The Department filter starts on your department. Choose All to see everything.", "يبدأ مرشح القسم على قسمك. اختر «الكل» لترى كل شيء."),
+        T("Press a card to read how to connect it and which words send a request to it.", "اضغط بطاقة لتقرأ كيف تربطها وأي كلمات توجّه الطلب إليها."),
+        T("A paid plugin shows “Paid, optional” and its price, with a Set up button. Set up puts the request in the chat box. Nothing runs until you press Send.", "الإضافة المدفوعة تعرض «مدفوع، اختياري» وسعرها مع زر «إعداد». يضع الإعداد الطلب في مربع المحادثة. ولا يعمل شيء حتى تضغط إرسال."),
+      ],
+    },
+    {
       head: T("Good to know", "جيد أن تعرف"),
       items: [
-        T("On an installed card, press … for Remove or Open. Remove appears only for servers added on this computer.", "على بطاقة مثبّتة اضغط … لتجد «أزل» أو «افتح». يظهر «أزل» فقط للخوادم المضافة على هذا الجهاز."),
+        T("On an installed card, press … for Remove and a link to the service's page. Remove appears only for servers added on this computer.", "على بطاقة مثبّتة اضغط … لتجد «أزل» ورابط صفحة الخدمة. يظهر «أزل» فقط للخوادم المضافة على هذا الجهاز."),
         T("Adding and removing work only inside the app. On the web the + opens the service's page.", "الإضافة والإزالة تعملان داخل التطبيق فقط. وعلى الويب يفتح + صفحة الخدمة."),
       ],
     },
@@ -59,17 +60,10 @@ const APPS_PAGE: Page = {
   lead: T("Apps are the programs your agents need on this computer, one card each, below the plugins.", "التطبيقات هي البرامج التي يحتاجها وكلاؤك على هذا الجهاز، بطاقة لكل منها، تحت الإضافات."),
   blocks: [
     {
-      head: T("What you do", "ما تفعله"),
-      items: [
-        T("Find the Apps section under the plugins. It follows the same Department filter.", "ابحث عن قسم «التطبيقات» تحت الإضافات. وهو يتبع مرشح القسم نفسه."),
-        T("Press a card to see whether the app is installed and what the last check said.", "اضغط بطاقة لترى هل التطبيق مثبّت وماذا قال آخر فحص."),
-        T("Press + to install an app that is missing. Press … and Uninstall to remove one.", "اضغط + لتثبيت تطبيق ناقص. واضغط … ثم «أزل التثبيت» لإزالة تطبيق."),
-      ],
-    },
-    {
       head: T("Installing and signing in", "التثبيت وتسجيل الدخول"),
       flow: [
-        S("start", "You press + on an app that is not installed", "تضغط + على تطبيق غير مثبّت"),
+        S("start", "Open Plugins and find the app under the plugins", "افتح الإضافات وابحث عن التطبيق تحت الإضافات"),
+        S("step", "Press + on an app that is not installed", "اضغط + على تطبيق غير مثبّت"),
         S("step", "The app installs on this computer", "يُثبَّت التطبيق على هذا الجهاز"),
         S("ask", "Does the app need you to sign in?", "هل يحتاج التطبيق إلى تسجيل دخولك؟", undefined, undefined, [
           B("no", "لا", [S("end", "The card shows Installed", "تعرض البطاقة «مثبّت»")]),
@@ -78,6 +72,14 @@ const APPS_PAGE: Page = {
             S("end", "Press it and finish the sign-in it opens", "اضغطه وأكمل تسجيل الدخول الذي يفتح"),
           ]),
         ]),
+      ],
+    },
+    {
+      head: T("What you do", "ما تفعله"),
+      items: [
+        T("The Apps section follows the same Department filter as the plugins.", "قسم «التطبيقات» يتبع مرشح القسم نفسه الذي تتبعه الإضافات."),
+        T("Press a card to see whether the app is installed and what the last check said.", "اضغط بطاقة لترى هل التطبيق مثبّت وماذا قال آخر فحص."),
+        T("To remove an app, press … and Uninstall.", "لإزالة تطبيق اضغط … ثم «أزل التثبيت»."),
       ],
     },
     {

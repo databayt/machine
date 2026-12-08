@@ -1,7 +1,7 @@
 // docs/guide/terminal: the Terminal folder: the code agents and the Brainstorm chat seats, both on one page.
 // Written from terminal/content.tsx, terminal/worker.tsx, terminal/config.ts, launchers/ and web/. Inside the app only.
 import type { Page } from "../config.ts"
-import { B, S, T } from "../stations/helpers.ts"
+import { B, C, S, T } from "../stations/helpers.ts"
 
 const TERMINAL_PAGE: Page = {
   id: "terminal",
@@ -9,10 +9,10 @@ const TERMINAL_PAGE: Page = {
   lead: T("A terminal for the code agents, and the chat sites for brainstorming, both inside the app.", "طرفية لوكلاء البرمجة، ومواقع المحادثة للعصف الذهني، وكلاهما داخل التطبيق."),
   blocks: [
     {
-      head: T("The pages", "الصفحات"),
-      items: [
-        T("Code agents: open Claude Code and the others in a terminal.", "وكلاء البرمجة: افتح Claude Code وغيره في طرفية."),
-        T("Chat seats: brainstorm on a chat site, then send the result on.", "مقاعد المحادثة: اعصف ذهنياً في موقع محادثة ثم أرسل الناتج."),
+      head: T("Inside Terminal", "داخل الطرفية"),
+      cards: [
+        C("terminal-agents", "terminal", "Open Claude Code and the others in a terminal.", "افتح Claude Code وغيره في طرفية."),
+        C("terminal-seats", "MessagesSquare", "Brainstorm on a chat site, then send it on.", "اعصف ذهنياً في موقع محادثة ثم أرسله."),
       ],
     },
     {
@@ -34,9 +34,9 @@ const AGENTS_PAGE: Page = {
       head: T("From a card to a terminal", "من البطاقة إلى الطرفية"),
       flow: [
         S("start", "Open Terminal and press an agent's card", "افتح الطرفية واضغط بطاقة وكيل"),
-        S("ask", "Is the agent installed?", "هل الوكيل مثبّت؟", undefined, undefined, [
-          B("no", "لا", [S("step", "The card says not installed. A coloured dot sends you to its setup", "تقول البطاقة «غير مثبّت». ونقطة ملوّنة تقودك إلى إعداده")]),
-          B("yes", "نعم", [S("step", "Its page opens. Press Open terminal", "تفتح صفحته. اضغط «افتح طرفية»")]),
+        S("ask", "Does the card's coloured dot show a problem?", "هل تُظهر النقطة الملوّنة على البطاقة مشكلة؟", undefined, undefined, [
+          B("yes", "نعم", [S("end", "Setup opens on the first missing step. Fix it, then come back", "يفتح الإعداد على أول خطوة ناقصة. أصلحها ثم عد")]),
+          B("no", "لا", [S("step", "Its page opens. Press Open terminal (off if not installed)", "تفتح صفحته. اضغط «افتح طرفية» (معطّلة إن لم يكن مثبّتاً)")]),
         ]),
         S("end", "The terminal opens full screen. Esc leaves it, unless you are typing in the terminal", "تفتح الطرفية بملء الشاشة. ويخرجك Esc منها، إلا إن كنت تكتب داخل الطرفية"),
       ],

@@ -42,14 +42,14 @@ test("the seven stations of the orderchain are complete pages under the chain", 
   }
 })
 
-test("every parent names an existing page, depth stays within 2, and a page follows its parent", () => {
+test("every parent names an existing page, depth stays within 4, and a page follows its parent", () => {
   PAGES.forEach((p, i) => {
     if (p.parent) {
       const at = PAGES.findIndex((q) => q.id === p.parent)
       assert.ok(at >= 0, `${p.id}: parent ${p.parent} does not exist`)
       assert.ok(at < i, `${p.id}: comes before its parent ${p.parent}`)
     }
-    assert.ok(depthOf(p, PAGES) <= 2, `${p.id}: deeper than 2`)
+    assert.ok(depthOf(p, PAGES) <= 4, `${p.id}: deeper than 4`)
   })
   assert.equal(depthOf(PAGES.find((p) => p.id === "order")!, PAGES), 0)
   assert.equal(depthOf(PAGES.find((p) => p.id === "order-gate")!, PAGES), 1)
@@ -216,4 +216,52 @@ test("every model says what it is set to, in both languages, with logos that are
   const pick = { model: "claude-opus-5-5", effort: null, label: "Opus 5.5" }
   assert.equal(MODELS.claude.now({ ...DEFAULTS, policy: "sonnet", pick }).text.en, "Opus 5.5")
   assert.equal(MODELS.claude.now({ ...DEFAULTS, policy: "sonnet", target: "agent:codex", pick }).text.en, "Sonnet 5.5")
+})
+
+// ---- the one pattern (Doors and Chat): a folder opens with cards for its own pages, a page opens with its chart ----
+
+test("a folder opens with a card for each of its pages, in order", () => {
+  for (const p of PAGES.filter((q) => !q.view && childrenOf(q.id, PAGES).length > 0)) {
+    assert.deepEqual(p.blocks[0]?.cards?.map((c) => c.page), childrenOf(p.id, PAGES).map((c) => c.id), p.id)
+  }
+})
+
+test("a page opens with its chart (the Chat page with its models), and its lists stay short", () => {
+  for (const p of PAGES.filter((q) => !q.view)) {
+    // Jobs says where they run first, then draws its chart.
+    const first = p.blocks[p.id === "order-doors-jobs" ? 1 : 0]
+    if (childrenOf(p.id, PAGES).length === 0) assert.ok(first?.flow || first?.phases || first?.models, `${p.id}: no chart first`)
+    for (const b of p.blocks) assert.ok((b.items?.length ?? 0) <= 7, `${p.id}: ${b.head?.en} has ${b.items?.length} items`)
+    for (const b of p.blocks) for (const x of [...(b.items ?? []), ...(b.lines ?? [])]) assert.ok(x.en.length <= 180, `${p.id}: ${b.head?.en}: a line of ${x.en.length} letters: ${x.en.slice(0, 60)}`)
+  }
+})
+
+test("every path of a chart starts at a start and ends at an end", () => {
+  const closes = (steps: FlowStep[]): boolean => {
+    const last = steps.at(-1)
+    return !!last && (last.kind === "end" || last.kind === "fail" || (!!last.branches?.length && last.branches.every((b) => closes(b.steps))))
+  }
+  for (const p of PAGES) for (const b of p.blocks) if (b.flow) {
+    assert.equal(b.flow[0].kind, "start", `${p.id}: ${b.head?.en}`)
+    assert.ok(closes(b.flow), `${p.id}: ${b.head?.en} does not end`)
+  }
+})
+
+test("eight departments, each a folder with a folder for each of its parts", () => {
+  const PARTS: Record<string, string[]> = {
+    tech: ["web", "mobile", "infra"],
+    business: ["vision", "coordination"],
+    sales: ["leads", "deals", "payments"],
+    marketing: ["copywriting", "translation", "relations"],
+    video: ["production", "voiceover", "edit", "capture"],
+    image: ["graphics", "screenshots"],
+    support: ["desk", "incidents"],
+    rnd: ["research", "benchmark"],
+  }
+  const root = "order-department"
+  assert.deepEqual(childrenOf(root, PAGES).map((p) => p.id), Object.keys(PARTS).map((d) => `${root}-${d}`))
+  for (const [d, parts] of Object.entries(PARTS)) {
+    const folders = childrenOf(`${root}-${d}`, PAGES).filter((p) => childrenOf(p.id, PAGES).length > 0)
+    assert.deepEqual(folders.map((p) => p.id), parts.map((s) => `${root}-${d}-${s}`))
+  }
 })

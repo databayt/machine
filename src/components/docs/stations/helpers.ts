@@ -1,5 +1,5 @@
 // docs/stations — the small builders every station page uses.
-import type { FlowStep, Status, Text, Track } from "../config.ts"
+import type { Block, FlowStep, Page, PageCard, Status, Text, Track } from "../config.ts"
 import type { ModelId } from "../models.ts"
 
 export const T = (en: string, ar: string): Text => ({ en, ar })
@@ -16,3 +16,28 @@ export const R = (en: string, ar: string, code: string, status: Status): Track =
 export const K = (en: string, ar: string, note: [string, string], code: string, model: ModelId | "none" = "none", kind: FlowStep["kind"] = "step"): FlowStep => ({ kind, text: T(en, ar), note: T(...note), code, model })
 /** A question of a long chart. */
 export const Q = (en: string, ar: string, branches: FlowStep["branches"], code?: string): FlowStep => ({ kind: "ask", text: T(en, ar), ...(code ? { code } : {}), branches })
+/** A card of a folder page: the page it opens, its mark, and one line. */
+export const C = (page: string, mark: PageCard["mark"], en: string, ar: string): PageCard => ({ page, mark, text: T(en, ar) })
+
+/**
+ * A ready request of a department (a formula file in kun/departments/<d>/formulas): how it goes, what to say to start it, what it needs
+ * from you and the rules it keeps. `id` is the page's id under `parent`.
+ */
+export const ready = (
+  parent: string,
+  id: string,
+  title: Text,
+  lead: Text,
+  of: { flow: FlowStep[]; say: Text[]; needs: Text[]; rules: Text[] },
+): Page => ({
+  id: `${parent}-${id}`,
+  parent,
+  title,
+  lead,
+  blocks: [
+    { head: T("From the request to the result", "من الطلب إلى النتيجة"), flow: of.flow },
+    { head: T("Say it like this", "قلها هكذا"), items: of.say },
+    { head: T("What it needs from you", "ما يحتاجه منك"), items: of.needs },
+    { head: T("Its rules", "قواعده"), items: of.rules },
+  ] satisfies Block[],
+})

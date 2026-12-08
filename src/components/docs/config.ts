@@ -1,5 +1,6 @@
 // docs — the guide, as typed data. Short, plain, second person; en + ar. Add a page by adding an object to PAGES.
 
+import type { Mark } from "./marks.tsx"
 import type { ModelId } from "./models.ts"
 import type { StepDetail } from "./stations/chat-detail.ts"
 import { ISSUES } from "./guide/issues.ts"
@@ -55,8 +56,8 @@ export interface PageCard {
   /** The page's id. */
   page: string
   text: Text
-  /** A brand's own mark (`/logos/<file>`), or a line icon for what has none. */
-  mark: `/logos/${string}` | "chat" | "clock" | "terminal"
+  /** A brand's own mark (`/logos/<file>`), or a line icon (marks.tsx) for what has none. */
+  mark: `/logos/${string}` | Mark
 }
 
 /** Where a behaviour stands: it works in the code today, it is a known gap, or it is planned for later. */

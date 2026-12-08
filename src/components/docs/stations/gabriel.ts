@@ -1,6 +1,6 @@
 // docs/gabriel — a station of the orderchain: the first layer, the split into steps, and the approval rule.
 import type { Page } from "../config.ts"
-import { B, S, T } from "./helpers.ts"
+import { B, C, S, T } from "./helpers.ts"
 
 export const GABRIEL: Page[] = [
   {
@@ -8,65 +8,42 @@ export const GABRIEL: Page[] = [
     parent: "order",
     title: T("Gabriel", "جبريل"),
     lead: T(
-      "Gabriel is the planner and the messenger. A small first layer reads a first message the gate left open, and Gabriel splits an ask that spans several departments into steps and holds some steps for the owner's yes.",
-      "جبريل هو المخطِّط والرسول. تقرأ طبقة أولى صغيرة الرسالة الأولى التي تركتها البوابة مفتوحة، ويقسّم جبريل الطلب الذي يمتد على عدة أقسام إلى خطوات، ويحجز بعض الخطوات لموافقة المالك.",
+      "Gabriel is the planner and the messenger. It reads a first message, splits a big ask into steps, and holds some steps for the owner's yes.",
+      "جبريل هو المخطِّط والرسول. يقرأ الرسالة الأولى، ويقسّم الطلب الكبير إلى خطوات، ويحجز بعض الخطوات لموافقة المالك.",
     ),
     blocks: [
       {
-        head: T("What it does", "ما الذي يفعله"),
-        lines: [
-          T(
-            "Most asks are one department's work and pass this station untouched, straight to the department. A one-department ask is never split.",
-            "معظم الطلبات عمل قسم واحد وتمرّ من هذه المحطة دون مساس، مباشرة إلى القسم. والطلب ذو القسم الواحد لا يُقسَّم أبداً.",
-          ),
-        ],
-        items: [
-          T(
-            "The first layer: before any agent runs, a small model reads a first message the gate left open. It answers a greeting, names a department and a route, offers a split, or says it is not sure.",
-            "الطبقة الأولى: قبل أن يعمل أي وكيل، يقرأ نموذج صغير الرسالة الأولى التي تركتها البوابة مفتوحة. فيرد على تحية، أو يسمّي قسماً ومساراً، أو يعرض تقسيماً، أو يقول إنه غير متأكد.",
-          ),
-          T(
-            "The split: an ask for several departments becomes a parent issue and at most 8 step issues, each with one lane and one piece of evidence.",
-            "التقسيم: الطلب الموجَّه إلى عدة أقسام يصير قضية أماً وثماني قضايا خطوات على الأكثر، لكل خطوة مسار واحد ودليل واحد.",
-          ),
-          T(
-            "The approval rule: six kinds of action always wait for the owner's yes, whether in a plan, in the queue or in a running agent.",
-            "قاعدة الموافقة: ست فئات من الإجراءات تنتظر دائماً موافقة المالك، سواء في الخطة أو في الطابور أو في وكيل يعمل.",
-          ),
-          T(
-            "Gabriel's commands: plan (new, next, status, sweep), queue, run, node and score.",
-            "أوامر جبريل: plan (new وnext وstatus وsweep) وqueue وrun وnode وscore.",
-          ),
+        head: T("Inside Gabriel", "داخل جبريل"),
+        cards: [
+          C("order-gabriel-front", "Cpu", "A small model reads your first message.", "نموذج صغير يقرأ رسالتك الأولى."),
+          C("order-gabriel-split", "Split", "A big ask becomes steps you can open.", "الطلب الكبير يصير خطوات يمكنك فتحها."),
+          C("order-gabriel-approval", "ShieldCheck", "Six kinds of action wait for the owner.", "ست فئات من الإجراءات تنتظر المالك."),
         ],
       },
       {
-        head: T("What comes in and what goes out", "ما يدخل وما يخرج"),
-        items: [
-          T(
-            "In: the first message of a new chat after the gate has read it, an ask typed into gabriel plan, or an issue labelled queue.",
-            "يدخل: الرسالة الأولى في محادثة جديدة بعد أن تقرأها البوابة، أو طلب مكتوب في gabriel plan، أو قضية موسومة queue.",
-          ),
-          T(
-            "Out: the message runs on with a department, a route or a brief the gate lacked; or a reply to small talk; or a Split into steps card; or issues opened only when you press Open.",
-            "يخرج: تمضي الرسالة ومعها قسم أو مسار أو موجز كانت البوابة تفتقر إليه؛ أو رد على حديث عابر؛ أو بطاقة «قسّمها إلى خطوات»؛ أو قضايا لا تُفتح إلا حين تضغط «افتحها».",
-          ),
+        head: T("From a first message to its steps", "من الرسالة الأولى إلى خطواتها"),
+        flow: [
+          S("start", "The gate passes on a first message", "تمرّر البوابة رسالة أولى"),
+          S("step", "The first layer reads it before any agent runs", "تقرؤها الطبقة الأولى قبل أن يعمل أي وكيل"),
+          S("ask", "Is it one department's work, or several?", "هل هي عمل قسم واحد أم عدة أقسام؟", undefined, undefined, [
+            B("one", "واحد", [S("end", "It goes straight to the department, never split", "تذهب مباشرة إلى القسم دون تقسيم")]),
+            B("several", "عدة", [S("step", "Gabriel shows a plan: a parent issue and up to 8 steps", "يعرض جبريل خطة: قضية أماً وحتى 8 خطوات")]),
+          ]),
+          S("step", "Nothing opens until you press Open as issues", "لا يُفتح شيء حتى تضغط «افتحها كمشكلات»"),
+          S("ask", "Is a step one of the six kinds that need the owner?", "هل الخطوة من الفئات الست التي تحتاج المالك؟", undefined, undefined, [
+            B("yes", "نعم", [S("step", "It is held until the owner says yes", "تُحجز حتى يقول المالك نعم")]),
+            B("no", "لا", [S("step", "It runs on its own lane", "تعمل على مسارها")]),
+          ]),
+          S("end", "The parent closes when all its steps close", "يُغلق الأب حين تُغلق كل خطواته"),
         ],
       },
       {
-        head: T("Status and open items", "الحال والمفتوح"),
+        head: T("Good to know", "للعلم"),
         items: [
-          T(
-            "From gabriel score --days 30 on 2026-12-05: 1 plan made, 2 order-steps opened and both closed, no needs-owner step waiting, no stuck plan. Decompose costs one opus call per plan.",
-            "من gabriel score --days 30 في 2026-12-05: خطة واحدة، وفُتحت خطوتان وأُغلقتا، ولا خطوة needs-owner تنتظر، ولا خطة عالقة. ويكلّف التفكيك استدعاء opus واحداً لكل خطة.",
-          ),
-          T(
-            "By design: plan next runs one step per call, and the maintain tick runs only plan sweep, which closes finished plans and never runs a step. Running steps unattended is the owner's choice.",
-            "بالتصميم: يشغّل plan next خطوة واحدة في كل استدعاء، ولا تشغّل نبضة الصيانة إلا plan sweep الذي يُغلق الخطط المنتهية ولا يشغّل أي خطوة. وتشغيل الخطوات دون مرافقة قرار المالك.",
-          ),
-          T(
-            "Check: gabriel plan --dry with an ask, and gabriel plan sweep --dry, show what would happen without opening anything.",
-            "افحص: gabriel plan --dry مع طلب، وgabriel plan sweep --dry، يريان ما سيحدث دون فتح شيء.",
-          ),
+          T("In: a new chat's first message, an ask typed into gabriel plan, or an issue labelled queue.", "يدخل: الرسالة الأولى في محادثة جديدة، أو طلب في gabriel plan، أو قضية موسومة queue."),
+          T("Out: a message with more detail, a reply to small talk, a Split into steps card, or issues you chose to open.", "يخرج: رسالة بتفاصيل أكثر، أو رد على حديث عابر، أو بطاقة «قسّمها إلى خطوات»، أو قضايا اخترت فتحها."),
+          T("Plan next runs one step per call. Running steps unattended is the owner's choice, so the maintain tick never does it.", "يشغّل plan next خطوة واحدة في كل استدعاء. وتشغيل الخطوات دون مرافقة قرار المالك، فلا تفعله نبضة الصيانة."),
+          T("To look without opening anything, run gabriel plan --dry with an ask.", "للاطلاع دون فتح شيء، شغّل gabriel plan --dry مع طلب."),
         ],
       },
     ],
@@ -98,32 +75,45 @@ export const GABRIEL: Page[] = [
         ],
       },
       {
+        head: T("When Haiku cannot be reached", "حين يتعذّر الوصول إلى Haiku"),
+        flow: [
+          S("start", "Haiku is the chosen reader", "Haiku هو القارئ المختار", "front/choice.ts haikuFirst"),
+          S("ask", "Is Haiku connected?", "هل Haiku متصل؟", undefined, undefined, [
+            B("yes", "نعم", [S("end", "Haiku decides", "يقرر Haiku")]),
+            B("no", "لا", [
+              S("ask", "Is the 2B ready on this computer?", "هل نموذج 2B جاهز على هذا الجهاز؟", undefined, undefined, [
+                B("yes", "نعم", [S("end", "The 2B decides, and Haiku is left alone for 60 seconds", "يقرر 2B، ويُترك Haiku 60 ثانية")]),
+                B("no", "لا", [S("end", "The message goes on without a small model", "تمضي الرسالة دون نموذج صغير")]),
+              ]),
+            ]),
+          ]),
+        ],
+      },
+      {
         head: T("The two models", "النموذجان"),
         items: [
-          T("Haiku 5.5: Claude's small model, on Kun's server with the company key. It decides, and it also writes a short brief when your words are few or unclear.", "Haiku 5.5: نموذج Claude الصغير، على خادم كُن بمفتاح الشركة. يقرر، ويكتب أيضاً موجزاً قصيراً حين تكون كلماتك قليلة أو غير واضحة."),
-          T("2B: MiniCPM5-2B, on this computer. It is a free download of about 1.6 GB. It only decides, and your message does not leave this computer for this step.", "2B: نموذج MiniCPM5-2B على هذا الجهاز. تنزيل مجاني بحجم نحو 1.6 جيجابايت. يقرر فقط، ولا تغادر رسالتك هذا الجهاز في هذه الخطوة."),
+          T("Haiku 5.5: Claude's small model on Kun's server. It decides, and writes a short brief when your words are few.", "Haiku 5.5: نموذج Claude الصغير على خادم كُن. يقرر، ويكتب موجزاً قصيراً حين تكون كلماتك قليلة."),
+          T("2B: a free 1.6 GB model on this computer. It only decides, and your message stays here.", "2B: نموذج مجاني بحجم 1.6 جيجابايت على هذا الجهاز. يقرر فقط، وتبقى رسالتك هنا."),
         ],
       },
       {
         head: T("Choose who reads", "اختر من يقرأ"),
-        lines: [T("Settings, then General, then Quick read of my first message.", "الإعدادات، ثم عام، ثم «قراءة سريعة لرسالتي الأولى».")],
+        lines: [T("Settings, General, Quick read of my first message.", "الإعدادات، عام، «قراءة سريعة لرسالتي الأولى».")],
         items: [
-          T("Haiku: the default.", "Haiku: الافتراضي."),
-          T("This computer: the 2B alone. Haiku is never asked, and a message with several jobs skips the 2B.", "هذا الجهاز: نموذج 2B وحده. لا يُسأل Haiku أبداً، والرسالة التي فيها عدة مهام تتخطى 2B."),
-          T("Both: the 2B reads first. Haiku helps when the 2B is unsure, too slow, or sees several jobs.", "الاثنان: يقرأ 2B أولاً. ويساعد Haiku حين لا يكون 2B متأكداً، أو يكون بطيئاً، أو تكون هناك عدة مهام."),
+          T("Haiku: the default. If it is not connected and the 2B is ready, the 2B decides that message.", "Haiku: الافتراضي. وإن لم يكن متصلاً وكان 2B جاهزاً، يقرر 2B تلك الرسالة."),
+          T("This computer: the 2B alone. Haiku is never asked.", "هذا الجهاز: نموذج 2B وحده. لا يُسأل Haiku أبداً."),
+          T("Both: the 2B reads first, and Haiku helps when the 2B is unsure or slow.", "الاثنان: يقرأ 2B أولاً، ويساعد Haiku حين لا يكون 2B متأكداً أو يكون بطيئاً."),
           T("Off: no small model reads it.", "إيقاف: لا يقرؤها أي نموذج صغير."),
         ],
       },
       {
         head: T("Limits", "الحدود"),
         items: [
-          T("It reads only the first message of a chat that goes to Kun, up to 6,000 characters.", "لا يقرأ إلا الرسالة الأولى في محادثة موجّهة إلى كُن، وحتى 6,000 حرف."),
-          T("The gate's own choice always stands. A small model only fills what is missing.", "اختيار البوابة يبقى دائماً. والنموذج الصغير يملأ الناقص فقط."),
-          T("Passwords and keys are hidden before anything is sent to Haiku.", "تُخفى كلمات المرور والمفاتيح قبل إرسال أي شيء إلى Haiku."),
-          T("Waiting: 12 seconds for Haiku, 20 for the 2B. If it fails, your message goes on without it.", "الانتظار: 12 ثانية لـ Haiku و20 لـ 2B. وإن فشل تمضي رسالتك بدونه."),
-          T("Haiku has a shared monthly budget and 200 reads a day for each person.", "لـ Haiku ميزانية شهرية مشتركة، و200 قراءة في اليوم لكل شخص."),
-          T("The 2B needs about 3 GB of free memory.", "يحتاج 2B إلى نحو 3 جيجابايت من الذاكرة الفارغة."),
-          T("The folded line under an answer shows who read it and what was used. It calls this the Front layer.", "السطر المطوي تحت الإجابة يبيّن من قرأ الرسالة وما استُخدم. ويسمّيها «الطبقة الأمامية»."),
+          T("It reads only the first message of a chat to Kun, up to 6,000 characters. The gate's own choice always stands.", "لا يقرأ إلا الرسالة الأولى في محادثة إلى كُن، وحتى 6,000 حرف. واختيار البوابة يبقى دائماً."),
+          T("Passwords and keys are hidden before anything goes to Haiku.", "تُخفى كلمات المرور والمفاتيح قبل إرسال أي شيء إلى Haiku."),
+          T("If a model is too slow or fails, your message goes on without it. Haiku gets 12 seconds, the 2B 20.", "إن تأخر نموذج أو فشل تمضي رسالتك بدونه. يُمهَل Haiku 12 ثانية و2B عشرين."),
+          T("Haiku has a shared monthly budget and 200 reads a day for each person. The 2B needs about 3 GB of free memory.", "لـ Haiku ميزانية شهرية مشتركة و200 قراءة يومياً لكل شخص. ويحتاج 2B إلى نحو 3 جيجابايت من الذاكرة الفارغة."),
+          T("The folded line under an answer shows who read your message.", "السطر المطوي تحت الإجابة يبيّن من قرأ رسالتك."),
         ],
       },
     ],
@@ -138,85 +128,44 @@ export const GABRIEL: Page[] = [
     ),
     blocks: [
       {
-        head: T("When an ask is split", "متى يُقسَّم الطلب"),
-        items: [
-          T(
-            "Machine chat: the first message addresses two or more departments (each scoring 2 or more in the gate), or hands parts to several people ('have marketing … and sales …', 'coordinate', «نسّق»). A link under the first answer opens the card. The first layer can also open it in place of a run.",
-            "محادثة Machine: تخاطب الرسالة الأولى قسمين أو أكثر (كل منهما بنقطتين فأكثر في البوابة)، أو توزّع أجزاء على عدة أشخاص («have marketing … and sales …» أو «coordinate» أو «نسّق»). ويفتح رابط تحت الجواب الأول البطاقة. ويمكن للطبقة الأمامية أن تفتحها بدل التشغيل.",
-          ),
-          T(
-            "Private chats: the chat must run in a department whose data class is own, because steps open as issues, mostly public. A private chat is never offered a plan.",
-            "المحادثات الخاصة: يجب أن تجري المحادثة في قسم فئة بياناته own لأن الخطوات تُفتح كقضايا، معظمها عام. والمحادثة الخاصة لا تُعرض عليها خطة أبداً.",
-          ),
-          T(
-            "An issue open in the app: the same card shows, but each step is a button that starts that step, and nothing is opened as issues.",
-            "قضية مفتوحة في التطبيق: تظهر البطاقة نفسها، لكن كل خطوة زر يبدأها، ولا يُفتح شيء كقضايا.",
-          ),
-          T(
-            "Terminal: when someone runs gabriel plan with the ask.",
-            "الطرفية: حين يشغّل أحد gabriel plan مع الطلب.",
-          ),
-          T(
-            "The queue: never. A queue issue runs as one task.",
-            "الطابور: أبداً. وقضية queue تُنفَّذ كمهمة واحدة.",
-          ),
-        ],
-      },
-      {
         head: T("From ask to opened issues", "من الطلب إلى القضايا المفتوحة"),
         flow: [
-          S("start", "The card opens for an ask of 1 to 4000 characters.", "تُفتح البطاقة لطلب من 1 إلى 4000 حرف.", "gabriel/plan-card.tsx PlanCard"),
-          S("step", "The app runs gabriel plan --dry --json, up to 5 minutes. The preview is saved under ~/.kun/machine/plans.", "يشغّل التطبيق gabriel plan --dry --json، حتى 5 دقائق. ويُحفظ العرض تحت ‎~/.kun/machine/plans.", "gabriel/rust.rs gabriel_plan"),
-          S("ask", "Is a repo chosen, and is the setting Haiku or Both?", "هل اختير مستودع، وهل الإعداد Haiku أو الاثنان؟", "gabriel/rust.rs dry_plan", undefined, [
-            B("yes", "نعم", [S("step", "Haiku proposes the steps first. The planner checks them with no model call. If they fail, the decompose call runs.", "يقترح Haiku الخطوات أولاً. ويفحصها المخطِّط دون استدعاء نموذج. وإن فشلت يعمل استدعاء التفكيك.", "front/rust.rs split_steps")]),
-            B("no", "لا", [S("step", "The decompose call runs: one call on the judge lane.", "يعمل استدعاء التفكيك: نداء واحد على مسار الحكم.")]),
-          ]),
-          S("step", "The steps are validated by code, not by a model.", "تُتحقق الخطوات بالشيفرة لا بنموذج."),
-          S("step", "The card lists each step with its department, lane, what it waits for, and which steps need your yes.", "تسرد البطاقة كل خطوة بقسمها ومسارها وما تنتظره، وأي الخطوات تحتاج موافقتك.", "gabriel/plan-card.tsx PlanCard"),
+          S("start", "You send an ask that spans several departments", "ترسل طلباً يمتد على عدة أقسام", "gabriel/plan-card.tsx PlanCard"),
+          S("step", "A preview is made and saved on this computer", "يُعدّ عرض مسبق ويُحفظ على هذا الجهاز", "gabriel/rust.rs gabriel_plan"),
+          S("step", "Steps are proposed, then checked by code", "تُقترح الخطوات ثم تفحصها الشيفرة", "front/rust.rs split_steps"),
+          S("step", "The card lists each step and which need your yes", "تسرد البطاقة كل خطوة وما يحتاج موافقتك"),
           S("ask", "Do you press Open as issues?", "هل تضغط «افتحها كمشكلات»؟", "gabriel/actions.ts gabrielOpen", undefined, [
-            B("no", "لا", [S("end", "You cancel. Nothing was opened.", "تلغي. ولم يُفتح شيء.")]),
-            B("yes", "نعم", [S("step", "gabriel plan --steps-file replays exactly the previewed steps, with no second model call.", "يعيد gabriel plan --steps-file الخطوات المعروضة نفسها بلا استدعاء نموذج ثانٍ.", "gabriel/rust.rs gabriel_open")]),
+            B("no", "لا", [S("end", "You cancel. Nothing was opened", "تلغي. ولم يُفتح شيء")]),
+            B("yes", "نعم", [S("step", "The previewed steps are replayed, with no second model call", "تُعاد الخطوات المعروضة بلا استدعاء نموذج ثانٍ", "gabriel/rust.rs gabriel_open")]),
           ]),
-          S("step", "The public guard checks the ask and every step. The parent opens with a key from the repo and the ask, so the same ask never opens twice. Each step becomes a sub-issue in its own repo, in dependency order, linked natively to the parent.", "يفحص الحارس العام الطلب وكل خطوة. ويُفتح الأب بمفتاح من المستودع والطلب فلا يُفتح الطلب نفسه مرتين. وتصبح كل خطوة قضية فرعية في مستودعها بترتيب الاعتماديات، مرتبطة أصلاً بالأب."),
-          S("end", "The saved preview is deleted, so it cannot be opened a second time.", "يُحذف العرض المحفوظ فلا يمكن فتحه مرة ثانية."),
+          S("step", "The public guard checks the ask and every step", "يفحص الحارس العام الطلب وكل خطوة"),
+          S("step", "The parent opens once, then each step in its own repo", "يُفتح الأب مرة واحدة، ثم كل خطوة في مستودعها"),
+          S("end", "The saved preview is deleted, so it cannot open twice", "يُحذف العرض المحفوظ فلا يُفتح مرتين"),
         ],
       },
       {
-        head: T("The decompose call and its checks", "استدعاء التفكيك وفحوصه"),
+        head: T("When an ask is split", "متى يُقسَّم الطلب"),
         items: [
-          T(
-            "The call: one run on the judge lane (opus, high effort), at most 3 turns and 300 seconds, as job gabriel:plan. A judge lane set to a Fable model is refused, because Fable runs only in attended sessions.",
-            "الاستدعاء: تشغيل واحد على مسار الحكم (opus وجهد عالٍ)، 3 أدوار و300 ثانية كحد أقصى، بالمهمة gabriel:plan. ويُرفض مسار حكم بنموذج Fable لأن Fable يعمل فقط في الجلسات المرافَقة.",
-          ),
-          T(
-            "The rules it is given: at most 8 steps, each one lane, 30 minutes or less, with one piece of evidence. Parallel steps carry no depends_on. No publish, production deploy, spend, message or delete step unless the ask names it.",
-            "القواعد التي يُعطاها: 8 خطوات كحد أقصى، لكل واحدة مسار واحد و30 دقيقة أو أقل ودليل واحد. والخطوات المتوازية بلا depends_on. ولا خطوة نشر أو نشر إلى الإنتاج أو صرف أو مراسلة أو حذف ما لم يسمّها الطلب.",
-          ),
-          T(
-            "The checks: each step needs a title and an acceptance line, a known department or sub-department, a known formula if it names one, and a lane in lookup, research, build, mechanical or free. The judge lane is refused. Dependencies must exist and have no cycle.",
-            "الفحوص: تحتاج كل خطوة عنواناً وسطر قبول وقسماً أو قسماً فرعياً معروفاً وصيغة معروفة إن سمّت واحدة ومساراً من lookup أو research أو build أو mechanical أو free. ومسار الحكم مرفوض. ويجب أن توجد الاعتماديات وألا تكون دائرية.",
-          ),
-          T(
-            "Steps from Haiku face the app's check first: 1 to 8 steps, a known department, one of the first four lanes, and a valid repo. A step that fails it sends the card back to the decompose call.",
-            "الخطوات القادمة من Haiku تمرّ أولاً بفحص التطبيق: من 1 إلى 8 خطوات، وقسم معروف، ومسار من أول أربعة، ومستودع صالح. والخطوة التي تفشل فيه ترجع بالبطاقة إلى استدعاء التفكيك.",
-          ),
+          T("Machine chat: the first message addresses two or more departments, or hands parts to several people. A link under the first answer opens the card.", "محادثة Machine: تخاطب الرسالة الأولى قسمين أو أكثر، أو توزّع أجزاء على عدة أشخاص. ويفتح رابط تحت الجواب الأول البطاقة."),
+          T("Private chats are never offered a plan, because steps open as issues that are mostly public.", "المحادثات الخاصة لا تُعرض عليها خطة أبداً، لأن الخطوات تُفتح كقضايا معظمها عام."),
+          T("An issue open in the app shows the same card, but each step is a button that starts it.", "قضية مفتوحة في التطبيق تُظهر البطاقة نفسها، لكن كل خطوة زر يبدؤها."),
+          T("The terminal splits when someone runs gabriel plan. The queue never splits: a queue issue runs as one task.", "تقسّم الطرفية حين يشغّل أحد gabriel plan. والطابور لا يقسّم أبداً: قضية queue تُنفَّذ كمهمة واحدة."),
+        ],
+      },
+      {
+        head: T("The planning call and its checks", "استدعاء التخطيط وفحوصه"),
+        items: [
+          T("One call on the judge lane. A lane set to a Fable model is refused, because Fable runs only in attended sessions.", "استدعاء واحد على مسار الحكم. ويُرفض مسار بنموذج Fable لأن Fable يعمل فقط في الجلسات المرافَقة."),
+          T("At most 8 steps, each with one lane and one piece of evidence. No publish, deploy, spend, message or delete step unless the ask names it.", "8 خطوات كحد أقصى، لكل منها مسار واحد ودليل واحد. ولا خطوة نشر أو صرف أو مراسلة أو حذف ما لم يسمّها الطلب."),
+          T("Code checks every step: a known department, a valid lane (never the judge lane), and dependencies that exist and never loop.", "تفحص الشيفرة كل خطوة: قسم معروف، ومسار صالح (وليس مسار الحكم)، واعتماديات موجودة لا تدور في حلقة."),
         ],
       },
       {
         head: T("After it is open", "بعد الفتح"),
         items: [
-          T(
-            "Refresh: the card reads each child's state: closed, needs the owner, running, in review, blocked or ready.",
-            "التحديث: تقرأ البطاقة حالة كل قضية فرعية: مغلقة أو تحتاج المالك أو قيد التنفيذ أو قيد المراجعة أو متوقفة أو جاهزة.",
-          ),
-          T(
-            "Run: gabriel plan next picks the first ready step by number. A step is not ready if it is closed, needs-owner, running, in review, or waiting on an open dependency. At most 2 run at once on this Mac. The run ticks the acceptance box once it holds, and the step then waits for the accept loop.",
-            "التشغيل: يختار gabriel plan next أول خطوة جاهزة بالرقم. ولا تكون الخطوة جاهزة إن كانت مغلقة أو needs-owner أو قيد التشغيل أو قيد المراجعة أو تنتظر اعتمادية مفتوحة. ويعمل على هذا الحاسوب اثنتان كحد أقصى في آن. ويؤشّر التشغيل خانة القبول حين تتحقق، ثم تنتظر الخطوة حلقة القبول.",
-          ),
-          T(
-            "Close: a parent closes when all its steps are closed. Since kun db2a44d, gabriel plan sweep closes every finished plan on each maintain tick, where before it waited for someone to run plan status.",
-            "الإغلاق: يُغلق الأب حين تُغلق كل خطواته. ومنذ kun db2a44d يغلق gabriel plan sweep كل خطة منتهية في كل نبضة صيانة، بعد أن كانت تنتظر أن يشغّل أحد plan status.",
-          ),
+          T("The card shows each step's state: closed, needs the owner, running, in review, blocked or ready.", "تُظهر البطاقة حالة كل خطوة: مغلقة أو تحتاج المالك أو قيد التنفيذ أو قيد المراجعة أو متوقفة أو جاهزة."),
+          T("Plan next runs the first ready step, and at most 2 run at once on this Mac. A finished step waits for the accept loop.", "يشغّل plan next أول خطوة جاهزة، وتعمل اثنتان كحد أقصى في آن على هذا الحاسوب. وتنتظر الخطوة المنتهية حلقة القبول."),
+          T("A parent closes when all its steps close. Plan sweep does it on every maintain tick.", "يُغلق الأب حين تُغلق كل خطواته. ويفعل plan sweep ذلك في كل نبضة صيانة."),
         ],
       },
     ],
@@ -231,79 +180,48 @@ export const GABRIEL: Page[] = [
     ),
     blocks: [
       {
-        head: T("The six rules", "القواعد الست"),
-        lines: [
-          T(
-            "Unattended work may read, build, test, draft, and commit and push to main after green. Everything below waits for the owner.",
-            "العمل دون مرافقة يستطيع القراءة والبناء والاختبار والصياغة، والإيداع والدفع إلى main بعد النجاح. وكل ما يلي ينتظر المالك.",
-          ),
+        head: T("The queue", "الطابور"),
+        flow: [
+          S("start", "A teammate files an ask as an issue labelled queue", "يفتح زميل طلباً كقضية موسومة queue"),
+          S("ask", "Does the author have write access to the repo?", "هل لدى كاتب الطلب صلاحية كتابة على المستودع؟", undefined, undefined, [
+            B("no", "لا", [S("fail", "Refused: the queue is for the team", "يُرفض: الطابور للفريق")]),
+            B("yes", "نعم", [S("step", "The ask is checked against the six rules", "يُفحص الطلب مقابل القواعد الست")]),
+          ]),
+          S("ask", "Does it match one of the six rules?", "هل يطابق إحدى القواعد الست؟", undefined, undefined, [
+            B("yes", "نعم", [S("fail", "Refused, naming the rule. Only the owner may do it", "يُرفض مع تسمية القاعدة. فهو من شأن المالك وحده")]),
+            B("no", "لا", [S("step", "Gabriel posts a fingerprint of the ask and waits", "ينشر جبريل بصمة للطلب وينتظر")]),
+          ]),
+          S("ask", "Did the owner comment yes or «نعم», with the ask unedited?", "هل علّق المالك «yes» أو «نعم» دون تعديل الطلب؟", undefined, undefined, [
+            B("no", "لا", [S("end", "It waits. Editing the ask voids an earlier yes", "ينتظر. وتعديل الطلب يُبطل أي موافقة سابقة")]),
+            B("declined", "رفض", [S("fail", "The owner declined", "رفض المالك")]),
+            B("yes", "نعم", [S("step", "The daily cap is checked: at most 5 runs a day", "يُفحص السقف اليومي: 5 تشغيلات يومياً على الأكثر")]),
+          ]),
+          S("step", "It runs on its lane, capped at build unless the yes names one", "يعمل على مساره، بسقف build ما لم يسمِّ الرد مساراً"),
+          S("end", "Each run has at most 40 turns and 30 minutes", "لكل تشغيل 40 دوراً و30 دقيقة على الأكثر"),
         ],
+      },
+      {
+        head: T("The six rules", "القواعد الست"),
         items: [
-          T("Production deploys.", "النشر إلى الإنتاج."),
-          T("Publishing.", "النشر العلني."),
-          T("Spending money.", "صرف المال."),
-          T("Messages to a person.", "الرسائل إلى شخص."),
-          T("Deleting data.", "حذف البيانات."),
-          T("Changes to a model or to billing settings.", "تغيير النموذج أو إعدادات الفوترة."),
+          T("Unattended work may read, build, test, draft, and commit and push to main after green.", "العمل دون مرافقة يستطيع القراءة والبناء والاختبار والصياغة، والإيداع والدفع إلى main بعد النجاح."),
+          T("These always wait for the owner: production deploys, publishing, spending, messages to a person, deleting data, and model or billing changes.", "هذه تنتظر المالك دائماً: النشر إلى الإنتاج، والنشر العلني، والصرف، والرسائل إلى شخص، وحذف البيانات، وتغيير النموذج أو الفوترة."),
         ],
       },
       {
         head: T("Where it is checked", "أين تُفحص"),
         items: [
-          T(
-            "Planning: a step that matches the mandate's ask_patterns is labelled needs-owner, and plan next never picks it.",
-            "التخطيط: الخطوة التي تطابق ask_patterns في التفويض تُوسم needs-owner ولا يختارها plan next أبداً.",
-          ),
-          T(
-            "The queue: an ask that matches ask_patterns is refused before it runs, with the rule named.",
-            "الطابور: يُرفض الطلب الذي يطابق ask_patterns قبل أن يعمل، مع تسمية القاعدة.",
-          ),
-          T(
-            "Running: every gabriel run puts the mandate in the run's contract and sets KUN_MANDATE=1. The hook mandate-guard.sh then blocks any Bash command that matches blocked_commands. If the mandate cannot be read, an unattended run is blocked, not allowed.",
-            "التشغيل: كل gabriel run يضع التفويض في عقد التشغيل ويضبط KUN_MANDATE=1. فيحجب الخطّاف mandate-guard.sh أي أمر Bash يطابق blocked_commands. وإن تعذّرت قراءة التفويض يُحجب التشغيل دون مرافقة ولا يُسمح به.",
-          ),
-          T(
-            "An attended session is untouched: there the person at the keyboard is the gate.",
-            "والجلسة المرافَقة لا تُمسّ: فالشخص أمام لوحة المفاتيح هو البوابة فيها.",
-          ),
-        ],
-      },
-      {
-        head: T("The queue", "الطابور"),
-        flow: [
-          S("start", "A teammate files an ask as an issue labelled queue.", "يفتح زميل طلباً كقضية موسومة queue."),
-          S("ask", "Does the author have write access to the repo?", "هل لدى كاتب الطلب صلاحية كتابة على المستودع؟", undefined, undefined, [
-            B("no", "لا", [S("fail", "Refused: the queue is for the team.", "يُرفض: الطابور للفريق.")]),
-            B("yes", "نعم", [S("step", "The ask is checked against ask_patterns.", "يُفحص الطلب مقابل ask_patterns.")]),
-          ]),
-          S("ask", "Does it match one of the six rules?", "هل يطابق إحدى القواعد الست؟", undefined, undefined, [
-            B("yes", "نعم", [S("fail", "Refused, naming the rule. Only the owner may do it.", "يُرفض مع تسمية القاعدة. فهو من شأن المالك وحده.")]),
-            B("no", "لا", [S("step", "Gabriel posts a fingerprint of the title and body and asks.", "ينشر جبريل بصمة للعنوان والنص ويسأل.")]),
-          ]),
-          S("ask", "Did the owner comment yes or «نعم» after the fingerprint, with the ask unedited?", "هل علّق المالك «yes» أو «نعم» بعد البصمة دون أن يُعدَّل الطلب؟", undefined, undefined, [
-            B("no", "لا", [S("end", "It waits. Editing the title or body voids an earlier yes and Gabriel asks again.", "ينتظر. وتعديل العنوان أو النص يُبطل أي موافقة سابقة ويسأل جبريل من جديد.")]),
-            B("declined", "رفض", [S("fail", "The owner declined.", "رفض المالك.")]),
-            B("yes", "نعم", [S("step", "The daily cap is checked: at most 5 runs a day.", "يُفحص السقف اليومي: 5 تشغيلات يومياً على الأكثر.")]),
-          ]),
-          S("step", "The run starts on the lane the ask wanted, held to the build ceiling unless the yes names a lane.", "يبدأ التشغيل على المسار الذي طلبه الطلب، ومقيَّداً بسقف build ما لم يسمِّ الرد مساراً."),
-          S("end", "Each run has at most 40 turns and 30 minutes, under the mandate.", "لكل تشغيل 40 دوراً و30 دقيقة على الأكثر، تحت التفويض."),
+          T("Planning: a matching step is held for the owner and never picked.", "التخطيط: الخطوة المطابقة تُحجز للمالك ولا تُختار أبداً."),
+          T("The queue: a matching ask is refused before it runs, with the rule named.", "الطابور: يُرفض الطلب المطابق قبل أن يعمل، مع تسمية القاعدة."),
+          T("Running: a guard blocks matching commands. If the rule cannot be read, an unattended run is blocked.", "التشغيل: يحجب حارس الأوامر المطابقة. وإن تعذّرت قراءة القاعدة يُحجب التشغيل دون مرافقة."),
+          T("An attended session is untouched: the person at the keyboard is the gate.", "والجلسة المرافَقة لا تُمسّ: فالشخص أمام لوحة المفاتيح هو البوابة."),
         ],
       },
       {
         head: T("The owner's yes and the lanes", "موافقة المالك والمسارات"),
         items: [
-          T(
-            "The yes: a comment from the owner that starts with yes or «نعم», with an optional lane word after it. It is the only approval. Yes judge also grants the judge lane.",
-            "الموافقة: تعليق من المالك يبدأ بـ yes أو «نعم»، مع كلمة مسار اختيارية بعده. وهي الموافقة الوحيدة. و«yes judge» تمنح مسار judge أيضاً.",
-          ),
-          T(
-            "Lanes: a plan cannot ask for the judge lane. Opus planning is spent only on the decompose call.",
-            "المسارات: لا تستطيع الخطة طلب مسار judge. ويُصرف تخطيط opus على استدعاء التفكيك وحده.",
-          ),
-          T(
-            "Fable: any lane that runs on a Fable model is refused, in a queue run and in a plan, because Fable runs only in attended sessions.",
-            "Fable: يُرفض أي مسار يعمل بنموذج Fable، في تشغيل الطابور وفي الخطة، لأن Fable يعمل فقط في الجلسات المرافَقة.",
-          ),
+          T("The yes is a comment from the owner starting with yes or «نعم». It is the only approval, and adding judge also grants the judge lane.", "الموافقة تعليق من المالك يبدأ بـ yes أو «نعم». وهي الموافقة الوحيدة، وإضافة judge تمنح مسار judge أيضاً."),
+          T("A plan cannot ask for the judge lane.", "لا تستطيع الخطة طلب مسار judge."),
+          T("Any lane on a Fable model is refused, because Fable runs only in attended sessions.", "يُرفض أي مسار بنموذج Fable، لأن Fable يعمل فقط في الجلسات المرافَقة."),
         ],
       },
     ],

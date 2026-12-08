@@ -1,7 +1,7 @@
 // docs/guide/start: the Start folder: what Machine is, and what a person does on the first day.
 // Written from README.md, install/, readiness/overview.tsx, network/rust.rs (self-registration), machines/ and menu/banner.tsx.
 import type { Page } from "../config.ts"
-import { B, S, T } from "../stations/helpers.ts"
+import { B, C, S, T } from "../stations/helpers.ts"
 
 const START_PAGE: Page = {
   id: "start",
@@ -9,10 +9,10 @@ const START_PAGE: Page = {
   lead: T("What Machine is, and what to do the first time you open it.", "ما هي الآلة، وماذا تفعل أول مرة تفتحها."),
   blocks: [
     {
-      head: T("The pages", "الصفحات"),
-      items: [
-        T("Machine: what the app is made of and how to work on it.", "الآلة: مم يتكوّن التطبيق وكيف تعمل عليه."),
-        T("First day: from the first launch to your first issue.", "اليوم الأول: من أول تشغيل إلى أول مهمة."),
+      head: T("Inside Start", "داخل ابدأ"),
+      cards: [
+        C("machine", "Cpu", "What the app is made of, and how to work on it.", "مم يتكوّن التطبيق، وكيف تعمل عليه."),
+        C("start-first-day", "Compass", "From the first launch to your first issue.", "من أول تشغيل إلى أول مهمة."),
       ],
     },
   ],
@@ -29,20 +29,22 @@ const MACHINE_PAGE: Page = {
   ),
   blocks: [
     {
+      head: T("Work on it", "اعمل عليه"),
+      flow: [
+        S("start", "You want to change Machine", "تريد تغيير الآلة"),
+        S("step", "Start from an issue on databayt/machine", "ابدأ من قضية في databayt/machine"),
+        S("step", "pnpm tauri dev opens the app with live reload on port 3000", "pnpm tauri dev يفتح التطبيق مع إعادة التحميل الحي على المنفذ 3000"),
+        S("step", "Run pnpm test and pnpm typecheck, and cargo test inside machine/", "شغّل pnpm test وpnpm typecheck، وcargo test داخل machine/"),
+        S("end", "Push the change to main", "ادفع التغيير إلى main"),
+      ],
+    },
+    {
       head: T("What is inside", "ما بداخله"),
       items: [
         T("src/: the interface, a static Next.js export bundled into the app. No server, no remote origin.", "src/: الواجهة، تصدير ثابت من Next.js مدمج في التطبيق. بلا خادم وبلا مصدر بعيد."),
         T("src/components/<feature>/: one folder per screen. Its Rust, actions, pure logic and tests sit side by side.", "src/components/<feature>/: مجلد لكل شاشة. فيه Rust والإجراءات والمنطق الصافي والاختبارات جنباً إلى جنب."),
         T("machine/: the Tauri 2 shell in Rust. It keeps the secrets, runs the agents and enforces the limits.", "machine/: غلاف Tauri 2 بلغة Rust. يحفظ الأسرار ويشغّل الوكلاء ويفرض الحدود."),
         T("Kun is read, never copied: departments, formulas, skills and profiles come from the kun checkout on disk.", "كن يُقرأ ولا يُنسخ: الأقسام والصيغ والمهارات والملفات الشخصية تأتي من نسخة kun على القرص."),
-      ],
-    },
-    {
-      head: T("Work on it", "اعمل عليه"),
-      items: [
-        T("pnpm tauri dev opens the app with live reload on port 3000.", "pnpm tauri dev يفتح التطبيق مع إعادة التحميل الحي على المنفذ 3000."),
-        T("pnpm test and pnpm typecheck before every push; cargo test inside machine/ for the Rust.", "pnpm test وpnpm typecheck قبل كل دفع؛ وcargo test داخل machine/ لكود Rust."),
-        T("Every change starts from an issue on databayt/machine and lands on main.", "كل تغيير يبدأ من قضية في databayt/machine ويصل إلى main."),
       ],
     },
     {
@@ -65,10 +67,10 @@ const FIRST_DAY_PAGE: Page = {
       flow: [
         S("start", "You open the app", "تفتح التطبيق"),
         S("ask", "Is kun already on this computer?", "هل كن موجود على هذا الحاسوب؟", undefined, undefined, [
-          B("no", "لا", [S("step", "Install opens. You type your computer password and a GitHub code", "يفتح التثبيت. تكتب كلمة مرور جهازك ورمز GitHub")]),
-          B("yes", "نعم", [S("step", "A red doctor opens Settings. Otherwise you land on the chat", "إن كان الطبيب أحمر تفتح الإعدادات، وإلا تصل إلى المحادثة")]),
+          B("no", "لا", [S("step", "Install opens. You type your computer password", "يفتح التثبيت. تكتب كلمة مرور جهازك")]),
+          B("yes", "نعم", [S("step", "Settings opens if the check is red. Otherwise the chat", "تفتح الإعدادات إن كان الفحص أحمر، وإلا المحادثة")]),
         ]),
-        S("step", "In Settings, press Fix everything until the card says the computer is ready", "في الإعدادات اضغط «أصلح كل شيء» حتى تقول البطاقة إن الجهاز جاهز"),
+        S("step", "Open Settings and press Fix everything until the computer is ready", "افتح الإعدادات واضغط «أصلح كل شيء» حتى يصير الجهاز جاهزاً"),
         S("step", "Open Registry and find your computer in the list", "افتح السجل وابحث عن حاسوبك في القائمة"),
         S("end", "Open Issues and press Take on the issue you want", "افتح المهام واضغط «خذها» على المهمة التي تريدها"),
       ],

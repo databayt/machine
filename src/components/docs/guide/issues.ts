@@ -1,7 +1,7 @@
 // docs/guide/issues: the Issues folder: taking an issue, and replying to one.
 // Written from menu/home.tsx, menu/banner.tsx, menu/for-issue.tsx, menu/issue-line.ts, tasks/issues-view.tsx and tasks/rust (ghissues.rs).
 import type { Page } from "../config.ts"
-import { B, S, T } from "../stations/helpers.ts"
+import { B, C, S, T } from "../stations/helpers.ts"
 
 const ISSUES_PAGE: Page = {
   id: "issues",
@@ -9,10 +9,10 @@ const ISSUES_PAGE: Page = {
   lead: T("The work waiting for you, one issue at a time.", "العمل الذي ينتظرك، مهمة بعد مهمة."),
   blocks: [
     {
-      head: T("The pages", "الصفحات"),
-      items: [
-        T("Take an issue: read it, take it, and send it to an agent.", "خذ مهمة: اقرأها وخذها وأرسلها إلى وكيل."),
-        T("Reply to an issue: write a comment on GitHub, or hand it to someone.", "الرد على مهمة: اكتب تعليقاً على GitHub أو أسندها إلى شخص."),
+      head: T("Inside Issues", "داخل المهام"),
+      cards: [
+        C("issue", "ListChecks", "Read it, take it, send it to an agent.", "اقرأها وخذها وأرسلها إلى وكيل."),
+        C("issues-reply", "MessageSquareReply", "Comment on GitHub, or hand it to someone.", "علّق على GitHub أو أسندها إلى شخص."),
       ],
     },
   ],
@@ -30,7 +30,7 @@ const ISSUE_PAGE: Page = {
         S("start", "Open Issues and read the card", "افتح المهام واقرأ البطاقة"),
         S("ask", "Do you want to read it on GitHub first?", "هل تريد قراءتها على GitHub أولاً؟", undefined, undefined, [
           B("yes", "نعم", [S("step", "Press Open to see it in your browser", "اضغط «افتح» لتراها في المتصفح")]),
-          B("no", "لا", [S("step", "Use the arrows to move to another issue", "استخدم الأسهم للانتقال إلى مهمة أخرى")]),
+          B("no", "لا", [S("step", "Use the arrows to pick the issue you want", "استخدم الأسهم لتختار المهمة التي تريدها")]),
         ]),
         S("step", "Press Take. The issue is assigned to you on GitHub", "اضغط «خذها». تُسند المهمة إليك على GitHub"),
         S("end", "The chat opens with the issue already written. Send it", "تفتح المحادثة والمهمة مكتوبة فيها. أرسلها"),
@@ -64,17 +64,11 @@ const REPLY_PAGE: Page = {
   lead: T("Reply writes a comment on the issue on GitHub, in your name.", "«ردّ» يكتب تعليقاً على المهمة في GitHub باسمك."),
   blocks: [
     {
-      head: T("Where to find it", "أين تجده"),
-      items: [
-        T("Open the gear beside the chat box and choose the Issues tab, when your department has one.", "افتح الترس بجانب مربع المحادثة واختر تبويب المهام، إن كان لقسمك تبويب."),
-        T("Each row has a ⋯ menu with Open on GitHub, Assign and Reply.", "لكل صف قائمة ⋯ فيها «افتح على GitHub» و«أسند» و«ردّ»."),
-        T("The filters All, Mine and Free narrow the list. A free row has Take, and one that is yours has Continue.", "المرشّحات «الكل» و«مسائلي» و«غير مسندة» تضيّق القائمة. في الصف غير المسند «خذها»، وفي صفك «تابع»."),
-      ],
-    },
-    {
       head: T("Write a reply", "اكتب رداً"),
       flow: [
-        S("start", "Open ⋯ and press Reply", "افتح ⋯ واضغط «ردّ»"),
+        S("start", "Open the gear beside the chat box", "افتح الترس بجانب مربع المحادثة"),
+        S("step", "Choose the Issues tab, if your department has one", "اختر تبويب المهام، إن كان لقسمك تبويب"),
+        S("step", "On a row, open ⋯ and press Reply", "على صف، افتح ⋯ واضغط «ردّ»"),
         S("step", "Write your comment in the box", "اكتب تعليقك في المربع"),
         S("ask", "Ready to post?", "هل أنت جاهز للنشر؟", undefined, undefined, [
           B("no", "لا", [S("end", "Press Cancel. Nothing is posted", "اضغط «إلغاء». لا يُنشر شيء")]),
@@ -83,11 +77,18 @@ const REPLY_PAGE: Page = {
       ],
     },
     {
+      head: T("On the list", "في القائمة"),
+      items: [
+        T("The filters All, Mine and Free show when the list holds more than one kind of issue.", "تظهر المرشّحات «الكل» و«مسائلي» و«غير مسندة» حين تضم القائمة أكثر من نوع من المهام."),
+        T("A free row has Take, and one that is yours has Continue.", "في الصف غير المسند «خذها»، وفي صفك «تابع»."),
+        T("The same ⋯ menu has Open on GitHub and Assign. Assign hands the issue to one of the people GitHub lists for the repo.", "في القائمة ⋯ نفسها «افتح على GitHub» و«أسند». و«أسند» يعطي المهمة لأحد الأشخاص الذين يعرضهم GitHub للمستودع."),
+      ],
+    },
+    {
       head: T("Limits", "الحدود"),
       items: [
         T("Reply only comments. The app has no button that closes an issue.", "«ردّ» يعلّق فقط. وليس في التطبيق زر يغلق مهمة."),
         T("Closing happens on GitHub, or when the work is accepted outside the app.", "يتم الإغلاق في GitHub، أو حين يُقبل العمل خارج التطبيق."),
-        T("Assign, in the same menu, hands the issue to one of the people GitHub lists for the repo.", "«أسند» في القائمة نفسها يعطي المهمة لأحد الأشخاص الذين يعرضهم GitHub للمستودع."),
         T("If GitHub refuses the comment, the error shows under the box and nothing is posted.", "إن رفض GitHub التعليق ظهر الخطأ تحت المربع ولا يُنشر شيء."),
       ],
     },

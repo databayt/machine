@@ -1,7 +1,7 @@
 // docs/guide/sessions: the Sessions folder: a new chat, who answers it, and picking an old chat back up.
 // Written from menu/tools.tsx, chat/target-pure.ts, chat/composer-target.tsx, chat/rust.rs (private_allowed) and sessions/.
 import type { Page } from "../config.ts"
-import { B, S, T } from "../stations/helpers.ts"
+import { B, C, S, T } from "../stations/helpers.ts"
 
 const SESSIONS_PAGE: Page = {
   id: "sessions",
@@ -9,11 +9,11 @@ const SESSIONS_PAGE: Page = {
   lead: T("Every chat you start is kept, and you can come back to it.", "كل محادثة تبدؤها تُحفظ، وتستطيع العودة إليها."),
   blocks: [
     {
-      head: T("The pages", "الصفحات"),
-      items: [
-        T("New chat: start from a blank box.", "محادثة جديدة: ابدأ من مربع فارغ."),
-        T("Agents and models: which one answers first.", "الوكلاء والنماذج: من يجيب أولاً."),
-        T("Pick up a chat: find an old chat and carry on.", "استئناف محادثة: ابحث عن محادثة قديمة وتابعها."),
+      head: T("Inside Sessions", "داخل الجلسات"),
+      cards: [
+        C("sessions-new-chat", "MessageSquare", "Start from a blank box.", "ابدأ من مربع فارغ."),
+        C("chat", "Bot", "Which one answers first.", "من يجيب أولاً."),
+        C("sessions-pick-up", "Play", "Find an old chat and carry on.", "ابحث عن محادثة قديمة وتابعها."),
       ],
     },
   ],
@@ -26,17 +26,20 @@ const NEW_CHAT_PAGE: Page = {
   lead: T("New chat clears the home box, so the next message starts a fresh session.", "«محادثة جديدة» تفرّغ مربع الشاشة الرئيسية، فتبدأ الرسالة التالية جلسة جديدة."),
   blocks: [
     {
-      head: T("What you do", "ما تفعله"),
-      items: [
-        T("Press the pen icon in the tools row, or New chat at the foot of a small screen.", "اضغط أيقونة القلم في صف الأدوات، أو «محادثة جديدة» أسفل الشاشة الصغيرة."),
-        T("Write what you want in the box (it says Ask Kun) and press Enter.", "اكتب ما تريد في المربع (مكتوب فيه «اسأل كن») واضغط Enter."),
-        T("The chat is saved by itself, and it appears under Sessions.", "تُحفظ المحادثة وحدها، وتظهر في الجلسات."),
+      head: T("Start a fresh chat", "ابدأ محادثة جديدة"),
+      flow: [
+        S("start", "Press the pen icon, or New chat on a small screen", "اضغط أيقونة القلم، أو «محادثة جديدة» في الشاشة الصغيرة"),
+        S("ask", "Is a run still going?", "هل هناك تشغيل جارٍ؟", undefined, undefined, [
+          B("yes", "نعم", [S("step", "Nothing happens. Wait, or press Stop, then press the pen again", "لا يحدث شيء. انتظر أو اضغط «إيقاف»، ثم اضغط القلم من جديد")]),
+          B("no", "لا", [S("step", "The home box is cleared", "يُفرَّغ مربع الشاشة الرئيسية")]),
+        ]),
+        S("step", "Write what you want in the box (it says Ask Kun) and press Enter", "اكتب ما تريد في المربع (مكتوب فيه «اسأل كن») واضغط Enter"),
+        S("end", "The chat is saved by itself and appears under Sessions", "تُحفظ المحادثة وحدها وتظهر في الجلسات"),
       ],
     },
     {
       head: T("Good to know", "جيد أن تعرف"),
       items: [
-        T("New chat does nothing while a run is still going. Wait for it, or press Stop.", "لا تفعل «محادثة جديدة» شيئاً ما دام تشغيل جارياً. انتظر انتهاءه أو اضغط «إيقاف»."),
         T("Deleting the chat you are in also opens a new one.", "حذف المحادثة التي أنت فيها يفتح محادثة جديدة أيضاً."),
         T("Chats run inside the Kun app only.", "تعمل المحادثات داخل تطبيق كن فقط."),
       ],
@@ -47,23 +50,24 @@ const NEW_CHAT_PAGE: Page = {
 const CHAT_PAGE: Page = {
   id: "chat",
   parent: "sessions",
-  title: T("Agents and models", "الوكلاء والنماذج"),
+  title: T("Who answers", "الوكلاء والنماذج"),
+    heading: T("Agents and models", "الوكلاء والنماذج"),
   lead: T("One chat box, many targets. You pick who answers.", "مربع محادثة واحد وأهداف كثيرة. وأنت تختار من يجيب."),
   blocks: [
-    {
-      head: T("The target picker", "منتقي الهدف"),
-      items: [
-        T("Kun: the organization's own agent, with its keywords and skills. This is the default.", "كُن: وكيل المنظمة نفسها بكلماتها ومهاراتها. وهو الافتراضي."),
-        T("Code agents: Claude Code, Codex, Antigravity, opencode and Hermes. Only the ones installed on this computer are listed.", "وكلاء البرمجة: Claude Code وCodex وAntigravity وopencode وHermes. لا يظهر إلا المثبّت منها على هذا الحاسوب."),
-        T("Chat models: the chat sites kun lists as seats, such as ChatGPT, DeepSeek, GLM and Gemini, through the seat you are signed in to.", "نماذج المحادثة: مواقع المحادثة التي يعرضها kun كمقاعد، مثل ChatGPT وDeepSeek وGLM وGemini، عبر المقعد الذي سجّلت الدخول إليه."),
-      ],
-    },
     {
       head: T("Pick one and send", "اختر وأرسل"),
       flow: [
         S("start", "Press Send to in the chat toolbar", "اضغط «أرسل إلى» في شريط أدوات المحادثة"),
         S("step", "Choose Kun, a code agent or a chat model", "اختر كُن أو وكيل برمجة أو نموذج محادثة"),
         S("end", "Write and send. Your choice is kept for the next chats", "اكتب وأرسل. ويبقى اختيارك للمحادثات التالية"),
+      ],
+    },
+    {
+      head: T("The target picker", "منتقي الهدف"),
+      items: [
+        T("Kun: the organization's own agent, with its keywords and skills. This is the default.", "كُن: وكيل المنظمة نفسها بكلماتها ومهاراتها. وهو الافتراضي."),
+        T("Code agents: Claude Code, Codex, Antigravity, opencode and Hermes. Only the ones installed on this computer are listed.", "وكلاء البرمجة: Claude Code وCodex وAntigravity وopencode وHermes. لا يظهر إلا المثبّت منها على هذا الحاسوب."),
+        T("Chat models: the chat sites kun lists as seats, such as ChatGPT, DeepSeek, GLM and Gemini, through the seat you are signed in to.", "نماذج المحادثة: مواقع المحادثة التي يعرضها kun كمقاعد، مثل ChatGPT وDeepSeek وGLM وGemini، عبر المقعد الذي سجّلت الدخول إليه."),
       ],
     },
     {

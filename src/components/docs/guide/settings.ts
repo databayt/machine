@@ -1,6 +1,6 @@
 // docs/guide/settings — the Settings folder: General, Model, Agents, Config, Health, Engine, Jobs and Setup. Written from settings/, brain/, launchers/, config/, update/, engine/, jobs/ and readiness/.
 import type { Page } from "../config.ts"
-import { B, S, T } from "../stations/helpers.ts"
+import { B, C, S, T } from "../stations/helpers.ts"
 
 const SETTINGS_PAGE: Page = {
   id: "settings",
@@ -8,16 +8,16 @@ const SETTINGS_PAGE: Page = {
   lead: T("Settings tunes this computer, your agents and the engine. In the app it opens on Setup.", "الإعدادات تضبط هذا الجهاز ووكلاءك والمحرك. وفي التطبيق تفتح على الإعداد."),
   blocks: [
     {
-      head: T("The pages", "الصفحات"),
-      items: [
-        T("General: language, your name, where chat sends, your department.", "عام: اللغة واسمك ووجهة المحادثة وقسمك."),
-        T("Model: which model answers first.", "النموذج: أي نموذج يجيب أولاً."),
-        T("Agents: the one-letter commands in your terminal.", "الوكلاء: أوامر الحرف الواحد في طرفيتك."),
-        T("Config: your settings, notifications line and secrets.", "التهيئة: إعداداتك وسطر الإشعارات والأسرار."),
-        T("Health: app updates and the health check.", "الصحة: تحديثات التطبيق وفحص الصحة."),
-        T("Engine: the engine's version, update and live state.", "المحرك: إصدار المحرك وتحديثه وحالته الحيّة."),
-        T("Jobs: every scheduled job, its health and its log.", "المهام المجدولة: كل مهمة مجدولة وصحتها وسجلها."),
-        T("Setup: whether this computer is ready, and what is left.", "الإعداد: هل هذا الجهاز جاهز، وما الباقي."),
+      head: T("The eight pages", "الصفحات الثماني"),
+      cards: [
+        C("settings-general", "User", "Language, your name, where chat sends.", "اللغة واسمك ووجهة المحادثة."),
+        C("settings-model", "Sparkles", "Which model answers.", "أي نموذج يجيب."),
+        C("settings-agents", "terminal", "One-letter commands in your terminal.", "أوامر الحرف الواحد في طرفيتك."),
+        C("settings-config", "SlidersHorizontal", "Personal settings and team secrets.", "الإعدادات الشخصية وأسرار الفريق."),
+        C("health", "HeartPulse", "App updates and the health check.", "تحديثات التطبيق وفحص الصحة."),
+        C("settings-engine", "Cpu", "The engine's version and state.", "إصدار المحرك وحالته."),
+        C("settings-jobs", "clock", "Every scheduled job and its log.", "كل مهمة مجدولة وسجلها."),
+        C("settings-setup", "ListChecks", "Is this computer ready, and what is left.", "هل هذا الجهاز جاهز، وما الباقي."),
       ],
     },
   ],
@@ -29,6 +29,18 @@ const GENERAL_PAGE: Page = {
   title: T("General", "عام"),
   lead: T("The settings about you: language, name, where chat sends, and the department you work in.", "الإعدادات التي تخصّك: اللغة والاسم ووجهة المحادثة والقسم الذي تعمل فيه."),
   blocks: [
+    {
+      head: T("Make it yours", "اجعله لك"),
+      flow: [
+        S("start", "You open Settings, then General", "تفتح الإعدادات ثم عام"),
+        S("step", "Pick the language and save your name", "اختر اللغة واحفظ اسمك"),
+        S("step", "Choose where the home chat sends", "اختر وجهة محادثة الشاشة الرئيسية"),
+        S("ask", "Does your machine ID allow several departments?", "هل يسمح معرّف جهازك بعدة أقسام؟", undefined, undefined, [
+          B("no", "لا", [S("end", "Yours is only shown", "يُعرض قسمك فقط")]),
+          B("yes", "نعم", [S("end", "Pick the one you work in", "اختر القسم الذي تعمل فيه")]),
+        ]),
+      ],
+    },
     {
       head: T("What you do", "ما تفعله"),
       items: [
@@ -62,6 +74,18 @@ const MODEL_PAGE: Page = {
   title: T("Model", "النموذج"),
   lead: T("Choose which model runs your agent. Claude on your own sign-in is the default.", "اختر أي نموذج يشغّل وكيلك. كلود بحسابك هو الافتراضي."),
   blocks: [
+    {
+      head: T("Change who answers", "غيّر من يجيب"),
+      flow: [
+        S("start", "You open Model and find a route", "تفتح النموذج وتجد مساراً"),
+        S("ask", "Does the route need a program or a key?", "هل يحتاج المسار إلى برنامج أو مفتاح؟", undefined, undefined, [
+          B("yes", "نعم", [S("step", "Press Install, or paste the key and save it", "اضغط «ثبّت»، أو الصق المفتاح واحفظه")]),
+          B("no", "لا", [S("step", "It is ready to use", "هو جاهز للاستخدام")]),
+        ]),
+        S("step", "Press Use this", "اضغط «استخدم هذا»"),
+        S("end", "The route says In use", "يقول المسار «قيد الاستخدام»"),
+      ],
+    },
     {
       head: T("What you do", "ما تفعله"),
       items: [
@@ -115,6 +139,18 @@ const CONFIG_PAGE: Page = {
   lead: T("Edit your department, notifications line, personal settings and team secrets, with a backup first.", "عدّل قسمك وسطر الإشعارات وإعداداتك الشخصية وأسرار الفريق، مع نسخة احتياطية أولاً."),
   blocks: [
     {
+      head: T("What happens to a change", "ماذا يحدث للتغيير"),
+      flow: [
+        S("start", "You change a setting", "تغيّر إعداداً"),
+        S("step", "A backup is made first", "تُؤخذ نسخة احتياطية أولاً"),
+        S("step", "The change is written and the health check runs", "يُكتب التغيير ويعمل فحص الصحة"),
+        S("ask", "Is the check still fine?", "هل الفحص ما زال سليماً؟", undefined, undefined, [
+          B("no", "لا", [S("fail", "The old content is put back", "يُعاد المحتوى القديم")]),
+          B("yes", "نعم", [S("end", "The change stays", "يبقى التغيير")]),
+        ]),
+      ],
+    },
+    {
       head: T("What you do", "ما تفعله"),
       items: [
         T("Department: pick it from the list.", "القسم: اخترْه من القائمة."),
@@ -126,7 +162,6 @@ const CONFIG_PAGE: Page = {
     {
       head: T("Good to know", "جيد أن تعرف"),
       items: [
-        T("Each change makes a backup first. If the health check goes red, the old content is put back.", "كل تغيير يأخذ نسخة احتياطية أولاً. وإذا تحول فحص الصحة إلى الأحمر يُعاد المحتوى القديم."),
         T("Secret values are never shown. It shows only inside the app.", "لا تُعرض قيم الأسرار أبداً. وتظهر الصفحة داخل التطبيق فقط."),
       ],
     },
@@ -141,9 +176,19 @@ const HEALTH_PAGE: Page = {
   lead: T("Update the app, and run the health check of the machine.", "حدّث التطبيق، وشغّل فحص صحة الجهاز."),
   blocks: [
     {
+      head: T("Update the app", "حدّث التطبيق"),
+      flow: [
+        S("start", "You open Health", "تفتح الصحة"),
+        S("ask", "Is a newer version ready?", "هل يوجد إصدار أحدث؟", undefined, undefined, [
+          B("no", "لا", [S("end", "The page says Up to date", "تقول الصفحة «محدَّث»")]),
+          B("yes", "نعم", [S("step", "Press Install and restart", "اضغط «ثبّت وأعد التشغيل»")]),
+        ]),
+        S("end", "The app opens again in the new version", "يفتح التطبيق من جديد بالإصدار الجديد"),
+      ],
+    },
+    {
       head: T("What you do", "ما تفعله"),
       items: [
-        T("This app: the page says Up to date, or that a newer version is ready. Press Install and restart to take it.", "هذا التطبيق: تقول الصفحة «محدَّث» أو أن إصداراً أحدث جاهز. اضغط «ثبّت وأعد التشغيل» لتأخذه."),
         T("Check for updates asks again.", "«ابحث عن تحديثات» يسأل من جديد."),
         T("Health: press Check now. Each line is a check, marked passed, failed or a warning.", "الصحة: اضغط «افحص الآن». كل سطر فحص، معلَّم بالنجاح أو الفشل أو التحذير."),
       ],
@@ -165,6 +210,17 @@ const ENGINE_PAGE: Page = {
   lead: T("The engine's version, its update and its health, for profiles that allow the engine.", "إصدار المحرك وتحديثه وصحته، للملفات التي تسمح بالمحرك."),
   blocks: [
     {
+      head: T("Update the engine", "حدّث المحرك"),
+      flow: [
+        S("start", "You press Check", "تضغط «تحقق»"),
+        S("ask", "Is the engine behind?", "هل المحرك متأخر؟", undefined, undefined, [
+          B("no", "لا", [S("end", "It says Up to date, and Update stays off", "يقول «محدّث»، ويبقى «حدّث» مطفأً")]),
+          B("yes", "نعم", [S("step", "Press Update", "اضغط «حدّث»")]),
+        ]),
+        S("end", "The engine is at the latest version", "المحرك على أحدث إصدار"),
+      ],
+    },
+    {
       head: T("What you do", "ما تفعله"),
       items: [
         T("Version & update: see the version, and whether it is Up to date or behind. Check looks again.", "الإصدار والتحديث: شاهد الإصدار، وهل هو محدّث أو متأخر. «تحقق» يفحص من جديد."),
@@ -185,6 +241,17 @@ const JOBS_PAGE: Page = {
   title: T("Jobs", "المهام المجدولة"),
   lead: T("Every scheduled job in one list, worst first, grouped by where it runs.", "كل مهمة مجدولة في قائمة واحدة، الأسوأ أولاً، مجمّعة بحسب مكان تشغيلها."),
   blocks: [
+    {
+      head: T("When a job is red", "حين تتعطل مهمة"),
+      flow: [
+        S("start", "The worst job is at the top", "أسوأ مهمة في الأعلى"),
+        S("step", "Press it to see its last good run and its log", "اضغطها لترى آخر نجاح لها وسجلها"),
+        S("ask", "Does it run on Cloudflare?", "هل تعمل على كلاود فلير؟", undefined, undefined, [
+          B("yes", "نعم", [S("end", "You can only watch it here", "يمكنك مراقبتها فقط من هنا")]),
+          B("no", "لا", [S("end", "Run it now, pause it or open its issue", "شغّلها الآن أو أوقفها أو افتح بلاغها")]),
+        ]),
+      ],
+    },
     {
       head: T("What you do", "ما تفعله"),
       items: [

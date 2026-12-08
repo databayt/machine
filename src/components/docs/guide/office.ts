@@ -1,7 +1,7 @@
 // docs/guide/office — the Office folder: Messages, Calendar, Notes, Contacts and Meetings, one page each.
 // Written from mail, calendar, notes, contacts, meeting and office/crumbs.tsx. Button labels are the feature copy files' labels.
 import type { Page } from "../config.ts"
-import { B, S, T } from "../stations/helpers.ts"
+import { B, C, S, T } from "../stations/helpers.ts"
 
 const OFFICE_PAGE: Page = {
   id: "office",
@@ -9,13 +9,13 @@ const OFFICE_PAGE: Page = {
   lead: T("Mail, calendar, notes, contacts and video meetings: the company office, inside the app.", "البريد والتقويم والملاحظات وجهات الاتصال واجتماعات الفيديو: مكتب الشركة داخل التطبيق."),
   blocks: [
     {
-      head: T("The pages", "الصفحات"),
-      items: [
-        T("Messages: read and write the company mail.", "الرسائل: اقرأ بريد الشركة واكتب فيه."),
-        T("Calendar: see and plan events with guests.", "التقويم: شاهد الأحداث وخطّط لها مع المدعوين."),
-        T("Notes: plain notes the whole team shares.", "الملاحظات: ملاحظات بسيطة يشاركها الفريق كله."),
-        T("Contacts: the company address books.", "جهات الاتصال: دفاتر عناوين الشركة."),
-        T("Meetings: a video room from a calendar event.", "الاجتماعات: غرفة فيديو من حدث في التقويم."),
+      head: T("Inside Office", "داخل المكتب"),
+      cards: [
+        C("messages", "Mail", "Read and write the company mail.", "اقرأ بريد الشركة واكتب فيه."),
+        C("calendar", "CalendarDays", "See and plan events with guests.", "شاهد الأحداث وخطّط لها مع المدعوين."),
+        C("notes", "NotebookPen", "Plain notes the whole team shares.", "ملاحظات بسيطة يشاركها الفريق كله."),
+        C("contacts", "Users", "The company address books.", "دفاتر عناوين الشركة."),
+        C("meetings", "Video", "A video room from a calendar event.", "غرفة فيديو من حدث في التقويم."),
       ],
     },
     {
@@ -35,17 +35,6 @@ const MESSAGES_PAGE: Page = {
   lead: T("The company mailboxes, inside the app.", "بريد الشركة داخل التطبيق."),
   blocks: [
     {
-      head: T("What you do here", "ما تفعله هنا"),
-      items: [
-        T("Read the mail of General (hi@databayt.org, support too) and Sales (sales@databayt.org).", "اقرأ بريد «عام» (hi@databayt.org ويشمل الدعم) و«المبيعات» (sales@databayt.org)."),
-        T("Pick a folder on the left: Inbox, Sent, Drafts, Archive, Junk or Trash.", "اختر مجلداً من اليسار: الوارد أو المرسل أو المسودات أو الأرشيف أو المزعج أو المحذوفات."),
-        T("Press New message to write, Reply to answer, then Send.", "اضغط «رسالة جديدة» للكتابة، أو «ردّ» للإجابة، ثم «أرسل»."),
-        T("Type a few letters in To, Cc or an event's guests and the company address books suggest names. Use the arrows and Enter, or click one.", "اكتب بضعة أحرف في «إلى» أو «نسخة» أو في مدعوي حدث، فتقترح دفاتر عناوين الشركة أسماء. استخدم الأسهم وEnter أو اضغط على اقتراح."),
-        T("On a message from someone new, press Add to contacts to put them in the address book.", "على رسالة من شخص جديد، اضغط «أضف إلى جهات الاتصال» لتضيفه إلى دفتر العناوين."),
-        T("Press the note button on a message to start a note tied to it.", "اضغط زر الملاحظة على رسالة لتبدأ ملاحظة مرتبطة بها."),
-      ],
-    },
-    {
       head: T("Connect a mailbox", "اربط صندوق بريد"),
       flow: [
         S("start", "Open the account menu of hi@ or sales@ under Office", "افتح قائمة حساب hi@ أو sales@ تحت «المكتب»"),
@@ -55,6 +44,17 @@ const MESSAGES_PAGE: Page = {
           B("yes", "نعم", [S("step", "The password is kept in this computer's secure store, never on screen", "تُحفظ كلمة المرور في المخزن الآمن لهذا الجهاز دون أن تظهر على الشاشة")]),
         ]),
         S("end", "The green dot shows it is connected", "تدل النقطة الخضراء على أنه مربوط"),
+      ],
+    },
+    {
+      head: T("What you do here", "ما تفعله هنا"),
+      items: [
+        T("Read the mail of General (hi@databayt.org, support too) and Sales (sales@databayt.org).", "اقرأ بريد «عام» (hi@databayt.org ويشمل الدعم) و«المبيعات» (sales@databayt.org)."),
+        T("Pick a folder on the left: Inbox, Sent, Drafts, Archive, Junk or Trash.", "اختر مجلداً من اليسار: الوارد أو المرسل أو المسودات أو الأرشيف أو المزعج أو المحذوفات."),
+        T("Press New message to write, Reply to answer, then Send.", "اضغط «رسالة جديدة» للكتابة، أو «ردّ» للإجابة، ثم «أرسل»."),
+        T("Type a few letters in To, Cc or an event's guests and the company address books suggest names. Use the arrows and Enter, or click one.", "اكتب بضعة أحرف في «إلى» أو «نسخة» أو في مدعوي حدث، فتقترح دفاتر عناوين الشركة أسماء. استخدم الأسهم وEnter أو اضغط على اقتراح."),
+        T("On a message from someone new, press Add to contacts to put them in the address book.", "على رسالة من شخص جديد، اضغط «أضف إلى جهات الاتصال» لتضيفه إلى دفتر العناوين."),
+        T("Press the note button on a message to start a note tied to it.", "اضغط زر الملاحظة على رسالة لتبدأ ملاحظة مرتبطة بها."),
       ],
     },
     {
@@ -75,13 +75,24 @@ const CALENDAR_PAGE: Page = {
   lead: T("The company mailboxes' calendars, inside the app.", "تقويمات بريد الشركة داخل التطبيق."),
   blocks: [
     {
-      head: T("What you do here", "ما تفعله هنا"),
-      items: [
-        T("Use the line at the top to choose Day, Week or Month, then General or Sales.", "استخدم السطر العلوي لاختيار يوم أو أسبوع أو شهر، ثم «عام» أو «المبيعات»."),
-        T("Click an empty slot to write a new event.", "اضغط خانة فارغة لكتابة حدث جديد."),
-        T("Click an event to see who is invited and what they answered, then Edit or Delete.", "اضغط حدثاً لترى من دُعي وبماذا ردّ، ثم «تعديل» أو «احذف»."),
-        T("Add guests by address and the server emails the invitations for you.", "أضف المدعوين بعناوينهم ويرسل الخادم الدعوات بالبريد عنك."),
-        T("An invitation in your mail has Accept, Maybe and Decline. Your answer goes back to the organizer from the server.", "في دعوة وصلتك بالبريد أزرار «قبول» و«ربما» و«رفض». يعود ردّك إلى المنظّم من الخادم."),
+      head: T("Look at, plan or answer an event", "اطّلع على حدث أو خطّط له أو ردّ عليه"),
+      flow: [
+        S("start", "You open Calendar", "تفتح التقويم"),
+        S("step", "Pick Day, Week or Month, then General or Sales", "اختر يوماً أو أسبوعاً أو شهراً، ثم «عام» أو «المبيعات»"),
+        S("ask", "What do you want to do?", "ماذا تريد أن تفعل؟", undefined, undefined, [
+          B("see an event", "عرض حدث", [
+            S("step", "Click it to see who is invited and what they answered", "اضغطه لترى من دُعي وبماذا ردّ"),
+            S("end", "Press Edit, or Delete (it asks first)", "اضغط «تعديل» أو «احذف» (يسأل أولاً)"),
+          ]),
+          B("plan one", "تخطيط حدث", [
+            S("step", "Click an empty slot and write the event", "اضغط خانة فارغة واكتب الحدث"),
+            S("step", "Add guests by address", "أضف المدعوين بعناوينهم"),
+            S("end", "Press Save: the server emails the invitations for you", "اضغط «احفظ»: يرسل الخادم الدعوات بالبريد عنك"),
+          ]),
+          B("answer one", "الرد على دعوة", [
+            S("end", "In the invitation in your mail press Accept, Maybe or Decline", "في الدعوة التي وصلتك بالبريد اضغط «قبول» أو «ربما» أو «رفض»"),
+          ]),
+        ]),
       ],
     },
     {
@@ -94,6 +105,7 @@ const CALENDAR_PAGE: Page = {
     {
       head: T("Good to know", "للعلم"),
       items: [
+        T("Your answer to an invitation goes back to the organizer from the server.", "يعود ردّك على الدعوة إلى المنظّم من الخادم."),
         T("The calendar uses the same login as Messages, so connect the mailbox there first.", "يستخدم التقويم تسجيل الدخول نفسه الذي تستخدمه الرسائل، فاربط البريد هناك أولاً."),
         T("An event that repeats changes for every occurrence when you edit it.", "الحدث المتكرر يتغير في كل تكراراته حين تعدّله."),
         T("A calendar or event can be read-only for you.", "قد يكون التقويم أو الحدث للقراءة فقط لك."),
@@ -109,12 +121,22 @@ const NOTES_PAGE: Page = {
   lead: T("Plain notes the whole team shares, kept as files on your computer.", "ملاحظات بسيطة يشاركها الفريق كله، محفوظة كملفات على جهازك."),
   blocks: [
     {
-      head: T("What you do here", "ما تفعله هنا"),
-      items: [
-        T("See your notes as tiles, newest first.", "شاهد ملاحظاتك بطاقات، الأحدث أولاً."),
-        T("Press New note to start one, then just write. It saves by itself a moment after you stop typing.", "اضغط «ملاحظة جديدة» لتبدأ واكتب فقط. تُحفظ وحدها بعد توقفك عن الكتابة بلحظة."),
-        T("Press Sync now to sync at once. Notes also sync on their own, so a teammate's change appears without you doing anything.", "اضغط «زامن الآن» لتزامن فوراً. وتزامن الملاحظات وحدها أيضاً، فيظهر تعديل زميلك دون أن تفعل شيئاً."),
-        T("Press Delete note to remove a note. It is removed for everyone.", "اضغط «احذف الملاحظة» لإزالتها. وتُحذف عند الجميع."),
+      head: T("Write, sync or remove a note", "اكتب ملاحظة أو زامنها أو احذفها"),
+      flow: [
+        S("start", "You open Notes and see your notes as tiles, newest first", "تفتح الملاحظات وترى ملاحظاتك بطاقات، الأحدث أولاً"),
+        S("ask", "What do you want to do?", "ماذا تريد أن تفعل؟", undefined, undefined, [
+          B("write", "كتابة", [
+            S("step", "Press New note and write", "اضغط «ملاحظة جديدة» واكتب"),
+            S("end", "It saves by itself a moment after you stop typing", "تُحفظ وحدها بعد توقفك عن الكتابة بلحظة"),
+          ]),
+          B("sync", "مزامنة", [
+            S("end", "Press Sync now. Notes also sync on their own", "اضغط «زامن الآن». وتزامن الملاحظات وحدها أيضاً"),
+          ]),
+          B("remove", "حذف", [
+            S("step", "Press Delete note", "اضغط «احذف الملاحظة»"),
+            S("end", "Press Yes, delete: it is removed for everyone", "اضغط «نعم، احذف»: وتُحذف عند الجميع"),
+          ]),
+        ]),
       ],
     },
     {
@@ -140,18 +162,28 @@ const CONTACTS_PAGE: Page = {
   lead: T("The company address books, one list per mailbox.", "دفاتر عناوين الشركة، قائمة لكل بريد."),
   blocks: [
     {
-      head: T("What you do here", "ما تفعله هنا"),
-      items: [
-        T("Choose Contacts in the first menu of the line at the top, then General or Sales in the second.", "اختر «جهات الاتصال» من القائمة الأولى في السطر العلوي، ثم «عام» أو «المبيعات» من الثانية."),
-        T("Type in the box at the top to filter by name, email or company.", "اكتب في الخانة العلوية للتصفية بالاسم أو البريد أو الشركة."),
-        T("Press New contact to add a person with a name and an email.", "اضغط «جهة اتصال جديدة» لتضيف شخصاً باسم وبريد."),
-        T("Press Refresh to read the list again.", "اضغط «تحديث» لتقرأ القائمة من جديد."),
-        T("Press Remove contact beside a person to remove them from the address book for everyone who shares it.", "اضغط «إزالة جهة الاتصال» بجانب شخص لإزالته من دفتر العناوين عند كل من يشاركه."),
+      head: T("Find, add or remove a person", "ابحث عن شخص أو أضفه أو أزله"),
+      flow: [
+        S("start", "In the top line choose Contacts, then General or Sales", "في السطر العلوي اختر «جهات الاتصال» ثم «عام» أو «المبيعات»"),
+        S("ask", "What do you want to do?", "ماذا تريد أن تفعل؟", undefined, undefined, [
+          B("find", "بحث", [
+            S("end", "Type in the top box to filter by name, email or company", "اكتب في الخانة العلوية للتصفية بالاسم أو البريد أو الشركة"),
+          ]),
+          B("add", "إضافة", [
+            S("step", "Press New contact and type a name and an email", "اضغط «جهة اتصال جديدة» واكتب اسماً وبريداً"),
+            S("end", "Press Save", "اضغط «حفظ»"),
+          ]),
+          B("remove", "إزالة", [
+            S("step", "Press Remove contact beside the person", "اضغط «إزالة جهة الاتصال» بجانب الشخص"),
+            S("end", "Press Yes, remove: it goes for everyone who shares the book", "اضغط «نعم، أزل»: ويزول عند كل من يشاركه الدفتر"),
+          ]),
+        ]),
       ],
     },
     {
       head: T("Good to know", "للعلم"),
       items: [
+        T("Press Refresh to read the list again.", "اضغط «تحديث» لتقرأ القائمة من جديد."),
         T("The same contacts are suggested while you type in To when writing a message, and in an event's guests.", "تُقترح جهات الاتصال نفسها وأنت تكتب في «إلى» عند كتابة رسالة، وفي مدعوي الحدث."),
         T("An address book can be read-only for you.", "قد يكون دفتر العناوين للقراءة فقط لك."),
       ],
