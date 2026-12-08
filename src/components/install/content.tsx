@@ -17,6 +17,7 @@ import { useNativeSlot } from "../web/slot"
 import { openExternal } from "../web/actions"
 import { installCancel, installStart, installState, installTaskPlace, onInstallEvent, type InstallSnapshot, type Pick } from "./actions"
 import { aiNames, copy, picks, stageLine, stepNames } from "./config"
+import { InstallSkeleton } from "./loading"
 import { fraction, needsPick, PICKS, readyBrains, rows, shouldAutoStart, TOUCH_TARGET } from "./pure"
 
 export default function Install({ lang }: { lang: Locale }) {
@@ -85,7 +86,12 @@ export default function Install({ lang }: { lang: Locale }) {
     setLine(out?.command ?? (await readinessBootstrapLine().catch(() => "")) ?? null)
   }
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t(copy.title)}>
+        <InstallSkeleton />
+      </PageShell>
+    )
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>

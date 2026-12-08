@@ -30,7 +30,7 @@ import { getProfile } from "../profile/actions"
 import { PageShell } from "../shell/page"
 import { mailAccounts, mailConnect, mailDisconnect } from "./actions"
 import { Composer } from "./composer"
-import { copy } from "./config"
+import { copy, type Text } from "./config"
 import { type Contact, type Ctx, hotTasks, MENU_REPOS } from "./context"
 import { BOX_KEY, MailList, type MailContext, remember, remembered, type Source } from "./list"
 import { Mailboxes, useMailboxes } from "./mailboxes"
@@ -143,6 +143,8 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const params = useSearchParams()
   const router = useRouter()
   const [accounts, setAccounts] = useState<MailAccount[] | null>(null)
+  // Why the accounts could not be read (null: they were, or not yet); the empty lists say it instead of staying blank.
+  const [accountsError, setAccountsError] = useState<Text | null>(null)
   const [compose, setCompose] = useState<Compose | null>(null)
   const [connecting, setConnecting] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -171,7 +173,19 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   // The mailbox the lists and counts narrow to: the pill's pick, or the one an old single-mailbox link opened.
   const picked = allBox ? pickedMailbox(box, accounts ? connectedList : null) : address
 
-  const loadAccounts = useCallback(() => mailAccounts().then(setAccounts).catch(() => setAccounts([])), [])
+  const loadAccounts = useCallback(
+    () =>
+      mailAccounts()
+        .then((a) => {
+          setAccounts(a)
+          setAccountsError(null)
+        })
+        .catch((e) => {
+          setAccountsError(errorText(e))
+          setAccounts([])
+        }),
+    [],
+  )
   useEffect(() => {
     if (inApp) void loadAccounts()
   }, [inApp, loadAccounts])
@@ -324,7 +338,11 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             selected={selected}
             notice={notice}
             placeholder={
-              accounts && !allBox && !connected ? (
+              accountsError ? (
+                <p role="alert" className="text-destructive px-4 py-3 text-sm">
+                  {t(accountsError)}
+                </p>
+              ) : accounts && !allBox && !connected ? (
                 <div className="flex flex-col items-start gap-2 px-4 py-4">
                   <p className="text-muted-foreground text-sm">{t(copy.notConnected)}</p>
                   <Button size="sm" onClick={() => setConnecting(address)}>

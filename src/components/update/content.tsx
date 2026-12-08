@@ -8,6 +8,7 @@ import type { Locale } from "@/components/local/config"
 import type { HealthReport } from "../network/types"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { HealthSkeleton } from "./loading"
 import { updateInstall, updateRestart, type UpdateInfo } from "./actions"
 import { useUpdateCheck } from "./use-check"
 
@@ -52,7 +53,12 @@ export default function HealthContent({ lang }: { lang: Locale }) {
     }
   }
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t("Health & updates", "الصحة والتحديثات")}>
+        <HealthSkeleton />
+      </PageShell>
+    )
   if (!inApp)
     return (
       <PageShell title={t("Health & updates", "الصحة والتحديثات")}>

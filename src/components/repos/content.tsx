@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
+import { SkeletonList } from "@/components/atom/loading"
 import { onReposFresh } from "@/lib/fresh"
 
 import { PageShell, Section } from "../shell/page"
@@ -63,7 +64,7 @@ export default function ReposContent({ lang }: { lang: Locale }) {
     <PageShell title={isAr ? "المستودعات" : "Repositories"}>
       <RootPicker isAr={isAr} onChanged={reload} />
       {error && <p className="text-sm text-destructive">{error}</p>}
-      {!rows && !error && <p className="text-muted-foreground">{t(copy.loading)}</p>}
+      {!rows && !error && <SkeletonList items={5} />}
       {rows && rows.length === 0 && <p className="text-muted-foreground">{t(copy.empty)}</p>}
       {rows && rows.length > 0 && (
         <Section>

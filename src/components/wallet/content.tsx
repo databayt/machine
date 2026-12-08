@@ -23,7 +23,13 @@ import { chain, entriesOf, score, share, verify, type Contributions, type Line }
 
 export default function WalletContent({ lang }: { lang: Locale }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <PageShell title={tr(lang === "ar")(copy.title)} className="max-w-5xl">
+          <WalletSkeleton />
+        </PageShell>
+      }
+    >
       <Wallet lang={lang} />
     </Suspense>
   )

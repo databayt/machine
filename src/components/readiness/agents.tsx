@@ -13,6 +13,7 @@ import { OpenInMachine, useInMachine } from "../shell/content"
 import { useTerminalFix } from "../terminal/use-fix"
 import { agentsTools, readinessFix, readinessRun, type AgentToolRow } from "./actions"
 import { statusWord, tone } from "./config"
+import { SetupListSkeleton } from "./loading"
 
 const link = "text-sm font-medium text-primary rounded-full px-2.5 py-1 transition-colors hover:bg-background disabled:opacity-50"
 
@@ -69,7 +70,12 @@ export default function AgentsContent({ lang }: { lang: Locale }) {
     }
   }
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t("Agents & tools", "الوكلاء والأدوات")}>
+        <SetupListSkeleton />
+      </PageShell>
+    )
   if (!inApp)
     return (
       <PageShell title={t("Agents & tools", "الوكلاء والأدوات")}>
@@ -120,6 +126,7 @@ export default function AgentsContent({ lang }: { lang: Locale }) {
         </Section>
       )}
 
+      {!rows && !error && <SetupListSkeleton />}
       <Group title={t("Agents", "الوكلاء")} rows={agents} isAr={isAr} busy={busy} onAct={act} />
       <Group title={t("Production tools", "أدوات الإنتاج")} rows={tools} isAr={isAr} busy={busy} onAct={act} />
     </PageShell>

@@ -12,6 +12,7 @@ import AgentsContent from "./agents"
 import { readinessAck } from "./actions"
 import { GuideBlock } from "./guide"
 import { KEYSTONE_INSTALLER, fixLabel, pick, wizard } from "./config"
+import { SetupStepSkeleton } from "./loading"
 import { LogPane, Mark, Messages, Quiet, button, quiet, word } from "./parts"
 import { isPassing, useReadiness } from "./use-readiness"
 import type { StepView } from "./types"
@@ -34,7 +35,12 @@ function StepDetail({ lang, stage, stepId }: { lang: Locale; stage: string; step
   const [ackError, setAckError] = useState<string | null>(null)
   const { view, steps, removed } = r
 
-  if (r.inApp === null) return null
+  if (r.inApp === null)
+    return (
+      <PageShell title={stepId}>
+        <SetupStepSkeleton />
+      </PageShell>
+    )
   if (r.inApp === false)
     return (
       <PageShell title={stepId}>
@@ -49,7 +55,13 @@ function StepDetail({ lang, stage, stepId }: { lang: Locale; stage: string; step
         <Quiet>{t(wizard.nothing)}</Quiet>
       </PageShell>
     )
-  if (!s) return <PageShell title={stepId}>{null}</PageShell>
+  // Not read yet: the outline; a failed first read ends in its reason.
+  if (!s)
+    return (
+      <PageShell title={stepId}>
+        {r.error ? <Quiet>{r.error}</Quiet> : <SetupStepSkeleton />}
+      </PageShell>
+    )
 
   const isRemoved = removed.includes(s.id)
   const status = isRemoved ? "removed" : s.status

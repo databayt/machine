@@ -12,6 +12,7 @@ import { APP_STAGES } from "../apps/registry"
 import { stageCounts } from "../shell/nav"
 import { PageShell } from "../shell/page"
 import { fixLabel, pick, wizard } from "./config"
+import { SetupCardsSkeleton, SetupStageSkeleton } from "./loading"
 import { LogPane, Mark, Messages, Quiet, button, quiet, word } from "./parts"
 import { stageList, stageNeedsWork, useReadiness } from "./use-readiness"
 import type { StepView } from "./types"
@@ -45,7 +46,12 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
     router.replace(next ? `/${lang}/setup/?stage=${encodeURIComponent(next)}` : `/${lang}/setup/`)
   }, [r.running, view, steps, removed, stage, lang, router])
 
-  if (r.inApp === null) return null
+  if (r.inApp === null)
+    return (
+      <PageShell title={stage}>
+        <SetupStageSkeleton />
+      </PageShell>
+    )
   if (r.inApp === false)
     return (
       <PageShell title={stage}>
@@ -111,6 +117,7 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
       <Messages error={r.error} notice={r.notice} isAr={isAr} />
       {r.busy && <LogPane lines={r.log.map((l) => (l.id ? `${l.id}  ${l.text}` : l.text))} />}
 
+      {!view && !r.error && <SetupCardsSkeleton count={4} />}
       <CardGrid>
         {inStage.map((s) => {
           const isRemoved = removed.includes(s.id)

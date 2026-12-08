@@ -39,6 +39,7 @@ import type { SeatInfo } from "../web/types"
 import { freshPart, safeOrigin } from "./pure"
 import { dotClass, dotTitle, setupHref, type Health } from "./health"
 import { readinessCards } from "../readiness/actions"
+import { CARDS_PAGE, TerminalCardsSkeleton, TerminalLoading } from "./loading"
 import { Worker } from "./worker"
 
 import "@fontsource-variable/jetbrains-mono"
@@ -596,7 +597,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
     enter()
   }
 
-  if (inApp === null) return null
+  if (inApp === null) return <TerminalLoading />
   if (!inApp) return <OpenInMachine lang={lang} />
 
   const cards = [...(lanes ?? [])].sort((x, y) => {
@@ -623,11 +624,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
         </div>
       )}
       <div
-        className={cn(
-          mode === "windowed" && "hidden",
-          "flex h-full min-h-0 min-w-0 flex-col gap-6 overflow-y-auto ps-[26px] pe-6 pb-6 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16",
-          SHELL_TOP,
-        )}
+        className={cn(mode === "windowed" && "hidden", CARDS_PAGE, SHELL_TOP)}
       >
         {worker ? (
           <div className="flex flex-col gap-3">
@@ -646,7 +643,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch lg:gap-8">
         <div className="flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col gap-2">
-          {lanes === null && <p className="text-muted-foreground">{t(copy.loading)}</p>}
+          {lanes === null && <TerminalCardsSkeleton />}
           {lanes?.length === 0 && <p className="text-muted-foreground">{t(copy.noLanes)}</p>}
           {cards.map((l) => (
             <button

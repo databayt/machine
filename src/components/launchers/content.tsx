@@ -13,6 +13,7 @@ import { PageShell } from "../shell/page"
 import { launchersApply, launchersStatus, type LauncherRow, type LaunchersView } from "./actions"
 import SigninContent from "../signin/content"
 import { copy } from "./config"
+import { LaunchersRowsSkeleton, LaunchersSkeleton } from "./loading"
 
 const pill = "rounded-full px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-muted disabled:opacity-50"
 
@@ -72,7 +73,12 @@ export default function LaunchersContent({ lang }: { lang: Locale }) {
     }
   }
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t(copy.title)}>
+        <LaunchersSkeleton />
+      </PageShell>
+    )
   return (
     <PageShell title={t(copy.title)}>
       {!inApp ? (
@@ -81,6 +87,7 @@ export default function LaunchersContent({ lang }: { lang: Locale }) {
         <>
           <p className="max-w-xl text-sm text-muted-foreground">{t(copy.intro)}</p>
           {message && <p className="whitespace-pre-wrap text-sm text-destructive">{message}</p>}
+          {!view && !message && <LaunchersRowsSkeleton />}
           {view && !view.found ? (
             <p className="rounded-2xl bg-background p-4 text-sm text-muted-foreground">{t(copy.noFile)}</p>
           ) : (

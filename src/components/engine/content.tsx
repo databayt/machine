@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { Locale } from "@/components/local/config"
 import { PageShell, Section } from "../shell/page"
 import { OpenInMachine, useInMachine } from "../shell/content"
+import { EngineSkeleton } from "./loading"
 import { engineHealth, engineState, engineStatus, engineUpdate } from "./actions"
 import type { EngineStatus, HealthReport, LiveState, UpdateReport } from "./types"
 
@@ -65,7 +66,12 @@ export default function EngineContent({ lang }: { lang: Locale }) {
     if (inApp) void refresh()
   }, [inApp, refresh])
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={isAr ? "المحرك" : "Engine"}>
+        <EngineSkeleton />
+      </PageShell>
+    )
   if (!inApp)
     return (
       <PageShell title={isAr ? "المحرك" : "Engine"}>

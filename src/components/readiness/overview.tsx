@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { readinessBootstrapLine, readinessState } from "./actions"
 import { copy, doctorCopy, fill, pick, wizard } from "./config"
 import Concierge from "./concierge"
+import { SetupHeadSkeleton, SetupSkeleton } from "./loading"
 import { Messages, SetupButton, button, quiet } from "./parts"
 import { levelShort, levelText } from "./level"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -71,7 +72,7 @@ export default function Overview({ lang }: { lang: Locale }) {
       .catch(() => setEngine(false))
   }, [r.inApp])
 
-  if (r.inApp === null) return null
+  if (r.inApp === null) return <PageShell title={t(settingsTitle)}><SetupSkeleton /></PageShell>
   if (r.inApp === false)
     return (
       <PageShell title={t(settingsTitle)}>
@@ -119,19 +120,21 @@ export default function Overview({ lang }: { lang: Locale }) {
           {/* One readiness card: the big number first, then "Your turn" (the one step only this person can
               finish), then the actions. Fix everything escalates: install, the doctor's fixes, then an agent. */}
           <div className="flex flex-col gap-5 rounded-2xl bg-background p-6">
-            <div className="flex items-center gap-6">
-              <p className="shrink-0 text-7xl font-bold tabular-nums" dir="ltr">
-                {view?.hasState === false ? "–" : `${pct}%`}
-              </p>
-              <div className="min-w-0">
-                <h3 className="text-xl font-semibold">{r.auto ? t(wizard.finishing) : summary}</h3>
-                {r.progress && (
-                  <p className="mt-1 truncate text-sm text-muted-foreground" dir="auto">
-                    {r.progress}
-                  </p>
-                )}
+            {!view && !r.error ? <SetupHeadSkeleton /> : (
+              <div className="flex items-center gap-6">
+                <p className="shrink-0 text-7xl font-bold tabular-nums" dir="ltr">
+                  {!view || view.hasState === false ? "–" : `${pct}%`}
+                </p>
+                <div className="min-w-0">
+                  <h3 className="text-xl font-semibold">{r.auto ? t(wizard.finishing) : summary}</h3>
+                  {r.progress && (
+                    <p className="mt-1 truncate text-sm text-muted-foreground" dir="auto">
+                      {r.progress}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
             <div className="border-t border-border pt-5 empty:hidden">
               <Concierge lang={lang} r={r} />
             </div>
