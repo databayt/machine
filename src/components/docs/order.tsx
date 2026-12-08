@@ -6,7 +6,10 @@ import type { Locale } from "@/components/local/config"
 
 import { STATIONS } from "./order-pure"
 
-const loop = { en: "learns new words and misroutes", ar: "يتعلم كلمات جديدة وأخطاء التوجيه" }
+const feedback = {
+  name: { en: "Feedback", ar: "التغذية الراجعة" },
+  note: { en: "The ledger teaches the gate new words and the routes it got wrong.", ar: "يعلّم السجل البوابة كلمات جديدة والمسارات التي أخطأت فيها." },
+}
 
 /** A thin grey line with a small head at the end side: the same arrow as the flowcharts. */
 function Arrow() {
@@ -18,7 +21,7 @@ function Arrow() {
   )
 }
 
-/** The seven stations as clickable cards in a row, and one dashed line back from the ledger to the gate. */
+/** The seven stations as clickable cards in a row, and the feedback that runs from the ledger back to the gate. */
 export default function Chain({ lang, onStation }: { lang: Locale; onStation: (id: string) => void }) {
   const t = tr(lang === "ar")
   // Seven cards of 17rem and six arrows of 2rem: the loop runs from the middle of the last card back to the middle of the second.
@@ -48,13 +51,19 @@ export default function Chain({ lang, onStation }: { lang: Locale; onStation: (i
           )
         })}
       </div>
-      <div className="relative mt-1 h-12" aria-hidden>
-        <div className="absolute top-0 h-7 border-x border-b border-dashed border-muted-foreground/60" style={{ insetInlineStart: `${mid(1)}rem`, width: `${mid(6) - mid(1)}rem` }}>
-          <span className="absolute -top-1 -start-[5px] size-0 border-x-[4.5px] border-b-[6px] border-x-transparent border-b-muted-foreground/70" />
+      {/* The way back: out of the ledger's foot, through the feedback card, up into the gate. */}
+      <div className="relative" style={{ height: 136 }}>
+        <div
+          aria-hidden
+          className="absolute rounded-b-2xl border-2 border-t-0 border-dashed border-foreground/50"
+          style={{ top: 0, height: 84, insetInlineStart: `${mid(1)}rem`, width: `${mid(6) - mid(1)}rem` }}
+        />
+        <span aria-hidden className="absolute size-0 border-x-[7px] border-b-[10px] border-x-transparent border-b-foreground/70" style={{ top: 2, insetInlineStart: `calc(${mid(1)}rem - 6px)` }} />
+        {/* Midway, on the page's own colour so the line stops at its edges. */}
+        <div className="absolute flex flex-col justify-center gap-1 rounded-2xl border border-foreground/40 bg-muted px-6 text-[15px] leading-snug" style={{ top: 32, height: 100, insetInlineStart: `${(mid(1) + mid(6)) / 2 - 11}rem`, width: "22rem" }}>
+          <span className="font-docs-head text-xl font-semibold tracking-[-0.01em]">{t(feedback.name)}</span>
+          <span className="text-muted-foreground">{t(feedback.note)}</span>
         </div>
-        <span className="absolute top-8 text-xs text-muted-foreground" style={{ insetInlineStart: `${mid(1)}rem` }}>
-          {t(loop)}
-        </span>
       </div>
     </div>
   )
