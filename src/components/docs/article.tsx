@@ -12,7 +12,7 @@ import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import Chain from "./order"
 import { Strip, useFitWords } from "./strip"
-import { listAsCards, neighbours } from "./story-pure"
+import { neighbours } from "./story-pure"
 
 const link = "text-start text-blue-600 underline underline-offset-4 dark:text-blue-400"
 const copy = {
@@ -66,9 +66,9 @@ export function Article({
     groups.push(
       <Group key={`b${k}`} head={b.head && t(b.head)}>
         {b.lines?.map((l) => <Para key={l.en}>{t(l)}</Para>)}
-        {items && (listAsCards(items) ? items.map((x, i) => <Plain key={i} className="w-60">{x}</Plain>) : <List items={items} />)}
+        {items && <List items={items} />}
         {b.flow && (
-          <div className="max-h-full shrink-0 overflow-y-auto">
+          <div className="h-full shrink-0 overflow-y-auto">
             <Flow flow={b.flow} lang={lang} />
           </div>
         )}

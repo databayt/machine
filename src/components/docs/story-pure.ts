@@ -1,4 +1,4 @@
-// docs/story-pure — the maths of the horizontal strip, with no DOM: siblings and next/previous, how a list is drawn, the wheel
+// docs/story-pure — the maths of the horizontal strip, with no DOM: siblings and next/previous, the wheel
 // and its easing, and the keys. Tested in story-pure.test.ts.
 
 export interface PageLike {
@@ -22,9 +22,6 @@ export function neighbours<T extends PageLike>(page: T, pages: T[]): { prev: T |
   if (parent) return { prev, next: parent, kind: "up" }
   return { prev, next: sibs.find((p) => p.id !== page.id) ?? null, kind: "first" }
 }
-
-/** A list is one small card per item when it is short and its items are short; otherwise one card that runs into columns. */
-export const listAsCards = (items: string[]): boolean => items.length > 0 && items.length <= 4 && items.every((x) => x.length <= 70)
 
 // ——— the wheel ———
 export const WHEEL_GAIN = 1.25

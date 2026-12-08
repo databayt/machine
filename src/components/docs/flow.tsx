@@ -1,11 +1,9 @@
 "use client"
 
-// docs/flow — a flowchart for the guide, drawn in HTML so it follows the reading direction by itself. A sequence is a row of outlined
-// cards joined by one thin grey line with a small arrowhead; a question (`ask`, semibold) opens one row per answer, stacked after
-// it, each with a small label on its line; answers that go on meet again in a bar before the next card. The code that does a step
-// is its `title`; a dot shows only for a gap or a plan, and a green or red dot marks an end or a failure.
-import { useLayoutEffect, useRef, useState } from "react"
-
+// docs/flow — a flowchart for the guide, drawn in HTML so it follows the reading direction by itself. It fills the strip's height
+// in layers: a step that stands alone is one tall card, and a question (`ask`, semibold) is a tall card with one row per answer
+// beside it. Every line leaves and arrives near the top of a card, so no line has to fork or meet: an answer that goes on simply
+// runs into the next tall card. The code that does a step is its `title`; a dot marks a gap or a plan, an end or a failure.
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
@@ -32,16 +30,15 @@ export function StatusDot({ status, lang, word }: { status: Status; lang: Locale
   )
 }
 
-/** A line along the row with its head at the end side (the row mirrors in RTL by itself). */
-function Arrow({ label }: { label?: string }) {
+/** A line along the row, level with a card's first line of text, its head at the end side. `grow`: it reaches as far as the next layer. */
+function Arrow({ label, grow }: { label?: string; grow?: boolean }) {
   return (
-    <div className={cn("grid shrink-0 grid-rows-[1fr_auto_1fr] items-center self-stretch", label ? "w-24" : "w-8")} aria-hidden={!label}>
-      <span className="self-end px-1 pb-0.5 text-center text-xs leading-tight text-muted-foreground">{label}</span>
-      <div className="flex items-center">
+    <div className={cn("relative h-[27px] shrink-0 self-start", label ? "w-24" : "w-8", grow && "min-w-8 grow")} aria-hidden={!label}>
+      {label && <span className="absolute inset-x-1 bottom-1 text-center text-xs leading-tight text-muted-foreground">{label}</span>}
+      <div className="absolute inset-x-0 bottom-0 flex h-0 items-center">
         <div className={cn("h-px grow", LINE)} />
         <div className="size-0 border-y-[4px] border-s-[5px] border-y-transparent border-s-muted-foreground/60" />
       </div>
-      <span />
     </div>
   )
 }
@@ -51,7 +48,7 @@ function Box({ step, lang }: { step: FlowStep; lang: Locale }) {
   const dot = step.kind === "end" ? "bg-green-600" : step.kind === "fail" ? "bg-red-600" : ""
   const state = step.status && step.status !== "works" ? step.status : null
   return (
-    <div title={step.code} className={cn("flex w-44 shrink-0 items-start gap-2 rounded-2xl border border-foreground/15 px-3 py-2 text-sm leading-snug", step.kind === "ask" && "font-semibold")}>
+    <div title={step.code} className={cn("flex w-52 shrink-0 items-start gap-2 rounded-2xl border border-foreground/15 p-4 text-sm leading-snug", step.kind === "ask" && "font-semibold")}>
       {dot && <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", dot)} />}
       <span className="min-w-0 grow">{t(step.text)}</span>
       {state && <StatusDot status={state} lang={lang} />}
@@ -59,90 +56,47 @@ function Box({ step, lang }: { step: FlowStep; lang: Locale }) {
   )
 }
 
-const terminal = (s: FlowStep) => s.kind === "end" || s.kind === "fail"
+/** How many rows a sequence needs: its tallest question, counting the questions under each answer. Rows share the height by it. */
+export const rows = (steps: FlowStep[]): number => Math.max(1, ...steps.map((s) => (s.branches ?? []).reduce((n, b) => n + rows(b.steps), 0)))
 
-/** Whether a sequence goes on to what follows it: it does not end, or one answer of its last question does not. */
-export const open = (steps: FlowStep[]): boolean => {
-  const last = steps.at(-1)
-  return !!last && (last.branches?.length ? last.branches.some((b) => open(b.steps)) : !terminal(last))
-}
-
-/** The centre of each direct row of a stack, in the stack's own pixels, kept current. */
-function useCentres(ref: React.RefObject<HTMLDivElement | null>): number[] {
-  const [c, setC] = useState<number[]>([])
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const read = () => {
-      const next = Array.from(el.children).map((r) => (r as HTMLElement).offsetTop + (r as HTMLElement).offsetHeight / 2)
-      setC((old) => (old.length === next.length && old.every((v, i) => Math.abs(v - next[i]) < 0.5) ? old : next))
-    }
-    read()
-    const ro = new ResizeObserver(read)
-    ro.observe(el)
-    Array.from(el.children).forEach((r) => ro.observe(r))
-    return () => ro.disconnect()
-  }, [ref])
-  return c
-}
-
-/** A vertical bar from the first to the last of `at` (and the stack's middle, where the line to the next card attaches). */
-function Bar({ at, show }: { at: number[]; show: boolean }) {
-  if (!show || at.length === 0) return <div className="w-px self-stretch" aria-hidden />
-  const first = Math.min(...at)
-  const last = Math.max(...at)
-  return (
-    <div className="relative w-px self-stretch" aria-hidden>
-      <div className={cn("absolute inset-x-0", LINE)} style={{ top: `min(${first}px, 50%)`, bottom: `min(calc(100% - ${last}px), 50%)` }} />
-    </div>
-  )
-}
-
-/** The answers of a question: stacked rows between a fork bar and (when something follows) a join bar. */
-function Fork({ step, lang, joined }: { step: FlowStep; lang: Locale; joined: boolean }) {
-  const t = tr(lang === "ar")
-  const stack = useRef<HTMLDivElement>(null)
-  const centres = useCentres(stack)
-  const branches = step.branches!
-  const going = branches.map((b) => open(b.steps))
-  const joins = joined && going.some(Boolean)
-  return (
-    <div className="flex items-center">
-      <div className={cn("h-px w-4 shrink-0", LINE)} aria-hidden />
-      <Bar at={centres} show={branches.length > 1} />
-      <div ref={stack} className="relative flex flex-col gap-3">
-        {branches.map((b, k) => (
-          <div key={k} className="flex min-h-14 items-center">
-            <div className={cn("h-px w-4 shrink-0", LINE)} aria-hidden />
-            <Arrow label={t(b.label)} />
-            <Sequence steps={b.steps} lang={lang} joined={joins} />
-            {joins && going[k] && <div className={cn("h-px min-w-4 grow", LINE)} aria-hidden />}
-          </div>
-        ))}
-      </div>
-      <Bar at={centres.filter((_, k) => going[k])} show={joins} />
-    </div>
-  )
-}
-
-/** `joined`: something follows this sequence, so the open answers of its last question meet again. */
+/** `joined`: something follows this sequence, so a line runs on from its last card into the next layer. */
 function Sequence({ steps, lang, joined = false }: { steps: FlowStep[]; lang: Locale; joined?: boolean }) {
+  const t = tr(lang === "ar")
   return (
-    <div className="flex items-center">
-      {steps.map((step, i) => (
-        <div key={i} className="flex items-center">
-          {i > 0 && <Arrow />}
-          <Box step={step} lang={lang} />
-          {!!step.branches?.length && <Fork step={step} lang={lang} joined={joined || i < steps.length - 1} />}
-        </div>
-      ))}
+    <div className="flex grow items-stretch">
+      {steps.map((step, i) => {
+        const last = i === steps.length - 1
+        const follows = joined || !last
+        if (step.branches?.length)
+          return (
+            <div key={i} className="flex grow items-stretch">
+              <Box step={step} lang={lang} />
+              <div className="flex grow flex-col gap-4">
+                {step.branches.map((b, k) => (
+                  <div key={k} className="flex items-stretch" style={{ flex: `${rows(b.steps)} 0 auto` }}>
+                    <Arrow label={t(b.label)} />
+                    <Sequence steps={b.steps} lang={lang} joined={follows} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )
+        const ends = step.kind === "end" || step.kind === "fail"
+        return (
+          <div key={i} className={cn("flex items-stretch", last && "grow")}>
+            <Box step={step} lang={lang} />
+            {follows && !ends && <Arrow grow={last} />}
+          </div>
+        )
+      })}
     </div>
   )
 }
 
 export function Flow({ flow, lang }: { flow: FlowStep[]; lang: Locale }) {
   return (
-    <div className="w-max">
+    // With no question there is nothing to stack: the cards keep the stations' height instead of standing empty to the floor.
+    <div className={cn("flex w-max", rows(flow) > 1 ? "min-h-full" : "min-h-80")}>
       <Sequence steps={flow} lang={lang} />
     </div>
   )

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { canInnerScroll, keyIsForControl, keyMove, lerpStep, listAsCards, neighbours, nextTarget, scrollBounds, siblingsOf, wheelPixels } from "./story-pure.ts"
+import { canInnerScroll, keyIsForControl, keyMove, lerpStep, neighbours, nextTarget, scrollBounds, siblingsOf, wheelPixels } from "./story-pure.ts"
 
 const pages = [{ id: "a" }, { id: "b" }, { id: "b1", parent: "b" }, { id: "b2", parent: "b" }, { id: "c" }]
 
@@ -13,13 +13,6 @@ test("siblings and where the foot links lead", () => {
   assert.deepEqual([neighbours(pages[3], pages).next?.id, neighbours(pages[3], pages).kind], ["b", "up"])
   assert.deepEqual([neighbours(pages[4], pages).next?.id, neighbours(pages[4], pages).kind], ["a", "first"])
   assert.equal(neighbours({ id: "solo" }, [{ id: "solo" }]).next, null)
-})
-
-test("a list is cards only when it is short and its items are short", () => {
-  assert.equal(listAsCards(["one", "two", "three"]), true)
-  assert.equal(listAsCards(["1", "2", "3", "4", "5"]), false)
-  assert.equal(listAsCards(["x".repeat(71)]), false)
-  assert.equal(listAsCards([]), false)
 })
 
 test("wheel: vertical moves sideways, horizontal and zoom stay native, line and page modes are normalised", () => {
