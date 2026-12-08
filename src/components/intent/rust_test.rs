@@ -787,3 +787,250 @@ fn live() {
         fs::write(out, Value::Object(kept).to_string()).unwrap();
     }
 }
+
+// ---- questions ------------------------------------------------------------------------------------------
+
+use super::questions::{Question, Questions, QuestionsRequest};
+
+const ASK_ALL: &str = r#"---
+{
+  "id": "sales.ask.all",
+  "route": "do",
+  "slots": {
+    "school": { "ask": "which school" },
+    "page": { "ask": "which page", "q": { "en": "Which page?", "ar": "أي صفحة؟" } },
+    "students": { "ask": "how many students", "q": { "en": "How many students?", "ar": "كم طالبا؟" } },
+    "audience": { "ask": "who for" },
+    "market": { "choice": ["sa", "ae", "eg", "sd", "rw"], "choice_ar": ["السعودية", "الإمارات", "مصر", "السودان", "رواندا"], "default": "sa", "default_by_repo": { "mkan": "rw" }, "q": { "en": "Which market?", "ar": "أي سوق؟" } },
+    "tone": { "choice": ["warm", "plain"], "default": "plain" },
+    "tone2": { "choice": ["a", "b"] },
+    "tone3": { "choice": ["a", "b"] },
+    "kept": { "choice": ["x", "y"], "context": "repo" },
+    "notes": { "default": "none" },
+    "record_id": { "ask": "the record id" }
+  },
+  "triggers": { "en": ["ask all"], "ar": [] }
+}
+---
+"#;
+
+fn ask_index(dir: &Path) -> Index {
+    let d = dir.join("departments").join("sales").join("formulas");
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("sales.ask.all.md"), ASK_ALL).unwrap();
+    index_in(dir, &["sales"])
+}
+
+fn qreq(formula: &str, missing: &[&str]) -> QuestionsRequest {
+    QuestionsRequest { department: "sales".into(), formula: formula.into(), missing: missing.iter().map(|m| (*m).to_owned()).collect(), lang: "en".into(), ..QuestionsRequest::default() }
+}
+
+fn ask(idx: &Index, r: &QuestionsRequest) -> Questions {
+    let src = Sources {
+        repos: vec!["machine".into(), "hogwarts".into()],
+        repo: r.repo.clone(),
+        routes: vec!["/login".into(), "/admin".into()],
+        schools: vec!["School One".into(), "School Two".into()],
+        ..Sources::default()
+    };
+    idx.questions_with(r, |_| src.clone()).unwrap()
+}
+
+fn slots_of(q: &Questions) -> Vec<&str> {
+    q.questions.iter().map(|q| q.slot.as_str()).collect()
+}
+
+fn find<'a>(q: &'a Questions, slot: &str) -> &'a Question {
+    q.questions.iter().find(|q| q.slot == slot).unwrap()
+}
+
+#[test]
+fn required_open_first_in_formula_order_then_optional_with_a_list_at_most_four() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let r = qreq("sales.ask.all", &["school", "page", "students", "audience", "record_id"]);
+    let q = ask(&idx, &r);
+    // Four required are open: only they fit; written order (the header's keys sort, so check against the parsed order).
+    assert!(!q.ready);
+    assert_eq!(q.questions.len(), 4);
+    assert!(q.questions.iter().all(|q| q.required));
+    assert!(!slots_of(&q).contains(&"record_id"), "a record id is never asked");
+    // With three of them set, the last required comes first and optional ones with a list follow, three at most in all
+    // when nothing required is open, four otherwise.
+    let mut r = qreq("sales.ask.all", &["school", "page", "students", "audience"]);
+    r.set = [("school", "A"), ("page", "/x"), ("students", "10")].iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
+    let q = ask(&idx, &r);
+    assert!(!q.ready);
+    assert_eq!(q.questions[0].slot, "audience");
+    assert_eq!(q.questions.len(), 4, "one required and three optional");
+    r.set.insert("audience".into(), "for parents".into());
+    let q = ask(&idx, &r);
+    assert!(q.ready);
+    assert_eq!(q.questions.len(), 3, "nothing required is open: three at most");
+    assert!(q.questions.iter().all(|q| !q.required && q.options.len() > 1));
+    assert!(!slots_of(&q).contains(&"kept") && !slots_of(&q).contains(&"notes"), "a context slot and a slot with no list are never asked");
+}
+
+#[test]
+fn an_optional_slot_the_person_touched_is_not_asked_again_but_an_empty_required_one_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let mut r = qreq("sales.ask.all", &["students"]);
+    r.touched = vec!["students".into(), "market".into()];
+    let q = ask(&idx, &r);
+    assert!(!q.ready, "the touched slot is still open");
+    assert!(slots_of(&q).contains(&"students"), "required and still empty: the request cannot go on without it");
+    assert!(!slots_of(&q).contains(&"market"));
+    assert!(slots_of(&q).contains(&"tone"));
+    // A slot not in `missing` is filled.
+    assert!(ask(&idx, &qreq("sales.ask.all", &[])).ready);
+}
+
+#[test]
+fn a_required_text_slot_has_no_options_and_the_cold_cache_never_drops_a_required_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let r = qreq("sales.ask.all", &["students", "school", "page"]);
+    let src = Sources::default();
+    let q = idx.questions_with(&r, |_| src.clone()).unwrap();
+    for slot in ["students", "school", "page"] {
+        let one = q.questions.iter().find(|q| q.slot == slot).unwrap();
+        assert!(one.required && one.options.is_empty(), "{slot}");
+    }
+    assert_eq!(find(&q, "students").kind, "text");
+    assert_eq!(find(&q, "page").kind, "page");
+    assert_eq!(find(&q, "school").kind, "school");
+    // Optional ones with a formula list need no cache.
+    assert!(slots_of(&q).contains(&"market"));
+}
+
+#[test]
+fn choice_values_are_the_stored_ones_and_labels_follow_the_language() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let mut r = qreq("sales.ask.all", &[]);
+    let en = ask(&idx, &r);
+    let m = find(&en, "market");
+    assert_eq!(m.options.iter().map(|o| (o.value.as_str(), o.label.as_str())).collect::<Vec<_>>(), [("sa", "sa"), ("ae", "ae"), ("eg", "eg"), ("sd", "sd")]);
+    r.lang = "ar".into();
+    let ar = ask(&idx, &r);
+    let m = find(&ar, "market");
+    assert_eq!(m.options.iter().map(|o| (o.value.as_str(), o.label.as_str())).collect::<Vec<_>>(), [("sa", "السعودية"), ("ae", "الإمارات"), ("eg", "مصر"), ("sd", "السودان")]);
+    assert_eq!((m.label.en.as_str(), m.label.ar.as_str()), ("Which market?", "أي سوق؟"));
+    // Without an Arabic label the stored value is shown.
+    assert_eq!(find(&ar, "tone").options[0].label, "warm");
+}
+
+#[test]
+fn the_default_is_the_value_in_effect_and_one_of_the_options() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let mut r = qreq("sales.ask.all", &[]);
+    let q = ask(&idx, &r);
+    assert_eq!(find(&q, "market").default.as_deref(), Some("sa"));
+    assert_eq!(find(&q, "tone").default.as_deref(), Some("plain"));
+    assert_eq!(find(&q, "tone2").default.as_deref(), Some("a"), "the first choice when nothing is written");
+    r.repo = Some("mkan".into());
+    let q = ask(&idx, &r);
+    let market = find(&q, "market");
+    assert_eq!(market.default.as_deref(), Some("rw"), "the fifth choice, in effect here");
+    assert_eq!(market.options.len(), 4);
+    assert!(market.options.iter().any(|o| o.value == "rw"), "so it is among the choices shown");
+    r.set.insert("market".into(), "eg".into());
+    assert_eq!(find(&ask(&idx, &r), "market").default.as_deref(), Some("eg"), "what is set wins");
+    r.set.insert("market".into(), "zz".into());
+    assert_eq!(find(&ask(&idx, &r), "market").default, None, "never a value that is not an option");
+}
+
+#[test]
+fn places_pages_schools_and_lists_come_from_the_sources_and_the_language() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let mut r = qreq("sales.ask.all", &["school", "page", "audience"]);
+    let q = ask(&idx, &r);
+    let values = |slot: &str| find(&q, slot).options.iter().map(|o| o.value.clone()).collect::<Vec<_>>();
+    assert_eq!(values("school"), ["School One", "School Two"]);
+    assert_eq!(values("page"), ["/login", "/admin"]);
+    assert_eq!(values("audience"), ["for parents", "on Facebook", "on WhatsApp", "on Instagram"]);
+    r.lang = "ar".into();
+    let q = ask(&idx, &r);
+    let a = find(&q, "audience");
+    assert_eq!(a.options[0].value, "for parents");
+    assert_eq!(a.options[0].label, "لأولياء الأمور");
+}
+
+#[test]
+fn an_unknown_formula_is_not_ready_and_asks_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let mut r = qreq("sales.nope.none", &["students"]);
+    assert_eq!(ask(&idx, &r), Questions { ready: false, questions: Vec::new() });
+    r = qreq("sales.ask.all", &[]);
+    r.department = "tech".into();
+    assert!(!ask(&idx, &r).ready, "another department has no such formula");
+}
+
+#[test]
+fn bad_input_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let idx = ask_index(dir.path());
+    let run = |r: &QuestionsRequest| idx.questions_with(r, |_| Sources::default()).is_err();
+    let ok = qreq("sales.ask.all", &["students"]);
+    assert!(!run(&ok));
+    for bad in [
+        QuestionsRequest { lang: "fr".into(), ..ok.clone() },
+        QuestionsRequest { lang: String::new(), ..ok.clone() },
+        QuestionsRequest { formula: "../etc".into(), ..ok.clone() },
+        QuestionsRequest { department: String::new(), ..ok.clone() },
+        QuestionsRequest { missing: vec!["a b".into()], ..ok.clone() },
+        QuestionsRequest { touched: vec!["x".repeat(65)], ..ok.clone() },
+        QuestionsRequest { missing: (0..65).map(|i| format!("s{i}")).collect(), ..ok.clone() },
+        QuestionsRequest { repo: Some("r".repeat(501)), ..ok.clone() },
+        QuestionsRequest { set: [("students".to_owned(), "9".repeat(501))].into(), ..ok.clone() },
+        QuestionsRequest { set: [("bad key".to_owned(), "1".to_owned())].into(), ..ok.clone() },
+    ] {
+        assert!(run(&bad), "{bad:?}");
+    }
+}
+
+#[test]
+fn schools_come_only_for_a_sales_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let sales = ask_index(dir.path());
+    let other = index_in(dir.path(), &["tech"]);
+    let r = qreq("sales.ask.all", &["school"]);
+    // The live sources decide by the profile's departments; a profile without sales never reaches the pipeline.
+    assert!(sales.departments.iter().any(|d| d == "sales") && !other.departments.iter().any(|d| d == "sales"));
+    let none = other.live_questions_sources(&r, Kind::School);
+    assert!(none.schools.is_empty());
+}
+
+/// What a formula of this computer's kun checkout asks, counts only for the schools:
+/// `cargo test --lib intent::tests::live_questions -- --ignored --nocapture`.
+#[test]
+#[ignore = "reads this computer's own kun checkout and repositories"]
+fn live_questions() {
+    let idx = Index::from_disk();
+    let _ = options::repo_names();
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let show = |dept: &str, formula: &str, repo: Option<&str>, missing: &[&str]| {
+        let mut r = qreq(formula, missing);
+        r.department = dept.into();
+        r.repo = repo.map(str::to_owned);
+        let mut q = idx.questions_with(&r, |k| idx.live_questions_sources(&r, k)).unwrap();
+        let start = std::time::Instant::now();
+        while q.cold() && start.elapsed() < std::time::Duration::from_secs(10) {
+            std::thread::sleep(super::COLD_WAIT);
+            q = idx.questions_with(&r, |k| idx.live_questions_sources(&r, k)).unwrap();
+        }
+        eprintln!("{formula}: ready {}, after {} ms", q.ready, start.elapsed().as_millis());
+        for one in &q.questions {
+            let shown = if one.kind == "school" { format!("{} school names (not printed)", one.options.len()) } else { format!("{:?}", one.options.iter().map(|o| (&o.value, &o.label)).collect::<Vec<_>>()) };
+            eprintln!("  {} [{}] required {} default {:?}: {shown}", one.slot, one.kind, one.required, one.default);
+        }
+    };
+    show("sales", "sales.quote.school", None, &["students"]);
+    show("sales", "sales.quote.school", None, &[]);
+    show("marketing", "marketing.draft.write", None, &["topic", "audience", "brand"]);
+    show("tech", "tech.web.fix", Some("hogwarts"), &["page", "symptom"]);
+}

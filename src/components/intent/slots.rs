@@ -4,7 +4,11 @@
 //! Formula slots are read from the header of `departments/<dept>/formulas/*.md`. `gate::formulas_of` drops them, and
 //! `serde_json` keeps object keys sorted, so the header's `slots` object is read again here in the order it was written.
 
-use std::{collections::HashMap, fmt, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fmt,
+    path::Path,
+};
 
 use serde::{Deserialize, Deserializer, Serialize, de::Visitor};
 use serde_json::Value;
@@ -77,6 +81,11 @@ pub struct Slot {
     pub required: bool,
     pub label: Label,
     pub choices: Vec<Choice>,
+    /// The value the station takes when nothing is set (`default`), and the one for a repository (`default_by_repo`).
+    pub default: Option<String>,
+    pub default_by_repo: BTreeMap<String, String>,
+    /// The app fills it from its own context (`context`): never asked.
+    pub context: bool,
 }
 
 /// What to ask next, as the page reads it.
@@ -203,7 +212,21 @@ fn slot_of(id: &str, v: &Value) -> Option<Slot> {
         })
         .unwrap_or_default();
     let required = ask.is_some() && !present("default") && !present("context");
-    (required || choices.len() > 1).then(|| Slot { id: id.to_owned(), required, label: label_of(v, id, ask.as_deref()), choices })
+    let default = v.get("default").and_then(|d| d.as_str().map(str::to_owned).or_else(|| d.is_number().then(|| d.to_string())));
+    let default_by_repo = v
+        .get("default_by_repo")
+        .and_then(Value::as_object)
+        .map(|o| o.iter().filter_map(|(k, d)| Some((k.clone(), d.as_str()?.to_owned()))).collect())
+        .unwrap_or_default();
+    (required || choices.len() > 1).then(|| Slot {
+        id: id.to_owned(),
+        required,
+        label: label_of(v, id, ask.as_deref()),
+        choices,
+        default,
+        default_by_repo,
+        context: present("context"),
+    })
 }
 
 /// What the engine keeps of a formula: its askable slots, and the repository it defaults to (for the pages to offer).
@@ -274,7 +297,7 @@ pub fn formula_slots_in(kun: &Path, dept: &str) -> HashMap<String, Formula> {
 // ---- which are filled ----------------------------------------------------------------------------
 
 fn slot_of_require(r: &super::read::Require) -> Slot {
-    Slot { id: r.id.clone(), required: true, label: Label { en: r.label_en.clone(), ar: r.label_ar.clone().unwrap_or_else(|| r.label_en.clone()) }, choices: Vec::new() }
+    Slot { id: r.id.clone(), required: true, label: Label { en: r.label_en.clone(), ar: r.label_ar.clone().unwrap_or_else(|| r.label_en.clone()) }, choices: Vec::new(), default: None, default_by_repo: BTreeMap::new(), context: false }
 }
 
 /// The slot with this id: the matched formula's, else the matched category's requirement.

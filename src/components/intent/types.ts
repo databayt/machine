@@ -86,3 +86,40 @@ export interface IntentControl {
   /** Passes over the detail being asked. */
   skip: () => void
 }
+
+/** What the chat asks for the missing details of a request composed from taps (`plugin:intent|questions`; camelCase of Rust). */
+export interface IntentQuestionsRequest {
+  department: string
+  formula: string
+  repo: string | null
+  /** Slot to value, as the person chose. */
+  set: Record<string, string>
+  /** The slots the station could not fill. */
+  missing: string[]
+  /** The slots the person touched: never asked again. */
+  touched: string[]
+  lang: "en" | "ar"
+}
+
+/** One choice of a question: `value` is what `station fill --set slot=value` takes (a formula's stored choice, English); `label` is in the asked language. */
+export interface IntentChoice {
+  value: string
+  label: string
+}
+
+export interface IntentQuestion {
+  slot: string
+  label: { en: string; ar: string }
+  kind: IntentNext["kind"]
+  required: boolean
+  /** Empty for free text, and while the source of a list is still warming. */
+  options: IntentChoice[]
+  /** The value now in effect for an optional detail; one of `options`, or null. */
+  default: string | null
+}
+
+export interface IntentQuestions {
+  /** The formula is known and no required detail is open. */
+  ready: boolean
+  questions: IntentQuestion[]
+}

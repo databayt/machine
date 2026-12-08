@@ -214,7 +214,7 @@ fn partial(text: &str) -> Option<String> {
     (text[last.bytes.1..].is_empty() && last.norm.chars().count() >= 2).then_some(last.norm)
 }
 
-fn rank(cands: Vec<Cand>, typed: &str, seen: &Seen<'_>) -> Vec<Opt> {
+fn rank(cands: Vec<Cand>, typed: &str, seen: &Seen<'_>, max: usize) -> Vec<Opt> {
     let part = partial(typed);
     let toks = super::fold::tokenize(typed);
     let leads = |back: usize| toks.len().checked_sub(back).and_then(|i| toks.get(i)).is_some_and(|t| is_lead(&t.norm));
@@ -235,7 +235,7 @@ fn rank(cands: Vec<Cand>, typed: &str, seen: &Seen<'_>) -> Vec<Opt> {
             seen_values.push(c.value.clone());
             !dup
         })
-        .take(MAX_OPTIONS)
+        .take(max)
         .map(|(starts, c)| {
             // "hog" is completed, not followed by "in hogwarts"; "a button in" gets the bare name.
             let back = if starts { 2 } else { 1 };
@@ -269,6 +269,12 @@ pub struct Query<'a> {
 /// (the word being typed first). The same text always gives the same options in the same order.
 #[must_use]
 pub fn build(q: &Query<'_>, src: &Sources) -> Vec<Opt> {
+    build_n(q, src, MAX_OPTIONS)
+}
+
+/// [`build`] with another limit: the questions of the chat take up to the Wizard's four, the typing hint three.
+#[must_use]
+pub fn build_n(q: &Query<'_>, src: &Sources, max: usize) -> Vec<Opt> {
     let Query { id, slot, kind, cats, category, typed, seen } = *q;
     let ar = is_arabic(typed);
     let prep = |v: &str| if ar { format!("في {v}") } else { format!("in {v}") };
@@ -305,5 +311,5 @@ pub fn build(q: &Query<'_>, src: &Sources) -> Vec<Opt> {
             all.into_iter().enumerate().map(|(order, (v, _))| Cand { value: v.clone(), insert: prep(v), order }).collect()
         }
     };
-    rank(cands, typed, seen)
+    rank(cands, typed, seen, max)
 }

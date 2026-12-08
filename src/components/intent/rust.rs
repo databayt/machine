@@ -28,6 +28,8 @@ use tauri::{
 pub mod fold;
 #[path = "options.rs"]
 pub mod options;
+#[path = "questions.rs"]
+pub mod questions;
 #[path = "read.rs"]
 pub mod read;
 #[path = "slots.rs"]
@@ -223,6 +225,27 @@ impl Index {
         Ok(Reading { gate: a.gate, task: a.task, outcome: a.outcome })
     }
 
+    /// `questions` with the sources of this computer: the repository in play is the request's.
+    fn live_questions_sources(&self, req: &questions::QuestionsRequest, kind: Kind) -> Sources {
+        let mut src = Sources { repo: req.repo.clone(), ..Sources::default() };
+        let formula_repo = self.formulas.get(&req.department).and_then(|f| f.get(&req.formula)).and_then(|f| f.repo.clone());
+        let in_play = || req.repo.clone().or(formula_repo.clone());
+        match kind {
+            Kind::Place => {
+                src.repos = options::repo_names();
+                src.pack_repos = self.engine.pack(&req.department).map(|p| p.repos().into_iter().map(str::to_owned).collect()).unwrap_or_default();
+                src.routes = req.repo.as_deref().map(options::routes_of).unwrap_or_default();
+            }
+            Kind::Page => {
+                src.repo = in_play();
+                src.routes = src.repo.as_deref().map(options::routes_of).unwrap_or_default();
+            }
+            Kind::School if self.departments.iter().any(|d| d == "sales") => src.schools = options::schools(),
+            Kind::School | Kind::Choice | Kind::List | Kind::Text => {}
+        }
+        src
+    }
+
     fn slot_and_kind(&self, a: &Analysis<'_>, id: &str) -> (Option<Slot>, Kind) {
         let slot = lookup(id, a.formula.map(|f| f.slots.as_slice()), a.category);
         let kind = kind_of(id, slot.as_ref(), self.engine.categories());
@@ -330,9 +353,33 @@ async fn options(request: OptionsRequest) -> Result<Vec<Opt>, IntentError> {
     .await
 }
 
+/// How long `questions` waits for a list that is still being read: about a second in all.
+const COLD_TRIES: u32 = 8;
+const COLD_WAIT: Duration = Duration::from_millis(125);
+
+/// `questions` — what a request composed from taps still needs, as questions with real choices (no model).
+#[tauri::command]
+async fn questions(request: questions::QuestionsRequest) -> Result<questions::Questions, IntentError> {
+    off_thread(move || {
+        let index = current();
+        let ask = || index.questions_with(&request, |k| index.live_questions_sources(&request, k));
+        let mut out = ask()?;
+        // A tap is not a keystroke: it may wait a moment for a cold list (the pages need the clones first, then the walk).
+        for _ in 0..COLD_TRIES {
+            if !out.cold() {
+                break;
+            }
+            std::thread::sleep(COLD_WAIT);
+            out = ask()?;
+        }
+        Ok(out)
+    })
+    .await
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("intent").invoke_handler(tauri::generate_handler![read, options])
+    Builder::new("intent").invoke_handler(tauri::generate_handler![read, options, questions])
         .setup(|_app, _api| {
             // Folded before the first message is typed, so the first pause does not wait for the disk.
             tauri::async_runtime::spawn_blocking(|| {

@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { REF_HEAD } from "../chat/attach.ts"
-import { MAX_CHARS, SKIP_AFTER_WORDS, applyOption, hasArabic, hintLabel, cleanOptions, livePicks, moveHighlight, shouldSkipFree, withPick, worthReading } from "./pure.ts"
+import type { IntentQuestion } from "./types.ts"
+import { toAsk, setFrom, MAX_CHARS, SKIP_AFTER_WORDS, applyOption, hasArabic, hintLabel, cleanOptions, livePicks, moveHighlight, shouldSkipFree, withPick, worthReading } from "./pure.ts"
 
 test("the label follows the typed letters, whatever the screen is", () => {
   const label = { en: "where it goes (repo, page or file)", ar: "مكانه (المستودع أو الصفحة أو الملف)" }
@@ -129,4 +130,55 @@ test("cleanOptions: a value once, three at most, nothing blank or malformed", ()
   assert.deepEqual(cleanOptions([null, { value: 1 }, o("z")] as never).map((x) => x.value), ["z"])
   assert.equal(cleanOptions([{ ...o("a"), replace: Number.NaN }])[0]!.replace, 0)
   assert.deepEqual(cleanOptions([]), [])
+})
+
+const question = (slot: string, over: Partial<IntentQuestion> = {}): IntentQuestion => ({
+  slot,
+  label: { en: "Which market?", ar: "أي سوق؟" },
+  kind: "choice",
+  required: false,
+  options: [
+    { value: "sa", label: "Saudi Arabia" },
+    { value: "ae", label: "UAE" },
+  ],
+  default: "sa",
+  ...over,
+})
+
+test("toAsk keys by slot, keeps the stored value on each option and an empty description", () => {
+  const [q] = toAsk([question("market")], "en")
+  assert.equal(q!.key, "market")
+  assert.equal(q!.question, "Which market?")
+  assert.equal(q!.header, "Which market")
+  assert.equal(q!.multiSelect, false)
+  assert.deepEqual(q!.options, [
+    { label: "Saudi Arabia", description: "", value: "sa" },
+    { label: "UAE", description: "", value: "ae" },
+  ])
+})
+
+test("toAsk: Arabic labels, a header of at most 12 characters by code point, plain words for an ask", () => {
+  const [a] = toAsk([question("market")], "ar")
+  assert.equal(a!.question, "أي سوق؟")
+  const long = question("who", { label: { en: "who the offer goes to", ar: "😀😀😀😀😀😀😀😀😀😀😀😀😀😀" }, required: true, kind: "text", options: [], default: null })
+  const [e] = toAsk([long], "en")
+  assert.equal(e!.question, "Who the offer goes to?")
+  assert.equal([...e!.header].length <= 12, true)
+  const [r] = toAsk([long], "ar")
+  assert.equal([...r!.header].length, 12, "cut by code point, not by UTF-16 unit")
+  const [t] = toAsk([question("students", { label: { en: "the number of students", ar: "عدد الطلاب" }, required: true, kind: "text", options: [], default: null })], "en")
+  assert.equal(t!.question, "Please give the number of students.")
+  assert.deepEqual(t!.options, [], "free text has no options")
+})
+
+test("setFrom takes the value of a pick, else the typed text trimmed, and drops empty and unknown ones", () => {
+  const qs = [question("market"), question("students", { required: true, kind: "text", options: [], default: null })]
+  const set = setFrom(qs, [
+    { header: "Market", question: "Which market?", answer: "UAE", key: "market", value: "ae" },
+    { header: "Students", question: "How many?", answer: "  250 ", key: "students", typed: true },
+    { header: "X", question: "?", answer: "y", key: "other", value: "y" },
+    { header: "Z", question: "?", answer: "no key" },
+  ])
+  assert.deepEqual(set, { market: "ae", students: "250" })
+  assert.deepEqual(setFrom(qs, [{ header: "S", question: "?", answer: "   ", key: "students", typed: true }]), {})
 })

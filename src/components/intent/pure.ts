@@ -3,9 +3,10 @@
 // Reading the text is Rust's (intent/rust.rs through intent/actions.ts). Pure: no React, no IPC, no clock (node --test src/components/intent/pure.test.ts).
 import { rowTitle, splitReferences } from "../chat/attach.ts"
 import { normWord, tokenize } from "../chat/keywords.ts"
+import type { Answered, AskQuestion } from "../chat/ask-pure.ts"
 import { MAX_OPTIONS } from "../chat/options.ts"
 import { alreadyFormula } from "../gate/pure.ts"
-import type { IntentOption, IntentPick, IntentRequest } from "./types.ts"
+import type { IntentOption, IntentPick, IntentQuestion, IntentRequest } from "./types.ts"
 
 /** A longer text is a brief already, not a first line: no hint (the composer stops its own ghost at the same length). */
 export const MAX_CHARS = 400
@@ -125,4 +126,48 @@ export function requestOf(r: Partial<IntentRequest> & { text: string }): IntentR
     rewrittenBy: r.rewrittenBy ?? null,
     id: r.id ?? "",
   }
+}
+
+// ---- the questions of the chat ----------------------------------------------------------------------------
+
+const HEADER_MAX = 12
+const ASKING = /^(which|what|who|whom|whose|how|when|where|why|أي|كم|من|لمن|ما|ماذا|متى|أين|كيف)(\s|$)/i
+
+/** The label as a question in plain words: a label that already asks is kept, any other is asked for ("Please give …"). */
+function askText(label: string, lang: "en" | "ar"): string {
+  const t = label.trim().replace(/[?؟]+$/, "").trim()
+  if (!t) return lang === "ar" ? "؟" : "?"
+  const asks = ASKING.test(t) || /[?؟]\s*$/.test(label)
+  const head = lang === "ar" ? (asks ? t : `أدخل ${t}`) : asks ? t.charAt(0).toUpperCase() + t.slice(1) : `Please give ${t}`
+  return lang === "ar" ? `${head}؟` : asks ? `${head}?` : `${head}.`
+}
+
+/**
+ * The questions of the Rust command as the chat's `AskQuestion`s: the key is the slot, each option carries the value the
+ * station takes, the header is the label cut to 12 characters (by code point). A question with no options is free text.
+ */
+export function toAsk(questions: readonly IntentQuestion[], lang: "en" | "ar"): AskQuestion[] {
+  return questions.map((q) => {
+    const label = (lang === "ar" ? q.label.ar : q.label.en).trim() || q.slot
+    const header = [...label.replace(/[?؟]+$/, "").trim()].slice(0, HEADER_MAX).join("").trim() || q.slot.slice(0, HEADER_MAX)
+    return {
+      key: q.slot,
+      question: askText(label, lang),
+      header,
+      multiSelect: false,
+      options: q.options.map((o) => ({ label: o.label, description: "", value: o.value })),
+    }
+  })
+}
+
+/** The slot-to-value map of what the wizard collected for these questions: the picked value, else the typed text; empty ones are dropped. */
+export function setFrom(questions: readonly IntentQuestion[], answered: readonly Answered[]): Record<string, string> {
+  const known = new Set(questions.map((q) => q.slot))
+  const set: Record<string, string> = {}
+  for (const a of answered) {
+    if (!a.key || !known.has(a.key)) continue
+    const v = (a.value ?? a.answer ?? "").trim()
+    if (v) set[a.key] = v
+  }
+  return set
 }

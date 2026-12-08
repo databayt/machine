@@ -2,7 +2,7 @@
 // Outside the machine app, and when Rust refuses, `read` and `options` answer null and []: the caller falls back to the plain text.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { IntentOption, IntentOptionsRequest, IntentReading, IntentRequest } from "./types.ts"
+import type { IntentOption, IntentOptionsRequest, IntentQuestions, IntentQuestionsRequest, IntentReading, IntentRequest } from "./types.ts"
 
 export { requestOf } from "./pure.ts"
 
@@ -22,5 +22,18 @@ export async function intentOptions(request: IntentOptionsRequest): Promise<Inte
     return await invoke<IntentOption[]>("plugin:intent|options", { request })
   } catch {
     return []
+  }
+}
+
+/**
+ * The questions for the missing details of a request composed from taps, from Rust (no model). Null outside the app and when Rust
+ * refuses: "cannot say", which is not the same as `{ ready: false }` (the formula is unknown) or `{ ready: true }`. Never throws.
+ */
+export async function intentQuestions(request: IntentQuestionsRequest): Promise<IntentQuestions | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<IntentQuestions>("plugin:intent|questions", { request })
+  } catch {
+    return null
   }
 }
