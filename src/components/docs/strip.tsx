@@ -3,7 +3,7 @@
 // docs/strip — the guide as one horizontal strip: the Finder's columns first, the page's content right after, in a single scroller.
 // A vertical wheel anywhere over it moves it sideways, eased; the keys, RTL and an inner vertical scroller (a list that really
 // overflows) are handled here. A new page slides the strip to its resting place: the last two columns at the start edge. The
-// frame grows to the whole window (the same node, so nothing remounts) from the round button or leaves with Esc.
+// frame grows to the whole window (the same node, so nothing remounts) from the button on Back's line and leaves with Esc.
 import { Maximize2Icon, Minimize2Icon } from "lucide-react"
 import { createContext, use, useEffect, useLayoutEffect, useRef } from "react"
 
@@ -39,7 +39,6 @@ const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-r
  * columns, with the content beside them. The first rest is instant, later ones slide.
  */
 export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Locale; label: string; rest?: number; restKey: string; children: React.ReactNode }) {
-  const t = tr(lang === "ar")
   const fs = use(FsContext)
   const frame = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -188,27 +187,34 @@ export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Loca
     was.current = fs.on
   }, [fs.on])
 
-  const Icon = fs.on ? Minimize2Icon : Maximize2Icon
   return (
     <StripCtx value={api.current}>
       <div className="relative h-full min-h-0 min-w-0 flex-1">
-        <div ref={frame} dir={lang === "ar" ? "rtl" : "ltr"} data-fs={fs.on || undefined} className="relative h-full w-full data-[fs]:fixed data-[fs]:bg-muted data-[fs]:inset-0 data-[fs]:z-[100] data-[fs]:h-auto data-[fs]:w-auto">
+        <div ref={frame} dir={lang === "ar" ? "rtl" : "ltr"} data-fs={fs.on || undefined} className="relative h-full w-full data-[fs]:fixed data-[fs]:bg-muted data-[fs]:inset-0 data-[fs]:z-[100] data-[fs]:h-auto data-[fs]:w-auto data-[fs]:pt-12">
           <div ref={scroller} tabIndex={0} role="region" aria-label={label} className="flex h-full min-w-0 overflow-x-auto overflow-y-hidden overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-inset">
             {children}
           </div>
-          <button
-            type="button"
-            aria-label={t(fs.on ? copy.exit : copy.full)}
-            title={t(fs.on ? copy.exit : copy.full)}
-            aria-pressed={fs.on}
-            onClick={() => fs.set(!fs.on)}
-            className="absolute end-2 top-2 z-10 grid size-8 place-items-center rounded-full bg-white text-foreground dark:bg-card"
-          >
-            <Icon className="size-4" strokeWidth={1.75} aria-hidden />
-          </button>
+          {/* Back's line is covered in full screen, so the way out comes along. */}
+          {fs.on && (
+            <div className="absolute end-4 top-3">
+              <FullScreenButton lang={lang} />
+            </div>
+          )}
         </div>
       </div>
     </StripCtx>
+  )
+}
+
+/** The full-screen icon, drawn like the view toggle it sits beside on Back's line. */
+export function FullScreenButton({ lang }: { lang: Locale }) {
+  const fs = use(FsContext)
+  const label = tr(lang === "ar")(fs.on ? copy.exit : copy.full)
+  const Icon = fs.on ? Minimize2Icon : Maximize2Icon
+  return (
+    <button type="button" aria-label={label} title={label} aria-pressed={fs.on} onClick={() => fs.set(!fs.on)} className="flex size-6 items-center justify-center rounded text-muted-foreground/40 transition-colors hover:text-muted-foreground">
+      <Icon className="size-3.5" strokeWidth={1.75} aria-hidden />
+    </button>
   )
 }
 

@@ -15,6 +15,7 @@ import { Article, blue, FsContext } from "./article"
 import { childrenOf, copy, PAGES, type Page } from "./config"
 import Finder from "./finder"
 import { IndexLink } from "./layout"
+import { FullScreenButton } from "./strip"
 import { useDocsView, ViewToggle } from "./view"
 
 const upLink = { en: "Up to", ar: "إلى" }
@@ -46,14 +47,17 @@ export default function DocsContent({ lang }: { lang: Locale }) {
           {t(upLink)} {t(parent.title)}
         </button>
       )}
-      <ViewToggle lang={lang} />
+      <div className="flex items-center gap-0.5">
+        <ViewToggle lang={lang} />
+        {(columns || open) && <FullScreenButton lang={lang} />}
+      </div>
     </>
   )
 
   return (
-    // Columns and an opened page fill the window under Back's line; the grid of tiles reads in a column of its own.
+    // Columns and an opened page fill the window under Back's line, to its end edge (the -me takes back PageShell's end padding); the grid of tiles reads in a column of its own.
     <FsContext value={fs}>
-    <PageShell title={t(copy.title)} className={columns || open ? "min-h-0 max-w-none flex-1" : "max-w-[1240px]"} aside={aside}>
+    <PageShell title={t(copy.title)} className={columns || open ? "-me-6 min-h-0 max-w-none flex-1 lg:-me-16" : "max-w-[1240px]"} aside={aside}>
       {columns ? (
         <Finder lang={lang} id={page.id} onPick={setId} />
       ) : (

@@ -112,7 +112,7 @@ export function Article({
         <Banner page={page} lang={lang} />
         {groups}
         {(nb.prev || nb.next) && (
-          <nav className="flex h-full shrink-0 flex-col gap-2 pe-8 pt-10 text-sm" aria-label={t(page.title)}>
+          <nav className="flex h-full shrink-0 flex-col gap-2 pe-8 text-sm" aria-label={t(page.title)}>
             <div className="min-h-7" aria-hidden />
             {nb.prev && (
               <button type="button" onClick={() => onPick(nb.prev!.id)} className={link}>

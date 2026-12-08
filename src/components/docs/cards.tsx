@@ -31,7 +31,7 @@ export function ListCard({ items }: { items: string[] }) {
     const el = ref.current!
     const measure = () => {
       const col = 19 * parseFloat(getComputedStyle(el).fontSize)
-      const avail = Math.max(160, (strip?.height() ?? 640) - 9 * 16)
+      const avail = Math.max(160, (strip?.height() ?? 640) - 7 * 16)
       el.style.height = ""
       el.style.width = `${col}px`
       if (el.scrollHeight <= avail) return
@@ -52,11 +52,10 @@ export function ListCard({ items }: { items: string[] }) {
   )
 }
 
-/** A heading in plain text above a row of cards, aligned to the top. A block without a heading keeps the heading's room,
- * and every group starts under the full-screen button (pt-10). */
+/** A heading in plain text above a row of cards, aligned to the top. A block without a heading keeps the heading's room. */
 export function Group({ head, children }: { head?: string; children: React.ReactNode }) {
   return (
-    <section className="flex h-full min-h-0 shrink-0 flex-col gap-3 pt-10" aria-label={head}>
+    <section className="flex h-full min-h-0 shrink-0 flex-col gap-3" aria-label={head}>
       {head ? <h2 className="min-h-7 font-docs-head text-lg font-semibold tracking-[-0.01em]">{head}</h2> : <div aria-hidden className="min-h-7" />}
       <div className="flex min-h-0 flex-1 items-start gap-4">{children}</div>
     </section>
