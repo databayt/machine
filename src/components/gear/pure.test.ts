@@ -136,17 +136,17 @@ test("a gear document with no tabs still lets the plus rows through (the focus g
 const when = (subs: string[] | null, repos: string[] | null, blocks: "any" | string[] | null = null) => ({ subs, repos, blocks })
 const ALL3 = ["hogwarts", "mkan", "kun"]
 const SALES_RAW = {
-  open: "today",
+  open: "funnel",
   tabs: [
-    { id: "today", label: L("Today"), source: "sales-today", when: when(["deals"], ["hogwarts"]) },
-    { id: "wave", label: L("Wave"), source: "sales-wave", when: when(["leads"], ["hogwarts"]) },
+    { id: "funnel", label: L("Funnel"), source: "sales-funnel", when: when(["leads", "deals"], ["hogwarts"]) },
+    { id: "wave", label: L("Waves"), source: "sales-wave", when: when(["leads", "deals"], ["hogwarts"]) },
+    { id: "today", label: L("Follow up"), source: "sales-today", when: when(["deals"], ["hogwarts"]) },
     { id: "schools", label: L("Schools"), source: "crm-board", when: when(["leads"], ["hogwarts"]) },
     { id: "tenants", label: L("Tenants"), source: "crm-board", when: when(["leads"], ["mkan"]) },
     { id: "businesses", label: L("Businesses"), source: "crm-board", when: when(["leads"], ["kun"]) },
     { id: "board", label: L("Board"), source: "crm-board", when: when(["deals"], ALL3) },
     { id: "due", label: L("Due"), source: "sales-due", when: when(["payments"], ["hogwarts"]) },
     { id: "money", label: L("Board"), source: "crm-board", when: when(["payments"], ["mkan", "kun"]) },
-    { id: "numbers", label: L("Numbers"), source: "sales-funnel", when: when(["deals"], ["hogwarts"]) },
     { id: "pitch", label: L("Pitch"), when: when(["leads", "deals"], null, "any"), groups: [{ key: "pitch", label: L("Pitch"), default: "message", options: [{ value: "message", label: L("Message") }, { value: "demo", label: L("Demo") }] }] },
     { id: "jobs", label: L("Jobs"), source: "sales-jobs", when: when(null, ALL3) },
   ],
@@ -159,8 +159,8 @@ const SALES_RAW = {
 }
 // What the contract says is on screen, written out by hand (the order on screen = kun's order).
 const EXPECT: Record<string, Record<string, string[]>> = {
-  leads: { hogwarts: ["wave", "schools"], mkan: ["tenants"], kun: ["businesses"] },
-  deals: { hogwarts: ["today", "board", "numbers"], mkan: ["board"], kun: ["board"] },
+  leads: { hogwarts: ["funnel", "wave", "schools"], mkan: ["tenants"], kun: ["businesses"] },
+  deals: { hogwarts: ["funnel", "wave", "today", "board"], mkan: ["board"], kun: ["board"] },
   payments: { hogwarts: ["due"], mkan: ["money"], kun: ["money"] },
 }
 
@@ -181,8 +181,8 @@ test("Sales: picking a block adds Pitch to Leads and Deals only, before Jobs", (
       assert.deepEqual(tabsFor(d, { sub, repo, block: "admission" }).map((t) => t.id), withPitch, `${sub}/${repo}, a block`)
     }
   }
-  assert.deepEqual(tabsFor(d, { sub: "deals", repo: "hogwarts", block: "admission" }).map((t) => t.id), ["today", "board", "numbers", "pitch", "jobs"])
-  assert.deepEqual(tabsFor(d, { sub: "leads", repo: "hogwarts", block: "admission" }).map((t) => t.id), ["wave", "schools", "pitch", "jobs"])
+  assert.deepEqual(tabsFor(d, { sub: "deals", repo: "hogwarts", block: "admission" }).map((t) => t.id), ["funnel", "wave", "today", "board", "pitch", "jobs"])
+  assert.deepEqual(tabsFor(d, { sub: "leads", repo: "hogwarts", block: "admission" }).map((t) => t.id), ["funnel", "wave", "schools", "pitch", "jobs"])
 })
 
 test("a repo that is in no list hides its tabs; a list of blocks wants one of them", () => {
@@ -218,22 +218,22 @@ test("jobs: narrowed by sub and repo (null = any), in kun's order", () => {
   assert.equal(jobsFor(d, { sub: "leads", repo: "hogwarts" })[1].confirm?.en, "files a public issue")
 })
 
-test("the default sub: only Deals/hogwarts tabs (Today first) open on a fresh start", () => {
+test("the default sub: only Deals/hogwarts tabs (the Funnel first) open on a fresh start", () => {
   const d = parseSettings(SALES_RAW)!
   const sel = { sub: "deals", repo: "hogwarts", block: "" }
   const shown = { ...d, tabs: tabsFor(d, sel) }
-  assert.equal(tabAmong(shown, null), "today")
-  assert.equal(tabAmong(shown, "numbers"), "numbers", "the remembered tab, while visible")
+  assert.equal(tabAmong(shown, null), "funnel")
+  assert.equal(tabAmong(shown, "today"), "today", "the remembered tab, while visible")
 })
 
 test("the open tab that disappears: `open` when visible, else the first visible", () => {
   const d = parseSettings(SALES_RAW)!
-  // Left on Numbers (deals/hogwarts), then switched to Leads: Numbers is gone and `today` is gone, so the first one opens.
+  // Left on Follow up (deals/hogwarts), then switched to Leads: it is gone, so `open` (the Funnel) opens.
   const leads = { ...d, tabs: tabsFor(d, { sub: "leads", repo: "hogwarts", block: "" }) }
-  assert.equal(tabAmong(leads, "numbers"), "wave")
+  assert.equal(tabAmong(leads, "today"), "funnel")
   // The named `open` is among the visible ones: it wins over the first.
   const named = { ...d, open: "board", tabs: tabsFor(d, { sub: "deals", repo: "hogwarts", block: "" }) }
-  assert.equal(tabAmong(named, "wave"), "board")
+  assert.equal(tabAmong(named, "gone"), "board")
 })
 
 test("choices follow their tab: a tab that goes takes its picks, nothing is composed with none visible", () => {

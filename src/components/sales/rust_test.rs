@@ -29,7 +29,7 @@ fn broken_or_missing_files_are_empty() {
     assert!(parse_wave(r#"{"wave":"../x"}"#).is_none(), "a wave id is a plain name");
     let dir = tempfile::tempdir().unwrap();
     let s = read_state(dir.path(), dir.path());
-    assert!(s.today.rows.is_empty() && s.wave.is_none() && s.metrics.stages.is_empty());
+    assert!(s.today.rows.is_empty() && s.waves.is_empty() && s.metrics.stages.is_empty());
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn previews_are_the_bodies_of_the_variants_the_rows_use() {
 }
 
 #[test]
-fn the_newest_proposal_wins() {
+fn every_proposal_is_read_oldest_first_and_knows_what_was_sent() {
     let dir = tempfile::tempdir().unwrap();
     let home = dir.path();
     let waves = home.join("scripts/crm/.data/waves");
@@ -65,8 +65,10 @@ fn the_newest_proposal_wins() {
     fs::write(home.join("scripts/funnel/templates/variants.json"), VARIANTS).unwrap();
     fs::write(home.join("scripts/crm/.data/sales-metrics.json"), METRICS).unwrap();
     let s = read_state(home, home);
-    let w = s.wave.unwrap();
+    assert_eq!(s.waves.len(), 2);
+    let w = &s.waves[1];
     assert_eq!(w.wave, "w2");
+    assert!(w.rows.iter().all(|r| !r.sent), "no ledger, nothing sent");
     assert_eq!(w.previews.len(), 1, "only the variants the rows name");
     assert_eq!(s.metrics.stages.len(), 3);
 }
@@ -287,4 +289,29 @@ fn ids_filters_chunk_valid_ids_only() {
 fn open_filter_excludes_cold_and_lost() {
     assert_eq!(OPEN_FILTER, "and(stage[neq]:COLD,stage[neq]:LOST)");
     assert_eq!(pct_encode("id[in]:[a]"), "id%5Bin%5D%3A%5Ba%5D");
+}
+
+#[test]
+fn a_queued_card_is_not_a_sent_message() {
+    let ledger = r#"{"rows":[
+        {"companyId":"a","status":"queued","events":[]},
+        {"companyId":"b","status":"queued","events":[{"kind":"sent","touch":1}]},
+        {"companyId":"c","status":"sent","events":[]},
+        {"companyId":"d","status":"queued","events":[{"kind":"note"}]}]}"#;
+    assert_eq!(sent_ids(ledger), vec!["b", "c"]);
+    assert_eq!(sent_ids("nope"), Vec::<String>::new());
+}
+
+#[test]
+fn the_line_is_read_with_its_math_and_is_none_in_an_older_file() {
+    assert!(parse_metrics(METRICS).line.is_none());
+    let l = parse_metrics(
+        r#"{"line":{"steps":[{"id":"ready","count":341,"rate":null,"expected":null},{"id":"talking","count":1,"rate":{"rate":0.2,"lo":0.1,"hi":0.4,"n":20},"expected":0.068}],
+            "sources":{"wave":0,"chat":1,"people":3},"math":{"perPaying":280,"reachable":361,"expectedPaying":1.3,"expectedSAR":7700,"assumed":true}}}"#,
+    )
+    .line
+    .unwrap();
+    assert_eq!((l.steps[0].count, l.steps[1].rate.as_ref().unwrap().n, l.steps[1].expected), (341, 20, Some(0.068)));
+    assert_eq!((l.from_chat, l.from_people, l.reachable, l.assumed), (1, 3, 361, true));
+    assert!((l.per_paying - 280.0).abs() < f64::EPSILON && (l.expected_sar - 7700.0).abs() < f64::EPSILON);
 }

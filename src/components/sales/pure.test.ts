@@ -2,12 +2,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { NOTE_MAX, filterMine, mineDefault, mineOwnerId, ownerForLogin, ownerMap, ownersOf, rowCompose, asOfText, barWidth, cleanNote, convLine, groupByStage, hasMetrics, idsOf, interval, isApproved, money, nameMap, nameOf, pct, rateLine, sentTarget, sortRows, sourceOf, topBottleneck, viewOf, viewOfSource } from "./pure.ts"
-import type { Bottleneck, Company, SalesState, TodayRow } from "./types.ts"
+import { NOTE_MAX, filterMine, mineDefault, mineOwnerId, ownerForLogin, ownerMap, ownersOf, rowCompose, asOfText, barWidth, cleanNote, convLine, groupByStage, hasMetrics, idsOf, interval, money, nameMap, nameOf, pct, rateLine, sentTarget, sortRows, sourceOf, viewOf, viewOfSource } from "./pure.ts"
+import type { Company, SalesState, TodayRow } from "./types.ts"
 
 const row = (companyId: string, kind: string, priority: number): TodayRow => ({ kind, companyId, stage: "WARM", whyEn: "", whyAr: "", priority })
 const co = (id: string, name: string, stage: string): Company => ({ id, name, stage, ownerId: "", owner: "" })
-const bn = (stage: string, score: number): Bottleneck => ({ stage, conv: null, prior: null, score, leverEn: "", leverAr: "", action: "" })
 
 test("a view is a known name, and a gear source sales-<view> draws it", () => {
   assert.equal(viewOf("wave"), "wave")
@@ -49,11 +48,6 @@ test("bars: proportional, a small count stays visible, zero stays empty", () => 
   assert.equal(barWidth(5, 0), 0)
 })
 
-test("the top bottleneck is the highest score, the first on a tie", () => {
-  assert.equal(topBottleneck([bn("A", 1), bn("B", 3), bn("C", 3)])?.stage, "B")
-  assert.equal(topBottleneck([]), null)
-})
-
 test("money and dates", () => {
   assert.equal(money(12000), "12,000")
   assert.equal(money(4200.5), "4,201")
@@ -74,17 +68,14 @@ test("names: resolved from the CRM, the id's start while it has not answered", (
   assert.equal(nameOf(names, "11111111-bbbb"), "11111111")
 })
 
-test("state helpers: ids, metrics presence, approval", () => {
+test("state helpers: ids and metrics presence", () => {
   const state = {
     today: { asOf: null, rows: [row("a", "reply", 1), row("b", "warm", 1)] },
-    wave: { wave: "w", createdAt: null, lane: "", size: 0, rows: [{ companyId: "b", lane: "", segment: "", variantId: "" }, { companyId: "c", lane: "", segment: "", variantId: "" }], approved: null, previews: [] },
-    metrics: { asOf: null, stages: [], velocity: [], variants: [], cash: null, bottlenecks: [] },
+    waves: [{ wave: "w", createdAt: null, lane: "", size: 0, rows: [{ companyId: "b", lane: "", segment: "", variantId: "", sent: false }, { companyId: "c", lane: "", segment: "", variantId: "", sent: false }], approved: null, previews: [] }],
+    metrics: { asOf: null, stages: [], velocity: [], variants: [], cash: null, bottlenecks: [], line: null },
   } satisfies SalesState
   assert.deepEqual(idsOf(state).sort(), ["a", "b", "c"])
   assert.equal(hasMetrics(state), false)
-  assert.equal(isApproved(state.wave), false)
-  assert.equal(isApproved({ ...state.wave, approved: { by: "x", at: "y" } }), true)
-  assert.equal(isApproved(null), false)
 })
 
 test("a draft sorts after a stall and before warm", () => {
@@ -216,7 +207,7 @@ test("a row formula composes the crm record id and nothing else", () => {
 
 // --- the board, the jobs and today's wave line ---
 
-import { SYNC_KEY, agoText, asksFirst, boardGroups, canEditPhone, canRun, clockText, guardOf, internationalPhone, jobLine, jobRows, loopVerb, pendingFor, rollbackStage, rowsOfKind, stageOptions, waveLine, waveWaits, withStage } from "./pure.ts"
+import { SYNC_KEY, agoText, asksFirst, boardGroups, canEditPhone, canRun, clockText, guardOf, internationalPhone, jobLine, jobRows, loopVerb, pendingFor, rollbackStage, rowsOfKind, stageOptions, withStage, foldedBody, marketOf, openWaves, rowsAtStep, schoolName, sentIn, stepRate, waveNumber } from "./pure.ts"
 import type { CrmRecord, CrmStage, JobRequest } from "./types.ts"
 
 const rec = (id: string, name: string, stage: string): CrmRecord => ({ id, name, stage, ownerId: "", owner: "", line: "" })
@@ -313,13 +304,41 @@ test("a job line reads 'ago · next' and leaves out what it does not know", () =
   assert.equal(jobLine({ lastOk: null, next: null }, now, true), "")
 })
 
-test("Today shows a wave that waits as one line, an approved one not at all", () => {
-  const w = { wave: "w2", createdAt: null, lane: "whatsapp", size: 10, rows: [], approved: null, previews: [] }
-  assert.equal(waveWaits(w), true)
-  assert.equal(waveWaits({ ...w, approved: { by: "a", at: "t" } }), false)
-  assert.equal(waveWaits(null), false)
-  assert.equal(waveLine(w, false), "Wave 2 waits · 10 schools")
-  assert.match(waveLine(w, true), /^الموجة 2 /)
+const wrow = (companyId: string, sent: boolean) => ({ companyId, lane: "whatsapp", segment: "gulf-B", variantId: "v", sent })
+const wave2 = { wave: "w2", createdAt: null, lane: "whatsapp", size: 2, rows: [wrow("a", true), wrow("b", false)], approved: null, previews: [] }
+
+test("a wave stays open until it is approved and every school was sent", () => {
+  const yes = { by: "a", at: "t" }
+  const done = { ...wave2, wave: "w1", approved: yes, rows: [wrow("a", true)] }
+  assert.deepEqual(openWaves([done, wave2, { ...wave2, wave: "w3", approved: yes }]).map((w) => w.wave), ["w2", "w3"])
+  assert.equal(sentIn(wave2), 1)
+  assert.equal(waveNumber("w2"), "2")
+  assert.equal(waveNumber("e2e-1"), "e2e-1")
+  assert.equal(marketOf("gulf-B"), "gulf")
+})
+
+test("a step's share: measured, or an estimate with ~, or nothing", () => {
+  assert.equal(stepRate({ rate: { rate: 0.2, lo: 0.1, hi: 0.4, n: 20 }, expected: 0.068 }), "20%")
+  assert.equal(stepRate({ rate: null, expected: 0.068 }), "~6.8%")
+  assert.equal(stepRate({ rate: null, expected: null }), "")
+})
+
+test("a folded message skips its greeting, unless that is all there is", () => {
+  assert.equal(foldedBody("Hello\n\nAbout {school}"), "About {school}")
+  assert.equal(foldedBody("Hello"), "Hello")
+})
+
+test("a step lists its own schools, each once", () => {
+  const at = (id: string, stage: string, kind = "warm") => ({ ...row(id, kind, 1), stage })
+  const rows = [at("a", "trial"), at("b", "discovery"), at("a", "trial", "stall"), at("c", "late", "payment")]
+  assert.deepEqual(rowsAtStep(rows, "trial").map((r) => r.companyId), ["a"])
+  assert.deepEqual(rowsAtStep(rows, "talking").map((r) => r.companyId), ["b"])
+  assert.deepEqual(rowsAtStep(rows, "ready"), [])
+})
+
+test("a website-chat lead never shows the contact it was stored under", () => {
+  assert.equal(schoolName("Chatbot · someone@example.com", "Website chat"), "Website chat")
+  assert.equal(schoolName("Fake School", "Website chat"), "Fake School")
 })
 
 test("the Due tab keeps today's payments only", () => {

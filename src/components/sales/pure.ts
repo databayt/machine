@@ -1,7 +1,7 @@
 // sales — the pure half: sorting, percentages, intervals and the view address (no React, no IPC, so node can test it).
 import { type Composed, type L, CRM_RE } from "../gear/pure.ts"
 import { copy } from "./config.ts"
-import type { Bottleneck, Company, Conv, CrmRecord, CrmStage, FundingProgram, JobRequest, Opened, SalesState, TodayRow, Wave } from "./types.ts"
+import type { Company, Conv, CrmRecord, CrmStage, FundingProgram, JobRequest, LineStep, Opened, SalesState, TodayRow, Wave } from "./types.ts"
 
 /** The products and sub-areas a CRM board can be asked for (kun refuses the rest). */
 export const REPOS = ["hogwarts", "mkan", "kun"] as const
@@ -59,13 +59,6 @@ export function barWidth(count: number, max: number): number {
   return Math.max(2, Math.round((count / max) * 100))
 }
 
-/** The bottleneck with the highest score (ties: the first in the file); none when the list is empty. */
-export function topBottleneck(list: Bottleneck[]): Bottleneck | null {
-  let best: Bottleneck | null = null
-  for (const b of list) if (best === null || b.score > best.score) best = b
-  return best
-}
-
 /** 12000 → "12,000"; Latin digits in both languages, so a figure reads the same everywhere. */
 export const money = (n: number): string => Math.round(n).toLocaleString("en-US")
 
@@ -96,6 +89,9 @@ export function groupByStage(companies: Company[]): Group[] {
     .map(([stage, list]) => ({ stage, companies: [...list].sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id)) }))
 }
 
+/** A website-chat lead is stored as "Chatbot · <the email or phone they typed>": the app never shows the contact. */
+export const schoolName = (name: string, chat: string): string => (/^chatbot\s*·/i.test(name) ? chat : name)
+
 /** id → name from a list of companies. */
 export function nameMap(companies: Company[]): Record<string, string> {
   const out: Record<string, string> = {}
@@ -106,11 +102,9 @@ export function nameMap(companies: Company[]): Record<string, string> {
 /** A school's name, or the start of its id while the CRM has not answered (never a blank). */
 export const nameOf = (names: Record<string, string>, id: string): string => names[id] || id.slice(0, 8)
 
-export const isApproved = (w: Wave | null): boolean => !!w && w.approved !== null
-
 /** The distinct company ids a state names (today and the wave), for one name lookup. */
 export function idsOf(state: SalesState): string[] {
-  return [...new Set([...state.today.rows.map((r) => r.companyId), ...(state.wave?.rows.map((r) => r.companyId) ?? [])])]
+  return [...new Set([...state.today.rows.map((r) => r.companyId), ...state.waves.flatMap((w) => w.rows.map((r) => r.companyId))])]
 }
 
 /** True once the funnel file holds at least one stage. */
@@ -422,14 +416,32 @@ export function jobLine(f: Pick<JobFacts, "lastOk" | "next">, now: number, isAr:
 
 // --- Today's wave line ----------------------------------------------------------------------------
 
-/** A wave that still waits for its yes: Today shows it as one line that opens Leads › Wave. */
-export const waveWaits = (w: Wave | null): w is Wave => !!w && w.approved === null
+// --- waves and the line ---------------------------------------------------------------------
 
-/** "Wave 2 waits · 10 schools"; the number is the wave's own (`w2`), else the id as written. */
-export function waveLine(w: Pick<Wave, "wave" | "size">, isAr: boolean): string {
-  const t = (c: { en: string; ar: string }) => (isAr ? c.ar : c.en)
-  const n = /^w(\d+)$/i.exec(w.wave)?.[1] ?? w.wave
-  return `${t(copy.wave)} ${n} ${t(copy.waveWaits)} · ${w.size} ${t(copy.schools)}`
+/** The waves still to approve or to finish sending, oldest first. */
+export const openWaves = (waves: Wave[]): Wave[] => waves.filter((w) => w.approved === null || w.rows.some((r) => !r.sent))
+export const sentIn = (w: Pick<Wave, "rows">): number => w.rows.filter((r) => r.sent).length
+/** "2" of `w2`, else the id as written. */
+export const waveNumber = (id: string): string => /^w(\d+)$/i.exec(id)?.[1] ?? id
+/** `gulf-B` → `gulf`: the market is what a person needs, the tier is the loop's own. */
+export const marketOf = (segment: string): string => segment.split("-")[0].toLowerCase()
+
+/** A folded message starts after its greeting: two openers greet the same way and differ below. */
+export function foldedBody(body: string): string {
+  const rest = body.split("\n").slice(1).join("\n").trim()
+  return rest || body
+}
+
+/** A step's share of the one before: "20%" once measured, "~6.8%" while it is an assumption, "" for a step without one. */
+export const stepRate = (s: Pick<LineStep, "rate" | "expected">): string => (s.rate ? pct(s.rate.rate) : s.expected === null ? "" : `~${pct(s.expected)}`)
+
+/** The CRM stages behind a step of the line (the steps that are schools a person works). */
+const STEP_STAGES: Record<string, readonly string[]> = { talking: ["warm", "discovery", "demo", "replied"], trial: ["trial", "pilot"], paying: ["paid"] }
+/** The follow-up rows standing at one step of the line, one per school. */
+export function rowsAtStep(rows: TodayRow[], step: string): TodayRow[] {
+  const stages = STEP_STAGES[step] ?? []
+  const seen = new Set<string>()
+  return sortRows(rows).filter((r) => stages.includes(r.stage.toLowerCase()) && !seen.has(r.companyId) && !!seen.add(r.companyId))
 }
 
 /** Today's rows of one kind (the Due tab shows `payment`). */

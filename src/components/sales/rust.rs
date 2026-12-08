@@ -1,7 +1,7 @@
 //! sales — the Sales department's screen: what the sales loop writes, and its few hands.
 //!
 //! Reads (all local files, a missing or broken one is an empty answer, never a panic):
-//! `~/.claude/state/sales/today.json`, the newest `<hogwarts>/scripts/crm/.data/waves/*.proposal.json`,
+//! `~/.claude/state/sales/today.json`, every `<hogwarts>/scripts/crm/.data/waves/*.proposal.json`,
 //! `<hogwarts>/scripts/crm/.data/sales-metrics.json` and `<hogwarts>/scripts/funnel/templates/variants.json`.
 //! `<hogwarts>` is `$HOGWARTS_DIR` or `~/hogwarts`.
 //!
@@ -207,6 +207,8 @@ pub struct WaveRow {
     pub lane: String,
     pub segment: String,
     pub variant_id: String,
+    /// The first message went out (from the wave's ledger, or the Mac's push).
+    pub sent: bool,
 }
 
 /// The message a wave sends: one variant's body, as the sender will see it.
@@ -253,7 +255,7 @@ pub fn parse_wave(text: &str) -> Option<Wave> {
     let rows: Vec<WaveRow> = list(&v, "rows")
         .iter()
         .filter(|r| valid_company_id(&text_of(r, "companyId")))
-        .map(|r| WaveRow { company_id: text_of(r, "companyId"), lane: text_of(r, "lane"), segment: text_of(r, "segment"), variant_id: text_of(r, "variantId") })
+        .map(|r| WaveRow { company_id: text_of(r, "companyId"), lane: text_of(r, "lane"), segment: text_of(r, "segment"), variant_id: text_of(r, "variantId"), sent: r.get("sent").and_then(Value::as_bool).unwrap_or(false) })
         .collect();
     let approved = v.get("approved").filter(|a| a.is_object()).and_then(|a| {
         let by = text_of(a, "by");
@@ -282,19 +284,44 @@ pub fn parse_previews(text: &str, ids: &[String]) -> Vec<Preview> {
         .collect()
 }
 
-/// The newest proposal in `waves/`: by `createdAt`, then by file name (so an undated one still orders).
-fn newest_proposal(dir: &Path) -> Option<Wave> {
-    let mut found: Vec<(String, String, Wave)> = fs::read_dir(dir)
-        .ok()?
+/// Every proposal in `waves/`, oldest first (by `createdAt`, then by file name), each row marked sent from the wave's ledger.
+fn proposals(dir: &Path) -> Vec<Wave> {
+    let Ok(files) = fs::read_dir(dir) else { return Vec::new() };
+    let mut found: Vec<(String, String, Wave)> = files
         .filter_map(Result::ok)
         .filter(|e| e.file_name().to_string_lossy().ends_with(".proposal.json"))
         .filter_map(|e| {
-            let wave = parse_wave(&read_small(&e.path())?)?;
+            let mut wave = parse_wave(&read_small(&e.path())?)?;
+            let sent = read_small(&dir.join(format!("{}.json", wave.wave))).map(|t| sent_ids(&t)).unwrap_or_default();
+            for r in &mut wave.rows {
+                r.sent = r.sent || sent.contains(&r.company_id);
+            }
             Some((wave.created_at.clone().unwrap_or_default(), e.file_name().to_string_lossy().into_owned(), wave))
         })
         .collect();
     found.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
-    found.pop().map(|(_, _, w)| w)
+    found.into_iter().map(|(_, _, w)| w).collect()
+}
+
+/// The schools of a wave ledger whose first message went out: a `sent` row, or a `sent` or `touch` event. A queued card is not a message.
+#[must_use]
+pub fn sent_ids(ledger: &str) -> Vec<String> {
+    let Some(v) = parse_json(ledger) else { return Vec::new() };
+    list(&v, "rows")
+        .iter()
+        .filter(|r| text_of(r, "status") == "sent" || list(r, "events").iter().any(|e| matches!(text_of(e, "kind").as_str(), "sent" | "touch")))
+        .map(|r| text_of(r, "companyId"))
+        .collect()
+}
+
+/// A wave's message texts, from `variants.json`.
+#[must_use]
+pub fn with_previews(mut w: Wave, variants: Option<&str>) -> Wave {
+    let mut ids: Vec<String> = w.rows.iter().map(|r| r.variant_id.clone()).collect();
+    ids.sort();
+    ids.dedup();
+    w.previews = variants.map(|t| parse_previews(t, &ids)).unwrap_or_default();
+    w
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -369,6 +396,38 @@ pub struct Bottleneck {
     pub action: String,
 }
 
+/// One step of the sales line: how many schools, and the share of the step before that gets here, measured or only expected.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+pub struct LineStep {
+    pub id: String,
+    pub count: u32,
+    /// Measured, once enough schools entered the step.
+    pub rate: Option<Conv>,
+    /// An assumption, until it is measured.
+    pub expected: Option<f64>,
+}
+
+/// The sales line and its math (hogwarts `src/lib/funnel/line.ts` computes it).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Line {
+    pub steps: Vec<LineStep>,
+    /// Where the open and paying schools came from.
+    pub from_wave: u32,
+    pub from_chat: u32,
+    pub from_people: u32,
+    /// First messages needed for one paying school.
+    pub per_paying: f64,
+    /// Schools that can still get a first message, and what they are expected to bring.
+    pub reachable: u32,
+    pub expected_paying: f64,
+    pub expected_sar: f64,
+    /// At least one rate is still an assumption.
+    pub assumed: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "sales/types.ts")]
 #[serde(rename_all = "camelCase")]
@@ -380,10 +439,38 @@ pub struct Metrics {
     pub cash: Option<Cash>,
     /// Worst first (the file's order is kept; the screen sorts by score).
     pub bottlenecks: Vec<Bottleneck>,
+    /// None when the file is older than the line, or the CRM did not answer when it was written.
+    pub line: Option<Line>,
+}
+
+fn line_of(v: &Value) -> Option<Line> {
+    let l = v.get("line").filter(|l| l.is_object())?;
+    let none = Value::Null;
+    let (sources, math) = (l.get("sources").unwrap_or(&none), l.get("math").unwrap_or(&none));
+    let steps: Vec<LineStep> = list(l, "steps")
+        .iter()
+        .filter(|s| !text_of(s, "id").is_empty())
+        .map(|s| LineStep { id: text_of(s, "id"), count: count(s, "count"), rate: conv_at(s, "rate"), expected: num(s, "expected") })
+        .collect();
+    (!steps.is_empty()).then(|| Line {
+        steps,
+        from_wave: count(sources, "wave"),
+        from_chat: count(sources, "chat"),
+        from_people: count(sources, "people"),
+        per_paying: num(math, "perPaying").unwrap_or(0.0),
+        reachable: count(math, "reachable"),
+        expected_paying: num(math, "expectedPaying").unwrap_or(0.0),
+        expected_sar: num(math, "expectedSAR").unwrap_or(0.0),
+        assumed: math.get("assumed").and_then(Value::as_bool).unwrap_or(true),
+    })
 }
 
 fn conv_of(v: &Value) -> Option<Conv> {
-    let c = v.get("conv").filter(|c| c.is_object())?;
+    conv_at(v, "conv")
+}
+
+fn conv_at(v: &Value, key: &str) -> Option<Conv> {
+    let c = v.get(key).filter(|c| c.is_object())?;
     Some(Conv { rate: num(c, "rate")?, lo: num(c, "lo").unwrap_or(0.0), hi: num(c, "hi").unwrap_or(1.0), n: count(c, "n") })
 }
 
@@ -435,6 +522,7 @@ pub fn parse_metrics(text: &str) -> Metrics {
                 action: text_of(b, "action"),
             })
             .collect(),
+        line: line_of(&v),
     }
 }
 
@@ -447,7 +535,8 @@ pub fn parse_metrics(text: &str) -> Metrics {
 #[serde(rename_all = "camelCase")]
 pub struct SalesState {
     pub today: Today,
-    pub wave: Option<Wave>,
+    /// Every wave, oldest first: the app shows the ones still to approve or to send.
+    pub waves: Vec<Wave>,
     pub metrics: Metrics,
 }
 
@@ -462,14 +551,9 @@ pub fn read_state(claude: &Path, hogwarts: &Path) -> SalesState {
     let today = read_small(&claude.join("state/sales/today.json")).map(|t| parse_today(&t)).unwrap_or_default();
     let data = hogwarts.join("scripts/crm/.data");
     let metrics = read_small(&data.join("sales-metrics.json")).map(|t| parse_metrics(&t)).unwrap_or_default();
-    let wave = newest_proposal(&data.join("waves")).map(|mut w| {
-        let mut ids: Vec<String> = w.rows.iter().map(|r| r.variant_id.clone()).collect();
-        ids.sort();
-        ids.dedup();
-        w.previews = read_small(&hogwarts.join("scripts/funnel/templates/variants.json")).map(|t| parse_previews(&t, &ids)).unwrap_or_default();
-        w
-    });
-    SalesState { today, wave, metrics }
+    let variants = read_small(&hogwarts.join("scripts/funnel/templates/variants.json"));
+    let waves = proposals(&data.join("waves")).into_iter().map(|w| with_previews(w, variants.as_deref())).collect();
+    SalesState { today, waves, metrics }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -966,7 +1050,7 @@ fn login() -> Result<String, SalesError> {
 // Commands
 // ---------------------------------------------------------------------------------------------
 
-/// `sales_state` — today, the newest wave proposal with its message, and the funnel numbers.
+/// `sales_state` — today, the wave proposals with their messages, and the funnel numbers.
 #[tauri::command]
 async fn sales_state() -> Result<SalesState, SalesError> {
     if remote() {

@@ -14,7 +14,7 @@ const task = (n: number, department: string, over: Record<string, unknown> = {})
   ({ id: `databayt/kun#${n}`, number: n, title: `t${n}`, department, holder: null, assignee: undefined, kun: {}, ...over }) as never
 
 const base: TurnInput = { isAr: false, now: NOW, login: "ali", name: "Ali Hassan", depts: ["support", "sales", "tech"], gate: null, cases: null, sales: null, view: null, update: null, linked: true }
-const wave = (approved: unknown) => ({ today: { asOf: null, rows: [] }, wave: { wave: "w7", size: 40, approved }, metrics: {} }) as never
+const wave = (approved: unknown) => ({ today: { asOf: null, rows: [] }, waves: [{ wave: "w7", size: 40, approved }], metrics: {} }) as never
 
 test("an overdue support case comes first, then at risk, then the rest", () => {
   const r = buildTurn({ ...base, cases: [kase("c3", 40), kase("c1", -30), kase("c2", 1)] })
@@ -42,7 +42,7 @@ test("an unapproved wave appears; an approved one does not", () => {
 })
 
 test("today's touches make one item", () => {
-  const s = { today: { asOf: null, rows: [{}, {}] }, wave: null, metrics: {} } as never
+  const s = { today: { asOf: null, rows: [{}, {}] }, waves: [], metrics: {} } as never
   assert.equal(buildTurn({ ...base, sales: s }).items[0].title, "2 touches due today")
 })
 

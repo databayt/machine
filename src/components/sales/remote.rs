@@ -9,8 +9,8 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::{
-    Approval, Approved, Company, Logged, MAX_TEXT, SalesError, SalesState, Wave, is_open_stage, parse_companies, parse_metrics, parse_previews, parse_today, parse_wave, text_of,
-    valid_company_id, valid_wave, wa_url_text, bad, list, opt_text,
+    Approval, Approved, Company, Logged, MAX_TEXT, SalesError, SalesState, Wave, is_open_stage, parse_companies, parse_metrics, parse_today, parse_wave, text_of,
+    valid_company_id, valid_wave, with_previews, wa_url_text, bad, list, opt_text,
 };
 use super::crm::{self, Change, CrmAdded, CrmChanged, CrmList, TeamJobs};
 use crate::network::api::{Api, ApiError};
@@ -52,20 +52,26 @@ fn run(e: &ApiError) -> SalesError {
 pub fn parse_remote_state(text: &str) -> SalesState {
     let Some(v) = serde_json::from_str::<Value>(text).ok().filter(Value::is_object) else { return SalesState::default() };
     let doc = |k: &str| v.get(k).filter(|d| d.is_object()).map(Value::to_string);
-    let mut wave: Option<Wave> = doc("wave").and_then(|t| parse_wave(&t));
-    if let Some(w) = wave.as_mut() {
-        let mut ids: Vec<String> = w.rows.iter().map(|r| r.variant_id.clone()).collect();
-        ids.sort();
-        ids.dedup();
-        w.previews = doc("variants").map(|t| parse_previews(&t, &ids)).unwrap_or_default();
-        if w.approved.is_none() {
-            // The Mac has not applied it yet, but a person already said yes: show it as theirs.
-            w.approved = list(&v, "pending").iter().find(|p| text_of(p, "wave") == w.wave && !text_of(p, "by").is_empty()).map(|p| Approval { by: text_of(p, "by"), at: text_of(p, "at") });
-        }
+    let variants = doc("variants");
+    // `waves.list` holds every open wave; an older Mac pushes only the newest one, as `wave`.
+    let mut waves: Vec<Wave> = v.get("waves").map(|w| list(w, "list").iter().filter_map(|x| parse_wave(&x.to_string())).collect()).unwrap_or_default();
+    if waves.is_empty() {
+        waves.extend(doc("wave").and_then(|t| parse_wave(&t)));
     }
+    let waves = waves
+        .into_iter()
+        .map(|w| {
+            let mut w = with_previews(w, variants.as_deref());
+            if w.approved.is_none() {
+                // The Mac has not applied it yet, but a person already said yes: show it as theirs.
+                w.approved = list(&v, "pending").iter().find(|p| text_of(p, "wave") == w.wave && !text_of(p, "by").is_empty()).map(|p| Approval { by: text_of(p, "by"), at: text_of(p, "at") });
+            }
+            w
+        })
+        .collect();
     SalesState {
         today: doc("today").map(|t| parse_today(&t)).unwrap_or_default(),
-        wave,
+        waves,
         metrics: doc("metrics").map(|t| parse_metrics(&t)).unwrap_or_default(),
     }
 }
@@ -383,13 +389,13 @@ mod tests {
         let s = parse_remote_state(&text);
         assert_eq!(s.today.rows.len(), 1);
         assert_eq!(s.metrics.stages.len(), 1);
-        let w = s.wave.unwrap();
+        let w = s.waves[0].clone();
         assert_eq!(w.previews.len(), 1, "only the variants the rows use");
         assert_eq!(w.previews[0].body, "a\nb");
         assert_eq!(w.approved, Some(Approval { by: "ali-aseil".to_owned(), at: "2026-12-03T10:00:00Z".to_owned() }));
         // Nulls (a file the Mac does not have) are empty, never a panic.
         let none = parse_remote_state(r#"{"today":null,"wave":null,"metrics":null,"variants":null}"#);
-        assert!(none.today.rows.is_empty() && none.wave.is_none());
+        assert!(none.today.rows.is_empty() && none.waves.is_empty());
         assert_eq!(parse_remote_state("nope"), SalesState::default());
     }
 

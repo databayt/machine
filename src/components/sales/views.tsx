@@ -5,17 +5,17 @@ import { useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { tr } from "@/components/chat/config"
+import { tr, type Copy } from "@/components/chat/config"
 import { emitChatResult } from "@/components/chat/result"
 import type { Locale } from "@/components/local/config"
 
 import { Card, ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
 import { approveWave, logTouch, openWhatsapp, salesPipeline } from "./actions"
 import { copy } from "./config"
-import { asOfText, barWidth, convLine, errorText, groupByStage, money, pct, rateLine, sentTarget, sortRows, topBottleneck, waveLine } from "./pure"
+import { asOfText, barWidth, convLine, errorText, foldedBody, groupByStage, marketOf, money, openWaves, rateLine, rowsAtStep, schoolName, sentIn, sentTarget, sortRows, stepRate, waveNumber } from "./pure"
 import { DraftViewer, RowActions, type StartFormula } from "./row-actions"
 import type { Owner } from "./pure"
-import type { Company, Metrics, Today, Wave } from "./types"
+import type { Company, Metrics, SalesState, Today, TodayRow as TodayRowData, Wave } from "./types"
 import type { useMine } from "./use-sales"
 
 const lt = (isAr: boolean) => (en: string, ar: string) => (isAr ? ar : en)
@@ -70,27 +70,39 @@ type Mine = ReturnType<typeof useMine>
 export function TodayView({ today, names, owners, mine, namesError, lang, onChange, onFormula }: { today: Today; names: Record<string, string>; owners: Record<string, Owner>; mine: Mine; namesError?: string | null; lang: Locale; onChange: () => void; onFormula?: StartFormula }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
-  const pick = lt(isAr)
   const rows = mine.filter(sortRows(today.rows))
   return (
     <div className="flex flex-col gap-2">
-      {today.rows.length > 0 ? <MineBar mine={mine} t={t} /> : null}
+      {mine.owners.length > 1 ? <MineBar mine={mine} t={t} /> : null}
       {rows.length === 0 ? <Muted>{t(copy.noToday)}</Muted> : null}
       {namesError && rows.length > 0 ? (
         <p dir="auto" className="text-muted-foreground text-xs">
           {t(copy.namesFailed)} {errorText(namesError)}
         </p>
       ) : null}
-      {/* One compact row per school, hairlines between: the list stays short enough for the menu. */}
-      <ul className="divide-foreground/10 flex flex-col divide-y">
-        {rows.map((r) => (
+      <PeopleList rows={rows} names={names} owners={owners} lang={lang} onChange={onChange} onFormula={onFormula} />
+      <AsOf iso={today.asOf} t={t} />
+    </div>
+  )
+}
+
+/** One compact row per school, hairlines between: the list stays short enough for the menu. */
+function PeopleList({ rows, names, owners, lang, onChange, onFormula }: { rows: TodayRowData[]; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void; onFormula?: StartFormula }) {
+  const isAr = lang === "ar"
+  const t = tr(isAr)
+  const pick = lt(isAr)
+  return (
+    <ul className="divide-foreground/10 flex flex-col divide-y">
+      {rows.map((r) => {
+        const why = pick(r.whyEn, r.whyAr) || pick(r.whyAr, r.whyEn)
+        return (
           <li key={`${r.kind}:${r.companyId}`} className="py-2 first:pt-0 last:pb-0">
             <TodayRow
-              name={names[r.companyId] || t(copy.unnamed)}
+              name={schoolName(names[r.companyId] ?? "", t(copy.fromChat)) || t(copy.unnamed)}
               named={!!names[r.companyId]}
-              line={todoLine(r.kind, r.stage, t)}
-              why={pick(r.whyEn, r.whyAr) || pick(r.whyAr, r.whyEn)}
-              owner={owners[r.companyId]?.name ?? ""}
+              line={todoLine(r.kind, r.stage, why, t)}
+              why={why}
+              owner={owners[r.companyId]?.name || t(copy.noOwner)}
               companyId={r.companyId}
               isDraft={r.kind === "draft"}
               t={t}
@@ -98,10 +110,9 @@ export function TodayView({ today, names, owners, mine, namesError, lang, onChan
               onFormula={onFormula}
             />
           </li>
-        ))}
-      </ul>
-      <AsOf iso={today.asOf} t={t} />
-    </div>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -116,11 +127,11 @@ export function WhatsappIcon({ className }: { className?: string }) {
 
 const small = "h-7 rounded-full px-3 text-xs"
 
-/** "Interested · Follow up with them personally": the stage, then what to do, both in a sales lead's words. */
-function todoLine(kind: string, stage: string, t: T): string {
+/** "On trial · Next step 23 days late": the stage, then what to do. A worked school says what the CRM knows about its next step. */
+function todoLine(kind: string, stage: string, why: string, t: T): string {
   const stageWord = copy.stageWords[stage.toLowerCase() as keyof typeof copy.stageWords]
   const todo = copy.todo[kind as keyof typeof copy.todo]
-  return [stageWord ? t(stageWord) : "", todo ? t(todo) : ""].filter(Boolean).join(" · ")
+  return [stageWord ? t(stageWord) : "", kind === "warm" && why ? why : todo ? t(todo) : ""].filter(Boolean).join(" · ")
 }
 
 /** WhatsApp, then Mark sent: the app opens the chat with the approved text; sending is the person's, the app only records it. */
@@ -188,8 +199,8 @@ function TodayRow({ name, named, line, why, owner, companyId, isDraft, t, onChan
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1" title={why || undefined}>
-          <p dir="auto" className={cn("truncate text-sm", named ? "font-medium" : "text-muted-foreground")}>
-            {name}
+          <p className={cn("truncate text-sm", named ? "font-medium" : "text-muted-foreground")}>
+            <bdi>{name}</bdi>
           </p>
           <p dir="auto" className="text-muted-foreground truncate text-xs">
             {[line || why, owner].filter(Boolean).join(" · ")}
@@ -208,61 +219,83 @@ function TodayRow({ name, named, line, why, owner, companyId, isDraft, t, onChan
   return isDraft ? <DraftViewer companyId={companyId} t={t} render={body} /> : body(null, null)
 }
 
-/** One school of an approved wave: its name and segment, then WhatsApp with the approved opener and Mark sent (#548). */
-function WaveSendRow({ name, named, segment, owner, companyId, t, onChange }: { name: string; named: boolean; segment: string; owner: string; companyId: string; t: T; onChange: () => void }) {
+/** One school of an approved wave: WhatsApp with the approved opener, then Mark sent (#548); a sent one only says so. */
+function WaveSendRow({ name, named, detail, sent, companyId, t, onChange }: { name: string; named: boolean; detail: string; sent: boolean; companyId: string; t: T; onChange: () => void }) {
   const send = useSend(companyId, t, onChange)
   return (
     <li className="flex flex-col gap-1 py-1.5">
       <div className="flex min-w-0 items-center justify-between gap-3 text-sm">
-        <span dir="auto" className={cn("min-w-0 flex-1 truncate", !named && "text-muted-foreground")}>
-          {name}
-        </span>
-        <span className="text-muted-foreground shrink-0 text-xs">{[segment, owner].filter(Boolean).join(" · ")}</span>
-        {send.button}
+        <SchoolName name={name} muted={!named || sent} />
+        <span className="text-muted-foreground shrink-0 text-xs">{sent ? t(copy.sentWord) : detail}</span>
+        {sent ? null : send.button}
       </div>
-      {send.status}
+      {sent ? null : send.status}
     </li>
   )
 }
 
-// --- wave -------------------------------------------------------------------------------------
-
-export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave | null; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void }) {
-  const t = tr(lang === "ar")
-  const approve = useAction()
-  if (!wave) return <Muted>{t(copy.noWave)}</Muted>
-  const num = /^w(\d+)$/i.exec(wave.wave)?.[1]
-  const lane = copy.lanes[wave.lane.toLowerCase() as keyof typeof copy.lanes]
-  const list = (
-    <ul className="divide-foreground/10 flex flex-col divide-y">
-      {wave.rows.map((r) => {
-        const named = !!names[r.companyId]
-        const seg = copy.stageWords[r.segment.toLowerCase() as keyof typeof copy.stageWords]
-        // Approved: each school is sent by hand from here until the WhatsApp sender (kun#236) takes over.
-        if (wave.approved)
-          return <WaveSendRow key={r.companyId} name={named ? names[r.companyId] : t(copy.unnamed)} named={named} segment={seg ? t(seg) : r.segment} owner={owners[r.companyId]?.name ?? ""} companyId={r.companyId} t={t} onChange={onChange} />
-        return (
-          <li key={r.companyId} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5 text-sm">
-            <span dir="auto" className={cn("truncate", !named && "text-muted-foreground")}>
-              {named ? names[r.companyId] : t(copy.unnamed)}
-            </span>
-            <span className="text-muted-foreground shrink-0 text-xs">{[seg ? t(seg) : r.segment, owners[r.companyId]?.name].filter(Boolean).join(" · ")}</span>
-          </li>
-        )
-      })}
-    </ul>
+/** A name in its own direction, at the row's edge in both languages. */
+function SchoolName({ name, muted }: { name: string; muted: boolean }) {
+  return (
+    <span className={cn("min-w-0 flex-1 truncate", muted && "text-muted-foreground")}>
+      <bdi>{name}</bdi>
+    </span>
   )
+}
+
+// --- waves ------------------------------------------------------------------------------------
+
+/** Every wave still to approve or to finish sending; with more than one, a tab each. */
+export function WavesView({ waves, names, owners, lang, onChange }: { waves: Wave[]; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void }) {
+  const t = tr(lang === "ar")
+  const open = openWaves(waves)
+  const [picked, setPicked] = useState<string | null>(null)
+  const wave = open.find((w) => w.wave === picked) ?? open[0]
+  if (!wave) return <Muted>{t(copy.noWave)}</Muted>
   return (
     <div className="flex flex-col gap-3">
-      {/* One line: which wave, how it goes out, how many schools; approval on the far end (its time on hover). */}
+      {open.length > 1 ? (
+        <div className="flex flex-wrap gap-2">
+          {open.map((w) => (
+            <button
+              key={w.wave}
+              type="button"
+              aria-pressed={w.wave === wave.wave}
+              onClick={() => setPicked(w.wave)}
+              className={cn("rounded-full border px-3 py-1 text-sm", w.wave === wave.wave ? "border-foreground font-medium" : "text-muted-foreground border-border")}
+            >
+              {t(copy.wave)} <Num>{waveNumber(w.wave)}</Num>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <WaveView key={wave.wave} wave={wave} names={names} owners={owners} lang={lang} onChange={onChange} />
+    </div>
+  )
+}
+
+/** One wave: who, what they will read, and Approve; once approved, each school is sent by hand from its row. */
+function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void }) {
+  const t = tr(lang === "ar")
+  const approve = useAction()
+  const num = waveNumber(wave.wave)
+  const lane = copy.lanes[wave.lane.toLowerCase() as keyof typeof copy.lanes]
+  return (
+    <div className="flex flex-col gap-3">
       <div className="flex min-w-0 items-center justify-between gap-3" title={wave.createdAt ? `${t(copy.asOf)} ${asOfText(wave.createdAt)}` : undefined}>
-        <p className="min-w-0 truncate text-sm">
+        <p className="min-w-0 truncate text-base">
           <span className="font-medium">
-            {t(copy.wave)} <Num>{num ?? wave.wave}</Num>
+            <Num>{wave.size}</Num> {t(copy.schools)}
           </span>
-          <span className="text-muted-foreground">
+          <span className="text-muted-foreground text-sm">
             {" · "}
-            {lane ? t(lane) : wave.lane} · <Num>{wave.size}</Num> {t(copy.schools)}
+            {lane ? t(lane) : wave.lane}
+            {wave.approved ? (
+              <>
+                {" · "}
+                <Num>{sentIn(wave)}</Num> {t(copy.ofWord)} <Num>{wave.size}</Num> {t(copy.sentWord)}
+              </>
+            ) : null}
           </span>
         </p>
         {wave.approved ? (
@@ -273,14 +306,14 @@ export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave |
           <Button
             type="button"
             size="sm"
-            className={small}
+            className="h-8 shrink-0 rounded-full px-4 text-sm"
             disabled={approve.busy}
             onClick={() =>
               void approve.run(async () => {
                 const done = await approveWave(wave.wave)
                 onChange()
                 // The home chat learns it too.
-                emitChatResult({ session: null, source: "sales", title: `${t(copy.wave)} ${num ?? wave.wave} · ${t(copy.approve)}`, body: (done?.stdout ?? "").trim() || `${wave.size} ${t(copy.schools)}` })
+                emitChatResult({ session: null, source: "sales", title: `${t(copy.wave)} ${num} · ${t(copy.approve)}`, body: (done?.stdout ?? "").trim() || `${wave.size} ${t(copy.schools)}` })
               })
             }
           >
@@ -289,9 +322,24 @@ export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave |
         )}
       </div>
       <ErrorLine error={approve.error} />
+      {wave.approved ? null : <Muted className="text-xs">{t(copy.approveHint)}</Muted>}
       {wave.previews.length === 0 ? <Muted>{t(copy.noPreview)}</Muted> : wave.previews.map((p) => <MessagePreview key={p.variantId} body={p.body} t={t} />)}
-      {/* Unapproved, the schools hide behind their count; approved, they are open: that is where each one is sent. */}
-      {wave.approved ? list : <SchoolsFold count={wave.rows.length} t={t}>{list}</SchoolsFold>}
+      {/* The shortlist itself: always open, it is what the yes is about. */}
+      <ul className="divide-foreground/10 flex flex-col divide-y">
+        {wave.rows.map((r) => {
+          const named = !!names[r.companyId]
+          const name = named ? names[r.companyId] : t(copy.unnamed)
+          const market = copy.markets[marketOf(r.segment) as keyof typeof copy.markets]
+          const detail = [market ? t(market) : "", owners[r.companyId]?.name].filter(Boolean).join(" · ")
+          if (wave.approved) return <WaveSendRow key={r.companyId} name={name} named={named} detail={detail} sent={r.sent} companyId={r.companyId} t={t} onChange={onChange} />
+          return (
+            <li key={r.companyId} className="flex min-w-0 items-baseline justify-between gap-3 py-1.5 text-sm">
+              <SchoolName name={name} muted={!named} />
+              <span className="text-muted-foreground shrink-0 text-xs">{detail}</span>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
@@ -299,7 +347,7 @@ export function WaveView({ wave, names, owners, lang, onChange }: { wave: Wave |
 /** The wave's message folded to one line; a tap opens it. Its blanks ({school}, {video}) read as small labelled tags. */
 function MessagePreview({ body, t }: { body: string; t: T }) {
   const [open, setOpen] = useState(false)
-  const parts = body.split(/(\{\w+\})/g)
+  const parts = (open ? body : foldedBody(body)).split(/(\{\w+\})/g)
   return (
     <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="bg-muted/60 w-full rounded-xl px-3 py-1.5 text-start">
       {/* The padding is the button's: on the clamped paragraph it would show a sliver of the second line. */}
@@ -319,106 +367,88 @@ function MessagePreview({ body, t }: { body: string; t: T }) {
   )
 }
 
-/** The school list behind its count (a tap opens it). */
-function SchoolsFold({ count, t, children }: { count: number; t: T; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="flex flex-col gap-1">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="text-muted-foreground hover:text-foreground w-fit text-xs">
-        <Num>{count}</Num> {t(copy.schools)} {open ? "▴" : "▾"}
-      </button>
-      {open ? children : null}
-    </div>
-  )
-}
-
-/** Today's one line for a wave that still waits for its yes; a tap opens Leads › Wave. */
-export function WaveWaitsLine({ wave, lang, onWave }: { wave: Wave; lang: Locale; onWave?: () => void }) {
-  const text = waveLine(wave, lang === "ar")
-  return onWave ? (
-    <button type="button" onClick={onWave} className="text-start text-sm font-medium hover:underline">
-      {text} ›
-    </button>
-  ) : (
-    <p className="text-sm font-medium">{text}</p>
-  )
-}
-
 // --- funnel -----------------------------------------------------------------------------------
 
-export function FunnelView({ metrics, lang }: { metrics: Metrics; lang: Locale }) {
-  const isAr = lang === "ar"
-  const t = tr(isAr)
-  const pick = lt(isAr)
-  if (metrics.stages.length === 0) return <Muted>{t(copy.noNumbers)}</Muted>
-  const max = Math.max(...metrics.stages.map((s) => s.count))
-  const top = topBottleneck(metrics.bottlenecks)
-  const label = (id: string) => {
-    const s = metrics.stages.find((x) => x.id === id)
-    return s ? pick(s.labelEn, s.labelAr) || id : id
-  }
+/** The line from "ready" to "paying": a count and a share per step, its schools one tap away, the next thing to do on its step, then the math. */
+export function FunnelView({ state, names, owners, lang, onChange, onFormula, onWave }: { state: SalesState; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void; onFormula?: StartFormula; onWave?: () => void }) {
+  const t = tr(lang === "ar")
+  const [open, setOpen] = useState<string | null>(null)
+  const line = state.metrics.line
+  if (!line) return <Muted>{t(copy.noNumbers)}</Muted>
+  const max = Math.max(...line.steps.map((s) => s.count))
+  const waves = openWaves(state.waves)
   const head = "text-muted-foreground text-xs"
+  const facts: [Copy, string, string?][] = [
+    [copy.perSale, `${line.assumed ? "~" : ""}${money(line.perPaying)}`],
+    [copy.allBring, `~${line.expectedPaying}`],
+    [copy.yearly, `~${money(line.expectedSar)}`, t(copy.sar)],
+  ]
   return (
-    <div className="flex flex-col gap-4" title={metrics.asOf ? `${t(copy.asOf)} ${asOfText(metrics.asOf)}` : undefined}>
-      {/* Money first, one quiet row. */}
-      {metrics.cash ? (
-        <ul className="grid grid-cols-3 gap-3">
-          {(
-            [
-              [copy.collected, metrics.cash.collectedSar],
-              [copy.quoted, metrics.cash.quotedSar],
-              [copy.pipelineCash, metrics.cash.pipelineSar],
-            ] as const
-          ).map(([name, value]) => (
-            <li key={name.en} className="flex min-w-0 flex-col">
-              <span className={head}>{t(name)}</span>
-              <span className="truncate text-sm font-medium">
-                <Num>{money(value)}</Num> <span className="text-muted-foreground text-xs font-normal">{t(copy.sar)}</span>
+    <div className="flex flex-col gap-4" title={state.metrics.asOf ? `${t(copy.asOf)} ${asOfText(state.metrics.asOf)}` : undefined}>
+      <ul className="flex flex-col">
+        {line.steps.map((s) => {
+          const word = copy.steps[s.id as keyof typeof copy.steps]
+          const people = rowsAtStep(state.today.rows, s.id)
+          const isOpen = open === s.id && people.length > 0
+          const act = s.id === "shortlist" && waves.length > 0 && onWave ? t(waves.some((w) => !w.approved) ? copy.review : copy.sendThem) : null
+          const cells = (
+            <>
+              <span className="w-28 shrink-0 truncate text-start">{word ? t(word) : s.id}</span>
+              <span className="bg-muted h-2 min-w-0 flex-1 overflow-hidden rounded-full">
+                <span className="bg-foreground block h-full rounded-full" style={{ width: `${barWidth(s.count, max)}%` }} />
               </span>
+              <Num className="w-10 shrink-0 text-end font-medium">{s.count}</Num>
+            </>
+          )
+          const row = "flex h-8 min-w-0 flex-1 items-center gap-3 text-sm"
+          return (
+            <li key={s.id}>
+              <div className="flex items-center gap-3">
+                {people.length > 0 ? (
+                  <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)} className={row}>
+                    {cells}
+                  </button>
+                ) : (
+                  <div className={row}>{cells}</div>
+                )}
+                <span className="flex w-16 shrink-0 justify-end" title={s.rate ? convLine(s.rate, t(copy.noSample)) : undefined}>
+                  {act ? (
+                    <Button type="button" size="sm" className={small} onClick={onWave}>
+                      {act}
+                    </Button>
+                  ) : (
+                    <Num className={head}>{stepRate(s)}</Num>
+                  )}
+                </span>
+              </div>
+              {isOpen ? (
+                <div className="border-border my-1 ms-1 border-s ps-3">
+                  <PeopleList rows={people} names={names} owners={owners} lang={lang} onChange={onChange} onFormula={onFormula} />
+                </div>
+              ) : null}
             </li>
-          ))}
-        </ul>
-      ) : null}
-      {/* One line per stage: name, a thin bar, the count and the share that moved on (its interval on hover). */}
-      <ul className="flex flex-col gap-1.5">
-        {metrics.stages.map((s) => (
-          <li key={s.id} className="flex items-center gap-3 text-sm" title={convLine(s.conv, t(copy.noSample))}>
-            <span className="w-28 shrink-0 truncate">{pick(s.labelEn, s.labelAr) || s.id}</span>
-            <div className="bg-muted h-1.5 min-w-0 flex-1 overflow-hidden rounded-full" dir="ltr">
-              <div className="bg-foreground h-full rounded-full" style={{ width: `${barWidth(s.count, max)}%` }} />
-            </div>
-            <Num className="w-8 shrink-0 text-end">{s.count}</Num>
-            <Num className="text-muted-foreground w-10 shrink-0 text-end text-xs">{s.conv ? pct(s.conv.rate) : "—"}</Num>
+          )
+        })}
+      </ul>
+      <ul className="grid grid-cols-3 gap-3">
+        {facts.map(([name, value, unit]) => (
+          <li key={name.en} className="flex min-w-0 flex-col">
+            <span className={cn(head, "truncate")}>{t(name)}</span>
+            <span className="truncate text-sm font-medium">
+              <Num>{value}</Num> {unit ? <span className={cn(head, "font-normal")}>{unit}</span> : null}
+            </span>
           </li>
         ))}
       </ul>
-      {top ? (
-        <div className="flex flex-col gap-0.5">
-          <span className={head}>{t(copy.bottleneck)}</span>
-          <p dir="auto" className="text-sm">
-            <span className="font-medium">{label(top.stage)}</span>
-            {" — "}
-            {pick(top.leverEn, top.leverAr) || pick(top.leverAr, top.leverEn)}
-          </p>
-        </div>
-      ) : null}
-      {metrics.velocity.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <span className={head}>{t(copy.velocity)}</span>
-          <ul className="flex flex-col gap-0.5 text-sm">
-            {metrics.velocity.map((v) => (
-              <li key={`${v.from}:${v.to}`} className="flex items-baseline justify-between gap-3" title={`n=${v.n}`}>
-                <span className="truncate">
-                  {label(v.from)} → {label(v.to)}
-                </span>
-                <span className="text-muted-foreground shrink-0">
-                  {v.medianDays === null ? "—" : <><Num className="text-foreground">{v.medianDays}</Num> {t(copy.days)}</>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <p className={head}>
+        {t(copy.sources)}: {t(copy.fromWave)} <Num>{line.fromWave}</Num> · {t(copy.fromChat)} <Num>{line.fromChat}</Num> · {t(copy.fromPeople)} <Num>{line.fromPeople}</Num>
+        {line.assumed ? (
+          <>
+            <br />
+            {t(copy.estimate)}
+          </>
+        ) : null}
+      </p>
     </div>
   )
 }

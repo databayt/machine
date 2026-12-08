@@ -5,11 +5,11 @@ import type { Approved, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingSt
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [] },
-  wave: null,
-  metrics: { asOf: null, stages: [], velocity: [], variants: [], cash: null, bottlenecks: [] },
+  waves: [],
+  metrics: { asOf: null, stages: [], velocity: [], variants: [], cash: null, bottlenecks: [], line: null },
 }
 
-/** Today, the newest wave and the funnel numbers; null outside the app or on any failure. */
+/** The follow-up list, the waves and the funnel numbers; null outside the app or on any failure. */
 export async function salesState(): Promise<SalesState | null> {
   if (!isTauri()) return null
   try {

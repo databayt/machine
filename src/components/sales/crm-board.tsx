@@ -17,7 +17,7 @@ import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
 import { crmAdd, crmList, crmNote, crmUpdate, crmWhatsapp, logTouch } from "./actions"
 import { copy } from "./config"
-import { REPOS, SUBS, boardGroups, canEditPhone, cleanNote, errorText, guardOf, internationalPhone, rollbackStage, stageKey, stageOptions, withStage, NOTE_MAX } from "./pure"
+import { REPOS, SUBS, boardGroups, canEditPhone, cleanNote, errorText, guardOf, internationalPhone, rollbackStage, schoolName, stageKey, stageOptions, withStage, NOTE_MAX } from "./pure"
 import { FormulaItems, PaidConfirm, type StartFormula } from "./row-actions"
 import type { CrmList, CrmMatch, CrmRecord, Why } from "./types"
 import { Num, WhatsappIcon } from "./views"
@@ -153,7 +153,7 @@ function Row({ rec, repo, sub, list, t, word, onPick, onAsk, onPaid, onChange, o
         <div className="min-w-0 flex-1">
           {/* <bdi>: an Arabic name keeps its own order and still starts at the row's edge in the English app. */}
           <p className="truncate text-sm font-medium">
-            <bdi>{rec.name || t(copy.noName)}</bdi>
+            <bdi>{schoolName(rec.name, t(copy.fromChat)) || t(copy.noName)}</bdi>
           </p>
           {sub2 ? (
             <p className="text-muted-foreground truncate text-xs">

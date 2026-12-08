@@ -14,7 +14,7 @@ export const copy = {
   pipeline: { en: "Pipeline", ar: "المسار" },
   funding: { en: "Funding", ar: "التمويل" },
   // today
-  noToday: { en: "Nothing to do today.", ar: "لا شيء اليوم." },
+  noToday: { en: "Nobody to follow up.", ar: "لا أحد للمتابعة." },
   openWhatsapp: { en: "Open WhatsApp", ar: "افتح واتساب" },
   logTouch: { en: "Log touch", ar: "سجّل تواصلاً" },
   markPaid: { en: "Mark paid", ar: "تم الدفع" },
@@ -104,14 +104,11 @@ export const copy = {
   namesFailed: { en: "School names could not be loaded from the CRM:", ar: "تعذّر تحميل أسماء المدارس من نظام العملاء:" },
   asOf: { en: "As of", ar: "حتى" },
   // wave
-  noWave: { en: "No wave is waiting for approval.", ar: "لا موجة بانتظار الاعتماد." },
+  noWave: { en: "No wave is open. Run Next wave in Jobs (Leads).", ar: "لا موجة مفتوحة. شغّل «الموجة القادمة» من المهام (العملاء المحتملون)." },
   approve: { en: "Approve", ar: "اعتمد" },
   approving: { en: "Approving…", ar: "جارٍ الاعتماد…" },
   approvedBy: { en: "Approved by", ar: "اعتمدها" },
   schools: { en: "schools", ar: "مدرسة" },
-  message: { en: "Message", ar: "الرسالة" },
-  showAll: { en: "Show all", ar: "اعرض الكل" },
-  showLess: { en: "Show less", ar: "اعرض أقل" },
   /** The message's blanks, filled per school when it is sent. */
   blanks: {
     school: { en: "School name", ar: "اسم المدرسة" },
@@ -126,12 +123,6 @@ export const copy = {
   noPreview: { en: "The message text was not found.", ar: "لم يُعثر على نص الرسالة." },
   // funnel
   noNumbers: { en: "No numbers yet.", ar: "لا أرقام بعد." },
-  quoted: { en: "Quoted", ar: "المعروض" },
-  collected: { en: "Collected", ar: "المحصَّل" },
-  pipelineCash: { en: "In pipeline", ar: "في المسار" },
-  bottleneck: { en: "Where schools get stuck", ar: "أين تتوقف المدارس" },
-  velocity: { en: "Days between stages", ar: "الأيام بين المراحل" },
-  days: { en: "days", ar: "يوم" },
   sar: { en: "SAR", ar: "ر.س" },
   noSample: { en: "no sample", ar: "بلا عيّنة" },
   // templates
@@ -155,8 +146,35 @@ export const copy = {
   nextWord: { en: "next", ar: "التالي" },
   neverRan: { en: "not yet", ar: "لم تعمل بعد" },
   askRun: { en: "Run it?", ar: "تشغّلها؟" },
-  // today's wave line
-  waveWaits: { en: "waits", ar: "بانتظار الاعتماد" },
+  // the line (Funnel)
+  steps: {
+    ready: { en: "Ready", ar: "جاهزة" },
+    shortlist: { en: "Shortlist", ar: "القائمة المختصرة" },
+    messaged: { en: "Messaged", ar: "راسلناها" },
+    talking: { en: "Talking", ar: "نتحدث معها" },
+    trial: { en: "On trial", ar: "في التجربة" },
+    paying: { en: "Paying", ar: "تدفع" },
+  } satisfies Record<string, Copy>,
+  review: { en: "Review", ar: "راجع" },
+  sendThem: { en: "Send", ar: "أرسل" },
+  perSale: { en: "Messages per sale", ar: "رسائل لكل بيعة" },
+  allBring: { en: "Sales if all are messaged", ar: "بيعات إن راسلنا الكل" },
+  yearly: { en: "Worth a year", ar: "قيمتها في السنة" },
+  estimate: { en: "~ is our estimate until 10 schools are measured", ar: "~ تقديرنا حتى نقيس 10 مدارس" },
+  sources: { en: "Came from", ar: "جاءت من" },
+  fromWave: { en: "Waves", ar: "الموجات" },
+  fromChat: { en: "Website chat", ar: "دردشة الموقع" },
+  fromPeople: { en: "People we know", ar: "معارفنا" },
+  // waves
+  sentWord: { en: "sent", ar: "أُرسلت" },
+  ofWord: { en: "of", ar: "من" },
+  approveHint: { en: "Nothing is sent when you approve. You then open each chat and send it.", ar: "الاعتماد لا يرسل شيئاً. بعده تفتح كل محادثة وترسلها بنفسك." },
+  markets: {
+    sd: { en: "Sudan", ar: "السودان" },
+    gulf: { en: "Gulf", ar: "الخليج" },
+    eg: { en: "Egypt", ar: "مصر" },
+    other: { en: "Other", ar: "أخرى" },
+  } satisfies Record<string, Copy>,
   // pipeline
   noPipeline: { en: "No open companies.", ar: "لا شركات مفتوحة." },
   crmFailed: { en: "Could not reach the CRM.", ar: "تعذّر الوصول إلى النظام." },

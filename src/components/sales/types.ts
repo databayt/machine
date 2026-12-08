@@ -91,6 +91,40 @@ export type FundingWave = { id: string, approved: FundingApproval | null, progra
 export type JobRequest = { id: string, key: string, verb: string, by: string, at: string, };
 
 /**
+ * The sales line and its math (hogwarts `src/lib/funnel/line.ts` computes it).
+ */
+export type Line = { steps: Array<LineStep>, 
+/**
+ * Where the open and paying schools came from.
+ */
+fromWave: number, fromChat: number, fromPeople: number, 
+/**
+ * First messages needed for one paying school.
+ */
+perPaying: number, 
+/**
+ * Schools that can still get a first message, and what they are expected to bring.
+ */
+reachable: number, expectedPaying: number, expectedSar: number, 
+/**
+ * At least one rate is still an assumption.
+ */
+assumed: boolean, };
+
+/**
+ * One step of the sales line: how many schools, and the share of the step before that gets here, measured or only expected.
+ */
+export type LineStep = { id: string, count: number, 
+/**
+ * Measured, once enough schools entered the step.
+ */
+rate: Conv | null, 
+/**
+ * An assumption, until it is measured.
+ */
+expected: number | null, };
+
+/**
  * What `log.ts` recorded.
  */
 export type Logged = { wave: string | null, event: string, stage: string | null, };
@@ -104,7 +138,11 @@ export type Metrics = { asOf: string | null, stages: Array<StageStat>, velocity:
 /**
  * Worst first (the file's order is kept; the screen sorts by score).
  */
-bottlenecks: Array<Bottleneck>, };
+bottlenecks: Array<Bottleneck>, 
+/**
+ * None when the file is older than the line, or the CRM did not answer when it was written.
+ */
+line: Line | null, };
 
 /**
  * What opening `WhatsApp` did: whether the wave's text went in, and the wave and touch a "sent" is recorded against.
@@ -125,7 +163,11 @@ export type Preview = { variantId: string, lane: string, lang: string, body: str
  */
 export type Rendered = { approved: boolean, wave: string | null, lane: string | null, variantId: string | null, touch: number | null, text: string | null, };
 
-export type SalesState = { today: Today, wave: Wave | null, metrics: Metrics, };
+export type SalesState = { today: Today, 
+/**
+ * Every wave, oldest first: the app shows the ones still to approve or to send.
+ */
+waves: Array<Wave>, metrics: Metrics, };
 
 export type StageStat = { id: string, labelEn: string, labelAr: string, count: number, conv: Conv | null, };
 
@@ -168,7 +210,11 @@ export type Wave = { wave: string, createdAt: string | null, lane: string, size:
  */
 previews: Array<Preview>, };
 
-export type WaveRow = { companyId: string, lane: string, segment: string, variantId: string, };
+export type WaveRow = { companyId: string, lane: string, segment: string, variantId: string, 
+/**
+ * The first message went out (from the wave's ledger, or the Mac's push).
+ */
+sent: boolean, };
 
 /**
  * A sentence in both languages (why a move asks for a yes).

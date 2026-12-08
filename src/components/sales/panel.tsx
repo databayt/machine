@@ -12,10 +12,10 @@ import { useMine, useSales } from "./use-sales"
 import type { StartFormula } from "./row-actions"
 import { FundingView } from "./funding-view"
 import { CrmBoard } from "./crm-board"
-import { rowsOfKind, waveWaits } from "./pure"
-import { FunnelView, PipelineView, TemplatesView, TodayView, WaveView, WaveWaitsLine } from "./views"
+import { rowsOfKind } from "./pure"
+import { FunnelView, PipelineView, TemplatesView, TodayView, WavesView } from "./views"
 
-/** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens Leads › Wave. */
+/** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens the Waves tab. */
 export function SalesPanel({ view, lang, onFormula, onWave }: { view: View; lang: Locale; onFormula?: StartFormula; onWave?: () => void }) {
   const t = tr(lang === "ar")
   const { inApp, state, failed, names, owners, companies, namesError, reload } = useSales()
@@ -36,27 +36,22 @@ export function SalesPanel({ view, lang, onFormula, onWave }: { view: View; lang
   }
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
   const onChange = () => void reload()
-  // Today no longer embeds the wave: one line says it waits (the Wave tab is where it is read and approved).
-  if (view === "today")
+  if (view === "today") return <TodayView today={state.today} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={onChange} />
+  if (view === "wave") return <WavesView waves={state.waves} names={names} owners={owners} lang={lang} onChange={onChange} />
+  // The funnel: every step with its schools, the math, then which opener gets replies (once something was sent).
+  if (view === "funnel") {
+    const used = state.metrics.variants.filter((v) => v.sent > 0)
     return (
-      <div className="flex flex-col gap-3">
-        {waveWaits(state.wave) ? <WaveWaitsLine wave={state.wave} lang={lang} onWave={onWave} /> : null}
-        <TodayView today={state.today} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={onChange} />
-      </div>
-    )
-  if (view === "wave") return <WaveView wave={state.wave} names={names} owners={owners} lang={lang} onChange={onChange} />
-  // Numbers: the funnel (money first), then which opener gets replies.
-  if (view === "funnel")
-    return (
-      <div className="flex flex-col gap-5">
-        <FunnelView metrics={state.metrics} lang={lang} />
-        {state.metrics.variants.length > 0 ? (
+      <div className="flex flex-col gap-4">
+        <FunnelView state={state} names={names} owners={owners} lang={lang} onChange={onChange} onFormula={onFormula} onWave={onWave} />
+        {used.length > 0 ? (
           <Section label={t(copy.templates)}>
-            <TemplatesView metrics={state.metrics} lang={lang} />
+            <TemplatesView metrics={{ ...state.metrics, variants: used }} lang={lang} />
           </Section>
         ) : null}
       </div>
     )
+  }
   return <TemplatesView metrics={state.metrics} lang={lang} />
 }
 

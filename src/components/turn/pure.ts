@@ -125,8 +125,7 @@ export function buildTurn(i: TurnInput): { greeting: string; items: TurnItem[]; 
     }
 
   if (has("sales") && i.sales) {
-    const wave = i.sales.wave
-    if (wave && wave.approved == null)
+    for (const wave of i.sales.waves.filter((x) => x.approved == null))
       all.push({
         id: `sales:wave:${wave.wave}`,
         kind: "sales",

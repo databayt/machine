@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
-import { rowCompose, viewOfSource } from "../sales/pure"
+import { rowCompose, sourceOf as salesSourceOf, viewOfSource } from "../sales/pure"
 import { socialSourceOf, socialViewOfSource } from "../social/pure"
 import { copy as chatCopy, tr } from "../chat/config"
 import { MenuSelect, subIcon } from "../chat/department-select"
@@ -172,15 +172,6 @@ export function useGear(o: GearOptions): Gear {
     },
     [shown, openTab],
   )
-  // Today's "wave waits" line: Leads, on its Wave tab.
-  const focusRef = useRef(o.focus)
-  focusRef.current = o.focus
-  const onWave = useCallback(() => {
-    const f = focusRef.current
-    if (!f || !f.subs.some((x) => x.name === WAVE_SUB)) return
-    setTabMemory((m) => ({ ...m, [`${key}|${WAVE_SUB}`]: WAVE_TAB }))
-    f.onSub(WAVE_SUB)
-  }, [key])
   const plus = plusAll && plusAll.filter((r) => r.kind !== "source" || (shown !== null && tabForSource(shown, r.id) !== null))
 
   // The sub and block selects lead the first row of the panel; with no panel (the film strip, an older kun, a
@@ -214,7 +205,6 @@ export function useGear(o: GearOptions): Gear {
         doc={shown}
         tab={tab}
         onTab={(id) => setTabMemory((m) => ({ ...m, [tabKey]: id }))}
-        onWave={onWave}
         selects={selects}
         open={open}
         onOpenChange={onOpenChange}
@@ -238,8 +228,6 @@ export function useGear(o: GearOptions): Gear {
 }
 
 /** Leads' wave tab: what Today's "wave waits" line opens. */
-const WAVE_SUB = "leads"
-const WAVE_TAB = "wave"
 
 /** The first row on its own: the selects, flush with the panel's edges, when there are no tabs to share it with. */
 function FocusRow({ isAr, children }: { isAr: boolean; children: React.ReactNode }) {
@@ -309,7 +297,6 @@ function GearPanel({
   doc,
   tab,
   onTab,
-  onWave,
   selects,
   open,
   onOpenChange,
@@ -324,7 +311,6 @@ function GearPanel({
   doc: SettingsDoc
   tab: string
   onTab: (id: string) => void
-  onWave: () => void
   selects: React.ReactNode
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -434,6 +420,11 @@ function GearPanel({
     </div>
   )
   const jobs = jobsFor(doc, sel).map((j) => ({ key: j.key, label: j.label, confirm: j.confirm }))
+  /** The tab that draws a source, when this sub and repo show one. */
+  const openSourceTab = (source: string) => {
+    const next = tabForSource(doc, source)
+    if (next) onTab(next.id)
+  }
   /** What a tab draws. */
   const body = (x: (typeof doc.tabs)[number]) => {
     const view = viewOfSource(x.source)
@@ -441,17 +432,14 @@ function GearPanel({
     if (x.source === "support-panel") return <SupportPanel lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
     if (x.source === "sales-jobs") return <SalesJobs jobs={jobs} lang={lang} />
-    if (view) return <SalesPanel view={view} lang={lang} onFormula={startFormula} onWave={onWave} />
+    if (view) return <SalesPanel view={view} lang={lang} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
     if (social)
       return (
         <SocialPanel
           view={social}
           lang={lang}
           // A tab hands its work to the next one: the tab that draws that view opens.
-          onView={(v) => {
-            const next = tabForSource(doc, socialSourceOf(v))
-            if (next) onTab(next.id)
-          }}
+          onView={(v) => openSourceTab(socialSourceOf(v))}
         />
       )
     return (
