@@ -127,7 +127,9 @@ fn claude_binary() -> Result<PathBuf, ConfigError> {
 }
 
 async fn run_claude(args: &[String], limit: Duration) -> Result<String, ConfigError> {
-    let run = crate::quiet::hidden(Command::new(claude_binary()?))
+    let (program, lead) = crate::driver::command_for(&claude_binary()?);
+    let run = crate::quiet::hidden(Command::new(program))
+        .args(lead)
         .args(args)
         .env("NO_COLOR", "1")
         .stdin(Stdio::null())

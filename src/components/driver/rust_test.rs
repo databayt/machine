@@ -745,3 +745,49 @@ fn a_read_only_run_asks_each_agent_for_its_read_only_mode() {
     assert!(PermissionMode::ReadOnly.read_only() && !PermissionMode::Plan.read_only());
     assert_eq!(PermissionMode::parse(Some("readonly")), PermissionMode::Auto, "the UI can never ask for it");
 }
+
+#[test]
+fn windows_tries_the_exe_then_the_cmd_and_never_the_bare_name() {
+    assert_eq!(candidates("codex", true), ["codex.exe", "codex.cmd"]);
+    assert_eq!(candidates("codex", false), ["codex"]);
+    // a name that carries its extension is looked for as given; a version tail is not an extension
+    assert_eq!(candidates("llama-server.exe", true), ["llama-server.exe"]);
+    assert_eq!(candidates("setup.cmd", true), ["setup.cmd"]);
+    assert_eq!(candidates("python3.12", true), ["python3.12.exe", "python3.12.cmd"]);
+    assert_eq!(candidates("python3.12", false), ["python3.12"]);
+}
+
+#[test]
+fn an_npm_folder_gives_the_cmd_on_windows_and_the_script_elsewhere() {
+    let dir = tempfile::tempdir().unwrap();
+    for f in ["codex", "codex.cmd", "codex.ps1"] {
+        std::fs::write(dir.path().join(f), "").unwrap();
+    }
+    let dirs = [dir.path().to_path_buf()];
+    assert_eq!(pick_binary("codex", &dirs, true), Some(dir.path().join("codex.cmd")));
+    assert_eq!(pick_binary("codex", &dirs, false), Some(dir.path().join("codex")));
+    // only the script, as in a half-finished install: nothing on Windows
+    std::fs::remove_file(dir.path().join("codex.cmd")).unwrap();
+    assert_eq!(pick_binary("codex", &dirs, true), None);
+    // the exe wins over the cmd in the same folder
+    std::fs::write(dir.path().join("codex.cmd"), "").unwrap();
+    std::fs::write(dir.path().join("codex.exe"), "").unwrap();
+    assert_eq!(pick_binary("codex", &dirs, true), Some(dir.path().join("codex.exe")));
+}
+
+#[test]
+fn the_first_folder_with_either_wins() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::write(a.path().join("codex.cmd"), "").unwrap();
+    std::fs::write(b.path().join("codex.exe"), "").unwrap();
+    let dirs = [a.path().to_path_buf(), b.path().to_path_buf()];
+    assert_eq!(pick_binary("codex", &dirs, true), Some(a.path().join("codex.cmd")));
+}
+
+#[test]
+fn a_program_that_is_not_a_shim_is_started_as_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let claude = dir.path().join("claude");
+    std::fs::write(&claude, "#!/bin/sh\n").unwrap();
+    assert_eq!(command_for_in(&claude, &[]), (claude, Vec::new()));
+}

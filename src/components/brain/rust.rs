@@ -33,7 +33,7 @@ use tauri::{
 use ts_rs::TS;
 
 use crate::{
-    driver::{find_binary, search_dirs},
+    driver::{command_for, find_binary, search_dirs},
     profile::{self, OsStore, ProfileError, Resolved, SecretStore},
     settings::{self, SettingsError},
 };
@@ -185,10 +185,14 @@ impl Proxy {
     }
 
     fn spec(self, program: PathBuf) -> Spec {
+        // An npm `.cmd` shim cannot be started with every argument: start the node script it wraps.
+        let (program, lead) = if program.as_os_str().is_empty() { (program, Vec::new()) } else { command_for(&program) };
+        let mut args: Vec<String> = lead.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        args.extend(self.args());
         Spec {
             name: self.name().to_owned(),
             program,
-            args: self.args(),
+            args,
             cwd: self.cwd(),
             env: vec![("PATH".into(), path_with_tools())],
             log: state_dir().join(format!("brain-{}.log", self.name())),

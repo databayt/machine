@@ -782,8 +782,10 @@ struct Done {
 
 async fn exec(program: PathBuf, args: Vec<String>, timeout: Duration, home: &Path) -> Result<Done, SupportError> {
     let dirs = crate::driver::search_dirs();
+    let (program, lead) = crate::driver::command_for_in(&program, &dirs);
     let mut cmd = crate::quiet::hidden(Command::new(program));
-    cmd.args(args)
+    cmd.args(lead)
+        .args(args)
         .current_dir(home)
         .env("PATH", crate::driver::run_path(&dirs))
         .stdin(Stdio::null())

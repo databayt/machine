@@ -997,10 +997,11 @@ pub fn script_path(home: &Path, dirs: &[PathBuf]) -> std::ffi::OsString {
     crate::driver::run_path(&all)
 }
 
-/// The first `pnpm` file along a PATH.
+/// The first `pnpm` along a PATH (on Windows `pnpm.exe`, then `pnpm.cmd`; never the Unix script beside them).
 #[must_use]
 pub fn find_pnpm(path: &std::ffi::OsStr) -> Option<PathBuf> {
-    std::env::split_paths(path).map(|d| d.join("pnpm")).find(|p| p.is_file())
+    let dirs: Vec<PathBuf> = std::env::split_paths(path).collect();
+    crate::driver::find_binary("pnpm", &dirs)
 }
 
 /// A finished script: its exit status and what it printed.
@@ -1024,9 +1025,12 @@ fn checkout(script: &str) -> Result<(PathBuf, PathBuf), SalesError> {
 async fn run_pnpm(home: &Path, hogwarts: &Path, args: Vec<String>, timeout: Duration) -> Result<Ran, SalesError> {
     let path = script_path(home, &crate::driver::search_dirs());
     let pnpm = find_pnpm(&path).ok_or_else(|| SalesError::Run("pnpm was not found on this computer".to_owned()))?;
+    let dirs: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    let (program, lead) = crate::driver::command_for_in(&pnpm, &dirs);
     let out = tokio::time::timeout(
         timeout,
-        crate::quiet::hidden(Command::new(pnpm))
+        crate::quiet::hidden(Command::new(program))
+            .args(lead)
             .args(args)
             .current_dir(hogwarts)
             .env("PATH", path)

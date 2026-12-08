@@ -6,6 +6,7 @@
 
 use std::{
     collections::HashMap,
+    ffi::OsString,
     path::{Path, PathBuf},
     process::Stdio,
     sync::{LazyLock, Mutex, PoisonError},
@@ -23,6 +24,8 @@ use tokio::{
     process::Command,
 };
 use ts_rs::TS;
+
+mod shim;
 
 /// Which agent CLI runs the job.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -418,18 +421,41 @@ fn windows_dirs(
     dirs
 }
 
+/// The file names to look for `name` under. Windows: npm also writes an extensionless Unix shell script
+/// (`codex`) beside `codex.cmd`, and `CreateProcess` cannot run it, so only `.exe` then `.cmd` are tried; a
+/// name that already carries an extension (`llama-server.exe`) is looked for as given. Elsewhere: the name.
+/// A purely numeric tail (`python3.12`) is a version, not an extension.
+#[must_use]
+pub(crate) fn candidates(name: &str, windows: bool) -> Vec<String> {
+    let has_ext = Path::new(name).extension().is_some_and(|e| !e.to_string_lossy().chars().all(|c| c.is_ascii_digit()));
+    if !windows || has_ext {
+        return vec![name.to_owned()];
+    }
+    vec![format!("{name}.exe"), format!("{name}.cmd")]
+}
+
+/// The first of `candidates` in the first of `dirs` that has one.
+pub(crate) fn pick_binary(name: &str, dirs: &[PathBuf], windows: bool) -> Option<PathBuf> {
+    let names = candidates(name, windows);
+    dirs.iter().find_map(|dir| names.iter().map(|n| dir.join(n)).find(|p| p.is_file()))
+}
+
 pub(crate) fn find_binary(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
-    let candidates: &[&str] = if cfg!(windows) {
-        &["", ".exe", ".cmd"]
-    } else {
-        &[""]
-    };
-    dirs.iter().find_map(|dir| {
-        candidates
-            .iter()
-            .map(|ext| dir.join(format!("{name}{ext}")))
-            .find(|p| p.is_file())
-    })
+    pick_binary(name, dirs, cfg!(windows))
+}
+
+/// The program and leading arguments that really run a program `find_binary` returned: itself, except an
+/// npm `.cmd` shim, which becomes node plus its script (a `.cmd` cannot take a prompt with line breaks).
+/// Every spawn of a found CLI goes through this, inside `crate::quiet::hidden`.
+#[must_use]
+pub(crate) fn command_for(path: &Path) -> (PathBuf, Vec<OsString>) {
+    command_for_in(path, &search_dirs())
+}
+
+/// [`command_for`] with the folders to find node in when the shim has none beside it.
+#[must_use]
+pub(crate) fn command_for_in(path: &Path, dirs: &[PathBuf]) -> (PathBuf, Vec<OsString>) {
+    shim::command_for_in(path, dirs)
 }
 
 /// Which drivers are installed here. Being signed in is checked by running them.
@@ -910,7 +936,8 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
     if !Path::new(&job.cwd).is_dir() {
         return Err(DriverError::Invalid("cwd is not a folder"));
     }
-    let mut cmd = crate::quiet::hidden(Command::new(bin));
+    let (program, lead) = command_for(&bin);
+    let mut cmd = crate::quiet::hidden(Command::new(program));
     for key in inherited_to_remove(job, std::env::vars_os().filter_map(|(k, _)| k.into_string().ok())) {
         cmd.env_remove(key);
     }
@@ -921,6 +948,7 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
     // ffmpeg, blender under /opt/homebrew/bin) were missing. Give it the same dirs the CLI was found in.
     cmd.env("PATH", run_path(&search_dirs()));
     let mut child = cmd
+        .args(&lead)
         .args(&args)
         .current_dir(&job.cwd)
         .envs(job.env.iter().map(|(k, v)| (k, v)))
@@ -1183,11 +1211,12 @@ static MODEL_CACHE: LazyLock<Mutex<ModelCache>> = LazyLock::new(Mutex::default);
 async fn list_output(kind: DriverKind) -> Option<String> {
     let dirs = search_dirs();
     let bin = find_driver(kind, &dirs)?;
-    let mut cmd = crate::quiet::hidden(Command::new(bin));
+    let (program, lead) = command_for_in(&bin, &dirs);
+    let mut cmd = crate::quiet::hidden(Command::new(program));
     for key in own_session_markers() {
         cmd.env_remove(key);
     }
-    cmd.env("PATH", run_path(&dirs)).arg("models").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
+    cmd.env("PATH", run_path(&dirs)).args(&lead).arg("models").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     if let Some(home) = dirs::home_dir() {
         cmd.current_dir(home);
     }

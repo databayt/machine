@@ -234,8 +234,10 @@ pub fn free_model_from(models: &str) -> String {
 /// run or does not answer.
 async fn probe(program: std::path::PathBuf, args: &[&str]) -> Option<std::process::Output> {
     let dirs = driver::search_dirs();
+    let (program, lead) = driver::command_for_in(&program, &dirs);
     let mut cmd = crate::quiet::hidden(Command::new(program));
-    cmd.args(args)
+    cmd.args(&lead)
+        .args(args)
         .env("PATH", driver::run_path(&dirs))
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
