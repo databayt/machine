@@ -11,14 +11,22 @@ function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>)
 
 function DialogContent({
   className,
+  overlayClassName,
+  overlayStyle,
   children,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content>) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  /** Classes for the layer behind the dialog (the default is black/40). */
+  overlayClassName?: string
+  /** Inline style for that layer, for a z-index above the default 50. */
+  overlayStyle?: React.CSSProperties
+}) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
         data-slot="dialog-overlay"
-        className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/40"
+        className={cn("data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/40", overlayClassName)}
+        style={overlayStyle}
       />
       <DialogPrimitive.Content
         data-slot="dialog-content"

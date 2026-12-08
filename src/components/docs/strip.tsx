@@ -104,6 +104,8 @@ export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Loca
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+      // A card's dialog is open: its keys are its own, and the strip stays where it is.
+      if (document.querySelector("[data-slot=dialog-content][data-state=open]")) return
       const m = keyMove(e.key, e.shiftKey)
       if (!m) return stop()
       const interactive = !!(e.target as HTMLElement).closest("button, a, input, textarea, select, summary, [contenteditable]")
@@ -151,10 +153,11 @@ export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Loca
     if (!fs.on) return
     const box = frame.current!
     const items = () => Array.from(box.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]")).filter((n) => n.tabIndex >= 0 && !n.hasAttribute("disabled") && n.getClientRects().length > 0)
-    // A model's panel (model-panel.tsx) is drawn outside the frame but belongs to it: it keeps the focus, its own Tab and its own Esc.
-    const PANEL = "[data-slot=popover-content]"
+    // A model's panel (model-panel.tsx) and a card's dialog (step-dialog.tsx) are drawn outside the frame but belong to it: each keeps the
+    // focus, its own Tab and its own Esc. Esc closes the panel first, then the dialog, then full screen.
+    const PANEL = "[data-slot=popover-content], [data-slot=dialog-content]"
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || document.querySelector(`${PANEL}[data-state=open]`)) return
+      if (e.defaultPrevented || Array.from(document.querySelectorAll(PANEL)).some((n) => n.getAttribute("data-state") === "open")) return
       if (e.key === "Escape") {
         e.preventDefault()
         e.stopPropagation()

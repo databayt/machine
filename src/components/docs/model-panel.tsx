@@ -88,7 +88,7 @@ function Aloud({ lang }: { lang: Locale }) {
   )
 }
 
-function Panel({ control, lang }: { control: Control; lang: Locale }) {
+export function Panel({ control, lang }: { control: Control; lang: Locale }) {
   const t = tr(lang === "ar")
   const inApp = useInMachine()
   const { refresh } = useModels()

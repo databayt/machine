@@ -3,7 +3,7 @@
 // docs/flow — a flowchart for the guide in three plain shapes: a pill (start, end), a box (step) and a diamond (question). flow-pure.ts
 // says which goes where; the outlines and lines are drawn from the cards' measured places, so it follows the reading direction by
 // itself. The code that does a step is its `title`; a dot marks a gap or a plan, an end or a failure.
-import { useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils"
 import type { FlowStep, Phase, Status, Text } from "./config"
 import { layout, layoutPhases, type Edge, type Layout, type Node } from "./flow-pure"
 import { ModelLine } from "./model-panel"
+import { StepDialog } from "./step-dialog"
+import type { StepDetail } from "./stations/chat-detail"
 
 const WORDS: Record<Status, { en: string; ar: string; dot: string }> = {
   works: { en: "works", ar: "يعمل", dot: "bg-green-600" },
@@ -35,27 +37,52 @@ export function StatusDot({ status, lang, word }: { status: Status; lang: Locale
 const ROOM = { pill: { paddingBlock: 14, paddingInline: 24 }, box: { paddingBlock: 16, paddingInline: 20 }, diamond: { paddingBlock: 0, paddingInline: 62 } }
 const shapeOf = (kind: FlowStep["kind"]): keyof typeof ROOM => (kind === "ask" ? "diamond" : kind === "step" ? "box" : "pill")
 
-function Box({ node, lang }: { node: Node; lang: Locale }) {
+/** What a card has to say when it is clicked: whether it opens a dialog, and how the outline answers the pointer and the keys. */
+interface Open {
+  /** The card's id, when its flowchart has details for it. */
+  on?: (id: string) => void
+  has: (step: FlowStep) => boolean
+  hot: (id: string, how: "hover" | "focus" | null) => void
+}
+
+function Box({ node, lang, open }: { node: Node; lang: Locale; open: Open }) {
   const t = tr(lang === "ar")
   const { step } = node
   const text = t(step.text)
   const dot = step.kind === "end" ? "bg-green-600" : step.kind === "fail" ? "bg-red-600" : ""
   const state = step.status && step.status !== "works" ? step.status : null
+  const opens = open.has(step)
+  const shape = shapeOf(step.kind)
   return (
     <div className="flex w-72 shrink-0 justify-center">
       <div
         data-node={node.id}
         data-shape={shapeOf(step.kind)}
         title={step.code}
-        className={cn("flex shrink-0 items-center gap-3 leading-snug", step.kind === "ask" ? "w-72 justify-center text-center text-[13px] font-semibold" : "w-60 text-sm")}
+        className={cn("relative flex shrink-0 items-center gap-3 leading-snug", step.kind === "ask" ? "w-72 justify-center text-center text-[13px] font-semibold" : "w-60 text-sm")}
         // A diamond holds its text in the middle: about 22 letters a line, and each line needs some 40px of height.
         style={{ ...ROOM[shapeOf(step.kind)], ...(step.note && { width: 264, paddingBlock: 12 }), minHeight: step.kind === "ask" ? Math.max(112, Math.ceil(text.length / 22) * 40) : 64 }}
       >
+        {/* The whole card is one button over it; the model's own button sits above (z 1), so a click on that never opens the dialog. */}
+        {opens && (
+          <button
+            type="button"
+            aria-label={text}
+            aria-haspopup="dialog"
+            onClick={() => open.on!(node.id)}
+            onPointerEnter={() => open.hot(node.id, "hover")}
+            onPointerLeave={() => open.hot(node.id, null)}
+            onFocus={(e) => e.currentTarget.matches(":focus-visible") && open.hot(node.id, "focus")}
+            onBlur={() => open.hot(node.id, null)}
+            className={cn("absolute inset-0 cursor-pointer outline-none", shape !== "diamond" && "focus-visible:ring-2 focus-visible:ring-foreground/70")}
+            style={{ borderRadius: shape === "pill" ? 40 : shape === "box" ? 12 : 0, background: "none", border: 0, padding: 0 }}
+          />
+        )}
         {dot && <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dot)} />}
         <span className="flex min-w-0 grow flex-col gap-1">
           <span className={cn((step.note || step.model) && step.kind !== "ask" && "font-medium")}>{text}</span>
           {step.note && <span className="text-xs leading-snug text-muted-foreground">{t(step.note)}</span>}
-          {step.model && <span className="pt-0.5"><ModelLine id={step.model} lang={lang} /></span>}
+          {step.model && <span className="pt-0.5" style={{ position: "relative", zIndex: 1 }}><ModelLine id={step.model} lang={lang} /></span>}
         </span>
         {state && <StatusDot status={state} lang={lang} />}
       </div>
@@ -64,7 +91,7 @@ function Box({ node, lang }: { node: Node; lang: Locale }) {
 }
 
 /** The columns of a layout in a row, each from the top down. The gap leaves the lane where the line goes back up. */
-function Legs({ of, lang }: { of: Layout; lang: Locale }) {
+function Legs({ of, lang, open }: { of: Layout; lang: Locale; open: Open }) {
   const t = tr(lang === "ar")
   return (
     <div className="flex items-start gap-10">
@@ -77,11 +104,11 @@ function Legs({ of, lang }: { of: Layout; lang: Locale }) {
           )}
           {leg.map((r) => (
             <div key={r.node.id} className="flex items-center">
-              <Box node={r.node} lang={lang} />
+              <Box node={r.node} lang={lang} open={open} />
               {r.sides.length > 0 && (
                 <div className="flex flex-col gap-5" style={{ marginInlineStart: 56 }}>
                   {r.sides.map((s) => (
-                    <Legs key={s.entry} of={s} lang={lang} />
+                    <Legs key={s.entry} of={s} lang={lang} open={open} />
                   ))}
                 </div>
               )}
@@ -117,15 +144,15 @@ function outline(shape: string, l: number, t: number, w: number, h: number): str
 }
 
 /** The shapes and the lines between them, from where the boxes really are. */
-function measure(box: HTMLElement, edges: Edge[]): { shapes: string[]; lines: Line[] } {
+function measure(box: HTMLElement, edges: Edge[]): { shapes: { id: string; d: string }[]; lines: Line[] } {
   const o = box.getBoundingClientRect()
   const s = getComputedStyle(box).direction === "rtl" ? -1 : 1
-  const shapes: string[] = []
+  const shapes: { id: string; d: string }[] = []
   const at = new Map(
     Array.from(box.querySelectorAll<HTMLElement>("[data-node]")).map((el) => {
       const q = el.getBoundingClientRect()
       const [l, t] = [q.left - o.left, q.top - o.top]
-      shapes.push(outline(el.dataset.shape!, l, t, q.width, q.height))
+      shapes.push({ id: el.dataset.node!, d: outline(el.dataset.shape!, l, t, q.width, q.height) })
       return [el.dataset.node!, { start: s > 0 ? l : l + q.width, end: s > 0 ? l + q.width : l, x: l + q.width / 2, top: t, bottom: t + q.height, y: t + q.height / 2 }]
     }),
   )
@@ -161,11 +188,49 @@ function measure(box: HTMLElement, edges: Edge[]): { shapes: string[]; lines: Li
   return { shapes, lines }
 }
 
-export function Flow({ flow, phases, lang }: { flow?: FlowStep[]; phases?: Phase[]; lang: Locale }) {
+/** Every card of a layout by its id, the answers beside a question included. */
+function cardsOf(of: Layout, into = new Map<string, FlowStep>()): Map<string, FlowStep> {
+  for (const leg of of.legs) for (const r of leg) {
+    into.set(r.node.id, r.node.step)
+    for (const s of r.sides) cardsOf(s, into)
+  }
+  return into
+}
+
+/** What a card may add to its dialog: the message as it stands there, and the line that starts a chat about it. */
+export interface StepSlots {
+  message?: ReactNode
+  discuss?: ReactNode
+}
+
+/**
+ * `details` (by each card's English text) makes the cards of the chart clickable: a card with an entry opens its dialog (step-dialog.tsx),
+ * by click and by Enter or Space. A flowchart without `details` stays plain. `slots` adds the optional message and discuss parts.
+ */
+export function Flow({ flow, phases, details, slots, lang }: { flow?: FlowStep[]; phases?: Phase[]; details?: Record<string, StepDetail>; slots?: (step: FlowStep, key: string) => StepSlots; lang: Locale }) {
   const t = tr(lang === "ar")
   const of = useMemo(() => (phases ? layoutPhases(phases) : layout(flow!)), [flow, phases])
+  const cards = useMemo(() => cardsOf(of), [of])
   const box = useRef<HTMLDivElement>(null)
-  const [{ shapes, lines }, setDrawn] = useState<{ shapes: string[]; lines: Line[] }>({ shapes: [], lines: [] })
+  const [{ shapes, lines }, setDrawn] = useState<{ shapes: { id: string; d: string }[]; lines: Line[] }>({ shapes: [], lines: [] })
+  // The card under the pointer or the keyboard's place: its outline gets stronger, nothing else changes.
+  const [hot, setHot] = useState<{ id: string; how: "hover" | "focus" } | null>(null)
+  // The card whose dialog is up; it stays until the dialog has closed, so the exit is seen.
+  const [shown, setShown] = useState<string | null>(null)
+  const [up, setUp] = useState(false)
+  const open: Open = useMemo(
+    () => ({
+      on: details ? (id) => (setShown(id), setUp(true)) : undefined,
+      has: (step) => !!details?.[step.text.en],
+      hot: (id, how) => setHot((h) => (how ? { id, how } : h?.id === id ? null : h)),
+    }),
+    [details],
+  )
+  const step = shown ? cards.get(shown) : undefined
+  const detail = step && details?.[step.text.en]
+  // The part a card is in is the number before the colon in its id (`n6:3.1.0`): the 7th phase.
+  const part = shown && phases ? phases[Number(shown.match(/^n(\d+):/)?.[1] ?? 0)]?.head : undefined
+  const extra = step && shown ? slots?.(step, shown) : undefined
   useLayoutEffect(() => {
     const el = box.current!
     const read = () => setDrawn(measure(el, of.edges))
@@ -179,8 +244,16 @@ export function Flow({ flow, phases, lang }: { flow?: FlowStep[]; phases?: Phase
     // The line that goes back up needs room under the cards and over them.
     <div ref={box} className={cn("relative flex w-max pt-1", of.legs.length > 1 && "pb-8 pt-8")} style={of.heads && { paddingTop: HEAD }}>
       <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible text-muted-foreground/60">
-        {shapes.map((d, i) => (
-          <path key={`s${i}`} d={d} fill="none" stroke="currentColor" strokeLinejoin="round" />
+        {shapes.map((sh) => (
+          <path
+            key={sh.id}
+            d={sh.d}
+            fill="none"
+            stroke="currentColor"
+            strokeLinejoin="round"
+            // Plain cards stay as they are. Under the pointer the outline gets a little stronger; with the keyboard it is the foreground's own colour and thicker.
+            style={hot?.id === sh.id ? (hot.how === "focus" ? { color: "var(--foreground)", strokeWidth: 2.5 } : { color: "color-mix(in oklab, var(--foreground) 55%, transparent)", strokeWidth: 1.5 }) : undefined}
+          />
         ))}
         {lines.map((l, i) => (
           <g key={i}>
@@ -201,7 +274,10 @@ export function Flow({ flow, phases, lang }: { flow?: FlowStep[]; phases?: Phase
             </span>
           ),
       )}
-      <Legs of={of} lang={lang} />
+      <Legs of={of} lang={lang} open={open} />
+      {step && detail && shown && (
+        <StepDialog open={up} onOpenChange={setUp} lang={lang} step={step} part={part ?? { en: "", ar: "" }} detail={detail} {...extra} />
+      )}
     </div>
   )
 }

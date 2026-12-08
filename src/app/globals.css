@@ -249,3 +249,64 @@
 @media (prefers-reduced-motion: reduce) {
   .machine-pop { animation: none; }
 }
+
+
+/* Liquid Glass (Clear, Light), from mkan's TikTok banner (scripts/crm/tiktok-v3-card.ts): a frosted veil over a blurred, more saturated backdrop,
+   a 1px rim that runs bright, dim, bright from top to foot, a sheen across the top, one wide soft shadow. The veil is white at .66 so the dark ink
+   keeps 4.5:1 even over a black backdrop; muted text has its own token. It needs a positioned element (the rim is drawn in ::before). Inside a .glass the app's own --foreground, --muted-foreground and
+   --border follow the glass, so every control drawn in it reads correctly in both themes. */
+.glass {
+  --glass-ink: #1a2530;
+  --glass-muted: #2f3b47;
+  --glass-line: rgb(26 37 48 / 0.16);
+  --foreground: var(--glass-ink);
+  --muted-foreground: var(--glass-muted);
+  --border: var(--glass-line);
+  --input: var(--glass-line);
+  --ring: #1a2530;
+  color: var(--glass-ink);
+  border-radius: 28px;
+  border: 0;
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.08) 42%, rgb(255 255 255 / 0) 100%),
+    rgb(255 255 255 / 0.66);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  backdrop-filter: blur(16px) saturate(1.35);
+  box-shadow: 0 18px 56px rgb(11 21 32 / 0.32);
+}
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.38) 50%, rgb(255 255 255 / 0.75));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.dark .glass {
+  --glass-ink: #f2f5f8;
+  --glass-muted: #cdd5de;
+  --glass-line: rgb(255 255 255 / 0.18);
+  --ring: #f2f5f8;
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0) 100%),
+    rgb(22 27 33 / 0.8);
+  box-shadow: 0 18px 56px rgb(0 0 0 / 0.55);
+}
+.dark .glass::before {
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.26));
+}
+/* The layer behind a glass: a light wash, so the page still shows through and is blurred by the glass itself. */
+.glass-overlay { background: rgb(11 21 32 / 0.06); }
+.dark .glass-overlay { background: rgb(0 0 0 / 0.22); }
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: #f7f9fb; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .dark .glass { background: #181d23; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: #f7f9fb; }
+  .dark .glass { background: #181d23; }
+}

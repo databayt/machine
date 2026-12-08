@@ -7,6 +7,8 @@ import { join } from "node:path"
 import { childrenOf, depthOf, pathOf, PAGES } from "./config.ts"
 import type { Block, FlowStep } from "./config.ts"
 import { DEFAULTS, MODELS, type Live, type ModelId } from "./models.ts"
+import { CHAT_CHART } from "./stations/chat-chart.ts"
+import { CHAT_DETAIL } from "./stations/chat-detail.ts"
 
 test("every guide page has an id, both languages, and something to read", () => {
   const ids = new Set<string>()
@@ -73,15 +75,50 @@ function codes(): { page: string; code: string }[] {
   return out
 }
 
+/** A reference is an issue like kun#269, or "<path> <name>" with the name in that file. */
+function checkCode(page: string, code: string) {
+  if (/^[\w.-]+#\d+$/.test(code)) return
+  const m = code.match(/^(\S+) ([A-Za-z_$][\w$]*)$/)
+  assert.ok(m, `${page}: bad code reference "${code}"`)
+  const file = join(SRC, m[1])
+  assert.ok(existsSync(file), `${page}: ${m[1]} is not a file under src/components`)
+  assert.ok(new RegExp(`\\b${m[2].replace(/\$/g, "\\$")}\\b`).test(readFileSync(file, "utf8")), `${page}: ${m[2]} is not in ${m[1]}`)
+}
+
 test("every code reference is an issue like kun#269, or '<path> <name>' with the name in that file", () => {
-  for (const { page, code } of codes()) {
-    if (/^[\w.-]+#\d+$/.test(code)) continue
-    const m = code.match(/^(\S+) ([A-Za-z_$][\w$]*)$/)
-    assert.ok(m, `${page}: bad code reference "${code}"`)
-    const file = join(SRC, m[1])
-    assert.ok(existsSync(file), `${page}: ${m[1]} is not a file under src/components`)
-    assert.ok(new RegExp(`\\b${m[2].replace(/\$/g, "\\$")}\\b`).test(readFileSync(file, "utf8")), `${page}: ${m[2]} is not in ${m[1]}`)
+  for (const { page, code } of codes()) checkCode(page, code)
+})
+
+test("every card of the Chat chart has a detail in both languages, none is left over, and what it cites exists", () => {
+  const cards: FlowStep[] = []
+  const walk = (steps: FlowStep[]) => {
+    for (const s of steps) {
+      cards.push(s)
+      for (const b of s.branches ?? []) walk(b.steps)
+    }
   }
+  for (const p of CHAT_CHART) walk(p.steps)
+  const texts = cards.map((c) => c.text.en)
+  assert.equal(new Set(texts).size, texts.length, "two cards share their English text, so one key cannot tell them apart")
+  const both = (key: string, t: { en: string; ar: string }) => {
+    assert.ok(t.en.trim() && t.ar.trim(), `${key}: a text is missing a language`)
+    assert.match(t.ar, /[؀-ۿ]/, `${key}: the Arabic is not Arabic: ${t.ar}`)
+    assert.ok(!/[\u2014\u2013]/.test(t.en), `${key}: no dashes in the English: ${t.en}`)
+  }
+  for (const c of cards) {
+    const d = CHAT_DETAIL[c.text.en]
+    assert.ok(d, `no detail for the card "${c.text.en}"`)
+    both(c.text.en, d.why)
+    both(c.text.en, d.fails)
+    if (c.kind === "ask") assert.ok(d.does, `${c.text.en}: a question says what it decides`)
+    if (d.does) both(c.text.en, d.does)
+    for (const code of d.refs?.code ?? []) checkCode(c.text.en, code)
+    for (const i of d.refs?.issues ?? []) assert.match(i, /^(?:[\w.-]+#\d+|D-\d{8}-[\w-]+)$/, `${c.text.en}: bad issue or decision id ${i}`)
+    if (d.refs?.page) assert.ok(PAGES.some((p) => p.id === d.refs!.page), `${c.text.en}: no page ${d.refs.page}`)
+  }
+  for (const key of Object.keys(CHAT_DETAIL)) assert.ok(texts.includes(key), `a detail for "${key}" has no card`)
+  // The chart's block hands its details to the flowchart.
+  assert.equal(PAGES.find((p) => p.id === "order-doors-chat")!.blocks.find((b) => b.phases)!.details, CHAT_DETAIL)
 })
 
 test("every station has at least two children", () => {

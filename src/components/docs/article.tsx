@@ -108,7 +108,7 @@ export function Article({
         {b.models && <ModelCards ids={b.models} lang={lang} />}
         {(b.flow || b.phases) && (
           <div className="h-full shrink-0 overflow-y-auto">
-            <Flow flow={b.flow} phases={b.phases} lang={lang} />
+            <Flow flow={b.flow} phases={b.phases} details={b.details} lang={lang} />
           </div>
         )}
       </Group>,

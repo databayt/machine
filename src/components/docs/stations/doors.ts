@@ -4,6 +4,7 @@
 // that does the step (chat/content.tsx submitText). No line numbers: they go stale. An issue is "kun#269".
 import type { Page } from "../config.ts"
 import { CHAT_CHART } from "./chat-chart.ts"
+import { CHAT_DETAIL } from "./chat-detail.ts"
 import { B, R, S, T } from "./helpers.ts"
 
 const DOORS_PAGE: Page = {
@@ -48,6 +49,7 @@ const CHAT_PAGE: Page = {
     {
       head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
       phases: CHAT_CHART,
+      details: CHAT_DETAIL,
     },
     {
       head: T("The selects", "القوائم"),

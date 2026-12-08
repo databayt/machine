@@ -1,6 +1,7 @@
 // docs — the guide, as typed data. Short, plain, second person; en + ar. Add a page by adding an object to PAGES.
 
 import type { ModelId } from "./models.ts"
+import type { StepDetail } from "./stations/chat-detail.ts"
 import { ISSUES } from "./guide/issues.ts"
 import { OFFICE } from "./guide/office.ts"
 import { PLUGINS } from "./guide/plugins.ts"
@@ -39,6 +40,8 @@ export interface Block {
   flow?: FlowStep[]
   /** One long flowchart in named parts. Each part starts a new column at the top; the path runs through all of them. */
   phases?: Phase[]
+  /** What each card of the chart tells in its dialog, by the card's English text (step-dialog.tsx). A chart without it has no dialogs. */
+  details?: Record<string, StepDetail>
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
 }
