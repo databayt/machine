@@ -597,7 +597,7 @@ export function statusReply(env: StatusEnv): string {
   const tools = env.tools ? env.tools.filter((x) => x.installed).map((x) => isolate(x.label)).join(", ") || no : failed
   const lines = [
     `**${tr(C.statusHead)}**`,
-    `- ${tr(C.statusNow)}: ${fill(tr(C.nowOn), { name: isolate(lane?.name ?? env.current), model: modelShown(env.isAr, env.pick), effort: effortShown(env.isAr, env.pick) })}`,
+    `- ${fill(tr(C.nowOn), { name: isolate(lane?.name ?? env.current), model: modelShown(env.isAr, env.pick), effort: effortShown(env.isAr, env.pick) })}`,
     `- ${tr(C.statusAgents)}: ${agents}`,
     `- ${tr(C.statusSeats)}: ${seats}`,
     `- ${tr(C.statusTools)}: ${tools}`,

@@ -103,7 +103,6 @@ export const command = {
   doorOpen: { en: "open ({waiting} waiting, {working} running)", ar: "مفتوح ({waiting} بالانتظار، {working} قيد التشغيل)" },
   doorClosed: { en: "closed", ar: "مغلق" },
   statusHead: { en: "Status", ar: "الحالة" },
-  statusNow: { en: "Now", ar: "الآن" },
   statusAgents: { en: "Agents", ar: "الوكلاء" },
   statusSeats: { en: "Chat models", ar: "نماذج المحادثة" },
   statusTools: { en: "Tools", ar: "الأدوات" },
