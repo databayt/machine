@@ -66,6 +66,10 @@ tar = { version = "0.4", default-features = false }
 flate2 = "1"
 zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2"] }
 
+# the intent engine (src/components/intent): word characters (\p{L}\p{N}\p{M}) and NFC, as the page does them. Both are already in Cargo.lock.
+regex = "1"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+
 [target.'cfg(windows)'.dependencies]
 # skill links without admin rights: symlink_dir, then a directory junction, then a copy.
 junction = "=2.1.0"

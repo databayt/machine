@@ -1002,13 +1002,19 @@ async fn sales_names(ids: Vec<String>) -> Result<Vec<Company>, SalesError> {
     Ok(out)
 }
 
-/// `sales_pipeline` — the open companies (not cold, not lost) with their stage, read from Twenty now.
-#[tauri::command]
-async fn sales_pipeline() -> Result<Vec<Company>, SalesError> {
+/// The open companies (not cold, not lost) with their stage, read from Twenty now. The command below and the intent
+/// engine's school options both call it.
+pub(crate) async fn open_companies() -> Result<Vec<Company>, SalesError> {
     if remote() {
         return remote::pipeline(&kun()?).await;
     }
     Ok(companies_where(OPEN_FILTER).await?.into_iter().filter(|c| is_open_stage(&c.stage)).collect())
+}
+
+/// `sales_pipeline` — the open companies (not cold, not lost) with their stage, read from Twenty now.
+#[tauri::command]
+async fn sales_pipeline() -> Result<Vec<Company>, SalesError> {
+    open_companies().await
 }
 
 /// `sales_open_whatsapp` — renders the school's next wave message, finds the phone in Twenty at this click and opens
