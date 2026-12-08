@@ -1,6 +1,6 @@
 "use client"
 
-// docs/order — "The order chain": the explainer drawn inside the guide. Six sections in the order a request lives:
+// docs/order — "Orderchain": the explainer drawn inside the guide. Six sections in the order a request lives:
 // the chain, the shape of the company, how that shape becomes context, the first message worked through, delegation, and
 // the channels one box reaches. The drawings are inline SVG sized from the measured box (ResizeObserver), coloured with the
 // app's tokens; the lane colours are a small fixed set that reads in light and dark. Edges are straight, square-cornered
@@ -274,10 +274,10 @@ function Chain({ lang, onStation }: { lang: Locale; onStation?: (id: string) => 
 
 /** A pale cobalt band, as the artifact alternates its sections; cards inside sit on the page colour. */
 function Zone({ children }: { children: React.ReactNode }) {
-  return <div className="bg-[#eef2ff] p-5 sm:p-8 dark:bg-[#131a33] [&_.rounded-lg]:bg-background">{children}</div>
+  return <div className="bg-[#eef2ff] p-5 @min-[40rem]:p-8 dark:bg-[#131a33] [&_.rounded-lg]:bg-background">{children}</div>
 }
 
-const H2 = "text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] sm:text-3xl"
+const H2 = "text-balance text-2xl font-semibold leading-tight tracking-[-0.02em] @min-[40rem]:text-3xl"
 const CODE = "rounded-md border bg-muted px-3 py-2 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap"
 
 function Shape({ lang }: { lang: Locale }) {
@@ -362,7 +362,7 @@ function Context({ lang }: { lang: Locale }) {
     <section id="order-context" className="flex scroll-mt-16 flex-col gap-4">
       <h2 className={H2}>{t(copy.ctxHead)}</h2>
       <p className="leading-relaxed">{t(copy.ctxLead)}</p>
-      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="grid gap-3 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-4">
         {CONTEXT_STEPS.map((s, i) => (
           <li key={s.id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3.5">
             <div className="h-1.5 rounded-sm bg-muted" dir="ltr">
@@ -385,7 +385,7 @@ function Context({ lang }: { lang: Locale }) {
           </li>
         ))}
       </ol>
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 @min-[48rem]:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <h3 className="text-sm text-muted-foreground">{t(copy.ctxLineHead)}</h3>
           <div dir="ltr" className={CODE}>
@@ -441,7 +441,7 @@ function FirstMessage({ lang }: { lang: Locale }) {
       <h2 className={H2}>{t(copy.firstHead)}</h2>
       <p className="leading-relaxed">{t(copy.firstLead)}</p>
       <h3 className="text-sm text-muted-foreground">{t(copy.rulesHead)}</h3>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @min-[40rem]:grid-cols-4">
         {RULES.map((r) => (
           <div key={r.n} className="flex flex-col gap-1 border-t-2 border-primary pt-2">
             <span className="text-2xl font-bold leading-none" dir="ltr">
@@ -451,7 +451,7 @@ function FirstMessage({ lang }: { lang: Locale }) {
           </div>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 @min-[64rem]:grid-cols-2">
         <ol className="flex min-w-0 flex-col gap-3">
           {rows.map((r) => (
             <li key={r.k} className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-3.5">
@@ -518,7 +518,7 @@ function Delegation({ lang }: { lang: Locale }) {
         ))}
       </ol>
       <h3 className="text-sm text-muted-foreground">{t(copy.lanesHead)}</h3>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" dir="ltr">
+      <div className="grid grid-cols-2 gap-3 @min-[40rem]:grid-cols-5" dir="ltr">
         {LANE_MODELS.map((l) => (
           <div key={l.lanes} className="flex flex-col gap-0.5 border-t-2 border-primary pt-2 text-sm">
             <span className="font-semibold">{l.lanes}</span>
@@ -643,7 +643,7 @@ function Channels({ lang }: { lang: Locale }) {
         }}
       </Figure>
       <h3 className="text-xl font-semibold">{t(copy.sendsHead)}</h3>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-4">
         {SENDS.map((s) => (
           <div key={s.n} className="flex min-w-0 flex-col gap-1.5 rounded-lg border p-3.5">
             <span className="text-sm text-muted-foreground">
@@ -673,7 +673,7 @@ function Channels({ lang }: { lang: Locale }) {
   )
 }
 
-/** The body of the docs page "The order chain": the page's own title and lead come from the guide's header. */
+/** The body of the docs page "Orderchain": the page's own title and lead come from the guide's header. */
 export default function OrderView({ lang, onStation }: { lang: Locale; onStation?: (id: string) => void }) {
   const t = tr(lang === "ar")
   return (

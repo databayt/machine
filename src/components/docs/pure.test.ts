@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { childrenOf, depthOf, PAGES } from "./config.ts"
+import { childrenOf, depthOf, pathOf, PAGES } from "./config.ts"
 import type { FlowStep } from "./config.ts"
 
 test("every guide page has an id, both languages, and something to read", () => {
@@ -18,13 +18,13 @@ test("every guide page has an id, both languages, and something to read", () => 
     }
     assert.ok(p.blocks.length > 0 || p.view, `${p.id}: nothing to show`)
   }
-  const top = ["start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "contacts", "meetings", "machine", "order"]
+  const top = ["order", "start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "contacts", "meetings", "machine"]
   const stations = ["order-doors", "order-gate", "order-prompt", "order-gabriel", "order-department", "order-steps", "order-ledger"]
-  // Each station is followed by its children; the stations keep this order.
-  assert.deepEqual([...ids].filter((id) => top.includes(id) || stations.includes(id)), [...top, ...stations])
+  // The orderchain and its stations come first; each station is followed by its children and keeps this order.
+  assert.deepEqual([...ids].filter((id) => top.includes(id) || stations.includes(id)), ["order", ...stations, ...top.slice(1)])
 })
 
-test("the seven stations of the order chain are complete pages under the chain", () => {
+test("the seven stations of the orderchain are complete pages under the chain", () => {
   const stations = PAGES.filter((p) => p.parent === "order")
   assert.equal(stations.length, 7)
   assert.equal(new Set(stations.map((p) => p.id)).size, 7)
@@ -101,4 +101,13 @@ test("flowcharts and tracking rows have both languages", () => {
     if (b.flow) walk(p.id, b.flow)
     for (const r of b.track ?? []) both(p.id, r.text)
   }
+})
+
+test("the orderchain comes first, and the path of a page climbs its parents", () => {
+  assert.equal(PAGES[0].id, "order")
+  assert.equal(PAGES[0].title.en, "Orderchain")
+  assert.deepEqual(pathOf("order", PAGES), ["order"])
+  const deep = PAGES.find((p) => depthOf(p, PAGES) === 2)!
+  assert.deepEqual(pathOf(deep.id, PAGES), [PAGES.find((p) => p.id === deep.parent)!.parent, deep.parent, deep.id])
+  assert.deepEqual(pathOf("nope", PAGES), [])
 })

@@ -1,4 +1,4 @@
-// docs/gabriel — a station of the order chain: the front layer, the split into steps, and the approval rule.
+// docs/gabriel — a station of the orderchain: the front layer, the split into steps, and the approval rule.
 import type { Page } from "../config.ts"
 import { B, S, T } from "./helpers.ts"
 

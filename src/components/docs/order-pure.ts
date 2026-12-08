@@ -1,4 +1,4 @@
-// docs/order — pure data and geometry for "The order chain" page (no React, no IPC): the seven stations, the shape of the
+// docs/order — pure data and geometry for "Orderchain" page (no React, no IPC): the seven stations, the shape of the
 // company, how it becomes context, the first message worked through, delegation (Gabriel's plan as a graph) and the
 // channels one box reaches. Plain relative imports with extensions so `node --test` runs it. Every user-facing string is { en, ar }.
 

@@ -118,7 +118,7 @@ function Sequence({ steps, lang, joined = false }: { steps: FlowStep[]; lang: Lo
 
 export function Flow({ flow, lang }: { flow: FlowStep[]; lang: Locale }) {
   return (
-    <figure className="overflow-x-auto bg-[#eef2ff]/60 px-3 py-5 sm:px-6 dark:bg-[#131a33]/60">
+    <figure className="overflow-x-auto bg-[#eef2ff]/60 px-3 py-5 @min-[40rem]:px-6 dark:bg-[#131a33]/60">
       {/* The whole chart has its least width here, so a wide one scrolls from its first column and none is cut off. */}
       <div style={{ minWidth: columns(flow) * COLUMN_PX }}>
         <Sequence steps={flow} lang={lang} />

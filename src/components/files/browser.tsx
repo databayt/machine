@@ -192,7 +192,11 @@ export function Browser({
   )
 }
 
-function Column({
+/** A row of a column: a file entry, optionally with a translated label shown in its place (the Docs pages). */
+export type ColumnEntry = FileEntry & { label?: string }
+
+export function Column({
+  className,
   flush,
   entries,
   ghosts = [],
@@ -204,9 +208,11 @@ function Column({
   isAr,
   onPick,
 }: {
+  /** Overrides the column's width (w-60). */
+  className?: string
   /** The first column: no start padding, so its icons line up under Back (the selection starts at the icon). */
   flush?: boolean
-  entries: FileEntry[]
+  entries: ColumnEntry[]
   ghosts?: string[]
   header?: React.ReactNode
   loading?: boolean
@@ -215,11 +221,11 @@ function Column({
   /** The column the selection currently ends in or just left of: its highlight is the strong one. */
   active: boolean
   isAr: boolean
-  onPick: (e: FileEntry, ghost?: boolean) => void
+  onPick: (e: ColumnEntry, ghost?: boolean) => void
 }) {
   const t = tr(isAr)
   return (
-    <div className="border-foreground/10 flex w-60 shrink-0 flex-col overflow-y-auto border-e last:border-e-0">
+    <div className={cn("border-foreground/10 flex w-60 shrink-0 flex-col overflow-y-auto border-e last:border-e-0", className)}>
       {header && <div className="border-foreground/10 flex flex-col gap-2 border-b p-3">{header}</div>}
       <ul data-flush={flush || undefined} className={cn("group/col flex flex-col gap-px p-1.5", flush && "ps-0")}>
         {entries.map((e) => (
@@ -254,7 +260,7 @@ function Row({
   onPick,
   blockedTitle,
 }: {
-  entry: FileEntry
+  entry: ColumnEntry
   selected: boolean
   active: boolean
   ghost?: boolean
@@ -278,9 +284,10 @@ function Row({
           (ghost || entry.blocked) && "opacity-50",
         )}
       >
-        {dir ? <FolderIcon className="size-5 sm:size-5" /> : <DocIcon glyph={glyphOf(entry.name)} className="size-5 sm:size-5" />}
-        <span dir="ltr" className="min-w-0 flex-1 truncate text-start">
-          {entry.name}
+        {dir ? <FolderIcon className="size-5 sm:size-5" /> : <DocIcon glyph={entry.label ? "md" : glyphOf(entry.name)} className="size-5 sm:size-5" />}
+        {/* A label is a title in the reader's language; a file name stays left to right. */}
+        <span dir={entry.label ? undefined : "ltr"} className="min-w-0 flex-1 truncate text-start">
+          {entry.label ?? entry.name}
         </span>
         {dir && <ChevronRightIcon className="text-muted-foreground size-3.5 shrink-0 rtl:rotate-180" aria-hidden />}
       </button>

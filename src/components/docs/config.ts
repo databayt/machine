@@ -56,7 +56,7 @@ export interface Page {
   blocks: Block[]
   /** The banner's own title, when it differs from the index title. */
   heading?: Text
-  /** A drawn view rendered in place of `blocks` (the order chain). */
+  /** A drawn view rendered in place of `blocks` (the orderchain). */
   view?: "order"
   /** The id of the page this one sits under; the index indents it beneath its parent. */
   parent?: string
@@ -66,9 +66,29 @@ export const copy = {
   title: { en: "Docs", ar: "الوثائق" },
   guide: { en: "Guide", ar: "الدليل" },
   index: { en: "Index", ar: "الفهرس" },
+  viewColumns: { en: "Columns", ar: "أعمدة" },
+  viewIcons: { en: "Icons", ar: "أيقونات" },
 } as const
 
 export const PAGES: Page[] = [
+  {
+    id: "order",
+    title: { en: "Orderchain", ar: "سلسلة الترتيب" },
+    lead: {
+      en: "One path for every request, from any door: the shape of the company, the context a run sees, the first message computed, delegation step by step, and one box that reaches every channel. What the ledger learns flows back to the gate.",
+      ar: "مسار واحد لكل طلب، من أي باب: شكل الشركة، والسياق الذي يراه التشغيل، والرسالة الأولى محسوبة، والتفويض خطوة بخطوة، وصندوق واحد يصل إلى كل القنوات. وما يتعلمه السجل يعود إلى البوابة.",
+    },
+    blocks: [],
+    view: "order",
+  },
+  // ---- the seven stations of the orderchain (databayt/machine#72): one page each, opened from the chain figure or the index ----
+  ...DOORS,
+  ...GATE,
+  ...PROMPT,
+  ...GABRIEL,
+  ...DEPARTMENT,
+  ...STEPS,
+  ...LEDGER,
   {
     id: "start",
     title: { en: "Start", ar: "البداية" },
@@ -329,24 +349,6 @@ export const PAGES: Page[] = [
       },
     ],
   },
-  {
-    id: "order",
-    title: { en: "The order chain", ar: "سلسلة الترتيب" },
-    lead: {
-      en: "One path for every request, from any door: the shape of the company, the context a run sees, the first message computed, delegation step by step, and one box that reaches every channel. What the ledger learns flows back to the gate.",
-      ar: "مسار واحد لكل طلب، من أي باب: شكل الشركة، والسياق الذي يراه التشغيل، والرسالة الأولى محسوبة، والتفويض خطوة بخطوة، وصندوق واحد يصل إلى كل القنوات. وما يتعلمه السجل يعود إلى البوابة.",
-    },
-    blocks: [],
-    view: "order",
-  },
-  // ---- the seven stations of the order chain (databayt/machine#72): one page each, opened from the chain figure or the index ----
-  ...DOORS,
-  ...GATE,
-  ...PROMPT,
-  ...GABRIEL,
-  ...DEPARTMENT,
-  ...STEPS,
-  ...LEDGER,
 ]
 
 /** The pages that sit directly under `id`, in reading order. */
@@ -361,4 +363,15 @@ export const depthOf = (page: Page, pages: Page[] = PAGES): number => {
     if (at) depth += 1
   }
   return depth
+}
+
+/** The ids from a top page down to `id`, in order: the selection of the columns view climbs `parent` once. */
+export const pathOf = (id: string, pages: Page[] = PAGES): string[] => {
+  const path: string[] = []
+  let at = pages.find((p) => p.id === id)
+  while (at && path.length < 16) {
+    path.unshift(at.id)
+    at = at.parent ? pages.find((p) => p.id === at!.parent) : undefined
+  }
+  return path
 }

@@ -1,4 +1,4 @@
-// docs/department — a station of the order chain.
+// docs/department — a station of the orderchain.
 import type { Page } from "../config.ts"
 import { T } from "./helpers.ts"
 

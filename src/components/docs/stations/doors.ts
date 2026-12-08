@@ -1,4 +1,4 @@
-// docs/stations/doors — station 1 of the order chain: the chat door, written from the code as it stands.
+// docs/stations/doors — station 1 of the orderchain: the chat door, written from the code as it stands.
 // The station page is a short overview; its six children hold the detail, each with its own flowchart and tracking rows.
 // A code reference is "<path under src/components> <identifier>": the identifier really occurs in that file and is the thing
 // that does the step (chat/content.tsx submitText). No line numbers: they go stale. An issue is "kun#269".

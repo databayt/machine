@@ -1,4 +1,4 @@
-// docs/gate — a station of the order chain, and its four children.
+// docs/gate — a station of the orderchain, and its four children.
 import type { Page } from "../config.ts"
 import { B, S, T } from "./helpers.ts"
 

@@ -1,4 +1,4 @@
-// docs/steps — a station of the order chain.
+// docs/steps — a station of the orderchain.
 import type { Page } from "../config.ts"
 import { S, T } from "./helpers.ts"
 

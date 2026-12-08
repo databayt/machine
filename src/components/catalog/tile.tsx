@@ -28,19 +28,41 @@ export const isOn = (s: Entry["state"]) => s === "installed" || s === "outdated"
  */
 export function Tile({
   href,
+  onClick,
+  natural,
   icon,
   name,
   sub,
   toggle,
   className,
 }: {
-  href: string
+  href?: string
+  /** Instead of `href`: the tile is a button (a page that opens in place). */
+  onClick?: () => void
+  /** The name is a title in the reader's language, not a file name: it follows the page's direction and wraps at words. */
+  natural?: boolean
   icon: React.ReactNode
   name: string
   sub?: string
   toggle?: { on: boolean; busy: boolean; label: string; onChange: (on: boolean) => void }
   className?: string
 }) {
+  const face = "flex flex-col items-center gap-1.5 outline-none after:absolute after:-inset-x-4 after:inset-y-0 after:-z-10"
+  const body = (
+    <>
+      {icon}
+      <span
+        dir={natural ? undefined : "ltr"}
+        className={cn(
+          "-mx-4 line-clamp-2 w-24 text-center text-xs leading-tight font-medium group-data-flush/grid:mx-0 group-data-flush/grid:w-full",
+          natural ? "text-balance" : "break-all",
+        )}
+      >
+        {name}
+      </span>
+      {sub && <span className="text-muted-foreground -mt-1 text-[11px] leading-none">{sub}</span>}
+    </>
+  )
   return (
     <li
       className={cn(
@@ -52,19 +74,15 @@ export function Tile({
     >
       {/* No side padding: the tile is exactly the icon's width, so the first icon lines up with Back. The
           label reaches past it on both sides (no hover wash: selection is the only highlight). */}
-      <Link
-        href={href}
-        className="flex flex-col items-center gap-1.5 outline-none after:absolute after:-inset-x-4 after:inset-y-0 after:-z-10"
-      >
-        {icon}
-        <span
-          dir="ltr"
-          className="-mx-4 line-clamp-2 w-24 break-all text-center text-xs leading-tight font-medium group-data-flush/grid:mx-0 group-data-flush/grid:w-full"
-        >
-          {name}
-        </span>
-        {sub && <span className="text-muted-foreground -mt-1 text-[11px] leading-none">{sub}</span>}
-      </Link>
+      {onClick ? (
+        <button type="button" onClick={onClick} className={face}>
+          {body}
+        </button>
+      ) : (
+        <Link href={href ?? "#"} className={face}>
+          {body}
+        </Link>
+      )}
       {toggle && (
         <span className="relative z-10">
           <Switch checked={toggle.on} busy={toggle.busy} aria-label={toggle.label} onCheckedChange={toggle.onChange} />

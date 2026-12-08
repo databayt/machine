@@ -1,4 +1,4 @@
-// docs/prompt — a station of the order chain.
+// docs/prompt — a station of the orderchain.
 import type { Page } from "../config.ts"
 import { B, S, T } from "./helpers.ts"
 
