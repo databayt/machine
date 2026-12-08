@@ -1,4 +1,4 @@
-// repos — the TS face of rust.rs (IPC to the local Rust plugin). Not server actions. Outside the
+// repos — the TS face of mod.rs (IPC to the local Rust plugin). Not server actions. Outside the
 // machine app there are no clones, so reads return nothing and writes throw.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 

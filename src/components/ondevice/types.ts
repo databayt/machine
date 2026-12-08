@@ -1,4 +1,4 @@
-// ondevice — what the Rust side (ondevice/rust.rs) answers: where the 2B's download is. Hand-written, as front/types.ts is.
+// ondevice — what the Rust side (ondevice/mod.rs) answers: where the 2B's download is. Hand-written, as front/types.ts is.
 
 /** `none` not installed · `downloading` · `paused` (also a dropped connection, and "everything is here, not yet timed") ·
  *  `preparing` (checking, unpacking, timing one decision) · `ready` · `slow` (installed, this computer cannot carry it) ·

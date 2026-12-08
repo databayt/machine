@@ -1,4 +1,4 @@
-// config — the TS face of rust.rs (Tauri IPC). Secrets never cross this file: `env_present` is a
+// config — the TS face of mod.rs (Tauri IPC). Secrets never cross this file: `env_present` is a
 // boolean and loading them runs a script in Terminal.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

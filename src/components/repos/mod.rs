@@ -17,15 +17,10 @@ use tauri::{
 
 use crate::network::api::{self, Api, HttpApi};
 
-#[path = "git.rs"]
 mod git;
-#[path = "model.rs"]
 mod model;
-#[path = "ops.rs"]
 mod ops;
-#[path = "root.rs"]
 mod root;
-#[path = "state.rs"]
 mod state;
 
 pub use model::LocalRepo;
@@ -249,5 +244,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

@@ -1,4 +1,4 @@
-// brain — the TS face of rust.rs (Tauri IPC). Keys cross only inward (`setSecret`); the page learns
+// brain — the TS face of mod.rs (Tauri IPC). Keys cross only inward (`setSecret`); the page learns
 // "set / not set". Outside the machine app every read is empty and every write throws.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

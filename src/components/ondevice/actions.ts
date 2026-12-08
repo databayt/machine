@@ -1,4 +1,4 @@
-// ondevice — the TS face of ondevice/rust.rs (Tauri IPC). Not server actions. Outside the app everything is unavailable.
+// ondevice — the TS face of ondevice/mod.rs (Tauri IPC). Not server actions. Outside the app everything is unavailable.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { fail, sane } from "../front/reply"

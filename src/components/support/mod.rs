@@ -27,10 +27,8 @@ use ts_rs::TS;
 
 use crate::pack::{self, health};
 
-#[path = "reader.rs"]
 pub mod reader;
 
-#[path = "send.rs"]
 pub mod send;
 
 use reader::{Gates, Groups, Health};
@@ -1201,5 +1199,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

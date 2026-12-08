@@ -12,23 +12,14 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt as _;
 
-#[path = "clean.rs"]
 pub mod clean;
-#[path = "files.rs"]
 pub mod files;
-#[path = "imap.rs"]
 pub mod imap;
-#[path = "model.rs"]
 pub mod model;
-#[path = "parse.rs"]
 pub mod parse;
-#[path = "search.rs"]
 pub mod search;
-#[path = "service.rs"]
 pub mod service;
-#[path = "smtp.rs"]
 pub mod smtp;
-#[path = "watch.rs"]
 pub mod watch;
 
 use crate::profile::OsStore;
@@ -210,5 +201,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

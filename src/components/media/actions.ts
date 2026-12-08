@@ -1,4 +1,4 @@
-// media — the TS face of rust.rs. IPC to the local Rust plugin, plus the native file picker.
+// media — the TS face of mod.rs. IPC to the local Rust plugin, plus the native file picker.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 import { open } from "@tauri-apps/plugin-dialog"
 

@@ -1,4 +1,4 @@
-// tasks — the TS face of rust.rs (IPC to the local Rust plugin). Null outside the machine app.
+// tasks — the TS face of mod.rs (IPC to the local Rust plugin). Null outside the machine app.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { IssuesView, Person } from "./issues"

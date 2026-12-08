@@ -1,4 +1,4 @@
-// pool — the TS face of rust.rs (IPC to the local Rust plugin). Empty outside the machine app.
+// pool — the TS face of mod.rs (IPC to the local Rust plugin). Empty outside the machine app.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { DonorStatus, PoolJob, PoolList, UploadEvent } from "./types"

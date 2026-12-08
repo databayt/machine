@@ -1,4 +1,4 @@
-// contacts — the TS face of rust.rs (IPC to the local Rust plugin). Empty outside the machine app.
+// contacts — the TS face of mod.rs (IPC to the local Rust plugin). Empty outside the machine app.
 // Errors are stable codes (see pure.ts errorText). No password goes through here: the mailbox's own
 // login is read from the OS store by rust, where the mail feature keeps it.
 import { invoke, isTauri } from "@tauri-apps/api/core"

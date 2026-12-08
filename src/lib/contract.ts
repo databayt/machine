@@ -550,7 +550,7 @@ export interface PutNoteResponse {
 // ---- brain proposals -----------------------------------------------------------------------------
 // The chat may propose a new fact for the company brain (`<kun>/.claude/memory`, public on GitHub). kun keeps the
 // proposal; someone who may decide accepts or rejects it, and an accepted one is applied to the repo. The Rust
-// `memory` feature mirrors these with serde (`src/components/memory/rust.rs`). `slug` is kebab-case
+// `memory` feature mirrors these with serde (`src/components/memory/mod.rs`). `slug` is kebab-case
 // (`^[a-z0-9]+(-[a-z0-9]+)*$`, at most 64), `title` at most 120 characters, `body` at most 8192.
 
 export type BrainProposalType = "user" | "feedback" | "project" | "reference";

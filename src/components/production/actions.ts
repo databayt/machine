@@ -1,4 +1,4 @@
-// production — the TS face of rust.rs. IPC to the local Rust plugin; every call degrades to "nothing to show".
+// production — the TS face of mod.rs. IPC to the local Rust plugin; every call degrades to "nothing to show".
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { type Brand, type Film, type FilmSummary, parseBrand, parseList, parseStatus } from "./pure"

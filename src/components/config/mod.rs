@@ -18,13 +18,9 @@ use tauri::{
 };
 use tokio::process::Command;
 
-#[path = "guard.rs"]
 mod guard;
-#[path = "mcp.rs"]
 mod mcp;
-#[path = "model.rs"]
 pub mod model;
-#[path = "settings.rs"]
 mod settings;
 
 use model::{ConfigError, ConfigView, McpView, WriteOutcome};
@@ -244,5 +240,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

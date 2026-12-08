@@ -1,4 +1,4 @@
-// catalog — the TS face of rust.rs. Not server actions: in machine these call the local Rust
+// catalog — the TS face of mod.rs. Not server actions: in machine these call the local Rust
 // plugin over Tauri IPC. In a plain browser the catalog is read-only, served from the static
 // registry that `pnpm kun:registry` builds; install and uninstall need the machine app.
 import { invoke, isTauri } from "@tauri-apps/api/core"

@@ -1,4 +1,4 @@
-// mail — the TS face of rust.rs (IPC to the local Rust plugin). Null/empty outside the machine app.
+// mail — the TS face of mod.rs (IPC to the local Rust plugin). Null/empty outside the machine app.
 // Errors are stable codes (see pure.ts errorText). A password goes in, never comes back.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

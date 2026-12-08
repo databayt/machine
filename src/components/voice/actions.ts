@@ -1,4 +1,4 @@
-// voice — the TS face of rust.rs, plus microphone capture. Not server actions.
+// voice — the TS face of mod.rs, plus microphone capture. Not server actions.
 // Capture happens in the webview (getUserMedia + AudioWorklet, mono f32 at the context's
 // native rate); Rust resamples to 16 kHz and runs whisper. Nothing leaves the computer.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"

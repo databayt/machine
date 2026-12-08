@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-// Mirrors settings/rust.rs; Rust re-validates every save.
+// Mirrors settings/mod.rs; Rust re-validates every save.
 export const settingsSchema = z.object({
   // The machine profile (machines/<login>.json). Empty = no profile = full access.
   login: z.string().regex(/^[a-z0-9-]{0,32}$/),
@@ -15,27 +15,27 @@ export const settingsSchema = z.object({
   repo_by_department: z.record(z.string(), z.string()),
   // Every driver the app can run as a CLI (driver/rust.rs `DriverKind`; `web` is a seat, picked in the chat, not saved here).
   driver: z.enum(["claude", "codex", "opencode", "agy", "hermes", "free"]),
-  // Opt-in pickup of `run:auto` tasks (settings/rust.rs `auto_run`, serialized as autoRun).
+  // Opt-in pickup of `run:auto` tasks (settings/mod.rs `auto_run`, serialized as autoRun).
   autoRun: z.boolean(),
-  // The model route (brain/rust.rs); chosen on the Model page, carried through untouched here.
+  // The model route (brain/mod.rs); chosen on the Model page, carried through untouched here.
   brain: z.enum(["claude", "nvidia", "openrouter", "omniroute"]),
-  // Settings → Model: pinned model and the fallback policy (settings/rust.rs); edited on the Model page.
+  // Settings → Model: pinned model and the fallback policy (settings/mod.rs); edited on the Model page.
   model_policy: z.enum(["auto", "opus", "sonnet"]),
   fallback: z.enum(["auto", "ask", "off"]),
-  // The pool opt-in (settings/rust.rs `share`); the Machines page edits it. Same shape as kun's shareSchema.
+  // The pool opt-in (settings/mod.rs `share`); the Machines page edits it. Same shape as kun's shareSchema.
   share: z.object({
     enabled: z.boolean(),
     kinds: z.array(z.enum(["transcribe", "render", "encode"])).max(3),
     idleMinutes: z.number().int().min(1).max(1440),
   }),
-  // The chat's front layer (settings/rust.rs `front`); the row beside "Send to" edits it.
+  // The chat's front layer (settings/mod.rs `front`); the row beside "Send to" edits it.
   front: z.enum(["haiku", "local", "both", "off"]),
-  // Awareness (settings/rust.rs `aware`, `ask_first` as askFirst, `auto_start` as autoStart): the company context in a new chat's
+  // Awareness (settings/mod.rs `aware`, `ask_first` as askFirst, `auto_start` as autoStart): the company context in a new chat's
   // prompt, questions before a run, and the New tab starting by itself. All on by default.
   aware: z.boolean(),
   askFirst: z.boolean(),
   autoStart: z.boolean(),
-  // Server mode (settings/rust.rs `server`); the Server section edits it through its own commands.
+  // Server mode (settings/mod.rs `server`); the Server section edits it through its own commands.
   server: z.object({
     enabled: z.boolean(),
     minutes: z.number().int(),

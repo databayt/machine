@@ -1,4 +1,4 @@
-// long — the TS face of rust.rs (IPC to the local Rust plugin). Null or empty outside the machine app. The page
+// long — the TS face of mod.rs (IPC to the local Rust plugin). Null or empty outside the machine app. The page
 // names a task id or a run number and nothing else: the goal, the parent and the private flag are Rust's.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

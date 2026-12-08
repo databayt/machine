@@ -1,4 +1,4 @@
-// social — the TS face of rust.rs. IPC to the local Rust plugin, which asks kun; every call rejects with the reason in words.
+// social — the TS face of mod.rs. IPC to the local Rust plugin, which asks kun; every call rejects with the reason in words.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { AnsweredDraft, ApproveBody, ApproveResult, DismissReason, BrandMedia, DraftRead, LedgerRow, PostBody, PostResult, QueuedVariant, ReviewResult, ScheduleResult, SocialConfig, Slot } from "./types"

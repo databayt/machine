@@ -1,4 +1,4 @@
-// memory — the TS face of rust.rs (IPC to the local Rust plugin). Empty outside the machine app.
+// memory — the TS face of mod.rs (IPC to the local Rust plugin). Empty outside the machine app.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { BrainProposal } from "./types"

@@ -28,17 +28,11 @@ use crate::{
     pack, profile, settings,
 };
 
-#[path = "commits.rs"]
 pub mod commits;
-#[path = "ghissues.rs"]
 pub mod ghissues;
-#[path = "model.rs"]
 pub mod model;
-#[path = "outbox.rs"]
 pub mod outbox;
-#[path = "readiness.rs"]
 pub mod readiness;
-#[path = "upload.rs"]
 pub mod upload;
 
 use model::{Context, ReadyState, Task, TaskDetail, TasksResponse, TasksView};
@@ -766,7 +760,7 @@ pub fn task_repo_dirs(host: &impl Host, names: &[String]) -> Vec<PathBuf> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;
 
 #[cfg(test)]

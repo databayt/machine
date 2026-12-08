@@ -4,7 +4,7 @@
 //! `.plan`, `.config`): Machine writes it, kun's checks read it. Two writers feed it and each keeps the
 //! other's fields: the adapter's `account()` (signed in, plan) and a finished `<id>-config` task (plan,
 //! features, what was applied). Everything here is pure or a small file operation; the page and the
-//! readiness re-check are driven from `rust.rs`.
+//! readiness re-check are driven from `mod.rs`.
 
 use std::{
     io::Write as _,

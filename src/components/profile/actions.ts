@@ -1,4 +1,4 @@
-// profile — the TS face of rust.rs (IPC to the local Rust plugin). Not server actions.
+// profile — the TS face of mod.rs (IPC to the local Rust plugin). Not server actions.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { forget, shared } from "@/lib/once"

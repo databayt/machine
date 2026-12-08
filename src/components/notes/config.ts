@@ -5,7 +5,7 @@ export interface Text {
   ar: string
 }
 
-/** The Tauri event rust emits when a sync pulled, deleted or conflicted: a `SyncReport`. Keep in step with rust.rs. */
+/** The Tauri event rust emits when a sync pulled, deleted or conflicted: a `SyncReport`. Keep in step with mod.rs. */
 export const NOTES_CHANGED_EVENT = "notes:changed"
 
 /** The editor saves this long after the last key (ms). */

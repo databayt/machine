@@ -59,7 +59,6 @@ use ts_rs::TS;
 
 use crate::driver::Event;
 
-#[path = "seats.rs"]
 pub mod seats;
 
 /// At least this long between the starts of two asks on one seat.
@@ -1159,5 +1158,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

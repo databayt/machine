@@ -4,15 +4,10 @@
 //! PCM; Rust resamples to 16 kHz and runs whisper.cpp (`whisper-rs`, cargo feature `voice`)
 //! on a multilingual ggml model (`base` by default, `small` on request). Replies are spoken with the OS voices.
 
-#[path = "audio.rs"]
 pub mod audio;
-#[path = "engine.rs"]
 pub mod engine;
-#[path = "hotwords.rs"]
 pub mod hotwords;
-#[path = "model.rs"]
 pub mod model;
-#[path = "tts.rs"]
 pub mod tts;
 
 use std::time::Duration;
@@ -404,5 +399,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

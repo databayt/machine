@@ -36,7 +36,6 @@ use ts_rs::TS;
 
 use crate::driver::Event;
 
-#[path = "bus.rs"]
 pub mod bus;
 
 /// The bus version `alive` announces.
@@ -625,5 +624,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

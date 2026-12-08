@@ -1,4 +1,4 @@
-// jobs — the TS face of rust.rs (IPC to the local Rust plugin). Null outside the machine app; actions reject with one readable line.
+// jobs — the TS face of mod.rs (IPC to the local Rust plugin). Null outside the machine app; actions reject with one readable line.
 // The page names a key and a verb and nothing else: Rust re-checks the key against a fresh list and the row's own actions.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

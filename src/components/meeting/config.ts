@@ -1,4 +1,4 @@
-// meeting — copy (en + ar). The room, the token and the server live in rust (rust.rs); LiveKit does the media.
+// meeting — copy (en + ar). The room, the token and the server live in rust (mod.rs); LiveKit does the media.
 
 export interface Text {
   en: string

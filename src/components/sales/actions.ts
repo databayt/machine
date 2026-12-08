@@ -1,4 +1,4 @@
-// sales — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
+// sales — the TS face of mod.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { Approved, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"

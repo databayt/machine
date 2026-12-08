@@ -1,4 +1,4 @@
-// door — the TS face of rust.rs. The door itself runs in Rust from app start; this only reads its state.
+// door — the TS face of mod.rs. The door itself runs in Rust from app start; this only reads its state.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { BusImage, DoorStatus } from "./types"

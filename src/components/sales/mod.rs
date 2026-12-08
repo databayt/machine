@@ -38,11 +38,8 @@ use ts_rs::TS;
 use crate::network::api::HttpApi;
 use crate::profile::{self, OsStore};
 
-#[path = "funding.rs"]
 pub mod funding;
-#[path = "crm.rs"]
 pub mod crm;
-#[path = "remote.rs"]
 pub mod remote;
 
 const DEFAULT_TWENTY: &str = "https://crm-api.databayt.org";
@@ -1312,5 +1309,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

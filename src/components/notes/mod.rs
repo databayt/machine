@@ -17,11 +17,8 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
-#[path = "model.rs"]
 pub mod model;
-#[path = "store.rs"]
 pub mod store;
-#[path = "sync.rs"]
 pub mod sync;
 
 use crate::network::api::{ApiError, HttpApi};
@@ -185,5 +182,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

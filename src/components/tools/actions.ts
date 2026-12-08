@@ -1,4 +1,4 @@
-// tools — the TS face of rust.rs. In a plain browser it degrades to "not available".
+// tools — the TS face of mod.rs. In a plain browser it degrades to "not available".
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { ToolStatus } from "./types"

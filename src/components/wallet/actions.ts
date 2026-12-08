@@ -1,4 +1,4 @@
-// wallet — the TS face of rust.rs (IPC to the local Rust plugin).
+// wallet — the TS face of mod.rs (IPC to the local Rust plugin).
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { parseContributions, type Contributions } from "./pure"

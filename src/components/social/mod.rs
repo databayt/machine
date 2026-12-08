@@ -15,7 +15,6 @@ use tauri::{
 
 use crate::network::api::HttpApi;
 
-#[path = "remote.rs"]
 pub mod remote;
 
 /// The longest post text, in characters (kun's limit).
@@ -331,5 +330,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

@@ -1,4 +1,4 @@
-// web — the TS face of rust.rs (IPC to the local Rust plugin). Empty or null outside the machine app.
+// web — the TS face of mod.rs (IPC to the local Rust plugin). Empty or null outside the machine app.
 // The seats are native webviews laid over the Brainstorm page's content box; these only ask Rust to
 // place them and read what the page says. The sites themselves get no IPC.
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"

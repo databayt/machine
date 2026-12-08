@@ -1,4 +1,4 @@
-// support — the TS face of rust.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
+// support — the TS face of mod.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { forget, shared } from "@/lib/once"

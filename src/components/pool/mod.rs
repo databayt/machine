@@ -19,11 +19,8 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
-#[path = "donor.rs"]
 pub mod donor;
-#[path = "model.rs"]
 pub mod model;
-#[path = "params.rs"]
 pub mod params;
 
 use donor::{Ctl, Refused, Snapshot, ToolPaths, Tools};
@@ -353,5 +350,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

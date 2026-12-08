@@ -15,11 +15,8 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
-#[path = "model.rs"]
 pub mod model;
-#[path = "service.rs"]
 pub mod service;
-#[path = "wire.rs"]
 pub mod wire;
 
 use crate::profile::OsStore;
@@ -72,5 +69,5 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 }
 
 #[cfg(test)]
-#[path = "rust_test.rs"]
+#[path = "mod_test.rs"]
 mod tests;

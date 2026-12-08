@@ -1,5 +1,5 @@
 // Preloaded into every node process Kun starts on Windows (NODE_OPTIONS=--require, set by
-// src/components/quiet/rust.rs). Kun starts node without a console window, but a node child spawned
+// src/components/quiet/mod.rs). Kun starts node without a console window, but a node child spawned
 // `detached` (background jobs that must outlive their parent) has no console at all, and Windows
 // ignores CREATE_NO_WINDOW next to DETACHED_PROCESS: every gh, git or bash it then starts without
 // `windowsHide` opens a new black window. This makes `windowsHide: true` the default for every

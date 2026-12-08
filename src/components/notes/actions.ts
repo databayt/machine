@@ -1,4 +1,4 @@
-// notes — the TS face of rust.rs (IPC to the local Rust plugin). Empty outside the machine app.
+// notes — the TS face of mod.rs (IPC to the local Rust plugin). Empty outside the machine app.
 // The notes are Markdown files in a folder on this computer; rust syncs them with kun.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 

@@ -1,5 +1,5 @@
 // The invoke timer: wraps the one IPC door every `invoke` goes through, keeps a duration × count table
-// per command and flushes it to the app log (perf/rust.rs) every ten seconds. On only in a dev build or
+// per command and flushes it to the app log (perf/mod.rs) every ten seconds. On only in a dev build or
 // when localStorage.kunPerf is "1"; otherwise it never touches the IPC.
 
 type Row = { n: number; total: number; max: number }

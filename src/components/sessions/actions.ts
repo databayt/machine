@@ -1,4 +1,4 @@
-// sessions — the TS face of rust.rs (IPC to the local Rust plugin).
+// sessions — the TS face of mod.rs (IPC to the local Rust plugin).
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { CliSession, Session } from "./types"
