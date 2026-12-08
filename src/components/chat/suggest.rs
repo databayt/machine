@@ -36,7 +36,7 @@ pub async fn suggest(conversation: String) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Brain, MAX_BYTES, allowed};
+    use super::{Brain, LIMIT, MAX_BYTES, SYSTEM, allowed};
 
     #[test]
     fn an_empty_or_huge_conversation_is_not_sent() {
@@ -45,5 +45,15 @@ mod tests {
         assert!(allowed(claude, "<person>hi</person>"));
         assert!(!allowed(claude, "  \n"));
         assert!(!allowed(claude, &"x".repeat(MAX_BYTES + 1)));
+    }
+
+    /// Live: `cargo test --lib suggest -- --ignored --nocapture` (one Haiku turn on the signed-in Claude).
+    #[tokio::test]
+    #[ignore = "asks the real Claude"]
+    async fn the_real_claude_suggests_the_next_step() {
+        let chat = "<person>make the menu open downward</person>\n<agent>Done, 277 tests pass. I have not committed it.</agent>";
+        let out = crate::driver::quick::ask("haiku", SYSTEM, chat, LIMIT).await;
+        println!("{out:?}");
+        assert!(out.is_some_and(|o| o.to_lowercase().contains("commit")));
     }
 }
