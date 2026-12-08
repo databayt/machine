@@ -11,7 +11,7 @@ import type { Locale } from "@/components/local/config"
 import { Group, List, Para, Plain } from "./cards"
 import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
-import { orderGroups } from "./order"
+import Chain from "./order"
 import { FsContext, Strip, useFitWords } from "./strip"
 import { listAsCards, neighbours } from "./story-pure"
 
@@ -64,13 +64,10 @@ export function Article({
   const nb = neighbours(page, PAGES)
   const groups: React.ReactNode[] = []
   if (page.view === "order")
-    orderGroups(lang, onPick).forEach((o) =>
-      groups.push(
-        <Group key={o.key} head={o.head && t(o.head)} top={!o.head}>
-          {o.lead && <Para>{t(o.lead)}</Para>}
-          {o.body}
-        </Group>,
-      ),
+    groups.push(
+      <Group key="chain" top>
+        <Chain lang={lang} onStation={onPick} />
+      </Group>,
     )
   page.blocks.forEach((b, k) => {
     const items = b.items?.map(t)

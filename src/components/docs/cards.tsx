@@ -1,21 +1,12 @@
 "use client"
 
 // docs/cards — the plain pieces a page is made of: text straight on the page, a list that continues into columns, and a group
-// (a heading above its row). An outlined card is kept for the steps of a drawing and for a sample.
+// (a heading above its row). Only the steps of a drawing are outlined (flow.tsx, order.tsx).
 import { useLayoutEffect, useRef } from "react"
 
 import { cn } from "@/lib/utils"
 
 import { useStrip } from "./strip"
-
-/** An outlined rounded card, as tall as its content and never taller than the strip (it scrolls inside when it must). */
-export function Card({ className, children, ...rest }: React.ComponentProps<"div">) {
-  return (
-    <div {...rest} className={cn("max-h-full shrink-0 overflow-y-auto rounded-2xl border border-foreground/15 p-4 text-sm leading-relaxed", className)}>
-      {children}
-    </div>
-  )
-}
 
 /** Text straight on the page: what everything is unless it is a step of a drawing. The end padding keeps neighbours apart. */
 export function Plain({ className, children }: { className?: string; children: React.ReactNode }) {
