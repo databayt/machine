@@ -126,6 +126,21 @@ fn roots_now() -> Vec<(String, PathBuf)> {
         .collect()
 }
 
+/// `path` without the `\\?\` prefix Windows adds when it canonicalizes. Every canonical path that leaves Rust goes
+/// through here: with the prefix, Windows takes a `/` as part of a name, so a path the page or an agent adds to breaks.
+#[must_use]
+pub(crate) fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{share}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        // Only a drive path has a plain form; a volume id (`\\?\Volume{…}`) does not.
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path.to_path_buf(),
+    }
+}
+
 /// `path` canonicalized, if it has no `..` and ends up under one of `roots` (themselves canonical).
 fn resolve(roots: &[PathBuf], path: &str) -> Result<PathBuf, FilesError> {
     let raw = Path::new(path);
@@ -230,6 +245,19 @@ fn read_in(roots: &[PathBuf], path: &str) -> Result<FileData, FilesError> {
     }
 }
 
+/// `/select,"<path>"` for Explorer, which parses its own command line: it wants the path quoted, not the whole
+/// argument as Rust would quote it for a path with a space.
+#[cfg(windows)]
+fn select_arg(cmd: &mut Command, path: &Path) {
+    use std::os::windows::process::CommandExt;
+    cmd.raw_arg(format!("/select,\"{}\"", path.display()));
+}
+
+#[cfg(not(windows))]
+fn select_arg(cmd: &mut Command, path: &Path) {
+    cmd.arg(format!("/select,{}", path.display()));
+}
+
 /// Shows the path in the OS file manager.
 fn reveal_in(roots: &[PathBuf], path: &str) -> Result<(), FilesError> {
     let real = resolve(roots, path)?;
@@ -239,7 +267,7 @@ fn reveal_in(roots: &[PathBuf], path: &str) -> Result<(), FilesError> {
         c
     } else if cfg!(windows) {
         let mut c = crate::quiet::hidden(Command::new("explorer"));
-        c.arg(format!("/select,{}", real.display()));
+        select_arg(&mut c, &plain(&real));
         c
     } else {
         let mut c = crate::quiet::hidden(Command::new("xdg-open"));
@@ -328,7 +356,8 @@ fn complete_in(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> 
     let Ok(read) = fs::read_dir(&dir) else {
         return Vec::new();
     };
-    let sep = if folder.contains('\\') && cfg!(windows) { '\\' } else { '/' };
+    // The separator the person typed last (the folder part ends with it).
+    let sep = folder.chars().next_back().filter(|c| separators().contains(c)).unwrap_or('/');
     let rows: Vec<(u8, PathMatch)> = read
         .filter_map(Result::ok)
         .take(MAX_ENTRIES)
@@ -338,7 +367,7 @@ fn complete_in(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> 
             let full = e.path();
             let is_dir = fs::metadata(&full).is_ok_and(|m| m.is_dir());
             let shown = format!("{folder}{name}{}", if is_dir { sep.to_string() } else { String::new() });
-            Some((rank, PathMatch { path: full.display().to_string(), shown, dir: is_dir }))
+            Some((rank, PathMatch { path: plain(&full).display().to_string(), shown, dir: is_dir }))
         })
         .collect();
     finish(rows)
@@ -433,7 +462,7 @@ fn search_project(base: &Path, query: &str) -> Vec<PathMatch> {
     hits.into_iter()
         .filter_map(|(_, (rel, dir))| {
             let full = base.join(rel);
-            full.exists().then(|| PathMatch { path: full.display().to_string(), shown: if *dir { format!("{rel}/") } else { rel.clone() }, dir: *dir })
+            full.exists().then(|| PathMatch { path: plain(&full).display().to_string(), shown: if *dir { format!("{rel}/") } else { rel.clone() }, dir: *dir })
         })
         .take(MAX_MATCHES)
         .collect()
@@ -480,7 +509,7 @@ fn tags_with(home: &Path, base: Option<&Path>, tags: &[String], archive: &dyn Fn
             }
             let path = expand(home, base, tag)?;
             let meta = fs::metadata(&path).ok()?;
-            Some(PathMatch { path: path.display().to_string(), shown: tag.clone(), dir: meta.is_dir() })
+            Some(PathMatch { path: plain(&path).display().to_string(), shown: tag.clone(), dir: meta.is_dir() })
         })
         .collect()
 }
@@ -524,8 +553,8 @@ const ARCHIVE_ROOT: &str = "hidrive:archive";
 /// How long one `rclone` call may run.
 const RCLONE_LIMIT: std::time::Duration = std::time::Duration::from_secs(8);
 /// How long an archive folder listing is kept, and how long "is rclone set up" is.
-const LISTING_TTL: std::time::Duration = std::time::Duration::from_secs(60);
-const ARCHIVE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+const LISTING_TTL: std::time::Duration = std::time::Duration::from_mins(1);
+const ARCHIVE_TTL: std::time::Duration = std::time::Duration::from_mins(10);
 /// The most bytes of one listing that are read, and the most listings kept.
 const MAX_LISTING_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_LISTINGS: usize = 200;
@@ -785,7 +814,7 @@ fn cloud_complete(home: &Path, query: &str, archive: &dyn Fn() -> Option<Archive
                     let full = e.path();
                     let is_dir = fs::metadata(&full).is_ok_and(|m| m.is_dir());
                     let shown = format!("{shown_folder}{name}{}", if is_dir { "/" } else { "" });
-                    Some((rank, PathMatch { path: full.display().to_string(), shown, dir: is_dir }))
+                    Some((rank, PathMatch { path: plain(&full).display().to_string(), shown, dir: is_dir }))
                 })
                 .collect();
             finish(rows)
@@ -824,7 +853,7 @@ fn cloud_tag(home: &Path, tag: &str, archive: &dyn Fn() -> Option<Archive>) -> T
     Tag::Source(match target {
         Target::Synced(root) => synced_rest(&root, rest).and_then(|path| {
             let meta = fs::metadata(&path).ok()?;
-            Some(PathMatch { path: path.display().to_string(), shown: tag.to_owned(), dir: meta.is_dir() })
+            Some(PathMatch { path: plain(&path).display().to_string(), shown: tag.to_owned(), dir: meta.is_dir() })
         }),
         Target::Archive(a) => archive_rest(rest).and_then(|rest| {
             let clean = rest.trim_end_matches('/');
@@ -895,7 +924,7 @@ async fn sources() -> Vec<Source> {
 async fn roots() -> Vec<Root> {
     roots_now()
         .into_iter()
-        .map(|(name, p)| Root { name, path: p.display().to_string() })
+        .map(|(name, p)| Root { name, path: plain(&p).display().to_string() })
         .collect()
 }
 

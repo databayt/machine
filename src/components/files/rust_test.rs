@@ -19,6 +19,11 @@ fn world() -> (tempfile::TempDir, PathBuf, PathBuf) {
     (tmp, root, outside)
 }
 
+/// The path as the app sends it: one kind of separator, no `\\?\` prefix.
+fn tidy(p: &Path) -> String {
+    lexical(&plain(p)).display().to_string()
+}
+
 fn s(p: &Path) -> String {
     p.display().to_string()
 }
@@ -121,7 +126,7 @@ fn list_and_read_check_the_kind() {
 
 fn home_tree() -> (tempfile::TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let home = fs::canonicalize(tmp.path()).unwrap().join("home");
+    let home = plain(&fs::canonicalize(tmp.path()).unwrap()).join("home");
     for d in ["machine/src/components", "machine/node_modules", "machine/target", "machine/.git", "machine/.next", "machine/.hidden", "dir with space", "مجلد", "Mac-notes", "other/mac"] {
         fs::create_dir_all(home.join(d)).unwrap();
     }
@@ -181,18 +186,18 @@ fn absolute_relative_and_parent_queries_start_where_they_should() {
     let abs = format!("{}/machine/sr", home.display());
     let rows = complete_in(&home, None, &abs);
     assert_eq!(shown(&rows), [format!("{}/machine/src/", home.display())]);
-    assert_eq!(rows[0].path, format!("{}/machine/src", home.display()));
+    assert_eq!(rows[0].path, tidy(&home.join("machine/src")));
     // Bare and ./ queries start at the base, else at home.
     let base = home.join("machine");
     assert_eq!(shown(&complete_in(&home, Some(&base), "sr")), ["src/"]);
     assert_eq!(shown(&complete_in(&home, Some(&base), "src/comp")), ["src/components/"]);
     assert_eq!(shown(&complete_in(&home, Some(&base), "./src/")), ["./src/components/"]);
-    assert_eq!(complete_in(&home, Some(&base), "./src/")[0].path, home.join("machine/src/components").display().to_string(), "the path is tidy");
+    assert_eq!(complete_in(&home, Some(&base), "./src/")[0].path, tidy(&home.join("machine/src/components")), "the path is tidy");
     assert_eq!(shown(&complete_in(&home, None, "dir w")), ["dir with space/"], "no base: home");
     // `../` goes up from the base.
     let up = complete_in(&home, Some(&base), "../other/");
     assert_eq!(shown(&up), ["../other/mac/"]);
-    assert_eq!(up[0].path, home.join("other/mac").display().to_string());
+    assert_eq!(up[0].path, tidy(&home.join("other/mac")));
     let top = complete_in(&home, Some(&base), "../");
     assert!(shown(&top).contains(&"../machine/") && top.iter().all(|r| !r.path.contains("..")));
 }
@@ -228,7 +233,7 @@ fn a_link_is_listed_under_its_own_path_and_dir_follows_it() {
     let rows = complete_in(&home, None, "~/link");
     let by = |s: &str| rows.iter().find(|r| r.shown.trim_end_matches('/') == s).unwrap().clone();
     assert!(by("~/link-to-dir").dir && by("~/link-to-dir").shown.ends_with('/'));
-    assert_eq!(by("~/link-to-dir").path, home.join("link-to-dir").display().to_string());
+    assert_eq!(by("~/link-to-dir").path, tidy(&home.join("link-to-dir")));
     assert!(!by("~/link-to-file").dir);
     assert!(!by("~/link-dangling").dir);
 }
@@ -240,11 +245,11 @@ fn tags_resolve_in_order_with_nulls_and_at_most_twenty() {
     let tags: Vec<String> = ["~/machine/README.md", "nope/x", "src/", "~/مجلد/", "/definitely/not/here", "./macro.rs", "", "~"].map(str::to_owned).to_vec();
     let got = tags_in(&home, Some(&base), &tags);
     assert_eq!(got.len(), tags.len());
-    assert_eq!(got[0], Some(PathMatch { path: home.join("machine/README.md").display().to_string(), shown: "~/machine/README.md".into(), dir: false }));
+    assert_eq!(got[0], Some(PathMatch { path: tidy(&home.join("machine/README.md")), shown: "~/machine/README.md".into(), dir: false }));
     assert!(got[1].is_none() && got[4].is_none() && got[6].is_none());
     assert_eq!((got[2].as_ref().unwrap().dir, got[2].as_ref().unwrap().shown.as_str()), (true, "src/"));
-    assert_eq!(got[3].as_ref().unwrap().path, home.join("مجلد").display().to_string());
-    assert_eq!(got[5].as_ref().unwrap().path, home.join("machine/macro.rs").display().to_string());
+    assert_eq!(got[3].as_ref().unwrap().path, tidy(&home.join("مجلد")));
+    assert_eq!(got[5].as_ref().unwrap().path, tidy(&home.join("machine/macro.rs")));
     assert_eq!(got[7].as_ref().unwrap().path, home.display().to_string());
     let twenty_one: Vec<String> = (0..21).map(|_| "~/machine/".to_owned()).collect();
     let many = tags_in(&home, None, &twenty_one);
@@ -288,7 +293,7 @@ fn a_word_searches_the_whole_repo_and_a_path_walks_it() {
 /// A home with `Library/CloudStorage/<name>/My Drive/...` folders.
 fn cloud_home(services: &[&str]) -> (tempfile::TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let home = fs::canonicalize(tmp.path()).unwrap().join("home");
+    let home = plain(&fs::canonicalize(tmp.path()).unwrap()).join("home");
     for svc in services {
         let drive = home.join("Library/CloudStorage").join(svc).join("My Drive");
         fs::create_dir_all(drive.join("Contracts")).unwrap();
@@ -350,7 +355,7 @@ fn a_synced_folder_lists_by_word_with_spaces_and_arabic_names() {
     let root = fs::canonicalize(home.join("Library/CloudStorage/GoogleDrive-owner@gmail.com")).unwrap();
     let rows = offer_with(&home, None, "drive:My Drive/con", &no_archive);
     assert_eq!(shown(&rows), ["drive:My Drive/Contracts/"]);
-    assert_eq!(rows[0].path, s(&root.join("My Drive/Contracts")));
+    assert_eq!(rows[0].path, tidy(&root.join("My Drive/Contracts")));
     assert!(rows[0].dir);
 
     let rows = offer_with(&home, None, "drive:My Drive/", &no_archive);
@@ -378,12 +383,12 @@ fn synced_tags_resolve_to_the_real_path_and_keep_their_form() {
         .map(str::to_owned)
         .to_vec();
     let got = tags_with(&home, None, &tags, &no_archive);
-    assert_eq!(got[0], Some(PathMatch { path: s(&root.join("My Drive/Contracts")), shown: "drive:My Drive/Contracts/".into(), dir: true }));
-    assert_eq!(got[1].as_ref().map(|m| m.path.clone()), Some(s(&root.join("My Drive/عقود العملاء"))));
+    assert_eq!(got[0], Some(PathMatch { path: tidy(&root.join("My Drive/Contracts")), shown: "drive:My Drive/Contracts/".into(), dir: true }));
+    assert_eq!(got[1].as_ref().map(|m| m.path.clone()), Some(tidy(&root.join("My Drive/عقود العملاء"))));
     assert!(got[2].as_ref().is_some_and(|m| m.dir));
     assert!(got[3].as_ref().is_some_and(|m| !m.dir));
     assert!(got[4].is_none());
-    assert_eq!(got[5].as_ref().map(|m| (m.path.clone(), m.dir)), Some((s(&root), true)));
+    assert_eq!(got[5].as_ref().map(|m| (m.path.clone(), m.dir)), Some((tidy(&root), true)));
     assert!(got[6].is_some(), "a leading slash is dropped, not an escape");
 }
 
@@ -406,16 +411,20 @@ fn an_unknown_prefix_is_an_ordinary_query_and_a_drive_letter_keeps_working() {
     let (_t, home) = cloud_home(&["GoogleDrive-owner@gmail.com"]);
     let base = home.join("proj");
     fs::create_dir_all(&base).unwrap();
-    fs::write(base.join("weird:name.txt"), "x").unwrap();
-    fs::write(base.join("archive:notes.txt"), "x").unwrap();
-    fs::write(base.join("dropbox:file.txt"), "x").unwrap();
-    // `weird` is not a source; `archive` is not set up here (no rclone); `dropbox` is not on this computer.
-    for (q, want) in [("weird:na", "weird:name.txt"), ("archive:no", "archive:notes.txt"), ("dropbox:fi", "dropbox:file.txt")] {
-        let rows = offer_with(&home, Some(&base), q, &no_archive);
-        assert_eq!(shown(&rows), [want], "{q}");
+    // Windows allows no `:` in a name.
+    #[cfg(unix)]
+    {
+        fs::write(base.join("weird:name.txt"), "x").unwrap();
+        fs::write(base.join("archive:notes.txt"), "x").unwrap();
+        fs::write(base.join("dropbox:file.txt"), "x").unwrap();
+        // `weird` is not a source; `archive` is not set up here (no rclone); `dropbox` is not on this computer.
+        for (q, want) in [("weird:na", "weird:name.txt"), ("archive:no", "archive:notes.txt"), ("dropbox:fi", "dropbox:file.txt")] {
+            let rows = offer_with(&home, Some(&base), q, &no_archive);
+            assert_eq!(shown(&rows), [want], "{q}");
+        }
+        let tags = ["weird:name.txt".to_owned(), "archive:notes.txt".to_owned()];
+        assert!(tags_with(&home, Some(&base), &tags, &no_archive).iter().all(Option::is_some));
     }
-    let tags = ["weird:name.txt".to_owned(), "archive:notes.txt".to_owned()];
-    assert!(tags_with(&home, Some(&base), &tags, &no_archive).iter().all(Option::is_some));
 
     for text in ["C:\\Users", "C:/Users", "c:\\x", "D:"] {
         assert!(split_source(text).is_none(), "{text}");
@@ -567,4 +576,13 @@ esac
         assert_eq!(archive_remote(""), "hidrive:archive");
         assert_eq!(archive_remote("a/b"), "hidrive:archive/a/b");
     }
+}
+
+#[test]
+fn a_canonical_windows_path_loses_its_prefix_and_others_stand() {
+    let of = |p: &str| plain(Path::new(p)).to_string_lossy().into_owned();
+    assert_eq!(of(r"\\?\C:\Users\Ali Ahmed\kun"), r"C:\Users\Ali Ahmed\kun");
+    assert_eq!(of(r"\\?\UNC\server\share\x"), r"\\server\share\x");
+    assert_eq!(of(r"\\?\Volume{b75e}\x"), r"\\?\Volume{b75e}\x");
+    assert_eq!(of("/Users/ali/kun"), "/Users/ali/kun");
 }

@@ -341,12 +341,6 @@ pub(crate) fn opening_sentence(path: &str) -> String {
     format!("Read the file {path} first: it is a conversation I am carrying over from another tool. Then wait for my next message.")
 }
 
-/// A path as text, without the `\\?\` prefix Windows adds when it canonicalizes.
-fn plain_path(p: &Path) -> String {
-    let s = p.to_string_lossy();
-    s.strip_prefix(r"\\?\").unwrap_or(&s).to_owned()
-}
-
 /// `path` is a regular `.md` file directly inside `dir` once links and `..` are resolved (a link out of
 /// the folder resolves to somewhere else and is refused). Returns the resolved path.
 fn checked_context(path: &str, dir: &Path) -> Result<PathBuf, TerminalError> {
@@ -425,7 +419,7 @@ pub(crate) fn plan(
         if seed != "positional" {
             args.push(seed.to_owned());
         }
-        args.push(opening_sentence(&plain_path(&file)));
+        args.push(opening_sentence(&crate::files::plain(&file).to_string_lossy()));
     }
     Ok(Plan { argv: shell.launcher_argv(&spec.bin, &args), cwd, lane: spec.id.clone(), base: spec.name.clone() })
 }
@@ -833,7 +827,7 @@ async fn terminal_lanes() -> Result<Vec<TerminalLane>, TerminalError> {
 async fn terminal_save_context(source: String, text: String) -> Result<String, TerminalError> {
     tokio::task::spawn_blocking(move || {
         let dir = handoff_dir()?;
-        save_context(&dir, &source, &text, now_ms() / 1000).map(|p| plain_path(&p))
+        save_context(&dir, &source, &text, now_ms() / 1000).map(|p| crate::files::plain(&p).to_string_lossy().into_owned())
     })
     .await
     .map_err(|e| TerminalError::Save(e.to_string()))?
