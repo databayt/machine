@@ -5,7 +5,6 @@
 //! on the gate and then read what it stored. [`Ttl::invalidate`] drops the slot and also stops any
 //! computation already running from storing its (now stale) answer.
 
-#[path = "swr.rs"]
 pub mod swr;
 
 use std::{
