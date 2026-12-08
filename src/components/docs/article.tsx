@@ -1,8 +1,7 @@
 "use client"
 
-// docs/article — one page of the guide as the content of the strip: the big title with its description, then one group per block
-// (a plain heading above its cards in a row), the page's children when the icons view brings them, and the previous/next links.
-// The Finder passes its columns in front; the icons view passes none. Left to right, right to left in Arabic, by itself.
+// docs/article — one page of the guide as the content of the strip, after the Finder's columns: the big title with its description,
+// then one group per block (a heading above its row) and the previous/next links. Left to right, right to left in Arabic, by itself.
 import { useRef } from "react"
 
 import { tr } from "@/components/chat/config"
@@ -12,20 +11,16 @@ import { Group, List, Para, Plain } from "./cards"
 import { PAGES, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import Chain from "./order"
-import { FsContext, Strip, useFitWords } from "./strip"
+import { Strip, useFitWords } from "./strip"
 import { listAsCards, neighbours } from "./story-pure"
 
-export const blue = "text-blue-600 underline-offset-4 transition-colors hover:underline dark:text-blue-400"
 const link = "text-start text-blue-600 underline underline-offset-4 dark:text-blue-400"
 const copy = {
-  kids: { en: "Pages in this one", ar: "صفحات داخل هذه الصفحة" },
   prev: { en: "Previous", ar: "السابق" },
   next: { en: "Next", ar: "التالي" },
   up: { en: "Up to", ar: "إلى" },
   first: { en: "From the start", ar: "من البداية" },
 }
-export { FsContext }
-
 /** The first column of the content: the title, then the description under it. The longest word of the title always fits. */
 function Banner({ page, lang }: { page: Page; lang: Locale }) {
   const t = tr(lang === "ar")
@@ -47,18 +42,15 @@ export function Article({
   onPick,
   columns,
   rest,
-  children,
 }: {
   page: Page
   lang: Locale
   /** Open another page: a station of the chain, a child, the previous or next page. */
   onPick: (id: string) => void
   /** The Finder's columns, drawn in front of the content in the same strip. */
-  columns?: React.ReactNode
+  columns: React.ReactNode
   /** The index of the child the strip rests on after a new page: the first of the last two columns. */
-  rest?: number
-  /** The page's children as tiles (the icons view); the columns view lists them in its next column. */
-  children?: React.ReactNode
+  rest: number
 }) {
   const t = tr(lang === "ar")
   const nb = neighbours(page, PAGES)
@@ -94,16 +86,10 @@ export function Article({
       </Group>,
     )
   })
-  if (children)
-    groups.push(
-      <Group key="kids" head={t(copy.kids)}>
-        <Plain className="w-[min(44rem,80vw)]">{children}</Plain>
-      </Group>,
-    )
   const nextLabel = nb.kind === "up" ? copy.up : nb.kind === "first" ? copy.first : copy.next
 
   return (
-    <Strip lang={lang} label={t(page.title)} rest={rest ?? 0} restKey={page.id}>
+    <Strip lang={lang} label={t(page.title)} rest={rest} restKey={page.id}>
       {columns}
       <div className="flex h-full min-w-0 shrink-0 items-stretch gap-12 px-4 pb-3 pt-1.5 font-docs">
         <Banner page={page} lang={lang} />

@@ -206,7 +206,7 @@ export function Strip({ lang, label, rest = 0, restKey, children }: { lang: Loca
   )
 }
 
-/** The full-screen icon, drawn like the view toggle it sits beside on Back's line. */
+/** The full-screen icon, on Back's line; in full screen it comes along in the corner. */
 export function FullScreenButton({ lang }: { lang: Locale }) {
   const fs = use(FsContext)
   const label = tr(lang === "ar")(fs.on ? copy.exit : copy.full)

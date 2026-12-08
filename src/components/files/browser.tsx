@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon, FileTextIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
@@ -284,7 +284,14 @@ function Row({
           (ghost || entry.blocked) && "opacity-50",
         )}
       >
-        {dir ? <FolderIcon className="size-5 sm:size-5" /> : <DocIcon glyph={entry.label ? "md" : glyphOf(entry.name)} className="size-5 sm:size-5" />}
+        {dir ? (
+          <FolderIcon className="size-5 sm:size-5" />
+        ) : entry.label ? (
+          // A Docs page: a line icon in the text's own grey. The white document art disappears on the light page at this size.
+          <FileTextIcon className="mx-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+        ) : (
+          <DocIcon glyph={glyphOf(entry.name)} className="size-5 sm:size-5" />
+        )}
         {/* A label is a title in the reader's language; a file name stays left to right. */}
         <span dir={entry.label ? undefined : "ltr"} className="min-w-0 flex-1 truncate text-start">
           {entry.label ?? entry.name}

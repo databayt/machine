@@ -1,8 +1,7 @@
 "use client"
 
 // An index and its pages: the Wallet's layout. No side list (Abdout, 2026-12-02): the first page is the index,
-// one blue link per page; a page opens in a reading column with a blue link back to it. (The Docs guide has its own
-// Finder views and only borrows IndexLink.)
+// one blue link per page; a page opens in a reading column with a blue link back to it.
 import { ArrowLeftIcon } from "lucide-react"
 
 export interface Item {
@@ -58,7 +57,7 @@ export function SplitLayout({
 }
 
 /** The blue link back to the index. */
-export function IndexLink({ label, onClick }: { label: string; onClick: () => void }) {
+function IndexLink({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`flex w-fit items-center gap-1.5 text-sm ${blue}`}>
       <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />

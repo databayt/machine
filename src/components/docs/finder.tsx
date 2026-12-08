@@ -24,8 +24,8 @@ export default function Finder({ lang, id, onPick }: { lang: Locale; id: string;
     <Column
       key={i}
       flush={i === 0}
-      // No wash or ring behind a row: the open page is darker text, as in the sidebar. The keyboard's place is an underline.
-      className="w-40 [&_button]:gap-1.5 [&_button]:bg-transparent [&_button]:px-1.5 [&_button]:text-[13px] [&_button]:text-muted-foreground [&_button]:focus-visible:underline [&_button]:focus-visible:ring-0 [&_button[aria-current]]:font-medium [&_button[aria-current]]:text-foreground [&_ul]:px-1"
+      // No line between columns, no wash or ring behind a row: the open page is darker text, as in the sidebar. The keyboard's place is an underline.
+      className="w-40 border-e-0 [&_button]:gap-1.5 [&_button]:bg-transparent [&_button]:px-1.5 [&_button]:text-[13px] [&_button]:text-muted-foreground [&_button]:focus-visible:underline [&_button]:focus-visible:ring-0 [&_button[aria-current]]:font-medium [&_button[aria-current]]:text-foreground [&_ul]:px-1"
       entries={pages.map(entry)}
       selected={path[i]}
       active={i === path.length - 1}

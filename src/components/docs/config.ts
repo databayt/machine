@@ -64,10 +64,6 @@ export interface Page {
 
 export const copy = {
   title: { en: "Docs", ar: "الوثائق" },
-  guide: { en: "Guide", ar: "الدليل" },
-  index: { en: "Index", ar: "الفهرس" },
-  viewColumns: { en: "Columns", ar: "أعمدة" },
-  viewIcons: { en: "Icons", ar: "أيقونات" },
 } as const
 
 export const PAGES: Page[] = [
