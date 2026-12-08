@@ -1,5 +1,6 @@
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
+    process::Stdio,
     sync::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -8,9 +9,14 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use tokio::sync::Semaphore;
+use tokio::{process::Command, sync::Semaphore};
 
 use super::*;
+use crate::{
+    brain::Brain,
+    door::Reply,
+    driver::{self, DriverKind, Event, Job, PermissionMode},
+};
 use crate::door::{ensure_dirs, take_work, Work};
 
 const FIXTURE: &str = include_str!("fixtures/bus.json");
@@ -768,7 +774,7 @@ async fn a_bus_request_is_never_held_by_a_busy_seat_nor_a_seat_by_the_bus() {
     let bad: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("out/b2.json")).unwrap()).unwrap();
     assert_eq!(bad["ok"], false);
     assert!(bad["error"].as_str().unwrap().contains("unknown agent"));
-    crate::door::running().remove("bustest");
+    crate::door::serve::running().remove("bustest");
 }
 
 #[tokio::test]

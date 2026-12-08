@@ -1,0 +1,210 @@
+use std::{fs, io, path::Path};
+
+use super::{
+    raw::{HomeFile, RawProfile, ReposFile},
+    types::{Access, Department, HomeCard, MachineProfile, ProfileError, RepoTag, Resolved, SkillRef},
+    validation::{valid_id, valid_login, valid_secret_name},
+};
+use crate::{
+    driver::DriverKind,
+    pack::{self, PackError},
+    settings,
+};
+
+/// The repos registry from the kun checkout; empty when it has not been generated.
+fn repo_tags(kun: &Path) -> Vec<RepoTag> {
+    fs::read_to_string(kun.join("public/r/kun/repos.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<ReposFile>(&s).ok())
+        .unwrap_or_default()
+        .repos
+}
+
+/// The home cards from the kun checkout's registry; empty when it has not been generated.
+fn home_cards(kun: &Path) -> Vec<HomeCard> {
+    fs::read_to_string(kun.join("public/r/kun/home.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<HomeFile>(&s).ok())
+        .unwrap_or_default()
+        .cards
+}
+
+/// A SKILL.md's `name` and `description`; the folder name stands in for a missing `name`.
+fn skill_ref(kun: &Path, name: &str) -> Option<SkillRef> {
+    let text = fs::read_to_string(kun.join(".claude/skills").join(name).join("SKILL.md")).ok()?;
+    let block = text.strip_prefix("---")?;
+    let block = &block[..block.find("\n---")?];
+    let get = |key: &str| {
+        block.lines().find_map(|l| {
+            let (k, v) = l.split_once(':')?;
+            (k.trim() == key).then(|| v.trim().trim_matches(['"', '\'']).to_owned())
+        })
+    };
+    Some(SkillRef {
+        name: name.to_owned(),
+        title: get("name").unwrap_or_else(|| name.to_owned()),
+        description: get("description").unwrap_or_default(),
+    })
+}
+
+fn department(kun: &Path, name: &str, hidden: &[String]) -> Result<Department, PackError> {
+    let meta = pack::meta_in(kun, name)?;
+    let home = home_cards(kun);
+    let cards = meta.cards.iter().filter_map(|id| home.iter().find(|c| &c.id == id).cloned()).collect();
+    let all_repos = repo_tags(kun);
+    let repos = meta
+        .repos
+        .iter()
+        .map(|r| all_repos.iter().find(|t| &t.name == r).cloned().unwrap_or_else(|| RepoTag { name: r.clone(), blocks: Vec::new() }))
+        .collect();
+    Ok(Department {
+        cards,
+        repos,
+        name: name.to_owned(),
+        title: meta.title_en.unwrap_or_else(|| name.to_owned()),
+        title_ar: meta.title_ar,
+        quick_actions: meta.quick_actions,
+        subs: meta.subs,
+        skills: meta
+            .skills
+            .iter()
+            .filter(|s| !hidden.contains(&format!("skill:{s}")))
+            .filter_map(|s| skill_ref(kun, s))
+            .collect(),
+    })
+}
+
+fn default_os() -> String {
+    std::env::consts::OS.to_owned()
+}
+
+/// Loads the profile for `login` from `<kun>/machines/`. No login or no file gives the full-access
+/// default over every department that ships a pack.
+///
+/// # Errors
+/// On an invalid login, or a profile file that exists but is damaged or names unsafe values.
+pub fn resolve_in(
+    kun: &Path,
+    login: &str,
+    fallback_driver: DriverKind,
+) -> Result<Resolved, ProfileError> {
+    let default = || -> Result<Resolved, ProfileError> {
+        let departments = pack::departments_in(kun)
+            .iter()
+            .map(|d| department(kun, d, &[]))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Resolved {
+            profile: MachineProfile {
+                login: login.to_owned(),
+                github: login.to_owned(),
+                name: String::new(),
+                os: default_os(),
+                driver: fallback_driver,
+                department: departments.first().map(|d| d.name.clone()).unwrap_or_default(),
+                departments,
+                repos: Vec::new(),
+                access: Access::FULL,
+                hidden: Vec::new(),
+            },
+            secrets: Vec::new(),
+            driver_locked: false,
+            explicit: false,
+        })
+    };
+    if login.is_empty() {
+        return default();
+    }
+    if !valid_login(login) {
+        return Err(ProfileError::BadLogin);
+    }
+    let corrupt = |why: String| ProfileError::Corrupt(login.to_owned(), why);
+    let text = match fs::read_to_string(kun.join("machines").join(format!("{login}.json"))) {
+        Ok(t) => t,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return default(),
+        Err(e) => return Err(corrupt(e.to_string())),
+    };
+    let raw: RawProfile = serde_json::from_str(&text).map_err(|e| corrupt(e.to_string()))?;
+    if raw.login != login {
+        return Err(corrupt(format!("login field is `{}`", raw.login)));
+    }
+    if let Some(bad) = raw
+        .departments
+        .iter()
+        .chain(&raw.repos)
+        .chain(raw.department.as_ref())
+        .find(|n| !pack::valid_name(n))
+    {
+        return Err(corrupt(format!("unsafe name `{bad}`")));
+    }
+    if let Some(bad) = raw.secrets.iter().find(|n| !valid_secret_name(n)) {
+        return Err(corrupt(format!("bad secret name `{bad}`")));
+    }
+    if let Some(bad) = raw.hidden.iter().find(|n| !valid_id(n)) {
+        return Err(corrupt(format!("bad hidden id `{bad}`")));
+    }
+    let departments = raw
+        .departments
+        .iter()
+        .map(|d| department(kun, d, &raw.hidden))
+        .collect::<Result<Vec<_>, _>>()?;
+    let default_department = raw
+        .department
+        .filter(|d| raw.departments.contains(d))
+        .or_else(|| raw.departments.first().cloned())
+        .unwrap_or_default();
+    let a = raw.access;
+    Ok(Resolved {
+        profile: MachineProfile {
+            github: raw.github.filter(|g| !g.is_empty()).unwrap_or_else(|| raw.login.clone()),
+            login: raw.login,
+            name: raw.name,
+            os: if raw.os.is_empty() {
+                default_os()
+            } else {
+                raw.os
+            },
+            driver: raw.driver.unwrap_or(fallback_driver),
+            department: default_department,
+            departments,
+            repos: raw.repos,
+            access: Access {
+                code: a.code,
+                workspace: a.workspace,
+                catalog: a.catalog,
+                engine: a.engine,
+            },
+            hidden: raw.hidden,
+        },
+        secrets: raw.secrets,
+        driver_locked: raw.driver.is_some(),
+        explicit: true,
+    })
+}
+
+/// The department a run works for: the saved one while this machine may use it, else the
+/// profile's default (a stored value that is no longer authorized falls back).
+#[must_use]
+pub fn effective_department(profile: &MachineProfile, saved: &str) -> String {
+    if !saved.is_empty() && profile.departments.iter().any(|d| d.name == saved) {
+        saved.to_owned()
+    } else {
+        profile.department.clone()
+    }
+}
+
+/// The profile of the login saved in settings, from the local kun checkout.
+///
+/// # Errors
+/// See [`resolve_in`]; also when settings cannot be read.
+pub fn current() -> Result<Resolved, ProfileError> {
+    let s = settings::load()?;
+    resolve_in(&pack::kun_dir()?, &s.login, s.driver)
+}
+
+/// Whether this machine's profile lets a run work in the repo `name`: the name must be a safe one
+/// and either the machine has engine access (the founder, or no profile at all) or the profile lists
+/// it. Exact and case-sensitive.
+#[must_use]
+pub fn repo_allowed(p: &MachineProfile, name: &str) -> bool {
+    pack::valid_name(name) && (p.access.engine || p.repos.iter().any(|r| r == name))
+}

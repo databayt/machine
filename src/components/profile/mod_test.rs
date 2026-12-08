@@ -1,8 +1,11 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
-use std::{cell::RefCell, collections::HashMap};
+use std::{cell::RefCell, collections::HashMap, fs};
 
 use super::*;
+#[cfg(target_os = "macos")]
+use super::mac_keychain;
+use crate::driver::DriverKind;
 
 fn kun() -> tempfile::TempDir {
     let kun = tempfile::tempdir().unwrap();

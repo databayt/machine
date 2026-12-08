@@ -1,8 +1,22 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
-use std::{cell::RefCell, collections::HashMap};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    fs,
+    path::Path,
+    time::Duration,
+};
 
-use super::*;
+use super::{
+    config::{NVIDIA_MODEL, OPENROUTER_MODEL},
+    queries::{key_present, read_key},
+    *,
+};
+use crate::{
+    profile::{self, ProfileError, SecretStore},
+    settings,
+};
 
 fn s(env: &[(&str, &str)]) -> Vec<(String, String)> {
     env.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect()

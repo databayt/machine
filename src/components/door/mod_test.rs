@@ -1,9 +1,17 @@
 use std::{
+    ffi::OsString,
     path::Path,
     time::{Duration, SystemTime},
 };
 
-use super::*;
+use super::{
+    asker::{Asker, WebAsker},
+    actions::bus_image,
+    files::write_alive,
+    serve::{run, running, serve},
+    *,
+};
+use crate::driver::Event;
 
 fn seats() -> Vec<String> {
     vec!["chatgpt".to_owned(), "glm".to_owned()]
@@ -199,7 +207,7 @@ async fn live_bus() {
     let kun = crate::pack::kun_dir().unwrap();
     bus::global().set_sink(|r| println!("CHAT {:?} from={} ok={} text={}", r.kind, r.from, r.ok, r.text.chars().take(160).collect::<String>()));
     let dir = door.path().to_path_buf();
-    let serving = tokio::spawn(super::run(dir.clone(), super::WebAsker));
+    let serving = tokio::spawn(run(dir.clone(), WebAsker));
     while !dir.join("alive").is_file() {
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
