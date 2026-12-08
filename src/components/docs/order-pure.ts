@@ -270,7 +270,7 @@ export const DEPTS: { id: (typeof DEPT_IDS)[number]; ar: string; formulas: numbe
   { id: "marketing", ar: "التسويق", formulas: 12, subs: ["copywriting", "translation", "relations"], repos: DEPT_REPOS.marketing },
   { id: "video", ar: "الفيديو", formulas: 38, subs: ["voiceover", "edit", "capture"], repos: DEPT_REPOS.video },
   { id: "image", ar: "الصور", formulas: 3, subs: ["graphics", "screenshots"], repos: DEPT_REPOS.image },
-  { id: "support", ar: "الدعم", formulas: 11, subs: ["desk", "incidents"], repos: DEPT_REPOS.support },
+  { id: "support", ar: "الدعم", formulas: 12, subs: ["desk", "incidents"], repos: DEPT_REPOS.support },
   { id: "business", ar: "الأعمال", formulas: 3, subs: ["vision", "coordination"], repos: DEPT_REPOS.business },
   { id: "rnd", ar: "البحث والتطوير", formulas: 3, subs: ["research", "benchmark"], repos: DEPT_REPOS.rnd },
 ]
@@ -287,7 +287,7 @@ export const REPO_BLOCKS: { repo: string; count: number; samples: string[] }[] =
   { repo: "catalog", count: 0, samples: [] },
 ]
 
-export const FORMULA_TOTAL = 90
+export const FORMULA_TOTAL = 91
 export const FORMULA_MAX = 38
 
 /** Below this width the shape is stacked and the edges are dropped (each department lists its repos instead). */

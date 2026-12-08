@@ -8,13 +8,15 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
 import { PageShell } from "../shell/page"
-import { copy, PAGES } from "./config"
+import { childrenOf, copy, depthOf, PAGES } from "./config"
 import { Flow, TrackTable } from "./flow"
 import OrderView from "./order"
 import { IndexLink, SplitLayout } from "./layout"
 
 const blue = "text-blue-600 underline-offset-4 transition-colors hover:underline dark:text-blue-400"
 const stationNav = { prev: { en: "Previous station", ar: "المحطة السابقة" }, next: { en: "Next station", ar: "المحطة التالية" } }
+const pageNav = { prev: { en: "Previous page", ar: "الصفحة السابقة" }, next: { en: "Next page", ar: "الصفحة التالية" } }
+const upLink = { en: "Up to", ar: "إلى" }
 
 export default function DocsContent({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
@@ -24,15 +26,30 @@ export default function DocsContent({ lang }: { lang: Locale }) {
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => top.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 }), [id])
   // The stations of a chain sit side by side under their parent: step from one to the next at the foot of the page.
+  const parent = page.parent ? PAGES.find((p) => p.id === page.parent) : undefined
+  const children = page.view === "order" ? [] : childrenOf(page.id)
+  const nav = parent && parent.parent ? pageNav : stationNav
   const siblings = page.parent ? PAGES.filter((p) => p.parent === page.parent) : []
   const at = siblings.findIndex((p) => p.id === page.id)
   const prev = at > 0 ? siblings[at - 1] : null
   const next = at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null
 
   return (
-    <PageShell title={t(copy.title)} className="max-w-[1240px]" aside={id === null ? undefined : <IndexLink label={t(copy.index)} onClick={() => setId(null)} />}>
+    <PageShell title={t(copy.title)} className="max-w-[1240px]" aside={
+        id === null ? undefined : (
+          <div className="flex items-center gap-4">
+            <IndexLink label={t(copy.index)} onClick={() => setId(null)} />
+            {parent && parent.parent && (
+              <button type="button" onClick={() => setId(parent.id)} className={`flex items-center gap-1.5 text-sm ${blue}`}>
+                <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
+                {t(upLink)} {t(parent.title)}
+              </button>
+            )}
+          </div>
+        )
+      }>
       <div ref={top} className="contents">
-      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title), indent: !!p.parent }))} active={id === null ? null : page.id} onPick={setId} indexLabel={t(copy.index)} wide bare>
+      <SplitLayout label={t(copy.guide)} items={PAGES.map((p) => ({ id: p.id, label: t(p.title), depth: depthOf(p) as 0 | 1 | 2 }))} active={id === null ? null : page.id} onPick={setId} indexLabel={t(copy.index)} wide bare>
         {/* The order-chain artifact's look: cobalt title strip, Space Grotesk titles, Inter text, cobalt accents. */}
         <article className="flex flex-col gap-8 font-docs text-base [--primary-foreground:#fff] [--primary:#1240e0] dark:[--primary:#5b7cff] [&_h1]:font-docs-head [&_h2]:font-docs-head [&_h3]:font-docs-head [&_p]:max-w-[70ch]">
           <header className="flex flex-col gap-3 bg-[#1240e0] px-6 py-8 text-white sm:px-10 sm:py-11">
@@ -59,19 +76,31 @@ export default function DocsContent({ lang }: { lang: Locale }) {
               )}
             </section>
           ))}
+          {children.length > 0 && (
+            <ul className="flex flex-col gap-3">
+              {children.map((ch) => (
+                <li key={ch.id} className="flex flex-col gap-0.5">
+                  <button type="button" onClick={() => setId(ch.id)} className={`w-fit text-start text-base ${blue}`}>
+                    {t(ch.title)}
+                  </button>
+                  <span className="text-sm text-muted-foreground">{t(ch.lead)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {(prev || next) && (
             <nav className="flex items-center justify-between gap-4 border-t pt-4 text-sm">
               {prev ? (
                 <button type="button" onClick={() => setId(prev.id)} className={`flex items-center gap-1.5 ${blue}`}>
                   <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
-                  {t(stationNav.prev)}: {t(prev.title)}
+                  {t(nav.prev)}: {t(prev.title)}
                 </button>
               ) : (
                 <span />
               )}
               {next && (
                 <button type="button" onClick={() => setId(next.id)} className={`flex items-center gap-1.5 ${blue}`}>
-                  {t(stationNav.next)}: {t(next.title)}
+                  {t(nav.next)}: {t(next.title)}
                   <ArrowRightIcon className="size-3.5 rtl:rotate-180" aria-hidden />
                 </button>
               )}

@@ -17,8 +17,8 @@ const BOX: Record<FlowStep["kind"], string> = {
   start: "rounded-full bg-[#1240e0] text-white dark:bg-[#5b7cff]",
   step: "rounded-md border bg-background",
   ask: "rounded-md border-2 border-[#1240e0] bg-[#eef2ff] dark:border-[#5b7cff] dark:bg-[#131a33]",
-  end: "rounded-full border-2 border-green-600 bg-background dark:border-green-400",
-  fail: "rounded-full border-2 border-red-600 bg-background dark:border-red-400",
+  end: "rounded-3xl border-2 border-green-600 bg-background dark:border-green-400",
+  fail: "rounded-3xl border-2 border-red-600 bg-background dark:border-red-400",
 }
 
 function Badge({ status, lang }: { status: Status; lang: Locale }) {
@@ -45,12 +45,12 @@ function Arrow({ label }: { label?: string }) {
 function Box({ step, lang }: { step: FlowStep; lang: Locale }) {
   const t = tr(lang === "ar")
   return (
-    <div className={cn("flex w-full max-w-[340px] flex-col items-center gap-1 px-3 py-2 text-center text-sm leading-snug", BOX[step.kind])}>
+    <div className={cn("flex w-[calc(100%-12px)] max-w-[340px] flex-col items-center gap-1 px-3 py-2 text-center text-sm leading-snug", BOX[step.kind])}>
       <span className={step.kind === "ask" ? "font-semibold" : undefined}>{t(step.text)}</span>
       {(step.code || step.status) && (
         <span className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
           {step.code && (
-            <code dir="ltr" className={cn("font-mono text-[11px]", step.kind === "start" ? "text-[#dfe6ff]" : "text-muted-foreground")}>
+            <code dir="ltr" className={cn("font-mono text-[11px] [overflow-wrap:anywhere]", step.kind === "start" ? "text-[#dfe6ff]" : "text-muted-foreground")}>
               {step.code}
             </code>
           )}
@@ -63,7 +63,20 @@ function Box({ step, lang }: { step: FlowStep; lang: Locale }) {
 
 const terminal = (s: FlowStep) => s.kind === "end" || s.kind === "fail"
 
-function Sequence({ steps, lang }: { steps: FlowStep[]; lang: Locale }) {
+/** The least width of one column, its side padding included. */
+const COLUMN_PX = 160
+
+/** How many columns a sequence needs side by side: its widest question, counting the questions under each answer. */
+const columns = (steps: FlowStep[]): number => Math.max(1, ...steps.map((s) => (s.branches ?? []).reduce((sum, b) => sum + columns(b.steps), 0)))
+
+/** Whether a sequence goes on to what follows it: it does not end, or one answer of its last question does not. */
+const open = (steps: FlowStep[]): boolean => {
+  const last = steps.at(-1)
+  return !!last && (last.branches?.length ? last.branches.some((b) => open(b.steps)) : !terminal(last))
+}
+
+/** `joined`: something follows this sequence, so the open answers of its last question meet again. */
+function Sequence({ steps, lang, joined = false }: { steps: FlowStep[]; lang: Locale; joined?: boolean }) {
   const t = tr(lang === "ar")
   return (
     <div className="flex w-full flex-col items-center">
@@ -71,28 +84,29 @@ function Sequence({ steps, lang }: { steps: FlowStep[]; lang: Locale }) {
         <div key={i} className="flex w-full flex-col items-center">
           {i > 0 && <Arrow />}
           <Box step={step} lang={lang} />
-          {step.branches && (() => {
-            const n = step.branches.length
-            // The fork and join bars run from the centre of the first column to the centre of the last.
-            const bar = { marginInline: `${50 / n}%` }
-            const joins = i < steps.length - 1 && step.branches.some((b) => b.steps.length > 0 && !terminal(b.steps[b.steps.length - 1]))
+          {!!step.branches?.length && (() => {
+            // A column is as wide as the columns under it need. The fork bar runs from the centre of the first to the
+            // centre of the last; the join bar runs between the columns that go on, and always reaches the middle.
+            const spans = step.branches.map((b) => columns(b.steps))
+            const total = spans.reduce((x, y) => x + y, 0)
+            const centres = spans.map((n, k) => ((spans.slice(0, k).reduce((x, y) => x + y, 0) + n / 2) / total) * 100)
+            const on = centres.filter((_, k) => open(step.branches![k].steps))
+            const joins = (joined || i < steps.length - 1) && on.length > 0
+            const bar = (at: number[]) => ({ marginInlineStart: `${Math.min(...at)}%`, marginInlineEnd: `${100 - Math.max(...at)}%` })
             return (
-              <div className="flex w-full flex-col" style={{ minWidth: n * 170 }}>
+              <div className="flex w-full flex-col">
                 <div className="mx-auto h-3 w-px bg-muted-foreground/60" aria-hidden />
-                {n > 1 && <div className="border-t border-muted-foreground/60" style={bar} aria-hidden />}
-                <div className="grid w-full gap-3" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-                  {step.branches.map((b, k) => {
-                    const open = b.steps.length > 0 && !terminal(b.steps[b.steps.length - 1])
-                    return (
-                      <div key={k} className="flex flex-col items-center">
-                        <Arrow label={t(b.label)} />
-                        <Sequence steps={b.steps} lang={lang} />
-                        {joins && <div className={cn("mt-auto w-px", open ? "h-4 bg-muted-foreground/60" : "h-0")} aria-hidden />}
-                      </div>
-                    )
-                  })}
+                <div className="border-t border-muted-foreground/60" style={bar([...centres, 50])} aria-hidden />
+                <div className="grid w-full" style={{ gridTemplateColumns: spans.map((n) => `minmax(0, ${n}fr)`).join(" ") }}>
+                  {step.branches.map((b, k) => (
+                    <div key={k} className="flex min-w-0 flex-col items-center">
+                      <Arrow label={t(b.label)} />
+                      <Sequence steps={b.steps} lang={lang} joined={joins} />
+                      {joins && <div className={cn("min-h-4 w-px grow", open(b.steps) && "bg-muted-foreground/60")} aria-hidden />}
+                    </div>
+                  ))}
                 </div>
-                {joins && n > 1 && <div className="border-t border-muted-foreground/60" style={bar} aria-hidden />}
+                {joins && <div className="border-t border-muted-foreground/60" style={bar([...on, 50])} aria-hidden />}
               </div>
             )
           })()}
@@ -105,7 +119,10 @@ function Sequence({ steps, lang }: { steps: FlowStep[]; lang: Locale }) {
 export function Flow({ flow, lang }: { flow: FlowStep[]; lang: Locale }) {
   return (
     <figure className="overflow-x-auto bg-[#eef2ff]/60 px-3 py-5 sm:px-6 dark:bg-[#131a33]/60">
-      <Sequence steps={flow} lang={lang} />
+      {/* The whole chart has its least width here, so a wide one scrolls from its first column and none is cut off. */}
+      <div style={{ minWidth: columns(flow) * COLUMN_PX }}>
+        <Sequence steps={flow} lang={lang} />
+      </div>
     </figure>
   )
 }

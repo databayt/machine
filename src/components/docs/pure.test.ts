@@ -1,7 +1,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { PAGES } from "./config.ts"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+
+import { childrenOf, depthOf, PAGES } from "./config.ts"
+import type { FlowStep } from "./config.ts"
 
 test("every guide page has an id, both languages, and something to read", () => {
   const ids = new Set<string>()
@@ -14,7 +18,10 @@ test("every guide page has an id, both languages, and something to read", () => 
     }
     assert.ok(p.blocks.length > 0 || p.view, `${p.id}: nothing to show`)
   }
-  assert.deepEqual([...ids], ["start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "contacts", "meetings", "machine", "order", "order-doors", "order-gate", "order-prompt", "order-gabriel", "order-department", "order-steps", "order-ledger"])
+  const top = ["start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "contacts", "meetings", "machine", "order"]
+  const stations = ["order-doors", "order-gate", "order-prompt", "order-gabriel", "order-department", "order-steps", "order-ledger"]
+  // Each station is followed by its children; the stations keep this order.
+  assert.deepEqual([...ids].filter((id) => top.includes(id) || stations.includes(id)), [...top, ...stations])
 })
 
 test("the seven stations of the order chain are complete pages under the chain", () => {
@@ -29,5 +36,69 @@ test("the seven stations of the order chain are complete pages under the chain",
       assert.ok(t.en.trim(), `${p.id}: an English text is empty`)
       assert.ok(t.ar.trim(), `${p.id}: an Arabic text is empty`)
     }
+  }
+})
+
+test("every parent names an existing page, depth stays within 2, and a page follows its parent", () => {
+  PAGES.forEach((p, i) => {
+    if (p.parent) {
+      const at = PAGES.findIndex((q) => q.id === p.parent)
+      assert.ok(at >= 0, `${p.id}: parent ${p.parent} does not exist`)
+      assert.ok(at < i, `${p.id}: comes before its parent ${p.parent}`)
+    }
+    assert.ok(depthOf(p, PAGES) <= 2, `${p.id}: deeper than 2`)
+  })
+  assert.equal(depthOf(PAGES.find((p) => p.id === "order")!, PAGES), 0)
+  assert.equal(depthOf(PAGES.find((p) => p.id === "order-gate")!, PAGES), 1)
+  assert.deepEqual(childrenOf("order", PAGES).map((p) => p.id), ["order-doors", "order-gate", "order-prompt", "order-gabriel", "order-department", "order-steps", "order-ledger"])
+})
+
+const SRC = join(import.meta.dirname, "..")
+/** Every code reference in the guide: flow steps (through their branches) and track rows. */
+function codes(): { page: string; code: string }[] {
+  const out: { page: string; code: string }[] = []
+  const walk = (page: string, steps: FlowStep[]) => {
+    for (const s of steps) {
+      if (s.code) out.push({ page, code: s.code })
+      for (const b of s.branches ?? []) walk(page, b.steps)
+    }
+  }
+  for (const p of PAGES) for (const b of p.blocks) {
+    if (b.flow) walk(p.id, b.flow)
+    for (const r of b.track ?? []) out.push({ page: p.id, code: r.code })
+  }
+  return out
+}
+
+test("every code reference is an issue like kun#269, or '<path> <name>' with the name in that file", () => {
+  for (const { page, code } of codes()) {
+    if (/^[\w.-]+#\d+$/.test(code)) continue
+    const m = code.match(/^(\S+) ([A-Za-z_$][\w$]*)$/)
+    assert.ok(m, `${page}: bad code reference "${code}"`)
+    const file = join(SRC, m[1])
+    assert.ok(existsSync(file), `${page}: ${m[1]} is not a file under src/components`)
+    assert.ok(new RegExp(`\\b${m[2].replace(/\$/g, "\\$")}\\b`).test(readFileSync(file, "utf8")), `${page}: ${m[2]} is not in ${m[1]}`)
+  }
+})
+
+test("every station has at least two children", () => {
+  for (const st of childrenOf("order", PAGES)) assert.ok(childrenOf(st.id, PAGES).length >= 2, `${st.id}: fewer than two children`)
+})
+
+test("flowcharts and tracking rows have both languages", () => {
+  const both = (page: string, t: { en: string; ar: string }) => assert.ok(t.en.trim() && t.ar.trim(), `${page}: a text is missing a language: ${t.en || t.ar}`)
+  const walk = (page: string, steps: FlowStep[]) => {
+    for (const s of steps) {
+      both(page, s.text)
+      assert.match(s.text.ar, /[؀-ۿ]/, `${page}: the Arabic is not Arabic: ${s.text.ar}`)
+      for (const b of s.branches ?? []) {
+        both(page, b.label)
+        walk(page, b.steps)
+      }
+    }
+  }
+  for (const p of PAGES) for (const b of p.blocks) {
+    if (b.flow) walk(p.id, b.flow)
+    for (const r of b.track ?? []) both(p.id, r.text)
   }
 })

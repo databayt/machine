@@ -7,8 +7,8 @@ import { ArrowLeftIcon } from "lucide-react"
 export interface Item {
   id: string
   label: string
-  /** Sits under the item above it: indented and a size smaller (the order chain's seven stations). */
-  indent?: boolean
+  /** How far it sits under the item above it: 1 is indented (the order chain's stations), 2 is indented again and a size smaller. */
+  depth?: 0 | 1 | 2
 }
 
 const blue = "text-blue-600 underline-offset-4 transition-colors hover:underline dark:text-blue-400"
@@ -47,7 +47,7 @@ export function SplitLayout({
         <ol className="flex flex-col gap-3">
           {items.map((it) => (
             <li key={it.id}>
-              <button type="button" onClick={() => onPick(it.id)} className={`text-start ${it.indent ? "ps-6 text-base" : "text-lg"} ${blue}`}>
+              <button type="button" onClick={() => onPick(it.id)} className={`text-start ${it.depth === 2 ? "ps-12 text-sm" : it.depth === 1 ? "ps-6 text-base" : "text-lg"} ${blue}`}>
                 {it.label}
               </button>
             </li>
