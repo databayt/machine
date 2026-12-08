@@ -12,38 +12,38 @@ export const STATIONS: { id: string; name: T; note: T; hot?: boolean }[] = [
   {
     id: "doors",
     name: { en: "Doors", ar: "الأبواب" },
-    note: { en: "Chat, terminal, voice, Slack or an issue. However it arrives, the request enters one chain.", ar: "محادثة أو طرفية أو صوت أو Slack أو قضية. أياً كان مدخله، يدخل الطلب سلسلة واحدة." },
+    note: { en: "Chat, terminal, voice, Slack or a GitHub issue. Every request starts here.", ar: "محادثة أو طرفية أو صوت أو Slack أو قضية على GitHub. من هنا يبدأ كل طلب." },
   },
   {
     id: "gate",
     name: { en: "Gate", ar: "البوابة" },
-    note: { en: "Fixes typos, scores the words against 8 department packs and picks the formula. It counts, it never guesses.", ar: "يصحح الأخطاء، ويحسب الكلمات أمام 8 حزم أقسام، ويختار الصيغة. يحسب ولا يخمّن." },
+    note: { en: "Fixes typos, scores the words for each department and picks the formula. It counts; it never guesses.", ar: "تصحح الأخطاء، وتحسب نقاط الكلمات لكل قسم، وتختار الصيغة. تحسب ولا تخمّن." },
   },
   {
     id: "prompt",
     name: { en: "Prompt", ar: "الطلب" },
-    note: { en: "Fills the formula in Arabic or English: the goal, the context, what is missing, and when it is done.", ar: "يملأ الصيغة بالعربية أو الإنجليزية: الهدف والسياق وما ينقص ومتى يكتمل العمل." },
+    note: { en: "Turns your words into a clear brief: the goal, the context, what is missing and what done looks like.", ar: "يحوّل كلماتك إلى طلب واضح: الهدف، والسياق، وما ينقص، ومتى يكتمل العمل." },
   },
   {
     id: "jibril",
     name: { en: "Gabriel", ar: "جبريل" },
-    note: { en: "A small model reads a first message the gate left open. Splits a big ask into ordered steps. Anything public, paid or outward waits for the owner's yes.", ar: "نموذج صغير يقرأ الرسالة الأولى التي تركتها البوابة مفتوحة. ويقسّم الطلب الكبير إلى خطوات مرتبة. وكل ما هو علني أو مدفوع أو خارجي ينتظر موافقة المالك." },
+    note: { en: "Reads what the gate left open and splits big requests into steps. Anything public or paid waits for the owner's yes.", ar: "يقرأ ما تركته البوابة مفتوحاً، ويقسّم الطلب الكبير إلى خطوات. وكل ما هو علني أو مدفوع ينتظر موافقة المالك." },
     hot: true,
   },
   {
     id: "department",
     name: { en: "Department", ar: "القسم" },
-    note: { en: "The lead agent runs each step on its lane, inside the repos and rules of its pack.", ar: "الوكيل القائد ينفّذ كل خطوة على مساره، داخل مستودعات حزمته وقواعدها." },
+    note: { en: "Its lead agent does the work, inside the department's own repos and rules.", ar: "ينفّذ وكيله القائد العمل، داخل مستودعات القسم وقواعده." },
   },
   {
     id: "steps",
     name: { en: "Steps", ar: "الخطوات" },
-    note: { en: "Each step is a GitHub sub-issue. It closes only with evidence: a commit, a link, a screenshot.", ar: "كل خطوة قضية فرعية على GitHub. ولا تُغلق إلا بدليل: إيداع أو رابط أو لقطة شاشة." },
+    note: { en: "Each step is a GitHub issue. It closes only with proof: a commit, a link or a screenshot.", ar: "كل خطوة قضية على GitHub. ولا تُغلق إلا بدليل: إيداع أو رابط أو لقطة شاشة." },
   },
   {
     id: "ledger",
     name: { en: "Ledger", ar: "السجل" },
-    note: { en: "Accepts the work, scores it and learns. New words and misroutes flow back to sharpen the gate.", ar: "يقبل العمل ويقيّمه ويتعلّم. والكلمات الجديدة وأخطاء التوجيه تعود لتشحذ البوابة." },
+    note: { en: "Accepts the work, scores it and teaches the gate what it learned.", ar: "يقبل العمل ويقيّمه، ويعلّم البوابة ما تعلّمه." },
   },
 ]
 

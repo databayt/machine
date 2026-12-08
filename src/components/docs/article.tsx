@@ -66,7 +66,7 @@ export function Article({
   if (page.view === "order")
     orderGroups(lang, onPick).forEach((o) =>
       groups.push(
-        <Group key={o.key} head={t(o.head)}>
+        <Group key={o.key} head={o.head && t(o.head)} top={!o.head}>
           {o.lead && <Para>{t(o.lead)}</Para>}
           {o.body}
         </Group>,

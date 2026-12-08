@@ -16,15 +16,6 @@ import {
 } from "./order-pure"
 
 const copy = {
-  chainHead: { en: "Seven stations, one loop", ar: "سبع محطات، حلقة واحدة" },
-  chainLead: {
-    en: "Every door uses the same gate. The ledger at the end teaches the gate new words, so the chain gets better the more it is used.",
-    ar: "كل باب يستخدم البوابة نفسها. والسجل في النهاية يعلّم البوابة كلمات جديدة، فتتحسن السلسلة كلما استُخدمت.",
-  },
-  chainCap: {
-    en: "Each station hands the work to the next exactly once. The dashed line is the learning loop: the ledger sends misroutes and new phrases back into the gate's vocabulary.",
-    ar: "كل محطة تسلّم العمل للتالية مرة واحدة فقط. والخط المتقطع هو حلقة التعلم: يعيد السجل أخطاء التوجيه والعبارات الجديدة إلى مفردات البوابة.",
-  },
   loop: { en: "learns new words and misroutes", ar: "يتعلم كلمات جديدة وأخطاء التوجيه" },
 
   shapeHead: { en: "The shape of the company", ar: "شكل الشركة" },
@@ -151,27 +142,27 @@ const Label = ({ children }: { children: React.ReactNode }) => <p className={cn(
 
 function Chain({ lang, onStation }: { lang: Locale; onStation?: (id: string) => void }) {
   const t = tr(lang === "ar")
-  // Seven cards of 11rem and six arrows of 2rem: the loop runs from the middle of the last card back to the middle of the second.
-  const mid = (k: number) => 5.5 + 13 * k
+  // Seven cards of 17rem and six arrows of 2rem: the loop runs from the middle of the last card back to the middle of the second.
+  const mid = (k: number) => 8.5 + 19 * k
   return (
     <div className="flex flex-col">
       <div className="flex items-stretch">
         {STATIONS.map((s, i) => {
           const face = (
             <>
-              <span className="block font-semibold">{t(s.name)}</span>
-              <span className="mt-1 block text-muted-foreground">{t(s.note)}</span>
+              <span className="block font-docs-head text-2xl font-semibold tracking-[-0.01em]">{t(s.name)}</span>
+              <span className="mt-2 block text-muted-foreground">{t(s.note)}</span>
             </>
           )
           return (
             <div key={s.id} className="flex items-stretch">
               {i > 0 && <Arrow />}
               {onStation ? (
-                <button type="button" onClick={() => onStation(`order-${s.id === "jibril" ? "gabriel" : s.id}`)} className="flex w-44 shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl border border-foreground/15 p-4 text-start text-sm leading-relaxed">
+                <button type="button" onClick={() => onStation(`order-${s.id === "jibril" ? "gabriel" : s.id}`)} className="flex w-[17rem] shrink-0 cursor-pointer flex-col items-start justify-start rounded-2xl border border-foreground/15 p-6 text-start text-[17px] leading-relaxed">
                   {face}
                 </button>
               ) : (
-                <Card className="w-44">{face}</Card>
+                <Card className="w-[17rem] p-6 text-[17px]">{face}</Card>
               )}
             </div>
           )
@@ -490,7 +481,8 @@ function Sends({ lang }: { lang: Locale }) {
 
 export interface OrderGroup {
   key: string
-  head: Text
+  /** None: the drawing speaks for itself and starts at the top, beside the title. */
+  head?: Text
   lead?: Text
   body: React.ReactNode
 }
@@ -498,7 +490,7 @@ export interface OrderGroup {
 /** The sections of the orderchain as groups: a heading, its lead as a paragraph, then its pieces. Delegation and the plan are two groups. */
 export function orderGroups(lang: Locale, onStation?: (id: string) => void): OrderGroup[] {
   return [
-    { key: "chain", head: copy.chainHead, lead: copy.chainLead, body: <><Chain lang={lang} onStation={onStation} /><Para>{tr(lang === "ar")(copy.chainCap)}</Para></> },
+    { key: "chain", body: <Chain lang={lang} onStation={onStation} /> },
     { key: "shape", head: copy.shapeHead, lead: copy.shapeLead, body: <><Shape lang={lang} /><Para>{tr(lang === "ar")(copy.shapeCap)}</Para></> },
     { key: "context", head: copy.ctxHead, lead: copy.ctxLead, body: <Context lang={lang} /> },
     { key: "first", head: copy.firstHead, lead: copy.firstLead, body: <FirstMessage lang={lang} /> },

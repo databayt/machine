@@ -57,11 +57,11 @@ export function List({ items }: { items: string[] }) {
   )
 }
 
-/** A heading in plain text above a row of cards, aligned to the top. A block without a heading keeps the heading's room. */
-export function Group({ head, children }: { head?: string; children: React.ReactNode }) {
+/** A heading in plain text above a row of cards, aligned to the top. A block without a heading keeps the heading's room, unless it is to start at the `top`. */
+export function Group({ head, top, children }: { head?: string; top?: boolean; children: React.ReactNode }) {
   return (
     <section className="flex h-full min-h-0 shrink-0 flex-col gap-3" aria-label={head}>
-      {head ? <h2 className="min-h-7 font-docs-head text-lg font-semibold tracking-[-0.01em]">{head}</h2> : <div aria-hidden className="min-h-7" />}
+      {top ? null : head ? <h2 className="min-h-7 font-docs-head text-lg font-semibold tracking-[-0.01em]">{head}</h2> : <div aria-hidden className="min-h-7" />}
       <div className="flex min-h-0 flex-1 items-start gap-4">{children}</div>
     </section>
   )

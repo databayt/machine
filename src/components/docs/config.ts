@@ -75,8 +75,8 @@ export const PAGES: Page[] = [
     id: "order",
     title: { en: "Orderchain", ar: "سلسلة الترتيب" },
     lead: {
-      en: "One path for every request, from any door: the shape of the company, the context a run sees, the first message computed, delegation step by step, and one box that reaches every channel. What the ledger learns flows back to the gate.",
-      ar: "مسار واحد لكل طلب، من أي باب: شكل الشركة، والسياق الذي يراه التشغيل، والرسالة الأولى محسوبة، والتفويض خطوة بخطوة، وصندوق واحد يصل إلى كل القنوات. وما يتعلمه السجل يعود إلى البوابة.",
+      en: "Every request takes the same path, whichever door it comes through. The gate places it, Gabriel splits the big ones, a department does the work, and the ledger keeps the proof and makes the gate smarter.",
+      ar: "كل طلب يسلك المسار نفسه، من أي باب دخل. البوابة تحدد وجهته، وجبريل يقسّم الكبير منه، والقسم ينجز العمل، والسجل يحفظ الدليل ويزيد البوابة ذكاءً.",
     },
     blocks: [],
     view: "order",
