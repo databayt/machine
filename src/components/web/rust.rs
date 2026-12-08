@@ -647,6 +647,7 @@ fn take_account_slot(id: &str) -> bool {
 async fn refresh_account(b: &dyn Backend, id: &str, adapter: &str) {
     let Ok(v) = eval_value(b, id, account_script(adapter)).await else { return };
     let Some(account) = seats::parse_account(&v) else { return };
+    let account_in = account.signed_in;
     let Some(dir) = seats::cache_dir() else { return };
     let seat = id.to_owned();
     let now = crate::readiness::iso_now();
@@ -656,12 +657,39 @@ async fn refresh_account(b: &dyn Backend, id: &str, adapter: &str) {
         seats::update(&dir, &seat, |prev| seats::merge_account(prev, &account, &now)).map(|_| changed)
     })
     .await;
+    // The account file is the seat's own word on being signed in: the readiness list follows it at once.
+    crate::chat::ready::note_signed_in(&crate::chat::ready::seat_target(id), account_in);
     match wrote {
         // Only a changed answer is worth another look at the steps: the page is asked every minute.
         Ok(Ok(true)) => crate::readiness::recheck_seat(id),
         Ok(Ok(false)) => {}
         Ok(Err(e)) => tracing::warn!("seat cache {id}: {e}"),
         Err(e) => tracing::warn!("seat cache {id}: {e}"),
+    }
+}
+
+/// What a page status says about the seat's readiness: a limit, a login wall, or a page that is ready. A page that is
+/// still loading says nothing. Signing in on the Brainstorm page therefore makes the seat appear at once.
+#[must_use]
+pub fn status_state(st: &SeatStatus) -> Option<(crate::chat::ready::State, Option<String>)> {
+    use crate::chat::ready::State;
+    if !st.adapter {
+        return None;
+    }
+    if let Some(limit) = &st.limit {
+        Some((State::Limit, Some(limit.clone())))
+    } else if st.needs_login {
+        Some((State::Login, None))
+    } else if st.ready {
+        Some((State::Ready, None))
+    } else {
+        None
+    }
+}
+
+fn note_ready(id: &str, st: &SeatStatus) {
+    if let Some((state, until)) = status_state(st) {
+        crate::chat::ready::set(&crate::chat::ready::seat_target(id), state, until.as_deref());
     }
 }
 
@@ -766,9 +794,19 @@ async fn ask_inner(b: &dyn Backend, id: &str, prompt: &str, emit: &mut (impl FnM
 
 /// Runs one ask and reports it as driver events; every failure becomes an `error` event.
 async fn ask_events(b: &dyn Backend, id: &str, prompt: &str, emit: &mut (impl FnMut(Event) + Send)) {
-    if let Err(e) = ask_inner(b, id, prompt, emit).await {
-        emit(ask_error(&e));
+    // Every seat run tells the readiness list how it ended: an answer, a sign-in or a limit.
+    let mut watch = crate::chat::ready::Watch::default();
+    let result = ask_inner(b, id, prompt, &mut |e: Event| {
+        watch.see(&e);
+        emit(e);
+    })
+    .await;
+    if let Err(e) = result {
+        let event = ask_error(&e);
+        watch.see(&event);
+        emit(event);
     }
+    watch.finish(&crate::chat::ready::seat_target(id));
 }
 
 /// The driver's door: runs `prompt` on seat `id` (`web:<id>`), emitting the same events as any driver.
@@ -873,6 +911,7 @@ async fn web_status<R: Runtime>(app: AppHandle<R>, id: String) -> Result<SeatSta
     tracing::debug!("web_status {id}: {status:?}");
     if status.adapter {
         note_account(&id);
+        note_ready(&id, &status);
     }
     Ok(status)
 }

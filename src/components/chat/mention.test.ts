@@ -3,8 +3,19 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { MediaItem } from "../media/types.ts"
-import { withReferences, fromPath } from "./attach.ts"
+import { withReferences, fromCrm, fromPath, fromRepo } from "./attach.ts"
 import {
+  buildRepoPicks,
+  clonePath,
+  isFileTag,
+  mergeByUrl,
+  mergeCrm,
+  scopeOf,
+  shortReason,
+  type CrmHit,
+  type CrmPart,
+  type CrmRead,
+  type Source,
   dirsOf,
   filterAssets,
   insertTag,
@@ -163,22 +174,175 @@ test("a path query gives files only", () => {
   assert.ok(rows.every((r) => r.group === 4))
 })
 
-test("the menu's groups: files first (with ~/ on a bare @), then assets; no assets group when there are none", () => {
+test("the menu's groups: a bare @ is the repo's files (six at most) then Places; a word adds places, repos and assets", () => {
   const files: PathMatch[] = [{ path: "/r/src/", shown: "src/", dir: true }, { path: "/r/a.md", shown: "a.md", dir: false }]
   const bare = mentionEntries({ fragment: "", files, assets: lib, isAr: false })
-  assert.deepEqual(bare.map((r) => r.group), [4, 4, 4, 5, 5, 5, 5, 5])
-  assert.equal(bare[0]!.value, "~/")
-  assert.deepEqual([bare[1]!.dir, bare[1]!.complete, bare[2]!.dir, bare[2]!.complete], [true, false, false, true])
+  // no "~/" row and no assets on a bare @: Home is a place
+  assert.deepEqual(bare.map((r) => r.group), [4, 4, 6, 6, 6, 6, 6])
+  assert.deepEqual([bare[0]!.dir, bare[0]!.complete, bare[1]!.dir, bare[1]!.complete], [true, false, false, true])
+  const many: PathMatch[] = Array.from({ length: 9 }, (_, i) => ({ path: `/r/f${i}`, shown: `f${i}`, dir: false }))
+  assert.equal(mentionEntries({ fragment: "", files: many, assets: null, isAr: false }).filter((r) => r.group === 4).length, 6)
   const word = mentionEntries({ fragment: "court", files: [], assets: lib, isAr: false })
   assert.deepEqual(word.map((r) => [r.kind, r.group, r.title, r.hint, r.thumb]), [["asset", 5, "School courtyard", "Image", "t1"]])
   const ar = mentionEntries({ fragment: "القبول", files: null, assets: lib, isAr: true })
   assert.deepEqual(ar.map((r) => [r.title, r.hint]), [["فيديو القبول", "فيديو"]])
-  assert.equal(mentionEntries({ fragment: "", files, assets: null, isAr: false }).some((r) => r.group === 5), false)
-  assert.equal(mentionEntries({ fragment: "", files, assets: [], isAr: false }).some((r) => r.group === 5), false)
+  assert.equal(mentionEntries({ fragment: "x", files: [], assets: [], isAr: false }).some((r) => r.group === 5), false)
   // inside a folder: "This folder" ends the tag, the rest go on
   const inside = mentionEntries({ fragment: "~/r/", files, assets: lib, isAr: false })
   assert.deepEqual([inside[0]!.title, inside[0]!.complete, inside[0]!.value], ["This folder", true, "~/r/"])
   assert.equal(mentionEntries({ fragment: "~/r/", files: [], assets: null, isAr: false }).length, 0)
+})
+
+const sources: Source[] = [
+  { id: "home", name: "Home", kind: "disk" },
+  { id: "disk", name: "Computer", kind: "disk" },
+  { id: "drive", name: "Google Drive", kind: "cloud" },
+  { id: "archive", name: "Company", kind: "cloud" },
+]
+
+test("places: Home, This computer, each cloud drive present, Repos, CDN, CRM, each with its prefix", () => {
+  const bare = mentionEntries({ fragment: "", files: null, assets: null, sources, isAr: false })
+  assert.deepEqual(bare.map((r) => r.value), ["~/", "/", "drive:", "archive:", "repo:", "cdn:", "crm:"])
+  assert.deepEqual(bare.map((r) => r.title), ["Home", "This computer", "Google Drive", "Company Drive archive", "Repos", "CDN", "CRM"])
+  assert.ok(bare.every((r) => r.kind === "place" && !r.complete && r.dir))
+  // no source list (an older app): Home and This computer, and the three inside places
+  assert.deepEqual(mentionEntries({ fragment: "", files: null, assets: null, sources: null, isAr: false }).map((r) => r.value), ["~/", "/", "repo:", "cdn:", "crm:"])
+  const ar = mentionEntries({ fragment: "", files: null, assets: null, sources, isAr: true })
+  assert.deepEqual(ar.slice(0, 3).map((r) => r.title), ["المجلد الرئيسي", "هذا الجهاز", "قوقل درايف"])
+  // picking a place writes its prefix and the menu goes on
+  const c = ctx("@")!
+  assert.deepEqual(insertTag("@", c, 1, "drive:", false), { text: "@drive:", caret: 7 })
+  assert.deepEqual(insertTag("@", c, 1, "~/", false), { text: "@~/", caret: 3 })
+})
+
+test("a word names places in English and Arabic; it never searches the CRM or a cloud drive", () => {
+  const ids = (f: string) => mentionEntries({ fragment: f, files: [], assets: null, sources, isAr: false }).filter((r) => r.kind === "place").map((r) => r.id)
+  assert.deepEqual(ids("google"), ["drive"])
+  assert.deepEqual(ids("درايف"), ["drive", "archive"])
+  assert.deepEqual(ids("crm"), ["crm"])
+  assert.deepEqual(ids("العملاء"), ["crm"])
+  assert.deepEqual(ids("zzz"), [])
+  assert.deepEqual(ids("hom"), ["home"])
+  // a word gives no CRM record and no cloud file row on its own
+  const rows = mentionEntries({ fragment: "ahmed", files: [], assets: null, sources, isAr: false })
+  assert.ok(rows.every((r) => r.kind !== "record" && r.group !== 8))
+})
+
+test("prefixes: repo:, cdn:, crm: and a cloud drive that exists; C:\\ is not one", () => {
+  assert.deepEqual(scopeOf("repo:hog"), { kind: "repo", q: "hog" })
+  assert.deepEqual(scopeOf("cdn:"), { kind: "cdn", q: "" })
+  assert.deepEqual(scopeOf("crm:ahmed al"), { kind: "crm", q: "ahmed al" })
+  assert.deepEqual(scopeOf("drive:My Drive/con", ["drive"]), { kind: "cloud", id: "drive", q: "My Drive/con" })
+  assert.equal(scopeOf("drive:x", []), null)
+  assert.equal(scopeOf("C:\\Users"), null)
+  assert.equal(scopeOf("note:"), null)
+  assert.equal(scopeOf("~/x"), null)
+})
+
+test("tags accept the prefixes; a bare prefix, a word with a colon and an address stay plain text", () => {
+  assert.deepEqual(parseTags("see @repo:hogwarts and @crm: now").map((t) => t.path), ["repo:hogwarts", "crm:"])
+  assert.deepEqual(parseTags('@"drive:My Drive/a b.pdf" ok').map((t) => t.path), ["drive:My Drive/a b.pdf"])
+  assert.deepEqual(parseTags("note: this and a@b.c").map((t) => t.path), [])
+  assert.equal(mentionContext("@crm:ah", 7)?.fragment, "crm:ah")
+  assert.equal(mentionContext("@repo:", 6)?.fragment, "repo:")
+  // masked for the readers of the words, an open quote too
+  assert.equal(maskTags("hi @crm: x").trim().replace(/\s+/g, " "), "hi x")
+  assert.equal(maskTags('say @"crm:Ahmed Al').trim(), "say")
+  assert.equal(maskTags('say @"~/a b.pdf" now').replace(/\s+/g, " "), "say now")
+  // these go to Rust; the prefixes never do
+  assert.equal(isFileTag("crm:"), false)
+  assert.equal(isFileTag("repo:hogwarts"), false)
+  assert.equal(isFileTag("cdn:logo"), false)
+  assert.equal(isFileTag("drive:"), false)
+  assert.equal(isFileTag("drive:My Drive/a.pdf"), true)
+  assert.equal(isFileTag("src/a.ts"), true)
+  assert.equal(parseTags("@a/b:")[0]?.path, "a/b") // an ordinary colon still ends a sentence
+})
+
+test("repos: the Repos tab's key, title and url; a clone's folder when it is here; at most four on a word", () => {
+  const org = [{ name: "hogwarts", url: "https://github.com/databayt/hogwarts" }, { name: "mkan", url: "" }, { name: "kun", url: "" }]
+  const picks = buildRepoPicks({ org, refs: [{ repo: "shadcn-ui/ui", url: "https://github.com/shadcn-ui/ui" }], local: new Set(["hogwarts"]), root: "/Users/a/repos" })
+  assert.deepEqual(picks[0], { key: "databayt/hogwarts", title: "databayt/hogwarts", url: "https://github.com/databayt/hogwarts", local: "/Users/a/repos/hogwarts" })
+  assert.deepEqual(picks[1], { key: "databayt/mkan", title: "databayt/mkan", url: "https://github.com/databayt/mkan" })
+  assert.deepEqual(picks[3], { key: "shadcn-ui/ui", title: "shadcn-ui/ui", url: "https://github.com/shadcn-ui/ui" })
+  assert.equal(clonePath("C:\\repos", "x"), "C:\\repos\\x")
+  assert.deepEqual(buildRepoPicks({ org: null, fallback: ["hogwarts"], local: null, root: null }).map((p) => p.key), ["databayt/hogwarts"])
+  const rows = mentionEntries({ fragment: "hog", files: [], assets: null, repos: picks, isAr: false })
+  assert.deepEqual(rows.map((r) => [r.kind, r.group, r.id, r.hint]), [["repo", 7, "databayt/hogwarts", "/Users/a/repos/hogwarts"]])
+  const lots = Array.from({ length: 9 }, (_, i) => ({ key: `databayt/app${i}`, title: `databayt/app${i}`, url: "u" }))
+  assert.equal(mentionEntries({ fragment: "app", files: [], assets: null, repos: lots, isAr: false }).length, 4)
+  assert.equal(mentionEntries({ fragment: "repo:", files: [], assets: null, repos: lots, isAr: false }).length, 9)
+  assert.equal(mentionEntries({ fragment: "repo:app3", files: [], assets: null, repos: lots, isAr: false })[0]!.id, "databayt/app3")
+  // picking a repo attaches fromRepo, and a local clone counts as a folder for dirs
+  const att = fromRepo(picks[0]!)
+  assert.deepEqual(dirsOf([att, fromRepo(picks[1]!)]), ["/Users/a/repos/hogwarts"])
+})
+
+test("cdn: filtered like assets, eight at most; with no repo the three libraries merge by url", () => {
+  const rows = mentionEntries({ fragment: "cdn:banner", files: null, assets: lib, isAr: false })
+  assert.equal(rows.length, 8)
+  assert.ok(rows.every((r) => r.kind === "asset"))
+  assert.deepEqual(mentionEntries({ fragment: "cdn:court", files: null, assets: lib, isAr: false }).map((r) => r.id), ["a1"])
+  assert.equal(mentionEntries({ fragment: "cdn:", files: null, assets: lib, isAr: false }).length, 8)
+  assert.deepEqual(mergeByUrl([[lib[0]!, lib[1]!], [lib[1]!, lib[2]!]]).map((a) => a.id), ["a1", "a2", "a3"])
+})
+
+const hit = (id: string, name: string, repo = "hogwarts", sub = "leads", stage = "NEW"): CrmHit => ({ id, name, stage, repo, sub })
+
+test("crm: records, one note when there is nothing to pick, a reason when it cannot be read", () => {
+  const rows = mentionEntries({ fragment: "crm:ah", files: null, assets: null, crm: { state: "ok", rows: [hit("1", "Ahmed Baha"), hit("2", "Ahlam", "mkan", "deals", "WON")] }, isAr: false })
+  assert.deepEqual(rows.map((r) => [r.kind, r.group, r.title, r.hint]), [["record", 8, "Ahmed Baha", "hogwarts · NEW"], ["record", 8, "Ahlam", "mkan · WON"]])
+  const note = (crm: CrmRead) => mentionEntries({ fragment: "crm:x", files: null, assets: null, crm, isAr: false })
+  assert.deepEqual(note({ state: "short" }).map((r) => [r.kind, r.title]), [["note", "Type 2 letters to search the CRM"]])
+  assert.deepEqual(note({ state: "error", reason: "kun is offline" }).map((r) => [r.kind, r.title]), [["note", "The CRM cannot be read: kun is offline"]])
+  assert.equal(note({ state: "ok", rows: [] })[0]!.kind, "note")
+  assert.deepEqual(mentionEntries({ fragment: "crm:", files: null, assets: null, crm: null, isAr: false }), [])
+  // eight at most, and the Arabic note
+  const nine = Array.from({ length: 12 }, (_, i) => hit(String(i), `n${i}`))
+  assert.equal(note({ state: "ok", rows: nine }).length, 8)
+  assert.equal(mentionEntries({ fragment: "crm:x", files: null, assets: null, crm: { state: "short" }, isAr: true })[0]!.title, "اكتب حرفين للبحث في العملاء")
+})
+
+test("crm reads: a record once, eight at most; a reason only when every read failed; the detail line is never kept", () => {
+  const ok = (...hits: CrmHit[]): CrmPart => ({ ok: true, hits })
+  const bad: CrmPart = { ok: false, reason: "kun is offline" }
+  const m = mergeCrm([ok(hit("1", "A")), ok(hit("1", "A", "hogwarts", "deals")), ok(hit("1", "A", "mkan")), bad])
+  assert.deepEqual(m.rows.map((r) => `${r.repo}:${r.id}`), ["hogwarts:1", "mkan:1"])
+  assert.equal(m.reason, null)
+  assert.equal(mergeCrm([bad, bad]).reason, "kun is offline")
+  assert.equal(mergeCrm([bad, ok()]).reason, null)
+  assert.equal(mergeCrm(Array.from({ length: 3 }, (_, k) => ok(...Array.from({ length: 5 }, (_, i) => hit(`${k}-${i}`, "x"))))).rows.length, 8)
+  assert.deepEqual(Object.keys(hit("1", "A")).sort(), ["id", "name", "repo", "stage", "sub"])
+  assert.equal(shortReason(new Error("boom\nsecond line")), "boom")
+  assert.equal(shortReason(new Error("x".repeat(200))).length, 60)
+  assert.equal(shortReason(undefined), "unreadable")
+})
+
+test("a picked record is its name and id only, in one line; a name with a dash or a newline is tidied", () => {
+  const a = fromCrm({ id: "r1", name: "Ahmed\nAl — Baha" }, "hogwarts", "leads")
+  assert.deepEqual([a.kind, a.title, a.ref, a.key], ["crm", "Ahmed Al - Baha", "CRM record r1 (hogwarts leads)", "crm:hogwarts:r1"])
+  assert.ok(!/@|\+?\d{6}/.test(a.ref))
+})
+
+test("cloud files: a drive file attaches by its absolute path; an archive item by rclone and never as a folder", () => {
+  const found: PathMatch[] = [
+    { path: "/Users/a/Library/CloudStorage/GoogleDrive-x/My Drive/a b.pdf", shown: "drive:My Drive/a b.pdf", dir: false },
+    { path: "/Users/a/Library/CloudStorage/GoogleDrive-x/My Drive/Docs", shown: "drive:My Drive/Docs/", dir: true },
+    { path: "hidrive:archive/hogwarts/a.pdf", shown: "archive:hogwarts/a.pdf", dir: false },
+    { path: "hidrive:archive/hogwarts/", shown: "archive:hogwarts/", dir: true },
+  ]
+  const att = tagAttachments(found)
+  assert.deepEqual(att.map((a) => a.kind), ["file", "folder", "cloud", "cloud"])
+  assert.equal(att[2]!.ref, "hidrive:archive/hogwarts/a.pdf (company Drive: read it with rclone cat, or rclone copy to a temporary folder)")
+  assert.deepEqual(dirsOf(att), ["/Users/a/Library/CloudStorage/GoogleDrive-x/My Drive/Docs"])
+  const sent = withReferences("read these", att)
+  assert.equal(localRefs(sent).length, 4) // the seat notice covers the archive too
+  assert.ok(localRefs(sent).some((r) => r.startsWith("hidrive:archive/")))
+  // quoted tag for a path with spaces
+  assert.deepEqual(insertTag("@drive:My", ctx("@drive:My")!, 9, "drive:My Drive/a b.pdf", true), { text: '@"drive:My Drive/a b.pdf" ', caret: 26 })
+  // cloud rows are path rows
+  const rows = mentionEntries({ fragment: "drive:My Drive/", files: [found[1]!], assets: null, sources, isAr: false })
+  assert.deepEqual(rows.map((r) => [r.kind, r.group]), [["path", 4], ["path", 4]])
 })
 
 test("after an asset is picked the typed @word is gone, with no double space", () => {

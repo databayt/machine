@@ -6,6 +6,7 @@ import type { DriverKind, Event } from "../driver/types"
 import type { BlockEntry, RefineFocus, RepoEntry } from "./types"
 import type { RunStateLike } from "./command-pure"
 import { protectTags } from "./mention-pure"
+import type { Ready } from "./ready-pure"
 import { askArgs, pickArg, readPick, readTarget, targetOfRun, type RunPick, type Target } from "./target-pure"
 
 export interface AskOptions {
@@ -59,12 +60,14 @@ export interface AskOptions {
   tool?: "blender" | "filmcraft" | null
   /** The folders the run may open: those tagged with @ or attached, and the chat's earlier ones. */
   dirs?: string[] | null
+  /** The chat holds a private record (a CRM one): Rust runs it on Claude only. Local until the generated type exists. */
+  private?: boolean | null
 }
 
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
-  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null }: AskOptions,
+  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null, private: isPrivate = null }: AskOptions,
   onEvent: (event: Event) => void
 ): Promise<void> {
   if (!isTauri()) throw new Error("not in the machine app")
@@ -82,7 +85,7 @@ export async function ask(
   if (chosen?.model) model = null
   if (chosen?.effort) effort = null
   // The session always goes along: Rust knows which agent started it, and starts fresh on any other.
-  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, channel })
+  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, private: isPrivate ? true : null, channel })
 }
 
 /**
@@ -119,4 +122,13 @@ export async function listBlocks(repo: string): Promise<BlockEntry[]> {
 export async function runState(): Promise<RunStateLike | null> {
   if (!isTauri()) return null
   return shared("chat:run_state", 2_000, () => invoke<RunStateLike>("plugin:chat|run_state")).catch(() => null)
+}
+
+/**
+ * Which of the agents and seats that may need a sign-in are ready (`plugin:chat|ready`). `fresh` asks again instead of using
+ * what Rust remembers. Rejects when the command does not exist (an older app) or outside the app.
+ */
+export async function readyTargets(fresh = false): Promise<Ready[]> {
+  if (!isTauri()) throw new Error("not in the machine app")
+  return invoke<Ready[]>("plugin:chat|ready", { fresh })
 }

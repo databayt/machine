@@ -10,8 +10,10 @@ import { tools as readTools } from "../tools/actions"
 import type { ToolStatus } from "../tools/types"
 import { webSeats } from "../web/actions"
 import { FAMILIES, modelName } from "./model-pure"
-import { buildLanes, driverOf, isMacUA, type DriverModelsLike, type Lane } from "./command-pure"
+import { buildLanes, driverOf, IMAGE_SEATS, isMacUA, type DriverModelsLike, type Lane } from "./command-pure"
+import { hiddenRows, imageOffered, readyRows, type ReadyState } from "./ready-pure"
 import { targetRows, type TargetRow } from "./target-pure"
+import { useReady } from "./use-ready"
 
 export interface CommandSnapshot {
   /** Agent kinds installed; null when the read failed. */
@@ -21,22 +23,30 @@ export interface CommandSnapshot {
   /** Ids of the installed tools; null until read, so a tool command is not offered before it is known. */
   toolIds: ReadonlySet<string> | null
   rows: TargetRow[]
+  /** Rows a real answer hides because they are not ready: named by a person, they get the reason. */
+  hidden: TargetRow[]
   lanes: Lane[]
 }
 
 /** `/image` is offered on macOS only (the seats' picture pipeline runs there); it is a "tool" id the command list asks for. */
 const onMac = (): boolean => typeof navigator !== "undefined" && isMacUA(navigator.userAgent)
 
-const EMPTY: CommandSnapshot = { installed: null, seats: null, tools: null, toolIds: null, rows: [], lanes: [] }
+/** `/image` needs a Mac and a picture seat that is ready; before the first answer it is not offered (nothing appears and goes). */
+const imageOn = (ready: ReadyState): boolean => onMac() && imageOffered(ready, IMAGE_SEATS)
+
+const EMPTY: CommandSnapshot = { installed: null, seats: null, tools: null, toolIds: null, rows: [], hidden: [], lanes: [] }
 
 /** Claude's families, for when Rust cannot say (an older app): no effort levels are invented. */
 const CLAUDE_FALLBACK: DriverModelsLike = { kind: "claude", models: FAMILIES.map((f) => ({ id: f, name: modelName(f) })), free_text: false, efforts: [] }
 
 export function useCommandData(enabled: boolean, kunName: string) {
-  const [snap, setSnap] = useState<CommandSnapshot>(() => ({ ...EMPTY, toolIds: onMac() ? new Set(["image"]) : null }))
+  const [snap, setSnap] = useState<CommandSnapshot>(() => ({ ...EMPTY, toolIds: null }))
   const models = useRef<Record<string, DriverModelsLike | null>>({})
   const names = useRef(kunName)
   names.current = kunName
+  const ready = useReady()
+  const readyRef = useRef(ready)
+  readyRef.current = ready
 
   /** Reads the lists; with `withModels`, each installed agent's models too. Returns what it read and keeps it for the menu. */
   const load = useCallback(
@@ -46,7 +56,9 @@ export function useCommandData(enabled: boolean, kunName: string) {
         webSeats().then((l) => l.seats.map((x) => ({ id: x.id, name: x.name }))).catch(() => null),
         readTools().catch(() => null),
       ])
-      const rows = targetRows(d, s ?? [], names.current)
+      const all = targetRows(d, s ?? [], names.current)
+      const rows = readyRows(all, readyRef.current)
+      const hidden = hiddenRows(all, readyRef.current)
       if (withModels) {
         const kinds = new Set<string>(["claude"])
         for (const r of rows) {
@@ -68,8 +80,9 @@ export function useCommandData(enabled: boolean, kunName: string) {
         installed: d,
         seats: s,
         tools: t,
-        toolIds: t || onMac() ? new Set([...(t ?? []).filter((x) => x.installed).map((x) => x.id), ...(onMac() ? ["image"] : [])]) : null,
+        toolIds: t || imageOn(readyRef.current) ? new Set([...(t ?? []).filter((x) => x.installed).map((x) => x.id), ...(imageOn(readyRef.current) ? ["image"] : [])]) : null,
         rows,
+        hidden,
         lanes: buildLanes(rows, read),
       }
       setSnap(next)
@@ -80,7 +93,7 @@ export function useCommandData(enabled: boolean, kunName: string) {
 
   useEffect(() => {
     if (enabled) void load(false)
-  }, [enabled, load, kunName])
+  }, [enabled, load, kunName, ready])
 
   return useMemo(() => ({ snap, load }), [snap, load])
 }

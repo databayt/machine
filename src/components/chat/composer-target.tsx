@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils"
 
 import { drivers } from "../driver/actions"
 import { webSeats } from "../web/actions"
-import { KUN, readPick, readTarget, targetName, targetRows, writeTarget, type Pick, type Target } from "./target-pure"
+import { readyTargetRows } from "./ready-pure"
+import { useReady } from "./use-ready"
+import { KUN, readPick, readTarget, targetName, writeTarget, type Pick, type Target } from "./target-pure"
 
 const words = {
   label: { en: "Send to", ar: "أرسل إلى" },
@@ -52,7 +54,8 @@ export function TargetPicker({ isAr }: { isAr: boolean }) {
   }, [open, installed])
 
   const kunName = t(words.kun)
-  const rows = useMemo(() => targetRows(installed, seats, kunName), [installed, seats, kunName])
+  const ready = useReady()
+  const rows = useMemo(() => readyTargetRows(installed, seats, kunName, ready), [installed, seats, kunName, ready])
   const choose = (v: Target) => {
     writeTarget(v)
     setTarget(v)

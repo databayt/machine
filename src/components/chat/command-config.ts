@@ -84,6 +84,7 @@ export const command = {
   statusAgents: { en: "Agents", ar: "الوكلاء" },
   statusSeats: { en: "Chat models", ar: "نماذج المحادثة" },
   statusTools: { en: "Tools", ar: "الأدوات" },
+  statusNotReady: { en: "Not ready", ar: "غير جاهز" },
   installed: { en: "installed", ar: "مثبّت" },
   missing: { en: "not installed", ar: "غير مثبّت" },
   listed: { en: "listed", ar: "مدرج" },

@@ -11,6 +11,9 @@ import {
   ImageIcon,
   LinkIcon,
   LoaderIcon,
+  LockIcon,
+  CloudIcon,
+  UserRoundIcon,
   MessageCircleIcon,
   MusicIcon,
   SearchIcon,
@@ -41,6 +44,7 @@ import {
   fromLink,
   fromPath,
   fromItem,
+  fromCrm,
   fromRepo,
   mergeAttachments,
   fromWhatsApp,
@@ -56,7 +60,8 @@ import {
   underlineSpans,
 } from "./keywords";
 import { type CommandName, type Menu, slashMenu } from "./command-pure";
-import { dirsOf, insertTag, maskTags, mentionContext, mentionEntries, parseTags, removeMention, tagAttachments } from "./mention-pure";
+import { dirsOf, insertTag, isFileTag, maskTags, mentionContext, mentionEntries, parseTags, removeMention, tagAttachments } from "./mention-pure";
+import { dropCrmTags, readableRefs } from "./private-pure";
 import { mentionCopy } from "./mention-config";
 import { useMention } from "./use-mention";
 import { resolveTags } from "../files/actions";
@@ -131,6 +136,7 @@ export function Composer({
   voice,
   block,
   onFocusHere,
+  canSend,
 }: {
   lang: Locale;
   /** The /social/publish pattern: a gear beside send that opens the settings panel above the box (the film). */
@@ -212,6 +218,8 @@ export function Composer({
   block?: string;
   /** A repo or block the text names was tapped ("focus here"): the home switches to it. Never automatic. */
   onFocusHere?: (kind: "repo" | "block", term: string) => void;
+  /** Asked before a send starts: a sentence when it must not (a private chat, an agent that may not read it): the words stay in the box. */
+  canSend?: (text: string, withCrm: boolean) => string | null;
 }) {
   const isAr = lang === "ar";
   const t = tr(isAr);
@@ -239,7 +247,9 @@ export function Composer({
   /** `+` is one flat attach menu; "Link" turns its row into an input in place. */
   const [attached, setAttached] = useState<Attachment[]>([]);
   /** Repos picked on the Repos tab: they ride every message until unpicked there or here. */
-  const { picked, remove: unpick } = usePickedRepos();
+  const { picked, remove: unpick, toggle: pickRepo } = usePickedRepos();
+  /** One muted line under the chips: why a send did not start. It goes at the next key. */
+  const [notice, setNotice] = useState<string | null>(null);
   const repoChips = useMemo(() => picked.map(fromRepo), [picked]);
   const ref = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -316,7 +326,8 @@ export function Composer({
   const heardFull = useRef<string | null>(null);
 
   useEffect(() => {
-    onDraft?.(text);
+    onDraft?.(dropCrmTags(text));
+    setNotice(null);
   }, [text, onDraft]);
 
   // Ghost text: 150 ms after the last key, the pool completes the line under a caret that is at the end. A stale
@@ -334,7 +345,7 @@ export function Composer({
     let retry: ReturnType<typeof setTimeout> | undefined;
     const h = setTimeout(() => {
       // The references go with the text as they would be sent, so an attachment or a picked repo counts as it does on Send.
-      const said = Promise.resolve(hintRef.current?.(withReferences(plain, [...repoChips, ...attached])) ?? null).catch(() => null);
+      const said = Promise.resolve(hintRef.current?.(withReferences(plain, [...repoChips, ...readableRefs(attached)])) ?? null).catch(() => null);
       void Promise.all([Promise.resolve(ghostRef.current?.(line) ?? null).catch(() => null), said]).then(([g, read]) => {
         if (seq !== ghostSeq.current) return;
         const options = read ? cleanOptions(read.options) : [];
@@ -429,7 +440,7 @@ export function Composer({
             start: mention.start,
             fragment: mention.fragment,
             key: `@:${mention.start}:${mention.fragment}`,
-            items: mentionEntries({ fragment: mention.fragment, files: found.files, assets: found.assets, isAr }),
+            items: mentionEntries({ fragment: mention.fragment, files: found.files, assets: found.assets, sources: found.sources, repos: found.repos, crm: found.crm, isAr }),
             exact: false,
           }
         : null,
@@ -443,7 +454,9 @@ export function Composer({
   useEffect(() => {
     if (argCommand) onCommandOpen?.(argCommand);
   }, [argCommand, onCommandOpen]);
-  const slashOpen = slashItems.length > 0 && slashKey !== slashOff;
+  // A note (a reason, "type two letters") is shown alone and is never picked: Enter and Tab go on to send as for any text.
+  const slashOpen = slashItems.some((e) => e.kind !== "note") && slashKey !== slashOff;
+  const noteShown = !slashOpen && slashItems.length > 0 && slashKey !== slashOff;
   useEffect(() => setSlashIdx(0), [slashKey]);
   const slashAt = Math.min(slashIdx, Math.max(slashItems.length - 1, 0));
   const chipShown = chip && chip.forText === text && !slashOpen && !busy ? chip : null;
@@ -510,14 +523,23 @@ export function Composer({
     beforeRefine.current = null;
   };
   const pickSlash = async (e: SlashEntry) => {
-    if (!menu) return;
+    if (!menu || e.kind === "note") return;
     // A path ends the tag (a file, or "This folder") or goes on into the folder; an asset joins the attachments and the typed "@word" goes.
-    if ((e.kind === "path" || e.kind === "asset") && mention) {
+    if ((e.kind === "path" || e.kind === "asset" || e.kind === "place" || e.kind === "repo" || e.kind === "record") && mention) {
       let next: { text: string; caret: number };
-      if (e.kind === "path") next = insertTag(text, mention, caret, e.value ?? e.name, !!e.complete);
+      if (e.kind === "path" || e.kind === "place") next = insertTag(text, mention, caret, e.value ?? e.name, !!e.complete);
       else {
-        const item = found.assets?.find((a) => a.id === e.id);
-        if (item) add([fromItem(item, isAr)]);
+        if (e.kind === "asset") {
+          const item = found.assets?.find((a) => a.id === e.id);
+          if (item) add([fromItem(item, isAr)]);
+        } else if (e.kind === "repo") {
+          // As the Repos tab does: the repo is picked (it rides every message until unpicked), unless it already is.
+          const p = found.repos?.find((r) => r.key === e.id);
+          if (p && !picked.some((x) => x.key === p.key)) pickRepo(p);
+        } else {
+          const h = found.crm?.state === "ok" ? found.crm.rows.find((r) => `${r.repo}:${r.sub}:${r.id}` === e.id) : undefined;
+          if (h) add([fromCrm(h, h.repo, h.sub)]);
+        }
         next = removeMention(text, mention, caret);
       }
       setWritten(next.text);
@@ -678,7 +700,9 @@ export function Composer({
   const submit = () => {
     if (busy || !hasText || resolving.current) return;
     const sent = text;
-    const tags = mentionOn ? parseTags(sent) : [];
+    const stop = canSend?.(sent, attached.some((a) => a.kind === "crm")) ?? null;
+    if (stop) return setNotice(stop);
+    const tags = mentionOn ? parseTags(sent).filter((x) => isFileTag(x.path)) : [];
     const go = (tagged: Attachment[]) => {
       const voiced = dictated.current !== null && sent.includes(dictated.current);
       // A dictated word the person changed before sending is a lesson: heard -> sent (the gate learns pairs seen twice).
@@ -752,7 +776,7 @@ export function Composer({
   return (
     <>
       <div className="relative">
-      {slashOpen && (
+      {(slashOpen || noteShown) && (
         <SlashMenu
           entries={slashItems}
           index={slashAt}
@@ -824,6 +848,7 @@ export function Composer({
               <li
                 key={a.key}
                 className="flex max-w-48 items-center gap-2 rounded-xl bg-muted/60 p-1 pe-1.5"
+                title={a.kind === "crm" ? t(mentionCopy.crmPrivate) : undefined}
               >
                 <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
                   {a.thumb ? (
@@ -844,6 +869,10 @@ export function Composer({
                     <FolderIcon className="size-5" aria-hidden />
                   ) : a.kind === "link" ? (
                     <LinkIcon className="size-5" aria-hidden />
+                  ) : a.kind === "crm" ? (
+                    <UserRoundIcon className="size-5" aria-hidden />
+                  ) : a.kind === "cloud" ? (
+                    <CloudIcon className="size-5" aria-hidden />
                   ) : a.kind === "whatsapp" ? (
                     <MessageCircleIcon className="size-5" aria-hidden />
                   ) : (
@@ -853,6 +882,9 @@ export function Composer({
                 <span className="min-w-0 flex-1 truncate text-xs" dir="auto">
                   {a.title}
                 </span>
+                {a.kind === "crm" && (
+                  <LockIcon className="size-3 shrink-0 text-muted-foreground" role="img" aria-label={t(mentionCopy.crmPrivate)} />
+                )}
                 <button
                   type="button"
                   onClick={() =>
@@ -868,6 +900,11 @@ export function Composer({
               </li>
             ))}
           </ul>
+        )}
+        {notice && (
+          <p role="status" className="px-3 pb-1 text-xs text-muted-foreground" dir="auto">
+            {notice}
+          </p>
         )}
         <div className="flex w-full items-end gap-1">
           <Popover

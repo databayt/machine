@@ -1,6 +1,6 @@
 "use client";
 
-import { FileIcon, FolderIcon, ImageIcon, ClapperboardIcon } from "lucide-react";
+import { ClapperboardIcon, CloudIcon, FileIcon, FolderGitIcon, FolderIcon, HardDriveIcon, HomeIcon, ImageIcon, ImagesIcon, UserRoundIcon, UsersIcon } from "lucide-react";
 import { Fragment } from "react";
 
 import { cn } from "@/lib/utils";
@@ -11,7 +11,17 @@ import type { SlashEntry } from "./keywords";
 import { iconFor } from "./suggestions";
 
 // Group 3 (an argument's completions) has no heading: the box already says what is being completed.
-const GROUP = { [-1]: commandCopy.slashCommands, 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills, 3: null, 4: mentionCopy.files, 5: mentionCopy.assets } as const;
+const GROUP = { [-1]: commandCopy.slashCommands, 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills, 3: null, 4: mentionCopy.files, 5: mentionCopy.assets, 6: mentionCopy.places, 7: mentionCopy.reposGroup, 8: mentionCopy.crmGroup } as const;
+
+function PlaceIcon({ icon }: { icon?: string | null }) {
+  const cls = "size-4 shrink-0 text-muted-foreground";
+  if (icon === "home") return <HomeIcon className={cls} aria-hidden />;
+  if (icon === "computer") return <HardDriveIcon className={cls} aria-hidden />;
+  if (icon === "cloud") return <CloudIcon className={cls} aria-hidden />;
+  if (icon === "repo") return <FolderGitIcon className={cls} aria-hidden />;
+  if (icon === "cdn") return <ImagesIcon className={cls} aria-hidden />;
+  return <UsersIcon className={cls} aria-hidden />;
+}
 
 /** The id the textarea names in `aria-activedescendant`. */
 export const slashOptionId = (listId: string, i: number) => `${listId}-${i}`;
@@ -76,6 +86,9 @@ export function SlashMenu({
                 ) : (
                   <FileIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 ))}
+              {e.kind === "place" && <PlaceIcon icon={e.icon} />}
+              {e.kind === "repo" && <FolderGitIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+              {e.kind === "record" && <UserRoundIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
               {e.kind === "asset" &&
                 (e.thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a CDN thumbnail, 24px
@@ -87,7 +100,15 @@ export function SlashMenu({
                 ))}
               <span className="min-w-0 flex-1">
                 {/* A command or a model id is left-to-right text: its own isolate keeps it from flipping in an Arabic line. */}
-                {e.kind === "path" || e.kind === "asset" ? (
+                {e.kind === "note" ? (
+                  <span className="block truncate text-sm text-muted-foreground" dir="auto">{e.title}</span>
+                ) : e.kind === "place" || e.kind === "repo" || e.kind === "record" ? (
+                  <>
+                    {/* A prefix, a repo key or a folder is left-to-right text: its own isolate keeps it reading right in an Arabic line. */}
+                    <span className="block truncate" dir="auto">{e.kind === "repo" ? <bdi dir="ltr">{e.title}</bdi> : e.title}</span>
+                    {e.hint && <bdi dir="ltr" className="block truncate text-xs text-muted-foreground">{e.hint}</bdi>}
+                  </>
+                ) : e.kind === "path" || e.kind === "asset" ? (
                   <>
                     {/* A path is left-to-right text: its own isolate keeps it reading right in an Arabic line. */}
                     {e.kind === "path" && e.id !== `here:${e.value}` ? <bdi dir="ltr" className="block truncate">{e.title}</bdi> : <span className="block truncate" dir="auto">{e.title}</span>}

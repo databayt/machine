@@ -6,12 +6,14 @@ import type { PickedRepo } from "../repositories/pure"
 export interface Attachment {
   /** Unique within the composer: the library id, or the file path. */
   key: string
-  kind: "image" | "video" | "audio" | "folder" | "link" | "file" | "whatsapp" | "repo"
+  kind: "image" | "video" | "audio" | "folder" | "link" | "file" | "whatsapp" | "repo" | "crm" | "cloud"
   title: string
   /** The CDN url or the absolute local path, as the message cites it. */
   ref: string
   /** A 40px thumbnail for library items. */
   thumb?: string
+  /** A folder on this computer the run may open because of this attachment (a repo's local clone). */
+  dir?: string
 }
 
 export const itemTitle = (i: MediaItem, isAr: boolean): string =>
@@ -61,6 +63,29 @@ export const fromRepo = (p: PickedRepo): Attachment => ({
   kind: "repo",
   title: p.title,
   ref: p.url + (p.local ? ` (local: ${p.local})` : ""),
+  ...(p.local ? { dir: p.local } : {}),
+})
+
+/** One line, no row separator inside: a name that would break the references block is tidied. */
+const oneLine = (s: string): string => s.replace(/\s+/g, " ").replace(/ — /g, " - ").trim().slice(0, 80)
+
+/** A CRM record picked with "@crm:": only its name and id travel (never a phone, an email or a note). Private: see private-pure.ts. */
+export const fromCrm = (r: { id: string; name: string }, repo: string, sub: string): Attachment => ({
+  key: `crm:${repo}:${r.id}`,
+  kind: "crm",
+  title: oneLine(r.name) || r.id,
+  ref: `CRM record ${r.id} (${repo} ${sub})`,
+})
+
+/** The note an archive item carries: the company Drive is read with rclone. */
+export const ARCHIVE_NOTE = "(company Drive: read it with rclone cat, or rclone copy to a temporary folder)"
+
+/** An item of the company Drive archive (`hidrive:archive/…`): cited by its rclone path, never opened as a folder. */
+export const fromArchive = (path: string): Attachment => ({
+  key: path,
+  kind: "cloud",
+  title: path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path,
+  ref: `${path} ${ARCHIVE_NOTE}`,
 })
 
 /** A pasted web address; null when it is not one. */

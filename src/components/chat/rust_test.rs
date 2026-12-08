@@ -1588,3 +1588,67 @@ fn tagged_folders_become_add_dir_for_claude_only_within_the_cap_and_every_rung_k
     // With no folders the extras are what they were.
     assert!(task_extras(DriverKind::Claude, &have, &RunOverride::default().dirs).is_empty());
 }
+
+fn cloud_in(home: &Path) -> PathBuf {
+    let drive = home.join("Library/CloudStorage/GoogleDrive-owner@gmail.com");
+    std::fs::create_dir_all(drive.join("My Drive/Contracts")).unwrap();
+    std::fs::canonicalize(&drive).unwrap()
+}
+
+#[test]
+fn a_synced_cloud_folder_or_one_inside_may_be_granted_but_not_the_folder_that_holds_it() {
+    let (_t, home, root) = home_world();
+    let drive = cloud_in(&home);
+    let p = &resolved(DriverKind::Claude, false).profile;
+    let given = strings(&[
+        drive.clone(),
+        drive.join("My Drive/Contracts"),
+        drive.parent().unwrap().to_path_buf(),
+        home.join("Library"),
+        home.clone(),
+    ]);
+    assert_eq!(tagged_dirs(&given, &home, &root, p), [drive.clone(), drive.join("My Drive/Contracts")]);
+    assert!(tagged_dirs(&strings(&[home.join("Library/CloudStorage")]), &home, &root, p).is_empty());
+
+    // iCloud Drive's parent is not granted either; the drive itself is.
+    let icloud = home.join("Library/Mobile Documents/com~apple~CloudDocs");
+    std::fs::create_dir_all(&icloud).unwrap();
+    assert!(tagged_dirs(&strings(&[home.join("Library/Mobile Documents")]), &home, &root, p).is_empty());
+    assert_eq!(tagged_dirs(&strings(std::slice::from_ref(&icloud)), &home, &root, p), [std::fs::canonicalize(&icloud).unwrap()]);
+}
+
+#[test]
+fn an_archive_path_is_never_a_granted_folder() {
+    let (_t, home, root) = home_world();
+    let p = &resolved(DriverKind::Claude, false).profile;
+    // Even a folder on disk with that name is not what "hidrive:archive" means: the text is not an absolute path.
+    std::fs::create_dir_all(home.join("hidrive:archive/hogwarts")).unwrap();
+    let given = vec!["hidrive:archive".to_owned(), "hidrive:archive/hogwarts/".to_owned(), "archive:hogwarts".to_owned(), "drive:My Drive/Contracts".to_owned()];
+    assert!(tagged_dirs(&given, &home, &root, p).is_empty());
+}
+
+#[test]
+fn a_cited_record_raises_the_class_and_never_lowers_it() {
+    assert_eq!(raise_class(DataClass::Own, true), DataClass::Private);
+    assert_eq!(raise_class(DataClass::Private, true), DataClass::Private);
+    assert_eq!(raise_class(DataClass::Private, false), DataClass::Private);
+    assert_eq!(raise_class(DataClass::Own, false), DataClass::Own);
+}
+
+#[test]
+fn a_raised_run_meets_the_existing_private_gate() {
+    let private = raise_class(DataClass::Own, true) == DataClass::Private;
+    assert!(private);
+    // Claude on the person's own sign-in only: a web seat, another agent, a free route or a fallback to one is refused.
+    assert!(private_allowed(DriverKind::Claude, Brain::Claude, false));
+    assert!(!private_allowed(DriverKind::Claude, Brain::Claude, true), "a web seat");
+    assert!(!private_allowed(DriverKind::Web, Brain::Claude, true));
+    assert!(!private_allowed(DriverKind::Codex, Brain::Claude, false), "another agent");
+    for free in [Brain::Nvidia, Brain::OpenRouter, Brain::OmniRoute] {
+        assert!(!private_allowed(DriverKind::Claude, free, false), "{free:?}");
+    }
+    // It stays on Claude: no rung, no fallback, no handoff.
+    assert!(!should_fall_back(DriverKind::Claude, Brain::Claude, 0, Some(&Unavailable::NotSignedIn), private));
+    assert!(ladder(private, &[Brain::Claude, Brain::Nvidia], &[DriverKind::Claude, DriverKind::Codex], &[]).is_empty());
+    assert!(handoff_block(Some("earlier turns"), true, DriverKind::Claude, private).is_none());
+}

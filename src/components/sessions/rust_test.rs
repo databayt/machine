@@ -94,6 +94,7 @@ fn newest_first() {
         task: None,
         sub: None,
         block: None,
+        private: false,
         created_at: at,
         updated_at: at,
     };
@@ -297,4 +298,43 @@ fn an_old_record_without_sub_and_block_still_loads() {
     .unwrap();
     let s = get_in(d.path(), "o").unwrap();
     assert_eq!((s.sub, s.block), (None, None));
+}
+
+#[test]
+fn a_session_marked_private_stays_private_on_every_later_touch() {
+    let d = tempfile::tempdir().unwrap();
+    let a = upsert_in(d.path(), "p1", "t", "sales", None, DriverKind::Claude, None, None, None).unwrap();
+    assert!(!a.private);
+    assert!(!is_private_in(d.path(), "p1"));
+    mark_private_in(d.path(), "p1").unwrap();
+    assert!(is_private_in(d.path(), "p1"));
+    // Resuming touches the record again, on any agent: the mark stays.
+    let b = upsert_in(d.path(), "p1", "t", "sales", None, DriverKind::Claude, None, None, None).unwrap();
+    assert!(b.private);
+    mark_private_in(d.path(), "p1").unwrap();
+    assert!(get_in(d.path(), "p1").unwrap().private);
+    assert!(!is_private_in(d.path(), "other"), "no record is not private");
+    assert!(!is_private_in(d.path(), "../bad"));
+    assert!(matches!(mark_private_in(d.path(), "other"), Err(SessionsError::NotFound)));
+    assert!(matches!(mark_private_in(d.path(), "../bad"), Err(SessionsError::BadId)));
+}
+
+#[test]
+fn old_session_files_load_as_not_private_and_a_damaged_one_counts_as_private() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(
+        d.path().join("sessions.json"),
+        r#"{"sessions":[{"id":"old","title":"t","department":"sales","driver":"claude","created_at":1,"updated_at":2}]}"#,
+    )
+    .unwrap();
+    let s = get_in(d.path(), "old").unwrap();
+    assert!(!s.private);
+    assert!(!is_private_in(d.path(), "old"));
+    // A public record does not write the field; a private one does.
+    assert!(!serde_json::to_string(&s).unwrap().contains("private"));
+    mark_private_in(d.path(), "old").unwrap();
+    assert!(serde_json::to_string(&get_in(d.path(), "old").unwrap()).unwrap().contains(r#""private":true"#));
+
+    std::fs::write(d.path().join("sessions.json"), "{ not json").unwrap();
+    assert!(is_private_in(d.path(), "old"), "an unreadable record never lets private work move to a free route");
 }

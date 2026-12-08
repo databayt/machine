@@ -47,3 +47,21 @@ export type Root = {
  * `.claude` or `repos`.
  */
 name: string, path: string, };
+
+/**
+ * A place `@` can reference: the home folder, the disk, a synced cloud folder, the company archive.
+ */
+export type Source = { 
+/**
+ * `home`, `disk`, `drive`, `icloud`, `archive`, or a short lowercase slug (`dropbox`, `onedrive-2`).
+ */
+id: string, 
+/**
+ * The service name only, never an account.
+ */
+name: string, kind: SourceKind, };
+
+/**
+ * Where a source lives.
+ */
+export type SourceKind = "disk" | "cloud";

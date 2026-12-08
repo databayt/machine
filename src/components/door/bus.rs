@@ -518,6 +518,14 @@ pub trait Runner: Send + Sync + 'static {
     fn available(&self, kind: DriverKind) -> bool;
     /// Whether pictures can be made here (macOS, kun's script, node).
     fn images_ready(&self) -> bool;
+    /// Why an installed agent cannot answer now (`login: …` or `limit: …`); `None` when it is ready or nothing is known.
+    fn blocked(&self, _kind: DriverKind) -> Option<String> {
+        None
+    }
+    /// Why a picture seat cannot draw now; `None` when it is ready or nothing is known.
+    fn image_blocked(&self, _seat: &str) -> Option<String> {
+        None
+    }
     /// The folder pictures go under (`<machine dir>/bus/image`).
     fn image_root(&self) -> Option<PathBuf>;
     fn agent(&self, job: &Job) -> impl std::future::Future<Output = Vec<Event>> + Send;
@@ -531,6 +539,14 @@ pub struct Hands;
 impl Runner for Hands {
     fn available(&self, kind: DriverKind) -> bool {
         driver::find_driver(kind, &driver::search_dirs()).is_some()
+    }
+
+    fn blocked(&self, kind: DriverKind) -> Option<String> {
+        crate::chat::ready::blocked(kind, agent_name(kind))
+    }
+
+    fn image_blocked(&self, seat: &str) -> Option<String> {
+        crate::chat::ready::image_blocked(seat)
     }
 
     fn images_ready(&self) -> bool {
@@ -566,10 +582,12 @@ impl Runner for Hands {
         if let Some(kun) = script.parent().and_then(Path::parent).and_then(Path::parent) {
             cmd.current_dir(kun);
         }
-        match run_script(cmd, &job.prompt, IMAGE_LIMIT).await {
+        let outcome = match run_script(cmd, &job.prompt, IMAGE_LIMIT).await {
             Ok(out) => parse_image_stdout(&out.stdout, out.code),
             Err(e) => ImageOutcome::failed(e),
-        }
+        };
+        crate::chat::ready::note_image(&job.seat, outcome.error.as_deref());
+        outcome
     }
 }
 
@@ -684,24 +702,22 @@ pub fn picture_data_url(root: &Path, path: &str) -> Option<String> {
 /// The `targets.json` body: the agents installed here with the modes they take, and the picture seats when
 /// pictures can be made.
 #[must_use]
-pub fn targets_json(installed: &[DriverKind], images: bool) -> serde_json::Value {
+pub fn targets_json(installed: &[DriverKind], images: &[&str]) -> serde_json::Value {
     let agents: Vec<serde_json::Value> = AGENTS
         .iter()
         .filter(|(k, _)| installed.contains(k))
         .map(|(k, name)| serde_json::json!({ "id": agent_id(*k), "name": name, "modes": if *k == DriverKind::Hermes { vec!["work"] } else { vec!["review", "work"] } }))
         .collect();
-    let seats: Vec<serde_json::Value> = if images {
-        IMAGE_SEATS.iter().map(|s| serde_json::json!({ "id": s, "name": if *s == "gemini" { "Gemini" } else { "ChatGPT" } })).collect()
-    } else {
-        Vec::new()
-    };
+    let seats: Vec<serde_json::Value> = images.iter().map(|s| serde_json::json!({ "id": s, "name": if *s == "gemini" { "Gemini" } else { "ChatGPT" } })).collect();
     serde_json::json!({ "agents": agents, "images": seats })
 }
 
 /// Writes `targets.json` into the door folder. Blocking (it looks at the disk).
 pub fn write_targets<R: Runner>(dir: &Path, runner: &R) {
-    let installed: Vec<DriverKind> = AGENTS.iter().map(|(k, _)| *k).filter(|k| runner.available(*k)).collect();
-    let body = targets_json(&installed, runner.images_ready()).to_string();
+    // Only agents and picture seats that are here and ready are offered.
+    let installed: Vec<DriverKind> = AGENTS.iter().map(|(k, _)| *k).filter(|k| runner.available(*k) && runner.blocked(*k).is_none()).collect();
+    let images: Vec<&str> = if runner.images_ready() { IMAGE_SEATS.into_iter().filter(|s| runner.image_blocked(s).is_none()).collect() } else { Vec::new() };
+    let body = targets_json(&installed, &images).to_string();
     let _ = crate::web::seats::write_private(&dir.join("targets.json"), body.as_bytes());
 }
 
@@ -720,6 +736,7 @@ pub fn agent_reply(id: &str, kind: DriverKind, events: &[Event]) -> Reply {
     let name = agent_name(kind);
     let mapped = match driver::classify_unavailable(&error) {
         Some(Unavailable::NotSignedIn | Unavailable::NoSubscription) => format!("login: {name} needs a sign-in"),
+        Some(Unavailable::Restricted) => format!("login: {name} needs its account verified: open it once in a terminal"),
         Some(Unavailable::UsageLimit { resets_at }) => format!("limit: {name} reached its usage limit{}", resets_at.map(|r| format!(" (resets {r})")).unwrap_or_default()),
         // Antigravity's account check, and an agent that stopped without a word (Hermes signed out prints only to stderr).
         None if error.contains("Verify your account") => format!("login: {name} needs its account verified: open it once in a terminal"),
@@ -795,6 +812,10 @@ impl Bus {
         if !runner.available(kind) {
             return self.failed(Some(rec), req, format!("{} is not installed on this computer", agent_name(kind)));
         }
+        // An agent that is signed out or at its limit is refused without starting it.
+        if let Some(why) = runner.blocked(kind) {
+            return self.failed(Some(rec), req, why);
+        }
         let permit = match self.take(Slot::Agent) {
             Ok(p) => p,
             Err(why) => return self.failed(Some(rec), req, why),
@@ -835,6 +856,9 @@ impl Bus {
     }
 
     async fn image_call<R: Runner>(&self, runner: &R, req: &BusRequest, rec: &RunRecord, gone: &mut watch::Receiver<()>, seat: &str) -> Reply {
+        if let Some(why) = runner.image_blocked(seat) {
+            return self.failed(Some(rec), req, why);
+        }
         let permit = match self.picture_slot(runner) {
             Ok(p) => p,
             Err(why) => return self.failed(Some(rec), req, why),

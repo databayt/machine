@@ -25,6 +25,10 @@ use tauri::{
 use tokio::sync::oneshot;
 use ts_rs::TS;
 
+/// Which chat models are ready (see the module).
+#[path = "ready.rs"]
+pub mod ready;
+
 use crate::{
     brain::{
         self, Brain, BrainError,
@@ -235,10 +239,14 @@ const MAX_TAG_DIRS: usize = 8;
 /// The folders of `raw` (absolute paths the person tagged or attached) a run may be given: each must be an
 /// existing folder (canonicalized), at most 8. `/`, the home folder itself and any folder that contains it stay
 /// a mention only, and so does the repos root and a folder that contains it. A folder inside the repos root
-/// whose repo the profile does not list is skipped: a profile that limits repos keeps its limit. Pure but for the disk.
+/// whose repo the profile does not list is skipped: a profile that limits repos keeps its limit. A synced cloud folder
+/// (Google Drive, iCloud…) or a folder inside one may be granted; the folder that holds the synced folders
+/// (`~/Library/CloudStorage`) may not. An archive path (`hidrive:archive/…`) is not a folder on disk and is never granted.
+/// Pure but for the disk.
 pub(crate) fn tagged_dirs(raw: &[String], home: &Path, root: &Path, profile: &profile::MachineProfile) -> Vec<PathBuf> {
     let home = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
     let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let synced = crate::files::synced_roots(&home);
     let mut out: Vec<PathBuf> = Vec::new();
     for text in raw {
         if out.len() >= MAX_TAG_DIRS {
@@ -250,6 +258,10 @@ pub(crate) fn tagged_dirs(raw: &[String], home: &Path, root: &Path, profile: &pr
         }
         let Ok(dir) = std::fs::canonicalize(path) else { continue };
         if !dir.is_dir() || dir.parent().is_none() || home.starts_with(&dir) || root.starts_with(&dir) {
+            continue;
+        }
+        // A folder that holds a synced cloud folder (not that folder itself) would hand over every service at once.
+        if synced.iter().any(|s| s != &dir && s.starts_with(&dir)) {
             continue;
         }
         if let Ok(inside) = dir.strip_prefix(&root) {
@@ -707,8 +719,11 @@ async fn ask(
     handoff: Option<String>,
     tool: Option<String>,
     dirs: Option<Vec<String>>,
+    private: Option<bool>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
+    // The message cites a CRM record (client data): it can raise the run to private, never lower it.
+    let cited_private = private == Some(true);
     let tool = ToolKind::parse(tool.as_deref())?;
     let pick = clean_pick(pick)?;
     let timing = timing.unwrap_or_default();
@@ -728,6 +743,11 @@ async fn ask(
     let seat = web_seat(kind, seat.as_deref())?;
     // A later turn stays one for the data gate below even when its session cannot be resumed on this agent.
     let resumed = session.is_some();
+    // A session that once cited private data stays private on every later run, resumable on this agent or not.
+    let session_private = match session.clone() {
+        Some(id) => tokio::task::spawn_blocking(move || sessions::is_private(&id)).await.unwrap_or(true),
+        None => false,
+    };
     let session = resumable(session, kind).await;
     let selected = profile::effective_department(&resolved.profile, &settings.department);
     let requested = department.clone().filter(|d| !d.is_empty());
@@ -771,7 +791,7 @@ async fn ask(
         Some(id) => started_task_is_private(&inputs.resolved, &inputs.department, id).await,
         None => false,
     };
-    let class = run_class_in(&inputs.department, class_formula(resumed, timing.formula.as_deref()), task_private).await?;
+    let class = raise_class(run_class_in(&inputs.department, class_formula(resumed, timing.formula.as_deref()), task_private).await?, cited_private || session_private);
     let private = class == DataClass::Private;
     let handoff = handoff_block(handoff.as_deref(), session.is_none(), kind, private);
     if private && !private_allowed(kind, configured, seat.is_some()) {
@@ -1267,6 +1287,8 @@ fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<Strin
     if let Some(id) = id {
         if let Err(e) = sessions::touch(&id, &ctx.title, &ctx.department, ctx.repo.as_deref(), kind, ctx.task.as_deref(), ctx.sub.as_deref(), ctx.block.as_deref()) {
             tracing::warn!("could not record session: {e}");
+        } else if ctx.bus.private && let Err(e) = sessions::mark_private(&id) {
+            tracing::warn!("could not mark session private: {e}");
         }
         *seen = Some(id);
     }
@@ -1352,6 +1374,11 @@ fn same_agent(owner: Option<DriverKind>, kind: DriverKind) -> bool {
 /// typed text is private whatever opened the chat.
 fn class_formula(resumed: bool, formula: Option<&str>) -> Option<&str> {
     if resumed { None } else { formula }
+}
+
+/// `class`, raised to private when the message cites client data or its session did; never lowered.
+fn raise_class(class: DataClass, cites_private: bool) -> DataClass {
+    if cites_private { DataClass::Private } else { class }
 }
 
 /// The class a run is held to: a private task is private; else the formula's own class when it
@@ -1860,6 +1887,8 @@ fn reason_text(why: &Unavailable, arabic: bool) -> String {
         (Unavailable::NoSubscription, false) => "no subscription".into(),
         (Unavailable::UsageLimit { resets_at: Some(t) }, false) => format!("usage limit, resets {t}"),
         (Unavailable::UsageLimit { resets_at: None }, false) => "usage limit".into(),
+        (Unavailable::Restricted, false) => "account needs verifying".into(),
+        (Unavailable::Restricted, true) => "الحساب يحتاج إلى التحقق".into(),
         (Unavailable::NotSignedIn, true) => "لم يتم تسجيل الدخول".into(),
         (Unavailable::NoSubscription, true) => "لا يوجد اشتراك".into(),
         (Unavailable::UsageLimit { resets_at: Some(t) }, true) => format!("بلغت حد الاستخدام، يتجدد {t}"),
@@ -2295,10 +2324,25 @@ fn stop(job_id: String) -> bool {
     cancel(&job_id)
 }
 
+/// `ready` — which agents and seats are ready to answer, one row each (see [`ready::Ready`]). `fresh` makes the
+/// local checks run again instead of reusing an answer under ten minutes old. Reads state and runs the cheap,
+/// read-only checks; no model is called and no seat window is opened.
+#[tauri::command]
+async fn ready(fresh: Option<bool>) -> Vec<ready::Ready> {
+    tokio::task::spawn_blocking(move || ready::rows_now(fresh.unwrap_or(false))).await.unwrap_or_default()
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("chat")
-        .invoke_handler(tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state])
+        .invoke_handler(tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready])
+        .setup(|app, _api| {
+            let handle = app.clone();
+            ready::set_notifier(move || {
+                let _ = tauri::Emitter::emit(&handle, ready::EVENT, ());
+            });
+            Ok(())
+        })
         .build()
 }
 

@@ -322,6 +322,14 @@ impl bus::Runner for WebAsker {
         bus::Hands.available(kind)
     }
 
+    fn blocked(&self, kind: crate::driver::DriverKind) -> Option<String> {
+        bus::Hands.blocked(kind)
+    }
+
+    fn image_blocked(&self, seat: &str) -> Option<String> {
+        bus::Hands.image_blocked(seat)
+    }
+
     fn images_ready(&self) -> bool {
         bus::Hands.images_ready()
     }
@@ -541,14 +549,21 @@ async fn door_status() -> DoorStatus {
     .unwrap_or(DoorStatus { open: false, dir: String::new(), waiting: 0, working: 0 })
 }
 
+/// Why a message that cites private data gets no picture.
+const PRIVATE_IMAGE: &str = "refused: this message cites private data (a CRM record), so it never goes to a picture seat";
+
 /// `bus_image` — a picture for the person's own /image: `seat` (default gemini) and `ratio` are checked
-/// against kun's lists; refused when the department's data class is private. One picture at a time; no
+/// against kun's lists; refused when the department's data class is private or `private` is true (the message cites a CRM record). One picture at a time; no
 /// `bus://result`. `repo` is accepted for the chat's sake and not used.
 #[tauri::command]
 #[allow(clippy::too_many_arguments, unused_variables)]
-async fn bus_image(job_id: String, prompt: String, seat: Option<String>, ratio: Option<String>, department: Option<String>, repo: Option<String>) -> bus::BusImage {
+async fn bus_image(job_id: String, prompt: String, seat: Option<String>, ratio: Option<String>, department: Option<String>, repo: Option<String>, private: Option<bool>) -> bus::BusImage {
     let seat_name = seat.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| bus::IMAGE_SEATS[0].to_owned());
     let no = |why: String| bus::BusImage { ok: false, file: None, seat: seat_name.clone(), error: Some(why) };
+    // A message that cites a CRM record (client data) never goes to a picture seat, whatever the department.
+    if private == Some(true) {
+        return no(PRIVATE_IMAGE.to_owned());
+    }
     // The same class function `ask` uses: a private department's words stay out of a picture seat.
     let dept = tokio::task::spawn_blocking(move || {
         let settings = crate::settings::load().map_err(|e| e.to_string())?;

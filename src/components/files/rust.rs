@@ -328,30 +328,41 @@ fn complete_in(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> 
     let Ok(read) = fs::read_dir(&dir) else {
         return Vec::new();
     };
-    let want = last.to_lowercase();
     let sep = if folder.contains('\\') && cfg!(windows) { '\\' } else { '/' };
-    let mut rows: Vec<(u8, PathMatch)> = read
+    let rows: Vec<(u8, PathMatch)> = read
         .filter_map(Result::ok)
         .take(MAX_ENTRIES)
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
-            if (name.starts_with('.') && !last.starts_with('.')) || (SKIPPED.contains(&name.as_str()) && !last.starts_with(name.as_str())) {
-                return None;
-            }
-            let lower = name.to_lowercase();
-            let rank = if lower.starts_with(&want) {
-                0
-            } else if lower.contains(&want) {
-                1
-            } else {
-                return None;
-            };
+            let rank = name_rank(&name, last)?;
             let full = e.path();
             let is_dir = fs::metadata(&full).is_ok_and(|m| m.is_dir());
             let shown = format!("{folder}{name}{}", if is_dir { sep.to_string() } else { String::new() });
             Some((rank, PathMatch { path: full.display().to_string(), shown, dir: is_dir }))
         })
         .collect();
+    finish(rows)
+}
+
+/// How well a folder entry `name` answers the last typed part `last`: 0 starts with it, 1 holds it (case-insensitive),
+/// `None` no match or never offered (hidden names unless `last` starts with `.`; `.git`, `node_modules`, `target`,
+/// `.next` unless `last` starts with their name).
+fn name_rank(name: &str, last: &str) -> Option<u8> {
+    if (name.starts_with('.') && !last.starts_with('.')) || (SKIPPED.contains(&name) && !last.starts_with(name)) {
+        return None;
+    }
+    let (lower, want) = (name.to_lowercase(), last.to_lowercase());
+    if lower.starts_with(&want) {
+        Some(0)
+    } else if lower.contains(&want) {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+/// Better rank first, folders first, then by name; at most 50.
+fn finish(mut rows: Vec<(u8, PathMatch)>) -> Vec<PathMatch> {
     rows.sort_by(|a, b| {
         a.0.cmp(&b.0)
             .then_with(|| b.1.dir.cmp(&a.1.dir))
@@ -431,6 +442,14 @@ fn search_project(base: &Path, query: &str) -> Vec<PathMatch> {
 /// What "@query" offers: a path (`~/`, `/`, `./`, or one that lists something) walks the folders; a word searches the
 /// whole selected repo, and a path that lists nothing does too.
 fn offer(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> {
+    offer_with(home, base, query, &archive_now)
+}
+
+/// [`offer`] with the company archive handed in (looked up only when the query names it).
+fn offer_with(home: &Path, base: Option<&Path>, query: &str, archive: &dyn Fn() -> Option<Archive>) -> Vec<PathMatch> {
+    if let Some(found) = cloud_complete(home, query, archive) {
+        return found;
+    }
     let Some(repo) = base.filter(|_| !query.is_empty() && !query.starts_with(['~', '.', '/', '\\']) && !Path::new(query).is_absolute()) else {
         return complete_in(home, base, query);
     };
@@ -443,19 +462,381 @@ fn offer(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> {
     if query.contains(separators()) { search() } else { walk() }
 }
 
-/// Each tag as an existing file or folder, in order, else `None`. At most 20 are read; the rest are `None`.
+/// Each tag as an existing file or folder, in order, else `None` (a `<source>:` tag is read through [`cloud_tag`]). At most 20 are read; the rest are `None`.
 fn tags_in(home: &Path, base: Option<&Path>, tags: &[String]) -> Vec<Option<PathMatch>> {
+    tags_with(home, base, tags, &archive_now)
+}
+
+/// [`tags_in`] with the company archive handed in.
+fn tags_with(home: &Path, base: Option<&Path>, tags: &[String], archive: &dyn Fn() -> Option<Archive>) -> Vec<Option<PathMatch>> {
     tags.iter()
         .enumerate()
         .map(|(i, tag)| {
             if i >= MAX_TAGS || tag.trim().is_empty() {
                 return None;
             }
+            if let Tag::Source(found) = cloud_tag(home, tag, archive) {
+                return found;
+            }
             let path = expand(home, base, tag)?;
             let meta = fs::metadata(&path).ok()?;
             Some(PathMatch { path: path.display().to_string(), shown: tag.clone(), dir: meta.is_dir() })
         })
         .collect()
+}
+
+// ----------------------------------------------------------------------------- @ sources: cloud folders and the archive
+
+/// Where a source lives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export, export_to = "files/types.ts")]
+pub enum SourceKind {
+    Disk,
+    Cloud,
+}
+
+/// A place `@` can reference: the home folder, the disk, a synced cloud folder, the company archive.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "files/types.ts")]
+pub struct Source {
+    /// `home`, `disk`, `drive`, `icloud`, `archive`, or a short lowercase slug (`dropbox`, `onedrive-2`).
+    pub id: String,
+    /// The service name only, never an account.
+    pub name: String,
+    pub kind: SourceKind,
+}
+
+/// A synced cloud folder on this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Synced {
+    pub id: String,
+    pub name: String,
+    /// Canonical.
+    pub root: PathBuf,
+}
+
+/// The ids no synced folder may take.
+const FIXED_IDS: [&str; 3] = ["home", "disk", "archive"];
+/// The remote the company archive lives on, and the folder that is its root.
+const ARCHIVE_REMOTE: &str = "hidrive:";
+const ARCHIVE_ROOT: &str = "hidrive:archive";
+/// How long one `rclone` call may run.
+const RCLONE_LIMIT: std::time::Duration = std::time::Duration::from_secs(8);
+/// How long an archive folder listing is kept, and how long "is rclone set up" is.
+const LISTING_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+const ARCHIVE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+/// The most bytes of one listing that are read, and the most listings kept.
+const MAX_LISTING_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_LISTINGS: usize = 200;
+
+/// A service name as a short lowercase id: its ASCII letters and digits.
+fn slug(service: &str) -> String {
+    service.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_lowercase()).collect()
+}
+
+/// The service a folder of `~/Library/CloudStorage` belongs to: `GoogleDrive-name@mail.com` is Google Drive. The
+/// account part is dropped here and never shown.
+fn cloud_service(folder: &str) -> Option<(String, String)> {
+    let service: String = folder.chars().take_while(|c| !matches!(c, '-' | '@')).collect();
+    let (id, name) = match service.as_str() {
+        "GoogleDrive" => ("drive".to_owned(), "Google Drive".to_owned()),
+        "OneDrive" => ("onedrive".to_owned(), "OneDrive".to_owned()),
+        "Dropbox" => ("dropbox".to_owned(), "Dropbox".to_owned()),
+        "Box" => ("box".to_owned(), "Box".to_owned()),
+        other => (slug(other), other.to_owned()),
+    };
+    (id.len() >= 2).then_some((id, name))
+}
+
+/// The synced cloud folders under `home`: the services in `~/Library/CloudStorage`, iCloud Drive, and the folders the
+/// desktop clients make in the home folder (`Dropbox`, `OneDrive`, `Google Drive`, `iCloudDrive`). A second one of an id
+/// is `id-2`. Folders only; nothing is read inside them.
+pub(crate) fn synced_in(home: &Path) -> Vec<Synced> {
+    let mut found: Vec<(String, String, PathBuf)> = Vec::new();
+    let is_dir = |p: &Path| fs::metadata(p).is_ok_and(|m| m.is_dir());
+    if let Ok(read) = fs::read_dir(home.join("Library").join("CloudStorage")) {
+        let mut names: Vec<String> = read.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| !n.starts_with('.')).collect();
+        names.sort();
+        for n in names {
+            let path = home.join("Library").join("CloudStorage").join(&n);
+            if let Some((id, name)) = cloud_service(&n).filter(|_| is_dir(&path)) {
+                found.push((id, name, path));
+            }
+        }
+    }
+    let icloud = home.join("Library").join("Mobile Documents").join("com~apple~CloudDocs");
+    if is_dir(&icloud) {
+        found.push(("icloud".to_owned(), "iCloud Drive".to_owned(), icloud));
+    }
+    for (id, name, dir) in [("drive", "Google Drive", "Google Drive"), ("onedrive", "OneDrive", "OneDrive"), ("dropbox", "Dropbox", "Dropbox"), ("icloud", "iCloud Drive", "iCloudDrive")] {
+        let path = home.join(dir);
+        if is_dir(&path) {
+            found.push((id.to_owned(), name.to_owned(), path));
+        }
+    }
+    let mut out: Vec<Synced> = Vec::new();
+    for (id, name, path) in found {
+        let root = fs::canonicalize(&path).unwrap_or(path);
+        if out.iter().any(|s| s.root == root) {
+            continue;
+        }
+        let n = (1u32..1000).find(|n| {
+            let candidate = if *n == 1 { id.clone() } else { format!("{id}-{n}") };
+            !FIXED_IDS.contains(&candidate.as_str()) && !out.iter().any(|s| s.id == candidate)
+        });
+        let Some(n) = n else { continue };
+        let (id, name) = if n == 1 { (id, name) } else { (format!("{id}-{n}"), format!("{name} ({n})")) };
+        out.push(Synced { id, name, root });
+    }
+    out
+}
+
+/// The canonical roots of the synced cloud folders under `home`.
+pub(crate) fn synced_roots(home: &Path) -> Vec<PathBuf> {
+    synced_in(home).into_iter().map(|s| s.root).collect()
+}
+
+/// The sources that exist on this computer under `home`, the archive left out (see [`sources_now`]).
+fn sources_in(home: &Path) -> Vec<Source> {
+    let mut out = vec![
+        Source { id: "home".into(), name: "Home".into(), kind: SourceKind::Disk },
+        Source { id: "disk".into(), name: "Disk".into(), kind: SourceKind::Disk },
+    ];
+    out.extend(synced_in(home).into_iter().map(|s| Source { id: s.id, name: s.name, kind: SourceKind::Cloud }));
+    out
+}
+
+// --- the company archive, through rclone
+
+/// `rclone` and how long one call may take.
+#[derive(Debug, Clone)]
+struct Archive {
+    bin: PathBuf,
+    limit: std::time::Duration,
+}
+
+/// Runs `bin args` and returns its stdout. The call is killed at `limit`; stdin and stderr are closed, and at most
+/// [`MAX_LISTING_BYTES`] are read.
+fn run_capped(bin: &Path, args: &[&str], limit: std::time::Duration) -> Result<String, FilesError> {
+    let mut cmd = crate::quiet::hidden(Command::new(bin));
+    cmd.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+    let mut child = cmd.spawn().map_err(|e| FilesError::Io(e.to_string()))?;
+    let mut stdout = child.stdout.take().ok_or_else(|| FilesError::Io("no output".into()))?;
+    // The reader is not joined: a killed call can leave a grandchild holding the pipe.
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = (&mut stdout).take(MAX_LISTING_BYTES).read_to_end(&mut bytes);
+        let _ = tx.send(bytes);
+    });
+    let deadline = std::time::Instant::now() + limit;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if std::time::Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(FilesError::Io("the archive did not answer in time".into()));
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(15)),
+            Err(e) => return Err(FilesError::Io(e.to_string())),
+        }
+    };
+    let bytes = rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or_default();
+    if !status.success() {
+        return Err(FilesError::Io("the archive could not be read".into()));
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Whether `rclone listremotes` output names the archive's remote.
+fn has_archive_remote(output: &str) -> bool {
+    output.lines().any(|l| l.trim() == ARCHIVE_REMOTE)
+}
+
+/// `Some` when `bin` has the archive remote configured.
+fn detect_archive(bin: &Path, limit: std::time::Duration) -> Option<Archive> {
+    let out = run_capped(bin, &["listremotes"], limit).ok()?;
+    has_archive_remote(&out).then(|| Archive { bin: bin.to_path_buf(), limit })
+}
+
+type ArchiveCache = Option<(std::time::Instant, Option<Archive>)>;
+static ARCHIVE: std::sync::Mutex<ArchiveCache> = std::sync::Mutex::new(None);
+
+/// The company archive when `rclone` is installed and has the `hidrive:` remote; remembered for 10 minutes.
+fn archive_now() -> Option<Archive> {
+    let mut kept = ARCHIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((at, found)) = kept.as_ref()
+        && at.elapsed() < ARCHIVE_TTL
+    {
+        return found.clone();
+    }
+    let found = crate::driver::find_binary("rclone", &crate::driver::search_dirs()).and_then(|bin| detect_archive(&bin, RCLONE_LIMIT));
+    *kept = Some((std::time::Instant::now(), found.clone()));
+    found
+}
+
+/// The path text after `archive:` when it is safe to hand to rclone: no `..`, no control character or backslash, and no
+/// leading `-` or `/`.
+fn archive_rest(rest: &str) -> Option<&str> {
+    let bad = rest.starts_with(['-', '/']) || rest.chars().any(|c| c.is_control() || c == '\\') || rest.split('/').any(|seg| seg == "..");
+    (!bad).then_some(rest)
+}
+
+/// The rclone path of a folder of the archive (`dir` without a trailing slash, empty for the root).
+fn archive_remote(dir: &str) -> String {
+    if dir.is_empty() { ARCHIVE_ROOT.to_owned() } else { format!("{ARCHIVE_ROOT}/{dir}") }
+}
+
+type Listing = std::sync::Arc<Vec<(String, bool)>>;
+type ListingCache = std::collections::HashMap<(PathBuf, String), (std::time::Instant, Listing)>;
+static LISTINGS: std::sync::Mutex<Option<ListingCache>> = std::sync::Mutex::new(None);
+
+/// The names in a folder of the archive as `(name, is folder)`, from `rclone lsf --max-depth 1`; kept for 60 seconds
+/// per folder. `None` when rclone fails or times out. Reads names only.
+fn archive_list(archive: &Archive, dir: &str) -> Option<Listing> {
+    let remote = archive_remote(dir);
+    let key = (archive.bin.clone(), remote.clone());
+    {
+        let mut kept = LISTINGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let map = kept.get_or_insert_with(ListingCache::new);
+        if let Some((at, list)) = map.get(&key)
+            && at.elapsed() < LISTING_TTL
+        {
+            return Some(list.clone());
+        }
+    }
+    let out = run_capped(&archive.bin, &["lsf", "--max-depth", "1", "--", &remote], archive.limit).ok()?;
+    let list: Listing = std::sync::Arc::new(
+        out.lines()
+            .map(|l| l.trim_end_matches('\r'))
+            .filter(|l| !l.is_empty())
+            .map(|l| match l.strip_suffix('/') {
+                Some(name) => (name.to_owned(), true),
+                None => (l.to_owned(), false),
+            })
+            .take(MAX_ENTRIES)
+            .collect(),
+    );
+    let mut kept = LISTINGS.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let map = kept.get_or_insert_with(ListingCache::new);
+    map.retain(|_, (at, _)| at.elapsed() < LISTING_TTL);
+    if map.len() >= MAX_LISTINGS {
+        map.clear();
+    }
+    map.insert(key, (std::time::Instant::now(), list.clone()));
+    Some(list)
+}
+
+// --- "<source>:<rest>"
+
+/// `source:rest` split at the first colon, when the word before it looks like a source id.
+fn split_source(text: &str) -> Option<(&str, &str)> {
+    let (word, rest) = text.split_once(':')?;
+    (word.len() >= 2 && word.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')).then_some((word, rest))
+}
+
+/// What a `source:` word stands for.
+enum Target {
+    Synced(PathBuf),
+    Archive(Archive),
+}
+
+/// The place `word` names on this computer, else `None` (an ordinary query).
+fn target(home: &Path, word: &str, archive: &dyn Fn() -> Option<Archive>) -> Option<Target> {
+    if word == "archive" {
+        return archive().map(Target::Archive);
+    }
+    synced_in(home).into_iter().find(|s| s.id == word).map(|s| Target::Synced(s.root))
+}
+
+/// `rest` as a path under a synced folder, lexically: leading separators are dropped, and a `..`, a NUL, a drive or a
+/// root anywhere gives `None`. Disk is not touched.
+fn synced_rest(root: &Path, rest: &str) -> Option<PathBuf> {
+    if rest.contains('\0') || rest.split(separators()).any(|seg| seg == "..") {
+        return None;
+    }
+    let trimmed = rest.trim_matches(separators());
+    if trimmed.is_empty() {
+        return Some(root.to_path_buf());
+    }
+    Path::new(trimmed).components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)).then(|| root.join(trimmed))
+}
+
+/// The matches of `source:rest`: the one folder `rest` names up to its last separator, filtered by what follows.
+/// `None` when the word is not a source on this computer.
+fn cloud_complete(home: &Path, query: &str, archive: &dyn Fn() -> Option<Archive>) -> Option<Vec<PathMatch>> {
+    let (word, rest) = split_source(query)?;
+    let target = target(home, word, archive)?;
+    let cut = rest.rfind(separators()).map_or(0, |i| i + 1);
+    let (folder, last) = rest.split_at(cut);
+    let shown_folder = format!("{word}:{folder}");
+    Some(match target {
+        Target::Synced(root) => {
+            let Some(dir) = synced_rest(&root, folder) else { return Some(Vec::new()) };
+            let Ok(read) = fs::read_dir(&dir) else { return Some(Vec::new()) };
+            let rows = read
+                .filter_map(Result::ok)
+                .take(MAX_ENTRIES)
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    let rank = name_rank(&name, last)?;
+                    let full = e.path();
+                    let is_dir = fs::metadata(&full).is_ok_and(|m| m.is_dir());
+                    let shown = format!("{shown_folder}{name}{}", if is_dir { "/" } else { "" });
+                    Some((rank, PathMatch { path: full.display().to_string(), shown, dir: is_dir }))
+                })
+                .collect();
+            finish(rows)
+        }
+        Target::Archive(a) => {
+            if archive_rest(rest).is_none() {
+                return Some(Vec::new());
+            }
+            let dir = folder.trim_end_matches('/');
+            let Some(names) = archive_list(&a, dir) else { return Some(Vec::new()) };
+            let rows = names
+                .iter()
+                .filter_map(|(name, is_dir)| {
+                    let rank = name_rank(name, last)?;
+                    let shown = format!("{shown_folder}{name}{}", if *is_dir { "/" } else { "" });
+                    let path = format!("{}/{name}", archive_remote(dir));
+                    Some((rank, PathMatch { path, shown, dir: *is_dir }))
+                })
+                .collect();
+            finish(rows)
+        }
+    })
+}
+
+/// What a tag is: an ordinary path, or `source:rest` (naming an existing file or folder, or nothing).
+enum Tag {
+    Ordinary,
+    Source(Option<PathMatch>),
+}
+
+/// A `source:rest` tag as an existing file or folder; [`Tag::Ordinary`] when its word is not a source here. Names only:
+/// a file is never fetched.
+fn cloud_tag(home: &Path, tag: &str, archive: &dyn Fn() -> Option<Archive>) -> Tag {
+    let Some((word, rest)) = split_source(tag) else { return Tag::Ordinary };
+    let Some(target) = target(home, word, archive) else { return Tag::Ordinary };
+    Tag::Source(match target {
+        Target::Synced(root) => synced_rest(&root, rest).and_then(|path| {
+            let meta = fs::metadata(&path).ok()?;
+            Some(PathMatch { path: path.display().to_string(), shown: tag.to_owned(), dir: meta.is_dir() })
+        }),
+        Target::Archive(a) => archive_rest(rest).and_then(|rest| {
+            let clean = rest.trim_end_matches('/');
+            if clean.is_empty() {
+                return Some(PathMatch { path: ARCHIVE_ROOT.to_owned(), shown: tag.to_owned(), dir: true });
+            }
+            let (parent, name) = clean.rsplit_once('/').unwrap_or(("", clean));
+            let list = archive_list(&a, parent)?;
+            let (_, is_dir) = list.iter().find(|(n, _)| n == name)?;
+            Some(PathMatch { path: archive_remote(clean), shown: tag.to_owned(), dir: *is_dir })
+        }),
+    })
 }
 
 /// The folder a repo name stands for, resolved the way `ask` resolves `repo`: it must be a repo the profile may
@@ -489,6 +870,21 @@ async fn tags(tags: Vec<String>, base: Option<String>) -> Vec<Option<PathMatch>>
             return vec![None; tags.len()];
         };
         tags_in(&home, base_dir(base.as_deref()).as_deref(), &tags)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// `sources` — the places `@` can reference on this computer: home, disk, each synced cloud folder (service name only,
+/// never the account) and, when `rclone` has the `hidrive:` remote, the company archive.
+#[tauri::command]
+async fn sources() -> Vec<Source> {
+    tokio::task::spawn_blocking(|| {
+        let mut out = dirs::home_dir().map(|h| sources_in(&h)).unwrap_or_default();
+        if archive_now().is_some() {
+            out.push(Source { id: "archive".into(), name: "Company Drive".into(), kind: SourceKind::Cloud });
+        }
+        out
     })
     .await
     .unwrap_or_default()
@@ -528,7 +924,7 @@ async fn reveal(path: String) -> Result<(), FilesError> {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("files")
-        .invoke_handler(tauri::generate_handler![roots, list, read, reveal, complete, tags])
+        .invoke_handler(tauri::generate_handler![roots, list, read, reveal, complete, tags, sources])
         .build()
 }
 

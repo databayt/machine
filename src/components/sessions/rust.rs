@@ -43,6 +43,10 @@ pub struct Session {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub block: Option<String>,
+    /// The chat cited private data (a CRM record) at some point: every later run of it is private. Absent for older sessions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(skip)]
+    pub private: bool,
     #[ts(type = "number")]
     pub created_at: u64,
     #[ts(type = "number")]
@@ -195,6 +199,7 @@ pub fn upsert_in(
                 task: task.and_then(clean_task),
                 sub: sub.and_then(clean_keyword),
                 block: block.and_then(clean_keyword),
+                private: false,
                 created_at: at,
                 updated_at: at,
             };
@@ -204,6 +209,50 @@ pub fn upsert_in(
         write(dir, all)?;
         Ok(session)
     })
+}
+
+/// Marks the session private for good: a later run that resumes it is private whatever the request says.
+///
+/// # Errors
+/// On a bad id, an unknown id, or a file failure.
+pub fn mark_private_in(dir: &Path, id: &str) -> Result<(), SessionsError> {
+    if !valid_id(id) {
+        return Err(SessionsError::BadId);
+    }
+    locked(|| {
+        let mut all = read(dir)?;
+        let s = all.iter_mut().find(|s| s.id == id).ok_or(SessionsError::NotFound)?;
+        if !s.private {
+            s.private = true;
+            write(dir, all)?;
+        }
+        Ok(())
+    })
+}
+
+/// Whether the recorded session is private. A session with no record is not; a record that cannot be read counts as
+/// private, so a damaged file never lets private work move to a free route.
+#[must_use]
+pub fn is_private_in(dir: &Path, id: &str) -> bool {
+    match get_in(dir, id) {
+        Ok(s) => s.private,
+        Err(SessionsError::NotFound | SessionsError::BadId) => false,
+        Err(_) => true,
+    }
+}
+
+/// [`mark_private_in`] on the app's own folder.
+///
+/// # Errors
+/// See [`mark_private_in`].
+pub fn mark_private(id: &str) -> Result<(), SessionsError> {
+    mark_private_in(&machine_dir()?, id)
+}
+
+/// [`is_private_in`] on the app's own folder.
+#[must_use]
+pub fn is_private(id: &str) -> bool {
+    machine_dir().is_ok_and(|d| is_private_in(&d, id))
 }
 
 /// # Errors

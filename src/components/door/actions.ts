@@ -14,9 +14,9 @@ export async function doorStatus(): Promise<DoorStatus | null> {
 // ---- the bus: results into the chat, a picture, a stop ----
 
 /** One picture through a seat (Gemini or ChatGPT): can take minutes. `department` is the chat's (Rust refuses a private one). */
-export async function busImage(a: { jobId: string; prompt: string; seat?: string | null; ratio?: string | null; department?: string | null; repo?: string | null }): Promise<BusImage> {
+export async function busImage(a: { jobId: string; prompt: string; seat?: string | null; ratio?: string | null; department?: string | null; repo?: string | null; private?: boolean | null }): Promise<BusImage> {
   if (!isTauri()) throw new Error("not in the machine app")
-  return invoke<BusImage>("plugin:door|bus_image", { jobId: a.jobId, prompt: a.prompt, seat: a.seat ?? null, ratio: a.ratio ?? null, department: a.department ?? null, repo: a.repo ?? null })
+  return invoke<BusImage>("plugin:door|bus_image", { jobId: a.jobId, prompt: a.prompt, seat: a.seat ?? null, ratio: a.ratio ?? null, department: a.department ?? null, repo: a.repo ?? null, private: a.private ? true : null })
 }
 
 /** Stops a bus run by its job id. False when it was not running. */

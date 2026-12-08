@@ -19,7 +19,7 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 use tokio::{
-    io::{AsyncBufReadExt, BufReader},
+    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
     process::Command,
 };
 use ts_rs::TS;
@@ -877,9 +877,33 @@ fn inherited_to_remove(job: &Job, inherited: impl Iterator<Item = String>) -> Ve
 /// # Errors
 /// When the driver is missing, the job is invalid, the process cannot start, or it times out.
 pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
+    // A seat records its own state (`web::run_seat`); an agent's run ends in a state here: a sign-in, usage-limit or
+    // account error, or an answer, tells the readiness list.
     if job.driver == DriverKind::Web {
         return run_web(job, emit).await;
     }
+    let mut watch = crate::chat::ready::Watch::default();
+    let result = run_agent(job, |event| {
+        watch.see(&event);
+        emit(event);
+    })
+    .await;
+    watch.finish(&crate::chat::ready::agent_target(job.driver));
+    result
+}
+
+/// The most stderr kept from an agent that printed nothing on stdout.
+const STDERR_KEEP: u64 = 4 * 1024;
+
+/// The last non-empty line of an agent's stderr, with credentials taken out (the redaction the gate uses).
+#[must_use]
+pub fn stderr_error(stderr: &str) -> Option<String> {
+    let line = stderr.lines().map(str::trim).rev().find(|l| !l.is_empty())?;
+    let (clean, _) = crate::gate::redact::redact(line);
+    Some(clean.chars().take(400).collect())
+}
+
+async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
     let bin = find_driver(job.driver, &search_dirs())
         .ok_or(DriverError::NotInstalled(job.driver.binary()))?;
     let args = args_for(job)?;
@@ -902,7 +926,7 @@ pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), Dr
         .envs(job.env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
         .map_err(|e| DriverError::Spawn(job.driver.binary(), e))?;
@@ -911,12 +935,24 @@ pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), Dr
         .stdout
         .take()
         .ok_or(DriverError::Invalid("no stdout"))?;
+    // At most 4 KB of stderr are kept, read beside stdout so a full pipe never stalls the agent; they are used only
+    // when stdout stays empty (Hermes prints its sign-in error there).
+    let stderr_task = child.stderr.take().map(|mut err| {
+        tokio::spawn(async move {
+            let mut kept = Vec::new();
+            let _ = (&mut err).take(STDERR_KEEP).read_to_end(&mut kept).await;
+            let _ = tokio::io::copy(&mut err, &mut tokio::io::sink()).await;
+            String::from_utf8_lossy(&kept).into_owned()
+        })
+    });
     let mut lines = BufReader::new(stdout).lines();
     let secs = job.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
     let mut finished = false;
     let read = async {
         let mut plain = String::new();
+        let mut any_stdout = false;
         while let Ok(Some(line)) = lines.next_line().await {
+            any_stdout |= !line.trim().is_empty();
             if job.driver == DriverKind::Hermes {
                 plain.push_str(&line);
                 plain.push('\n');
@@ -928,7 +964,14 @@ pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), Dr
             }
         }
         let status = child.wait().await;
-        if job.driver == DriverKind::Hermes {
+        let stderr_line = match (any_stdout, stderr_task) {
+            // A background child of the agent can hold the pipe open: the wait is short.
+            (false, Some(task)) => tokio::time::timeout(Duration::from_secs(2), task).await.ok().and_then(Result::ok).and_then(|t| stderr_error(&t)),
+            _ => None,
+        };
+        if let Some(message) = stderr_line {
+            emit(Event::Error { message });
+        } else if job.driver == DriverKind::Hermes {
             let ok = status.is_ok_and(|s| s.success());
             for event in hermes_events(&plain) {
                 emit(match event {
@@ -981,6 +1024,8 @@ pub enum Unavailable {
     UsageLimit { resets_at: Option<String> },
     /// The account has no usable subscription or billing (organization disabled, credit balance too low).
     NoSubscription,
+    /// The account needs checking or may not use the agent (Antigravity's "Verify your account" / "not eligible").
+    Restricted,
 }
 
 /// Longest message that can be one of the CLI's own availability lines (a long body is a real answer).
@@ -1015,9 +1060,13 @@ pub fn classify_unavailable(text: &str) -> Option<Unavailable> {
     if has(&["credit balance is too low", "credit balance too low", "organization has been disabled", "requires a claude.ai subscription"]) {
         return Some(Unavailable::NoSubscription);
     }
+    if has(&["verify your account", "not eligible"]) {
+        return Some(Unavailable::Restricted);
+    }
     if has(&[
         "please run /login",
         "not logged in",
+        "no access token found",
         "invalid api key",
         "oauth token revoked",
         "login expired",

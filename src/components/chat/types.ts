@@ -15,6 +15,20 @@ name: string,
 path: string, };
 
 /**
+ * One row of the list: `target` is `agent:codex` or `seat:chatgpt`.
+ */
+export type Ready = { target: string, ready: boolean, reason: Reason | null, 
+/**
+ * When a limit ends, in the words the site or CLI used (or an ISO time).
+ */
+until: string | null, };
+
+/**
+ * Why a target is not ready.
+ */
+export type Reason = "login" | "limit" | "restricted" | "missing" | "unknown";
+
+/**
  * What the person is focused on when they ask for a rewrite: the sub-department, the block (and its folder),
  * the open issue and the sprint. Every field is optional; an empty focus changes nothing in the prompt.
  */

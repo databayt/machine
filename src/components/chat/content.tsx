@@ -34,6 +34,7 @@ import { ask, refine, runState, stop } from "./actions";
 import { busImage, busStop, doorStatus, onBusResult } from "../door/actions";
 import { Pictures } from "./pictures";
 import { localRefs, mergeDirs } from "./mention-pure";
+import { acceptFiles, answerPrivate, hasCrm, privacyStop, readable, restoreCrm, wantsIssue, type PrivacyStop } from "./private-pure";
 import { mentionCopy } from "./mention-config";
 import { busView, isMine, rememberJob, validBusResult } from "./bus-result-pure";
 import { splitNote } from "./activity-pure";
@@ -50,12 +51,14 @@ import { detectBlock, shortTitle } from "./block-name";
 import { ContextLine, useWorkingContext } from "./context";
 import { copy as gabrielCopy } from "../gabriel/config";
 import { planWorthy } from "../gabriel/pure";
-import { KUN, laneOf, mentionTarget, readPick, readTarget, writePick, writeTarget } from "./target-pure";
+import { KUN, laneOf, mentionTarget, readPick, readSavedTarget, readTarget, writePick, writeTarget } from "./target-pure";
 import { addBusAnswer, attachBusAnswers, formatHandoff, type BusAnswer } from "./bus-pure";
-import { type ArgEnv, type CommandName, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, parseImage, splitAsk, statusReply } from "./command-pure";
+import { type ArgEnv, type CommandName, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, parseImage, splitAsk, statusReply, IMAGE_SEATS } from "./command-pure";
 import { command as commandCopy, fill as fillText } from "./command-config";
 import { useCommandData } from "./use-command-data";
 import { useTargetRows } from "./use-target-rows";
+import { fallbackNote, imageBlockedLine, imageSeat, namedUnready, notReadyLines, plainFailure, targetLabel } from "./ready-pure";
+import { refreshReady, useReady } from "./use-ready";
 import { copy, greeting, tr } from "./config";
 import { type Chip, type SlashEntry, chipFacts, matchSkills, packIds, routeChip } from "./keywords";
 import { type Focus, focusIssue, refineFocus, stationFocus } from "./focus";
@@ -114,6 +117,12 @@ const warmCards = () => {
  * starter cards above a pill composer pinned to the bottom, user bubbles, plain agent text, folded tool
  * steps and an orange working line. The mega menu (layout) holds chats, lanes and settings.
  */
+/** The one line a private chat says when a send would leave Kun and Claude. */
+const stopLine = (stop: Exclude<PrivacyStop, null>, isAr: boolean): string => {
+  const c = stop === "image" ? mentionCopy.stopImage : stop === "issue" ? mentionCopy.stopIssue : mentionCopy.stopAgent;
+  return isAr ? c.ar : c.en;
+};
+
 export default function ChatContent({
   lang,
   session: resume,
@@ -150,6 +159,8 @@ export default function ChatContent({
   const [splitOk, setSplitOk] = useState(false);
   /** Agents installed here and the chat seats, for "ask Codex to…" at the start of a first message. */
   const targetRows = useTargetRows(inApp === true);
+  /** Which agents and seats are ready: a saved one that is not is replaced by Kun, with one muted line saying why. */
+  const ready = useReady();
   // What the chat commands read (agents, seats, tools; models only when a command needs them).
   const cmdData = useCommandData(inApp === true, isAr ? "كُن" : "Kun");
   const [resumed, setResumed] = useState<string | null>(resumeTitle ?? null);
@@ -264,6 +275,13 @@ export default function ChatContent({
   const busAnswers = useRef<BusAnswer[]>([]);
   /** The folders this chat may open (tagged with @ or attached): kept for every later turn, so a resumed session has the same access. New chat clears them. */
   const chatDirs = useRef<string[]>([]);
+  /** A CRM record is in this chat: it is private until New chat (Kun or Claude only, nothing public). The ref is read at send time; the state redraws what depends on it. */
+  const chatPrivate = useRef(false);
+  const [privChat, setPrivChat] = useState(false);
+  const markPrivate = useCallback(() => {
+    chatPrivate.current = true;
+    setPrivChat(true);
+  }, []);
   /** The ids of the agent runs this chat started: a `bus://result` for any other job is not this chat's. */
   const busJobs = useRef(new Set<string>());
   /** The running `/image` job (stopped through the door, not the chat). */
@@ -619,6 +637,7 @@ export default function ChatContent({
             void speak(parseTurn(e.result).prose, isAr ? "ar" : "en").catch(() => {});
           patchLast((m) => {
             const failed = !e.ok && e.result !== "stopped";
+            const why = failed ? plainFailure(e.result ?? "", isAr, chatPrivate.current) : null;
             // A finished turn that ends with a block: questions show the wizard, a plan the plan card, a spec the spec card.
             const { prose, questions, plan, spec, remember } = failed
               ? { prose: m.text || e.result || "", questions: null, plan: null, spec: null, remember: null }
@@ -631,16 +650,16 @@ export default function ChatContent({
               planBlock: plan,
               spec,
               remember,
-              error: failed ? t(copy.runError) : undefined,
+              error: failed ? (why?.kind ? why.text : t(copy.runError)) : undefined,
+              failKind: why?.kind ?? undefined,
             };
           });
           break;
         case "error":
-          patchLast((m) => ({
-            ...settle(m),
-            streaming: false,
-            error: e.message,
-          }));
+          patchLast((m) => {
+            const why = plainFailure(e.message, isAr, chatPrivate.current);
+            return { ...settle(m), streaming: false, error: why.text, failKind: why.kind ?? undefined };
+          });
           break;
       }
     },
@@ -698,6 +717,21 @@ export default function ChatContent({
     ) => {
       const text = prompt.trim();
       if (!text || busy) return;
+      // A private chat goes to Kun or Claude only: a send that would go elsewhere stops here, before anything starts.
+      const priv = answerPrivate(hasCrm(text), chatPrivate.current);
+      const stop = privacyStop({ priv, target: opts?.target ?? readTarget() });
+      if (stop) {
+        const line = stopLine(stop, isArRef.current);
+        setMessages([
+          ...base,
+          { role: "user", text, tools: [], live: null, local: true, front: "answer", command: true },
+          { role: "assistant", text: line, tools: [], live: null, local: true, front: "answer", command: true },
+        ]);
+        return;
+      }
+      if (priv) markPrivate();
+      // What the gate, the front layer and the title read never holds the CRM record: it is taken out here and put back in the prompt.
+      const seen = readable(text);
       const timing = { formula: stationRef.current?.id ?? null, tTap: tapRef.current, tSend: Date.now() };
       tapRef.current = null;
       sourceRef.current = null;
@@ -716,7 +750,7 @@ export default function ChatContent({
       const seatPath = (opts?.target ?? readTarget()).startsWith("seat:") && localRefs(text).length > 0;
       setMessages([
         ...base,
-        { role: "user", text, tools: [], live: null, ...extra, ...(opts?.dirs?.length ? { dirs: opts.dirs } : {}), ...(seatPath ? { seatPath: true } : {}) },
+        { role: "user", text, tools: [], live: null, ...extra, ...(opts?.dirs?.length ? { dirs: opts.dirs } : {}), ...(seatPath ? { seatPath: true } : {}), ...(priv ? { private: true } : {}) },
         {
           role: "assistant",
           text: "",
@@ -769,7 +803,7 @@ export default function ChatContent({
         if (opts?.gate) {
           try {
             const g = await prepare({
-              raw: text,
+              raw: seen.text,
               source: opts.gate.source,
               selectedDept: sessionDept.current ?? ctx.dept,
               repo: ctx.repo || null,
@@ -783,9 +817,9 @@ export default function ChatContent({
               refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
               front: opts.gate.mode === "full" && readTarget() === KUN && !skipFront ? await currentFront() : null,
-              splitAllowed: frontSplitAllowed,
+              splitAllowed: priv ? async () => false : frontSplitAllowed,
             });
-            askText = g.prompt;
+            askText = restoreCrm(g.prompt, seen.rows);
             gateId = g.id;
             front = g.front;
             trace = traceGate(trace, g.gate, g.stages.refine ?? null);
@@ -831,9 +865,9 @@ export default function ChatContent({
         }
         // A resumed chat keeps its own sub/block; otherwise the picks (or the block the text names) apply.
         const resumedCtx = sessionCtx.current;
-        const askBlock = resumedCtx ? resumedCtx.block : ctx.block || detectBlock(text, ctx.blocks.map((b) => b.name));
+        const askBlock = resumedCtx ? resumedCtx.block : ctx.block || detectBlock(seen.text, ctx.blocks.map((b) => b.name));
         const askSub = resumedCtx ? resumedCtx.sub : ctx.sub;
-        const title = opts?.title ?? (opts?.gate ? shortTitle(text, askBlock) : null);
+        const title = opts?.title ?? (opts?.gate ? shortTitle(seen.text, askBlock) : null);
         // Which lane this run goes to decides two things. An agent that takes over from another gets the chat so far, once
         // (Rust drops it where it is not allowed; a chat that held private work is never handed to another agent, even when
         // the department was changed since). Another model's answers (`/ask`) go along as data, once, never to a web seat.
@@ -841,16 +875,19 @@ export default function ChatContent({
         const toSeat = runTarget.startsWith("seat:");
         const lane = laneOf(runTarget);
         const handoff =
-          lastRunLane.current && lastRunLane.current !== lane && !toSeat && !(lane !== "claude" && base.some((m) => m.trace?.route?.dataClass === "private"))
+          lastRunLane.current && lastRunLane.current !== lane && !toSeat && !(lane !== "claude" && (chatPrivate.current || base.some((m) => m.trace?.route?.dataClass === "private")))
             ? formatHandoff(base.filter((m) => !m.local && !m.error && m.text.trim()).map((m) => ({ role: m.role, text: m.text }))) || null
             : null;
         lastRunLane.current = lane;
         const bus = attachBusAnswers(askText, busAnswers.current, { toSeat, toClaude: lane === "claude" });
         if (bus.used) busAnswers.current = [];
-        await ask(bus.prompt, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current }, track);
+        await ask(bus.prompt, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current }, track);
       } catch (err) {
         end = "fail";
-        patchLast((m) => ({ ...m, streaming: false, error: String(err) }));
+        {
+          const why = plainFailure(String(err instanceof Error ? err.message : err), isArRef.current, chatPrivate.current);
+          patchLast((m) => ({ ...m, streaming: false, error: why.text, failKind: why.kind ?? undefined }));
+        }
       } finally {
         const finalTrace = trace;
         patchLast((m) => ({
@@ -864,7 +901,7 @@ export default function ChatContent({
         if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText, finalTrace);
       }
     },
-    [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate],
+    [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate, markPrivate],
   );
 
   /** Runs the last prompt again, in place of the failed answer. */
@@ -872,6 +909,7 @@ export default function ChatContent({
     const i = messages.findLastIndex((m) => m.role === "user" && !m.local);
     if (i >= 0) {
       const u = messages[i]!;
+      if (u.private) markPrivate();
       // A tool's turn (`/blender …`) runs again as the command, so the tool is loaded again.
       const cmd = parseCommand(u.text, cmdData.snap.toolIds);
       if (cmd && !busy) {
@@ -882,6 +920,16 @@ export default function ChatContent({
       const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
       void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs });
     }
+  };
+
+  /** "Use Kun" beside Retry: the same message again on Kun, with its folders and private flag; the saved target stays as it was. */
+  const sendToKun = () => {
+    const i = messages.findLastIndex((m) => m.role === "user" && !m.local);
+    if (i < 0 || busy) return;
+    const u = messages[i]!;
+    if (u.private) markPrivate();
+    const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
+    void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs, target: KUN });
   };
 
   const newChat = () => {
@@ -898,6 +946,8 @@ export default function ChatContent({
     frontSkip.current = null;
     busAnswers.current = [];
     chatDirs.current = [];
+    chatPrivate.current = false;
+    setPrivChat(false);
     // A late result of the chat just left must not land in this one.
     busJobs.current.clear();
     lastRunLane.current = null;
@@ -1145,8 +1195,15 @@ export default function ChatContent({
     const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const), picks };
     // Delegation by name: a first message that starts "ask Codex to…" moves the target (and the picker) to that agent.
     // The gate still runs as ever; rows not loaded yet means no mention, never a wait.
+    // "Ask Codex to…" naming a target that exists but is not ready: the reason, the words stay in the turn.
+    if (fresh && gate) {
+      const why = namedUnready("mention", readable(text).text, cmdData.snap.hidden, ready, isAr);
+      if (why) return say(text.trim(), why);
+    }
     if (fresh && gate && targetRows) {
-      const to = mentionTarget(text, targetRows);
+      const to = mentionTarget(readable(text).text, targetRows);
+      // A private chat is never moved to another agent by name: the send stops, the target stays.
+      if (to && privacyStop({ priv: answerPrivate(hasCrm(text), chatPrivate.current), target: to })) return say(text.trim(), stopLine("agent", isAr));
       if (to && to !== readTarget()) writeTarget(to);
     }
     void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null, undefined, { ...(gate ? { gate } : {}), dirs });
@@ -1157,6 +1214,12 @@ export default function ChatContent({
   /** Accept: the plan becomes work. Only this switches to the working route. */
   const accept = async (m: Message) => {
     if (!working) return;
+    // A plan that files issues (a work order, a film's issue and orders) is never accepted from a private chat.
+    if (privacyStop({ priv: chatPrivate.current, target: readTarget(), issues: acceptFiles(m.record) })) {
+      const line = stopLine("issue", isAr);
+      setMessages((all) => [...all, { role: "assistant", text: line, tools: [], live: null, local: true, front: "answer", command: true }]);
+      return;
+    }
     setRouteId(working.id);
     // The plan block and the panel's picks go to a file first; the accept message names it. An older Rust has no
     // such command: the message is then today's.
@@ -1517,12 +1580,17 @@ export default function ChatContent({
    */
   const runAsk = async (typed: string, row: { target: string; name: string }, prompt: string, dirs: string[] = []) => {
     if (busy) return;
+    // A private chat asks Kun or Claude only: stopped before anything starts, the words stay in the turn.
+    const priv = answerPrivate(hasCrm(typed), chatPrivate.current);
+    const stop = privacyStop({ priv, command: "ask", askTarget: row.target, target: readTarget() });
+    if (stop) return say(typed, stopLine(stop, isAr));
+    if (priv) markPrivate();
     const id = crypto.randomUUID();
     rememberJob(busJobs.current, id);
     setJobId(id);
     setMessages((all) => [
       ...all,
-      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true, dirs: dirs.length ? dirs : undefined, ...(row.target.startsWith("seat:") && localRefs(typed).length ? { seatPath: true } : {}) },
+      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true, dirs: dirs.length ? dirs : undefined, ...(row.target.startsWith("seat:") && localRefs(typed).length ? { seatPath: true } : {}), ...(priv ? { private: true } : {}) },
       { role: "assistant", text: "", tools: [], live: null, streaming: true, local: true, front: "answer", command: true },
     ]);
     requestAnimationFrame(() => scrollToBottom());
@@ -1534,7 +1602,7 @@ export default function ChatContent({
     let stopped = false;
     const settle = (m: Message): Message => (m.live ? { ...m, tools: [...m.tools, m.live], live: null } : m);
     try {
-      await ask(prompt, { jobId: id, session: null, repo: ctx.repo || null, department: sessionDept.current, target: row.target, dirs: mergeDirs(chatDirs.current, dirs) }, (e) => {
+      await ask(prompt, { jobId: id, session: null, repo: ctx.repo || null, department: sessionDept.current, target: row.target, dirs: mergeDirs(chatDirs.current, dirs), private: priv }, (e) => {
         if (e.kind === "route") wasPrivate = e.data_class === "private";
         if (e.kind === "text") {
           answer = answer ? `${answer}\n\n${e.text}` : e.text;
@@ -1552,7 +1620,7 @@ export default function ChatContent({
     } finally {
       const text = parseTurn(answer).prose || answer;
       if (stoppedRef.current.delete(id)) stopped = true;
-      if (ok && !failure && !stopped && answer.trim()) busAnswers.current = addBusAnswer(busAnswers.current, { from, text: answer, private: wasPrivate });
+      if (ok && !failure && !stopped && answer.trim()) busAnswers.current = addBusAnswer(busAnswers.current, { from, text: answer, private: answerPrivate(wasPrivate, priv) });
       patchLast((m) => ({
         ...settle(m),
         streaming: false,
@@ -1570,6 +1638,9 @@ export default function ChatContent({
    */
   const runImage = async (typed: string, spec: { seat: string | null; ratio: string | null; prompt: string }) => {
     if (busy) return;
+    // A picture goes through an outside seat: never from a private chat.
+    const stop = privacyStop({ priv: answerPrivate(hasCrm(typed), chatPrivate.current), command: "image", target: readTarget() });
+    if (stop) return say(typed, stopLine(stop, isAr));
     const id = crypto.randomUUID();
     imageJob.current = id;
     setJobId(id);
@@ -1582,7 +1653,7 @@ export default function ChatContent({
     let outcome: Awaited<ReturnType<typeof busImage>> | null = null;
     let failure: string | null = null;
     try {
-      outcome = await busImage({ jobId: id, prompt: spec.prompt, seat: spec.seat, ratio: spec.ratio, department: sessionDept.current ?? ctx.dept, repo: ctx.repo || null });
+      outcome = await busImage({ jobId: id, prompt: spec.prompt, seat: spec.seat, ratio: spec.ratio, department: sessionDept.current ?? ctx.dept, repo: ctx.repo || null, private: chatPrivate.current });
     } catch (err) {
       failure = String(err instanceof Error ? err.message : err);
     } finally {
@@ -1613,6 +1684,8 @@ export default function ChatContent({
     const current = readTarget();
     const door = cmd.name === "status" ? await doorStatus().catch(() => null) : null;
     const run = cmd.name === "status" || withModels || cmd.name === "agent" ? await runState() : null;
+    // /status is where the targets that are not ready are listed: asked again for this (fresh), not answered from memory.
+    const readyNow = cmd.name === "status" ? await refreshReady(true) : ready;
     const base: ArgEnv = { isAr, lanes: snap.lanes, rows: snap.rows, current };
     const env: ReplyEnv = { ...base, pick: readPick(current), run };
     switch (cmd.name) {
@@ -1623,10 +1696,14 @@ export default function ChatContent({
       case "status":
         return say(
           typed,
-          statusReply({ isAr, current, pick: env.pick, rows: snap.rows, installed: snap.installed, seats: snap.seats, tools: snap.tools, run, lanes: snap.lanes, door }),
+          statusReply({ isAr, current, pick: env.pick, rows: snap.rows, installed: snap.installed, seats: snap.seats, tools: snap.tools, run, lanes: snap.lanes, door, notReady: notReadyLines(readyNow, targetLabel, isAr) }),
         );
       case "model": {
         const m = matchModel(cmd.arg, snap.lanes, buildChoices(snap.lanes));
+        if (m.kind === "unknown" || m.kind === "bad") {
+          const why = namedUnready("model", cmd.arg, snap.hidden, ready, isAr);
+          if (why) return say(typed, why);
+        }
         // A pick sets the target and its model; a name that is unclear, unknown or refused changes nothing.
         if (m.kind === "auto") writePick(m.lane?.target ?? current, { model: null });
         else if (m.kind === "pick") {
@@ -1649,6 +1726,10 @@ export default function ChatContent({
       case "agent": {
         if (!cmd.arg) return say(typed, commandReply.agent(env, "", null));
         const m = matchRow(cmd.arg, snap.rows);
+        if (m.kind === "unknown") {
+          const why = namedUnready("agent", cmd.arg, snap.hidden, ready, isAr);
+          if (why) return say(typed, why);
+        }
         if (m.kind === "pick" && m.row.target !== current) writeTarget(m.row.target);
         return say(typed, commandReply.agent(env, cmd.arg, m));
       }
@@ -1656,7 +1737,7 @@ export default function ChatContent({
         const list = commandReply.agent(env, "", null).split("\n").slice(1).join("\n");
         if (!cmd.arg) return say(typed, `${commandReply.usage(isAr, availableCommands(snap.toolIds).find((c) => c.name === "ask")!)}\n${list}`);
         const sp = splitAsk(cmd.arg, snap.rows);
-        if (!sp.row) return say(typed, `${fillText(t(commandCopy.askUnknown), { q: sp.word })}\n${list}`);
+        if (!sp.row) return say(typed, namedUnready("ask", cmd.arg, snap.hidden, ready, isAr) ?? `${fillText(t(commandCopy.askUnknown), { q: sp.word })}\n${list}`);
         if (!sp.prompt) return say(typed, fillText(t(commandCopy.askNoPrompt), { name: sp.row.name }));
         return void runAsk(typed, sp.row, sp.prompt, dirs);
       }
@@ -1670,7 +1751,10 @@ export default function ChatContent({
       case "image": {
         const spec = parseImage(cmd.arg);
         if (!spec.prompt) return say(typed, t(commandCopy.imageHelp));
-        return void runImage(typed, spec);
+        // A seat that is not ready is never used: the default is the first ready one, and a seat named that is not says why.
+        const pickedSeat = imageSeat(spec.seat, ready, IMAGE_SEATS);
+        if (pickedSeat.blocked) return say(typed, imageBlockedLine(pickedSeat.blocked.seat, pickedSeat.blocked.reason, isAr));
+        return void runImage(typed, { ...spec, seat: pickedSeat.seat });
       }
       case "blender":
       case "filmcraft": {
@@ -1693,10 +1777,26 @@ export default function ChatContent({
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
    * anything else, a filled formula and any reply in a running chat send.
    */
+  /** Whether a typed message may be sent in this chat (null) or stops first; `cmd` is the chat command it starts, when it does. */
+  const privateStopFor = (text: string, cmd: ParsedCommand | null, withCrm = false): PrivacyStop => {
+    const priv = answerPrivate(withCrm || hasCrm(text), chatPrivate.current);
+    if (!priv) return null;
+    const askTarget = cmd?.name === "ask" ? (splitAsk(cmd.arg, cmdData.snap.rows).row?.target ?? null) : null;
+    const command = cmd?.name === "ask" ? "ask" : cmd?.name === "image" ? "image" : cmd?.name === "blender" || cmd?.name === "filmcraft" ? "tool" : null;
+    return privacyStop({ priv, command: cmd && !command ? "tool" : command, askTarget, target: readTarget(), issues: !cmd && wantsIssue(text, stationRef.current?.record) });
+  };
+  /** The composer's check before it clears the box: a sentence when the send must stop. */
+  const canSend = (text: string, withCrm: boolean): string | null => {
+    const stop = privateStopFor(text, parseCommand(text, cmdData.snap.toolIds), withCrm);
+    return stop ? stopLine(stop, isAr) : null;
+  };
   const submitText = async (text: string, source: GateSource = "typed", dirs: string[] = []) => {
     // A chat command is answered here, before the stage chat, the formula match, the gate and the front layer: no model runs.
     // Anything else that starts with a slash goes on exactly as before (skills keep working).
     const cmd = parseCommand(text, cmdData.snap.toolIds);
+    // A private chat (a CRM record in it) stops here, before a target moves or a run starts; the words stay in the turn.
+    const stop = privateStopFor(text, cmd);
+    if (stop && !busy) return say(text.trim(), stopLine(stop, isAr));
     if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
     // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
     const picks = hintState.current.picks;
@@ -1704,7 +1804,7 @@ export default function ChatContent({
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
     if (!busy && messages.every((m) => m.command) && !stationRef.current) {
-      const m = await matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current));
+      const m = await matchText(ctx.dept, readable(text).text, ctx.repo || null, stationFocus(focusRef.current));
       if (usableMatch(m)) {
         const prompt = await applyMatch({ ...m, id: m.id });
         if (prompt !== null) {
@@ -1726,6 +1826,12 @@ export default function ChatContent({
   const answerWizard = (items: Answered[]) => void send(answersMessage(items), undefined, asking, { answers: items });
   /** Cancel / Esc: the run is told to go on with sensible defaults. */
   const declineWizard = () => void send(DECLINED_MESSAGE, undefined, asking, { declined: true });
+  const readyNote = inApp ? fallbackNote(readSavedTarget(), ready, targetLabel(readSavedTarget()), isAr) : null;
+  const readyLine = readyNote ? (
+    <p role="status" className="px-4 pt-1 text-center text-xs text-muted-foreground" dir="auto">
+      {readyNote}
+    </p>
+  ) : null;
   const contextLine = (
     <ContextLine
       lang={lang}
@@ -1791,6 +1897,7 @@ export default function ChatContent({
                   settings={settingsProp}
                   lang={lang}
                   onSend={(text, source, dirs) => void submitText(text, source, dirs)}
+                  canSend={canSend}
                   onStop={stopJob}
                   busy={busy}
                   initialText={prompt}
@@ -1820,7 +1927,8 @@ export default function ChatContent({
                   autoFocus
                 />
                 {contextLine}
-                {task && (
+                {readyLine}
+                {task && !privChat && (
                   <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
                 )}
               </div>
@@ -1915,11 +2023,20 @@ export default function ChatContent({
                             {t(copy.retry)}
                           </button>
                         )}
+                        {i === lastIdx && !busy && m.failKind && m.failKind !== "private" && (
+                          <button
+                            type="button"
+                            onClick={sendToKun}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 font-medium text-foreground transition-colors hover:bg-muted/70"
+                          >
+                            {t(copy.useKun)}
+                          </button>
+                        )}
                       </p>
                     )}
                     {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} onStop={stopJob} />}
                     {m.planBlock && !m.streaming && <PlanCard plan={m.planBlock} isAr={isAr} />}
-                    {m.remember && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}
+                    {m.remember && !privChat && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}
                     {m.spec && !m.streaming && (
                       <SpecCard
                         spec={m.spec}
@@ -1940,12 +2057,12 @@ export default function ChatContent({
                         <ContinueIn
                           lang={lang}
                           turns={messages.filter((x) => !x.local && x.text.trim()).map((x) => ({ role: x.role, text: x.text }))}
-                          privateChat={pack?.data !== "own"}
+                          privateChat={pack?.data !== "own" || privChat}
                           session={session}
                           task={task}
                         />
                         {/* A plan becomes GitHub issues: a private chat (customers, money, people) is never offered it. */}
-                        {i === lastIdx && splitOk && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
+                        {i === lastIdx && splitOk && !privChat && firstUserText && planWorthy(firstUserText, firstScores) && !splitOpen && (
                           <button
                             type="button"
                             className="ms-4 shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -1956,10 +2073,10 @@ export default function ChatContent({
                         )}
                       </div>
                     )}
-                    {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && firstUserText && (
+                    {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && !privChat && firstUserText && (
                       <SplitPlanCard ask={firstUserText} repo={ctx.repo || null} lang={lang} onCancel={() => setSplitOpen(false)} />
                     )}
-                    {m.front === "split" && !m.streaming && messages[i - 1]?.text && (
+                    {m.front === "split" && !privChat && !m.streaming && messages[i - 1]?.text && (
                       <SplitPlanCard
                         ask={messages[i - 1]!.text}
                         repo={ctx.repo || null}
@@ -1981,7 +2098,7 @@ export default function ChatContent({
                         query={filing.query}
                         since={filing.since}
                         busy={busy}
-                        onAskAgain={() => void send(FILE_AGAIN, undefined, working?.id ?? null)}
+                        onAskAgain={() => !privChat && void send(FILE_AGAIN, undefined, working?.id ?? null)}
                       />
                     )}
                     {showAccept({
@@ -2034,6 +2151,7 @@ export default function ChatContent({
             settings={settingsProp}
             lang={lang}
             onSend={(text, source, dirs) => void submitText(text, source, dirs)}
+                  canSend={canSend}
             onStop={stopJob}
             busy={busy}
             fill={fill}
@@ -2057,7 +2175,8 @@ export default function ChatContent({
             autoFocus
           />
           {contextLine}
-          {task && (
+          {readyLine}
+          {task && !privChat && (
             <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
           )}
           <div className="h-3" aria-hidden />

@@ -62,7 +62,8 @@ export function parseCommand(text: string, tools: ReadonlySet<string> | null): P
 export const isMacUA = (ua: string | null | undefined): boolean => /\bMacintosh\b|\bMac OS X\b/.test(ua ?? "") && !/iPhone|iPad/.test(ua ?? "")
 
 export const IMAGE_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"] as const
-export const IMAGE_SEATS = ["gemini", "chatgpt"] as const
+/** The picture seats, the default first. */
+export const IMAGE_SEATS = ["chatgpt", "gemini"] as const
 
 /** `/image [gemini|chatgpt] [ratio] <description>`: a seat and a ratio count only as the leading words, the rest is the description. */
 export function parseImage(arg: string): { seat: string | null; ratio: string | null; prompt: string } {
@@ -555,6 +556,8 @@ export interface StatusEnv {
   lanes: readonly Lane[]
   /** `doorStatus()`: undefined/null = not read (outside the app, or the read failed). */
   door?: { open: boolean; waiting: number; working: number } | null
+  /** The targets that are not ready, one line each (reason and what to do); empty or missing: none. */
+  notReady?: readonly string[]
 }
 
 /** `/status`: one compact list. It states only what the actions returned; where a read failed it says so. */
@@ -577,6 +580,7 @@ export function statusReply(env: StatusEnv): string {
   lines.push(
     `- ${tr(C.statusDoor)}: ${env.door ? (env.door.open ? fill(tr(C.doorOpen), { waiting: env.door.waiting, working: env.door.working }) : tr(C.doorClosed)) : failed}`,
   )
+  if (env.notReady?.length) lines.push(`- ${tr(C.statusNotReady)}:`, ...env.notReady.map((l) => `  - ${l}`))
   if (env.run?.driver_locked) lines.push(`- ${tr(C.statusLocked)}`)
   else if (env.run?.free_route) lines.push(`- ${fill(tr(C.statusFree), { route: isolate(env.run.free_route) })}`)
   if (env.run?.pinned_model) lines.push(`- ${fill(tr(C.statusPinned), { model: isolate(env.run.pinned_model) })}`)

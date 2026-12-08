@@ -21,6 +21,8 @@ export interface Message {
   live: string | null
   streaming?: boolean
   error?: string
+  /** The run failed on a sign-in, a limit or a restriction: "Use Kun" is offered beside Retry. */
+  failKind?: "login" | "limit" | "restricted" | "private"
   /** The route the turn ran on (null: none was named). */
   route?: string | null
   /** The turn ran in plan mode: it ends with Accept. */
@@ -59,6 +61,8 @@ export interface Message {
   command?: boolean
   /** On a user turn: the folders it tagged or attached (absolute). Kept so a retry or an edited resend opens them again. */
   dirs?: string[]
+  /** On a user turn: the chat was private when it was sent (a CRM record is in it). A retry keeps it. */
+  private?: boolean
   /** On a user turn sent to a web seat with a local path in it: the seat sees the path's name only, and a line says so. */
   seatPath?: boolean
   /** Picture files this turn carries (a `/image` result, a bus result): drawn under the text, through `bus_picture`. */

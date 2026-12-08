@@ -233,3 +233,11 @@ async fn live_bus() {
     println!("CALLER {last}");
     assert!(last.contains("pass") && !last.contains("fail   "), "{last}");
 }
+
+#[tokio::test]
+async fn a_message_that_cites_a_record_gets_no_picture() {
+    let got = bus_image("job-1".into(), "a poster".into(), None, None, Some("sales".into()), None, Some(true)).await;
+    assert!(!got.ok);
+    assert!(got.file.is_none());
+    assert!(got.error.as_deref().is_some_and(|e| e.starts_with("refused:") && e.contains("private")), "{:?}", got.error);
+}

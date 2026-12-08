@@ -62,13 +62,34 @@ export function targetName(target: Target, rows: TargetRow[], kunName: string): 
   return rows.find((r) => r.target === target)?.name ?? (target === KUN ? kunName : (AGENTS.find((a) => `agent:${a.driver}` === target)?.name ?? (target.startsWith("seat:") ? target.slice(5) : kunName)))
 }
 
-/** The stored target; Kun outside a browser or when storage throws. */
-export function readTarget(): Target {
+/** The targets that answered ready (Kun is always); null when nothing is known (no answer yet, or an older app). Never written to storage: the saved choice stays. */
+let readyOnly: ReadonlySet<Target> | null = null
+
+/** Tells which targets are ready; a change is announced like a new choice, so every picker and line reads again. */
+export function setReadiness(next: ReadonlySet<Target> | null): void {
+  const same = next === readyOnly || (!!next && !!readyOnly && next.size === readyOnly.size && [...next].every((t) => readyOnly!.has(t)))
+  if (same) return
+  readyOnly = next ? new Set(next) : null
+  try {
+    globalThis.dispatchEvent?.(new Event("kun:chat-target"))
+  } catch {
+    /* no window */
+  }
+}
+
+/** The target the person saved, ready or not. */
+export function readSavedTarget(): Target {
   try {
     return parseTarget(globalThis.localStorage?.getItem(TARGET_KEY))
   } catch {
     return KUN
   }
+}
+
+/** The target a message goes to: the saved one, or Kun while that one is known not to be ready. Kun outside a browser or when storage throws. */
+export function readTarget(): Target {
+  const saved = readSavedTarget()
+  return readyOnly && saved !== KUN && !readyOnly.has(saved) ? KUN : saved
 }
 
 export function writeTarget(target: Target): void {

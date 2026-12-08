@@ -188,8 +188,8 @@ fn alive_announces_the_bus_and_targets_list_only_what_is_installed() {
     let alive: Value = serde_json::from_str(&crate::door::alive_text(4242, 1_796_700_000_000)).unwrap();
     assert_eq!(alive, f["alive"]);
     let all: Vec<DriverKind> = AGENTS.iter().map(|(k, _)| *k).collect();
-    assert_eq!(targets_json(&all, true), f["targets"], "everything installed is the contract's example");
-    let some = targets_json(&[DriverKind::Claude, DriverKind::Hermes], false);
+    assert_eq!(targets_json(&all, &IMAGE_SEATS), f["targets"], "everything installed is the contract's example");
+    let some = targets_json(&[DriverKind::Claude, DriverKind::Hermes], &[]);
     assert_eq!(some["agents"].as_array().unwrap().len(), 2);
     assert_eq!(some["agents"][1]["modes"], json!(["work"]));
     assert_eq!(some["images"], json!([]));
@@ -784,4 +784,63 @@ async fn a_served_bus_request_leaves_its_answer_and_its_work_file_goes() {
     let out: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("out/r1.json")).unwrap()).unwrap();
     assert_eq!(out, json!({ "id": "r1", "ok": true, "text": "Looks right." }));
     assert!(!dir.join("work/r1.json").exists());
+}
+
+/// A runner whose agents are signed out or at their limit.
+struct Signed {
+    inner: Fake,
+    blocked: Vec<(DriverKind, String)>,
+}
+
+impl Runner for Signed {
+    fn available(&self, kind: DriverKind) -> bool {
+        self.inner.available(kind)
+    }
+
+    fn blocked(&self, kind: DriverKind) -> Option<String> {
+        self.blocked.iter().find(|(k, _)| *k == kind).map(|(_, why)| why.clone())
+    }
+
+    fn images_ready(&self) -> bool {
+        self.inner.images_ready()
+    }
+
+    fn image_root(&self) -> Option<PathBuf> {
+        self.inner.image_root()
+    }
+
+    async fn agent(&self, job: &Job) -> Vec<Event> {
+        self.inner.agent(job).await
+    }
+
+    async fn image(&self, job: &ImageJob) -> ImageOutcome {
+        self.inner.image(job).await
+    }
+}
+
+#[tokio::test]
+async fn an_agent_that_is_not_ready_is_not_offered_and_not_started() {
+    let t = tmp();
+    let runner = Signed {
+        inner: Fake::new(t.path()),
+        blocked: vec![(DriverKind::Codex, "login: Codex needs a sign-in".to_owned()), (DriverKind::Opencode, "limit: OpenCode reached its usage limit (resets 9pm)".to_owned())],
+    };
+    write_targets(t.path(), &runner);
+    let written: Value = serde_json::from_str(&std::fs::read_to_string(t.path().join("targets.json")).unwrap()).unwrap();
+    let ids: Vec<&str> = written["agents"].as_array().unwrap().iter().map(|a| a["id"].as_str().unwrap()).collect();
+    assert!(!ids.contains(&"codex") && !ids.contains(&"opencode"), "{ids:?}");
+    assert!(ids.contains(&"claude"));
+    assert_eq!(written["images"].as_array().unwrap().len(), 2, "picture seats are still listed");
+
+    let bus = Bus::default();
+    let run = bus.register(record(DriverKind::Claude)).unwrap();
+    let from = run.token().to_owned();
+    let refused = bus.handle(&runner, &request(Some(&from), "agent:codex", &json!({}))).await;
+    assert_eq!(err(&refused), "login: Codex needs a sign-in");
+    let limited = bus.handle(&runner, &request(Some(&from), "agent:opencode", &json!({}))).await;
+    assert!(err(&limited).starts_with("limit: OpenCode"));
+    assert_eq!(runner.inner.started(), 0, "neither was started");
+    let fine = bus.handle(&runner, &request(Some(&from), "agent:claude", &json!({}))).await;
+    assert!(fine.ok, "{fine:?}");
+    assert_eq!(runner.inner.started(), 1);
 }

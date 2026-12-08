@@ -1,6 +1,8 @@
 // files — the TS face of rust.rs. Local IPC only: outside the machine app there is no disk to read.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
+import { shared } from "@/lib/once"
+
 import type { ContentKind, EntryKind, FileData, FileEntry, PathMatch, Root } from "./types"
 
 export type { ContentKind, EntryKind, FileData, FileEntry, Root }
@@ -44,4 +46,20 @@ export async function completePaths(query: string, base: string | null): Promise
 export async function resolveTags(tags: string[], base: string | null): Promise<(PathMatch | null)[]> {
   if (!isTauri() || !tags.length) return []
   return invoke<(PathMatch | null)[]>("plugin:files|tags", { tags: tags.slice(0, 20), base })
+}
+
+/**
+ * A place the "@" menu may go inside: Home, the disk, a cloud drive that is present (`drive`, `icloud`, `archive`).
+ * Local until the generated type exists (the Rust side's `plugin:files|sources`).
+ */
+export interface SourceInfo {
+  id: string
+  name: string
+  kind: "disk" | "cloud"
+}
+
+/** The sources on this computer; null when the command is missing (an older app) or outside the app. */
+export async function sources(): Promise<SourceInfo[] | null> {
+  if (!isTauri()) return null
+  return shared("files:sources", 30_000, () => invoke<SourceInfo[]>("plugin:files|sources")).catch(() => null)
 }
