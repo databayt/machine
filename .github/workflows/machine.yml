@@ -175,6 +175,8 @@ jobs:
           if (-not (Test-Path "$setup.sig")) { throw 'the test installer was not signed' }
           @{
             version = '0.0.1'
+            # The UI is already in out/. Building it again would also type-check the kun clone in this folder.
+            build   = @{ beforeBuildCommand = '' }
             bundle  = @{ createUpdaterArtifacts = $false }
             plugins = @{ updater = @{
               pubkey = (Get-Content "$key.pub" -Raw).Trim()
