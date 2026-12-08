@@ -285,7 +285,11 @@ export type SprintTask = { id: string, title: string, formula: string | null,
 /**
  * `databayt/<repo>#<n>`, once the task has an issue.
  */
-issue: string | null, owner: string | null, points: number | null, due: string | null, state: string | null, };
+issue: string | null, owner: string | null, points: number | null, due: string | null, state: string | null, 
+/**
+ * Whether the title must stay out of a prompt. A kun that sends no flag (older) reads as private.
+ */
+private: boolean, };
 
 /**
  * What the person is focused on: the sub-department, the block and the open issue. It re-ranks the board and

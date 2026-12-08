@@ -113,7 +113,7 @@ pub struct BoardSprint {
 }
 
 /// One task of the sprint file, with the issue it became once it has one.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "pack/types.ts")]
 pub struct SprintTask {
     pub id: String,
@@ -125,6 +125,14 @@ pub struct SprintTask {
     pub points: Option<u32>,
     pub due: Option<String>,
     pub state: Option<String>,
+    /// Whether the title must stay out of a prompt. A kun that sends no flag (older) reads as private.
+    #[serde(default = "private_by_default")]
+    pub private: bool,
+}
+
+/// The fail-safe: no flag means private.
+const fn private_by_default() -> bool {
+    true
 }
 
 /// The departure board: zero to three options. `error` says why it is empty when it failed.
@@ -688,6 +696,7 @@ fn parse_sprint_task(v: &Value) -> Option<SprintTask> {
         points: o.get("points").and_then(whole_u32),
         due: own("due"),
         state: own("state"),
+        private: o.get("private").and_then(Value::as_bool).unwrap_or_else(private_by_default),
     })
 }
 

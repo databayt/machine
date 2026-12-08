@@ -87,7 +87,20 @@ server: ServerSettings,
  * (a small model on this computer, an optional download; the message never goes to Haiku), `both` (this computer first,
  * Haiku for what it is unsure about) or `off` (straight on). Missing in older files, which read as `haiku`.
  */
-front: FrontMode, };
+front: FrontMode, 
+/**
+ * The awareness block: a new chat's prompt may carry the sprint, the person's own sprint task and who is online.
+ * Missing in older files, which read as on.
+ */
+aware: boolean, 
+/**
+ * Questions before a run: a new chat may ask what it needs before it starts. Missing in older files, which read as on.
+ */
+askFirst: boolean, 
+/**
+ * The New tab starts by itself when it has everything (it only counts while `askFirst` is on). Missing in older files, which read as on.
+ */
+autoStart: boolean, };
 
 /**
  * The pool opt-in. On the wire (heartbeat `share`) it is kun's `shareSchema`, so it is camelCase.

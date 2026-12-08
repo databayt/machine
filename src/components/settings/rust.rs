@@ -23,6 +23,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export, export_to = "settings/types.ts")]
+#[expect(clippy::struct_excessive_bools, reason = "settings.json is a flat file of independent switches, read by older and newer builds")]
 pub struct Settings {
     pub person: String,
     /// The department chosen in Settings. Empty means the machine's registry default. Saving one
@@ -56,6 +57,15 @@ pub struct Settings {
     /// (a small model on this computer, an optional download; the message never goes to Haiku), `both` (this computer first,
     /// Haiku for what it is unsure about) or `off` (straight on). Missing in older files, which read as `haiku`.
     pub front: FrontMode,
+    /// The awareness block: a new chat's prompt may carry the sprint, the person's own sprint task and who is online.
+    /// Missing in older files, which read as on.
+    pub aware: bool,
+    /// Questions before a run: a new chat may ask what it needs before it starts. Missing in older files, which read as on.
+    #[serde(rename = "askFirst")]
+    pub ask_first: bool,
+    /// The New tab starts by itself when it has everything (it only counts while `askFirst` is on). Missing in older files, which read as on.
+    #[serde(rename = "autoStart")]
+    pub auto_start: bool,
 }
 
 /// The times the screen may stay lit before it goes dark in server mode.
@@ -184,6 +194,9 @@ impl Default for Settings {
             fallback: FallbackPolicy::Auto,
             server: ServerSettings::default(),
             front: FrontMode::Haiku,
+            aware: true,
+            ask_first: true,
+            auto_start: true,
         }
     }
 }

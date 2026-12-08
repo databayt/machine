@@ -256,3 +256,21 @@ fn the_front_layer_switch_round_trips_in_lowercase() {
     fs::write(d.path().join("settings.json"), r#"{"front":"gpt"}"#).unwrap();
     assert!(matches!(load_in(d.path()), Err(SettingsError::Corrupt(_))));
 }
+
+#[test]
+fn the_awareness_switches_are_on_by_default_and_older_files_read_as_on() {
+    let d = Settings::default();
+    assert!(d.aware && d.ask_first && d.auto_start);
+    let t = tempfile::tempdir().unwrap();
+    fs::write(t.path().join("settings.json"), r#"{"person":"هويدا","front":"off"}"#).unwrap();
+    let old = load_in(t.path()).unwrap();
+    assert!(old.aware && old.ask_first && old.auto_start, "a file written before the fields existed");
+    // On the wire they are camelCase where the style says so, and they round-trip off.
+    let v = serde_json::to_value(&d).unwrap();
+    assert_eq!((v["aware"].as_bool(), v["askFirst"].as_bool(), v["autoStart"].as_bool()), (Some(true), Some(true), Some(true)));
+    fs::write(t.path().join("settings.json"), r#"{"aware":false,"askFirst":false,"autoStart":false}"#).unwrap();
+    let off = load_in(t.path()).unwrap();
+    assert!(!off.aware && !off.ask_first && !off.auto_start);
+    let saved = save_in(t.path(), off).unwrap();
+    assert_eq!(load_in(t.path()).unwrap(), saved);
+}

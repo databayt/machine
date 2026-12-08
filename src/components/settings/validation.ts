@@ -30,6 +30,11 @@ export const settingsSchema = z.object({
   }),
   // The chat's front layer (settings/rust.rs `front`); the row beside "Send to" edits it.
   front: z.enum(["haiku", "local", "both", "off"]),
+  // Awareness (settings/rust.rs `aware`, `ask_first` as askFirst, `auto_start` as autoStart): the company context in a new chat's
+  // prompt, questions before a run, and the New tab starting by itself. All on by default.
+  aware: z.boolean(),
+  askFirst: z.boolean(),
+  autoStart: z.boolean(),
   // Server mode (settings/rust.rs `server`); the Server section edits it through its own commands.
   server: z.object({
     enabled: z.boolean(),

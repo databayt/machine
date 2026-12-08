@@ -14,6 +14,7 @@ const task = (over: Partial<SprintTask>): SprintTask => ({
   points: null,
   due: null,
   state: null,
+  private: false,
   ...over,
 })
 const sprint = (tasks: SprintTask[]): BoardSprint => ({ number: 3, title: "S3", start: "", end: "", goal: { en: "Close admissions", ar: "" }, tasks })

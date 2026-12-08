@@ -53,4 +53,12 @@ export interface AwarenessContext {
   /** `databayt/<repo>#<n>`, or null. */
   issue: string | null
   environment: { health: string | null; lang: "en" | "ar"; target: string }
+  /** The department's sprint while it runs; null once it is over or when the board sent none. `daysLeft` is 0 on the last day. */
+  sprint: { number: number; goal: string; daysLeft: number } | null
+  /** The person's own open sprint task. `title` is null when the task is private, `due` when it has none. */
+  task: { ref: string; title: string | null; due: string | null } | null
+  /** An open, non-private sprint task the message seems to be about; null when none, or when it is the person's own `task`. */
+  related: { ref: string; title: string } | null
+  /** The department's people: the lead (no client-side source yet: always null) and those online now, never the person. */
+  team: { lead: string | null; online: string[] } | null
 }

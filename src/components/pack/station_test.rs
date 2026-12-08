@@ -517,3 +517,22 @@ fn board_options_carry_their_kind_and_quick_prompt() {
         [("tech.fix.bug", "formula", None), ("tech.quick.audit", "quick", Some("Audit the block")), ("tech.old", "formula", None)]
     );
 }
+
+#[test]
+fn a_task_with_no_private_flag_reads_as_private() {
+    let b = parse_board(
+        r#"{"options":[],"sprint":{"number":4,"title":"S4","tasks":[
+          {"id":"a","title":"old kun"},
+          {"id":"b","title":"open","private":false},
+          {"id":"c","title":"closed","private":true},
+          {"id":"d","title":"odd","private":"false"}
+        ]}}"#,
+        "sales",
+        None,
+    );
+    let flags: Vec<_> = b.sprint.expect("sprint").tasks.iter().map(|t| t.private).collect();
+    assert_eq!(flags, [true, false, true, true]);
+    // The typed struct fails safe too, wherever it is read from JSON.
+    let t: SprintTask = serde_json::from_str(r#"{"id":"a","title":"t","formula":null,"issue":null,"owner":null,"points":null,"due":null,"state":null}"#).unwrap();
+    assert!(t.private);
+}
