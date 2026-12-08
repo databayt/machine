@@ -424,10 +424,11 @@ fn windows_dirs(
 /// The file names to look for `name` under. Windows: npm also writes an extensionless Unix shell script
 /// (`codex`) beside `codex.cmd`, and `CreateProcess` cannot run it, so only `.exe` then `.cmd` are tried; a
 /// name that already carries an extension (`llama-server.exe`) is looked for as given. Elsewhere: the name.
-/// A purely numeric tail (`python3.12`) is a version, not an extension.
+/// A purely numeric tail (`python3.12`) is a version, not an extension, and a `.sh` (`kun-free.sh`) is a Unix script
+/// Windows cannot start: there it is found only through a `.cmd` beside it, so the lane never shows as installed and fails.
 #[must_use]
 pub(crate) fn candidates(name: &str, windows: bool) -> Vec<String> {
-    let has_ext = Path::new(name).extension().is_some_and(|e| !e.to_string_lossy().chars().all(|c| c.is_ascii_digit()));
+    let has_ext = Path::new(name).extension().is_some_and(|e| e != "sh" && !e.to_string_lossy().chars().all(|c| c.is_ascii_digit()));
     if !windows || has_ext {
         return vec![name.to_owned()];
     }

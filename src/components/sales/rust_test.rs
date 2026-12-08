@@ -258,14 +258,15 @@ fn the_script_path_starts_with_pnpm_10() {
     let home = dir.path();
     let p10 = home.join(".cache/cf-build/pnpm10");
     fs::create_dir_all(&p10).unwrap();
-    fs::write(p10.join("pnpm"), "").unwrap();
+    let name = if cfg!(windows) { "pnpm.cmd" } else { "pnpm" };
+    fs::write(p10.join(name), "").unwrap();
     let other = home.join("bin");
     fs::create_dir_all(&other).unwrap();
-    fs::write(other.join("pnpm"), "").unwrap();
+    fs::write(other.join(name), "").unwrap();
     let path = script_path(home, std::slice::from_ref(&other));
     let parts: Vec<_> = std::env::split_paths(&path).collect();
     assert_eq!(parts, [p10.clone(), other]);
-    assert_eq!(find_pnpm(&path), Some(p10.join("pnpm")), "pnpm 10 is the one found");
+    assert_eq!(find_pnpm(&path), Some(p10.join(name)), "pnpm 10 is the one found");
 }
 
 #[test]

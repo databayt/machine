@@ -12,10 +12,11 @@ fn specs_cover_every_requested_tool() {
 fn locate_finds_a_binary_in_a_dir_and_misses_others() {
     let dir = std::env::temp_dir().join(format!("machine-tools-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("ffmpeg"), "").unwrap();
+    let name = if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" };
+    std::fs::write(dir.join(name), "").unwrap();
     let ffmpeg = SPECS.iter().find(|s| s.id == "ffmpeg").unwrap();
     let jev = SPECS.iter().find(|s| s.id == "jev").unwrap();
-    assert_eq!(locate(ffmpeg, std::slice::from_ref(&dir)), Some(dir.join("ffmpeg")));
+    assert_eq!(locate(ffmpeg, std::slice::from_ref(&dir)), Some(dir.join(name)));
     assert_eq!(locate(jev, std::slice::from_ref(&dir)), None);
     std::fs::remove_dir_all(dir).unwrap();
 }

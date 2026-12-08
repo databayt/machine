@@ -392,10 +392,20 @@ fn free_speaks_claude_stream_json_with_the_same_args() {
 }
 
 #[test]
+fn a_shell_script_is_not_a_windows_program() {
+    let dir = tempfile::tempdir().unwrap();
+    let sh = dir.path().join("kun-free.sh");
+    std::fs::write(&sh, "#!/bin/sh\n").unwrap();
+    let dirs = [dir.path().to_path_buf()];
+    assert_eq!(pick_binary("kun-free.sh", &dirs, true), None);
+    assert_eq!(pick_binary("kun-free.sh", &dirs, false), Some(sh));
+}
+
+#[test]
 fn free_is_found_under_its_alias() {
     let dir = tempfile::tempdir().unwrap();
-    let f = dir.path().join("f");
-    std::fs::write(&f, "#!/bin/sh\n").unwrap();
+    let f = dir.path().join(if cfg!(windows) { "f.cmd" } else { "f" });
+    std::fs::write(&f, "").unwrap();
     let dirs = [dir.path().to_path_buf()];
     assert_eq!(find_driver(DriverKind::Free, &dirs), Some(f));
     assert_eq!(find_driver(DriverKind::Claude, &dirs), None);
