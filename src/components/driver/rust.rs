@@ -111,7 +111,9 @@ pub struct DriverStatus {
     pub path: Option<String>,
 }
 
-/// How much Claude may do on its own in a run. `Plan` makes the first answer a plan.
+/// How much an agent may do on its own in a run. `Plan` makes the first answer a plan. `ReadOnly` is what the
+/// chat bus asks of a reviewing agent: it may read and never change anything (Claude and Antigravity plan mode,
+/// Codex `--sandbox read-only`, opencode's plan agent; Hermes has no such mode and refuses it).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "driver/types.ts")]
 #[serde(rename_all = "lowercase")]
@@ -119,6 +121,7 @@ pub enum PermissionMode {
     #[default]
     Auto,
     Plan,
+    ReadOnly,
 }
 
 impl PermissionMode {
@@ -135,8 +138,14 @@ impl PermissionMode {
     pub const fn flag(self) -> &'static str {
         match self {
             Self::Auto => "auto",
-            Self::Plan => "plan",
+            Self::Plan | Self::ReadOnly => "plan",
         }
+    }
+
+    /// Whether the run may not change anything.
+    #[must_use]
+    pub const fn read_only(self) -> bool {
+        matches!(self, Self::ReadOnly)
     }
 }
 
@@ -522,6 +531,7 @@ fn validate_extras(job: &Job) -> Result<(), DriverError> {
 ///
 /// # Errors
 /// When the prompt is empty or too large, or the session id has unsafe characters.
+#[allow(clippy::too_many_lines)] // one arm per driver
 pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
     if job.prompt.trim().is_empty() {
         return Err(DriverError::Invalid("empty prompt"));
@@ -546,7 +556,7 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
     match job.driver {
         // agy: `-p <prompt>` is print mode; stream-json is its NDJSON event stream.
         DriverKind::Agy => {
-            let mut a: Vec<String> = ["-p", job.prompt.as_str(), "--output-format", "stream-json", "--mode", "auto"]
+            let mut a: Vec<String> = ["-p", job.prompt.as_str(), "--output-format", "stream-json", "--mode", if job.permission_mode.read_only() { "plan" } else { "auto" }]
                 .map(String::from)
                 .to_vec();
             for flag in ["--model", "--effort"] {
@@ -563,6 +573,9 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
         // a prompt starting with "-" is not read as a flag. Hermes only ever starts from the
         // owner's own click, same policy as codex: oneshot auto-bypasses approvals.
         DriverKind::Hermes => {
+            if job.permission_mode.read_only() {
+                return Err(DriverError::Invalid("hermes has no read-only mode"));
+            }
             let mut a = Vec::new();
             if let Some(s) = &job.session {
                 a.extend(["--resume".to_string(), s.clone()]);
@@ -597,12 +610,15 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
         }
         // Codex: workspace-write sandbox; docs discourage unattended ChatGPT-plan runs,
         // so machine only ever starts codex from the owner's own click.
-        DriverKind::Codex => ["exec", "--json", "--sandbox", "workspace-write"]
+        DriverKind::Codex => ["exec", "--json", "--sandbox", if job.permission_mode.read_only() { "read-only" } else { "workspace-write" }]
             .map(String::from)
             .to_vec(),
         // Opencode takes a model (`-m provider/model#variant`) and no effort: an effort is dropped.
         DriverKind::Opencode => {
             let mut a = vec!["run".to_string(), "--format".into(), "json".into()];
+            if job.permission_mode.read_only() {
+                a.extend(["--agent".to_string(), "plan".into()]);
+            }
             if let Some(model) = pair_value(&job.extra_args, "--model") {
                 a.extend(["-m".to_string(), model.to_owned()]);
             }

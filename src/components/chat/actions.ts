@@ -5,6 +5,7 @@ import { shared } from "@/lib/once"
 import type { DriverKind, Event } from "../driver/types"
 import type { BlockEntry, RefineFocus, RepoEntry } from "./types"
 import type { RunStateLike } from "./command-pure"
+import { protectTags } from "./mention-pure"
 import { askArgs, pickArg, readPick, readTarget, targetOfRun, type RunPick, type Target } from "./target-pure"
 
 export interface AskOptions {
@@ -56,12 +57,14 @@ export interface AskOptions {
   handoff?: string | null
   /** A tool's run: Claude with that tool's MCP server and skill loaded. */
   tool?: "blender" | "filmcraft" | null
+  /** The folders the run may open: those tagged with @ or attached, and the chat's earlier ones. */
+  dirs?: string[] | null
 }
 
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
-  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null }: AskOptions,
+  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null }: AskOptions,
   onEvent: (event: Event) => void
 ): Promise<void> {
   if (!isTauri()) throw new Error("not in the machine app")
@@ -79,7 +82,7 @@ export async function ask(
   if (chosen?.model) model = null
   if (chosen?.effort) effort = null
   // The session always goes along: Rust knows which agent started it, and starts fresh on any other.
-  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, channel })
+  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, channel })
 }
 
 /**
@@ -88,7 +91,10 @@ export async function ask(
  */
 export async function refine(prompt: string, repo: string | null, department: string | null = null, focus: Partial<RefineFocus> | null = null): Promise<string> {
   if (!isTauri()) throw new Error("not in the machine app")
-  return invoke<string>("plugin:chat|refine", { prompt, repo, department, focus })
+  // Tags travel as placeholders so the rewrite cannot change a path; one it drops is put back at the end.
+  const safe = protectTags(prompt)
+  const out = await invoke<string>("plugin:chat|refine", { prompt: safe.text, repo, department, focus })
+  return safe.restore(out)
 }
 
 /** Cancels a running job. False when it was not running. */

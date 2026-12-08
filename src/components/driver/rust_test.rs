@@ -724,3 +724,24 @@ async fn claude_hermes_free_and_web_lists_need_no_process() {
         assert!(m.models.is_empty() && !m.free_text && m.efforts.is_empty());
     }
 }
+
+#[test]
+fn a_read_only_run_asks_each_agent_for_its_read_only_mode() {
+    let ro = |kind| Job { permission_mode: PermissionMode::ReadOnly, ..job(kind, "look", None) };
+    let has = |a: &[String], pair: [&str; 2]| a.windows(2).any(|w| w == pair);
+    let claude = args_for(&ro(DriverKind::Claude)).unwrap();
+    assert!(has(&claude, ["--permission-mode", "plan"]));
+    let agy = args_for(&ro(DriverKind::Agy)).unwrap();
+    assert!(has(&agy, ["--mode", "plan"]));
+    let codex = args_for(&ro(DriverKind::Codex)).unwrap();
+    assert!(has(&codex, ["--sandbox", "read-only"]) && !codex.contains(&"workspace-write".to_owned()));
+    let opencode = args_for(&ro(DriverKind::Opencode)).unwrap();
+    assert!(has(&opencode, ["--agent", "plan"]));
+    assert!(args_for(&ro(DriverKind::Hermes)).is_err(), "hermes has no read-only mode");
+    // The normal runs keep their argv.
+    assert!(has(&args_for(&job(DriverKind::Codex, "x", None)).unwrap(), ["--sandbox", "workspace-write"]));
+    assert!(has(&args_for(&job(DriverKind::Agy, "x", None)).unwrap(), ["--mode", "auto"]));
+    assert!(!args_for(&job(DriverKind::Opencode, "x", None)).unwrap().contains(&"--agent".to_owned()));
+    assert!(PermissionMode::ReadOnly.read_only() && !PermissionMode::Plan.read_only());
+    assert_eq!(PermissionMode::parse(Some("readonly")), PermissionMode::Auto, "the UI can never ask for it");
+}

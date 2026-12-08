@@ -1,15 +1,17 @@
 "use client";
 
+import { FileIcon, FolderIcon, ImageIcon, ClapperboardIcon } from "lucide-react";
 import { Fragment } from "react";
 
 import { cn } from "@/lib/utils";
 import { command as commandCopy } from "./command-config";
+import { mentionCopy } from "./mention-config";
 import { copy, tr } from "./config";
 import type { SlashEntry } from "./keywords";
 import { iconFor } from "./suggestions";
 
 // Group 3 (an argument's completions) has no heading: the box already says what is being completed.
-const GROUP = { [-1]: commandCopy.slashCommands, 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills, 3: null } as const;
+const GROUP = { [-1]: commandCopy.slashCommands, 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills, 3: null, 4: mentionCopy.files, 5: mentionCopy.assets } as const;
 
 /** The id the textarea names in `aria-activedescendant`. */
 export const slashOptionId = (listId: string, i: number) => `${listId}-${i}`;
@@ -25,6 +27,7 @@ export function SlashMenu({
   listId,
   onPick,
   onHover,
+  menuLabel,
 }: {
   entries: SlashEntry[];
   index: number;
@@ -32,13 +35,15 @@ export function SlashMenu({
   listId: string;
   onPick: (e: SlashEntry) => void;
   onHover: (i: number) => void;
+  /** The listbox's label when it is not the "/" menu's (the "@" menu). */
+  menuLabel?: { en: string; ar: string };
 }) {
   const t = tr(isAr);
   return (
     <div
       id={listId}
       role="listbox"
-      aria-label={t(commandCopy.slashLabel)}
+      aria-label={t(menuLabel ?? commandCopy.slashLabel)}
       dir={isAr ? "rtl" : "ltr"}
       className="absolute inset-x-2 bottom-full z-20 mb-2 max-h-72 overflow-y-auto rounded-2xl border border-border/60 bg-background p-1.5 shadow-[0_8px_30px_-12px_rgb(0_0_0/0.25)]"
     >
@@ -65,9 +70,34 @@ export function SlashMenu({
               )}
             >
               {Icon && <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+              {e.kind === "path" &&
+                (e.dir ? (
+                  <FolderIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                ) : (
+                  <FileIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                ))}
+              {e.kind === "asset" &&
+                (e.thumb ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a CDN thumbnail, 24px
+                  <img src={e.thumb} alt="" className="size-6 shrink-0 rounded-md object-cover" />
+                ) : e.hint === mentionCopy.video.en || e.hint === mentionCopy.video.ar ? (
+                  <ClapperboardIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                ) : (
+                  <ImageIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                ))}
               <span className="min-w-0 flex-1">
                 {/* A command or a model id is left-to-right text: its own isolate keeps it from flipping in an Arabic line. */}
-                {e.kind === "command" || e.kind === "argument" ? (
+                {e.kind === "path" || e.kind === "asset" ? (
+                  <>
+                    {/* A path is left-to-right text: its own isolate keeps it reading right in an Arabic line. */}
+                    {e.kind === "path" && e.id !== `here:${e.value}` ? <bdi dir="ltr" className="block truncate">{e.title}</bdi> : <span className="block truncate" dir="auto">{e.title}</span>}
+                    {e.hint && (
+                      <bdi dir={e.kind === "path" ? "ltr" : "auto"} className="block truncate text-xs text-muted-foreground">
+                        {e.hint}
+                      </bdi>
+                    )}
+                  </>
+                ) : e.kind === "command" || e.kind === "argument" ? (
                   <>
                     <bdi className="block truncate">{e.kind === "command" ? `/${e.name}` : e.title}</bdi>
                     {e.hint && (

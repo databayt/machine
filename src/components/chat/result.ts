@@ -14,6 +14,8 @@ export interface ChatResult {
   title: string
   body: string
   trace?: RunTrace
+  /** Picture files that belong to it (absolute paths), drawn under the body. */
+  files?: string[]
 }
 
 /** True when `x` has the shape of a ChatResult and something to show. */
@@ -24,6 +26,7 @@ export function validResult(x: unknown): x is ChatResult {
   if (typeof r.source !== "string" || !r.source.trim()) return false
   if (typeof r.title !== "string" || typeof r.body !== "string") return false
   if (!r.title.trim() && !r.body.trim()) return false
+  if (r.files !== undefined && (!Array.isArray(r.files) || r.files.some((f) => typeof f !== "string"))) return false
   if (r.trace !== undefined && (r.trace === null || typeof r.trace !== "object")) return false
   return true
 }

@@ -1275,6 +1275,7 @@ fn over(model: Option<&str>, effort: Option<&str>, pick: Option<(DriverKind, &st
         model: model.map(str::to_owned),
         effort: effort.map(str::to_owned),
         pick: pick.map(|(d, m, e)| RunPick { driver: Some(d), model: (!m.is_empty()).then(|| m.to_owned()), effort: (!e.is_empty()).then(|| e.to_owned()) }),
+        ..RunOverride::default()
     }
 }
 
@@ -1501,4 +1502,89 @@ fn run_state_says_what_a_pick_would_meet() {
     settings.model_policy = ModelPolicy::Auto;
     let routed = run_state_of(&settings, &resolved(DriverKind::Claude, false));
     assert_eq!((routed.free_route.as_deref(), routed.pinned_model), (Some("NVIDIA"), None));
+}
+
+// ----------------------------------------------------------------------------- tagged folders (`ask`'s `dirs`)
+
+fn home_world() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = std::fs::canonicalize(tmp.path()).unwrap().join("home");
+    let root = home.join("repos");
+    for d in ["repos/kun", "repos/mkan", "repos/hogwarts", "docs", "with space", "مجلد"] {
+        std::fs::create_dir_all(home.join(d)).unwrap();
+    }
+    std::fs::write(home.join("note.md"), "x").unwrap();
+    (tmp, home, root)
+}
+
+fn strings(paths: &[PathBuf]) -> Vec<String> {
+    paths.iter().map(|p| p.display().to_string()).collect()
+}
+
+#[test]
+fn tagged_folders_must_exist_and_never_widen_to_home_or_root_or_a_repo_the_profile_lacks() {
+    let (_t, home, root) = home_world();
+    let mut limited = resolved(DriverKind::Claude, false);
+    limited.profile.access.engine = false;
+    let p = &limited.profile;
+    let given = strings(&[
+        home.join("docs"),
+        home.join("with space"),
+        home.join("مجلد"),
+        home.join("docs/../docs"),
+        home.join("note.md"),
+        home.join("missing"),
+        home.clone(),
+        home.parent().unwrap().to_path_buf(),
+        PathBuf::from("/"),
+        root.clone(),
+        root.join("kun"),
+        root.join("hogwarts"),
+    ]);
+    let mut all = given.clone();
+    all.extend(["relative/dir".to_owned(), String::new(), "/tmp/a\0b".to_owned()]);
+    let got = tagged_dirs(&all, &home, &root, p);
+    assert_eq!(got, [home.join("docs"), home.join("with space"), home.join("مجلد"), root.join("kun")], "deduplicated, files, missing, home, its parents, `/`, the repos root and a repo the profile lacks are out");
+    // An engine profile may use every repo.
+    assert_eq!(tagged_dirs(&strings(&[root.join("hogwarts")]), &home, &root, &resolved(DriverKind::Claude, false).profile).len(), 1);
+    // At most eight.
+    let many: Vec<String> = (0..12)
+        .map(|i| {
+            let d = home.join(format!("many-{i}"));
+            std::fs::create_dir_all(&d).unwrap();
+            d.display().to_string()
+        })
+        .collect();
+    assert_eq!(tagged_dirs(&many, &home, &root, p).len(), 8);
+    assert!(tagged_dirs(&[], &home, &root, p).is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_folder_that_holds_home_is_a_mention_only() {
+    let (t, home, root) = home_world();
+    let link = t.path().join("up");
+    std::os::unix::fs::symlink(home.parent().unwrap(), &link).unwrap();
+    assert!(tagged_dirs(&strings(&[link]), &home, &root, &resolved(DriverKind::Claude, false).profile).is_empty());
+}
+
+#[test]
+fn tagged_folders_become_add_dir_for_claude_only_within_the_cap_and_every_rung_keeps_them() {
+    let dirs = vec![PathBuf::from("/w/docs"), PathBuf::from("/w/with space")];
+    let over = RunOverride { dirs: dirs.clone(), ..RunOverride::default() };
+    let have = strs(&["--add-dir", "/w/docs", "--settings", "/s.json"]);
+    assert_eq!(task_extras(DriverKind::Claude, &have, &over.dirs), ["--add-dir", "/w/with space"], "deduplicated");
+    assert!(task_extras(DriverKind::Codex, &have, &over.dirs).is_empty(), "Codex's --add-dir would make it writable");
+    assert!(task_extras(DriverKind::Opencode, &have, &over.dirs).is_empty());
+    assert!(task_extras(DriverKind::Hermes, &have, &over.dirs).is_empty());
+    assert_eq!(over.for_driver(DriverKind::Codex).dirs, dirs, "a rung keeps the folders (the driver decides what to do with them)");
+    // The cap: never past the pairs a run may carry.
+    let many: Vec<PathBuf> = (0..40).map(|i| PathBuf::from(format!("/w/d{i}"))).collect();
+    assert!(task_extras(DriverKind::Claude, &[], &many).len() / 2 <= MAX_EXTRA_PAIRS);
+    // What it builds passes the driver's own whitelist.
+    let mut all = have.clone();
+    all.extend(task_extras(DriverKind::Claude, &have, &over.dirs));
+    assert!(build_job("j", DriverKind::Claude, "hi".into(), "/".into(), None, all, Vec::new()).is_ok_and(|j| driver::args_for(&j).is_ok()));
+    // With no folders the extras are what they were.
+    assert!(task_extras(DriverKind::Claude, &have, &RunOverride::default().dirs).is_empty());
 }

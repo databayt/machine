@@ -133,7 +133,7 @@ export function slashContext(text: string, caret: number): { start: number; frag
 /** One row of the slash menu. */
 export interface SlashEntry {
   /** `command` (a chat command: `/model`) and `argument` (a completion of one: `opus`) come before the formulas and skills. */
-  kind: "formula" | "skill" | "command" | "argument"
+  kind: "formula" | "skill" | "command" | "argument" | "path" | "asset"
   /** A formula id, or a catalog id. */
   id: string
   /** What is typed after "/": a skill's name, a formula's id, a command's name. */
@@ -141,8 +141,8 @@ export interface SlashEntry {
   title: string
   hint: string
   keywords: string[]
-  /** -1 the commands, 0 the department's formulas, 1 its pack's skills, 2 the other skills, 3 an argument's completions (no heading). */
-  group: -1 | 0 | 1 | 2 | 3
+  /** -1 the commands, 0 the department's formulas, 1 its pack's skills, 2 the other skills, 3 an argument's completions (no heading), 4 the "@" menu's files, 5 its assets. */
+  group: -1 | 0 | 1 | 2 | 3 | 4 | 5
   icon?: string | null
   /** A command's name, on a command row and on each of its argument rows. */
   command?: string
@@ -150,6 +150,10 @@ export interface SlashEntry {
   value?: string
   /** Picking this row runs the command as it stands (nothing more is needed); otherwise it is written into the box and the menu goes on. */
   complete?: boolean
+  /** A path row: it is a folder. */
+  dir?: boolean
+  /** An asset row: its thumbnail, when the library gives one. */
+  thumb?: string
 }
 
 /**

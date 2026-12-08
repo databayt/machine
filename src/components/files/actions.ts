@@ -1,7 +1,7 @@
 // files — the TS face of rust.rs. Local IPC only: outside the machine app there is no disk to read.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { ContentKind, EntryKind, FileData, FileEntry, Root } from "./types"
+import type { ContentKind, EntryKind, FileData, FileEntry, PathMatch, Root } from "./types"
 
 export type { ContentKind, EntryKind, FileData, FileEntry, Root }
 
@@ -30,4 +30,18 @@ export async function reveal(path: string): Promise<void> {
 export function join(dir: string, name: string): string {
   const sep = dir.includes("\\") && !dir.includes("/") ? "\\" : "/"
   return dir.endsWith(sep) ? dir + name : dir + sep + name
+}
+
+// ---- "@" tags in the chat box ----
+
+/** What a typed "@query" completes to. `base` is the selected repo's name, or null. Empty outside the app. */
+export async function completePaths(query: string, base: string | null): Promise<PathMatch[]> {
+  if (!isTauri()) return []
+  return invoke<PathMatch[]>("plugin:files|complete", { query, base })
+}
+
+/** The tags that exist, in the order given (null for one that does not); at most 20. Empty outside the app. */
+export async function resolveTags(tags: string[], base: string | null): Promise<(PathMatch | null)[]> {
+  if (!isTauri() || !tags.length) return []
+  return invoke<(PathMatch | null)[]>("plugin:files|tags", { tags: tags.slice(0, 20), base })
 }

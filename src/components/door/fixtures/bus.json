@@ -1,0 +1,39 @@
+{
+  "$comment": "The bus between kun's clients and Kun Machine: files in ~/.kun/machine/door (KUN_DOOR_DIR). Both repos test against this file (machine keeps a copy in src/components/door/fixtures/bus.json). A client writes in/<id>.tmp and renames it to in/<id>.json (mode 0600); the app answers in out/<id>.json. The app decides every permission from its own record of the run behind `from` (env KUN_BUS_RUN), never from anything else in the request.",
+  "version": 1,
+  "alive": { "pid": 4242, "at": 1796700000000, "bus": 1 },
+  "$targets": "The app writes this object as targets.json in the door folder, with only what is installed.",
+  "targets": {
+    "agents": [
+      { "id": "claude", "name": "Claude Code", "modes": ["review", "work"] },
+      { "id": "codex", "name": "Codex", "modes": ["review", "work"] },
+      { "id": "agy", "name": "Antigravity", "modes": ["review", "work"] },
+      { "id": "opencode", "name": "opencode", "modes": ["review", "work"] },
+      { "id": "hermes", "name": "Hermes", "modes": ["work"] }
+    ],
+    "images": [{ "id": "gemini", "name": "Gemini" }, { "id": "chatgpt", "name": "ChatGPT" }]
+  },
+  "requests": {
+    "seat_old": { "id": "00000000-0000-4000-8000-000000000001", "seat": "chatgpt", "prompt": "One question", "created_at": "2026-12-08T12:00:00.000Z" },
+    "seat": { "id": "00000000-0000-4000-8000-000000000002", "seat": "chatgpt", "prompt": "One question", "from": "run-token", "created_at": "2026-12-08T12:00:00.000Z" },
+    "agent": { "id": "00000000-0000-4000-8000-000000000003", "target": "agent:codex", "prompt": "Review src/a.ts", "mode": "review", "from": "run-token", "created_at": "2026-12-08T12:00:00.000Z" },
+    "image": { "id": "00000000-0000-4000-8000-000000000004", "target": "image:gemini", "prompt": "A desk by a window", "ratio": "16:9", "from": "run-token", "created_at": "2026-12-08T12:00:00.000Z" },
+    "chat": { "id": "00000000-0000-4000-8000-000000000005", "target": "chat", "title": "Half way", "prompt": "Two of four files are done.", "from": "run-token", "created_at": "2026-12-08T12:00:00.000Z" }
+  },
+  "replies": {
+    "text": { "id": "00000000-0000-4000-8000-000000000003", "ok": true, "text": "Looks right." },
+    "image": { "id": "00000000-0000-4000-8000-000000000004", "ok": true, "text": "1 picture", "files": ["/Users/someone/.kun/machine/bus/image/x/picture.jpg"] },
+    "refused": { "id": "00000000-0000-4000-8000-000000000003", "ok": false, "error": "refused: this is private work, so it stays on Claude" }
+  },
+  "errors": {
+    "refused:": "a rule said no (private work, a second hop, no run behind the request, a mode the caller may not ask for); do not retry",
+    "busy:": "two bus runs are going already; try again later",
+    "login:": "the agent or seat needs a sign-in",
+    "limit:": "its plan or daily limit is reached"
+  },
+  "image_script": {
+    "run": "node <kun>/scripts/bus/image.mjs --seat gemini --ratio 16:9 --out <dir>   (the prompt on stdin)",
+    "stdout_last_line": { "ok": true, "file": "/abs/picture.jpg", "seat": "gemini" },
+    "exit": "0 a picture; 1 failed; 75 the seat said no (error starts login: or limit:)"
+  }
+}

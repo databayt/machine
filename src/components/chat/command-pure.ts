@@ -7,7 +7,7 @@ import type { Copy } from "./config.ts"
 import { slashContext, slashFilter, type SlashEntry } from "./keywords.ts"
 import { ALIASES, KUN, isFable, laneOf, safePickValue, type Pick, type Target, type TargetRow } from "./target-pure.ts"
 
-export type CommandName = "model" | "effort" | "agent" | "ask" | "video" | "blender" | "filmcraft" | "status" | "new" | "help"
+export type CommandName = "model" | "effort" | "agent" | "ask" | "video" | "image" | "blender" | "filmcraft" | "status" | "new" | "help"
 
 export interface CommandDef {
   name: CommandName
@@ -16,7 +16,7 @@ export interface CommandDef {
   /** The argument is free text that may run over several lines (a question, a brief); otherwise only the first line counts. */
   text: boolean
   /** Offered and recognised only where this tool is installed (a `tools` action id). */
-  tool?: "blender" | "filmcraft"
+  tool?: "blender" | "filmcraft" | "image"
   usage: string
   desc: Copy
 }
@@ -27,6 +27,7 @@ export const COMMANDS: readonly CommandDef[] = [
   { name: "agent", arg: "optional", text: false, usage: "/agent [name]", desc: C.descAgent },
   { name: "ask", arg: "required", text: true, usage: "/ask <target> <prompt>", desc: C.descAsk },
   { name: "video", arg: "none", text: false, usage: "/video", desc: C.descVideo },
+  { name: "image", arg: "required", text: true, tool: "image", usage: "/image [gemini|chatgpt] [ratio] <description>", desc: C.descImage },
   { name: "blender", arg: "required", text: true, tool: "blender", usage: "/blender <brief>", desc: C.descBlender },
   { name: "filmcraft", arg: "required", text: true, tool: "filmcraft", usage: "/filmcraft <brief>", desc: C.descFilmcraft },
   { name: "status", arg: "none", text: false, usage: "/status", desc: C.descStatus },
@@ -55,6 +56,29 @@ export function parseCommand(text: string, tools: ReadonlySet<string> | null): P
   const rest = m[2]!
   if (def.arg === "none" && rest.trim()) return null
   return { name: def.name, arg: (def.text ? rest : (rest.split("\n")[0] ?? "")).trim() }
+}
+
+/** The platform check `/image` needs (the seats' picture pipeline is Mac-only): true for a macOS webview's user agent. */
+export const isMacUA = (ua: string | null | undefined): boolean => /\bMacintosh\b|\bMac OS X\b/.test(ua ?? "") && !/iPhone|iPad/.test(ua ?? "")
+
+export const IMAGE_RATIOS = ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"] as const
+export const IMAGE_SEATS = ["gemini", "chatgpt"] as const
+
+/** `/image [gemini|chatgpt] [ratio] <description>`: a seat and a ratio count only as the leading words, the rest is the description. */
+export function parseImage(arg: string): { seat: string | null; ratio: string | null; prompt: string } {
+  let rest = arg.trim()
+  let seat: string | null = null
+  let ratio: string | null = null
+  for (let i = 0; i < 2; i++) {
+    const m = /^(\S+)(?:\s+([\s\S]*))?$/.exec(rest)
+    if (!m) break
+    const w = m[1]!.toLowerCase()
+    if (!seat && (IMAGE_SEATS as readonly string[]).includes(w)) seat = w
+    else if (!ratio && (IMAGE_RATIOS as readonly string[]).includes(w)) ratio = w
+    else break
+    rest = (m[2] ?? "").trim()
+  }
+  return { seat, ratio, prompt: rest }
 }
 
 /** Wraps text so Arabic around it cannot flip it (model ids, names, usage lines): a left-to-right isolate. */
@@ -297,7 +321,7 @@ export const hiddenByCommand = (skillName: string, tools: ReadonlySet<string> | 
 
 /** What the box's text offers right now: the rows, which kind of menu, where its fragment starts. */
 export interface Menu {
-  kind: "word" | "argument"
+  kind: "word" | "argument" | "mention"
   /** The text offset the fragment starts at (a "/" for the word, the first character of an argument). */
   start: number
   fragment: string
@@ -529,6 +553,8 @@ export interface StatusEnv {
   tools: readonly { id: string; label: string; installed: boolean }[] | null
   run: RunStateLike | null
   lanes: readonly Lane[]
+  /** `doorStatus()`: undefined/null = not read (outside the app, or the read failed). */
+  door?: { open: boolean; waiting: number; working: number } | null
 }
 
 /** `/status`: one compact list. It states only what the actions returned; where a read failed it says so. */
@@ -548,6 +574,9 @@ export function statusReply(env: StatusEnv): string {
     `- ${tr(C.statusSeats)}: ${seats}`,
     `- ${tr(C.statusTools)}: ${tools}`,
   ]
+  lines.push(
+    `- ${tr(C.statusDoor)}: ${env.door ? (env.door.open ? fill(tr(C.doorOpen), { waiting: env.door.waiting, working: env.door.working }) : tr(C.doorClosed)) : failed}`,
+  )
   if (env.run?.driver_locked) lines.push(`- ${tr(C.statusLocked)}`)
   else if (env.run?.free_route) lines.push(`- ${fill(tr(C.statusFree), { route: isolate(env.run.free_route) })}`)
   if (env.run?.pinned_model) lines.push(`- ${fill(tr(C.statusPinned), { model: isolate(env.run.pinned_model) })}`)

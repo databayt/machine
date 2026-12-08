@@ -40,6 +40,7 @@ import {
   type Attachment,
   fromLink,
   fromPath,
+  fromItem,
   fromRepo,
   mergeAttachments,
   fromWhatsApp,
@@ -54,7 +55,12 @@ import {
   shouldProbe,
   underlineSpans,
 } from "./keywords";
-import { type CommandName, slashMenu } from "./command-pure";
+import { type CommandName, type Menu, slashMenu } from "./command-pure";
+import { dirsOf, insertAt, insertTag, maskTags, mentionContext, mentionEntries, parseTags, removeMention, tagAttachments } from "./mention-pure";
+import { mentionCopy } from "./mention-config";
+import { useMention } from "./use-mention";
+import { resolveTags } from "../files/actions";
+import { AtSignIcon } from "lucide-react";
 import { applyOption, cleanOptions, hasArabic, moveHighlight } from "../intent/pure";
 import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
 import { SlashMenu, slashOptionId } from "./slash";
@@ -142,7 +148,7 @@ export function Composer({
     onDraftComposed?: () => Promise<string | null>;
   };
   /** `voice` when the words were dictated with the mic (and not rewritten since), else `typed`. */
-  onSend: (text: string, source: GateSource) => void;
+  onSend: (text: string, source: GateSource, dirs?: string[]) => void;
   onStop: () => void;
   busy: boolean;
   autoFocus?: boolean;
@@ -258,6 +264,8 @@ export function Composer({
   /** The text before the last refine, and what refine wrote: ⌘Z swaps back while it is untouched. */
   const beforeRefine = useRef<{ before: string; after: string } | null>(null);
   const [caret, setCaret] = useState(0);
+  /** The text with its "@" tags blanked: skills, terms, probes and completions read the words, never a path. */
+  const plain = useMemo(() => maskTags(text), [text]);
   const [chip, setChip] = useState<Chip | null>(null);
   /** A formula the person dismissed with Esc stays quiet until the box empties or is sent. */
   const dismissed = useRef<string | null>(null);
@@ -318,7 +326,7 @@ export function Composer({
   const ghosting = !!ghost || !!spell || !!hint;
   useEffect(() => {
     const seq = ++ghostSeq.current;
-    const line = text.slice(text.lastIndexOf("\n") + 1);
+    const line = plain.slice(plain.lastIndexOf("\n") + 1);
     if (!ghosting || caret !== text.length || text.startsWith("/") || line.trim().length < 2 || text.length > 400 || text === skipProbe.current) {
       setGhostText(null);
       setIntent(null);
@@ -327,7 +335,7 @@ export function Composer({
     let retry: ReturnType<typeof setTimeout> | undefined;
     const h = setTimeout(() => {
       // The references go with the text as they would be sent, so an attachment or a picked repo counts as it does on Send.
-      const said = Promise.resolve(hintRef.current?.(withReferences(text, [...repoChips, ...attached])) ?? null).catch(() => null);
+      const said = Promise.resolve(hintRef.current?.(withReferences(plain, [...repoChips, ...attached])) ?? null).catch(() => null);
       void Promise.all([Promise.resolve(ghostRef.current?.(line) ?? null).catch(() => null), said]).then(([g, read]) => {
         if (seq !== ghostSeq.current) return;
         const options = read ? cleanOptions(read.options) : [];
@@ -390,13 +398,13 @@ export function Composer({
   const probing = !!onProbe;
   useEffect(() => {
     const seq = ++probeSeq.current;
-    if (!probing || text === skipProbe.current || !shouldProbe(text)) {
+    if (!probing || text === skipProbe.current || !shouldProbe(plain)) {
       setChip(null);
       return;
     }
     const h = setTimeout(() => {
       void probeRef
-        .current?.(text)
+        .current?.(plain)
         .catch(() => null)
         .then((c) => {
           if (seq !== probeSeq.current) return;
@@ -410,7 +418,26 @@ export function Composer({
   }, [text]);
 
   // The menu of the word after "/" (commands at the message start, formulas, skills) or of a command's argument (`/model op`).
-  const menu = useMemo(() => slashMenu(text, caret, slashEntries, commandTools ?? null, commandArgs), [text, caret, slashEntries, commandTools, commandArgs]);
+  // The "@" menu (files, then assets) takes the place of the "/" menu while a tag is under the caret: they are never open together.
+  const mentionOn = typeof window !== "undefined" && isTauri();
+  const mention = useMemo(() => (mentionOn ? mentionContext(text, caret) : null), [mentionOn, text, caret]);
+  const found = useMention(mention, repo || null, mentionOn);
+  const mentionMenu = useMemo<Menu | null>(
+    () =>
+      mention
+        ? {
+            kind: "mention",
+            start: mention.start,
+            fragment: mention.fragment,
+            key: `@:${mention.start}:${mention.fragment}`,
+            items: mentionEntries({ fragment: mention.fragment, files: found.files, assets: found.assets, isAr }),
+            exact: false,
+          }
+        : null,
+    [mention, found, isAr],
+  );
+  const slashOnly = useMemo(() => slashMenu(text, caret, slashEntries, commandTools ?? null, commandArgs), [text, caret, slashEntries, commandTools, commandArgs]);
+  const menu = mentionMenu ?? slashOnly;
   const slashKey = menu ? menu.key : null;
   const slashItems = menu?.items ?? [];
   const argCommand = menu?.kind === "argument" ? (/^\s*\/([A-Za-z-]+)/.exec(text)?.[1]?.toLowerCase() as CommandName | undefined) : undefined;
@@ -425,13 +452,13 @@ export function Composer({
   const routeWords = chip && chip.forText === text ? chip.words : undefined;
   // What the text names: repos, blocks, skills, subs, departments. They are underlined like skills; a repo or block that is
   // not the focused one offers a one-tap "focus here" (never a silent switch).
-  const detected = useMemo(() => (spell && text && !overflowing ? detectTerms(text, spell.detect) : []), [spell, text, overflowing]);
+  const detected = useMemo(() => (spell && text && !overflowing ? detectTerms(plain, spell.detect) : []), [spell, text, plain, overflowing]);
   const spans = useMemo(
     () =>
       !overflowing && text
-        ? mergeSpans(underlineSpans(skillMatches ? skillMatches(text) : [], text, routeWords), detected.map((d) => [d.start, d.end] as [number, number]))
+        ? mergeSpans(underlineSpans(skillMatches ? skillMatches(plain) : [], plain, routeWords), detected.map((d) => [d.start, d.end] as [number, number]))
         : [],
-    [skillMatches, text, overflowing, routeWords, detected],
+    [skillMatches, text, plain, overflowing, routeWords, detected],
   );
   const focusOffer = useMemo(
     () => detected.find((d) => (d.kind === "repo" && d.term !== repo) || (d.kind === "block" && d.term !== block)) ?? null,
@@ -485,6 +512,25 @@ export function Composer({
   };
   const pickSlash = async (e: SlashEntry) => {
     if (!menu) return;
+    // A path ends the tag (a file, or "This folder") or goes on into the folder; an asset joins the attachments and the typed "@word" goes.
+    if ((e.kind === "path" || e.kind === "asset") && mention) {
+      let next: { text: string; caret: number };
+      if (e.kind === "path") next = insertTag(text, mention, caret, e.value ?? e.name, !!e.complete);
+      else {
+        const item = found.assets?.find((a) => a.id === e.id);
+        if (item) add([fromItem(item, isAr)]);
+        next = removeMention(text, mention, caret);
+      }
+      setWritten(next.text);
+      requestAnimationFrame(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(next.caret, next.caret);
+        setCaret(next.caret);
+      });
+      return;
+    }
     if (e.kind === "formula") {
       const out = await onPickFormula?.(e.id).catch(() => null);
       if (out) writeFilled(out);
@@ -628,19 +674,38 @@ export function Composer({
     const out = await settings?.onDraftComposed?.().catch(() => null);
     if (out) writeFilled(out);
   };
+  /** A send is resolving its "@" tags: Enter and the button do nothing until it is on its way (one second at most). */
+  const resolving = useRef(false);
   const submit = () => {
-    if (busy || !hasText) return;
-    const voiced = dictated.current !== null && text.includes(dictated.current);
-    // A dictated word the person changed before sending is a lesson: heard -> sent (the gate learns pairs seen twice).
-    const heard = heardFull.current;
-    heardFull.current = null;
-    if (heard && voice?.dept) for (const p of editsOf(heard, text)) void recordEdit(p.heard, p.sent, voice.dept);
-    dictated.current = null;
-    onSend(withReferences(text, [...repoChips, ...attached]), voiced ? "voice" : "typed");
-    dismissed.current = null;
-    setText("");
-    beforeRefine.current = null;
-    setAttached([]);
+    if (busy || !hasText || resolving.current) return;
+    const sent = text;
+    const tags = mentionOn ? parseTags(sent) : [];
+    const go = (tagged: Attachment[]) => {
+      const voiced = dictated.current !== null && sent.includes(dictated.current);
+      // A dictated word the person changed before sending is a lesson: heard -> sent (the gate learns pairs seen twice).
+      const heard = heardFull.current;
+      heardFull.current = null;
+      if (heard && voice?.dept) for (const p of editsOf(heard, sent)) void recordEdit(p.heard, p.sent, voice.dept);
+      dictated.current = null;
+      const refs = mergeAttachments([...repoChips, ...attached], tagged);
+      onSend(withReferences(sent, refs), voiced ? "voice" : "typed", dirsOf(refs));
+      dismissed.current = null;
+      // Words typed while the tags were being looked up stay in the box.
+      setText((now) => (now === sent ? "" : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));
+      beforeRefine.current = null;
+      setAttached([]);
+    };
+    if (!tags.length) return go([]);
+    // The tags that exist join the attachments (the References block carries their absolute path); the words stay as typed.
+    // A tag that does not exist stays plain text, and a read that fails or takes over a second sends without them.
+    resolving.current = true;
+    const paths = [...new Set(tags.map((x) => x.path))];
+    const timeout = new Promise<null>((r) => setTimeout(() => r(null), 1000));
+    void Promise.race([resolveTags(paths, repo || null).catch(() => null), timeout])
+      .then((found) => go(found ? tagAttachments(found) : []))
+      .finally(() => {
+        resolving.current = false;
+      });
   };
   const add = (more: Attachment[]) =>
     setAttached((have) => mergeAttachments(have, more));
@@ -651,6 +716,20 @@ export function Composer({
     if (kind === "video" && paths[0]) onAttachVideo?.(paths[0]);
   };
   const inApp = typeof window !== "undefined" && isTauri();
+  /** The "@" button: an "@" at the caret (a space before it when needed); the "@" menu opens because a tag is now under the caret. */
+  const openMention = () => {
+    const el = ref.current;
+    const at = el && document.activeElement === el ? el.selectionStart : text.length;
+    const next = insertAt(text, at);
+    setWritten(next.text);
+    requestAnimationFrame(() => {
+      const box = ref.current;
+      if (!box) return;
+      box.focus();
+      box.setSelectionRange(next.caret, next.caret);
+      setCaret(next.caret);
+    });
+  };
   const pickers: { kind: PickKind; label: keyof typeof copy; Icon: typeof FileIcon }[] = [
     { kind: "image", label: "attachImages", Icon: ImageIcon },
     { kind: "video", label: "attachVideos", Icon: ClapperboardIcon },
@@ -696,6 +775,7 @@ export function Composer({
           listId={listId}
           onPick={(e) => void pickSlash(e)}
           onHover={setSlashIdx}
+          menuLabel={menu?.kind === "mention" ? mentionCopy.label : undefined}
         />
       )}
       {/* The composed sentence is not drawn over the box (Abdout, 2026-12-02): Tab still fills it, silently. */}
@@ -987,6 +1067,17 @@ export function Composer({
               )}
             </PopoverContent>
           </Popover>
+          {inApp && (
+            <button
+              type="button"
+              onClick={openMention}
+              aria-label={t(mentionCopy.button)}
+              title={t(mentionCopy.button)}
+              className={cn(icon, "text-foreground hover:bg-muted")}
+            >
+              <AtSignIcon className="size-6" strokeWidth={1.5} aria-hidden />
+            </button>
+          )}
 
           <div className="relative min-w-0 flex-1 self-center">
             {(spans.length > 0 || flashing) && (

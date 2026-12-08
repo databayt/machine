@@ -36,6 +36,12 @@ use ts_rs::TS;
 
 use crate::driver::Event;
 
+#[path = "bus.rs"]
+pub mod bus;
+
+/// The bus version `alive` announces.
+pub const BUS_VERSION: u8 = 1;
+
 /// How often the folder is looked at.
 const POLL_EVERY: Duration = Duration::from_secs(1);
 /// How often `alive` is rewritten.
@@ -55,6 +61,9 @@ pub struct Request {
     pub prompt: String,
     #[serde(default)]
     pub created_at: Option<String>,
+    /// The bus token of the run that asks (`KUN_BUS_RUN`). Absent: the old request, which stands.
+    #[serde(default)]
+    pub from: Option<String>,
 }
 
 /// What Machine leaves in `out/`.
@@ -66,15 +75,18 @@ pub struct Reply {
     pub text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// Absolute paths of what a picture request made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub files: Option<Vec<String>>,
 }
 
 impl Reply {
     fn answer(id: &str, text: String) -> Self {
-        Self { id: id.to_owned(), ok: true, text: Some(text), error: None }
+        Self { id: id.to_owned(), ok: true, text: Some(text), error: None, files: None }
     }
 
     fn failure(id: &str, error: impl Into<String>) -> Self {
-        Self { id: id.to_owned(), ok: false, text: None, error: Some(error.into()) }
+        Self { id: id.to_owned(), ok: false, text: None, error: Some(error.into()), files: None }
     }
 }
 
@@ -94,6 +106,9 @@ pub struct DoorStatus {
 struct Alive {
     pid: u32,
     at: u64,
+    /// The bus version this app speaks (0 or absent: none).
+    #[serde(default)]
+    bus: u8,
 }
 
 // ----------------------------------------------------------------------------- pure
@@ -121,7 +136,7 @@ pub fn valid_id(id: &str) -> bool {
 /// The `alive` file's text for this process at `at_ms` (epoch milliseconds).
 #[must_use]
 pub fn alive_text(pid: u32, at_ms: u64) -> String {
-    serde_json::to_string(&Alive { pid, at: at_ms }).unwrap_or_default()
+    serde_json::to_string(&Alive { pid, at: at_ms, bus: BUS_VERSION }).unwrap_or_default()
 }
 
 /// Reads a request: its file name gives the id, the body must agree with it, the seat must be one kun
@@ -302,6 +317,28 @@ trait Asker: Send + Sync + 'static {
 #[derive(Clone, Copy)]
 struct WebAsker;
 
+impl bus::Runner for WebAsker {
+    fn available(&self, kind: crate::driver::DriverKind) -> bool {
+        bus::Hands.available(kind)
+    }
+
+    fn images_ready(&self) -> bool {
+        bus::Hands.images_ready()
+    }
+
+    fn image_root(&self) -> Option<PathBuf> {
+        bus::Hands.image_root()
+    }
+
+    fn agent(&self, job: &crate::driver::Job) -> impl std::future::Future<Output = Vec<Event>> + Send {
+        bus::Hands.agent(job)
+    }
+
+    fn image(&self, job: &bus::ImageJob) -> impl std::future::Future<Output = bus::ImageOutcome> + Send {
+        bus::Hands.image(job)
+    }
+}
+
 impl Asker for WebAsker {
     async fn ask(&self, seat: &str, prompt: &str) -> Vec<Event> {
         let mut events = Vec::new();
@@ -310,14 +347,53 @@ impl Asker for WebAsker {
     }
 }
 
+/// A claimed request: a web seat's, or the bus's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Work {
+    Seat(Request),
+    Bus(bus::BusRequest),
+}
+
 /// One pass over `in/`: claims what can run (oldest first, one per seat), answers what is invalid, and
-/// returns the claimed requests. A request for a seat that is already being asked stays in `in/`.
+/// returns the claimed seat requests. A request for a seat that is already being asked stays in `in/`.
+/// Bus requests (they name a `target`) are not touched: see [`take_work`].
 #[must_use]
 pub fn take_requests(dir: &Path, seats: &[String]) -> Vec<Request> {
+    scan(dir, seats, false)
+        .into_iter()
+        .filter_map(|w| match w {
+            Work::Seat(r) => Some(r),
+            Work::Bus(_) => None,
+        })
+        .collect()
+}
+
+/// [`take_requests`] and the bus requests too. A bus request is never held back by a busy seat, and a seat
+/// request never by the bus: the bus's limits are checked when it is served.
+#[must_use]
+pub fn take_work(dir: &Path, seats: &[String]) -> Vec<Work> {
+    scan(dir, seats, true)
+}
+
+fn scan(dir: &Path, seats: &[String], with_bus: bool) -> Vec<Work> {
     let mut taken = Vec::new();
     for (stem, _) in listing(dir, "in") {
+        let text = std::fs::read_to_string(sub(dir, "in").join(format!("{stem}.json"))).ok();
+        if text.as_deref().is_some_and(bus::is_bus_text) {
+            if !with_bus || !matches!(claim(dir, &stem), Ok(true)) {
+                continue;
+            }
+            match read_bus(dir, &stem) {
+                Ok(req) => taken.push(Work::Bus(req)),
+                Err(why) => {
+                    let _ = write_out(dir, &Reply::failure(&stem, why));
+                    finish(dir, &stem);
+                }
+            }
+            continue;
+        }
         // Peek first so a request for a busy seat is left alone, then claim and judge the claimed copy.
-        let peek = std::fs::read_to_string(sub(dir, "in").join(format!("{stem}.json"))).ok().and_then(|t| serde_json::from_str::<Request>(&t).ok());
+        let peek = text.and_then(|t| serde_json::from_str::<Request>(&t).ok());
         if let Some(p) = &peek
             && running().contains(&p.seat)
         {
@@ -329,7 +405,7 @@ pub fn take_requests(dir: &Path, seats: &[String]) -> Vec<Request> {
         match read_request(dir, &stem, seats) {
             Ok(req) => {
                 if running().insert(req.seat.clone()) {
-                    taken.push(req);
+                    taken.push(Work::Seat(req));
                 } else {
                     // Another request took the seat during this pass: put it back for the next one.
                     let _ = std::fs::rename(sub(dir, "work").join(format!("{stem}.json")), sub(dir, "in").join(format!("{stem}.json")));
@@ -344,6 +420,15 @@ pub fn take_requests(dir: &Path, seats: &[String]) -> Vec<Request> {
     taken
 }
 
+fn read_bus(dir: &Path, stem: &str) -> Result<bus::BusRequest, String> {
+    let path = sub(dir, "work").join(format!("{stem}.json"));
+    let meta = std::fs::metadata(&path).map_err(|e| format!("unreadable request: {e}"))?;
+    if meta.len() > MAX_REQUEST_BYTES {
+        return Err("the request is too large".to_owned());
+    }
+    bus::parse_bus(stem, &std::fs::read_to_string(&path).map_err(|e| format!("unreadable request: {e}"))?)
+}
+
 /// Asks one claimed request, writes its answer and frees its seat.
 async fn serve<A: Asker>(dir: &Path, asker: &A, req: Request) {
     let events = asker.ask(&req.seat, &req.prompt).await;
@@ -355,8 +440,24 @@ async fn serve<A: Asker>(dir: &Path, asker: &A, req: Request) {
     running().remove(&req.seat);
 }
 
+/// Asks one claimed seat request after the bus's rule for a `from`: a request with none is the old one and
+/// runs as ever; one naming an unknown or private run is refused, and its seat is freed.
+async fn serve_seat<A: Asker>(dir: &Path, bus: &bus::Bus, asker: &A, req: Request) {
+    match bus.check_seat(req.from.as_deref()) {
+        Ok(()) => serve(dir, asker, req).await,
+        Err(why) => {
+            let _ = write_out(dir, &Reply::failure(&req.id, why));
+            finish(dir, &req.id);
+            running().remove(&req.seat);
+        }
+    }
+}
+
+/// How often `targets.json` is refreshed.
+const TARGETS_EVERY: Duration = Duration::from_mins(1);
+
 /// Opens the door: cleans up, then looks at `in/` every second and keeps `alive` fresh.
-async fn run<A: Asker + Clone>(dir: PathBuf, asker: A) {
+async fn run<A: Asker + bus::Runner + Clone>(dir: PathBuf, asker: A) {
     if let Err(e) = ensure_dirs(&dir) {
         tracing::warn!("door: {} is not usable: {e}", dir.display());
         return;
@@ -365,10 +466,22 @@ async fn run<A: Asker + Clone>(dir: PathBuf, asker: A) {
     if cleaned > 0 {
         tracing::info!("door: {cleaned} interrupted request(s) answered");
     }
+    // The targets first: a client that sees `alive` with `bus` finds them.
+    {
+        let (dir, asker) = (dir.clone(), asker.clone());
+        let _ = tokio::task::spawn_blocking(move || bus::write_targets(&dir, &asker)).await;
+    }
     write_alive(&dir, now_ms());
     let mut last_beat = tokio::time::Instant::now();
+    let mut last_targets = tokio::time::Instant::now();
+    let bus = bus::global().clone();
     loop {
         tokio::time::sleep(POLL_EVERY).await;
+        if last_targets.elapsed() >= TARGETS_EVERY {
+            let (dir, asker) = (dir.clone(), asker.clone());
+            tokio::task::spawn_blocking(move || bus::write_targets(&dir, &asker));
+            last_targets = tokio::time::Instant::now();
+        }
         if last_beat.elapsed() >= BEAT_EVERY {
             write_alive(&dir, now_ms());
             last_beat = tokio::time::Instant::now();
@@ -380,13 +493,18 @@ async fn run<A: Asker + Clone>(dir: PathBuf, asker: A) {
                     return Vec::new();
                 }
                 let seats: Vec<String> = crate::web::seat_infos().into_iter().filter(|s| s.adapter).map(|s| s.id).collect();
-                take_requests(&dir, &seats)
+                take_work(&dir, &seats)
             })
             .await
         };
-        for req in scan.unwrap_or_default() {
-            let (dir, asker) = (dir.clone(), asker.clone());
-            tauri::async_runtime::spawn(async move { serve(&dir, &asker, req).await });
+        for work in scan.unwrap_or_default() {
+            let (dir, asker, bus) = (dir.clone(), asker.clone(), bus.clone());
+            tauri::async_runtime::spawn(async move {
+                match work {
+                    Work::Seat(req) => serve_seat(&dir, &bus, &asker, req).await,
+                    Work::Bus(req) => bus.serve_bus(&dir, &asker, req).await,
+                }
+            });
         }
     }
 }
@@ -423,11 +541,60 @@ async fn door_status() -> DoorStatus {
     .unwrap_or(DoorStatus { open: false, dir: String::new(), waiting: 0, working: 0 })
 }
 
+/// `bus_image` — a picture for the person's own /image: `seat` (default gemini) and `ratio` are checked
+/// against kun's lists; refused when the department's data class is private. One picture at a time; no
+/// `bus://result`. `repo` is accepted for the chat's sake and not used.
+#[tauri::command]
+#[allow(clippy::too_many_arguments, unused_variables)]
+async fn bus_image(job_id: String, prompt: String, seat: Option<String>, ratio: Option<String>, department: Option<String>, repo: Option<String>) -> bus::BusImage {
+    let seat_name = seat.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| bus::IMAGE_SEATS[0].to_owned());
+    let no = |why: String| bus::BusImage { ok: false, file: None, seat: seat_name.clone(), error: Some(why) };
+    // The same class function `ask` uses: a private department's words stay out of a picture seat.
+    let dept = tokio::task::spawn_blocking(move || {
+        let settings = crate::settings::load().map_err(|e| e.to_string())?;
+        let resolved = crate::profile::current().map_err(|e| e.to_string())?;
+        Ok::<_, String>(crate::chat::department_for(&resolved.profile, &settings.department, department.as_deref()))
+    })
+    .await;
+    let dept = match dept {
+        Ok(Ok(d)) => d,
+        Ok(Err(e)) => return no(e),
+        Err(e) => return no(e.to_string()),
+    };
+    match crate::chat::run_class_in(&dept, None, false).await {
+        Ok(crate::pack::DataClass::Private) => return no("refused: this department works on private data, so it never goes to a picture seat".to_owned()),
+        Ok(_) => {}
+        Err(e) => return no(e.to_string()),
+    }
+    bus::global().person_image(&WebAsker, &job_id, &prompt, seat.as_deref(), ratio.as_deref()).await
+}
+
+/// `bus_stop` — cancels the person's picture. True when it was being made.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn bus_stop(job_id: String) -> bool {
+    bus::global().stop_picture(&job_id)
+}
+
+/// `bus_picture` — a picture the bus made, as a `data:` URL. Only a png, jpg or webp inside
+/// `<machine dir>/bus/image`, at most 12 MB; anything else is `None`.
+#[tauri::command]
+async fn bus_picture(path: String) -> Option<String> {
+    tokio::task::spawn_blocking(move || {
+        let root = bus::Runner::image_root(&WebAsker)?;
+        bus::picture_data_url(&root, &path)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("door")
-        .invoke_handler(tauri::generate_handler![door_status])
-        .setup(|_app, _api| {
+        .invoke_handler(tauri::generate_handler![door_status, bus_image, bus_stop, bus_picture])
+        .setup(|app, _api| {
+            bus::global().set_app(app);
             start();
             Ok(())
         })

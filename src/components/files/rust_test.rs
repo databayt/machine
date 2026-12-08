@@ -116,3 +116,143 @@ fn list_and_read_check_the_kind() {
     assert!(matches!(read_in(roots, &s(&root.join("A-dir"))), Err(FilesError::NotFile(_))));
     assert!(matches!(read_in(roots, &s(&root.join("missing"))), Err(FilesError::NotFound(_))));
 }
+
+// ----------------------------------------------------------------------------- @ path tags
+
+fn home_tree() -> (tempfile::TempDir, PathBuf) {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = fs::canonicalize(tmp.path()).unwrap().join("home");
+    for d in ["machine/src/components", "machine/node_modules", "machine/target", "machine/.git", "machine/.next", "machine/.hidden", "dir with space", "مجلد", "Mac-notes", "other/mac"] {
+        fs::create_dir_all(home.join(d)).unwrap();
+    }
+    for f in ["machine/README.md", "machine/readme-two.md", "machine/macro.rs", "machine/.env", "dir with space/a b.txt", "مجلد/ملف.md"] {
+        fs::write(home.join(f), "x").unwrap();
+    }
+    (tmp, home)
+}
+
+fn shown(rows: &[PathMatch]) -> Vec<&str> {
+    rows.iter().map(|r| r.shown.as_str()).collect()
+}
+
+#[test]
+fn a_home_query_lists_the_folder_part_and_filters_by_the_last() {
+    let (_t, home) = home_tree();
+    let rows = complete_in(&home, None, "~/");
+    assert!(rows.iter().all(|r| r.dir) && rows.iter().all(|r| r.shown.ends_with('/')));
+    let names = shown(&rows);
+    assert_eq!(names.len(), 5);
+    assert!(names.contains(&"~/machine/") && names.contains(&"~/مجلد/") && names.contains(&"~/dir with space/"));
+    assert!(rows.iter().all(|r| Path::new(&r.path).is_absolute() && Path::new(&r.path).starts_with(&home)));
+    assert_eq!(complete_in(&home, None, "~"), rows, "a bare ~ is ~/");
+    // The last part filters: prefix before contains, case-insensitive, folders first.
+    let mac = complete_in(&home, None, "~/MAC");
+    assert_eq!(shown(&mac), ["~/Mac-notes/", "~/machine/"]);
+    let contains = complete_in(&home, None, "~/note");
+    assert_eq!(shown(&contains), ["~/Mac-notes/"]);
+    let m = complete_in(&home, None, "~/machine/");
+    assert_eq!(shown(&m)[0], "~/machine/src/", "folders first");
+    assert!(shown(&m).contains(&"~/machine/README.md") && !m.iter().find(|r| r.shown.ends_with("README.md")).unwrap().dir);
+    let ordered = complete_in(&home, None, "~/machine/rea");
+    assert_eq!(shown(&ordered), ["~/machine/readme-two.md", "~/machine/README.md"]);
+    let mixed = complete_in(&home, None, "~/machine/ma");
+    assert_eq!(shown(&mixed), ["~/machine/macro.rs"], "no folder here starts with or holds `ma` but the file");
+    assert_eq!(shown(&complete_in(&home, None, "~/machine/-two")), ["~/machine/readme-two.md"]);
+    // Prefix matches come before contains, even across kinds.
+    let both = complete_in(&home, None, "~/other/");
+    assert_eq!(shown(&both), ["~/other/mac/"]);
+}
+
+#[test]
+fn hidden_and_build_folders_appear_only_when_asked_for() {
+    let (_t, home) = home_tree();
+    let plain = complete_in(&home, None, "~/machine/");
+    let names = shown(&plain);
+    for hidden in [".git", ".next", ".hidden", ".env", "node_modules", "target"] {
+        assert!(!names.iter().any(|n| n.contains(hidden)), "{hidden}");
+    }
+    assert!(shown(&complete_in(&home, None, "~/machine/.")).contains(&"~/machine/.hidden/"));
+    assert!(shown(&complete_in(&home, None, "~/machine/.")).contains(&"~/machine/.env"));
+    assert!(shown(&complete_in(&home, None, "~/machine/.gi")).is_empty(), "a prefix of a skipped name is not the name");
+    assert_eq!(shown(&complete_in(&home, None, "~/machine/.git")), ["~/machine/.git/"]);
+    assert_eq!(shown(&complete_in(&home, None, "~/machine/node_modules")), ["~/machine/node_modules/"]);
+    assert_eq!(shown(&complete_in(&home, None, "~/machine/target")), ["~/machine/target/"]);
+}
+
+#[test]
+fn absolute_relative_and_parent_queries_start_where_they_should() {
+    let (_t, home) = home_tree();
+    let abs = format!("{}/machine/sr", home.display());
+    let rows = complete_in(&home, None, &abs);
+    assert_eq!(shown(&rows), [format!("{}/machine/src/", home.display())]);
+    assert_eq!(rows[0].path, format!("{}/machine/src", home.display()));
+    // Bare and ./ queries start at the base, else at home.
+    let base = home.join("machine");
+    assert_eq!(shown(&complete_in(&home, Some(&base), "sr")), ["src/"]);
+    assert_eq!(shown(&complete_in(&home, Some(&base), "src/comp")), ["src/components/"]);
+    assert_eq!(shown(&complete_in(&home, Some(&base), "./src/")), ["./src/components/"]);
+    assert_eq!(complete_in(&home, Some(&base), "./src/")[0].path, home.join("machine/src/components").display().to_string(), "the path is tidy");
+    assert_eq!(shown(&complete_in(&home, None, "dir w")), ["dir with space/"], "no base: home");
+    // `../` goes up from the base.
+    let up = complete_in(&home, Some(&base), "../other/");
+    assert_eq!(shown(&up), ["../other/mac/"]);
+    assert_eq!(up[0].path, home.join("other/mac").display().to_string());
+    let top = complete_in(&home, Some(&base), "../");
+    assert!(shown(&top).contains(&"../machine/") && top.iter().all(|r| !r.path.contains("..")));
+}
+
+#[test]
+fn spaces_arabic_names_missing_folders_and_the_cap() {
+    let (_t, home) = home_tree();
+    let spaced = complete_in(&home, None, "~/dir with space/");
+    assert_eq!(shown(&spaced), ["~/dir with space/a b.txt"]);
+    assert_eq!(shown(&complete_in(&home, None, "~/dir w")), ["~/dir with space/"]);
+    assert_eq!(shown(&complete_in(&home, None, "~/مج")), ["~/مجلد/"]);
+    assert_eq!(shown(&complete_in(&home, None, "~/مجلد/")), ["~/مجلد/ملف.md"]);
+    assert!(complete_in(&home, None, "~/no-such-folder/x").is_empty(), "a missing folder is an empty list, not an error");
+    assert!(complete_in(&home, None, "~/machine/README.md/x").is_empty(), "a file is not a folder");
+    assert!(complete_in(&home, None, "~/zzz").is_empty());
+    let big = home.join("big");
+    fs::create_dir_all(&big).unwrap();
+    for i in 0..80 {
+        fs::write(big.join(format!("f{i:03}.txt")), "x").unwrap();
+    }
+    let rows = complete_in(&home, None, "~/big/");
+    assert_eq!(rows.len(), 50);
+    assert_eq!(rows[0].shown, "~/big/f000.txt");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_is_listed_under_its_own_path_and_dir_follows_it() {
+    let (_t, home) = home_tree();
+    std::os::unix::fs::symlink(home.join("other"), home.join("link-to-dir")).unwrap();
+    std::os::unix::fs::symlink(home.join("machine/README.md"), home.join("link-to-file")).unwrap();
+    std::os::unix::fs::symlink(home.join("gone"), home.join("link-dangling")).unwrap();
+    let rows = complete_in(&home, None, "~/link");
+    let by = |s: &str| rows.iter().find(|r| r.shown.trim_end_matches('/') == s).unwrap().clone();
+    assert!(by("~/link-to-dir").dir && by("~/link-to-dir").shown.ends_with('/'));
+    assert_eq!(by("~/link-to-dir").path, home.join("link-to-dir").display().to_string());
+    assert!(!by("~/link-to-file").dir);
+    assert!(!by("~/link-dangling").dir);
+}
+
+#[test]
+fn tags_resolve_in_order_with_nulls_and_at_most_twenty() {
+    let (_t, home) = home_tree();
+    let base = home.join("machine");
+    let tags: Vec<String> = ["~/machine/README.md", "nope/x", "src/", "~/مجلد/", "/definitely/not/here", "./macro.rs", "", "~"].map(str::to_owned).to_vec();
+    let got = tags_in(&home, Some(&base), &tags);
+    assert_eq!(got.len(), tags.len());
+    assert_eq!(got[0], Some(PathMatch { path: home.join("machine/README.md").display().to_string(), shown: "~/machine/README.md".into(), dir: false }));
+    assert!(got[1].is_none() && got[4].is_none() && got[6].is_none());
+    assert_eq!((got[2].as_ref().unwrap().dir, got[2].as_ref().unwrap().shown.as_str()), (true, "src/"));
+    assert_eq!(got[3].as_ref().unwrap().path, home.join("مجلد").display().to_string());
+    assert_eq!(got[5].as_ref().unwrap().path, home.join("machine/macro.rs").display().to_string());
+    assert_eq!(got[7].as_ref().unwrap().path, home.display().to_string());
+    let twenty_one: Vec<String> = (0..21).map(|_| "~/machine/".to_owned()).collect();
+    let many = tags_in(&home, None, &twenty_one);
+    assert_eq!(many.len(), 21);
+    assert!(many[..20].iter().all(Option::is_some) && many[20].is_none(), "the twenty-first is not read");
+    assert!(tags_in(&home, None, &["a b".to_owned()])[0].is_none());
+}

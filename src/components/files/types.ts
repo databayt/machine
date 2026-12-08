@@ -27,6 +27,19 @@ modified: number,
 blocked: boolean, };
 
 /**
+ * One path the person may tag with `@`.
+ */
+export type PathMatch = { 
+/**
+ * The absolute path (a symlink under its own path).
+ */
+path: string, 
+/**
+ * What the person would see, in the form they typed: `~/machine/`, `src/components/`; a folder's ends with a separator.
+ */
+shown: string, dir: boolean, };
+
+/**
  * A top-level folder of the column view.
  */
 export type Root = { 

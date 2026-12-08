@@ -99,7 +99,7 @@ fn stale_work_is_what_is_older_than_five_minutes() {
 #[test]
 fn the_alive_file_carries_the_pid_and_the_time() {
     let v: serde_json::Value = serde_json::from_str(&alive_text(42, 1_700_000_000_123)).unwrap();
-    assert_eq!(v, serde_json::json!({ "pid": 42, "at": 1_700_000_000_123_u64 }));
+    assert_eq!(v, serde_json::json!({ "pid": 42, "at": 1_700_000_000_123_u64, "bus": 1 }));
 }
 
 #[test]

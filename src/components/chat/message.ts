@@ -57,6 +57,12 @@ export interface Message {
   front?: "answer" | "split"
   /** A chat command (`/model`, `/status`…) or its reply: written locally, no model ran, so it never makes the next message less than the first. Always with `local` and `front`. */
   command?: boolean
+  /** On a user turn: the folders it tagged or attached (absolute). Kept so a retry or an edited resend opens them again. */
+  dirs?: string[]
+  /** On a user turn sent to a web seat with a local path in it: the seat sees the path's name only, and a line says so. */
+  seatPath?: boolean
+  /** Picture files this turn carries (a `/image` result, a bus result): drawn under the text, through `bus_picture`. */
+  files?: string[]
   /** A result an app, plugin or tool sent back into the chat (`kun:chat-result`): who sent it and its title. */
   result?: { source: string; title: string }
 }

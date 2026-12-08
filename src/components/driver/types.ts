@@ -57,6 +57,8 @@ seat?: string, };
 export type ModelRow = { id: string, name: string, };
 
 /**
- * How much Claude may do on its own in a run. `Plan` makes the first answer a plan.
+ * How much an agent may do on its own in a run. `Plan` makes the first answer a plan. `ReadOnly` is what the
+ * chat bus asks of a reviewing agent: it may read and never change anything (Claude and Antigravity plan mode,
+ * Codex `--sandbox read-only`, opencode's plan agent; Hermes has no such mode and refuses it).
  */
-export type PermissionMode = "auto" | "plan";
+export type PermissionMode = "auto" | "plan" | "readonly";

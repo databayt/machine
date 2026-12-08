@@ -229,6 +229,42 @@ fn task_setup(
     ))
 }
 
+/// The most folders a message may tag.
+const MAX_TAG_DIRS: usize = 8;
+
+/// The folders of `raw` (absolute paths the person tagged or attached) a run may be given: each must be an
+/// existing folder (canonicalized), at most 8. `/`, the home folder itself and any folder that contains it stay
+/// a mention only, and so does the repos root and a folder that contains it. A folder inside the repos root
+/// whose repo the profile does not list is skipped: a profile that limits repos keeps its limit. Pure but for the disk.
+pub(crate) fn tagged_dirs(raw: &[String], home: &Path, root: &Path, profile: &profile::MachineProfile) -> Vec<PathBuf> {
+    let home = std::fs::canonicalize(home).unwrap_or_else(|_| home.to_path_buf());
+    let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut out: Vec<PathBuf> = Vec::new();
+    for text in raw {
+        if out.len() >= MAX_TAG_DIRS {
+            break;
+        }
+        let path = Path::new(text);
+        if text.contains('\0') || !path.is_absolute() {
+            continue;
+        }
+        let Ok(dir) = std::fs::canonicalize(path) else { continue };
+        if !dir.is_dir() || dir.parent().is_none() || home.starts_with(&dir) || root.starts_with(&dir) {
+            continue;
+        }
+        if let Ok(inside) = dir.strip_prefix(&root) {
+            let repo = inside.components().next().map(|c| c.as_os_str().to_string_lossy().into_owned());
+            if repo.is_none_or(|r| !profile::repo_allowed(profile, &r)) {
+                continue;
+            }
+        }
+        if !out.contains(&dir) {
+            out.push(dir);
+        }
+    }
+    out
+}
+
 /// The first prompt of a task run points at the seed instead of pasting it.
 fn task_prompt(task_id: &str, prompt: &str) -> String {
     format!(
@@ -238,7 +274,7 @@ fn task_prompt(task_id: &str, prompt: &str) -> String {
 
 /// The repo a run is limited to. It must be one the profile lists (or the machine has engine access),
 /// be on the repo menu ([`repo_menu::REPOS`]) and be cloned under `root`.
-fn validate_repo(repo: Option<&str>, root: &Path, profile: &profile::MachineProfile) -> Result<Option<String>, ChatError> {
+pub(crate) fn validate_repo(repo: Option<&str>, root: &Path, profile: &profile::MachineProfile) -> Result<Option<String>, ChatError> {
     let Some(repo) = repo.filter(|r| !r.is_empty()) else {
         return Ok(None);
     };
@@ -471,7 +507,7 @@ fn code_cwd(
 }
 
 /// [`code_cwd`] on this computer: the profile, the repos folder, the home folder and kun's checkout.
-fn code_clone(resolved: &Resolved, kind: DriverKind, repo: Option<&str>, is_task: bool, root: &Path) -> Option<PathBuf> {
+pub(crate) fn code_clone(resolved: &Resolved, kind: DriverKind, repo: Option<&str>, is_task: bool, root: &Path) -> Option<PathBuf> {
     let home = dirs::home_dir()?;
     let kun = pack::kun_dir().ok()?;
     let repos = if resolved.explicit {
@@ -609,6 +645,8 @@ fn prepare_run(
     }
     let dirs = task_extras(kind, &extras, &pack::pack_dirs(&meta));
     extras.extend(dirs);
+    let tagged = task_extras(kind, &extras, &over.dirs);
+    extras.extend(tagged);
     let (permission, flags, suffix) = resolve_turn(&meta, kind, route, mode, brain.is_free())?;
     let lane = turn_route(&meta, route, mode).and_then(|r| r.lane.clone());
     // The person's pick, else the formula's and Settings' model and effort, over the route's, for this run only.
@@ -668,6 +706,7 @@ async fn ask(
     pick: Option<RunPick>,
     handoff: Option<String>,
     tool: Option<String>,
+    dirs: Option<Vec<String>>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     let tool = ToolKind::parse(tool.as_deref())?;
@@ -696,6 +735,15 @@ async fn ask(
     let root = crate::repos::repos_root().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?;
     let repo = validate_repo(repo.as_deref(), &root, &resolved.profile)?;
     let model = policy_model(settings.model_policy, model);
+    // The folders the person tagged or attached: only Claude takes them (`--add-dir`), every other agent gets
+    // none (Codex's would make the folder writable). Checked here, never trusted from the webview.
+    let tagged = match (kind, dirs) {
+        (DriverKind::Claude, Some(raw)) if !raw.is_empty() => {
+            let (root, profile) = (root.clone(), resolved.profile.clone());
+            tokio::task::spawn_blocking(move || dirs::home_dir().map(|h| tagged_dirs(&raw, &h, &root, &profile)).unwrap_or_default()).await.unwrap_or_default()
+        }
+        _ => Vec::new(),
+    };
     // The "what" of the chat: a sub-department and a repo block, kept only when they are plain keywords.
     let sub = sub.as_deref().and_then(sessions::clean_keyword);
     let block = block.as_deref().and_then(sessions::clean_keyword);
@@ -711,7 +759,7 @@ async fn ask(
     };
     let context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref());
     let seat_context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), None);
-    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick } };
+    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged } };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
     // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
@@ -767,7 +815,15 @@ async fn ask(
     }
     clock.setup = Some(station::now_ms());
     let title = session_title(&prompt, title.as_deref());
-    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone() };
+    // A called Claude must keep the workspace's deny rules, so the bus knows the workspace before anything runs.
+    let workspace = if inputs.resolved.explicit {
+        let profile = inputs.resolved.profile.clone();
+        let ws = tokio::task::spawn_blocking(move || pack::workspace(&profile)).await.map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))??;
+        Some((ws.dir.display().to_string(), ws.settings_file.display().to_string()))
+    } else {
+        None
+    };
+    let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
@@ -890,6 +946,9 @@ struct RunOverride {
     effort: Option<String>,
     /// The `pick`: it belongs to the driver the run was asked for, never to a rung of the ladder.
     pick: Option<RunPick>,
+    /// Folders the person tagged or attached (`ask`'s `dirs`, already checked): `--add-dir` for Claude. Every
+    /// rung of the ladder keeps them; a bus child run never gets them.
+    dirs: Vec<PathBuf>,
 }
 
 impl RunOverride {
@@ -1134,6 +1193,8 @@ struct RunCtx {
     sub: Option<String>,
     /// The repo block the ask is about.
     block: Option<String>,
+    /// What the chat bus needs to register this run's agent process (see `door::bus`).
+    bus: crate::door::bus::CallerCtx,
 }
 
 /// How one driver run ended.
@@ -1227,6 +1288,9 @@ async fn run_job(
 ) -> RunEnd {
     let mut gate = Gate { committed: !gated, ..Gate::default() };
     clock.spawn.get_or_insert_with(station::now_ms);
+    // The run's process gets its bus token, kept until the process is gone.
+    let (job, bus_guard) = crate::door::bus::global().attach(job, &ctx.bus);
+    let job = &job;
     let outcome = {
         let emit = |event: Event| {
             clock.first_event.get_or_insert_with(station::now_ms);
@@ -1239,6 +1303,7 @@ async fn run_job(
             _ = &mut *rx => None,
         }
     };
+    drop(bus_guard);
     match gate.finish() {
         Err(why) if outcome.is_some() => return RunEnd::Unavailable(why),
         Err(_) => {}
@@ -1297,7 +1362,7 @@ fn run_class(task_private: bool, formula: Option<DataClass>, pack_class: DataCla
 
 /// [`run_class`] read from kun's files for `department` and the formula id the UI names. An id that is
 /// not a formula of the department (or has no class) leaves the department's class standing.
-async fn run_class_in(department: &str, formula: Option<&str>, task_private: bool) -> Result<DataClass, ChatError> {
+pub(crate) async fn run_class_in(department: &str, formula: Option<&str>, task_private: bool) -> Result<DataClass, ChatError> {
     let (department, formula) = (department.to_owned(), formula.map(str::to_owned));
     tokio::task::spawn_blocking(move || {
         let kun = pack::kun_dir()?;
@@ -1330,7 +1395,7 @@ async fn started_task_is_private(resolved: &Resolved, department: &str, id: &str
 
 /// Private work (client data) runs only on Claude with the person's own sign-in: the Claude driver, the
 /// Claude route (not a free one) and no web seat.
-fn private_allowed(kind: DriverKind, route: Brain, has_seat: bool) -> bool {
+pub(crate) fn private_allowed(kind: DriverKind, route: Brain, has_seat: bool) -> bool {
     kind == DriverKind::Claude && !route.is_free() && !has_seat
 }
 
@@ -1541,6 +1606,8 @@ fn rung_label(rung: &Rung, seats: &[web::SeatInfo]) -> String {
 async fn run_rung(job: &Job, own_session: bool, rx: &mut oneshot::Receiver<()>, ctx: &RunCtx, channel: &Channel<Event>, seen: &mut Option<String>, clock: &mut RunClock) -> RunEnd {
     let mut gate = RungGate::default();
     clock.spawn.get_or_insert_with(station::now_ms);
+    let (job, bus_guard) = crate::door::bus::global().attach(job, &ctx.bus);
+    let job = &job;
     let outcome = {
         let emit = |event: Event| {
             clock.first_event.get_or_insert_with(station::now_ms);
@@ -1554,6 +1621,7 @@ async fn run_rung(job: &Job, own_session: bool, rx: &mut oneshot::Receiver<()>, 
             _ = &mut *rx => None,
         }
     };
+    drop(bus_guard);
     let delivered = gate.committed;
     match (gate.finish(), outcome) {
         (_, None) => RunEnd::Stopped,
@@ -1744,7 +1812,7 @@ async fn climb(
 
 /// The department a run belongs to: the gate's pick when the profile authorizes it, else the one chosen in
 /// Settings (itself resolved against the profile).
-fn department_for(profile: &profile::MachineProfile, saved: &str, pick: Option<&str>) -> String {
+pub(crate) fn department_for(profile: &profile::MachineProfile, saved: &str, pick: Option<&str>) -> String {
     match pick {
         Some(d) if profile.departments.iter().any(|x| x.name == d) => d.to_owned(),
         _ => profile::effective_department(profile, saved),

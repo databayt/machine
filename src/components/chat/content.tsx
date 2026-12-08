@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { whenIdle } from "@/lib/idle";
@@ -31,6 +31,11 @@ import type { GateSource, Outcome, PoolEntry } from "../gate/types";
 import { acceptMessage, FILE_AGAIN, filedQuery, orderMessage, showAccept, workingRoute } from "./accept";
 import { hideBlocks, parseTurn, planFile, specFile } from "./block-pure";
 import { ask, refine, runState, stop } from "./actions";
+import { busImage, busStop, doorStatus, onBusResult } from "../door/actions";
+import { Pictures } from "./pictures";
+import { localRefs, mergeDirs } from "./mention-pure";
+import { mentionCopy } from "./mention-config";
+import { busView, isMine, rememberJob, validBusResult } from "./bus-result-pure";
 import { splitNote } from "./activity-pure";
 import { type Answered, DECLINED_MESSAGE, answersMessage, isAnswersMessage, parseAnswers } from "./ask-pure";
 import type { Message } from "./message";
@@ -47,7 +52,7 @@ import { copy as gabrielCopy } from "../gabriel/config";
 import { planWorthy } from "../gabriel/pure";
 import { KUN, laneOf, mentionTarget, readPick, readTarget, writePick, writeTarget } from "./target-pure";
 import { addBusAnswer, attachBusAnswers, formatHandoff, type BusAnswer } from "./bus-pure";
-import { type ArgEnv, type CommandName, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, splitAsk, statusReply } from "./command-pure";
+import { type ArgEnv, type CommandName, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, commandEntries, completeArgs, hiddenByCommand, landing, matchEffort, matchModel, matchRow, parseCommand, reply as commandReply, parseImage, splitAsk, statusReply } from "./command-pure";
 import { command as commandCopy, fill as fillText } from "./command-config";
 import { useCommandData } from "./use-command-data";
 import { useTargetRows } from "./use-target-rows";
@@ -253,8 +258,16 @@ export default function ChatContent({
   const sessionCtx = useRef<{ sub: string; block: string } | null>(null);
   /** Sends the person stopped while the gate was still preparing them (refine runs first when the text is loose). */
   const stoppedRef = useRef(new Set<string>());
+  const isArRef = useRef(isAr);
+  isArRef.current = isAr;
   /** Another model's answers (`/ask`) waiting for this chat's next normal turn, sent once as data. */
   const busAnswers = useRef<BusAnswer[]>([]);
+  /** The folders this chat may open (tagged with @ or attached): kept for every later turn, so a resumed session has the same access. New chat clears them. */
+  const chatDirs = useRef<string[]>([]);
+  /** The ids of the agent runs this chat started: a `bus://result` for any other job is not this chat's. */
+  const busJobs = useRef(new Set<string>());
+  /** The running `/image` job (stopped through the door, not the chat). */
+  const imageJob = useRef<string | null>(null);
   /** The agent lane the chat's last run went to: a different one on the next run gets the chat's last turns as a handoff. */
   const lastRunLane = useRef<string | null>(null);
   /** A message whose split card the person closed: sent again as it is, it goes on without the front layer (no second card). */
@@ -550,7 +563,7 @@ export default function ChatContent({
   const stopJob = () => {
     if (!jobId) return;
     stoppedRef.current.add(jobId);
-    void stop(jobId);
+    void (imageJob.current === jobId ? busStop(jobId) : stop(jobId));
   };
   const last = messages.at(-1);
   /** The last real turn: a result an app sent back, or a command and its reply, is not one (Accept, the wizard and the follow-ups belong to the turn before it). */
@@ -675,6 +688,8 @@ export default function ChatContent({
         gate?: { source: GateSource; mode: "full" | "record"; /** What the person picked from the box's options: they count while their words are in the text. */ picks?: IntentPick[] };
         /** What the agent is asked, when it is not what the bubble shows (a tool command: the bubble keeps what was typed). */
         askAs?: string;
+        /** The folders this message tags or attaches; with the chat's earlier ones they go to `ask`. */
+        dirs?: string[];
         /** A tool's run (`/blender`, `/filmcraft`): Claude with that tool loaded. */
         tool?: "blender" | "filmcraft";
         /** Run on this target for this send only, without moving the chat's (a tool run is Claude's). */
@@ -693,11 +708,15 @@ export default function ChatContent({
       setFormulaModel(null);
       setFormulaEffort(null);
       const id = crypto.randomUUID();
+      rememberJob(busJobs.current, id);
       setJobId(id);
       const ranInPlan = routes.find((r) => r.id === route)?.mode === "plan";
+      if (opts?.dirs?.length) chatDirs.current = mergeDirs(chatDirs.current, opts.dirs);
+      // A web seat cannot open a file on this computer: it sees the path's name only. One line under the turn says so.
+      const seatPath = (opts?.target ?? readTarget()).startsWith("seat:") && localRefs(text).length > 0;
       setMessages([
         ...base,
-        { role: "user", text, tools: [], live: null, ...extra },
+        { role: "user", text, tools: [], live: null, ...extra, ...(opts?.dirs?.length ? { dirs: opts.dirs } : {}), ...(seatPath ? { seatPath: true } : {}) },
         {
           role: "assistant",
           text: "",
@@ -828,7 +847,7 @@ export default function ChatContent({
         lastRunLane.current = lane;
         const bus = attachBusAnswers(askText, busAnswers.current, { toSeat, toClaude: lane === "claude" });
         if (bus.used) busAnswers.current = [];
-        await ask(bus.prompt, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null }, track);
+        await ask(bus.prompt, { jobId: id, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: ctx.repo || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current }, track);
       } catch (err) {
         end = "fail";
         patchLast((m) => ({ ...m, streaming: false, error: String(err) }));
@@ -857,11 +876,11 @@ export default function ChatContent({
       const cmd = parseCommand(u.text, cmdData.snap.toolIds);
       if (cmd && !busy) {
         setMessages(messages.slice(0, i));
-        void runCommand(cmd, u.text, messages.slice(0, i));
+        void runCommand(cmd, u.text, messages.slice(0, i), u.dirs);
         return;
       }
       const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
-      void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, again ? { gate: { source: "typed", mode: "full" } } : undefined);
+      void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs });
     }
   };
 
@@ -878,6 +897,9 @@ export default function ChatContent({
     sessionCtx.current = null;
     frontSkip.current = null;
     busAnswers.current = [];
+    chatDirs.current = [];
+    // A late result of the chat just left must not land in this one.
+    busJobs.current.clear();
     lastRunLane.current = null;
     setPinned(null);
     if (resume) router.replace(`/${lang}/`);
@@ -1017,7 +1039,7 @@ export default function ChatContent({
       if (emptyRef.current && draft.current.trim()) setFill({ text: draft.current, focus: false, n: ++fillN.current });
       setMessages((all) => [
         ...all,
-        { role: "assistant", text: r.body, tools: [], live: null, local: true, result: { source: r.source, title: r.title }, trace: r.trace },
+        { role: "assistant", text: r.body, tools: [], live: null, local: true, result: { source: r.source, title: r.title }, trace: r.trace, files: r.files },
       ]);
       requestAnimationFrame(() => scrollToBottom());
     },
@@ -1032,6 +1054,24 @@ export default function ChatContent({
       }),
     [addResult],
   );
+  // What the bus puts into the chat: a post, an answer or a picture from a run this chat started. Shown as text (never HTML, and
+  // no card opens); it joins like any other result, so it waits while a run streams. Nothing here is queued as a bus answer:
+  // an answer already went back to the agent that asked, and a post only displays.
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    let gone = false;
+    void onBusResult((payload) => {
+      const r = validBusResult(payload);
+      if (!r || !isMine(busJobs.current, r)) return;
+      const v = busView(r, (isArRef.current ? commandCopy.imageFailed.ar : commandCopy.imageFailed.en));
+      // A result needs a title or a body to be shown: a picture with no words is titled by who made it.
+      emitChatResult({ session: null, source: v.source, title: v.title || (v.body ? "" : v.source), body: v.body, files: v.files });
+    }).then((un) => (gone ? un() : (off = un)));
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, []);
   useEffect(() => {
     if (busyNow || !pendingResults.current.length) return;
     const list = pendingResults.current.splice(0);
@@ -1096,7 +1136,7 @@ export default function ChatContent({
   /** The route that carries work on: the first that is not plan mode. */
   const working = workingRoute(routes);
   /** Sends on the chosen route. A reply to a plan stays on the plan route: it answers or changes the plan. */
-  const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = []) => {
+  const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = [], dirs: string[] = []) => {
     // A filled work order is for someone else: sending it asks the lead to create the issue, not to do the work.
     const order = stationRef.current?.record === "issue" ? stationRef.current : null;
     // The main gate: a new chat's first message gets the whole pipeline; a reply, a filled formula and a work order are only
@@ -1109,7 +1149,7 @@ export default function ChatContent({
       const to = mentionTarget(text, targetRows);
       if (to && to !== readTarget()) writeTarget(to);
     }
-    void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null, undefined, gate ? { gate } : undefined);
+    void send(order ? orderMessage(text, order.id) : text, undefined, chosen?.id ?? null, undefined, { ...(gate ? { gate } : {}), dirs });
     const query = order ? filedQuery("issue", null, text) : null;
     if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
     if (order) stationRef.current = null;
@@ -1475,13 +1515,14 @@ export default function ChatContent({
    * session, the department or the title (the run is given its own target and no session). The answer waits as data for the
    * chat's next normal turn.
    */
-  const runAsk = async (typed: string, row: { target: string; name: string }, prompt: string) => {
+  const runAsk = async (typed: string, row: { target: string; name: string }, prompt: string, dirs: string[] = []) => {
     if (busy) return;
     const id = crypto.randomUUID();
+    rememberJob(busJobs.current, id);
     setJobId(id);
     setMessages((all) => [
       ...all,
-      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true },
+      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true, dirs: dirs.length ? dirs : undefined, ...(row.target.startsWith("seat:") && localRefs(typed).length ? { seatPath: true } : {}) },
       { role: "assistant", text: "", tools: [], live: null, streaming: true, local: true, front: "answer", command: true },
     ]);
     requestAnimationFrame(() => scrollToBottom());
@@ -1490,9 +1531,10 @@ export default function ChatContent({
     let ok = false;
     let failure: string | null = null;
     let wasPrivate = false;
+    let stopped = false;
     const settle = (m: Message): Message => (m.live ? { ...m, tools: [...m.tools, m.live], live: null } : m);
     try {
-      await ask(prompt, { jobId: id, session: null, repo: ctx.repo || null, department: sessionDept.current, target: row.target }, (e) => {
+      await ask(prompt, { jobId: id, session: null, repo: ctx.repo || null, department: sessionDept.current, target: row.target, dirs: mergeDirs(chatDirs.current, dirs) }, (e) => {
         if (e.kind === "route") wasPrivate = e.data_class === "private";
         if (e.kind === "text") {
           answer = answer ? `${answer}\n\n${e.text}` : e.text;
@@ -1501,6 +1543,7 @@ export default function ChatContent({
         else if (e.kind === "done") {
           ok = e.ok;
           if (e.ok && e.result) answer = e.result;
+          if (e.result === "stopped" && !e.ok) stopped = true;
           if (!e.ok && e.result !== "stopped") failure = e.result || fillText(t(commandCopy.askFailed), { name: row.name });
         } else if (e.kind === "error") failure = e.message;
       });
@@ -1508,22 +1551,67 @@ export default function ChatContent({
       failure = String(err instanceof Error ? err.message : err);
     } finally {
       const text = parseTurn(answer).prose || answer;
-      if (ok && !failure && answer.trim()) busAnswers.current = addBusAnswer(busAnswers.current, { from, text: answer, private: wasPrivate });
+      if (stoppedRef.current.delete(id)) stopped = true;
+      if (ok && !failure && !stopped && answer.trim()) busAnswers.current = addBusAnswer(busAnswers.current, { from, text: answer, private: wasPrivate });
       patchLast((m) => ({
         ...settle(m),
         streaming: false,
         live: null,
-        text: ok && !failure ? `${text}\n\n${fillText(t(commandCopy.askFrom), { name: row.name })}` : text,
+        text: stopped ? [text, t(commandCopy.stopped)].filter(Boolean).join("\n\n") : ok && !failure ? `${text}\n\n${fillText(t(commandCopy.askFrom), { name: row.name })}` : text,
         error: failure ?? undefined,
       }));
       setJobId(null);
     }
   };
+  /**
+   * `/image`: one picture through a seat, as its own pair of turns like `/ask`: nothing of the chat moves. The chat's department
+   * goes along (Rust refuses a private one). It can take minutes: the turn shows a quiet working line and the normal Stop.
+   * The file's path is queued as data for the next normal turn, so the agent can use the picture.
+   */
+  const runImage = async (typed: string, spec: { seat: string | null; ratio: string | null; prompt: string }) => {
+    if (busy) return;
+    const id = crypto.randomUUID();
+    imageJob.current = id;
+    setJobId(id);
+    setMessages((all) => [
+      ...all,
+      { role: "user", text: typed, tools: [], live: null, local: true, front: "answer", command: true },
+      { role: "assistant", text: "", tools: [], live: t(commandCopy.imageWorking), streaming: true, local: true, front: "answer", command: true },
+    ]);
+    requestAnimationFrame(() => scrollToBottom());
+    let outcome: Awaited<ReturnType<typeof busImage>> | null = null;
+    let failure: string | null = null;
+    try {
+      outcome = await busImage({ jobId: id, prompt: spec.prompt, seat: spec.seat, ratio: spec.ratio, department: sessionDept.current ?? ctx.dept, repo: ctx.repo || null });
+    } catch (err) {
+      failure = String(err instanceof Error ? err.message : err);
+    } finally {
+      const stopped = stoppedRef.current.delete(id);
+      imageJob.current = null;
+      const file = outcome?.ok && outcome.file ? outcome.file : null;
+      if (file && !stopped) {
+        busAnswers.current = addBusAnswer(busAnswers.current, {
+          from: outcome!.seat || "image",
+          text: fillText(commandCopy.imageLine.en, { seat: outcome!.seat || "image", prompt: spec.prompt.slice(0, 200), file }),
+        });
+      }
+      patchLast((m) => ({
+        ...m,
+        streaming: false,
+        live: null,
+        text: stopped ? t(commandCopy.stopped) : file ? fillText(t(commandCopy.imageDone), { seat: outcome!.seat || "image" }) : "",
+        files: file && !stopped ? [file] : undefined,
+        error: stopped || file ? undefined : (failure ?? outcome?.error ?? t(commandCopy.imageFailed)),
+      }));
+      setJobId(null);
+    }
+  };
   /** The chat commands. Each reads what it needs through the existing actions; none runs a model except the tool commands and `/ask`. */
-  const runCommand = async (cmd: ParsedCommand, typed: string, before?: Message[]) => {
+  const runCommand = async (cmd: ParsedCommand, typed: string, before?: Message[], dirs: string[] = []) => {
     const withModels = cmd.name === "model" || cmd.name === "effort";
     const snap = await cmdData.load(withModels);
     const current = readTarget();
+    const door = cmd.name === "status" ? await doorStatus().catch(() => null) : null;
     const run = cmd.name === "status" || withModels || cmd.name === "agent" ? await runState() : null;
     const base: ArgEnv = { isAr, lanes: snap.lanes, rows: snap.rows, current };
     const env: ReplyEnv = { ...base, pick: readPick(current), run };
@@ -1535,7 +1623,7 @@ export default function ChatContent({
       case "status":
         return say(
           typed,
-          statusReply({ isAr, current, pick: env.pick, rows: snap.rows, installed: snap.installed, seats: snap.seats, tools: snap.tools, run, lanes: snap.lanes }),
+          statusReply({ isAr, current, pick: env.pick, rows: snap.rows, installed: snap.installed, seats: snap.seats, tools: snap.tools, run, lanes: snap.lanes, door }),
         );
       case "model": {
         const m = matchModel(cmd.arg, snap.lanes, buildChoices(snap.lanes));
@@ -1570,7 +1658,7 @@ export default function ChatContent({
         const sp = splitAsk(cmd.arg, snap.rows);
         if (!sp.row) return say(typed, `${fillText(t(commandCopy.askUnknown), { q: sp.word })}\n${list}`);
         if (!sp.prompt) return say(typed, fillText(t(commandCopy.askNoPrompt), { name: sp.row.name }));
-        return void runAsk(typed, sp.row, sp.prompt);
+        return void runAsk(typed, sp.row, sp.prompt, dirs);
       }
       case "video": {
         // The Video department and its film strip: the department's settings panel. Nothing is said when it opens.
@@ -1578,6 +1666,11 @@ export default function ChatContent({
         if (!ok) return say(typed, t(commandCopy.videoGone));
         setSettingsOpen(true);
         return;
+      }
+      case "image": {
+        const spec = parseImage(cmd.arg);
+        if (!spec.prompt) return say(typed, t(commandCopy.imageHelp));
+        return void runImage(typed, spec);
       }
       case "blender":
       case "filmcraft": {
@@ -1588,6 +1681,7 @@ export default function ChatContent({
         void send(typed, before, chosen?.id ?? null, undefined, {
           askAs,
           tool: cmd.name,
+          dirs,
           target: laneOf(current) === "claude" ? current : KUN,
           title: shortTitle(brief, ctx.block || null),
         });
@@ -1599,11 +1693,11 @@ export default function ChatContent({
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
    * anything else, a filled formula and any reply in a running chat send.
    */
-  const submitText = async (text: string, source: GateSource = "typed") => {
+  const submitText = async (text: string, source: GateSource = "typed", dirs: string[] = []) => {
     // A chat command is answered here, before the stage chat, the formula match, the gate and the front layer: no model runs.
     // Anything else that starts with a slash goes on exactly as before (skills keep working).
     const cmd = parseCommand(text, cmdData.snap.toolIds);
-    if (cmd && !busy) return void runCommand(cmd, text.trim());
+    if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
     // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
     const picks = hintState.current.picks;
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
@@ -1619,7 +1713,7 @@ export default function ChatContent({
         }
       }
     }
-    sendRouted(text, source, picks);
+    sendRouted(text, source, picks, dirs);
   };
   /** A held work order's Submit: clear the box, or put the caret in it to ask for the summary line. */
   const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
@@ -1696,7 +1790,7 @@ export default function ChatContent({
                 <Composer
                   settings={settingsProp}
                   lang={lang}
-                  onSend={(text, source) => void submitText(text, source)}
+                  onSend={(text, source, dirs) => void submitText(text, source, dirs)}
                   onStop={stopJob}
                   busy={busy}
                   initialText={prompt}
@@ -1782,7 +1876,14 @@ export default function ChatContent({
                 }
                 const note = splitNote(m.streaming ? hideBlocks(m.text) : m.text);
                 return m.role === "user" ? (
-                  <UserTurn key={i} text={m.text} first={startsFolded(i)} isAr={isAr} />
+                  <Fragment key={i}>
+                    <UserTurn text={m.text} first={startsFolded(i)} isAr={isAr} />
+                    {m.seatPath && (
+                      <li className="px-1 text-xs text-muted-foreground" dir="auto">
+                        {t(mentionCopy.seatPaths)}
+                      </li>
+                    )}
+                  </Fragment>
                 ) : (
                   <AgentTurn
                     key={i}
@@ -1797,6 +1898,7 @@ export default function ChatContent({
                       </p>
                     )}
                     {note.rest && <Prose text={note.rest} />}
+                    {m.files?.length ? <Pictures files={m.files} isAr={isAr} /> : null}
                     {m.error && (
                       <p
                         role="alert"
@@ -1931,7 +2033,7 @@ export default function ChatContent({
           <Composer
             settings={settingsProp}
             lang={lang}
-            onSend={(text, source) => void submitText(text, source)}
+            onSend={(text, source, dirs) => void submitText(text, source, dirs)}
             onStop={stopJob}
             busy={busy}
             fill={fill}

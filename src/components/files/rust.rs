@@ -253,6 +253,165 @@ fn sandbox() -> Vec<PathBuf> {
     roots_now().into_iter().map(|(_, p)| p).collect()
 }
 
+// ----------------------------------------------------------------------------- @ path tags
+
+/// The most matches `complete` returns.
+const MAX_MATCHES: usize = 50;
+/// The most tags `tags` resolves.
+const MAX_TAGS: usize = 20;
+/// Folders that are never offered unless the person typed their name.
+const SKIPPED: [&str; 4] = [".git", "node_modules", "target", ".next"];
+
+/// One path the person may tag with `@`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "files/types.ts")]
+pub struct PathMatch {
+    /// The absolute path (a symlink under its own path).
+    pub path: String,
+    /// What the person would see, in the form they typed: `~/machine/`, `src/components/`; a folder's ends with a separator.
+    pub shown: String,
+    pub dir: bool,
+}
+
+fn separators() -> &'static [char] {
+    if cfg!(windows) { &['/', '\\'] } else { &['/'] }
+}
+
+/// `path` with `.` and `..` folded away lexically (no disk access, so a link is not followed).
+fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for c in path.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !out.pop() {
+                    out.push("..");
+                }
+            }
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out
+}
+
+/// What `text` (a folder part or a whole tag) names on disk: `~` is the home folder, an absolute path stands,
+/// anything else starts at `base`, else home. `None` for an empty text or one with a NUL.
+fn expand(home: &Path, base: Option<&Path>, text: &str) -> Option<PathBuf> {
+    if text.contains('\0') {
+        return None;
+    }
+    let rest = |t: &str| t.trim_start_matches(separators()).to_owned();
+    let path = if text == "~" {
+        home.to_path_buf()
+    } else if let Some(r) = text.strip_prefix("~/").or_else(|| cfg!(windows).then(|| text.strip_prefix("~\\")).flatten()) {
+        home.join(rest(r))
+    } else if Path::new(text).is_absolute() {
+        PathBuf::from(text)
+    } else {
+        base.unwrap_or(home).join(text)
+    };
+    Some(lexical(&path))
+}
+
+/// The paths a query after `@` offers. The folder part is listed and the last part filters it: case-insensitive,
+/// names that start with it before names that contain it, folders first, then by name; at most 50. Hidden names
+/// only when the last part starts with `.`; `.git`, `node_modules`, `target` and `.next` only when it starts with
+/// their name. Names only: no file is opened. A missing or unreadable folder gives nothing. Reads at most
+/// [`MAX_ENTRIES`] entries.
+fn complete_in(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> {
+    let query = if query == "~" { "~/" } else { query };
+    let cut = query.rfind(separators()).map_or(0, |i| i + query[i..].chars().next().map_or(1, char::len_utf8));
+    let (folder, last) = query.split_at(cut);
+    let Some(dir) = (if folder.is_empty() { Some(base.unwrap_or(home).to_path_buf()) } else { expand(home, base, folder) }) else {
+        return Vec::new();
+    };
+    let Ok(read) = fs::read_dir(&dir) else {
+        return Vec::new();
+    };
+    let want = last.to_lowercase();
+    let sep = if folder.contains('\\') && cfg!(windows) { '\\' } else { '/' };
+    let mut rows: Vec<(u8, PathMatch)> = read
+        .filter_map(Result::ok)
+        .take(MAX_ENTRIES)
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if (name.starts_with('.') && !last.starts_with('.')) || (SKIPPED.contains(&name.as_str()) && !last.starts_with(name.as_str())) {
+                return None;
+            }
+            let lower = name.to_lowercase();
+            let rank = if lower.starts_with(&want) {
+                0
+            } else if lower.contains(&want) {
+                1
+            } else {
+                return None;
+            };
+            let full = e.path();
+            let is_dir = fs::metadata(&full).is_ok_and(|m| m.is_dir());
+            let shown = format!("{folder}{name}{}", if is_dir { sep.to_string() } else { String::new() });
+            Some((rank, PathMatch { path: full.display().to_string(), shown, dir: is_dir }))
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| b.1.dir.cmp(&a.1.dir))
+            .then_with(|| a.1.shown.to_lowercase().cmp(&b.1.shown.to_lowercase()))
+            .then_with(|| a.1.shown.cmp(&b.1.shown))
+    });
+    rows.into_iter().take(MAX_MATCHES).map(|(_, m)| m).collect()
+}
+
+/// Each tag as an existing file or folder, in order, else `None`. At most 20 are read; the rest are `None`.
+fn tags_in(home: &Path, base: Option<&Path>, tags: &[String]) -> Vec<Option<PathMatch>> {
+    tags.iter()
+        .enumerate()
+        .map(|(i, tag)| {
+            if i >= MAX_TAGS || tag.trim().is_empty() {
+                return None;
+            }
+            let path = expand(home, base, tag)?;
+            let meta = fs::metadata(&path).ok()?;
+            Some(PathMatch { path: path.display().to_string(), shown: tag.clone(), dir: meta.is_dir() })
+        })
+        .collect()
+}
+
+/// The folder a repo name stands for, resolved the way `ask` resolves `repo`: it must be a repo the profile may
+/// use, on the menu and cloned; a name that is not one gives `None` (the query then starts at home).
+fn base_dir(repo: Option<&str>) -> Option<PathBuf> {
+    let repo = repo.filter(|r| !r.is_empty())?;
+    let resolved = crate::profile::current().ok()?;
+    let root = crate::repos::repos_root().ok()?;
+    let name = crate::chat::validate_repo(Some(repo), &root, &resolved.profile).ok()??;
+    Some(crate::chat::code_clone(&resolved, crate::driver::DriverKind::Claude, Some(&name), false, &root).unwrap_or_else(|| root.join(&name)))
+}
+
+/// `complete` — the paths a `@` query offers (see [`complete_in`]). `base` is a repo name, never a path.
+#[tauri::command]
+async fn complete(query: String, base: Option<String>) -> Vec<PathMatch> {
+    tokio::task::spawn_blocking(move || {
+        let home = dirs::home_dir()?;
+        Some(complete_in(&home, base_dir(base.as_deref()).as_deref(), &query))
+    })
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_default()
+}
+
+/// `tags` — each tag as an existing file or folder, in order, else null. At most 20.
+#[tauri::command]
+async fn tags(tags: Vec<String>, base: Option<String>) -> Vec<Option<PathMatch>> {
+    tokio::task::spawn_blocking(move || {
+        let Some(home) = dirs::home_dir() else {
+            return vec![None; tags.len()];
+        };
+        tags_in(&home, base_dir(base.as_deref()).as_deref(), &tags)
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// `roots` — `.claude` and `repos`, as they exist on this computer.
 #[tauri::command]
 async fn roots() -> Vec<Root> {
@@ -287,7 +446,7 @@ async fn reveal(path: String) -> Result<(), FilesError> {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("files")
-        .invoke_handler(tauri::generate_handler![roots, list, read, reveal])
+        .invoke_handler(tauri::generate_handler![roots, list, read, reveal, complete, tags])
         .build()
 }
 
