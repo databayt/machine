@@ -165,7 +165,7 @@ They live in `src/components/gabriel/intelligence.ts` (types only, no Rust twin)
 
 - **`WorkIntent`**: one piece of work entering Machine, whatever door it came through: `origin`, `sourceRef`, `actor`, `objective`, `status`, `parentId`, `contextRefs`. The structured task is `spec`, the gate's own `TaskSpec` (`src/components/gate/types.ts`), carried whole. `WorkIntent` never restates its fields.
 - **`ContextReference`**: one fact the intent was derived from, with the gate's own words for its kind and authority (`explicit`, `selected`, `inferred`, `provided`). It never grants access to anything.
-- **`AwarenessContext`**: a plain snapshot of the situation (department, repo, block, issue, health, language, target), taken from the home's context vector. No model call.
+- **`AwarenessContext`**: a plain snapshot of the situation (department, repo, block, issue, health, language, target), taken from the home's context vector, with the sprint (number, goal, days left), the person's own open task, one possibly related task (`sprint-pure.ts` `matchTask`, no clear winner means none) and the department's lead and who is online. No model call.
 
 There is no separate request or response contract for models: choosing a provider, its keys and its fallbacks is `src/components/brain/`, and running an agent is `src/components/driver/`.
 
@@ -195,7 +195,9 @@ Gabriel draws from these existing sources. Do not duplicate them.
 
 ## 7. Implementation Phases
 
-Phase 1 is in the code.
+Phases 1 and 3 are in the code. Phase 2 is there for the front layer only: the 2B on this computer decides when Haiku cannot be reached.
+
+Phase 3 as built (machine#106): a new chat on Claude sends the snapshot to `chat::ask`, and `gabriel/aware.rs` writes it as at most six lines before the words. A resumed chat, another agent and a web seat get none. A private task gives its issue number, never its title, and a task with no flag counts as private. The setting `aware` turns it off.
 
 Next phases will be defined after the contracts are vetted:
 
