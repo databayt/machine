@@ -361,6 +361,88 @@ fn complete_in(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> 
     rows.into_iter().take(MAX_MATCHES).map(|(_, m)| m).collect()
 }
 
+/// How long a repo's file list is kept while the person types.
+const PROJECT_TTL: std::time::Duration = std::time::Duration::from_secs(10);
+type ProjectList = std::sync::Arc<Vec<(String, bool)>>;
+static PROJECT: std::sync::Mutex<Option<(PathBuf, std::time::Instant, ProjectList)>> = std::sync::Mutex::new(None);
+
+/// Every file of the repo at `base` (tracked, and new ones git does not ignore) and the folders they sit in, as
+/// `(relative path, is folder)`. Empty when git cannot say.
+fn project_list(base: &Path) -> ProjectList {
+    let mut kept = PROJECT.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((dir, at, list)) = kept.as_ref()
+        && dir == base
+        && at.elapsed() < PROJECT_TTL
+    {
+        return list.clone();
+    }
+    let mut git = crate::quiet::hidden(Command::new("git"));
+    git.arg("-C").arg(base).args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+    let out = git.output().ok().filter(|o| o.status.success()).map(|o| o.stdout).unwrap_or_default();
+    let mut all = std::collections::BTreeSet::new();
+    for file in String::from_utf8_lossy(&out).split('\0').filter(|f| !f.is_empty()) {
+        all.insert((file.to_owned(), false));
+        for (i, _) in file.match_indices('/') {
+            all.insert((file[..i].to_owned(), true));
+        }
+    }
+    let list: ProjectList = std::sync::Arc::new(all.into_iter().collect());
+    *kept = Some((base.to_path_buf(), std::time::Instant::now(), list.clone()));
+    list
+}
+
+/// How well `path` answers `want` (both lowercase), best first: the name is it, starts with it, holds it, the path holds
+/// it, or the path has its letters in order. `None`: no match.
+fn project_rank(path: &str, want: &str) -> Option<u8> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let stem = name.split_once('.').map_or(name, |(s, _)| s);
+    if name == want || stem == want {
+        return Some(0);
+    }
+    if name.starts_with(want) {
+        return Some(1);
+    }
+    if name.contains(want) {
+        return Some(2);
+    }
+    if path.contains(want) {
+        return Some(3);
+    }
+    let mut letters = path.chars();
+    want.chars().all(|w| letters.any(|c| c == w)).then_some(4)
+}
+
+/// The files and folders anywhere in the repo at `base` that a typed word finds, like the Claude Code CLI's "@": the best
+/// match first, then the shorter path; at most 50. A file deleted but still tracked is left out.
+fn search_project(base: &Path, query: &str) -> Vec<PathMatch> {
+    let want = query.to_lowercase();
+    let list = project_list(base);
+    let mut hits: Vec<(u8, &(String, bool))> = list.iter().filter_map(|e| project_rank(&e.0.to_lowercase(), &want).map(|r| (r, e))).collect();
+    hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.0.len().cmp(&b.1.0.len())).then_with(|| a.1.cmp(b.1)));
+    hits.into_iter()
+        .filter_map(|(_, (rel, dir))| {
+            let full = base.join(rel);
+            full.exists().then(|| PathMatch { path: full.display().to_string(), shown: if *dir { format!("{rel}/") } else { rel.clone() }, dir: *dir })
+        })
+        .take(MAX_MATCHES)
+        .collect()
+}
+
+/// What "@query" offers: a path (`~/`, `/`, `./`, or one that lists something) walks the folders; a word searches the
+/// whole selected repo, and a path that lists nothing does too.
+fn offer(home: &Path, base: Option<&Path>, query: &str) -> Vec<PathMatch> {
+    let Some(repo) = base.filter(|_| !query.is_empty() && !query.starts_with(['~', '.', '/', '\\']) && !Path::new(query).is_absolute()) else {
+        return complete_in(home, base, query);
+    };
+    let walk = || complete_in(home, base, query);
+    let search = || search_project(repo, query);
+    let first = if query.contains(separators()) { walk() } else { search() };
+    if !first.is_empty() {
+        return first;
+    }
+    if query.contains(separators()) { search() } else { walk() }
+}
+
 /// Each tag as an existing file or folder, in order, else `None`. At most 20 are read; the rest are `None`.
 fn tags_in(home: &Path, base: Option<&Path>, tags: &[String]) -> Vec<Option<PathMatch>> {
     tags.iter()
@@ -386,12 +468,12 @@ fn base_dir(repo: Option<&str>) -> Option<PathBuf> {
     Some(crate::chat::code_clone(&resolved, crate::driver::DriverKind::Claude, Some(&name), false, &root).unwrap_or_else(|| root.join(&name)))
 }
 
-/// `complete` — the paths a `@` query offers (see [`complete_in`]). `base` is a repo name, never a path.
+/// `complete` — the paths a `@` query offers (see [`offer`]). `base` is a repo name, never a path.
 #[tauri::command]
 async fn complete(query: String, base: Option<String>) -> Vec<PathMatch> {
     tokio::task::spawn_blocking(move || {
         let home = dirs::home_dir()?;
-        Some(complete_in(&home, base_dir(base.as_deref()).as_deref(), &query))
+        Some(offer(&home, base_dir(base.as_deref()).as_deref(), &query))
     })
     .await
     .ok()

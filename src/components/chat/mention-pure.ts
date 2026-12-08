@@ -127,14 +127,6 @@ export function insertTag(text: string, ctx: MentionContext, caret: number, valu
   return { text: head + after, caret: pos }
 }
 
-/** The "@" button: an "@" at the caret, with a space before it unless the text there already has one (or an opening bracket). */
-export function insertAt(text: string, caret: number): { text: string; caret: number } {
-  const prev = caret > 0 ? text[caret - 1]! : ""
-  const space = prev && !/\s/.test(prev) && !OPENERS.has(prev) ? " " : ""
-  const head = text.slice(0, caret) + space + "@"
-  return { text: head + text.slice(caret), caret: head.length }
-}
-
 /** Removes the typed "@word" (an asset was picked): no double space is left where it stood. */
 export function removeMention(text: string, ctx: MentionContext, caret: number): { text: string; caret: number } {
   let before = text.slice(0, ctx.start)

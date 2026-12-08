@@ -7,7 +7,6 @@ import { withReferences, fromPath } from "./attach.ts"
 import {
   dirsOf,
   filterAssets,
-  insertAt,
   insertTag,
   isPathQuery,
   localRefs,
@@ -193,18 +192,4 @@ test("after an asset is picked the typed @word is gone, with no double space", (
   assert.deepEqual(removeMention("@cour now", ctx("@cour now", 5)!, 5), { text: "now", caret: 0 })
   assert.deepEqual(removeMention('see @"My ph" now', ctx('see @"My ph" now', 11)!, 11), { text: "see now", caret: 4 })
   assert.deepEqual(removeMention("a\n@x", ctx("a\n@x")!, 4), { text: "a\n", caret: 2 })
-})
-
-test("the @ button: at the start, in the middle, at the end", () => {
-  assert.deepEqual(insertAt("", 0), { text: "@", caret: 1 })
-  assert.deepEqual(insertAt("hello", 0), { text: "@hello", caret: 1 })
-  assert.deepEqual(insertAt("hello", 5), { text: "hello @", caret: 7 })
-  assert.deepEqual(insertAt("hello ", 6), { text: "hello @", caret: 7 })
-  assert.deepEqual(insertAt("hello world", 6), { text: "hello @world", caret: 7 })
-  assert.deepEqual(insertAt("hello world", 5), { text: "hello @ world", caret: 7 })
-  assert.deepEqual(insertAt("(x", 1), { text: "(@x", caret: 2 })
-  assert.deepEqual(insertAt("a\n", 2), { text: "a\n@", caret: 3 })
-  // the menu opens because a tag is now under the caret
-  const out = insertAt("hello", 5)
-  assert.deepEqual(mentionContext(out.text, out.caret), { start: 6, fragment: "", quoted: false })
 })

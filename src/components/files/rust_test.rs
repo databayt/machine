@@ -256,3 +256,33 @@ fn tags_resolve_in_order_with_nulls_and_at_most_twenty() {
     assert!(many[..20].iter().all(Option::is_some) && many[20].is_none(), "the twenty-first is not read");
     assert!(tags_in(&home, None, &["a b".to_owned()])[0].is_none());
 }
+
+#[test]
+fn a_word_searches_the_whole_repo_and_a_path_walks_it() {
+    let t = tempfile::tempdir().unwrap();
+    let (home, repo) = (t.path().join("home"), t.path().join("repo"));
+    fs::create_dir_all(&home).unwrap();
+    for f in ["src/chat/composer.tsx", "src/chat/compose.md", "docs/about.md", "node_modules/composer/x.js", "ملف تجريبي.txt"] {
+        let p = repo.join(f);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, "x").unwrap();
+    }
+    fs::write(repo.join(".gitignore"), "node_modules\n").unwrap();
+    assert!(Command::new("git").arg("-C").arg(&repo).args(["init", "-q"]).status().unwrap().success());
+    let shown = |q: &str| offer(&home, Some(&repo), q).into_iter().map(|m| m.shown).collect::<Vec<_>>();
+    // Deep files are found by name, exact name first, and what git ignores is not there.
+    assert_eq!(shown("composer"), ["src/chat/composer.tsx"]);
+    assert_eq!(shown("compose"), ["src/chat/compose.md", "src/chat/composer.tsx"]);
+    // A folder is found too, and ends with a slash; letters in order are enough.
+    assert_eq!(shown("chat")[0], "src/chat/");
+    assert!(shown("sccomposer").contains(&"src/chat/composer.tsx".to_owned()));
+    assert_eq!(shown("ملف"), ["ملف تجريبي.txt"]);
+    // A path walks the folder; a path that lists nothing is searched.
+    assert_eq!(shown("src/"), ["src/chat/"]);
+    assert_eq!(shown("chat/composer"), ["src/chat/composer.tsx"]);
+    // Each one resolves as a tag from the same repo.
+    let tag = tags_in(&home, Some(&repo), &["src/chat/composer.tsx".to_owned()]);
+    assert!(tag[0].as_ref().is_some_and(|m| !m.dir));
+    // Without a repo a word filters the home folder only.
+    assert!(offer(&home, None, "composer").is_empty());
+}

@@ -56,11 +56,10 @@ import {
   underlineSpans,
 } from "./keywords";
 import { type CommandName, type Menu, slashMenu } from "./command-pure";
-import { dirsOf, insertAt, insertTag, maskTags, mentionContext, mentionEntries, parseTags, removeMention, tagAttachments } from "./mention-pure";
+import { dirsOf, insertTag, maskTags, mentionContext, mentionEntries, parseTags, removeMention, tagAttachments } from "./mention-pure";
 import { mentionCopy } from "./mention-config";
 import { useMention } from "./use-mention";
 import { resolveTags } from "../files/actions";
-import { AtSignIcon } from "lucide-react";
 import { applyOption, cleanOptions, hasArabic, moveHighlight } from "../intent/pure";
 import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
 import { SlashMenu, slashOptionId } from "./slash";
@@ -716,20 +715,6 @@ export function Composer({
     if (kind === "video" && paths[0]) onAttachVideo?.(paths[0]);
   };
   const inApp = typeof window !== "undefined" && isTauri();
-  /** The "@" button: an "@" at the caret (a space before it when needed); the "@" menu opens because a tag is now under the caret. */
-  const openMention = () => {
-    const el = ref.current;
-    const at = el && document.activeElement === el ? el.selectionStart : text.length;
-    const next = insertAt(text, at);
-    setWritten(next.text);
-    requestAnimationFrame(() => {
-      const box = ref.current;
-      if (!box) return;
-      box.focus();
-      box.setSelectionRange(next.caret, next.caret);
-      setCaret(next.caret);
-    });
-  };
   const pickers: { kind: PickKind; label: keyof typeof copy; Icon: typeof FileIcon }[] = [
     { kind: "image", label: "attachImages", Icon: ImageIcon },
     { kind: "video", label: "attachVideos", Icon: ClapperboardIcon },
@@ -1067,17 +1052,6 @@ export function Composer({
               )}
             </PopoverContent>
           </Popover>
-          {inApp && (
-            <button
-              type="button"
-              onClick={openMention}
-              aria-label={t(mentionCopy.button)}
-              title={t(mentionCopy.button)}
-              className={cn(icon, "text-foreground hover:bg-muted")}
-            >
-              <AtSignIcon className="size-6" strokeWidth={1.5} aria-hidden />
-            </button>
-          )}
 
           <div className="relative min-w-0 flex-1 self-center">
             {(spans.length > 0 || flashing) && (
