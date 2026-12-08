@@ -18,7 +18,7 @@ import { listBlocks, repoMenu } from "./actions";
 import { tr } from "./config";
 import { DepartmentSelect, row, trigger } from "./department-select";
 import { filterRepos, pickRepo, repoLabel } from "./repos";
-import { RepoLogo } from "./repo-logo";
+import { RepoIcon } from "./repo-logo";
 import type { BlockEntry, RepoEntry } from "./types";
 
 const remembered = (key: string): string => {
@@ -236,7 +236,7 @@ export function ContextLine({
             {cloning ? (
               <LoaderIcon className="size-4 shrink-0 animate-spin" aria-hidden />
             ) : (
-              <RepoLogo name={repo} className="size-4 shrink-0" />
+              <RepoIcon className="size-4 shrink-0" />
             )}
             <span dir="ltr" className="truncate">{cloning ?? (shownRepo ? repoLabel(shownRepo) : repo)}</span>
             <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -257,7 +257,7 @@ export function ContextLine({
             />
           </label>
           <div className="mt-1.5 flex items-center gap-2.5 rounded-lg bg-muted px-2.5 py-1.5 text-sm">
-            <RepoLogo name={repo} className="size-4 shrink-0" />
+            <RepoIcon className="size-4 shrink-0" />
             <span dir="ltr" className="flex-1 truncate">{shownRepo ? repoLabel(shownRepo) : repo}</span>
             <CheckIcon className="size-4 shrink-0" aria-hidden />
           </div>
@@ -266,7 +266,7 @@ export function ContextLine({
               {others.map((e) => (
                 <li key={e.name}>
                   <button type="button" onClick={() => pick(e.name)} className={row}>
-                    <RepoLogo name={e.name} className="size-4 shrink-0" />
+                    <RepoIcon className="size-4 shrink-0" />
                     <span dir="ltr" className="flex-1 truncate">{repoLabel(e)}</span>
                     {remote(e.name) && (
                       <CloudIcon className="size-4 shrink-0 text-muted-foreground" aria-label={t(menuCopy.notCloned)} />
