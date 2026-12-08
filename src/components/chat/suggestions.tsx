@@ -159,7 +159,7 @@ export function Suggestions({
               {o.kind === "open" && <ArrowUpRightIcon className="size-3.5 shrink-0 rtl:-scale-x-100" strokeWidth={1.5} aria-label={t(copy.optionOpens)} />}
               {o.kind === "run" && <PlayIcon className="size-3.5 shrink-0" strokeWidth={1.5} aria-label={t(copy.optionRuns)} />}
             </button>
-            {onEdit && !o.transient && o.kind !== "open" && o.kind !== "run" && (
+            {onEdit && !o.transient && o.kind !== "open" && o.kind !== "run" && (o.formula || o.prompt) && (
               <button
                 type="button"
                 onClick={() => onEdit(o)}

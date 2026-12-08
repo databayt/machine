@@ -1217,7 +1217,8 @@ export default function ChatContent({
   }, [busyNow, addResult]);
 
   /** A "Your turn" row: switch to its department, put the prepared prompt in the box, open the gear. */
-  const pickTurn = async (item: TurnItem) => {
+  /** A "For you" row: a tap starts its request in its own department; the pencil (`edit`) puts it in the box. */
+  const pickTurn = async (item: TurnItem, edit = false) => {
     if (item.kind === "update") {
       // Staged (macOS/Linux): only the restart is left. Otherwise download, install and restart now.
       await (item.restart ? updateRestart() : updateInstall()).catch(() =>
@@ -1236,6 +1237,7 @@ export default function ChatContent({
       router.push(`/${lang}/settings/`);
       return;
     }
+    if (!edit) return startRequest({ dept: item.dept, prompt: item.prompt, sentence: item.title, from: "option" });
     if (item.dept !== ctx.dept) await ctx.chooseDept(item.dept);
     setFill({ text: item.prompt, focus: true, n: ++fillN.current });
     setSettingsOpen(true);
@@ -2137,7 +2139,7 @@ export default function ChatContent({
                 onDismiss={(o) => (o.transient ? intentControl.current?.skip() : dismissOption(o))}
                 onEdit={(o) => {
                   const item = turnByKey.get(o.key);
-                  void (item ? pickTurn(item) : editOption(o));
+                  void (item ? pickTurn(item, true) : editOption(o));
                 }}
                 disabled={busy || running}
                 highlighted={intentList ? intentView!.highlighted : null}

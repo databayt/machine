@@ -98,6 +98,16 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
     if (i === null) return
     inputs.current.setMessages((all) => (all[i]?.card && all[i]?.command ? all.filter((_, n) => n !== i) : all))
   }
+  /** The silent switch to the request's department, finished; its name. Throws when it is refused or its routes or repos never came. */
+  const moveTo = async (dept: string): Promise<string> => {
+    if (!dept || dept === inputs.current.dept) return inputs.current.dept
+    const before = inputs.current.repos
+    intended.current = dept
+    const ok = await inputs.current.chooseDept(dept).catch(() => false)
+    if (ok && (await settled(inputs, dept, before))) return dept
+    intended.current = null
+    throw new Error("department refused or not ready")
+  }
   deps.current = {
     busy: () => inputs.current.busy(),
     askFirst: readAskFirst,
@@ -116,28 +126,7 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
     closePanel: () => inputs.current.setSettingsOpen(false),
     openPanel: () => inputs.current.setSettingsOpen(true),
     fill: async (req, set) => {
-      let dept = inputs.current.dept
-      if (req.dept && req.dept !== dept) {
-        const before = inputs.current.repos
-        intended.current = req.dept
-        let ok = false
-        try {
-          ok = await inputs.current.chooseDept(req.dept)
-        } catch {
-          ok = false
-        }
-        if (!ok) {
-          // Refused: a department the person may not use is never filled. This is a failed fill.
-          intended.current = null
-          throw new Error("department refused")
-        }
-        if (!(await settled(inputs, req.dept, before))) {
-          // Its routes or repos never came: running now could use the old department's. A failed fill too.
-          intended.current = null
-          throw new Error("department not ready")
-        }
-        dept = req.dept
-      }
+      const dept = await moveTo(req.dept)
       // The newest render's: after a switch the repo, the slots and the focus are the new department's.
       const p = inputs.current
       p.tapped()
@@ -180,6 +169,12 @@ export function useStart(inApp: boolean, inputs: MutableRefObject<StartInputs>, 
       await done
     },
     sendPlain: async (req: StartReq) => {
+      try {
+        await moveTo(req.dept)
+      } catch {
+        // Not the department it belongs to: nothing is sent, the words wait in the box.
+        return inputs.current.fillBox(req.prompt ?? "")
+      }
       const p = inputs.current
       p.setStation(null)
       if (req.plan) {
