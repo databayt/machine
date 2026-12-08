@@ -18,10 +18,10 @@ test("every guide page has an id, both languages, and something to read", () => 
     }
     assert.ok(p.blocks.length > 0 || p.view, `${p.id}: nothing to show`)
   }
-  const top = ["order", "start", "issue", "chat", "plugins", "root", "machines", "health", "wallet", "messages", "calendar", "notes", "contacts", "meetings", "machine"]
+  // The orderchain and its stations come first; then the folders, in the order of the app's own menu.
   const stations = ["order-doors", "order-gate", "order-prompt", "order-gabriel", "order-department", "order-steps", "order-ledger"]
-  // The orderchain and its stations come first; each station is followed by its children and keeps this order.
-  assert.deepEqual([...ids].filter((id) => top.includes(id) || stations.includes(id)), ["order", ...stations, ...top.slice(1)])
+  assert.equal([...ids][0], "order")
+  assert.deepEqual([...ids].filter((id) => stations.includes(id)), stations)
 })
 
 test("the seven stations of the orderchain are complete pages under the chain", () => {
@@ -115,4 +115,17 @@ test("the orderchain comes first, and the path of a page climbs its parents", ()
 test("the six doors, in order, one page each", () => {
   assert.deepEqual(childrenOf("order-doors", PAGES).map((p) => p.title.en), ["Chat", "Issues", "Jobs", "WhatsApp", "Slack", "Terminal"])
   for (const p of childrenOf("order-doors", PAGES)) assert.equal(childrenOf(p.id, PAGES).length, 0, p.id)
+})
+
+test("the first column is folders only, mirroring the app's menu, in order", () => {
+  const top = PAGES.filter((p) => !p.parent)
+  for (const p of top.slice(1)) assert.ok(childrenOf(p.id, PAGES).length > 0, `${p.id}: a top-level page that is not a folder`)
+  assert.ok(childrenOf("order", PAGES).length > 0)
+  assert.deepEqual(
+    top.map((p) => p.title.en),
+    ["Orderchain", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
+  )
+  assert.deepEqual(childrenOf("settings", PAGES).map((p) => p.title.en), ["General", "Model", "Agents", "Config", "Health", "Engine", "Jobs", "Setup"])
+  assert.deepEqual(childrenOf("office", PAGES).map((p) => p.id), ["messages", "calendar", "notes", "contacts", "meetings"])
+  assert.equal(childrenOf("wallet", PAGES).length, 5)
 })
