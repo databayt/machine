@@ -17,6 +17,7 @@ import { PageShell } from "../shell/page"
 import { CaseCards, CaseDetail, Refresh, Waiting } from "./cases"
 import { copy } from "./config"
 import { Knowledge } from "./kb"
+import SupportLoading, { SupportSkeleton } from "./loading"
 import { Jobs, Lanes } from "./lanes"
 import { openFullDiskAccess } from "./actions"
 import { ErrorLine, Muted, Pill, useAction, type T } from "./parts"
@@ -34,7 +35,7 @@ export default function Support({ lang }: { lang: Locale }) {
   const { inApp, state, failed, now, reload } = useSupport()
   const again = () => void reload()
 
-  if (inApp === null) return null
+  if (inApp === null) return <SupportLoading />
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>
@@ -43,8 +44,8 @@ export default function Support({ lang }: { lang: Locale }) {
     )
   if (!state)
     return (
-      <PageShell title={t(copy.title)}>
-        <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
+      <PageShell title={t(copy.title)} className={view && view !== "waiting" && !item ? "max-w-6xl" : undefined}>
+        {failed ? <Muted>{t(copy.failed)}</Muted> : <SupportSkeleton home={!view && !item} />}
       </PageShell>
     )
 

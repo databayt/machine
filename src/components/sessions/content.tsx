@@ -7,6 +7,7 @@ import { BoxIcon, CheckIcon, LayoutGridIcon, ListTreeIcon, Loader2, PencilIcon, 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { PageShell, Section } from "../shell/page"
+import { SessionsSkeleton } from "./loading"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { useWorkingContext } from "../chat/context"
 import { ask, listBlocks, stop } from "../chat/actions"
@@ -281,7 +282,12 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     return x ? (isAr && x.title_ar) || x.title : sub
   }
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t(COPY.title)}>
+        <SessionsSkeleton />
+      </PageShell>
+    )
   if (!inApp)
     return (
       <PageShell title={t(COPY.title)}>
@@ -557,19 +563,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
           </div>
         </div>
       )}
-      {sessions === null && (
-        <Panel>
-          {[0, 1, 2].map((i) => (
-            <li key={i} aria-hidden className="flex items-center gap-4 px-4 py-3.5">
-              <span className="bg-muted size-10 shrink-0 animate-pulse rounded-xl" />
-              <span className="flex flex-1 flex-col gap-2">
-                <span className="bg-muted h-4 w-1/2 animate-pulse rounded" />
-                <span className="bg-muted h-3 w-1/3 animate-pulse rounded" />
-              </span>
-            </li>
-          ))}
-        </Panel>
-      )}
+      {sessions === null && <SessionsSkeleton />}
       {(query || filterOn) && total > 0 && groups.length === 0 && cliOnly.length === 0 && (
         <div className="flex items-center gap-2">
           <p className="text-muted-foreground">{t(COPY.noMatch)}</p>

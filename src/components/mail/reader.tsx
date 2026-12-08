@@ -18,6 +18,7 @@ import { errorText as contactsErrorText } from "../contacts/pure"
 import { initialOf } from "../meeting/pure"
 import { mailDelete, mailDownload, mailMove, mailRead, mailSetSeen } from "./actions"
 import { copy, READER_SANDBOX } from "./config"
+import { MailReaderSkeleton } from "./loading"
 import { errorText, folderByRole, folderLabel, readerDoc, roleOf, sizeText, whenShort, who } from "./pure"
 import { type FullProps, Toolbar, type MessageActions, type SearchProps } from "./toolbar"
 import type { FolderRole, MailFolder, MailMessage, MailSummary } from "./types"
@@ -222,7 +223,7 @@ export function Reader({
           {error}
         </p>
       ) : !msg ? (
-        <p className="text-muted-foreground px-5 py-4 text-sm">{t(copy.loading)}</p>
+        <MailReaderSkeleton />
       ) : (
         <article className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
           <header className="flex shrink-0 items-start gap-3">

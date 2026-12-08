@@ -22,6 +22,7 @@ import { PageShell } from "../shell/page"
 import { meetJoin } from "./actions"
 import { CopyGuestLink } from "./copylink"
 import { copy } from "./config"
+import { MeetingSkeleton } from "./loading"
 import { gridCols, initialOf, joinErrorText, noteTitleFor } from "./pure"
 
 type Phase = "checking" | "unsupported" | "joining" | "live" | "error"
@@ -137,7 +138,12 @@ export default function Meeting({ lang }: { lang: Locale }): React.JSX.Element |
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inApp, uid])
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell crumbs={<OfficeCrumbs lang={lang} />} title={t(copy.title)} className="max-w-none pb-24">
+        <MeetingSkeleton />
+      </PageShell>
+    )
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>

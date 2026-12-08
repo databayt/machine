@@ -13,6 +13,7 @@ import { readinessFix } from "../readiness/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { useTerminalFix } from "../terminal/use-fix"
 import { PageShell } from "../shell/page"
+import { BrainSkeleton } from "./loading"
 import { INSTALL_STEP, KEY_NAME, brainApply, brainMintKey, brainStatus } from "./actions"
 import { copy } from "./config"
 import { Ladder } from "../signin/content"
@@ -66,7 +67,12 @@ export default function BrainContent({ lang }: { lang: Locale }) {
     reload().catch((e) => setMessage(String(e)))
   }, [inApp, reload])
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t(copy.title)}>
+        <BrainSkeleton />
+      </PageShell>
+    )
   return (
     <PageShell title={t(copy.title)}>
       {!inApp ? (

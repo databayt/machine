@@ -63,6 +63,7 @@ import {
   selectionOf,
   type Thread,
 } from "./pure"
+import MailLoading, { MailListSkeleton, MailReaderSkeleton } from "./loading"
 import { type DraftKind, Reader } from "./reader"
 import { type FullProps, Toolbar, type SearchProps } from "./toolbar"
 import type { MailAccount, MailFolder, MailMessage } from "./types"
@@ -214,7 +215,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const close = () => router.replace(hrefFor(null))
   const changed = useCallback(() => setTick((n) => n + 1), [])
 
-  if (inApp === null) return null
+  if (inApp === null) return <MailLoading />
   if (!inApp)
     return (
       <PageShell title={t(copy.title)}>
@@ -331,7 +332,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
                   </Button>
                 </div>
               ) : accounts === null ? (
-                <p className="text-muted-foreground px-4 py-3 text-sm">{t(copy.loading)}</p>
+                <MailListSkeleton />
               ) : undefined
             }
             search={search}
@@ -407,7 +408,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
           ) : (
             <>
               <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} full={fullProps} />
-              <p className="text-muted-foreground m-auto text-sm">{selected ? t(copy.loading) : t(copy.noMessage)}</p>
+              {selected ? <MailReaderSkeleton /> : <p className="text-muted-foreground m-auto text-sm">{t(copy.noMessage)}</p>}
             </>
           )}
         </section>

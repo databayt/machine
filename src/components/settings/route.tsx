@@ -11,6 +11,7 @@ import { CardGrid, NavCard } from "../shell/cards"
 import { settingsChildren } from "../shell/nav"
 import { PageShell } from "../shell/page"
 import SettingsContent from "./content"
+import SettingsLoading from "./loading"
 import Overview from "../readiness/overview"
 
 /** `/settings/` — in the app, Settings with Setup inside it (readiness/overview); outside, the cards; `?view=general` — the general form (read in the client, static export). */
@@ -28,7 +29,7 @@ export default function SettingsRoute({ lang }: { lang: Locale }) {
   }, [inApp])
 
   if (view === "general") return <SettingsContent lang={lang} />
-  if (inApp === null) return null
+  if (inApp === null) return <SettingsLoading />
   // In the app Settings holds Setup: the readiness card, the doctor, then the cards.
   if (inApp) return <Overview lang={lang} />
   return (

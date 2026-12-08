@@ -16,6 +16,7 @@ import { copy } from "./config"
 import { MachineDetail } from "./detail"
 import { gb, poolTotals } from "./format"
 import { Jobs } from "./jobs"
+import MachinesLoading from "./loading"
 import { SendDialog } from "./send"
 import { SharePanel } from "./share"
 import { Unavailable } from "./unavailable"
@@ -42,7 +43,7 @@ export default function Machines({ lang }: { lang: Locale }) {
     setSendOpen(true)
   }
 
-  if (m.inApp === null) return null
+  if (m.inApp === null) return <MachinesLoading />
   if (!m.inApp)
     return (
       <PageShell title={t(copy.title)}>
@@ -66,7 +67,7 @@ export default function Machines({ lang }: { lang: Locale }) {
     return (
       <PageShell title={one?.name ?? t(copy.title)}>
         {m.machines === null ? (
-          <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} onSignIn={() => void m.signIn()} signInOpened={m.signInOpened} />
+          <Unavailable failure={m.failure} t={t} registering={m.registering} error={m.registerError} onRegister={() => void m.register()} onSignIn={() => void m.signIn()} signInOpened={m.signInOpened} item />
         ) : one ? (
           <>
             {banner}

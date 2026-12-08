@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
+import { SkeletonDetail } from "@/components/atom/loading"
 import { Switch } from "@/components/ui/switch"
 
 import { mcpAdd, mcpList, mcpRemove } from "../config/actions"
@@ -11,6 +12,7 @@ import { useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
 import { copy, countLine, tr } from "./config"
 import { DocIcon } from "./icons"
+import { TilesSkeleton } from "./loading"
 import { Tile, TileGrid } from "./tile"
 
 interface Server {
@@ -69,7 +71,7 @@ export default function Mcp({ lang, name }: { lang: Locale; name?: string }) {
     <p className={`text-sm ${m.ok ? "text-muted-foreground" : "text-destructive"}`}>{m.text}</p>
   )
 
-  if (inApp === null) return <PageShell title="MCP">{null}</PageShell>
+  if (inApp === null) return <PageShell title="MCP">{name ? <SkeletonDetail /> : <TilesSkeleton />}</PageShell>
   if (!inApp)
     return (
       <PageShell title="MCP">
@@ -89,7 +91,7 @@ export default function Mcp({ lang, name }: { lang: Locale; name?: string }) {
     const s = servers?.find((x) => x.name === name)
     return (
       <PageShell title={name}>
-        {loading && <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>}
+        {loading && <SkeletonDetail />}
         {!loading && !s && <div className="bg-background text-muted-foreground w-fit rounded-2xl p-4 text-sm">{t(copy.notFound)}</div>}
         {s && (
           <>
@@ -132,7 +134,7 @@ export default function Mcp({ lang, name }: { lang: Locale; name?: string }) {
 
   return (
     <PageShell title="MCP">
-      {loading && <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>}
+      {loading && <TilesSkeleton />}
       {servers && servers.length === 0 && !message && <p className="text-muted-foreground text-sm">{t(copy.empty)}</p>}
       <TileGrid>
         {servers?.map((s) => (

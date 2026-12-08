@@ -6,6 +6,7 @@ import type { Locale } from "@/components/local/config"
 
 import { departments as listDepartments } from "../pack/actions"
 import { PageShell, Section } from "../shell/page"
+import { ConfigSkeleton } from "./loading"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { useTerminalFix } from "../terminal/use-fix"
 import { loadSettings, saveSettings } from "../settings/actions"
@@ -71,7 +72,12 @@ export default function ConfigContent({ lang }: { lang: Locale }) {
     }
   }
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t("Configuration", "التهيئة")}>
+        <ConfigSkeleton />
+      </PageShell>
+    )
   if (!inApp)
     return (
       <PageShell title={t("Configuration", "التهيئة")}>

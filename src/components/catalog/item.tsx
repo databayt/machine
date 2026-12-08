@@ -3,6 +3,7 @@
 import { useState } from "react"
 
 import type { Locale } from "@/components/local/config"
+import { SkeletonDetail } from "@/components/atom/loading"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 
@@ -29,7 +30,7 @@ export default function Item({ lang, id, state }: { lang: Locale; id: string; st
     return (
       <PageShell title={itemName(id)}>
         {error && <p className="text-destructive text-sm">{error}</p>}
-        {!entries && !error && <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>}
+        {!entries && !error && <SkeletonDetail />}
         {entries && <div className={`${panel} text-muted-foreground w-fit text-sm`}>{t(copy.notFound)}</div>}
       </PageShell>
     )

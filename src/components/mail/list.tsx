@@ -25,6 +25,7 @@ import type { RepoEntry } from "../chat/types"
 import { copy as menuCopy } from "../menu/config"
 import { mailList } from "./actions"
 import { copy, MAILBOXES } from "./config"
+import { MailListSkeleton } from "./loading"
 import { classifyThread, type Class, type Ctx, type Focus, needsYou } from "./context"
 import { boxOf, errorText, mergePages, rowKey, type MailRow, threadsAcross, type Thread, whenShort, who } from "./pure"
 import { SearchField, type SearchProps } from "./toolbar"
@@ -320,7 +321,7 @@ export function MailList({
             {error}
           </p>
         ) : data === null ? (
-          <p className="text-muted-foreground px-4 py-3 text-sm">{t(copy.loading)}</p>
+          <MailListSkeleton />
         ) : rest.length === 0 && needs.length === 0 ? (
           <p className="text-muted-foreground px-4 py-3 text-sm">{t(query || filtered ? copy.noResults : copy.empty)}</p>
         ) : (

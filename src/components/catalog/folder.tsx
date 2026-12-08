@@ -8,6 +8,7 @@ import { disable, enable } from "./actions"
 import { EntryIcon, isOn, Tile, TileGrid } from "./tile"
 import type { TreeState } from "./use-tree"
 import { itemHref } from "./href"
+import { TilesSkeleton } from "./loading"
 
 /** `?dir=skills|agents|rules|hooks|departments`: one tile per entry, the state in the icon. */
 export default function Folder({ lang, dir, state }: { lang: Locale; dir: string; state: TreeState }) {
@@ -19,7 +20,7 @@ export default function Folder({ lang, dir, state }: { lang: Locale; dir: string
 
   return (
     <PageShell title={t(dirLabel[dir] ?? dirLabel.skills)}>
-      {!entries && !error && <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>}
+      {!entries && !error && <TilesSkeleton />}
       {entries && shown.length === 0 && <p className="text-muted-foreground text-sm">{t(copy.empty)}</p>}
       <TileGrid>
         {shown.map((e) => (

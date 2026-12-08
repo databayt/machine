@@ -4,13 +4,14 @@ import { Button } from "@/components/ui/button"
 
 import type { Copy } from "../chat/config"
 import { copy } from "./config"
+import { MachinesSkeleton } from "./loading"
 import type { Failure, RegisterCode } from "./format"
 
 type T = (c: Copy) => string
 
 /** Why the registry is empty, in words that match the cause: not registered (with the button), a refused registration, or no connection. */
 export function Unavailable({
-  failure, t, registering, error, onRegister, onSignIn, signInOpened,
+  failure, t, registering, error, onRegister, onSignIn, signInOpened, item,
 }: {
   failure: Failure | null
   t: T
@@ -19,8 +20,10 @@ export function Unavailable({
   onRegister: () => void
   onSignIn: () => void
   signInOpened: boolean
+  /** The page is one machine's detail: its outline while the first answer is on its way. */
+  item?: boolean
 }) {
-  if (!failure) return <p className="text-muted-foreground text-sm">{t(copy.loading)}</p>
+  if (!failure) return <MachinesSkeleton item={item} />
   if (failure === "unreachable") return <p className="text-muted-foreground text-sm">{t(copy.failed)}</p>
   return (
     <div className="bg-background flex w-fit max-w-xl flex-col gap-3 rounded-2xl p-4">

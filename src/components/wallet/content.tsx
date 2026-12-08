@@ -16,6 +16,7 @@ import { PointsTable } from "../points/content"
 import { mine, parseSummary, type Summary } from "../points/pure"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
+import { WalletSkeleton } from "./loading"
 import { ContributionGraph } from "./graph"
 import { copy, POOL, SECTIONS, WEIGHTS, type SectionId } from "./config"
 import { chain, entriesOf, score, share, verify, type Contributions, type Line } from "./pure"
@@ -61,7 +62,12 @@ function Wallet({ lang }: { lang: Locale }) {
 
   const summary: Summary | null | undefined = useMemo(() => (raw === undefined ? undefined : parseSummary(raw)), [raw])
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={t(copy.title)} className="max-w-5xl">
+        <WalletSkeleton />
+      </PageShell>
+    )
   const items = SECTIONS.map((id) => ({ id, label: t(copy.sections[id]) }))
 
   return (

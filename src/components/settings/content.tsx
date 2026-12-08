@@ -9,6 +9,7 @@ import { loadSettings } from "./actions"
 import { DepartmentSection } from "./department"
 import { TargetPicker } from "../chat/composer-target"
 import { SettingsForm } from "./form"
+import { SettingsFormSkeleton } from "./loading"
 import { LanguageToggle } from "./language"
 import { FrontRow } from "../front/row"
 import ServerSection from "../server/content"
@@ -30,7 +31,13 @@ export default function SettingsContent({ lang }: { lang: Locale }) {
       .catch((e) => setError(String(e)))
   }, [inApp])
 
-  if (inApp === null) return null
+  if (inApp === null)
+    return (
+      <PageShell title={isAr ? "الإعدادات" : "Settings"}>
+        <LanguageToggle lang={lang} />
+        <SettingsFormSkeleton />
+      </PageShell>
+    )
 
   return (
     <PageShell title={isAr ? "الإعدادات" : "Settings"}>
