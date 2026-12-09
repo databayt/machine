@@ -6,12 +6,15 @@ use super::{
     config::{POOL_LIMIT, POOL_MAX},
     ledger::{self, Entry, Line},
     pool::PoolEntry,
-    queries::{categories_in, pack_in},
+    prepare::run,
+    prepare_live::Live,
+    prepare_types::{PrepareInput, Step},
+    queries::{categories_in, packs_now},
     state::{DIRTY, KICK, login, machine, off_thread, with_index},
     types::{GateError, GatePack},
     vocab::{self, Vocab},
 };
-use crate::{pack::{self, station}, profile};
+use crate::pack::{self, station};
 
 /// `vocab` — the learned vocabulary (empty defaults when the file is missing).
 #[tauri::command]
@@ -22,18 +25,7 @@ async fn vocab() -> Result<Vocab, GateError> {
 /// `packs` — the packs of the departments this machine may use, for scoring.
 #[tauri::command]
 async fn packs() -> Result<Vec<GatePack>, GateError> {
-    off_thread(|| {
-        let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
-        let allowed: Vec<String> = profile::current()
-            .map(|r| r.profile.departments.into_iter().map(|d| d.name).collect())
-            .unwrap_or_default();
-        Ok(pack::departments_in(&kun)
-            .into_iter()
-            .filter(|d| allowed.contains(d))
-            .filter_map(|d| pack_in(&kun, &d).ok())
-            .collect())
-    })
-    .await
+    off_thread(packs_now).await
 }
 
 /// `categories` — the shared category file the gate matches a prompt against.
@@ -106,8 +98,16 @@ async fn pool(prefix: String, dept: String, limit: Option<usize>) -> Result<Vec<
     off_thread(move || with_index(|i| i.candidates(&prefix, &dept, limit))).await
 }
 
+/// `prepare` — the silent pipeline of one send, in one call: read, front layer, refine, prompt and ledger line. It never fails
+/// a send: what it cannot read it sends plain. When it needs the page (a reader of the front layer, the refine's model) it says
+/// what to ask, and the page calls again with the same input and the answers.
+#[tauri::command]
+async fn prepare(input: PrepareInput) -> Result<Step, GateError> {
+    off_thread(move || Ok(run(&input, &Live))).await
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool]
+    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool, prepare]
 }

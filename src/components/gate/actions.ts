@@ -3,11 +3,10 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import * as voice from "../voice/actions"
-import { intentRead } from "../intent/actions.ts"
-import { type PrepareInput, type Prepared, runPrepare } from "./prepare.ts"
+import { type PrepareInput, type Prepared, type PrepareStep, type PrepareWire, runPrepare } from "./prepare.ts"
 import { EMPTY_VOCAB } from "./pure.ts"
 import { EMPTY_CATEGORIES, saneCategories } from "./task.ts"
-import type { CategoryFile, GatePack, LedgerLine, Outcome, PoolEntry, Vocab } from "./types.ts"
+import type { CategoryFile, GatePack, Outcome, PoolEntry, Vocab } from "./types.ts"
 
 const TTL_MS = 30_000
 let vocabAt = 0
@@ -54,16 +53,6 @@ export async function gateCategories(): Promise<CategoryFile> {
   }
   categoriesAt = Date.now()
   return categoriesCache
-}
-
-/** Appends the prompt to the ledger; Rust stamps the time and the hash. Null when it could not (the send goes on). */
-export async function gateRecord(line: LedgerLine): Promise<LedgerLine | null> {
-  if (!isTauri()) return null
-  try {
-    return await invoke<LedgerLine>("plugin:gate|record", { line })
-  } catch {
-    return null
-  }
 }
 
 /** How a prompt's run ended. Never throws. */
@@ -129,5 +118,7 @@ export async function speakReplyIfAvailable(text: string, lang: "ar" | "en"): Pr
 
 export type { PrepareInput, Prepared } from "./prepare.ts"
 
-/** The silent pipeline for one send, on the app's own reader and ledger. */
-export const prepare = (i: PrepareInput): Promise<Prepared> => runPrepare(i, { packs: gatePacks, categories: gateCategories, read: intentRead, record: gateRecord })
+const prepareCall = (input: PrepareWire): Promise<PrepareStep> => invoke<PrepareStep>("plugin:gate|prepare", { input })
+
+/** The silent pipeline for one send: one call to Rust, plus one more for each reader it needs the page to ask. */
+export const prepare = (i: PrepareInput): Promise<Prepared> => runPrepare(i, prepareCall)

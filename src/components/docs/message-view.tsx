@@ -9,8 +9,7 @@ import { useEffect, useMemo, useState } from "react"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { gateCategories, gatePacks } from "../gate/actions"
-import { intentRead } from "../intent/actions"
+import { prepare } from "../gate/actions"
 import { getTeam } from "../network/actions"
 import { board } from "../pack/actions"
 import { getProfile } from "../profile/actions"
@@ -59,7 +58,7 @@ const copy = {
 /** The sentence, kept while moving between cards (a module's memory: gone when the app closes). Null until the person types. */
 let draft: string | null = null
 
-const live: PreviewDeps = { packs: gatePacks, categories: gateCategories, read: intentRead }
+const live: PreviewDeps = { prepare }
 
 /** What the settings say now, for the gate's department and repo and for the switches that change what the view shows. */
 interface Env extends PreviewEnv {

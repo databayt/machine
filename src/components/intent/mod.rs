@@ -37,6 +37,15 @@ mod types;
 pub use index::{Analysis, Index};
 pub use types::{IntentError, OptionsRequest, Reading, Request};
 
+/// The page's reader for callers inside the app (the gate's `prepare`): the same read the `read` command makes, without the
+/// round trip. Blocking: call off the async workers.
+///
+/// # Errors
+/// When an input is over its limit.
+pub fn read_now(request: &Request) -> Result<Reading, IntentError> {
+    cache::current().read(request)
+}
+
 use cache::current;
 use tauri::{
     Runtime,

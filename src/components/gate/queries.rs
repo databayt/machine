@@ -1,5 +1,5 @@
 use super::{config::CATEGORIES_MAX, types::{GateError, GateFormula, GatePack, GateSub, Triggers}};
-use crate::pack;
+use crate::{pack, profile};
 
 /// The valid subs of a pack's raw JSON; a sub with a bad name is skipped, every other field is optional.
 fn subs_of(raw: &serde_json::Value) -> Vec<GateSub> {
@@ -100,4 +100,14 @@ pub fn categories_in(kun: &std::path::Path) -> Result<serde_json::Value, GateErr
         return Err(GateError::Pack("categories.json needs a categories array".into()));
     }
     Ok(value)
+}
+
+/// The packs of the departments this machine may use, for scoring: every department the profile allows, as the gate reads it.
+///
+/// # Errors
+/// When the kun folder cannot be found.
+pub(super) fn packs_now() -> Result<Vec<GatePack>, GateError> {
+    let kun = pack::kun_dir().map_err(|e| GateError::Pack(e.to_string()))?;
+    let allowed: Vec<String> = profile::current().map(|r| r.profile.departments.into_iter().map(|d| d.name).collect()).unwrap_or_default();
+    Ok(pack::departments_in(&kun).into_iter().filter(|d| allowed.contains(d)).filter_map(|d| pack_in(&kun, &d).ok()).collect())
 }

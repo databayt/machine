@@ -28,7 +28,7 @@ export const CHAT_DETAIL_UNDERSTAND: Record<string, StepDetail> = {
       "The first layer is also skipped for an empty text, a filled formula, a text over 6000 characters, when it is turned off in Settings, and when the target is not Kun.",
       "وتُتخطى الطبقة الأولى أيضاً مع نص فارغ أو صيغة معبّأة أو نص فوق 6000 حرف، وحين تُطفأ من الإعدادات، وحين لا يكون الهدف كُن.",
     ),
-    refs: { code: ["front/flow.ts gateLeftOpen"] },
+    refs: { code: ["front/stage.rs gate_left_open"] },
   },
   "Nobody else is asked": {
     why: T(
@@ -87,7 +87,7 @@ export const CHAT_DETAIL_UNDERSTAND: Record<string, StepDetail> = {
       "It is offered only for a text of 4000 characters or less, and only when the department keeps its data as its own. A private department never gets it, because its steps would be public issues. Otherwise the message goes on as one. Cancel puts your words back in the box, and sent again they run as a normal chat.",
       "تُعرض فقط لنص من 4000 حرف أو أقل، ولقسم يحتفظ ببياناته لنفسه. والقسم الخاص لا ينالها أبداً لأن خطواته ستصير مسائل عامة. وإلا مضت الرسالة واحدة. ويعيد «إلغاء» كلماتك إلى المربع، وإن أُرسلت ثانية عملت كمحادثة عادية.",
     ),
-    refs: { code: ["gabriel/plan-card.tsx PlanCard", "front/actions.ts splitAllowed"], page: "order-gabriel-split" },
+    refs: { code: ["gabriel/plan-card.tsx PlanCard", "gate/prepare_live.rs owns_data"], page: "order-gabriel-split" },
   },
   "Nothing changes": {
     why: T(
@@ -98,7 +98,7 @@ export const CHAT_DETAIL_UNDERSTAND: Record<string, StepDetail> = {
       "The message goes on to build the request just as the gate left it. A brief that came back with the answer is still used.",
       "تمضي الرسالة إلى بناء الطلب كما تركته البوابة. ويُستخدم الموجز الذي عاد مع الجواب إن وُجد.",
     ),
-    refs: { code: ["front/flow.ts frontStage"] },
+    refs: { code: ["front/stage.rs apply"] },
   },
   "It fills in the rest": {
     why: T(
@@ -109,7 +109,7 @@ export const CHAT_DETAIL_UNDERSTAND: Record<string, StepDetail> = {
       "A department that is not yours is ignored. If the gate's formula names a route, that route stays. If the department has no route of that meaning, the gate's route stands. If Rust cannot read the text again for the new department, the gate's placement stands.",
       "القسم الذي ليس لك يُهمل. وإن سمّت صيغة البوابة مساراً بقي ذلك المسار. وإن لم يكن للقسم مسار بذلك المعنى بقي مسار البوابة. وإن تعذّر على Rust قراءة النص ثانية للقسم الجديد بقي تحديد البوابة.",
     ),
-    refs: { code: ["front/flow.ts routeFor"] },
+    refs: { code: ["front/stage.rs route_for"] },
   },
   "Few or unclear words get a brief": {
     why: T(
@@ -120,7 +120,7 @@ export const CHAT_DETAIL_UNDERSTAND: Record<string, StepDetail> = {
       "The brief comes from the first layer, or else from one Sonnet refine (240 seconds at most). If both fail or return nothing, your words go on unrefined. A text that is already a formula is never refined.",
       "يأتي الموجز من الطبقة الأولى، أو من تنقيح واحد من Sonnet (240 ثانية كحد أقصى). وإن فشل كلاهما أو لم يرجع شيئاً مضت كلماتك دون تنقيح. والنص الذي هو صيغة أصلاً لا يُنقَّح أبداً.",
     ),
-    refs: { code: ["front/flow.ts briefText", "gate/pure.ts isLoose"], issues: ["machine#90"], page: "order-gate-route" },
+    refs: { code: ["front/stage.rs brief_text", "gate/formula.rs is_loose"], issues: ["machine#90"], page: "order-gate-route" },
   },
   "The request is built": {
     why: T(
@@ -131,7 +131,7 @@ export const CHAT_DETAIL_UNDERSTAND: Record<string, StepDetail> = {
       "If the ledger line cannot be written, the send still goes on and the ledger id is empty. A detail you picked from the options is not listed as missing.",
       "إن تعذّر كتابة سطر السجل مضى الإرسال ويبقى معرّف السجل فارغاً. والتفصيل الذي اخترته من الخيارات لا يُعدّ ناقصاً.",
     ),
-    refs: { code: ["gate/pure.ts alreadyFormula", "gate/actions.ts gateRecord"], page: "order-prompt" },
+    refs: { code: ["gate/pure.ts alreadyFormula", "gate/prepare_live.rs record"], page: "order-prompt" },
   },
 
 }

@@ -1,0 +1,102 @@
+[
+ {
+  "brief": {
+   "task": "T",
+   "details": [],
+   "missing": []
+  },
+  "original": "  words  ",
+  "ar": true,
+  "out": "T\n\nكلام الشخص بنصه:\nwords"
+ },
+ {
+  "brief": {
+   "task": "T",
+   "details": [],
+   "missing": []
+  },
+  "original": "كلمات",
+  "ar": true,
+  "out": "T\n\nكلام الشخص بنصه:\nكلمات"
+ },
+ {
+  "brief": {
+   "task": "T",
+   "details": [],
+   "missing": []
+  },
+  "original": "  words  ",
+  "ar": false,
+  "out": "T\n\nThe person's own words:\nwords"
+ },
+ {
+  "brief": {
+   "task": "T",
+   "details": [],
+   "missing": []
+  },
+  "original": "كلمات",
+  "ar": false,
+  "out": "T\n\nThe person's own words:\nكلمات"
+ },
+ {
+  "brief": {
+   "task": " T ",
+   "details": [
+    "a",
+    "b"
+   ],
+   "missing": [
+    "m"
+   ]
+  },
+  "original": "  words  ",
+  "ar": true,
+  "out": "T\n\n- a\n- b\n\nأسئلة مفتوحة (اسأل إن غيّر الجواب النتيجة، ولا تخمّن):\n- m\n\nكلام الشخص بنصه:\nwords"
+ },
+ {
+  "brief": {
+   "task": " T ",
+   "details": [
+    "a",
+    "b"
+   ],
+   "missing": [
+    "m"
+   ]
+  },
+  "original": "كلمات",
+  "ar": true,
+  "out": "T\n\n- a\n- b\n\nأسئلة مفتوحة (اسأل إن غيّر الجواب النتيجة، ولا تخمّن):\n- m\n\nكلام الشخص بنصه:\nكلمات"
+ },
+ {
+  "brief": {
+   "task": " T ",
+   "details": [
+    "a",
+    "b"
+   ],
+   "missing": [
+    "m"
+   ]
+  },
+  "original": "  words  ",
+  "ar": false,
+  "out": "T\n\n- a\n- b\n\nOpen questions (ask if the answer changes the result, never guess):\n- m\n\nThe person's own words:\nwords"
+ },
+ {
+  "brief": {
+   "task": " T ",
+   "details": [
+    "a",
+    "b"
+   ],
+   "missing": [
+    "m"
+   ]
+  },
+  "original": "كلمات",
+  "ar": false,
+  "out": "T\n\n- a\n- b\n\nOpen questions (ask if the answer changes the result, never guess):\n- m\n\nThe person's own words:\nكلمات"
+ }
+]

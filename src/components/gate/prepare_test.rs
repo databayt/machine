@@ -1,0 +1,344 @@
+use std::cell::RefCell;
+
+use serde_json::{Value, json};
+
+use super::{
+    ledger::Line,
+    prepare::{Deps, run},
+    prepare_types::{PrepareInput, Prepared, Step},
+    refs::REF_HEAD,
+    testkit::{CATEGORIES, PACKS, gate_of, gate_pack, same},
+    types::GatePack,
+};
+use crate::intent::{
+    Reading, Request,
+    read::{Missing, TaskCategory, TaskDepartment, TaskFormula, TaskRepo, TaskSource, TaskSpec},
+    slots::Outcome,
+};
+
+/// What Rust would answer for a request: the text corrected, the department it was given standing unless the words decide.
+fn answer(r: &Request) -> Reading {
+    let words = r.text.split_whitespace().count();
+    let gate = gate_of(&json!({
+        "source": r.source, "raw": r.text, "corrected": r.text.replace("promt", "prompt"), "usedDept": r.selected_dept, "loose": words < 3,
+        "workRepo": r.repo, "route": "plan", "mode": "plan", "agent": "tech", "lane": "judge",
+    }));
+    let by = if gate.dept.is_none() { "selected" } else { "words" };
+    let mut assumptions = Vec::new();
+    if gate.dept.is_none() {
+        assumptions.push(format!("The department is {}, the one picked by hand, because the words did not decide", gate.used_dept));
+    }
+    if r.refined.is_some() {
+        assumptions.push("The request was rewritten by refine before it was sent".to_owned());
+    }
+    let mut sources = vec![
+        TaskSource { kind: gate.source.clone(), value: None, authority: "explicit" },
+        TaskSource { kind: "department".to_owned(), value: Some(gate.used_dept.clone()), authority: if gate.dept.is_none() { "selected" } else { "inferred" } },
+    ];
+    sources.extend(r.attachments.iter().map(|a| TaskSource { kind: "attachment".to_owned(), value: Some(a.clone()), authority: "provided" }));
+    let task = TaskSpec {
+        version: 1,
+        id: r.id.clone(),
+        original: gate.raw.clone(),
+        corrected: gate.corrected.clone(),
+        refined: r.refined.clone(),
+        sources,
+        department: TaskDepartment { id: gate.used_dept.clone(), sub: None, by },
+        repo: TaskRepo { working: gate.work_repo.clone(), named: None, mismatch: false },
+        category: Some(TaskCategory { id: "debugging".to_owned(), version: 2.0 }),
+        formula: TaskFormula { id: None, by: "pack" },
+        assumptions,
+        missing: vec![Missing { id: "symptom".to_owned(), label: "what fails and how it shows (error text, page, steps)".to_owned() }],
+        act: false,
+    };
+    Reading { gate, task, outcome: Outcome { filled: vec!["where".to_owned()], ..Outcome::default() } }
+}
+
+struct Fake {
+    reads: RefCell<Vec<Request>>,
+    records: RefCell<Vec<Line>>,
+    /// Departments whose read is refused (`*`: every read).
+    refuse: Vec<&'static str>,
+    owns: bool,
+    ledger_down: bool,
+}
+
+impl Fake {
+    fn new() -> Self {
+        Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false }
+    }
+    fn refusing(dept: &'static str) -> Self {
+        Self { refuse: vec![dept], ..Self::new() }
+    }
+    fn depts(&self) -> Vec<String> {
+        self.reads.borrow().iter().map(|r| r.selected_dept.clone()).collect()
+    }
+}
+
+impl Deps for Fake {
+    fn packs(&self) -> Vec<GatePack> {
+        PACKS.as_array().unwrap().iter().map(|p| gate_pack(p["department"].as_str().unwrap())).collect()
+    }
+    fn categories(&self) -> Value {
+        CATEGORIES.clone()
+    }
+    fn read(&self, request: &Request) -> Option<Reading> {
+        self.reads.borrow_mut().push(request.clone());
+        (!self.refuse.iter().any(|d| *d == "*" || *d == request.selected_dept)).then(|| answer(request))
+    }
+    fn owns_data(&self, _: &str) -> bool {
+        self.owns
+    }
+    fn record(&self, line: Line) -> Option<Line> {
+        if self.ledger_down {
+            return None;
+        }
+        self.records.borrow_mut().push(line.clone());
+        Some(line)
+    }
+}
+
+fn input(over: &Value) -> PrepareInput {
+    let mut base = json!({ "raw": "fix the promt page", "source": "typed", "selectedDept": "tech", "lang": "en", "mode": "full", "id": "send-1" });
+    for (k, v) in over.as_object().unwrap() {
+        base[k] = v.clone();
+    }
+    serde_json::from_value(base).unwrap()
+}
+
+fn done(step: Step) -> Prepared {
+    match step {
+        Step::Done { prepared } => *prepared,
+        other => panic!("expected the send to be done, got {other:?}"),
+    }
+}
+
+fn decide(d: &Value) -> Value {
+    let mut decision = json!({ "kind": "unsure", "dept": null, "route": null, "reply": "" });
+    for (k, v) in d.as_object().unwrap() {
+        decision[k] = v.clone();
+    }
+    json!({ "ok": true, "op": "decide", "decision": decision, "ms": 1 })
+}
+
+const OPEN: &str = "can you help me with something about the quarter";
+const HAND_PICKED: &str = "The department is tech, the one picked by hand, because the words did not decide";
+
+#[test]
+fn rust_refusing_the_text_is_the_plain_send_and_it_is_still_recorded() {
+    let deps = Fake::refusing("*");
+    let p = done(run(&input(&json!({})), &deps));
+    assert_eq!(p.gate.corrected, "fix the promt page");
+    assert!(p.task.category.is_none() && p.task.missing.is_empty());
+    assert_eq!(p.task.assumptions, [HAND_PICKED]);
+    assert!(p.prompt.starts_with("## Task\nfix the promt page\n"), "{}", p.prompt);
+    assert_eq!(deps.records.borrow().len(), 1);
+    assert_eq!(deps.records.borrow()[0].raw, "fix the promt page");
+    assert_eq!(p.id, "send-1");
+    assert!(p.filled.is_none());
+}
+
+#[test]
+fn a_ledger_that_cannot_be_written_costs_the_id_not_the_send() {
+    let deps = Fake { ledger_down: true, ..Fake::new() };
+    let p = done(run(&input(&json!({})), &deps));
+    assert!(p.line.is_none() && p.id.is_empty());
+    assert!(p.prompt.contains("## Task\nfix the prompt page\n"));
+}
+
+#[test]
+fn record_mode_with_no_reader_keeps_the_words_and_the_selected_department() {
+    let p = done(run(&input(&json!({ "mode": "record", "route": "plan" })), &Fake::refusing("*")));
+    assert_eq!(p.prompt, "fix the promt page");
+    assert_eq!((p.gate.route.as_deref(), p.gate.used_dept.as_str()), (Some("plan"), "tech"));
+    assert!(p.task.category.is_none() && p.task.assumptions.is_empty());
+}
+
+#[test]
+fn full_mode_reads_the_body_once_with_the_references_split_off() {
+    let deps = Fake::new();
+    let raw = format!("fix the promt page\n\n{REF_HEAD}\n- shot.png — /tmp/shot.png");
+    let p = done(run(&input(&json!({ "raw": raw, "rejected": ["a→b"], "hidden": ["build"], "repo": "machine", "picks": [{ "slot": "where", "value": "in machine" }], "source": "voice" })), &deps));
+    let reads = deps.reads.borrow();
+    assert_eq!(reads.len(), 1);
+    let r = &reads[0];
+    assert_eq!((r.text.as_str(), r.source.as_str(), r.selected_dept.as_str(), r.repo.as_deref()), ("fix the promt page", "voice", "tech", Some("machine")));
+    assert_eq!((&r.hidden[..], &r.rejected[..], &r.attachments[..], r.refined.as_deref(), r.rewritten_by.as_deref()), (&["build".to_owned()][..], &["a→b".to_owned()][..], &["shot.png".to_owned()][..], None, None));
+    assert_eq!((r.picks[0].slot.as_str(), r.picks[0].value.as_str(), r.skipped.len(), r.id.as_str()), ("where", "in machine", 0, "send-1"));
+    // the person's whole words stay on the gate and the task; the corrected body leads the prompt
+    assert_eq!((p.gate.raw.as_str(), p.task.original.as_str()), (raw.as_str(), raw.as_str()));
+    assert!(p.prompt.contains("## Task\nfix the prompt page\n") && p.prompt.contains("shot.png") && p.prompt.contains("- Missing: what fails and how it shows"));
+    assert_eq!((p.route.as_deref(), p.plan, p.id.as_str()), (Some("plan"), true, "send-1"));
+    assert_eq!(p.line.as_ref().and_then(|l| l.category.as_deref()), Some("debugging"));
+    assert_eq!(p.filled, Some(vec!["where".to_owned()]));
+}
+
+#[test]
+fn a_department_the_front_layer_placed_is_read_again_and_its_task_says_the_words_placed_it() {
+    let asking = Fake::new();
+    let src = json!({ "front": { "name": "fake" }, "raw": OPEN });
+    // the first call has nothing to go on: it says what to ask
+    let Step::Front { ask } = run(&input(&src), &asking) else { panic!("the reader is asked first") };
+    assert_eq!((ask.text.as_str(), ask.dept, ask.want_brief), (OPEN, None, false));
+    let replies = json!({ "front": { "decide": decide(&json!({ "kind": "delegate", "dept": "sales" })), "brief": null } });
+    let mut with = src;
+    with["replies"] = replies;
+    let deps = Fake::new();
+    let p = done(run(&input(&with), &deps));
+    // the first read, the front layer's rerun with the department it chose, and the task read once more with it
+    assert_eq!(deps.depts(), ["tech", "sales", "sales"]);
+    assert_eq!((p.gate.dept.as_deref(), p.gate.used_dept.as_str(), p.department.as_deref()), (Some("sales"), "sales", Some("sales")));
+    assert_eq!((p.task.department.id.as_str(), p.task.department.by), ("sales", "words"));
+    assert!(!p.task.assumptions.iter().any(|a| a.contains("picked by hand")));
+    let placed = p.task.sources.iter().find(|s| s.kind == "department").unwrap();
+    assert_eq!((placed.value.as_deref(), placed.authority), (Some("sales"), "inferred"));
+    assert!(matches!(p.front, super::prepare_types::FrontOut::Run { .. }));
+}
+
+#[test]
+fn a_front_layer_that_is_refused_its_rerun_leaves_the_gate_as_it_was() {
+    let deps = Fake::refusing("sales");
+    let i = input(&json!({ "front": { "name": "fake" }, "raw": OPEN, "replies": { "front": { "decide": decide(&json!({ "kind": "delegate", "dept": "sales" })) } } }));
+    let p = done(run(&i, &deps));
+    assert_eq!((p.gate.dept.as_deref(), p.gate.used_dept.as_str(), p.department), (None, "tech", None));
+    let super::prepare_types::FrontOut::Run { note: Some(note) } = p.front else { panic!("run on") };
+    assert_eq!(note.reason.as_deref(), Some("unreadable"));
+}
+
+#[test]
+fn a_loose_text_asks_for_the_refine_and_reads_its_task_again_with_the_rewrite_on_it() {
+    let deps = Fake::new();
+    let ask = run(&input(&json!({ "raw": "fix", "refine": true })), &deps);
+    let Step::Refine { text, dept } = ask else { panic!("the refine is asked") };
+    assert_eq!((text.as_str(), dept.as_str()), ("fix", "tech"));
+    let brief = "```\n## Task\nFix the login page\n\n## Context\nx\n\n## References\n\n## Constraints\n\n## Deliverable\n\nroute: plan\n```";
+    let deps = Fake::new();
+    let p = done(run(&input(&json!({ "raw": "fix", "refine": true, "replies": { "refine": { "text": brief, "ms": 42 } } })), &deps));
+    assert!(p.refined);
+    let reads = deps.reads.borrow();
+    let again = reads.last().unwrap();
+    assert!(again.refined.as_deref().unwrap().starts_with("## Task"));
+    assert_eq!((again.rewritten_by.as_deref(), again.selected_dept.as_str()), (Some("refine"), "tech"));
+    assert_eq!(p.task.refined, again.refined);
+    assert!(p.task.assumptions.iter().any(|a| a.contains("refine")));
+    assert!(p.prompt.starts_with("## Task\nFix the login page"), "{}", p.prompt);
+    assert_eq!(p.stages.refine, Some(42));
+    assert_eq!(p.line.as_ref().and_then(|l| l.stages.as_ref()).and_then(|s| s.refine), Some(42));
+}
+
+#[test]
+fn a_refine_that_failed_leaves_the_text_unrefined_and_still_times_it() {
+    let deps = Fake::new();
+    let p = done(run(&input(&json!({ "raw": "fix", "refine": true, "replies": { "refine": { "text": null, "ms": 7 } } })), &deps));
+    assert!(!p.refined && p.task.refined.is_none());
+    assert_eq!(p.stages.refine, Some(7));
+    assert!(p.prompt.contains("## Task\nfix\n"));
+}
+
+#[test]
+fn a_brief_from_the_front_layer_replaces_the_refine() {
+    let brief = json!({ "ok": true, "op": "brief", "brief": { "task": "Fix the login", "details": ["on Safari"], "missing": [] }, "ms": 9 });
+    let deps = Fake::new();
+    let i = input(&json!({ "raw": "fix it", "front": { "name": "haiku" }, "refine": true, "replies": { "front": { "decide": decide(&json!({})), "brief": brief } } }));
+    let p = done(run(&i, &deps));
+    assert!(p.refined && p.stages.refine.is_none());
+    assert!(p.prompt.contains("Fix the login\n\n- on Safari\n\nThe person's own words:\nfix it"), "{}", p.prompt);
+    let reads = deps.reads.borrow();
+    assert_eq!(reads.last().unwrap().rewritten_by.as_deref(), Some("front"));
+}
+
+#[test]
+fn small_talk_answered_by_the_front_layer_runs_nothing_and_enhances_nothing() {
+    let deps = Fake::new();
+    let i = input(&json!({ "raw": "hi", "front": { "name": "haiku" }, "replies": { "front": { "decide": decide(&json!({ "kind": "answer", "reply": " Hello! " })) } } }));
+    let p = done(run(&i, &deps));
+    let super::prepare_types::FrontOut::Answer { reply, .. } = &p.front else { panic!("answered") };
+    assert_eq!(reply, "Hello!");
+    assert_eq!((p.prompt.as_str(), p.route, p.plan, p.department), ("hi", None, false, None));
+    assert_eq!(deps.records.borrow().len(), 1, "the ledger still keeps the words");
+}
+
+#[test]
+fn a_split_is_not_offered_to_a_private_chat() {
+    let split = decide(&json!({ "kind": "split" }));
+    let at = |private: bool, owns: bool| {
+        let deps = Fake { owns, ..Fake::new() };
+        done(run(&input(&json!({ "raw": OPEN, "front": { "name": "haiku" }, "private": private, "replies": { "front": { "decide": split.clone() } } })), &deps)).front
+    };
+    assert!(matches!(at(false, true), super::prepare_types::FrontOut::Split { .. }));
+    for (private, owns) in [(true, true), (false, false)] {
+        let super::prepare_types::FrontOut::Run { note: Some(n) } = at(private, owns) else { panic!("run on") };
+        assert_eq!(n.reason.as_deref(), Some("private"));
+    }
+}
+
+#[test]
+fn a_reply_or_a_filled_formula_is_corrected_and_recorded_with_no_category_and_the_selected_department() {
+    let deps = Fake::new();
+    let p = done(run(&input(&json!({ "mode": "record", "route": "plan", "raw": "yes do the promt page" })), &deps));
+    assert_eq!(deps.reads.borrow().len(), 1);
+    assert_eq!(p.prompt, "yes do the prompt page");
+    assert_eq!((p.gate.dept.as_deref(), p.gate.used_dept.as_str(), p.gate.route.as_deref(), p.gate.mode.as_deref(), p.gate.skills.len()), (None, "tech", Some("plan"), None, 0));
+    assert!(p.task.category.is_none() && p.task.assumptions.is_empty() && p.task.missing.is_empty());
+    assert_eq!((p.task.department.id.as_str(), p.task.department.by), ("tech", "selected"));
+    let formula = "## Task\nDo x\n\n## Context\ny";
+    assert_eq!(done(run(&input(&json!({ "mode": "record", "raw": formula })), &Fake::new())).prompt, formula);
+}
+
+#[test]
+fn a_preview_writes_nothing_asks_nobody_and_runs_no_model() {
+    let deps = Fake::new();
+    let i = input(&json!({ "raw": OPEN, "preview": true, "front": { "name": "haiku" }, "refine": true }));
+    let p = done(run(&i, &deps));
+    assert!(deps.records.borrow().is_empty());
+    assert!(p.line.is_none() && p.id.is_empty() && !p.refined);
+    assert_eq!(p.filled, Some(vec!["where".to_owned()]));
+    assert!(matches!(p.front, super::prepare_types::FrontOut::Run { note: None }));
+}
+
+#[test]
+fn the_answer_has_the_shape_the_page_reads() {
+    let p = done(run(&input(&json!({})), &Fake::new()));
+    let v = serde_json::to_value(&p).unwrap();
+    let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["department", "filled", "front", "gate", "id", "line", "pack", "plan", "prompt", "refined", "route", "stages", "task"]);
+    assert!(same(&v["front"], &json!({ "kind": "run", "note": null })));
+    let mut stage_keys: Vec<&str> = v["stages"].as_object().unwrap().keys().map(String::as_str).collect();
+    stage_keys.sort_unstable();
+    assert_eq!(stage_keys, ["enhance", "gate", "load", "record"]);
+    // what use-chat-send reads
+    assert!(v["pack"]["routes"].is_array() && v["pack"].get("default_route").is_some());
+    assert!(v["gate"]["scores"].is_object() && v["task"]["category"]["id"] == "debugging");
+    // and what the page asks the pipeline for between calls
+    let ask = serde_json::to_value(run(&input(&json!({ "raw": OPEN, "front": { "name": "haiku" } })), &Fake::new())).unwrap();
+    assert_eq!(ask["kind"], "front");
+    let mut ask_keys: Vec<&str> = ask["ask"].as_object().unwrap().keys().map(String::as_str).collect();
+    ask_keys.sort_unstable();
+    assert_eq!(ask_keys, ["dept", "scores", "text", "wantBrief"]);
+    let refine = serde_json::to_value(run(&input(&json!({ "raw": "fix", "refine": true })), &Fake::new())).unwrap();
+    assert_eq!(refine, json!({ "kind": "refine", "text": "fix", "dept": "tech" }));
+    assert_eq!(serde_json::to_value(run(&input(&json!({})), &Fake::new())).unwrap()["kind"], "done");
+}
+
+#[test]
+fn the_wire_the_page_sends_is_read_whole() {
+    // exactly what gate/actions.test.ts asserts the page hands over, with the answers it adds
+    let wire = json!({
+        "raw": "fix the promt page", "source": "typed", "selectedDept": "tech", "repo": null, "rejected": ["a→b"], "lang": "en", "hidden": ["build"],
+        "picks": [{ "slot": "where", "value": "x" }], "mode": "full", "route": "plan", "id": "send-1",
+        "front": { "name": "fake", "serial": true, "noBrief": false }, "private": true, "refine": true, "preview": false,
+        "replies": {
+            "front": {
+                "decide": { "ok": true, "op": "decide", "decision": { "kind": "delegate", "dept": "sales", "route": null, "reply": "" }, "ms": 5, "source": "local" },
+                "brief": { "ok": false, "reason": "off", "ms": 0 },
+            },
+            "refine": { "text": null, "ms": 42 },
+        },
+    });
+    let i: PrepareInput = serde_json::from_value(wire).expect("the page's wire is read");
+    assert_eq!((i.id.as_str(), i.selected_dept.as_str(), i.private, i.refine, i.picks.len(), i.rejected.len()), ("send-1", "tech", true, true, 1, 1));
+    assert!(i.front.as_ref().is_some_and(|f| f.serial && !f.no_brief));
+    assert!(i.replies.front.as_ref().is_some_and(|r| r.decide.ok && r.decide.ms == 5 && r.brief.as_ref().is_some_and(|b| !b.ok)));
+    assert_eq!(i.replies.refine.map(|r| r.ms), Some(42));
+}

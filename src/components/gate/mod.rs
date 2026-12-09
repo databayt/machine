@@ -6,9 +6,18 @@
 //! of prompts (`~/.kun/machine/prompts.jsonl`), the 1-3-gram pool behind ghost text, and a background
 //! loop that uploads the ledger to kun, redacted. Nothing unredacted leaves the computer.
 
+pub mod enhance;
+pub mod facts;
+pub mod formula;
 pub mod ledger;
+pub mod line;
 pub mod pool;
+pub mod prepare;
+pub mod prepare_live;
+pub mod prepare_types;
 pub mod redact;
+pub mod refs;
+pub mod settle;
 pub mod sync;
 pub mod vocab;
 
@@ -43,3 +52,21 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+pub(crate) mod testkit;
+#[cfg(test)]
+#[path = "enhance_test.rs"]
+mod enhance_tests;
+#[cfg(test)]
+#[path = "line_test.rs"]
+mod line_tests;
+#[cfg(test)]
+#[path = "prepare_test.rs"]
+mod prepare_tests;
+#[cfg(test)]
+#[path = "refs_test.rs"]
+mod refs_tests;
+#[cfg(test)]
+#[path = "settle_test.rs"]
+mod settle_tests;

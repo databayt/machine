@@ -18,22 +18,22 @@ export const GATE_ROUTE: Page[] = [
           S("start", "The gate has read the first message", "قرأت البوابة الرسالة الأولى", "gate/prepare.ts runPrepare"),
           S("step", "A route and up to 3 skills are picked in the pack", "يُختار مسار وحتى 3 مهارات في الحزمة"),
           S("ask", "Is the text loose?", "هل النص فضفاض؟", "intent/gating.rs run_gate", undefined, [
-            B("no", "لا", [S("step", "Enhance fills the formula with your corrected text", "يملأ التحسين الصيغة بنصك المصحَّح", "gate/pure.ts enhance")]),
+            B("no", "لا", [S("step", "Enhance fills the formula with your corrected text", "يملأ التحسين الصيغة بنصك المصحَّح", "gate/enhance.rs enhance")]),
             B("yes", "نعم", [
-              S("ask", "Did the first layer return a brief?", "هل أعادت الطبقة الأولى موجزاً؟", "gate/prepare.ts frontStage", undefined, [
+              S("ask", "Did the first layer return a brief?", "هل أعادت الطبقة الأولى موجزاً؟", "front/stage.rs apply", undefined, [
                 B("yes", "نعم", [S("step", "The brief replaces refine", "يحلّ الموجز محل التنقيح")]),
                 B("no", "لا", [
                   S("step", "Refine runs once", "يعمل التنقيح مرة واحدة", "chat/actions.rs refine"),
-                  S("ask", "Did refine give a text?", "هل أعطى التنقيح نصاً؟", "gate/prepare.ts parseRefined", undefined, [
+                  S("ask", "Did refine give a text?", "هل أعطى التنقيح نصاً؟", "gate/refs.rs parse_refined", undefined, [
                     B("yes", "نعم", [S("step", "The refined text is used", "يُستخدم النص المنقَّح")]),
-                    B("no", "لا", [S("step", "Your unrefined text goes on to enhance", "يمضي نصك دون تنقيح إلى التحسين", "gate/pure.ts enhance")]),
+                    B("no", "لا", [S("step", "Your unrefined text goes on to enhance", "يمضي نصك دون تنقيح إلى التحسين", "gate/enhance.rs enhance")]),
                   ]),
                 ]),
               ]),
             ]),
           ]),
           S("step", "A text that starts with a Task heading goes as it is; any other is wrapped by enhance", "النص الذي يبدأ بعنوان Task يمضي كما هو، وأي نص آخر يغلّفه التحسين", "gate/pure.ts alreadyFormula"),
-          S("end", "One ledger line is written", "يُكتب سطر واحد في السجل", "gate/prepare.ts newLine"),
+          S("end", "One ledger line is written", "يُكتب سطر واحد في السجل", "gate/line.rs new_line"),
         ],
       },
       {

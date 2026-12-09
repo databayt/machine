@@ -35,8 +35,8 @@ export const GATE: Page[] = [
           ]),
           S("step", "A route, an agent, a repo and up to 3 skills are picked", "يُختار مسار ووكيل ومستودع وحتى 3 مهارات"),
           S("ask", "Is the text loose?", "هل النص فضفاض؟", "intent/gating.rs run_gate", undefined, [
-            B("yes", "نعم", [S("step", "A short brief is written first", "يُكتب موجز قصير أولاً", "gate/prepare.ts frontStage")]),
-            B("no", "لا", [S("step", "The formula is filled with your words", "تُملأ الصيغة بكلماتك", "gate/pure.ts enhance")]),
+            B("yes", "نعم", [S("step", "A short brief is written first", "يُكتب موجز قصير أولاً", "front/stage.rs apply")]),
+            B("no", "لا", [S("step", "The formula is filled with your words", "تُملأ الصيغة بكلماتك", "gate/enhance.rs enhance")]),
           ]),
           S("step", "One ledger line is written", "يُكتب سطر واحد في السجل", "gate/store.rs complete"),
           S("end", "The prompt goes to the department lead", "يذهب الطلب إلى قائد القسم"),

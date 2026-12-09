@@ -24,11 +24,11 @@ export const PROMPT: Page[] = [
         head: T("From your words to the prompt", "من كلماتك إلى الطلب"),
         flow: [
           S("start", "Your words, the department and the formula arrive", "تصل كلماتك والقسم والصيغة"),
-          S("ask", "Did a formula of the department match?", "هل طابقت صيغة من القسم؟", "gate/pure.ts enhance", undefined, [
-            B("yes", "نعم", [S("step", "The formula's own five sections are filled", "تُملأ أقسام الصيغة الخمسة نفسها", "gate/pure.ts parseFormula")]),
+          S("ask", "Did a formula of the department match?", "هل طابقت صيغة من القسم؟", "gate/enhance.rs enhance", undefined, [
+            B("yes", "نعم", [S("step", "The formula's own five sections are filled", "تُملأ أقسام الصيغة الخمسة نفسها", "gate/formula.rs parse_formula")]),
             B("no", "لا", [S("step", "The pack's generic skeleton is filled", "يُملأ الهيكل العام للحزمة")]),
           ]),
-          S("step", "The prompt ends with the line that asks the lead to restate it as the formula, then execute", "يُختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ", "gate/pure.ts RESTATE"),
+          S("step", "The prompt ends with the line that asks the lead to restate it as the formula, then execute", "يُختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ", "gate/enhance.rs RESTATE"),
           S("end", "One filled prompt goes to the department lead and is kept with the ledger line", "يذهب طلب واحد مملوء إلى قائد القسم ويُحفظ مع سطر السجل"),
         ],
       },
@@ -104,18 +104,18 @@ export const PROMPT: Page[] = [
               S("end", "It starts with a Task heading, so the gate records it and never wraps it again", "تبدأ بعنوان Task، فتسجّلها البوابة ولا تغلّفها ثانية"),
             ]),
             B("no", "لا", [
-              S("ask", "Is the text loose: under 3 words, or no department?", "هل النص فضفاض: أقل من 3 كلمات أو بلا قسم؟", "gate/pure.ts isLoose", undefined, [
+              S("ask", "Is the text loose: under 3 words, or no department?", "هل النص فضفاض: أقل من 3 كلمات أو بلا قسم؟", "gate/formula.rs is_loose", undefined, [
                 B("yes", "نعم", [S("step", "A brief is written first, by Haiku or by refine, and goes on as the prompt", "يُكتب موجز أولاً، بـ Haiku أو بالتنقيح، ويمضي كطلب", "chat/actions.ts refine")]),
                 B("no", "لا", [
-                  S("ask", "Did a formula of the department match?", "هل طابقت صيغة من القسم؟", "gate/pure.ts enhance", undefined, [
-                    B("yes", "نعم", [S("step", "Fill the formula's own five sections", "املأ أقسام الصيغة الخمسة نفسها", "gate/pure.ts parseFormula")]),
+                  S("ask", "Did a formula of the department match?", "هل طابقت صيغة من القسم؟", "gate/enhance.rs enhance", undefined, [
+                    B("yes", "نعم", [S("step", "Fill the formula's own five sections", "املأ أقسام الصيغة الخمسة نفسها", "gate/formula.rs parse_formula")]),
                     B("no", "لا", [S("step", "Fill the pack's generic skeleton", "املأ الهيكل العام للحزمة")]),
                   ]),
                 ]),
               ]),
             ]),
           ]),
-          S("step", "End the prompt with the line that asks the lead to restate it as the formula, then execute", "اختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ", "gate/pure.ts RESTATE"),
+          S("step", "End the prompt with the line that asks the lead to restate it as the formula, then execute", "اختم الطلب بالسطر الذي يطلب من القائد إعادة صياغته كصيغة ثم التنفيذ", "gate/enhance.rs RESTATE"),
           S("end", "The prompt goes to the department lead", "يذهب الطلب إلى قائد القسم"),
         ],
       },

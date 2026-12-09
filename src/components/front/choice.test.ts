@@ -7,7 +7,7 @@ import { EMPTY_VOCAB } from "../gate/pure.ts"
 import type { Gate, GatePack } from "../gate/types.ts"
 import { runGate } from "../intent/recorded.ts"
 import { FALLBACK, HEDGE_MS, NOT_CONNECTED, SKIP_MS, both, chooseSource, haikuFirst, localOnly, localState, makeSkip, unavailable } from "./choice.ts"
-import { frontStage, type FrontStageInput } from "./flow.ts"
+import { askFront, type FrontAskSpec } from "./ask.ts"
 import { severalJobs } from "./several.ts"
 import type { FrontAsk, FrontBrief, FrontDecision, FrontReply, FrontSource } from "./types.ts"
 
@@ -266,109 +266,83 @@ test("this computer never calls Haiku, whatever the 2B says", async () => {
   assert.equal(h.asks.length, 0)
 })
 
-test("flow: Haiku not connected, the 2B decides; the trace names the 2B and no brief is lost to a failure", async () => {
-  const h = fake("haiku", { decide: failed("no_token", 40), brief: failed("no_token", 40) }), l = fake("local", { decide: sales() })
-  const r = await frontStage(input(chooseSource("haiku", h, l, READY, makeSkip(clock().now))))
-  assert.equal(r.note?.source, "local")
-  assert.equal(r.note?.kind, "delegate")
-  assert.equal(r.note?.briefMs, 40)
-  assert.equal(r.note?.reason, "no_token", "the brief's failure is on the note")
-  assert.ok(r.kind === "run" && r.brief === null, "today's refine follows")
-  const placed = r.kind === "run" ? r.gate.why.join(" ") : ""
-  assert.ok(!placed.includes("front:haiku"), "the placement is not credited to Haiku")
-})
-
-// --- through the flow ----------------------------------------------------------------------------------------------
-
+// What the page asks of the chosen source (front/ask.ts); what Rust makes of the answers is front/stage_test.rs.
 const OPEN = "can you help me with something about the quarter"
 const LOOSE_MANY = "fix the login bug and then tell support what to answer the schools"
+const spec = (text = OPEN, wantBrief = true): FrontAskSpec => ({ text, dept: null, scores: {}, wantBrief })
 
-function input(source: FrontSource | null, text = OPEN, over: Partial<FrontStageInput> = {}): FrontStageInput {
-  const gate = gateFor(text)
-  return { gate, packs: PACKS, original: text, hasRefs: false, wantBrief: true, lang: "en", source, rerun: async () => gate, splitAllowed: async () => true, ...over }
-}
-
-test("flow: this computer decides and nothing more: no brief, today's refine, no failure in the note, Haiku never asked", async () => {
-  const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: sales(), brief: brief(900) }, 20)
-  const g = gateFor(OPEN)
-  assert.ok(g.dept === null || g.loose, "the fixture text is left open by the gate")
-  const r = await frontStage(input(chooseSource("local", h, l, READY)))
-  assert.equal(r.kind, "run")
-  assert.deepEqual(l.asks.map((a) => a.op), ["decide"], "only the decision")
-  assert.equal(h.asks.length, 0)
-  assert.equal(r.note?.source, "local")
-  assert.ok(r.kind === "run" && r.brief === null, "no brief: the refine runs as it does today")
-  assert.equal(r.note?.briefMs, null)
-  assert.equal(r.note?.reason ?? null, null, "a missing brief is not a failure")
-  assert.equal(r.note?.applied?.includes("brief") ?? false, false)
+test("ask: Haiku not connected, the 2B decides; the answer names the 2B and Haiku's brief failure is kept", async () => {
+  const h = fake("haiku", { decide: failed("no_token", 40), brief: failed("no_token", 40) }), l = fake("local", { decide: sales() })
+  const r = await askFront(chooseSource("haiku", h, l, READY, makeSkip(clock().now))!, spec())
+  assert.equal(r.decide.source, "local")
+  assert.equal(r.decide.ok && r.decide.op === "decide" && r.decide.decision.kind, "delegate")
+  assert.deepEqual(r.brief, { ...failed("no_token", 40), source: "haiku" })
 })
 
-test("flow: both decides on the 2B, then Haiku writes the brief, one call at a time", async () => {
+test("ask: this computer decides and nothing more: no brief is asked, Haiku never asked", async () => {
+  const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: sales(), brief: brief(900) }, 20)
+  const r = await askFront(chooseSource("local", h, l, READY)!, spec())
+  assert.deepEqual(l.asks.map((a) => a.op), ["decide"], "only the decision")
+  assert.equal(h.asks.length, 0)
+  assert.equal(r.brief, null, "no brief: the refine runs as it does today")
+})
+
+test("ask: both decides on the 2B, then Haiku writes the brief, one call at a time", async () => {
   const h = fake("haiku", { decide: sales(), brief: brief(300) }, 10), l = fake("local", { decide: sales() }, 10)
-  const r = await frontStage(input(chooseSource("both", h, l, READY)))
+  const r = await askFront(chooseSource("both", h, l, READY)!, spec())
   assert.deepEqual(l.asks.map((a) => a.op), ["decide"])
   assert.deepEqual(h.asks.map((a) => a.op), ["brief"], "Haiku was asked for the brief only")
   assert.equal(l.maxBusy + h.maxBusy, 2)
-  assert.equal(r.note?.source, "local", "the trace names who decided")
-  assert.ok(r.kind === "run" && r.brief?.includes("Show the grades"))
+  assert.equal(r.decide.source, "local", "the trace names who decided")
+  assert.equal(r.brief?.ok && r.brief.op === "brief" && r.brief.brief.task, "Show the grades")
 })
 
-test("flow: a greeting the 2B answers makes no Haiku call under both, and none under this computer", async () => {
+test("ask: a greeting the 2B answers makes no Haiku call under both, and none under this computer", async () => {
   for (const mode of ["local", "both"] as const) {
     const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: decide({ kind: "answer", reply: "Hello! How can I help?" }) })
-    const r = await frontStage(input(chooseSource(mode, h, l, READY), "hi"))
-    assert.equal(r.kind, "answer", mode)
+    const r = await askFront(chooseSource(mode, h, l, READY)!, spec("hi"))
+    assert.equal(r.decide.ok && r.decide.op === "decide" && r.decide.decision.kind, "answer", mode)
     assert.deepEqual(l.asks.map((a) => a.op), ["decide"])
     assert.equal(h.asks.length, 0, `${mode}: Haiku was never called`)
-    assert.equal(r.note?.source, "local")
+    assert.equal(r.brief, null)
   }
 })
 
-test("flow: under both, an unsure 2B still gets Haiku's brief once the message runs on", async () => {
+test("ask: under both, an unsure 2B still gets Haiku's brief once the message runs on", async () => {
   const h = fake("haiku", { decide: sales(), brief: brief(300) }), l = fake("local", { decide: decide({ kind: "unsure" }) })
-  const r = await frontStage(input(chooseSource("both", h, l, READY)))
-  assert.ok(r.kind === "run" && r.brief !== null)
+  const r = await askFront(chooseSource("both", h, l, READY)!, spec())
+  assert.ok(r.brief?.ok)
   assert.deepEqual(h.asks.map((a) => a.op), ["decide", "brief"])
-})
-
-test("flow: this computer never reaches Haiku, the split included: several jobs run on to today's path", async () => {
-  const h = fake("haiku", { decide: decide({ kind: "split" }), brief: brief() }), l = fake("local", { decide: decide({ kind: "split" }), brief: brief() })
-  const text = "fix the login bug and then tell support what to answer the schools"
-  assert.equal(severalJobs(text), true)
-  const r = await frontStage(input(chooseSource("local", h, l, READY), text))
-  assert.equal(r.kind, "run", "no split card: that needs a reader that can split")
-  assert.equal(h.asks.length + l.asks.length, 0)
-  assert.equal(r.note?.reason, "several")
-  assert.equal(r.note?.source, "local")
-})
-
-test("flow: both sends a message of several jobs to Haiku, which opens the split card", async () => {
-  const h = fake("haiku", { decide: decide({ kind: "split" }) }), l = fake("local", { decide: sales() })
-  const r = await frontStage(input(chooseSource("both", h, l, READY), LOOSE_MANY))
-  assert.equal(r.kind, "split")
-  assert.equal(l.asks.length, 0)
-  assert.equal(r.note?.source, "haiku")
-})
-
-test("flow: both falls back to Haiku when the 2B is unsure and the note names Haiku", async () => {
-  const h = fake("haiku", { decide: sales(), brief: brief(300) }), l = fake("local", { decide: decide({ kind: "unsure" }) })
-  const r = await frontStage(input(chooseSource("both", h, l, READY)))
-  assert.equal(r.note?.source, "haiku")
-  assert.deepEqual(h.asks.map((a) => a.op), ["decide", "brief"])
+  assert.equal(r.decide.source, "haiku", "the 2B was unsure: Haiku's decision stands, and the answer names it")
   assert.deepEqual(l.asks.map((a) => a.op), ["decide"])
 })
 
-test("flow: this computer that is too slow leaves the send as it was, with the reason, and Haiku untouched", async () => {
+test("ask: this computer never reaches Haiku, the split included: several jobs are refused before anyone is asked", async () => {
+  const h = fake("haiku", { decide: decide({ kind: "split" }), brief: brief() }), l = fake("local", { decide: decide({ kind: "split" }), brief: brief() })
+  assert.equal(severalJobs(LOOSE_MANY), true)
+  const r = await askFront(chooseSource("local", h, l, READY)!, spec(LOOSE_MANY))
+  assert.equal(h.asks.length + l.asks.length, 0)
+  assert.deepEqual([r.decide.ok, !r.decide.ok && r.decide.reason, r.decide.source], [false, "several", "local"])
+})
+
+test("ask: both sends a message of several jobs to Haiku, which decides the split", async () => {
+  const h = fake("haiku", { decide: decide({ kind: "split" }) }), l = fake("local", { decide: sales() })
+  const r = await askFront(chooseSource("both", h, l, READY)!, spec(LOOSE_MANY, false))
+  assert.equal(r.decide.ok && r.decide.op === "decide" && r.decide.decision.kind, "split")
+  assert.equal(l.asks.length, 0)
+  assert.equal(r.decide.source, "haiku")
+})
+
+test("ask: this computer that is too slow answers with the reason, and Haiku is untouched", async () => {
   const h = fake("haiku", { decide: sales(), brief: brief() })
-  const r = await frontStage(input(chooseSource("local", h, fake("local", {}), { usable: false, why: "too_slow" })))
-  assert.equal(r.kind, "run")
-  assert.equal(r.note?.reason, "too_slow")
+  const r = await askFront(chooseSource("local", h, fake("local", {}), { usable: false, why: "too_slow" })!, spec())
+  assert.deepEqual([r.decide.ok, !r.decide.ok && r.decide.reason], [false, "too_slow"])
   assert.equal(h.asks.length, 0)
 })
 
-test("flow: Haiku alone still asks decision and brief together", async () => {
+test("ask: Haiku alone still asks decision and brief together", async () => {
   const h = fake("haiku", { decide: sales(), brief: brief() }, 15)
-  await frontStage(input(h))
+  await askFront(h, spec())
   assert.equal(h.maxBusy, 2)
 })
 

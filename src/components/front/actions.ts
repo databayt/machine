@@ -5,7 +5,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { local, localStatus } from "../ondevice/actions"
-import { packInfo } from "../pack/actions"
 import { loadSettings } from "../settings/actions"
 import { chooseSource, localState } from "./choice"
 import { fail, sane } from "./reply"
@@ -36,14 +35,5 @@ export async function currentFront(): Promise<FrontSource | null> {
     return chooseSource(mode, haiku, local, localState(status))
   } catch {
     return haiku
-  }
-}
-
-/** Whether a chat in this department may be offered the split card: only a department whose data is `own` (a plan becomes public issues). */
-export async function splitAllowed(dept: string): Promise<boolean> {
-  try {
-    return (await packInfo(dept))?.data === "own"
-  } catch {
-    return false
   }
 }

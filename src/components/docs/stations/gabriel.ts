@@ -61,11 +61,11 @@ export const GABRIEL: Page[] = [
         head: T("The path of a first message", "مسار الرسالة الأولى"),
         flow: [
           S("start", "You send the first message of a new chat", "ترسل الرسالة الأولى في محادثة جديدة", "chat/use-chat-send.ts currentFront"),
-          S("ask", "Did the gate leave something open?", "هل تركت البوابة شيئاً مفتوحاً؟", "front/flow.ts gateLeftOpen", undefined, [
-            B("no", "لا", [S("end", "No small model is asked. The run starts", "لا يُسأل أي نموذج صغير. ويبدأ التشغيل", "front/flow.ts frontStage")]),
+          S("ask", "Did the gate leave something open?", "هل تركت البوابة شيئاً مفتوحاً؟", "front/stage.rs gate_left_open", undefined, [
+            B("no", "لا", [S("end", "No small model is asked. The run starts", "لا يُسأل أي نموذج صغير. ويبدأ التشغيل", "front/stage.rs apply")]),
             B("yes", "نعم", [S("step", "Your setting picks who reads it: Haiku 5.5, the 2B, or both", "يحدد إعدادك من يقرؤها: Haiku 5.5 أو 2B أو الاثنان", "front/choice.ts chooseSource")]),
           ]),
-          S("ask", "What does it decide?", "ماذا يقرر؟", "front/flow.ts frontStage", undefined, [
+          S("ask", "What does it decide?", "ماذا يقرر؟", "front/stage.rs apply", undefined, [
             B("small talk", "حديث عابر", [S("end", "It answers, and no agent starts", "يجيب، ولا يبدأ أي وكيل")]),
             B("several jobs", "عدة مهام", [S("end", "The Split into steps card opens", "تُفتح بطاقة «قسّمها إلى خطوات»")]),
             B("not sure", "غير متأكد", [S("step", "Nothing changes", "لا يتغير شيء")]),

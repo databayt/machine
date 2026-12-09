@@ -1,8 +1,7 @@
-// gate — Prompt Intelligence on the page: the category library as the page holds it, and the task as the page settles it.
+// gate — Prompt Intelligence on the page: the category library as the page holds it (Rust settles the task: gate/settle.rs).
 // Reading a text into a task (classify, missingInfo, buildTask) is Rust's: intent/read.rs. Pure: no React, no IPC
 // (node --test src/components/gate/task.test.ts).
-import { HAND_PICKED } from "./pure.ts"
-import type { CategoryFile, Gate, GateCategory, GateRequire, TaskSource, TaskSpec } from "./types.ts"
+import type { CategoryFile, GateCategory, GateRequire } from "./types.ts"
 
 export const EMPTY_CATEGORIES: CategoryFile = { version: 1, fallback: null, categories: [] }
 
@@ -39,30 +38,4 @@ export function saneCategories(raw: unknown): CategoryFile {
     })
   }
   return { version: 1, fallback: typeof f?.fallback === "string" && f.fallback ? f.fallback : null, categories }
-}
-
-/** The category the task names, as the page holds it (its deliverable and acceptance lines): what Rust's classify answered. */
-export const categoryOf = (task: Pick<TaskSpec, "category">, file: CategoryFile): GateCategory | null =>
-  (task.category && file.categories.find((c) => c.id === task.category!.id)) || null
-
-/**
- * The task of a gate that was changed after it was read: the department the front layer placed, the text `prepare` keeps
- * as the person's words (references block and all), the department of a reply. Rust read the text with the department it
- * was given; this puts the gate's own department, original and corrected text on the task the way `buildTask` did, so the
- * ledger and the prompt say what they always said. Everything else on the task stands.
- */
-export function settleTask(task: TaskSpec, g: Pick<Gate, "raw" | "corrected" | "dept" | "usedDept">): TaskSpec {
-  const handPicked = `${HAND_PICKED}${g.usedDept}, the one picked by hand, because the words did not decide`
-  const rest = task.assumptions.filter((a) => !a.startsWith(HAND_PICKED))
-  const sources: TaskSource[] = task.sources.map((s) =>
-    s.kind === "department" ? { kind: "department", value: g.usedDept, authority: g.dept === null ? "selected" : "inferred" } : s,
-  )
-  return {
-    ...task,
-    original: g.raw,
-    corrected: g.corrected,
-    sources,
-    department: { id: g.usedDept, sub: task.department.sub, by: g.dept === null ? "selected" : "words" },
-    assumptions: g.dept === null ? [handPicked, ...rest] : rest,
-  }
 }

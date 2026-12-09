@@ -227,7 +227,7 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "If Rust cannot read the text, your plain words go on. If the ledger cannot be written, the send still goes on.",
       "إن تعذّر على Rust قراءة النص مضت كلماتك كما هي. وإن تعذّر كتابة السجل مضى الإرسال رغم ذلك.",
     ),
-    refs: { code: ["gate/prepare.ts plainGate"], page: "order-gate-record" },
+    refs: { code: ["gate/settle.rs plain_gate"], page: "order-gate-record" },
   },
   "Straight to Run": {
     why: T(

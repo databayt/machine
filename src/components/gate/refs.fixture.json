@@ -1,0 +1,661 @@
+{
+ "split": [
+  {
+   "text": "fix it",
+   "out": null
+  },
+  {
+   "text": "fix it\n\nمراجع / References:\n- a — b\n- c — d",
+   "out": {
+    "body": "fix it",
+    "rows": [
+     "- a — b",
+     "- c — d"
+    ],
+    "block": "\n\nمراجع / References:\n- a — b\n- c — d"
+   }
+  },
+  {
+   "text": "مراجع / References:\n- a — b",
+   "out": null
+  },
+  {
+   "text": "\n\nمراجع / References:\n- a — b",
+   "out": null
+  },
+  {
+   "text": "   \n\nمراجع / References:\n- a — b",
+   "out": null
+  },
+  {
+   "text": "fix it\n\nمراجع / References:\n",
+   "out": null
+  },
+  {
+   "text": "fix it\n\nمراجع / References:\nnot a row",
+   "out": null
+  },
+  {
+   "text": "fix it\n\nمراجع / References:\n- only title\n- t2 — r2 — r3\n-no space\n - lead space",
+   "out": {
+    "body": "fix it",
+    "rows": [
+     "- only title",
+     "- t2 — r2 — r3"
+    ],
+    "block": "\n\nمراجع / References:\n- only title\n- t2 — r2 — r3\n-no space\n - lead space"
+   }
+  },
+  {
+   "text": "اكتب منشور\n\nمراجع / References:\n- صورة — https://x/y.png\n- مجلد — /a/b",
+   "out": {
+    "body": "اكتب منشور",
+    "rows": [
+     "- صورة — https://x/y.png",
+     "- مجلد — /a/b"
+    ],
+    "block": "\n\nمراجع / References:\n- صورة — https://x/y.png\n- مجلد — /a/b"
+   }
+  },
+  {
+   "text": "a\n\nمراجع / References:\n- x — y\n\nمراجع / References:\n- z — w",
+   "out": {
+    "body": "a\n\nمراجع / References:\n- x — y",
+    "rows": [
+     "- z — w"
+    ],
+    "block": "\n\nمراجع / References:\n- z — w"
+   }
+  },
+  {
+   "text": "a\r\n\r\nمراجع / References:\r\n- x — y",
+   "out": null
+  },
+  {
+   "text": "a\n\nمراجع / References:\n- x — y\n\nmore text after\n- late row — z",
+   "out": {
+    "body": "a",
+    "rows": [
+     "- x — y",
+     "- late row — z"
+    ],
+    "block": "\n\nمراجع / References:\n- x — y\n\nmore text after\n- late row — z"
+   }
+  },
+  {
+   "text": "a\n\nمراجع / References:\n\n- blank first — z",
+   "out": {
+    "body": "a",
+    "rows": [
+     "- blank first — z"
+    ],
+    "block": "\n\nمراجع / References:\n\n- blank first — z"
+   }
+  },
+  {
+   "text": "a\n\nمراجع / References:\n- — only dash",
+   "out": {
+    "body": "a",
+    "rows": [
+     "- — only dash"
+    ],
+    "block": "\n\nمراجع / References:\n- — only dash"
+   }
+  },
+  {
+   "text": "a\n\nمراجع / References:\n-  spaced   title  — ref ",
+   "out": {
+    "body": "a",
+    "rows": [
+     "-  spaced   title  — ref "
+    ],
+    "block": "\n\nمراجع / References:\n-  spaced   title  — ref "
+   }
+  },
+  {
+   "text": "a \n\nمراجع / References:\n- t — r",
+   "out": {
+    "body": "a ",
+    "rows": [
+     "- t — r"
+    ],
+    "block": "\n\nمراجع / References:\n- t — r"
+   }
+  },
+  {
+   "text": " \n\nمراجع / References:\n- t — r",
+   "out": null
+  },
+  {
+   "text": "body\n\nمراجع / References:\n- x — y",
+   "out": {
+    "body": "body",
+    "rows": [
+     "- x — y"
+    ],
+    "block": "\n\nمراجع / References:\n- x — y"
+   }
+  },
+  {
+   "text": "x \n\nمراجع / References:\n- 😀 — ref",
+   "out": {
+    "body": "x ",
+    "rows": [
+     "- 😀 — ref"
+    ],
+    "block": "\n\nمراجع / References:\n- 😀 — ref"
+   }
+  }
+ ],
+ "title": [
+  {
+   "row": "- a — b",
+   "out": "a"
+  },
+  {
+   "row": "- title only",
+   "out": "title only"
+  },
+  {
+   "row": "- — x",
+   "out": "— x"
+  },
+  {
+   "row": "-  t  —  r ",
+   "out": "t"
+  },
+  {
+   "row": "- a — b — c",
+   "out": "a"
+  },
+  {
+   "row": "no dash",
+   "out": "no dash"
+  },
+  {
+   "row": "- ",
+   "out": ""
+  },
+  {
+   "row": "-",
+   "out": "-"
+  },
+  {
+   "row": "- أ — ب",
+   "out": "أ"
+  },
+  {
+   "row": " — x",
+   "out": "— x"
+  },
+  {
+   "row": "- x —",
+   "out": "x —"
+  },
+  {
+   "row": "- x — ",
+   "out": "x"
+  }
+ ],
+ "formula": [
+  {
+   "text": "## Task\nx",
+   "out": true
+  },
+  {
+   "text": "## المهمة\nx",
+   "out": true
+  },
+  {
+   "text": "  ## Task  ",
+   "out": true
+  },
+  {
+   "text": "##Task",
+   "out": true
+  },
+  {
+   "text": "## task",
+   "out": true
+  },
+  {
+   "text": "## TASK\n",
+   "out": true
+  },
+  {
+   "text": "x\n## Task\ny",
+   "out": true
+  },
+  {
+   "text": "x\n  ## Task",
+   "out": true
+  },
+  {
+   "text": "fix the Task list",
+   "out": false
+  },
+  {
+   "text": "## Task extra",
+   "out": false
+  },
+  {
+   "text": "## Task\r\nrest",
+   "out": true
+  },
+  {
+   "text": "x\r## Task\r",
+   "out": true
+  },
+  {
+   "text": "a ## Task",
+   "out": true
+  },
+  {
+   "text": "##\n\nTask",
+   "out": true
+  },
+  {
+   "text": "## \t Task \t",
+   "out": true
+  },
+  {
+   "text": "###Task",
+   "out": false
+  },
+  {
+   "text": "# Task",
+   "out": false
+  },
+  {
+   "text": "## المهمة  \n",
+   "out": true
+  },
+  {
+   "text": "## المهمة x",
+   "out": false
+  },
+  {
+   "text": "",
+   "out": false
+  },
+  {
+   "text": "   ",
+   "out": false
+  },
+  {
+   "text": "## Tasks",
+   "out": false
+  },
+  {
+   "text": "text\n\n## Task\ntext",
+   "out": true
+  },
+  {
+   "text": "## Task ",
+   "out": true
+  },
+  {
+   "text": "## Task",
+   "out": true
+  },
+  {
+   "text": "## Task x",
+   "out": true
+  },
+  {
+   "text": "x ## Task",
+   "out": false
+  },
+  {
+   "text": "ﬁx\n## Task\n",
+   "out": true
+  },
+  {
+   "text": "## TaSk",
+   "out": true
+  },
+  {
+   "text": "## Ｔask",
+   "out": false
+  },
+  {
+   "text": "x\n##　المهمة　\ny",
+   "out": true
+  }
+ ],
+ "refined": [
+  {
+   "raw": "Brief text\nroute: plan",
+   "routes": [
+    "plan",
+    "do"
+   ],
+   "out": {
+    "text": "Brief text",
+    "route": "plan"
+   }
+  },
+  {
+   "raw": "Brief\nroute: plan",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nroute: PLAN",
+   "routes": [
+    "plan"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "plan"
+   }
+  },
+  {
+   "raw": "Brief\n**route**: do",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\nroute：do",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\nroute: `do`",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\n`route: do`",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief\n`route: do`",
+    "route": null
+   }
+  },
+  {
+   "raw": "```\nBrief\nroute: do\n```",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "```\nBrief\n```\nroute: do",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "```md\nBrief\n```",
+   "routes": [],
+   "out": {
+    "text": "Brief",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nroute: do\n\n\n",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "route: do",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief mentions route: do in the middle\nand ends",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief mentions route: do in the middle\nand ends",
+    "route": null
+   }
+  },
+  {
+   "raw": "",
+   "routes": [],
+   "out": {
+    "text": "",
+    "route": null
+   }
+  },
+  {
+   "raw": "  ",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "",
+    "route": null
+   }
+  },
+  {
+   "raw": "```",
+   "routes": [],
+   "out": {
+    "text": "",
+    "route": null
+   }
+  },
+  {
+   "raw": "```\n```",
+   "routes": [],
+   "out": {
+    "text": "",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nroute: do-it",
+   "routes": [
+    "do-it"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do-it"
+   }
+  },
+  {
+   "raw": "Brief\nroute: do_it",
+   "routes": [
+    "do_it"
+   ],
+   "out": {
+    "text": "Brief\nroute: do_it",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nroute: do it",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief\nroute: do it",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\r\nroute: do\r\n",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\n *route* :  do  ",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\nroute: do\nroute: plan",
+   "routes": [
+    "plan",
+    "do"
+   ],
+   "out": {
+    "text": "Brief\nroute: do",
+    "route": "plan"
+   }
+  },
+  {
+   "raw": "Brief\nroute: plan\ntrailing line",
+   "routes": [
+    "plan"
+   ],
+   "out": {
+    "text": "Brief\nroute: plan\ntrailing line",
+    "route": null
+   }
+  },
+  {
+   "raw": "اكتب\nroute: do",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "اكتب",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "```\nBrief\nroute: do\n```\nroute: plan",
+   "routes": [
+    "do",
+    "plan"
+   ],
+   "out": {
+    "text": "Brief\nroute: do",
+    "route": "plan"
+   }
+  },
+  {
+   "raw": "\n\nBrief\n\n",
+   "routes": [],
+   "out": {
+    "text": "Brief",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nROUTE: Do",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\nroute:",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief\nroute:",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nroute: `",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief\nroute: `",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nroute:`do",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\n route: do ",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  },
+  {
+   "raw": "Brief\nroute: ſ",
+   "routes": [
+    "s"
+   ],
+   "out": {
+    "text": "Brief\nroute: ſ",
+    "route": null
+   }
+  },
+  {
+   "raw": "Brief\nroute: DO",
+   "routes": [
+    "do"
+   ],
+   "out": {
+    "text": "Brief",
+    "route": "do"
+   }
+  }
+ ]
+}

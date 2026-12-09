@@ -10,6 +10,8 @@
 //! The 2B on this computer is the second source (`ondevice/`), behind the same seam on the page: `front/flow.ts`. This
 //! command is Haiku only: `local` never reaches it. Under `haiku` the page asks the 2B itself when Haiku is not connected.
 
+pub mod stage;
+
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -275,3 +277,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "stage_test.rs"]
+mod stage_tests;

@@ -4,41 +4,38 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 import type { FlowStep } from "./config.ts"
-import { awareRows, awarenessOf, exampleOf, placeOf, previewInput, previewIO, runPreview, STAGE_OF, STAGES, type PreviewDeps } from "./preview.ts"
+import { awareRows, awarenessOf, exampleOf, placeOf, previewInput, runPreview, STAGE_OF, STAGES, type PreviewDeps } from "./preview.ts"
 import { CHAT_CHART } from "./stations/chat-chart.ts"
-import { runPrepare } from "../gate/prepare.ts"
-import type { Gate, LedgerLine, TaskSpec } from "../gate/types.ts"
-import type { IntentReading, IntentRequest } from "../intent/types.ts"
+import type { PrepareInput, Prepared } from "../gate/prepare.ts"
+import type { Gate, TaskSpec } from "../gate/types.ts"
 import type { BoardSprint } from "../pack/types.ts"
 
 const here = (p: string) => new URL(p, import.meta.url)
-const PACKS = JSON.parse(readFileSync(here("../gate/packs.fixture.json"), "utf8"))
-const CATS = JSON.parse(readFileSync(here("../gate/categories.fixture.json"), "utf8"))
 
 const gateLit = (over: Partial<Gate> = {}): Gate => ({
   source: "typed", raw: "", corrected: "", fixes: [], dept: null, usedDept: "tech", score: 0, margin: 0, why: [], route: "plan", mode: "plan", agent: "tech", lane: "judge",
   skills: [], repo: null, workRepo: null, repoNamed: null, formula: null, sub: null, loose: false, act: false, scores: {}, ...over,
 })
 
-function answer(r: IntentRequest): IntentReading {
-  const gate = gateLit({ raw: r.text, corrected: r.text.replace("promt", "prompt"), fixes: r.text.includes("promt") ? [{ from: "promt", to: "prompt" }] : [], usedDept: r.selectedDept, workRepo: r.repo, loose: r.text.split(/\s+/).length < 3 })
+/** What Rust's preview answers for a sentence, in the shape of its answer. */
+function answer(i: PrepareInput): Prepared {
+  const corrected = i.raw.replace("promt", "prompt")
+  const gate = gateLit({ raw: i.raw, corrected, fixes: i.raw.includes("promt") ? [{ from: "promt", to: "prompt" }] : [], usedDept: i.selectedDept, workRepo: i.repo, loose: i.raw.split(/\s+/).length < 3 })
   const task: TaskSpec = {
-    version: 1, id: r.id, original: gate.raw, corrected: gate.corrected, refined: null, formula: { id: null, by: "pack" },
+    version: 1, id: "", original: gate.raw, corrected: gate.corrected, refined: null, formula: { id: null, by: "pack" },
     sources: [{ kind: "typed", authority: "explicit" }], department: { id: gate.usedDept, sub: null, by: "selected" }, repo: { working: gate.workRepo, named: null, mismatch: false },
     category: { id: "debugging", version: 2 }, assumptions: [], missing: [{ id: "symptom", label: "what fails and how it shows" }], act: false,
   }
-  return { gate, task, next: null, filled: ["where"], ready: false }
+  return {
+    gate, prompt: `## Task\n${corrected}\n`, department: null, route: null, plan: false, pack: null, id: "", line: null, refined: false, task,
+    front: { kind: "run", note: null }, stages: { load: 0, gate: 0, enhance: 0, record: 0 }, filled: ["where"],
+  }
 }
 
-/** Deps that count every call; there is no `record`, `refine` or `front` among them to count. */
-function deps(): PreviewDeps & { calls: string[] } {
-  const calls: string[] = []
-  return {
-    calls,
-    packs: async () => (calls.push("packs"), PACKS),
-    categories: async () => (calls.push("categories"), CATS),
-    read: async (r) => (calls.push("read"), answer(r)),
-  }
+/** Deps that keep every input they are handed; there is no `record`, `refine` or `front` among them. */
+function deps(): PreviewDeps & { inputs: PrepareInput[] } {
+  const inputs: PrepareInput[] = []
+  return { inputs, prepare: async (i) => (inputs.push(i), answer(i)) }
 }
 
 const env = { dept: "tech", repo: "machine", lang: "en" as const }
@@ -53,33 +50,17 @@ test("a preview shows the typed words, the correction, what was understood and t
   assert.match(p.request, /## Task\nfix the prompt page\n/)
 })
 
-test("only reads are made: packs, categories and one read of the text", async () => {
+test("one call, in preview mode: the input names no refine, no front layer and no private flag, and the mode is full", async () => {
   const d = deps()
   await runPreview("fix the promt page", env, d)
-  assert.deepEqual([...d.calls].sort(), ["categories", "packs", "read"])
-})
-
-test("nothing is written, refined or asked of a model: the input names no refine, no front layer and no split, and record answers null", async () => {
+  assert.equal(d.inputs.length, 1)
   const i = previewInput("fix the page", env)
+  assert.deepEqual(d.inputs[0], previewInput("fix the promt page", env))
   assert.equal(i.mode, "full")
+  assert.equal(i.preview, true)
   assert.equal(i.refine, undefined)
   assert.equal(i.front ?? null, null)
-  assert.equal(i.splitAllowed, undefined)
-  const io = previewIO(deps())
-  const line = { id: "x", raw: "fix the page" } as LedgerLine
-  assert.equal(await io.record(line), null)
-  // the real gate with those inputs: no ledger line, an empty id, no refine, no front layer
-  const out = await runPrepare(i, io)
-  assert.equal(out.id, "")
-  assert.equal(out.line, null)
-  assert.equal(out.refined, false)
-  assert.equal(out.front.kind, "run")
-})
-
-test("a loose text is not refined and no brief is asked: the request is built from the plain words", async () => {
-  const out = await runPrepare(previewInput("fix", env), previewIO(deps()))
-  assert.equal(out.refined, false)
-  assert.match(out.prompt, /fix/)
+  assert.equal(i.private, undefined)
 })
 
 test("the module reaches no store, ledger or model: it imports no actions and names none", () => {
@@ -89,24 +70,23 @@ test("the module reaches no store, ledger or model: it imports no actions and na
   assert.doesNotMatch(src, /gateRecord|gateFinish|recordReject|recordEdit|currentFront|frontCall|invoke\(/)
 })
 
-test("outside the app (the reader rejects) the preview is the plain words, and it still returns", async () => {
+test("outside the app (the gate rejects) the preview is the plain words, and it still returns", async () => {
   const d = deps()
-  d.read = async () => {
+  d.prepare = async () => {
     throw new Error("not in the app")
   }
   const p = await runPreview("fix the promt page", env, d)
   assert.equal(p.understood, null)
   assert.equal(p.corrected, "fix the promt page")
+  assert.equal(p.request, "fix the promt page")
 })
 
-test("a failing pack read still returns a preview", async () => {
+test("a gate that read nothing (no filled list) is the plain send: nothing is understood", async () => {
   const d = deps()
-  d.packs = async () => {
-    throw new Error("no")
-  }
+  d.prepare = async (i) => ({ ...answer(i), filled: null })
   const p = await runPreview("fix the page", env, d)
   assert.equal(p.understood, null)
-  assert.equal(p.request, "fix the page")
+  assert.match(p.request, /fix the page/)
 })
 
 // ---- the cards ---------------------------------------------------------------------------------------------------------------------

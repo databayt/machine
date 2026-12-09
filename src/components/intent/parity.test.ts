@@ -9,7 +9,6 @@ import { test } from "node:test"
 
 import { matchSkills, tokenize, type SkillItem } from "../chat/keywords.ts"
 import { correct } from "../gate/pure.ts"
-import { settleTask } from "../gate/task.ts"
 import type { Gate, TaskSpec, Vocab } from "../gate/types.ts"
 
 interface Case {
@@ -40,23 +39,6 @@ test("correct equals the correct field of every case (with the fixture's learned
 
 test("matchSkills equals the skills of every case", () => {
   for (const c of FIXTURE.cases) assert.deepEqual(json(matchSkills(c.in.raw, FIXTURE.catalog, c.in.selectedDept, c.in.hidden)), c.skills, c.in.raw)
-})
-
-test("settleTask leaves a task as the reader made it when its gate is the one it was read with", () => {
-  for (const c of FIXTURE.cases) assert.deepEqual(settleTask(c.task, c.gate), c.task, c.in.raw)
-})
-
-test("settleTask puts the gate's own department on the task: a department the words decided is not a hand-picked one", () => {
-  const open = FIXTURE.cases.find((c) => c.gate.dept === null && c.task.assumptions.some((a) => a.includes("picked by hand")))!
-  const placed = settleTask(open.task, { ...open.gate, dept: "sales", usedDept: "sales" })
-  assert.deepEqual(placed.department, { id: "sales", sub: open.task.department.sub, by: "words" })
-  assert.ok(!placed.assumptions.some((a) => a.includes("picked by hand")))
-  assert.deepEqual(placed.sources.find((s) => s.kind === "department"), { kind: "department", value: "sales", authority: "inferred" })
-  const back = settleTask(placed, { ...open.gate })
-  assert.deepEqual(back, open.task, "and back again")
-  const whole = settleTask(open.task, { ...open.gate, raw: `${open.gate.raw}\n\nReferences` })
-  assert.equal(whole.original, `${open.gate.raw}\n\nReferences`)
-  assert.equal(whole.corrected, open.gate.corrected)
 })
 
 // ---- the labelled prompts: Rust's parity test holds the departments, these checks keep the data honest ----------------

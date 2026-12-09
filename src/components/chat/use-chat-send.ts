@@ -14,7 +14,7 @@ import { answerPrivate, hasCrm, privacyStop, readable, restoreCrm } from "./priv
 import { ask, refine } from "./actions";
 import { attachBusAnswers, formatHandoff } from "./bus-pure";
 import { awareLine, awareOf, carriesAware } from "./aware-pure";
-import { currentFront, splitAllowed as frontSplitAllowed } from "../front/actions";
+import { currentFront } from "../front/actions";
 import { detectBlock, shortTitle } from "./block-name";
 import { localRefs, mergeDirs } from "./mention-pure";
 import { panelChoices } from "../gear/pure";
@@ -165,7 +165,6 @@ export function useChatSend(s: Bag6) {
               repo: (chatRepo.current ?? ctx.repo) || null,
               rejected: rejected.current,
               lang: isAr ? "ar" : "en",
-              catalog,
               hidden: hidden ?? [],
               mode: opts.gate.mode,
               picks: opts.gate.picks,
@@ -173,7 +172,7 @@ export function useChatSend(s: Bag6) {
               refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
               front: opts.gate.mode === "full" && readTarget() === KUN && !skipFront ? await currentFront() : null,
-              splitAllowed: priv ? async () => false : frontSplitAllowed,
+              private: priv,
             });
             askText = restoreCrm(g.prompt, seen.rows);
             gateId = g.id;

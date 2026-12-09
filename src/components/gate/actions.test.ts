@@ -1,194 +1,110 @@
 // node --test src/components/gate/actions.test.ts
-// `prepare` with a fake of the app's IPC: the reader is Rust's, so these tests answer `plugin:intent|read` themselves and check
-// what `prepare` asks it and what it makes of the answer. (What Rust answers is held by intent/mod_test.rs.)
+// The page's side of `prepare`: one call to Rust, and one more for each reader Rust needs asked (the front layer, the refine). Rust's
+// own steps are held by gate/prepare_test.rs; this checks what the page hands over and how it answers what Rust asks.
 import assert from "node:assert/strict"
-import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
-import { REF_HEAD } from "../chat/attach.ts"
 import type { FrontAsk, FrontReply, FrontSource } from "../front/types.ts"
-import type { IntentReading, IntentRequest } from "../intent/types.ts"
-import { runPrepare, type PrepareInput } from "./prepare.ts"
-import type { Gate, GatePack, LedgerLine, TaskSpec } from "./types.ts"
+import { runPrepare, type PrepareInput, type PrepareStep, type PrepareWire, type Prepared } from "./prepare.ts"
 
-const here = (p: string) => new URL(p, import.meta.url)
-const PACKS: GatePack[] = JSON.parse(readFileSync(here("packs.fixture.json"), "utf8"))
-const CATS = JSON.parse(readFileSync(here("categories.fixture.json"), "utf8"))
+const done = (): PrepareStep => ({ kind: "done", prepared: { prompt: "p", id: "send-1" } as unknown as Prepared })
+const base = (over: Partial<PrepareInput> = {}): PrepareInput => ({ raw: "fix the promt page", source: "typed", selectedDept: "tech", repo: null, lang: "en", mode: "full", ...over })
 
-const gateLit = (over: Partial<Gate> = {}): Gate => ({
-  source: "typed", raw: "", corrected: "", fixes: [], dept: null, usedDept: "tech", score: 0, margin: 0, why: [], route: "plan", mode: "plan", agent: "tech", lane: "judge",
-  skills: [], repo: null, workRepo: null, repoNamed: null, formula: null, sub: null, loose: false, act: false, scores: {}, ...over,
-})
-
-/** What Rust would answer for a request, in the shape of its answer: the text corrected, the department it was given standing unless the words decide. */
-function answer(r: IntentRequest, over: Partial<Gate> = {}): IntentReading {
-  const words = r.text.trim().split(/\s+/).filter(Boolean).length
-  const gate = gateLit({ raw: r.text, corrected: r.text.replace("promt", "prompt"), usedDept: r.selectedDept, loose: words < 3, workRepo: r.repo, ...over })
-  const by = gate.dept === null ? "selected" : "words"
-  const task: TaskSpec = {
-    version: 1, id: r.id, original: gate.raw, corrected: gate.corrected, refined: r.refined, formula: { id: gate.formula, by: "pack" },
-    sources: [{ kind: gate.source, authority: "explicit" }, { kind: "department", value: gate.usedDept, authority: gate.dept === null ? "selected" : "inferred" }, ...r.attachments.map((value) => ({ kind: "attachment" as const, value, authority: "provided" as const }))],
-    department: { id: gate.usedDept, sub: gate.sub, by }, repo: { working: gate.workRepo, named: null, mismatch: false },
-    category: { id: "debugging", version: 2 },
-    assumptions: [...(gate.dept === null ? [`The department is ${gate.usedDept}, the one picked by hand, because the words did not decide`] : []), ...(r.refined ? ["The request was rewritten by refine before it was sent"] : [])],
-    missing: [{ id: "symptom", label: "what fails and how it shows (error text, page, steps)" }], act: false,
-  }
-  return { gate, task, next: null, filled: [], ready: true }
+/** A fake of Rust's `prepare`: answers the steps in order and keeps every wire it was handed (as it was at that call). */
+function rust(...steps: PrepareStep[]): { call: (w: PrepareWire) => Promise<PrepareStep>; wires: PrepareWire[] } {
+  const wires: PrepareWire[] = []
+  return { wires, call: async (w) => (wires.push(structuredClone(w)), steps[wires.length - 1] ?? done()) }
 }
 
-let reads: IntentRequest[] = []
-let reader: (r: IntentRequest) => IntentReading = (r) => answer(r)
-let records: LedgerLine[] = []
-
-let live = true
-const io = {
-  packs: async () => PACKS,
-  categories: async () => CATS,
-  read: async (r: IntentRequest) => {
-    if (!live) throw new Error("not in the app")
-    reads.push(r)
-    return reader(r)
-  },
-  record: async (line: LedgerLine) => (records.push(line), line),
+const decide = (kind: "delegate" | "unsure" | "answer"): FrontReply => ({ ok: true, op: "decide", decision: { kind, dept: null, route: null, reply: "" }, ms: 5 })
+const brief: FrontReply = { ok: true, op: "brief", brief: { task: "t", details: [], missing: [] }, ms: 7 }
+function source(over: Partial<FrontSource> = {}, answers: { decide?: FrontReply; brief?: FrontReply } = {}): FrontSource & { asks: FrontAsk[] } {
+  const asks: FrontAsk[] = []
+  return { name: "fake", asks, async call(a) { asks.push(a); return (a.op === "brief" ? answers.brief : answers.decide) ?? { ok: false, reason: "off", ms: 0 } }, ...over }
 }
-const prepare = (i: PrepareInput) => runPrepare(i, io)
-const app = () => void (live = true)
-const outside = () => void (live = false)
+const ASK: PrepareStep = { kind: "front", ask: { text: "fix the promt page and then tell support", dept: null, scores: {}, wantBrief: true } }
 
-const base = (over: Partial<PrepareInput> = {}): PrepareInput => ({ raw: "fix the promt page", source: "typed", selectedDept: "tech", repo: null, lang: "en", catalog: [], mode: "full", ...over })
-const reset = () => {
-  reads = []
-  records = []
-  reader = (r) => answer(r)
-}
-
-test("outside the app the send goes on: the plain words, the selected department, no category, nothing missing", async () => {
-  outside()
-  reset()
-  const p = await prepare(base())
-  assert.equal(p.gate.corrected, "fix the promt page")
-  assert.deepEqual([p.gate.dept, p.gate.usedDept, p.department, p.route, p.plan, p.refined], [null, "tech", null, null, false, false])
-  assert.equal(p.task.category, null)
-  assert.deepEqual(p.task.missing, [])
-  assert.deepEqual(p.task.assumptions, ["The department is tech, the one picked by hand, because the words did not decide"])
-  assert.match(p.prompt, /^## Task\nfix the promt page\n/)
-  assert.equal(p.front.kind, "run")
-  assert.equal(reads.length, 0)
+test("nobody to ask: one call, the whole input as data, the send's id on it", async () => {
+  const r = rust(done())
+  const out = await runPrepare(base({ rejected: new Set(["a→b"]), hidden: ["build"], picks: [{ slot: "where", value: "x" }], route: "plan" }), r.call, "send-1")
+  assert.equal(out.id, "send-1")
+  assert.equal(r.wires.length, 1)
+  assert.deepEqual(r.wires[0], {
+    raw: "fix the promt page", source: "typed", selectedDept: "tech", repo: null, rejected: ["a→b"], lang: "en", hidden: ["build"], picks: [{ slot: "where", value: "x" }],
+    mode: "full", route: "plan", id: "send-1", front: null, private: false, refine: false, preview: false, replies: {},
+  })
 })
 
-test("Rust refusing the text is the same: the plain send, and it is still recorded", async () => {
-  app()
-  reset()
-  reader = () => {
-    throw new Error("the text is too long")
+test("the front layer is named, not handed over: its name and how it must be asked", async () => {
+  const r = rust(done())
+  await runPrepare(base({ front: source({ serial: true, noBrief: true }), private: true, refine: async () => "x" }), r.call, "i")
+  assert.deepEqual([r.wires[0]!.front, r.wires[0]!.private, r.wires[0]!.refine], [{ name: "fake", serial: true, noBrief: true }, true, true])
+})
+
+test("Rust asks the front layer: the page asks decide and brief together, and calls again with both answers", async () => {
+  const r = rust(ASK, done())
+  const src = source({}, { decide: decide("delegate"), brief })
+  const out = await runPrepare(base({ front: src }), r.call, "i")
+  assert.equal(out.prompt, "p")
+  assert.deepEqual(src.asks.map((a) => a.op).sort(), ["brief", "decide"])
+  assert.equal(src.asks[0]!.several, true, "a message of several jobs is flagged for the reader")
+  assert.deepEqual(r.wires[1]!.replies.front, { decide: decide("delegate"), brief })
+  assert.deepEqual(r.wires[1]!.id, "i", "every call of one send names the same id")
+})
+
+test("a serial reader is asked one thing at a time, and the brief only when the message runs on", async () => {
+  for (const [kind, ops] of [["unsure", ["decide", "brief"]], ["delegate", ["decide", "brief"]], ["answer", ["decide"]]] as const) {
+    const src = source({ serial: true }, { decide: decide(kind), brief })
+    const r = rust(ASK, done())
+    await runPrepare(base({ front: src }), r.call, "i")
+    assert.deepEqual(src.asks.map((a) => a.op), ops, kind)
+    assert.equal(r.wires[1]!.replies.front?.brief === null, kind === "answer")
   }
-  const p = await prepare(base({ raw: "fix the promt page" }))
-  assert.equal(p.gate.corrected, "fix the promt page")
-  assert.equal(p.task.category, null)
-  assert.deepEqual(p.task.missing, [])
-  assert.match(p.prompt, /## Task\nfix the promt page\n/)
-  assert.equal(records.length, 1)
-  assert.equal(records[0]!.raw, "fix the promt page")
-  assert.equal(p.id, records[0]!.id)
 })
 
-test("record mode with no reader: the text is not corrected, the department is the selected one", async () => {
-  app()
-  reset()
-  reader = () => {
-    throw new Error("no")
+test("a reader that writes no brief is never asked for one, and a reader that throws answers a failure", async () => {
+  const quiet = source({ noBrief: true }, { decide: decide("delegate"), brief })
+  await runPrepare(base({ front: quiet }), rust(ASK, done()).call, "i")
+  assert.deepEqual(quiet.asks.map((a) => a.op), ["decide"])
+  const r = rust(ASK, done())
+  await runPrepare(base({ front: source({ call: async () => { throw new Error("boom") } }) }), r.call, "i")
+  assert.deepEqual(r.wires[1]!.replies.front, { decide: { ok: false, reason: "error", ms: 0 }, brief: { ok: false, reason: "error", ms: 0 } })
+})
+
+test("Rust asks the refine: the page runs it once, times it, and a failure is a null text", async () => {
+  const ask: PrepareStep = { kind: "refine", text: "fix", dept: "tech" }
+  const seen: [string, string][] = []
+  const r = rust(ask, done())
+  await runPrepare(base({ refine: async (t, d) => (seen.push([t, d]), "## Task\nx") }), r.call, "i")
+  assert.deepEqual(seen, [["fix", "tech"]])
+  assert.equal(r.wires[1]!.replies.refine?.text, "## Task\nx")
+  assert.ok(Number.isInteger(r.wires[1]!.replies.refine?.ms))
+  const bad = rust(ask, done())
+  await runPrepare(base({ refine: async () => { throw new Error("no") } }), bad.call, "i")
+  assert.equal(bad.wires[1]!.replies.refine?.text, null)
+})
+
+test("a front layer, then a refine, then done: three calls, the answers kept", async () => {
+  const r = rust(ASK, { kind: "refine", text: "fix", dept: "tech" }, done())
+  await runPrepare(base({ front: source({}, { decide: decide("unsure") }), refine: async () => "r" }), r.call, "i")
+  assert.equal(r.wires.length, 3)
+  assert.deepEqual([Object.keys(r.wires[2]!.replies).sort(), r.wires[2]!.replies.refine?.text], [["front", "refine"], "r"])
+})
+
+test("a preview and a record carry no reader, no refine and no front layer", async () => {
+  for (const over of [{ preview: true }, { mode: "record" as const }]) {
+    const r = rust(done())
+    await runPrepare(base({ ...over, front: source(), refine: async () => "x" }), r.call, "i")
+    assert.equal(r.wires[0]!.front, null)
   }
-  const p = await prepare(base({ mode: "record", route: "plan" }))
-  assert.equal(p.prompt, "fix the promt page")
-  assert.deepEqual([p.gate.route, p.gate.usedDept, p.task.category, p.task.assumptions], ["plan", "tech", null, []])
+  const r = rust(done())
+  await runPrepare(base({ preview: true, refine: async () => "x" }), r.call, "i")
+  assert.equal(r.wires[0]!.refine, false)
+  assert.equal(r.wires[0]!.preview, true)
 })
 
-test("full mode: one read of the body, the references split off, the task and the prompt come from Rust's answer", async () => {
-  app()
-  reset()
-  const block = `\n\n${REF_HEAD}\n- shot.png — /tmp/shot.png`
-  const raw = `fix the promt page${block}`
-  const p = await prepare(
-    base({ raw, rejected: new Set(["a→b"]), hidden: ["build"], repo: "machine", picks: [{ slot: "where", value: "in machine" }], source: "voice" }),
-  )
-  assert.equal(reads.length, 1)
-  const r = reads[0]!
-  assert.deepEqual([r.text, r.source, r.selectedDept, r.repo, r.hidden, r.rejected, r.attachments, r.refined, r.rewrittenBy], ["fix the promt page", "voice", "tech", "machine", ["build"], ["a→b"], ["shot.png"], null, null])
-  assert.deepEqual(r.picks, [{ slot: "where", value: "in machine" }])
-  assert.ok(r.id && r.skipped.length === 0)
-  // the person's whole words stay on the gate and the task; the corrected body leads the prompt
-  assert.equal(p.gate.raw, raw)
-  assert.equal(p.task.original, raw)
-  assert.equal(p.task.id, r.id)
-  assert.match(p.prompt, /## Task\nfix the prompt page\n/)
-  assert.match(p.prompt, /shot\.png/)
-  assert.match(p.prompt, /- Missing: what fails and how it shows/)
-  assert.equal(p.route, "plan")
-  assert.equal(p.plan, true)
-  assert.equal(p.line?.category, "debugging")
-  assert.equal(p.id, r.id)
-  assert.ok(p.stages.gate >= 0 && p.stages.load >= 0 && p.stages.record >= 0)
-})
-
-test("a department the front layer placed is read again, and its task says the words placed it", async () => {
-  app()
-  reset()
-  const front: FrontSource = {
-    name: "fake",
-    async call(ask: FrontAsk): Promise<FrontReply> {
-      return ask.op === "decide" ? { ok: true, op: "decide", decision: { kind: "delegate", dept: "sales", route: null, reply: "" }, ms: 1 } : { ok: false, reason: "off", ms: 0 }
-    },
-  }
-  const p = await prepare(base({ raw: "can you help me with something about the quarter", front }))
-  // the first read, the front layer's rerun with the department it chose, and the task read once more with it
-  assert.deepEqual(reads.map((r) => r.selectedDept), ["tech", "sales", "sales"])
-  assert.equal(p.gate.dept, "sales")
-  assert.equal(p.gate.usedDept, "sales")
-  assert.equal(p.department, "sales")
-  assert.deepEqual(p.task.department, { id: "sales", sub: null, by: "words" })
-  assert.equal(p.task.assumptions.some((a) => a.includes("picked by hand")), false)
-  assert.deepEqual(p.task.sources.find((s) => s.kind === "department"), { kind: "department", value: "sales", authority: "inferred" })
-  assert.equal(p.front.kind, "run")
-})
-
-test("a front layer that is refused its rerun leaves the gate as it was, and the send goes on", async () => {
-  app()
-  reset()
-  reader = (r) => {
-    if (r.selectedDept === "sales") throw new Error("no")
-    return answer(r)
-  }
-  const front: FrontSource = { name: "fake", call: async () => ({ ok: true, op: "decide", decision: { kind: "delegate", dept: "sales", route: null, reply: "" }, ms: 1 }) }
-  const p = await prepare(base({ raw: "can you help me with something about the quarter", front }))
-  assert.equal(p.gate.dept, null)
-  assert.equal(p.gate.usedDept, "tech")
-  assert.equal(p.department, null)
-  assert.equal(p.front.kind, "run")
-  assert.equal(p.front.note?.reason, "unreadable")
-})
-
-test("a refined text reads the task again with the rewrite on it, from the gate as it stands", async () => {
-  app()
-  reset()
-  const p = await prepare(base({ raw: "fix", refine: async () => "## Task\nFix the login page\n\n## Context\nx\n\n## References\n\n## Constraints\n\n## Deliverable\n" }))
-  assert.equal(p.refined, true)
-  const again = reads.at(-1)!
-  assert.deepEqual([again.refined?.startsWith("## Task"), again.rewrittenBy, again.selectedDept], [true, "refine", "tech"])
-  assert.equal(p.task.refined, again.refined)
-  assert.ok(p.task.assumptions.some((a) => a.includes("refine")))
-  assert.match(p.prompt, /^## Task\nFix the login page/)
-})
-
-test("a reply or a filled formula is corrected and recorded: no category, no assumptions, the selected department", async () => {
-  app()
-  reset()
-  const p = await prepare(base({ mode: "record", route: "plan", raw: "yes do the promt page" }))
-  assert.equal(reads.length, 1)
-  assert.equal(p.prompt, "yes do the prompt page")
-  assert.deepEqual([p.gate.dept, p.gate.usedDept, p.gate.route, p.gate.mode, p.gate.skills], [null, "tech", "plan", null, []])
-  assert.equal(p.task.category, null)
-  assert.deepEqual([p.task.assumptions, p.task.missing], [[], []])
-  assert.deepEqual(p.task.department, { id: "tech", sub: null, by: "selected" })
-  const formula = "## Task\nDo x\n\n## Context\ny"
-  assert.equal((await prepare(base({ mode: "record", raw: formula }))).prompt, formula)
+test("the app not answering rejects, and so does a send Rust never finishes or asks of a reader nobody named", async () => {
+  await assert.rejects(runPrepare(base(), async () => { throw new Error("not in the app") }, "i"))
+  await assert.rejects(runPrepare(base({ front: source() }), async () => ASK, "i"), /did not finish/)
+  await assert.rejects(runPrepare(base(), rust(ASK).call, "i"), /did not name/)
 })
