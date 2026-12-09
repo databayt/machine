@@ -1,4 +1,4 @@
-//! The Linux backend. On X11: `GetImage` for pictures (non-granted apps masked), XTest for the real pointer
+//! The Linux backend. On X11: `GetImage` for pictures (non-granted apps masked), `XTest` for the real pointer
 //! and keyboard, the window manager's window list for apps and windows. On any session: the accessibility bus
 //! (AT-SPI) for one app in the background, `.desktop` files for installed apps, `arboard` for the clipboard.
 //!
@@ -33,7 +33,7 @@ use super::{
     windows_geom::{PxRect, apply_masks},
 };
 
-const ENTRIES_TTL: Duration = Duration::from_secs(60);
+const ENTRIES_TTL: Duration = Duration::from_mins(1);
 
 /// The backend of a Linux desktop.
 #[derive(Default)]
@@ -147,11 +147,12 @@ impl Backend for LinuxBackend {
         Permissions { accessibility: bus.is_ok(), screen_recording: s == Session::X11, notes }
     }
     fn displays(&self) -> BResult<Vec<DisplayInfo>> {
-        self.x11()?.displays()
+        Ok(self.x11()?.displays())
     }
+    #[allow(clippy::cast_possible_truncation, reason = "monitor geometry is whole pixels well inside i32")]
     fn capture_display(&self, display: u32, exclude: &[String]) -> BResult<Capture> {
         let x = self.x11()?;
-        let info = x.displays()?.into_iter().find(|d| d.id == display).ok_or_else(|| BackendError::NotFound(format!("no display {display}")))?;
+        let info = x.displays().into_iter().find(|d| d.id == display).ok_or_else(|| BackendError::NotFound(format!("no display {display}")))?;
         let rect = PxRect::new(info.origin.x.round() as i32, info.origin.y.round() as i32, info.size.0.round() as i32, info.size.1.round() as i32);
         let mut image = x.grab(x.root, rect)?;
         let stack: Vec<Stacked> = x.stacking().into_iter().map(|w| Stacked { app: self.app_id(w.pid), rect: w.rect, mapped: w.mapped && !w.minimized }).collect();

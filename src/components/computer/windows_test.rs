@@ -165,7 +165,7 @@ fn rectangles_intersect() {
     let a = PxRect::new(0, 0, 10, 10);
     assert_eq!(a.intersect(&PxRect::new(5, 5, 10, 10)), Some(PxRect { l: 5, t: 5, r: 10, b: 10 }));
     assert_eq!(a.intersect(&PxRect::new(10, 0, 5, 5)), None, "touching edges share no pixel");
-    assert_eq!(a.frame(), [0.0, 0.0, 10.0, 10.0]);
+    assert!(a.frame().iter().zip([0.0, 0.0, 10.0, 10.0]).all(|(x, y)| (x - y).abs() < 1e-9));
 }
 
 fn solid(w: u32, h: u32, c: [u8; 4]) -> RgbaImage {

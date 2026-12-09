@@ -45,7 +45,7 @@ pub(super) fn append_value(el: &El, add: &str) -> bool {
     // SAFETY: plain pattern calls on a live element.
     unsafe {
         let Ok(p) = el.0.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId) else { return false };
-        if p.CurrentIsReadOnly().is_ok_and(|b| b.as_bool()) {
+        if p.CurrentIsReadOnly().is_ok_and(windows::core::BOOL::as_bool) {
             return false;
         }
         let old = p.CurrentValue().map(|b| b.to_string()).unwrap_or_default();
@@ -56,24 +56,22 @@ pub(super) fn append_value(el: &El, add: &str) -> bool {
 /// Scrolls an element with its scroll pattern by `dx` and `dy` small steps (`dy > 0` down, `dx > 0` right).
 /// `false` when it does not scroll.
 pub(super) fn scroll(el: &El, dx: i32, dy: i32) -> bool {
-    let step = |n: i32| if n > 0 { ScrollAmount_SmallIncrement } else if n < 0 { ScrollAmount_SmallDecrement } else { ScrollAmount_NoAmount };
+    let step = |n: i32| match n.signum() {
+        1 => ScrollAmount_SmallIncrement,
+        -1 => ScrollAmount_SmallDecrement,
+        _ => ScrollAmount_NoAmount,
+    };
     // SAFETY: plain pattern calls on a live element.
     unsafe {
         let Ok(p) = el.0.GetCurrentPatternAs::<IUIAutomationScrollPattern>(UIA_ScrollPatternId) else { return false };
-        for _ in 0..dx.unsigned_abs().clamp(0, 50).max(u32::from(dx == 0)) {
+        for _ in 0..dx.unsigned_abs().min(50) {
             if p.Scroll(step(dx), ScrollAmount_NoAmount).is_err() {
                 return false;
             }
-            if dx == 0 {
-                break;
-            }
         }
-        for _ in 0..dy.unsigned_abs().clamp(0, 50).max(u32::from(dy == 0)) {
+        for _ in 0..dy.unsigned_abs().min(50) {
             if p.Scroll(ScrollAmount_NoAmount, step(dy)).is_err() {
                 return false;
-            }
-            if dy == 0 {
-                break;
             }
         }
         true

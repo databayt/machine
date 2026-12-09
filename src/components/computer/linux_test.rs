@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use super::{
     backend::BackendError,
     linux_desktop::{Entry, data_dirs, id_from_exe, name_from_program, parse, program_of, same_name},
-    linux_keys::{Chord, Piece, Stroke, XK_ALT_L, XK_CONTROL_L, XK_RETURN, XK_SHIFT_L, XK_SUPER_L, char_keysym, find_key, modifier, named_key, parse_chord, parse_modifiers, pieces, press, spare_key, state_of, wheel_buttons},
+    linux_keys::{Chord, Piece, XK_ALT_L, XK_CONTROL_L, XK_RETURN, XK_SHIFT_L, XK_SUPER_L, char_keysym, find_key, modifier, named_key, parse_chord, parse_modifiers, pieces, spare_key, state_of, wheel_buttons},
     linux_mask::{Stacked, layers},
     linux_pixels::{Format, stride, to_rgba},
     linux_roles::{click_action, clip, is_virtual, match_window, role_word, virtual_id},
@@ -82,12 +82,6 @@ fn chords_parse_like_the_other_systems() {
     assert_eq!(parse_chord("ctrl+A").expect("chord"), Chord { mods: vec![XK_CONTROL_L, XK_SHIFT_L], key: 0x61 });
     assert!(matches!(parse_chord("ctrl+nonsense"), Err(BackendError::NotFound(_))));
     assert!(matches!(parse_chord(" "), Err(BackendError::NotFound(_))));
-}
-
-#[test]
-fn a_press_releases_in_the_reverse_order() {
-    let s = press(&parse_chord("ctrl+a").expect("chord"));
-    assert_eq!(s, vec![Stroke { keysym: XK_CONTROL_L, down: true }, Stroke { keysym: 0x61, down: true }, Stroke { keysym: 0x61, down: false }, Stroke { keysym: XK_CONTROL_L, down: false }]);
 }
 
 #[test]

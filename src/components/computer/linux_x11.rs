@@ -1,5 +1,5 @@
 //! Linux, X11: the connection to the X server, the monitors, the window list and pictures. Pictures are
-//! `GetImage` of the root window or of one window; the monitors come from RandR; the windows from the window
+//! `GetImage` of the root window or of one window; the monitors come from `RandR`; the windows from the window
 //! manager's `_NET_CLIENT_LIST_STACKING`, bottom of the stack first. Points are physical pixels of the screen
 //! (scale 1): X has no logical points of its own.
 //!
@@ -82,11 +82,9 @@ impl X11 {
         Ok(Self { conn, root, atoms, format, size })
     }
 
-    /// The monitors that are on, from RandR, else the one screen.
+    /// The monitors that are on, from `RandR`, else the one screen.
     ///
-    /// # Errors
-    /// `Failed` when the server lists none.
-    pub(super) fn displays(&self) -> BResult<Vec<DisplayInfo>> {
+    pub(super) fn displays(&self) -> Vec<DisplayInfo> {
         let monitors = self.conn.randr_get_monitors(self.root, true).ok().and_then(|c| c.reply().ok()).map(|r| r.monitors).unwrap_or_default();
         let mut out: Vec<DisplayInfo> = monitors
             .iter()
@@ -99,7 +97,7 @@ impl X11 {
         if out.is_empty() {
             out.push(DisplayInfo { id: 1, name: "Screen".to_owned(), origin: Pt { x: 0.0, y: 0.0 }, size: (f64::from(self.size.0), f64::from(self.size.1)), scale: 1.0, primary: true });
         }
-        Ok(out)
+        out
     }
 
     /// A copy of a rectangle of a drawable (the root, or one window).
@@ -136,7 +134,7 @@ impl X11 {
         Some(Xw { id, pid, title: self.title(id), rect: PxRect::new(i32::from(at.dst_x), i32::from(at.dst_y), i32::from(geo.width), i32::from(geo.height)), mapped, minimized })
     }
 
-    /// Every managed window, **bottom of the stacking order first** (EWMH order).
+    /// Every managed window, **bottom of the stacking order first** (`EWMH` order).
     #[must_use]
     pub(super) fn stacking(&self) -> Vec<Xw> {
         self.property32(self.root, self.atoms.client_list_stacking, AtomEnum::WINDOW, 4096).into_iter().filter_map(|w| self.window(w)).collect()
@@ -148,7 +146,7 @@ impl X11 {
         self.property32(self.root, self.atoms.active_window, AtomEnum::WINDOW, 1).first().copied().filter(|w| *w != 0)
     }
 
-    /// Asks the window manager to raise and focus a window (the EWMH way; a source of 2 says "a pager").
+    /// Asks the window manager to raise and focus a window (the `EWMH` way; a source of 2 says "a pager").
     ///
     /// # Errors
     /// `Failed` when the request cannot be sent.

@@ -16,21 +16,11 @@ pub(super) const XK_CONTROL_L: u32 = 0xffe3;
 pub(super) const XK_ALT_L: u32 = 0xffe9;
 pub(super) const XK_SUPER_L: u32 = 0xffeb;
 
-/// The most characters of text sent between two flushes of the X connection.
-pub(super) const CHUNK: usize = 32;
-
 /// A parsed chord: the modifiers held (keysyms, in press order) and the key pressed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Chord {
     pub(super) mods: Vec<u32>,
     pub(super) key: u32,
-}
-
-/// One key transition.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Stroke {
-    pub(super) keysym: u32,
-    pub(super) down: bool,
 }
 
 /// A modifier by name.
@@ -135,16 +125,6 @@ pub(super) fn parse_chord(chord: &str) -> BResult<Chord> {
         return Ok(Chord { mods, key: char_keysym(c) });
     }
     Err(BackendError::NotFound(format!("unknown key \"{last}\"")))
-}
-
-/// The key transitions of a chord pressed once: modifiers down, key down, key up, modifiers up (reversed).
-#[must_use]
-pub(super) fn press(chord: &Chord) -> Vec<Stroke> {
-    let mut out: Vec<Stroke> = chord.mods.iter().map(|m| Stroke { keysym: *m, down: true }).collect();
-    out.push(Stroke { keysym: chord.key, down: true });
-    out.push(Stroke { keysym: chord.key, down: false });
-    out.extend(chord.mods.iter().rev().map(|m| Stroke { keysym: *m, down: false }));
-    out
 }
 
 /// One thing to type: a character (by keysym), or a line break or tab (their keys).

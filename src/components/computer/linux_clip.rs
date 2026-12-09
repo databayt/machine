@@ -1,6 +1,6 @@
 //! Linux: the clipboard as text, through `arboard` (X11 selections). On X11 the owner of the selection serves
 //! it, so the handle is kept for the life of the app: text written here would be gone the moment a dropped
-//! handle stopped answering. On Wayland it reaches the clipboard through XWayland only; a failure says so.
+//! handle stopped answering. On Wayland it reaches the clipboard through `XWayland` only; a failure says so.
 
 use std::sync::{Mutex, PoisonError};
 

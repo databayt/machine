@@ -13,7 +13,7 @@ use std::{
 };
 
 use atspi::{
-    AccessibilityConnection, CoordType, Interface, ObjectRefOwned, Role, State,
+    AccessibilityConnection, CoordType, ObjectRefOwned, Role, State,
     proxy::{
         accessible::{AccessibleProxy, ObjectRefExt},
         proxy_ext::ProxyExt,
@@ -285,16 +285,5 @@ impl Atspi {
     pub(super) fn menu(&self, window: &ObjectRefOwned, path: &[String]) -> BResult<()> {
         let c = self.connection()?;
         block_on(menu_async(&c, window, path))
-    }
-
-    /// Whether an element offers an interface (used to tell a text field from a label).
-    pub(super) fn has(&self, r: &ObjectRefOwned, iface: Interface) -> bool {
-        let Ok(c) = self.connection() else { return false };
-        block_on(async {
-            match acc(&c, r).await {
-                Some(p) => p.get_interfaces().await.is_ok_and(|s| s.contains(iface)),
-                None => false,
-            }
-        })
     }
 }

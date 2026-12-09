@@ -1,4 +1,4 @@
-//! Linux, X11: the real pointer and keyboard through the XTest extension, and keys and wheel turns sent to one
+//! Linux, X11: the real pointer and keyboard through the `XTest` extension, and keys and wheel turns sent to one
 //! window with `SendEvent` for the background tier. A character the layout has no key for is typed by borrowing
 //! a spare key code for a moment, as the usual X tools do.
 //!

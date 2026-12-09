@@ -99,6 +99,7 @@ pub(super) async fn focused_async(c: &Conn, window: &ObjectRefOwned) -> Option<O
     find_async(c, window, MAX_DEPTH, async |p| p.get_state().await.is_ok_and(|s| s.contains(State::Focused)) && !p.get_role().await.is_ok_and(|r| matches!(r, Role::Frame | Role::Window | Role::Dialog))).await
 }
 
+#[allow(clippy::cast_possible_truncation, reason = "a screen point is whole pixels well inside i32")]
 pub(super) async fn at_point_async(c: &Conn, window: &ObjectRefOwned, at: Pt) -> Option<ObjectRefOwned> {
     let p = acc(c, window).await?;
     let comp = p.proxies().await.ok()?.component().await.ok()?;

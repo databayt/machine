@@ -5,7 +5,10 @@
 #![allow(unsafe_code, reason = "Win32 calls through the windows crate; every block is one call with valid arguments")]
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap, reason = "pixel rectangles and handles are plain numbers the system hands out")]
 
-use std::{collections::HashMap, path::{Path, PathBuf}};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use windows::{
     Win32::{
@@ -115,11 +118,11 @@ fn info_of(pid: u32, title_hint: &str) -> AppInfo {
 #[must_use]
 pub(super) fn list_apps() -> Vec<AppInfo> {
     let wins = top_windows();
-    let mut seen: HashMap<String, ()> = HashMap::new();
+    let mut seen: HashSet<String> = HashSet::new();
     let mut out = Vec::new();
     for w in app_windows_of(&wins) {
         let info = info_of(w.pid, &w.title);
-        if seen.insert(info.id.clone(), ()).is_none() {
+        if seen.insert(info.id.clone()) {
             out.push(info);
         }
     }
@@ -200,11 +203,11 @@ fn shortcut_target(lnk: &Path) -> Option<String> {
     let path = wide(&lnk.to_string_lossy());
     // SAFETY: COM is initialised on this thread by the backend; the buffer is the longest path the API takes.
     unsafe {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
-        let file: IPersistFile = windows::core::Interface::cast(&link).ok()?;
+        let shell: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file: IPersistFile = windows::core::Interface::cast(&shell).ok()?;
         file.Load(PCWSTR(path.as_ptr()), STGM_READ).ok()?;
         let mut buf = [0_u16; 520];
-        link.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
+        shell.GetPath(&mut buf, std::ptr::null_mut(), 0).ok()?;
         let target = from_wide(&buf);
         (!target.is_empty()).then_some(target)
     }
@@ -240,7 +243,7 @@ pub(super) fn resolve(query: &str) -> BResult<AppInfo> {
 /// # Errors
 /// `NotFound` when it is not installed, `Failed` when the shell refuses.
 pub(super) fn open(app: &AppInfo) -> BResult<()> {
-    let target = if Path::new(&app.id).is_file() || app.id.ends_with(".lnk") { PathBuf::from(&app.id) } else { find_shortcut(&app.name).ok_or_else(|| BackendError::NotFound(format!("{} is not installed", app.name)))? };
+    let target = if Path::new(&app.id).is_file() || Path::new(&app.id).extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) { PathBuf::from(&app.id) } else { find_shortcut(&app.name).ok_or_else(|| BackendError::NotFound(format!("{} is not installed", app.name)))? };
     let file = wide(&target.to_string_lossy());
     // SAFETY: both strings are NUL-ended and outlive the call. A result above 32 is success, by the API's contract.
     let code = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(file.as_ptr()), None, None, SW_SHOWNOACTIVATE) };

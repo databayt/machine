@@ -6,7 +6,7 @@
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap, reason = "pixel rectangles and counts are small plain numbers")]
 
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
     sync::{Mutex, OnceLock, PoisonError},
 };
 
@@ -17,8 +17,7 @@ use windows::{
         UI::{
             Accessibility::{
                 CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationExpandCollapsePattern, IUIAutomationInvokePattern, IUIAutomationScrollPattern, IUIAutomationSelectionItemPattern, IUIAutomationTogglePattern,
-                IUIAutomationValuePattern, ScrollAmount_NoAmount, ScrollAmount_SmallDecrement, ScrollAmount_SmallIncrement, UIA_ExpandCollapsePatternId, UIA_InvokePatternId, UIA_ScrollPatternId, UIA_SelectionItemPatternId, UIA_TogglePatternId,
-                UIA_ValuePatternId,
+                IUIAutomationValuePattern, UIA_ExpandCollapsePatternId, UIA_InvokePatternId, UIA_ScrollPatternId, UIA_SelectionItemPatternId, UIA_TogglePatternId, UIA_ValuePatternId,
             },
             WindowsAndMessaging::IsWindow,
         },
@@ -29,7 +28,7 @@ use windows::{
 use super::{
     backend::{BResult, BackendError, Element},
     scale::Pt,
-    windows_geom::{PxRect, same_title},
+    windows_geom::PxRect,
     windows_proc::{hwnd, owner_of, require_drivable},
     windows_roles::{action_names, role_name, title_or_value},
 };
@@ -139,7 +138,7 @@ fn supports<T: Interface>(el: &El, id: windows::Win32::UI::Accessibility::UIA_PA
 #[must_use]
 pub(super) fn describe(el: &El, index: u32) -> Element {
     // SAFETY: plain property reads.
-    let (control, name, password) = unsafe { (el.0.CurrentControlType().map_or(0, |c| c.0), text(el.0.CurrentName()), el.0.CurrentIsPassword().is_ok_and(|b| b.as_bool())) };
+    let (control, name, password) = unsafe { (el.0.CurrentControlType().map_or(0, |c| c.0), text(el.0.CurrentName()), el.0.CurrentIsPassword().is_ok_and(windows::core::BOOL::as_bool)) };
     let value = if name.is_empty() && !password { value_of(el).unwrap_or_default() } else { String::new() };
     let actions = action_names(
         supports::<IUIAutomationInvokePattern>(el, UIA_InvokePatternId),
