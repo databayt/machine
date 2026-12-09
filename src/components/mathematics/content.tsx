@@ -1,6 +1,6 @@
 "use client"
 
-// wallet — money, offers and compensation in the open: what you did, how it is scored, what you are owed, a ledger anyone can
+// mathematics — money, offers and compensation in the open: what you did, how it is scored, what you are owed, a ledger anyone can
 // verify, and the fairness rules. A transparent ledger (a local hash chain), not a blockchain. `?view=points` opens "owed".
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"

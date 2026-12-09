@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 
 import IssuesLoading from "@/components/issues/loading"
-import IssuesPage from "@/components/menu/issues-page"
+import IssuesPage from "@/components/issues/content"
 import type { Locale } from "@/components/local/config"
 
 export const metadata = { title: "Issues" }

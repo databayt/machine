@@ -1,4 +1,4 @@
-// wallet — pure helpers (no React, no IPC, no config import): the contribution grid, the score, the share, and the ledger's
+// mathematics — pure helpers (no React, no IPC, no config import): the contribution grid, the score, the share, and the ledger's
 // hash chain. Plain relative imports with extensions so `node --test` runs them.
 
 export interface Contributions {

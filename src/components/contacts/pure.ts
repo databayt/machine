@@ -4,7 +4,7 @@ import { copy, type ErrorCode, type Text } from "./config.ts"
 import type { Contact } from "./types.ts"
 
 /**
- * What separates addresses: the same characters `splitAddresses` in mail/pure.ts splits on (commas,
+ * What separates addresses: the same characters `splitAddresses` in messages/pure.ts splits on (commas,
  * semicolons, whitespace, and the Arabic comma and semicolon). A suggestion is therefore a bare
  * address: a `Name <addr>` would be cut at its space.
  */

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 
 import { tr } from "../chat/config"
-import { ago } from "../machines/format"
+import { ago } from "../registry/format"
 import { copy as menuCopy } from "../menu/config"
 import { getHealth, getMessages } from "../network/actions"
 import { poolJobs } from "../pool/actions"

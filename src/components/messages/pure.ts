@@ -1,4 +1,4 @@
-// mail — pure helpers (no React, no Tauri): node --test src/components/mail/pure.test.ts
+// messages — pure helpers (no React, no Tauri): node --test src/components/messages/pure.test.ts
 import { copy, MAILBOXES, type ErrorCode, type Text } from "./config.ts"
 import type { FolderCount, FolderRole, MailFolder, MailMessage, MailPage, MailSummary, Party } from "./types.ts"
 

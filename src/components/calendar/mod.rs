@@ -2,7 +2,7 @@
 //! Email (`SabreDAV` at dav.privateemail.com).
 //!
 //! No password lives here: the mailbox's own login is read from the OS credential store, where the
-//! mail feature keeps it (`mail/<address>`), and never reaches JS. The server does the scheduling
+//! messages feature keeps it (`mail/<address>`), and never reaches JS. The server does the scheduling
 //! (RFC 6638): putting an event with guests mails the invitations, and answering one is a `PARTSTAT`
 //! change put back. Every network call has a timeout and every failure is a stable code (see
 //! `model::CalError`).

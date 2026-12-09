@@ -1,6 +1,6 @@
 "use client"
 
-// wallet — "What you did": a GitHub-style contribution graph (the grid, levels and month marks of hogwarts' profile graph),
+// mathematics — "What you did": a GitHub-style contribution graph (the grid, levels and month marks of hogwarts' profile graph),
 // over GitHub's own counts for the signed-in person. No GitHub, no graph data: an honest empty grid and a hint, never made-up days.
 import { useEffect, useMemo, useRef, useState } from "react"
 

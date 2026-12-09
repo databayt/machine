@@ -78,7 +78,7 @@ pub fn clean_password(raw: &str) -> Result<String, MailError> {
 /// What a folder is for, from its special-use flag or its well-known name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
-#[ts(export, export_to = "mail/types.ts", rename_all = "lowercase")]
+#[ts(export, export_to = "messages/types.ts", rename_all = "lowercase")]
 pub enum FolderRole {
     Inbox,
     Sent,
@@ -91,7 +91,7 @@ pub enum FolderRole {
 
 /// One IMAP folder. `name` is what the server calls it (sent back as-is); `label` is for people.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct MailFolder {
     pub name: String,
     pub label: String,
@@ -101,7 +101,7 @@ pub struct MailFolder {
 /// How many messages a folder holds and how many of them are unread (`STATUS (MESSAGES UNSEEN)`).
 /// `name` is the server's folder name, as in `MailFolder.name`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct FolderCount {
     pub name: String,
     pub total: u32,
@@ -123,7 +123,7 @@ pub fn clean_folder(raw: &str) -> Result<String, MailError> {
 
 /// A mailbox and whether this computer holds its password.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct MailAccount {
     pub address: String,
     pub role: String,
@@ -132,7 +132,7 @@ pub struct MailAccount {
 
 /// A name and an address.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct Party {
     pub name: String,
     pub addr: String,
@@ -141,7 +141,7 @@ pub struct Party {
 /// One row of the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct MailSummary {
     pub uid: u32,
     pub from: Party,
@@ -163,7 +163,7 @@ pub struct MailSummary {
 /// A page of the list, newest first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct MailPage {
     pub items: Vec<MailSummary>,
     pub total: u32,
@@ -173,7 +173,7 @@ pub struct MailPage {
 
 /// A file on a message. `part` is its place among the message's attachments (for `download`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct Attachment {
     pub part: u32,
     pub name: String,
@@ -186,7 +186,7 @@ pub struct Attachment {
 /// only ever shows it inside `<iframe sandbox="" srcdoc>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct MailMessage {
     pub uid: u32,
     pub from: Party,
@@ -209,7 +209,7 @@ pub struct MailMessage {
 
 /// A file picked for sending (what the picker tells the page).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct Picked {
     pub path: String,
     pub name: String,
@@ -218,7 +218,7 @@ pub struct Picked {
 
 /// What `send` tells the page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "mail/types.ts")]
+#[ts(export, export_to = "messages/types.ts")]
 pub struct SendOutcome {
     /// False when the mail left but its copy could not be put in Sent.
     pub filed: bool,

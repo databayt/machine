@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
-import { addressOfBox, defaultMailbox } from "../mail/pure"
+import { addressOfBox, defaultMailbox } from "../messages/pure"
 import { useDepartment } from "../menu/use-department"
 import { OfficeCrumbs } from "../office/crumbs"
 import { OpenInMachine, useInMachine } from "../shell/content"

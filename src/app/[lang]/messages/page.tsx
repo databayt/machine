@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 
-import Messages from "@/components/mail/content"
-import MailLoading from "@/components/mail/loading"
+import Messages from "@/components/messages/content"
+import MailLoading from "@/components/messages/loading"
 import type { Locale } from "@/components/local/config"
 
 export const metadata = { title: "Messages" }

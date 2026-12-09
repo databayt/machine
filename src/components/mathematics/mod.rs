@@ -1,4 +1,4 @@
-//! wallet — what you did, read from GitHub's own contribution counts.
+//! mathematics — what you did, read from GitHub's own contribution counts.
 //!
 //! One read: `gh api graphql` for the signed-in person's contribution calendar of a year, with the totals GitHub counts by
 //! its own rules (commits on the default branch with a linked email, issues and pull requests opened, reviews) and the
@@ -170,7 +170,7 @@ async fn contributions(year: i32) -> Result<Contributions, WalletError> {
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("wallet").invoke_handler(tauri::generate_handler![contributions]).build()
+    Builder::new("mathematics").invoke_handler(tauri::generate_handler![contributions]).build()
 }
 
 #[cfg(test)]

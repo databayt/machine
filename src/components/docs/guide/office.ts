@@ -1,5 +1,5 @@
 // docs/guide/office — the Office folder: Messages, Calendar, Notes, Contacts and Meetings, one page each.
-// Written from mail, calendar, notes, contacts, meeting and office/crumbs.tsx. Button labels are the feature copy files' labels.
+// Written from messages (the mail), calendar, notes, contacts, meeting and office/crumbs.tsx. Button labels are the feature copy files' labels.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 

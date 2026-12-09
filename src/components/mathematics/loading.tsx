@@ -1,4 +1,4 @@
-// wallet — the index's outline: the intro line, then the section links. The page's first screen waits on the app, so this stands in for it.
+// mathematics — the index's outline: the intro line, then the section links. The page's first screen waits on the app, so this stands in for it.
 import { Skeleton } from "@/components/ui/skeleton"
 
 export function WalletSkeleton() {

@@ -1,4 +1,4 @@
-// node --test src/components/machines/format.test.ts
+// node --test src/components/registry/format.test.ts
 import assert from "node:assert/strict"
 import { test } from "node:test"
 

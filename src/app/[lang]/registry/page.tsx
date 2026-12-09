@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 
-import Machines from "@/components/machines/content"
-import MachinesLoading from "@/components/machines/loading"
+import Machines from "@/components/registry/content"
+import MachinesLoading from "@/components/registry/loading"
 import { type Locale } from "@/components/local/config"
 
 export const metadata = {

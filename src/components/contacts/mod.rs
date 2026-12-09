@@ -4,7 +4,7 @@
 //! of the calendar's guests; "add to contacts" in the mail reader writes to them.
 //!
 //! No password lives here: the mailbox's own login is read from the OS credential store, where the
-//! mail feature keeps it (`mail/<address>`), and never reaches JS. Each mailbox's contacts are kept
+//! messages feature keeps it (`mail/<address>`), and never reaches JS. Each mailbox's contacts are kept
 //! in memory for ten minutes. Every network call has a timeout and every failure is a stable code
 //! (see `model::ConError`).
 

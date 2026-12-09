@@ -1,4 +1,4 @@
-import WalletContent from "@/components/wallet/content"
+import WalletContent from "@/components/mathematics/content"
 import type { Locale } from "@/components/local/config"
 
 export const metadata = { title: "Wallet" }

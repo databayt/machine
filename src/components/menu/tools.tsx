@@ -5,7 +5,7 @@ import { BellIcon, FolderGit2Icon, MailIcon, SquarePenIcon } from "lucide-react"
 
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
-import { useMailUnread } from "../mail/unread";
+import { useMailUnread } from "../messages/unread";
 import { copy, NEW_CHAT_EVENT } from "./config";
 import type { HealthReport } from "./data";
 import { levelShort, levelWords } from "../readiness/level";

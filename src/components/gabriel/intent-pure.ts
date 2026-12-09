@@ -3,7 +3,7 @@
 import type { ChatCtx } from "../chat/context-vector.ts"
 import { focusIssue } from "../chat/focus.ts"
 import type { TaskSpec } from "../gate/types.ts"
-import { withOnline } from "../machines/format.ts"
+import { withOnline } from "../registry/format.ts"
 import type { TeamResponse } from "../network/types.ts"
 import type { BoardSprint } from "../pack/types.ts"
 import type { Actor, AwarenessContext, WorkIntent, WorkOrigin, WorkStatus } from "./intelligence.ts"

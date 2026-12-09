@@ -4,8 +4,8 @@ import type { Locale } from "@/components/local/config"
 
 import { tr } from "../chat/config"
 import { PageShell } from "../shell/page"
-import { copy } from "./config"
-import { MenuHome } from "./home"
+import { copy } from "../menu/config"
+import { MenuHome } from "../menu/home"
 
 /** `/issues/` — the view the mega menu opens on, as a page. */
 export default function IssuesPage({ lang }: { lang: Locale }): React.JSX.Element {

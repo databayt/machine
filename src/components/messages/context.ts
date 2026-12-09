@@ -1,4 +1,4 @@
-// mail — what a message is about and whether it needs us (pure, no React, no Tauri): node --test src/components/mail/context.test.ts
+// messages — what a message is about and whether it needs us (pure, no React, no Tauri): node --test src/components/messages/context.test.ts
 // `classify` reads a row's subject, snippet, sender and mailbox and names its department, repo and the
 // issues it mentions. `focusScore` ranks a conversation for the "Needs you" group: waiting on us, in the
 // sprint, a known person, money. Every table below is short and meant to be edited.

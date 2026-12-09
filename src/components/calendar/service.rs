@@ -18,11 +18,11 @@ use super::{
 
 fn password(store: &impl SecretStore, address: &str) -> Option<String> {
     // The same key the mail feature keeps the mailbox password under: one login, two protocols.
-    store.get(&crate::mail::model::secret_account(address)).ok().flatten().filter(|p| !p.is_empty())
+    store.get(&crate::messages::model::secret_account(address)).ok().flatten().filter(|p| !p.is_empty())
 }
 
 pub(super) fn creds(store: &impl SecretStore, address: &str) -> Result<Creds, CalError> {
-    let m = crate::mail::model::mailbox(address).map_err(|_| CalError::BadAddress)?;
+    let m = crate::messages::model::mailbox(address).map_err(|_| CalError::BadAddress)?;
     let password = password(store, m.address).ok_or(CalError::NotConnected)?;
     Ok(Creds { address: m.address.to_owned(), password })
 }
@@ -134,6 +134,6 @@ pub async fn rsvp(
 /// # Errors
 /// `invalid` when the text holds no event, `bad_address` for a mailbox that is not ours.
 pub fn invite(address: &str, ics_text: &str) -> Result<Invite, CalError> {
-    let m = crate::mail::model::mailbox(address).map_err(|_| CalError::BadAddress)?;
+    let m = crate::messages::model::mailbox(address).map_err(|_| CalError::BadAddress)?;
     ics::invite(ics_text, m.address).ok_or(CalError::Invalid)
 }

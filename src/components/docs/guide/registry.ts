@@ -1,4 +1,4 @@
-// docs/guide/registry — the Registry folder: the machines of the team and one machine's page. Written from machines/{content,card,detail,send,share,jobs,unavailable}.tsx.
+// docs/guide/registry — the Registry folder: the machines of the team and one machine's page. Written from registry/{content,card,detail,send,share,jobs,unavailable}.tsx.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 

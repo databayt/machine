@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { splitAddresses } from "../mail/pure.ts"
+import { splitAddresses } from "../messages/pure.ts"
 import { alreadyListed, errorCode, errorText, filterContacts, replaceToken, sortContacts, stepIndex, tokenAt } from "./pure.ts"
 import type { Contact } from "./types.ts"
 

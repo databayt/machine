@@ -1,4 +1,4 @@
-//! mail — the company mailboxes inside the app: hi@databayt.org (general and support) and
+//! messages — the company mailboxes inside the app: hi@databayt.org (general and support) and
 //! sales@databayt.org, on Namecheap Private Email (IMAP and SMTP over implicit TLS).
 //!
 //! Self-serve: a person connects a mailbox with its password inside the app. The password is
@@ -29,7 +29,7 @@ mod wire;
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("mail")
+    Builder::new("messages")
         .invoke_handler(actions::handler())
         .setup(|app, _api| {
             let handle = app.clone();

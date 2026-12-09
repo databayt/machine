@@ -1,5 +1,5 @@
-// docs/guide/wallet — the Wallet folder (route /mathematics): its five sections, one page each, in the order of wallet/config.ts SECTIONS.
-// Weights and rules are the ones wallet/config.ts holds; the pool is set by the company and shown as unset until it is.
+// docs/guide/wallet — the Wallet folder (route /mathematics): its five sections, one page each, in the order of mathematics/config.ts SECTIONS.
+// Weights and rules are the ones mathematics/config.ts holds; the pool is set by the company and shown as unset until it is.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 

@@ -1,4 +1,4 @@
-// wallet — every string and the one place the money rules live. Edit WEIGHTS and POOL here; nothing else holds a number.
+// mathematics — every string and the one place the money rules live. Edit WEIGHTS and POOL here; nothing else holds a number.
 
 /** How a score is made. One point of the ledger is 1; activity counts as GitHub counts it (see the graph's note). */
 export const WEIGHTS = {

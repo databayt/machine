@@ -30,11 +30,11 @@ use super::{
 
 fn password(store: &impl SecretStore, address: &str) -> Option<String> {
     // The same key the mail feature keeps the mailbox password under: one login, three protocols.
-    store.get(&crate::mail::model::secret_account(address)).ok().flatten().filter(|p| !p.is_empty())
+    store.get(&crate::messages::model::secret_account(address)).ok().flatten().filter(|p| !p.is_empty())
 }
 
 fn creds(store: &impl SecretStore, address: &str) -> Result<Creds, ConError> {
-    let m = crate::mail::model::mailbox(address).map_err(|_| ConError::BadAddress)?;
+    let m = crate::messages::model::mailbox(address).map_err(|_| ConError::BadAddress)?;
     let password = password(store, m.address).ok_or(ConError::NotConnected)?;
     Ok(Creds { address: m.address.to_owned(), password })
 }
@@ -221,7 +221,7 @@ pub async fn search(store: &impl SecretStore, wire: &impl Wire, cache: &Cache, q
         return Vec::new();
     }
     let mut all: Vec<Contact> = Vec::new();
-    for m in crate::mail::model::MAILBOXES {
+    for m in crate::messages::model::MAILBOXES {
         if password(store, m.address).is_none() {
             continue;
         }

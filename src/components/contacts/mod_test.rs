@@ -10,7 +10,7 @@ use super::{
     service::{self, Cache},
     wire::{Req, Resp, Wire},
 };
-use crate::{mail::model::secret_account, profile::SecretStore};
+use crate::{messages::model::secret_account, profile::SecretStore};
 
 const HI: &str = "hi@databayt.org";
 const SALES: &str = "sales@databayt.org";
