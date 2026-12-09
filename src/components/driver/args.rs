@@ -28,7 +28,7 @@ fn pair_value<'a>(extras: &'a [String], flag: &str) -> Option<&'a str> {
 /// Extra flags are `--add-dir <dir>` / `--settings <file>` pairs and only for claude-like drivers. The
 /// other agents take a `--model <id>` and an `--effort <level>` (mapped in [`args_for`]) and nothing else;
 /// the environment may not touch the variables that decide which binary or config runs.
-pub(super) fn validate_extras(job: &Job) -> Result<(), DriverError> {
+pub(crate) fn validate_extras(job: &Job) -> Result<(), DriverError> {
     // Fable bills usage credits with no consent prompt and never runs unattended (kun rule),
     // so a model string naming it is refused for every driver, wherever it hides.
     let fable = |a: &String| a.to_ascii_lowercase().contains("fable");
@@ -54,6 +54,8 @@ pub(super) fn validate_extras(job: &Job) -> Result<(), DriverError> {
                 match pair[0].as_str() {
                     "--model" => valid_model_id(&pair[1]),
                     "--effort" => valid_effort(&pair[1]),
+                    // Kun's own agent reads the MCP files a chat run writes, in-process.
+                    "--mcp-config" => job.driver == DriverKind::Native && !pair[1].is_empty() && !pair[1].starts_with('-'),
                     _ => false,
                 }
             };
@@ -104,6 +106,9 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
     // A web seat is not a process: nothing to spawn, `run` hands it to the web feature.
     if job.driver == DriverKind::Web {
         return Err(DriverError::Invalid("a web seat has no argv"));
+    }
+    if job.driver == DriverKind::Native {
+        return Err(DriverError::Invalid("the native agent has no argv"));
     }
     // agy and hermes take the prompt as the value of their own flag, so they return early
     // (a value that starts with "-" is still read as the value, verified on both CLIs).
@@ -183,7 +188,7 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
             }
             a
         }
-        DriverKind::Agy | DriverKind::Hermes | DriverKind::Web => unreachable!("returned above"),
+        DriverKind::Agy | DriverKind::Hermes | DriverKind::Web | DriverKind::Native => unreachable!("returned above"),
     };
     if let Some(s) = &job.session {
         match job.driver {

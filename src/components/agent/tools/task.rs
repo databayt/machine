@@ -102,6 +102,7 @@ That message is all the other agent will see.\n\nWorking folder: {}",
                 window: self.env.window,
                 cwd: ctx.cwd.clone(),
                 asker: Arc::clone(&ctx.asker),
+                env: Arc::clone(&ctx.env),
                 ..RunConfig::default()
             };
             let (tx, _rx) = mpsc::unbounded_channel();

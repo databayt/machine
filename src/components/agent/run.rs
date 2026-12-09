@@ -14,7 +14,7 @@ use super::{
     compact::compact,
     model::{Block, MALFORMED_KEY, Message, Request, ResultBlock, Usage},
     mcp::McpStatus,
-    tool::{Asker, NoAsker, Registry, Tool, ToolCtx, ToolOutput},
+    tool::{Asker, ChildEnv, NoAsker, Registry, Tool, ToolCtx, ToolOutput},
     tools::state::SessionState,
     wire::{BoxFut, Wire, WireError, WireEvent},
 };
@@ -28,7 +28,7 @@ pub enum Verdict {
     Ask,
 }
 
-/// The hook point for permissions and hooks (the next wave). Checked before every tool runs.
+/// The hook point for permissions and hooks. Checked before every tool runs.
 pub trait Gate: Send + Sync {
     fn check<'a>(&'a self, tool: &'a str, input: &'a Value) -> BoxFut<'a, Verdict>;
     /// `PostToolUse`: a tool that ran has answered. Text returned here is added to its result for the model.
@@ -58,14 +58,14 @@ pub struct RunConfig {
     /// How many of the latest assistant turns survive a compaction word for word.
     pub keep_turns: usize,
     pub cwd: PathBuf,
-    /// Who answers the `ask` tool; nobody by default.
-    pub asker: Arc<dyn Asker>,
+    pub asker: Arc<dyn Asker>, // who answers the `ask` tool; nobody by default
     pub mcp: Vec<McpStatus>, // how each configured MCP server fared; reported in `Init`
+    pub env: ChildEnv,       // added to the environment of every process the tools start (empty: the app's own)
 }
 
 impl Default for RunConfig {
     fn default() -> Self {
-        Self { model: String::new(), system: Vec::new(), max_turns: 30, max_tokens: 8192, token_budget: 2_000_000, window: 128_000, keep_turns: 4, cwd: PathBuf::from("."), asker: Arc::new(NoAsker), mcp: Vec::new() }
+        Self { model: String::new(), system: Vec::new(), max_turns: 30, max_tokens: 8192, token_budget: 2_000_000, window: 128_000, keep_turns: 4, cwd: PathBuf::from("."), asker: Arc::new(NoAsker), mcp: Vec::new(), env: ChildEnv::default() }
     }
 }
 
@@ -194,7 +194,7 @@ pub async fn run(deps: &Deps, cfg: &RunConfig, mut messages: Vec<Message>, ev: E
         if uses.is_empty() {
             break Stop::Done;
         }
-        let ctx = ToolCtx { cwd: cfg.cwd.clone(), cancel: cancel.clone(), session: Arc::clone(&session), asker: Arc::clone(&cfg.asker) };
+        let ctx = ToolCtx { cwd: cfg.cwd.clone(), cancel: cancel.clone(), session: Arc::clone(&session), asker: Arc::clone(&cfg.asker), env: Arc::clone(&cfg.env) };
         let (results, was_cancelled) = run_tools(deps, &ctx, uses, &ev, &mut cancel).await;
         let msg = Message { role: super::model::Role::User, content: results };
         let _ = ev.send(RunEvent::Message(msg.clone()));

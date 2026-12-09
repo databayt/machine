@@ -111,6 +111,8 @@ pub struct HookCtx {
     pub cwd: PathBuf,
     /// `$SHELL` (the caller reads it; this module does not touch the environment).
     pub shell: String,
+    /// Added to the environment of every hook command (the run's own variables).
+    pub env: Vec<(String, String)>,
 }
 
 pub struct Hooks {
@@ -123,9 +125,10 @@ enum Ran {
     Failed(String),
 }
 
-async fn exec(shell: &str, command: &str, stdin: String, cwd: &std::path::Path, timeout: Duration) -> Ran {
+async fn exec(shell: &str, command: &str, stdin: String, cwd: &std::path::Path, env: &[(String, String)], timeout: Duration) -> Ran {
     let mut c = Command::new(if shell.is_empty() { default_shell() } else { shell });
     c.arg(if cfg!(windows) && shell.is_empty() { "/C" } else { "-c" }).arg(command);
+    c.envs(env.iter().map(|(k, v)| (k, v)));
     c.current_dir(cwd).env("CLAUDE_PROJECT_DIR", cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     c.creation_flags(0x0800_0000);
@@ -227,7 +230,7 @@ impl Hooks {
             if let (Some(p), Some(e)) = (payload.as_object_mut(), extra.as_object()) {
                 p.extend(e.clone());
             }
-            let said = read(exec(&self.ctx.shell, &h.command, payload.to_string(), &self.ctx.cwd, h.timeout).await, &h.command);
+            let said = read(exec(&self.ctx.shell, &h.command, payload.to_string(), &self.ctx.cwd, &self.ctx.env, h.timeout).await, &h.command);
             all.context.extend(said.context);
             all.perm = match (all.perm.take(), said.perm) {
                 (Some(Perm::Ask), _) | (_, Some(Perm::Ask)) => Some(Perm::Ask),

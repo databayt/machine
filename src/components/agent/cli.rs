@@ -124,7 +124,7 @@ async fn headless(o: Opts) -> Result<bool, String> {
     let id = o.session.clone().unwrap_or_else(session::new_id);
     let session = Session::open(&dir, &id).map_err(|e| e.to_string())?;
     let mut messages = session.load().map_err(|e| e.to_string())?;
-    let setup = Setup::new(Options { cwd: o.cwd.clone(), home: dirs::home_dir(), mode: o.mode, mcp_files: o.mcp_files.clone(), session_id: id.clone(), transcript_path: dir.join(format!("{id}.jsonl")).display().to_string() }, Arc::new(Headless));
+    let setup = Setup::new(Options { cwd: o.cwd.clone(), home: dirs::home_dir(), mode: o.mode, mcp_files: o.mcp_files.clone(), session_id: id.clone(), transcript_path: dir.join(format!("{id}.jsonl")).display().to_string(), env: Vec::new() }, Arc::new(Headless));
     let mut text = o.prompt.clone();
     match setup.gate.hooks().user_prompt(&text).await {
         Ok(extra) => text.extend(extra.map(|e| format!("\n\n{e}"))),

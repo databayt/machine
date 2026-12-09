@@ -37,6 +37,10 @@ pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), Dr
     if job.driver == DriverKind::Web {
         return run_web(job, emit).await;
     }
+    // Kun's own agent runs in this process: no CLI, so no sign-in state for the readiness list to learn from.
+    if job.driver == DriverKind::Native {
+        return crate::agent::drive::run(job, emit).await;
+    }
     let mut watch = crate::chat::ready::Watch::default();
     let result = run_agent(job, |event| {
         watch.see(&event);

@@ -16,6 +16,7 @@ pub fn agent_id(kind: DriverKind) -> &'static str {
         DriverKind::Hermes => "hermes",
         DriverKind::Free => "free",
         DriverKind::Web => "web",
+        DriverKind::Native => "native",
     }
 }
 

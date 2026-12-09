@@ -847,6 +847,8 @@ fn the_route_line_goes_to_agents_without_the_hook() {
     }
     // A web seat gets the person's words only.
     assert!(!wants_route_line(DriverKind::Web, true, false));
+    // Kun's own agent runs the same hooks as Claude: the line only when the hook is not installed.
+    assert!(wants_route_line(DriverKind::Native, false, false) && !wants_route_line(DriverKind::Native, false, true));
     assert!(!wants_route_line(DriverKind::Web, false, false));
     assert!(!wants_route_line(DriverKind::Codex, true, false));
     // Claude: only when kun's hook is not installed.

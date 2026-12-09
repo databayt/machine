@@ -67,7 +67,7 @@ pub async fn signed_in(kind: DriverKind, installed: bool) -> bool {
         DriverKind::Codex => probe(bin, &["login", "status"]).await.is_some_and(|o| o.status.success()),
         DriverKind::Agy => !crate::readiness::step_failing("agy.eligible"),
         DriverKind::Hermes => !crate::readiness::step_failing("hermes.login"),
-        DriverKind::Opencode | DriverKind::Free | DriverKind::Web => false,
+        DriverKind::Opencode | DriverKind::Free | DriverKind::Web | DriverKind::Native => false,
     }
 }
 

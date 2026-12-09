@@ -159,7 +159,7 @@ pub fn probe(kind: DriverKind, bin: &Path, home: &Path, limit: Duration) -> Opti
             let (code, out) = run(&["models"])?;
             parse_opencode(&out, code)
         }
-        DriverKind::Agy | DriverKind::Free | DriverKind::Web => None,
+        DriverKind::Agy | DriverKind::Free | DriverKind::Web | DriverKind::Native => None,
     }
 }
 

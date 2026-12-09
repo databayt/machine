@@ -23,6 +23,9 @@ pub struct Options {
     pub mcp_files: Vec<PathBuf>,
     pub session_id: String,
     pub transcript_path: String,
+    /// This run's own variables: read before the app's for `${VAR}` in MCP files and `$SHELL`, and added to the
+    /// environment of hooks and MCP servers. The process environment is never written.
+    pub env: Vec<(String, String)>,
 }
 
 pub struct Setup {
@@ -38,8 +41,11 @@ pub struct Ready {
     _servers: Mcp,
 }
 
-fn env(k: &str) -> Option<String> {
-    std::env::var(k).ok()
+impl Options {
+    /// A variable as this run sees it: its own first, then the app's.
+    fn lookup(&self, k: &str) -> Option<String> {
+        self.env.iter().rev().find(|(n, _)| n == k).map(|(_, v)| v.clone()).or_else(|| std::env::var(k).ok())
+    }
 }
 
 impl Setup {
@@ -48,7 +54,7 @@ impl Setup {
         let settings = Settings::load(&opts.cwd, opts.home.as_deref());
         let mode = opts.mode.or(settings.mode).unwrap_or_default();
         let perms = Permissions::new(mode, settings.rules, opts.cwd.clone(), opts.home.clone());
-        let ctx = HookCtx { session_id: opts.session_id.clone(), transcript_path: opts.transcript_path.clone(), cwd: opts.cwd.clone(), shell: env("SHELL").unwrap_or_default() };
+        let ctx = HookCtx { session_id: opts.session_id.clone(), transcript_path: opts.transcript_path.clone(), cwd: opts.cwd.clone(), shell: opts.lookup("SHELL").unwrap_or_default(), env: opts.env.clone() };
         let gate = Arc::new(PolicyGate::new(perms, Hooks::new(settings.hooks, ctx), approver));
         Self { opts, gate }
     }
@@ -57,6 +63,7 @@ impl Setup {
     /// system blocks.
     pub async fn finish(&self, mut tools: Registry, model: &str) -> Ready {
         let o = &self.opts;
+        let env = |k: &str| o.lookup(k);
         let (specs, mut status) = mcp::load(&o.mcp_files, &o.cwd, &env);
         let servers = mcp::connect_all(specs, &env, mcp::INIT_TIMEOUT).await;
         for t in &servers.tools {

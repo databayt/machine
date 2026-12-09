@@ -19,10 +19,13 @@ pub enum DriverKind {
     /// A web seat (a chat site driven inside the app, see the `web` feature): no binary, no argv. The
     /// seat is `Job::seat`; the spec form is `web:<id>` (see [`DriverKind::parse_spec`]).
     Web,
+    /// Kun's own agent loop (`agent/`) on free/open models, in-process: no binary, no argv. Never a rung of the
+    /// fallback ladder; only an explicit pick (the spec string `native`) chooses it.
+    Native,
 }
 
 impl DriverKind {
-    /// The drivers that are programs on disk. `Web` is not one, so it is never detected.
+    /// The drivers that are programs on disk. `Web` and `Native` are not, so they are never detected.
     pub const ALL: [Self; 6] = [
         Self::Claude,
         Self::Codex,
@@ -42,6 +45,7 @@ impl DriverKind {
             Self::Hermes => "hermes",
             Self::Free => "kun-free.sh",
             Self::Web => "web",
+            Self::Native => "native",
         }
     }
 
@@ -52,6 +56,9 @@ impl DriverKind {
         let spec = spec.trim().to_lowercase();
         if let Some(seat) = spec.strip_prefix("web:") {
             return crate::web::valid_seat_id(seat).then(|| (Self::Web, Some(seat.to_owned())));
+        }
+        if spec == "native" {
+            return Some((Self::Native, None));
         }
         let kind: Self = serde_json::from_value(Value::String(spec)).ok()?;
         Self::ALL.contains(&kind).then_some((kind, None))

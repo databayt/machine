@@ -80,12 +80,13 @@ pub(super) fn hook_installed_here() -> bool {
 }
 
 /// Whether the run's prompt gets the route line from the app: an agent with no hook (every driver but
-/// Claude) does; Claude only without kun's hook; a web seat gets the person's words only.
+/// Claude) does; Claude only without kun's hook, and so does Kun's own agent (it runs the same `UserPromptSubmit`
+/// hooks from the settings files); a web seat gets the person's words only.
 pub(super) fn wants_route_line(kind: DriverKind, has_seat: bool, hook: bool) -> bool {
     match kind {
         DriverKind::Web => false,
         _ if has_seat => false,
-        DriverKind::Claude => !hook,
+        DriverKind::Claude | DriverKind::Native => !hook,
         _ => true,
     }
 }

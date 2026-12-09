@@ -3,7 +3,7 @@
 /**
  * Which agent CLI runs the job.
  */
-export type DriverKind = "claude" | "codex" | "opencode" | "agy" | "hermes" | "free" | "web";
+export type DriverKind = "claude" | "codex" | "opencode" | "agy" | "hermes" | "free" | "web" | "native";
 
 /**
  * The models a driver offers (`driver_models`). `free_text`: the list is not the whole story (an agent

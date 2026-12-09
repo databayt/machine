@@ -430,6 +430,28 @@ fn a_driver_spec_is_a_cli_name_or_a_web_seat() {
 }
 
 #[test]
+fn the_native_agent_is_picked_by_its_spec_only_and_is_not_a_program() {
+    assert_eq!(DriverKind::parse_spec(" Native "), Some((DriverKind::Native, None)));
+    assert_eq!(DriverKind::parse_spec("native:x"), None);
+    assert_eq!(serde_json::to_string(&DriverKind::Native).unwrap(), "\"native\"");
+    assert_eq!(serde_json::from_str::<DriverKind>("\"native\"").unwrap(), DriverKind::Native);
+    assert_eq!(DriverKind::parse_spec(DriverKind::Native.binary()), Some((DriverKind::Native, None)));
+    assert!(!DriverKind::Native.claude_like());
+    assert!(!DriverKind::ALL.contains(&DriverKind::Native), "detect() never looks for a native binary");
+    assert!(args_for(&job(DriverKind::Native, "hi", None)).is_err());
+    assert!(parse_line(DriverKind::Native, "{\"type\":\"result\"}").is_empty());
+    // It takes a model and MCP files; the other agents still take no MCP files.
+    let mut j = job(DriverKind::Native, "hi", None);
+    j.extra_args = ["--model", "code", "--mcp-config", "/tmp/m.json"].map(String::from).to_vec();
+    assert!(validate_extras(&j).is_ok());
+    j.extra_args = ["--add-dir", "/tmp"].map(String::from).to_vec();
+    assert!(validate_extras(&j).is_err());
+    j.driver = DriverKind::Codex;
+    j.extra_args = ["--mcp-config", "/tmp/m.json"].map(String::from).to_vec();
+    assert!(validate_extras(&j).is_err());
+}
+
+#[test]
 fn a_web_seat_is_not_a_program() {
     assert!(!DriverKind::Web.claude_like());
     assert!(!DriverKind::ALL.contains(&DriverKind::Web), "detect() never looks for a web binary");

@@ -85,8 +85,9 @@ fn join(head: &[u8], tail: &[u8], omitted: u64) -> String {
 }
 
 /// `$SHELL -lc <line>` (or `/bin/sh`), `cmd /C <line>` on Windows; its own process group, no stdin, output piped.
+/// `env` is added to what the process inherits (the run's own variables, never the app's).
 #[must_use]
-pub fn command(line: &str, cwd: &Path) -> Command {
+pub fn command(line: &str, cwd: &Path, env: &[(String, String)]) -> Command {
     #[cfg(windows)]
     let mut cmd = {
         let mut c = Command::new("cmd");
@@ -101,6 +102,7 @@ pub fn command(line: &str, cwd: &Path) -> Command {
         c.arg("-lc").arg(line).process_group(0);
         c
     };
+    cmd.envs(env.iter().map(|(k, v)| (k, v)));
     cmd.current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     cmd
 }
@@ -179,8 +181,8 @@ pub struct Shell {
 ///
 /// # Errors
 /// The I/O error when the command cannot be started.
-pub fn spawn_background(line: &str, cwd: &Path) -> std::io::Result<Arc<Shell>> {
-    let mut child = command(line, cwd).spawn()?;
+pub fn spawn_background(line: &str, cwd: &Path, env: &[(String, String)]) -> std::io::Result<Arc<Shell>> {
+    let mut child = command(line, cwd, env).spawn()?;
     let pid = child.id().unwrap_or(0);
     let out = Arc::new(Mutex::new(Capture::default()));
     let pumps = pump_all(&mut child, &out);

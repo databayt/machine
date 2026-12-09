@@ -10,6 +10,17 @@ fn agents(rungs: &[Rung]) -> Vec<DriverKind> {
 }
 
 #[test]
+fn the_native_agent_is_never_a_rung() {
+    assert!(!AGENT_ORDER.contains(&DriverKind::Native));
+    let all = [Claude, Codex, Agy, Hermes, Opencode, Free, DriverKind::Native];
+    for pick in [None, Some(DriverKind::Native), Some(Claude)] {
+        let i = inputs(pick, &all, &all);
+        assert!(!agents(&pick_brain(&i)).contains(&DriverKind::Native), "{pick:?}");
+        assert!(!agents(&agent_rungs(&all, Claude)).contains(&DriverKind::Native));
+    }
+}
+
+#[test]
 fn the_pick_goes_first_when_installed_and_signed_in() {
     let i = inputs(Some(Codex), &[Claude, Codex, Agy], &[Claude, Codex]);
     assert_eq!(pick_brain(&i), vec![Rung::Agent(Codex), Rung::Agent(Claude)]);

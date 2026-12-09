@@ -132,7 +132,7 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
         }
         // hermes prints plain text, not JSON: `hermes_events` handles the whole stdout.
         // A web seat has no stream: `web::run_seat` emits the events itself.
-        DriverKind::Hermes | DriverKind::Web => Vec::new(),
+        DriverKind::Hermes | DriverKind::Web | DriverKind::Native => Vec::new(),
         DriverKind::Opencode => match v["type"].as_str() {
             Some("error") => {
                 let message = s(&v["error"]["data"]["message"])

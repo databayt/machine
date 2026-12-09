@@ -26,6 +26,11 @@ impl Asker for NoAsker {
     }
 }
 
+/// Variables added to the environment of every process a run starts (a job's profile secrets, the run token),
+/// on top of what the app itself inherited. Per run: the app runs several at once, so none of it is ever set on
+/// the process.
+pub type ChildEnv = Arc<Vec<(String, String)>>;
+
 /// What a tool may know about the run it serves.
 #[derive(Clone)]
 pub struct ToolCtx {
@@ -36,13 +41,15 @@ pub struct ToolCtx {
     /// What lives as long as the run: files read, the todo list, background shells.
     pub session: Arc<SessionState>,
     pub asker: Arc<dyn Asker>,
+    /// Added to the environment of the processes a tool starts.
+    pub env: ChildEnv,
 }
 
 impl ToolCtx {
     /// A context with fresh session state and nobody to ask.
     #[must_use]
     pub fn new(cwd: PathBuf, cancel: watch::Receiver<bool>) -> Self {
-        Self { cwd, cancel, session: Arc::new(SessionState::default()), asker: Arc::new(NoAsker) }
+        Self { cwd, cancel, session: Arc::new(SessionState::default()), asker: Arc::new(NoAsker), env: ChildEnv::default() }
     }
 }
 

@@ -117,6 +117,7 @@ pub fn rung_name(rung: &Rung) -> String {
             DriverKind::Hermes => "Hermes",
             DriverKind::Free => "Free",
             DriverKind::Web => "Web",
+            DriverKind::Native => "Native",
         }
         .to_owned(),
         Rung::OpencodeFree(model) => format!("Opencode ({model})"),

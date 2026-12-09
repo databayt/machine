@@ -122,8 +122,8 @@ pub(super) async fn read_models(kind: DriverKind) -> Option<DriverModels> {
             let models = parse_opencode_models(&list_output(kind).await?);
             (!models.is_empty()).then_some(DriverModels { kind, models, free_text: true, efforts: Vec::new() })
         }
-        // Hermes has no list: the person types a model (`-m provider/model`).
-        DriverKind::Hermes => Some(DriverModels { kind, models: Vec::new(), free_text: true, efforts: Vec::new() }),
+        // Hermes has no list: the person types a model; Native's are the gateway's combos (`code`, `fast`) (`-m provider/model`).
+        DriverKind::Hermes | DriverKind::Native => Some(DriverModels { kind, models: Vec::new(), free_text: true, efforts: Vec::new() }),
         DriverKind::Free | DriverKind::Web => Some(DriverModels { kind, models: Vec::new(), free_text: false, efforts: Vec::new() }),
     }
 }

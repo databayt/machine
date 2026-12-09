@@ -10,10 +10,12 @@
 //! tap/ (cargo feature `agent-tap`, dev only): a recording proxy that watches an agent CLI's wire format.
 //! ```
 //!
-//! Nothing here is a Tauri command yet; the chat wiring is a later wave.
+//! `drive.rs` runs it for `DriverKind::Native` jobs (`driver::run`): in-process, `OmniRoute` only. No Tauri command and no
+//! picker entry yet.
 
 pub mod cli;
 pub mod compact;
+pub mod drive;
 pub mod events;
 #[cfg(test)]
 pub mod fake;
@@ -42,3 +44,6 @@ mod fixture_tests;
 #[cfg(test)]
 #[path = "misc_test.rs"]
 mod misc_tests;
+#[cfg(test)]
+#[path = "drive_test.rs"]
+mod drive_tests;

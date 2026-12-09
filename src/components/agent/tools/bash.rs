@@ -61,7 +61,7 @@ grep here."
                 return ToolOutput::error("`command` is empty.");
             }
             if opt_bool(&input, "run_in_background").unwrap_or(false) {
-                return match spawn_background(line, &ctx.cwd) {
+                return match spawn_background(line, &ctx.cwd, &ctx.env) {
                     Ok(shell) => {
                         let id = ctx.session.next_shell_id();
                         locked(&ctx.session.shells).insert(id.clone(), shell);
@@ -84,7 +84,7 @@ enum End {
 }
 
 async fn foreground(ctx: &ToolCtx, line: &str, limit: Duration) -> ToolOutput {
-    let mut child = match command(line, &ctx.cwd).spawn() {
+    let mut child = match command(line, &ctx.cwd, &ctx.env).spawn() {
         Ok(c) => c,
         Err(e) => return ToolOutput::error(format!("could not start the command: {e}")),
     };

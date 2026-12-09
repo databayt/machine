@@ -248,8 +248,9 @@ pub(super) async fn ask_turn(
     // Attempt 0 on the chosen route (held back while it might turn out to be "Claude unavailable").
     let gated = kind == DriverKind::Claude && !first.is_free();
     // Any other driver (Codex, Opencode, Agy, Hermes, Free) is held the same way: one that ends before
-    // answering falls to the next rung when the fallback is automatic. A web seat is the person's own pick.
-    let rung_gated = !private && settings.fallback == FallbackPolicy::Auto && !matches!(kind, DriverKind::Claude | DriverKind::Web) && seat.is_none();
+    // answering falls to the next rung when the fallback is automatic. A web seat and Kun's own agent are the person's
+    // own pick: a failure ends the turn, it never moves the work to another driver.
+    let rung_gated = !private && settings.fallback == FallbackPolicy::Auto && !matches!(kind, DriverKind::Claude | DriverKind::Web | DriverKind::Native) && seat.is_none();
     let mut end = if rung_gated {
         run_rung(&job, true, &mut rx, &ctx, &channel, &mut seen, &mut clock).await
     } else {

@@ -30,7 +30,7 @@ fn dir(name: &str) -> PathBuf {
 fn hooks(cwd: &std::path::Path, cfg: &Value) -> Hooks {
     let mut c = HooksCfg::default();
     c.merge(cfg);
-    Hooks::new(c, HookCtx { session_id: "s1".into(), transcript_path: "/t/s1.jsonl".into(), cwd: cwd.to_path_buf(), shell: "/bin/sh".into() })
+    Hooks::new(c, HookCtx { session_id: "s1".into(), transcript_path: "/t/s1.jsonl".into(), cwd: cwd.to_path_buf(), shell: "/bin/sh".into(), env: Vec::new() })
 }
 
 fn one(event: &str, matcher: &str, command: &str) -> Value {

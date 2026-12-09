@@ -18,6 +18,7 @@ mod types;
 mod unavailable;
 
 pub use args::{args_for, valid_effort, valid_model_id};
+pub(crate) use args::validate_extras;
 pub(crate) use config::MAX_PROMPT_BYTES;
 pub(crate) use locate::{current_path_dirs, find_binary, find_driver, own_session_markers, run_path, search_dirs, unix_tool_dirs, command_for, command_for_in};
 pub use locate::detect;

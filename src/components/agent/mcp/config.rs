@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::McpStatus;
 
 /// Environment lookup, passed in so nothing here reads the process environment (and tests stay off it).
-pub type Lookup<'a> = &'a dyn Fn(&str) -> Option<String>;
+pub type Lookup<'a> = &'a (dyn Fn(&str) -> Option<String> + Sync);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Transport {
