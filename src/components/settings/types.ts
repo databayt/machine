@@ -89,6 +89,10 @@ server: ServerSettings,
  */
 front: FrontMode, 
 /**
+ * The 2B downloads itself once, on a computer with room (Download turns it on, Remove off). Missing in older files, which read as on.
+ */
+local_auto: boolean, 
+/**
  * The awareness block: a new chat's prompt may carry the sprint, the person's own sprint task and who is online.
  * Missing in older files, which read as on.
  */

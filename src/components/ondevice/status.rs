@@ -27,6 +27,8 @@ pub struct Status {
     pub total_mb: u32,
     pub reason: Option<String>,
     pub fit_ms: Option<u64>,
+    /// The server is up right now (so the next message needs no start).
+    pub serving: bool,
 }
 
 fn mb(b: u64) -> u32 {
@@ -35,7 +37,7 @@ fn mb(b: u64) -> u32 {
 
 pub(super) fn status(state: &'static str, done: u64, total: u64, reason: Option<String>, fit_ms: Option<u64>) -> Status {
     let percent = done.saturating_mul(100).checked_div(total).map_or(0, |p| u32::try_from(p.min(100)).unwrap_or(100));
-    Status { state, percent, done_mb: mb(done), total_mb: mb(total), reason, fit_ms }
+    Status { state, percent, done_mb: mb(done), total_mb: mb(total), reason, fit_ms, serving: false }
 }
 
 /// The status from the disk and the running install. Pure over `dirs`.
@@ -65,4 +67,17 @@ pub fn status_of(dirs: &Dirs, asset: Option<&Asset>, run: &RunView) -> Status {
     // A model that was already on this computer is adopted, not ours: with nothing of ours beside it (no runner, no archive,
     // no partial model) nothing was started here, so it is "not installed" and the person presses Download.
     if runner_done > 0 || (!model && model_done > 0) { status("paused", done, total, None, None) } else { status("none", 0, total, None, None) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn serving_is_on_the_wire_and_off_where_nothing_asked() {
+        let s = status("none", 0, 10, None, None);
+        assert!(!s.serving);
+        assert_eq!(serde_json::to_value(&s).unwrap()["serving"], false);
+        assert_eq!(serde_json::to_value(Status { serving: true, ..s }).unwrap()["serving"], true);
+    }
 }

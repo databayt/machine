@@ -22,6 +22,9 @@ pub struct Fit {
     pub ok: bool,
     /// `slow` or `memory`.
     pub why: Option<String>,
+    /// The first fixed decision, which includes starting the server; `ms` is the second. Missing in older files.
+    #[serde(default)]
+    pub cold_ms: Option<u64>,
 }
 
 /// The verdict. Memory is judged first: a computer without room would also be slow, and "not enough memory" is the
@@ -35,7 +38,7 @@ pub fn judge(ms: u64, free_mb: Option<u64>) -> Fit {
     } else {
         None
     };
-    Fit { ms, free_mb, ok: why.is_none(), why: why.map(str::to_owned) }
+    Fit { ms, free_mb, ok: why.is_none(), why: why.map(str::to_owned), cold_ms: None }
 }
 
 /// macOS: `sysctl -n kern.memorystatus_level hw.memsize` is the share of memory the system calls free (in percent, what

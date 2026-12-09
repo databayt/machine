@@ -57,6 +57,8 @@ pub struct Settings {
     /// (a small model on this computer, an optional download; the message never goes to Haiku), `both` (this computer first,
     /// Haiku for what it is unsure about) or `off` (straight on). Missing in older files, which read as `haiku`.
     pub front: FrontMode,
+    /// The 2B downloads itself once, on a computer with room (Download turns it on, Remove off). Missing in older files, which read as on.
+    pub local_auto: bool,
     /// The awareness block: a new chat's prompt may carry the sprint, the person's own sprint task and who is online.
     /// Missing in older files, which read as on.
     pub aware: bool,
@@ -194,6 +196,7 @@ impl Default for Settings {
             fallback: FallbackPolicy::Auto,
             server: ServerSettings::default(),
             front: FrontMode::Haiku,
+            local_auto: true,
             aware: true,
             ask_first: true,
             auto_start: true,

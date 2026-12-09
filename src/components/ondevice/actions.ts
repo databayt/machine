@@ -44,6 +44,27 @@ export async function localRemove(): Promise<LocalStatus | null> {
   }
 }
 
+/** Starts the 2B's server ahead of the first message. True when a warm-up was started; false when nothing was (off, not installed, low memory, already up) and outside the app. Never rejects. */
+export async function warmLocal(): Promise<boolean> {
+  if (!isTauri()) return false
+  try {
+    return (await invoke<boolean>("plugin:ondevice|local_warm")) === true
+  } catch {
+    return false
+  }
+}
+
+/** The person's likely next message, written by the 2B from the conversation; null when it has none or cannot (and outside the app). Never rejects. */
+export async function localNext(conversation: string): Promise<string | null> {
+  if (!isTauri()) return null
+  try {
+    const r = await invoke<string | null>("plugin:ondevice|local_next", { conversation })
+    return typeof r === "string" && r.trim() ? r : null
+  } catch {
+    return null
+  }
+}
+
 /** The one job of this computer's model: the decision (it writes no brief). Never rejects. */
 export async function localCall(ask: FrontAsk): Promise<FrontReply> {
   if (ask.op !== "decide") return fail("no_brief")

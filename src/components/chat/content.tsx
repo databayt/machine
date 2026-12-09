@@ -79,6 +79,8 @@ import type { SpellKit } from "./live-pure";
 import { emptyTrace, traceAware, traceFront, traceGate, traceOptions, traceReduce, type RunTrace } from "./trace-pure";
 import { currentFront, splitAllowed as frontSplitAllowed } from "../front/actions";
 import { isFresh } from "../front/flow";
+import { makeWarmer } from "../front/warm";
+import { warmLocal } from "../ondevice/actions";
 import type { FrontOutcome } from "../front/types";
 import { type ChatResult, emitChatResult, onChatResult } from "./result";
 import { TraceFold } from "./trace";
@@ -457,6 +459,14 @@ export default function ChatContent({
   // A new chat (or another department) starts on the pack's default route, unless ✨ just moved the
   // department on purpose and brought its route along.
   const isEmpty = messages.length === 0;
+  // A new chat warms the 2B on this computer (the first message's fallback) so a decision needs no start-up: once when the chat
+  // opens fresh, again on focus or a first keystroke, at most once per 30 s. Nothing is shown; Rust does nothing when it is off.
+  const warmer = useRef<(() => void) | null>(null);
+  if (!warmer.current) warmer.current = makeWarmer(warmLocal);
+  const freshChat = isFresh(messages, session);
+  useEffect(() => {
+    if (inApp && freshChat) warmer.current?.();
+  }, [inApp, freshChat]);
   // A new chat, and a chat that began, both leave the last message's picks behind.
   useEffect(() => {
     hintState.current = EMPTY_HINT_STATE;
@@ -2113,7 +2123,7 @@ export default function ChatContent({
                   </p>
                 )}
               </div>
-              <div className="w-full">
+              <div className="w-full" onFocusCapture={() => warmer.current?.()} onKeyDownCapture={() => warmer.current?.()}>
                 <Composer
                   settings={settingsProp}
                   lang={lang}

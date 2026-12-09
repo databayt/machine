@@ -62,6 +62,12 @@ const failure: Record<string, Pair> = {
   no_home: { en: "This computer's home folder could not be found.", ar: "تعذّر العثور على مجلد المستخدم في هذا الجهاز." },
 }
 
+/** The one line while the 2B downloads (it also downloads by itself, so the person is told why). */
+const downloadingLine: Pair = {
+  en: "Downloading the 2B (1.6 GB) so the chat still works when Haiku can't be reached",
+  ar: `جارٍ تنزيل ${iso("2B", true)} (١٫٦ جيجابايت) لتبقى المحادثة تعمل حتى عندما لا يمكن الوصول إلى ${iso("Haiku", true)}`,
+}
+
 const num = (n: number, isAr: boolean) => (isAr ? n.toLocaleString("ar-EG") : String(n))
 
 /** What the row shows under the choices when the 2B can be used (every choice but Off). `status` null: the app cannot say. */
@@ -82,7 +88,7 @@ export function shownFor(mode: FrontMode, status: LocalStatus | null, isAr: bool
     case "none":
       return { line: withSize({ en: `Not downloaded (${pick(SIZE, false)}).`, ar: `لم يُنزَّل (${pick(SIZE, true)}).` }), actions: ["download"], percent: null }
     case "downloading":
-      return { line: `${pick({ en: "Downloading", ar: "جارٍ التنزيل" }, isAr)} ${progress}`, actions: ["pause"], percent: status.percent }
+      return { line: `${pick(downloadingLine, isAr)} (${progress})`, actions: ["pause"], percent: status.percent }
     case "paused":
       return { line: `${pick({ en: "Paused", ar: "متوقف مؤقتا" }, isAr)} ${progress}`, actions: ["resume", "remove"], percent: status.percent }
     case "preparing":

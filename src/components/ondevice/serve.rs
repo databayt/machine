@@ -15,7 +15,10 @@ use std::{
 use serde_json::{Value, json};
 use tokio::sync::Mutex as AsyncMutex;
 
-use super::prompt::{check_decision, decide_messages, decide_schema};
+use super::{
+    fit::FIXED_TEXT,
+    prompt::{check_decision, check_next, decide_messages, decide_schema, next_messages, next_schema},
+};
 use crate::{
     brain::supervise::{SUPERVISOR, Spec, Supervisor, port_open},
     front::{DEPARTMENTS, Reply, TEXT_MAX},
@@ -36,6 +39,12 @@ const START_WAIT: Duration = Duration::from_secs(90);
 /// The thinking budget, in tokens: the setting behind the measured 78/88 (`--think 400`, form mode).
 pub const THINK_DECIDE: u32 = 400;
 const MAX_DECIDE: u32 = 260;
+/// The longest a predicted next message may be, in tokens (120 characters of text and the JSON around it).
+const MAX_NEXT: u32 = 60;
+/// The most text `next` reads (16 KiB): a longer conversation is refused, never cut.
+pub const NEXT_BYTES: usize = 16 * 1024;
+/// How long a warm-up may take, start included.
+const WARM_LIMIT: Duration = Duration::from_secs(120);
 
 /// One call at a time: the model has one slot and a second call only makes both wait.
 static CALL: AsyncMutex<()> = AsyncMutex::const_new(());
@@ -172,6 +181,52 @@ fn ms(since: Instant) -> u64 {
     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
+/// The request of one `decide` call; `warm` sends the same one so the prompt's prefix is what the server has cached.
+fn decide_body(text: &str, dept: Option<&str>) -> Value {
+    request_body(&decide_messages(text, dept), &decide_schema(dept), MAX_DECIDE, THINK_DECIDE)
+}
+
+/// Whether the server is up and ours to talk to: we own the child and its port is open. Asks nobody anything.
+#[must_use]
+pub fn serving(sup: &Supervisor, port: u16) -> bool {
+    sup.owns(CHILD) && port_open(port, Duration::from_millis(200))
+}
+
+/// Starts the server and sends it one fixed decision, discarding the answer, so the system prompt sits in its prompt
+/// cache before the first real message. Takes the same lock as a call: it waits its turn and a call waits for it.
+///
+/// # Errors
+/// The reason the server could not start (`port_busy`, `start_failed`), or `timeout` / the call's own reason.
+pub async fn warm(sup: &'static Supervisor, ctx: &Ctx) -> Result<(), &'static str> {
+    let work = async {
+        let _one_at_a_time = CALL.lock().await;
+        ensure(sup, ctx).await?;
+        complete(ctx.port, &decide_body(FIXED_TEXT, None), WARM_LIMIT).await.map(|_| ())
+    };
+    tokio::time::timeout(WARM_LIMIT, work).await.unwrap_or(Err("timeout"))
+}
+
+/// The next message the person is likely to type, from the conversation so far. Never starts the server: with it not
+/// running (asleep is still running) there is nothing to say, and `None` is the answer. `None` too for anything that is
+/// not a clean one-line prediction.
+pub async fn next(sup: &'static Supervisor, ctx: &Ctx, conversation: &str, limit: Duration) -> Option<String> {
+    let conversation = conversation.trim();
+    if conversation.is_empty() || conversation.len() > NEXT_BYTES || !serving(sup, ctx.port) {
+        return None;
+    }
+    let (conversation, _) = redact(conversation);
+    let work = async {
+        let _one_at_a_time = CALL.lock().await;
+        // It may have stopped while this waited its turn.
+        if !serving(sup, ctx.port) {
+            return None;
+        }
+        let v = complete(ctx.port, &request_body(&next_messages(&conversation), &next_schema(), MAX_NEXT, 0), limit).await.ok()?;
+        check_next(&v, &conversation)
+    };
+    tokio::time::timeout(limit, work).await.ok().flatten()
+}
+
 /// The one front-layer job on the 2B (`decide`), in the reply shapes of `front::call_with`. Never errors: a reason says why it could not
 /// help. The 20 s limit covers the start of the server and the call; the wait for another call is part of it.
 pub async fn ask(sup: &'static Supervisor, ctx: &Ctx, op: &str, text: &str, dept: Option<&str>, limit: Duration) -> Reply {
@@ -192,7 +247,7 @@ pub async fn ask(sup: &'static Supervisor, ctx: &Ctx, op: &str, text: &str, dept
     let work = async {
         let _one_at_a_time = CALL.lock().await;
         ensure(sup, ctx).await?;
-        let v = complete(ctx.port, &request_body(&decide_messages(&text, dept), &decide_schema(dept), MAX_DECIDE, THINK_DECIDE), limit).await?;
+        let v = complete(ctx.port, &decide_body(&text, dept), limit).await?;
         let reply = check_decision(&v, dept).map(|decision| Reply::Decide { ok: true, op: "decide", decision, ms: ms(started) });
         reply.ok_or("bad_reply")
     };

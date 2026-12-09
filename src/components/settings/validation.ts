@@ -35,6 +35,8 @@ export const settingsSchema = z.object({
   aware: z.boolean(),
   askFirst: z.boolean(),
   autoStart: z.boolean(),
+  // The 2B downloads by itself on app start (settings/mod.rs `local_auto`); Download and Remove change it in Rust.
+  local_auto: z.boolean(),
   // Server mode (settings/mod.rs `server`); the Server section edits it through its own commands.
   server: z.object({
     enabled: z.boolean(),

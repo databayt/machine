@@ -58,3 +58,42 @@ fn text_is_cut_in_utf16_units_and_never_inside_a_pair() {
     assert_eq!(slice16(&format!("{}😀", "x".repeat(5998)), 6000).chars().count(), 5999);
     assert_eq!(slice16("مرحبا", 6000), "مرحبا");
 }
+
+fn convo(person: &str) -> String {
+    format!("<person>first</person>\n<agent>done</agent>\n<person>{person}</person>\n<agent>ok</agent>")
+}
+
+#[test]
+fn the_next_schema_is_one_short_string_and_the_messages_carry_the_tail() {
+    assert_eq!(next_schema(), json!({ "type": "object", "properties": { "text": { "type": "string", "maxLength": 120 } }, "required": ["text"], "additionalProperties": false }));
+    let m = next_messages("hi");
+    assert_eq!(m[0]["content"], NEXT_SYSTEM);
+    assert!(m[1]["content"].as_str().unwrap().contains("hi"));
+    let long = format!("HEAD{}TAIL", "x".repeat(5000));
+    let c = next_messages(&long)[1]["content"].as_str().unwrap().to_owned();
+    assert!(c.contains("TAIL") && !c.contains("HEAD"), "only the end is read");
+    assert_eq!(c.matches('x').count(), 3000 - 4);
+    assert_eq!(tail16("ab😀", 3), "b😀", "a pair is kept whole");
+    assert_eq!(tail16("a😀", 2), "😀");
+    assert_eq!(tail16("a😀", 1), "", "a pair that does not fit is dropped whole");
+    assert_eq!(tail16("مرحبا", 3000), "مرحبا");
+}
+
+#[test]
+fn a_prediction_is_cleaned_and_anything_unclean_is_nothing() {
+    let c = convo("fix the login");
+    let t = |s: &str| check_next(&json!({ "text": s }), &c);
+    assert_eq!(t("  now the signup page  ").as_deref(), Some("now the signup page"));
+    assert_eq!(t("\"now the signup page.\"").as_deref(), Some("now the signup page"));
+    assert_eq!(t("«وبعدين الصفحة الثانية»").as_deref(), Some("وبعدين الصفحة الثانية"));
+    assert_eq!(t("what about mobile?").as_deref(), Some("what about mobile?"));
+    for none in ["", "   ", "NONE", "none", "None.", "\"NONE\"", "one\ntwo", "FIX THE LOGIN", "fix the login."] {
+        assert_eq!(t(none), None, "{none:?}");
+    }
+    assert_eq!(t(&"w".repeat(121)), None);
+    assert!(t(&"w".repeat(120)).is_some());
+    assert_eq!(check_next(&json!({ "other": "x" }), &c), None);
+    assert_eq!(check_next(&json!({ "text": 3 }), &c), None);
+    assert_eq!(check_next(&json!("x"), &c), None);
+    assert_eq!(check_next(&json!({ "text": "same" }), "no tags at all").as_deref(), Some("same"));
+}

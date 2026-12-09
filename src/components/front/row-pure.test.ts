@@ -34,7 +34,7 @@ test("haiku: the optional download shows, says when it is used, and never claims
   assert.match(none.line!, /only when Haiku cannot be reached/)
   assert.doesNotMatch(none.line!, /never to Haiku|straight on/)
   assert.deepEqual(none.actions, ["download"], "it is offered, never started")
-  assert.deepEqual(shownFor("haiku", st("downloading", { percent: 42 }), false), { line: "Downloading 42%", actions: ["pause"], percent: 42 })
+  assert.deepEqual(shownFor("haiku", st("downloading", { percent: 42 }), false), { line: "Downloading the 2B (1.6 GB) so the chat still works when Haiku can't be reached (42%)", actions: ["pause"], percent: 42 })
   const ready = shownFor("haiku", st("ready", { fit_ms: 11000 }), false)
   assert.match(ready.line!, /Ready.*only when Haiku cannot be reached.*About 11 seconds/)
   assert.deepEqual(ready.actions, ["remove"])
@@ -43,7 +43,7 @@ test("haiku: the optional download shows, says when it is used, and never claims
 })
 
 test("downloading, paused, preparing, ready: progress and the buttons that fit", () => {
-  assert.deepEqual(shownFor("both", st("downloading", { percent: 42 }), false), { line: "Downloading 42%", actions: ["pause"], percent: 42 })
+  assert.deepEqual(shownFor("both", st("downloading", { percent: 42 }), false), { line: "Downloading the 2B (1.6 GB) so the chat still works when Haiku can't be reached (42%)", actions: ["pause"], percent: 42 })
   assert.deepEqual(shownFor("both", st("paused", { percent: 42 }), false), { line: "Paused 42%", actions: ["resume", "remove"], percent: 42 })
   assert.equal(shownFor("both", st("preparing"), false).actions.length, 0)
   const ready = shownFor("local", st("ready", { fit_ms: 11000 }), false)

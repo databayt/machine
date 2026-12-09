@@ -6,7 +6,7 @@ import { test } from "node:test"
 import { EMPTY_VOCAB } from "../gate/pure.ts"
 import type { Gate, GatePack } from "../gate/types.ts"
 import { runGate } from "../intent/recorded.ts"
-import { NOT_CONNECTED, SKIP_MS, both, chooseSource, haikuFirst, localOnly, localState, makeSkip, unavailable } from "./choice.ts"
+import { FALLBACK, HEDGE_MS, NOT_CONNECTED, SKIP_MS, both, chooseSource, haikuFirst, localOnly, localState, makeSkip, unavailable } from "./choice.ts"
 import { frontStage, type FrontStageInput } from "./flow.ts"
 import { severalJobs } from "./several.ts"
 import type { FrontAsk, FrontBrief, FrontDecision, FrontReply, FrontSource } from "./types.ts"
@@ -40,7 +40,8 @@ function fake(name: string, answers: { decide?: FrontReply | (() => never); brie
   return src
 }
 
-const READY = { usable: true } as const
+const READY = { usable: true, warm: false } as const
+const WARM = { usable: true, warm: true } as const
 const ASK = (op: "decide" | "brief", several = false): FrontAsk => ({ op, text: "a mother cannot see the homework", dept: null, several })
 
 // --- the setting picks the reader ----------------------------------------------------------------------------------
@@ -141,7 +142,10 @@ test("both when the 2B cannot be used here behaves as Haiku", () => {
 })
 
 test("the app's status becomes a state: only ready is usable", () => {
-  assert.deepEqual(localState({ state: "ready" }), { usable: true })
+  assert.deepEqual(localState({ state: "ready" }), { usable: true, warm: false })
+  assert.deepEqual(localState({ state: "ready", serving: true }), { usable: true, warm: true })
+  assert.deepEqual(localState({ state: "ready", serving: false }), { usable: true, warm: false })
+  assert.deepEqual(localState({ state: "paused", serving: true }), { usable: false, why: "not_installed" })
   assert.deepEqual(localState({ state: "slow" }), { usable: false, why: "too_slow" })
   for (const s of ["none", "downloading", "paused", "preparing", "failed", "unsupported"] as const) assert.deepEqual(localState({ state: s }), { usable: false, why: "not_installed" })
   assert.deepEqual(localState(null), { usable: false, why: "not_installed" })
@@ -165,8 +169,30 @@ test("haiku first: every not-connected reason falls back to the 2B, tagged local
   }
 })
 
+test("haiku first: the wider reasons fall to the 2B, and none but not-connected ones trips the skip", async () => {
+  assert.deepEqual([...FALLBACK].filter((r) => !NOT_CONNECTED.has(r)).sort(), ["bad_reply", "cut_off", "error", "timeout", "unreachable"])
+  for (const reason of ["timeout", "bad_reply", "error", "cut_off", "unreachable"]) {
+    const h = fake("haiku", { decide: failed(reason, 400) }), l = fake("local", { decide: sales() })
+    const skip = makeSkip(clock().now)
+    const r = await haikuFirst(h, l, skip).call(ASK("decide"))
+    assert.deepEqual([r.ok, r.source, r.ms], [true, "local", 400 + 640], reason)
+    assert.equal(skip.active(), null, `${reason}: Haiku is not skipped`)
+    const many = await haikuFirst(h, l, skip).call(ASK("decide", true))
+    assert.equal(many.ok, false, `${reason}: several jobs never reach the 2B`)
+  }
+})
+
+test("haiku first: a secret or a too-long message is never sent to the 2B", async () => {
+  for (const reason of ["secret", "too_long"]) {
+    const h = fake("haiku", { decide: failed(reason, 50) }), l = fake("local", { decide: sales() })
+    const r = await haikuFirst(h, l, makeSkip(clock().now)).call(ASK("decide"))
+    assert.deepEqual([r.ok, r.ok ? null : r.reason, r.source], [false, reason, "haiku"])
+    assert.equal(l.asks.length, 0, reason)
+  }
+})
+
 test("haiku first: any other failure stays a failure and the 2B is never asked", async () => {
-  for (const reason of ["timeout", "bad_reply", "too_long", "secret", "setting", "error", "bad_json", "bad_request"]) {
+  for (const reason of ["too_long", "secret", "setting", "bad_json", "bad_request"]) {
     const h = fake("haiku", { decide: failed(reason, 50) }), l = fake("local", { decide: sales() })
     const skip = makeSkip(clock().now)
     const r = await haikuFirst(h, l, skip).call(ASK("decide"))
@@ -359,4 +385,155 @@ test("several jobs, in English and Arabic", () => {
   for (const t of yes) assert.equal(severalJobs(t, gateFor(t).scores), true, t)
   for (const t of no) assert.equal(severalJobs(t, gateFor(t).scores), false, t)
   assert.equal(severalJobs("launch the new page", { tech: 3, marketing: 2 }), true, "the gate's own scores count")
+})
+
+// --- the hedge: a warm 2B is asked too when Haiku is slow ------------------------------------------------------------
+
+/** A source whose answer the test releases by hand. */
+function manual(name: string): FrontSource & { asks: FrontAsk[]; answer(r: FrontReply): void } {
+  let release: (r: FrontReply) => void = () => {}
+  const src = {
+    name,
+    asks: [] as FrontAsk[],
+    call(ask: FrontAsk): Promise<FrontReply> {
+      src.asks.push(ask)
+      return new Promise((res) => (release = res))
+    },
+    answer: (r: FrontReply) => release(r),
+  }
+  return src
+}
+
+/** A timer the test fires by hand, and a clock it moves. */
+function hand() {
+  const t = { fns: [] as { fn: () => void; ms: number; live: boolean }[], t: 0 }
+  return {
+    timer: (fn: () => void, ms: number) => {
+      const e = { fn, ms, live: true }
+      t.fns.push(e)
+      return () => void (e.live = false)
+    },
+    now: () => t.t,
+    fire() {
+      for (const e of t.fns) if (e.live) { e.live = false; e.fn() }
+    },
+    advance(ms: number) { t.t += ms },
+    get pending() { return t.fns.filter((e) => e.live).length },
+    get ms() { return t.fns[0]?.ms },
+  }
+}
+const tick = () => new Promise((r) => setImmediate(r))
+const hedged = (h: FrontSource, l: FrontSource, x = hand()) => ({ x, src: haikuFirst(h, l, makeSkip(clock().now), { warm: true, timer: x.timer, now: x.now }) })
+
+test("hedge: Haiku answers fast and wins; the timer is cancelled and the 2B never asked", async () => {
+  const h = manual("haiku"), l = manual("local")
+  const { x, src } = hedged(h, l)
+  const p = src.call(ASK("decide"))
+  assert.equal(x.ms, HEDGE_MS)
+  x.advance(900)
+  h.answer(sales())
+  const r = await p
+  assert.deepEqual([r.ok, r.source, r.ms], [true, "haiku", 900])
+  assert.equal(l.asks.length, 0)
+  assert.equal(x.pending, 0)
+})
+
+test("hedge: Haiku slow, the 2B starts at HEDGE_MS and wins", async () => {
+  const h = manual("haiku"), l = manual("local")
+  const { x, src } = hedged(h, l)
+  const p = src.call(ASK("decide"))
+  await tick()
+  assert.equal(l.asks.length, 0, "not asked before the timer")
+  x.advance(HEDGE_MS)
+  x.fire()
+  await tick()
+  assert.equal(l.asks.length, 1)
+  x.advance(600)
+  l.answer(sales())
+  const r = await p
+  assert.deepEqual([r.ok, r.source, r.ms], [true, "local", HEDGE_MS + 600])
+})
+
+test("hedge: a 2B that is unsure waits for Haiku, and Haiku's decision wins", async () => {
+  const h = manual("haiku"), l = manual("local")
+  const { x, src } = hedged(h, l)
+  let settled = false
+  const p = src.call(ASK("decide")).then((r) => ((settled = true), r))
+  x.fire()
+  await tick()
+  l.answer(decide({ kind: "unsure" }))
+  await tick()
+  assert.equal(settled, false, "waits for Haiku")
+  h.answer(sales())
+  const r = await p
+  assert.deepEqual([r.ok, r.source], [true, "haiku"])
+})
+
+test("hedge: an unsure 2B stands when Haiku then fails with a fallback reason; a plain failure keeps Haiku's reason", async () => {
+  const h = manual("haiku"), l = manual("local")
+  const a = hedged(h, l)
+  const p = a.src.call(ASK("decide"))
+  a.x.fire()
+  await tick()
+  l.answer(decide({ kind: "unsure" }))
+  await tick()
+  h.answer(failed("timeout", 5000))
+  const r = await p
+  assert.deepEqual([r.ok, r.source], [true, "local"])
+  const h2 = manual("haiku"), l2 = manual("local")
+  const b = hedged(h2, l2)
+  const q = b.src.call(ASK("decide"))
+  b.x.fire()
+  await tick()
+  h2.answer(failed("secret"))
+  const r2 = await q
+  assert.deepEqual([r2.ok, r2.ok ? null : r2.reason, r2.source], [false, "secret", "haiku"], "a secret ends it at once")
+})
+
+test("hedge: Haiku fails before the timer, the 2B starts at once (no waiting for 3 s)", async () => {
+  const h = manual("haiku"), l = manual("local")
+  const { x, src } = hedged(h, l)
+  const p = src.call(ASK("decide"))
+  h.answer(failed("offline"))
+  await tick()
+  assert.equal(l.asks.length, 1)
+  assert.equal(x.pending, 0)
+  l.answer(sales())
+  const r = await p
+  assert.deepEqual([r.ok, r.source], [true, "local"])
+})
+
+test("hedge: both fail gives Haiku's reason", async () => {
+  const h = manual("haiku"), l = manual("local")
+  const { x, src } = hedged(h, l)
+  const p = src.call(ASK("decide"))
+  x.fire()
+  await tick()
+  l.answer(failed("start_failed"))
+  await tick()
+  h.answer(failed("timeout"))
+  const r = await p
+  assert.deepEqual([r.ok, r.ok ? null : r.reason, r.source], [false, "timeout", "haiku"])
+})
+
+test("hedge: none when the 2B is not warm, the message has several jobs, or it is a brief", async () => {
+  const mk = (warm: boolean) => {
+    const h = fake("haiku", { decide: sales(), brief: brief() }), l = fake("local", { decide: sales() })
+    const x = hand()
+    return { h, l, x, src: haikuFirst(h, l, makeSkip(clock().now), { warm, timer: x.timer, now: x.now }) }
+  }
+  const cold = mk(false)
+  await cold.src.call(ASK("decide"))
+  assert.equal(cold.x.pending, 0, "no timer when cold")
+  const warm = mk(true)
+  await warm.src.call(ASK("decide", true))
+  await warm.src.call(ASK("brief"))
+  assert.equal(warm.x.pending, 0, "no timer for several jobs or a brief")
+  assert.equal(warm.l.asks.length, 0)
+  // chooseSource passes the warm flag through
+  const w = mk(true)
+  const viaChoose = chooseSource("haiku", w.h, w.l, WARM, makeSkip(clock().now), w.x.timer)!
+  await viaChoose.call(ASK("decide"))
+  assert.equal(w.x.pending, 0, "Haiku answered, the hedge timer was cancelled")
+  assert.equal(w.x.ms, HEDGE_MS, "the hedge timer was set")
 })

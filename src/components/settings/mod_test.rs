@@ -274,3 +274,17 @@ fn the_awareness_switches_are_on_by_default_and_older_files_read_as_on() {
     let saved = save_in(t.path(), off).unwrap();
     assert_eq!(load_in(t.path()).unwrap(), saved);
 }
+
+#[test]
+fn the_local_model_downloads_by_default_and_older_files_read_as_on() {
+    assert!(Settings::default().local_auto);
+    let t = tempfile::tempdir().unwrap();
+    fs::write(t.path().join("settings.json"), r#"{"person":"هويدا","front":"off"}"#).unwrap();
+    assert!(load_in(t.path()).unwrap().local_auto, "a file written before the field existed");
+    assert_eq!(serde_json::to_value(Settings::default()).unwrap()["local_auto"], true);
+    fs::write(t.path().join("settings.json"), r#"{"local_auto":false}"#).unwrap();
+    let off = load_in(t.path()).unwrap();
+    assert!(!off.local_auto);
+    let saved = save_in(t.path(), off).unwrap();
+    assert!(!load_in(t.path()).unwrap().local_auto && !saved.local_auto);
+}

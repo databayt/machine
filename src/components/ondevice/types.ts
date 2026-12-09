@@ -14,4 +14,6 @@ export interface LocalStatus {
   reason: string | null
   /** The time of the fixed decision the fit check took, in ms. */
   fit_ms: number | null
+  /** The 2B's server is up and ours: a decision starts without a start-up wait. Absent from an older app (read as false). */
+  serving?: boolean
 }

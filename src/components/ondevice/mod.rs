@@ -19,6 +19,7 @@ pub mod serve;
 pub mod unpack;
 
 mod actions;
+mod auto;
 mod install;
 mod status;
 mod store;
@@ -58,6 +59,14 @@ use crate::brain::supervise::SUPERVISOR;
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("ondevice")
         .invoke_handler(actions::handler())
+        .setup(|_app, _api| {
+            // A while after the app is up, so it never competes with the start; a computer that was asked, or has no room, does nothing.
+            tauri::async_runtime::spawn(async {
+                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                actions::auto_install().await;
+            });
+            Ok(())
+        })
         .on_event(|_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 SUPERVISOR.stop(serve::CHILD);

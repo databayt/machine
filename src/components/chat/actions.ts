@@ -2,6 +2,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import { shared } from "@/lib/once"
+import { localNext } from "../ondevice/actions"
 import type { DriverKind, Event } from "../driver/types"
 import type { Aware } from "../gabriel/types"
 import type { BlockEntry, RefineFocus, RepoEntry } from "./types"
@@ -103,10 +104,13 @@ export async function refine(prompt: string, repo: string | null, department: st
   return safe.restore(out)
 }
 
-/** The person's likely next message after a reply (one small Claude turn, no session), or null. Never throws; an older app has no such command. */
+/** The person's likely next message after a reply (the 2B first, else one small Claude turn, no session), or null. Never throws; an older app has no such command. */
 export async function suggest(conversation: string): Promise<string | null> {
   if (!isTauri()) return null
   try {
+    // The 2B on this computer writes it first (no cloud turn); when it has nothing, the Claude turn does as before.
+    const near = await localNext(conversation)
+    if (near) return near
     return await invoke<string | null>("plugin:chat|suggest", { conversation })
   } catch {
     return null

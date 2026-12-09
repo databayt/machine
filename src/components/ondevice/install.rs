@@ -181,21 +181,29 @@ pub(super) fn ctx_of(dirs: &Dirs) -> Option<serve::Ctx> {
 pub async fn check_fit(dirs: &Dirs) -> Result<Fit, &'static str> {
     let ctx = ctx_of(dirs).ok_or("does_not_run")?;
     let free = fit::free_mb().await;
+    let boot = Instant::now();
     serve::ensure(serve::supervisor(), &ctx).await.map_err(|_| "does_not_run")?;
-    let started = Instant::now();
-    let reply = serve::ask(serve::supervisor(), &ctx, "decide", fit::FIXED_TEXT, None, serve::LIMIT).await;
-    // The time of the call itself; a call that ran out of time is as slow as the limit.
-    let ms = match &reply {
-        Reply::Decide { ms, .. } => *ms,
-        Reply::Fail { reason, .. } if reason == "timeout" => u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-        _ => {
-            SUPERVISOR.stop(serve::CHILD);
-            return Err("does_not_run");
-        }
-    };
+    let boot_ms = u64::try_from(boot.elapsed().as_millis()).unwrap_or(u64::MAX);
+    // Twice: the first call includes the start and the load (`cold_ms`); the second is what a message costs (`ms`).
+    let mut times = [0u64; 2];
+    for slot in &mut times {
+        let started = Instant::now();
+        let reply = serve::ask(serve::supervisor(), &ctx, "decide", fit::FIXED_TEXT, None, serve::LIMIT).await;
+        // The time of the call itself; a call that ran out of time is as slow as the limit.
+        *slot = match &reply {
+            Reply::Decide { ms, .. } => *ms,
+            Reply::Fail { reason, .. } if reason == "timeout" => u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            _ => {
+                SUPERVISOR.stop(serve::CHILD);
+                return Err("does_not_run");
+            }
+        };
+    }
     // Not left loaded: it starts again, lazily, on the first message that needs it.
     SUPERVISOR.stop(serve::CHILD);
-    let verdict = fit::judge(ms, free);
+    let [first, ms] = times;
+    let cold_ms = boot_ms.saturating_add(first);
+    let verdict = Fit { cold_ms: Some(cold_ms), ..fit::judge(ms, free) };
     write_file_atomic(&dirs.fit(), &serde_json::to_vec_pretty(&verdict).unwrap_or_default()).map_err(|_| "disk")?;
     Ok(verdict)
 }

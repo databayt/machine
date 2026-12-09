@@ -258,3 +258,16 @@ async fn real_run_on_this_computer() {
     }
     sup.stop_all();
 }
+
+#[tokio::test]
+async fn next_never_starts_the_server_and_serving_needs_a_child_of_ours() {
+    let f = fake(props(ALIAS, MODEL), (200, chat(&json!({ "text": "go on" })), NOW)).await;
+    let s = sup();
+    // Something answers on the port, but it is not our child: not serving, nothing is sent.
+    assert!(!serving(s, f.port));
+    assert_eq!(next(s, &ctx(f.port), "<person>hi</person>", Duration::from_secs(2)).await, None);
+    assert_eq!(f.completions(), 0);
+    assert!(f.methods().is_empty(), "not even a props call: {:?}", f.methods());
+    assert_eq!(next(s, &ctx(f.port), "   ", Duration::from_secs(2)).await, None);
+    assert_eq!(next(s, &ctx(f.port), &"x".repeat(NEXT_BYTES + 1), Duration::from_secs(2)).await, None);
+}
