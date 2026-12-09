@@ -16,7 +16,8 @@ import { rowsOfKind } from "./pure"
 import { FunnelView, PipelineView, TemplatesView, TodayView, WavesView } from "./views"
 
 /** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens the Waves tab. */
-export function SalesPanel({ view, lang, onFormula, onWave }: { view: View; lang: Locale; onFormula?: StartFormula; onWave?: () => void }) {
+/** `repo` and `sub`: the gear's selection; the Due board follows them (hogwarts reads its payments, any other repo its own sub). */
+export function SalesPanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave }: { view: View; lang: Locale; repo?: string; sub?: string; onFormula?: StartFormula; onWave?: () => void }) {
   const t = tr(lang === "ar")
   const { inApp, state, failed, names, owners, companies, namesError, reload } = useSales()
   const mine = useMine(companies, owners, !!inApp)
@@ -24,13 +25,13 @@ export function SalesPanel({ view, lang, onFormula, onWave }: { view: View; lang
   if (!inApp) return null
   if (view === "pipeline") return <PipelineView lang={lang} onFormula={onFormula} />
   if (view === "funding") return <FundingView lang={lang} />
-  // Due: today's payments to collect, then the payments board of hogwarts.
+  // Due: today's payments to collect (a hogwarts file), then the repo's board (hogwarts: payments; another repo: its own sub).
   if (view === "due") {
-    const payments = state ? { ...state.today, rows: rowsOfKind(state.today.rows, "payment") } : null
+    const payments = state && repo === "hogwarts" ? { ...state.today, rows: rowsOfKind(state.today.rows, "payment") } : null
     return (
       <div className="flex flex-col gap-4">
         {state && payments && payments.rows.length > 0 ? <TodayView today={payments} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={() => void reload()} /> : null}
-        <CrmBoard repo="hogwarts" sub="payments" lang={lang} onFormula={onFormula} />
+        <CrmBoard repo={repo} sub={repo === "hogwarts" ? "payments" : sub || "deals"} lang={lang} onFormula={onFormula} />
       </div>
     )
   }

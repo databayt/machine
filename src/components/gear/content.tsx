@@ -483,7 +483,7 @@ function GearPanel({
     if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
     if (isJobsSource(x.source)) return <SalesJobs jobs={jobs} lang={lang} />
-    if (view) return <SalesPanel view={view} lang={lang} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
+    if (view) return <SalesPanel view={view} lang={lang} repo={repo} sub={sel.sub} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
     // The Post tab's brand, platform and type are this panel's own choices: the groups, what is picked, and how a pick is made.
     if (social) return <SocialPanel view={social} lang={lang} picks={{ groups: x.groups, picks, choose }} />
     return (
