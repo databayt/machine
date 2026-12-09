@@ -8,9 +8,9 @@ export const CHAT_CHART: Phase[] = [
     head: T("1. The home opens", "1. تُفتح الشاشة الرئيسية"),
     steps: [
       K("You open Kun", "تفتح كُن", ["Your last department, repo and choices come back.", "يعود آخر قسم ومستودع واختيارات لك."], "chat/context.tsx useWorkingContext", "none", "start"),
-      K("It gathers what you may want", "يجمع ما قد تريده", ["The department's actions, the work you left, and the requests you repeat.", "إجراءات القسم، والعمل الذي تركته، والطلبات التي تكررها."], "chat/content.tsx loadBoardAll"),
+      K("It gathers what you may want", "يجمع ما قد تريده", ["The department's actions, the work you left, and the requests you repeat.", "إجراءات القسم، والعمل الذي تركته، والطلبات التي تكررها."], "chat/use-chat-home.ts loadBoardAll"),
       K("It shows the best three", "يعرض أفضل ثلاثة", ["Ranked again on every change. One you hide stays away for 7 days.", "يُعاد ترتيبها مع كل تغيير. وما تخفيه يغيب 7 أيام."], "chat/score.ts rank"),
-      K("Tap one, or go on", "المس واحداً أو تابع", ["A tap starts it: what is missing is asked first, then it runs. The pencil puts it in the box instead.", "اللمس يبدؤه: يُسأل عمّا ينقص أولاً ثم يعمل. والقلم يضعه في المربع بدلاً من ذلك."], "chat/content.tsx pickOption"),
+      K("Tap one, or go on", "المس واحداً أو تابع", ["A tap starts it: what is missing is asked first, then it runs. The pencil puts it in the box instead.", "اللمس يبدؤه: يُسأل عمّا ينقص أولاً ثم يعمل. والقلم يضعه في المربع بدلاً من ذلك."], "chat/chat-options.ts pickOption"),
     ],
   },
   {
@@ -32,7 +32,7 @@ export const CHAT_CHART: Phase[] = [
       ]),
       Q("Send it as it is?", "ترسله كما هو؟", [
         B("yes", "نعم", [K("The round button sends it", "الزر الدائري يرسله", ["Or it goes by itself, 5 seconds after it has enough. The chat asks about the rest, then runs (part 8).", "أو يذهب وحده بعد 5 ثوانٍ من اكتفائه. وتسأل المحادثة عن الباقي ثم تشغّل (الجزء 8)."], "chat/use-start.ts startGear", "none", "end")]),
-        B("edit", "أعدّله", [K("Tab puts it in the box", "Tab يضعه في المربع", ["The whole request, ready to change.", "الطلب كاملاً، جاهزاً للتعديل."], "chat/content.tsx draftComposed")]),
+        B("edit", "أعدّله", [K("Tab puts it in the box", "Tab يضعه في المربع", ["The whole request, ready to change.", "الطلب كاملاً، جاهزاً للتعديل."], "chat/chat-fill.ts draftComposed")]),
       ]),
     ],
   },
@@ -45,7 +45,7 @@ export const CHAT_CHART: Phase[] = [
       K("Names are underlined", "توضع خطوط تحت الأسماء", ["The repos, blocks and skills you name. One tap focuses on one.", "المستودعات والبلوكات والمهارات التي تذكرها. وبلمسة تركّز على أحدها."], "gate/spell.ts detectTerms"),
       K("A ready formula is offered", "تُعرض صيغة جاهزة", ["Or a skill, once you have three words. Tab starts a formula or takes a skill, Esc drops it.", "أو مهارة، متى كتبت ثلاث كلمات. Tab يبدأ الصيغة أو يأخذ المهارة، وEsc يتركها."], "chat/keywords.ts shouldProbe"),
       K("Type / for commands", "اكتب / للأوامر", ["/model, /effort, /agent, /ask and more, then formulas and skills.", "/model و/effort و/agent و/ask وغيرها، ثم الصيغ والمهارات."], "chat/command-pure.ts commandEntries"),
-      K("Refine rewrites it", "إعادة الصياغة تكتبه من جديد", ["Only when you ask. ⌘Z brings your words back.", "حين تطلب فقط. و⌘Z يعيد كلماتك."], "chat/content.tsx refineText", "refine"),
+      K("Refine rewrites it", "إعادة الصياغة تكتبه من جديد", ["Only when you ask. ⌘Z brings your words back.", "حين تطلب فقط. و⌘Z يعيد كلماتك."], "chat/chat-fill.ts refineText", "refine"),
     ],
   },
   {
@@ -54,7 +54,7 @@ export const CHAT_CHART: Phase[] = [
       K("Tap the mic and speak", "المس الميكروفون وتكلّم", ["Grey words appear every 1.5 seconds. The sound stays on this computer.", "تظهر كلمات رمادية كل 1.5 ثانية. ويبقى الصوت على هذا الجهاز."], "voice/live.ts startLiveRecording", "hear"),
       K("Known names are put right", "تُصحَّح الأسماء المعروفة", ["From the gate's dictionary and your own repos and blocks.", "من قاموس البوابة ومستودعاتك وبلوكاتك."], "chat/live-pure.ts polishDictation"),
       K("Hearing mistakes are fixed", "تُصحَّح أخطاء السمع", ["10 seconds at most. Skipped for private departments.", "10 ثوانٍ كحد أقصى. ويُتخطّى للأقسام الخاصة."], "voice/actions.ts voiceClean", "clean"),
-      K("Press + to attach", "اضغط + للإرفاق", ["Files, links or a WhatsApp chat. They travel beside your words.", "ملفات أو روابط أو محادثة WhatsApp. وترافق كلماتك."], "chat/composer.tsx withReferences"),
+      K("Press + to attach", "اضغط + للإرفاق", ["Files, links or a WhatsApp chat. They travel beside your words.", "ملفات أو روابط أو محادثة WhatsApp. وترافق كلماتك."], "chat/composer-submit.ts withReferences"),
     ],
   },
   {
@@ -68,12 +68,12 @@ export const CHAT_CHART: Phase[] = [
             B("no", "لا", [K("“Ask Codex to …” moves it", "«اطلب من Codex …» ينقلها", ["Name any agent or chat model at the start and it answers instead.", "سمِّ أي وكيل أو نموذج في البداية فيجيب هو."], "chat/target-pure.ts mentionTarget", "who")]),
           ]),
         ]),
-      ], "chat/content.tsx submitText"),
+      ], "chat/chat-submit.ts submitText"),
       Q("Which message is it?", "أي رسالة هي؟", [
         B("a reply", "رد", [K("Corrected and recorded", "تُصحَّح وتُسجَّل", ["It stays in its department and goes to Run (part 8).", "تبقى في قسمها وتذهب إلى التشغيل (الجزء 8)."], "gate/prepare.ts runPrepare", "none", "end")]),
-        B("a task or a film stage", "مهمة أو مرحلة فيلم", [K("Straight to Run", "إلى التشغيل مباشرة", ["Its request is already written (part 8).", "طلبها مكتوب سلفاً (الجزء 8)."], "chat/content.tsx sendRouted", "none", "end")]),
-        B("the first", "الأولى", [K("It goes through the gate", "تمر عبر البوابة", ["The next part.", "الجزء التالي."], "chat/content.tsx sendRouted")]),
-      ], "chat/content.tsx sendRouted"),
+        B("a task or a film stage", "مهمة أو مرحلة فيلم", [K("Straight to Run", "إلى التشغيل مباشرة", ["Its request is already written (part 8).", "طلبها مكتوب سلفاً (الجزء 8)."], "chat/chat-route.ts sendRouted", "none", "end")]),
+        B("the first", "الأولى", [K("It goes through the gate", "تمر عبر البوابة", ["The next part.", "الجزء التالي."], "chat/chat-route.ts sendRouted")]),
+      ], "chat/chat-route.ts sendRouted"),
     ],
   },
   {
@@ -113,15 +113,15 @@ export const CHAT_CHART: Phase[] = [
   {
     head: T("9. Answer", "9. الإجابة"),
     steps: [
-      K("The answer streams in", "تتدفق الإجابة", ["You see each tool as it works. Stop ends it at any time.", "ترى كل أداة أثناء عملها. و«أوقف» ينهيه في أي وقت."], "chat/content.tsx onEvent", "claude"),
+      K("The answer streams in", "تتدفق الإجابة", ["You see each tool as it works. Stop ends it at any time.", "ترى كل أداة أثناء عملها. و«أوقف» ينهيه في أي وقت."], "chat/use-chat-run.ts onEvent", "claude"),
       Q("How does it end?", "كيف ينتهي؟", [
         B("a plan", "خطة", [K("Accept starts the work", "«اعتمد الخطة» يبدأ العمل", ["In the same session.", "في الجلسة نفسها."], "chat/accept.ts acceptMessage")]),
-        B("questions", "أسئلة", [K("Answer card by card", "أجب بطاقة بعد أخرى", ["Your answers go back into the same session.", "تعود إجاباتك إلى الجلسة نفسها."], "chat/content.tsx answerWizard")]),
-        B("an error", "خطأ", [K("Retry sends it again", "«أعد المحاولة» يرسله ثانية", ["The same words.", "الكلمات نفسها."], "chat/content.tsx retry")]),
+        B("questions", "أسئلة", [K("Answer card by card", "أجب بطاقة بعد أخرى", ["Your answers go back into the same session.", "تعود إجاباتك إلى الجلسة نفسها."], "chat/chat-submit.ts answerWizard")]),
+        B("an error", "خطأ", [K("Retry sends it again", "«أعد المحاولة» يرسله ثانية", ["The same words.", "الكلمات نفسها."], "chat/chat-command.ts retry")]),
         B("an answer", "إجابة", [K("A folded line tells the story", "سطر مطوي يروي ما جرى", ["What was understood, the company context, the model, the tools and any fallback.", "ما فُهم، وسياق الشركة، والنموذج، والأدوات، وأي بديل."], "chat/trace-pure.ts traceFront")]),
       ]),
-      K("It can speak", "يستطيع أن يتكلم", ["If you spoke, it reads you a short summary.", "إن تكلمتَ قرأ لك ملخصاً قصيراً."], "chat/content.tsx speakReplyIfAvailable", "aloud"),
-      K("The ledger learns", "يتعلّم السجل", ["The result is recorded, and it teaches the gate new words.", "تُسجَّل النتيجة، وتعلّم البوابة كلمات جديدة."], "chat/content.tsx gateFinish", "none", "end"),
+      K("It can speak", "يستطيع أن يتكلم", ["If you spoke, it reads you a short summary.", "إن تكلمتَ قرأ لك ملخصاً قصيراً."], "chat/use-chat-run.ts speakReplyIfAvailable", "aloud"),
+      K("The ledger learns", "يتعلّم السجل", ["The result is recorded, and it teaches the gate new words.", "تُسجَّل النتيجة، وتعلّم البوابة كلمات جديدة."], "chat/use-chat-run.ts gateFinish", "none", "end"),
     ],
   },
 ]

@@ -78,7 +78,7 @@ export const GATE: Page[] = [
       {
         head: T("From a keystroke to the options", "من ضغطة المفتاح إلى الخيارات"),
         flow: [
-          S("start", "You type the first message of a new chat", "تكتب الرسالة الأولى في محادثة جديدة", "chat/composer.tsx hintRef"),
+          S("start", "You type the first message of a new chat", "تكتب الرسالة الأولى في محادثة جديدة", "chat/use-composer-fields.ts hintRef"),
           S("ask", "Is the draft worth reading?", "هل تستحق المسودة أن تُقرأ؟", "intent/pure.ts worthReading", undefined, [
             B("no", "لا", [S("end", "No hint. The box shows its usual rows", "لا تلميح. يعرض المربع صفوفه المعتادة")]),
             B("yes", "نعم", [S("step", "After 150 ms without a key, the app reads the text with your picks", "بعد 150 ملّي ثانية بلا مفتاح يقرأ التطبيق النص مع اختياراتك", "intent/actions.ts intentRead")]),
@@ -87,7 +87,7 @@ export const GATE: Page[] = [
             B("no", "لا", [S("end", "No hint. An optional free-text detail shows nothing either", "لا تلميح. والتفصيل النصي الحر الاختياري لا يعرض شيئاً أيضاً")]),
             B("yes", "نعم", [S("step", "Real options are found for it, three at most. Free text has only grey words", "تُوجد له خيارات حقيقية، ثلاثة على الأكثر. والنص الحر له كلمات رمادية فقط", "intent/options.rs build")]),
           ]),
-          S("end", "The options show under the box, the grey words after the caret", "تظهر الخيارات تحت المربع والكلمات الرمادية بعد المؤشر", "chat/composer.tsx intentShown"),
+          S("end", "The options show under the box, the grey words after the caret", "تظهر الخيارات تحت المربع والكلمات الرمادية بعد المؤشر", "chat/composer-shown.ts intentShown"),
         ],
       },
       {
@@ -95,7 +95,7 @@ export const GATE: Page[] = [
         flow: [
           S("start", "The options show under the box", "تظهر الخيارات تحت المربع"),
           S("ask", "What do you do?", "ماذا تفعل؟", undefined, undefined, [
-            B("pick a row", "تختار صفاً", [S("step", "Its words go into the text and are remembered for this message", "تدخل كلماته في النص ويتذكره المربع لهذه الرسالة", "chat/composer.tsx pickOption")]),
+            B("pick a row", "تختار صفاً", [S("step", "Its words go into the text and are remembered for this message", "تدخل كلماته في النص ويتذكره المربع لهذه الرسالة", "chat/composer-options.ts pickOption")]),
             B("pass it over", "تتجاوزه", [S("step", "The detail is not asked again, and the next one is", "لا يُسأل عن التفصيل ثانية، ويُسأل عن التالي")]),
             B("keep typing", "تواصل الكتابة", [S("step", "The box reads again at the next pause, until you send", "يقرأ المربع من جديد عند الوقفة التالية حتى ترسل")]),
           ]),

@@ -6,18 +6,6 @@ import type { Gate, GateCategory, GatePack, LedgerLine, Stages, TaskSpec, Vocab 
 
 export const EMPTY_VOCAB: Vocab = { version: 1, dictionary: {}, phrases: [], misroutes: [], intents: [], hotwords: [] }
 
-/** The vocabulary with every part present, whatever the file held. */
-export function sane(v: Partial<Vocab> | null | undefined): Vocab {
-  return {
-    version: 1,
-    dictionary: v?.dictionary && typeof v.dictionary === "object" ? v.dictionary : {},
-    phrases: Array.isArray(v?.phrases) ? v.phrases : [],
-    misroutes: Array.isArray(v?.misroutes) ? v.misroutes : [],
-    intents: Array.isArray(v?.intents) ? v.intents : [],
-    hotwords: Array.isArray(v?.hotwords) ? v.hotwords : [],
-  }
-}
-
 // ---- correct --------------------------------------------------------------------------------------
 
 const folded = new WeakMap<object, Map<string, string>>()

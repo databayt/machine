@@ -1,7 +1,7 @@
 // docs/stations/doors — station 1 of the orderchain: the six doors, one page each. Chat is written from this repo's code;
 // issues, jobs, WhatsApp, Slack and the terminal live in kun's scripts.
 // A code reference is "<path under src/components> <identifier>": the identifier really occurs in that file and is the thing
-// that does the step (chat/content.tsx submitText). No line numbers: they go stale. An issue is "kun#269".
+// that does the step (chat/chat-submit.ts submitText). No line numbers: they go stale. An issue is "kun#269".
 import type { Page } from "../config.ts"
 import { CHAT_CHART } from "./chat-chart.ts"
 import { CHAT_DETAIL } from "./chat-detail.ts"
@@ -73,7 +73,7 @@ const CHAT_PAGE: Page = {
     {
       head: T("Not working yet", "ما لا يعمل بعد"),
       track: [
-        R("No offline message: an offline send fails as a run error", "لا رسالة عند انقطاع الإنترنت: يفشل الإرسال كخطأ تشغيل", "chat/content.tsx onEvent", "gap"),
+        R("No offline message: an offline send fails as a run error", "لا رسالة عند انقطاع الإنترنت: يفشل الإرسال كخطأ تشغيل", "chat/use-chat-run.ts onEvent", "gap"),
         R("Stop does not cancel a brief that is already being written", "الإيقاف لا يلغي صياغة بدأت بالفعل", "chat/refine.rs REFINE_SECS", "gap"),
         R("“Ask Codex to …” changes the agent for later chats too", "«اطلب من Codex …» يغيّر الوكيل للمحادثات اللاحقة أيضاً", "chat/target-pure.ts writeTarget", "gap"),
       ],

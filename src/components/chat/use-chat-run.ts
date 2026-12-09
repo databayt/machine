@@ -1,0 +1,146 @@
+"use client";
+
+// chat — the run's plumbing: busy, the next-message suggestion, stop, scrolling, the stream's events and the ledger's close
+import type { Event } from "../driver/types";
+import type { GateSource, Outcome } from "../gate/types";
+import type { Message } from "./message";
+import type { RunTrace } from "./trace-pure";
+import { brainFallbackState } from "../brain/actions";
+import { busStop } from "../door/actions";
+import { copy } from "./config";
+import { gateFinish, speakReplyIfAvailable } from "../gate/actions";
+import { parseTurn } from "./block-pure";
+import { plainFailure } from "./ready-pure";
+import { speak } from "../voice/actions";
+import { speakSummary } from "../gate/pure";
+import { stageSessionKey } from "./stage-pure";
+import { stop } from "./actions";
+import { useCallback, useState } from "react";
+import { useStickToBottom } from "./use-stick-to-bottom";
+import { useSuggest } from "./use-suggest";
+import type { Bag5 } from "./chat-bag";
+
+export function useChatRun(s: Bag5) {
+  const {
+    jobId, messages, privChat, stageChat, ctx, stoppedRef, imageJob, setMessages, setSession, speakRef, isAr,
+    chatPrivate, t,
+  } = s;
+  const busy = jobId !== null;
+  /** Runs that ended well: each one asks for the grey next message. */
+  const [ended, setEnded] = useState(0);
+  const suggested = useSuggest({ ended, messages, busy, off: privChat || !!stageChat.current, dept: ctx.dept });
+  /** Stop: a run is stopped in Rust; a send still being prepared (refine runs first) never starts. */
+  const stopJob = () => {
+    if (!jobId) return;
+    stoppedRef.current.add(jobId);
+    void (imageJob.current === jobId ? busStop(jobId) : stop(jobId));
+  };
+  const last = messages.at(-1);
+  /** The last real turn: a result an app sent back, or a command and its reply, is not one (Accept, the wizard and the follow-ups belong to the turn before it). */
+  const lastIdx = messages.findLastIndex((m) => !m.result && !m.command);
+  const lastTurn = lastIdx >= 0 ? messages[lastIdx] : undefined;
+  const {
+    ref: scrollRef,
+    onScroll,
+    away,
+    scrollToBottom,
+  } = useStickToBottom(
+    `${messages.length}.${last?.text.length ?? 0}.${last?.tools.length ?? 0}.${last?.live}`,
+  );
+
+  /** A menu under the box in a chat grows the bottom bar and shrinks the conversation: a reader at the end stays at the end. */
+  const keepEnd = useCallback(() => {
+    if (!away) requestAnimationFrame(() => scrollToBottom(false));
+  }, [away, scrollToBottom]);
+
+  const patchLast = useCallback((f: (m: Message) => Message) => {
+    setMessages((all) => all.map((m, i) => (i === all.length - 1 ? f(m) : m)));
+  }, []);
+
+  /** A stage chat remembers its session, so the stage's discussion is its own chat next time. */
+  const rememberStageSession = useCallback((id: string) => {
+    const s = stageChat.current;
+    if (!s) return;
+    try {
+      localStorage.setItem(stageSessionKey(s.film, s.stage), id);
+    } catch {}
+  }, []);
+
+  const onEvent = useCallback(
+    (e: Event) => {
+      // A tool still running when the next thing arrives has finished.
+      const settle = (m: Message): Message =>
+        m.live ? { ...m, tools: [...m.tools, m.live], live: null } : m;
+      switch (e.kind) {
+        case "started":
+          setSession(e.session);
+          rememberStageSession(e.session);
+          break;
+        case "text":
+          patchLast((m) => ({
+            ...settle(m),
+            text: m.text ? `${m.text}\n\n${e.text}` : e.text,
+          }));
+          break;
+        case "tool":
+          patchLast((m) => ({ ...settle(m), live: e.name }));
+          break;
+        case "done":
+          if (e.session) {
+            setSession(e.session);
+            rememberStageSession(e.session);
+          }
+          if (speakRef.current && e.ok && e.result)
+            void speak(parseTurn(e.result).prose, isAr ? "ar" : "en").catch(() => {});
+          patchLast((m) => {
+            const failed = !e.ok && e.result !== "stopped";
+            const why = failed ? plainFailure(e.result ?? "", isAr, chatPrivate.current) : null;
+            // A finished turn that ends with a block: questions show the wizard, a plan the plan card, a spec the spec card.
+            const { prose, questions, plan, spec, remember } = failed
+              ? { prose: m.text || e.result || "", questions: null, plan: null, spec: null, remember: null }
+              : parseTurn(m.text || e.result || "");
+            return {
+              ...settle(m),
+              streaming: false,
+              text: prose,
+              asked: questions,
+              planBlock: plan,
+              spec,
+              remember,
+              error: failed ? (why?.kind ? why.text : t(copy.runError)) : undefined,
+              failKind: why?.kind ?? undefined,
+            };
+          });
+          break;
+        case "error":
+          patchLast((m) => {
+            const why = plainFailure(e.message, isAr, chatPrivate.current);
+            return { ...settle(m), streaming: false, error: why.text, failKind: why.kind ?? undefined };
+          });
+          break;
+      }
+    },
+    [patchLast, isAr, t, rememberStageSession],
+  );
+
+  /**
+   * The run ended: the ledger learns how (a session that fell back to a free route counts as `fallback`), and a spoken
+   * message is answered aloud, in at most 300 characters, when the voice feature can (and read-aloud is not already on).
+   */
+  const closeGate = useCallback(
+    async (gateId: string, end: Outcome | null, startedAt: number, sid: string | null, source: GateSource | undefined, finalText: string, trace: RunTrace) => {
+      let outcome: Outcome = end ?? "fail";
+      if (outcome === "ok" && sid && (await brainFallbackState(sid).catch(() => null))) outcome = "fallback";
+      // The trace goes to the local ledger line only (sync strips it before upload).
+      void gateFinish(gateId, outcome, Date.now() - startedAt, sid, trace);
+      if (source === "voice" && outcome !== "fail" && !speakRef.current && finalText.trim()) {
+        void speakReplyIfAvailable(speakSummary(parseTurn(finalText).prose), isAr ? "ar" : "en");
+      }
+    },
+    [isAr],
+  );
+  return {
+    busy, ended, setEnded, suggested, stopJob, last, lastIdx, lastTurn, scrollRef, onScroll, away, scrollToBottom,
+    keepEnd, patchLast, rememberStageSession, onEvent, closeGate,
+  };
+}

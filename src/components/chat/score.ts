@@ -1,168 +1,18 @@
 // chat — the home options, scored on the client: the station's superset (`board --all`) re-ranked by the context vector
 // on every toggle (sub, block, target, model, effort, gear pick, typed terms) within one frame. No spawn per tap.
-// Pure: no React, no IPC (node --test src/components/chat/score.test.ts).
-import type { Board } from "../pack/types.ts"
+// The shapes are in score-board.ts, the signals in score-signals.ts. Pure: no React, no IPC (node --test src/components/chat/score.test.ts).
 import type { ChatCtx } from "./context-vector.ts"
 import { tokenize } from "./keywords.ts"
 import { MAX_OPTIONS, type HomeOption } from "./options.ts"
+import {
+  type BoardCandidate, DAY_MS, DEFAULT_WEIGHTS, DISMISS_DAYS, FAMILY_MAX, POOL_CANDIDATES, type OptionKind, type RankExtras, type ScoredOption, STALE_SHOWN,
+} from "./score-board.ts"
+import {
+  TURN_MAX, UNHEALTHY, clean, effortFit, familyOf, fillVars, hasVar, norm, padded, phraseHit, poolWeights, roleRank, targetFit, urgencyByFormula, weightOf,
+} from "./score-signals.ts"
 
-// ---- the wire types of `station.mjs board --all --json` ----------------------------------------------
-// Hand-written and kept here (not in pack/types.ts, which ts-rs regenerates and would drop them).
-
-/** What tapping a candidate does: fill a formula, write a prompt, open an app page, run a tool. */
-export type CandidateAction = "fill" | "prompt" | "open" | "run"
-
-/** The server-side signals of one candidate (0..1 each); the client computes the rest. */
-export interface CandidateBase { waiting: number; continue: number; sprint: number; drive: number; due: number; habit: number; repo: number }
-
-/** One scorable action of the board: a formula or a quick action. */
-export interface BoardCandidate {
-  /** The formula id or the quick action's id. */
-  id: string
-  kind: "formula" | "quick"
-  action: CandidateAction
-  /** `waiting`, `next` or `start`. */
-  role: string
-  label: { en: string; ar: string }
-  icon: string | null
-  route: string | null
-  /** `build`, `research`, ... or null when unknown. */
-  lane: string | null
-  /** The slot values handed to `fill`. */
-  set: Record<string, string>
-  /** A quick action's prompt with `{repo}`, `{block}`, `{sub}`, `{issue}` not substituted. */
-  prompt: string | null
-  /** The app route an `open` action navigates to. */
-  open: string | null
-  /** The tool a `run` action executes. */
-  exec: { argv: string[] } | null
-  repos: string[]
-  subs: string[]
-  blocks: string[]
-  /** Trigger phrases and labels (en + ar), lowercased: for text, sub and block matching. */
-  terms: string[]
-  base: CandidateBase
-  why: string[]
-  health_only: boolean
-}
-
-/** `board --all`: today's board plus the weights and every candidate. */
-export type BoardAll = Board & { weights: Record<string, number>; candidates: BoardCandidate[] }
-
-/** The station's weights (`engine.json board.weights`); used when the board sent none. */
-export const DEFAULT_WEIGHTS: Record<string, number> = {
-  waiting: 5, continue: 3, sprint: 3, drive: 2, due: 2, habit: 1,
-  repo: 2, sub: 2, block: 3, issue: 3, target: 2, pool: 1, typed: 2, dismiss: -2, stale: -1, urgent: 1,
-}
-
-const DAY_MS = 86_400_000
-/** A dismissal counts for this long. */
-export const DISMISS_DAYS = 7
-/** Shown this often and never picked makes an option stale. */
-export const STALE_SHOWN = 3
-/** The most options of one id family on the home. */
-export const FAMILY_MAX = 2
-/** The pool prompts that join as candidates. */
-export const POOL_CANDIDATES = 5
-const HALF_LIFE_DAYS = 30
-
-export interface PoolItem { text: string; count: number; lastMs: number }
-export interface LogItem { id: string; picks: number; dismissals: number; shown: number; lastDismissMs: number }
-
-/** The person's own sprint, for the urgency signal: only open tasks of theirs that name a formula count. */
-export interface SprintUrgency {
-  /** The sprint's last day, `YYYY-MM-DD`. */
-  end: string | null
-  login: string
-  tasks: readonly { formula: string | null; owner: string | null; due: string | null; state: string | null }[]
-}
-
-/** Urgency starts this many days before the sprint's end or a task's due date. */
-export const URGENT_DAYS = 7
-const OVER_STATES = new Set(["done", "closed"])
-
-const endOfDay = (ymd: string | null | undefined): number | null => {
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec((ymd ?? "").trim())
-  const t = m ? Date.parse(`${m[1]}T23:59:59Z`) : NaN
-  return Number.isFinite(t) ? t : null
-}
-
-/**
- * How near the sprint's end or the task's due date is, 0..1: 0 a week away or more, rising evenly, 1 on the day or past it. One
- * signal with a cap (its weight is 1, a tenth of what a waiting row gets): it lifts a task's formula a little, never above a choice
- * the person made. Deterministic: the clock is `nowMs`.
- */
-export function urgencyOf(task: { due: string | null }, sprintEnd: string | null, nowMs: number): number {
-  const ends = [endOfDay(task.due), endOfDay(sprintEnd)].filter((x): x is number => x !== null)
-  if (!ends.length) return 0
-  const days = (Math.min(...ends) - nowMs) / DAY_MS
-  return Math.min(1, Math.max(0, 1 - days / URGENT_DAYS))
-}
-
-/** The urgency of each formula the person's own open sprint tasks name (the nearest wins). */
-export function urgencyByFormula(s: SprintUrgency | null | undefined, nowMs: number): Map<string, number> {
-  const out = new Map<string, number>()
-  const me = (s?.login ?? "").trim().toLowerCase()
-  if (!s || !me) return out
-  for (const t of s.tasks) {
-    if (!t.formula || (t.owner ?? "").trim().toLowerCase() !== me || OVER_STATES.has((t.state ?? "").trim().toLowerCase())) continue
-    const u = urgencyOf(t, s.end, nowMs)
-    if (u > (out.get(t.formula) ?? 0)) out.set(t.formula, u)
-  }
-  return out
-}
-
-export interface RankExtras {
-  /** The person's own sprint: their open tasks rank a little higher as the end or a due date nears. */
-  sprint?: SprintUrgency | null
-  /** The gate's pool prompts (frequency, recency). */
-  pool?: PoolItem[]
-  /** "For you": the turn's items. They are scored (waiting), not pinned. */
-  turn?: HomeOption[]
-  /** The station log per option id. */
-  log?: LogItem[]
-  nowMs: number
-}
-
-export type OptionKind = "fill" | "prompt" | "open" | "run"
-
-/** A home row plus what scoring knows about it. */
-export interface ScoredOption extends HomeOption {
-  id: string
-  kind: OptionKind
-  role: string
-  score: number
-  /** Why it is here: the station's lines, then the client's signals that contributed. */
-  why: string[]
-  /** Every signal's raw value, 0..1. */
-  sig: Record<string, number>
-  open: string | null
-  exec: { argv: string[] } | null
-}
-
-// ---- helpers ----------------------------------------------------------------------------------------
-
-const norm = (s: string | null | undefined): string => tokenize(s ?? "").map((t) => t.norm).join(" ")
-const padded = (s: string | null | undefined): string => ` ${norm(s)} `
-const clean = (s: string | null | undefined) => (s ?? "").trim()
-/** The text before the last "." — an option's family. */
-export const familyOf = (id: string): string => (id.includes(".") ? id.slice(0, id.lastIndexOf(".")) : id)
-const ROLE_RANK: Record<string, number> = { waiting: 0, next: 1, start: 2 }
-const roleRank = (r: string) => ROLE_RANK[r] ?? 3
-
-const VARS = /\{(repo|block|sub|issue)\}/g
-const hasVar = (s: string | null | undefined, name: string) => !!s && s.includes(`{${name}}`)
-
-/** `{repo}`, `{block}`, `{sub}`, `{issue}` filled from the context; null when one has no value. */
-export function fillVars(s: string, ctx: Pick<ChatCtx, "repo" | "block" | "sub" | "issue">): string | null {
-  const v: Record<string, string> = { repo: ctx.repo, block: ctx.block, sub: ctx.sub, issue: ctx.issue ?? "" }
-  let missing = false
-  const out = s.replace(VARS, (_m, k: string) => {
-    if (!v[k]) missing = true
-    return v[k] ?? ""
-  })
-  return missing ? null : out
-}
+export * from "./score-board.ts"
+export { URGENT_DAYS, type SprintUrgency, TURN_MAX, effortFit, familyOf, fillVars, targetFit, urgencyByFormula, urgencyOf } from "./score-signals.ts"
 
 interface Cand {
   c: BoardCandidate
@@ -174,52 +24,6 @@ interface Cand {
   pooled: boolean
   /** Pool signal known up front (a pool candidate is its own match). */
   poolSig?: number
-}
-
-function weightOf(w: Record<string, number>, k: string): number {
-  const v = w[k] ?? DEFAULT_WEIGHTS[k] ?? 0
-  return Number.isFinite(v) ? v : 0
-}
-
-function poolWeights(pool: PoolItem[], nowMs: number): number[] {
-  const max = Math.max(1, ...pool.map((p) => p.count))
-  return pool.map((p) => {
-    const freq = Math.log(1 + Math.max(0, p.count)) / Math.log(1 + max)
-    const age = p.lastMs > 0 ? Math.max(0, nowMs - p.lastMs) / DAY_MS : 0
-    return freq * 0.5 ** (age / HALF_LIFE_DAYS)
-  })
-}
-
-/** Lane fit: a code agent builds, a web seat researches, kun's own chat does anything. */
-export function targetFit(kind: ChatCtx["target"]["kind"], lane: string | null): number {
-  if (kind === "kun" || !lane) return 0.5
-  if (kind === "driver") return lane === "build" || lane === "work" || lane === "mechanical" ? 1 : lane === "judge" ? 0.5 : 0
-  return lane === "research" || lane === "lookup" || lane === "text" ? 1 : lane === "judge" ? 0.5 : 0
-}
-
-/** Effort fit: the chosen model or effort says how deep the work is. Opus or high effort suits judge/work, Haiku or low
- *  suits research/lookup/mechanical, Sonnet or medium suits build. Null when neither is set. */
-export function effortFit(model: string, effort: string, lane: string | null): number | null {
-  const e = (effort || "").toLowerCase()
-  const m = (model || "").toLowerCase()
-  const depth = /high|max/.test(e) ? "deep" : e === "low" ? "light" : e === "medium" ? "mid" : m.includes("opus") ? "deep" : m.includes("haiku") ? "light" : m.includes("sonnet") ? "mid" : null
-  if (!depth || !lane) return depth ? 0.5 : null
-  const deep = lane === "judge" || lane === "work" || lane === "captain"
-  const light = lane === "research" || lane === "lookup" || lane === "mechanical" || lane === "text"
-  if (depth === "deep") return deep ? 1 : light ? 0 : 0.5
-  if (depth === "light") return light ? 1 : deep ? 0 : 0.5
-  return lane === "build" ? 1 : 0.5
-}
-
-/** At most this many "For you" rows among the three, so the board always has room to answer a toggle. */
-export const TURN_MAX = 1
-
-const UNHEALTHY = (h: string) => !!h && !["green", "ok", "healthy"].includes(h.toLowerCase())
-
-function phraseHit(termsN: string[], phraseN: string): boolean {
-  if (!phraseN) return false
-  const p = ` ${phraseN} `
-  return termsN.some((t) => t === phraseN || ` ${t} `.includes(p))
 }
 
 // ---- rank -------------------------------------------------------------------------------------------

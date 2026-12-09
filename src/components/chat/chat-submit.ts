@@ -1,0 +1,109 @@
+"use client";
+
+// chat — what Enter does: the privacy stop, commands, the draft's refine, the gate, and the wizard's answers
+import { type Answered, DECLINED_MESSAGE, answersMessage } from "./ask-pure";
+import type { GateSource } from "../gate/types";
+import { type ParsedCommand, parseCommand, splitAsk } from "./command-pure";
+import { type PrivacyStop, answerPrivate, hasCrm, privacyStop, readable, wantsIssue } from "./private-pure";
+import { copy } from "./config";
+import { fileRefine } from "../social/send-refine";
+import { getRefineTarget, routeRefine } from "../social/refine-target";
+import { matchText } from "../pack/actions";
+import { readTarget } from "./target-pure";
+import { copy as socialCopy } from "../social/config";
+import { splitReferences } from "./attach";
+import { stationFocus } from "./focus";
+import { stopLine } from "./chat-local";
+import { usableMatch } from "./options";
+import type { Bag19 } from "./chat-bag";
+
+export function chatSubmit(s: Bag19) {
+  const {
+    chatPrivate, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
+    stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send,
+  } = s;
+  /**
+   * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
+   * anything else, a filled formula and any reply in a running chat send.
+   */
+  /** Whether a typed message may be sent in this chat (null) or stops first; `cmd` is the chat command it starts, when it does. */
+  const privateStopFor = (text: string, cmd: ParsedCommand | null, withCrm = false): PrivacyStop => {
+    const priv = answerPrivate(withCrm || hasCrm(text), chatPrivate.current);
+    if (!priv) return null;
+    const askTarget = cmd?.name === "ask" ? (splitAsk(cmd.arg, cmdData.snap.rows).row?.target ?? null) : null;
+    const command = cmd?.name === "ask" ? "ask" : cmd?.name === "image" ? "image" : cmd?.name === "blender" || cmd?.name === "filmcraft" ? "tool" : null;
+    return privacyStop({ priv, command: cmd && !command ? "tool" : command, askTarget, target: readTarget(), issues: !cmd && wantsIssue(text, stationRef.current?.record) });
+  };
+  /** The composer's check before it clears the box: a sentence when the send must stop. */
+  const canSend = (text: string, withCrm: boolean): string | null => {
+    // A request is starting (its card, fill, questions or run): nothing else is sent, and the words stay in the box.
+    if (starter.starting) return t(copy.startWait);
+    // A draft is attached ("Change with Kun"): words too short or too long for the refine stay in the box, with the reason.
+    if (routeRefine(text, getRefineTarget(), ctx.dept).kind === "short" && !parseCommand(text, cmdData.snap.toolIds)) return t(socialCopy.refineShort);
+    const stop = privateStopFor(text, parseCommand(text, cmdData.snap.toolIds), withCrm);
+    return stop ? stopLine(stop, isAr) : null;
+  };
+  /** The attached draft's change request: filed as the draft's next turn, one short line in the chat; on failure the words return to the box. */
+  const sendRefine = async (text: string, body: { parentId: string; instruction: string } | null) => {
+    const why = body ? await fileRefine(body) : t(socialCopy.refineShort);
+    if (!why) return say(text.trim(), t(socialCopy.refineLine));
+    say("", t(socialCopy.refineFailed).replace("{why}", why));
+    setFill({ text, focus: true, n: ++fillN.current });
+  };
+  const submitText = async (text: string, source: GateSource = "typed", dirs: string[] = []) => {
+    // A chat command is answered here, before the stage chat, the formula match, the gate and the front layer: no model runs.
+    // Anything else that starts with a slash goes on exactly as before (skills keep working).
+    const cmd = parseCommand(text, cmdData.snap.toolIds);
+    // A private chat (a CRM record in it) stops here, before a target moves or a run starts; the words stay in the turn.
+    const stop = privateStopFor(text, cmd);
+    if (stop && !busy) return say(text.trim(), stopLine(stop, isAr));
+    if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
+    // A draft is attached: this message is the change asked of Kun, never the agent's.
+    const toKun = routeRefine(text, getRefineTarget(), ctx.dept);
+    if (toKun.kind !== "agent" && !busy) return void sendRefine(text, toKun.kind === "refine" ? toKun.body : null);
+    // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
+    const picks = hintState.current.picks;
+    // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
+    const sc = stageChat.current;
+    if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
+    if (!busy && messages.every((m) => m.command) && !stationRef.current) {
+      const m = await matchText(ctx.dept, readable(text).text, ctx.repo || null, stationFocus(focusRef.current));
+      if (usableMatch(m)) {
+        const sp = splitReferences(text);
+        // No second Enter: the match starts (the card, the questions for what is missing, the run). If the fill fails, the
+        // person's own words go as they always did.
+        startRequest({
+          dept: m.dept || ctx.dept,
+          formula: m.id,
+          set: m.set ?? {},
+          sentence: (sp?.body ?? text).trim(),
+          from: "typed",
+          refs: sp?.block,
+          dirs,
+          source,
+          picks,
+          words: readable(sp?.body ?? text).text.trim(),
+          fallback: () => void sendRouted(text, source, picks, dirs),
+          refused: () => setFill({ text, focus: true, n: ++fillN.current }),
+        });
+        return;
+      }
+    }
+    void sendRouted(text, source, picks, dirs);
+  };
+  /** A held work order's Submit: clear the box, or put the caret in it to ask for the summary line. */
+  const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
+  const askSummary = () => setFill({ text: draft.current, focus: true, n: ++fillN.current });
+  /** The question card docks in the composer's slot while the last turn is asking. */
+  const openQuestions = lastTurn?.role === "assistant" && !!lastTurn.asked && !busy && !lastTurn.streaming ? lastTurn.asked : null;
+  /** The route the wizard's reply runs on: the turn that asked (the plan route), so the session carries on. */
+  const asking = lastTurn?.route ?? chosen?.id ?? null;
+  /** Submit: the answers go back into the same session at once. */
+  const answerWizard = (items: Answered[]) => void send(answersMessage(items), undefined, asking, { answers: items });
+  /** Cancel / Esc: the run is told to go on with sensible defaults. */
+  const declineWizard = () => void send(DECLINED_MESSAGE, undefined, asking, { declined: true });
+  return {
+    privateStopFor, canSend, sendRefine, submitText, afterSubmit, askSummary, openQuestions, asking, answerWizard,
+    declineWizard,
+  };
+}

@@ -60,7 +60,7 @@ export const GABRIEL: Page[] = [
       {
         head: T("The path of a first message", "مسار الرسالة الأولى"),
         flow: [
-          S("start", "You send the first message of a new chat", "ترسل الرسالة الأولى في محادثة جديدة", "chat/content.tsx currentFront"),
+          S("start", "You send the first message of a new chat", "ترسل الرسالة الأولى في محادثة جديدة", "chat/use-chat-send.ts currentFront"),
           S("ask", "Did the gate leave something open?", "هل تركت البوابة شيئاً مفتوحاً؟", "front/flow.ts gateLeftOpen", undefined, [
             B("no", "لا", [S("end", "No small model is asked. The run starts", "لا يُسأل أي نموذج صغير. ويبدأ التشغيل", "front/flow.ts frontStage")]),
             B("yes", "نعم", [S("step", "Your setting picks who reads it: Haiku 5.5, the 2B, or both", "يحدد إعدادك من يقرؤها: Haiku 5.5 أو 2B أو الاثنان", "front/choice.ts chooseSource")]),
@@ -71,7 +71,7 @@ export const GABRIEL: Page[] = [
             B("not sure", "غير متأكد", [S("step", "Nothing changes", "لا يتغير شيء")]),
             B("one job", "مهمة واحدة", [S("step", "It fills in the department and the route", "يملأ القسم والمسار")]),
           ]),
-          S("end", "The agent starts", "يبدأ الوكيل", "chat/trace-pure.ts traceFront"),
+          S("end", "The agent starts", "يبدأ الوكيل", "chat/trace-fold.ts traceFront"),
         ],
       },
       {

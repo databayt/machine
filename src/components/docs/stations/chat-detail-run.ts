@@ -148,7 +148,7 @@ export const CHAT_DETAIL_RUN: Record<string, StepDetail> = {
       "A command such as /blender runs again as the command. A private chat stays private. If the run fails again, the same error shows. After a failed agent, Use Kun sends the same message to Kun.",
       "الأمر مثل ‎/blender يُشغَّل ثانية كأمر. والمحادثة الخاصة تبقى خاصة. وإن فشل التشغيل ثانية ظهر الخطأ نفسه. وبعد فشل وكيل يرسل «استخدم كُن» الرسالة نفسها إلى كُن.",
     ),
-    refs: { code: ["chat/content.tsx sendToKun"] },
+    refs: { code: ["chat/chat-command.ts sendToKun"] },
   },
   "A folded line tells the story": {
     why: T(
@@ -159,7 +159,7 @@ export const CHAT_DETAIL_RUN: Record<string, StepDetail> = {
       "The trace never changes the answer. The first layer's note says what was used and why not (for example timeout, private, unauthorised). A stopped send keeps the note but shows nothing applied. The trace stays on this computer's ledger line.",
       "لا يغيّر الأثر الإجابة أبداً. وتقول ملاحظة الطبقة الأولى ما استُخدم ولماذا لم يُستخدم غيره (مثل انتهاء المهلة أو الخاص أو غير المصرّح). والإرسال الموقوف يحتفظ بالملاحظة ولا يُظهر أن شيئاً طُبّق. ويبقى الأثر في سطر السجل على هذا الجهاز.",
     ),
-    refs: { code: ["chat/trace-pure.ts summaryLine", "chat/score.ts explain"], issues: ["machine#83"] },
+    refs: { code: ["chat/trace-steps.ts summaryLine", "chat/score.ts explain"], issues: ["machine#83"] },
   },
   "It can speak": {
     why: T(

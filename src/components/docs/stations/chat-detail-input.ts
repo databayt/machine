@@ -13,7 +13,7 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "Nothing shows if the pool is empty or unreadable, outside the app, for a slash command, for a text over 400 characters, or when the caret is not at the end. Then it tries to finish the word from known names, and then shows in grey what the request still lacks.",
       "لا يظهر شيء إن كان المجمّع فارغاً أو غير مقروء، أو خارج التطبيق، أو مع أمر يبدأ بشرطة مائلة، أو نص فوق 400 حرف، أو إذا لم يكن المؤشر في النهاية. وعندها يحاول إكمال الكلمة من الأسماء المعروفة، ثم يعرض بالرمادي ما ينقص الطلب.",
     ),
-    refs: { code: ["chat/content.tsx ghost", "chat/composer.tsx ghostText"] },
+    refs: { code: ["chat/use-chat-prompts.ts ghost", "chat/use-composer-fields.ts ghostText"] },
   },
   "It reads your intent": {
     why: T(
@@ -46,7 +46,7 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "Only names of three letters or more are found, and a word goes to the first kind that claims it. A repo or block you name that is not the focused one offers a one-tap focus. Nothing moves until you tap.",
       "لا تُكتشف إلا الأسماء من ثلاثة أحرف فأكثر، وتذهب الكلمة إلى أول نوع يطالب بها. والمستودع أو البلوك الذي تسمّيه وليس المركَّز عليه يعرض تركيزاً بلمسة. ولا يتحرك شيء حتى تلمس.",
     ),
-    refs: { code: ["chat/content.tsx focusHere"] },
+    refs: { code: ["chat/chat-options.ts focusHere"] },
   },
   "A ready formula is offered": {
     why: T(
@@ -168,7 +168,7 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "If the station is unsure (confidence under 0.6), cannot be reached, or cannot fill the formula, the message goes on to the gate as you typed it.",
       "إن لم تكن المحطة متأكدة (ثقة أقل من 0.6) أو تعذّر الوصول إليها أو ملء الصيغة، مضت الرسالة إلى البوابة كما كتبتها.",
     ),
-    refs: { code: ["chat/options.ts usableMatch", "chat/content.tsx matchText"] },
+    refs: { code: ["chat/options.ts usableMatch", "chat/chat-fill.ts matchText"] },
   },
   "The formula asks, then runs": {
     why: T(
@@ -227,7 +227,7 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "The gate cannot fail it, because it is not used. If the run fails, the answer shows the error and Retry sends the same words again.",
       "لا تستطيع البوابة إفشالها لأنها لا تُستخدم. وإن فشل التشغيل ظهر الخطأ في الإجابة وأعاد «أعد المحاولة» إرسال الكلمات نفسها.",
     ),
-    refs: { code: ["chat/content.tsx retry"] },
+    refs: { code: ["chat/chat-command.ts retry"] },
   },
   "It goes through the gate": {
     why: T(

@@ -5,7 +5,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import * as voice from "../voice/actions"
 import { intentRead } from "../intent/actions.ts"
 import { type PrepareInput, type Prepared, runPrepare } from "./prepare.ts"
-import { EMPTY_VOCAB, sane } from "./pure.ts"
+import { EMPTY_VOCAB } from "./pure.ts"
 import { EMPTY_CATEGORIES, saneCategories } from "./task.ts"
 import type { CategoryFile, GatePack, LedgerLine, Outcome, PoolEntry, Vocab } from "./types.ts"
 
@@ -22,7 +22,7 @@ export async function gateVocab(): Promise<Vocab> {
   if (!isTauri()) return EMPTY_VOCAB
   if (Date.now() - vocabAt < TTL_MS) return vocabCache
   try {
-    vocabCache = sane(await invoke<Vocab>("plugin:gate|vocab"))
+    vocabCache = await invoke<Vocab>("plugin:gate|vocab")
   } catch {
     vocabCache = EMPTY_VOCAB
   }

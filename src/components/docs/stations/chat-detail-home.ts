@@ -24,7 +24,7 @@ export const CHAT_DETAIL_HOME: Record<string, StepDetail> = {
       "It is asked again only when the department, the repo or the health light changes, and it never holds the home back. If the full list fails or is empty, the older board is used. If that is empty too, the pack's quick actions show.",
       "يُسأل من جديد فقط حين يتغير القسم أو المستودع أو ضوء الصحة، ولا يؤخر الشاشة أبداً. وإن فشلت القائمة الكاملة أو كانت فارغة استُخدمت اللوحة الأقدم. وإن كانت فارغة أيضاً ظهرت إجراءات الحزمة السريعة.",
     ),
-    refs: { code: ["chat/options.ts homeOptions", "chat/score.ts DEFAULT_WEIGHTS"], issues: ["machine#83"] },
+    refs: { code: ["chat/options.ts homeOptions", "chat/score-board.ts DEFAULT_WEIGHTS"], issues: ["machine#83"] },
   },
   "It shows the best three": {
     why: T(
@@ -46,7 +46,7 @@ export const CHAT_DETAIL_HOME: Record<string, StepDetail> = {
       "If the station cannot fill the formula, nothing starts and the option's English name goes in the box. Esc closes the questions and leaves the request in the chat with Continue. A tap during a run does nothing. A page option opens its page, and a tool option runs only a tool of the department's own pack.",
       "إن تعذّر على المحطة ملء الصيغة لم يبدأ شيء ووُضع اسم الخيار بالإنجليزية في المربع. ويغلق Esc الأسئلة ويُبقي الطلب في المحادثة مع «تابع». واللمس أثناء تشغيل لا يفعل شيئاً. وخيار الصفحة يفتح صفحته، وخيار الأداة لا يشغّل إلا أداة من حزمة القسم نفسه.",
     ),
-    refs: { code: ["chat/start.ts Starter", "intent/actions.ts intentQuestions", "chat/content.tsx runOption"], issues: ["machine#106"] },
+    refs: { code: ["chat/start.ts Starter", "intent/actions.ts intentQuestions", "chat/chat-options.ts runOption"], issues: ["machine#106"] },
   },
 
   // ---- 2. Set the scene ----
@@ -157,7 +157,7 @@ export const CHAT_DETAIL_HOME: Record<string, StepDetail> = {
       "Neither path works without a composed request. With none, both do nothing.",
       "لا يعمل أيٌّ من الطريقين دون طلب مكتوب. فإن لم يوجد لم يفعلا شيئاً.",
     ),
-    refs: { code: ["chat/content.tsx fillWith"] },
+    refs: { code: ["chat/chat-fill.ts fillWith"] },
   },
   "The round button sends it": {
     why: T(
@@ -179,7 +179,7 @@ export const CHAT_DETAIL_HOME: Record<string, StepDetail> = {
       "If the station cannot fill the formula, the box stays as it was.",
       "إن تعذّر على المحطة ملء الصيغة بقي المربع كما كان.",
     ),
-    refs: { code: ["chat/content.tsx fillWith"] },
+    refs: { code: ["chat/chat-fill.ts fillWith"] },
   },
 
 }

@@ -1,0 +1,189 @@
+import { recordReject } from "../gate/actions";
+import { hasArabic, moveHighlight } from "../intent/pure";
+import { takesSuggestion } from "./suggest-pure";
+import { liveFix, pairKey, undoFix } from "./live-pure";
+import type { SlashEntry } from "./keywords";
+import type { ComposerEnv } from "./composer-env";
+import type { composerWrite } from "./composer-write";
+import type { composerOptions } from "./composer-options";
+
+/** The textarea's two handlers: a change (autocorrect on a word boundary) and a key (undo, menus, completions, options, send). */
+export function composerKeys(
+  env: ComposerEnv,
+  w: ReturnType<typeof composerWrite>,
+  o: ReturnType<typeof composerOptions>,
+  pickSlash: (e: SlashEntry, clicked?: boolean) => Promise<void>,
+  submit: () => void,
+) {
+  const { props, text, setText, setWritten, ed, fl, mn, mk, sh } = env;
+  const { settings, next, onNextUsed } = props;
+  const { ref, setCaret, setRefineError, beforeRefine } = ed;
+  const { spellRef, textRef, applied, setFlash, pendingCaret, flashTimer, setSlashIdx, setSlashOff, setNextOff, setGhostText, setOptionAt } = fl;
+  const { slashOpen, slashItems, slashAt, menu, slashKey } = mn;
+  const { chipShown } = mk;
+  const { nextShown, composedShown, ghostShown, intentShown, optionsOpen, optionAtShown, optionsShown } = sh;
+  const { acceptChip, dismissChip, draftComposed } = w;
+  const { pickOption, skipSlot } = o;
+  const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const next = e.target.value;
+    let out = next;
+    let at = e.target.selectionStart;
+    // Autocorrect on a word boundary (a space or punctuation just typed). Not mid-IME, not a paste.
+    const sp = spellRef.current;
+    const fix = sp?.vocab && !(e.nativeEvent as InputEvent).isComposing ? liveFix(textRef.current, next, at, sp.vocab, sp.known, sp.rejected) : null;
+    applied.current = fix ? fix.applied : null;
+    setFlash(null);
+    if (fix) {
+      out = fix.text;
+      at = fix.caret;
+      pendingCaret.current = at;
+      setFlash([fix.fix.start, fix.fix.end]);
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+      flashTimer.current = setTimeout(() => setFlash(null), 300);
+    }
+    setText(out);
+    setCaret(at);
+    setRefineError(false);
+  };
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const undo = beforeRefine.current;
+    if (e.key === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey && undo && text === undo.after) {
+      e.preventDefault();
+      beforeRefine.current = null;
+      setWritten(undo.before);
+      return;
+    }
+    // Mid-composition (IME) every key belongs to the input method.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    // Backspace right after an autocorrect puts the original word back, and the pair is not offered again.
+    if (e.key === "Backspace" && !e.metaKey && !e.ctrlKey && !e.altKey && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
+      const back = undoFix(e.currentTarget.value, e.currentTarget.selectionStart, applied.current);
+      if (back) {
+        e.preventDefault();
+        applied.current = null;
+        spellRef.current?.rejected.add(pairKey(back.from, back.to));
+        spellRef.current?.rejected.add(pairKey(back.from.toLowerCase(), back.to.toLowerCase()));
+        void recordReject(back.from, back.to, "typed");
+        pendingCaret.current = back.caret;
+        setFlash(null);
+        setText(back.text);
+        setCaret(back.caret);
+        return;
+      }
+    }
+    if (slashOpen) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n = slashItems.length;
+        setSlashIdx((slashAt + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+        return;
+      }
+      // A command typed out in full ("/model") is sent by Enter, so a bare /model shows the current choice; Tab still picks.
+      // The same for "/model " with nothing after it and no row chosen: Enter must not pick the first row by accident.
+      const bare = !!menu && (menu.exact || (menu.kind === "argument" && !menu.fragment.trim() && slashAt === 0));
+      if ((e.key === "Enter" && !bare) || (e.key === "Tab" && !e.shiftKey)) {
+        e.preventDefault();
+        void pickSlash(slashItems[slashAt]!);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlashOff(slashKey);
+        return;
+      }
+    }
+    if (nextShown && next && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      if (takesSuggestion(e.key, hasArabic(next)) && el.selectionStart === el.selectionEnd) {
+        e.preventDefault();
+        const full = text + nextShown;
+        applied.current = null;
+        pendingCaret.current = full.length;
+        setText(full);
+        setCaret(full.length);
+        onNextUsed?.();
+        return;
+      }
+      if (e.key === "Escape" && !settings?.open) {
+        e.preventDefault();
+        e.stopPropagation();
+        setNextOff(next);
+        return;
+      }
+    }
+    if (composedShown && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      void draftComposed();
+      return;
+    }
+    if (chipShown && chipShown.kind !== "route" && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      void acceptChip(chipShown);
+      return;
+    }
+    if (ghostShown && !ghostShown.hint && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      const at = text + ghostShown.text;
+      setText(at);
+      setGhostText(null);
+      requestAnimationFrame(() => {
+        const el = ref.current;
+        if (!el) return;
+        el.setSelectionRange(at.length, at.length);
+        setCaret(at.length);
+      });
+      return;
+    }
+    if (chipShown && e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      dismissChip(chipShown);
+      return;
+    }
+    // The gear and send never show together, so with text in the box Escape closes the panel.
+    if (settings?.open && e.key === "Escape") {
+      e.preventDefault();
+      settings.onToggle();
+      return;
+    }
+    // The options of the detail being asked: after every key above, so a menu, a chip or a completion keeps its own keys.
+    if (intentShown && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.shiftKey && optionsOpen) {
+        // Down enters the options only from the end of the text; once inside, both arrows move.
+        const atEnd = el.selectionStart === el.selectionEnd && el.selectionEnd === el.value.length;
+        const to = optionAtShown !== null || (e.key === "ArrowDown" && atEnd) ? moveHighlight(optionAtShown, optionsShown.length, e.key) : undefined;
+        if (to !== undefined) {
+          e.preventDefault();
+          setOptionAt(to);
+          return;
+        }
+      }
+      // Enter picks a highlighted row and nothing else: with no row highlighted it sends.
+      if (e.key === "Enter" && !e.shiftKey && optionAtShown !== null) {
+        e.preventDefault();
+        pickOption(optionAtShown);
+        return;
+      }
+      // Tab picks the highlighted row, else the first, when no chip and no completion is on offer.
+      if (e.key === "Tab" && !e.shiftKey && optionsOpen && !chipShown && !(ghostShown && !ghostShown.hint)) {
+        e.preventDefault();
+        pickOption(optionAtShown ?? 0);
+        return;
+      }
+      // After the chip's own Escape: the detail is passed over.
+      if (e.key === "Escape" && (optionsOpen || ghostShown?.hint)) {
+        e.preventDefault();
+        e.stopPropagation();
+        skipSlot();
+        return;
+      }
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      submit();
+    }
+  };
+  return { onChange, onKeyDown };
+}
