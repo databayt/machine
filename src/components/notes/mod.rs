@@ -1,4 +1,4 @@
-//! notes — Markdown notes in `Documents/Kun/notes`, synced with kun.
+//! notes — Markdown notes in `~/.kun/machine/notes`, synced with kun.
 //!
 //! The folder is the truth on this computer: a note is a `.md` file, and any editor may change it.
 //! Every minute (and a moment after a write or a delete here) the machine pulls what changed on

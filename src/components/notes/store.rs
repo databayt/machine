@@ -82,15 +82,18 @@ pub fn file_of(dir: &Path, path: &str) -> PathBuf {
     path.split('/').fold(dir.to_path_buf(), |p, seg| p.join(seg))
 }
 
-/// `Documents/Kun/notes` (home when there is no Documents), created on first use.
+/// `~/.kun/machine/notes`, created on first use.
+///
+/// Never under Documents: macOS guards that folder with a privacy prompt, and the background sync
+/// touching it asked the person for access on every launch. The notes live on kun, so the next sync
+/// fills this folder again.
 ///
 /// # Errors
 /// When the folder cannot be created.
 pub fn notes_dir() -> Result<PathBuf, NotesError> {
-    let base = dirs::document_dir()
-        .or_else(dirs::home_dir)
-        .ok_or(NotesError::Invalid("this computer has no documents folder"))?;
-    let dir = base.join("Kun").join("notes");
+    let dir = crate::settings::machine_dir()
+        .map_err(|_| NotesError::Invalid("this computer has no home folder"))?
+        .join("notes");
     fs::create_dir_all(&dir).map_err(|e| io(&dir, &e))?;
     Ok(dir)
 }
