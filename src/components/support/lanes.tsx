@@ -10,7 +10,7 @@ import { Switch } from "../ui/switch"
 import { loopStatus, pinStage, runJob, setReadGroups } from "./actions"
 import { copy } from "./config"
 import { Card, Dot, ErrorLine, Field, Muted, Pill, RowList, useAction, useFlat, word, type T } from "./parts"
-import { ago, JOBS, jobTone, LANES, percent, PIN_STAGES, stageRow } from "./pure"
+import { ago, JOBS, LANES, percent, PIN_STAGES, stageRow } from "./view"
 import type { BenchView, Groups, JobRun, StageBench } from "./types"
 
 function Bars({ row, t }: { row: StageBench; t: T }) {
@@ -87,7 +87,7 @@ export function Lanes({ bench, t, onChange }: { bench: BenchView; t: T; onChange
 
 function Job({ job, run, now, isAr, t, onChange }: { job: string; run: JobRun | undefined; now: number; isAr: boolean; t: T; onChange: () => void }) {
   const act = useAction()
-  const tone = run ? jobTone(run) : "none"
+  const tone = run?.tone ?? "none"
   const flat = useFlat()
   const start = () =>
     void act.run(async () => {

@@ -15,7 +15,7 @@ import { copy } from "./config"
 import { Knowledge } from "./kb"
 import { Jobs, Lanes } from "./lanes"
 import { FlatProvider, Muted } from "./parts"
-import { counts, openCases, waitingCases, type SupportView, type View } from "./pure"
+import { counts, openCases, waitingCases, type SupportView, type View } from "./view"
 import { Trial } from "./trial"
 import { useSupport } from "./use-support"
 
@@ -43,7 +43,7 @@ export function SupportPanel({ view, lang }: { view?: SupportView; lang: Locale 
             </>
           )}
           {view === "knowledge" && <Knowledge entries={state.kb.entries} t={t} onChange={again} />}
-          {view === "trial" && <Trial cases={cases} lang={lang} now={now} t={t} onChange={again} />}
+          {view === "trial" && <Trial marking={state.toMark} lang={lang} now={now} t={t} onChange={again} />}
           {view === "jobs" && (
             <>
               <Jobs runs={state.runs} groups={state.groups} now={now} isAr={isAr} t={t} onChange={again} />
@@ -104,7 +104,7 @@ export function SupportPanel({ view, lang }: { view?: SupportView; lang: Locale 
         {tab === "knowledge" && <Knowledge entries={state.kb.entries} t={t} onChange={again} />}
         {tab === "lanes" && <Lanes bench={state.bench} t={t} onChange={again} />}
         {tab === "jobs" && <Jobs runs={state.runs} groups={state.groups} now={now} isAr={isAr} t={t} onChange={again} />}
-        {tab === "trial" && <Trial cases={cases} lang={lang} now={now} t={t} onChange={again} />}
+        {tab === "trial" && <Trial marking={state.toMark} lang={lang} now={now} t={t} onChange={again} />}
       </div>
     </div>
   )

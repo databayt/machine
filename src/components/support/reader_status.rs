@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::{
     reader::{FIRST_READ_GRACE_SECS, INBOX_REASONS, STALE_AFTER_SECS, WA_REASONS},
-    reader_types::{Gates, Groups, Health, InboxHealth, ReadStatus, WhatsappHealth},
+    reader_types::{Gates, Groups, Health, InboxHealth, Notice, ReadStatus, WhatsappHealth},
 };
 
 fn text(v: &Value, key: &str) -> Option<String> {
@@ -76,10 +76,12 @@ pub fn status_of(health: &Health, gates: &Gates, now: u64) -> ReadStatus {
 
 #[must_use]
 pub fn groups_of(health: &Health, gates: &Gates, now: u64) -> Groups {
+    let status = status_of(health, gates, now);
     Groups {
         enabled: gates.enabled,
         available: gates.available,
-        status: status_of(health, gates, now),
+        notice: Notice::of(status, gates.enabled, gates.available),
+        status,
         last_read_at: health.whatsapp.as_ref().filter(|w| w.ok).and_then(|w| w.at.clone()),
     }
 }

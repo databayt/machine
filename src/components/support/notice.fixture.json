@@ -1,0 +1,68 @@
+[
+ {
+  "status": "ok",
+  "enabled": true,
+  "available": true,
+  "notice": null
+ },
+ {
+  "status": "unknown",
+  "enabled": true,
+  "available": true,
+  "notice": null
+ },
+ {
+  "status": "off",
+  "enabled": false,
+  "available": true,
+  "notice": null
+ },
+ {
+  "status": "no-access",
+  "enabled": true,
+  "available": true,
+  "notice": "no-access"
+ },
+ {
+  "status": "stale",
+  "enabled": true,
+  "available": true,
+  "notice": "stale"
+ },
+ {
+  "status": "error",
+  "enabled": true,
+  "available": true,
+  "notice": "error"
+ },
+ {
+  "status": "no-access",
+  "enabled": true,
+  "available": false,
+  "notice": null
+ },
+ {
+  "status": "stale",
+  "enabled": false,
+  "available": true,
+  "notice": null
+ },
+ {
+  "status": "off",
+  "enabled": true,
+  "available": true,
+  "notice": null
+ },
+ {
+  "status": "ok",
+  "enabled": false,
+  "available": false,
+  "notice": null
+ },
+ {
+  "status": "error",
+  "enabled": true,
+  "available": false,
+  "notice": null
+ }
+]

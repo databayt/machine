@@ -342,3 +342,23 @@ async fn the_send_timer_shares_the_ingest_latch() {
     assert_eq!(tick_with(&gate, true, run).await, Tick::Busy, "that minute is skipped");
     assert_eq!(ran.load(Ordering::SeqCst), 0);
 }
+
+/// What the page's `deskNotice` answered for each status and switch (`notice.fixture.json`, recorded before it moved here).
+#[test]
+fn notices_match_the_page() {
+    let rows: Vec<serde_json::Value> = serde_json::from_str(include_str!("notice.fixture.json")).expect("fixture is JSON");
+    assert_eq!(rows.len(), 11);
+    for r in &rows {
+        let status = match r["status"].as_str().expect("status") {
+            "ok" => ReadStatus::Ok,
+            "no-access" => ReadStatus::NoAccess,
+            "stale" => ReadStatus::Stale,
+            "error" => ReadStatus::Error,
+            "off" => ReadStatus::Off,
+            _ => ReadStatus::Unknown,
+        };
+        let (enabled, available) = (r["enabled"].as_bool().expect("enabled"), r["available"].as_bool().expect("available"));
+        let got = Notice::of(status, enabled, available).map(|n| serde_json::to_value(n).expect("notice"));
+        assert_eq!(got.unwrap_or(serde_json::Value::Null), r["notice"], "{r}");
+    }
+}

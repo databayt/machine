@@ -1,7 +1,8 @@
 // production — the TS face of mod.rs. IPC to the local Rust plugin; every call degrades to "nothing to show".
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import { type Brand, type Film, type FilmSummary, parseBrand, parseList, parseStatus } from "./pure"
+import { type Film, parseStatus } from "./film"
+import type { Brand, FilmSummary } from "./types"
 
 /** A film's status with the raw shot list and asset manifest beside it (parsed into scenes by `parseScenes`). */
 export interface FilmData {
@@ -14,7 +15,7 @@ export interface FilmData {
 export async function listFilms(repo: string | null): Promise<FilmSummary[]> {
   if (!isTauri()) return []
   try {
-    return parseList(await invoke<unknown>("plugin:production|production_list", { repo: repo || null }))
+    return await invoke<FilmSummary[]>("plugin:production|production_list", { repo: repo || null })
   } catch {
     return []
   }
@@ -39,7 +40,7 @@ export function brandOf(identity: string): Promise<Brand | null> {
   if (!isTauri() || !identity) return Promise.resolve(null)
   let p = brands.get(identity)
   if (!p) {
-    p = invoke<unknown>("plugin:production|production_brand", { identity }).then(parseBrand, () => null)
+    p = invoke<Brand | null>("plugin:production|production_brand", { identity }).catch(() => null)
     brands.set(identity, p)
   }
   return p

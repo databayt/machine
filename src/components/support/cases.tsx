@@ -15,7 +15,7 @@ import { CaseActions } from "./case-actions"
 import { SendRow } from "./send"
 import { copy } from "./config"
 import { Card, ErrorLine, Field, Muted, Pill, RowList, useAction, useFlat, word, type T } from "./parts"
-import { ago, canSendHere, doorLabel, isInAppDoor, mediaSummary, planLine, sendOf, slaClock, slaOf, verdictLabel, type MediaKind } from "./pure"
+import { ago, canSendHere, doorLabel, isInAppDoor, mediaSummary, planLine, sendOf, slaClock, slaOf, verdictLabel, type MediaKind } from "./view"
 import type { Case, SendMeta } from "./types"
 
 const href = (lang: Locale, view: string, id: string) => `/${lang}/support/?view=${view}&item=${encodeURIComponent(id)}`

@@ -3,16 +3,17 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { forget, shared } from "@/lib/once"
 
-import { parseOutcome, type Closer, type Mark, type Outcome } from "./pure"
-import type { Approval, FixApplied, FixDry, FixView, GuideSlug, Scorecard, SendPreview, SupportState, WaChat } from "./types"
+import type { Closer, Mark } from "./view"
+import type { Approval, FixApplied, FixDry, FixView, GuideSlug, Outcome, Scorecard, SendPreview, SupportState, WaChat } from "./types"
 
 export const emptyState: SupportState = {
   cases: { updated: null, cases: [] },
+  toMark: [],
   bench: { updated: null, stages: [] },
   kb: { date: null, entries: [] },
   runs: [],
   health: { whatsapp: null, inbox: null },
-  groups: { enabled: false, available: false, status: "unknown", lastReadAt: null },
+  groups: { enabled: false, available: false, status: "unknown", lastReadAt: null, notice: null },
   sends: [],
 }
 
@@ -29,6 +30,12 @@ export async function supportState(): Promise<SupportState | null> {
 /** Grants or renews (true) or ends (false) the lease that keeps `support://live` flowing; no payload. */
 export async function supportWatch(on: boolean): Promise<void> {
   if (isTauri()) await invoke<void>("plugin:support|support_watch", { on })
+}
+
+/** A command that answers with what the trial loop said, read in Rust: close, mark, knowledge draft. */
+function outcome(cmd: string, args: Record<string, unknown>): Promise<Outcome> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<Outcome>("plugin:support|" + cmd, args).finally(() => forget("support:"))
 }
 
 function call(cmd: string, args?: Record<string, unknown>): Promise<string> {
@@ -87,12 +94,12 @@ export const emptyScorecard: Scorecard = { updated: null, baseline: { medianFirs
 /** Pulls the support issues from GitHub into the cases file (needs gh, never WhatsApp). */
 export const pullCases = () => call("support_pull").then(() => undefined)
 /** Records who closed a case; resolves with what the loop answered (`posted` is true once it reached the issue). */
-export const closeCase = (caseId: string, by: Closer, note?: string) => call("support_close", { caseId, by, note: note ?? null }).then(parseOutcome)
+export const closeCase = (caseId: string, by: Closer, note?: string) => outcome("support_close", { caseId, by, note: note ?? null })
 /** Abdout's quality mark on a closed case. */
-export const markCase = (caseId: string, mark: Mark) => call("support_mark", { caseId, mark }).then(parseOutcome)
+export const markCase = (caseId: string, mark: Mark) => outcome("support_mark", { caseId, mark })
 /** A knowledge entry for the loop to scrub into a draft; a refusal comes back as `ok: false` with its reason. */
 export const draftKnowledge = (caseId: string, e: { symptom: string; keywords: string[]; answerAr: string; answerEn: string; guideSlug: string }): Promise<Outcome> =>
-  call("support_kb_draft", { caseId, ...e }).then(parseOutcome)
+  outcome("support_kb_draft", { caseId, ...e })
 /** The guide slugs to pick from (none when hogwarts is not on this computer). */
 export async function guideSlugs(): Promise<GuideSlug[]> {
   if (!isTauri()) return []

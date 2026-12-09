@@ -1,0 +1,713 @@
+{
+ "lists": [
+  {
+   "input": [
+    {
+     "brand": "hogwarts",
+     "category": "intro",
+     "createdAt": "2026-11-01T00:00:00Z",
+     "id": "hogwarts-intro-a-v001",
+     "subject": "a"
+    },
+    {
+     "brand": "hogwarts",
+     "category": "promo",
+     "createdAt": "2026-11-20T00:00:00Z",
+     "id": "hogwarts-promo-b-v001",
+     "subject": "b",
+     "updatedAt": "2026-11-22T00:00:00Z"
+    }
+   ],
+   "expect": [
+    {
+     "id": "hogwarts-promo-b-v001",
+     "title": "hogwarts-promo-b-v001",
+     "brand": "hogwarts",
+     "slug": "promo-b",
+     "version": "",
+     "status": "",
+     "updated": "2026-11-22T00:00:00Z",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "hogwarts-intro-a-v001",
+     "title": "hogwarts-intro-a-v001",
+     "brand": "hogwarts",
+     "slug": "intro-a",
+     "version": "",
+     "status": "",
+     "updated": "2026-11-01T00:00:00Z",
+     "next": null,
+     "focus": []
+    }
+   ]
+  },
+  {
+   "input": "nope",
+   "expect": []
+  },
+  {
+   "input": null,
+   "expect": []
+  },
+  {
+   "input": {},
+   "expect": []
+  },
+  {
+   "input": [
+    1,
+    null,
+    {
+     "title": "no id"
+    },
+    "x",
+    [],
+    {
+     "id": ""
+    },
+    {
+     "id": "   "
+    },
+    {
+     "id": 5
+    }
+   ],
+   "expect": []
+  },
+  {
+   "input": [
+    {
+     "brand": "mkan",
+     "focus": [
+      "sd-ar",
+      3,
+      "sd-en",
+      null
+     ],
+     "id": "mkan-reel-homes-v002",
+     "next": "visual",
+     "status": "draft",
+     "title": "Homes",
+     "updated": "2026-11-30T10:00:00.000Z",
+     "version": "v002"
+    },
+    {
+     "brand": "mkan",
+     "focus": "sd-ar",
+     "id": "Mkan-Reel-Homes-V003",
+     "next": "  ",
+     "title": "  ",
+     "updatedAt": "2026-11-30T10:00:00Z"
+    },
+    {
+     "brand": "hogwarts",
+     "id": "hogwarts-intro-introduction-v001"
+    },
+    {
+     "brand": "x-only",
+     "id": "x-only-v1"
+    },
+    {
+     "brand": "",
+     "id": "v001"
+    },
+    {
+     "brand": "",
+     "id": "plain"
+    },
+    {
+     "brand": "a",
+     "category": "c",
+     "id": "a-b"
+    },
+    {
+     "brand": "a",
+     "id": "a-b-c",
+     "subject": "s"
+    },
+    {
+     "brand": "other",
+     "id": "ab-cd-v12"
+    },
+    {
+     "brand": "",
+     "id": "ab-cd-v12x"
+    },
+    {
+     "brand": "",
+     "id": "UPPER-id-v1"
+    },
+    {
+     "id": "9-x-v9"
+    },
+    {
+     "id": "same-1",
+     "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+     "id": "same-2",
+     "updatedAt": "2026-01-01T00:00:00Z"
+    },
+    {
+     "createdAt": "2025-12-31T23:59:59Z",
+     "id": "older"
+    },
+    {
+     "id": "dated",
+     "updated": "2026-01-01"
+    },
+    {
+     "id": "casey",
+     "updatedAt": "2026-01-01t00:00:00z"
+    },
+    {
+     "brand": "arabic",
+     "id": "arabic-بلقلم-v1",
+     "title": "بلقلم"
+    }
+   ],
+   "expect": [
+    {
+     "id": "Mkan-Reel-Homes-V003",
+     "title": "Mkan-Reel-Homes-V003",
+     "brand": "mkan",
+     "slug": "Mkan-Reel-Homes",
+     "version": "",
+     "status": "",
+     "updated": "2026-11-30T10:00:00Z",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "mkan-reel-homes-v002",
+     "title": "Homes",
+     "brand": "mkan",
+     "slug": "reel-homes",
+     "version": "v002",
+     "status": "draft",
+     "updated": "2026-11-30T10:00:00.000Z",
+     "next": "visual",
+     "focus": [
+      "sd-ar",
+      "sd-en"
+     ]
+    },
+    {
+     "id": "same-1",
+     "title": "same-1",
+     "brand": "",
+     "slug": "1",
+     "version": "",
+     "status": "",
+     "updated": "2026-01-01T00:00:00Z",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "same-2",
+     "title": "same-2",
+     "brand": "",
+     "slug": "2",
+     "version": "",
+     "status": "",
+     "updated": "2026-01-01T00:00:00Z",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "casey",
+     "title": "casey",
+     "brand": "",
+     "slug": "casey",
+     "version": "",
+     "status": "",
+     "updated": "2026-01-01t00:00:00z",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "dated",
+     "title": "dated",
+     "brand": "",
+     "slug": "dated",
+     "version": "",
+     "status": "",
+     "updated": "2026-01-01",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "older",
+     "title": "older",
+     "brand": "",
+     "slug": "older",
+     "version": "",
+     "status": "",
+     "updated": "2025-12-31T23:59:59Z",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "hogwarts-intro-introduction-v001",
+     "title": "hogwarts-intro-introduction-v001",
+     "brand": "hogwarts",
+     "slug": "intro-introduction",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "x-only-v1",
+     "title": "x-only-v1",
+     "brand": "x-only",
+     "slug": "only",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "v001",
+     "title": "v001",
+     "brand": "",
+     "slug": "v001",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "plain",
+     "title": "plain",
+     "brand": "",
+     "slug": "plain",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "a-b",
+     "title": "a-b",
+     "brand": "a",
+     "slug": "b",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "a-b-c",
+     "title": "a-b-c",
+     "brand": "a",
+     "slug": "b-c",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "ab-cd-v12",
+     "title": "ab-cd-v12",
+     "brand": "other",
+     "slug": "cd",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "ab-cd-v12x",
+     "title": "ab-cd-v12x",
+     "brand": "",
+     "slug": "cd-v12x",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "UPPER-id-v1",
+     "title": "UPPER-id-v1",
+     "brand": "",
+     "slug": "UPPER-id",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "9-x-v9",
+     "title": "9-x-v9",
+     "brand": "",
+     "slug": "x",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    },
+    {
+     "id": "arabic-بلقلم-v1",
+     "title": "بلقلم",
+     "brand": "arabic",
+     "slug": "بلقلم",
+     "version": "",
+     "status": "",
+     "updated": "",
+     "next": null,
+     "focus": []
+    }
+   ]
+  }
+ ],
+ "slugs": [
+  {
+   "id": "hogwarts-intro-introduction-v001",
+   "brand": "hogwarts",
+   "slug": "intro-introduction"
+  },
+  {
+   "id": "mkan-reel-homes-v002",
+   "brand": "",
+   "slug": "reel-homes"
+  },
+  {
+   "id": "a-v1",
+   "brand": "a",
+   "slug": "a"
+  },
+  {
+   "id": "v1",
+   "brand": "",
+   "slug": "v1"
+  },
+  {
+   "id": "A-b-v1",
+   "brand": "a",
+   "slug": "A-b"
+  },
+  {
+   "id": "a-b",
+   "brand": "a-b",
+   "slug": "b"
+  },
+  {
+   "id": "-v1",
+   "brand": "",
+   "slug": "-v1"
+  },
+  {
+   "id": "x",
+   "brand": "x",
+   "slug": "x"
+  },
+  {
+   "id": "ab-v1-v2",
+   "brand": "",
+   "slug": "v1"
+  },
+  {
+   "id": "a-V12",
+   "brand": "",
+   "slug": "a"
+  },
+  {
+   "id": "",
+   "brand": "",
+   "slug": ""
+  },
+  {
+   "id": "x-1",
+   "brand": "x",
+   "slug": "1"
+  }
+ ],
+ "fonts": [
+  {
+   "file": "Geist",
+   "name": "Geist"
+  },
+  {
+   "file": "geist",
+   "name": "geist"
+  },
+  {
+   "file": "thmanyah-sans-500.ttf",
+   "name": "Thmanyah Sans 500"
+  },
+  {
+   "file": "a_b-c.ttf",
+   "name": "A B C"
+  },
+  {
+   "file": "x.woff2",
+   "name": "X"
+  },
+  {
+   "file": "x.WOFF",
+   "name": "X"
+  },
+  {
+   "file": "x.eot",
+   "name": "x.eot"
+  },
+  {
+   "file": "-.ttf",
+   "name": ""
+  },
+  {
+   "file": "ß-ǆ-ŉ.ttf",
+   "name": "SS Ǆ ʼN"
+  },
+  {
+   "file": "1-2-a.otf",
+   "name": "1 2 A"
+  },
+  {
+   "file": "a--b",
+   "name": "A B"
+  },
+  {
+   "file": "_",
+   "name": ""
+  },
+  {
+   "file": "",
+   "name": ""
+  },
+  {
+   "file": ".ttf",
+   "name": ""
+  },
+  {
+   "file": "a.ttf.ttf",
+   "name": "A.ttf"
+  },
+  {
+   "file": "ABC-DEF",
+   "name": "ABC DEF"
+  },
+  {
+   "file": "ñandú-1",
+   "name": "Ñandú 1"
+  },
+  {
+   "file": "aTTF",
+   "name": "aTTF"
+  }
+ ],
+ "brands": [
+  {
+   "input": {
+    "fonts": {
+     "arabicBody": "thmanyah-sans-500.ttf",
+     "latin": "Geist"
+    },
+    "identity": "balqalam",
+    "logoData": "data:image/png;base64,AA==",
+    "palette": {
+     "canvas": "#faf9f5",
+     "ink": "#141413",
+     "numerals": "arab"
+    },
+    "voice": "house-ar"
+   },
+   "expect": {
+    "identity": "balqalam",
+    "logo": "data:image/png;base64,AA==",
+    "fonts": [
+     {
+      "role": "arabicBody",
+      "name": "Thmanyah Sans 500"
+     },
+     {
+      "role": "latin",
+      "name": "Geist"
+     }
+    ],
+    "palette": [
+     {
+      "name": "canvas",
+      "hex": "#faf9f5"
+     },
+     {
+      "name": "ink",
+      "hex": "#141413"
+     }
+    ],
+    "voice": "house-ar"
+   }
+  },
+  {
+   "input": {},
+   "expect": null
+  },
+  {
+   "input": null,
+   "expect": null
+  },
+  {
+   "input": [],
+   "expect": null
+  },
+  {
+   "input": "x",
+   "expect": null
+  },
+  {
+   "input": {
+    "identity": ""
+   },
+   "expect": null
+  },
+  {
+   "input": {
+    "identity": 5
+   },
+   "expect": null
+  },
+  {
+   "input": {
+    "identity": "a"
+   },
+   "expect": {
+    "identity": "a",
+    "logo": null,
+    "fonts": [],
+    "palette": [],
+    "voice": null
+   }
+  },
+  {
+   "input": {
+    "fonts": {
+     "a": "x.TTF",
+     "b": "My_font-bold-700.otf",
+     "c": "",
+     "d": 5,
+     "e": "a b.woff2",
+     "f": "-lead-.ttf",
+     "g": "WOFF.woff",
+     "h": "ünï-cödé.woff2",
+     "i": "thmanyah-serif-display-900.ttf",
+     "j": "plain name",
+     "k": "  "
+    },
+    "identity": "b",
+    "logoData": "",
+    "palette": {
+     "a": "#fff",
+     "b": "fff",
+     "c": "",
+     "d": 3,
+     "e": "#",
+     "f": " #x"
+    },
+    "voice": " "
+   },
+   "expect": {
+    "identity": "b",
+    "logo": null,
+    "fonts": [
+     {
+      "role": "a",
+      "name": "X"
+     },
+     {
+      "role": "b",
+      "name": "My Font Bold 700"
+     },
+     {
+      "role": "e",
+      "name": "A b"
+     },
+     {
+      "role": "f",
+      "name": "Lead"
+     },
+     {
+      "role": "g",
+      "name": "WOFF"
+     },
+     {
+      "role": "h",
+      "name": "Ünï Cödé"
+     },
+     {
+      "role": "i",
+      "name": "Thmanyah Serif Display 900"
+     },
+     {
+      "role": "j",
+      "name": "plain name"
+     }
+    ],
+    "palette": [
+     {
+      "name": "a",
+      "hex": "#fff"
+     },
+     {
+      "name": "e",
+      "hex": "#"
+     }
+    ],
+    "voice": null
+   }
+  },
+  {
+   "input": {
+    "fonts": [
+     "x"
+    ],
+    "identity": "c",
+    "palette": "no"
+   },
+   "expect": {
+    "identity": "c",
+    "logo": null,
+    "fonts": [],
+    "palette": [],
+    "voice": null
+   }
+  },
+  {
+   "input": {
+    "fonts": {
+     "a": "first-one.ttf",
+     "z": "last-one.ttf"
+    },
+    "identity": "d"
+   },
+   "expect": {
+    "identity": "d",
+    "logo": null,
+    "fonts": [
+     {
+      "role": "a",
+      "name": "First One"
+     },
+     {
+      "role": "z",
+      "name": "Last One"
+     }
+    ],
+    "palette": [],
+    "voice": null
+   }
+  }
+ ]
+}

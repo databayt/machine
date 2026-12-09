@@ -10,6 +10,7 @@ use super::{
     },
     send_types::{Approval, FixCount, FixLine, Outgoing, Proposal, SendMeta, SendPreview},
     valid_id,
+    verdict::preview_verdict,
 };
 
 fn text(v: &Value, key: &str) -> Option<String> {
@@ -88,6 +89,7 @@ pub fn parse_preview(line: &str) -> Option<SendPreview> {
         )
     };
     Some(SendPreview {
+        verdict: preview_verdict(ready, reason.as_deref()),
         text: body.trim().to_owned(),
         chat_title: v.get("chatTitle").and_then(Value::as_str).and_then(|t| plain(t, MAX_NAME_CHARS)),
         ready,

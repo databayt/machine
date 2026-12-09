@@ -9,21 +9,20 @@ import { computeScorecard, emptyScorecard, scorecard } from "./actions"
 import { CaseCards } from "./cases"
 import { copy } from "./config"
 import { Card, Dot, ErrorLine, Field, Muted, Pill, RowList, useAction, type T } from "./parts"
-import { THRESHOLDS, gateChecks, minutes, percent, toMark, weeksNewestFirst, type GateKey } from "./pure"
-import type { Case, Gate, Scorecard, Week } from "./types"
+import { minutes, percent } from "./view"
+import type { Case, Gate, GateKey, Scorecard, Week } from "./types"
 
 const shown = (key: GateKey, v: number | null, isAr: boolean): string =>
   v === null ? "—" : key === "closedShare" || key === "qualityShare" ? percent(v) : key === "medianFirstReplyMin" ? minutes(v, isAr) : String(v)
 
-const limit = (key: GateKey, t: T, isAr: boolean): string => {
-  const v = THRESHOLDS[key]
+const limit = (key: GateKey, v: number, t: T, isAr: boolean): string => {
   if (key === "privacyIncidents") return `${t(copy.exactly)} ${v}`
   if (key === "medianFirstReplyMin") return `${t(copy.under)} ${minutes(v, isAr)}`
   return `${t(copy.atLeast)} ${percent(v)}`
 }
 
 function GateBlock({ gate, t, isAr }: { gate: Gate | null; t: T; isAr: boolean }) {
-  const checks = gate ? gateChecks(gate) : []
+  const checks = gate?.checks ?? []
   const tone = !gate ? "none" : gate.pass ? "ok" : "fail"
   return (
     <Card>
@@ -40,7 +39,7 @@ function GateBlock({ gate, t, isAr }: { gate: Gate | null; t: T; isAr: boolean }
               <Dot tone={c.pass === null ? "none" : c.pass ? "ok" : "fail"} />
               <span className="min-w-0 flex-1 truncate">{t(copy.checks[c.key])}</span>
               <span dir="ltr" className="text-muted-foreground shrink-0 tabular-nums">
-                {shown(c.key, c.value, isAr)} · {limit(c.key, t, isAr)}
+                {shown(c.key, c.value, isAr)} · {limit(c.key, c.limit, t, isAr)}
               </span>
             </li>
           ))}
@@ -88,7 +87,7 @@ function WeekRow({ w, t, isAr }: { w: Week; t: T; isAr: boolean }) {
   )
 }
 
-export function Trial({ cases, lang, now, t, onChange }: { cases: Case[]; lang: Locale; now: number; t: T; onChange: () => void }) {
+export function Trial({ marking, lang, now, t, onChange }: { marking: Case[]; lang: Locale; now: number; t: T; onChange: () => void }) {
   const isAr = lang === "ar"
   const [card, setCard] = useState<Scorecard | null>(null)
   const compute = useAction()
@@ -112,7 +111,6 @@ export function Trial({ cases, lang, now, t, onChange }: { cases: Case[]; lang: 
       {compute.busy ? t(copy.computing) : t(copy.compute)}
     </Pill>
   )
-  const marking = toMark(cases)
 
   return (
     <div className="flex flex-col gap-6">
@@ -128,7 +126,7 @@ export function Trial({ cases, lang, now, t, onChange }: { cases: Case[]; lang: 
             {t(copy.baseline)}: {t(copy.median)} {minutes(card.baseline.medianFirstReplyMin, isAr)} · p90 {minutes(card.baseline.p90FirstReplyMin, isAr)}
           </Muted>
           <RowList grid="flex flex-col gap-3">
-            {weeksNewestFirst(card).map((w) => (
+            {card.weeks.map((w) => (
               <WeekRow key={w.week} w={w} t={t} isAr={isAr} />
             ))}
           </RowList>

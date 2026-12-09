@@ -9,7 +9,8 @@ import { stationCompose, stationSettings } from "../pack/actions"
 import { tr } from "../chat/config"
 import { filmData, listFilms, lockStage, type FilmData } from "./actions"
 import { copy } from "./config"
-import { type FilmSummary, type Light, STAGES, defaultFilm, defaultSettings, gateOf, lightOf } from "./pure"
+import { type Light, STAGES, defaultFilm, defaultSettings, gateOf, lightOf } from "./film"
+import type { FilmSummary } from "./types"
 import {
   type Composed,
   FALLBACK_SETTINGS,

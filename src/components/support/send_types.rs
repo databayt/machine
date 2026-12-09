@@ -1,6 +1,8 @@
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::verdict::{ApplyGate, PreviewVerdict};
+
 // ---------------------------------------------------------------------------------------------
 // What the person sees of a send: the state in cases-meta.json
 // ---------------------------------------------------------------------------------------------
@@ -39,6 +41,8 @@ pub struct SendPreview {
     pub reason: Option<String>,
     /// sha-256 of the text; the approval is bound to it.
     pub hash: String,
+    /// What the preview allows: whether Confirm is open, and how the reason reads.
+    pub verdict: PreviewVerdict,
 }
 
 /// `{approved:true, expiresAt}` after an approval.
@@ -153,6 +157,8 @@ pub struct FixDry {
     pub live_classes: u32,
     /// The plan's hash: `apply` is bound to exactly it.
     pub hash: Option<String>,
+    /// May it be applied now, or why not.
+    pub apply: ApplyGate,
 }
 
 /// The result of an apply.

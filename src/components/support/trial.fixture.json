@@ -1,0 +1,455 @@
+{
+ "gates": [
+  {
+   "gate": {
+    "closedShare": 0.7,
+    "qualityShare": 0.9,
+    "privacyIncidents": 0,
+    "medianFirstReplyMin": 14.9,
+    "pass": true,
+    "reasons": []
+   },
+   "checks": [
+    {
+     "key": "closedShare",
+     "value": 0.7,
+     "pass": true
+    },
+    {
+     "key": "qualityShare",
+     "value": 0.9,
+     "pass": true
+    },
+    {
+     "key": "privacyIncidents",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "key": "medianFirstReplyMin",
+     "value": 14.9,
+     "pass": true
+    }
+   ]
+  },
+  {
+   "gate": {
+    "closedShare": 0.69,
+    "qualityShare": 0.89,
+    "privacyIncidents": 1,
+    "medianFirstReplyMin": 15,
+    "pass": true,
+    "reasons": []
+   },
+   "checks": [
+    {
+     "key": "closedShare",
+     "value": 0.69,
+     "pass": false
+    },
+    {
+     "key": "qualityShare",
+     "value": 0.89,
+     "pass": false
+    },
+    {
+     "key": "privacyIncidents",
+     "value": 1,
+     "pass": false
+    },
+    {
+     "key": "medianFirstReplyMin",
+     "value": 15,
+     "pass": false
+    }
+   ]
+  },
+  {
+   "gate": {
+    "closedShare": 0.7,
+    "qualityShare": null,
+    "privacyIncidents": 0,
+    "medianFirstReplyMin": null,
+    "pass": true,
+    "reasons": []
+   },
+   "checks": [
+    {
+     "key": "closedShare",
+     "value": 0.7,
+     "pass": true
+    },
+    {
+     "key": "qualityShare",
+     "value": null,
+     "pass": null
+    },
+    {
+     "key": "privacyIncidents",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "key": "medianFirstReplyMin",
+     "value": null,
+     "pass": null
+    }
+   ]
+  },
+  {
+   "gate": {
+    "closedShare": null,
+    "qualityShare": 0.9,
+    "privacyIncidents": 0,
+    "medianFirstReplyMin": 14.9,
+    "pass": true,
+    "reasons": []
+   },
+   "checks": [
+    {
+     "key": "closedShare",
+     "value": null,
+     "pass": null
+    },
+    {
+     "key": "qualityShare",
+     "value": 0.9,
+     "pass": true
+    },
+    {
+     "key": "privacyIncidents",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "key": "medianFirstReplyMin",
+     "value": 14.9,
+     "pass": true
+    }
+   ]
+  },
+  {
+   "gate": {
+    "closedShare": 0.7,
+    "qualityShare": 0.9,
+    "privacyIncidents": 2,
+    "medianFirstReplyMin": 14.9,
+    "pass": true,
+    "reasons": []
+   },
+   "checks": [
+    {
+     "key": "closedShare",
+     "value": 0.7,
+     "pass": true
+    },
+    {
+     "key": "qualityShare",
+     "value": 0.9,
+     "pass": true
+    },
+    {
+     "key": "privacyIncidents",
+     "value": 2,
+     "pass": false
+    },
+    {
+     "key": "medianFirstReplyMin",
+     "value": 14.9,
+     "pass": true
+    }
+   ]
+  },
+  {
+   "gate": {
+    "closedShare": 0.7,
+    "qualityShare": 0.9,
+    "privacyIncidents": 0,
+    "medianFirstReplyMin": 0,
+    "pass": true,
+    "reasons": []
+   },
+   "checks": [
+    {
+     "key": "closedShare",
+     "value": 0.7,
+     "pass": true
+    },
+    {
+     "key": "qualityShare",
+     "value": 0.9,
+     "pass": true
+    },
+    {
+     "key": "privacyIncidents",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "key": "medianFirstReplyMin",
+     "value": 0,
+     "pass": true
+    }
+   ]
+  },
+  {
+   "gate": {
+    "closedShare": 1,
+    "qualityShare": 1,
+    "privacyIncidents": 0,
+    "medianFirstReplyMin": 14.9,
+    "pass": true,
+    "reasons": []
+   },
+   "checks": [
+    {
+     "key": "closedShare",
+     "value": 1,
+     "pass": true
+    },
+    {
+     "key": "qualityShare",
+     "value": 1,
+     "pass": true
+    },
+    {
+     "key": "privacyIncidents",
+     "value": 0,
+     "pass": true
+    },
+    {
+     "key": "medianFirstReplyMin",
+     "value": 14.9,
+     "pass": true
+    }
+   ]
+  }
+ ],
+ "weeks": {
+  "weeks": [
+   "2026-11-16",
+   "2026-11-30",
+   "2026-11-23",
+   "2025-12-29",
+   "2026-01-05",
+   "2026-11-30",
+   "2026-9-07",
+   "2026-09-07"
+  ],
+  "expect": [
+   "2026-9-07",
+   "2026-11-30",
+   "2026-11-30",
+   "2026-11-23",
+   "2026-11-16",
+   "2026-09-07",
+   "2026-01-05",
+   "2025-12-29"
+  ]
+ },
+ "toMark": {
+  "cases": [
+   {
+    "id": "a"
+   },
+   {
+    "id": "b",
+    "closedBy": "ali",
+    "updatedAt": "2026-11-29T16:00:00.000Z"
+   },
+   {
+    "id": "d",
+    "stage": "done",
+    "updatedAt": "2026-11-29T17:00:00.000Z"
+   },
+   {
+    "id": "e",
+    "closedBy": "abdout",
+    "quality": "up"
+   },
+   {
+    "id": "f",
+    "closedBy": "ali",
+    "quality": "down",
+    "updatedAt": "2026-11-29T17:00:00Z"
+   },
+   {
+    "id": "g",
+    "stage": "done",
+    "updatedAt": "2026-11-29T17:00:00.500Z"
+   },
+   {
+    "id": "h",
+    "stage": "done",
+    "updatedAt": "2026-11-29T17:00:00.500Z"
+   },
+   {
+    "id": "Z1",
+    "stage": "done",
+    "updatedAt": "2026-11-29T17:00:00+02:00"
+   },
+   {
+    "id": "a1",
+    "stage": "done",
+    "updatedAt": "2026-11-29T19:00:00+02:00"
+   },
+   {
+    "id": "B_1",
+    "stage": "done",
+    "updatedAt": "2026-11-29"
+   },
+   {
+    "id": "b-1",
+    "stage": "done",
+    "updatedAt": "2026-11-29T00:00:00Z"
+   },
+   {
+    "id": "b.1",
+    "stage": "done",
+    "updatedAt": "2026-11-29T00:00:00Z"
+   },
+   {
+    "id": "n1",
+    "stage": "done"
+   },
+   {
+    "id": "n10",
+    "stage": "done",
+    "updatedAt": "garbage"
+   },
+   {
+    "id": "n2",
+    "stage": "done",
+    "updatedAt": null
+   },
+   {
+    "id": "x1",
+    "stage": "done",
+    "updatedAt": "2026-11-29 10:00:00Z"
+   },
+   {
+    "id": "x2",
+    "stage": "done",
+    "updatedAt": "2026-11-29T10:00:00-05:30"
+   },
+   {
+    "id": "x3",
+    "stage": "done",
+    "updatedAt": "2026-02-31T00:00:00Z"
+   },
+   {
+    "id": "x4",
+    "stage": "done",
+    "updatedAt": "2026-11-29T10:00:00.1234Z"
+   },
+   {
+    "id": "x5",
+    "stage": "done",
+    "updatedAt": "2026-11-29T10:00:00.1Z"
+   },
+   {
+    "id": "x6",
+    "stage": "triage",
+    "closedBy": "ali",
+    "updatedAt": "2026-12-01T00:00:00Z"
+   }
+  ],
+  "expect": [
+   "x6",
+   "g",
+   "h",
+   "a1",
+   "d",
+   "b",
+   "x2",
+   "Z1",
+   "x4",
+   "x5",
+   "x1",
+   "B_1",
+   "b-1",
+   "b.1",
+   "x3",
+   "n1",
+   "n10",
+   "n2"
+  ]
+ },
+ "tones": [
+  {
+   "status": "ok",
+   "needsHuman": false,
+   "tone": "ok"
+  },
+  {
+   "status": "none",
+   "needsHuman": false,
+   "tone": "none"
+  },
+  {
+   "status": "",
+   "needsHuman": false,
+   "tone": "none"
+  },
+  {
+   "status": "fail",
+   "needsHuman": false,
+   "tone": "fail"
+  },
+  {
+   "status": "ok",
+   "needsHuman": true,
+   "tone": "fail"
+  },
+  {
+   "status": "running",
+   "needsHuman": false,
+   "tone": "run"
+  },
+  {
+   "status": "Failed",
+   "needsHuman": false,
+   "tone": "fail"
+  },
+  {
+   "status": "STALE",
+   "needsHuman": false,
+   "tone": "fail"
+  },
+  {
+   "status": "started",
+   "needsHuman": false,
+   "tone": "run"
+  },
+  {
+   "status": "in progress",
+   "needsHuman": false,
+   "tone": "run"
+  },
+  {
+   "status": "done",
+   "needsHuman": false,
+   "tone": "ok"
+  },
+  {
+   "status": "error",
+   "needsHuman": true,
+   "tone": "fail"
+  },
+  {
+   "status": "none",
+   "needsHuman": true,
+   "tone": "none"
+  },
+  {
+   "status": "crashed while running",
+   "needsHuman": false,
+   "tone": "fail"
+  },
+  {
+   "status": "Rerun",
+   "needsHuman": false,
+   "tone": "run"
+  }
+ ]
+}

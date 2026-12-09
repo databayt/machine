@@ -65,6 +65,35 @@ pub enum ReadStatus {
     Unknown,
 }
 
+/// The one line the Support home may show about reading the school groups: only when reading needs a person.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "support/types.ts")]
+#[serde(rename_all = "kebab-case")]
+pub enum Notice {
+    /// macOS refused the read: Kun needs Full Disk Access.
+    NoAccess,
+    /// Reading is on and the last good read is old.
+    Stale,
+    /// Reading is on and failing for another reason.
+    Error,
+}
+
+impl Notice {
+    /// What a status asks of the person: nothing when reading is off or cannot run here, or when it works.
+    #[must_use]
+    pub const fn of(status: ReadStatus, enabled: bool, available: bool) -> Option<Self> {
+        if !enabled || !available {
+            return None;
+        }
+        match status {
+            ReadStatus::NoAccess => Some(Self::NoAccess),
+            ReadStatus::Stale => Some(Self::Stale),
+            ReadStatus::Error => Some(Self::Error),
+            _ => None,
+        }
+    }
+}
+
 /// What the person set and what this computer can do.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Gates {
@@ -88,6 +117,8 @@ pub struct Groups {
     pub status: ReadStatus,
     /// When the last successful `WhatsApp` read ran (empty when the last one failed or there is none).
     pub last_read_at: Option<String>,
+    /// What the desk says about it, when reading needs a person.
+    pub notice: Option<Notice>,
 }
 
 // ---------------------------------------------------------------------------------------------

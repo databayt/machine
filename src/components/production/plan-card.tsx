@@ -3,7 +3,7 @@
 import { tr } from "../chat/config"
 import type { PlanView } from "../chat/block-pure"
 import { copy } from "./config"
-import { STAGES } from "./pure"
+import { STAGES } from "./film"
 
 /** The stages a person signs off: the plan marks them. */
 const GATED = new Set(["script", "visual", "approval", "publish"])

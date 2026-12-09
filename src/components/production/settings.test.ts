@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { SETTING_CHOICES, defaultSettings, settingsSlots } from "./pure.ts"
+import { SETTING_CHOICES, defaultSettings, settingsSlots } from "./film.ts"
 import { FALLBACK_SETTINGS, composeLocal, initialPicks, optionFits, parseCompose, parseSettings, pickKey, visibleOptions, withoutNew } from "./settings-pure.ts"
 
 const L = (en: string) => ({ en, ar: en })

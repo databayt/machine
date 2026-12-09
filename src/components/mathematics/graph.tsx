@@ -8,12 +8,13 @@ import { cn } from "@/lib/utils"
 import { tr } from "@/components/chat/config"
 import { Button } from "@/components/ui/button"
 
-import { contributions, type Read } from "./actions"
+import { blankGrid, contributions, type Read } from "./actions"
 import { copy, LEVEL_COLORS } from "./config"
-import { buildWeeks, monthStarts, type Contributions } from "./pure"
+import type { Contributions, Grid } from "./types"
 
 const CELL = 11
 const GAP = 3
+const NO_GRID: Grid = { weeks: [], marks: [] }
 
 /** The year's counts, lifted so the scoring and owed sections can use them. */
 export function ContributionGraph({ isAr, onData }: { isAr: boolean; onData?: (c: Contributions | null, year: number) => void }) {
@@ -21,6 +22,7 @@ export function ContributionGraph({ isAr, onData }: { isAr: boolean; onData?: (c
   const now = new Date().getFullYear()
   const [year, setYear] = useState(now)
   const [read, setRead] = useState<Read | undefined>(undefined)
+  const [blank, setBlank] = useState<{ year: number; grid: Grid } | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -36,16 +38,24 @@ export function ContributionGraph({ isAr, onData }: { isAr: boolean; onData?: (c
     }
   }, [year, onData])
 
+  // The empty grid is Rust's too: it shows while GitHub answers and when it cannot.
+  useEffect(() => {
+    let live = true
+    void blankGrid(year).then((grid) => live && grid && setBlank({ year, grid }))
+    return () => {
+      live = false
+    }
+  }, [year])
+
   const data = read?.ok ? read.data : null
-  const weeks = useMemo(() => buildWeeks(data?.days ?? [], year), [data, year])
-  const marks = useMemo(() => monthStarts(weeks), [weeks])
+  const { weeks, marks } = data?.grid ?? (blank?.year === year ? blank.grid : NO_GRID)
   const locale = isAr ? "ar" : "en"
   const months = useMemo(() => {
     const f = new Intl.DateTimeFormat(locale, { month: "short" })
     return Array.from({ length: 12 }, (_, i) => f.format(new Date(2024, i, 1)))
   }, [locale])
   const day = useMemo(() => new Intl.DateTimeFormat(locale, { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }), [locale])
-  const total = data?.days.reduce((n, d) => n + d.count, 0) ?? 0
+  const total = data?.total ?? 0
 
   // Fit the year to the width when it can (no half-cut first month); scroll only on a narrow window.
   const [cell, setCell] = useState(CELL)

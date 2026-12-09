@@ -19,7 +19,9 @@ import { PageShell } from "../shell/page"
 import { WalletSkeleton } from "./loading"
 import { ContributionGraph } from "./graph"
 import { copy, POOL, SECTIONS, WEIGHTS, type SectionId } from "./config"
-import { chain, entriesOf, score, share, verify, type Contributions, type Line } from "./pure"
+import { chain, entriesOf, verify, type Line } from "./ledger"
+import { score, share } from "./score"
+import type { Contributions } from "./types"
 
 export default function WalletContent({ lang }: { lang: Locale }) {
   return (

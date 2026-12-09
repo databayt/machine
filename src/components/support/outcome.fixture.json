@@ -1,0 +1,170 @@
+[
+ {
+  "input": "noise\n{\"ok\":true,\"caseId\":\"a\",\"closedBy\":\"ali\",\"posted\":false}",
+  "expect": {
+   "ok": true,
+   "posted": false,
+   "detail": ""
+  }
+ },
+ {
+  "input": "{\"ok\":true,\"posted\":true}",
+  "expect": {
+   "ok": true,
+   "posted": true,
+   "detail": ""
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"error\":\"scrub refused\",\"hits\":[\"phone\",\"email\"]}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "scrub refused · phone · email"
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"hits\":[{\"kind\":\"phone\"}]}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "{\"kind\":\"phone\"}"
+  }
+ },
+ {
+  "input": "not json at all",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "not json at all"
+  }
+ },
+ {
+  "input": "{broken",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "{broken"
+  }
+ },
+ {
+  "input": "",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": ""
+  }
+ },
+ {
+  "input": "   \n  ",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": ""
+  }
+ },
+ {
+  "input": "{\"ok\":true}\n{broken",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "{\"ok\":true}\n{broken"
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"reason\":\"already-closed\"}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "already-closed"
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"error\":\"\",\"reason\":\"fallback reason\"}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "fallback reason"
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"error\":5,\"hits\":[1,2.5,3.0,true,null,\"\",[1,\"a\"],{\"b\":1,\"a\":2.0}]}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "5 · 1 · 2.5 · 3 · true · null · [1,\"a\"] · {\"b\":1,\"a\":2}"
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"error\":2.50}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "2.5"
+  }
+ },
+ {
+  "input": "{\"ok\":\"true\",\"posted\":1}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": ""
+  }
+ },
+ {
+  "input": "{\"ok\":true,\"posted\":true,\"error\":{\"x\":1},\"reason\":[\"y\"]}",
+  "expect": {
+   "ok": true,
+   "posted": true,
+   "detail": ""
+  }
+ },
+ {
+  "input": "  {\"ok\":true}  \r\n",
+  "expect": {
+   "ok": true,
+   "posted": false,
+   "detail": ""
+  }
+ },
+ {
+  "input": "x\r\n{\"ok\":false,\"error\":\"عربي ✓ \\\"quoted\\\"\"}\r\n",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "عربي ✓ \"quoted\""
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"hits\":[\"a\\u0001b\",\"tab\\there\"]}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "a\u0001b · tab\there"
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"hits\":\"not an array\",\"error\":\"e\"}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "e"
+  }
+ },
+ {
+  "input": "[1,2]\n{\"ok\":true}",
+  "expect": {
+   "ok": true,
+   "posted": false,
+   "detail": ""
+  }
+ },
+ {
+  "input": "{\"ok\":false,\"hits\":[{\"k\":\"é\",\"n\":-0.0,\"big\":1e21,\"small\":0.0000001}]}",
+  "expect": {
+   "ok": false,
+   "posted": false,
+   "detail": "{\"k\":\"é\",\"n\":0,\"big\":1e+21,\"small\":1e-7}"
+  }
+ }
+]

@@ -1,12 +1,12 @@
 //! production — the video line's state for the strip above the chat composer.
 //!
 //! Three read-only commands, all with no shell:
-//! - `production_list(repo)` runs `node <produce.mjs> list --json --repo <repo>`;
+//! - `production_list(repo)` runs `node <produce.mjs> list --json --repo <repo>` and answers the films, newest first;
 //! - `production_status(id)` runs `produce.mjs status <id> --json` and reads the project's
 //!   `shot-list.json` and `asset-manifest.json` beside it, handing the raw JSON to the UI (the pure
 //!   parsers in `pure.ts` own the shape, so a field kun adds never breaks the strip);
 //! - `production_brand(identity)` reads `<kun>/content/media/brand-kit.json` → `production.<identity>`
-//!   once and caches it.
+//!   once, caches it and answers the kit as the screen draws it.
 //!
 //! `production_exist(paths)` marks missing assets. `production_thumb(path)` returns a small image as a data URL for the Scenes tab: the media
 //! library uses CDN links, and the asset protocol would open a webview scope over the whole disk, so
@@ -20,15 +20,19 @@ use tauri::{
 
 mod actions;
 mod assets;
+mod brand;
 mod config;
 mod films;
+mod list;
 mod plan;
 mod produce;
 mod types;
 
 pub use crate::pack::station::{STAGE_KEYS, valid_film_id};
 pub use assets::{base64, brand_in, exist_in, thumb_of};
+pub use brand::{Brand, BrandColor, BrandFont, font_name, parse_brand};
 pub use films::status_in;
+pub use list::{FilmSummary, parse_list, slug_of};
 pub use plan::{check_plan, check_spec, lock_args, plan_path, spec_path};
 pub use produce::{json_of, list_args, status_args};
 pub use types::ProductionError;

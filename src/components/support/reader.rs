@@ -13,7 +13,7 @@ use std::{fs, future::Future, io, path::{Path, PathBuf}, sync::LazyLock, time::D
 use super::SupportError;
 
 pub use super::reader_types::{
-    Entered, Gate, Gates, Groups, Health, InboxHealth, Prefs, ReadStatus, Tick, WhatsappHealth,
+    Entered, Gate, Gates, Groups, Health, InboxHealth, Notice, Prefs, ReadStatus, Tick, WhatsappHealth,
 };
 pub use super::reader_status::{epoch_of, groups_of, now_secs, parse_health, read_health, status_of};
 

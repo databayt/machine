@@ -1,0 +1,348 @@
+{
+ "hard": [
+  "no-school",
+  "no-text-file",
+  "no-reply-chat",
+  "read-only-chat",
+  "empty-text",
+  "too-long",
+  "unfilled-tag",
+  "pin-like"
+ ],
+ "previews": [
+  {
+   "ready": true,
+   "reason": null,
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "user-active",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "locked",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "other",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "no-school",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "no-text-file",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "no-reply-chat",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "read-only-chat",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "empty-text",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "too-long",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "unfilled-tag",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "pin-like",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "whatsapp-closed",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": true,
+   "reason": "in-flight",
+   "expect": {
+    "canConfirm": true,
+    "reason": null,
+    "warn": false
+   }
+  },
+  {
+   "ready": false,
+   "reason": null,
+   "expect": {
+    "canConfirm": true,
+    "reason": "other",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "user-active",
+   "expect": {
+    "canConfirm": true,
+    "reason": "user-active",
+    "warn": false
+   }
+  },
+  {
+   "ready": false,
+   "reason": "locked",
+   "expect": {
+    "canConfirm": true,
+    "reason": "locked",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "other",
+   "expect": {
+    "canConfirm": true,
+    "reason": "other",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "no-school",
+   "expect": {
+    "canConfirm": false,
+    "reason": "no-school",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "no-text-file",
+   "expect": {
+    "canConfirm": false,
+    "reason": "no-text-file",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "no-reply-chat",
+   "expect": {
+    "canConfirm": false,
+    "reason": "no-reply-chat",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "read-only-chat",
+   "expect": {
+    "canConfirm": false,
+    "reason": "read-only-chat",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "empty-text",
+   "expect": {
+    "canConfirm": false,
+    "reason": "empty-text",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "too-long",
+   "expect": {
+    "canConfirm": false,
+    "reason": "too-long",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "unfilled-tag",
+   "expect": {
+    "canConfirm": false,
+    "reason": "unfilled-tag",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "pin-like",
+   "expect": {
+    "canConfirm": false,
+    "reason": "pin-like",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "whatsapp-closed",
+   "expect": {
+    "canConfirm": true,
+    "reason": "whatsapp-closed",
+    "warn": true
+   }
+  },
+  {
+   "ready": false,
+   "reason": "in-flight",
+   "expect": {
+    "canConfirm": true,
+    "reason": "in-flight",
+    "warn": true
+   }
+  }
+ ],
+ "dries": [
+  {
+   "ok": true,
+   "hash": "0123456789abcdef",
+   "windowOpen": true,
+   "liveClasses": 0,
+   "expect": {
+    "ok": true,
+    "hash": "0123456789abcdef"
+   }
+  },
+  {
+   "ok": true,
+   "hash": "0123456789abcdef",
+   "windowOpen": false,
+   "liveClasses": 0,
+   "expect": {
+    "ok": false,
+    "why": "window"
+   }
+  },
+  {
+   "ok": true,
+   "hash": "0123456789abcdef",
+   "windowOpen": true,
+   "liveClasses": 2,
+   "expect": {
+    "ok": false,
+    "why": "live"
+   }
+  },
+  {
+   "ok": true,
+   "hash": "0123456789abcdef",
+   "windowOpen": false,
+   "liveClasses": 2,
+   "expect": {
+    "ok": false,
+    "why": "window"
+   }
+  },
+  {
+   "ok": false,
+   "hash": null,
+   "windowOpen": true,
+   "liveClasses": 0,
+   "expect": {
+    "ok": false,
+    "why": "refused"
+   }
+  },
+  {
+   "ok": true,
+   "hash": null,
+   "windowOpen": true,
+   "liveClasses": 0,
+   "expect": {
+    "ok": false,
+    "why": "refused"
+   }
+  },
+  {
+   "ok": false,
+   "hash": "0123456789abcdef",
+   "windowOpen": true,
+   "liveClasses": 0,
+   "expect": {
+    "ok": false,
+    "why": "refused"
+   }
+  },
+  {
+   "ok": true,
+   "hash": "",
+   "windowOpen": true,
+   "liveClasses": 0,
+   "expect": {
+    "ok": false,
+    "why": "refused"
+   }
+  }
+ ]
+}

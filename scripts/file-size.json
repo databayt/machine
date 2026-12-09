@@ -23,13 +23,12 @@
   "src/components/messages/pure.ts": 400,
   "src/components/messages/reader.tsx": 350,
   "src/components/production/content.tsx": 450,
-  "src/components/production/pure.ts": 550,
+  "src/components/production/film.ts": 500,
   "src/components/sales/crm-board.tsx": 400,
   "src/components/sales/pure.ts": 500,
   "src/components/sales/views.tsx": 600,
   "src/components/settings/mod.rs": 450,
   "src/components/support/cases.tsx": 400,
   "src/components/support/config.ts": 350,
-  "src/components/support/pure.ts": 400,
   "src/components/tasks/issues-view.tsx": 350
 }

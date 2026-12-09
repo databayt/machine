@@ -5,6 +5,7 @@ use tokio::process::Command;
 
 use super::{
     config::{ACT_TIMEOUT, KB, LOOP, MAX_INDEX_BYTES, RUN_TIMEOUT, STATUS_TIMEOUT},
+    outcome::{Outcome, parse_outcome},
     parse::{bad, parse_guides, parse_wa_chats},
     queries::{draft_in, formula_in, read_scorecard, read_state_with, reading_in},
     reader,
@@ -207,31 +208,31 @@ async fn support_pull() -> Result<String, SupportError> {
     run_node(LOOP, pull_args(), RUN_TIMEOUT).await
 }
 
-/// `support_close` — records who closed a case; resolves with the loop's one JSON line (`ok`, `posted`).
+/// `support_close` — records who closed a case; resolves with what the loop answered (`ok`, `posted`, why it refused).
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-async fn support_close(case_id: String, by: String, note: Option<String>) -> Result<String, SupportError> {
-    run_node_result(LOOP, close_args(&case_id, &by, note.as_deref())?, ACT_TIMEOUT).await
+async fn support_close(case_id: String, by: String, note: Option<String>) -> Result<Outcome, SupportError> {
+    run_node_result(LOOP, close_args(&case_id, &by, note.as_deref())?, ACT_TIMEOUT).await.map(|out| parse_outcome(&out))
 }
 
 /// `support_mark` — Abdout's quality mark on a closed case.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-async fn support_mark(case_id: String, mark: String) -> Result<String, SupportError> {
-    run_node_result(LOOP, mark_args(&case_id, &mark)?, ACT_TIMEOUT).await
+async fn support_mark(case_id: String, mark: String) -> Result<Outcome, SupportError> {
+    run_node_result(LOOP, mark_args(&case_id, &mark)?, ACT_TIMEOUT).await.map(|out| parse_outcome(&out))
 }
 
 /// `support_kb_draft` — writes the entry under `~/.cache/support/kb-input` and has the loop scrub it into a draft (never the DB).
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-async fn support_kb_draft(case_id: String, symptom: String, keywords: Vec<String>, answer_ar: String, answer_en: String, guide_slug: String) -> Result<String, SupportError> {
+async fn support_kb_draft(case_id: String, symptom: String, keywords: Vec<String>, answer_ar: String, answer_en: String, guide_slug: String) -> Result<Outcome, SupportError> {
     let entry = kb_input(&symptom, &keywords, &answer_ar, &answer_en, &guide_slug)?;
     let home = home()?;
     let path = kb_input_path(&home, &case_id)?;
     let body = serde_json::to_string_pretty(&entry).map_err(|e| SupportError::Run(e.to_string()))?;
     fs::write(&path, body).map_err(|e| SupportError::Run(format!("could not write the entry: {e}")))?;
     let args = kbdraft_args(&case_id, &path, &home)?;
-    run_node_result(LOOP, args, ACT_TIMEOUT).await
+    run_node_result(LOOP, args, ACT_TIMEOUT).await.map(|out| parse_outcome(&out))
 }
 
 /// `support_guides` — the guide slugs a knowledge entry can point at (none when hogwarts is not on this computer).

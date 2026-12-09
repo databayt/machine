@@ -9,7 +9,7 @@ import type { Locale } from "@/components/local/config"
 import { approveSend, cancelSend, clearUnknownSend, fixApply, fixDry, fixProposal, previewSend } from "./actions"
 import { copy } from "./config"
 import { Muted, Pill, useAction, type T } from "./parts"
-import { applyGate, errorWord, fixCountsLine, fixRefusalText, fixSentence, previewVerdict, sendErrorText, sendPhase, sendReasonText } from "./pure"
+import { errorWord, fixCountsLine, fixRefusalText, fixSentence, sendErrorText, sendPhase, sendReasonText } from "./view"
 import type { Case, FixApplied, FixDry, FixView, SendMeta, SendPreview } from "./types"
 
 const L = (lang: Locale): "ar" | "en" => (lang === "ar" ? "ar" : "en")
@@ -127,7 +127,7 @@ export function SendRow({ c, meta, now, lang, t, onChange }: { c: Case; meta: Se
       </div>
     )
 
-  const verdict = previewVerdict(preview)
+  const verdict = preview.verdict
   return (
     <div className="flex flex-col gap-3">
       {changed && (
@@ -196,7 +196,7 @@ export function ApplyRow({ c, lang, t, onChange }: { c: Case; lang: Locale; t: T
 
   if (!fix || c.stage === "done") return null
   const shown = dry?.fix ?? fix
-  const gate = dry ? applyGate(dry) : null
+  const gate = dry?.apply ?? null
   const firstLogin = shown.verb === "first-login"
 
   if (done?.ok)
@@ -238,7 +238,7 @@ export function ApplyRow({ c, lang, t, onChange }: { c: Case; lang: Locale; t: T
               {firstLogin && <Muted className="text-xs">{t(copy.fixPinWill)}</Muted>}
             </>
           )}
-          {gate && !gate.ok && (
+          {gate?.state === "shut" && (
             <p dir="auto" className={"text-xs " + (gate.why === "refused" ? "text-destructive" : "text-muted-foreground")}>
               {gate.why === "window" ? t(copy.fixWindow) : gate.why === "live" ? t(copy.fixLive).replace("{n}", String(dry.liveClasses)) : fixRefusalText(dry.refused, l)}
             </p>
@@ -251,9 +251,9 @@ export function ApplyRow({ c, lang, t, onChange }: { c: Case; lang: Locale; t: T
           <span className="flex flex-wrap items-center gap-2">
             <Pill
               variant="default"
-              disabled={act.busy || !gate?.ok}
+              disabled={act.busy || gate?.state !== "open"}
               onClick={() =>
-                gate?.ok &&
+                gate?.state === "open" &&
                 void act.run(async () => {
                   const r = await fixApply(c.id, gate.hash)
                   setDone(r)

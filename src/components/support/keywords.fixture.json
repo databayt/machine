@@ -1,0 +1,167 @@
+[
+ {
+  "input": "Teacher cannot sign in on the app",
+  "expect": [
+   "teacher",
+   "cannot",
+   "sign"
+  ]
+ },
+ {
+  "input": "المعلم لا يستطيع الدخول",
+  "expect": [
+   "المعلم",
+   "يستطيع",
+   "الدخول"
+  ]
+ },
+ {
+  "input": "a b c",
+  "expect": []
+ },
+ {
+  "input": "one two three four five six seven eight nine",
+  "expect": [
+   "three",
+   "four",
+   "five",
+   "seven",
+   "eight",
+   "nine"
+  ]
+ },
+ {
+  "input": "Login LOGIN login Login",
+  "expect": [
+   "login"
+  ]
+ },
+ {
+  "input": "اِسْتِطَاعَةُ المُعَلِّمِ",
+  "expect": []
+ },
+ {
+  "input": "المُعلِّم لا يَستطيع",
+  "expect": [
+   "ستطيع"
+  ]
+ },
+ {
+  "input": "ping, ping; ping/ping — dash_under-score x1y2 3456",
+  "expect": [
+   "ping",
+   "dash",
+   "under",
+   "score",
+   "x1y2",
+   "3456"
+  ]
+ },
+ {
+  "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy zzzz",
+  "expect": [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "zzzz"
+  ]
+ },
+ {
+  "input": "İstanbul ÇOK Büyük Şehir",
+  "expect": [
+   "stanbul",
+   "büyük",
+   "şehir"
+  ]
+ },
+ {
+  "input": "emoji 😀😀😀😀 plain",
+  "expect": [
+   "emoji",
+   "plain"
+  ]
+ },
+ {
+  "input": "😀😀 four 😀😀😀",
+  "expect": [
+   "four"
+  ]
+ },
+ {
+  "input": "",
+  "expect": []
+ },
+ {
+  "input": "   ",
+  "expect": []
+ },
+ {
+  "input": "naïve café résumé",
+  "expect": [
+   "naïve",
+   "café",
+   "résumé"
+  ]
+ },
+ {
+  "input": "ǅungla wörd",
+  "expect": [
+   "ǆungla",
+   "wörd"
+  ]
+ },
+ {
+  "input": "ΣΊΣΥΦΟΣ λόγος",
+  "expect": [
+   "σίσυφος",
+   "λόγος"
+  ]
+ },
+ {
+  "input": "helló world́s",
+  "expect": [
+   "hello",
+   "world"
+  ]
+ },
+ {
+  "input": "٠١٢٣٤ ١٢٣٤٥ 12",
+  "expect": [
+   "٠١٢٣٤",
+   "١٢٣٤٥"
+  ]
+ },
+ {
+  "input": "ａｂｃｄ ＡＢＣＤ",
+  "expect": [
+   "ａｂｃｄ"
+  ]
+ },
+ {
+  "input": "mixed العربية and English words together longer",
+  "expect": [
+   "mixed",
+   "العربية",
+   "english",
+   "words",
+   "together",
+   "longer"
+  ]
+ },
+ {
+  "input": "tab\tsep\nnew line word1 word2",
+  "expect": [
+   "line",
+   "word1",
+   "word2"
+  ]
+ },
+ {
+  "input": "a-b-c-d-e-f ok-ok",
+  "expect": []
+ },
+ {
+  "input": "中文 日本語のテスト 한국어 단어",
+  "expect": [
+   "日本語のテスト"
+  ]
+ }
+]

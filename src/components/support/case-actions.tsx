@@ -16,7 +16,8 @@ import { closeCase, draftKnowledge, guideSlugs, markCase } from "./actions"
 import { copy } from "./config"
 import { ApplyRow } from "./send"
 import { Muted, Pill, useAction, type T } from "./parts"
-import { canClose, cleanSlug, deriveKeywords, diagnosePrompt, isClosed, type Closer, type Outcome } from "./pure"
+import type { Outcome } from "./types"
+import { canClose, cleanSlug, diagnosePrompt, isClosed, type Closer } from "./view"
 import type { Case, GuideSlug } from "./types"
 
 /** The loop's answer as one quiet line: recorded (and whether it reached the issue) or refused (and why). */
@@ -149,7 +150,7 @@ function KnowledgeForm({ c, t }: { c: Case; t: T }) {
     }
     setMissing(false)
     const typed = keywords.split(/[,،]/).map((k) => k.trim()).filter(Boolean)
-    void act.run(async () => setOut(await draftKnowledge(c.id, { symptom, keywords: typed.length ? typed : deriveKeywords(symptom), answerAr: ar, answerEn: en, guideSlug })))
+    void act.run(async () => setOut(await draftKnowledge(c.id, { symptom, keywords: typed, answerAr: ar, answerEn: en, guideSlug })))
   }
 
   const field = (name: string, children: React.ReactNode) => (

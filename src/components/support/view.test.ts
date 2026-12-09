@@ -1,11 +1,11 @@
-// node --test src/components/support/pure.test.ts
+// node --test src/components/support/view.test.ts
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { THRESHOLDS, deskNotice, noticeText, canClose, cleanSlug, deriveKeywords, diagnosePrompt, gateChecks, isClosed, minutes, parseOutcome, toMark, validId, weeksNewestFirst, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, jobTone, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases, supportViewOfSource, SUPPORT_SOURCES } from "./pure.ts"
-import { APPROVAL_MS, HARD_REASONS, IN_FLIGHT_MS, applyGate, canSendHere, errorWord, fixCountsLine, fixRefusalText, fixSentence, isInAppDoor, previewVerdict, sendErrorText, sendOf, sendPhase, sendReasonText } from "./pure.ts"
+import { noticeText, canClose, cleanSlug, diagnosePrompt, isClosed, minutes, validId, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases, supportViewOfSource, SUPPORT_SOURCES } from "./view.ts"
+import { APPROVAL_MS, IN_FLIGHT_MS, canSendHere, errorWord, fixCountsLine, fixRefusalText, fixSentence, isInAppDoor, sendErrorText, sendOf, sendPhase, sendReasonText } from "./view.ts"
 import { copy } from "./config.ts"
-import type { Case, FixDry, FixView, Groups, JobRun, SendMeta, SupportState } from "./types.ts"
+import type { Case, FixView, SendMeta, SupportState } from "./types.ts"
 
 const NOW = Date.parse("2026-11-29T18:00:00Z")
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString()
@@ -82,21 +82,12 @@ test("the bench: a stage with no row still shows, ", () => {
   assert.equal(percent(null), "—")
 })
 
-test("job tone: a person-needed job is red, none is never run", () => {
-  const run = (over: Partial<JobRun>): JobRun => ({ job: "sla", status: "ok", ts: null, started: null, summary: "", needsHuman: false, ...over })
-  assert.equal(jobTone(run({})), "ok")
-  assert.equal(jobTone(run({ status: "none" })), "none")
-  assert.equal(jobTone(run({ status: "fail" })), "fail")
-  assert.equal(jobTone(run({ needsHuman: true })), "fail")
-  assert.equal(jobTone(run({ status: "running" })), "run")
-})
-
 test("retire is offered until an entry is retired; the home counts", () => {
   assert.equal(canRetire({ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }), true)
   assert.equal(canRetire({ id: "k", symptom: "", guideSlug: "", status: "retired", createdAt: null }), false)
   const state = {
-    cases: { updated: null, cases: [c("a"), c("b", { waitingOn: "human", slaDueAt: at(1) }), c("d", { stage: "done" })] },
-    bench: { updated: null, stages: [] }, kb: { date: null, entries: [{ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }] }, runs: [], health: { whatsapp: null, inbox: null }, groups: { enabled: false, available: false, status: "unknown", lastReadAt: null }, sends: [],
+    cases: { updated: null, cases: [c("a"), c("b", { waitingOn: "human", slaDueAt: at(1) }), c("d", { stage: "done" })] }, toMark: [],
+    bench: { updated: null, stages: [] }, kb: { date: null, entries: [{ id: "k", symptom: "", guideSlug: "", status: "live", createdAt: null }] }, runs: [], health: { whatsapp: null, inbox: null }, groups: { enabled: false, available: false, status: "unknown", lastReadAt: null, notice: null }, sends: [],
   } satisfies SupportState
   assert.deepEqual(counts(state, NOW), { open: 2, waiting: 1, atRisk: 1, kb: 1 })
 })
@@ -114,7 +105,6 @@ test("closed cases can be marked, open ones can be closed", () => {
   ]
   assert.deepEqual(cases.map(isClosed), [false, true, true, true])
   assert.deepEqual(cases.map(canClose), [true, false, false, false])
-  assert.deepEqual(toMark(cases).map((x) => x.id), ["d", "b"], "unmarked closed cases, newest first")
 })
 
 test("the diagnose prompt is the fixed school-support line", () => {
@@ -133,36 +123,7 @@ test("ids follow the Rust rule", () => {
   assert.equal(cleanSlug(""), null)
 })
 
-test("the loop's result line, read tolerantly", () => {
-  assert.deepEqual(parseOutcome('noise\n{"ok":true,"caseId":"a","closedBy":"ali","posted":false}'), { ok: true, posted: false, detail: "" })
-  assert.deepEqual(parseOutcome('{"ok":true,"posted":true}'), { ok: true, posted: true, detail: "" })
-  assert.deepEqual(parseOutcome('{"ok":false,"error":"scrub refused","hits":["phone","email"]}'), { ok: false, posted: false, detail: "scrub refused · phone · email" })
-  assert.deepEqual(parseOutcome('{"ok":false,"hits":[{"kind":"phone"}]}'), { ok: false, posted: false, detail: '{"kind":"phone"}' })
-  assert.deepEqual(parseOutcome("not json at all"), { ok: false, posted: false, detail: "not json at all" })
-  assert.equal(parseOutcome("{broken").ok, false)
-})
-
-test("keywords come from the symptom's words", () => {
-  assert.deepEqual(deriveKeywords("Teacher cannot sign in on the app"), ["teacher", "cannot", "sign"])
-  assert.deepEqual(deriveKeywords("المعلم لا يستطيع الدخول"), ["المعلم", "يستطيع", "الدخول"])
-  assert.equal(deriveKeywords("a b c").length, 0)
-  assert.equal(deriveKeywords("one two three four five six seven eight nine").length, 6)
-})
-
-test("the gate: four thresholds, unknown is neither pass nor fail", () => {
-  const g = { closedShare: 0.7, qualityShare: 0.9, privacyIncidents: 0, medianFirstReplyMin: 14.9, pass: true, reasons: [] }
-  assert.deepEqual(gateChecks(g).map((x) => x.pass), [true, true, true, true])
-  const bad = { ...g, closedShare: 0.69, qualityShare: 0.89, privacyIncidents: 1, medianFirstReplyMin: 15 }
-  assert.deepEqual(gateChecks(bad).map((x) => x.pass), [false, false, false, false])
-  const unknown = { ...g, qualityShare: null, medianFirstReplyMin: null }
-  assert.deepEqual(gateChecks(unknown).map((x) => x.pass), [true, null, true, null])
-  assert.deepEqual(THRESHOLDS, { closedShare: 0.7, qualityShare: 0.9, privacyIncidents: 0, medianFirstReplyMin: 15 })
-})
-
-test("weeks list newest first and times read as spans", () => {
-  const w = (week: string) => ({ week, cases: 0, closedAli: 0, closedAliAgent: 0, escalated: 0, open: 0, medianFirstReplyMin: null, p90FirstReplyMin: null, medianCloseMin: null, qualityUp: 0, qualityDown: 0, privacyBlocks: 0 })
-  const s = { updated: null, baseline: { medianFirstReplyMin: 49, p90FirstReplyMin: null }, weeks: [w("2026-11-16"), w("2026-11-30"), w("2026-11-23")], gate: null }
-  assert.deepEqual(weeksNewestFirst(s).map((x) => x.week), ["2026-11-30", "2026-11-23", "2026-11-16"])
+test("times read as spans", () => {
   assert.equal(minutes(null, false), "—")
   assert.equal(minutes(49, false), "49 min")
   assert.equal(minutes(125, false), "2 h")
@@ -199,32 +160,18 @@ test("verdictLabel names the classifier's verdict in both languages", () => {
   assert.equal(planLine("en", "p-9"), "Plan p-9 — waiting for approval")
 })
 
-const groups = (over: Partial<Groups> = {}): Groups => ({ enabled: true, available: true, status: "ok", lastReadAt: null, ...over })
-
-test("the desk says something only when reading needs a person", () => {
-  assert.equal(deskNotice(groups()), null, "healthy shows nothing")
-  assert.equal(deskNotice(groups({ status: "unknown" })), null)
-  assert.equal(deskNotice(groups({ status: "off", enabled: false })), null, "off is a choice, not a fault")
-  assert.deepEqual(deskNotice(groups({ status: "no-access" })), { kind: "no-access" })
-  assert.deepEqual(deskNotice(groups({ status: "stale", lastReadAt: "2026-11-29T17:00:00Z" })), { kind: "stale", lastReadAt: "2026-11-29T17:00:00Z" })
-  assert.deepEqual(deskNotice(groups({ status: "error" })), { kind: "error", lastReadAt: null })
-  assert.equal(deskNotice(groups({ status: "no-access", available: false })), null, "a computer that cannot read has nothing to fix")
-  assert.equal(deskNotice(groups({ status: "stale", enabled: false })), null, "reading is switched off")
-})
-
 test("the notice is a plain sentence in both languages, with the last good read when there is one", () => {
-  const no = { kind: "no-access" } as const
-  assert.match(noticeText(no, "en", NOW), /Full Disk Access/)
-  assert.match(noticeText(no, "en", NOW), /reopen Kun/)
-  assert.match(noticeText(no, "ar", NOW), /الوصول الكامل إلى القرص/)
-  assert.match(noticeText(no, "ar", NOW), /أعد فتح كن/)
-  const stale = { kind: "stale", lastReadAt: "2026-11-29T16:00:00Z" } as const
-  assert.equal(noticeText(stale, "en", NOW), "The school groups were last read 2 h ago.")
-  assert.match(noticeText(stale, "ar", NOW), /منذ ساعتان/)
-  assert.match(noticeText({ kind: "error", lastReadAt: "2026-11-29T17:30:00Z" }, "en", NOW), /Last good read: 30 min ago/)
-  assert.equal(noticeText({ kind: "error", lastReadAt: null }, "en", NOW), "Reading the school groups failed.")
-  assert.equal(noticeText({ kind: "stale", lastReadAt: null }, "en", NOW), "The school groups are not being read.")
-  assert.ok(!noticeText(stale, "en", NOW).includes("{time}"))
+  assert.match(noticeText("no-access", null, "en", NOW), /Full Disk Access/)
+  assert.match(noticeText("no-access", null, "en", NOW), /reopen Kun/)
+  assert.match(noticeText("no-access", null, "ar", NOW), /الوصول الكامل إلى القرص/)
+  assert.match(noticeText("no-access", null, "ar", NOW), /أعد فتح كن/)
+  const stale = "2026-11-29T16:00:00Z"
+  assert.equal(noticeText("stale", stale, "en", NOW), "The school groups were last read 2 h ago.")
+  assert.match(noticeText("stale", stale, "ar", NOW), /منذ ساعتان/)
+  assert.match(noticeText("error", "2026-11-29T17:30:00Z", "en", NOW), /Last good read: 30 min ago/)
+  assert.equal(noticeText("error", null, "en", NOW), "Reading the school groups failed.")
+  assert.equal(noticeText("stale", null, "en", NOW), "The school groups are not being read.")
+  assert.ok(!noticeText("stale", stale, "en", NOW).includes("{time}"))
 })
 
 // ---- send ----
@@ -251,14 +198,6 @@ test("in flight is not unknown until it is old; any other reason is unknown at o
 test("sendOf finds a case's row", () => {
   assert.equal(sendOf([meta({ caseId: "x" }), meta({ caseId: "a" })], "a")?.caseId, "a")
   assert.equal(sendOf([], "a"), null)
-})
-
-test("a preview confirms when ready or while a person sits at the Mac, withholds Confirm for reasons that never pass", () => {
-  assert.deepEqual(previewVerdict({ ready: true, reason: null }), { canConfirm: true, reason: null, warn: false })
-  assert.deepEqual(previewVerdict({ ready: false, reason: "user-active" }), { canConfirm: true, reason: "user-active", warn: false }, "normal, not a warning")
-  assert.deepEqual(previewVerdict({ ready: false, reason: "locked" }), { canConfirm: true, reason: "locked", warn: true }, "it will wait")
-  assert.deepEqual(previewVerdict({ ready: false, reason: null }), { canConfirm: true, reason: "other", warn: true })
-  for (const r of HARD_REASONS) assert.equal(previewVerdict({ ready: false, reason: r }).canConfirm, false, r)
 })
 
 test("every reason send.mjs can give, and every error word, has a sentence in both languages", () => {
@@ -293,7 +232,6 @@ test("the in-app doors deliver at once; every other case is a WhatsApp case at t
 // ---- apply ----
 
 const view = (over: Partial<FixView> = {}): FixView => ({ verb: "place-student", people: [{ arg: "who", name: "Test Student" }], sectionName: null, sections: null, role: null, ...over })
-const dry = (over: Partial<FixDry> = {}): FixDry => ({ ok: true, refused: null, fix: view(), counts: [], sections: null, windowOpen: true, liveClasses: 0, hash: "0123456789abcdef", ...over })
 
 test("the fix reads in plain words with the real name, or the tag when there is no name", () => {
   assert.equal(fixSentence(view(), "en"), "Put Test Student in the grade's only section.")
@@ -312,15 +250,6 @@ test("the counts read as a line, zeros left out, unknown names kept", () => {
   assert.equal(fixCountsLine({ counts: [{ name: "timetables", n: 12 }, { name: "sessions", n: 0 }, { name: "subjectTeachers", n: 2 }] }, "en"), "12 timetable slots · 2 subject links")
   assert.equal(fixCountsLine({ counts: [{ name: "widgets", n: 3 }] }, "en"), "3 widgets")
   assert.equal(fixCountsLine({ counts: [] }, "ar"), "")
-})
-
-test("Apply is open only with a hash, the window open and no live class; otherwise it says why", () => {
-  assert.deepEqual(applyGate(dry()), { ok: true, hash: "0123456789abcdef" })
-  assert.deepEqual(applyGate(dry({ windowOpen: false })), { ok: false, why: "window" })
-  assert.deepEqual(applyGate(dry({ liveClasses: 2 })), { ok: false, why: "live" })
-  assert.deepEqual(applyGate(dry({ windowOpen: false, liveClasses: 2 })), { ok: false, why: "window" }, "the window is the first reason")
-  assert.deepEqual(applyGate(dry({ ok: false, refused: "already-placed", hash: null })), { ok: false, why: "refused" })
-  assert.deepEqual(applyGate(dry({ hash: null })), { ok: false, why: "refused" })
 })
 
 test("every word fix.mjs can refuse with has a sentence in both languages", () => {

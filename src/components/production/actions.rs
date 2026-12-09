@@ -5,8 +5,10 @@ use tauri::{Runtime, ipc::Invoke};
 
 use super::{
     assets::{BRANDS, brand_in, exist_in, thumb_of},
+    brand::{Brand, parse_brand},
     config::{LIST_TIMEOUT, LOCK_TIMEOUT, STATUS_TIMEOUT},
     films::{projects_root, status_in},
+    list::{FilmSummary, parse_list},
     plan::{check_plan, check_spec, lock_args, now_ms, plan_path, spec_path, write_video_file},
     produce::{json_of, list_args, run_produce, run_produce_with, status_args},
     types::ProductionError,
@@ -50,12 +52,12 @@ fn production_save_plan(plan: String) -> Result<String, ProductionError> {
     Ok(path.display().to_string())
 }
 
-/// `production_list` — the films of a repo, newest first as `produce list --json` orders them.
+/// `production_list` — the films of a repo, newest first.
 #[tauri::command]
-async fn production_list(repo: Option<String>) -> Result<Value, ProductionError> {
+async fn production_list(repo: Option<String>) -> Result<Vec<FilmSummary>, ProductionError> {
     let args = list_args(repo.as_deref().unwrap_or_default())?;
     let out = run_produce(args, LIST_TIMEOUT).await?;
-    json_of(&out).filter(Value::is_array).ok_or_else(|| ProductionError::Run("produce printed something that is not a list".to_owned()))
+    json_of(&out).filter(Value::is_array).map(|raw| parse_list(&raw)).ok_or_else(|| ProductionError::Run("produce printed something that is not a list".to_owned()))
 }
 
 /// `production_status` — `{ status, shotList, assetManifest }`, each null when missing.
@@ -71,18 +73,18 @@ async fn production_status(id: String) -> Result<Value, ProductionError> {
     Ok(value)
 }
 
-/// `production_brand` — read once per identity, then served from memory.
+/// `production_brand` — read once per identity, then served from memory; nothing when the kit has no identity.
 #[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
-fn production_brand(identity: String) -> Result<Value, ProductionError> {
+fn production_brand(identity: String) -> Result<Option<Brand>, ProductionError> {
     if let Some(v) = BRANDS.lock().unwrap_or_else(PoisonError::into_inner).get(&identity) {
-        return Ok(v.clone());
+        return Ok(parse_brand(v));
     }
     let kun = pack::kun_dir().map_err(|e| ProductionError::Run(e.to_string()))?;
     let home = dirs::home_dir().ok_or_else(|| ProductionError::Run("could not find the home folder".to_owned()))?;
     let v = brand_in(&kun, &home, &identity)?;
     BRANDS.lock().unwrap_or_else(PoisonError::into_inner).insert(identity, v.clone());
-    Ok(v)
+    Ok(parse_brand(&v))
 }
 
 /// `production_thumb` — a scene's image as a data URL, or null (not an image, too big, outside home).

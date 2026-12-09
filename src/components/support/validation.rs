@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use super::{
     config::{CLOSERS, JOBS, LANES, MARKS, MAX_NOTE, STAGES},
+    keywords::derive_keywords,
     parse::bad,
     queries::draft_in,
     types::SupportError,
@@ -118,13 +119,16 @@ pub fn kbdraft_args(case_id: &str, file: &Path, home: &Path) -> Result<Vec<Strin
     Ok(vec!["kbdraft".to_owned(), case_id.to_owned(), "--file".to_owned(), real.display().to_string()])
 }
 
-/// The knowledge entry a person writes for a closed case, checked and shaped like the loop's own drafts.
+/// The knowledge entry a person writes for a closed case, checked and shaped like the loop's own drafts. With no keywords
+/// typed they come from the symptom's words.
 ///
 /// # Errors
 /// On an empty or too long field, a slug that is not plain, or keywords outside 1 to 8 phrases of at most 60 characters.
 pub fn kb_input(symptom: &str, keywords: &[String], answer_ar: &str, answer_en: &str, guide_slug: &str) -> Result<Value, SupportError> {
     let (symptom, answer_ar, answer_en) = (symptom.trim(), answer_ar.trim(), answer_en.trim());
-    let keywords: Vec<&str> = keywords.iter().map(|k| k.trim()).filter(|k| !k.is_empty()).collect();
+    // No keywords typed: the symptom's own words.
+    let derived = if keywords.iter().all(|k| k.trim().is_empty()) { derive_keywords(symptom) } else { Vec::new() };
+    let keywords: Vec<&str> = if derived.is_empty() { keywords.iter().map(|k| k.trim()).filter(|k| !k.is_empty()).collect() } else { derived.iter().map(String::as_str).collect() };
     let within = |s: &str, max: usize| !s.is_empty() && s.chars().count() <= max && !s.chars().any(|c| c.is_control() && c != '\n');
     if !within(symptom, 200) {
         return Err(bad("the symptom is empty or longer than 200 characters"));

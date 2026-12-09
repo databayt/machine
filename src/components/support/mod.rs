@@ -14,6 +14,9 @@ pub mod send;
 
 mod actions;
 mod config;
+mod jobs;
+mod keywords;
+mod outcome;
 mod reader_status;
 mod reader_types;
 mod send_check;
@@ -23,16 +26,23 @@ mod send_types;
 mod parse;
 mod queries;
 mod run;
+mod trial;
 mod types;
 mod validation;
+mod verdict;
 mod watch;
 
 pub use config::{CLOSERS, JOBS, LANES, MARKS, STAGES};
+pub use jobs::{JobTone, job_tone};
+pub use keywords::derive_keywords;
+pub use outcome::{Outcome, parse_outcome};
 pub use parse::{
     parse_bench, parse_cases, parse_guides, parse_kb, parse_run, parse_scorecard, parse_wa_chats,
 };
 pub use queries::{draft_in, formula_in, read_scorecard, read_state, read_state_with, reading_in};
 pub use run::last_json_line;
+pub use trial::{GateCheck, GateKey, gate_checks, to_mark};
+pub use verdict::{ApplyGate, ApplyWhy, PreviewVerdict, apply_gate, preview_verdict};
 pub use types::{
     Baseline, BenchView, Case, CaseList, Gate, GuideSlug, JobRun, KbEntry, KbView, LaneScore, Media,
     Scorecard, StageBench, SupportError, SupportState, WaChat, Week,

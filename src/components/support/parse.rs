@@ -2,6 +2,8 @@ use serde_json::Value;
 
 use super::{
     config::{CLOSERS, LANES, MARKS, STAGES},
+    jobs::{JobTone, job_tone},
+    trial::{gate_checks, newest_first},
     types::{
         Baseline, BenchView, Case, CaseList, Gate, GuideSlug, JobRun, KbEntry, KbView, LaneScore,
         Media, Scorecard, StageBench, SupportError, WaChat, Week,
@@ -140,16 +142,18 @@ pub fn parse_kb(text: &str) -> KbView {
 /// `runs/support:<job>.json`; `None` text (no file) is a job that never ran.
 #[must_use]
 pub fn parse_run(job: &str, text: Option<&str>) -> JobRun {
-    let none = JobRun { job: job.to_owned(), status: "none".to_owned(), ..JobRun::default() };
+    let none = JobRun { job: job.to_owned(), status: "none".to_owned(), tone: JobTone::None, ..JobRun::default() };
     let Some(v) = text.and_then(parse_json) else { return none };
     let status = text_of(&v, "status");
+    let needs_human = v.get("needs_human").and_then(Value::as_bool).unwrap_or(false);
     JobRun {
         job: job.to_owned(),
+        tone: job_tone(&status, needs_human),
         status: if status.is_empty() { "none".to_owned() } else { status },
         ts: opt_text(&v, "ts"),
         started: opt_text(&v, "started"),
         summary: text_of(&v, "summary"),
-        needs_human: v.get("needs_human").and_then(Value::as_bool).unwrap_or(false),
+        needs_human,
     }
 }
 
@@ -195,8 +199,9 @@ pub fn parse_scorecard(text: &str) -> Scorecard {
         median_first_reply_min: num(g, "medianFirstReplyMin"),
         pass: g.get("pass").and_then(Value::as_bool).unwrap_or(false),
         reasons: g.get("reasons").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(),
+        checks: Vec::new(),
     });
-    Scorecard {
+    let mut card = Scorecard {
         updated: opt_text(&root, "updated"),
         baseline: Baseline {
             median_first_reply_min: base.and_then(|b| num(b, "medianFirstReplyMin")),
@@ -204,7 +209,12 @@ pub fn parse_scorecard(text: &str) -> Scorecard {
         },
         weeks,
         gate,
+    };
+    if let Some(g) = card.gate.as_mut() {
+        g.checks = gate_checks(g);
     }
+    newest_first(&mut card);
+    card
 }
 
 /// The guides in `support-index.json` (an array of rows with a `slug`); anything else is no guides.

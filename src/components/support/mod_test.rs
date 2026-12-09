@@ -228,6 +228,8 @@ fn a_knowledge_input_is_checked_and_shaped() {
     assert_eq!(v["symptom"], "Teacher cannot sign in");
     assert_eq!(v["keywords"], serde_json::json!(["login", "دخول"]));
     assert_eq!((v["answerAr"].as_str(), v["guideSlug"].as_str()), (Some("افتح الإعدادات"), Some("login-locked")));
+    let derived = kb_input("Teacher cannot sign in on the app", &[], "a", "b", "g").unwrap();
+    assert_eq!(derived["keywords"], serde_json::json!(["teacher", "cannot", "sign"]), "no keywords typed: the symptom's own words");
     let ok = |s: &str, k: &[String], ar: &str, en: &str, g: &str| kb_input(s, k, ar, en, g).is_ok();
     assert!(!ok("", &kw, "a", "b", "g"));
     assert!(!ok(&"s".repeat(201), &kw, "a", "b", "g"));
@@ -273,11 +275,11 @@ fn the_scorecard_parses_tolerantly() {
     assert_eq!(s.updated.as_deref(), Some("2026-11-29T18:30:00Z"));
     assert_eq!((s.baseline.median_first_reply_min, s.baseline.p90_first_reply_min), (Some(49.0), Some(310.0)));
     assert_eq!(s.weeks.len(), 2, "a week without a date is dropped");
-    let w = &s.weeks[0];
+    let w = &s.weeks[1]; // newest week first: the 11-30 row is first, the 11-23 row second
     assert_eq!((w.cases, w.closed_ali, w.closed_ali_agent, w.escalated, w.open), (10, 4, 3, 2, 1));
     assert_eq!((w.median_first_reply_min, w.p90_first_reply_min, w.median_close_min), (Some(12.5), Some(40.0), Some(95.0)));
     assert_eq!((w.quality_up, w.quality_down, w.privacy_blocks), (5, 1, 0));
-    assert_eq!((s.weeks[1].cases, s.weeks[1].median_first_reply_min), (0, None), "a wrong type is zero or none");
+    assert_eq!((s.weeks[0].cases, s.weeks[0].median_first_reply_min), (0, None), "a wrong type is zero or none");
     let g = s.gate.unwrap();
     assert_eq!((g.closed_share, g.quality_share, g.privacy_incidents, g.pass), (Some(0.7), Some(0.83), 0, false));
     assert_eq!(g.reasons, ["quality 83% is under 90%"], "a non-text reason is skipped");

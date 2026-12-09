@@ -3,6 +3,7 @@ use std::{fs, path::{Path, PathBuf}};
 use super::{
     config::{JOBS, MAX_DRAFT_BYTES, MAX_READING_BYTES},
     parse::{bad, parse_bench, parse_cases, parse_kb, parse_run, parse_scorecard},
+    trial::to_mark,
     reader::{self, Gates},
     send,
     types::{Scorecard, SupportError, SupportState},
@@ -21,11 +22,13 @@ pub fn read_state_with(claude: &Path, gates: &Gates, now: u64) -> SupportState {
     let read = |p: PathBuf| fs::read_to_string(p).ok();
     let dir = claude.join("state/support");
     let health = reader::read_health(claude);
+    let cases = read(dir.join("cases.json")).map(|t| parse_cases(&t)).unwrap_or_default();
     SupportState {
+        to_mark: to_mark(&cases.cases),
+        cases,
         groups: reader::groups_of(&health, gates, now),
         sends: send::read_sends(claude),
         health,
-        cases: read(dir.join("cases.json")).map(|t| parse_cases(&t)).unwrap_or_default(),
         bench: read(dir.join("bench.json")).map(|t| parse_bench(&t)).unwrap_or_default(),
         kb: read(dir.join("kb-today.json")).map(|t| parse_kb(&t)).unwrap_or_default(),
         runs: JOBS

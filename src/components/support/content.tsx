@@ -23,7 +23,7 @@ import { openFullDiskAccess } from "./actions"
 import { ErrorLine, Muted, Pill, useAction, type T } from "./parts"
 import { Trial } from "./trial"
 import type { Groups } from "./types"
-import { caseById, counts, deskNotice, noticeText, openCases, viewOf, waitingCases } from "./pure"
+import { caseById, counts, noticeText, openCases, viewOf, waitingCases } from "./view"
 import { useSupport } from "./use-support"
 
 export default function Support({ lang }: { lang: Locale }) {
@@ -95,7 +95,7 @@ export default function Support({ lang }: { lang: Locale }) {
   if (view === "trial")
     return (
       <PageShell title={t(copy.trial)} className="max-w-6xl">
-        <Trial cases={cases} lang={lang} now={now} t={t} onChange={again} />
+        <Trial marking={state.toMark} lang={lang} now={now} t={t} onChange={again} />
       </PageShell>
     )
 
@@ -119,13 +119,13 @@ export default function Support({ lang }: { lang: Locale }) {
 /** One quiet line, only when reading the school groups needs a person (no access, stale or failing); a healthy read shows nothing. */
 function ReadingNotice({ groups, lang, now, t }: { groups: Groups; lang: Locale; now: number; t: T }) {
   const act = useAction()
-  const notice = deskNotice(groups)
+  const notice = groups.notice
   if (!notice) return null
   return (
     <div className="flex w-full flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <Muted>{noticeText(notice, lang, now)}</Muted>
-        {notice.kind === "no-access" && (
+        <Muted>{noticeText(notice, groups.lastReadAt, lang, now)}</Muted>
+        {notice === "no-access" && (
           <Pill disabled={act.busy} onClick={() => void act.run(openFullDiskAccess)}>
             {t(copy.groupsOpenSettings)}
           </Pill>

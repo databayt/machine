@@ -1,7 +1,7 @@
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::{reader::{Groups, Health}, send::SendMeta};
+use super::{jobs::JobTone, reader::{Groups, Health}, send::SendMeta, trial::GateCheck};
 
 #[derive(Debug, thiserror::Error)]
 pub enum SupportError {
@@ -147,6 +147,8 @@ pub struct JobRun {
     pub started: Option<String>,
     pub summary: String,
     pub needs_human: bool,
+    /// What the ledger says about the job as one word: ok, failed, running or never run (a job that needs a person is failed).
+    pub tone: JobTone,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -154,6 +156,8 @@ pub struct JobRun {
 #[serde(rename_all = "camelCase")]
 pub struct SupportState {
     pub cases: CaseList,
+    /// The closed cases nobody has marked yet, newest update first.
+    pub to_mark: Vec<Case>,
     pub bench: BenchView,
     pub kb: KbView,
     pub runs: Vec<JobRun>,
@@ -209,6 +213,8 @@ pub struct Gate {
     pub median_first_reply_min: Option<f64>,
     pub pass: bool,
     pub reasons: Vec<String>,
+    /// The four thresholds against the numbers above.
+    pub checks: Vec<GateCheck>,
 }
 
 /// `scorecard.json`; `gate` is empty until the loop has computed one.
@@ -218,6 +224,7 @@ pub struct Gate {
 pub struct Scorecard {
     pub updated: Option<String>,
     pub baseline: Baseline,
+    /// Newest week first.
     pub weeks: Vec<Week>,
     pub gate: Option<Gate>,
 }

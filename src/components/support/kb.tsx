@@ -6,7 +6,7 @@ import { useState } from "react"
 import { retireEntry } from "./actions"
 import { copy } from "./config"
 import { Card, ErrorLine, Muted, Pill, RowList, useAction, useFlat, type T } from "./parts"
-import { canRetire } from "./pure"
+import { canRetire } from "./view"
 import type { KbEntry } from "./types"
 
 function Entry({ e, t, onChange }: { e: KbEntry; t: T; onChange: () => void }) {

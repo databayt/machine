@@ -26,6 +26,7 @@ use super::{
     send_parse::plain,
     send_types::{Loaded, Ran},
     valid_id,
+    verdict::apply_gate,
 };
 
 pub use super::send_config::{CHECK_REASONS, FIX_REFUSALS, FIX_VERBS, WORDS};
@@ -222,6 +223,7 @@ pub async fn fix_dry(case_id: &str) -> Result<FixDry, SupportError> {
     // A dry run that says ok but has no plan hash cannot be approved.
     let ok = line.ok && line.hash.is_some();
     Ok(FixDry {
+        apply: apply_gate(ok, line.hash.as_deref(), line.window_open, line.live_classes),
         ok,
         refused: if ok { None } else { Some(line.refused.unwrap_or_else(|| "other".to_owned())) },
         fix: loaded.view,

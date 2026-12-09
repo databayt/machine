@@ -1,8 +1,9 @@
-// node --test src/components/production/pure.test.ts
+// node --test src/components/production/film.test.ts
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { STAGE_GROUPS, groupOf, lightOf, defaultSettings, mergeSettings, settingsSlots, collapsed, fillSlots, gateOf, collapsedText, defaultFilm, fileKind, filesFor, fontName, orderFormula, parseBrand, parseList, parseScenes, parseStatus, sceneKind, slotsFor, slugOf, stageFormula, withSource } from "./pure.ts"
+import { STAGE_GROUPS, groupOf, lightOf, defaultSettings, mergeSettings, settingsSlots, collapsed, fillSlots, gateOf, collapsedText, defaultFilm, fileKind, filesFor, orderFormula, parseScenes, parseStatus, sceneKind, slotsFor, slugOf, stageFormula, withSource } from "./film.ts"
+import type { FilmSummary } from "./types.ts"
 
 // What `produce.mjs status <id> --json` prints today: a stage map of booleans, gates as null or { by, at }.
 const TODAY = {
@@ -54,20 +55,14 @@ test("junk is skipped, never thrown", () => {
   assert.equal(parseStatus(null), null)
   assert.equal(parseStatus({ stages: {} }), null)
   assert.equal(parseStatus("text"), null)
-  assert.deepEqual(parseList("nope"), [])
-  assert.deepEqual(parseList([1, null, { title: "no id" }]), [])
   const f = parseStatus({ id: "a-b-c-v001" })!
   assert.equal(f.stages.length, 14)
   assert.equal(f.next?.name, "request")
 })
 
-test("the list orders newest first and the default is the latest, or the kept one", () => {
-  const films = parseList([
-    { id: "hogwarts-intro-a-v001", category: "intro", subject: "a", createdAt: "2026-11-01T00:00:00Z", brand: "hogwarts" },
-    { id: "hogwarts-promo-b-v001", category: "promo", subject: "b", createdAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-22T00:00:00Z", brand: "hogwarts" },
-  ])
-  assert.equal(films[0]!.id, "hogwarts-promo-b-v001")
-  assert.equal(films[0]!.slug, "promo-b")
+test("the default film is the latest, or the kept one", () => {
+  const f = (id: string): FilmSummary => ({ id, title: id, brand: "hogwarts", slug: id, version: "", status: "", updated: "", next: null, focus: [] })
+  const films = [f("hogwarts-promo-b-v001"), f("hogwarts-intro-a-v001")]
   assert.equal(defaultFilm(films), "hogwarts-promo-b-v001")
   assert.equal(defaultFilm(films, "hogwarts-intro-a-v001"), "hogwarts-intro-a-v001")
   assert.equal(defaultFilm(films, "gone"), "hogwarts-promo-b-v001")
@@ -139,16 +134,6 @@ test("a click chooses the formula and the slots", () => {
   assert.deepEqual(slotsFor("f", { id: "s1", flow: null }), { project: "f", scene: "s1" })
   assert.deepEqual(withSource({ project: "f" }, "/v/a.mp4"), { project: "f", source: "/v/a.mp4" })
   assert.deepEqual(withSource({ project: "f" }, null), { project: "f" })
-})
-
-test("the brand reads fonts, colours and voice", () => {
-  const b = parseBrand({ identity: "balqalam", logoData: "data:image/png;base64,AA==", fonts: { arabicBody: "thmanyah-sans-500.ttf", latin: "Geist" }, palette: { canvas: "#faf9f5", ink: "#141413", numerals: "arab" }, voice: "house-ar" })!
-  assert.equal(b.logo, "data:image/png;base64,AA==")
-  assert.deepEqual(b.fonts, [{ role: "arabicBody", name: "Thmanyah Sans 500" }, { role: "latin", name: "Geist" }])
-  assert.deepEqual(b.palette.map((p) => p.hex), ["#faf9f5", "#141413"])
-  assert.equal(b.voice, "house-ar")
-  assert.equal(parseBrand({}), null)
-  assert.equal(fontName("Geist"), "Geist")
 })
 
 test("a gate sits on the stage it signs off", () => {
