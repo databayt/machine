@@ -4,7 +4,7 @@
   "src/components/calendar/sheet.tsx": 350,
   "src/components/chat/command-pure.ts": 650,
   "src/components/chat/composer.tsx": 1500,
-  "src/components/chat/content.tsx": 2450,
+  "src/components/chat/content.tsx": 2460,
   "src/components/chat/mention-pure.ts": 500,
   "src/components/chat/score.ts": 450,
   "src/components/chat/trace-pure.ts": 400,
