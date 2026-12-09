@@ -161,6 +161,28 @@ export const CHAT_DETAIL_RUN: Record<string, StepDetail> = {
     ),
     refs: { code: ["chat/trace-steps.ts summaryLine", "chat/score.ts explain"], issues: ["machine#83"] },
   },
+  "Edit or ask again": {
+    why: T(
+      "A wrong turn is easier to fix than to explain. The pencil puts your last words back in the box, and when you send, that turn and its answer give way to the new one. The arrow sends the same words again on the same route.",
+      "تصحيح دور خاطئ أسهل من شرحه. يعيد القلم كلماتك الأخيرة إلى المربع، وحين ترسل يحلّ الدور الجديد محل ذلك الدور وإجابته. ويرسل السهم الكلمات نفسها ثانية على المسار نفسه.",
+    ),
+    fails: T(
+      "Both show only under the last answer and while nothing runs. An edit replaces what you see, but a resumed session still remembers the old turn. A ready formula that starts from the edited words runs as a new turn.",
+      "يظهران تحت آخر إجابة فقط وحين لا يعمل شيء. يستبدل التعديل ما تراه، لكن الجلسة المستأنفة تتذكر الدور القديم. والصيغة الجاهزة التي تبدأ من الكلمات المعدّلة تعمل كدور جديد.",
+    ),
+    refs: { code: ["chat/chat-route.ts chatRoute", "chat/chat-command.ts retry"], issues: ["machine#130"] },
+  },
+  "The next message waits in grey": {
+    why: T(
+      "After an answer, what you will likely ask next is often clear. It is written in grey in the empty box, as Claude Code does, and one key takes it.",
+      "بعد الإجابة كثيراً ما يكون سؤالك التالي واضحاً. فيُكتب بالرمادي في المربع الفارغ، كما يفعل Claude Code، ومفتاح واحد يأخذه.",
+    ),
+    fails: T(
+      "It is asked less often after several go unused, and never in a chat with a CRM record or a film stage. Typing anything else or Esc puts it away.",
+      "يُطلب أقل بعد أن يُترك عدة مرات، ولا يُطلب أبداً في محادثة فيها سجل عميل أو مرحلة فيلم. وكتابة أي شيء آخر أو Esc يبعده.",
+    ),
+    refs: { code: ["chat/suggest-pure.ts askNow"] },
+  },
   "It can speak": {
     why: T(
       "If you spoke, you may not be looking at the screen, so a short spoken summary answers you. It takes the first sentences, without markdown or code, up to 300 characters.",

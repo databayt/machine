@@ -39,11 +39,12 @@ export const CHAT_CHART: Phase[] = [
   {
     head: T("4. Type", "4. اكتب"),
     steps: [
-      K("Grey words finish your line", "كلمات رمادية تُكمل سطرك", ["After 0.15 seconds, from the requests you repeat and the names it knows. Tab takes them.", "بعد 0.15 ثانية، من الطلبات التي تكررها والأسماء التي يعرفها. وTab يأخذها."], "gate/pool-pure.ts complete"),
-      K("It reads your intent", "يقرأ قصدك", ["It says what is still missing and offers up to three answers to pick.", "يقول ما لا يزال ناقصاً ويعرض حتى ثلاث إجابات لتختار."], "intent/hint.ts readHint"),
-      K("Spelling is fixed as you go", "يُصحَّح الإملاء أثناء الكتابة", ["On each space. Backspace brings your own word back.", "مع كل مسافة. وBackspace يعيد كلمتك."], "chat/live-pure.ts liveFix"),
+      K("Grey words finish your line", "كلمات رمادية تُكمل سطرك", ["After a short pause that follows how fast you type, from the requests you repeat and the names it knows. Tab takes it all, ⌥→ one word.", "بعد توقف قصير يتبع سرعة كتابتك، من الطلبات التي تكررها والأسماء التي يعرفها. Tab يأخذها كلها، و⌥→ كلمة واحدة."], "gate/pool-pure.ts complete"),
+      K("It reads your intent", "يقرأ قصدك", ["When you pause at the end of a word, it says what is still missing and offers up to three answers.", "حين تتوقف عند نهاية كلمة يقول ما لا يزال ناقصاً ويعرض حتى ثلاث إجابات."], "intent/hint.ts readHint"),
+      K("Spelling is fixed as you go", "يُصحَّح الإملاء أثناء الكتابة", ["On each space: your own names first, then common English typos. Backspace brings your word back.", "مع كل مسافة: أسماؤك أولاً، ثم أخطاء الكتابة الشائعة بالإنجليزية. وBackspace يعيد كلمتك."], "chat/live-pure.ts liveFix"),
       K("Names are underlined", "توضع خطوط تحت الأسماء", ["The repos, blocks and skills you name. One tap focuses on one.", "المستودعات والبلوكات والمهارات التي تذكرها. وبلمسة تركّز على أحدها."], "gate/spell.ts detectTerms"),
       K("A ready formula is offered", "تُعرض صيغة جاهزة", ["Or a skill, once you have three words. Tab starts a formula or takes a skill, Esc drops it.", "أو مهارة، متى كتبت ثلاث كلمات. Tab يبدأ الصيغة أو يأخذ المهارة، وEsc يتركها."], "chat/keywords.ts shouldProbe"),
+      K("Type @ for files", "اكتب @ للملفات", ["Files, folders, assets, repos and CRM records, picked by name.", "الملفات والمجلدات والأصول والمستودعات وسجلات العملاء، تُختار بالاسم."], "chat/mention-rows.ts mentionEntries"),
       K("Type / for commands", "اكتب / للأوامر", ["/model, /effort, /agent, /ask and more, then formulas and skills.", "/model و/effort و/agent و/ask وغيرها، ثم الصيغ والمهارات."], "chat/command-pure.ts commandEntries"),
       K("Refine rewrites it", "إعادة الصياغة تكتبه من جديد", ["Only when you ask. ⌘Z brings your words back.", "حين تطلب فقط. و⌘Z يعيد كلماتك."], "chat/chat-fill.ts refineText", "refine"),
     ],
@@ -51,7 +52,7 @@ export const CHAT_CHART: Phase[] = [
   {
     head: T("5. Speak and attach", "5. تكلّم وأرفق"),
     steps: [
-      K("Tap the mic and speak", "المس الميكروفون وتكلّم", ["Grey words appear every 1.5 seconds. The sound stays on this computer.", "تظهر كلمات رمادية كل 1.5 ثانية. ويبقى الصوت على هذا الجهاز."], "voice/live.ts startLiveRecording", "hear"),
+      K("Tap the mic and speak", "المس الميكروفون وتكلّم", ["Tap, or hold and let go; or hold ⌥Space in the box. Esc throws it away. Grey words settle as you speak, and the sound stays on this computer.", "المس، أو اضغط مطولاً ثم اترك؛ أو اضغط ⌥Space مطولاً في المربع. وEsc يرميه. تستقر الكلمات الرمادية وأنت تتكلم، ويبقى الصوت على هذا الجهاز."], "voice/content.tsx VoiceButton", "hear"),
       K("Known names are put right", "تُصحَّح الأسماء المعروفة", ["From the gate's dictionary and your own repos and blocks.", "من قاموس البوابة ومستودعاتك وبلوكاتك."], "chat/live-pure.ts polishDictation"),
       K("Hearing mistakes are fixed", "تُصحَّح أخطاء السمع", ["10 seconds at most. Skipped for private departments.", "10 ثوانٍ كحد أقصى. ويُتخطّى للأقسام الخاصة."], "voice/actions.ts voiceClean", "clean"),
       K("Press + to attach", "اضغط + للإرفاق", ["Files, links or a WhatsApp chat. They travel beside your words.", "ملفات أو روابط أو محادثة WhatsApp. وترافق كلماتك."], "chat/composer-submit.ts withReferences"),
@@ -81,19 +82,19 @@ export const CHAT_CHART: Phase[] = [
     steps: [
       K("The gate reads every word", "تقرأ البوابة كل كلمة", ["It picks the department, the formula and the route, and notes what is missing.", "تختار القسم والصيغة والمسار، وتسجّل ما ينقص."], "gate/prepare.ts runPrepare"),
       Q("Did it leave something open?", "هل تركت شيئاً مفتوحاً؟", [
-        B("no", "لا", [K("Nobody else is asked", "لا يُسأل أحد غيرها", ["The message is clear. It goes on to the request.", "الرسالة واضحة. وتمضي إلى بناء الطلب."], "front/flow.ts gateLeftOpen", "none", "end")]),
+        B("no", "لا", [K("Nobody else is asked", "لا يُسأل أحد غيرها", ["The message is clear. It goes on to the request.", "الرسالة واضحة. وتمضي إلى بناء الطلب."], "front/stage.rs gate_left_open", "none", "end")]),
         B("yes", "نعم", [
-          K("The first layer reads it", "تقرؤها الطبقة الأولى", ["Haiku, a small, fast model. If it cannot be reached, the 2B on this computer decides.", "Haiku، نموذج صغير وسريع. وإن تعذّر الوصول إليه قرر نموذج 2B على هذا الجهاز."], "front/flow.ts frontStage", "first"),
+          K("The first layer reads it", "تقرؤها الطبقة الأولى", ["Haiku, a small, fast model. If it cannot be reached, the 2B on this computer decides.", "Haiku، نموذج صغير وسريع. وإن تعذّر الوصول إليه قرر نموذج 2B على هذا الجهاز."], "front/stage.rs apply", "first"),
           Q("What does it decide?", "ماذا تقرر؟", [
-            B("small talk", "حديث عابر", [K("It answers", "تجيب", ["No agent starts.", "لا يبدأ أي وكيل."], "front/flow.ts frontStage", "first", "end")]),
-            B("several jobs", "عدة مهام", [K("Split into steps opens", "تُفتح «قسّمها إلى خطوات»", ["You see the plan before anything is opened.", "ترى الخطة قبل أن يُفتح شيء."], "front/flow.ts frontStage", "none", "end")]),
-            B("not sure", "غير متأكدة", [K("Nothing changes", "لا يتغير شيء", ["The gate's own choice stands.", "يبقى اختيار البوابة."], "front/flow.ts frontStage")]),
-            B("one job", "مهمة واحدة", [K("It fills in the rest", "تملأ الباقي", ["The department and the route the gate left open.", "القسم والمسار اللذين تركتهما البوابة."], "front/flow.ts frontStage")]),
+            B("small talk", "حديث عابر", [K("It answers", "تجيب", ["No agent starts.", "لا يبدأ أي وكيل."], "front/stage.rs apply", "first", "end")]),
+            B("several jobs", "عدة مهام", [K("Split into steps opens", "تُفتح «قسّمها إلى خطوات»", ["You see the plan before anything is opened.", "ترى الخطة قبل أن يُفتح شيء."], "front/stage.rs apply", "none", "end")]),
+            B("not sure", "غير متأكدة", [K("Nothing changes", "لا يتغير شيء", ["The gate's own choice stands.", "يبقى اختيار البوابة."], "front/stage.rs apply")]),
+            B("one job", "مهمة واحدة", [K("It fills in the rest", "تملأ الباقي", ["The department and the route the gate left open.", "القسم والمسار اللذين تركتهما البوابة."], "front/stage.rs apply")]),
           ]),
         ]),
       ]),
       K("Few or unclear words get a brief", "الكلمات القليلة أو الغامضة تنال موجزاً", ["A task, its details and open questions. Your own words stay under it.", "مهمة وتفاصيلها وأسئلة مفتوحة. وتبقى كلماتك تحتها."], "gate/prepare.ts looseRefine", "brief"),
-      K("The request is built", "يُبنى الطلب", ["Task, context, references, limits and result. One line goes to the ledger.", "المهمة والسياق والمراجع والقيود والنتيجة. ويذهب سطر إلى السجل."], "gate/pure.ts enhance"),
+      K("The request is built", "يُبنى الطلب", ["Task, context, references, limits and result. One line goes to the ledger.", "المهمة والسياق والمراجع والقيود والنتيجة. ويذهب سطر إلى السجل."], "gate/enhance.rs enhance"),
     ],
   },
   {
@@ -113,13 +114,15 @@ export const CHAT_CHART: Phase[] = [
   {
     head: T("9. Answer", "9. الإجابة"),
     steps: [
-      K("The answer streams in", "تتدفق الإجابة", ["You see each tool as it works. Stop ends it at any time.", "ترى كل أداة أثناء عملها. و«أوقف» ينهيه في أي وقت."], "chat/use-chat-run.ts onEvent", "claude"),
+      K("The answer streams in", "تتدفق الإجابة", ["You see each tool as it works. Stop ends it at any time; Enter waits until it ends.", "ترى كل أداة أثناء عملها. و«أوقف» ينهيه في أي وقت، وEnter ينتظر حتى ينتهي."], "chat/use-chat-run.ts onEvent", "claude"),
       Q("How does it end?", "كيف ينتهي؟", [
         B("a plan", "خطة", [K("Accept starts the work", "«اعتمد الخطة» يبدأ العمل", ["In the same session.", "في الجلسة نفسها."], "chat/accept.ts acceptMessage")]),
         B("questions", "أسئلة", [K("Answer card by card", "أجب بطاقة بعد أخرى", ["Your answers go back into the same session.", "تعود إجاباتك إلى الجلسة نفسها."], "chat/chat-submit.ts answerWizard")]),
         B("an error", "خطأ", [K("Retry sends it again", "«أعد المحاولة» يرسله ثانية", ["The same words.", "الكلمات نفسها."], "chat/chat-command.ts retry")]),
         B("an answer", "إجابة", [K("A folded line tells the story", "سطر مطوي يروي ما جرى", ["What was understood, the company context, the model, the tools and any fallback.", "ما فُهم، وسياق الشركة، والنموذج، والأدوات، وأي بديل."], "chat/trace-pure.ts traceFront")]),
       ]),
+      K("Edit or ask again", "عدّل أو اطلب ثانية", ["Under the last answer: the pencil puts your words back, the arrow runs them again.", "تحت آخر إجابة: القلم يعيد كلماتك إلى المربع، والسهم يشغّلها ثانية."], "chat/chat-command.ts editLast"),
+      K("The next message waits in grey", "الرسالة التالية تنتظر بالرمادي", ["A likely next request in the empty box. Tab or → takes it.", "طلب تالٍ محتمل في المربع الفارغ. Tab أو → يأخذه."], "chat/use-suggest.ts useSuggest"),
       K("It can speak", "يستطيع أن يتكلم", ["If you spoke, it reads you a short summary.", "إن تكلمتَ قرأ لك ملخصاً قصيراً."], "chat/use-chat-run.ts speakReplyIfAvailable", "aloud"),
       K("The ledger learns", "يتعلّم السجل", ["The result is recorded, and it teaches the gate new words.", "تُسجَّل النتيجة، وتعلّم البوابة كلمات جديدة."], "chat/use-chat-run.ts gateFinish", "none", "end"),
     ],

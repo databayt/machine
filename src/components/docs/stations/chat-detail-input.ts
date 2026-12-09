@@ -13,12 +13,12 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "Nothing shows if the pool is empty or unreadable, outside the app, for a slash command, for a text over 400 characters, or when the caret is not at the end. Then it tries to finish the word from known names, and then shows in grey what the request still lacks.",
       "لا يظهر شيء إن كان المجمّع فارغاً أو غير مقروء، أو خارج التطبيق، أو مع أمر يبدأ بشرطة مائلة، أو نص فوق 400 حرف، أو إذا لم يكن المؤشر في النهاية. وعندها يحاول إكمال الكلمة من الأسماء المعروفة، ثم يعرض بالرمادي ما ينقص الطلب.",
     ),
-    refs: { code: ["chat/use-chat-prompts.ts ghost", "chat/use-composer-fields.ts ghostText"] },
+    refs: { code: ["chat/use-chat-prompts.ts ghost", "chat/use-composer-fields.ts ghostText", "chat/pause-pure.ts shortPauseFor", "chat/pause-pure.ts nextWord"], issues: ["machine#130"] },
   },
   "It reads your intent": {
     why: T(
-      "Rust reads the draft while you type and says which detail is still missing, with real choices for it. So the gap is closed before you send, not after the run.",
-      "يقرأ Rust المسودة وأنت تكتب ويقول أي تفصيل لا يزال ناقصاً، مع خيارات حقيقية له. فيُسدّ النقص قبل الإرسال لا بعد التشغيل.",
+      "Rust reads the draft when you pause at the end of a word (about twice your usual gap between keys, 0.25 to 0.7 seconds) and says which detail is still missing, with real choices for it. Nothing opens mid-word or while you keep typing, so the gap is closed before you send without getting in your way.",
+      "يقرأ Rust المسودة حين تتوقف عند نهاية كلمة (نحو ضعف الفاصل المعتاد بين ضغطاتك، من 0.25 إلى 0.7 ثانية) ويقول أي تفصيل لا يزال ناقصاً، مع خيارات حقيقية له. ولا يُفتح شيء في منتصف كلمة أو وأنت تتابع الكتابة، فيُسدّ النقص قبل الإرسال دون أن يعترضك.",
     ),
     fails: T(
       "No hint shows for a draft under three words (two in Arabic), over 400 characters, a command, a filled formula, or when nothing is missing. If Rust refuses or the app is not running, there is no hint and your text is untouched. If the options source is still warming, it asks once more after 0.4 seconds.",
@@ -28,14 +28,14 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
   },
   "Spelling is fixed as you go": {
     why: T(
-      "A wrong word costs a wrong route later, so it is mended while you type. It uses the gate's dictionary and the repos, blocks and skills it knows. No model is used.",
-      "الكلمة الخاطئة تكلّف مساراً خاطئاً لاحقاً، فتُصحَّح أثناء الكتابة. يستخدم قاموس البوابة وما يعرفه من مستودعات وبلوكات ومهارات. ولا يُستخدم أي نموذج.",
+      "A wrong word costs a wrong route later, so it is mended while you type. Your own names come first: the gate's dictionary and the repos, blocks and skills it knows. Then an English word list of 30,000 words (SymSpell, on this computer) mends common typos, but only when one answer clearly wins. No model is used. The system's own autocorrect and red underline are off in the box, so there is one corrector.",
+      "الكلمة الخاطئة تكلّف مساراً خاطئاً لاحقاً، فتُصحَّح أثناء الكتابة. تأتي أسماؤك أولاً: قاموس البوابة وما يعرفه من مستودعات وبلوكات ومهارات. ثم تُصلح قائمة إنجليزية من 30,000 كلمة (SymSpell، على هذا الجهاز) أخطاء الكتابة الشائعة، حين يفوز جواب واحد بوضوح فقط. ولا يُستخدم أي نموذج. والتصحيح التلقائي للنظام وخطه الأحمر مطفآن في المربع، فيبقى مصحّح واحد.",
     ),
     fails: T(
-      "A word that is already known, has a digit, or is glued to a path, link or handle is left alone. Backspace brings your word back, and the pair is recorded so it is not offered again. With no dictionary loaded, nothing is fixed.",
-      "الكلمة المعروفة أو التي فيها رقم أو الملتصقة بمسار أو رابط أو معرّف تُترك كما هي. ويعيد Backspace كلمتك ويُسجَّل الزوج فلا يُعرض ثانية. وإن لم يُحمَّل قاموس فلا يُصحَّح شيء.",
+      "A word that is already known, has a digit, is glued to a path, link or handle, sits in a code span, or is a capitalised name mid-sentence is left alone. Arabic gets only the name fixes: no word list with a free licence was found. Backspace brings your word back, and the pair is recorded so it is not offered again. With no dictionary loaded, nothing is fixed.",
+      "الكلمة المعروفة أو التي فيها رقم أو الملتصقة بمسار أو رابط أو معرّف، أو داخل كود، أو اسم بحرف كبير وسط الجملة تُترك كما هي. وللعربية تصحيح الأسماء فقط: لم توجد قائمة كلمات برخصة حرة. ويعيد Backspace كلمتك ويُسجَّل الزوج فلا يُعرض ثانية. وإن لم يُحمَّل قاموس فلا يُصحَّح شيء.",
     ),
-    refs: { code: ["gate/spell.ts fixWord", "chat/live-pure.ts undoFix"], issues: ["machine#83"] },
+    refs: { code: ["gate/spell.ts fixWord", "spell/actions.ts spellFix", "chat/use-composer-spell.ts useComposerSpell", "chat/live-pure.ts undoFix"], issues: ["machine#83", "machine#130"] },
   },
   "Names are underlined": {
     why: T(
@@ -58,6 +58,17 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
       "لا تُعرض صيغة إلا حين تبلغ ثقة المحطة 0.6 على الأقل. وإلا عُرض مسار kun، ثم مهارة يسمّيها النص، أو لا شيء. والجواب البطيء القديم يُهمل. ويسجّل Esc رفضاً، ويغيب الشريط حتى يُفرَّغ المربع أو يُرسل.",
     ),
     refs: { code: ["chat/options.ts usableMatch"] },
+  },
+  "Type @ for files": {
+    why: T(
+      "A tag names exactly what the agent should open, so it does not have to search. A file or folder goes as its full path; an asset, a repo or a CRM record joins the attachments.",
+      "الوسم يسمّي بدقة ما يفتحه الوكيل، فلا يحتاج إلى البحث. يذهب الملف أو المجلد بمساره الكامل، وينضم الأصل أو المستودع أو سجل العميل إلى المرفقات.",
+    ),
+    fails: T(
+      "It works only in the app. A tag that does not exist stays plain text, and a lookup that takes over a second sends without it. A CRM record makes the chat private.",
+      "لا يعمل إلا في التطبيق. والوسم غير الموجود يبقى نصاً عادياً، والبحث الذي يتجاوز ثانية يُرسل دونه. وسجل العميل يجعل المحادثة خاصة.",
+    ),
+    refs: { code: ["chat/mention-tag.ts mentionContext"] },
   },
   "Type / for commands": {
     why: T(
@@ -85,14 +96,14 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
   // ---- 5. Speak and attach ----
   "Tap the mic and speak": {
     why: T(
-      "Speech becomes text with a speech model downloaded to this computer, so the sound is not sent anywhere. The grey draft uses the last 20 seconds. At the end the whole clip is read once, with the more exact model if it is on disk.",
-      "يتحول الكلام إلى نص بنموذج صوت منزَّل على هذا الجهاز، فلا يُرسل الصوت إلى أي مكان. وتستخدم المسودة الرمادية آخر 20 ثانية. وعند التوقف يُقرأ المقطع كله مرة واحدة، بالنموذج الأدق إن وُجد على القرص.",
+      "Speech becomes text with a speech model downloaded to this computer, so the sound is not sent anywhere. A tap starts and a second tap stops; a press held over 0.3 seconds stops when you let go. The grey draft reads the last 20 seconds every 1.5 seconds, and words two drafts agree on are kept, so the text does not jump. At the end the whole clip is read once, with the more exact model if it is on disk, and the draft shows … until it is done.",
+      "يتحول الكلام إلى نص بنموذج صوت منزَّل على هذا الجهاز، فلا يُرسل الصوت إلى أي مكان. لمسة تبدأ ولمسة ثانية توقف، والضغط المطوّل فوق 0.3 ثانية يتوقف حين تترك. تقرأ المسودة الرمادية آخر 20 ثانية كل 1.5 ثانية، وتُثبَّت الكلمات التي تتفق عليها مسودتان فلا يقفز النص. وعند التوقف يُقرأ المقطع كله مرة واحدة، بالنموذج الأدق إن وُجد على القرص، وتعرض المسودة … حتى ينتهي.",
     ),
     fails: T(
-      "If the speech model is not here yet, the button offers to download it first. If the microphone cannot be reached, it says to allow it in system settings. A draft that fails (busy, no model) is skipped and the next one tries again.",
-      "إن لم يكن نموذج الصوت موجوداً عرض الزر تنزيله أولاً. وإن تعذّر الوصول إلى الميكروفون قال أن تسمح به من إعدادات النظام. والمسودة التي تفشل (مشغول أو بلا نموذج) تُتخطى وتحاول التالية.",
+      "If the speech model is not here yet, the button offers to download it first. If the microphone cannot be reached, it says to allow it in system settings. A draft that fails (busy, no model) is skipped and the next one tries again. Esc while recording throws the clip away and nothing is written.",
+      "إن لم يكن نموذج الصوت موجوداً عرض الزر تنزيله أولاً. وإن تعذّر الوصول إلى الميكروفون قال أن تسمح به من إعدادات النظام. والمسودة التي تفشل (مشغول أو بلا نموذج) تُتخطى وتحاول التالية. وEsc أثناء التسجيل يرمي المقطع ولا يُكتب شيء.",
     ),
-    refs: { code: ["voice/content.tsx toggle"], issues: ["machine#83"] },
+    refs: { code: ["voice/live-pure.ts agree"], issues: ["machine#83", "machine#130"] },
   },
   "Known names are put right": {
     why: T(

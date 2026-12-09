@@ -52,6 +52,26 @@ const CHAT_PAGE: Page = {
       details: CHAT_DETAIL,
     },
     {
+      head: T("Where a chat starts", "من أين تبدأ المحادثة"),
+      items: [
+        T("You type a first message and press Enter, or speak it.", "تكتب رسالة أولى وتضغط Enter، أو تقولها."),
+        T("You tap one of the three options, or its pencil to edit it first.", "تلمس أحد الخيارات الثلاثة، أو قلمه لتعدّله أولاً."),
+        T("The New tab sends by itself, 5 seconds after it has enough. Tab puts it in the box instead.", "يرسل تبويب «جديد» وحده بعد 5 ثوانٍ من اكتفائه. وTab يضعه في المربع بدلاً من ذلك."),
+        T("A /command, a task or a film stage, an old chat you open again, or a «Change with Kun» draft.", "أمر بشرطة مائلة، أو مهمة أو مرحلة فيلم، أو محادثة قديمة تفتحها ثانية، أو مسودة «غيّر مع كُن»."),
+        T("A ?prompt= address only fills the box: nothing starts until you send.", "عنوان ?prompt= يملأ المربع فقط: لا يبدأ شيء حتى ترسل."),
+      ],
+    },
+    {
+      head: T("Where a chat ends", "أين تنتهي المحادثة"),
+      items: [
+        T("An answer, with its folded line, the next message in grey, and Edit or ask again.", "إجابة، مع سطرها المطوي، والرسالة التالية بالرمادي، وعدّل أو اطلب ثانية."),
+        T("A plan to accept, questions to answer card by card, or the split into steps.", "خطة تعتمدها، أو أسئلة تجيب عنها بطاقة بعد أخرى، أو تقسيم إلى خطوات."),
+        T("An error with Retry, or Stop at any time.", "خطأ مع «أعد المحاولة»، أو «أوقف» في أي وقت."),
+        T("A short reply to small talk: no session starts, so the next message is a first message again.", "رد قصير على حديث عابر: لا تبدأ جلسة، فتُعدّ الرسالة التالية أولى من جديد."),
+        T("A line that stops it: private work for another agent, a named agent that is not ready, or a command's own reply. Your words stay.", "سطر يوقفها: عمل خاص لوكيل آخر، أو وكيل مسمّى غير جاهز، أو رد أمر. وتبقى كلماتك."),
+      ],
+    },
+    {
       head: T("The selects", "القوائم"),
       items: [
         T("Department, under the box: whose work this is.", "القسم، تحت المربع: لمن هذا العمل."),
