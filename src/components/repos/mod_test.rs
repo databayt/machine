@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use super::{
     ops::{self, SyncEvent, SyncState},
-    state, *,
+    scan, state, sync, *,
 };
 
 fn git(dir: &Path, args: &[&str]) -> bool {
@@ -63,7 +63,7 @@ fn origin() -> Option<Origin> {
 }
 
 async fn cloned(o: &Origin, root: &Path) {
-    ops::clone_in(&o.base, root, "demo", None, false, &mut |_| {})
+    sync::clone_in(&o.base, root, "demo", None, false, &mut |_| {})
         .await
         .unwrap();
 }
@@ -73,7 +73,7 @@ async fn clone_streams_events_and_records_keep() {
     let Some(o) = origin() else { return };
     let root = tempfile::tempdir().unwrap();
     let mut events: Vec<SyncEvent> = Vec::new();
-    ops::clone_in(&o.base, root.path(), "demo", None, true, &mut |e| {
+    sync::clone_in(&o.base, root.path(), "demo", None, true, &mut |e| {
         events.push(e);
     })
     .await
@@ -89,7 +89,7 @@ async fn clone_streams_events_and_records_keep() {
         "one"
     );
     assert_eq!(state::load(root.path())["demo"].mode, RepoMode::Keep);
-    let again = ops::clone_in(&o.base, root.path(), "demo", None, false, &mut |_| {}).await;
+    let again = sync::clone_in(&o.base, root.path(), "demo", None, false, &mut |_| {}).await;
     assert!(matches!(again, Err(RepoError::AlreadyCloned(_))));
 }
 
@@ -97,7 +97,7 @@ async fn clone_streams_events_and_records_keep() {
 async fn clone_rejects_bad_names_and_reports_a_missing_origin() {
     let root = tempfile::tempdir().unwrap();
     for bad in ["../evil", "a/b", ".kun-repos.json", "", "-x"] {
-        let got = ops::clone_in(
+        let got = sync::clone_in(
             "file:///nowhere",
             root.path(),
             bad,
@@ -109,7 +109,7 @@ async fn clone_rejects_bad_names_and_reports_a_missing_origin() {
         assert!(matches!(got, Err(RepoError::BadName(_))), "{bad}");
     }
     let mut events = Vec::new();
-    let got = ops::clone_in(
+    let got = sync::clone_in(
         "file:///nowhere",
         root.path(),
         "ghost",
@@ -131,12 +131,12 @@ async fn depth_one_gives_a_shallow_clone_and_zero_the_full_history() {
             && git(&o.work, &["push", "-q", o.bare.to_str().unwrap(), "main"])
     );
     let root = tempfile::tempdir().unwrap();
-    ops::clone_in(&o.base, root.path(), "demo", Some(1), false, &mut |_| {})
+    sync::clone_in(&o.base, root.path(), "demo", Some(1), false, &mut |_| {})
         .await
         .unwrap();
     assert!(root.path().join("demo/.git/shallow").exists());
     fs::remove_dir_all(root.path().join("demo")).unwrap();
-    ops::clone_in(&o.base, root.path(), "demo", Some(0), false, &mut |_| {})
+    sync::clone_in(&o.base, root.path(), "demo", Some(0), false, &mut |_| {})
         .await
         .unwrap();
     assert!(!root.path().join("demo/.git/shallow").exists());
@@ -448,7 +448,7 @@ mod root_setting {
     use super::{cloned, git, origin, state};
     use std::future::Future;
 
-    use crate::{network::api::ApiError, repos::org_with};
+    use crate::{network::api::ApiError, repos::org::org_with};
     use crate::repos::{
         model::{RepoError, RepoMode, RootSource},
         ops::{self, SyncState},
@@ -665,9 +665,9 @@ mod root_setting {
 #[test]
 fn home_scan_skips_the_private_folders() {
     for name in ["Documents", "Desktop", "Downloads", "Pictures"] {
-        assert!(ops::private_folder(name), "{name}");
+        assert!(scan::private_folder(name), "{name}");
     }
     for name in ["kun", "hogwarts", "documents"] {
-        assert!(!ops::private_folder(name), "{name}");
+        assert!(!scan::private_folder(name), "{name}");
     }
 }

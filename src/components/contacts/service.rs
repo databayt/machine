@@ -6,15 +6,7 @@
 //! kept in memory per mailbox for ten minutes, and searched there: autocomplete never waits on the
 //! network after the first call.
 
-use std::{
-    collections::{HashMap, HashSet},
-    fmt::Write as _,
-    sync::{
-        Mutex, PoisonError,
-        atomic::{AtomicU64, Ordering},
-    },
-    time::{Duration, Instant},
-};
+use std::collections::HashSet;
 
 use mailcraft_dav::{
     answer::{Entry, Multistatus},
@@ -22,12 +14,17 @@ use mailcraft_dav::{
     href::TrustedOrigin,
     request::{Endpoint, Kind, MAX_MULTIGET},
 };
-use sha2::{Digest, Sha256};
 
 use crate::profile::SecretStore;
 
+pub use super::{
+    cache::Cache,
+    card::{card, clean_email},
+    search::{fold, rank},
+};
 use super::{
-    model::{BOOKS_HOME, CACHE_SECS, ConError, Contact, Creds, DAV_ORIGIN, DEFAULT_LIMIT, MAX_LIMIT, MAX_TEXT, PRODID},
+    card::{clean_name, new_uuid},
+    model::{BOOKS_HOME, ConError, Contact, Creds, DAV_ORIGIN, DEFAULT_LIMIT, MAX_LIMIT, MAX_TEXT},
     wire::{Req, Resp, Wire},
 };
 
@@ -67,51 +64,6 @@ fn req_of(r: Result<mailcraft_dav::http::HttpRequest, mailcraft_dav::request::Re
     r.map(|r| Req::of(&r)).map_err(|_| ConError::Invalid)
 }
 
-// ---- the cache ----
-
-/// Each mailbox's contacts, kept in memory. One load at a time, so a burst of searches while the
-/// first read is still running does not read the books again and again.
-pub struct Cache {
-    lists: Mutex<HashMap<String, (Instant, Vec<Contact>)>>,
-    gate: tokio::sync::Mutex<()>,
-    ttl: Duration,
-}
-
-impl Default for Cache {
-    fn default() -> Self {
-        Self::with_ttl(Duration::from_secs(CACHE_SECS))
-    }
-}
-
-impl Cache {
-    #[must_use]
-    pub fn with_ttl(ttl: Duration) -> Self {
-        Self { lists: Mutex::default(), gate: tokio::sync::Mutex::new(()), ttl }
-    }
-
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, (Instant, Vec<Contact>)>> {
-        self.lists.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    fn fresh(&self, mailbox: &str) -> Option<Vec<Contact>> {
-        self.lock().get(mailbox).filter(|(at, _)| at.elapsed() < self.ttl).map(|(_, l)| l.clone())
-    }
-
-    /// Whatever is held, however old.
-    fn any(&self, mailbox: &str) -> Option<Vec<Contact>> {
-        self.lock().get(mailbox).map(|(_, l)| l.clone())
-    }
-
-    fn put(&self, mailbox: &str, list: Vec<Contact>) {
-        self.lock().insert(mailbox.to_owned(), (Instant::now(), list));
-    }
-
-    fn push(&self, mailbox: &str, c: Contact) {
-        if let Some((_, list)) = self.lock().get_mut(mailbox) {
-            list.push(c);
-        }
-    }
-}
 
 // ---- reading ----
 
@@ -252,152 +204,6 @@ async fn load(store: &impl SecretStore, wire: &impl Wire, cache: &Cache, address
 }
 
 // ---- search ----
-
-/// Case-insensitive and Arabic-safe: lower case, no marks (tashkeel), no tatweel, one alef, one yaa
-/// and one haa, so «أحمد» finds «احمد».
-#[must_use]
-pub fn fold(s: &str) -> String {
-    s.chars()
-        .filter(|c| !matches!(*c, '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}'))
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'أ' | 'إ' | 'آ' => 'ا',
-            'ى' => 'ي',
-            'ة' => 'ه',
-            other => other,
-        })
-        .collect()
-}
-
-/// How well folded `text` answers folded `q`: 0 starts with it, 1 a word of it starts with it,
-/// 2 holds it; none otherwise.
-fn grade(text: &str, q: &str) -> Option<u8> {
-    if text.starts_with(q) {
-        Some(0)
-    } else if text.split(|c: char| !c.is_alphanumeric()).any(|w| !w.is_empty() && w.starts_with(q)) {
-        Some(1)
-    } else if text.contains(q) {
-        Some(2)
-    } else {
-        None
-    }
-}
-
-/// The best `limit` suggestions for `query` among `contacts`: prefix of a name or an address, then
-/// word prefix, then contains; one row per address (the best), each narrowed to that address.
-#[must_use]
-pub fn rank(contacts: &[Contact], query: &str, limit: usize) -> Vec<Contact> {
-    let q = fold(query.trim());
-    if q.is_empty() {
-        return Vec::new();
-    }
-    let mut hits: Vec<(u8, String, Contact)> = Vec::new();
-    for c in contacts {
-        let name = fold(&c.name);
-        let by_name = grade(&name, &q);
-        let by_org = c.org.as_deref().and_then(|o| fold(o).contains(&q).then_some(2));
-        for e in &c.emails {
-            let best = [by_name, by_org, grade(&fold(e), &q)].into_iter().flatten().min();
-            if let Some(score) = best {
-                let mut one = c.clone();
-                one.emails = vec![e.clone()];
-                hits.push((score, name.clone(), one));
-            }
-        }
-    }
-    // Stable: the best grade first, then the name, then the address; among equals, the first held.
-    hits.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)).then_with(|| a.2.emails.cmp(&b.2.emails)));
-    let mut seen = HashSet::new();
-    hits.into_iter().filter(|(_, _, c)| seen.insert(c.emails[0].to_lowercase())).map(|(_, _, c)| c).take(limit).collect()
-}
-
-// ---- add ----
-
-/// A plausible address: one `@`, a local part, a dotted domain, nothing a header or a card would
-/// choke on. The server is the real judge; this keeps junk and injected lines out of a card.
-///
-/// # Errors
-/// `invalid`.
-pub fn clean_email(raw: &str) -> Result<String, ConError> {
-    let e = raw.trim();
-    let bad = |c: char| c.is_whitespace() || c.is_control() || matches!(c, '<' | '>' | ',' | ';' | ':' | '"' | '(' | ')' | '[' | ']' | '\\');
-    if e.is_empty() || e.chars().count() > 254 || e.chars().any(bad) {
-        return Err(ConError::Invalid);
-    }
-    let (local, domain) = e.split_once('@').ok_or(ConError::Invalid)?;
-    let label_ok = |l: &str| !l.is_empty() && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_alphanumeric() || c == '-');
-    let domain_ok = domain.contains('.') && domain.split('.').all(label_ok);
-    if local.is_empty() || local.chars().count() > 64 || domain.contains('@') || !domain_ok {
-        return Err(ConError::Invalid);
-    }
-    Ok(e.to_owned())
-}
-
-/// A one-line name, or the address's local part when there is none.
-fn clean_name(raw: &str, email: &str) -> String {
-    let one: String = raw.chars().filter(|c| !c.is_control() || c.is_whitespace()).collect();
-    let one = one.split_whitespace().collect::<Vec<_>>().join(" ");
-    let one: String = one.chars().take(MAX_TEXT).collect();
-    if one.is_empty() { email.split('@').next().unwrap_or(email).to_owned() } else { one }
-}
-
-/// A fresh id in UUID form (version 4 bits), from the clock, a counter and the process.
-fn new_uuid(seed: &str) -> String {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let mut h = Sha256::new();
-    h.update(format!("{seed}|{now}|{n}|{}", std::process::id()));
-    let digest = h.finalize();
-    let mut b = [0u8; 16];
-    b.copy_from_slice(&digest[..16]);
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    let hex = b.iter().fold(String::new(), |mut acc, x| {
-        let _ = write!(acc, "{x:02x}");
-        acc
-    });
-    format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..])
-}
-
-fn escape(text: &str) -> String {
-    text.replace('\\', "\\\\").replace(';', "\\;").replace(',', "\\,")
-}
-
-/// One line, folded at 75 octets on a character boundary (RFC 6350 §3.2), CRLF-ended.
-fn fold_line(line: &str, out: &mut String) {
-    let mut width = 0;
-    for c in line.chars() {
-        let n = c.len_utf8();
-        if width + n > 74 {
-            out.push_str("\r\n ");
-            width = 1;
-        }
-        out.push(c);
-        width += n;
-    }
-    out.push_str("\r\n");
-}
-
-/// The card for a new contact: vCard 4.0, or 3.0 for a server that takes only that.
-#[must_use]
-pub fn card(uid: &str, name: &str, email: &str, v4: bool) -> String {
-    // The last word is the family name, the rest the given names: enough for sorting; FN is the truth.
-    let (given, family) = name.rsplit_once(' ').unwrap_or(("", name));
-    let mut out = String::new();
-    let mut line = |l: &str| fold_line(l, &mut out);
-    line("BEGIN:VCARD");
-    line(if v4 { "VERSION:4.0" } else { "VERSION:3.0" });
-    line(&format!("PRODID:{PRODID}"));
-    line(&format!("UID:{uid}"));
-    line(&format!("FN:{}", escape(name)));
-    line(&format!("N:{};{};;;", escape(family), escape(given)));
-    line(&if v4 { format!("EMAIL:{email}") } else { format!("EMAIL;TYPE=INTERNET:{email}") });
-    line("END:VCARD");
-    out
-}
-
-// ---- the commands' bodies ----
 
 /// Every contact of a mailbox, in every one of its address books.
 ///

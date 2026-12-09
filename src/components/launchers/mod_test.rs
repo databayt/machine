@@ -128,7 +128,13 @@ fn opencode_gets_permission_allow_without_losing_keys() {
 }
 
 mod disk {
-    use super::super::*;
+    use std::fs;
+    use super::super::{
+        apply::apply_with,
+        block::Shell,
+        status::{status_with, targets},
+        types::LauncherError,
+    };
     use super::{ids, set};
 
     #[test]
@@ -203,16 +209,16 @@ mod disk {
 #[test]
 fn seed_arg_is_positional_or_a_plain_long_flag() {
     for ok in ["positional", "--prompt", "--prompt-interactive"] {
-        assert!(super::valid_seed_arg(ok), "{ok}");
+        assert!(super::catalog::valid_seed_arg(ok), "{ok}");
     }
     for bad in ["", "-p", "--", "---x", "--Prompt", "--prompt=1", "--a b", "--prompt; rm", "Positional", "--1x", "$(id)"] {
-        assert!(!super::valid_seed_arg(bad), "{bad:?}");
+        assert!(!super::catalog::valid_seed_arg(bad), "{bad:?}");
     }
 }
 
 #[test]
 fn specs_carry_a_valid_seed_arg_and_drop_a_bad_one() {
-    let specs = super::specs_from(
+    let specs = super::catalog::specs_from(
         r#"{"version":1,"launchers":[
         {"id":"c","bin":"claude","args":["--dangerously-skip-permissions"],"seedArg":"positional"},
         {"id":"a","bin":"agy","args":[],"seedArg":"--prompt-interactive"},
@@ -226,12 +232,12 @@ fn specs_carry_a_valid_seed_arg_and_drop_a_bad_one() {
         seeds,
         [("c", Some("positional")), ("a", Some("--prompt-interactive")), ("h", None), ("o", None), ("x", None)]
     );
-    assert!(super::specs_from("not json").is_err());
+    assert!(super::catalog::specs_from("not json").is_err());
 }
 
 #[test]
 fn ready_lists_come_from_the_file_and_a_missing_field_is_empty() {
-    let lists = super::ready_lists(
+    let lists = super::catalog::ready_lists(
         r#"{"launchers":[
         {"id":"c","bin":"claude","ready":["claude.cli","launcher.c"]},
         {"id":"h","bin":"hermes"},
@@ -246,5 +252,5 @@ fn ready_lists_come_from_the_file_and_a_missing_field_is_empty() {
             ("o".to_owned(), vec![])
         ]
     );
-    assert_eq!(super::ready_lists("not json"), Vec::new());
+    assert_eq!(super::catalog::ready_lists("not json"), Vec::new());
 }

@@ -1,0 +1,115 @@
+use std::{collections::BTreeMap, path::Path, sync::PoisonError};
+
+use serde_json::Value;
+use tauri::{Runtime, ipc::Invoke};
+
+use super::{
+    assets::{BRANDS, brand_in, exist_in, thumb_of},
+    config::{LIST_TIMEOUT, LOCK_TIMEOUT, STATUS_TIMEOUT},
+    films::{projects_root, status_in},
+    plan::{check_plan, check_spec, lock_args, now_ms, plan_path, spec_path, write_video_file},
+    produce::{json_of, list_args, run_produce, run_produce_with, status_args},
+    types::ProductionError,
+};
+use crate::pack;
+
+/// `production_lock` — records a stage spec (or every stage) in the film's ledger; no model.
+#[tauri::command]
+async fn production_lock(
+    id: String,
+    stage: Option<String>,
+    all: bool,
+    set: Option<BTreeMap<String, String>>,
+    spec: Option<String>,
+) -> Result<Value, ProductionError> {
+    let login = crate::settings::load().map(|s| s.login).unwrap_or_default();
+    let set = set.unwrap_or_default();
+    // Validate everything before anything is written.
+    lock_args(&id, stage.as_deref(), all, &set, None, &login)?;
+    let spec_file = match (&spec, stage.as_deref()) {
+        (Some(text), Some(st)) => {
+            let v = check_spec(text, st)?;
+            let pretty = serde_json::to_string_pretty(&v).map_err(|e| ProductionError::Bad(e.to_string()))?;
+            Some(write_video_file("specs", |d| spec_path(d, &id, st, now_ms()), &pretty)?)
+        }
+        (Some(_), None) => return Err(ProductionError::Bad("a spec goes with one stage, not with all".to_owned())),
+        _ => None,
+    };
+    let args = lock_args(&id, stage.as_deref(), all, &set, spec_file.as_deref(), &login)?;
+    let out = run_produce_with(args, LOCK_TIMEOUT, true).await?;
+    json_of(&out).filter(Value::is_object).ok_or_else(|| ProductionError::Run("produce printed something that is not JSON".to_owned()))
+}
+
+/// `production_save_plan` — an accepted plan (JSON text) to `<machine dir>/video/plans/<ms>.json`; returns the path.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn production_save_plan(plan: String) -> Result<String, ProductionError> {
+    let v = check_plan(&plan)?;
+    let pretty = serde_json::to_string_pretty(&v).map_err(|e| ProductionError::Bad(e.to_string()))?;
+    let path = write_video_file("plans", |d| plan_path(d, now_ms()), &pretty)?;
+    Ok(path.display().to_string())
+}
+
+/// `production_list` — the films of a repo, newest first as `produce list --json` orders them.
+#[tauri::command]
+async fn production_list(repo: Option<String>) -> Result<Value, ProductionError> {
+    let args = list_args(repo.as_deref().unwrap_or_default())?;
+    let out = run_produce(args, LIST_TIMEOUT).await?;
+    json_of(&out).filter(Value::is_array).ok_or_else(|| ProductionError::Run("produce printed something that is not a list".to_owned()))
+}
+
+/// `production_status` — `{ status, shotList, assetManifest }`, each null when missing.
+#[tauri::command]
+async fn production_status(id: String) -> Result<Value, ProductionError> {
+    let args = status_args(&id)?;
+    let out = run_produce(args, STATUS_TIMEOUT).await?;
+    let home = dirs::home_dir().ok_or_else(|| ProductionError::Run("could not find the home folder".to_owned()))?;
+    let value = status_in(&out, &id, &home, &projects_root(&home));
+    if value["status"].is_null() {
+        return Err(ProductionError::Run("produce printed something that is not a status".to_owned()));
+    }
+    Ok(value)
+}
+
+/// `production_brand` — read once per identity, then served from memory.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn production_brand(identity: String) -> Result<Value, ProductionError> {
+    if let Some(v) = BRANDS.lock().unwrap_or_else(PoisonError::into_inner).get(&identity) {
+        return Ok(v.clone());
+    }
+    let kun = pack::kun_dir().map_err(|e| ProductionError::Run(e.to_string()))?;
+    let home = dirs::home_dir().ok_or_else(|| ProductionError::Run("could not find the home folder".to_owned()))?;
+    let v = brand_in(&kun, &home, &identity)?;
+    BRANDS.lock().unwrap_or_else(PoisonError::into_inner).insert(identity, v.clone());
+    Ok(v)
+}
+
+/// `production_thumb` — a scene's image as a data URL, or null (not an image, too big, outside home).
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn production_thumb(path: String) -> Option<String> {
+    let home = dirs::home_dir()?;
+    thumb_of(Path::new(&path), &home)
+}
+
+/// `production_exist` — whether each asset path is on disk.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)]
+fn production_exist(paths: Vec<String>) -> Vec<bool> {
+    dirs::home_dir().map_or_else(|| vec![false; paths.len()], |h| exist_in(&paths, &h))
+}
+
+/// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
+/// visibility, and two features may both have a `list`.
+pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        production_list,
+        production_status,
+        production_brand,
+        production_thumb,
+        production_exist,
+        production_lock,
+        production_save_plan,
+    ]
+}

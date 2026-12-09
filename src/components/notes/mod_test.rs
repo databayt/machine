@@ -13,9 +13,8 @@ use super::{
     model::{NoteMeta, SyncIndex, SyncReport},
     store::{self, FrontMatter},
     sync::{self, encode},
-    *,
 };
-use crate::network::api::Api;
+use crate::network::api::{Api, ApiError};
 
 const NOW: &str = "2026-12-02T10:30:00Z";
 

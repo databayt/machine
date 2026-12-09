@@ -6,18 +6,17 @@ use std::{
     fs,
     io::Write as _,
     path::{Path, PathBuf},
-    time::UNIX_EPOCH,
 };
 
 use sha2::{Digest, Sha256};
 use walkdir::WalkDir;
 
-use super::model::{NoteFile, NotesError, SyncIndex};
+use super::model::{NotesError, SyncIndex};
 
 /// Largest note body, in bytes (kun answers 413 above it).
 pub const MAX_BODY: usize = 256 * 1024;
 /// Longest note path, in characters.
-const MAX_PATH_CHARS: usize = 200;
+pub(super) const MAX_PATH_CHARS: usize = 200;
 /// The sync index, a dot-file so it is never listed.
 pub const INDEX_FILE: &str = ".sync.json";
 
@@ -29,7 +28,7 @@ fn io(path: &Path, e: &std::io::Error) -> NotesError {
 
 /// A combining mark (Arabic harakat, Latin accents as separate marks): alphabetic to Rust, not a
 /// letter to kun's `\p{L}`.
-fn is_mark(c: char) -> bool {
+pub(super) fn is_mark(c: char) -> bool {
     matches!(c,
         '\u{0300}'..='\u{036F}' | '\u{0483}'..='\u{0489}' | '\u{0591}'..='\u{05C7}'
         | '\u{0610}'..='\u{061A}' | '\u{064B}'..='\u{065F}' | '\u{0670}'
@@ -38,7 +37,7 @@ fn is_mark(c: char) -> bool {
 }
 
 /// `\p{L}` or `\p{N}` (close enough; marks are excluded).
-fn is_edge(c: char) -> bool {
+pub(super) fn is_edge(c: char) -> bool {
     (c.is_alphabetic() || c.is_numeric()) && !is_mark(c)
 }
 
@@ -200,283 +199,8 @@ pub fn save_index(dir: &Path, index: &SyncIndex) -> Result<(), NotesError> {
     write_atomic(&dir.join(INDEX_FILE), text.as_bytes())
 }
 
-// ---- time --------------------------------------------------------------------------------------
-
-/// `YYYY-MM-DD` of an RFC 3339 time.
-#[must_use]
-pub fn date_of(iso: &str) -> String {
-    iso.chars().take(10).collect()
-}
-
-/// `HHmm` of an RFC 3339 time.
-#[must_use]
-pub fn hhmm_of(iso: &str) -> String {
-    iso.chars().skip(11).take(5).filter(|c| *c != ':').collect()
-}
-
-/// Now, RFC 3339 UTC.
-#[must_use]
-pub fn now_iso() -> String {
-    crate::network::iso_from_unix(
-        std::time::SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs()),
-    )
-}
-
-// ---- conflict copies ---------------------------------------------------------------------------
-
-/// `<stem> conflict <login> <YYYY-MM-DD> <HHmm>.md` beside `path` (parentheses are not allowed by
-/// the path rule), unique under `dir`.
-#[must_use]
-pub fn conflict_path(dir: &Path, path: &str, login: &str, now: &str) -> String {
-    let login = if crate::profile::valid_login(login) { login } else { "local" };
-    let (folder, name) = path.rsplit_once('/').map_or(("", path), |(f, n)| (f, n));
-    let stem = name.strip_suffix(".md").unwrap_or(name);
-    let tag = format!(" conflict {login} {} {}", date_of(now), hhmm_of(now));
-    let room = MAX_PATH_CHARS.saturating_sub(folder.chars().count() + 1 + tag.chars().count() + 8);
-    let stem: String = stem.chars().take(room).collect();
-    let stem = stem.trim_end_matches([' ', '.']);
-    let prefix = if folder.is_empty() { String::new() } else { format!("{folder}/") };
-    let mut candidate = format!("{prefix}{stem}{tag}.md");
-    let mut n = 2;
-    while file_of(dir, &candidate).exists() {
-        candidate = format!("{prefix}{stem}{tag} {n}.md");
-        n += 1;
-    }
-    candidate
-}
-
-/// Whether a path names a conflict copy made by [`conflict_path`].
-#[must_use]
-pub fn is_conflict(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    let stem = name.strip_suffix(".md").unwrap_or(name);
-    let Some(at) = stem.rfind(" conflict ") else {
-        return false;
-    };
-    // `<login> <YYYY-MM-DD> <HHmm>` and, for a second copy, ` <n>`.
-    let parts: Vec<&str> = stem[at + " conflict ".len()..].split(' ').collect();
-    let digits = |s: &str, n: usize| s.len() == n && s.chars().all(|c| c.is_ascii_digit());
-    let date_ok = |d: &str| {
-        d.len() == 10
-            && d.chars().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
-    };
-    matches!(parts.len(), 3 | 4)
-        && crate::profile::valid_login(parts[0])
-        && date_ok(parts[1])
-        && digits(parts[2], 4)
-        && parts.get(3).is_none_or(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
-}
-
-// ---- front matter and titles --------------------------------------------------------------------
-
-/// The keys the app reads from a note's leading `---` block.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct FrontMatter {
-    pub title: Option<String>,
-    pub mail: Option<String>,
-    pub event: Option<String>,
-}
-
-fn unquote(raw: &str) -> Option<String> {
-    let v = raw.trim();
-    let inner = if v.len() >= 2 && v.starts_with('"') && v.ends_with('"') {
-        let mut out = String::new();
-        let mut esc = false;
-        for c in v[1..v.len() - 1].chars() {
-            if esc {
-                out.push(c);
-                esc = false;
-            } else if c == '\\' {
-                esc = true;
-            } else {
-                out.push(c);
-            }
-        }
-        out
-    } else if v.len() >= 2 && v.starts_with('\'') && v.ends_with('\'') {
-        v[1..v.len() - 1].to_owned()
-    } else {
-        v.to_owned()
-    };
-    let inner = inner.trim().to_owned();
-    (!inner.is_empty()).then_some(inner)
-}
-
-/// Splits a leading `---\n…\n---\n` block off `text`: the keys read, and the rest of the text.
-/// Without a closed block the text is returned whole.
-#[must_use]
-pub fn split_front_matter(text: &str) -> (FrontMatter, &str) {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let mut fm = FrontMatter::default();
-    let mut offset = 0;
-    for (i, line) in text.split_inclusive('\n').enumerate() {
-        offset += line.len();
-        let t = line.trim_end();
-        if i == 0 {
-            if t != "---" {
-                return (FrontMatter::default(), text);
-            }
-            continue;
-        }
-        if t == "---" {
-            return (fm, &text[offset..]);
-        }
-        if let Some((key, value)) = t.split_once(':') {
-            match key.trim() {
-                "title" => fm.title = unquote(value),
-                "mail" => fm.mail = unquote(value),
-                "event" => fm.event = unquote(value),
-                _ => {}
-            }
-        }
-    }
-    (FrontMatter::default(), text)
-}
-
-/// A double-quoted front matter value.
-#[must_use]
-pub fn quote(v: &str) -> String {
-    format!("\"{}\"", v.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-/// Front-matter title, else the first `# ` heading, else the file name without `.md`.
-#[must_use]
-pub fn title_of(fm: &FrontMatter, rest: &str, path: &str) -> String {
-    fm.title
-        .clone()
-        .or_else(|| {
-            rest.lines()
-                .find_map(|l| l.strip_prefix("# ").map(|t| t.trim().to_owned()))
-                .filter(|t| !t.is_empty())
-        })
-        .unwrap_or_else(|| {
-            let name = path.rsplit('/').next().unwrap_or(path);
-            name.strip_suffix(".md").unwrap_or(name).to_owned()
-        })
-}
-
-/// A file name from a title: letters (Arabic too) and digits kept, spaces kept single, anything
-/// else a single `-`, combining marks dropped, trimmed, at most 80 characters; empty becomes `note`.
-#[must_use]
-pub fn slug(title: &str) -> String {
-    let mut out = String::new();
-    // A run of separators (spaces, `-`, anything not allowed) becomes one: `-` if it held any
-    // dash or disallowed character, else a space.
-    let mut sep: Option<char> = None;
-    for c in title.chars() {
-        if is_mark(c) {
-            continue;
-        }
-        if is_edge(c) || c == '_' {
-            if let Some(s) = sep.take().filter(|_| !out.is_empty()) {
-                out.push(s);
-            }
-            out.push(c);
-        } else if c.is_whitespace() {
-            sep.get_or_insert(' ');
-        } else {
-            sep = Some('-');
-        }
-    }
-    let cut: String = out.chars().take(80).collect();
-    let cut = cut.trim_matches([' ', '-']);
-    if cut.is_empty() { "note".to_owned() } else { cut.to_owned() }
-}
-
-// ---- reading notes -----------------------------------------------------------------------------
-
-fn mtime_iso(file: &Path) -> String {
-    let secs = fs::metadata(file)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs());
-    crate::network::iso_from_unix(secs)
-}
-
-/// The `NoteFile` of one note on disk.
-#[must_use]
-pub fn note_file(local: &Local) -> NoteFile {
-    let text = fs::read(&local.file)
-        .ok()
-        .filter(|b| b.len() <= MAX_BODY)
-        .and_then(|b| String::from_utf8(b).ok())
-        .unwrap_or_default();
-    let (fm, rest) = split_front_matter(&text);
-    NoteFile {
-        title: title_of(&fm, rest, &local.path),
-        updated_at: mtime_iso(&local.file),
-        mail: fm.mail,
-        event: fm.event,
-        conflict: is_conflict(&local.path),
-        path: local.path.clone(),
-    }
-}
-
-/// Every note, newest first.
-#[must_use]
-pub fn list_in(dir: &Path) -> Vec<NoteFile> {
-    let mut rows: Vec<NoteFile> = scan(dir).iter().map(note_file).collect();
-    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then_with(|| a.path.cmp(&b.path)));
-    rows
-}
-
-/// The notes tied to a mail (Message-ID) or an event (UID).
-#[must_use]
-pub fn linked_in(dir: &Path, mail: Option<&str>, event: Option<&str>) -> Vec<NoteFile> {
-    list_in(dir)
-        .into_iter()
-        .filter(|n| {
-            mail.is_some_and(|m| n.mail.as_deref() == Some(m))
-                || event.is_some_and(|e| n.event.as_deref() == Some(e))
-        })
-        .collect()
-}
-
-fn clean_link(v: Option<String>) -> Result<Option<String>, NotesError> {
-    match v.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()) {
-        Some(s) if s.chars().count() > 998 || s.chars().any(char::is_control) => {
-            Err(NotesError::Invalid("a link is too long or has control characters"))
-        }
-        other => Ok(other),
-    }
-}
-
-/// Makes a new note file: `YYYY-MM-DD <slug>.md`, unique, with front matter and a heading.
-///
-/// # Errors
-/// On a bad title or link, or when the file cannot be written.
-pub fn create_in(
-    dir: &Path,
-    title: &str,
-    mail: Option<String>,
-    event: Option<String>,
-    now: &str,
-) -> Result<NoteFile, NotesError> {
-    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
-    if title.chars().any(char::is_control) || title.chars().count() > 200 {
-        return Err(NotesError::Invalid("title is too long or has control characters"));
-    }
-    let (mail, event) = (clean_link(mail)?, clean_link(event)?);
-    let base = format!("{} {}", date_of(now), slug(&title));
-    let mut path = format!("{base}.md");
-    let mut n = 2;
-    while file_of(dir, &path).exists() {
-        path = format!("{base} {n}.md");
-        n += 1;
-    }
-    check_path(&path)?;
-    let shown = if title.is_empty() { "Untitled".to_owned() } else { title };
-    let mut text = format!("---\ntitle: {}\n", quote(&shown));
-    if let Some(m) = &mail {
-        let _ = writeln!(text, "mail: {}", quote(m));
-    }
-    if let Some(e) = &event {
-        let _ = writeln!(text, "event: {}", quote(e));
-    }
-    let _ = write!(text, "---\n# {shown}\n\n");
-    write_atomic(&file_of(dir, &path), text.as_bytes())?;
-    Ok(note_file(&Local { file: file_of(dir, &path), path }))
-}
+pub use super::{
+    frontmatter::{FrontMatter, quote, slug, split_front_matter, title_of},
+    names::{conflict_path, date_of, hhmm_of, is_conflict, now_iso},
+    notefile::{create_in, linked_in, list_in, note_file},
+};
