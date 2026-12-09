@@ -125,7 +125,11 @@ fn main() {
 /// A feature's Rust entry file, `mod.rs`; `None` for a folder without Rust. The old name `rust.rs` would be
 /// skipped in silence, so it stops the build.
 fn entry_file(dir: &Path) -> Option<&'static str> {
-    assert!(!dir.join("rust.rs").exists(), "{}: the entry file is mod.rs, not rust.rs", dir.display());
+    assert!(
+        !dir.join("rust.rs").exists(),
+        "{}: the entry file is mod.rs, not rust.rs",
+        dir.display()
+    );
     dir.join("mod.rs").is_file().then_some("mod.rs")
 }
 
