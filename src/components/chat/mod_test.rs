@@ -1,6 +1,41 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
 use super::*;
+use std::path::{Path, PathBuf};
+
+use tokio::sync::oneshot;
+
+use crate::{
+    brain::{
+        self, Brain,
+        ladder::{Rung, RungGate, rung_error_text},
+    },
+    driver::{self, DriverError, DriverKind, Event, PermissionMode, Unavailable},
+    pack::{self, DataClass, Workspace},
+    profile::{CodeAccess, Resolved},
+    settings::{self, FallbackPolicy, ModelPolicy},
+    tasks::{self, SEED_FILE},
+    web,
+};
+
+use super::class::{class_formula, private_allowed, raise_class, refine_allowed, run_class};
+use super::clean::{CLEAN_MAX_CHARS, clean_allowed, clean_guard, clean_prompt};
+use super::code::{code_cwd, code_env, code_extras, code_note, databayt_url};
+use super::extras::{MAX_EXTRA_PAIRS, brain_extras, job_extras, tagged_dirs, task_extras, task_setup};
+use super::fallback::{Cause, fallback_reason, hop_notice, ladder, ladder_after, ladder_failure};
+use super::focus::{focus_block_path, focus_line};
+use super::notice::{dept_note, fallback_notice, fallback_stop, is_arabic, lead_notes, no_route_message, private_refusal, private_waits, refine_refusal};
+use super::pick::{RunOverride, clean_pick, model_flags, pick_driver, policy_model, run_state_of};
+use super::prompt::{HANDOFF_MAX_BYTES, aware_for, context_line, handoff_block, hook_installed, task_prompt, wants_route_line, with_aware, with_context, with_handoff, with_preface, with_route_line, with_suffix};
+use super::refine::{REFINE_SECS, refine_job_id, refine_prompt, refined_text};
+use super::repo::{blocks_from_index, validate_repo};
+use super::run::{Gate, should_fall_back};
+use super::running::{build_job, cancel, register, session_title, title_from, valid_job_id};
+use super::session::{department_for, same_agent};
+use super::setup::{RunSetup};
+use super::tool::{ToolKind, ToolRefusal, tool_config, tool_refusal, tool_refusal_text};
+use super::turn::{resolve_turn, route_event};
+use super::types::{BlockEntry, ChatError, RefineFocus, RunPick};
 
 #[test]
 fn titles_are_one_short_line() {
@@ -969,12 +1004,12 @@ fn the_final_failure_names_everything_tried() {
 #[test]
 fn a_foreign_run_never_hands_its_session_to_the_chat() {
     use crate::driver::Event;
-    assert_eq!(super::sessionless(Event::Started { session: "codex-1".into() }), None);
+    assert_eq!(super::run::sessionless(Event::Started { session: "codex-1".into() }), None);
     assert_eq!(
-        super::sessionless(Event::Done { session: Some("codex-1".into()), ok: true, result: Some("hi".into()) }),
+        super::run::sessionless(Event::Done { session: Some("codex-1".into()), ok: true, result: Some("hi".into()) }),
         Some(Event::Done { session: None, ok: true, result: Some("hi".into()) })
     );
-    assert_eq!(super::sessionless(Event::Text { text: "a".into() }), Some(Event::Text { text: "a".into() }));
+    assert_eq!(super::run::sessionless(Event::Text { text: "a".into() }), Some(Event::Text { text: "a".into() }));
 }
 
 /// A fake clone: a `.git/config` whose origin is `url`.

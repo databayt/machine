@@ -1,5 +1,5 @@
 // docs/guide/sessions: the Sessions folder: a new chat, who answers it, and picking an old chat back up.
-// Written from menu/tools.tsx, chat/target-pure.ts, chat/composer-target.tsx, chat/mod.rs (private_allowed) and sessions/.
+// Written from menu/tools.tsx, chat/target-pure.ts, chat/composer-target.tsx, chat/class.rs (private_allowed) and sessions/.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 

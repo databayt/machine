@@ -89,7 +89,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "If the clone fails, the pick is dropped with no message and the old repo stays. A run on a repo that is not allowed for your profile, not on the menu, or not cloned here is refused.",
       "إن فشل الاستنساخ سقط الاختيار دون رسالة وبقي المستودع القديم. ويُرفض التشغيل على مستودع لا يسمح به ملفك أو ليس في القائمة أو غير مستنسخ هنا.",
     ),
-    refs: { code: ["chat/repo_menu.rs allowed_menu", "chat/mod.rs validate_repo"] },
+    refs: { code: ["chat/repo_menu.rs allowed_menu", "chat/repo.rs validate_repo"] },
   },
   "Sub-department": {
     why: T(
@@ -312,7 +312,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "If it takes more than 10 seconds, fails, or returns a rewrite, your text stands as it was. It is skipped for private departments, free routes and texts over 2000 characters.",
       "إن استغرق أكثر من 10 ثوانٍ أو فشل أو أعاد كتابة النص بقي نصك كما هو. ويُتخطى للأقسام الخاصة والمسارات المجانية والنصوص فوق 2000 حرف.",
     ),
-    refs: { code: ["chat/mod.rs voice_clean", "chat/mod.rs clean_guard"] },
+    refs: { code: ["chat/actions.rs voice_clean", "chat/clean.rs clean_guard"] },
   },
   "Press + to attach": {
     why: T(
@@ -584,7 +584,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "The send is refused with one line, before anything leaves the computer. A private run whose Claude is not available waits and never falls to a free model.",
       "يُرفض الإرسال بسطر واحد قبل أن يخرج شيء من الجهاز. والتشغيل الخاص الذي لا يتوفر Claude له ينتظر ولا ينتقل أبداً إلى نموذج مجاني.",
     ),
-    refs: { code: ["chat/mod.rs private_waits", "chat/private-pure.ts privacyStop"] },
+    refs: { code: ["chat/notice.rs private_waits", "chat/private-pure.ts privacyStop"] },
   },
   "It is refused": {
     why: T(
@@ -617,7 +617,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "A model name with odd characters, or Fable, is refused as a bad pick, not as a failed run. Another agent takes only your own pick, never the route's Claude model.",
       "اسم النموذج ذو الأحرف الغريبة، أو Fable، يُرفض كاختيار سيئ لا كتشغيل فاشل. والوكيل الآخر يأخذ اختيارك أنت فقط، لا نموذج Claude الخاص بالمسار.",
     ),
-    refs: { code: ["chat/mod.rs policy_model", "chat/mod.rs clean_pick"], page: "settings-model", issues: ["machine#101"] },
+    refs: { code: ["chat/pick.rs policy_model", "chat/pick.rs clean_pick"], page: "settings-model", issues: ["machine#101"] },
   },
   "Is Claude available?": {
     does: T(
@@ -632,7 +632,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "If Fallback in Settings is Ask or Off, the run stops with a line that says why. Ask names the free route that is ready. Private work never moves.",
       "إن كان «البديل» في الإعدادات «اسأل» أو «إيقاف» توقف التشغيل بسطر يشرح السبب، ويذكر «اسأل» المسار المجاني الجاهز. والعمل الخاص لا ينتقل أبداً.",
     ),
-    refs: { code: ["driver/unavailable.rs classify_unavailable", "chat/mod.rs fallback_stop"], page: "settings-model" },
+    refs: { code: ["driver/unavailable.rs classify_unavailable", "chat/notice.rs fallback_stop"], page: "settings-model" },
   },
   "Others take over": {
     why: T(
@@ -643,7 +643,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "A step that fails leads to the next, and each hop is told to you in a line. If none works, the run ends with an error that names Claude's reason and points you to Settings, Model. A free provider can read what it is sent, and the line says so.",
       "الخطوة التي تفشل تقود إلى التالية، ويُخبَرك سطر عن كل انتقال. وإن لم تنجح أي خطوة انتهى التشغيل بخطأ يذكر سبب Claude ويدلّك على الإعدادات ثم النموذج. والمزوّد المجاني يستطيع قراءة ما يُرسل إليه، والسطر يقول ذلك.",
     ),
-    refs: { code: ["chat/mod.rs climb", "chat/mod.rs fallback_notice"] },
+    refs: { code: ["chat/fallback.rs climb", "chat/notice.rs fallback_notice"] },
   },
   "The work starts": {
     why: T(
@@ -654,7 +654,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "This happens only when the agent is Claude, the turn names a repo, your profile may write code, and it is not a task. The folder must be a git checkout of that databayt repo. Otherwise the run starts in its generated folder. Only a new chat on Claude carries the company context, and a private task gives its number, never its title.",
       "يحدث هذا فقط حين يكون الوكيل Claude ويسمّي الدور مستودعاً ويسمح ملفك بكتابة الكود وليس مهمة. ويجب أن يكون المجلد نسخة git من ذلك المستودع في databayt. وإلا بدأ التشغيل في مجلده المولَّد. ولا يحمل سياق الشركة إلا محادثة جديدة على Claude، والمهمة الخاصة تعطي رقمها لا عنوانها.",
     ),
-    refs: { code: ["chat/mod.rs is_databayt_checkout", "gabriel/aware.rs render"], issues: ["machine#106"] },
+    refs: { code: ["chat/code.rs is_databayt_checkout", "gabriel/aware.rs render"], issues: ["machine#106"] },
   },
 
   // ---- 9. Answer ----

@@ -100,13 +100,13 @@ export const CHAT_CHART: Phase[] = [
     head: T("8. Run", "8. التشغيل"),
     steps: [
       Q("Is it private work for someone other than Claude?", "هل هو عمل خاص لغير Claude؟", [
-        B("yes", "نعم", [K("It is refused", "يُرفض", ["Private work runs only on Claude, with your own sign-in.", "العمل الخاص لا يعمل إلا على Claude وبتسجيل دخولك."], "chat/mod.rs private_allowed", "none", "fail")]),
+        B("yes", "نعم", [K("It is refused", "يُرفض", ["Private work runs only on Claude, with your own sign-in.", "العمل الخاص لا يعمل إلا على Claude وبتسجيل دخولك."], "chat/class.rs private_allowed", "none", "fail")]),
         B("no", "لا", [K("Who answers", "من يجيب", ["Kun, a code agent on this computer, or a chat model.", "كُن، أو وكيل برمجة على هذا الجهاز، أو نموذج محادثة."], "chat/target-pure.ts askArgs", "who")]),
       ]),
-      K("The route picks the model", "المسار يختار النموذج", ["Plan and Do use Opus, Quick uses Sonnet. A formula can differ, and /model wins over all.", "الخطة والتنفيذ على Opus، والسريع على Sonnet. وقد تختلف الصيغة، و/model يغلب الجميع."], "chat/mod.rs model_flags", "claude"),
+      K("The route picks the model", "المسار يختار النموذج", ["Plan and Do use Opus, Quick uses Sonnet. A formula can differ, and /model wins over all.", "الخطة والتنفيذ على Opus، والسريع على Sonnet. وقد تختلف الصيغة، و/model يغلب الجميع."], "chat/pick.rs model_flags", "claude"),
       Q("Is Claude available?", "هل Claude متاح؟", [
-        B("no", "لا", [K("Others take over", "يتولى غيره", ["Free routes first, then other agents, then chat models. Never for private work.", "المسارات المجانية أولاً، ثم وكلاء آخرون، ثم نماذج المحادثة. ولا يحدث للعمل الخاص."], "chat/mod.rs ladder_after", "fallback")]),
-        B("yes", "نعم", [K("The work starts", "يبدأ العمل", ["In the repo's own folder. A new chat also knows the sprint, your task and who is online.", "في مجلد المستودع نفسه. وتعرف المحادثة الجديدة السبرنت ومهمتك ومن هو متصل."], "chat/mod.rs code_cwd", "claude")]),
+        B("no", "لا", [K("Others take over", "يتولى غيره", ["Free routes first, then other agents, then chat models. Never for private work.", "المسارات المجانية أولاً، ثم وكلاء آخرون، ثم نماذج المحادثة. ولا يحدث للعمل الخاص."], "chat/fallback.rs ladder_after", "fallback")]),
+        B("yes", "نعم", [K("The work starts", "يبدأ العمل", ["In the repo's own folder. A new chat also knows the sprint, your task and who is online.", "في مجلد المستودع نفسه. وتعرف المحادثة الجديدة السبرنت ومهمتك ومن هو متصل."], "chat/code.rs code_cwd", "claude")]),
       ]),
     ],
   },

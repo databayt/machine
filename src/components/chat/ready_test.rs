@@ -1,6 +1,21 @@
 use std::fs;
 
-use super::*;
+#[cfg(unix)]
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+use crate::driver::{self, DriverKind, Event, Unavailable};
+
+use super::check::{apply_signin_in, hermes_provider, parse_claude, parse_codex, parse_hermes, parse_opencode};
+#[cfg(unix)]
+use super::check::{check_due, probe};
+use super::clock::parse_until;
+use super::rows::{blocked_in, blocked_target_in, image_rows_in, rows_in};
+use super::store::{agent_target, read_in, set_in};
+use super::types::{Ready, Reason, State};
+use super::watch::{Watch, classify_text};
 use crate::driver::stderr_error;
 
 fn dir() -> tempfile::TempDir {

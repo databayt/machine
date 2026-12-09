@@ -8,8 +8,6 @@
   "src/components/chat/composer.tsx": 1500,
   "src/components/chat/content.tsx": 2450,
   "src/components/chat/mention-pure.ts": 500,
-  "src/components/chat/ready.rs": 700,
-  "src/components/chat/mod.rs": 2400,
   "src/components/chat/score.ts": 450,
   "src/components/chat/trace-pure.ts": 400,
   "src/components/contacts/service.rs": 500,
