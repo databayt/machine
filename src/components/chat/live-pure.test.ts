@@ -106,6 +106,14 @@ test("spellTarget: the word before a typed boundary, unless it is not ordinary p
   assert.equal(t("use API", "use API "), null, "mid-sentence capital")
   assert.deepEqual(t("API", "API "), { word: "API", start: 0, end: 3 }, "all caps is Rust's call")
   assert.equal(t("مرحبا", "مرحبا "), null, "Arabic")
+  assert.equal(t("it doesn", "it doesn'"), null, "an apostrophe is the boundary")
+  assert.equal(t("it doesn", "it doesn\u2019"), null, "a curly apostrophe is the boundary")
+  assert.equal(t("it doesn't", "it doesn't "), null, "doesn't")
+  assert.equal(t("it isn't", "it isn't "), null, "isn't")
+  assert.equal(t("it's", "it's "), null, "it's")
+  assert.equal(t("it\u2019s", "it\u2019s "), null, "a curly it's")
+  assert.equal(t("they're", "they're "), null, "the part after the apostrophe")
+  assert.deepEqual(t("we'd teh", "we'd teh "), { word: "teh", start: 5, end: 8 }, "a later word is still checked")
 })
 
 test("applySpell: only while the word is where it was, and never a rejected pair", () => {

@@ -130,7 +130,9 @@ export function composerKeys(
       return;
     }
     // ⌥→ (⌘→ on a Mac) takes only the next word of the completion, with its leading space. Only from the end of the text.
-    if (ghostShown && !ghostShown.hint && e.key === "ArrowRight" && (e.altKey || e.metaKey) && !e.ctrlKey && !e.shiftKey) {
+    // In Arabic the text runs right to left, so forward is ←.
+    const forward = ghostShown && hasArabic(ghostShown.text) ? "ArrowLeft" : "ArrowRight";
+    if (ghostShown && !ghostShown.hint && e.key === forward && (e.altKey || e.metaKey) && !e.ctrlKey && !e.shiftKey) {
       const el = e.currentTarget;
       if (el.selectionStart === el.selectionEnd && el.selectionEnd === el.value.length) {
         e.preventDefault();

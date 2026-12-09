@@ -36,6 +36,9 @@ const HOLD_MS = 300
  * focused button toggles. Transcribes locally with whisper; the first use downloads the speech model. Disabled
  * outside the machine app.
  */
+/** ⌥Space is a Mac key; elsewhere Alt+Space belongs to the window. */
+const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent)
+
 export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish }: VoiceButtonProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
@@ -91,7 +94,8 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
         void api.current.cancel()
         return
       }
-      if (e.code === "Space" && e.altKey && (keyHold.current || inComposer())) {
+      // Mac only: on Windows Alt+Space opens the window menu.
+      if (e.code === "Space" && e.altKey && IS_MAC && (keyHold.current || inComposer())) {
         e.preventDefault()
         if (!keyHold.current && mode.current === "idle") {
           keyHold.current = true

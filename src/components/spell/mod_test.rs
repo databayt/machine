@@ -3,7 +3,8 @@ use super::{corrector::index_size, *};
 #[test]
 fn fixes_common_typos() {
     assert_eq!(fix("teh").as_deref(), Some("the"));
-    assert_eq!(fix("recieve").as_deref(), Some("receive"));
+    // "recieve" is left alone on purpose: a two-edit word (relieve) is nearly as common as receive.
+    assert_eq!(fix("recieve"), None);
     assert_eq!(fix("langauge").as_deref(), Some("language"));
     assert_eq!(fix("definately").as_deref(), Some("definitely"));
 }
@@ -11,7 +12,7 @@ fn fixes_common_typos() {
 #[test]
 fn keeps_the_case_of_the_first_letter() {
     assert_eq!(fix("Teh").as_deref(), Some("The"));
-    assert_eq!(fix("Recieve").as_deref(), Some("Receive"));
+    assert_eq!(fix("Definately").as_deref(), Some("Definitely"));
 }
 
 #[test]
@@ -45,4 +46,44 @@ fn two_edits_need_six_letters_and_no_capital() {
 #[test]
 fn the_index_is_big_enough() {
     assert!(index_size() > 29_000);
+}
+
+#[test]
+fn leaves_valid_words_the_history_showed_it_changing() {
+    for w in [
+        "href", "async", "catalog", "favorite", "colored", "dashboards", "roadmap", "backend", "aws", "otp", "cta", "viewport",
+        "fullname", "foreach", "unmount", "enrollment", "themself",
+    ] {
+        assert_eq!(fix(w), None, "{w}");
+    }
+}
+
+#[test]
+fn fixes_the_typos_that_are_sure() {
+    for (typo, right) in [
+        ("teh", "the"),
+        ("desgin", "design"),
+        ("vedios", "videos"),
+        ("detials", "details"),
+        ("langauge", "language"),
+        ("wdith", "width"),
+        ("peice", "piece"),
+        ("seperate", "separate"),
+        ("tottaly", "totally"),
+        ("delopy", "deploy"),
+    ] {
+        assert_eq!(fix(typo).as_deref(), Some(right), "{typo}");
+    }
+}
+
+/// Parity with the Python tuning: `SPELL_WORDS=<file of words> cargo test spell -- --ignored --nocapture` prints `word->fix`.
+#[test]
+#[ignore = "reads SPELL_WORDS; prints word->fix lines for a diff against the Python reference"]
+fn print_fixes_for_a_word_list() {
+    let path = std::env::var("SPELL_WORDS").expect("SPELL_WORDS");
+    for w in std::fs::read_to_string(path).expect("word list").split_whitespace() {
+        if let Some(f) = fix(w) {
+            println!("PARITY {w}->{f}");
+        }
+    }
 }

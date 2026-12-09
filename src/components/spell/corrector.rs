@@ -1,9 +1,12 @@
-//! The corrector: a symmetric-delete index (`SymSpell`) and the rules that decide when a candidate is sure enough.
+//! The corrector: a symmetric-delete index (`SymSpell`) over the top 30k words, and the rules that decide when a candidate is
+//! sure enough (the word lists and tables around it are in `rules.rs`).
 
 use std::{
     collections::{HashMap, HashSet},
     sync::OnceLock,
 };
+
+use super::rules::{lexicon, short_fix};
 
 /// `word count` per line, most frequent first (see LICENSE.md).
 const WORDS: &str = include_str!("words.txt");
@@ -16,9 +19,14 @@ const DOMINANCE: u64 = 5;
 /// Two edits are only trusted on a word this long.
 const MIN_LEN_TWO_EDITS: usize = 6;
 const MIN_LEN: usize = 3;
+/// Words this short (or shorter) are fixed only through the SHORT map.
+const SHORT_MAX: usize = 4;
+
+/// A dictionary word and its frequency.
+type Scored = (&'static str, u64);
 
 struct Index {
-    words: Vec<(&'static str, u64)>,
+    words: Vec<Scored>,
     by_word: HashMap<&'static str, u32>,
     /// (hash of a delete, word id), sorted.
     deletes: Vec<(u64, u32)>,
@@ -95,31 +103,46 @@ fn build() -> Index {
     Index { words, by_word, deletes }
 }
 
-/// Optimal string alignment distance (substitution, insertion, deletion, adjacent swap), at most `limit`, else `None`.
+/// Damerau-Levenshtein distance (substitution, insertion, deletion, adjacent swap; a swapped letter may be edited again, so
+/// two steps reach what two single-edit steps reach), at most `limit`, else `None`.
 fn distance(from: &[u8], to: &[u8], limit: usize) -> Option<usize> {
     if from.len().abs_diff(to.len()) > limit {
         return None;
     }
-    let width = to.len() + 1;
-    let mut grid = vec![0usize; (from.len() + 1) * width];
-    for (col, cell) in grid.iter_mut().take(width).enumerate() {
-        *cell = col;
+    let (n, m) = (from.len(), to.len());
+    let width = m + 2;
+    let infinity = n + m;
+    // Row `i + 1`, column `j + 1` holds the distance between the first `i` and the first `j` letters.
+    let mut grid = vec![0usize; (n + 2) * width];
+    grid[0] = infinity;
+    for i in 0..=n {
+        grid[(i + 1) * width] = infinity;
+        grid[(i + 1) * width + 1] = i;
     }
-    for row in 1..=from.len() {
-        grid[row * width] = row;
-        for col in 1..=to.len() {
-            let cost = usize::from(from[row - 1] != to[col - 1]);
-            let up = grid[(row - 1) * width + col] + 1;
-            let left = grid[row * width + col - 1] + 1;
-            let diag = grid[(row - 1) * width + col - 1] + cost;
-            let mut best = up.min(left).min(diag);
-            if row > 1 && col > 1 && from[row - 1] == to[col - 2] && from[row - 2] == to[col - 1] {
-                best = best.min(grid[(row - 2) * width + col - 2] + 1);
-            }
-            grid[row * width + col] = best;
+    for j in 0..=m {
+        grid[j + 1] = infinity;
+        grid[width + j + 1] = j;
+    }
+    let mut last_row = [0usize; 256];
+    for i in 1..=n {
+        let mut last_col = 0;
+        for j in 1..=m {
+            let (row_hit, col_hit) = (last_row[usize::from(to[j - 1])], last_col);
+            let cost = if from[i - 1] == to[j - 1] {
+                last_col = j;
+                0
+            } else {
+                1
+            };
+            let swap = grid[row_hit * width + col_hit] + (i - row_hit - 1) + 1 + (j - col_hit - 1);
+            grid[(i + 1) * width + j + 1] = (grid[i * width + j] + cost)
+                .min(grid[(i + 1) * width + j] + 1)
+                .min(grid[i * width + j + 1] + 1)
+                .min(swap);
         }
+        last_row[usize::from(from[i - 1])] = i;
     }
-    let last = grid[from.len() * width + to.len()];
+    let last = grid[(n + 1) * width + m + 1];
     (last <= limit).then_some(last)
 }
 
@@ -140,47 +163,85 @@ fn candidates(ix: &Index, word: &str) -> Vec<(u32, usize)> {
         .collect()
 }
 
+/// Two words with the same letters that differ in exactly two places: a swap of neighbouring letters (`teh`, `the`).
+fn is_swap(candidate: &str, word: &str) -> bool {
+    let (a, b) = (candidate.as_bytes(), word.as_bytes());
+    if a.len() != b.len() || a.iter().zip(b).filter(|(x, y)| x != y).count() != 2 {
+        return false;
+    }
+    let (mut sa, mut sb) = (a.to_vec(), b.to_vec());
+    sa.sort_unstable();
+    sb.sort_unstable();
+    sa == sb
+}
+
 /// The fix for `word`, in the case of its first letter, or `None`. A fix is returned only when the word is at least three
-/// letters, alphabetic, not in the dictionary and not ALL CAPS or mixed case; the best candidate is one edit away (two when
-/// the word has six letters or more, and is not capitalised, which may be a name) and at least five times as frequent as
-/// the runner-up at that distance.
+/// letters, alphabetic, not known (a word, a tech term, a compound, a suffixed or American form of one), and not ALL CAPS or
+/// mixed case. Four letters or fewer go through the SHORT map only. Otherwise the candidate is one edit away (two when the word
+/// has six letters or more and is not capitalised; then it shares the first letter), unless a two-edit word is nearly as
+/// common as the best one-edit word. A swap of neighbouring letters wins; else the candidates closest in length are kept and
+/// the best must be five times as frequent as the runner-up. The result is turned American.
 #[must_use]
 pub fn fix(word: &str) -> Option<String> {
-    if word.chars().count() < MIN_LEN || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
+    if word.len() < MIN_LEN || !word.bytes().all(|b| b.is_ascii_alphabetic()) {
         return None;
     }
     let capital = word.as_bytes()[0].is_ascii_uppercase();
-    let rest = &word[1..];
-    if rest.bytes().any(|b| b.is_ascii_uppercase()) {
+    if word[1..].bytes().any(|b| b.is_ascii_uppercase()) {
         return None; // ALL CAPS (API) or mixed case (iPhone, GitHub): a name or an acronym
     }
     let lower = word.to_ascii_lowercase();
     let ix = index();
-    if ix.by_word.contains_key(lower.as_str()) {
+    if lexicon().known(&lower, &|w| ix.by_word.contains_key(w)) {
         return None;
     }
-    let found = candidates(ix, &lower);
-    let best = found.iter().map(|(_, d)| *d).min()?;
-    if best == 2 && (lower.len() < MIN_LEN_TWO_EDITS || capital) {
-        return None;
+    let chosen = if lower.len() <= SHORT_MAX { short_fix(&lower)?.to_string() } else { choose(ix, &lower, capital)? };
+    Some(if capital {
+        let mut c = chosen.chars();
+        c.next().map(|f| f.to_ascii_uppercase().to_string() + c.as_str())?
+    } else {
+        chosen
+    })
+}
+
+/// The best candidate for an unknown lowercase word of five letters or more, already American.
+fn choose(ix: &Index, lower: &str, capital: bool) -> Option<String> {
+    let first = lower.as_bytes()[0];
+    // (word, frequency) at one edit, and at two edits sharing the first letter (typos rarely change it).
+    let (mut one, mut two): (Vec<Scored>, Vec<Scored>) = (Vec::new(), Vec::new());
+    for (id, d) in candidates(ix, lower) {
+        let (w, f) = ix.words[id as usize];
+        match d {
+            1 => one.push((w, f)),
+            2 if w.as_bytes()[0] == first => two.push((w, f)),
+            _ => {}
+        }
     }
-    let mut at_best: Vec<(&str, u64)> = found
-        .iter()
-        // Typos rarely change the first letter: with two edits, it must agree.
-        .filter(|(id, d)| *d == best && (best == 1 || ix.words[*id as usize].0.as_bytes()[0] == lower.as_bytes()[0]))
-        .map(|(id, _)| ix.words[*id as usize])
-        .collect();
-    at_best.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
-    let (top, freq) = *at_best.first()?;
-    if let Some((_, second)) = at_best.get(1)
+    let pool = if one.is_empty() {
+        if lower.len() < MIN_LEN_TWO_EDITS || capital {
+            return None;
+        }
+        two
+    } else {
+        // A two-edit word nearly as common as the best one-edit word: the typo could be either, so leave it.
+        let best_one = one.iter().map(|c| c.1).max()?;
+        if two.iter().map(|c| c.1).max().is_some_and(|f| f.saturating_mul(2) >= best_one) {
+            return None;
+        }
+        one
+    };
+    let swaps: Vec<&str> = pool.iter().map(|c| c.0).filter(|w| is_swap(w, lower)).collect();
+    if let [only] = swaps.as_slice() {
+        return Some((*only).to_string());
+    }
+    let gap = pool.iter().map(|c| c.0.len().abs_diff(lower.len())).min()?;
+    let mut near: Vec<Scored> = pool.into_iter().filter(|c| c.0.len().abs_diff(lower.len()) == gap).collect();
+    near.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let (top, freq) = *near.first()?;
+    if let Some((_, second)) = near.get(1)
         && freq < second.saturating_mul(DOMINANCE)
     {
         return None;
     }
-    Some(if capital {
-        let mut c = top.chars();
-        c.next().map(|f| f.to_ascii_uppercase().to_string() + c.as_str())?
-    } else {
-        top.to_string()
-    })
+    Some(lexicon().american(top, &|w| ix.by_word.contains_key(w)))
 }

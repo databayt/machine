@@ -138,11 +138,12 @@ export interface SpellTarget {
 
 const SPELL_SKIP = /[\p{N}\\/@#`:_<>=~|{}[\]$%&*+^]|\.\p{L}|\p{L}\.\p{L}|-\p{L}|\p{L}-/u
 const SPELL_WORD = /^[A-Za-z]{3,}$/
+const APOSTROPHE = /['\u2019]/
 
 /**
  * The word to ask the English corrector about when the last edit typed a boundary right after it; null otherwise. Skips a word
  * liveFix has already handled (the text grew by more than the one character), a known term or gate-vocab word, one inside a
- * path, link, @tag, number, hyphenation or open code span, and a capitalised word that does not start a sentence (a name).
+ * path, link, @tag, number, hyphenation, contraction or open code span, and a capitalised word that does not start a sentence (a name).
  */
 export function spellTarget(prev: string, next: string, caret: number, vocab: Vocab | null, known: KnownTerms): SpellTarget | null {
   if (!insertedBoundary(prev, next, caret)) return null
@@ -151,6 +152,8 @@ export function spellTarget(prev: string, next: string, caret: number, vocab: Vo
   const word = lastWord(before)
   if (!SPELL_WORD.test(word)) return null
   const start = end - word.length
+  // A contraction (doesn't, it's) is one word: never the word before the apostrophe, nor the part after it.
+  if (APOSTROPHE.test(next[end]!) || (start > 0 && APOSTROPHE.test(next[start - 1]!))) return null
   // The whitespace-delimited token the word sits in: nothing but the word and ordinary punctuation around it.
   const tokStart = Math.max(before.lastIndexOf(" "), before.lastIndexOf("\n"), before.lastIndexOf("\t")) + 1
   if (SPELL_SKIP.test(next.slice(tokStart, end))) return null

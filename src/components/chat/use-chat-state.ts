@@ -153,6 +153,8 @@ export function useChatState(props: ChatProps) {
     setBoxHas(text.trim().length > 0);
     // An empty box starts the message again: nothing picked, nothing passed over.
     if (!text.trim()) hintState.current = EMPTY_HINT_STATE;
+    // Emptying the box also drops an Edit: the next message is new, not a replacement.
+    if (!text.trim()) editAt.current = null;
     if (typedTimer.current) clearTimeout(typedTimer.current);
     typedTimer.current = setTimeout(() => {
       const next = detectRef.current ? typedTerms(text, detectRef.current) : [];
