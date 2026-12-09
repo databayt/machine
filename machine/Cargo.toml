@@ -88,6 +88,26 @@ url = "=2.5.8"
 junction = "=2.1.0"
 # the PATH as it is now, not as it was when the app started (driver::current_path_dirs).
 winreg = "0.56"
+# computer use backend (src/components/computer/windows*.rs): Win32 capture (GDI), SendInput, UI Automation, the clipboard, apps.
+# The version tauri's own stack already resolves (0.62.2), so the lock keeps one copy; only features are added here.
+windows = { version = "=0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # computer use, macOS backend (src/components/computer/macos.rs). Public APIs only. objc2 and the objc2-* crates are the
@@ -103,6 +123,15 @@ objc2-screen-capture-kit = "=0.3.2"
 objc2-application-services = "=0.3.2"
 # block2: the completion blocks ScreenCaptureKit and NSWorkspace call back into (already in the lock through objc2).
 block2 = "=0.6.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# computer use backend (src/components/computer/linux*.rs). Exact pins, each at least two weeks old on 2026-12-09.
+# x11rb: pure-Rust X11 (no libxcb): GetImage for pictures, XTest for input, RandR for monitors. 0.13 is the line arboard uses, so one copy.
+x11rb = { version = "=0.13.2", default-features = false, features = ["randr", "xtest"] }
+# atspi: the accessibility bus (element tree, actions, text, menus). zbus 5.19 is already in the lock (async-io runtime, not tokio).
+atspi = { version = "=0.30.0", default-features = false, features = ["connection", "proxies", "zbus"] }
+# arboard: the clipboard as text (X11 selections); no image support, no Wayland data-control crate.
+arboard = { version = "=3.7.0", default-features = false }
 
 [features]
 default = ["voice"]

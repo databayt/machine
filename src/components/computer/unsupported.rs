@@ -1,4 +1,4 @@
-//! The backend of an OS that has no real one yet: every call says so. `native()` is the one place the per-OS
+//! The backend of an OS that has no real one: every call says so. `native()` is the one place the per-OS
 //! files (`macos.rs`, `windows.rs`, `linux.rs`) slot in, each under its `#[cfg(target_os = ...)]`.
 
 use image::RgbaImage;
@@ -8,12 +8,12 @@ use super::{
     scale::Pt,
 };
 
-/// The backend of an OS that has no real one yet: every call says so.
+/// The backend of an OS that has no real one: every call says so.
 #[derive(Debug, Default)]
-#[cfg_attr(target_os = "macos", allow(dead_code, reason = "macOS has its own backend; this one answers on the other systems"))]
+#[cfg_attr(any(target_os = "macos", windows, target_os = "linux"), allow(dead_code, reason = "macOS, Windows and Linux have their own backend; this one answers on the other systems"))]
 pub(super) struct Unsupported;
 
-#[cfg_attr(target_os = "macos", allow(dead_code, reason = "only `Unsupported` calls it"))]
+#[cfg_attr(any(target_os = "macos", windows, target_os = "linux"), allow(dead_code, reason = "only `Unsupported` calls it"))]
 fn no<T>() -> BResult<T> {
     Err(BackendError::Unsupported(format!(
         "computer use is not available on {} yet in this version of Kun",
@@ -121,9 +121,23 @@ pub(super) fn native() -> std::sync::Arc<dyn Backend> {
     std::sync::Arc::new(super::macos::MacBackend::default())
 }
 
-/// The backend this build runs with: none yet on this OS, every call says so.
+/// The backend this build runs with: the Windows one (GDI, `SendInput`, UI Automation).
 #[must_use]
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub(super) fn native() -> std::sync::Arc<dyn Backend> {
+    std::sync::Arc::new(super::windows::WinBackend::default())
+}
+
+/// The backend this build runs with: the Linux one (X11 and `AT-SPI`; Wayland says what it cannot do).
+#[must_use]
+#[cfg(target_os = "linux")]
+pub(super) fn native() -> std::sync::Arc<dyn Backend> {
+    std::sync::Arc::new(super::linux::LinuxBackend::default())
+}
+
+/// The backend this build runs with: none on this OS, every call says so.
+#[must_use]
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 pub(super) fn native() -> std::sync::Arc<dyn Backend> {
     std::sync::Arc::new(Unsupported)
 }

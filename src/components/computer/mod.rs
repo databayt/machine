@@ -20,8 +20,9 @@
 //! own windows.
 //!
 //! The OS half is `Backend`. There is `Fake` (tests), `MacBackend` (`macos.rs` and its `macos_*` files: public
-//! macOS APIs only) and `Unsupported`; `windows.rs` and `linux.rs` slot into `unsupported::native()` under
-//! `#[cfg(target_os)]` in the next wave.
+//! macOS APIs only), `WinBackend` (`windows.rs` and its `windows_*` files: GDI, `SendInput`, UI Automation),
+//! `LinuxBackend` (`linux.rs` and its `linux_*` files: X11 and `AT-SPI`) and `Unsupported`, which answers on any
+//! other system. `unsupported::native()` picks one under `#[cfg(target_os)]`.
 //!
 //! Commands: `computer_status`, `computer_activity`, `computer_stop`. Event: `computer://activity`.
 
@@ -51,6 +52,34 @@ mod macos_capture;
 mod macos_input;
 #[cfg(target_os = "macos")]
 mod macos_keys;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+mod linux_apps;
+#[cfg(target_os = "linux")]
+mod linux_atspi;
+#[cfg(target_os = "linux")]
+mod linux_atspi_act;
+#[cfg(target_os = "linux")]
+mod linux_clip;
+#[cfg(any(target_os = "linux", test))]
+mod linux_desktop;
+#[cfg(any(target_os = "linux", test))]
+mod linux_keys;
+#[cfg(any(target_os = "linux", test))]
+mod linux_mask;
+#[cfg(any(target_os = "linux", test))]
+mod linux_pixels;
+#[cfg(any(target_os = "linux", test))]
+mod linux_roles;
+#[cfg(any(target_os = "linux", test))]
+mod linux_session;
+#[cfg(target_os = "linux")]
+mod linux_win;
+#[cfg(target_os = "linux")]
+mod linux_x11;
+#[cfg(target_os = "linux")]
+mod linux_xinput;
 mod protocol;
 mod proxy;
 mod scale;
@@ -59,6 +88,32 @@ mod tools;
 mod tools_app;
 mod types;
 mod unsupported;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+mod windows_act;
+#[cfg(windows)]
+mod windows_apps;
+#[cfg(windows)]
+mod windows_capture;
+#[cfg(windows)]
+mod windows_clip;
+#[cfg(any(windows, target_os = "linux", test))]
+mod windows_geom;
+#[cfg(windows)]
+mod windows_input;
+#[cfg(any(windows, test))]
+mod windows_keys;
+#[cfg(windows)]
+mod windows_menu;
+#[cfg(windows)]
+mod windows_pat;
+#[cfg(windows)]
+mod windows_proc;
+#[cfg(any(windows, test))]
+mod windows_roles;
+#[cfg(windows)]
+mod windows_uia;
 
 use std::sync::Arc;
 
@@ -111,6 +166,14 @@ mod e2e_tests;
 #[cfg(all(test, target_os = "macos"))]
 #[path = "macos_test.rs"]
 mod macos_tests;
+
+#[cfg(test)]
+#[path = "linux_test.rs"]
+mod linux_tests;
+
+#[cfg(test)]
+#[path = "windows_test.rs"]
+mod windows_tests;
 
 #[cfg(test)]
 #[path = "wire_test.rs"]
