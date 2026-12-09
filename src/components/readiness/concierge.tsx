@@ -9,8 +9,7 @@ import { useRouter } from "next/navigation"
 import type { Locale } from "@/components/local/config"
 
 import { requestCreate, requestsMine } from "../network/actions"
-import { useNativeSlot } from "../web/slot"
-import { conciergeOpen, conciergeTaskClose, conciergeTaskInput, conciergeTaskOpen, conciergeTaskPlace, conciergeTaskPoll, readinessRun } from "./actions"
+import { conciergeOpen, conciergeTaskClose, conciergeTaskInput, conciergeTaskOpen, conciergeTaskPoll, readinessRun } from "./actions"
 import {
   PROBE_EVERY_MS,
   REQUEST_EVERY_MS,
@@ -27,30 +26,13 @@ import {
   type CardAction,
 } from "./concierge-pure"
 import { isSeatConfigStep } from "../terminal/health"
+import { words, fill } from "./concierge-copy"
 import { pick } from "./config"
+import { PageBox } from "./page-box"
 import { button, quiet } from "./parts"
 import type { Readiness } from "./use-readiness"
 import type { StepView } from "./types"
 
-const words = {
-  title: { en: "Your turn", ar: "دورك" },
-  later: { en: "Later", ar: "لاحقاً" },
-  laterCount: { en: "{n} for later", ar: "{n} لاحقاً" },
-  again: { en: "Show again", ar: "أظهرها" },
-  of: { en: "{i} of {n}", ar: "{i} من {n}" },
-  next: { en: "Next page", ar: "الصفحة التالية" },
-  close: { en: "Close the page", ar: "أغلق الصفحة" },
-  yourTurn: { en: "Your turn on the page", ar: "دورك في الصفحة" },
-  waiting: { en: "Waiting for the page...", ar: "بانتظار الصفحة..." },
-  opening: { en: "Opening...", ar: "جارٍ الفتح..." },
-  noPage: { en: "This page can't open here yet; showing the usual way.", ar: "لا تفتح هذه الصفحة هنا بعد؛ نعرض الطريقة المعتادة." },
-  failed: { en: "It did not work", ar: "لم ينجح" },
-  copyText: { en: "Copy text", ar: "انسخ النص" },
-  copied: { en: "Copied — paste into the seat's settings, then Save", ar: "نُسخ النص — الصقه في إعدادات المقعد ثم احفظ" },
-  copyFailed: { en: "Could not copy the text yet.", ar: "تعذّر نسخ النص الآن." },
-}
-const fill = (t: { en: string; ar: string }, isAr: boolean, vars: Record<string, number>) =>
-  Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), isAr ? t.ar : t.en)
 
 /**
  * The card flow. Renders nothing when no step needs this person (or the catalog predates step kinds).
@@ -306,27 +288,6 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
           {note}
         </p>
       )}
-    </div>
-  )
-}
-
-/** The box a sign-in page is laid over, and the one line about it. */
-function PageBox({ lang, task, state, line }: { lang: Locale; task: string; state: string; line: string }) {
-  const isAr = lang === "ar"
-  const place = useCallback((rect: { x: number; y: number; width: number; height: number }) => conciergeTaskPlace(task, rect), [task])
-  const { slot } = useNativeSlot(place)
-  const head = state === "your-turn" ? words.yourTurn : state === "error" ? words.failed : words.waiting
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium">
-        {isAr ? head.ar : head.en}
-        {line && (
-          <>
-            : <span className="font-normal" dir="auto">{line}</span>
-          </>
-        )}
-      </p>
-      <div ref={slot} className="h-[420px] w-full overflow-hidden rounded-2xl border bg-background" />
     </div>
   )
 }

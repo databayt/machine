@@ -1,5 +1,4 @@
 {
-  "src/components/brain/providers.tsx": 350,
   "src/components/calendar/pure.ts": 500,
   "src/components/calendar/sheet.tsx": 350,
   "src/components/chat/command-pure.ts": 650,
@@ -14,7 +13,6 @@
   "src/components/docs/stations/department/sales.ts": 400,
   "src/components/docs/stations/department/video.ts": 600,
   "src/components/docs/stations/gate.ts": 350,
-  "src/components/files/browser.tsx": 350,
   "src/components/gate/pure.ts": 350,
   "src/components/gate/spell.ts": 350,
   "src/components/gear/content.tsx": 600,
@@ -24,23 +22,14 @@
   "src/components/messages/list.tsx": 400,
   "src/components/messages/pure.ts": 400,
   "src/components/messages/reader.tsx": 350,
-  "src/components/menu/banner.tsx": 450,
-  "src/components/plugins/registry.ts": 650,
   "src/components/production/content.tsx": 450,
   "src/components/production/pure.ts": 550,
-  "src/components/readiness/concierge.tsx": 350,
-  "src/components/readiness/use-readiness.ts": 400,
-  "src/components/report/report-issue.tsx": 800,
   "src/components/sales/crm-board.tsx": 400,
   "src/components/sales/pure.ts": 500,
   "src/components/sales/views.tsx": 600,
-  "src/components/sessions/content.tsx": 700,
   "src/components/settings/mod.rs": 450,
-  "src/components/shell/nav.ts": 350,
   "src/components/support/cases.tsx": 400,
   "src/components/support/config.ts": 350,
   "src/components/support/pure.ts": 400,
-  "src/components/tasks/issues-view.tsx": 350,
-  "src/components/terminal/content.tsx": 750,
-  "src/lib/contract.ts": 700
+  "src/components/tasks/issues-view.tsx": 350
 }

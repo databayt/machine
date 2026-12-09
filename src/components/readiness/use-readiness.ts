@@ -16,38 +16,20 @@ import {
   readinessState,
   readinessUninstall,
 } from "./actions"
-import type { Event as DriverEvent } from "../driver/types"
 import { wizard } from "./config"
-import type { ReadinessView, RunEvent, Stage, StepStatus, StepView } from "./types"
+import { isPassing } from "./stage-status"
+import type { ReadinessView, RunEvent, StepView } from "./types"
+import { useReadinessEvents, type LiveSteps } from "./use-readiness-events"
+
+export { isPassing, needsWork, PASSING, stageList, stageNeedsWork } from "./stage-status"
 
 export type Running = "check" | "complete" | "maintain" | "fix" | "heal" | "uninstall" | "doctor" | "doctorFix"
-
-type Live = Record<string, { status: StepStatus; detail: string }>
-
-export const PASSING: StepStatus[] = ["pass", "fixed", "updated"]
-const NEEDS_WORK: StepStatus[] = ["fail", "blocked", "human"]
-
-export const isPassing = (s: StepStatus) => PASSING.includes(s)
-export const needsWork = (s: StepStatus) => NEEDS_WORK.includes(s)
-
-/** The catalog's stages in order, plus any stage a step names that the catalog list does not. */
-export function stageList(view: ReadinessView | null): Stage[] {
-  if (!view) return []
-  const order = view.stages.map((s) => s.id)
-  const extra = [...new Set(view.steps.map((s) => s.stage))].filter((s) => !order.includes(s))
-  return [...view.stages, ...extra.map((id) => ({ id, title: null }))].filter((s) => view.steps.some((x) => x.stage === s.id))
-}
-
-/** Steps that still need something, in a stage, as of the given (merged) steps. */
-export function stageNeedsWork(steps: StepView[], removed: string[], stageId: string): boolean {
-  return steps.some((s) => s.stage === stageId && !removed.includes(s.id) && needsWork(s.status))
-}
 
 export function useReadiness(isAr: boolean) {
   const openFix = useTerminalFix()
   const inApp = useInMachine()
   const [view, setView] = useState<ReadinessView | null>(null)
-  const [live, setLive] = useState<Live>({})
+  const [live, setLive] = useState<LiveSteps>({})
   const [percent, setPercent] = useState<number | null>(null)
   const [own, setRunning] = useState<Running | null>(null)
   const [ownProgress, setProgress] = useState<string | null>(null)
@@ -79,75 +61,7 @@ export function useReadiness(isAr: boolean) {
     }
   }, [inApp, load])
 
-  // The automatic doctor (launch, update) streams its steps and ends with the verdict: follow both.
-  useEffect(() => {
-    if (!inApp) return
-    let offs: Array<() => void> = []
-    let live = true
-    import("@tauri-apps/api/event")
-      .then(async (m) => [
-        await m.listen<RunEvent>("readiness:event", (e) => {
-          const ev = e.payload
-          if (ev.type === "step") setLive((l) => ({ ...l, [ev.id]: { status: ev.status, detail: ev.detail } }))
-          else if (ev.type === "progress") setBgProgress(ev.label)
-          else if (ev.type === "start") setBgProgress(`${ev.mode} · ${ev.total}`)
-        }),
-        await m.listen<{ phase: string }>("readiness:doctor", (e) => {
-          if (e.payload.phase === "start") {
-            setBgProgress(null)
-            setBgDoctor(true)
-          } else {
-            setBgDoctor(false)
-            setBgProgress(null)
-            setLive({})
-            void load()
-          }
-        }),
-        await m.listen("readiness:gate", () => {
-          setLive({})
-          void load()
-        }),
-      ])
-      .then((fs) => (live ? (offs = fs) : fs.forEach((f) => f())))
-      .catch(() => {})
-    return () => {
-      live = false
-      offs.forEach((f) => f())
-    }
-  }, [inApp, load])
-
-  // The first-run auto action (complete, then the agent) shows as a heal in progress.
-  const [auto, setAuto] = useState(false)
-  useEffect(() => {
-    if (!inApp) return
-    let offs: Array<() => void> = []
-    let alive = true
-    import("@tauri-apps/api/event")
-      .then(async (m) => [
-        await m.listen<{ phase: string }>("readiness:autoheal", (e) => {
-          if (e.payload.phase === "start") {
-            setAuto(true)
-            setRunning("heal")
-            setError(null)
-            setAgentText("")
-          } else {
-            setAuto(false)
-            setRunning(null)
-            setLive({})
-            void load()
-          }
-        }),
-        await m.listen<DriverEvent>("readiness:heal-event", (e) => {
-          if (e.payload.kind === "text") setAgentText((t) => t + (e.payload as { text: string }).text)
-        }),
-      ])
-      .then((fs) => (alive ? (offs = fs) : fs.forEach((f) => f())))
-      .catch(() => {})
-    return () => {
-      alive = false
-      offs.forEach((f) => f())
-    }
-  }, [inApp, load])
+  const auto = useReadinessEvents({ inApp, load, setLive, setBgProgress, setBgDoctor, setRunning, setError, setAgentText })
 
   const onEvent = useCallback((e: RunEvent) => {
     if (e.type === "step") {

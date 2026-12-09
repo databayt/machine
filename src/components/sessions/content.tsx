@@ -1,151 +1,40 @@
 "use client"
 
-import { createElement, useEffect, useMemo, useRef, useState } from "react"
-import Link from "next/link"
-import { BoxIcon, CheckIcon, LayoutGridIcon, ListTreeIcon, Loader2, PencilIcon, PlayIcon, SearchIcon, TerminalIcon, Trash2Icon, XIcon, type LucideIcon } from "lucide-react"
+import { useEffect, useMemo, useRef, useState } from "react"
 
-import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { PageShell, Section } from "../shell/page"
 import { SessionsSkeleton } from "./loading"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { useWorkingContext } from "../chat/context"
-import { ask, listBlocks, stop } from "../chat/actions"
-import { deptIcon, MenuSelect } from "../chat/department-select"
-import { RepoIcon } from "../chat/repo-logo"
-import { iconButton } from "../plugins/card"
+import { listBlocks } from "../chat/actions"
+import { deptIcon } from "../chat/department-select"
 import { DEPARTMENTS } from "../plugins/registry"
-import { listCliSessions, listSessions, removeSession, renameSession, setSessionContext } from "./actions"
-import { MoveToBlock } from "./move"
-import { cliHref, terminalOnly } from "./cli-pure"
-import type { DayGroup } from "./group"
+import { listCliSessions, listSessions, removeSession, setSessionContext } from "./actions"
+import { terminalOnly } from "./cli-pure"
 import {
-  allFacets, applyFilters, blockOf, facets, filterSessions, groupBy, isFailure, NO_FILTER, NO_REPO, relativeTime, RESUME_PROMPT,
-  runQueue, sanitizeFilter, VIEWS, WHOLE_REPO,
-  type BlockNames, type Filter, type Group, type View,
+  allFacets,
+  applyFilters,
+  blockOf,
+  facets,
+  filterSessions,
+  groupBy,
+  NO_FILTER,
+  relativeTime,
+  sanitizeFilter,
+  type BlockNames,
+  type Filter,
+  type View,
 } from "./resume-pure"
 import type { CliSession, Session } from "./types"
-
-const UNBLOCKED_KEY = "kun.sessions.unblocked"
-
-const COPY = {
-  title: { en: "Sessions", ar: "الجلسات" },
-  empty: { en: "No sessions yet. Start one from the home screen.", ar: "لا جلسات بعد. ابدأ واحدة من الشاشة الرئيسية." },
-  untitled: { en: "New chat", ar: "محادثة جديدة" },
-  remove: { en: "Delete", ar: "حذف" },
-  sure: { en: "Delete this session?", ar: "حذف هذه الجلسة؟" },
-  yes: { en: "Delete", ar: "احذف" },
-  no: { en: "Keep", ar: "أبقِ" },
-  terminal: { en: "From the terminal", ar: "من الطرفية" },
-  resume: { en: "Resume", ar: "استئناف" },
-  rename: { en: "Rename", ar: "إعادة تسمية" },
-  view: { en: "Group by", ar: "تجميع حسب" },
-  views: {
-    block: { en: "Block", ar: "الكتلة" },
-    department: { en: "Department", ar: "القسم" },
-    day: { en: "Day", ar: "اليوم" },
-  } satisfies Record<View, { en: string; ar: string }>,
-  noRepo: { en: "No repository", ar: "بلا مستودع" },
-  search: { en: "Search sessions", ar: "ابحث في الجلسات" },
-  noMatch: { en: "No session matches.", ar: "لا جلسة مطابقة." },
-  clear: { en: "Clear", ar: "مسح" },
-  department: { en: "Department", ar: "القسم" },
-  sub: { en: "Sub-department", ar: "القسم الفرعي" },
-  repository: { en: "Repository", ar: "المستودع" },
-  block: { en: "Block", ar: "الكتلة" },
-  allDepartments: { en: "All departments", ar: "كل الأقسام" },
-  allSubs: { en: "All sub-departments", ar: "كل الأقسام الفرعية" },
-  allRepos: { en: "All repositories", ar: "كل المستودعات" },
-  allBlocks: { en: "All blocks", ar: "كل الكتل" },
-  wholeRepo: { en: "All", ar: "الكل" },
-  resumeAll: { en: "Resume all", ar: "استئناف الكل" },
-  resumeAsk: { en: "Resume {n} sessions in the background?", ar: "استئناف {n} جلسات في الخلفية؟" },
-  cancel: { en: "Cancel", ar: "إلغاء" },
-  stopAll: { en: "Stop", ar: "إيقاف" },
-  running: { en: "Running", ar: "قيد التشغيل" },
-  queued: { en: "Waiting", ar: "في الانتظار" },
-  done: { en: "Done", ar: "تم" },
-  failed: { en: "Failed", ar: "فشل" },
-  groups: {
-    today: { en: "Today", ar: "اليوم" },
-    yesterday: { en: "Yesterday", ar: "أمس" },
-    week: { en: "Previous 7 days", ar: "آخر ٧ أيام" },
-    older: { en: "Older", ar: "أقدم" },
-  } satisfies Record<DayGroup, { en: string; ar: string }>,
-}
-
-type Copy = { en: string; ar: string }
-type RunState = { state: "queued" | "running" | "done" | "failed"; error?: string }
-
-const CONCURRENCY = 2
-const pill = "rounded-full px-3 py-1 text-sm font-medium"
-const VIEW_KEY = "kun.sessions.view"
-const FILTER_KEY = "kun.sessions.filter"
-
-const quiet = "text-muted-foreground hover:text-foreground rounded-full px-2 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
-
-/** The 40px tile: a lucide mark, with the repo icon at its bottom-end corner when there is one. */
-function Tile({ icon: Icon, repo }: { icon: LucideIcon; repo?: string | null }) {
-  return (
-    <span className="bg-muted text-foreground relative flex size-10 shrink-0 items-center justify-center rounded-xl">
-      <Icon className="size-5" aria-hidden />
-      {repo && (
-        <span className="ring-background bg-background absolute -bottom-1 -end-1 flex size-[18px] items-center justify-center overflow-hidden rounded ring-2">
-          <RepoIcon className="size-[14px]" />
-        </span>
-      )}
-    </span>
-  )
-}
-
-/** One session as a registry row (after MachineCard): tile, the link layer, then the actions above it. */
-function Row({
-  icon, repo, title, href, meta, chip, actions, status, editor,
-}: {
-  icon: LucideIcon
-  repo?: string | null
-  title: React.ReactNode
-  href: string
-  meta: React.ReactNode
-  chip?: string
-  actions?: React.ReactNode
-  /** Replaces the actions while a resume-all run reports on this row. */
-  status?: React.ReactNode
-  /** The inline rename input: replaces the link layer while the title is being edited. */
-  editor?: React.ReactNode
-}) {
-  return (
-    <li className="group hover:bg-muted/50 relative flex min-w-0 items-center gap-4 px-4 py-3.5 transition-colors">
-      <Tile icon={icon} repo={repo} />
-      {(() => {
-        const lines = (
-          <>
-            {editor ?? <span dir="auto" className="truncate font-medium">{title}</span>}
-            <span className="text-muted-foreground flex min-w-0 items-center gap-2 truncate text-sm">
-              <span className="truncate">{meta}</span>
-              {chip && <bdi dir="ltr" className="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-xs">{chip}</bdi>}
-            </span>
-          </>
-        )
-        return editor ? (
-          <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-0.5">{lines}</div>
-        ) : (
-          <Link
-            href={href}
-            className="flex min-w-0 flex-1 flex-col gap-0.5 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-          >
-            {lines}
-          </Link>
-        )
-      })()}
-      {status ?? actions}
-    </li>
-  )
-}
-
-const Panel = ({ children }: { children: React.ReactNode }) => (
-  <ul className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl">{children}</ul>
-)
+import { COPY, FILTER_KEY, quiet, UNBLOCKED_KEY, VIEW_KEY, type Copy } from "./config"
+import { FilterBar } from "./filters"
+import { CliRows } from "./cli-rows"
+import { GroupAction, GroupTitle } from "./group-head"
+import { Panel, RenameField, Row, RowActions } from "./row"
+import { useRename } from "./use-rename"
+import { useRestoredChoices } from "./use-restore-choices"
+import { useResumeAll } from "./use-resume-all"
 
 /** Every chat on this machine, by day, as one registry panel per day: open one, resume it, or delete it. */
 export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.Element | null {
@@ -173,22 +62,9 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   // Moved to "All": an empty block, which the grouping reads as no block rather than guessing one.
   const filed = (rows: Session[]) => rows.map((s) => (unblocked.has(s.id) && !s.block ? { ...s, block: "" } : s))
   const asked = useRef(new Set<string>())
-  // The row being renamed, its draft, and whether the edit already ended (Enter / Esc before the blur).
-  const [renaming, setRenaming] = useState<{ id: string; draft: string } | null>(null)
-  const editDone = useRef(false)
-  // Resume all: which group asks to confirm, which one runs, each row's state and the live job ids.
-  const [askAll, setAskAll] = useState<string | null>(null)
-  const [runGroup, setRunGroup] = useState<string | null>(null)
-  const [runs, setRuns] = useState<Record<string, RunState>>({})
-  const jobs = useRef(new Map<string, string>())
-  const cancelled = useRef(false)
-
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(VIEW_KEY)
-      if (VIEWS.includes(v as View)) setViewState(v as View)
-    } catch {}
-  }, [])
+  const { renaming, setRenaming, startRename, finishRename } = useRename(setConfirm, setSessions)
+  const { askAll, setAskAll, runGroup, resumeAll, stopAll, status } = useResumeAll(t, setSessions)
+  useRestoredChoices(setViewState, setFilter)
 
   const updateFilter = (f: Filter) => {
     setFilter(f)
@@ -198,17 +74,6 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     } catch {}
   }
   const filterOn = Object.values(filter).some((v) => v !== null)
-
-  // The remembered filter comes back on mount; it is checked against the data only once that has loaded.
-  useEffect(() => {
-    try {
-      const raw = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "null") as Partial<Filter> | null
-      if (raw && typeof raw === "object") {
-        const str = (v: unknown) => (typeof v === "string" && v ? v : null)
-        setFilter({ department: str(raw.department), sub: str(raw.sub), repo: str(raw.repo), block: str(raw.block) })
-      }
-    } catch {}
-  }, [])
 
   const setView = (v: View) => {
     setViewState(v)
@@ -301,80 +166,6 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     setConfirm(null)
   }
 
-  const setRun = (id: string, r: RunState | null) =>
-    setRuns((all) => {
-      const { [id]: _, ...rest } = all
-      return r ? { ...rest, [id]: r } : rest
-    })
-
-  const resumeAll = async (group: string, rows: Session[]) => {
-    setAskAll(null)
-    setRunGroup(group)
-    cancelled.current = false
-    setRuns((all) => ({ ...all, ...Object.fromEntries(rows.map((s) => [s.id, { state: "queued" } as RunState])) }))
-    const left = await runQueue(
-      rows,
-      CONCURRENCY,
-      async (s) => {
-        const jobId = crypto.randomUUID()
-        jobs.current.set(s.id, jobId)
-        setRun(s.id, { state: "running" })
-        let failure: string | null = null
-        try {
-          await ask(
-            RESUME_PROMPT,
-            { jobId, session: s.id, driver: s.driver, repo: s.repo, department: s.department, title: s.title, taskId: s.task ?? null, sub: s.sub ?? null, block: s.block ?? null },
-            (e) => {
-              if (isFailure(e) && !failure) failure = e.kind === "error" ? e.message : e.kind === "done" ? e.result || "failed" : "failed"
-            },
-          )
-        } catch (err) {
-          failure = failure ?? (err instanceof Error ? err.message : String(err))
-        }
-        jobs.current.delete(s.id)
-        setRun(s.id, cancelled.current && failure ? null : failure ? { state: "failed", error: failure } : { state: "done" })
-      },
-      () => cancelled.current,
-    )
-    for (const s of left) setRun(s.id, null)
-    setRunGroup(null)
-    void listSessions().then(setSessions).catch(() => {})
-  }
-
-  const stopAll = () => {
-    cancelled.current = true
-    for (const jobId of jobs.current.values()) void stop(jobId).catch(() => {})
-  }
-
-  const status = (id: string): React.ReactNode => {
-    const r = runs[id]
-    if (!r) return undefined
-    const label = t(COPY[r.state === "queued" ? "queued" : r.state === "running" ? "running" : r.state === "done" ? "done" : "failed"])
-    return (
-      <span role="status" title={r.error ?? label} aria-label={label} className="relative z-10 flex size-8 shrink-0 items-center justify-center">
-        {r.state === "running" && <Loader2 className="text-muted-foreground size-4 animate-spin" aria-hidden />}
-        {r.state === "queued" && <span aria-hidden className="bg-muted-foreground/40 size-2 rounded-full" />}
-        {r.state === "done" && <CheckIcon className="size-4 text-emerald-600" aria-hidden />}
-        {r.state === "failed" && <XIcon className="text-destructive size-4" aria-hidden />}
-      </span>
-    )
-  }
-
-  const startRename = (s: Session) => {
-    editDone.current = false
-    setConfirm(null)
-    setRenaming({ id: s.id, draft: s.title })
-  }
-
-  const finishRename = async (s: Session, save: boolean) => {
-    if (editDone.current) return
-    editDone.current = true
-    const draft = (renaming?.draft ?? "").trim()
-    setRenaming(null)
-    if (!save || draft.length < 1 || draft.length > 120 || draft === s.title) return
-    const next = await renameSession(s.id, draft).catch(() => null)
-    if (next) setSessions((all) => (all ?? []).map((x) => (x.id === s.id ? { ...x, title: next.title } : x)))
-  }
 
   /** Re-files the session under `block` (null: the whole repo), keeping its sub-department. */
   const moveTo = async (s: Session, block: string | null) => {
@@ -391,176 +182,45 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     })
   }
 
-  const actions = (s: Session, href: string, name: string) => {
-    if (confirm === s.id)
-      return (
-        <span className="relative z-10 flex shrink-0 items-center gap-2">
-          <span className="text-sm">{t(COPY.sure)}</span>
-          <button type="button" onClick={() => void remove(s.id)} className={cn(pill, "bg-destructive text-background")}>{t(COPY.yes)}</button>
-          <button type="button" onClick={() => setConfirm(null)} className={cn(pill, "bg-muted")}>{t(COPY.no)}</button>
-        </span>
-      )
-    return (
-      <span className="relative z-10 flex shrink-0 items-center gap-1">
-        <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={iconButton}>
-          <PlayIcon className="size-4 rtl:rotate-180" aria-hidden />
-        </Link>
-        {s.repo && (names[s.repo]?.length ?? 0) > 0 && (
-          <MoveToBlock isAr={isAr} name={name} current={blockFor(s)} blocks={names[s.repo] ?? []} onMove={(b) => moveTo(s, b)} />
-        )}
-        <button type="button" onClick={() => startRename(s)} aria-label={`${t(COPY.rename)}: ${name}`} title={t(COPY.rename)} className={iconButton}>
-          <PencilIcon className="size-4" aria-hidden />
-        </button>
-        <button type="button" onClick={() => setConfirm(s.id)} aria-label={`${t(COPY.remove)}: ${name}`} title={t(COPY.remove)} className={iconButton}>
-          <Trash2Icon className="size-4" aria-hidden />
-        </button>
-      </span>
-    )
-  }
+  const actions = (s: Session, href: string, name: string) => (
+    <RowActions
+      s={s}
+      href={href}
+      name={name}
+      t={t}
+      isAr={isAr}
+      confirm={confirm}
+      setConfirm={setConfirm}
+      remove={remove}
+      startRename={startRename}
+      names={names}
+      current={blockFor(s)}
+      onMove={(b) => moveTo(s, b)}
+    />
+  )
 
   const now = Date.now() / 1000
-  const busy = runGroup !== null
-
-  /** A group's header: the day, `repo › block` with the repo icon, or `department › sub` with its icon. */
-  const groupTitle = (g: Group): React.ReactNode => {
-    if (g.day) return t(COPY.groups[g.day])
-    if (view === "department") {
-      const Icon = deptIcon(g.department ?? "")
-      return (
-        <span className="inline-flex items-center gap-1.5">
-          <Icon className="size-4" aria-hidden />
-          {deptTitle(g.department ?? "")}
-          {g.sub && <> › {subTitle(g.department ?? "", g.sub)}</>}
-        </span>
-      )
-    }
-    if (!g.repo) return t(COPY.noRepo)
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        <RepoIcon className="size-4" />
-        <bdi dir="ltr">{g.repo}{g.block && <> › {g.block}</>}</bdi>
-      </span>
-    )
-  }
-
-  const groupAction = (group: string, rows: Session[]) => {
-    if (runGroup === group)
-      return (
-        <button type="button" onClick={stopAll} className={quiet}>{t(COPY.stopAll)}</button>
-      )
-    if (askAll === group)
-      return (
-        <span className="flex items-center gap-2">
-          <span className="text-sm">{t(COPY.resumeAsk).replace("{n}", String(rows.length))}</span>
-          <button type="button" onClick={() => void resumeAll(group, rows)} className={cn(pill, "bg-foreground text-background")}>{t(COPY.resume)}</button>
-          <button type="button" onClick={() => setAskAll(null)} className={cn(pill, "bg-muted")}>{t(COPY.cancel)}</button>
-        </span>
-      )
-    return (
-      <button type="button" disabled={busy} onClick={() => setAskAll(group)} className={cn(quiet, "disabled:opacity-40")}>{t(COPY.resumeAll)}</button>
-    )
-  }
 
   return (
     <PageShell title={t(COPY.title)}>
       {sessions?.length === 0 && cli.length === 0 && <p className="text-muted-foreground">{t(COPY.empty)}</p>}
       {sessions !== null && sessions.length > 0 && (
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div role="group" aria-label={t(COPY.view)} className="bg-muted flex shrink-0 rounded-full p-0.5">
-              {VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  aria-pressed={view === v}
-                  onClick={() => setView(v)}
-                  className={cn("rounded-full px-3 py-1 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
-                >
-                  {t(COPY.views[v])}
-                </button>
-              ))}
-            </div>
-            <MenuSelect
-              isAr={isAr}
-              label={t(COPY.department)}
-              icon={filter.department ? createElement(deptIcon(filter.department), { className: "size-4 shrink-0", "aria-hidden": true }) : null}
-              allIcon={<LayoutGridIcon className="size-4 shrink-0" aria-hidden />}
-              allLabel={t(COPY.allDepartments)}
-              value={filter.department}
-              onChange={(k) => updateFilter({ ...filter, department: k, sub: null })}
-              options={options.department.map((o) => {
-                const I = deptIcon(o.key)
-                return { key: o.key, label: deptTitle(o.key), icon: <I className="size-4" aria-hidden />, count: o.count }
-              })}
-            />
-            {options.sub.length > 0 && filter.department && (
-              <MenuSelect
-                isAr={isAr}
-                label={t(COPY.sub)}
-                icon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
-                allIcon={<ListTreeIcon className="size-4 shrink-0" aria-hidden />}
-                allLabel={t(COPY.allSubs)}
-                value={filter.sub}
-                onChange={(k) => updateFilter({ ...filter, sub: k })}
-                options={options.sub.map((o) => ({
-                  key: o.key,
-                  label: subTitle(filter.department ?? "", o.key),
-                  icon: <ListTreeIcon className="size-4" aria-hidden />,
-                  count: o.count,
-                }))}
-              />
-            )}
-            <MenuSelect
-              isAr={isAr}
-              label={t(COPY.repository)}
-              icon={filter.repo ? <RepoIcon className="size-4 shrink-0" /> : null}
-              allIcon={<RepoIcon className="size-4 shrink-0" />}
-              allLabel={t(COPY.allRepos)}
-              value={filter.repo}
-              onChange={(k) => updateFilter({ ...filter, repo: k, block: null })}
-              options={options.repo.map((o) => ({
-                key: o.key,
-                label: o.key === NO_REPO ? t(COPY.noRepo) : o.key,
-                icon: <RepoIcon className="size-4" />,
-                count: o.count,
-                ltr: o.key !== NO_REPO,
-              }))}
-            />
-            {options.block.length > 0 && (
-              <MenuSelect
-                isAr={isAr}
-                label={t(COPY.block)}
-                icon={<BoxIcon className="size-4 shrink-0" aria-hidden />}
-                allIcon={<BoxIcon className="size-4 shrink-0" aria-hidden />}
-                allLabel={t(COPY.allBlocks)}
-                value={filter.block}
-                onChange={(k) => updateFilter({ ...filter, block: k })}
-                options={options.block.map((o) => ({
-                  key: o.key,
-                  label: o.key === WHOLE_REPO ? t(COPY.wholeRepo) : o.key,
-                  icon: <BoxIcon className="size-4" aria-hidden />,
-                  count: o.count,
-                  ltr: o.key !== WHOLE_REPO,
-                }))}
-              />
-            )}
-            {filterOn && (
-              <button type="button" onClick={() => updateFilter(NO_FILTER)} className={quiet}>{t(COPY.clear)}</button>
-            )}
-            {total > 5 && (
-              <label className="bg-background ms-auto flex min-w-40 flex-1 items-center gap-2 rounded-full px-3 py-1.5 sm:max-w-64">
-                <SearchIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t(COPY.search)}
-                  aria-label={t(COPY.search)}
-                  className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
-                />
-              </label>
-            )}
-          </div>
+          <FilterBar
+            isAr={isAr}
+            t={t}
+            view={view}
+            setView={setView}
+            filter={filter}
+            updateFilter={updateFilter}
+            filterOn={filterOn}
+            options={options}
+            deptTitle={deptTitle}
+            subTitle={subTitle}
+            total={total}
+            query={query}
+            setQuery={setQuery}
+          />
         </div>
       )}
       {sessions === null && <SessionsSkeleton />}
@@ -571,7 +231,8 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
         </div>
       )}
       {groups.map((g) => (
-        <Section key={g.key} title={groupTitle(g)} action={groupAction(g.key, g.rows)}>
+        <Section key={g.key} title={<GroupTitle g={g} view={view} t={t} deptTitle={deptTitle} subTitle={subTitle} />}
+          action={<GroupAction group={g.key} rows={g.rows} t={t} runGroup={runGroup} askAll={askAll} setAskAll={setAskAll} stopAll={stopAll} resumeAll={resumeAll} />}>
           <Panel>
             {g.rows.map((s) => {
               const name = s.title || t(COPY.untitled)
@@ -593,20 +254,12 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
                   chip={s.task ?? undefined}
                   editor={
                     editing ? (
-                      <input
-                        autoFocus
-                        dir="auto"
-                        maxLength={120}
-                        value={renaming.draft}
-                        aria-label={`${t(COPY.rename)}: ${name}`}
-                        onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) => setRenaming({ id: s.id, draft: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") void finishRename(s, true)
-                          else if (e.key === "Escape") void finishRename(s, false)
-                        }}
-                        onBlur={() => void finishRename(s, true)}
-                        className="border-border focus:border-foreground/40 bg-background w-full min-w-0 rounded-md border px-2 py-0.5 font-medium outline-none"
+                      <RenameField
+                        name={name}
+                        draft={renaming.draft}
+                        t={t}
+                        onDraft={(draft) => setRenaming({ id: s.id, draft })}
+                        onFinish={(save) => finishRename(s, save)}
                       />
                     ) : undefined
                   }
@@ -625,36 +278,8 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
           </Panel>
         </Section>
       ))}
-      {cliOnly.length > 0 && (
-        <Section title={t(COPY.terminal)}>
-          <Panel>
-            {cliOnly.map((s) => {
-              const name = s.title || t(COPY.untitled)
-              const href = cliHref(lang, s)
-              return (
-                <Row
-                  key={s.id}
-                  icon={TerminalIcon}
-                  repo={cliRepo}
-                  title={name}
-                  href={href}
-                  meta={
-                    <>
-                      {cliRepo && <><bdi dir="ltr">{cliRepo}</bdi> · </>}
-                      {relativeTime(s.updatedAt, now, isAr)}
-                    </>
-                  }
-                  actions={
-                    <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={iconButton}>
-                      <PlayIcon className="size-4 rtl:rotate-180" aria-hidden />
-                    </Link>
-                  }
-                />
-              )
-            })}
-          </Panel>
-        </Section>
-      )}
+      {cliOnly.length > 0 && <CliRows lang={lang} isAr={isAr} t={t} rows={cliOnly} repo={cliRepo} now={now} />}
     </PageShell>
   )
 }
+

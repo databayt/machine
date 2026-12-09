@@ -5,12 +5,11 @@ import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-import { clustersOf, useScramble } from "@/lib/use-scramble";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
 import { takeIssue } from "../tasks/actions";
-import { issueKey, type BannerIssue, type Person } from "../tasks/issues";
+import { type BannerIssue, type Person } from "../tasks/issues";
 import { openExternal } from "../web/actions";
 import { handOffClick, handOffHome } from "../chat/handoff";
 import { copy, promptHref } from "./config";
@@ -18,6 +17,9 @@ import { stripDeptPrefix } from "./toolkit";
 import { runStart } from "./data";
 import { issuePrompt } from "./issue-line";
 import type { SpotlightItem } from "./spotlight";
+import { refOf, type IssueRef } from "./banner-issue";
+import { arrow, btn, btnPrimary, MAX_ISSUES, MAX_VISIBLE, short, TITLE_MAX } from "./banner-config";
+import { SMOKE_MS, SortingHeadline, toPieces } from "./banner-headline";
 
 /**
  * The menu's banner: one simple card. A bordered box holds ONE sorting headline — the issue's title
@@ -31,65 +33,6 @@ import type { SpotlightItem } from "./spotlight";
  * line quietly instead of disappearing.
  */
 
-/**
- * The leave — the sentence evaporates: the whole line lifts and goes out of focus while the
- * letters fade one after another (the stagger is what makes it read as smoke, not a dissolve).
- * The spread is a TOTAL divided across the letters, so a long line and a short one take the same
- * time to go. Opacity is faster than the blur and lands first: the headline sits in a clipped box,
- * and a blur still carrying ink at the box edge would be cut off in a straight line.
- */
-const SMOKE_SPREAD_MS = 90;
-const SMOKE_FADE_MS = 130;
-/** The last letter starts a full spread late; the cushion keeps the swap off that exact frame. */
-const SMOKE_MS = SMOKE_SPREAD_MS + SMOKE_FADE_MS + 20;
-
-/**
- * What the noise is made of, per locale. Latin gibberish inside an Arabic line opens a
- * left-to-right run inside a right-to-left one, and bidi then moves it around as it flips.
- */
-const ARABIC_CHARSET = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
-const LATIN_CHARSET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-interface Piece {
-  ch: string;
-  bold: boolean;
-}
-
-/**
- * The sentence as a flat list of letters, each knowing whether it carries the weight. Every
- * template OPENS with an emphasised phrase, `**like this**`, with the data's `{mark}` inside it.
- * `{mark}` is substituted INSIDE each segment, after the split, so a title containing asterisks
- * cannot reopen the emphasis. Flat, because both motions run across the whole line.
- */
-function toPieces(template: string | undefined, mark: string): Piece[] {
-  const clusters = (s: string, bold: boolean): Piece[] =>
-    clustersOf(s).map((ch) => ({ ch, bold }));
-
-  if (!template) return clusters(mark, true);
-
-  if (template.includes("**")) {
-    return template
-      .split("**")
-      .flatMap((seg, i) => clusters(seg.replace("{mark}", mark), i % 2 === 1));
-  }
-
-  const [before, after] = template.split("{mark}");
-  if (after === undefined) return clusters(template, false);
-
-  return [...clusters(before + mark, true), ...clusters(after, false)];
-}
-
-/** The card shows at most this many — the ranking's own cap. */
-const MAX_VISIBLE = 4;
-/** …and at most this many real issues. */
-const MAX_ISSUES = 8;
-/** The headline fits two lines; a longer title is cut before it is clipped mid-letter. */
-const TITLE_MAX = 90;
-
-const short = (text: string, max: number) => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
-};
 
 // The prompt a click on the issue puts in the home chat box (pure, so the tests can read it).
 export { issuePrompt };
@@ -331,104 +274,5 @@ export function Banner({
         </div>
       </div>
     </section>
-  );
-}
-
-/** What the issue actions need: the banner's issue, or the one behind a spotlight item's task. */
-type IssueRef = Pick<BannerIssue, "key" | "repo" | "number" | "url" | "taskId" | "title"> & { assignees?: Person[] };
-
-/** `databayt/<repo>#<number>` → the issue it names (null for anything else). */
-function refOf(taskId: string | undefined, title = ""): IssueRef | null {
-  const m = taskId ? /^databayt\/([\w.-]+)#(\d+)$/.exec(taskId) : null;
-  if (!m) return null;
-  const number = Number(m[2]);
-  return { key: issueKey(m[1], number), repo: m[1], number, url: `https://github.com/databayt/${m[1]}/issues/${number}`, taskId: taskId!, title };
-}
-
-/** GitHub's small bordered button: 32px, 6px radius, a muted fill. */
-// GitHub's own buttons (Primer): a grey default with its hairline border and 1px shadow, and the green primary the
-// issue page uses for its main action. Their light hexes, with Primer's dark equivalents.
-const btn = cn(
-  "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-medium leading-5 whitespace-nowrap",
-  "border-[#d1d9e0] bg-[#f6f8fa] text-[#25292e] shadow-[0_1px_0_0_#1f23280a] hover:border-[#d1d9e0] hover:bg-[#eff2f5]",
-  "dark:border-[#3d444d] dark:bg-[#212830] dark:text-[#f0f6fc] dark:shadow-none dark:hover:bg-[#262c36]",
-  "outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-[#0969da]",
-);
-const btnPrimary = cn(
-  btn,
-  "border-[#1f883d26] bg-[#1f883d] text-white shadow-[0_1px_0_0_#1f23281a] hover:border-[#1f883d26] hover:bg-[#1c8139]",
-  "dark:border-[#f0f6fc1a] dark:bg-[#238636] dark:text-white dark:hover:bg-[#29903b]",
-);
-
-/** The banner's arrows: square-ish and quiet, beside the footer buttons. */
-const arrow = cn(btn, "w-8 px-0 text-[#59636e] dark:text-[#9198a1]");
-
-/**
- * The headline, and both of its motions. Remounted per item (the caller keys it), so the scramble
- * restarts by construction rather than by resetting refs.
- *
- * Every letter is its own span. Arabic still joins across them — shaping runs over the inline run,
- * not per element — and the two properties animated here, `opacity` and `filter`, do not affect
- * it. `display: inline-block` DOES break the joining, which is why the lift is one `translate` on
- * the block and never a per-letter one.
- */
-function SortingHeadline({
-  pieces,
-  leaving,
-  locale,
-  suffix,
-}: {
-  pieces: Piece[];
-  leaving: boolean;
-  locale: string;
-  /** Muted text after the sentence, like GitHub's `#123` (not scrambled). */
-  suffix?: string;
-}) {
-  const charset = locale === "en" ? LATIN_CHARSET : ARABIC_CHARSET;
-  const plain = pieces.map((p) => p.ch).join("");
-
-  const chars = useMemo(() => pieces.map((p) => p.ch), [pieces]);
-  const { shown } = useScramble(chars, charset);
-
-  // Divided across the sentence, so the leave takes the same time whatever the copy is.
-  const stagger = SMOKE_SPREAD_MS / Math.max(1, pieces.length);
-
-  return (
-    <h2
-      aria-label={plain}
-      className={cn(
-        "relative overflow-hidden leading-[1.35] text-balance",
-        "min-h-[2.7em] text-xl font-light sm:text-2xl",
-        // `translate`, not `transform` — Tailwind v4 sets the standalone CSS property, so a
-        // transition list naming `transform` animates the blur and snaps the lift.
-        "transition-[filter,translate] duration-200 ease-out motion-reduce:transition-none",
-        leaving ? "-translate-y-1.5 blur-[6px]" : "translate-y-0 blur-none",
-      )}
-      style={{ fontFamily: '"thmanyah sans", sans-serif' }}
-    >
-      <span aria-hidden="true">
-        {pieces.map((piece, i) => (
-          <span
-            key={i}
-            className={cn(
-              "transition-opacity ease-in motion-reduce:transition-none",
-              piece.bold && "font-bold",
-              leaving ? "opacity-0" : "opacity-100",
-            )}
-            style={{
-              transitionDuration: `${SMOKE_FADE_MS}ms`,
-              transitionDelay: leaving ? `${Math.round(i * stagger)}ms` : "0ms",
-            }}
-          >
-            {shown[i] ?? piece.ch}
-          </span>
-        ))}
-      </span>
-      {suffix && (
-        <span aria-hidden="true" className="ms-2 font-light text-muted-foreground">
-          {suffix}
-        </span>
-      )}
-    </h2>
   );
 }

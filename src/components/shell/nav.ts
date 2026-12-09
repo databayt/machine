@@ -2,12 +2,12 @@
 // the pure function that turns the address into "where am I". No React here, so node can test it.
 import type { Copy } from "../chat/config.ts"
 import { APP_STAGES, APPS } from "../apps/registry.ts"
-import { BOXES as CALENDAR_BOX_LIST, copy as calendarCopy, VIEWS as CALENDAR_VIEW_LIST } from "../calendar/config.ts"
+import { BOXES as CALENDAR_BOX_LIST, VIEWS as CALENDAR_VIEW_LIST } from "../calendar/config.ts"
 import { copy } from "../menu/config.ts"
-import { MAILBOXES, copy as mailCopy } from "../messages/config.ts"
-import { ALL_FOLDERS, allFolderOf, allQuery, boxOf, isAllBox, mailQuery } from "../messages/pure.ts"
-import { copy as pointsCopy } from "../points/config.ts"
+import { MAILBOXES } from "../messages/config.ts"
+import { allFolderOf, boxOf, isAllBox } from "../messages/pure.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
+import { messagesHref } from "./tools-nav.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../readiness/types.ts"
 
@@ -151,37 +151,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   repositories: "/repositories/",
 }
 
-/** Mathematics' children: Points. The sidebar lists them under Mathematics while it is open (Mathematics itself sits in its second column, not in the tree). */
-export const MATHEMATICS_CHILDREN: NavNode[] = [{ id: "points", label: pointsCopy.title, href: (l) => `/${l}/mathematics/?view=points` }]
-
-/** The calendar's address: the view, the day and the mailbox it keeps are all optional (`/calendar/?view=week&d=2026-12-20&box=hi`). */
-export function calendarHref(lang: string, q: { view?: string; day?: string; box?: string } = {}): string {
-  const parts = [q.view && `view=${q.view}`, q.day && `d=${q.day}`, q.box && `box=${q.box}`].filter(Boolean)
-  return `/${lang}/calendar/${parts.length ? `?${parts.join("&")}` : ""}`
-}
-
-/**
- * Calendar's levels, listed under it while it is open (it is a tool-row page, like Mathematics, not a
- * tree node): the view first (day, week, month), then the mailbox (hi@, sales@) under the open view.
- * Their `href`s name one level only; a caller that wants to keep the other level, or the day, builds
- * the address with `calendarHref`.
- */
-export const CALENDAR_VIEWS: NavNode[] = CALENDAR_VIEW_LIST.map((v) => ({ id: v, label: calendarCopy[v], href: (l: string) => calendarHref(l, { view: v }) }))
-export const CALENDAR_BOXES: NavNode[] = CALENDAR_BOX_LIST.map((b) => ({ id: b.id, label: calendarCopy[b.id], href: (l: string) => calendarHref(l, { box: b.id }) }))
-
-/** The messages address: `/messages/?box=hi&folder=Archive` (INBOX is the default and left out; no box means the department's own; `all` spans the mailboxes by role). */
-export function messagesHref(lang: string, box?: string, folder?: string): string {
-  if (isAllBox(box)) return `/${lang}/messages/${allQuery(folder)}`
-  const m = MAILBOXES.find((x) => boxOf(x.address) === box)
-  return `/${lang}/messages/${m ? mailQuery(m.address, folder ?? "INBOX") : ""}`
-}
-
-/** Messages' first level, listed under it while it is open: the six generic folders, each spanning every mailbox (`box=all&folder=<role>`). */
-export const MESSAGES_BOXES: NavNode[] = ALL_FOLDERS.map((role) => ({
-  id: role,
-  label: mailCopy[role],
-  href: (l: string) => messagesHref(l, "all", role),
-}))
+export { calendarHref, CALENDAR_BOXES, CALENDAR_VIEWS, MATHEMATICS_CHILDREN, messagesHref, MESSAGES_BOXES } from "./tools-nav.ts"
 
 /** One level up from the address: the leaf goes to its child, a child to its parent, a parent to the chat. */
 export function backHref(pathname: string, params: Params): string {

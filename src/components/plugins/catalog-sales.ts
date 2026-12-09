@@ -1,0 +1,73 @@
+// plugins — the catalog entries: sales and business. registry.ts joins the four lists in this order.
+import type { Connector } from "./types.ts"
+import { MARKET } from "./market.ts"
+
+export const SALES: Connector[] = [
+  // Sales & business
+  {
+    id: "stripe",
+    name: "Stripe",
+    kind: "local",
+    departments: ["business", "sales"],
+    logo: "/logos/stripe.svg",
+    blurb: { en: "Payments and invoices", ar: "المدفوعات والفواتير" },
+    mcp: ["stripe"],
+    keywords: ["stripe", "payment", "billing"],
+    url: "https://docs.stripe.com/mcp",
+  },
+  {
+    id: "hubspot",
+    name: "HubSpot",
+    kind: "connector",
+    departments: ["sales"],
+    logo: "/logos/hubspot.svg",
+    blurb: { en: "Client CRM", ar: "إدارة العملاء" },
+    keywords: ["hubspot", "crm"],
+    url: `${MARKET}/connectors/hubspot`,
+    verified: true,
+  },
+  {
+    id: "intercom",
+    name: "Intercom",
+    kind: "connector",
+    departments: ["support"],
+    logo: "/logos/intercom.svg",
+    blurb: { en: "Customer support", ar: "دعم العملاء" },
+    mcp: ["plugin:design:intercom"],
+    keywords: ["intercom", "support"],
+    url: `${MARKET}/connectors`,
+  },
+  {
+    id: "posthog",
+    name: "PostHog",
+    kind: "local",
+    departments: ["marketing", "rnd"],
+    logo: "/logos/posthog.svg",
+    blurb: { en: "Product analytics", ar: "تحليلات المنتج" },
+    mcp: ["posthog"],
+    keywords: ["analytics", "posthog"],
+    url: "https://posthog.com/docs/model-context-protocol",
+  },
+  {
+    id: "upwork",
+    name: "Upwork",
+    kind: "connector",
+    departments: ["business"],
+    logo: "/logos/upwork.svg",
+    blurb: { en: "Hire freelancers", ar: "توظيف المستقلين" },
+    mcp: ["claude.ai Upwork"],
+    keywords: ["upwork", "freelancer"],
+    url: `${MARKET}/connectors`,
+  },
+  {
+    id: "indeed",
+    name: "Indeed",
+    kind: "connector",
+    departments: ["business", "rnd"],
+    logo: "/logos/indeed.svg",
+    blurb: { en: "Search job postings", ar: "البحث في الوظائف" },
+    mcp: ["claude.ai Indeed"],
+    keywords: ["jobs", "indeed", "وظائف"],
+    url: `${MARKET}/connectors`,
+  },
+]
