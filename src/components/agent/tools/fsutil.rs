@@ -11,7 +11,13 @@ use crate::agent::tool::{ToolCtx, ToolOutput};
 /// The path as the model should see it: relative to the run's folder when it lies inside.
 #[must_use]
 pub fn shown(ctx: &ToolCtx, path: &Path) -> String {
-    path.strip_prefix(&ctx.cwd).unwrap_or(path).display().to_string()
+    path.strip_prefix(&ctx.cwd).map_or_else(|_| path.display().to_string(), slashed)
+}
+
+/// A relative path joined with `/` on every OS, so the model sees `src/lib.rs` on Windows too.
+#[must_use]
+pub fn slashed(rel: &Path) -> String {
+    rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
 /// # Errors

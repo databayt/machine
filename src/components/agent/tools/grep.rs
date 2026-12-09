@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::{
     args::{opt_bool, opt_str, opt_usize, req_str, tri},
-    fsutil::shown,
+    fsutil::{shown, slashed},
 };
 use crate::agent::{
     tool::{Tool, ToolCtx, ToolOutput, resolve},
@@ -213,7 +213,7 @@ fn search(o: &Opts, base: &Path, cancel: &tokio::sync::watch::Receiver<bool>) ->
         tb.add_defaults().select(k);
         walk.types(tb.build().map_err(|_| format!("`{k}` is not a known file type."))?);
     }
-    let rel = |p: &Path| p.strip_prefix(base).unwrap_or(p).display().to_string();
+    let rel = |p: &Path| p.strip_prefix(base).map_or_else(|_| p.display().to_string(), slashed);
     let mut files: Vec<(String, SystemTime, Found)> = Vec::new();
     for entry in walk.build().flatten() {
         if *cancel.borrow() {

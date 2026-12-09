@@ -30,7 +30,7 @@ async fn run(t: &dyn Tool, c: &ToolCtx, input: Value) -> (String, bool) {
 fn touch_later(path: &std::path::Path, body: &str) {
     std::fs::write(path, body).unwrap();
     let f = std::fs::OpenOptions::new().write(true).open(path).unwrap();
-    f.set_modified(std::time::SystemTime::now() + Duration::from_secs(60)).unwrap();
+    f.set_modified(std::time::SystemTime::now() + Duration::from_mins(1)).unwrap();
 }
 
 #[tokio::test]
