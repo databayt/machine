@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { stationCompose, stationSettings } from "../pack/actions"
+import { mkanFeedOfSource } from "../sales/mkan-pure"
 import { rowCompose, sourceOf as salesSourceOf, viewOfSource } from "../sales/pure"
 import { socialViewOfSource } from "../social/pure"
 import { supportViewOfSource } from "../support/pure"
@@ -53,6 +54,7 @@ import {
 const ProductionStrip = dynamic(() => import("../production/content").then((m) => m.ProductionStrip))
 const SalesPanel = dynamic(() => import("../sales/panel").then((m) => m.SalesPanel))
 const CrmBoard = dynamic(() => import("../sales/crm-board").then((m) => m.CrmBoard))
+const MkanView = dynamic(() => import("../sales/mkan-view").then((m) => m.MkanView))
 const SalesJobs = dynamic(() => import("../sales/jobs-view").then((m) => m.SalesJobs))
 const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.SocialPanel))
 const IssuesTab = dynamic(() => import("../tasks/issues-view").then((m) => m.IssuesTab))
@@ -482,6 +484,8 @@ function GearPanel({
     if (support) return <SupportPanel view={support} lang={lang} />
     if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
+    const mkan = mkanFeedOfSource(x.source)
+    if (mkan) return <MkanView feed={mkan} lang={lang} />
     if (isJobsSource(x.source)) return <SalesJobs jobs={jobs} lang={lang} />
     if (view) return <SalesPanel view={view} lang={lang} repo={repo} sub={sel.sub} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
     // The Post tab's brand, platform and type are this panel's own choices: the groups, what is picked, and how a pick is made.

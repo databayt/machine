@@ -246,8 +246,15 @@ async fn sales_jobs_ask(key: String, verb: String, confirm: Option<bool>) -> Res
     remote::team_job_ask(&kun()?, &key, &verb, confirm.unwrap_or(false)).await
 }
 
+/// `sales_mkan` — one Mkan feed (`funnel`, `viewings` or `brokers`) as kun passes it on; masked at the source.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn sales_mkan(view: String) -> Result<serde_json::Value, SalesError> {
+    remote::mkan_feed(&kun()?, &view).await
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![sales_state, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_ask]
+    tauri::generate_handler![sales_state, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_ask, sales_mkan]
 }

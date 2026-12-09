@@ -295,3 +295,16 @@ fn the_teams_jobs_are_read_and_asked_by_key_and_verb() {
     assert!(block_on(team_job_ask(&api, "sales-sync", "delete", false)).is_err());
     assert_eq!(api.calls().len(), 3);
 }
+
+#[test]
+fn a_mkan_feed_is_asked_by_view_and_an_unknown_view_is_not_sent() {
+    let api = Mock::new(vec![("GET /api/machine/sales/mkan/brokers", Ok(r#"{"rows":[{"home":"H","broker":"Eric","askedAt":"2026-12-09T00:00:00Z","hours":30}]}"#))]);
+    let v = block_on(mkan_feed(&api, "brokers")).unwrap();
+    assert_eq!(v["rows"][0]["broker"], "Eric");
+    assert!(block_on(mkan_feed(&api, "../crm")).is_err());
+    assert_eq!(api.calls().len(), 1);
+    let down = Mock::new(vec![("GET /api/machine/sales/mkan/funnel", Err(status(503, "mkan_not_configured")))]);
+    assert!(block_on(mkan_feed(&down, "funnel")).unwrap_err().to_string().contains("not connected to Mkan"));
+    let junk = Mock::new(vec![("GET /api/machine/sales/mkan/viewings", Ok("<html>"))]);
+    assert!(block_on(mkan_feed(&junk, "viewings")).is_err());
+}

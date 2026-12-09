@@ -109,3 +109,19 @@ pub async fn team_job_ask(api: &impl Api, key: &str, verb: &str, confirm: bool) 
     }
     answer(api.post("/api/machine/sales/jobs", body.to_string()).await).map(|t| crm::parse_changed(&t))
 }
+
+/// The three views of the Mkan tabs, each one read-only feed of kun's `/api/machine/sales/mkan/<view>`.
+const MKAN_VIEWS: [&str; 3] = ["funnel", "viewings", "brokers"];
+
+/// One Mkan feed (already masked by mkan: phones are three digits, brokers a first name). An answer that is not JSON is an error;
+/// the screen reads the fields it knows and ignores the rest.
+///
+/// # Errors
+/// When the view is not one of the three, or kun cannot be reached, refuses or answers something that is not JSON.
+pub async fn mkan_feed(api: &impl Api, view: &str) -> Result<Value, SalesError> {
+    if !MKAN_VIEWS.contains(&view) {
+        return Err(bad("not a Mkan view"));
+    }
+    let text = api.get(&format!("/api/machine/sales/mkan/{view}")).await.map_err(|e| run(&e))?;
+    serde_json::from_str::<Value>(&text).map_err(|_| bad("kun's answer was not readable"))
+}

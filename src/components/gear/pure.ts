@@ -304,6 +304,10 @@ export const GEAR_SOURCES: readonly string[] = [
   "sales-templates",
   "sales-pipeline",
   "sales-funding",
+  // Sales > Mkan: the funnel ladder, today's and tomorrow's viewings, the brokers who have not answered (kun's /api/machine/sales/mkan/*).
+  "mkan-funnel",
+  "mkan-viewings",
+  "mkan-brokers",
   // Marketing: the social pipeline, one tab per stage.
   "social-queue",
   "social-post",

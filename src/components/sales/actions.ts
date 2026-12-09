@@ -133,3 +133,11 @@ export function teamJobsAsk(key: string, verb: "run" | "pause" | "resume", confi
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<CrmChanged>("plugin:sales|sales_jobs_ask", { key, verb, confirm })
 }
+
+// --- the Mkan tabs (Sales > Mkan: funnel, viewings, brokers) ---
+
+/** One Mkan feed as kun passes it on (masked at the source); rejects with the reason, resolves with the raw JSON for mkan-pure's readers. */
+export function mkanFeed(view: "funnel" | "viewings" | "brokers"): Promise<unknown> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<unknown>("plugin:sales|sales_mkan", { view })
+}

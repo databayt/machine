@@ -30,7 +30,7 @@ use super::{
 };
 use crate::network::api::{Api, ApiError};
 
-pub use super::remote_crm::{crm_add, crm_list, crm_note, crm_phone, crm_update, team_job_ask, team_jobs};
+pub use super::remote_crm::{crm_add, crm_list, crm_note, crm_phone, crm_update, mkan_feed, team_job_ask, team_jobs};
 
 /// Names go to kun this many at a time (its limit per request).
 const NAMES_PER_CALL: usize = 400;
@@ -49,6 +49,8 @@ pub fn api_message(e: &ApiError) -> String {
     match code.as_str() {
         "crm_not_configured" => "the CRM is not set up on kun yet (ask Abdout to add its key)".to_owned(),
         "crm_unreachable" => "kun could not reach the CRM".to_owned(),
+        "mkan_not_configured" => "kun is not connected to Mkan yet (ask Abdout to add the shared token)".to_owned(),
+        "mkan_unreachable" | "mkan_bad_answer" => "kun could not read Mkan just now".to_owned(),
         "crm_refused" => "the CRM refused the change".to_owned(),
         "not_found" => "that school is not in the CRM".to_owned(),
         "forbidden" => "your account does not have the sales department".to_owned(),
