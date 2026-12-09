@@ -26,6 +26,11 @@ export async function supportState(): Promise<SupportState | null> {
   }
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `support://live` flowing; no payload. */
+export async function supportWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:support|support_watch", { on })
+}
+
 function call(cmd: string, args?: Record<string, unknown>): Promise<string> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   // Any support command may change what `support_state` reads: the next read goes to rust.

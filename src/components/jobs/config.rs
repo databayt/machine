@@ -20,3 +20,7 @@ pub(super) const LOG_BYTES: usize = 200 * 1024;
 pub const ACTIONS: [&str; 4] = ["run", "pause", "resume", "log"];
 /// The states the page draws; anything else reads as `unknown`.
 pub const STATES: [&str; 7] = ["ok", "warn", "red", "stale", "paused", "running", "unknown"];
+
+/// How often the watched list is recomputed, and how long a lease lasts (2.5 intervals, so one missed renewal is forgiven).
+pub(super) const WATCH_EVERY: Duration = Duration::from_mins(1);
+pub(super) const WATCH_LEASE: Duration = Duration::from_secs(150);

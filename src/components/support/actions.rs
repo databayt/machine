@@ -1,6 +1,6 @@
 use std::{fs, process::Stdio};
 
-use tauri::{Runtime, ipc::Invoke};
+use tauri::{AppHandle, Runtime, ipc::Invoke};
 use tokio::process::Command;
 
 use super::{
@@ -10,6 +10,7 @@ use super::{
     reader,
     run::{home, run_ledger, run_node, run_node_result},
     send::{self, Approval, FixApplied, FixDry, FixView, SendPreview},
+    watch,
     types::{GuideSlug, Scorecard, SupportError, SupportState, WaChat},
     validation::{
         close_args, kb_input, kb_input_path, kbdraft_args, mark_args, pin_args, pull_args,
@@ -20,8 +21,14 @@ use crate::pack;
 
 /// `support_state` — the cases, the bench, today's knowledge and each job's last run.
 #[tauri::command(async)]
-fn support_state() -> SupportState {
+pub(super) fn support_state() -> SupportState {
     dirs::home_dir().map(|h| read_state_with(&h.join(".claude"), &reader::gates_now(), reader::now_secs())).unwrap_or_default()
+}
+
+/// `support_watch` — `on` leases the state: it is read every half minute and `support://live` carries it when it changed.
+#[tauri::command]
+async fn support_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    watch::set(&app, on);
 }
 
 /// `support_groups_set` — turns "read the school groups" on or off. Turning it on reads without waiting for the next tick.
@@ -287,5 +294,5 @@ async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![support_state, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit, support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard, support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access, support_send_preview, support_send_approve, support_send_cancel, support_send_clear, support_fix_proposal, support_fix_dry, support_fix_apply]
+    tauri::generate_handler![support_state, support_watch, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit, support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard, support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access, support_send_preview, support_send_approve, support_send_cancel, support_send_clear, support_fix_proposal, support_fix_dry, support_fix_apply]
 }

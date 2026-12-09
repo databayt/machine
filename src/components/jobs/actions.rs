@@ -1,15 +1,16 @@
 use std::path::{Path, PathBuf};
 
-use tauri::{Runtime, ipc::Invoke};
+use tauri::{AppHandle, Runtime, ipc::Invoke};
 
 use super::{
-    config::ACT_TIMEOUT,
+    config::{ACT_TIMEOUT, WATCH_EVERY, WATCH_LEASE},
     queries::{call_for, failure, list_with, tail_text},
     types::{JobList, JobsError},
     validation::{check_action, log_lines, valid_key},
 };
 use crate::{
     pack,
+    ttl::live::live,
     server::{Runner, SystemRunner},
 };
 
@@ -98,6 +99,17 @@ async fn jobs_list() -> JobList {
     }
 }
 
+/// `jobs_watch` — `on` grants or renews a lease on the list: while it lives, the list is recomputed every minute and
+/// `jobs://live` carries it whenever it changed (and once when a watch starts). Off stops at once.
+#[tauri::command]
+async fn jobs_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    if on {
+        live().watch_app(&app, "jobs", WATCH_EVERY, WATCH_LEASE, || async { serde_json::to_value(jobs_list().await).ok() });
+    } else {
+        live().stop("jobs");
+    }
+}
+
 /// `jobs_run` — run the job now.
 #[tauri::command]
 async fn jobs_run(key: String) -> Result<(), JobsError> {
@@ -144,5 +156,5 @@ fn jobs_open_issue(url: String) -> Result<(), JobsError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![jobs_list, jobs_run, jobs_pause, jobs_resume, jobs_log, jobs_open_issue]
+    tauri::generate_handler![jobs_list, jobs_watch, jobs_run, jobs_pause, jobs_resume, jobs_log, jobs_open_issue]
 }

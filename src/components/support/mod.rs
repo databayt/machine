@@ -25,6 +25,7 @@ mod queries;
 mod run;
 mod types;
 mod validation;
+mod watch;
 
 pub use config::{CLOSERS, JOBS, LANES, MARKS, STAGES};
 pub use parse::{

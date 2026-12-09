@@ -18,6 +18,11 @@ export async function jobsList(): Promise<JobList | null> {
   }
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `jobs://live` flowing; no payload. */
+export async function jobsWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>(`${P}jobs_watch`, { on })
+}
+
 export const jobsRun = (key: string) => invoke<void>(`${P}jobs_run`, { key })
 export const jobsPause = (key: string) => invoke<void>(`${P}jobs_pause`, { key })
 export const jobsResume = (key: string) => invoke<void>(`${P}jobs_resume`, { key })
