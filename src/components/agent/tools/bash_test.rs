@@ -60,8 +60,9 @@ async fn a_timeout_kills_the_whole_process_group() {
     let c = ctx(dir.path());
     // A grandchild that would outlive the shell: it prints its pid, then both sleep.
     let started = Instant::now();
-    let (out, err) = run(&Bash, &c, json!({"command": "sleep 30 & echo $!; sleep 30", "timeout_ms": 700})).await;
-    assert!(err && out.contains("timed out after 700 ms"), "{out}");
+    let (out, err) = run(&Bash, &c, json!({"command": "sleep 30 & echo $!; sleep 30", "timeout_ms": 3000})).await;
+    // 3 s, not less: a busy CI runner can take most of a second to start a login shell.
+    assert!(err && out.contains("timed out after 3000 ms"), "{out}");
     assert!(started.elapsed() < Duration::from_secs(10));
     let pid = out.lines().next().unwrap().trim().to_owned();
     assert!(pid.chars().all(|ch| ch.is_ascii_digit()), "{out}");
@@ -138,8 +139,15 @@ async fn a_finished_background_command_reports_its_exit_code() {
     let dir = tempfile::tempdir().unwrap();
     let c = ctx(dir.path());
     run(&Bash, &c, json!({"command": "echo done; exit 4", "run_in_background": true})).await;
-    tokio::time::sleep(Duration::from_millis(800)).await;
-    let (out, _) = run(&BashOutput, &c, json!({"id": "shell_1"})).await;
+    // Polled, not one fixed sleep: shell start-up time varies a lot on a busy CI runner.
+    let mut out = String::new();
+    for _ in 0..100 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        out.push_str(&run(&BashOutput, &c, json!({"id": "shell_1"})).await.0);
+        if out.contains("exit code") {
+            break;
+        }
+    }
     assert!(out.contains("done") && out.contains("exit code 4"), "{out}");
 }
 
