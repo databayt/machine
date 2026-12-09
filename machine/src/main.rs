@@ -2,5 +2,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
+    // `Kun --mcp computer`: the MCP stdio proxy an agent spawns. No window, no tray, no logging on stdout.
+    let mut mcp = std::env::args().skip(1);
+    if mcp.next().as_deref() == Some("--mcp") && mcp.next().as_deref() == Some("computer") {
+        machine_lib::computer::run_stdio();
+    }
+    // `Kun --agent "<prompt>"` / `--agent-tap`: the native agent's headless entries (src/components/agent/cli.rs).
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = machine_lib::agent::cli::main(&argv) {
+        std::process::exit(code);
+    }
     machine_lib::run();
 }

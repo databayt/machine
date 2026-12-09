@@ -22,7 +22,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 anyhow = "1"
-tokio = { version = "1", features = ["process", "io-util", "macros", "rt-multi-thread", "time", "sync", "fs"] }
+tokio = { version = "1", features = ["process", "io-util", "macros", "rt-multi-thread", "time", "sync", "fs", "net"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 ts-rs = { version = "12", features = ["serde-json-impl"] }
@@ -71,6 +71,17 @@ zip = { version = "9.8.1", default-features = false, features = ["deflate-flate2
 # the intent engine (src/components/intent): word characters (\p{L}\p{N}\p{M}) and NFC, as the page does them. Both are already in Cargo.lock.
 regex = "1"
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
+rmcp = { version = "=3.11.0", default-features = false, features = ["server", "client", "transport-io", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
+
+# agent tools (src/components/agent/tools). Exact pins, each at least two weeks old on 2026-12-09.
+# grep-searcher / grep-regex stay one release behind: the newest of each needs rustc 1.96, CI runs 1.95.
+globset = "=0.4.22"
+ignore = "=0.4.35"
+grep-searcher = "=0.1.17"
+grep-regex = "=0.1.14"
+htmd = "=0.5.6"
+url = "=2.5.8"
 
 [target.'cfg(windows)'.dependencies]
 # skill links without admin rights: symlink_dir, then a directory junction, then a copy.
@@ -81,6 +92,8 @@ winreg = "0.56"
 [features]
 default = ["voice"]
 voice = ["dep:whisper-rs"]
+# dev only, never shipped: `machine --agent-tap <port> <upstream>` records Anthropic-format traffic (src/components/agent/tap).
+agent-tap = []
 
 [dev-dependencies]
 insta = { version = "1", features = ["json"] }

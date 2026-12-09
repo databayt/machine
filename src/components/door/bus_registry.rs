@@ -52,6 +52,16 @@ pub fn global() -> &'static Bus {
     &GLOBAL
 }
 
+/// The part of a run's record another feature may read: that the run is alive, which agent it is and what it is
+/// called. Never the record itself (its cwd, mode and settings stay inside the door).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunInfo {
+    /// The run's own job id.
+    pub job_id: String,
+    /// The agent's short name (`claude`, `opencode`, ...): who will see the screen.
+    pub provider_label: String,
+}
+
 /// A registered run. Dropping it (the process ended, stopped or failed) removes the token and cancels the
 /// runs it asked for. Not `Debug`: the token must never reach a log.
 pub struct RunGuard {
@@ -119,6 +129,16 @@ impl Bus {
     /// The record behind a token, and a receiver that closes when the run ends.
     pub(super) fn lookup(&self, token: &str) -> Option<(RunRecord, watch::Receiver<()>)> {
         locked(&self.0.runs).get(token).map(|e| (e.rec.clone(), e.gone.subscribe()))
+    }
+
+    /// What a token stands for, and a receiver that closes when the run ends. `None` for a token the app did not
+    /// issue (or one whose run is over). The computer feature asks this on every request: its gate decides from
+    /// the app's record, never from the request.
+    #[must_use]
+    pub fn caller(&self, token: &str) -> Option<(RunInfo, watch::Receiver<()>)> {
+        self.lookup(token).map(|(rec, gone)| {
+            (RunInfo { job_id: rec.job_id, provider_label: super::bus_parse::agent_id(rec.driver).to_owned() }, gone)
+        })
     }
 
     /// How many runs are registered (tests).

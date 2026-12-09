@@ -1,0 +1,98 @@
+//! computer — native computer use: Kun sees apps and operates them for an agent (`claude`, `opencode`, ...).
+//!
+//! ```text
+//! agent --stdio MCP--> `Kun --mcp computer`   (proxy.rs: no state, no decisions)
+//!                          └─ local socket, run token (KUN_BUS_RUN) ─▶ the running Kun app
+//!                                 server.rs ─▶ exec.rs (Executor) ─▶ gate.rs rules ─▶ Backend (backend.rs)
+//! ```
+//!
+//! The app decides from its own record, never from the request: the token is looked up in the door bus's run
+//! registry (`door::bus::Bus::caller`), the grants live in the app, and the person's yes comes from an
+//! `Approver` (a dialog, a later wave; until then everything is refused with "approval UI not wired yet").
+//! Deviation from the door's "no socket" rule: a click needs a round trip in milliseconds, which a polled
+//! spool folder cannot give. The socket is 0600 in a 0700 folder (a named pipe closed to remote clients on
+//! Windows), and a connection proves nothing without a token the app issued.
+//!
+//! Two tiers. Full screen (`screenshot`, `left_click`, `type`, ...): needs the person's separate yes to full
+//! control, and the app in front must be one they allowed before every action, inside batches too. Background
+//! (`app_*`): one allowed app's window, aimed at an element or a point, without the pointer or the focus.
+//! Refused in the gate, not asked of the agent: system shortcuts, password fields, macOS Secure Input, Kun's
+//! own windows.
+//!
+//! The OS half is `Backend`. This wave has `Fake` (tests) and `Unsupported`; `macos.rs`, `windows.rs` and
+//! `linux.rs` slot into `unsupported::native()` under `#[cfg(target_os)]` in the next wave.
+//!
+//! Commands: `computer_status`, `computer_activity`, `computer_stop`. Event: `computer://activity`.
+
+mod actions;
+mod approver;
+mod args;
+mod backend;
+mod config;
+mod encode;
+mod exec;
+mod exec_app;
+mod exec_full;
+#[cfg(test)]
+mod fake;
+mod gate;
+mod protocol;
+mod proxy;
+mod scale;
+mod server;
+mod tools;
+mod tools_app;
+mod types;
+mod unsupported;
+
+use std::sync::Arc;
+
+pub use backend::Permissions;
+pub use protocol::{Content, ErrorCode, Fail, Request, Response};
+pub use proxy::{forward, run_stdio};
+pub use types::{Activity, ComputerStatus, SessionView};
+
+use approver::DenyAll;
+use config::EVENT;
+use exec::Executor;
+use tauri::{
+    Emitter as _, Manager as _, Runtime,
+    plugin::{Builder, TauriPlugin},
+};
+
+#[must_use]
+pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("computer")
+        .invoke_handler(actions::handler())
+        .setup(|app, _api| {
+            let handle = app.clone();
+            let sink = move |a: &Activity| {
+                if let Err(e) = handle.emit(EVENT, a.clone()) {
+                    tracing::debug!("computer: could not emit an activity: {e}");
+                }
+            };
+            let exec = Executor::new(crate::door::bus::global().clone(), unsupported::native(), Arc::new(DenyAll), sink);
+            app.manage(Arc::clone(&exec));
+            tauri::async_runtime::spawn(server::run(exec));
+            Ok(())
+        })
+        .on_event(|_app, event| {
+            if matches!(event, tauri::RunEvent::Exit)
+                && let Some(path) = config::socket_path()
+            {
+                let _ = std::fs::remove_file(path);
+            }
+        })
+        .build()
+}
+
+#[cfg(test)]
+#[path = "mod_test.rs"]
+mod mod_test;
+#[cfg(test)]
+#[path = "e2e_test.rs"]
+mod e2e_tests;
+
+#[cfg(test)]
+#[path = "wire_test.rs"]
+mod wire_tests;

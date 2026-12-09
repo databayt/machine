@@ -20,7 +20,7 @@ pub use super::{
     bus_hands::{Hands, Runner, targets_json, write_targets},
     bus_parse::{agent_id, cap, clean_title, is_bus_text, parse_bus},
     bus_picture::{ImageJob, ImageOutcome, ScriptOut, inside, parse_image_stdout, picture_data_url, run_script},
-    bus_registry::{Bus, RunGuard, global},
+    bus_registry::{Bus, RunGuard, RunInfo, global},
     bus_rules::{CallerCtx, RunRecord, judge},
     bus_run::agent_reply,
     bus_types::{BusImage, BusKind, BusRequest, BusResult, Mode, Target},
