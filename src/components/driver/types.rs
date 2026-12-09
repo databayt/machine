@@ -55,7 +55,7 @@ impl DriverKind {
     pub fn parse_spec(spec: &str) -> Option<(Self, Option<String>)> {
         let spec = spec.trim().to_lowercase();
         if let Some(seat) = spec.strip_prefix("web:") {
-            return crate::web::valid_seat_id(seat).then(|| (Self::Web, Some(seat.to_owned())));
+            return crate::brainstorm::valid_seat_id(seat).then(|| (Self::Web, Some(seat.to_owned())));
         }
         if spec == "native" {
             return Some((Self::Native, None));

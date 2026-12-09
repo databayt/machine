@@ -13,7 +13,7 @@ use super::{
     tasks::Tasks,
     types::{InstallEvent, Pick, Stage},
 };
-use crate::web;
+use crate::brainstorm;
 
 /// Settings keep the pick as the driver; `none` keeps opencode, the free one.
 fn store_pick(pick: Pick) {
@@ -32,7 +32,7 @@ async fn install_run<R: Runtime>(app: AppHandle<R>, pick: Pick) {
     };
     let root = machine.join("bootstrap");
     let os = Os::current();
-    crate::readiness::repairs_reset();
+    crate::setup::repairs_reset();
     store_pick(pick);
     let hub = Hub::new(app.clone());
     let tasks = Tasks::new(app.clone(), root.clone());
@@ -72,7 +72,7 @@ async fn install_run<R: Runtime>(app: AppHandle<R>, pick: Pick) {
         brain.await;
     }
     publish(&app, &InstallEvent::Done);
-    tauri::async_runtime::spawn(crate::readiness::after_install(app.clone()));
+    tauri::async_runtime::spawn(crate::setup::after_install(app.clone()));
 }
 /// Runs [`install_run`] until it ends or is cancelled, then leaves nothing running.
 pub(super) async fn install_supervised<R: Runtime>(app: AppHandle<R>, pick: Pick, cancel: Arc<Notify>) {
@@ -81,7 +81,7 @@ pub(super) async fn install_supervised<R: Runtime>(app: AppHandle<R>, pick: Pick
         () = cancel.notified() => publish(&app, &InstallEvent::Failed { message: "Cancelled.".to_owned() }),
     }
     for id in ALL_TASKS {
-        web::close_task(&app, id);
+        brainstorm::close_task(&app, id);
     }
     let mut run = run_state();
     run.cancel = None;

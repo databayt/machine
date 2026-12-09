@@ -7,12 +7,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 
 import { iconButton, type Item } from "../plugins/card"
-import { pick } from "../readiness/config"
-import type { StepView } from "../readiness/types"
-import type { Readiness } from "../readiness/use-readiness"
+import { pick } from "../setup/config"
+import type { StepView } from "../setup/types"
+import type { Readiness } from "../setup/use-readiness"
 import { copy } from "./config"
 import { appMeta, pendingLogin } from "./registry"
-import { fixLabel } from "../readiness/config"
+import { fixLabel } from "../setup/config"
 
 type T = (c: { en: string; ar: string }) => string
 

@@ -1,4 +1,4 @@
-// docs/guide/root — the Root folder: the .claude folder and the cloned repos. Written from catalog/{route,home,claude,folder,item,finder}.tsx, files/{browser,preview}.tsx, files/mod.rs and repos/.
+// docs/guide/root — the Root folder: the .claude folder and the cloned repos. Written from root/{route,home,claude,folder,item,finder}.tsx, files/{browser,preview}.tsx, files/mod.rs and repos/.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 

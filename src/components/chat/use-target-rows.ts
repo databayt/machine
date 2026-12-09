@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react"
 
 import { drivers } from "../driver/actions"
-import { webSeats } from "../web/actions"
+import { webSeats } from "../brainstorm/actions"
 import { readyTargetRows } from "./ready-pure"
 import type { TargetRow } from "./target-pure"
 import { useReady } from "./use-ready"

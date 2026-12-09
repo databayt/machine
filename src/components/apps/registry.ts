@@ -1,7 +1,7 @@
 // apps — the readiness steps that are programs on the machine (the foundation, agents and tools
 // stages), with a name, a mark and one line each. No React here, so node can test it.
 import type { Copy } from "../chat/config.ts"
-import type { StepView } from "../readiness/types.ts"
+import type { StepView } from "../setup/types.ts"
 
 /** The stages the apps live in (shown on Plugins); Setup lists the rest. One list, read by Setup, Plugins and the sidebar. */
 export const APP_STAGES: readonly string[] = ["foundation", "agents", "tools"]

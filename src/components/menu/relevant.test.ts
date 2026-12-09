@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import type { CatalogItem } from "../catalog/types.ts"
+import type { CatalogItem } from "../root/types.ts"
 import { catalogKeywords, pickRelevant } from "./relevant.ts"
 import type { Workflow } from "./workflow-card.tsx"
 

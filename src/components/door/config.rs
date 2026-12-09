@@ -12,7 +12,7 @@ pub(super) const BEAT_EVERY: Duration = Duration::from_secs(10);
 /// A `work/` file older than this at start-up was cut off.
 pub const STALE_AFTER: Duration = Duration::from_mins(5);
 /// The longest a request file may be (the prompt limit plus the envelope).
-pub(super) const MAX_REQUEST_BYTES: u64 = crate::web::MAX_PROMPT_BYTES as u64 + 4 * 1024;
+pub(super) const MAX_REQUEST_BYTES: u64 = crate::brainstorm::MAX_PROMPT_BYTES as u64 + 4 * 1024;
 
 /// How often `targets.json` is refreshed.
 pub(super) const TARGETS_EVERY: Duration = Duration::from_mins(1);

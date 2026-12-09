@@ -1,6 +1,6 @@
 //! The lines a run says to the person: refusals, notes and why Claude is unavailable.
 
-use crate::{brain::Brain, driver::Unavailable, settings::FallbackPolicy};
+use crate::{model::Brain, driver::Unavailable, settings::FallbackPolicy};
 
 /// The one line a refused private run ends with.
 pub(super) fn private_refusal(arabic: bool) -> String {

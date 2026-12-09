@@ -6,7 +6,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { Sub } from "../pack/types";
 import type { MachineProfile } from "../profile/types";
-import { openExternal } from "../web/actions";
+import { openExternal } from "../brainstorm/actions";
 
 /**
  * The menu's text items. The highlight is thmanyah's hero mark (`thmanyah/src/app/globals.css

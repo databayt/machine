@@ -11,13 +11,13 @@ import { useCallback, useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 
-import type { BrainView, ProvidersView } from "../brain/types"
-import { providersStatus } from "../brain/actions"
+import type { BrainView, ProvidersView } from "../model/types"
+import { providersStatus } from "../model/actions"
 import { tr } from "../chat/config"
 import { Dot } from "../menu/ui"
-import { useReadiness } from "../readiness/use-readiness"
-import { webSeats, webStatus } from "../web/actions"
-import type { SeatInfo, SeatList } from "../web/types"
+import { useReadiness } from "../setup/use-readiness"
+import { webSeats, webStatus } from "../brainstorm/actions"
+import type { SeatInfo, SeatList } from "../brainstorm/types"
 import { agentNames, copy, ladder } from "./config"
 import {
   agentRows,

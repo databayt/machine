@@ -17,7 +17,7 @@ export const settingsSchema = z.object({
   driver: z.enum(["claude", "codex", "opencode", "agy", "hermes", "free"]),
   // Opt-in pickup of `run:auto` tasks (settings/mod.rs `auto_run`, serialized as autoRun).
   autoRun: z.boolean(),
-  // The model route (brain/mod.rs); chosen on the Model page, carried through untouched here.
+  // The model route (model/mod.rs); chosen on the Model page, carried through untouched here.
   brain: z.enum(["claude", "nvidia", "openrouter", "omniroute"]),
   // Settings → Model: pinned model and the fallback policy (settings/mod.rs); edited on the Model page.
   model_policy: z.enum(["auto", "opus", "sonnet"]),

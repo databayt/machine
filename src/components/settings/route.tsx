@@ -12,9 +12,9 @@ import { settingsChildren } from "../shell/nav"
 import { PageShell } from "../shell/page"
 import SettingsContent from "./content"
 import SettingsLoading from "./loading"
-import Overview from "../readiness/overview"
+import Overview from "../setup/overview"
 
-/** `/settings/` — in the app, Settings with Setup inside it (readiness/overview); outside, the cards; `?view=general` — the general form (read in the client, static export). */
+/** `/settings/` — in the app, Settings with Setup inside it (setup/overview); outside, the cards; `?view=general` — the general form (read in the client, static export). */
 export default function SettingsRoute({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const inApp = useInMachine()

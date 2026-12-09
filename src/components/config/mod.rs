@@ -211,7 +211,7 @@ pub(super) fn secrets_line_for(windows: bool, kun: &Path, gist_id: &str) -> Resu
     }
     Ok(format!(
         "cd {} && bash .claude/scripts/secrets.sh {gist_id}",
-        crate::readiness::shell_quote(&kun.display().to_string())
+        crate::setup::shell_quote(&kun.display().to_string())
     ))
 }
 

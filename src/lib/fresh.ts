@@ -8,7 +8,7 @@ import type { TeamResponse } from "@/components/network/types"
 import type { IssuesView } from "@/components/tasks/issues"
 import type { RepoRow } from "@/components/repos/types"
 import type { TasksView } from "@/components/tasks/actions"
-import type { UpdateInfo } from "@/components/update/types"
+import type { UpdateInfo } from "@/components/health/types"
 import type { VoiceStatus } from "@/components/voice/types"
 
 /** Calls `cb` with each payload of the global `event`. Returns the unsubscribe; a no-op outside the Tauri app. */

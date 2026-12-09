@@ -13,7 +13,7 @@ use super::{
     types::{TerminalChunk, TerminalError},
     validation::{clean_link, valid_id},
 };
-use crate::launchers::launcher_specs;
+use crate::agents::launcher_specs;
 
 fn clamp(n: u16) -> u16 {
     n.clamp(1, MAX_DIM)

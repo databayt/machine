@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::{
-    brain::Brain,
+    model::Brain,
     driver::{self, DriverKind},
     gabriel::aware,
     tasks::SEED_FILE,

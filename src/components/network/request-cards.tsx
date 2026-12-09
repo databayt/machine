@@ -6,7 +6,7 @@ import { useCallback, useEffect, useReducer, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
 
-import { button, quiet } from "../readiness/parts"
+import { button, quiet } from "../setup/parts"
 import { getMessages, messagesWatch, requestDecide } from "./actions"
 import type { MessagesResponse } from "./types"
 import { decideFailure, decideOpen, openIds, reduceDecide, requestCards, type RequestCard } from "./requests-pure"

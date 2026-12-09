@@ -1,5 +1,5 @@
 // keywords-rank — the department's most relevant keywords for the menu's tag cloud. Pure.
-import type { CatalogItem } from "../catalog/types"
+import type { CatalogItem } from "../root/types"
 
 /** How many tags the cloud shows at most. */
 const MAX_TAGS = 40

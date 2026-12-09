@@ -10,9 +10,9 @@ use std::{
 
 use super::model::{Context, Readiness, ReadyState, Task, TaskStatus, TasksResponse, TasksView};
 use crate::{
-    catalog::ItemStatus,
+    root::ItemStatus,
     network::model::LocalRepo,
-    readiness::{GateLevel, GateView},
+    setup::{GateLevel, GateView},
 };
 
 /// What this machine looks like, gathered once per question.

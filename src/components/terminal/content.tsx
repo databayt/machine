@@ -20,10 +20,10 @@ import {
   type TerminalLane,
 } from "./actions"
 import { copy } from "./config"
-import { webSeats } from "../web/actions"
-import type { SeatInfo } from "../web/types"
+import { webSeats } from "../brainstorm/actions"
+import type { SeatInfo } from "../brainstorm/types"
 import { dotTitle, setupHref, type Health } from "./health"
-import { readinessCards } from "../readiness/actions"
+import { readinessCards } from "../setup/actions"
 import { CARDS_PAGE, TerminalCardsSkeleton, TerminalLoading } from "./loading"
 import { Worker } from "./worker"
 import { HealthDot } from "./health-dot"

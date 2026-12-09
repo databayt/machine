@@ -16,7 +16,7 @@ pub(super) fn web_seat(kind: DriverKind, seat: Option<&str>) -> Result<Option<St
     if kind != DriverKind::Web {
         return Ok(None);
     }
-    seat.filter(|s| crate::web::valid_seat_id(s))
+    seat.filter(|s| crate::brainstorm::valid_seat_id(s))
         .map(|s| Some(s.to_owned()))
         .ok_or(ChatError::BadSeat)
 }

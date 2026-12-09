@@ -17,7 +17,7 @@ use super::watch::classify_text;
 
 /// The state of a seat from its saved account file, when it has none stored.
 fn seat_from_account(seats_dir: &Path, id: &str) -> Option<bool> {
-    crate::web::seats::read_cache(seats_dir, id).map(|c| c.signed_in)
+    crate::brainstorm::seats::read_cache(seats_dir, id).map(|c| c.signed_in)
 }
 
 fn row_from(target: &str, s: &Stored, now: u64) -> Ready {
@@ -128,7 +128,7 @@ pub fn rows_now(fresh: bool) -> Vec<Ready> {
         let dir = dir.clone();
         std::thread::spawn(move || run_checks(&found, &dir, &home, false));
     }
-    let seats: Vec<String> = crate::web::seat_infos().into_iter().filter(|s| s.adapter).map(|s| s.id).collect();
+    let seats: Vec<String> = crate::brainstorm::seat_infos().into_iter().filter(|s| s.adapter).map(|s| s.id).collect();
     let mut rows = rows_in(&dir, &dir.join("seats"), &installed, &seats, now_secs());
     if Hands.images_ready() {
         rows.extend(image_rows_in(&dir, now_secs()));

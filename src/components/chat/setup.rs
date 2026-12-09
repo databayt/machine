@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::{
-    brain::{self, Brain},
+    model::{self, Brain},
     driver::{DriverKind, PermissionMode},
     pack::{self, PackError},
     profile::{self, OsStore, Resolved},
@@ -144,8 +144,8 @@ pub(super) fn prepare_run(
     // A free route: start (or adopt) its proxy and point claude at it. Only claude takes it, and a
     // route that is not ready stops the run here, never falling back to Claude.
     if kind == DriverKind::Claude && brain.is_free() {
-        let add = brain::prepare(brain, resolved, &OsStore)?;
-        env = brain::merge_env(env, add);
+        let add = model::prepare(brain, resolved, &OsStore)?;
+        env = model::merge_env(env, add);
     }
     Ok(RunSetup {
         cwd,

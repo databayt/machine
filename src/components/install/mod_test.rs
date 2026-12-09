@@ -6,7 +6,7 @@ use super::{
     tasks::task_sources,
     *,
 };
-use crate::{driver::DriverKind, readiness::RepairOutcome, web};
+use crate::{driver::DriverKind, setup::RepairOutcome, brainstorm};
 
 #[test]
 fn every_contract_line_parses() {
@@ -336,13 +336,13 @@ fn kun_copy_of_a_task_wins_once_kun_is_cloned() {
 
 #[test]
 fn a_task_script_carries_its_input_as_json() {
-    let js = web::task_step_script(&serde_json::json!({ "code": "AB12-CD34" }));
+    let js = brainstorm::task_step_script(&serde_json::json!({ "code": "AB12-CD34" }));
     assert!(js.contains("t.step({\"code\":\"AB12-CD34\"})"), "{js}");
-    assert!(web::valid_task_id("github-device") && web::valid_task_id("claude-login"));
+    assert!(brainstorm::valid_task_id("github-device") && brainstorm::valid_task_id("claude-login"));
     for bad in ["", "-x", "Git", "a b", "../x", "a/b"] {
-        assert!(!web::valid_task_id(bad), "{bad:?}");
+        assert!(!brainstorm::valid_task_id(bad), "{bad:?}");
     }
-    assert_eq!(web::task_label("github-device"), "web-task-github-device");
+    assert_eq!(brainstorm::task_label("github-device"), "web-task-github-device");
 }
 
 #[test]

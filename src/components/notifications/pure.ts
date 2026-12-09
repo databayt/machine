@@ -1,6 +1,6 @@
 // notifications — the feed, built from what the app already knows. Pure (node --test src/components/notifications/pure.test.ts).
 import type { HealthReport, MachineMessage } from "../network/types.ts"
-import type { GateView } from "../readiness/types.ts"
+import type { GateView } from "../setup/types.ts"
 
 export type Tone = "info" | "warn" | "bad"
 

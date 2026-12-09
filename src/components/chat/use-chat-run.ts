@@ -5,7 +5,7 @@ import type { Event } from "../driver/types";
 import type { GateSource, Outcome } from "../gate/types";
 import type { Message } from "./message";
 import type { RunTrace } from "./trace-pure";
-import { brainFallbackState } from "../brain/actions";
+import { brainFallbackState } from "../model/actions";
 import { busStop } from "../door/actions";
 import { copy } from "./config";
 import { gateFinish, speakReplyIfAvailable } from "../gate/actions";

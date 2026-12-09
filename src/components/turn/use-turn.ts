@@ -7,8 +7,8 @@ import { onFresh, onUpdateFresh } from "@/lib/fresh"
 import { loadTasks, type TasksView } from "../menu/data"
 import { hasMachineToken } from "../network/actions"
 import { getProfile } from "../profile/actions"
-import { readinessState } from "../readiness/actions"
-import { updateCheck } from "../update/actions"
+import { readinessState } from "../setup/actions"
+import { updateCheck } from "../health/actions"
 import type { TurnInput, TurnItem } from "./pure"
 
 export interface Turn {

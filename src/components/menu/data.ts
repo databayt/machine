@@ -2,7 +2,7 @@
 // dynamic-imports its feature (kept off the first paint) and falls back to null / empty on any failure.
 // The app side reads the Rust-generated types (the shapes the commands actually return).
 import type { HealthReport, TeamResponse } from "../network/types";
-import type { CatalogItem } from "../catalog/types";
+import type { CatalogItem } from "../root/types";
 import type { TasksView } from "../tasks/actions";
 
 export type { CatalogItem, HealthReport, TasksView, TeamResponse };
@@ -61,7 +61,7 @@ export async function loadRepos(): Promise<RepoRow[]> {
 
 export async function loadCatalog(): Promise<CatalogItem[]> {
   try {
-    const m = await import("../catalog/actions");
+    const m = await import("../root/actions");
     return (await m.list()) ?? [];
   } catch {
     return [];

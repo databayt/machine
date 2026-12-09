@@ -20,7 +20,7 @@ use super::{
     prompt::{check_decision, check_next, decide_messages, decide_schema, next_messages, next_schema},
 };
 use crate::{
-    brain::supervise::{SUPERVISOR, Spec, Supervisor, port_open},
+    model::supervise::{SUPERVISOR, Spec, Supervisor, port_open},
     front::{DEPARTMENTS, Reply, TEXT_MAX},
     gate::redact::redact,
 };

@@ -4,7 +4,7 @@ use std::{
 };
 
 use super::{shell::Shell, types::TerminalError};
-use crate::launchers::LauncherSpec;
+use crate::agents::LauncherSpec;
 
 /// What to start: the zsh argv, the folder, and how the tab is named by default.
 #[derive(Debug, Clone, PartialEq, Eq)]

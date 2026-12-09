@@ -1,7 +1,7 @@
 "use client";
 
 // chat — the catalog and formulas that feed the "/" menu and the keyword chip
-import type { CatalogItem } from "../catalog/types";
+import type { CatalogItem } from "../root/types";
 import { type CommandName, commandEntries, completeArgs, hiddenByCommand } from "./command-pure";
 import type { FormulaMeta } from "../pack/types";
 import { type SlashEntry, matchSkills, packIds } from "./keywords";

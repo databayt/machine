@@ -1,6 +1,6 @@
 // chat — keyword matching for the composer: skills named in the text, and the slash menu's filter.
 // Pure: no React, no IPC (node --test src/components/chat/keywords.test.ts).
-import type { CatalogItem } from "../catalog/types.ts"
+import type { CatalogItem } from "../root/types.ts"
 import type { Match } from "../pack/types.ts"
 import type { RoutePreview } from "../route/types.ts"
 

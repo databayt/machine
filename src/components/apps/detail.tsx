@@ -1,8 +1,8 @@
 import type { Copy } from "../chat/config"
 import { Logo } from "../plugins/card"
-import { pick } from "../readiness/config"
-import type { StepView } from "../readiness/types"
-import type { Readiness } from "../readiness/use-readiness"
+import { pick } from "../setup/config"
+import type { StepView } from "../setup/types"
+import type { Readiness } from "../setup/use-readiness"
 import { copy } from "./config"
 import { AppAction, itemOf } from "./action"
 

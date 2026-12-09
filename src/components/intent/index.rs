@@ -11,7 +11,7 @@ use super::{
     slots::{self, Formula, Kind, Outcome, Seen, Slot, evaluate, kind_of, lookup, picked},
     types::{IntentError, OptionsRequest, Reading, Request},
 };
-use crate::{catalog, gate::{self, vocab}, pack, profile};
+use crate::{root, gate::{self, vocab}, pack, profile};
 
 /// One request analysed: the gate, the task, and the state of the slots.
 pub struct Analysis<'i> {
@@ -56,9 +56,9 @@ impl Index {
         let allowed: Vec<String> = resolved.as_ref().map(|r| r.profile.departments.iter().map(|d| d.name.clone()).collect()).unwrap_or_default();
         let (packs, formulas) = pack::kun_dir().map(|kun| load_packs(&kun, &allowed)).unwrap_or_default();
         let categories = pack::kun_dir().ok().and_then(|kun| gate::categories_in(&kun).ok()).unwrap_or_else(|| serde_json::json!({ "categories": [] }));
-        let env = catalog::Env::from_process();
-        let scope = resolved.as_ref().and_then(|r| catalog::allowed_ids(&env, &r.profile).ok().flatten());
-        let items: Vec<SkillItem> = catalog::list_items_scoped(&env, scope.as_ref())
+        let env = root::Env::from_process();
+        let scope = resolved.as_ref().and_then(|r| root::allowed_ids(&env, &r.profile).ok().flatten());
+        let items: Vec<SkillItem> = root::list_items_scoped(&env, scope.as_ref())
             .ok()
             .and_then(|i| serde_json::to_value(i).ok())
             .and_then(|v| serde_json::from_value(v).ok())

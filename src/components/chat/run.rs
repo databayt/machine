@@ -4,7 +4,7 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use crate::{
-    brain::{
+    model::{
         Brain,
         ladder::{self, RungGate},
     },
@@ -149,7 +149,7 @@ pub(super) async fn run_job(
     outcome.map_or(RunEnd::Stopped, RunEnd::Finished)
 }
 
-/// Routes that are installed with a key, in fallback order (see `brain::ladder`).
+/// Routes that are installed with a key, in fallback order (see `model::ladder`).
 pub(super) async fn ready_routes() -> Vec<Brain> {
     ladder::ready_routes().await
 }

@@ -3,7 +3,7 @@
 use tokio::sync::oneshot;
 
 use crate::{
-    brain::{Brain, ladder::rung_error_text},
+    model::{Brain, ladder::rung_error_text},
     driver::{self, DriverKind, Event, PermissionMode},
     pack::{self, DataClass},
     profile,

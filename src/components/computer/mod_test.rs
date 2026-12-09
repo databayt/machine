@@ -8,7 +8,7 @@ use super::{
     *,
 };
 use crate::{
-    brain::Brain,
+    model::Brain,
     door::bus::{Bus, RunGuard, RunRecord},
     driver::{DriverKind, PermissionMode},
 };

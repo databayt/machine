@@ -5,18 +5,18 @@ use super::{
     model::LocalRepo,
     repos::{behind_ahead, fetch_all, git, held_task, pull_ff, repos_root, scan_repos},
 };
-use crate::{catalog, driver, pack, profile, repos};
+use crate::{root, driver, pack, profile, repos};
 
 pub struct RealHost;
 
 impl RealHost {
-    fn env() -> catalog::Env {
-        catalog::Env::from_process()
+    fn env() -> root::Env {
+        root::Env::from_process()
     }
 
-    fn scope(env: &catalog::Env) -> Option<std::collections::BTreeSet<String>> {
+    fn scope(env: &root::Env) -> Option<std::collections::BTreeSet<String>> {
         let resolved = profile::current().ok()?;
-        catalog::allowed_ids(env, &resolved.profile).ok().flatten()
+        root::allowed_ids(env, &resolved.profile).ok().flatten()
     }
 }
 
@@ -27,20 +27,20 @@ impl Host for RealHost {
 
     fn outdated_items(&self) -> Vec<String> {
         let env = Self::env();
-        catalog::list_items_scoped(&env, Self::scope(&env).as_ref())
+        root::list_items_scoped(&env, Self::scope(&env).as_ref())
             .map(|items| {
                 items
                     .into_iter()
-                    .filter(|i| i.status == catalog::ItemStatus::Outdated)
+                    .filter(|i| i.status == root::ItemStatus::Outdated)
                     .map(|i| i.id)
                     .collect()
             })
             .unwrap_or_default()
     }
 
-    fn item_states(&self) -> Option<Vec<(String, catalog::ItemStatus)>> {
+    fn item_states(&self) -> Option<Vec<(String, root::ItemStatus)>> {
         let env = Self::env();
-        catalog::list_items(&env)
+        root::list_items(&env)
             .ok()
             .map(|items| items.into_iter().map(|i| (i.id, i.status)).collect())
     }
@@ -116,7 +116,7 @@ impl Host for RealHost {
 
     fn reinstall(&self, id: &str) -> Result<(), String> {
         let env = Self::env();
-        catalog::install_item_scoped(&env, id, Self::scope(&env).as_ref())
+        root::install_item_scoped(&env, id, Self::scope(&env).as_ref())
             .map(drop)
             .map_err(|e| e.to_string())
     }
@@ -149,23 +149,23 @@ impl Host for RealHost {
     }
 
     fn failing_steps(&self) -> Vec<String> {
-        crate::readiness::failing_auto_steps()
+        crate::setup::failing_auto_steps()
     }
 
     fn heal_step(&self, id: &str) -> Result<(), String> {
-        crate::readiness::heal_step(id)
+        crate::setup::heal_step(id)
     }
 
-    fn pool(&self) -> Option<crate::brain::pool::PoolHealth> {
-        Some(crate::brain::pool::current_health())
+    fn pool(&self) -> Option<crate::model::pool::PoolHealth> {
+        Some(crate::model::pool::current_health())
     }
 
-    fn gate(&self) -> crate::readiness::GateView {
-        crate::readiness::gate()
+    fn gate(&self) -> crate::setup::GateView {
+        crate::setup::gate()
     }
 
-    fn readiness(&self) -> Option<crate::readiness::ReadinessBeat> {
-        crate::readiness::beat()
+    fn readiness(&self) -> Option<crate::setup::ReadinessBeat> {
+        crate::setup::beat()
     }
 
     fn resources(&self) -> Option<super::resources::Resources> {

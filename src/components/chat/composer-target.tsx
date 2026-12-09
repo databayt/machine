@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 
 import { drivers } from "../driver/actions"
-import { webSeats } from "../web/actions"
+import { webSeats } from "../brainstorm/actions"
 import { readyTargetRows } from "./ready-pure"
 import { useReady } from "./use-ready"
 import { logoOf } from "./logo-pure"

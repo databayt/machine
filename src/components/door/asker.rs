@@ -44,7 +44,7 @@ impl bus::Runner for WebAsker {
 impl Asker for WebAsker {
     async fn ask(&self, seat: &str, prompt: &str) -> Vec<Event> {
         let mut events = Vec::new();
-        crate::web::run_seat(seat, prompt, |e| events.push(e)).await;
+        crate::brainstorm::run_seat(seat, prompt, |e| events.push(e)).await;
         events
     }
 }

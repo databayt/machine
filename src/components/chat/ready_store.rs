@@ -46,7 +46,7 @@ pub(super) fn agents() -> impl Iterator<Item = DriverKind> {
 fn valid_target(target: &str) -> bool {
     match target.split_once(':') {
         Some(("agent", name)) => agents().any(|k| agent_target(k) == format!("agent:{name}")),
-        Some(("seat", id)) => crate::web::valid_seat_id(id),
+        Some(("seat", id)) => crate::brainstorm::valid_seat_id(id),
         Some(("image", id)) => IMAGE_SEATS.contains(&id),
         _ => false,
     }
@@ -110,7 +110,7 @@ pub fn set_in(dir: &Path, target: &str, state: State, until: Option<&str>, now: 
     let until_at = until.as_deref().and_then(parse_until);
     all.insert(target.to_owned(), Stored { state, at: now, until, until_at });
     let body = serde_json::to_string_pretty(&all).unwrap_or_default();
-    crate::web::seats::write_private(&file_in(dir), body.as_bytes()).is_ok()
+    crate::brainstorm::seats::write_private(&file_in(dir), body.as_bytes()).is_ok()
 }
 
 pub(super) static NOTIFY: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();

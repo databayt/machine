@@ -4,7 +4,7 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use crate::{
-    brain::{self, Brain},
+    model::{self, Brain},
     driver::{DriverKind, Event, Job},
     gabriel::aware::{self, Aware},
     pack::{
@@ -163,7 +163,7 @@ pub(super) async fn ask_turn(
     // A session that already fell back stays on its free route (when it is still ready), only when fallback is automatic.
     // Private work never rides a sticky fallback: it runs on Claude or not at all.
     let sticky = if !private && tool.is_none() && kind == DriverKind::Claude && !configured.is_free() && settings.fallback == FallbackPolicy::Auto {
-        match session.as_deref().and_then(brain::fallback_get) {
+        match session.as_deref().and_then(model::fallback_get) {
             Some(b) if ready_routes().await.contains(&b) => Some(b),
             _ => None,
         }

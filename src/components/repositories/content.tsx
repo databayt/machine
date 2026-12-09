@@ -6,7 +6,7 @@ import type { Locale } from "@/components/local/config"
 import type { OrgRepo, Reference } from "@/lib/contract"
 import { onReposFresh } from "@/lib/fresh"
 
-import { TileGrid } from "../catalog/tile"
+import { TileGrid } from "../root/tile"
 import { repoMenu } from "../chat/actions"
 import { loadRepos } from "../menu/data"
 import { getRoot, orgRepos } from "../repos/actions"

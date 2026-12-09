@@ -5,8 +5,8 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 
-import type { BrainView } from "../brain/types.ts"
-import type { SeatStatus } from "../web/types.ts"
+import type { BrainView } from "../model/types.ts"
+import type { SeatStatus } from "../brainstorm/types.ts"
 import { AGENT_ORDER, AGENT_STEPS, agentRows, cellFor, checkedAt, FACTS, ladderReady, seatCell, seatInstalled, setupHref } from "./pure.ts"
 
 type S = Parameters<typeof cellFor>[0][number]

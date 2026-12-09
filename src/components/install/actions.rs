@@ -11,7 +11,7 @@ use super::{
     supervise::install_supervised,
     types::{InstallError, Pick, Stage},
 };
-use crate::web::{self, Rect};
+use crate::brainstorm::{self, Rect};
 
 /// `install_start` — starts the install and returns at once; progress arrives on `install:event`. One run at a
 /// time. `pick` is the answer to "Which AI do you use?"; without one the saved answer is used.
@@ -78,7 +78,7 @@ fn install_task_place<R: Runtime>(app: AppHandle<R>, id: String, rect: Rect) -> 
     if !ALL_TASKS.contains(&id.as_str()) {
         return Err(InstallError::Web(format!("unknown sign-in page {id}")));
     }
-    web::place_task(&app, &id, rect).map_err(|e| InstallError::Web(e.to_string()))
+    brainstorm::place_task(&app, &id, rect).map_err(|e| InstallError::Web(e.to_string()))
 }
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.

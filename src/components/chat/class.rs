@@ -1,7 +1,7 @@
 //! The data class of a run: private work stays on the person's own Claude.
 
 use crate::{
-    brain::Brain,
+    model::Brain,
     driver::DriverKind,
     network::valid_task_id,
     pack::{self, DataClass, PackError},

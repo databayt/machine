@@ -10,7 +10,7 @@ use super::{
     shell::Shell,
     types::{Attached, TerminalError, TerminalLane, TerminalList},
 };
-use crate::launchers::{LauncherSpec, launcher_specs};
+use crate::agents::{LauncherSpec, launcher_specs};
 
 fn installed(spec: &LauncherSpec) -> bool {
     let dirs = crate::driver::search_dirs();

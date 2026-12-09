@@ -10,7 +10,7 @@ import type { Locale } from "@/components/local/config";
 import { tr } from "../chat/config";
 import { takeIssue } from "../tasks/actions";
 import { type BannerIssue, type Person } from "../tasks/issues";
-import { openExternal } from "../web/actions";
+import { openExternal } from "../brainstorm/actions";
 import { handOffClick, handOffHome } from "../chat/handoff";
 import { copy, promptHref } from "./config";
 import { stripDeptPrefix } from "./toolkit";

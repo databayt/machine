@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 
-import CatalogLoading from "@/components/catalog/loading"
-import CatalogRoute from "@/components/catalog/route"
+import CatalogLoading from "@/components/root/loading"
+import CatalogRoute from "@/components/root/route"
 import { type Locale } from "@/components/local/config"
 
 export const metadata = {

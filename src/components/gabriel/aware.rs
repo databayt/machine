@@ -9,7 +9,7 @@
 use serde::Deserialize;
 use ts_rs::TS;
 
-use crate::{brain::Brain, driver::DriverKind};
+use crate::{model::Brain, driver::DriverKind};
 
 /// The first line of the block.
 const HEADER: &str = "Company context (for orientation; confirm before acting on it):";

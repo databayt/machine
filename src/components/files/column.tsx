@@ -4,8 +4,8 @@
 import { ChevronRightIcon, FileTextIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { DocIcon, FolderIcon } from "../catalog/icons"
-import type { Glyph } from "../catalog/icons"
+import { DocIcon, FolderIcon } from "../root/icons"
+import type { Glyph } from "../root/icons"
 
 import { copy, tr } from "./config"
 import type { FileEntry } from "./actions"

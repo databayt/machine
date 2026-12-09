@@ -24,7 +24,7 @@ pub enum TaskStatus {
 fn known_driver<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
     let raw = Option::<String>::deserialize(d)?;
     Ok(raw.map(|s| s.trim().to_lowercase()).filter(|s| {
-        DRIVERS.contains(&s.as_str()) || s.strip_prefix("web:").is_some_and(crate::web::valid_seat_id)
+        DRIVERS.contains(&s.as_str()) || s.strip_prefix("web:").is_some_and(crate::brainstorm::valid_seat_id)
     }))
 }
 

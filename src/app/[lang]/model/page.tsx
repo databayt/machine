@@ -1,4 +1,4 @@
-import BrainContent from "@/components/brain/content"
+import BrainContent from "@/components/model/content"
 import type { Locale } from "@/components/local/config"
 
 export const metadata = { title: "Model" }

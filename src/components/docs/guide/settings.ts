@@ -1,4 +1,4 @@
-// docs/guide/settings — the Settings folder: General, Model, Agents, Config, Health, Engine, Jobs and Setup. Written from settings/, brain/, launchers/, config/, update/, engine/, jobs/ and readiness/.
+// docs/guide/settings — the Settings folder: General, Model, Agents, Config, Health, Engine, Jobs and Setup. Written from settings/, model/, agents/, config/, health/, engine/, jobs/ and setup/.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 import { ENGINE_PAGE, HEALTH_PAGE, JOBS_PAGE, SETUP_PAGE } from "./settings-health-setup.ts"

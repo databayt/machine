@@ -3,7 +3,7 @@ import { Suspense } from "react"
 import { ChatLoading } from "@/components/chat/loading"
 import ChatRoute from "@/components/chat/route"
 import type { Locale } from "@/components/local/config"
-import { LaunchGate } from "@/components/readiness/launch"
+import { LaunchGate } from "@/components/setup/launch"
 
 export const metadata = { title: "Kun" }
 

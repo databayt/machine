@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import type { CatalogItem } from "../catalog/types.ts"
+import type { CatalogItem } from "../root/types.ts"
 import { rankKeywords } from "./keywords-rank.ts"
 
 const item = (id: string, keywords: string[], dependencies: string[] = []) =>

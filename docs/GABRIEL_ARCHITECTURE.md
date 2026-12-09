@@ -167,7 +167,7 @@ They live in `src/components/gabriel/intelligence.ts` (types only, no Rust twin)
 - **`ContextReference`**: one fact the intent was derived from, with the gate's own words for its kind and authority (`explicit`, `selected`, `inferred`, `provided`). It never grants access to anything.
 - **`AwarenessContext`**: a plain snapshot of the situation (department, repo, block, issue, health, language, target), taken from the home's context vector, with the sprint (number, goal, days left), the person's own open task, one possibly related task (`sprint-pure.ts` `matchTask`, no clear winner means none) and the department's lead and who is online. No model call.
 
-There is no separate request or response contract for models: choosing a provider, its keys and its fallbacks is `src/components/brain/`, and running an agent is `src/components/driver/`.
+There is no separate request or response contract for models: choosing a provider, its keys and its fallbacks is `src/components/model/`, and running an agent is `src/components/driver/`.
 
 ## 5. Existing Sources of Evidence
 

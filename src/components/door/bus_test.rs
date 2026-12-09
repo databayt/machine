@@ -13,7 +13,7 @@ use tokio::{process::Command, sync::Semaphore};
 
 use super::*;
 use crate::{
-    brain::Brain,
+    model::Brain,
     door::Reply,
     driver::{self, DriverKind, Event, Job, PermissionMode},
 };
@@ -219,7 +219,7 @@ fn a_bad_bus_request_is_read_with_a_reason() {
     assert!(why(json!({ "id": "r1", "target": "chat", "prompt": " " })).contains("empty"));
     assert!(why(json!({ "id": "r1", "target": "agent:codex", "prompt": "x", "mode": "yolo" })).contains("unknown mode"));
     assert!(why(json!({ "id": "r1", "target": "image:gemini", "prompt": "x", "ratio": "5:7" })).contains("ratio"));
-    assert!(why(json!({ "id": "r1", "target": "chat", "prompt": "x".repeat(crate::web::MAX_PROMPT_BYTES + 1) })).contains("larger"));
+    assert!(why(json!({ "id": "r1", "target": "chat", "prompt": "x".repeat(crate::brainstorm::MAX_PROMPT_BYTES + 1) })).contains("larger"));
     assert_eq!(clean_title("  a\nb\t c  "), "a b c");
     assert_eq!(cap("héllo", 2), "h", "cut on a character boundary");
 }

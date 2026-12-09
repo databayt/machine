@@ -4,7 +4,7 @@ import { CheckIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import { FolderIcon } from "../catalog/icons"
+import { FolderIcon } from "../root/icons"
 
 /** One row the page shows: an org repo or a reference, already resolved for the page's language. */
 export interface RepoItem {
@@ -22,7 +22,7 @@ export interface RepoItem {
 }
 
 /**
- * `Tile`'s layout (catalog/tile.tsx) as a button: clicking selects, not navigates. Selected is a faint
+ * `Tile`'s layout (root/tile.tsx) as a button: clicking selects, not navigates. Selected is a faint
  * wash and ring around the whole tile plus a check on the icon's corner.
  */
 export function RepoTile({ item, on, onToggle }: { item: RepoItem; on: boolean; onToggle: () => void }) {

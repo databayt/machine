@@ -1,6 +1,6 @@
 // terminal — a card's health dot: colour, tooltip and where a click goes. Pure, so node can test it.
-import { levelDot, levelShort } from "../readiness/level.ts"
-import type { GateLevel } from "../readiness/types.ts"
+import { levelDot, levelShort } from "../setup/level.ts"
+import type { GateLevel } from "../setup/types.ts"
 
 export type Health = {
   level: "green" | "orange" | "red" | "unknown"

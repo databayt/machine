@@ -7,9 +7,9 @@ import { usePathname, useSearchParams } from "next/navigation"
 
 import type { Locale } from "@/components/local/config"
 import { getProfile } from "../profile/actions"
-import { readinessState } from "../readiness/actions"
-import { webSeats } from "../web/actions"
-import type { ReadinessView } from "../readiness/types"
+import { readinessState } from "../setup/actions"
+import { webSeats } from "../brainstorm/actions"
+import type { ReadinessView } from "../setup/types"
 import { useInMachine } from "./content"
 import { buildTree, trailOf, type NavNode, type Trail } from "./nav"
 

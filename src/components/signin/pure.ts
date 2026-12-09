@@ -1,9 +1,9 @@
 // signin — the pure half of the sign-in table. A VIEW over what the app already knows: the readiness state (a step
 // per fact) and the web seats list. It never probes anything and never guesses: a fact with no step on this
 // computer is "none" (a dash). (No React, no IPC, so node can test it.)
-import type { BrainView, ProvidersView } from "../brain/types.ts"
-import type { StepStatus, StepView } from "../readiness/types.ts"
-import type { SeatInfo, SeatStatus } from "../web/types.ts"
+import type { BrainView, ProvidersView } from "../model/types.ts"
+import type { StepStatus, StepView } from "../setup/types.ts"
+import type { SeatInfo, SeatStatus } from "../brainstorm/types.ts"
 
 export type AgentId = "claude" | "codex" | "opencode" | "hermes" | "antigravity" | "free"
 export type Fact = "installed" | "signedIn" | "compiled"

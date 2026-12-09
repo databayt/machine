@@ -13,7 +13,7 @@
 //!    (the same machinery as the Brainstorm seats, `web::open_task`). It is polled once a second; the app
 //!    fills the code in, and only when a person must act (password, CAPTCHA, 2FA) is it laid over the
 //!    Install screen with one plain line. [`Poll`] decides every move and is pure.
-//! 5. On `DONE`, the readiness first run takes over (`readiness::after_install`).
+//! 5. On `DONE`, the readiness first run takes over (`setup::after_install`).
 //!
 //! No shell is involved anywhere: programs get argument vectors, and the one string that crosses a
 //! shell (the osascript command) is quoted by a pure function.

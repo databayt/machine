@@ -12,7 +12,7 @@ use super::{
     serve, unpack,
     store::{Manifest, file_len, read_manifest, runner_binary, write_file_atomic, write_manifest},
 };
-use crate::{brain::supervise::SUPERVISOR, front::Reply, voice::model::sha256_file};
+use crate::{model::supervise::SUPERVISOR, front::Reply, voice::model::sha256_file};
 
 /// Room to work in beside what is downloaded.
 const MARGIN: u64 = 200 * 1_048_576;

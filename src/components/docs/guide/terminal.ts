@@ -1,5 +1,5 @@
 // docs/guide/terminal: the Terminal folder: the code agents and the Brainstorm chat seats, both on one page.
-// Written from terminal/content.tsx, terminal/worker.tsx, terminal/config.ts, launchers/ and web/. Inside the app only.
+// Written from terminal/content.tsx, terminal/worker.tsx, terminal/config.ts, agents/ and brainstorm/. Inside the app only.
 import type { Page } from "../config.ts"
 import { B, C, S, T } from "../stations/helpers.ts"
 

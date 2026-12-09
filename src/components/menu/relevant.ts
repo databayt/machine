@@ -3,7 +3,7 @@
 // One small section replaces the card row and the tag cloud: for the issue on show, only the two or three
 // workflows and keywords that would actually trigger it. Scored with issue-rank's weights; an item that
 // shares no word with the issue is left out, and with nothing matching the head of the old order is shown.
-import type { CatalogItem } from "../catalog/types.ts"
+import type { CatalogItem } from "../root/types.ts"
 import { issueWeights, relevance, words, type IssueText } from "./issue-rank.ts"
 import type { Workflow } from "./workflow-card.tsx"
 

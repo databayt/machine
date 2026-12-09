@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use serde::{Deserialize, Serialize};
 
 use super::{catalog::{self, Asset, Dirs}, fit::Fit, serve};
-use crate::brain::supervise::SUPERVISOR;
+use crate::model::supervise::SUPERVISOR;
 
 // ---- what is installed ---------------------------------------------------------------------------------------------
 

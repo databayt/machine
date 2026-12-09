@@ -394,7 +394,7 @@ fn a_failing_auto_step_is_planned_and_executed_through_the_host() {
 
 #[test]
 fn the_pool_item_carries_its_light_and_only_red_is_not_ok() {
-    use crate::brain::pool::{PoolHealth, PoolLevel};
+    use crate::model::pool::{PoolHealth, PoolLevel};
     let item_for = |level, detail: &str| {
         let facts = Facts { pool: Some(PoolHealth { level, ok: level != PoolLevel::Red, detail: detail.into() }), ..Facts::default() };
         health::report_items(&facts, &Vec::new()).into_iter().find(|i| i.key == "pool").unwrap()

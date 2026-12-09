@@ -157,7 +157,7 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
 /// usual events. A bad job is rejected here; a failure on the page (limit, login, timeout) is an
 /// `error` event, like any driver's.
 async fn run_web(job: &Job, emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
-    let seat = job.seat.as_deref().filter(|s| crate::web::valid_seat_id(s)).ok_or(DriverError::Invalid("web seat"))?;
+    let seat = job.seat.as_deref().filter(|s| crate::brainstorm::valid_seat_id(s)).ok_or(DriverError::Invalid("web seat"))?;
     if job.prompt.trim().is_empty() {
         return Err(DriverError::Invalid("empty prompt"));
     }
@@ -169,7 +169,7 @@ async fn run_web(job: &Job, emit: impl FnMut(Event) + Send) -> Result<(), Driver
     }
     validate_extras(job)?;
     let secs = job.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
-    tokio::time::timeout(Duration::from_secs(u64::from(secs)), crate::web::run_seat(seat, &job.prompt, emit))
+    tokio::time::timeout(Duration::from_secs(u64::from(secs)), crate::brainstorm::run_seat(seat, &job.prompt, emit))
         .await
         .map_err(|_| DriverError::Timeout(secs))
 }

@@ -11,10 +11,10 @@ use super::{
     types::{InstallEvent, RepairState},
     validation::{clip, valid_step_id},
 };
-use crate::readiness::RepairOutcome;
+use crate::setup::RepairOutcome;
 
 /// Whether a failed step goes to the repair brain: the brain's own steps never do (it is the repairer), and an
-/// id must be well formed. A person's step is refused by `readiness::repair_step` itself.
+/// id must be well formed. A person's step is refused by `setup::repair_step` itself.
 #[must_use]
 pub fn should_repair(id: &str) -> bool {
     valid_step_id(id) && id != "brain" && !id.starts_with("brain.")
@@ -70,7 +70,7 @@ impl<R: Runtime> Hub<R> {
     async fn repair(&self, id: &str) {
         let say = |state: Option<RepairState>| publish_from(&self.app, "user", &InstallEvent::Repair { id: id.to_owned(), state });
         say(Some(RepairState::Fixing));
-        let outcome = crate::readiness::repair_step(id, &self.tail_text()).await;
+        let outcome = crate::setup::repair_step(id, &self.tail_text()).await;
         // No proof yet that it held: during the install the readiness state is often missing (kun not cloned) or
         // stale, and `step_failing` reads "not failing" for both. Only a later STEP_OK:<id> marks the row fixed;
         // the doctor after DONE gives the verdict for the rest.

@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 
-import InstallRoute from "@/components/readiness/route"
-import SetupLoading from "@/components/readiness/loading"
+import InstallRoute from "@/components/setup/route"
+import SetupLoading from "@/components/setup/loading"
 import type { Locale } from "@/components/local/config"
 
 export const metadata = { title: "Setup" }

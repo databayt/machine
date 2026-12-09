@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react"
 
 import { forget, shared } from "@/lib/once"
 import { tr } from "../chat/config"
-import { openExternal } from "../web/actions"
+import { openExternal } from "../brainstorm/actions"
 import { gabrielOpen, gabrielPlan, gabrielStatus, type PlanOpened, type PlanPreview, type PlanStatus, type PlanStep } from "./actions"
 import { copy } from "./config"
 import { stateLabel } from "./pure"

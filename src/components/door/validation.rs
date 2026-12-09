@@ -19,14 +19,14 @@ pub fn parse_request(file_stem: &str, text: &str, seats: &[String]) -> Result<Re
     if req.id != file_stem {
         return Err("the request id does not match its file name".to_owned());
     }
-    if !crate::web::valid_seat_id(&req.seat) || !seats.contains(&req.seat) {
+    if !crate::brainstorm::valid_seat_id(&req.seat) || !seats.contains(&req.seat) {
         return Err(format!("unknown seat `{}`", req.seat.chars().take(32).collect::<String>()));
     }
     if req.prompt.trim().is_empty() {
         return Err("the prompt is empty".to_owned());
     }
-    if req.prompt.len() > crate::web::MAX_PROMPT_BYTES {
-        return Err(format!("the prompt is larger than {} bytes", crate::web::MAX_PROMPT_BYTES));
+    if req.prompt.len() > crate::brainstorm::MAX_PROMPT_BYTES {
+        return Err(format!("the prompt is larger than {} bytes", crate::brainstorm::MAX_PROMPT_BYTES));
     }
     Ok(req)
 }

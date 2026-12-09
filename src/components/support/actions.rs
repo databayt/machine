@@ -199,7 +199,7 @@ fn support_open_issue(url: String) -> Result<(), SupportError> {
     if !valid_issue_url(&url) {
         return Err(bad("only databayt GitHub links open from here"));
     }
-    crate::brain::providers::open_url(&url).map_err(SupportError::Run)
+    crate::model::providers::open_url(&url).map_err(SupportError::Run)
 }
 
 /// `support_pull` — the cases from GitHub into `cases.json` (works without `WhatsApp`).

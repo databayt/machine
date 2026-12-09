@@ -53,8 +53,8 @@ pub fn parse_bus(stem: &str, text: &str) -> Result<BusRequest, String> {
     if raw.prompt.trim().is_empty() {
         return Err("the prompt is empty".to_owned());
     }
-    if raw.prompt.len() > crate::web::MAX_PROMPT_BYTES {
-        return Err(format!("the prompt is larger than {} bytes", crate::web::MAX_PROMPT_BYTES));
+    if raw.prompt.len() > crate::brainstorm::MAX_PROMPT_BYTES {
+        return Err(format!("the prompt is larger than {} bytes", crate::brainstorm::MAX_PROMPT_BYTES));
     }
     let mode = match raw.mode.as_deref() {
         None | Some("review") => Mode::Review,

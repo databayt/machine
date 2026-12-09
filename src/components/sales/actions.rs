@@ -90,7 +90,7 @@ async fn sales_open_whatsapp(company_id: String) -> Result<Opened, SalesError> {
     if remote() {
         // No wave text without the Mac's files: the phone comes from kun and the chat opens bare.
         let url = remote::whatsapp_url(&remote::phone(&kun()?, &company_id).await?)?;
-        crate::brain::providers::open_url(&url).map_err(SalesError::Run)?;
+        crate::model::providers::open_url(&url).map_err(SalesError::Run)?;
         return Ok(Opened { with_text: false, wave: None, touch: None, render_error: Some("the message text comes from the Mac; the chat opened empty".to_owned()) });
     }
     // A render that fails must not stop a warm school's chat from opening: the chat opens bare and says why.
@@ -102,7 +102,7 @@ async fn sales_open_whatsapp(company_id: String) -> Result<Opened, SalesError> {
     let too_long = rendered.text.is_some() && text.is_none();
     let phone = twenty_get(&client()?, &twenty_key()?, &format!("companies/{company_id}")).await?;
     let url = wa_url_text(&phone_digits(&phone), text).ok_or_else(|| bad("this school has no phone in the CRM"))?;
-    crate::brain::providers::open_url(&url).map_err(SalesError::Run)?;
+    crate::model::providers::open_url(&url).map_err(SalesError::Run)?;
     Ok(Opened {
         with_text: text.is_some(),
         wave: rendered.wave.filter(|_| text.is_some()),
@@ -202,7 +202,7 @@ async fn sales_funding_status(id: String, status: String, note: Option<String>) 
 #[allow(clippy::needless_pass_by_value)]
 fn sales_open_url(url: String) -> Result<(), SalesError> {
     funding::check_open_url(&url)?;
-    crate::brain::providers::open_url(&url).map_err(SalesError::Run)
+    crate::model::providers::open_url(&url).map_err(SalesError::Run)
 }
 
 // --- the CRM board and the team's jobs: kun's routes on every machine, the owner's Mac included ---
@@ -242,7 +242,7 @@ async fn sales_crm_note(repo: String, sub: String, id: String, note: String) -> 
 #[allow(clippy::needless_pass_by_value)]
 async fn sales_crm_whatsapp(repo: String, sub: String, id: String) -> Result<(), SalesError> {
     let url = remote::whatsapp_url(&remote::crm_phone(&kun()?, &repo, &sub, &id).await?)?;
-    crate::brain::providers::open_url(&url).map_err(SalesError::Run)
+    crate::model::providers::open_url(&url).map_err(SalesError::Run)
 }
 
 /// `sales_jobs_list` — the team's jobs as the Mac last pushed them, with the requests still waiting for it.

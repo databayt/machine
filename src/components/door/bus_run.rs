@@ -214,7 +214,7 @@ impl Bus {
         {
             return fail("unknown ratio".to_owned());
         }
-        if prompt.trim().is_empty() || prompt.len() > crate::web::MAX_PROMPT_BYTES {
+        if prompt.trim().is_empty() || prompt.len() > crate::brainstorm::MAX_PROMPT_BYTES {
             return fail("the prompt is empty or too large".to_owned());
         }
         if job_id.is_empty() || job_id.len() > 64 || !job_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {

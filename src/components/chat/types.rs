@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    brain::BrainError,
+    model::BrainError,
     driver::{DriverError, DriverKind},
     pack::PackError,
     profile::ProfileError,

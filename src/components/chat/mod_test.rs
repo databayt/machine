@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use tokio::sync::oneshot;
 
 use crate::{
-    brain::{
+    model::{
         self, Brain,
         ladder::{Rung, RungGate, rung_error_text},
     },
@@ -15,7 +15,7 @@ use crate::{
     profile::{CodeAccess, Resolved},
     settings::{self, FallbackPolicy, ModelPolicy},
     tasks::{self, SEED_FILE},
-    web,
+    brainstorm,
 };
 
 use super::class::{class_formula, private_allowed, raise_class, refine_allowed, run_class};
@@ -588,9 +588,9 @@ fn a_free_route_drops_the_packs_model_flag_but_keeps_effort_and_agent() {
 #[test]
 fn a_free_route_job_carries_the_proxy_env_and_no_other_anthropic_var() {
     for brain in [Brain::Nvidia, Brain::OpenRouter, Brain::OmniRoute] {
-        let env = brain::merge_env(
+        let env = model::merge_env(
             vec![("ANTHROPIC_API_KEY".into(), "sk-ant".into()), ("TWENTY_API_KEY".into(), "t".into())],
-            brain::route_env(brain, Some("sk-omni")),
+            model::route_env(brain, Some("sk-omni")),
         );
         let job = build_job("j-1", DriverKind::Claude, "hi".into(), "/".into(), None, Vec::new(), env).unwrap();
         assert!(job.env.iter().any(|(k, _)| k == "ANTHROPIC_BASE_URL"), "{brain:?}");
@@ -875,8 +875,8 @@ fn only_the_turn_that_opens_a_session_takes_its_class_from_a_formula() {
     assert_eq!(run_class(false, None, DataClass::Private), DataClass::Private);
 }
 
-fn seat(id: &str, adapter: bool) -> web::SeatInfo {
-    web::SeatInfo { id: id.into(), name: id.to_uppercase(), url: format!("https://{id}.example"), open: false, adapter }
+fn seat(id: &str, adapter: bool) -> brainstorm::SeatInfo {
+    brainstorm::SeatInfo { id: id.into(), name: id.to_uppercase(), url: format!("https://{id}.example"), open: false, adapter }
 }
 
 #[test]

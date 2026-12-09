@@ -16,7 +16,7 @@ use super::{
     run::publish,
     types::{InstallEvent, TaskKind},
 };
-use crate::web::{self, TaskPage};
+use crate::brainstorm::{self, TaskPage};
 
 /// The task page that signs a driver in.
 #[must_use]
@@ -112,13 +112,13 @@ pub(super) fn task_sources(kun: &Path, root: &Path, id: &str, url: Option<&str>)
     let fetched = root.join("web/tasks");
     let adapter = read_js(&kun_dir).or_else(|| read_js(&fetched));
     let page = url
-        .filter(|u| u.starts_with("https://") && web::valid_task_id(id))
+        .filter(|u| u.starts_with("https://") && brainstorm::valid_task_id(id))
         .map(|u| TaskPage { id: id.to_owned(), url: u.to_owned() })
         .or_else(|| {
             [kun_dir, fetched]
                 .iter()
                 .filter_map(|d| std::fs::read_to_string(d.join("index.json")).ok())
-                .filter_map(|t| web::parse_task_index(&t).ok())
+                .filter_map(|t| brainstorm::parse_task_index(&t).ok())
                 .flat_map(IntoIterator::into_iter)
                 .find(|p| p.id == id)
         })
@@ -134,7 +134,7 @@ async fn task_loop<R: Runtime>(app: AppHandle<R>, root: PathBuf, job: TaskJob, s
         say(TaskKind::Error, "The sign-in page could not be loaded here. Use the link and the code on this screen.");
         return;
     };
-    if let Err(e) = web::open_task(&app, &page, &adapter) {
+    if let Err(e) = brainstorm::open_task(&app, &page, &adapter) {
         tracing::debug!("the sign-in page did not open: {e}");
         say(TaskKind::Error, "The sign-in page did not open. Use the link and the code on this screen.");
         return;
@@ -145,24 +145,24 @@ async fn task_loop<R: Runtime>(app: AppHandle<R>, root: PathBuf, job: TaskJob, s
         if stop.load(Ordering::SeqCst) {
             break;
         }
-        let seen = web::eval_task(&app, &id, web::TASK_STATE_SCRIPT.to_owned()).await.ok().map(|v| task_state_from(&v));
+        let seen = brainstorm::eval_task(&app, &id, brainstorm::TASK_STATE_SCRIPT.to_owned()).await.ok().map(|v| task_state_from(&v));
         match poll.next(seen.as_ref()) {
             Action::Wait => {}
             Action::Step => {
-                let _ = web::eval_task(&app, &id, web::task_step_script(&job.input)).await;
+                let _ = brainstorm::eval_task(&app, &id, brainstorm::task_step_script(&job.input)).await;
             }
             Action::Front(detail) => {
                 say(TaskKind::YourTurn, &detail);
-                web::bring_to_front(&app);
+                brainstorm::bring_to_front(&app);
             }
             Action::Close => break,
             Action::Fail(detail) => {
                 say(TaskKind::Error, &detail);
-                web::hide_task(&app, &id);
+                brainstorm::hide_task(&app, &id);
                 return;
             }
         }
     }
-    web::close_task(&app, &id);
+    brainstorm::close_task(&app, &id);
     say(TaskKind::Done, "");
 }

@@ -8,8 +8,8 @@ import { tr } from "../chat/config";
 import { useMailUnread } from "../messages/unread";
 import { copy, NEW_CHAT_EVENT } from "./config";
 import type { HealthReport } from "./data";
-import { levelShort, levelWords } from "../readiness/level";
-import type { GateView } from "../readiness/types";
+import { levelShort, levelWords } from "../setup/level";
+import type { GateView } from "../setup/types";
 import { Dot } from "./ui";
 import { useUnread } from "./unread";
 

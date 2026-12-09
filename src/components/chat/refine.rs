@@ -8,7 +8,7 @@ use std::{
 use tokio::sync::oneshot;
 
 use crate::{
-    brain::ladder::rung_error_text,
+    model::ladder::rung_error_text,
     driver::{self, DriverError, DriverKind, Event, PermissionMode},
     pack::{self, PackError},
     profile,

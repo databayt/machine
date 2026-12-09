@@ -3,7 +3,7 @@ use super::{
     bus_types::{Mode, Target},
 };
 use crate::{
-    brain::Brain,
+    model::Brain,
     driver::{DriverKind, PermissionMode},
 };
 

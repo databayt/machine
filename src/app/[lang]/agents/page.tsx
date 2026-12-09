@@ -1,4 +1,4 @@
-import LaunchersContent from "@/components/launchers/content"
+import LaunchersContent from "@/components/agents/content"
 import type { Locale } from "@/components/local/config"
 
 export const metadata = { title: "Agents" }

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use crate::{brain::{Brain, ladder::rung_error_text}, driver, settings};
+use crate::{model::{Brain, ladder::rung_error_text}, driver, settings};
 
 /// Past this the box keeps its usual words.
 const LIMIT: Duration = Duration::from_secs(20);

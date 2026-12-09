@@ -158,7 +158,7 @@ pub(super) async fn run<A: Asker + bus::Runner + Clone>(dir: PathBuf, asker: A) 
                 if listing(&dir, "in").is_empty() {
                     return Vec::new();
                 }
-                let seats: Vec<String> = crate::web::seat_infos().into_iter().filter(|s| s.adapter).map(|s| s.id).collect();
+                let seats: Vec<String> = crate::brainstorm::seat_infos().into_iter().filter(|s| s.adapter).map(|s| s.id).collect();
                 take_work(&dir, &seats)
             })
             .await

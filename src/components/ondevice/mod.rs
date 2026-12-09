@@ -53,7 +53,7 @@ use tauri::{
     plugin::{Builder, TauriPlugin},
 };
 
-use crate::brain::supervise::SUPERVISOR;
+use crate::model::supervise::SUPERVISOR;
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {

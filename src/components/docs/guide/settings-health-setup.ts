@@ -1,4 +1,4 @@
-// docs/guide/settings-health-setup — the Health, Engine, Jobs and Setup pages of the Settings folder. Written from update/, engine/, jobs/ and readiness/.
+// docs/guide/settings-health-setup — the Health, Engine, Jobs and Setup pages of the Settings folder. Written from health/, engine/, jobs/ and setup/.
 import type { Page } from "../config.ts"
 import { B, S, T } from "../stations/helpers.ts"
 

@@ -50,7 +50,7 @@ pub fn claim(dir: &Path, stem: &str) -> std::io::Result<bool> {
 /// When the file cannot be written.
 pub fn write_out(dir: &Path, reply: &Reply) -> std::io::Result<()> {
     let text = serde_json::to_string(reply).map_err(std::io::Error::other)?;
-    crate::web::seats::write_private(&sub(dir, "out").join(format!("{}.json", reply.id)), text.as_bytes())
+    crate::brainstorm::seats::write_private(&sub(dir, "out").join(format!("{}.json", reply.id)), text.as_bytes())
 }
 
 /// Removes the claimed file once its answer is out.
@@ -98,7 +98,7 @@ pub(super) fn read_request(dir: &Path, stem: &str, seats: &[String]) -> Result<R
 }
 
 pub(super) fn write_alive(dir: &Path, now_ms: u64) {
-    let _ = crate::web::seats::write_private(&sub(dir, "alive"), alive_text(std::process::id(), now_ms).as_bytes());
+    let _ = crate::brainstorm::seats::write_private(&sub(dir, "alive"), alive_text(std::process::id(), now_ms).as_bytes());
 }
 
 pub(super) fn now_ms() -> u64 {

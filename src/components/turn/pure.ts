@@ -1,9 +1,9 @@
 // turn — "Your turn": the few things only this person can unblock now, merged across departments. Pure (node --test src/components/turn/pure.test.ts).
 import type { Task } from "../tasks/types.ts"
-import type { GateView } from "../readiness/types.ts"
+import type { GateView } from "../setup/types.ts"
 import type { Case } from "../support/types.ts"
 import type { SalesState } from "../sales/types.ts"
-import type { UpdateInfo } from "../update/types.ts"
+import type { UpdateInfo } from "../health/types.ts"
 import { atRiskCases, slaClock, slaOf, waitingCases } from "../support/pure.ts"
 
 export type TurnKind = "setup" | "support" | "sales" | "issue" | "name" | "update" | "link"

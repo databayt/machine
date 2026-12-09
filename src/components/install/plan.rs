@@ -86,8 +86,8 @@ pub fn privileged_shell(os: Os, user: &str, log: &Path) -> Option<String> {
     // file of root's.
     Some(format!(
         "mkdir -m 755 {dir} || exit 97; t=$(mktemp -d /var/root/kun.XXXX 2>/dev/null || mktemp -d); curl -fsSL {url} -o \"$t/p.sh\" && /bin/bash \"$t/p.sh\" {user} > {log} 2>&1; rc=$?; rm -rf \"$t\"; exit $rc",
-        dir = crate::readiness::shell_quote(dir),
-        log = crate::readiness::shell_quote(log),
+        dir = crate::setup::shell_quote(dir),
+        log = crate::setup::shell_quote(log),
     ))
 }
 /// `osascript`'s arguments for `do shell script "<shell>" with administrator privileges`: the command is

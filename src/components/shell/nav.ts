@@ -9,7 +9,7 @@ import { allFolderOf, boxOf, isAllBox } from "../messages/pure.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
 import { messagesHref } from "./tools-nav.ts"
 import { viewOf as supportView } from "../support/pure.ts"
-import type { Stage, StepStatus } from "../readiness/types.ts"
+import type { Stage, StepStatus } from "../setup/types.ts"
 
 export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories"
 

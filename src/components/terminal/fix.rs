@@ -15,7 +15,7 @@ pub(crate) fn fix_line(kind: &str, id: Option<&str>) -> Result<String, TerminalE
     let line = if kind == "config" {
         crate::config::terminal_secrets_line(id.ok_or(TerminalError::Refused("fix id"))?)
     } else {
-        crate::readiness::terminal_fix_line(kind, id)
+        crate::setup::terminal_fix_line(kind, id)
     };
     line.map_err(TerminalError::Fix)
 }

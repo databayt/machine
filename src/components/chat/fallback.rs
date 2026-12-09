@@ -4,13 +4,13 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use crate::{
-    brain::{
+    model::{
         self, Brain,
         ladder::{self, Rung},
     },
     driver::{self, DriverKind, Event, Job, Unavailable},
     pack::station::RunClock,
-    web,
+    brainstorm,
 };
 
 use super::notice::{fallback_notice, no_route_message, reason_text};
@@ -22,9 +22,9 @@ use super::types::ChatError;
 const SEAT_ORDER: [&str; 4] = ["gemini", "chatgpt", "deepseek", "glm"];
 
 /// What to try, in order, when `failed` (the driver the person chose) is unavailable: ready free routes, then
-/// the other installed agents (the shared order in `brain::ladder`), then web seats that have an adapter.
+/// the other installed agents (the shared order in `model::ladder`), then web seats that have an adapter.
 /// Empty for private work, which never leaves Claude. At most one rung per route, agent and seat. Pure.
-pub(super) fn ladder_after(failed: DriverKind, private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[web::SeatInfo]) -> Vec<Rung> {
+pub(super) fn ladder_after(failed: DriverKind, private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[brainstorm::SeatInfo]) -> Vec<Rung> {
     if private {
         return Vec::new();
     }
@@ -36,7 +36,7 @@ pub(super) fn ladder_after(failed: DriverKind, private: bool, routes: &[Brain], 
         }
     }
     out.extend(ladder::agent_rungs(installed, failed));
-    let usable = |s: &&web::SeatInfo| s.adapter && web::valid_seat_id(&s.id);
+    let usable = |s: &&brainstorm::SeatInfo| s.adapter && brainstorm::valid_seat_id(&s.id);
     let preferred = SEAT_ORDER.iter().filter_map(|id| seats.iter().filter(usable).find(|s| s.id == *id));
     let others = seats.iter().filter(usable).filter(|s| !SEAT_ORDER.contains(&s.id.as_str()));
     for seat in preferred.chain(others) {
@@ -50,12 +50,12 @@ pub(super) fn ladder_after(failed: DriverKind, private: bool, routes: &[Brain], 
 
 /// [`ladder_after`] for Claude failing, the usual case.
 #[cfg(test)]
-pub(super) fn ladder(private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[web::SeatInfo]) -> Vec<Rung> {
+pub(super) fn ladder(private: bool, routes: &[Brain], installed: &[DriverKind], seats: &[brainstorm::SeatInfo]) -> Vec<Rung> {
     ladder_after(DriverKind::Claude, private, routes, installed, seats)
 }
 
 /// What a rung is called in notices and in the closing message.
-fn rung_label(rung: &Rung, seats: &[web::SeatInfo]) -> String {
+fn rung_label(rung: &Rung, seats: &[brainstorm::SeatInfo]) -> String {
     match rung {
         Rung::Seat(id) => seats.iter().find(|s| s.id == *id).map_or_else(|| id.clone(), |s| s.name.clone()),
         other => ladder::rung_name(other),
@@ -155,11 +155,11 @@ pub(super) fn ladder_failure(why: &Unavailable, tried: &[(String, String)], arab
 }
 
 /// The routes that are ready, the agents installed here, and the seats kun lists (blocking work off the async thread).
-async fn ladder_inputs() -> (Vec<Brain>, Vec<DriverKind>, Vec<web::SeatInfo>) {
+async fn ladder_inputs() -> (Vec<Brain>, Vec<DriverKind>, Vec<brainstorm::SeatInfo>) {
     let routes = ready_routes().await;
     let (installed, seats) = tokio::task::spawn_blocking(|| {
         let installed = driver::detect().into_iter().filter(|d| d.installed).map(|d| d.kind).collect::<Vec<_>>();
-        (installed, web::seat_infos())
+        (installed, brainstorm::seat_infos())
     })
     .await
     .unwrap_or_default();
@@ -218,7 +218,7 @@ pub(super) async fn climb(
             other => {
                 // Only a free route sticks for the rest of the session.
                 if let (Rung::Route(route), Some(id)) = (&rung, seen.as_deref()) {
-                    brain::fallback_set(id, *route);
+                    model::fallback_set(id, *route);
                 }
                 return other;
             }

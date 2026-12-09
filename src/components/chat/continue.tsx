@@ -11,8 +11,8 @@ import { useEffect, useState } from "react"
 import type { Locale } from "@/components/local/config"
 
 import { terminalLanes, terminalSaveContext } from "../terminal/actions"
-import { carryHref, MAX_CONTEXT_CHARS, seedTargets, transcriptText, type Target } from "../web/handoff"
-import { copy } from "../web/config"
+import { carryHref, MAX_CONTEXT_CHARS, seedTargets, transcriptText, type Target } from "../brainstorm/handoff"
+import { copy } from "../brainstorm/config"
 import { tr } from "./config"
 
 const quiet = "shrink-0 whitespace-nowrap text-sm text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"

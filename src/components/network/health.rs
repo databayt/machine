@@ -26,7 +26,7 @@ pub struct Facts {
     /// Failing readiness steps with an `auto` fix, under the 3-per-day attempt cap.
     pub failing_steps: Vec<String>,
     /// The token pool's light; `None` where this host has no pool to report.
-    pub pool: Option<crate::brain::pool::PoolHealth>,
+    pub pool: Option<crate::model::pool::PoolHealth>,
 }
 
 /// One safe fix.

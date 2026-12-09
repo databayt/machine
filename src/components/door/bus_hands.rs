@@ -107,5 +107,5 @@ pub fn write_targets<R: Runner>(dir: &Path, runner: &R) {
     let installed: Vec<DriverKind> = AGENTS.iter().map(|(k, _)| *k).filter(|k| runner.available(*k) && runner.blocked(*k).is_none()).collect();
     let images: Vec<&str> = if runner.images_ready() { IMAGE_SEATS.into_iter().filter(|s| runner.image_blocked(s).is_none()).collect() } else { Vec::new() };
     let body = targets_json(&installed, &images).to_string();
-    let _ = crate::web::seats::write_private(&dir.join("targets.json"), body.as_bytes());
+    let _ = crate::brainstorm::seats::write_private(&dir.join("targets.json"), body.as_bytes());
 }

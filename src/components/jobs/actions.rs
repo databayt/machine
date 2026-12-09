@@ -150,7 +150,7 @@ fn jobs_open_issue(url: String) -> Result<(), JobsError> {
             "only databayt GitHub links open from here".to_owned(),
         ));
     }
-    crate::brain::providers::open_url(&url).map_err(JobsError::Run)
+    crate::model::providers::open_url(&url).map_err(JobsError::Run)
 }
 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other

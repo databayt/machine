@@ -10,13 +10,13 @@ use super::{
     *,
 };
 use crate::{
-    catalog::ItemStatus,
+    root::ItemStatus,
     network::{
         api::{Api, ApiError},
         host::fake::FakeHost,
         model::{LocalRepo, Receipt, RepoMode},
     },
-    readiness::{GateLevel, GateView},
+    setup::{GateLevel, GateView},
 };
 
 fn task(id_n: u32) -> Task {

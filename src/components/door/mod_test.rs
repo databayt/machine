@@ -66,12 +66,12 @@ fn a_request_is_checked_against_its_file_name_the_seats_and_the_prompt_limit() {
     assert!(why("r1", &body("r1", "grok", "x")).contains("unknown seat"), "a seat without an adapter is not offered");
     assert!(why("r1", &body("r1", "../etc", "x")).contains("unknown seat"));
     assert!(why("r1", &body("r1", "chatgpt", "  ")).contains("empty"));
-    let big = "x".repeat(crate::web::MAX_PROMPT_BYTES + 1);
+    let big = "x".repeat(crate::brainstorm::MAX_PROMPT_BYTES + 1);
     assert!(why("r1", &body("r1", "chatgpt", &big)).contains("larger"));
     assert!(why("r1", "{not json").contains("unreadable"));
     assert!(why("../r1", &body("../r1", "chatgpt", "x")).contains("bad request id"));
     // The largest prompt passes.
-    let max = "y".repeat(crate::web::MAX_PROMPT_BYTES);
+    let max = "y".repeat(crate::brainstorm::MAX_PROMPT_BYTES);
     assert!(parse_request("r1", &body("r1", "chatgpt", &max), &seats()).is_ok());
 }
 
@@ -226,7 +226,7 @@ async fn live_bus() {
         permission_mode: PermissionMode::Auto,
         seat: None,
     };
-    let ctx = bus::CallerCtx { private: false, locked: None, route: crate::brain::Brain::Claude, root_job: "live-1".into(), workspace: None };
+    let ctx = bus::CallerCtx { private: false, locked: None, route: crate::model::Brain::Claude, root_job: "live-1".into(), workspace: None };
     let (job, guard) = bus::global().attach(&job, &ctx);
     let mut last = String::new();
     driver::run(&job, |e| {

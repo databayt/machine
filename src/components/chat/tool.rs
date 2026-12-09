@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{brain::Brain, driver::DriverKind};
+use crate::{model::Brain, driver::DriverKind};
 
 use super::types::ChatError;
 

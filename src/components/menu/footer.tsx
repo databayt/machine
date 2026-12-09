@@ -12,7 +12,7 @@ import type { Session } from "../sessions/types";
 import { storeLang, swapLocale } from "../shell/lang";
 import { useNav } from "../shell/use-nav";
 import { copy, NEW_CHAT_EVENT } from "./config";
-import { levelWords } from "../readiness/level";
+import { levelWords } from "../setup/level";
 import { Dot } from "./ui";
 
 const item = "shrink-0 whitespace-nowrap";

@@ -1,11 +1,11 @@
 //! What a check or a heal touches on this computer, behind one trait so the decisions in
 //! `health.rs` and the gate in `tasks` are tested with a fake. `RealHost` is the only
-//! implementation that reads disks, runs git, or calls catalog/pack/driver.
+//! implementation that reads disks, runs git, or calls root/pack/driver.
 
 use std::path::PathBuf;
 
 use super::model::LocalRepo;
-use crate::catalog;
+use crate::root;
 
 pub use super::repos::{held_task, set_held_task};
 pub use super::real_host::RealHost;
@@ -15,7 +15,7 @@ pub trait Host: Send + Sync {
     /// Ids of catalog items installed but out of date.
     fn outdated_items(&self) -> Vec<String>;
     /// Catalog item ids with their status, for the task gate; `None` when the registry is missing.
-    fn item_states(&self) -> Option<Vec<(String, catalog::ItemStatus)>>;
+    fn item_states(&self) -> Option<Vec<(String, root::ItemStatus)>>;
     /// Catalog ids this profile may use; `None` means all.
     fn allowed_items(&self) -> Option<Vec<String>>;
     /// Repos the profile may use; empty means any.
@@ -53,7 +53,7 @@ pub trait Host: Send + Sync {
         Vec::new()
     }
     /// The token pool's light, from `~/.claude/state/harvest.json`; `None` where there is no pool.
-    fn pool(&self) -> Option<crate::brain::pool::PoolHealth> {
+    fn pool(&self) -> Option<crate::model::pool::PoolHealth> {
         None
     }
     /// Fixes one readiness step through kun's provision script.
@@ -64,11 +64,11 @@ pub trait Host: Send + Sync {
     }
     /// The doctor's verdict here (from the latest readiness state); unknown, which never blocks,
     /// when kun has no catalog or no run has left a state.
-    fn gate(&self) -> crate::readiness::GateView {
-        crate::readiness::GateView::default()
+    fn gate(&self) -> crate::setup::GateView {
+        crate::setup::GateView::default()
     }
     /// The readiness summary the heartbeat carries.
-    fn readiness(&self) -> Option<crate::readiness::ReadinessBeat> {
+    fn readiness(&self) -> Option<crate::setup::ReadinessBeat> {
         None
     }
     /// What this machine can lend; `None` when nothing could be read.
@@ -86,13 +86,13 @@ pub trait Host: Send + Sync {
 pub mod fake {
     use std::sync::Mutex;
 
-    use super::{Host, LocalRepo, PathBuf, catalog};
+    use super::{Host, LocalRepo, PathBuf, root};
 
     #[derive(Default)]
     pub struct FakeHost {
         pub driver: bool,
         pub outdated: Vec<String>,
-        pub items: Vec<(String, catalog::ItemStatus)>,
+        pub items: Vec<(String, root::ItemStatus)>,
         pub allowed_items: Option<Vec<String>>,
         pub allowed_repos: Vec<String>,
         pub repos: Vec<LocalRepo>,
@@ -136,7 +136,7 @@ pub mod fake {
         fn outdated_items(&self) -> Vec<String> {
             self.outdated.clone()
         }
-        fn item_states(&self) -> Option<Vec<(String, catalog::ItemStatus)>> {
+        fn item_states(&self) -> Option<Vec<(String, root::ItemStatus)>> {
             Some(self.items.clone())
         }
         fn allowed_items(&self) -> Option<Vec<String>> {

@@ -137,8 +137,8 @@ fn a_seat_is_ready_by_its_account_file_or_its_last_run_and_unknown_before() {
     let seats = d.path().join("seats");
     let ids = ["chatgpt", "gemini", "glm", "kimi"].map(str::to_owned).to_vec();
     // signedIn true / false in the app's own account files.
-    crate::web::seats::update(&seats, "chatgpt", |_| crate::web::seats::SeatCache { signed_in: true, ..Default::default() }).unwrap();
-    crate::web::seats::update(&seats, "gemini", |_| crate::web::seats::SeatCache { signed_in: false, ..Default::default() }).unwrap();
+    crate::brainstorm::seats::update(&seats, "chatgpt", |_| crate::brainstorm::seats::SeatCache { signed_in: true, ..Default::default() }).unwrap();
+    crate::brainstorm::seats::update(&seats, "gemini", |_| crate::brainstorm::seats::SeatCache { signed_in: false, ..Default::default() }).unwrap();
     // glm answered in the app; kimi was never checked.
     set_in(d.path(), "seat:glm", State::Ready, None, NOW);
     let rows = rows_in(d.path(), &seats, &[], &ids, NOW);

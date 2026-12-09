@@ -61,7 +61,7 @@ pub struct Heartbeat {
     pub current_task: Option<String>,
     /// How ready this computer is, from `~/.claude/state/readiness.json`; absent before a first run.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub readiness: Option<crate::readiness::ReadinessBeat>,
+    pub readiness: Option<crate::setup::ReadinessBeat>,
     /// What this machine can lend (`resources.rs`); every field inside is optional.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub resources: Option<super::resources::Resources>,

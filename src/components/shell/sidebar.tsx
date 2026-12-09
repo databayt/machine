@@ -7,7 +7,7 @@ import { copy } from "../menu/config";
 import { loadHealth, type HealthReport } from "../menu/data";
 import { NavLinks, type NavLink } from "../menu/departments";
 import { Tools } from "../menu/tools";
-import { levelDot, levelWords, needsAttention } from "../readiness/level";
+import { levelDot, levelWords, needsAttention } from "../setup/level";
 import { useEffect, useState } from "react";
 import { SHELL_TOP } from "./grid";
 import { isStage, itemName, MATHEMATICS_CHILDREN, STAGE, stageId, type NavNode, type ParentId } from "./nav";

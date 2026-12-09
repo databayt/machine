@@ -13,7 +13,7 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
-import { Policies } from "../brain/policies"
+import { Policies } from "../model/policies"
 import { KUN, writeTarget, type TargetRow } from "../chat/target-pure"
 import { useTargetRows } from "../chat/use-target-rows"
 import { FrontRow } from "../front/row"

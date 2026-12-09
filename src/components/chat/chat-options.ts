@@ -11,7 +11,7 @@ import { emptyTrace, traceOptions, traceReduce } from "./trace-pure";
 import { openHref } from "./home-ctx";
 import { recordDismiss, recordPick } from "./home-log";
 import { runQuick, stationLog } from "../pack/actions";
-import { updateInstall, updateRestart } from "../update/actions";
+import { updateInstall, updateRestart } from "../health/actions";
 import type { Bag14 } from "./chat-bag";
 
 export function chatOptions(s: Bag14) {

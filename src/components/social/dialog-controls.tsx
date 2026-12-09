@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { Input } from "@/components/ui/input"
 import { tr } from "@/components/chat/config"
 
-import { openExternal } from "../web/actions"
+import { openExternal } from "../brainstorm/actions"
 import { ErrorLine, Muted, Pill } from "../support/parts"
 import { copy } from "./config"
 import { MediaGrid } from "./media-grid"
