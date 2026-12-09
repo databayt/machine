@@ -116,7 +116,8 @@ pub async fn kill_group(pid: u32) {
     #[cfg(not(windows))]
     let mut cmd = {
         let mut c = Command::new("/bin/sh");
-        c.args(["-c", &format!("kill -KILL -- -{pid}")]);
+        // No `--`: dash (Ubuntu's /bin/sh) reads it as a pid and kills nothing; `-<pid>` after the signal is the group.
+        c.args(["-c", &format!("kill -KILL -{pid}")]);
         c
     };
     let _ = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().await;
