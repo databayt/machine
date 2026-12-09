@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use tauri::{Runtime, ipc::{Channel, Invoke}};
+use tauri::{AppHandle, Runtime, ipc::{Channel, Invoke}};
 
 use crate::repos::SyncEvent;
 
@@ -13,6 +13,7 @@ use super::{
     paths::kun_dir,
     station,
     types::{FormulaMeta, PackError, PackInfo},
+    watch,
     workspace::workspace,
 };
 
@@ -144,6 +145,17 @@ async fn health(department: String) -> Result<health::Health, PackError> {
     run_health(&department, false).await
 }
 
+/// `health_watch` — `on` leases one department's `health` check: it runs every ten minutes and
+/// `pack-health/<department>://live` (the name escaped, see `ttl::live::key`) carries the light when it changed. The fix never runs here.
+#[tauri::command]
+async fn health_watch<R: Runtime>(app: AppHandle<R>, on: bool, department: String) {
+    let asked = department.clone();
+    watch::set(&app, on, &asked, move || {
+        let department = department.clone();
+        async move { health(department).await.ok().and_then(|h| serde_json::to_value(h).ok()) }
+    });
+}
+
 /// `health_fix` — runs the department's declared fix, then the check again.
 #[tauri::command]
 async fn health_fix(department: String) -> Result<health::Health, PackError> {
@@ -199,6 +211,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         prepare,
         sync_repos,
         health,
+        health_watch,
         health_fix,
         board,
         run_quick,

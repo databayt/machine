@@ -1,42 +1,31 @@
 "use client"
 
 // sales — the Mkan tabs: the funnel as bars with its math line, the viewings of today and tomorrow, the brokers who have not answered.
-// Read-only. kun passes mkan's feed on already masked (a tenant is the last three digits, a broker a first name), and a minute refresh keeps it fresh.
-import { useCallback, useEffect, useState } from "react"
-
+// Read-only. kun passes mkan's feed on already masked (a tenant is the last three digits, a broker a first name), and Rust's minute read keeps it fresh.
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { liveKey } from "@/lib/live-lease"
 
 import { useInMachine } from "../shell/content"
 import { ErrorLine, Muted } from "../support/parts"
-import { mkanFeed } from "./actions"
+import { mkanFeed, mkanWatch } from "./actions"
 import { mkanCopy } from "./mkan-config"
 import { convText, parseBrokers, parseFunnel, parseViewings, waitedText, type MkanFeed } from "./mkan-pure"
-import { barWidth, errorText } from "./pure"
+import { barWidth } from "./pure"
+import { useKept } from "./use-kept"
 import { Num } from "./views"
 
-const REFRESH_MS = 60_000
-
-/** One feed, loaded on mount and every minute while the window is visible; `error` is the reason it could not be read. */
+/** One feed, loaded on mount; Rust reads it every minute while this window holds the lease (one producer per feed) and sends it
+ *  when it changed. `error` is the reason it could not be read. */
 function useFeed(feed: MkanFeed) {
   const inApp = useInMachine()
-  const [raw, setRaw] = useState<unknown>(null)
-  const [error, setError] = useState<string | null>(null)
-  const load = useCallback(() => {
-    mkanFeed(feed).then(
-      (r) => {
-        setRaw(r)
-        setError(null)
-      },
-      (e: unknown) => setError(errorText(e)),
-    )
-  }, [feed])
-  useEffect(() => {
-    if (inApp) load()
-  }, [inApp, load])
-  useVisibleInterval(load, inApp ? REFRESH_MS : null)
-  return { raw, error }
+  const { value, error } = useKept<unknown>({
+    event: `${liveKey("sales-mkan", feed)}://live`,
+    read: () => mkanFeed(feed),
+    watch: (on) => mkanWatch(on, feed),
+    enabled: inApp === true,
+  })
+  return { raw: value, error }
 }
 
 export function MkanView({ feed, lang }: { feed: MkanFeed; lang: Locale }) {

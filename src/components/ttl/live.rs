@@ -11,6 +11,7 @@
 
 use std::{
     collections::HashMap,
+    fmt::Write as _,
     future::Future,
     sync::{Arc, LazyLock, Mutex, MutexGuard},
     time::Duration,
@@ -119,6 +120,27 @@ impl Live {
     pub fn running(&self, name: &str) -> bool {
         lock(&self.book).loops.contains_key(name)
     }
+}
+
+/// A live name for a read with parameters (a department, a repo): `base/<part>/<part>`, each part escaped so the name is a valid
+/// event name and two different parameter sets never share one. Letters, digits and `-` stay; `_` becomes `__`; anything
+/// else becomes `_<hex>_`. The page builds the same name (`liveKey` in `src/lib/live-lease.ts`).
+#[must_use]
+pub fn key(base: &str, parts: &[&str]) -> String {
+    let mut out = base.to_owned();
+    for part in parts {
+        out.push('/');
+        for c in part.chars() {
+            match c {
+                'a'..='z' | 'A'..='Z' | '0'..='9' | '-' => out.push(c),
+                '_' => out.push_str("__"),
+                _ => {
+                    let _ = write!(out, "_{:x}_", u32::from(c));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// True while loop `id` is the one for `name` and its lease has not lapsed; a lapsed one removes itself.

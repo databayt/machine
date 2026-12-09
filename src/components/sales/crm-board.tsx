@@ -12,17 +12,17 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { liveKey } from "@/lib/live-lease"
 
 import { ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
-import { crmAdd, crmList, crmNote, crmUpdate, crmWhatsapp, logTouch } from "./actions"
+import { crmAdd, crmList, crmNote, crmUpdate, crmWatch, crmWhatsapp, logTouch } from "./actions"
 import { copy } from "./config"
 import { REPOS, SUBS, boardGroups, canEditPhone, cleanNote, errorText, guardOf, internationalPhone, rollbackStage, schoolName, stageKey, stageOptions, withStage, NOTE_MAX } from "./pure"
 import { FormulaItems, PaidConfirm, type StartFormula } from "./row-actions"
 import type { CrmList, CrmMatch, CrmRecord, Why } from "./types"
+import { useKept } from "./use-kept"
 import { Num, WhatsappIcon } from "./views"
 
-const REFRESH_MS = 60_000
 const DEBOUNCE_MS = 300
 
 type Ask =
@@ -35,8 +35,24 @@ export function CrmBoard({ repo, sub, lang, onFormula }: { repo: string; sub: st
   const known = (REPOS as readonly string[]).includes(repo) && (SUBS as readonly string[]).includes(sub)
   const [q, setQ] = useState("")
   const [dq, setDq] = useState("")
-  const [list, setList] = useState<CrmList | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // The board itself is live: Rust reads it every minute while this window holds the lease (one producer per repo and sub,
+  // so another board's records never arrive here) and sends it when it changed. A search is another read of the same board:
+  // it is asked once per query and again after an action, and the last list stays on screen until its answer comes.
+  const board = useKept<CrmList>({
+    event: `${liveKey("sales-crm", repo, sub)}://live`,
+    read: () => crmList(repo, sub),
+    watch: (on) => crmWatch(on, repo, sub),
+    enabled: known,
+  })
+  const [found, setFound] = useState<CrmList | null>(null)
+  const [foundError, setFoundError] = useState<string | null>(null)
+  const searching = dq !== ""
+  const list = searching ? (found ?? board.value) : board.value
+  const error = searching ? foundError : board.error
+  const boardNow = useRef<CrmList | null>(null)
+  boardNow.current = board.value
+  // An optimistic edit (and its rollback) reads the newest list, not the one of the render that started it.
+  const setList = (f: (l: CrmList | null) => CrmList | null) => (searching ? setFound((prev) => f(prev ?? boardNow.current)) : board.update(f))
   const [rowError, setRowError] = useState<string | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [paying, setPaying] = useState<string | null>(null)
@@ -51,28 +67,39 @@ export function CrmBoard({ repo, sub, lang, onFormula }: { repo: string; sub: st
   useEffect(() => {
     setQ("")
     setDq("")
-    setList(null)
-    setError(null)
+    setFound(null)
+    setFoundError(null)
     setRowError(null)
     setAdding(false)
   }, [repo, sub])
 
-  const load = useCallback(async () => {
-    if (!known) return
+  const search = useCallback(async () => {
+    if (!known || !dq) return setFound(null)
     const mine = ++round.current
     try {
-      const l = await crmList(repo, sub, dq || undefined)
+      const l = await crmList(repo, sub, dq)
       if (mine !== round.current) return
-      setList(l)
-      setError(null)
+      setFound(l)
+      setFoundError(null)
     } catch (e) {
-      if (mine === round.current) setError(errorText(e))
+      if (mine === round.current) setFoundError(errorText(e))
     }
   }, [known, repo, sub, dq])
   useEffect(() => {
-    void load()
-  }, [load])
-  useVisibleInterval(() => void load(), known ? REFRESH_MS : null)
+    void search()
+  }, [search])
+  // Leaving a search shows the board again: ask for it now, so a record just added is in it.
+  const lastDq = useRef(dq)
+  useEffect(() => {
+    if (lastDq.current && !dq) void board.reload()
+    lastDq.current = dq
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dq])
+  /** Asks again now (after an action): the search when one is typed, else the board. */
+  const load = useCallback(async () => {
+    if (searching) await search()
+    else await board.reload()
+  }, [searching, search, board])
 
   /** Moves a record at once and takes it back, with the reason, when kun says no. `confirm` is sent only after a yes. */
   const move = async (rec: CrmRecord, stage: string, confirm = false) => {

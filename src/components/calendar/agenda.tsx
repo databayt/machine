@@ -3,21 +3,20 @@
 // calendar — what is left on the company calendars, for the home screen to place. `useAgenda` reads
 // both mailboxes that are connected on this computer (a mailbox that is not is left out, silently);
 // `AgendaBlock` is a small list of the result. Neither draws a title or a toolbar.
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo } from "react"
 import Link from "next/link"
 import { isTauri } from "@tauri-apps/api/core"
 
 import type { Locale } from "@/components/local/config"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { cn } from "@/lib/utils"
 
-import { calEvents } from "./actions"
 import { BOXES, copy, type BoxId } from "./config"
 import { addDays, agendaOf, hrefFor, instantOf, isoOf, keyOf, localZone, spanOf, timeLabel, todayIn, type Day } from "./pure"
 import type { CalEvent } from "./types"
+import { DAY_EVENTS_MS, useDayEvents } from "./use-day-events"
 
-/** How often the agenda asks again. */
-export const AGENDA_POLL_MS = 300_000
+/** How often Rust reads the calendars again while a window is looking. */
+export const AGENDA_POLL_MS = DAY_EVENTS_MS
 
 export interface AgendaItem extends CalEvent {
   /** The mailbox it came from. */
@@ -33,55 +32,31 @@ export interface Agenda {
 
 /** Running and upcoming events of the next `days` days (today first), soonest first, both mailboxes. */
 export function useAgenda(days = 1): Agenda {
-  const [state, setState] = useState<Agenda>({ items: [], loading: true, connected: false })
   const tz = useMemo(localZone, [])
+  const inApp = isTauri()
+  // The window starts at this computer's midnight; after midnight the next render asks for the new day.
+  const today: Day = todayIn(tz, Date.now())
+  const from = isoOf(instantOf(today, 0, tz))
+  const to = isoOf(instantOf(addDays(today, Math.max(1, days)), 0, tz))
+  const { value, loaded, now } = useDayEvents("agenda", BOXES.map((b) => b.address), from, to, inApp)
 
-  const reload = useRef<(() => void) | null>(null)
-
-  useEffect(() => {
-    if (!isTauri()) {
-      setState({ items: [], loading: false, connected: false })
-      return
-    }
-    let live = true
-    async function load() {
-      const now = Date.now()
-      const today: Day = todayIn(tz, now)
-      const from = isoOf(instantOf(today, 0, tz))
-      const to = isoOf(instantOf(addDays(today, Math.max(1, days)), 0, tz))
-      const got = await Promise.all(
-        BOXES.map((b) =>
-          calEvents(b.address, from, to).then(
-            (list) => ({ box: b.id, list, ok: true }),
-            () => ({ box: b.id, list: [] as CalEvent[], ok: false }),
-          ),
-        ),
-      )
-      if (!live) return
-      const seen = new Set<string>()
-      const items: AgendaItem[] = []
-      for (const g of got) {
-        for (const e of agendaOf(g.list, now, tz, days)) {
-          // The same meeting on both calendars is one line (its address differs per mailbox, its id does not).
-          const key = `${e.uid}@${e.start}`
-          if (seen.has(key)) continue
-          seen.add(key)
-          items.push({ ...e, box: g.box })
-        }
+  return useMemo(() => {
+    if (!inApp) return { items: [], loading: false, connected: false }
+    if (!loaded) return { items: [], loading: true, connected: false }
+    const seen = new Set<string>()
+    const items: AgendaItem[] = []
+    BOXES.forEach((b, i) => {
+      for (const e of agendaOf(value?.[i] ?? [], now, tz, days)) {
+        // The same meeting on both calendars is one line (its address differs per mailbox, its id does not).
+        const key = `${e.uid}@${e.start}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        items.push({ ...e, box: b.id })
       }
-      items.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start))
-      setState({ items, loading: false, connected: got.some((g) => g.ok) })
-    }
-    void load()
-    reload.current = () => void load()
-    return () => {
-      live = false
-      reload.current = null
-    }
-  }, [days, tz])
-  useVisibleInterval(() => reload.current?.(), AGENDA_POLL_MS)
-
-  return state
+    })
+    items.sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start))
+    return { items, loading: false, connected: (value ?? []).some((l) => l !== null) }
+  }, [inApp, loaded, value, now, tz, days])
 }
 
 /** A small list of the agenda: time, title; an event opens its day on the calendar. Nothing outside the app. */

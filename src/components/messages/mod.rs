@@ -16,6 +16,7 @@ mod actions;
 pub mod clean;
 pub mod files;
 pub mod imap;
+mod lease;
 pub mod model;
 mod outgoing;
 pub mod parse;

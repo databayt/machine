@@ -103,6 +103,16 @@ export async function receiptsPending(): Promise<PendingView[]> {
   }
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `receipts://live` flowing; no payload. */
+export async function receiptsWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:tasks|receipts_watch", { on })
+}
+
+/** The same for one lane's issues: `tasks-issues/<department>/<repo>://live` (see `liveKey`). */
+export async function issuesWatch(on: boolean, department: string, repo: string): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:tasks|issues_watch", { on, department, repo })
+}
+
 /** Tries every pending receipt now; resolves with what is still pending. */
 export async function receiptsRetry(): Promise<PendingView[]> {
   if (!isTauri()) return []

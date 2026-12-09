@@ -51,3 +51,11 @@ export function leaseKeeper(deps: LeaseDeps, renewMs: number, startVisible: bool
     },
   }
 }
+
+/** The live name of a read with parameters: `base/<part>/<part>`, the same escaping as `key` in `ttl/live.rs` (letters,
+ *  digits and `-` stay, `_` becomes `__`, anything else `_<hex>_`), so the event `<name>://live` is a valid event name. */
+export function liveKey(base: string, ...parts: string[]): string {
+  const esc = (part: string) =>
+    Array.from(part, (c) => (/[A-Za-z0-9-]/.test(c) ? c : c === "_" ? "__" : `_${c.codePointAt(0)!.toString(16)}_`)).join("")
+  return [base, ...parts.map(esc)].join("/")
+}

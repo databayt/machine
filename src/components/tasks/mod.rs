@@ -25,6 +25,7 @@ mod types;
 mod upload_files;
 mod upload_put;
 mod upload_types;
+mod watch;
 
 pub use actions::flush_outbox;
 pub use claim::{finish_with, receipt_with, release_with, start_with, start_with_aware, task_is_private};

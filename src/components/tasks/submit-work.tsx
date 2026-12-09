@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { Locale } from "@/components/local/config";
-import { useVisibleInterval } from "@/lib/use-visible-interval";
+import { useLive } from "@/lib/use-live";
 import { pickLocalFiles } from "../media/actions";
-import { receiptsDiscard, receiptsPending, receiptsRetry, submitWork } from "./actions";
+import { useInMachine } from "../shell/content";
+import { receiptsDiscard, receiptsPending, receiptsRetry, receiptsWatch, submitWork } from "./actions";
 import { copy } from "./config";
 import { progressLine, splitSummary } from "./submit";
 import type { PendingView } from "./types";
@@ -38,11 +39,17 @@ export function SubmitWork({
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  // Receipts saved but not yet in kun's hands: shown until the heartbeat (or Retry) delivers them.
-  const [pending, setPending] = useState<PendingView[]>([]);
-  const refresh = useCallback(() => void receiptsPending().then(setPending), []);
-  useVisibleInterval(refresh, 30_000, { immediate: true });
-  const mine = pending.filter((p) => p.task === task);
+  // Receipts saved but not yet in kun's hands: shown until the heartbeat (or Retry) delivers them. Rust reads the outbox
+  // every half minute while this window holds the lease and sends `receipts://live` when it changed.
+  const inApp = useInMachine();
+  const { value: pending, setValue: setPending, reload: refresh } = useLive<PendingView[]>({
+    event: "receipts://live",
+    load: receiptsPending,
+    watch: receiptsWatch,
+    renewMs: 30_000,
+    enabled: inApp === true,
+  });
+  const mine = (pending ?? []).filter((p) => p.task === task);
 
   async function submit() {
     const { summary, next } = splitSummary(draft());

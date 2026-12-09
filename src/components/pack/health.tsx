@@ -5,10 +5,12 @@ import { CheckIcon, CircleAlertIcon, LoaderIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { useVisibleInterval } from "@/lib/use-visible-interval";
+import { onFresh } from "@/lib/fresh";
+import { liveKey } from "@/lib/live-lease";
+import { useLease } from "@/lib/use-live";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
-import { health as readHealth, healthFix } from "./actions";
+import { health as readHealth, healthFix, healthWatch } from "./actions";
 import type { Health, HealthLevel, HealthRow } from "./types";
 
 const EVERY_MS = 10 * 60_000;
@@ -26,8 +28,8 @@ export interface DeptHealth {
 }
 
 /**
- * The department's health: checked on mount, when the department changes, every 10 minutes and
- * when the window regains focus (at most every 2 minutes).
+ * The department's health: checked on mount, when the department changes and when the window regains focus (at most
+ * every 2 minutes); and every 10 minutes by Rust, which sends the light when it changed while this window holds the lease.
  */
 export function useDeptHealth(dept: string): DeptHealth {
   const [health, setHealth] = useState<Health | null>(null);
@@ -69,7 +71,15 @@ export function useDeptHealth(dept: string): DeptHealth {
       window.removeEventListener("focus", onFocus);
     };
   }, [dept, go]);
-  useVisibleInterval(() => void go(false, readHealth), dept ? EVERY_MS : null);
+  // One producer per department: its event carries the department in its name, so another's light never arrives here.
+  useLease((on) => healthWatch(on, dept), EVERY_MS, !!dept);
+  useEffect(() => {
+    if (!dept) return;
+    return onFresh<Health>(`${liveKey("pack-health", dept)}://live`, (h) => {
+      setHealth(h);
+      setManual(false);
+    });
+  }, [dept]);
 
   const recheck = useCallback(() => go(true, readHealth), [go]);
   const fix = useCallback(async () => {

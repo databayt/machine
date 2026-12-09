@@ -2,7 +2,7 @@ use tauri::{AppHandle, Runtime, ipc::Invoke};
 use tauri_plugin_dialog::DialogExt as _;
 
 use super::{
-    files, service,
+    files, lease, service,
     imap::RealImap,
     model::{
         FolderCount, FolderRole, MailAccount, MailError, MailFolder, MailMessage, MailPage, Picked, SendOutcome, SendRequest, clean_folder,
@@ -154,6 +154,12 @@ async fn unread() -> u32 {
     service::unread(&OsStore, &RealImap).await
 }
 
+/// `unread_watch` — `on` leases the unseen count: it is read every ten minutes and `unread://live` carries it when it changed.
+#[tauri::command]
+async fn unread_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    lease::set(&app, on);
+}
+
 /// Message and unread counts for every folder of one mailbox, for the sidebar badges.
 ///
 /// # Errors
@@ -167,6 +173,6 @@ async fn counts(address: String) -> Result<Vec<FolderCount>, MailError> {
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread, counts,
+        accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread, unread_watch, counts,
     ]
 }

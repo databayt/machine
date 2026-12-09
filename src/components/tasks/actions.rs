@@ -23,6 +23,7 @@ use super::{
     },
     types::TaskError,
     upload,
+    watch,
 };
 use crate::{
     network::{api::{Api, HttpApi}, host, model::Receipt, valid_task_id},
@@ -198,6 +199,19 @@ async fn issues(department: String, repos: Option<Vec<String>>) -> ghissues::Iss
 static GENERATED: crate::ttl::swr::Swr<(String, String), ghissues::IssuesView> =
     crate::ttl::swr::Swr::new("generated-issues", std::time::Duration::from_secs(30));
 
+/// `issues_watch` — `on` leases one lane's `issues` read: it is asked of `gh` every two minutes and
+/// `tasks-issues/<department>/<repo>://live` (names escaped, see `ttl::live::key`) carries the view when it changed.
+#[tauri::command]
+async fn issues_watch<R: Runtime>(app: AppHandle<R>, on: bool, department: String, repo: String) {
+    watch::issues(&app, on, department, repo);
+}
+
+/// `receipts_watch` — `on` leases the pending receipts: read every half minute, `receipts://live` carries them when they changed.
+#[tauri::command]
+async fn receipts_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    watch::receipts(&app, on);
+}
+
 /// `generated_issues` — the newest open issues kun's generators opened for a lane (department + repo). A
 /// changed list follows as `issues://fresh` with `{ department, repo, view }`. Never an error: a failed
 /// `gh` is an empty list with a reason, and is not kept.
@@ -258,5 +272,5 @@ async fn reply(repo: String, number: u32, body: String) -> Result<(), ghissues::
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_retry, receipts_discard, submit_work, issues, generated_issues, find_issue_by_text, take, reply, assignees, assign]
+    tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_watch, receipts_retry, receipts_discard, submit_work, issues, issues_watch, generated_issues, find_issue_by_text, take, reply, assignees, assign]
 }

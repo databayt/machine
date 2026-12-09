@@ -34,6 +34,7 @@ mod resource_types;
 mod speed;
 mod types;
 mod validation;
+mod watch;
 
 pub use clock::iso_from_unix;
 pub use cycle::sync_once;

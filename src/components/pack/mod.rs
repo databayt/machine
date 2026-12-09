@@ -32,6 +32,7 @@ mod station_quick;
 mod station_run;
 mod station_types;
 mod types;
+mod watch;
 mod workspace;
 
 pub use crate::repos::{SyncEvent, SyncState};

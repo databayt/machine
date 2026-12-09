@@ -192,6 +192,11 @@ export async function health(department: string): Promise<Health | null> {
   return invoke<Health>("plugin:pack|health", { department })
 }
 
+/** Grants or renews (true) or ends (false) the lease on one department's light: its event is `liveKey("pack-health", department)://live`. */
+export async function healthWatch(on: boolean, department: string): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:pack|health_watch", { on, department })
+}
+
 /** Runs the pack's `health.fix`, then the check again. */
 export async function healthFix(department: string): Promise<Health | null> {
   if (!isTauri()) return null

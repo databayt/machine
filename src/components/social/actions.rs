@@ -1,7 +1,7 @@
 use serde_json::Value;
-use tauri::{Runtime, ipc::Invoke};
+use tauri::{AppHandle, Runtime, ipc::Invoke};
 
-use super::{remote, types::SocialError};
+use super::{remote, types::SocialError, watch};
 use crate::network::api::HttpApi;
 
 fn kun() -> Result<HttpApi, SocialError> {
@@ -27,7 +27,7 @@ async fn social_calendar(brand: Option<String>) -> Result<Value, SocialError> {
 
 /// `social_drafts` — the answered drafts.
 #[tauri::command]
-async fn social_drafts() -> Result<Value, SocialError> {
+pub(super) async fn social_drafts() -> Result<Value, SocialError> {
     remote::drafts(&kun()?).await
 }
 
@@ -61,8 +61,15 @@ async fn social_media(brand: Option<String>, feature: Option<String>) -> Result<
 
 /// `social_queue` — the variants; with `all` also the sending and failed ones (their reason and link).
 #[tauri::command]
-async fn social_queue(all: Option<bool>) -> Result<Value, SocialError> {
+pub(super) async fn social_queue(all: Option<bool>) -> Result<Value, SocialError> {
     remote::queue(&kun()?, all.unwrap_or(false)).await
+}
+
+/// `social_queue_watch` — `on` leases the Queue's two reads (`social_drafts` and `social_queue` with `all`): every 15 s, and
+/// `social-queue://live` carries `{ drafts, queue }` (the raw answers) when they changed.
+#[tauri::command]
+async fn social_queue_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    watch::set(&app, on);
 }
 
 /// `social_queue_op` — one change to the queue: move (dates stay, posts move), edit the text, unschedule, remove.
@@ -123,6 +130,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         social_draft_refine,
         social_media,
         social_queue,
+        social_queue_watch,
         social_queue_op,
         social_publish,
         social_schedule,

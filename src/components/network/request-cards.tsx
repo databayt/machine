@@ -7,9 +7,10 @@ import { useCallback, useEffect, useReducer, useState } from "react"
 import type { Locale } from "@/components/local/config"
 
 import { button, quiet } from "../readiness/parts"
-import { getMessages, requestDecide } from "./actions"
+import { getMessages, messagesWatch, requestDecide } from "./actions"
+import type { MessagesResponse } from "./types"
 import { decideFailure, decideOpen, openIds, reduceDecide, requestCards, type RequestCard } from "./requests-pure"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { useLive } from "@/lib/use-live"
 
 const KEY = "kun.requests.open"
 const EVERY_MS = 60_000
@@ -48,18 +49,23 @@ export default function RequestCards({ lang }: { lang: Locale }) {
   const [hidden, setHidden] = useState(false)
   const hide = useCallback(() => setHidden(true), [])
 
-  const refresh = useCallback(async () => {
-    const got = await getMessages().catch(() => null)
-    if (!got) return
-    setCards(requestCards(got.messages))
+  // The inbox loads once; Rust reads it every minute while this window holds the lease and sends it when it changed.
+  const { value: inbox } = useLive<MessagesResponse>({
+    event: "messages://live",
+    load: () => getMessages().catch(() => null),
+    watch: messagesWatch,
+    renewMs: EVERY_MS,
+    enabled: true,
+  })
+  useEffect(() => {
+    if (!inbox) return
+    setCards(requestCards(inbox.messages))
     setOpen((kept) => {
-      const next = openIds(kept.length ? kept : read(), got.messages, decided)
+      const next = openIds(kept.length ? kept : read(), inbox.messages, decided)
       write(next)
       return next
     })
-  }, [decided])
-
-  useVisibleInterval(() => void refresh(), EVERY_MS, { immediate: true })
+  }, [inbox, decided])
 
   const shown = cards.filter((c) => open.includes(c.requestId) || decided.includes(c.requestId))
   if (hidden || shown.length === 0) return null

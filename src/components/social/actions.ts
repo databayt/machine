@@ -23,6 +23,12 @@ export const socialDraftRefine = (body: { parentId: string; instruction: string 
 export const socialMedia = async (brand: string, feature?: string): Promise<BrandMedia[]> => (await call<{ media?: BrandMedia[] }>("social_media", { brand, feature: feature ?? null })).media ?? []
 /** Every variant, sending and failed ones too (`?all=1`); an older kun answers the scheduled and published ones only. */
 export const socialQueue = async (): Promise<QueuedVariant[]> => (await call<{ variants?: QueuedVariant[] }>("social_queue", { all: true })).variants ?? []
+/** The Queue's two reads as one value, the shape `social-queue://live` carries (the raw answers of `social_drafts` and `social_queue`). */
+export type QueueLive = { drafts: { drafts?: AnsweredDraft[] }; queue: { variants?: QueuedVariant[] } }
+/** Grants or renews (true) or ends (false) the lease that keeps `social-queue://live` flowing; no payload. */
+export async function socialQueueWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:social|social_queue_watch", { on })
+}
 /** One change to the queue: move (dates stay, posts move), edit the text, unschedule, remove. Rejects with kun's sentence. */
 export const socialQueueOp = (body: QueueOp) => call<{ ok: boolean }>("social_queue_op", { body })
 export const socialPublish = (body: PostBody) => call<PostResult>("social_publish", { body })

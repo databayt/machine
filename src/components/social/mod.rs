@@ -11,6 +11,7 @@ mod config;
 pub mod remote;
 mod types;
 mod validation;
+mod watch;
 
 pub use config::{DISMISS_REASONS, MAX_BRIEF, MAX_CHANNELS, MAX_INSTRUCTION, MAX_MEDIA, MAX_NOTE, MAX_TEXT, MAX_URL};
 pub use types::SocialError;

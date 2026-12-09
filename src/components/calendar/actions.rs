@@ -1,8 +1,8 @@
-use tauri::{Runtime, ipc::Invoke};
+use tauri::{AppHandle, Runtime, ipc::Invoke};
 
 use super::{
     model::{Answer, CalError, CalEvent, CalInfo, Draft, Invite},
-    service,
+    service, watch,
     wire::RealWire,
 };
 use crate::profile::OsStore;
@@ -23,6 +23,14 @@ async fn calendars(address: String) -> Result<Vec<CalInfo>, CalError> {
 #[tauri::command]
 async fn events(address: String, from: String, to: String) -> Result<Vec<CalEvent>, CalError> {
     service::events(&OsStore, &RealWire, &address, &from, &to).await
+}
+
+/// `calendar_watch` — `on` leases one window of the `events` read for these mailboxes: it is read every five minutes and the
+/// lists (one per address, null for a mailbox whose read failed) come as `calendar/<scope>/…://live` when they changed. The
+/// page builds the name with `liveKey("calendar", scope, addresses.join(","), from, to)`.
+#[tauri::command]
+async fn calendar_watch<R: Runtime>(app: AppHandle<R>, on: bool, scope: String, addresses: Vec<String>, from: String, to: String) {
+    watch::set(&app, on, &scope, addresses, from, to);
 }
 
 /// One event by its resource address.
@@ -84,5 +92,5 @@ fn invite(address: String, ics: String) -> Result<Invite, CalError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![calendars, events, event, create, update, remove, rsvp, invite]
+    tauri::generate_handler![calendars, events, calendar_watch, event, create, update, remove, rsvp, invite]
 }

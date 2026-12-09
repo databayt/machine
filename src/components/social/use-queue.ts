@@ -1,30 +1,33 @@
 "use client"
 
-// social — the Queue's data: the drafts and the variants as one list, read now and then, with one change at a time applied
-// to it before kun answers (and put back with kun's sentence when it refuses). The list is never replaced while a person is
-// dragging or editing: a read that arrives then waits for them to let go.
+// social — the Queue's data: the drafts and the variants as one list, read once and then kept current (Rust reads both every
+// 15 s while this window holds the lease and sends them when they changed), with one change at a time applied to it before kun
+// answers (and put back with kun's sentence when it refuses). The list is never replaced while a person is dragging or
+// editing: a value that arrives then waits for them to let go.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { useLive } from "@/lib/use-live"
 
-import { socialDrafts, socialQueue, socialQueueOp } from "./actions"
+import { socialDrafts, socialQueue, socialQueueOp, socialQueueWatch, type QueueLive } from "./actions"
 import { applyMoves, mergeQueue, sortItems } from "./queue-pure"
 import { errorText } from "./pure"
 import type { AnsweredDraft, QueueItem, QueueMove, QueueOp, QueuedVariant } from "./types"
 
 const POLL_MS = 15_000
 
+/** What the two reads answer, as `social-queue://live` carries it. */
+const split = (v: QueueLive): [AnsweredDraft[], QueuedVariant[]] => [v.drafts.drafts ?? [], v.queue.variants ?? []]
+
 export function useQueue(enabled: boolean) {
   const [drafts, setDrafts] = useState<AnsweredDraft[]>([])
   const [variants, setVariants] = useState<QueuedVariant[]>([])
-  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [moves, setMoves] = useState<QueueMove[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const holds = useRef(0)
   const stale = useRef(false)
 
-  /** Reads both lists. `force` ignores a hold (after our own change). A hold keeps the read for later. */
+  /** Reads both lists now. `force` ignores a hold (after our own change). A hold keeps the read for later. */
   const load = useCallback(async (force = false) => {
     if (!force && holds.current > 0) {
       stale.current = true
@@ -42,15 +45,39 @@ export function useQueue(enabled: boolean) {
       setError(null)
     } catch (e) {
       setError(errorText(e))
-    } finally {
-      setLoaded(true)
     }
   }, [])
 
+  // The first read, and every later one Rust sends. A failed first read says why and leaves the lists empty.
+  const live = useLive<QueueLive>({
+    event: "social-queue://live",
+    load: async () => {
+      try {
+        const [drafts, variants] = await Promise.all([socialDrafts(), socialQueue()])
+        setError(null)
+        return { drafts: { drafts }, queue: { variants } }
+      } catch (e) {
+        setError(errorText(e))
+        return null
+      }
+    },
+    watch: socialQueueWatch,
+    renewMs: POLL_MS,
+    enabled,
+  })
+  const { value: arrived, loaded } = live
   useEffect(() => {
-    if (enabled) void load(true)
-  }, [enabled, load])
-  useVisibleInterval(() => void load(), enabled ? POLL_MS : null)
+    if (!arrived) return
+    if (holds.current > 0) {
+      stale.current = true
+      return
+    }
+    const [d, v] = split(arrived)
+    stale.current = false
+    setDrafts(d)
+    setVariants(v)
+    setError(null)
+  }, [arrived])
 
   /** Holds the list as it is (a drag, an edit). Returns the release; the last release reads again when something arrived meanwhile. */
   const hold = useCallback(() => {

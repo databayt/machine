@@ -1,15 +1,16 @@
 "use client"
 
 // machines — the one hook behind the page: the team from kun, this machine's settings and donor
-// state, and my pool jobs. It refreshes every 30 s (every 5 s while a job of mine is moving) and
-// when the network plugin says a message arrived (kun writes one when a job of mine finishes).
+// state, and my pool jobs. Each loads once; Rust then reads again while this window holds a lease (the team every 30 s, the
+// pool every 30 s, and every 5 s while a job of mine is moving) and sends a value only when it changed. The pool is also read
+// at once when the network plugin says a message arrived (kun writes one when a job of mine finishes).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { onTeamFresh } from "@/lib/fresh"
 
-import { getTeam, hasMachineToken, registerMachine } from "../network/actions"
-import type { MachineStatus } from "../network/types"
-import { poolJobs, poolStatus, type DonorStatus, type PoolList } from "../pool/actions"
+import { getTeam, hasMachineToken, registerMachine, teamWatch } from "../network/actions"
+import type { MachineStatus, TeamResponse } from "../network/types"
+import { poolJobs, poolStatus, poolWatch, type DonorStatus, type PoolList } from "../pool/actions"
 import { readinessFix } from "../readiness/actions"
 import { getProfile } from "../profile/actions"
 import { loadSettings, saveSettings } from "../settings/actions"
@@ -17,7 +18,7 @@ import type { Settings, ShareSettings } from "../settings/types"
 import { useInMachine } from "../shell/content"
 import { useTerminalFix } from "../terminal/use-fix"
 import { derive, failureOf, registerCodeOf, type Failure, type RegisterCode } from "./format"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { useLease, useLive } from "@/lib/use-live"
 
 export interface Me {
   login: string
@@ -56,22 +57,36 @@ export function useMachines() {
     setFailure(null)
   }, [])
 
-  const loadTeam = useCallback(async () => {
+  /** The first read of the team (and every `reload`): says why when nothing can be shown; null leaves the list as it is. */
+  const readTeam = useCallback(async (): Promise<TeamResponse | null> => {
     try {
       const answer = await getTeam()
-      if (answer) return show(answer.machines)
+      if (answer) return answer
     } catch (e) {
-      if (lastMachines) return
+      if (lastMachines) return null
       // Nothing to show: say why (no token yet, a refused token, or no connection).
       const has = await hasMachineToken().catch(() => null)
       if (!lastMachines) setFailure(failureOf(String(e), has))
-      return
+      return null
     }
     if (!lastMachines) setFailure(failureOf(null, await hasMachineToken().catch(() => null)))
-  }, [show])
+    return null
+  }, [])
+  const team = useLive<TeamResponse>({ event: "team://live", load: readTeam, watch: teamWatch, renewMs: SLOW, enabled: inApp === true })
+  const teamNow = team.now
+  useEffect(() => {
+    if (team.value) show(team.value.machines)
+  }, [team.value, show])
+  const loadTeam = team.reload
 
-  const loadMine = useCallback(async () => {
-    const [list, status] = await Promise.all([poolJobs().catch(() => null), poolStatus().catch(() => null)])
+  /** My jobs and the donor state, as one value; a read that fails leaves its half null. */
+  const readMine = useCallback(async () => {
+    const [jobs, status] = await Promise.all([poolJobs().catch(() => null), poolStatus().catch(() => null)])
+    return { jobs, status }
+  }, [])
+  const pool = useLive<{ jobs: PoolList | null; status: DonorStatus | null }>({ event: "pool://live", load: readMine, watch: (on) => poolWatch(on, false), renewMs: SLOW, enabled: inApp === true })
+  useEffect(() => {
+    const { jobs: list, status } = pool.value ?? {}
     if (list) {
       const news: string[] = []
       for (const j of list.mine) {
@@ -83,7 +98,8 @@ export function useMachines() {
       setJobs(list)
     }
     if (status) setDonor(status)
-  }, [])
+  }, [pool.value])
+  const loadMine = pool.reload
 
   const loadSelf = useCallback(async () => {
     const [p, s] = await Promise.all([getProfile().catch(() => null), loadSettings().catch(() => null)])
@@ -98,20 +114,12 @@ export function useMachines() {
   }, [])
 
   useEffect(() => {
-    if (!inApp) return
-    void loadSelf()
-    void loadTeam()
-    void loadMine()
-  }, [inApp, loadSelf, loadTeam, loadMine])
+    if (inApp) void loadSelf()
+  }, [inApp, loadSelf])
 
+  // While a job of mine moves, or the donor runs, the pool is read every 5 s: a second, faster lease on the same event.
   const moving = jobs?.mine.some((j) => j.status === "uploading" || j.status === "queued" || j.status === "running") ?? false
-  useVisibleInterval(
-    () => {
-      void loadMine()
-      void loadTeam()
-    },
-    inApp ? (moving || donor?.state === "running" ? FAST : SLOW) : null,
-  )
+  useLease((on) => poolWatch(on, true), FAST, inApp === true && (moving || donor?.state === "running"))
 
   useEffect(() => {
     if (!inApp) return
@@ -133,14 +141,14 @@ export function useMachines() {
   const all = useMemo<MachineStatus[] | null>(() => {
     if (!machines) return null
     // A snapshot can be old: online is the flag AND a recent last-seen time; then online first.
-    const list = derive(machines, Date.now())
+    const list = derive(machines, teamNow)
     if (!me || list.some((m) => m.login === me.login)) return list
     const self: MachineStatus = {
       login: me.login, name: me.name || me.login, os: me.os, departments: [], lastSeenAt: null, healthOk: null, currentTask: null,
       resources: null, share: settings?.share ?? null, online: true, readinessPercent: null, gate: null,
     }
     return [self, ...list]
-  }, [machines, me, settings])
+  }, [machines, me, settings, teamNow])
 
   /** Registers this machine through GitHub, then reads the team again. */
   const register = useCallback(async () => {

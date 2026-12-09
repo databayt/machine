@@ -14,6 +14,7 @@ pub mod params;
 mod queries;
 mod submit;
 mod types;
+mod watch;
 
 pub use types::PoolError;
 

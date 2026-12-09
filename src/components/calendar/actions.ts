@@ -16,6 +16,12 @@ export async function calEvents(address: string, from: string, to: string): Prom
   return invoke<CalEvent[]>("plugin:calendar|events", { address, from, to })
 }
 
+/** Grants or renews (true) or ends (false) the lease on one window of events for these mailboxes; the lists come as
+ *  `calendar/<scope>/…://live` (the name is `liveKey("calendar", scope, addresses.join(","), from, to)`). No payload. */
+export async function calendarWatch(on: boolean, scope: string, addresses: string[], from: string, to: string): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:calendar|calendar_watch", { on, scope, addresses, from, to })
+}
+
 /** One event by its `href`; for a series, the series itself (its first occurrence). */
 export async function calEvent(address: string, href: string): Promise<CalEvent> {
   return invoke<CalEvent>("plugin:calendar|event", { address, href })

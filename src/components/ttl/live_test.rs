@@ -11,7 +11,7 @@ use std::{
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
-use super::{Live, Watch};
+use super::{Live, Watch, key};
 
 const TICK: Duration = Duration::from_secs(10);
 const LEASE: Duration = Duration::from_secs(25);
@@ -164,4 +164,14 @@ async fn a_slow_compute_never_overlaps_itself() {
     });
     sleep(TICK * 8).await;
     assert_eq!(worst.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn key_is_a_valid_event_name_and_never_shared() {
+    assert_eq!(key("issues", &["tech", "kun"]), "issues/tech/kun");
+    assert_eq!(key("issues", &["tech", ""]), "issues/tech/");
+    assert_eq!(key("issues", &["a.b"]), "issues/a_2e_b");
+    assert_eq!(key("issues", &["a_b"]), "issues/a__b");
+    assert_ne!(key("issues", &["a.b"]), key("issues", &["a_2e_b"]));
+    assert!(key("issues", &["x y/é"]).chars().all(|c| c.is_ascii_alphanumeric() || "-_/".contains(c)));
 }

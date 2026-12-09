@@ -37,27 +37,36 @@ export function useLive<T>(opts: {
   enabled: boolean
 }): UseLive<T> {
   const { event, renewMs, enabled } = opts
-  const [state, setState] = useState<{ value: T | null; loaded: boolean; at: number }>(() => ({ value: null, loaded: false, at: Date.now() }))
-  const setValue = useCallback((v: T | null) => setState({ value: v, loaded: true, at: Date.now() }), [])
+  // Each value is stamped with the event it answers: when the event changes (another department, another repo) the old
+  // value is not shown for the new one.
+  const [stored, setStored] = useState<{ value: T | null; loaded: boolean; at: number; event: string }>(() => ({ value: null, loaded: false, at: Date.now(), event }))
+  const state = stored.event === event ? stored : { value: null, loaded: false, at: stored.at, event }
+  const setValueFor = useCallback((v: T | null, ev: string) => setStored({ value: v, loaded: true, at: Date.now(), event: ev }), [])
+  const setValue = useCallback((v: T | null) => setValueFor(v, ref.current.event), [setValueFor])
   const [now, setNow] = useState(() => Date.now())
   useVisibleInterval(() => setNow(Date.now()), enabled ? renewMs : null)
   const ref = useRef(opts)
   ref.current = opts
 
   const reload = useCallback(async () => {
-    setValue(await ref.current.load())
-  }, [setValue])
+    const { event: ev, load } = ref.current
+    const v = await load()
+    // Another department, repo or board was picked meanwhile: its own load answers for it; this one is old.
+    if (ref.current.event === ev) setValueFor(v, ev)
+  }, [setValueFor])
 
   useEffect(() => {
     if (!enabled) return
     let alive = true
     // Listen before the first read, so a change in between is not lost.
-    const off = isTauri() ? onFresh<T>(event, (p) => alive && setValue(p)) : () => {}
-    void ref.current.load().then((v) => alive && setValue(v))
+    const off = isTauri() ? onFresh<T>(event, (p) => alive && setValueFor(p, event)) : () => {}
+    // The watch of THIS event: a later render may hold another department's closure, and the old lease must end under its own key.
+    const watch = ref.current.watch
+    void ref.current.load().then((v) => alive && setValueFor(v, event))
     if (!isTauri()) return () => (alive = false)
     const lease = leaseKeeper(
       {
-        watch: (on) => ref.current.watch(on),
+        watch: (on) => watch(on),
         setInterval: (fn, ms) => setInterval(fn, ms),
         clearInterval: (id) => clearInterval(id as ReturnType<typeof setInterval>),
       },
@@ -72,7 +81,29 @@ export function useLive<T>(opts: {
       lease.dispose()
       off()
     }
-  }, [enabled, event, renewMs, setValue])
+  }, [enabled, event, renewMs, setValueFor])
 
-  return { ...state, now: Math.max(now, state.at), setValue, reload }
+  return { value: state.value, loaded: state.loaded, at: state.at, now: Math.max(now, state.at), setValue, reload }
+}
+
+/** A lease on a producer with no value of its own (its payload reaches the page through another `useLive` on the same
+ *  event): `watch(true)` now and every `renewMs` while `enabled` and the window is visible, `watch(false)` when not. */
+export function useLease(watch: (on: boolean) => Promise<unknown> | unknown, renewMs: number, enabled: boolean): void {
+  const ref = useRef(watch)
+  ref.current = watch
+  useEffect(() => {
+    if (!enabled || !isTauri()) return
+    const w = ref.current
+    const lease = leaseKeeper(
+      { watch: (on) => w(on), setInterval: (fn, ms) => setInterval(fn, ms), clearInterval: (id) => clearInterval(id as ReturnType<typeof setInterval>) },
+      renewMs,
+      !document.hidden,
+    )
+    const onVisibility = () => lease.visible(!document.hidden)
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility)
+      lease.dispose()
+    }
+  }, [enabled, renewMs])
 }

@@ -2,7 +2,7 @@
 
 // sales — the Funding view: the wave of ten first, then every eligible program, then those still to review.
 // Bare: no title, no toolbar. A row is the name over its chips, an icon to open the apply link and one to move the status.
-import { useCallback, useEffect, useState } from "react"
+import { useState } from "react"
 import { ChevronDownIcon, ChevronUpIcon, ExternalLinkIcon, ListChecksIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -10,34 +10,20 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 import { ErrorLine, Muted, useAction, word, type T } from "../support/parts"
-import { openUrl, salesFunding, setFundingStatus } from "./actions"
+import { openUrl, salesFunding, salesFundingWatch, setFundingStatus } from "./actions"
 import { copy } from "./config"
 import { FUNDING_STATUSES, dayText, deadlineInfo, errorText, fundingSections, isUrgent, openLink, scorecard } from "./pure"
 import type { FundingProgram, FundingState } from "./types"
+import { useKept } from "./use-kept"
 import { Num } from "./views"
 
-const REFRESH_MS = 60_000
-
-/** Loads the board now and every minute; a failed read keeps the last good one and says why. */
+/** Loads the board now; Rust reads it again every minute while this window holds the lease and sends it when it changed. A
+ *  failed read keeps the last good one and says why. */
 function useFunding() {
-  const [state, setState] = useState<FundingState | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const reload = useCallback(async () => {
-    try {
-      setState(await salesFunding())
-      setError(null)
-    } catch (e) {
-      setError(errorText(e))
-    }
-  }, [])
-  useEffect(() => {
-    void reload()
-  }, [reload])
-  useVisibleInterval(() => void reload(), REFRESH_MS)
-  return { state, error, reload }
+  const { value, error, reload } = useKept<FundingState>({ event: "sales-funding://live", read: salesFunding, watch: salesFundingWatch, enabled: true })
+  return { state: value, error, reload }
 }
 
 const chip = "bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-[11px] leading-none"

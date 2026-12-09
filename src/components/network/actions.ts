@@ -29,6 +29,16 @@ export async function getTeam(department?: string): Promise<TeamResponse | null>
   return invoke<TeamResponse>("plugin:network|team", { department: department ?? null })
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `team://live` (the whole roster) flowing; no payload. */
+export async function teamWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:network|team_watch", { on })
+}
+
+/** The same for the inbox: `messages://live`. */
+export async function messagesWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:network|messages_watch", { on })
+}
+
 /** Stores the machine token in the OS credential store. It is never read back. */
 export async function setMachineToken(token: string): Promise<void> {
   if (!isTauri()) return

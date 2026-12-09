@@ -85,6 +85,11 @@ export async function mailSend(args: {
   })
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `unread://live` flowing; no payload. */
+export async function mailUnreadWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:messages|unread_watch", { on })
+}
+
 /** Unseen mail across the connected mailboxes; 0 outside the app or on any failure. */
 export async function mailUnread(): Promise<number> {
   if (!isTauri()) return 0

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { leaseKeeper } from "./live-lease.ts"
+import { leaseKeeper, liveKey } from "./live-lease.ts"
 
 function rig() {
   const calls: boolean[] = []
@@ -76,4 +76,11 @@ test("a failing watch does not throw", async () => {
   l.visible(false)
   l.dispose()
   await new Promise((res) => setTimeout(res, 0))
+})
+
+test("liveKey escapes like the Rust key", () => {
+  assert.equal(liveKey("issues", "tech", "kun"), "issues/tech/kun")
+  assert.equal(liveKey("issues", "tech", ""), "issues/tech/")
+  assert.equal(liveKey("issues", "a.b"), "issues/a_2e_b")
+  assert.equal(liveKey("issues", "a_b"), "issues/a__b")
 })

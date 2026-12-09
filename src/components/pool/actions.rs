@@ -1,7 +1,7 @@
 use std::sync::{Arc, PoisonError};
 
 use serde_json::{Value, json};
-use tauri::{Runtime, ipc::{Channel, Invoke}};
+use tauri::{AppHandle, Runtime, ipc::{Channel, Invoke}};
 
 use super::{
     donor,
@@ -10,6 +10,7 @@ use super::{
     queries::{STATE, evaluate, set_state},
     submit::submit_with,
     types::PoolError,
+    watch,
 };
 use crate::{
     network::api::{self, HttpApi},
@@ -20,8 +21,15 @@ use crate::{
 
 /// `pool_jobs` — my jobs and, when sharing, the queue.
 #[tauri::command]
-async fn pool_jobs() -> Result<PoolList, PoolError> {
+pub(super) async fn pool_jobs() -> Result<PoolList, PoolError> {
     Ok(api::get_json(&HttpApi::from_process()?, "/api/machine/pool").await?)
+}
+
+/// `pool_watch` — `on` leases `{ jobs, status }` (what `pool_jobs` and `pool_status` answer): `pool://live` carries it when it
+/// changed, read every 30 s, or every 5 s with `fast` (a job of mine is moving or the donor runs). The fast lease is separate.
+#[tauri::command]
+async fn pool_watch<R: Runtime>(app: AppHandle<R>, on: bool, fast: bool) {
+    watch::set(&app, on, fast);
 }
 
 /// `pool_submit` — send a job: create, upload the files (progress events), mark ready.
@@ -81,7 +89,7 @@ async fn pool_download(id: String) -> Result<String, PoolError> {
 
 /// `pool_status` — what the donor side is doing, and why it is not eligible when it is not.
 #[tauri::command]
-async fn pool_status() -> DonorStatus {
+pub(super) async fn pool_status() -> DonorStatus {
     let running = STATE.lock().unwrap_or_else(PoisonError::into_inner).state == "running";
     if !running && let Some((_, mut status)) = evaluate().await {
         let keep = STATE.lock().unwrap_or_else(PoisonError::into_inner).reason.clone().filter(|r| r == "doctor" || r == "no-token");
@@ -96,5 +104,5 @@ async fn pool_status() -> DonorStatus {
 
 
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![pool_jobs, pool_submit, pool_cancel, pool_download, pool_status]
+    tauri::generate_handler![pool_jobs, pool_watch, pool_submit, pool_cancel, pool_download, pool_status]
 }

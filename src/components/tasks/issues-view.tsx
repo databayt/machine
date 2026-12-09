@@ -5,14 +5,15 @@
 // (take, assign, reply) runs on a click only, with a busy state and its error on the row.
 import { MoreHorizontalIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { liveKey } from "@/lib/live-lease"
+import { useLive } from "@/lib/use-live"
 import { cn } from "@/lib/utils"
 
 import { handOffHome } from "../chat/handoff"
@@ -21,24 +22,21 @@ import { getProfile } from "../profile/actions"
 import { useInMachine } from "../shell/content"
 import { ErrorLine, Muted, Pill } from "../support/parts"
 import { openExternal } from "../web/actions"
-import { assignIssue, getIssues, issueAssignees, replyIssue, takeIssue } from "./actions"
+import { assignIssue, getIssues, issueAssignees, issuesWatch, replyIssue, takeIssue } from "./actions"
 import { issuesCopy as copy } from "./config"
-import { filterIssues, mergeIssues, priorityOf, sortIssues, type BannerIssue, type IssueFilter, type Person } from "./issues"
+import { filterIssues, mergeIssues, priorityOf, sortIssues, type BannerIssue, type IssueFilter, type IssuesView, type Person } from "./issues"
 
-/** `gh` is asked at most this often (it is a GitHub call). */
+/** Rust asks `gh` this often (it is a GitHub call) while this window holds the lease. */
 const REFRESH_MS = 120_000
 /** The rows shown before "Show all". */
 const FIRST = 20
 
-type Loaded = { lane: string; issues: BannerIssue[]; reason: string | null }
 type Dialogs = { kind: "assign" | "reply"; issue: BannerIssue } | null
 
 export function IssuesTab({ dept, repo, lang }: { dept: string; repo: string; lang: Locale }): React.JSX.Element | null {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const inApp = useInMachine()
-  const lane = `${dept}\n${repo}`
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [login, setLogin] = useState<string | null>(null)
   const [filter, setFilter] = useState<IssueFilter>("all")
   const [all, setAll] = useState(false)
@@ -47,23 +45,24 @@ export function IssuesTab({ dept, repo, lang }: { dept: string; repo: string; la
   const [busy, setBusy] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [dialog, setDialog] = useState<Dialogs>(null)
-  const laneRef = useRef(lane)
-  laneRef.current = lane
-
-  const load = useCallback(async () => {
-    const asked = `${dept}\n${repo}`
-    const v = await getIssues(dept, repo ? [repo] : [])
-    if (laneRef.current !== asked) return // another lane was picked meanwhile
-    setLoaded({ lane: asked, issues: mergeIssues(v.issues, []).filter((i) => !repo || i.repo === repo), reason: v.reason })
-  }, [dept, repo])
+  // One producer per lane: its event carries the lane in its name, so another lane's rows never arrive here.
+  const { value } = useLive<IssuesView>({
+    event: `${liveKey("tasks-issues", dept, repo)}://live`,
+    load: () => getIssues(dept, repo ? [repo] : []),
+    watch: (on) => issuesWatch(on, dept, repo),
+    renewMs: REFRESH_MS,
+    enabled: inApp === true,
+  })
+  const mine = useMemo(
+    () => (value ? { issues: mergeIssues(value.issues, []).filter((i) => !repo || i.repo === repo), reason: value.reason } : null),
+    [value, repo],
+  )
 
   useEffect(() => {
     setAll(false)
     setPeople({})
     setErrors({})
-    if (inApp) void load()
-  }, [inApp, load])
-  useVisibleInterval(() => void load(), inApp ? REFRESH_MS : null)
+  }, [dept, repo])
   useEffect(() => {
     let live = true
     // The GitHub name learned from an earlier Take; else the profile's.
@@ -75,8 +74,6 @@ export function IssuesTab({ dept, repo, lang }: { dept: string; repo: string; la
     }
   }, [])
 
-  // Never another lane's rows while this one loads.
-  const mine = loaded && loaded.lane === lane ? loaded : null
   const rows = useMemo(() => sortIssues((mine?.issues ?? []).map((i) => ({ ...i, assignees: people[i.key] ?? i.assignees }))), [mine, people])
   const counts = useMemo(
     () => ({ all: rows.length, mine: filterIssues(rows, "mine", login).length, free: filterIssues(rows, "free", login).length }),

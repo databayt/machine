@@ -4,25 +4,25 @@
 // switch) and Sync at the top. The engine Mac drives its own list; a teammate asks the Mac through kun and sees "Waiting for the Mac"
 // until the Mac's next tick clears the request, so an ask is never shown as done.
 import { PlayIcon } from "lucide-react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Switch } from "@/components/ui/switch"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { useLive } from "@/lib/use-live"
 
-import { jobsList, jobsPause, jobsResume, jobsRun } from "../jobs/actions"
+import { jobsList, jobsPause, jobsResume, jobsRun, jobsWatch, type JobList } from "../jobs/actions"
 import { toneOf } from "../jobs/pure"
 import { useInMachine } from "../shell/content"
 import { Dot, ErrorLine, Muted, Pill, type T } from "../support/parts"
-import { salesMe, teamJobsAsk, teamJobsList } from "./actions"
+import { salesMe, teamJobsAsk, teamJobsList, teamJobsWatch } from "./actions"
 import { copy } from "./config"
 import { SYNC_KEY, asksFirst, errorText, jobLine, jobRows, loopVerb, pendingFor, type JobFacts, type JobRow, type JobSpec } from "./pure"
-import type { JobRequest, Why } from "./types"
+import type { JobRequest, TeamJobs, Why } from "./types"
 
-// The same visible-only minute the Jobs page uses (use-jobs.ts).
+// The same minute the Jobs page uses (use-jobs.ts): Rust reads again while this window holds the lease.
 const REFRESH_MS = 60_000
 
 type Verb = "run" | "pause" | "resume"
@@ -35,35 +35,32 @@ export function SalesJobs({ jobs, lang }: { jobs: JobSpec[]; lang: Locale }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const inApp = useInMachine()
-  const [data, setData] = useState<Data | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [now, setNow] = useState(() => Date.now())
+  const [teammate, setTeammate] = useState<boolean | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
-  const teammate = useRef<boolean | null>(null)
 
-  const load = useCallback(async () => {
-    if (teammate.current === null) teammate.current = (await salesMe())?.teammate ?? true
-    if (!teammate.current) {
-      // The engine Mac reads its own list; when that is unavailable it asks kun like anyone else.
-      const l = await jobsList()
-      if (l?.available) {
-        setData({ source: "engine", facts: l.jobs, pending: [] })
-        setFailed(false)
-        setNow(Date.now())
-        return
-      }
-    }
-    const team = await teamJobsList()
-    setData(team ? { source: "team", facts: team.jobs, pending: team.pending } : null)
-    setFailed(team === null)
-    setNow(Date.now())
-  }, [])
   useEffect(() => {
-    if (inApp) void load()
-  }, [inApp, load])
-  useVisibleInterval(() => void load(), inApp ? REFRESH_MS : null)
+    if (inApp) void salesMe().then((m) => setTeammate(m?.teammate ?? true))
+  }, [inApp])
+  // The engine Mac reads its own list (the Jobs page's producer, `jobs://live`); when that is unavailable, and on every
+  // teammate's computer, it asks kun like anyone else (`sales-jobs://live`). Only the one in use holds a lease.
+  const engine = useLive<JobList>({ event: "jobs://live", load: jobsList, watch: jobsWatch, renewMs: REFRESH_MS, enabled: inApp === true && teammate === false })
+  const engineOn = engine.value?.available === true
+  const team = useLive<TeamJobs>({
+    event: "sales-jobs://live",
+    load: teamJobsList,
+    watch: teamJobsWatch,
+    renewMs: REFRESH_MS,
+    enabled: inApp === true && teammate !== null && !engineOn && (teammate || engine.loaded),
+  })
+  const data = useMemo<Data | null>(() => {
+    if (engineOn && engine.value) return { source: "engine", facts: engine.value.jobs, pending: [] }
+    return team.value ? { source: "team", facts: team.value.jobs, pending: team.value.pending } : null
+  }, [engineOn, engine.value, team.value])
+  const failed = !engineOn && team.loaded && team.value === null
+  const now = engineOn ? engine.now : team.now
+  const load = engineOn ? engine.reload : team.reload
 
   const perform = async (key: string, verb: Verb, confirm: boolean) => {
     if (!data) return

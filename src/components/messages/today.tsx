@@ -4,17 +4,17 @@
 // zone, time + title. An event that is a Kun meeting gets a Join link into the meeting room.
 import { Video } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { useMemo } from "react"
 
 import type { Locale } from "@/components/local/config"
 
-import { calEvents } from "../calendar/actions"
 import { addDays, eventsOn, instantOf, isoOf, keyOf, localZone, timeLabel, todayIn } from "../calendar/pure"
 import type { CalEvent } from "../calendar/types"
+import { useDayEvents } from "../calendar/use-day-events"
 import { tr } from "../chat/config"
 import { isMeeting, meetingHref } from "../meeting/pure"
 import { copy } from "./config"
-import { useVisibleInterval } from "@/lib/use-visible-interval"
+import { useInMachine } from "../shell/content"
 
 /** A calendar can hold the same event for both mailboxes (a shared guest list): once is enough. */
 function dedupe(list: CalEvent[]): CalEvent[] {
@@ -29,39 +29,21 @@ function dedupe(list: CalEvent[]): CalEvent[] {
 
 export function TodayEvents({ lang, addresses }: { lang: Locale; addresses: string[] }) {
   const t = tr(lang === "ar")
-  const [events, setEvents] = useState<CalEvent[] | null>(null)
-  const key = addresses.join("|")
-  const reload = useRef<(() => void) | null>(null)
-
-  useEffect(() => {
-    if (addresses.length === 0) {
-      setEvents([])
-      return
-    }
-    let live = true
-    const load = () => {
-      const tz = localZone()
-      const day = todayIn(tz, Date.now())
-      const from = isoOf(instantOf(day, 0, tz))
-      const to = isoOf(instantOf(addDays(day, 1), 0, tz))
-      void Promise.all(addresses.map((a) => calEvents(a, from, to).catch(() => [] as CalEvent[]))).then((lists) => {
-        if (live) setEvents(eventsOn(dedupe(lists.flat()), day, tz).filter((e) => !e.cancelled))
-      })
-    }
-    load()
-    reload.current = load
-    return () => {
-      live = false
-      reload.current = null
-    }
-    // `addresses` is read through its joined key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-  useVisibleInterval(() => reload.current?.(), 300_000)
+  const inApp = useInMachine()
+  // The day in this computer's zone; after midnight the next render asks for the new one. Rust reads both calendars every
+  // five minutes while this window holds the lease and sends the lists when they changed.
+  const tz = localZone()
+  const day = todayIn(tz, Date.now())
+  const from = isoOf(instantOf(day, 0, tz))
+  const to = isoOf(instantOf(addDays(day, 1), 0, tz))
+  const { value, loaded } = useDayEvents("today", addresses, from, to, inApp === true)
+  const events = useMemo(
+    () => (addresses.length === 0 ? [] : loaded ? eventsOn(dedupe((value ?? []).flatMap((l) => l ?? [])), day, tz).filter((e) => !e.cancelled) : null),
+    [addresses.length, loaded, value, day, tz],
+  )
 
   if (events === null) return null
   if (events.length === 0) return <p className="text-muted-foreground px-2 py-1 text-xs">{t(copy.noEventsToday)}</p>
-  const tz = localZone()
   return (
     <ul className="flex flex-col gap-0.5">
       {events.map((e) => (

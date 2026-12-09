@@ -14,6 +14,7 @@ pub mod ics;
 pub mod model;
 pub mod service;
 mod session;
+mod watch;
 pub mod wire;
 
 use tauri::{

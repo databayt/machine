@@ -1,6 +1,6 @@
 use std::sync::{Arc, PoisonError};
 
-use tauri::{Emitter, Runtime, ipc::Invoke};
+use tauri::{AppHandle, Emitter, Runtime, ipc::Invoke};
 
 use super::{
     api::{self, HttpApi},
@@ -12,6 +12,7 @@ use super::{
     requests,
     token,
     types::NetError,
+    watch,
 };
 
 /// `health` — the last report, or nothing before the first pass finishes.
@@ -50,6 +51,24 @@ async fn team<R: Runtime>(app: tauri::AppHandle<R>, department: Option<String>) 
         return Ok(got);
     };
     team_with(&api, Some(&d)).await
+}
+
+/// `team_watch` — `on` leases the whole roster (what `team` answers without a department): read every 30 s, `team://live`
+/// carries it when it changed.
+#[tauri::command]
+async fn team_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    let handle = app.clone();
+    watch::roster(&app, on, move || {
+        let handle = handle.clone();
+        async move { team(handle, None).await.ok().and_then(|v| serde_json::to_value(v).ok()) }
+    });
+}
+
+/// `messages_watch` — `on` leases the inbox (what `messages` answers, reading marks it read as before): read every minute,
+/// `messages://live` carries it when it changed.
+#[tauri::command]
+async fn messages_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    watch::inbox(&app, on, || async { messages().await.ok().and_then(|v| serde_json::to_value(v).ok()) });
 }
 
 /// `messages` — the inbox (unread first). Reading marks them read on the server.
@@ -135,5 +154,5 @@ fn has_token() -> Result<bool, NetError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![health, check_now, team, messages, send_message, request_create, requests_mine, request_decide, report_submit, report_mine, report_upload, set_token, register, has_token]
+    tauri::generate_handler![health, check_now, team, team_watch, messages, messages_watch, send_message, request_create, requests_mine, request_decide, report_submit, report_mine, report_upload, set_token, register, has_token]
 }

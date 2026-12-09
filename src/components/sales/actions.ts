@@ -19,6 +19,11 @@ export async function salesState(): Promise<SalesState | null> {
   }
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `sales://live` flowing; no payload. */
+export async function salesWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:sales|sales_watch", { on })
+}
+
 /** The signed-in login and whether this is a teammate's laptop; null outside the app or on any failure. */
 export async function salesMe(): Promise<Me | null> {
   if (!isTauri()) return null
@@ -45,6 +50,11 @@ export function salesPipeline(): Promise<Company[]> {
 export function openWhatsapp(companyId: string): Promise<Opened> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<Opened>("plugin:sales|sales_open_whatsapp", { companyId })
+}
+
+/** Grants or renews (true) or ends (false) the lease that keeps `sales-funding://live` flowing; no payload. */
+export async function salesFundingWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:sales|sales_funding_watch", { on })
 }
 
 /** Records one touch (sent, replied, paid or a note) as this machine's login; rejects with the script's reason. */
@@ -118,6 +128,11 @@ export function crmWhatsapp(repo: string, sub: string, id: string): Promise<void
   return invoke<void>("plugin:sales|sales_crm_whatsapp", { repo, sub, id })
 }
 
+/** Grants or renews (true) or ends (false) the lease on one board (no search): its event is `liveKey("sales-crm", repo, sub)://live`. */
+export async function crmWatch(on: boolean, repo: string, sub: string): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:sales|sales_crm_watch", { on, repo, sub })
+}
+
 /** The team's jobs as the Mac pushed them, with the requests still waiting for it; null outside the app or on a failure. */
 export async function teamJobsList(): Promise<TeamJobs | null> {
   if (!isTauri()) return null
@@ -128,6 +143,11 @@ export async function teamJobsList(): Promise<TeamJobs | null> {
   }
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `sales-jobs://live` flowing; no payload. */
+export async function teamJobsWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:sales|sales_jobs_watch", { on })
+}
+
 /** Asks the Mac to run, pause or resume a job. `ok: false` with reason `confirm` resolves as an answer. */
 export function teamJobsAsk(key: string, verb: "run" | "pause" | "resume", confirm = false): Promise<CrmChanged> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
@@ -135,6 +155,11 @@ export function teamJobsAsk(key: string, verb: "run" | "pause" | "resume", confi
 }
 
 // --- the Mkan tabs (Sales > Mkan: funnel, viewings, brokers) ---
+
+/** Grants or renews (true) or ends (false) the lease on one Mkan feed: its event is `liveKey("sales-mkan", view)://live`. */
+export async function mkanWatch(on: boolean, view: "funnel" | "viewings" | "brokers"): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:sales|sales_mkan_watch", { on, view })
+}
 
 /** One Mkan feed as kun passes it on (masked at the source); rejects with the reason, resolves with the raw JSON for mkan-pure's readers. */
 export function mkanFeed(view: "funnel" | "viewings" | "brokers"): Promise<unknown> {

@@ -11,6 +11,11 @@ export async function poolJobs(): Promise<PoolList | null> {
   return invoke<PoolList>("plugin:pool|pool_jobs")
 }
 
+/** Grants or renews (true) or ends (false) the lease that keeps `pool://live` (`{ jobs, status }`) flowing; `fast` is the 5 s loop. No payload. */
+export async function poolWatch(on: boolean, fast: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:pool|pool_watch", { on, fast })
+}
+
 /** Creates the job, uploads the files (progress on `onEvent`), and queues it. Rejects with one line. */
 export async function poolSubmit(
   kind: string,

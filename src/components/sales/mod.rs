@@ -34,6 +34,7 @@ mod queries;
 mod scripts;
 mod types;
 mod validation;
+mod watch;
 
 pub use config::{IDS_PER_FILTER, KINDS, LOG_KINDS, MAX_NOTE, MAX_TEXT, MAX_TOUCH, OPEN_FILTER};
 pub use metrics::{

@@ -1,4 +1,4 @@
-use tauri::{Runtime, ipc::Invoke};
+use tauri::{AppHandle, Runtime, ipc::Invoke};
 
 use super::{
     config::{APPROVE_TIMEOUT, MAX_TEXT, SCRIPT_TIMEOUT},
@@ -15,6 +15,7 @@ use super::{
     },
     types::{Approved, Company, Draft, Logged, Me, Opened, Rendered, SalesError, SalesState},
     validation::{ids_filters, phone_digits, valid_company_id, wa_url_text},
+    watch,
 };
 use crate::{network::api::HttpApi, profile};
 
@@ -38,11 +39,17 @@ fn login() -> Result<String, SalesError> {
 
 /// `sales_state` — today, the wave proposals with their messages, and the funnel numbers.
 #[tauri::command]
-async fn sales_state() -> Result<SalesState, SalesError> {
+pub(super) async fn sales_state() -> Result<SalesState, SalesError> {
     if remote() {
         return remote::state(&kun()?).await;
     }
     Ok(dirs::home_dir().map(|h| read_state(&h.join(".claude"), &hogwarts_dir(&h))).unwrap_or_default())
+}
+
+/// `sales_watch` — `on` leases `sales_state`: it is read every minute and `sales://live` carries it when it changed.
+#[tauri::command]
+async fn sales_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    watch::state(&app, on);
 }
 
 /// `sales_me` — the profile's login and whether the sales files are kun's (a teammate), so "Mine" can default on for teammates.
@@ -166,11 +173,17 @@ async fn sales_approve(wave: String) -> Result<Approved, SalesError> {
 /// `sales_funding` — the Funding & Programs board: Twenty's programs merged with the newest wave (this Mac holds the
 /// Databayt key), or kun's answer for the same shape on a teammate's machine.
 #[tauri::command]
-async fn sales_funding() -> Result<funding::FundingState, SalesError> {
+pub(super) async fn sales_funding() -> Result<funding::FundingState, SalesError> {
     if funding::has_key() {
         return funding::local_state().await;
     }
     remote::funding(&kun()?).await
+}
+
+/// `sales_funding_watch` — the same for `sales_funding`: `sales-funding://live`.
+#[tauri::command]
+async fn sales_funding_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    watch::funding(&app, on);
 }
 
 /// `sales_funding_status` — moves one program to PREPARING, SUBMITTED, INTERVIEW, ACCEPTED, REJECTED or CLAIMED.
@@ -198,7 +211,7 @@ fn sales_open_url(url: String) -> Result<(), SalesError> {
 /// `sales_crm_list` — one board: the sub's stages and records (at most 50), or with `q` a search of the name over every stage.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-async fn sales_crm_list(repo: String, sub: String, q: Option<String>) -> Result<crm::CrmList, SalesError> {
+pub(super) async fn sales_crm_list(repo: String, sub: String, q: Option<String>) -> Result<crm::CrmList, SalesError> {
     remote::crm_list(&kun()?, &repo, &sub, q.as_deref()).await
 }
 
@@ -235,8 +248,14 @@ async fn sales_crm_whatsapp(repo: String, sub: String, id: String) -> Result<(),
 
 /// `sales_jobs_list` — the team's jobs as the Mac last pushed them, with the requests still waiting for it.
 #[tauri::command]
-async fn sales_jobs_list() -> Result<crm::TeamJobs, SalesError> {
+pub(super) async fn sales_jobs_list() -> Result<crm::TeamJobs, SalesError> {
     remote::team_jobs(&kun()?).await
+}
+
+/// `sales_jobs_watch` — the same for `sales_jobs_list`: `sales-jobs://live`.
+#[tauri::command]
+async fn sales_jobs_watch<R: Runtime>(app: AppHandle<R>, on: bool) {
+    watch::jobs(&app, on);
 }
 
 /// `sales_jobs_ask` — asks the Mac to `run`, `pause` or `resume` a job; a job that wants a yes answers `confirm` with its why.
@@ -249,12 +268,25 @@ async fn sales_jobs_ask(key: String, verb: String, confirm: Option<bool>) -> Res
 /// `sales_mkan` — one Mkan feed (`funnel`, `viewings` or `brokers`) as kun passes it on; masked at the source.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
-async fn sales_mkan(view: String) -> Result<serde_json::Value, SalesError> {
+pub(super) async fn sales_mkan(view: String) -> Result<serde_json::Value, SalesError> {
     remote::mkan_feed(&kun()?, &view).await
+}
+
+/// `sales_mkan_watch` — the same for `sales_mkan`, one producer per feed: `sales-mkan/<view>://live`.
+#[tauri::command]
+async fn sales_mkan_watch<R: Runtime>(app: AppHandle<R>, on: bool, view: String) {
+    watch::mkan(&app, on, view);
+}
+
+/// `sales_crm_watch` — the same for `sales_crm_list` without a search, one producer per board: the name is
+/// `liveKey("sales-crm", repo, sub)` (see `ttl::live::key`), so a board's own event never carries another's records.
+#[tauri::command]
+async fn sales_crm_watch<R: Runtime>(app: AppHandle<R>, on: bool, repo: String, sub: String) {
+    watch::crm(&app, on, repo, sub);
 }
 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![sales_state, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_ask, sales_mkan]
+    tauri::generate_handler![sales_state, sales_watch, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_watch, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_watch, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_watch, sales_jobs_ask, sales_mkan, sales_mkan_watch]
 }
