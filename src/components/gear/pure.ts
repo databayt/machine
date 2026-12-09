@@ -3,10 +3,10 @@
 // returns, the request `station compose` writes from them) used to live in production/settings-pure.ts, which
 // now keeps only what is about films and re-exports these names.
 
-export interface L {
-  en: string
-  ar: string
-}
+import { isObj, type L, lab, str } from "./read.ts"
+export type { L } from "./read.ts"
+export { type Composed, panelChoices, parseCompose, withoutNew } from "./compose.ts"
+export { type GearFocus, hasFocus, type PlusHandlers, type PlusRow, parsePlus, usablePlus } from "./plus-menu.ts"
 
 export interface SettingOption {
   value: string
@@ -67,19 +67,6 @@ export interface SettingsDoc {
   open: string | null
 }
 
-type Obj = Record<string, unknown>
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v)
-const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null)
-
-/** `{ en, ar }` (either may be missing: the other fills in) or a plain string. */
-function lab(v: unknown): L | null {
-  if (typeof v === "string") return v.trim() ? { en: v, ar: v } : null
-  if (!isObj(v)) return null
-  const en = str(v.en)
-  const ar = str(v.ar)
-  const one = en ?? ar
-  return one ? { en: en ?? one, ar: ar ?? one } : null
-}
 
 function parseOption(raw: unknown): SettingOption | null {
   if (!isObj(raw)) return null
@@ -141,62 +128,6 @@ export function parseSettings(raw: unknown): SettingsDoc | null {
   return tabs.length ? { tabs, jobs, sentence: lab(raw.sentence), open: str(raw.open) } : null
 }
 
-/** What `station compose` made of the choices. `formula` is null when they compose no request. */
-export interface Composed {
-  formula: string | null
-  route: string | null
-  record: string | null
-  picks: Record<string, string>
-  /** Formula slots; may hold the reserved `new: "1"`, which only a fill may carry. */
-  set: Record<string, string>
-  sentence: L
-  keywords: string[]
-  tools: string[]
-  workflow: string | null
-  missing: string[]
-}
-
-/**
- * The panel's choices as words for the request, when they compose no formula (Marketing's Post tab: brand, channel, type): the
- * request carries them or they are lost. A composed formula already carries its own; no choices, no words.
- */
-export function panelChoices(c: Pick<Composed, "formula" | "picks" | "sentence"> | null, isAr: boolean): string {
-  const keys = c && !c.formula ? Object.keys(c.picks) : []
-  if (!c || keys.length === 0) return ""
-  const line = isAr ? c.sentence.ar : c.sentence.en
-  return `\n\n## Panel choices\n${line ? `- ${line}\n` : ""}- ${keys.map((k) => `${k}: ${c.picks[k]}`).join(", ")}`
-}
-
-function strMap(v: unknown): Record<string, string> {
-  const out: Record<string, string> = {}
-  if (isObj(v)) for (const [k, x] of Object.entries(v)) if (typeof x === "string") out[k] = x
-  return out
-}
-
-const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
-
-/** The `station compose` JSON; null on an error answer or anything that is not an object. */
-export function parseCompose(raw: unknown): Composed | null {
-  if (!isObj(raw) || raw.error) return null
-  return {
-    formula: str(raw.formula),
-    route: str(raw.route),
-    record: str(raw.record),
-    picks: strMap(raw.picks),
-    set: strMap(raw.set),
-    sentence: lab(raw.sentence) ?? { en: "", ar: "" },
-    keywords: strs(raw.keywords),
-    tools: strs(raw.tools),
-    workflow: str(raw.workflow),
-    missing: strs(raw.missing),
-  }
-}
-
-/** `new` is reserved: it goes to a fill only, never into the slots every later fill inherits. */
-export function withoutNew(set: Record<string, string>): Record<string, string> {
-  const { new: _n, ...rest } = set
-  return rest
-}
 
 /** Whether an option is offered: `new` with no film selected, `film` with one, no `when` always. */
 export const optionFits = (o: Pick<SettingOption, "when">, hasFilm: boolean): boolean => o.when === null || (hasFilm ? o.when === "film" : o.when === "new")
@@ -332,63 +263,3 @@ export const tabForSource = (doc: SettingsDoc, source: string): SettingTab | nul
 /** A CRM record id: `twenty:<type>:<uuid>`. Never a name, a phone number or a message. */
 export const CRM_RE = /^twenty:[a-z][a-zA-Z]*:[0-9a-f-]{8,}$/
 export const crmRecord = (raw: string): string | null => (CRM_RE.test(raw.trim()) ? raw.trim() : null)
-
-// ---- the plus menu ----------------------------------------------------------------------------------
-
-/** One row of the "+" menu. `attach`: a picker; `action`: a formula that fills the box; `source`: opens a tab of the gear. */
-export interface PlusRow {
-  kind: "attach" | "action" | "source"
-  id: string
-  label: L | null
-}
-
-/**
- * The `plus` list. It arrives even in an `{ error: "no settings", plus: [...] }` answer, so it is read on its own.
- * Null: kun sent no `plus` key (an older kun), and the composer shows its five rows.
- */
-export function parsePlus(raw: unknown): PlusRow[] | null {
-  if (!isObj(raw) || !Array.isArray(raw.plus)) return null
-  const rows: PlusRow[] = []
-  for (const r of raw.plus) {
-    if (!isObj(r)) continue
-    const id = str(r.id)
-    if (!id || (r.kind !== "attach" && r.kind !== "action" && r.kind !== "source")) continue
-    rows.push({ kind: r.kind, id, label: lab(r.label) })
-  }
-  return rows
-}
-
-/** What the composer can do with a row. */
-export interface PlusHandlers {
-  /** The attach ids it has a picker for. */
-  attach: readonly string[]
-  /** The formula ids of the department (the slash menu's). */
-  formulas: readonly string[]
-  /** Whether a source row can open the gear. */
-  source: boolean
-}
-
-/** The rows that have a handler, in kun's order; an unknown attach id, a formula nobody knows or a source with no tab drop out. */
-export function usablePlus(rows: PlusRow[], have: PlusHandlers): PlusRow[] {
-  return rows.filter((r) => (r.kind === "attach" ? have.attach.includes(r.id) : r.kind === "action" ? have.formulas.includes(r.id) : have.source))
-}
-
-// ---- the focus group ----------------------------------------------------------------------------------
-
-/** The sub-department and block the person is focused on: the selects at the start of the gear's first row, before kun's tabs. */
-export interface GearFocus {
-  /** The department's title, for "All of …". */
-  deptTitle: L
-  subs: { name: string; title: L }[]
-  sub: string
-  /** The pack's default sub: with one the sub select has no "All of ..." row. Null: it keeps the row. */
-  defaultSub: string | null
-  onSub: (sub: string) => void
-  /** The repo's block names. */
-  blocks: string[]
-  block: string
-  onBlock: (block: string) => void
-}
-
-/** Whether there is anything to focus on: a sub-department to pick, or a block. */
-export const hasFocus = (f: Pick<GearFocus, "subs" | "blocks"> | null | undefined): f is GearFocus => !!f && (f.subs.length > 0 || f.blocks.length > 0)

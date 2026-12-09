@@ -18,8 +18,8 @@ export const CHAT_CHART: Phase[] = [
     steps: [
       K("Department", "القسم", ["Whose work it is. The menu, the tabs and the three options follow it.", "لمن هذا العمل. تتبعه القائمة والتبويبات والخيارات الثلاثة."], "chat/department-select.tsx DepartmentSelect"),
       K("Repo", "المستودع", ["Where the work happens. One that is not here is cloned for you.", "أين يجري العمل. وما ليس هنا يُستنسخ لك."], "chat/context.tsx cloneRepo"),
-      K("Sub-department", "القسم الفرعي", ["A part of the department, such as Web in Tech. It decides which tabs show.", "جزء من القسم، مثل الويب في التقنية. ويحدد أي التبويبات تظهر."], "gear/content.tsx subIcon"),
-      K("Block", "البلوك", ["One feature of the repo, or All. Each choice is remembered.", "ميزة واحدة من المستودع، أو الكل. ويُتذكر كل اختيار."], "gear/content.tsx BoxIcon"),
+      K("Sub-department", "القسم الفرعي", ["A part of the department, such as Web in Tech. It decides which tabs show.", "جزء من القسم، مثل الويب في التقنية. ويحدد أي التبويبات تظهر."], "gear/focus-selects.tsx subIcon"),
+      K("Block", "البلوك", ["One feature of the repo, or All. Each choice is remembered.", "ميزة واحدة من المستودع، أو الكل. ويُتذكر كل اختيار."], "gear/focus-selects.tsx BoxIcon"),
     ],
   },
   {
@@ -27,8 +27,8 @@ export const CHAT_CHART: Phase[] = [
     steps: [
       K("Press the gear", "اضغط الترس", ["The department's tabs open over the box. You never leave the home screen.", "تُفتح تبويبات القسم فوق المربع. ولا تغادر الشاشة الرئيسية."], "gear/content.tsx useGear"),
       Q("Work here, or ask for something new?", "تعمل هنا أم تطلب جديداً؟", [
-        B("work here", "أعمل هنا", [K("Open a tab and do it", "افتح تبويباً وأنجز", ["Issues: take, reply. Sales: funnel, waves. Marketing: draft, publish. Support: answer. Jobs: run, pause.", "المسائل: خذ وردّ. المبيعات: القمع والموجات. التسويق: المسودة والنشر. الدعم: أجب. المهام: شغّل وأوقف."], "gear/content.tsx IssuesTab")]),
-        B("new", "جديد", [K("Fine-tune it in the New tab", "اضبطه في تبويب «جديد»", ["Pick the kind, the format, the voice and more. Your choices write the full request.", "اختر النوع والشكل والأسلوب وغيرها. واختياراتك تكتب الطلب كاملاً."], "gear/content.tsx stationCompose")]),
+        B("work here", "أعمل هنا", [K("Open a tab and do it", "افتح تبويباً وأنجز", ["Issues: take, reply. Sales: funnel, waves. Marketing: draft, publish. Support: answer. Jobs: run, pause.", "المسائل: خذ وردّ. المبيعات: القمع والموجات. التسويق: المسودة والنشر. الدعم: أجب. المهام: شغّل وأوقف."], "gear/panel.tsx IssuesTab")]),
+        B("new", "جديد", [K("Fine-tune it in the New tab", "اضبطه في تبويب «جديد»", ["Pick the kind, the format, the voice and more. Your choices write the full request.", "اختر النوع والشكل والأسلوب وغيرها. واختياراتك تكتب الطلب كاملاً."], "gear/panel.tsx stationCompose")]),
       ]),
       Q("Send it as it is?", "ترسله كما هو؟", [
         B("yes", "نعم", [K("The round button sends it", "الزر الدائري يرسله", ["Or it goes by itself, 5 seconds after it has enough. The chat asks about the rest, then runs (part 8).", "أو يذهب وحده بعد 5 ثوانٍ من اكتفائه. وتسأل المحادثة عن الباقي ثم تشغّل (الجزء 8)."], "chat/use-start.ts startGear", "none", "end")]),
