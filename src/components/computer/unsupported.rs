@@ -10,8 +10,10 @@ use super::{
 
 /// The backend of an OS that has no real one yet: every call says so.
 #[derive(Debug, Default)]
+#[cfg_attr(target_os = "macos", allow(dead_code, reason = "macOS has its own backend; this one answers on the other systems"))]
 pub(super) struct Unsupported;
 
+#[cfg_attr(target_os = "macos", allow(dead_code, reason = "only `Unsupported` calls it"))]
 fn no<T>() -> BResult<T> {
     Err(BackendError::Unsupported(format!(
         "computer use is not available on {} yet in this version of Kun",
@@ -112,8 +114,16 @@ impl Backend for Unsupported {
     }
 }
 
-/// The backend this build runs with.
+/// The backend this build runs with: the Mac's own on macOS.
 #[must_use]
+#[cfg(target_os = "macos")]
+pub(super) fn native() -> std::sync::Arc<dyn Backend> {
+    std::sync::Arc::new(super::macos::MacBackend::default())
+}
+
+/// The backend this build runs with: none yet on this OS, every call says so.
+#[must_use]
+#[cfg(not(target_os = "macos"))]
 pub(super) fn native() -> std::sync::Arc<dyn Backend> {
     std::sync::Arc::new(Unsupported)
 }

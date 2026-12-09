@@ -89,6 +89,21 @@ junction = "=2.1.0"
 # the PATH as it is now, not as it was when the app started (driver::current_path_dirs).
 winreg = "0.56"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# computer use, macOS backend (src/components/computer/macos.rs). Public APIs only. objc2 and the objc2-* crates are the
+# 0.3.2 family tauri already pulls (one copy each in the lock; the new transitive ones are 0.3.2 too, published 2025-10-04).
+# objc2-screen-capture-kit: capture with the non-granted apps left out at the compositor (macOS 14+).
+# objc2-application-services: the Accessibility (AXUIElement) tree, press and value actions.
+objc2 = "=0.6.5"
+objc2-foundation = "=0.3.2"
+objc2-app-kit = "=0.3.2"
+objc2-core-foundation = "=0.3.2"
+objc2-core-graphics = "=0.3.2"
+objc2-screen-capture-kit = "=0.3.2"
+objc2-application-services = "=0.3.2"
+# block2: the completion blocks ScreenCaptureKit and NSWorkspace call back into (already in the lock through objc2).
+block2 = "=0.6.2"
+
 [features]
 default = ["voice"]
 voice = ["dep:whisper-rs"]

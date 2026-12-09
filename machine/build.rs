@@ -14,6 +14,12 @@ use std::{
 };
 
 fn main() {
+    // ScreenCaptureKit (computer use) first shipped in macOS 12.3, and the app's minimum is 11.0. Linking it
+    // weak keeps the app launching on older Macs; the computer feature checks the version before any call.
+    // ld64 marks a framework weak when -weak_framework names it, even if a crate also links it strongly.
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
+    }
     let features_dir = Path::new("../src/components")
         .canonicalize()
         .expect("src/components must exist");

@@ -19,8 +19,9 @@
 //! Refused in the gate, not asked of the agent: system shortcuts, password fields, macOS Secure Input, Kun's
 //! own windows.
 //!
-//! The OS half is `Backend`. This wave has `Fake` (tests) and `Unsupported`; `macos.rs`, `windows.rs` and
-//! `linux.rs` slot into `unsupported::native()` under `#[cfg(target_os)]` in the next wave.
+//! The OS half is `Backend`. There is `Fake` (tests), `MacBackend` (`macos.rs` and its `macos_*` files: public
+//! macOS APIs only) and `Unsupported`; `windows.rs` and `linux.rs` slot into `unsupported::native()` under
+//! `#[cfg(target_os)]` in the next wave.
 //!
 //! Commands: `computer_status`, `computer_activity`, `computer_stop`. Event: `computer://activity`.
 
@@ -36,6 +37,20 @@ mod exec_full;
 #[cfg(test)]
 mod fake;
 mod gate;
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+mod macos_act;
+#[cfg(target_os = "macos")]
+mod macos_apps;
+#[cfg(target_os = "macos")]
+mod macos_ax;
+#[cfg(target_os = "macos")]
+mod macos_capture;
+#[cfg(target_os = "macos")]
+mod macos_input;
+#[cfg(target_os = "macos")]
+mod macos_keys;
 mod protocol;
 mod proxy;
 mod scale;
@@ -92,6 +107,10 @@ mod mod_test;
 #[cfg(test)]
 #[path = "e2e_test.rs"]
 mod e2e_tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "macos_test.rs"]
+mod macos_tests;
 
 #[cfg(test)]
 #[path = "wire_test.rs"]
