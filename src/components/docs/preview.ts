@@ -1,15 +1,21 @@
 // docs/preview — the message as it stands at each step of the Chat flow, for one sentence. Pure but for the three reads it is handed
 // (node --test src/components/docs/preview.test.ts).
 //
-// It runs the REAL `prepare` (gate/prepare.rs, in the app) in its preview mode, so nothing is sent, saved or learned and no model is called:
-//   the packs, the categories and Rust's reader are read as the gate reads them; the ledger is never written (no line, an empty id);
-//   there is no refine, no front layer and no split card, and no vocabulary is learned (the learner lives in the ledger).
+// It runs the REAL `runPrepare` (gate/prepare.ts) with every dependency a read or a no-op, so nothing is sent, saved or learned and no model
+// is called:
+//   packs, categories  reads: the packs of the departments and the task categories, as the gate scores them.
+//   read               Rust's reader (`plugin:intent|read`): it only analyses the text. Wrapped here to keep its first answer (the filled details).
+//   record             a no-op that writes nothing and answers null, so the ledger gets no line and the id is empty.
+//   refine             absent: no Sonnet call. front: absent: no Haiku and no 2B. splitAllowed: absent. No vocabulary is learned (the
+//                      learner lives in the ledger, which is never reached).
 // A preview therefore shows what the gate and the request builder make of the sentence, and says plainly that a first layer, a refine or
 // a brief may still change it in a real send.
 import { makeCtx } from "../chat/context-vector.ts"
-import type { PrepareInput, Prepared } from "../gate/prepare.ts"
+import type { GatePack, CategoryFile, LedgerLine } from "../gate/types.ts"
+import { runPrepare, type PrepareInput, type PrepareIO } from "../gate/prepare.ts"
 import { awareness } from "../gabriel/intent-pure.ts"
 import type { AwarenessContext } from "../gabriel/intelligence.ts"
+import type { IntentReading, IntentRequest } from "../intent/types.ts"
 import type { BoardSprint } from "../pack/types.ts"
 import type { TeamResponse } from "../network/types.ts"
 import type { Text } from "./config.ts"
@@ -124,10 +130,12 @@ export const placeOf = (card: string): Place | null => STAGE_OF[card] ?? null
 
 // ---- running the gate --------------------------------------------------------------------------------------------------------------
 
-/** The one thing a preview is handed: the gate's `prepare`, which in the app is Rust's. */
+/** The three reads a preview is handed: the packs and categories as the gate scores them, and Rust's reader. None of them writes. */
 export interface PreviewDeps {
-  /** Rejects outside the app (the preview then shows the plain words). */
-  prepare: (input: PrepareInput) => Promise<Prepared>
+  packs: () => Promise<GatePack[]>
+  categories: () => Promise<CategoryFile>
+  /** Rejects outside the app or when Rust refuses the text (the preview then shows the plain words). */
+  read: (request: IntentRequest) => Promise<IntentReading>
 }
 
 /** Where the sentence is typed: the department and repo picked in Settings, and the language of the page. */
@@ -166,22 +174,38 @@ export interface Preview {
   request: string
 }
 
-/** The gate's input for a preview: a first message, `full` mode, in preview mode: nothing is written, refined or asked of a model. */
+/** The gate's input for a preview: a first message, `full` mode, and none of the optional doors a model or a store hides behind. */
 export function previewInput(text: string, env: PreviewEnv): PrepareInput {
-  return { raw: text, source: "typed", selectedDept: env.dept, repo: env.repo, lang: env.lang, mode: "full", preview: true }
+  return { raw: text, source: "typed", selectedDept: env.dept, repo: env.repo, lang: env.lang, catalog: [], mode: "full" }
+}
+
+/** The gate's reads for a preview. `record` writes nothing and says so (null: the id stays empty). Nothing here can reach a model. */
+export function previewIO(deps: PreviewDeps, seen?: (r: IntentReading) => void): PrepareIO {
+  return {
+    packs: deps.packs,
+    categories: deps.categories,
+    read: async (r) => {
+      const out = await deps.read(r)
+      seen?.(out)
+      return out
+    },
+    record: async (_line: LedgerLine) => null,
+  }
 }
 
 /** Runs the real gate on `text` and reads off what it made. Never rejects. */
 export async function runPreview(text: string, env: PreviewEnv, deps: PreviewDeps): Promise<Preview> {
+  const seen: { first: IntentReading | null } = { first: null }
   try {
-    const p = await deps.prepare(previewInput(text, env))
+    const p = await runPrepare(previewInput(text, env), previewIO(deps, (r) => void (seen.first ??= r)))
+    const first = seen.first
     const g = p.gate
     return {
       typed: text,
       corrected: g.corrected,
       fixes: g.fixes,
       // A gate that read nothing has no formula, no category and nothing missing: it is the plain send.
-      understood: p.filled
+      understood: first
         ? {
             picked: g.dept,
             dept: g.usedDept,
@@ -190,7 +214,7 @@ export async function runPreview(text: string, env: PreviewEnv, deps: PreviewDep
             route: g.route,
             repo: g.workRepo,
             category: p.task.category?.id ?? null,
-            filled: p.filled,
+            filled: first.filled,
             missing: p.task.missing.map((m) => ({ id: m.id, label: m.label })),
             loose: g.loose,
           }

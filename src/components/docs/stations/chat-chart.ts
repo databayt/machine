@@ -82,19 +82,19 @@ export const CHAT_CHART: Phase[] = [
     steps: [
       K("The gate reads every word", "تقرأ البوابة كل كلمة", ["It picks the department, the formula and the route, and notes what is missing.", "تختار القسم والصيغة والمسار، وتسجّل ما ينقص."], "gate/prepare.ts runPrepare"),
       Q("Did it leave something open?", "هل تركت شيئاً مفتوحاً؟", [
-        B("no", "لا", [K("Nobody else is asked", "لا يُسأل أحد غيرها", ["The message is clear. It goes on to the request.", "الرسالة واضحة. وتمضي إلى بناء الطلب."], "front/stage.rs gate_left_open", "none", "end")]),
+        B("no", "لا", [K("Nobody else is asked", "لا يُسأل أحد غيرها", ["The message is clear. It goes on to the request.", "الرسالة واضحة. وتمضي إلى بناء الطلب."], "front/flow.ts gateLeftOpen", "none", "end")]),
         B("yes", "نعم", [
-          K("The first layer reads it", "تقرؤها الطبقة الأولى", ["Haiku, a small, fast model. If it cannot be reached, the 2B on this computer decides.", "Haiku، نموذج صغير وسريع. وإن تعذّر الوصول إليه قرر نموذج 2B على هذا الجهاز."], "front/stage.rs apply", "first"),
+          K("The first layer reads it", "تقرؤها الطبقة الأولى", ["Haiku, a small, fast model. If it cannot be reached, the 2B on this computer decides.", "Haiku، نموذج صغير وسريع. وإن تعذّر الوصول إليه قرر نموذج 2B على هذا الجهاز."], "front/flow.ts frontStage", "first"),
           Q("What does it decide?", "ماذا تقرر؟", [
-            B("small talk", "حديث عابر", [K("It answers", "تجيب", ["No agent starts.", "لا يبدأ أي وكيل."], "front/stage.rs apply", "first", "end")]),
-            B("several jobs", "عدة مهام", [K("Split into steps opens", "تُفتح «قسّمها إلى خطوات»", ["You see the plan before anything is opened.", "ترى الخطة قبل أن يُفتح شيء."], "front/stage.rs apply", "none", "end")]),
-            B("not sure", "غير متأكدة", [K("Nothing changes", "لا يتغير شيء", ["The gate's own choice stands.", "يبقى اختيار البوابة."], "front/stage.rs apply")]),
-            B("one job", "مهمة واحدة", [K("It fills in the rest", "تملأ الباقي", ["The department and the route the gate left open.", "القسم والمسار اللذين تركتهما البوابة."], "front/stage.rs apply")]),
+            B("small talk", "حديث عابر", [K("It answers", "تجيب", ["No agent starts.", "لا يبدأ أي وكيل."], "front/flow.ts frontStage", "first", "end")]),
+            B("several jobs", "عدة مهام", [K("Split into steps opens", "تُفتح «قسّمها إلى خطوات»", ["You see the plan before anything is opened.", "ترى الخطة قبل أن يُفتح شيء."], "front/flow.ts frontStage", "none", "end")]),
+            B("not sure", "غير متأكدة", [K("Nothing changes", "لا يتغير شيء", ["The gate's own choice stands.", "يبقى اختيار البوابة."], "front/flow.ts frontStage")]),
+            B("one job", "مهمة واحدة", [K("It fills in the rest", "تملأ الباقي", ["The department and the route the gate left open.", "القسم والمسار اللذين تركتهما البوابة."], "front/flow.ts frontStage")]),
           ]),
         ]),
       ]),
       K("Few or unclear words get a brief", "الكلمات القليلة أو الغامضة تنال موجزاً", ["A task, its details and open questions. Your own words stay under it.", "مهمة وتفاصيلها وأسئلة مفتوحة. وتبقى كلماتك تحتها."], "gate/prepare.ts looseRefine", "brief"),
-      K("The request is built", "يُبنى الطلب", ["Task, context, references, limits and result. One line goes to the ledger.", "المهمة والسياق والمراجع والقيود والنتيجة. ويذهب سطر إلى السجل."], "gate/enhance.rs enhance"),
+      K("The request is built", "يُبنى الطلب", ["Task, context, references, limits and result. One line goes to the ledger.", "المهمة والسياق والمراجع والقيود والنتيجة. ويذهب سطر إلى السجل."], "gate/pure.ts enhance"),
     ],
   },
   {
