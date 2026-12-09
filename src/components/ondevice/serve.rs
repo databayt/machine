@@ -44,7 +44,7 @@ const MAX_NEXT: u32 = 60;
 /// The most text `next` reads (16 KiB): a longer conversation is refused, never cut.
 pub const NEXT_BYTES: usize = 16 * 1024;
 /// How long a warm-up may take, start included.
-const WARM_LIMIT: Duration = Duration::from_secs(120);
+const WARM_LIMIT: Duration = Duration::from_mins(2);
 
 /// One call at a time: the model has one slot and a second call only makes both wait.
 static CALL: AsyncMutex<()> = AsyncMutex::const_new(());
