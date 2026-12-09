@@ -1,6 +1,13 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
 use super::*;
+use std::{fs, path::Path};
+
+use serde_json::Value;
+
+use crate::driver::DriverKind;
+
+use super::{folder::item_names, routes::parse_route};
 
 fn kun_fixture() -> tempfile::TempDir {
     let kun = tempfile::tempdir().unwrap();
@@ -309,7 +316,7 @@ fn knowledge_skips_repos_the_profile_does_not_list() {
     fs::write(root.path().join("repos/mkan/README.md"), "secret mkan").unwrap();
     let mut p = profile(CodeAccess::Read);
     p.repos = vec!["kun".into()];
-    let k = workspace::knowledge_md(kun.path(), &root.path().join("repos"), &p);
+    let k = knowledge::knowledge_md(kun.path(), &root.path().join("repos"), &p);
     assert!(!k.contains("secret mkan"));
 }
 
@@ -1030,7 +1037,7 @@ fn the_knowledge_map_opens_with_the_company_brain() {
     let kun = brain_kun();
     let root = tempfile::tempdir().unwrap();
     let p = profile(CodeAccess::Read);
-    let k = workspace::knowledge_md(kun.path(), &root.path().join("repos"), &p);
+    let k = knowledge::knowledge_md(kun.path(), &root.path().join("repos"), &p);
     let brain = k.find("## Company brain").unwrap();
     assert!(brain < k.find("## kun").unwrap());
     // The map joins paths with the host's separators; compare them as `/`, the way a link is read.
@@ -1050,7 +1057,7 @@ fn the_knowledge_map_opens_with_the_company_brain() {
 fn the_knowledge_map_notes_a_missing_brain() {
     let kun = kun_fixture();
     let root = tempfile::tempdir().unwrap();
-    let k = workspace::knowledge_md(kun.path(), &root.path().join("repos"), &profile(CodeAccess::Read));
+    let k = knowledge::knowledge_md(kun.path(), &root.path().join("repos"), &profile(CodeAccess::Read));
     assert!(k.contains("## Company brain"));
     assert!(k.contains("No company brain found"));
 }

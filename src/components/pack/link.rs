@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{PackError, io_err};
+use super::{paths::io_err, types::PackError};
 
 /// Dropped inside a copied skill folder (the Windows last resort) so it can be refreshed.
 pub(super) const COPY_MARKER: &str = ".kun-copy";

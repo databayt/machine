@@ -4,31 +4,17 @@
 //! line. This file spawns it (no shell, arguments as a vector), parses the lines, honours a
 //! cancel, and kills the child when the run is dropped.
 
-use std::{
-    path::{Path, PathBuf},
-    process::Stdio,
-    sync::{LazyLock, Mutex},
-    time::Duration,
-};
+use std::{path::Path, process::Stdio, time::Duration};
 
-use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
-    process::Command,
-    sync::Notify,
-};
+use tokio::{io::{AsyncBufReadExt, AsyncReadExt, BufReader}, process::Command, sync::Notify};
 
 use super::{
     catalog::{Scope, valid_id},
+    config::RUN_LIMIT,
+    lock::cancel_handle,
     model::{Mode, ReadinessError, RunEvent, RunSummary},
+    node::{find_node, provision_path, script_path},
 };
-
-/// The longest a provision run may take.
-pub(super) const RUN_LIMIT: Duration = Duration::from_mins(30);
-
-/// `<kun>/.claude/skills/provision/scripts/provision.mjs`.
-pub(super) fn script_path(kun: &Path) -> PathBuf {
-    kun.join(".claude/skills/provision/scripts/provision.mjs")
-}
 
 /// The runner's arguments: the script, the mode, the optional `--only` and the scope.
 ///
@@ -65,175 +51,6 @@ pub(super) fn parse_line(line: &str) -> Option<RunEvent> {
             line: line.chars().take(2000).collect(),
         }),
     )
-}
-
-/// Folders a GUI app must look in: Finder-launched apps start with a minimal PATH.
-fn node_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    if let Some(home) = dirs::home_dir() {
-        dirs.push(home.join(".volta/bin"));
-        dirs.push(home.join(".local/bin"));
-        let mut nvm: Vec<PathBuf> = std::fs::read_dir(home.join(".nvm/versions/node"))
-            .into_iter()
-            .flatten()
-            .filter_map(Result::ok)
-            .map(|e| e.path().join("bin"))
-            .collect();
-        nvm.sort();
-        nvm.reverse();
-        dirs.extend(nvm);
-    }
-    dirs.extend(crate::driver::unix_tool_dirs());
-    if cfg!(windows) {
-        // The Node.js installer's folder, in case the app was started with a trimmed PATH.
-        if let Some(program_files) = std::env::var_os("ProgramFiles") {
-            dirs.push(PathBuf::from(program_files).join("nodejs"));
-        }
-    }
-    if let Some(path) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&path));
-    }
-    dirs.extend(crate::driver::current_path_dirs());
-    dirs
-}
-
-/// `prefix` (existing folders only, each once) in front of `inherited`, joined with the platform separator.
-pub(super) fn prepend_path(prefix: &[PathBuf], inherited: Option<std::ffi::OsString>) -> std::ffi::OsString {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    for d in prefix {
-        if d.is_dir() && !dirs.contains(d) {
-            dirs.push(d.clone());
-        }
-    }
-    if let Some(path) = inherited {
-        dirs.extend(std::env::split_paths(&path));
-    }
-    std::env::join_paths(dirs).unwrap_or_default()
-}
-
-/// The PATH the provision script runs with. A Finder-launched app inherits only `/usr/bin:/bin:…`, so the
-/// installers' folders (Homebrew, `/usr/local/bin`, the CLIs' own `.local/bin`) always come first. On Windows,
-/// Git for Windows' `bin` and `usr\bin` come first so a plain `bash` is Git Bash, never `System32\bash.exe`
-/// (WSL), then the npm and `.local` installer folders.
-pub(super) fn provision_path() -> std::ffi::OsString {
-    let mut path = prepend_path(&provision_prefix(), std::env::var_os("PATH"));
-    // Last: a tool the person installed while the app was open (Windows only, empty elsewhere).
-    let now = crate::driver::current_path_dirs();
-    if !now.is_empty() {
-        path = std::env::join_paths(std::env::split_paths(&path).chain(now)).unwrap_or(path);
-    }
-    path
-}
-
-/// The folders [`provision_path`] puts first, before the inherited PATH.
-fn provision_prefix() -> Vec<PathBuf> {
-    let mut prefix: Vec<PathBuf> = Vec::new();
-    if cfg!(windows) {
-        prefix.extend(crate::terminal::git_dirs());
-        if let Some(p) = std::env::var_os("APPDATA") {
-            prefix.push(PathBuf::from(p).join("npm"));
-        }
-    }
-    if let Some(h) = dirs::home_dir() {
-        prefix.push(h.join(".local").join("bin"));
-    }
-    prefix.extend(crate::driver::unix_tool_dirs());
-    prefix
-}
-
-/// The `node` binary, if there is one.
-pub(super) fn find_node() -> Option<PathBuf> {
-    let exe = if cfg!(windows) { "node.exe" } else { "node" };
-    node_dirs()
-        .into_iter()
-        .map(|d| d.join(exe))
-        .find(|p| p.is_file())
-}
-
-/// Who holds the one-run lock.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Holder {
-    Free,
-    /// A run, heal or setup: never pre-empted.
-    Run,
-    /// The launch doctor, in the background: a person's action may pre-empt it.
-    Doctor,
-}
-
-static HOLDER: Mutex<Holder> = Mutex::new(Holder::Free);
-static CANCEL: LazyLock<Notify> = LazyLock::new(Notify::new);
-
-fn holder() -> std::sync::MutexGuard<'static, Holder> {
-    HOLDER.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-}
-
-/// Holds the one-run-at-a-time lock; dropping it frees it.
-pub(super) struct Guard(());
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        *holder() = Holder::Free;
-    }
-}
-
-fn take(who: Holder) -> Result<Guard, ReadinessError> {
-    let mut h = holder();
-    if *h == Holder::Free {
-        *h = who;
-        Ok(Guard(()))
-    } else {
-        Err(ReadinessError::Busy)
-    }
-}
-
-/// Takes the lock.
-///
-/// # Errors
-/// [`ReadinessError::Busy`] while a run or a heal is going.
-pub(super) fn acquire() -> Result<Guard, ReadinessError> {
-    take(Holder::Run)
-}
-
-/// Takes the lock as the background doctor, so a person's action may pre-empt it.
-///
-/// # Errors
-/// [`ReadinessError::Busy`] while anything else holds it.
-pub(super) fn acquire_doctor() -> Result<Guard, ReadinessError> {
-    take(Holder::Doctor)
-}
-
-/// Whether the background doctor holds the lock now.
-pub(super) fn doctor_going() -> bool {
-    *holder() == Holder::Doctor
-}
-
-/// Asks the run that holds the lock to stop. True when one was going.
-pub(super) fn cancel() -> bool {
-    let going = *holder() != Holder::Free;
-    if going {
-        CANCEL.notify_waiters();
-    }
-    going
-}
-
-/// Asks the background doctor, and only it, to stop. True when it holds the lock. `notify_one` keeps
-/// a permit when the doctor is not waiting yet (its child still starting), which `notify_waiters` would lose.
-pub(super) fn preempt_doctor() -> bool {
-    let going = doctor_going();
-    if going {
-        CANCEL.notify_one();
-    }
-    going
-}
-
-/// Throws away a stored cancel permit, so a pre-empted doctor's leftover never stops the next run.
-pub(super) async fn drain_cancel() {
-    let _ = tokio::time::timeout(Duration::ZERO, CANCEL.notified()).await;
-}
-
-/// The run's own cancel handle.
-pub(super) fn cancel_handle() -> &'static Notify {
-    &CANCEL
 }
 
 /// Stops `child` and everything it started. `provision.mjs` runs installers (winget, npm, bash) as

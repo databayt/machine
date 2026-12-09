@@ -44,7 +44,7 @@ pub(crate) fn command_for_in(path: &Path, dirs: &[PathBuf]) -> (PathBuf, Vec<OsS
             let node = if beside.is_file() {
                 Some(beside)
             } else {
-                super::pick_binary("node", dirs, true)
+                super::locate::pick_binary("node", dirs, true)
             };
             let Some(node) = node else { return own() };
             let mut lead: Vec<OsString> = flags.into_iter().map(OsString::from).collect();

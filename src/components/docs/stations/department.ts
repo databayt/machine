@@ -39,8 +39,8 @@ const DEPARTMENT_PAGE: Page = {
       head: T("From a request to the work", "من الطلب إلى العمل"),
       flow: [
         S("start", "The finished request arrives from the prompt station", "يصل الطلب الجاهز من محطة الطلب"),
-        S("step", "The app reads whether the work is private", "يقرأ التطبيق هل العمل خاص", "pack/mod.rs data_class"),
-        S("ask", "Which route?", "أي مسار؟", "pack/mod.rs route_flags_for", undefined, [
+        S("step", "The app reads whether the work is private", "يقرأ التطبيق هل العمل خاص", "pack/formulas.rs data_class"),
+        S("ask", "Which route?", "أي مسار؟", "pack/routes.rs route_flags_for", undefined, [
           B("quick", "سريع", [S("step", "Sonnet 5.5 answers, without the lead", "يجيب Sonnet 5.5 من دون القائد")]),
           B("plan or do", "خطة أو تنفيذ", [S("step", "The department's lead works on Opus 5.5", "يعمل قائد القسم على Opus 5.5")]),
         ]),

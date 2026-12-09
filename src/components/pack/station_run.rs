@@ -1,0 +1,115 @@
+use std::{collections::BTreeMap, path::Path, time::Duration};
+
+use super::{
+    config::{BOARD_TIMEOUT, FILL_TIMEOUT, MATCH_TIMEOUT, SCRIPT, SCRIPTS_DIR},
+    health,
+    paths::kun_dir,
+    station_args::{board_args, fill_args, match_args, questions_args},
+    station_parse::{parse_board, parse_board_all, parse_fill, parse_match, parse_questions},
+    station_types::{Board, Filled, Match, Questions, StationFocus},
+    types::PackError,
+};
+
+/// The login saved in settings; empty when none.
+pub(super) fn saved_login() -> String {
+    crate::settings::load().map(|s| s.login).unwrap_or_default()
+}
+
+/// Runs the station script with `args`. The script must resolve under `<kun>/.claude/scripts`.
+pub(super) async fn run_station(args: Vec<String>, timeout: Duration) -> Result<String, String> {
+    let kun = kun_dir().map_err(|e| e.to_string())?;
+    let home = dirs::home_dir().ok_or("could not find the home folder")?;
+    run_station_in(&kun, &home, args, timeout).await
+}
+
+pub(super) async fn run_station_in(kun: &Path, home: &Path, args: Vec<String>, timeout: Duration) -> Result<String, String> {
+    let mut cmd = vec!["node".to_owned(), kun.join(SCRIPT).display().to_string()];
+    cmd.extend(args);
+    let checked = health::safe_argv_under(&cmd, home, &[kun.join(SCRIPTS_DIR)])?;
+    health::run(&checked, timeout, home).await
+}
+
+/// `args` of a board call with `--all` (every scored candidate) put before `--json` when `all`.
+#[must_use]
+pub fn with_all(mut args: Vec<String>, all: bool) -> Vec<String> {
+    if all {
+        let at = args.iter().rposition(|a| a == "--json").unwrap_or(args.len());
+        args.insert(at, "--all".to_owned());
+    }
+    args
+}
+
+/// The board for a department. Never fails: a failure is an empty board that says why. With `all`
+/// the script is asked for every candidate and its weights too.
+pub async fn board(
+    dept: &str,
+    repo: Option<&str>,
+    health_level: Option<&str>,
+    focus: &StationFocus,
+    all: bool,
+) -> Board {
+    let login = saved_login();
+    let empty = |why: String| Board {
+        department: dept.to_owned(),
+        repo: repo.filter(|r| !r.is_empty()).map(str::to_owned),
+        options: Vec::new(),
+        error: Some(why),
+        sprint: None,
+        weights: None,
+        candidates: None,
+    };
+    let args = match board_args(dept, repo, &login, health_level, focus) {
+        Ok(a) => with_all(a, all),
+        Err(e) => return empty(e.to_string()),
+    };
+    match run_station(args, BOARD_TIMEOUT).await {
+        Ok(out) if all => parse_board_all(&out, dept, repo),
+        Ok(out) => parse_board(&out, dept, repo),
+        Err(e) => empty(e),
+    }
+}
+
+/// One formula filled with `set`.
+///
+/// # Errors
+/// A message when the arguments are bad, the script is not available or its answer is not a prompt.
+pub async fn fill(
+    dept: &str,
+    id: &str,
+    repo: Option<&str>,
+    set: &BTreeMap<String, String>,
+    focus: &StationFocus,
+) -> Result<Filled, PackError> {
+    let args = fill_args(dept, id, repo, &saved_login(), set, focus)?;
+    let out = run_station(args, FILL_TIMEOUT).await.map_err(PackError::Station)?;
+    parse_fill(&out)
+}
+
+/// The open questions of a formula, read by the script (no model).
+///
+/// # Errors
+/// A message when the arguments are bad, the script is not available or its answer is not a list.
+pub async fn questions(
+    dept: &str,
+    id: &str,
+    repo: Option<&str>,
+    set: &BTreeMap<String, String>,
+) -> Result<Questions, PackError> {
+    let args = questions_args(dept, id, repo, set)?;
+    let out = run_station(args, FILL_TIMEOUT).await.map_err(PackError::Station)?;
+    parse_questions(&out)
+}
+
+/// Typed text to a formula. Never fails: a failure is "no match".
+pub async fn match_text(dept: &str, text: &str, repo: Option<&str>, focus: &StationFocus) -> Match {
+    let Ok(Some(args)) = match_args(dept, text, repo, focus) else {
+        return Match::default();
+    };
+    match run_station(args, MATCH_TIMEOUT).await {
+        Ok(out) => parse_match(&out),
+        Err(e) => {
+            tracing::warn!("station match: {e}");
+            Match::default()
+        }
+    }
+}

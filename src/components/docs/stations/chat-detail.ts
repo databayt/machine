@@ -632,7 +632,7 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "If Fallback in Settings is Ask or Off, the run stops with a line that says why. Ask names the free route that is ready. Private work never moves.",
       "إن كان «البديل» في الإعدادات «اسأل» أو «إيقاف» توقف التشغيل بسطر يشرح السبب، ويذكر «اسأل» المسار المجاني الجاهز. والعمل الخاص لا ينتقل أبداً.",
     ),
-    refs: { code: ["driver/mod.rs classify_unavailable", "chat/mod.rs fallback_stop"], page: "settings-model" },
+    refs: { code: ["driver/unavailable.rs classify_unavailable", "chat/mod.rs fallback_stop"], page: "settings-model" },
   },
   "Others take over": {
     why: T(

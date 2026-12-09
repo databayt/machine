@@ -1,6 +1,14 @@
 #![allow(clippy::assert_is_empty)] // `assert!(x.is_empty())` reads right; the lint's `assert_eq!(x, [] as [T; 0])` needs Debug + PartialEq on every element type
 
-use super::*;
+use std::{path::PathBuf, time::{Duration, Instant}};
+
+use super::{
+    config::MODELS_TTL,
+    locate::{candidates, pick_binary, registry_path_dirs, session_markers, windows_dirs},
+    models::{ModelCache, read_models},
+    run::inherited_to_remove,
+    *,
+};
 
 fn events(kind: DriverKind, fixture: &str) -> Vec<Event> {
     fixture.lines().flat_map(|l| parse_line(kind, l)).collect()

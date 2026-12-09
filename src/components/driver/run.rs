@@ -1,0 +1,171 @@
+use std::{path::Path, process::Stdio, time::Duration};
+
+use tokio::{
+    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
+    process::Command,
+};
+
+use super::{
+    DriverError, DriverKind, Event, Job,
+    args::{args_for, validate_extras},
+    config::{DEFAULT_TIMEOUT_SECS, MAX_PROMPT_BYTES, STDERR_KEEP},
+    locate::{command_for, find_driver, own_session_markers, run_path, search_dirs},
+    parse::{hermes_events, parse_line},
+};
+
+/// A run that points claude at a proxy (`ANTHROPIC_BASE_URL` in its env) must not inherit another
+/// `ANTHROPIC_*` variable or the telemetry switch from the app's own environment: a stray
+/// `ANTHROPIC_API_KEY` would be sent to the proxy, and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`
+/// breaks it. Returns the inherited names to drop; a normal run drops nothing.
+pub(super) fn inherited_to_remove(job: &Job, inherited: impl Iterator<Item = String>) -> Vec<String> {
+    if !job.driver.claude_like() || !job.env.iter().any(|(k, _)| k == "ANTHROPIC_BASE_URL") {
+        return Vec::new();
+    }
+    inherited
+        .filter(|k| k.starts_with("ANTHROPIC_") || k == "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC")
+        .filter(|k| !job.env.iter().any(|(n, _)| n == k))
+        .collect()
+}
+
+/// Runs a job to completion, calling `emit` for every event. Never panics on bad output.
+///
+/// # Errors
+/// When the driver is missing, the job is invalid, the process cannot start, or it times out.
+pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
+    // A seat records its own state (`web::run_seat`); an agent's run ends in a state here: a sign-in, usage-limit or
+    // account error, or an answer, tells the readiness list.
+    if job.driver == DriverKind::Web {
+        return run_web(job, emit).await;
+    }
+    let mut watch = crate::chat::ready::Watch::default();
+    let result = run_agent(job, |event| {
+        watch.see(&event);
+        emit(event);
+    })
+    .await;
+    watch.finish(&crate::chat::ready::agent_target(job.driver));
+    result
+}
+
+
+
+/// The last non-empty line of an agent's stderr, with credentials taken out (the redaction the gate uses).
+#[must_use]
+pub fn stderr_error(stderr: &str) -> Option<String> {
+    let line = stderr.lines().map(str::trim).rev().find(|l| !l.is_empty())?;
+    let (clean, _) = crate::gate::redact::redact(line);
+    Some(clean.chars().take(400).collect())
+}
+
+async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
+    let bin = find_driver(job.driver, &search_dirs())
+        .ok_or(DriverError::NotInstalled(job.driver.binary()))?;
+    let args = args_for(job)?;
+    if !Path::new(&job.cwd).is_dir() {
+        return Err(DriverError::Invalid("cwd is not a folder"));
+    }
+    let (program, lead) = command_for(&bin);
+    let mut cmd = crate::quiet::hidden(Command::new(program));
+    for key in inherited_to_remove(job, std::env::vars_os().filter_map(|(k, _)| k.into_string().ok())) {
+        cmd.env_remove(key);
+    }
+    for key in own_session_markers() {
+        cmd.env_remove(key);
+    }
+    // A Finder launch hands the app a bare PATH (`/usr/bin:/bin:…`), so the run's own tools (node,
+    // ffmpeg, blender under /opt/homebrew/bin) were missing. Give it the same dirs the CLI was found in.
+    cmd.env("PATH", run_path(&search_dirs()));
+    let mut child = cmd
+        .args(&lead)
+        .args(&args)
+        .current_dir(&job.cwd)
+        .envs(job.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|e| DriverError::Spawn(job.driver.binary(), e))?;
+
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or(DriverError::Invalid("no stdout"))?;
+    // At most 4 KB of stderr are kept, read beside stdout so a full pipe never stalls the agent; they are used only
+    // when stdout stays empty (Hermes prints its sign-in error there).
+    let stderr_task = child.stderr.take().map(|mut err| {
+        tokio::spawn(async move {
+            let mut kept = Vec::new();
+            let _ = (&mut err).take(STDERR_KEEP).read_to_end(&mut kept).await;
+            let _ = tokio::io::copy(&mut err, &mut tokio::io::sink()).await;
+            String::from_utf8_lossy(&kept).into_owned()
+        })
+    });
+    let mut lines = BufReader::new(stdout).lines();
+    let secs = job.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
+    let mut finished = false;
+    let read = async {
+        let mut plain = String::new();
+        let mut any_stdout = false;
+        while let Ok(Some(line)) = lines.next_line().await {
+            any_stdout |= !line.trim().is_empty();
+            if job.driver == DriverKind::Hermes {
+                plain.push_str(&line);
+                plain.push('\n');
+                continue;
+            }
+            for event in parse_line(job.driver, &line) {
+                finished |= matches!(event, Event::Done { .. } | Event::Error { .. });
+                emit(event);
+            }
+        }
+        let status = child.wait().await;
+        let stderr_line = match (any_stdout, stderr_task) {
+            // A background child of the agent can hold the pipe open: the wait is short.
+            (false, Some(task)) => tokio::time::timeout(Duration::from_secs(2), task).await.ok().and_then(Result::ok).and_then(|t| stderr_error(&t)),
+            _ => None,
+        };
+        if let Some(message) = stderr_line {
+            emit(Event::Error { message });
+        } else if job.driver == DriverKind::Hermes {
+            let ok = status.is_ok_and(|s| s.success());
+            for event in hermes_events(&plain) {
+                emit(match event {
+                    Event::Done { session, result, .. } => Event::Done { session, ok: ok && result.is_some(), result },
+                    e => e,
+                });
+            }
+        } else if !finished {
+            let ok = status.is_ok_and(|s| s.success());
+            emit(Event::Done {
+                session: None,
+                ok,
+                result: None,
+            });
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(u64::from(secs)), read)
+        .await
+        .map_err(|_| DriverError::Timeout(secs))
+}
+
+/// A job on a web seat: the page is asked (never raising the window) and its answer arrives as the
+/// usual events. A bad job is rejected here; a failure on the page (limit, login, timeout) is an
+/// `error` event, like any driver's.
+async fn run_web(job: &Job, emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
+    let seat = job.seat.as_deref().filter(|s| crate::web::valid_seat_id(s)).ok_or(DriverError::Invalid("web seat"))?;
+    if job.prompt.trim().is_empty() {
+        return Err(DriverError::Invalid("empty prompt"));
+    }
+    if job.prompt.len() > MAX_PROMPT_BYTES {
+        return Err(DriverError::Invalid("prompt too large"));
+    }
+    if !job.extra_args.is_empty() {
+        return Err(DriverError::Invalid("extra args are claude-only"));
+    }
+    validate_extras(job)?;
+    let secs = job.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
+    tokio::time::timeout(Duration::from_secs(u64::from(secs)), crate::web::run_seat(seat, &job.prompt, emit))
+        .await
+        .map_err(|_| DriverError::Timeout(secs))
+}

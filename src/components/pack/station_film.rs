@@ -1,0 +1,128 @@
+use serde_json::Value;
+
+use super::{
+    config::{BOARD_TIMEOUT, FILL_TIMEOUT, STAGE_KEYS},
+    station_args::{common, valid_formula_id},
+    station_parse::json_of,
+    station_run::run_station,
+    types::PackError,
+};
+
+/// A film id: `hogwarts-intro-introduction-v001`.
+#[must_use]
+pub fn valid_film_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 96
+        && !s.starts_with(['.', '-'])
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        && !s.contains("..")
+}
+
+pub(super) fn project_args(project: Option<&str>) -> Result<Vec<String>, PackError> {
+    match project.filter(|p| !p.is_empty()) {
+        None => Ok(Vec::new()),
+        Some(p) if valid_film_id(p) => Ok(vec!["--project".to_owned(), p.to_owned()]),
+        Some(_) => Err(PackError::Station("film id is invalid".to_owned())),
+    }
+}
+
+/// The arguments of `settings`, after the script path. `--all` asks for every tab with its `when` and the `jobs`
+/// list, so a switch of sub or block is answered here with no new process; a kun that does not know the flag
+/// prints the tabs of one sub (or an error), and [`settings`] asks again without it.
+///
+/// # Errors
+/// On a bad department, repo or film id.
+pub fn settings_args(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Vec<String>, PackError> {
+    let mut a = vec!["settings".to_owned()];
+    a.extend(common(dept, repo, "")?);
+    a.extend(project_args(project)?);
+    a.push("--all".to_owned());
+    a.push("--json".to_owned());
+    Ok(a)
+}
+
+/// `settings` as an older kun reads it: no `--all`.
+pub(super) fn settings_args_plain(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Vec<String>, PackError> {
+    let mut a = settings_args(dept, repo, project)?;
+    a.retain(|x| x != "--all");
+    Ok(a)
+}
+
+/// The arguments of `stage`, after the script path.
+///
+/// # Errors
+/// On a bad department, film id or an unknown stage.
+pub fn stage_args(dept: &str, project: &str, stage: &str) -> Result<Vec<String>, PackError> {
+    if !STAGE_KEYS.contains(&stage) {
+        return Err(PackError::Station(format!("unknown stage `{stage}`")));
+    }
+    if !valid_film_id(project) {
+        return Err(PackError::Station("film id is invalid".to_owned()));
+    }
+    let mut a = vec!["stage".to_owned(), stage.to_owned()];
+    a.extend(common(dept, None, "")?);
+    a.extend(["--project".to_owned(), project.to_owned(), "--json".to_owned()]);
+    Ok(a)
+}
+
+/// The arguments of `plan`, after the script path.
+///
+/// # Errors
+/// On a bad formula id, department or repo name.
+pub fn plan_args(dept: &str, id: &str, repo: Option<&str>) -> Result<Vec<String>, PackError> {
+    if !valid_formula_id(id) {
+        return Err(PackError::Station("formula id is invalid".to_owned()));
+    }
+    let mut a = vec!["plan".to_owned(), id.to_owned()];
+    a.extend(common(dept, repo, "")?);
+    a.push("--json".to_owned());
+    Ok(a)
+}
+
+/// A script answer that must be a JSON object; `{"error": "…"}` becomes an `Err`.
+pub(super) fn object_of(out: &str) -> Result<Value, PackError> {
+    let v = json_of(out)
+        .filter(Value::is_object)
+        .ok_or_else(|| PackError::Station("the station printed something that is not JSON".to_owned()))?;
+    match v.get("error") {
+        Some(e) => Err(PackError::Station(e.as_str().map_or_else(|| e.to_string(), str::to_owned))),
+        None => Ok(v),
+    }
+}
+
+/// The department's Video settings menu as the script reads it, passed through.
+///
+/// # Errors
+/// A message when the arguments are bad, the script is old or missing, or it answered an error.
+pub async fn settings(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Value, PackError> {
+    let args = settings_args(dept, repo, project)?;
+    let first = run_station(args, BOARD_TIMEOUT).await.map_err(PackError::Station).and_then(|out| object_of(&out));
+    match first {
+        // "no settings" is the department's answer, not the flag's: asking again would say it twice.
+        Err(PackError::Station(m)) if m.contains("no settings") => Err(PackError::Station(m)),
+        // A kun that rejects `--all` answers an error: ask once more the old way.
+        Err(_) => {
+            let plain = settings_args_plain(dept, repo, project)?;
+            object_of(&run_station(plain, BOARD_TIMEOUT).await.map_err(PackError::Station)?)
+        }
+        ok => ok,
+    }
+}
+
+/// One production stage of a film, passed through.
+///
+/// # Errors
+/// As [`settings`].
+pub async fn stage(dept: &str, project: &str, stage: &str) -> Result<Value, PackError> {
+    let args = stage_args(dept, project, stage)?;
+    object_of(&run_station(args, BOARD_TIMEOUT).await.map_err(PackError::Station)?)
+}
+
+/// The plan of one formula, passed through. An older kun has no `plan` verb and answers an error.
+///
+/// # Errors
+/// As [`settings`].
+pub async fn plan(dept: &str, id: &str, repo: Option<&str>) -> Result<Value, PackError> {
+    let args = plan_args(dept, id, repo)?;
+    object_of(&run_station(args, FILL_TIMEOUT).await.map_err(PackError::Station)?)
+}
