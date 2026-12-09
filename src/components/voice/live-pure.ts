@@ -39,3 +39,41 @@ export function secondsOf(chunks: readonly Float32Array[], sampleRate: number): 
 
 /** The draft to show for a partial answer: trimmed; null for an empty one (the last draft stays). */
 export const draftOf = (text: string | null | undefined): string | null => (text && text.trim() ? text.trim() : null)
+
+const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")
+const wordsOf = (s: string) => s.split(/\s+/).filter(Boolean)
+const same = (a: string, b: string) => norm(a) === norm(b)
+
+/**
+ * The words of `next` that come after what `committed` already covers. A rolling window scrolls, so the end of
+ * `committed` is found at the start of `next` (the longest overlap; one garbled leading word is skipped when the
+ * overlap is 2+ words). No overlap means everything in `next` is new.
+ */
+function freshAfter(committed: readonly string[], next: readonly string[]): string[] {
+  const top = Math.min(committed.length, next.length)
+  for (let k = top; k >= 1; k--) {
+    for (const skip of [0, 1]) {
+      if (skip && k < 2) continue
+      if (skip + k > next.length) continue
+      const tailOfCommitted = committed.slice(committed.length - k)
+      if (tailOfCommitted.every((w, i) => same(w, next[skip + i]))) return next.slice(skip + k)
+    }
+  }
+  return [...next]
+}
+
+/**
+ * Local agreement for a rolling partial: the words two consecutive partials share (after what is already
+ * committed) become committed and are never rewritten; the rest is the unstable tail.
+ */
+export function agree(prevPartial: string, nextPartial: string, committed: string): { committed: string; tail: string } {
+  const base = wordsOf(committed)
+  const next = freshAfter(base, wordsOf(nextPartial))
+  const prev = freshAfter(base, wordsOf(prevPartial))
+  let n = 0
+  while (n < prev.length && n < next.length && same(prev[n], next[n])) n++
+  return { committed: [...base, ...next.slice(0, n)].join(" "), tail: next.slice(n).join(" ") }
+}
+
+/** What the box shows: the committed words, then the tail. */
+export const draftText = (committed: string, tail: string): string => [committed, tail].filter(Boolean).join(" ")

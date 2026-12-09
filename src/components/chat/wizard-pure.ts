@@ -218,6 +218,19 @@ export function tabDelta(key: string, isAr: boolean): number {
   return 0
 }
 
+/**
+ * The question card's keys. Digits 1–9 pick that answer (not past the options), Enter is Next / Submit, Esc is the ✕,
+ * ←/→ switch questions. In a free-text input only Enter and Esc count: digits and arrows belong to the text.
+ */
+export function keyAction(key: string, o: { typing: boolean; total: number; isAr: boolean; options: number }): WAction | null {
+  if (key === "Enter") return { type: "next" }
+  if (key === "Escape") return { type: "esc" }
+  if (o.typing) return null
+  if ((key === "ArrowLeft" || key === "ArrowRight") && o.total > 1) return { type: "step", delta: tabDelta(key, o.isAr) }
+  if (/^[1-9]$/.test(key) && Number(key) <= o.options) return { type: "select", option: Number(key) - 1 }
+  return null
+}
+
 /** The question card's pick: a single-select option replaces the typed text, a multi-select option toggles. Never advances. */
 function select(s: WState, option: number): WState {
   const q = s.questions[s.tab]

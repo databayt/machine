@@ -16,6 +16,8 @@ export const copy = {
   copied: { en: "Copied", ar: "تم النسخ" },
   good: { en: "Good answer", ar: "إجابة جيدة" },
   bad: { en: "Bad answer", ar: "إجابة سيئة" },
+  regenerate: { en: "Regenerate", ar: "إعادة التوليد" },
+  editMessage: { en: "Edit message", ar: "تعديل الرسالة" },
   retry: { en: "Retry", ar: "أعد المحاولة" },
   useKun: { en: "Use Kun", ar: "استخدم كُن" },
   runError: { en: "The run ended with an error.", ar: "انتهى التنفيذ بخطأ." },

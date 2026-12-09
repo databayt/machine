@@ -20,7 +20,7 @@ import type { Bag19 } from "./chat-bag";
 export function chatSubmit(s: Bag19) {
   const {
     chatPrivate, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
-    stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send,
+    stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt,
   } = s;
   /**
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
@@ -57,6 +57,7 @@ export function chatSubmit(s: Bag19) {
     // A private chat (a CRM record in it) stops here, before a target moves or a run starts; the words stay in the turn.
     const stop = privateStopFor(text, cmd);
     if (stop && !busy) return say(text.trim(), stopLine(stop, isAr));
+    if (cmd && !busy) editAt.current = null;
     if (cmd && !busy) return void runCommand(cmd, text.trim(), undefined, dirs);
     // A draft is attached: this message is the change asked of Kun, never the agent's.
     const toKun = routeRefine(text, getRefineTarget(), ctx.dept);

@@ -1,7 +1,7 @@
 "use client"
 
 import { Fragment, memo, useState } from "react"
-import { CheckIcon, CopyIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
+import { CheckIcon, CopyIcon, PenLineIcon, RefreshCwIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { clampLines } from "./clamp-pure"
@@ -192,7 +192,7 @@ export function Prose({ text, className }: { text: string; className?: string })
 }
 
 /** The row under the latest answer: copy, 👍, 👎. The thumbs are local state only. */
-export function TurnActions({ text, isAr }: { text: string; isAr: boolean }) {
+export function TurnActions({ text, isAr, onRegenerate, onEdit }: { text: string; isAr: boolean; onRegenerate?: () => void; onEdit?: () => void }) {
   const t = tr(isAr)
   const [copied, setCopied] = useState(false)
   const [vote, setVote] = useState<"good" | "bad" | null>(null)
@@ -219,6 +219,16 @@ export function TurnActions({ text, isAr }: { text: string; isAr: boolean }) {
       {vote !== "good" && (
         <button type="button" className={button} aria-pressed={vote === "bad"} aria-label={t(copy.bad)} title={t(copy.bad)} onClick={() => setVote(vote === "bad" ? null : "bad")}>
           <ThumbsDownIcon className={cn(vote === "bad" && "fill-current text-foreground")} aria-hidden />
+        </button>
+      )}
+      {onRegenerate && (
+        <button type="button" className={button} aria-label={t(copy.regenerate)} title={t(copy.regenerate)} onClick={onRegenerate}>
+          <RefreshCwIcon aria-hidden />
+        </button>
+      )}
+      {onEdit && (
+        <button type="button" className={button} aria-label={t(copy.editMessage)} title={t(copy.editMessage)} onClick={onEdit}>
+          <PenLineIcon aria-hidden />
         </button>
       )}
     </div>

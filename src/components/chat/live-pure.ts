@@ -128,3 +128,49 @@ export function editsOf(heard: string, sent: string): { heard: string; sent: str
   if (kept / h.length < 0.6) return []
   return editPairs(wordDiff(heard, sent))
 }
+
+/** A finished word the English corrector may be asked about: where it sits in the text. */
+export interface SpellTarget {
+  word: string
+  start: number
+  end: number
+}
+
+const SPELL_SKIP = /[\p{N}\\/@#`:_<>=~|{}[\]$%&*+^]|\.\p{L}|\p{L}\.\p{L}|-\p{L}|\p{L}-/u
+const SPELL_WORD = /^[A-Za-z]{3,}$/
+
+/**
+ * The word to ask the English corrector about when the last edit typed a boundary right after it; null otherwise. Skips a word
+ * liveFix has already handled (the text grew by more than the one character), a known term or gate-vocab word, one inside a
+ * path, link, @tag, number, hyphenation or open code span, and a capitalised word that does not start a sentence (a name).
+ */
+export function spellTarget(prev: string, next: string, caret: number, vocab: Vocab | null, known: KnownTerms): SpellTarget | null {
+  if (!insertedBoundary(prev, next, caret)) return null
+  const end = caret - 1
+  const before = next.slice(0, end)
+  const word = lastWord(before)
+  if (!SPELL_WORD.test(word)) return null
+  const start = end - word.length
+  // The whitespace-delimited token the word sits in: nothing but the word and ordinary punctuation around it.
+  const tokStart = Math.max(before.lastIndexOf(" "), before.lastIndexOf("\n"), before.lastIndexOf("\t")) + 1
+  if (SPELL_SKIP.test(next.slice(tokStart, end))) return null
+  if ((before.match(/`/g)?.length ?? 0) % 2 === 1) return null
+  if (/[A-Z]/.test(word[0]!) && !/^\s*$|[.!?]\s+$|\n\s*$/.test(before.slice(0, start))) return null
+  const n = normWord(word)
+  if (known.has(n)) return null
+  const lower = word.toLowerCase()
+  if (vocab && (Object.prototype.hasOwnProperty.call(vocab.dictionary, lower) || vocab.phrases.some((p) => p.phrase.toLowerCase().split(/\s+/).includes(lower)))) return null
+  return { word, start, end }
+}
+
+/**
+ * The fix applied to the text it was asked for, once the answer is back. Only while the word is still where it was; the caret
+ * moves with the edit when it lies after it. Null when the text moved on or the pair was rejected.
+ */
+export function applySpell(text: string, caret: number, t: SpellTarget, to: string, rejected: ReadonlySet<string>): { text: string; caret: number; applied: AppliedFix } | null {
+  if (!to || to === t.word || text.slice(t.start, t.end) !== t.word) return null
+  if (rejected.has(pairKey(t.word, to)) || rejected.has(pairKey(t.word.toLowerCase(), to.toLowerCase()))) return null
+  const out = text.slice(0, t.start) + to + text.slice(t.end)
+  const at = caret >= t.end ? caret + (to.length - t.word.length) : caret
+  return { text: out, caret: at, applied: { from: t.word, to, start: t.start, end: t.start + to.length, text: out, caret: at } }
+}

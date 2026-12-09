@@ -25,10 +25,16 @@ interface VoiceButtonProps {
 }
 
 type Phase = "idle" | "recording" | "working" | "downloading"
+type Mode = Phase | "starting"
+
+/** A press longer than this is hold-to-talk (stops on release); a shorter one is a tap (stops on the next tap). */
+const HOLD_MS = 300
 
 /**
- * Push-to-talk: press and hold (or tap to start, tap to stop). Transcribes locally with
- * whisper; the first use downloads the speech model. Disabled outside the machine app.
+ * One button, three ways to talk. Press and hold: it records while held. Tap: it records until the next tap.
+ * Hold ⌥Space in the composer of the same form: it records while held. Esc cancels and discards. Enter/Space on the
+ * focused button toggles. Transcribes locally with whisper; the first use downloads the speech model. Disabled
+ * outside the machine app.
  */
 export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish }: VoiceButtonProps) {
   const isAr = lang === "ar"
@@ -38,6 +44,18 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const recording = useRef<LiveRecording | null>(null)
+  const mode = useRef<Mode>("idle")
+  const pending = useRef<"finish" | "cancel" | null>(null) // asked to stop while the microphone was still opening
+  const downAt = useRef<number | null>(null)
+  const keyHold = useRef(false)
+  const draft = useRef<string | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const api = useRef({ begin: async () => {}, finish: async () => {}, cancel: async () => {} })
+
+  const setMode = (m: Mode) => {
+    mode.current = m
+    if (m !== "starting") setPhase(m)
+  }
 
   useEffect(() => {
     if (!isTauri()) return
@@ -49,18 +67,61 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
   // The microphone and the draft loop stop with the button (the composer can be swapped while recording).
   useEffect(
     () => () => {
-      const rec = recording.current;
-      recording.current = null;
-      void rec?.stop().catch(() => {});
+      const rec = recording.current
+      recording.current = null
+      mode.current = "idle"
+      void rec?.stop().catch(() => {})
     },
     [],
   )
+
+  // ⌥Space held in the composer talks; Esc while recording cancels (and closes nothing else).
+  useEffect(() => {
+    const inComposer = () => {
+      const form = button.current?.closest("form")
+      const at = document.activeElement
+      return !!form && !!at && form.contains(at) && at instanceof HTMLTextAreaElement
+    }
+    const down = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && mode.current !== "idle" && mode.current !== "working" && mode.current !== "downloading") {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
+        keyHold.current = false
+        void api.current.cancel()
+        return
+      }
+      if (e.code === "Space" && e.altKey && (keyHold.current || inComposer())) {
+        e.preventDefault()
+        if (!keyHold.current && mode.current === "idle") {
+          keyHold.current = true
+          void api.current.begin()
+        }
+      }
+    }
+    const release = () => {
+      if (!keyHold.current) return
+      keyHold.current = false
+      void api.current.finish()
+    }
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space" || e.key === "Alt") release()
+    }
+    window.addEventListener("keydown", down, true)
+    window.addEventListener("keyup", up)
+    window.addEventListener("blur", release)
+    return () => {
+      window.removeEventListener("keydown", down, true)
+      window.removeEventListener("keyup", up)
+      window.removeEventListener("blur", release)
+    }
+  }, [])
 
   const t = {
     off: isAr ? "الصوت يعمل داخل تطبيق كن فقط" : "Voice works inside the Kun app only",
     notBuilt: isAr ? "الصوت غير مفعّل في هذا الإصدار" : "Voice is not built into this version",
     download: isAr ? `نزّل نموذج الصوت (${status?.model_mb ?? 141} م.ب)` : `Download the speech model (${status?.model_mb ?? 141} MB)`,
-    talk: isAr ? "اضغط للتحدث" : "Tap to talk",
+    talk: isAr ? "اضغط أو اضغط مطولاً للتحدث" : "Tap or hold to talk",
     stop: isAr ? "اضغط للإيقاف" : "Tap to stop",
     working: isAr ? "جارٍ التحويل…" : "Transcribing…",
   }
@@ -79,37 +140,81 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     }
   }
 
-  async function toggle() {
+  function showDraft(d: string | null) {
+    draft.current = d
+    onDraft?.(d)
+  }
+
+  async function begin() {
+    if (mode.current !== "idle" || !available || !status?.built || !status.model_ready) return
     setError(null)
-    if (phase === "recording" && recording.current) {
-      setPhase("working")
-      try {
-        const { pcm, sampleRate } = await recording.current.stop()
-        recording.current = null
-        // One pass over the whole clip, on the more accurate model when it is on disk.
-        const small = status?.models?.some((m) => m.id === "small" && m.ready) ? ("small" as const) : undefined
-        const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
-        if (result.text) {
-          const fixed = polish ? polish(result.text) : result.text
-          // A private department keeps the deterministic text (voiceClean answers null).
-          const cleaned = context?.dept ? await voiceClean(fixed, context.dept) : null
-          onTranscript(cleaned ?? fixed)
-        }
-      } catch (e) {
-        setError(String(e))
-      } finally {
-        onDraft?.(null)
-        setPhase("idle")
+    mode.current = "starting"
+    pending.current = null
+    try {
+      const rec = await startLiveRecording({ lang, context: context ?? {}, onDraft: showDraft })
+      if (mode.current !== "starting") {
+        void rec.stop().catch(() => {}) // unmounted while the microphone opened
+        return
       }
+      recording.current = rec
+      setMode("recording")
+    } catch {
+      mode.current = "idle"
+      pending.current = null
+      setError(isAr ? "تعذّر الوصول إلى الميكروفون — اسمح به من إعدادات النظام." : "Cannot reach the microphone — allow it in system settings.")
       return
     }
+    const asked = pending.current
+    pending.current = null
+    if (asked === "finish") await finish()
+    else if (asked === "cancel") await cancel()
+  }
+
+  /** Stop, transcribe the whole clip, deliver it. While it runs the grey draft ends in "…". */
+  async function finish() {
+    if (mode.current === "starting") {
+      pending.current = "finish"
+      return
+    }
+    const rec = recording.current
+    if (mode.current !== "recording" || !rec) return
+    setMode("working")
+    showDraft(`${draft.current ?? ""}…`)
     try {
-      recording.current = await startLiveRecording({ lang, context: context ?? {}, onDraft: (d) => onDraft?.(d) })
-      setPhase("recording")
-    } catch {
-      setError(isAr ? "تعذّر الوصول إلى الميكروفون — اسمح به من إعدادات النظام." : "Cannot reach the microphone — allow it in system settings.")
+      const { pcm, sampleRate } = await rec.stop()
+      recording.current = null
+      // One pass over the whole clip, on the more accurate model when it is on disk.
+      const small = status?.models?.some((m) => m.id === "small" && m.ready) ? ("small" as const) : undefined
+      const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
+      if (result.text) {
+        const fixed = polish ? polish(result.text) : result.text
+        // A private department keeps the deterministic text (voiceClean answers null).
+        const cleaned = context?.dept ? await voiceClean(fixed, context.dept) : null
+        onTranscript(cleaned ?? fixed)
+      }
+    } catch (e) {
+      setError(String(e))
+    } finally {
+      showDraft(null)
+      setMode("idle")
     }
   }
+
+  /** Esc: stop the microphone, throw the clip away, no transcript. */
+  async function cancel() {
+    if (mode.current === "starting") {
+      pending.current = "cancel"
+      return
+    }
+    const rec = recording.current
+    if (mode.current !== "recording" || !rec) return
+    recording.current = null
+    showDraft(null)
+    setMode("idle")
+    await rec.stop().catch(() => {})
+  }
+
+  api.current = { begin, finish, cancel }
 
   const needsModel = available && status?.built && !status.model_ready
   const disabled = !available || status?.built === false || phase === "working" || phase === "downloading"
@@ -125,11 +230,36 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
           phase === "recording" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
           className
         )}
+        ref={button}
         disabled={disabled}
         title={label}
         aria-label={label}
         aria-pressed={phase === "recording"}
-        onClick={() => (needsModel ? void fetchModel() : void toggle())}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || needsModel) return
+          if (mode.current !== "idle") {
+            downAt.current = null // the next tap ends a tap-started recording
+            void finish()
+            return
+          }
+          downAt.current = performance.now()
+          e.currentTarget.setPointerCapture?.(e.pointerId)
+          void begin()
+        }}
+        onPointerUp={() => {
+          const at = downAt.current
+          downAt.current = null
+          if (at !== null && performance.now() - at > HOLD_MS) void finish() // held: release stops; a tap keeps going
+        }}
+        onPointerCancel={() => {
+          const at = downAt.current
+          downAt.current = null
+          if (at !== null && performance.now() - at > HOLD_MS) void finish()
+        }}
+        onClick={(e) => {
+          if (needsModel) void fetchModel()
+          else if (e.detail === 0) void (mode.current === "idle" ? begin() : finish()) // Enter / Space on the focused button
+        }}
       >
         {phase === "working" || phase === "downloading" ? (
           <LoaderIcon className="size-5 animate-spin" aria-hidden />

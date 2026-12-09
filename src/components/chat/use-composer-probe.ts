@@ -1,15 +1,16 @@
 import { useEffect } from "react";
 
 import { shouldProbe } from "./keywords";
+import { boundaryOf, clockFor, pauseFor } from "./pause-pure";
 import type { Edit } from "./composer-env";
 import type { ComposerProps } from "./composer-props";
 
 /**
- * After a pause the station reads the draft; a stale answer is dropped. Text the composer wrote
- * itself, a slash command and short drafts are never probed.
+ * After the long pause, and only at a word boundary, the station reads the draft; a stale answer is dropped. Text the
+ * composer wrote itself, a slash command and short drafts are never probed. Mid-word the chip on screen is left as it is.
  */
 export function useComposerProbe(text: string, onProbe: ComposerProps["onProbe"], ed: Edit) {
-  const { plain, probeSeq, skipProbe, setChip, probeRef, dismissed } = ed;
+  const { plain, probeSeq, skipProbe, setChip, probeRef, dismissed, ref } = ed;
   const probing = !!onProbe;
   useEffect(() => {
     const seq = ++probeSeq.current;
@@ -17,6 +18,8 @@ export function useComposerProbe(text: string, onProbe: ComposerProps["onProbe"]
       setChip(null);
       return;
     }
+    const clock = clockFor(ref);
+    if (!boundaryOf(text, clock)) return;
     const h = setTimeout(() => {
       void probeRef
         .current?.(plain)
@@ -25,7 +28,7 @@ export function useComposerProbe(text: string, onProbe: ComposerProps["onProbe"]
           if (seq !== probeSeq.current) return;
           setChip(c && !(c.kind === "formula" && c.id === dismissed.current) ? c : null);
         });
-    }, 250);
+    }, pauseFor(clock.gaps));
     return () => clearTimeout(h);
   }, [text, probing]);
   useEffect(() => {

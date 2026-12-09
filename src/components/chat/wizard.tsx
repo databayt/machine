@@ -6,7 +6,7 @@ import { ArrowRightIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } f
 import { cn } from "@/lib/utils"
 import type { Answered, AskQuestion } from "./ask-pure"
 import { copy, tr } from "./config"
-import { collect, initState, isAnswered, reduce, tabDelta, type WAction } from "./wizard-pure"
+import { collect, initState, isAnswered, keyAction, reduce, type WAction } from "./wizard-pure"
 
 /**
  * The Claude app's question card (AskUserQuestion), mirrored: a soft card docked where the composer sits, a
@@ -66,18 +66,11 @@ export function Wizard({
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    const k = e.key
-    const typing = e.target instanceof HTMLInputElement
-    const go = (a: WAction) => {
-      e.preventDefault()
-      e.stopPropagation()
-      act(a)
-    }
-    if (k === "Enter") return go({ type: "next" })
-    if (k === "Escape") return go({ type: "esc" })
-    if (typing) return
-    if ((k === "ArrowLeft" || k === "ArrowRight") && total > 1) return go({ type: "step", delta: tabDelta(k, isAr) })
-    if (/^[1-9]$/.test(k)) return go({ type: "select", option: Number(k) - 1 })
+    const a = keyAction(e.key, { typing: e.target instanceof HTMLInputElement, total, isAr, options: q.options.length })
+    if (!a) return
+    e.preventDefault()
+    e.stopPropagation()
+    act(a)
   }
 
   return (

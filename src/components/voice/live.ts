@@ -4,7 +4,7 @@
 import { isTauri } from "@tauri-apps/api/core"
 
 import { transcribe, type TranscribeOptions, type VoiceLang } from "./actions"
-import { PARTIAL_EVERY_MS, PARTIAL_MIN_SECONDS, PARTIAL_SECONDS, draftOf, secondsOf, tailSamples } from "./live-pure"
+import { PARTIAL_EVERY_MS, PARTIAL_MIN_SECONDS, PARTIAL_SECONDS, agree, draftOf, draftText, secondsOf, tailSamples } from "./live-pure"
 
 const WORKLET = `class Tap extends AudioWorkletProcessor {
   process(inputs) { const c = inputs[0] && inputs[0][0]; if (c) this.port.postMessage(c.slice(0)); return true }
@@ -20,7 +20,7 @@ export interface LiveOptions {
   lang: VoiceLang
   /** What the chat is about (hotwords): department, repo, sub-department, block. */
   context: Pick<TranscribeOptions, "dept" | "repo" | "sub" | "block">
-  /** The draft changed (the last ≤20 s, transcribed). */
+  /** The draft changed (committed words + the unstable tail of the last ≤20 s). */
   onDraft: (text: string) => void
 }
 
@@ -43,6 +43,9 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
 
   let live = true
   let inFlight = false
+  // Local agreement: words two consecutive partials share are committed and never rewritten.
+  let committed = ""
+  let prevPartial = ""
   const tick = () => {
     if (!live || inFlight || !isTauri() || secondsOf(chunks, sampleRate) < PARTIAL_MIN_SECONDS) return
     inFlight = true
@@ -50,7 +53,11 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
     transcribe(pcm, sampleRate, { lang: o.lang, ...o.context, partial: true })
       .then((r) => {
         const d = live ? draftOf(r.text) : null
-        if (d) o.onDraft(d)
+        if (!d) return
+        const next = agree(prevPartial, d, committed)
+        committed = next.committed
+        prevPartial = d
+        o.onDraft(draftText(next.committed, next.tail))
       })
       .catch(() => {})
       .finally(() => {

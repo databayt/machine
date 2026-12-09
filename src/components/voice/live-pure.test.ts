@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { draftOf, secondsOf, tailSamples } from "./live-pure.ts"
+import { agree, draftOf, draftText, secondsOf, tailSamples } from "./live-pure.ts"
 
 const f = (...n: number[]) => Float32Array.from(n)
 
@@ -23,4 +23,46 @@ test("secondsOf and draftOf", () => {
   assert.equal(draftOf("  hello "), "hello")
   assert.equal(draftOf("   "), null)
   assert.equal(draftOf(null), null)
+})
+
+test("agree commits only what two partials share", () => {
+  let r = agree("", "open the door", "")
+  assert.deepEqual(r, { committed: "", tail: "open the door" })
+  r = agree("open the door", "open the doors please", r.committed)
+  assert.deepEqual(r, { committed: "open the", tail: "doors please" })
+  r = agree("open the doors please", "open the door please now", r.committed)
+  assert.equal(r.committed, "open the")
+  assert.equal(draftText(r.committed, r.tail), "open the door please now")
+})
+
+test("agree never rewrites committed words", () => {
+  const r = agree("one two three", "uno two three four", "one two")
+  assert.equal(r.committed.startsWith("one two"), true)
+  assert.equal(draftText(r.committed, r.tail).startsWith("one two"), true)
+})
+
+test("agree works in Arabic and ignores punctuation and case", () => {
+  let r = agree("", "افتح الباب الآن", "")
+  r = agree("افتح الباب الآن", "افتح، الباب الآن من فضلك", r.committed)
+  assert.equal(r.committed, "افتح، الباب الآن")
+  assert.equal(r.tail, "من فضلك")
+  assert.deepEqual(agree("Hello World", "hello world again", ""), { committed: "hello world", tail: "again" })
+})
+
+test("agree follows a window that scrolled past the committed start", () => {
+  // committed spans words a..e; the 20 s window now starts at c
+  let r = agree("c d e f g", "c d e f g h", "a b c d e")
+  assert.deepEqual(r, { committed: "a b c d e f g", tail: "h" })
+  // window scrolled again: starts at f, committed is a..g
+  r = agree("f g h i", "f g h i j", r.committed)
+  assert.deepEqual(r, { committed: "a b c d e f g h i", tail: "j" })
+  // no overlap at all (long pause): all of it is new
+  r = agree("x y", "x y z", "a b")
+  assert.deepEqual(r, { committed: "a b x y", tail: "z" })
+})
+
+test("agree tolerates one garbled leading word at the window edge", () => {
+  const r = agree("cc d e f", "cc d e f g", "a b c d e")
+  assert.equal(r.committed, "a b c d e f")
+  assert.equal(r.tail, "g")
 })

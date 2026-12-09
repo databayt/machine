@@ -121,6 +121,7 @@ export default function ChatContent(props: ChatProps) {
               answerStage={s.answerStage}
               askStage={s.askStage}
               retry={s.retry}
+              editLast={s.editLast}
               sendToKun={s.sendToKun}
               stopJob={s.stopJob}
               privChat={s.privChat}

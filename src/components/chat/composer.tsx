@@ -28,6 +28,7 @@ import { useComposerFill } from "./use-composer-fill";
 import { useComposerGhost } from "./use-composer-ghost";
 import { useComposerIntent } from "./use-composer-intent";
 import { useComposerLayout } from "./use-composer-layout";
+import { useComposerSpell } from "./use-composer-spell";
 import { useComposerMarks } from "./use-composer-marks";
 import { useComposerMenu } from "./use-composer-menu";
 import { useComposerProbe } from "./use-composer-probe";
@@ -64,6 +65,7 @@ export function Composer(props: ComposerProps) {
   }, [text, onDraft]);
   useComposerGhost(text, props, at, ed, fl);
   useComposerLayout(text, busy, ed, fl);
+  useComposerSpell(text, setText, ed, fl);
   useComposerProbe(text, onProbe, ed);
   const mn = useComposerMenu(text, isAr, menuPlacement, props, ed, fl);
   const mk = useComposerMarks(text, busy, mn.slashOpen, props, ed, fl);

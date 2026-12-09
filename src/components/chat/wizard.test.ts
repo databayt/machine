@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { AskQuestion } from "./ask-pure.ts"
-import { answerOf, collect, direct, initState, isAnswered, onReview, reduce, tabCount, tabDelta, type WAction, type WState } from "./wizard-pure.ts"
+import { answerOf, collect, direct, initState, isAnswered, keyAction, onReview, reduce, tabCount, tabDelta, type WAction, type WState } from "./wizard-pure.ts"
 
 const opt = (label: string) => ({ label, description: `${label} desc` })
 const single: AskQuestion = { question: "Who is it for?", header: "Audience", multiSelect: false, options: [opt("Owners"), opt("Teachers"), opt("Parents")] }
@@ -142,4 +142,21 @@ test("question card: a pick and typed text replace each other (single), chevrons
   // Multi-select keeps its ticks when text is typed.
   const m = run(initState([multi]), { type: "select", option: 0 }, { type: "text", text: "Snap" })
   assert.equal(collect(m)[0]!.answer, "Facebook, Snap")
+})
+
+test("the card's keys: digits pick, Enter is next, Esc is the close, arrows switch, typing keeps digits", () => {
+  const o = { typing: false, total: 2, isAr: false, options: 3 }
+  assert.deepEqual(keyAction("2", o), { type: "select", option: 1 })
+  assert.equal(keyAction("4", o), null)
+  assert.equal(keyAction("0", o), null)
+  assert.deepEqual(keyAction("Enter", o), { type: "next" })
+  assert.deepEqual(keyAction("Escape", o), { type: "esc" })
+  assert.deepEqual(keyAction("ArrowRight", o), { type: "step", delta: 1 })
+  assert.deepEqual(keyAction("ArrowRight", { ...o, isAr: true }), { type: "step", delta: -1 })
+  assert.equal(keyAction("ArrowRight", { ...o, total: 1 }), null)
+  const t = { ...o, typing: true }
+  assert.equal(keyAction("1", t), null)
+  assert.equal(keyAction("ArrowLeft", t), null)
+  assert.deepEqual(keyAction("Enter", t), { type: "next" })
+  assert.deepEqual(keyAction("Escape", t), { type: "esc" })
 })

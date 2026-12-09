@@ -16,16 +16,18 @@ import { splitNote } from "./activity-pure";
 import type { Bag } from "./chat-bag";
 
 export function AgentMessage({
-  isAr, lastIdx, busy, retry, t, sendToKun, stopJob, privChat, ctx, lockError, lockSpec, lang, messages, pack,
+  isAr, lastIdx, busy, retry, editLast, t, sendToKun, stopJob, privChat, ctx, lockError, lockSpec, lang, messages, pack,
   session, task, splitOk, firstUserText, firstScores, splitOpen, setSplitOpen, firstAnswerIndex, draft, frontSkip,
   setMessages, setFill, fillN, filing, send, working, accept, m, i,
 }: Pick<
   Bag,
-  | "isAr" | "lastIdx" | "busy" | "retry" | "t" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError"
+  | "isAr" | "lastIdx" | "busy" | "retry" | "editLast" | "t" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError"
   | "lockSpec" | "lang" | "messages" | "pack" | "session" | "task" | "splitOk" | "firstUserText" | "firstScores"
   | "splitOpen" | "setSplitOpen" | "firstAnswerIndex" | "draft" | "frontSkip" | "setMessages" | "setFill" | "fillN"
   | "filing" | "send" | "working" | "accept"
 > & { m: Message; i: number }) {
+  // Regenerate and Edit sit under the latest real answer only: not while a run is going, not under a local line (a private refusal).
+  const latest = i === lastIdx && !busy && !m.local;
   const note = splitNote(m.streaming ? hideBlocks(m.text) : m.text);
   return (
     <AgentTurn
@@ -81,7 +83,12 @@ export function AgentMessage({
         />
       )}
       {!m.streaming && m.text && !m.error && (
-        <TurnActions text={m.text} isAr={isAr} />
+        <TurnActions
+          text={m.text}
+          isAr={isAr}
+          onRegenerate={latest ? retry : undefined}
+          onEdit={latest && messages[i - 1]?.role === "user" && !messages[i - 1]!.answers?.length && !messages[i - 1]!.declined && !messages[i - 1]!.card ? editLast : undefined}
+        />
       )}
       {!m.streaming && <TraceFold trace={m.trace} isAr={isAr} />}
       {/* Under the latest answer: carry this chat into a code agent's terminal. A private department offers Claude Code only, and so does a department whose pack has not been read yet. */}

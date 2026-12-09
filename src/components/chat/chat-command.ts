@@ -16,7 +16,7 @@ import type { Bag18 } from "./chat-bag";
 export function chatCommand(s: Bag18) {
   const {
     messages, markPrivate, cmdData, busy, setMessages, session, task, stageChat, send, isAr, say, ready, newChat, t,
-    runAsk, ctx, setSettingsOpen, runImage, chosen,
+    runAsk, ctx, setSettingsOpen, runImage, chosen, editAt, setFill, fillN,
   } = s;
   /** Runs the last prompt again, in place of the failed answer. */
   const retry = () => {
@@ -34,6 +34,14 @@ export function chatCommand(s: Bag18) {
       const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
       void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs });
     }
+  };
+
+  /** Edit: the last message returns to the box; the next send replaces that turn and its answer (see `sendRouted`). */
+  const editLast = () => {
+    const i = messages.findLastIndex((m) => m.role === "user" && !m.local);
+    if (i < 0 || busy) return;
+    editAt.current = i;
+    setFill({ text: messages[i]!.text, focus: true, n: ++fillN.current });
   };
 
   /** "Use Kun" beside Retry: the same message again on Kun, with its folders and private flag; the saved target stays as it was. */
@@ -177,6 +185,6 @@ export function chatCommand(s: Bag18) {
     }
   };
   return {
-    retry, sendToKun, writeModelMatch, applyModelPick, runCommand,
+    retry, editLast, sendToKun, writeModelMatch, applyModelPick, runCommand,
   };
 }

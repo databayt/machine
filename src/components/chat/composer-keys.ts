@@ -1,6 +1,7 @@
 import { recordReject } from "../gate/actions";
 import { hasArabic, moveHighlight } from "../intent/pure";
 import { takesSuggestion } from "./suggest-pure";
+import { clockFor, nextWord, noteKey } from "./pause-pure";
 import { liveFix, pairKey, undoFix } from "./live-pure";
 import type { SlashEntry } from "./keywords";
 import type { ComposerEnv } from "./composer-env";
@@ -26,6 +27,12 @@ export function composerKeys(
   const { pickOption, skipSlot } = o;
   const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const next = e.target.value;
+    // The key's time feeds the pause clock the ghost, the reading and the probe wait on. A ref: no render.
+    const clock = clockFor(ref);
+    const now = performance.now();
+    clock.gaps = noteKey(clock.gaps, now, clock.last);
+    clock.last = now;
+    clock.known = spellRef.current?.known;
     let out = next;
     let at = e.target.selectionStart;
     // Autocorrect on a word boundary (a space or punctuation just typed). Not mid-IME, not a paste.
@@ -121,6 +128,27 @@ export function composerKeys(
       e.preventDefault();
       void acceptChip(chipShown);
       return;
+    }
+    // ⌥→ (⌘→ on a Mac) takes only the next word of the completion, with its leading space. Only from the end of the text.
+    if (ghostShown && !ghostShown.hint && e.key === "ArrowRight" && (e.altKey || e.metaKey) && !e.ctrlKey && !e.shiftKey) {
+      const el = e.currentTarget;
+      if (el.selectionStart === el.selectionEnd && el.selectionEnd === el.value.length) {
+        e.preventDefault();
+        const word = nextWord(ghostShown.text);
+        const full = text + word;
+        const rest = ghostShown.text.slice(word.length);
+        applied.current = null;
+        pendingCaret.current = full.length;
+        setText(full);
+        setGhostText(rest.trim() ? { forText: full, text: rest } : null);
+        requestAnimationFrame(() => {
+          const box = ref.current;
+          if (!box) return;
+          box.setSelectionRange(full.length, full.length);
+          setCaret(full.length);
+        });
+        return;
+      }
     }
     if (ghostShown && !ghostShown.hint && e.key === "Tab" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();

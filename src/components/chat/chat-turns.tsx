@@ -13,13 +13,13 @@ import { startsFolded } from "./clamp-pure";
 import type { Bag } from "./chat-bag";
 
 export function ChatTurns({
-  messages, t, isAr, startView, cardAt, starter, lastIdx, busy, answerStage, askStage, retry, sendToKun, stopJob,
+  messages, t, isAr, startView, cardAt, starter, lastIdx, busy, answerStage, askStage, retry, editLast, sendToKun, stopJob,
   privChat, ctx, lockError, lockSpec, lang, pack, session, task, splitOk, firstUserText, firstScores, splitOpen,
   setSplitOpen, firstAnswerIndex, draft, frontSkip, setMessages, setFill, fillN, filing, send, working, accept,
 }: Pick<
   Bag,
   | "messages" | "t" | "isAr" | "startView" | "cardAt" | "starter" | "lastIdx" | "busy" | "answerStage"
-  | "askStage" | "retry" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError" | "lockSpec" | "lang"
+  | "askStage" | "retry" | "editLast" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError" | "lockSpec" | "lang"
   | "pack" | "session" | "task" | "splitOk" | "firstUserText" | "firstScores" | "splitOpen" | "setSplitOpen"
   | "firstAnswerIndex" | "draft" | "frontSkip" | "setMessages" | "setFill" | "fillN" | "filing" | "send"
   | "working" | "accept"
@@ -91,6 +91,7 @@ export function ChatTurns({
             lastIdx={lastIdx}
             busy={busy}
             retry={retry}
+            editLast={editLast}
             t={t}
             sendToKun={sendToKun}
             stopJob={stopJob}

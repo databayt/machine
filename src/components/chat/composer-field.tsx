@@ -85,6 +85,11 @@ export function ComposerField({ t, text, spans, flashing, voiceDraft, busy, ghos
         maxLength={4000}
         autoFocus={autoFocus}
         enterKeyHint="send"
+        // WKWebView's own autocorrect (a grey bubble repeating the word) and red underline fight ours: liveFix is the only corrector.
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="off"
+        autoComplete="off"
         dir={nextShown && !text ? (hasArabic(nextShown) ? "rtl" : "ltr") : "auto"}
         role="combobox"
         aria-expanded={slashOpen || optionsOpen}

@@ -233,6 +233,8 @@ export function useChatState(props: ChatProps) {
   const lastRunLane = useRef<string | null>(null);
   /** A message whose split card the person closed: sent again as it is, it goes on without the front layer (no second card). */
   const frontSkip = useRef<string | null>(null);
+  /** Edit: the index of the user turn whose words are back in the box. The next send replaces that turn and its answer. */
+  const editAt = useRef<number | null>(null);
   return {
     lang, resume, resumeTitle, prompt, task, late, isAr, t, router, inApp, pack, setPack, ctx, health, turn,
     messages, setMessages, messagesRef, boxHas, setBoxHas, teamRef, awareIn, startIn, flags, readAskFirst, starter,
@@ -246,6 +248,6 @@ export function useChatState(props: ChatProps) {
     filmRef, settingsOpen, setSettingsOpen, refresh, setRefresh, stageChat, rev, lockError, setLockError,
     toggleSettings, onFilm, sourceRef, slotsRef, onSettings, lastFill, tapRef, speakRef, pinned, setPinned,
     sessionDept, sessionCtx, stoppedRef, isArRef, busAnswers, chatDirs, chatRepo, chatPrivate, privChat, setPrivChat,
-    markPrivate, busJobs, imageJob, lastRunLane, frontSkip,
+    markPrivate, busJobs, imageJob, lastRunLane, frontSkip, editAt,
   };
 }

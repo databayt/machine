@@ -4,7 +4,7 @@ import { test } from "node:test"
 
 import { EMPTY_VOCAB } from "../gate/pure.ts"
 import { knownTerms } from "../gate/spell.ts"
-import { editPairs, editsOf, insertedBoundary, lastWord, liveFix, mergeSpans, pairKey, polishDictation, segments, undoFix } from "./live-pure.ts"
+import { applySpell, editPairs, editsOf, insertedBoundary, lastWord, liveFix, mergeSpans, pairKey, polishDictation, segments, spellTarget, undoFix } from "./live-pure.ts"
 
 const vocab = { ...EMPTY_VOCAB, dictionary: { pricng: "pricing" } }
 const known = knownTerms({ skills: ["deploy"], repos: ["hogwarts", "kun"], blocks: ["admission"] })
@@ -85,4 +85,43 @@ test("editsOf: a corrected word is a pair; a new sentence is nothing", () => {
   assert.deepEqual(editsOf("fix the kuhn deploy now", "fix the kun deploy now"), [{ heard: "kuhn", sent: "kun" }])
   assert.deepEqual(editsOf("fix the login", "write the pricing email"), [])
   assert.deepEqual(editsOf("same text", "same text"), [])
+})
+
+test("spellTarget: the word before a typed boundary, unless it is not ordinary prose", () => {
+  const t = (prev: string, next: string) => spellTarget(prev, next, next.length, vocab, known)
+  assert.deepEqual(t("open teh", "open teh "), { word: "teh", start: 5, end: 8 })
+  assert.deepEqual(t("Teh", "Teh,"), { word: "Teh", start: 0, end: 3 })
+  assert.equal(t("open teh", "open tehx"), null, "no boundary")
+  assert.equal(t("see ~/teh", "see ~/teh "), null, "path")
+  assert.equal(t("see src/teh", "see src/teh "), null, "path")
+  assert.equal(t("see teh.com", "see teh.com "), null, "link")
+  assert.equal(t("ask @teh", "ask @teh "), null, "tag")
+  assert.equal(t("v2teh", "v2teh "), null, "digit")
+  assert.equal(t("run `teh", "run `teh "), null, "open code span")
+  assert.equal(t("ask Teh", "ask Teh "), null, "a capitalised word mid-sentence is a name")
+  assert.deepEqual(t("Done. Teh", "Done. Teh "), { word: "Teh", start: 6, end: 9 })
+  assert.equal(t("open kun", "open kun "), null, "known term")
+  assert.equal(t("fix pricng", "fix pricng "), null, "gate vocab handles it")
+  assert.equal(t("an ok", "an ok "), null, "two letters")
+  assert.equal(t("use API", "use API "), null, "mid-sentence capital")
+  assert.deepEqual(t("API", "API "), { word: "API", start: 0, end: 3 }, "all caps is Rust's call")
+  assert.equal(t("مرحبا", "مرحبا "), null, "Arabic")
+})
+
+test("applySpell: only while the word is where it was, and never a rejected pair", () => {
+  const target = { word: "teh", start: 5, end: 8 }
+  const r = applySpell("open teh ", 9, target, "the", new Set())
+  assert.ok(r)
+  assert.equal(r.text, "open the ")
+  assert.equal(r.caret, 9)
+  assert.deepEqual([r.applied.from, r.applied.to, r.applied.start, r.applied.end], ["teh", "the", 5, 8])
+  assert.equal(undoFix(r.text, r.caret, r.applied)?.text, "open teh ", "Backspace takes it back")
+  assert.equal(applySpell("open the ", 9, target, "the", new Set()), null, "already fixed")
+  assert.equal(applySpell("open xeh ", 9, target, "the", new Set()), null, "text moved on")
+  assert.equal(applySpell("open teh ", 9, target, "the", new Set([pairKey("teh", "the")])), null, "rejected")
+  const longer = applySpell("a recieve ", 10, { word: "recieve", start: 2, end: 9 }, "receive", new Set())
+  assert.equal(longer?.text, "a receive ")
+  const growing = applySpell("a definatly ", 12, { word: "definatly", start: 2, end: 11 }, "definitely", new Set())
+  assert.equal(growing?.caret, 13, "the caret moves with the longer word")
+  assert.equal(applySpell("a teh b", 1, { word: "teh", start: 2, end: 5 }, "tehh", new Set())?.caret, 1, "a caret before the word stays")
 })
