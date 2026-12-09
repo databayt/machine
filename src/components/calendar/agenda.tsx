@@ -11,7 +11,10 @@ import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
 import { BOXES, copy, type BoxId } from "./config"
-import { addDays, agendaOf, hrefFor, instantOf, isoOf, keyOf, localZone, spanOf, timeLabel, todayIn, type Day } from "./pure"
+import { addDays, type Day } from "./days"
+import { hrefFor } from "./route"
+import { timeLabel } from "./words"
+import { agendaOf, instantOf, isoOf, keyOf, localZone, spanOf, todayIn } from "./zone"
 import type { CalEvent } from "./types"
 import { DAY_EVENTS_MS, useDayEvents } from "./use-day-events"
 

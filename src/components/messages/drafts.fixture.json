@@ -1,0 +1,1706 @@
+{
+ "drafts": [
+  {
+   "name": "full: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "full: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "full: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: Sara <sara@x.org>\nDate: Dec 5, 2026, 12:00 PM\nSubject: Plan\nTo: hi@databayt.org, Omar <Omar@x.org>\nCc: omar@x.org, lina@x.org\n\nline1\nline2"
+   }
+  },
+  {
+   "name": "full: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": " HI@databayt.org ",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "full: replyAll as \" HI@databayt.org \"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": " HI@databayt.org ",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "full: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "sales@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "full: replyAll as \"sales@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "sales@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "hi@databayt.org, Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "full: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "full: replyAll as \"\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "hi@databayt.org, Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "no date, no cc: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": null
+   },
+   "own": "hi@databayt.org",
+   "stamp": "",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nSara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "no date, no cc: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": null
+   },
+   "own": "hi@databayt.org",
+   "stamp": "",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nSara wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org"
+   }
+  },
+  {
+   "name": "no date, no cc: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": null
+   },
+   "own": "hi@databayt.org",
+   "stamp": "",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: Sara <sara@x.org>\nSubject: Plan\nTo: hi@databayt.org, Omar <Omar@x.org>\n\nline1\nline2"
+   }
+  },
+  {
+   "name": "sender has no name: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, sara@x.org wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "sender has no name: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, sara@x.org wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "sender has no name: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: sara@x.org\nDate: Dec 5, 2026, 12:00 PM\nSubject: Plan\nTo: hi@databayt.org, Omar <Omar@x.org>\nCc: omar@x.org, lina@x.org\n\nline1\nline2"
+   }
+  },
+  {
+   "name": "sender is the mailbox: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "hi@databayt.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "sender is the mailbox: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "Omar@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2",
+    "cc": "lina@x.org"
+   }
+  },
+  {
+   "name": "sender is the mailbox: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: hi@databayt.org\nDate: Dec 5, 2026, 12:00 PM\nSubject: Plan\nTo: hi@databayt.org, Omar <Omar@x.org>\nCc: omar@x.org, lina@x.org\n\nline1\nline2"
+   }
+  },
+  {
+   "name": "sender is the mailbox: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": " HI@databayt.org ",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "hi@databayt.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "sender is the mailbox: replyAll as \" HI@databayt.org \"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": " HI@databayt.org ",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "Omar@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2",
+    "cc": "lina@x.org"
+   }
+  },
+  {
+   "name": "sender is the mailbox: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "sales@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "hi@databayt.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "sender is the mailbox: replyAll as \"sales@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "sales@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "hi@databayt.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "sender is the mailbox: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "hi@databayt.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "sender is the mailbox: replyAll as \"\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "",
+     "addr": "hi@databayt.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "hi@databayt.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, hi@databayt.org wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "already Re:: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "RE: Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "RE: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "already Re:: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "RE: Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "RE: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "already Re:: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "RE: Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: RE: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: Sara <sara@x.org>\nDate: Dec 5, 2026, 12:00 PM\nSubject: RE: Plan\nTo: hi@databayt.org, Omar <Omar@x.org>\nCc: omar@x.org, lina@x.org\n\nline1\nline2"
+   }
+  },
+  {
+   "name": "already Fwd:: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "FW: Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: FW: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "already Fwd:: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "FW: Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: FW: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "already Fwd:: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "FW: Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "FW: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: Sara <sara@x.org>\nDate: Dec 5, 2026, 12:00 PM\nSubject: FW: Plan\nTo: hi@databayt.org, Omar <Omar@x.org>\nCc: omar@x.org, lina@x.org\n\nline1\nline2"
+   }
+  },
+  {
+   "name": "empty subject: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "  ",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re:",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "empty subject: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "  ",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re:",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "empty subject: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "  ",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd:",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: Sara <sara@x.org>\nDate: Dec 5, 2026, 12:00 PM\nSubject:   \nTo: hi@databayt.org, Omar <Omar@x.org>\nCc: omar@x.org, lina@x.org\n\nline1\nline2"
+   }
+  },
+  {
+   "name": "arabic: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "هويدا",
+     "addr": "h@x.org"
+    },
+    "to": [
+     {
+      "name": "علي ",
+      "addr": "a@x.org"
+     }
+    ],
+    "cc": [],
+    "subject": "عرض",
+    "body": "سطر ١\r\nسطر ٢\n\nسطر ٣",
+    "date": "2026-03-01T00:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Mar 1, 2026, 2:00 AM",
+   "expect": {
+    "to": "h@x.org",
+    "subject": "Re: عرض",
+    "body": "\n\nMar 1, 2026, 2:00 AM, هويدا wrote:\n> سطر ١\r\n> سطر ٢\n> \n> سطر ٣"
+   }
+  },
+  {
+   "name": "arabic: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "هويدا",
+     "addr": "h@x.org"
+    },
+    "to": [
+     {
+      "name": "علي ",
+      "addr": "a@x.org"
+     }
+    ],
+    "cc": [],
+    "subject": "عرض",
+    "body": "سطر ١\r\nسطر ٢\n\nسطر ٣",
+    "date": "2026-03-01T00:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Mar 1, 2026, 2:00 AM",
+   "expect": {
+    "to": "h@x.org",
+    "subject": "Re: عرض",
+    "body": "\n\nMar 1, 2026, 2:00 AM, هويدا wrote:\n> سطر ١\r\n> سطر ٢\n> \n> سطر ٣",
+    "cc": "a@x.org"
+   }
+  },
+  {
+   "name": "arabic: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "هويدا",
+     "addr": "h@x.org"
+    },
+    "to": [
+     {
+      "name": "علي ",
+      "addr": "a@x.org"
+     }
+    ],
+    "cc": [],
+    "subject": "عرض",
+    "body": "سطر ١\r\nسطر ٢\n\nسطر ٣",
+    "date": "2026-03-01T00:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Mar 1, 2026, 2:00 AM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: عرض",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: هويدا <h@x.org>\nDate: Mar 1, 2026, 2:00 AM\nSubject: عرض\nTo: علي <a@x.org>\n\nسطر ١\r\nسطر ٢\n\nسطر ٣"
+   }
+  },
+  {
+   "name": "empty body: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> "
+   }
+  },
+  {
+   "name": "empty body: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> ",
+    "cc": "Omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "empty body: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "",
+      "addr": "hi@databayt.org"
+     },
+     {
+      "name": "Omar",
+      "addr": "Omar@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: Sara <sara@x.org>\nDate: Dec 5, 2026, 12:00 PM\nSubject: Plan\nTo: hi@databayt.org, Omar <Omar@x.org>\nCc: omar@x.org, lina@x.org\n\n"
+   }
+  },
+  {
+   "name": "names with spaces: reply",
+   "kind": "reply",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "  Omar  ",
+      "addr": "o@x.org"
+     },
+     {
+      "name": "   ",
+      "addr": "p@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2"
+   }
+  },
+  {
+   "name": "names with spaces: replyAll as \"hi@databayt.org\"",
+   "kind": "replyAll",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "  Omar  ",
+      "addr": "o@x.org"
+     },
+     {
+      "name": "   ",
+      "addr": "p@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "sara@x.org",
+    "subject": "Re: Plan",
+    "body": "\n\nDec 5, 2026, 12:00 PM, Sara wrote:\n> line1\n> line2",
+    "cc": "o@x.org, p@x.org, omar@x.org, lina@x.org"
+   }
+  },
+  {
+   "name": "names with spaces: forward",
+   "kind": "forward",
+   "message": {
+    "from": {
+     "name": "Sara",
+     "addr": "sara@x.org"
+    },
+    "to": [
+     {
+      "name": "  Omar  ",
+      "addr": "o@x.org"
+     },
+     {
+      "name": "   ",
+      "addr": "p@x.org"
+     }
+    ],
+    "cc": [
+     {
+      "name": "",
+      "addr": "omar@x.org"
+     },
+     {
+      "name": "",
+      "addr": "lina@x.org"
+     }
+    ],
+    "subject": "Plan",
+    "body": "line1\nline2",
+    "date": "2026-12-05T10:00:00Z"
+   },
+   "own": "hi@databayt.org",
+   "stamp": "Dec 5, 2026, 12:00 PM",
+   "expect": {
+    "to": "",
+    "subject": "Fwd: Plan",
+    "body": "\n\n---------- Forwarded message ----------\nFrom: Sara <sara@x.org>\nDate: Dec 5, 2026, 12:00 PM\nSubject: Plan\nTo: Omar <o@x.org>, p@x.org\nCc: omar@x.org, lina@x.org\n\nline1\nline2"
+   }
+  }
+ ],
+ "subjects": [
+  {
+   "input": "hello",
+   "reply": "Re: hello",
+   "forward": "Fwd: hello"
+  },
+  {
+   "input": "RE: hello",
+   "reply": "RE: hello",
+   "forward": "Fwd: RE: hello"
+  },
+  {
+   "input": "  ",
+   "reply": "Re:",
+   "forward": "Fwd:"
+  },
+  {
+   "input": "Re:hello",
+   "reply": "Re:hello",
+   "forward": "Fwd: Re:hello"
+  },
+  {
+   "input": "re:  x",
+   "reply": "re:  x",
+   "forward": "Fwd: re:  x"
+  },
+  {
+   "input": "Fwd: Plan",
+   "reply": "Re: Fwd: Plan",
+   "forward": "Fwd: Plan"
+  },
+  {
+   "input": "FW: Plan",
+   "reply": "Re: FW: Plan",
+   "forward": "FW: Plan"
+  },
+  {
+   "input": "fw : Plan",
+   "reply": "Re: fw : Plan",
+   "forward": "fw : Plan"
+  },
+  {
+   "input": "Plan",
+   "reply": "Re: Plan",
+   "forward": "Fwd: Plan"
+  },
+  {
+   "input": "Fwd Plan",
+   "reply": "Re: Fwd Plan",
+   "forward": "Fwd: Fwd Plan"
+  },
+  {
+   "input": "FWD:",
+   "reply": "Re: FWD:",
+   "forward": "FWD:"
+  },
+  {
+   "input": "رد: x",
+   "reply": "Re: رد: x",
+   "forward": "Fwd: رد: x"
+  },
+  {
+   "input": " Re: padded  ",
+   "reply": "Re: padded",
+   "forward": "Fwd: Re: padded"
+  },
+  {
+   "input": "Reply: x",
+   "reply": "Re: Reply: x",
+   "forward": "Fwd: Reply: x"
+  }
+ ]
+}

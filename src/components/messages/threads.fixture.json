@@ -1,0 +1,2067 @@
+{
+ "subjects": [
+  {
+   "input": "Re: RE: Fwd: Hello  World",
+   "normalized": "hello world",
+   "prefixed": true
+  },
+  {
+   "input": "ردّ: عرض سعر",
+   "normalized": "عرض سعر",
+   "prefixed": true
+  },
+  {
+   "input": "رد: عرض",
+   "normalized": "عرض",
+   "prefixed": true
+  },
+  {
+   "input": "رد على: عرض",
+   "normalized": "عرض",
+   "prefixed": true
+  },
+  {
+   "input": "إعادة توجيه: عرض",
+   "normalized": "عرض",
+   "prefixed": true
+  },
+  {
+   "input": "اعادة توجيه : عرض",
+   "normalized": "عرض",
+   "prefixed": true
+  },
+  {
+   "input": "Re[2]: x",
+   "normalized": "x",
+   "prefixed": true
+  },
+  {
+   "input": "Re [12] : x",
+   "normalized": "x",
+   "prefixed": true
+  },
+  {
+   "input": "Reply to the offer",
+   "normalized": "reply to the offer",
+   "prefixed": false
+  },
+  {
+   "input": "FW: Plan",
+   "normalized": "plan",
+   "prefixed": true
+  },
+  {
+   "input": "Fwd: Plan",
+   "normalized": "plan",
+   "prefixed": true
+  },
+  {
+   "input": "FWD:Plan",
+   "normalized": "plan",
+   "prefixed": true
+  },
+  {
+   "input": "fw :  a  b ",
+   "normalized": "a b",
+   "prefixed": true
+  },
+  {
+   "input": "Re： x",
+   "normalized": "x",
+   "prefixed": true
+  },
+  {
+   "input": "Re:",
+   "normalized": "",
+   "prefixed": true
+  },
+  {
+   "input": "",
+   "normalized": "",
+   "prefixed": false
+  },
+  {
+   "input": "   ",
+   "normalized": "",
+   "prefixed": false
+  },
+  {
+   "input": "  Hello  \t World  ",
+   "normalized": "hello world",
+   "prefixed": false
+  },
+  {
+   "input": "Re:﻿x",
+   "normalized": "x",
+   "prefixed": true
+  },
+  {
+   "input": "﻿Re: x",
+   "normalized": "x",
+   "prefixed": true
+  },
+  {
+   "input": "Re[٣]: x",
+   "normalized": "re[٣]: x",
+   "prefixed": false
+  },
+  {
+   "input": "Fwd[3]: Fwd[4]: Re: ABC",
+   "normalized": "abc",
+   "prefixed": true
+  },
+  {
+   "input": "re: re: ",
+   "normalized": "",
+   "prefixed": true
+  },
+  {
+   "input": "Ré: x",
+   "normalized": "ré: x",
+   "prefixed": false
+  },
+  {
+   "input": "RE:RE:RE:x",
+   "normalized": "x",
+   "prefixed": true
+  },
+  {
+   "input": "Re x",
+   "normalized": "re x",
+   "prefixed": false
+  },
+  {
+   "input": "ΣΑΣ",
+   "normalized": "σας",
+   "prefixed": false
+  },
+  {
+   "input": "İstanbul",
+   "normalized": "i̇stanbul",
+   "prefixed": false
+  }
+ ],
+ "threads": [
+  {
+   "name": "chain",
+   "rows": [
+    {
+     "uid": 5,
+     "from": {
+      "name": "",
+      "addr": "u5@x.com"
+     },
+     "to": [],
+     "subject": "Re: Offer",
+     "date": "2026-11-15T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m5@x>",
+     "inReplyTo": "<m3@x>",
+     "references": [
+      "<m1@x>",
+      "<m3@x>"
+     ],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 4,
+     "from": {
+      "name": "",
+      "addr": "u4@x.com"
+     },
+     "to": [],
+     "subject": "Lunch?",
+     "date": "2026-11-14T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m4@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 3,
+     "from": {
+      "name": "",
+      "addr": "u3@x.com"
+     },
+     "to": [],
+     "subject": "Re: Offer",
+     "date": "2026-11-13T10:00:00Z",
+     "seen": false,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m3@x>",
+     "inReplyTo": "<m1@x>",
+     "references": [
+      "<m1@x>"
+     ],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "Offer",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "Offer",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m2@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 5,
+     "uids": [
+      5,
+      3,
+      1
+     ],
+     "latest": 5,
+     "unread": 1,
+     "hasAttachments": false
+    },
+    {
+     "key": 4,
+     "uids": [
+      4
+     ],
+     "latest": 4,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 2,
+     "uids": [
+      2
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "headerless reply joins by subject",
+   "rows": [
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "Re: Quote for Hogwarts",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "Quote for Hogwarts",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 2,
+     "uids": [
+      2,
+      1
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "same subject originals stay apart",
+   "rows": [
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "Report",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m2@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "Report",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 2,
+     "uids": [
+      2
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 1,
+     "uids": [
+      1
+     ],
+     "latest": 1,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "rows": [],
+   "expect": []
+  },
+  {
+   "name": "attachments flag",
+   "rows": [
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "subject 2",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m2@x>",
+     "inReplyTo": "<m1@x>",
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "subject 1",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": true,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 2,
+     "uids": [
+      2,
+      1
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": true
+    }
+   ]
+  },
+  {
+   "name": "arabic prefixes",
+   "rows": [
+    {
+     "uid": 3,
+     "from": {
+      "name": "",
+      "addr": "u3@x.com"
+     },
+     "to": [],
+     "subject": "ردّ: عرض سعر",
+     "date": "2026-11-13T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "إعادة توجيه: عرض سعر",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "عرض سعر",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 4,
+     "from": {
+      "name": "",
+      "addr": "u4@x.com"
+     },
+     "to": [],
+     "subject": "رد على: عرض سعر",
+     "date": "2026-11-14T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 4,
+     "uids": [
+      4,
+      3,
+      2,
+      1
+     ],
+     "latest": 4,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "the first with a prefix and headers still joins the later original",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "Re: Plan",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<p1>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "Plan",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<p2>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 2,
+     "uids": [
+      2,
+      1
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "a prefix with a parent header does not join by subject",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "Plan",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "Re: Plan",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m2@x>",
+     "inReplyTo": "<other>",
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 2,
+     "uids": [
+      2
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 1,
+     "uids": [
+      1
+     ],
+     "latest": 1,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "empty subjects never group",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "Re:",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 3,
+     "from": {
+      "name": "",
+      "addr": "u3@x.com"
+     },
+     "to": [],
+     "subject": "  ",
+     "date": "2026-11-13T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 3,
+     "uids": [
+      3
+     ],
+     "latest": 3,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 2,
+     "uids": [
+      2
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 1,
+     "uids": [
+      1
+     ],
+     "latest": 1,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "two replies share a parent",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "A",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<a>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "B",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<b>",
+     "inReplyTo": "<a>",
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 3,
+     "from": {
+      "name": "",
+      "addr": "u3@x.com"
+     },
+     "to": [],
+     "subject": "C",
+     "date": "2026-11-13T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<c>",
+     "inReplyTo": "<a>",
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 4,
+     "from": {
+      "name": "",
+      "addr": "u4@x.com"
+     },
+     "to": [],
+     "subject": "D",
+     "date": "2026-11-14T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<d>",
+     "inReplyTo": null,
+     "references": [
+      "<c>"
+     ],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 9,
+     "from": {
+      "name": "",
+      "addr": "u9@x.com"
+     },
+     "to": [],
+     "subject": "Z",
+     "date": "2026-11-19T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m9@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 9,
+     "uids": [
+      9
+     ],
+     "latest": 9,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 4,
+     "uids": [
+      4,
+      3,
+      2,
+      1
+     ],
+     "latest": 4,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "an empty id does not join",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "A",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "B",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "",
+     "inReplyTo": "",
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 2,
+     "uids": [
+      2
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 1,
+     "uids": [
+      1
+     ],
+     "latest": 1,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "a lone message",
+   "rows": [
+    {
+     "uid": 7,
+     "from": {
+      "name": "",
+      "addr": "u7@x.com"
+     },
+     "to": [],
+     "subject": "subject 7",
+     "date": "2026-11-17T10:00:00Z",
+     "seen": false,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m7@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 7,
+     "uids": [
+      7
+     ],
+     "latest": 7,
+     "unread": 1,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "bad dates sort as zero, then by uid",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "subject 1",
+     "date": null,
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "subject 2",
+     "date": "nope",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m2@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 3,
+     "from": {
+      "name": "",
+      "addr": "u3@x.com"
+     },
+     "to": [],
+     "subject": "subject 3",
+     "date": "2026-01-01T00:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m3@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 4,
+     "from": {
+      "name": "",
+      "addr": "u4@x.com"
+     },
+     "to": [],
+     "subject": "x",
+     "date": null,
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m4@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 3,
+     "uids": [
+      3
+     ],
+     "latest": 3,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 4,
+     "uids": [
+      4
+     ],
+     "latest": 4,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 2,
+     "uids": [
+      2
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 1,
+     "uids": [
+      1
+     ],
+     "latest": 1,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "same instant, different offsets",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "a",
+     "date": "2026-12-05T12:00:00+02:00",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "b",
+     "date": "2026-12-05T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m2@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 3,
+     "from": {
+      "name": "",
+      "addr": "u3@x.com"
+     },
+     "to": [],
+     "subject": "c",
+     "date": "2026-12-05T09:59:59Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m3@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 2,
+     "uids": [
+      2
+     ],
+     "latest": 2,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 1,
+     "uids": [
+      1
+     ],
+     "latest": 1,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 3,
+     "uids": [
+      3
+     ],
+     "latest": 3,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "order of groups follows the newest",
+   "rows": [
+    {
+     "uid": 10,
+     "from": {
+      "name": "",
+      "addr": "u10@x.com"
+     },
+     "to": [],
+     "subject": "Old",
+     "date": "2026-01-01T00:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m10@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 11,
+     "from": {
+      "name": "",
+      "addr": "u11@x.com"
+     },
+     "to": [],
+     "subject": "New",
+     "date": "2026-06-01T00:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m11@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 12,
+     "from": {
+      "name": "",
+      "addr": "u12@x.com"
+     },
+     "to": [],
+     "subject": "Re: Old",
+     "date": "2026-12-01T00:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": null,
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 12,
+     "uids": [
+      12,
+      10
+     ],
+     "latest": 12,
+     "unread": 0,
+     "hasAttachments": false
+    },
+    {
+     "key": 11,
+     "uids": [
+      11
+     ],
+     "latest": 11,
+     "unread": 0,
+     "hasAttachments": false
+    }
+   ]
+  },
+  {
+   "name": "unread counts",
+   "rows": [
+    {
+     "uid": 1,
+     "from": {
+      "name": "",
+      "addr": "u1@x.com"
+     },
+     "to": [],
+     "subject": "subject 1",
+     "date": "2026-11-11T10:00:00Z",
+     "seen": false,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m1@x>",
+     "inReplyTo": "<m2@x>",
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 2,
+     "from": {
+      "name": "",
+      "addr": "u2@x.com"
+     },
+     "to": [],
+     "subject": "subject 2",
+     "date": "2026-11-12T10:00:00Z",
+     "seen": false,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m2@x>",
+     "inReplyTo": null,
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    },
+    {
+     "uid": 3,
+     "from": {
+      "name": "",
+      "addr": "u3@x.com"
+     },
+     "to": [],
+     "subject": "subject 3",
+     "date": "2026-11-13T10:00:00Z",
+     "seen": true,
+     "answered": false,
+     "snippet": "",
+     "messageId": "<m3@x>",
+     "inReplyTo": "<m2@x>",
+     "references": [],
+     "hasAttachments": false,
+     "address": "hi@databayt.org",
+     "folder": "INBOX"
+    }
+   ],
+   "expect": [
+    {
+     "key": 3,
+     "uids": [
+      3,
+      2,
+      1
+     ],
+     "latest": 3,
+     "unread": 2,
+     "hasAttachments": false
+    }
+   ]
+  }
+ ],
+ "merges": [
+  {
+   "name": "page N of each mailbox, newest first",
+   "parts": [
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 9,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s9",
+        "date": "2026-12-05T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<9@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       },
+       {
+        "uid": 3,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s3",
+        "date": "2026-12-01T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<3@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 40,
+      "page": 0,
+      "hasMore": false
+     }
+    },
+    {
+     "address": "sales@databayt.org",
+     "folder": "INBOX.Sent",
+     "page": {
+      "items": [
+       {
+        "uid": 9,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s9",
+        "date": "2026-12-04T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<9@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       },
+       {
+        "uid": 2,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s2",
+        "date": "2026-12-06T08:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<2@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 12,
+      "page": 0,
+      "hasMore": true
+     }
+    }
+   ],
+   "expect": {
+    "items": [
+     [
+      "sales@databayt.org",
+      "INBOX.Sent",
+      2
+     ],
+     [
+      "hi@databayt.org",
+      "INBOX",
+      9
+     ],
+     [
+      "sales@databayt.org",
+      "INBOX.Sent",
+      9
+     ],
+     [
+      "hi@databayt.org",
+      "INBOX",
+      3
+     ]
+    ],
+    "total": 52,
+    "hasMore": true,
+    "threads": [
+     {
+      "address": "sales@databayt.org",
+      "folder": "INBOX.Sent",
+      "key": 2,
+      "uids": [
+       2
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 9,
+      "uids": [
+       9
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "sales@databayt.org",
+      "folder": "INBOX.Sent",
+      "key": 9,
+      "uids": [
+       9
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 3,
+      "uids": [
+       3
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "nothing",
+   "parts": [],
+   "expect": {
+    "items": [],
+    "total": 0,
+    "hasMore": false,
+    "threads": []
+   }
+  },
+  {
+   "name": "equal uids in two mailboxes stay two conversations",
+   "parts": [
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 1,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s1",
+        "date": "2026-12-05T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<a>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 1,
+      "page": 0,
+      "hasMore": false
+     }
+    },
+    {
+     "address": "sales@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 1,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s1",
+        "date": "2026-12-05T09:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<a>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 1,
+      "page": 0,
+      "hasMore": false
+     }
+    }
+   ],
+   "expect": {
+    "items": [
+     [
+      "hi@databayt.org",
+      "INBOX",
+      1
+     ],
+     [
+      "sales@databayt.org",
+      "INBOX",
+      1
+     ]
+    ],
+    "total": 2,
+    "hasMore": false,
+    "threads": [
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 1,
+      "uids": [
+       1
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "sales@databayt.org",
+      "folder": "INBOX",
+      "key": 1,
+      "uids": [
+       1
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "a tie in time and uid goes to the address",
+   "parts": [
+    {
+     "address": "sales@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 1,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s1",
+        "date": "2026-12-05T09:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<1@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 1,
+      "page": 0,
+      "hasMore": false
+     }
+    },
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 1,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s1",
+        "date": "2026-12-05T09:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<1@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 1,
+      "page": 0,
+      "hasMore": false
+     }
+    }
+   ],
+   "expect": {
+    "items": [
+     [
+      "hi@databayt.org",
+      "INBOX",
+      1
+     ],
+     [
+      "sales@databayt.org",
+      "INBOX",
+      1
+     ]
+    ],
+    "total": 2,
+    "hasMore": false,
+    "threads": [
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 1,
+      "uids": [
+       1
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "sales@databayt.org",
+      "folder": "INBOX",
+      "key": 1,
+      "uids": [
+       1
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "conversations are grouped inside a folder",
+   "parts": [
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 3,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "Re: s1",
+        "date": "2026-12-05T10:00:00Z",
+        "seen": true,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<3@x>",
+        "inReplyTo": "<1@x>",
+        "references": [],
+        "hasAttachments": false
+       },
+       {
+        "uid": 1,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s1",
+        "date": "2026-12-01T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<1@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": true
+       }
+      ],
+      "total": 2,
+      "page": 0,
+      "hasMore": false
+     }
+    },
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX.Sent",
+     "page": {
+      "items": [
+       {
+        "uid": 2,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "Re: s1",
+        "date": "2026-12-03T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<2@x>",
+        "inReplyTo": "<1@x>",
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 1,
+      "page": 0,
+      "hasMore": false
+     }
+    },
+    {
+     "address": "sales@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 5,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s5",
+        "date": null,
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<5@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       },
+       {
+        "uid": 4,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s4",
+        "date": "bad",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<4@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 2,
+      "page": 0,
+      "hasMore": true
+     }
+    }
+   ],
+   "expect": {
+    "items": [
+     [
+      "hi@databayt.org",
+      "INBOX",
+      3
+     ],
+     [
+      "hi@databayt.org",
+      "INBOX.Sent",
+      2
+     ],
+     [
+      "hi@databayt.org",
+      "INBOX",
+      1
+     ],
+     [
+      "sales@databayt.org",
+      "INBOX",
+      5
+     ],
+     [
+      "sales@databayt.org",
+      "INBOX",
+      4
+     ]
+    ],
+    "total": 5,
+    "hasMore": true,
+    "threads": [
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 3,
+      "uids": [
+       3,
+       1
+      ],
+      "unread": 1,
+      "hasAttachments": true
+     },
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX.Sent",
+      "key": 2,
+      "uids": [
+       2
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "sales@databayt.org",
+      "folder": "INBOX",
+      "key": 5,
+      "uids": [
+       5
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "sales@databayt.org",
+      "folder": "INBOX",
+      "key": 4,
+      "uids": [
+       4
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "several pages of one folder",
+   "parts": [
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 8,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s8",
+        "date": "2026-12-08T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<8@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 100,
+      "page": 0,
+      "hasMore": true
+     }
+    },
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 7,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s7",
+        "date": "2026-12-07T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<7@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 100,
+      "page": 0,
+      "hasMore": true
+     }
+    },
+    {
+     "address": "hi@databayt.org",
+     "folder": "INBOX",
+     "page": {
+      "items": [
+       {
+        "uid": 6,
+        "from": {
+         "name": "A",
+         "addr": "a@x.org"
+        },
+        "to": [],
+        "subject": "s6",
+        "date": "2026-12-06T10:00:00Z",
+        "seen": false,
+        "answered": false,
+        "snippet": "",
+        "messageId": "<6@x>",
+        "inReplyTo": null,
+        "references": [],
+        "hasAttachments": false
+       }
+      ],
+      "total": 100,
+      "page": 0,
+      "hasMore": false
+     }
+    }
+   ],
+   "expect": {
+    "items": [
+     [
+      "hi@databayt.org",
+      "INBOX",
+      8
+     ],
+     [
+      "hi@databayt.org",
+      "INBOX",
+      7
+     ],
+     [
+      "hi@databayt.org",
+      "INBOX",
+      6
+     ]
+    ],
+    "total": 300,
+    "hasMore": true,
+    "threads": [
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 8,
+      "uids": [
+       8
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 7,
+      "uids": [
+       7
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     },
+     {
+      "address": "hi@databayt.org",
+      "folder": "INBOX",
+      "key": 6,
+      "uids": [
+       6
+      ],
+      "unread": 1,
+      "hasAttachments": false
+     }
+    ]
+   }
+  }
+ ]
+}

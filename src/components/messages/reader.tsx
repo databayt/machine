@@ -4,7 +4,7 @@
 // cleaned HTML in a sealed iframe that fills the rest of the height (or the plain text), attachments, the
 // other messages of its conversation. Remote images stay blocked until "Show images". Trash deletes for
 // good only inside Trash.
-import { Download, UserPlus } from "lucide-react"
+import { Download } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 
@@ -15,21 +15,23 @@ import { tr } from "../chat/config"
 import { contactsAdd, contactsSearch } from "../contacts/actions"
 import { copy as contactsCopy } from "../contacts/config"
 import { errorText as contactsErrorText } from "../contacts/pure"
-import { initialOf } from "../meeting/pure"
 import { mailDelete, mailDownload, mailMove, mailRead, mailSetSeen } from "./actions"
 import { copy, READER_SANDBOX } from "./config"
 import { MailReaderSkeleton } from "./loading"
-import { errorText, folderByRole, folderLabel, readerDoc, roleOf, sizeText, whenShort, who } from "./pure"
+import { folderByRole, roleOf } from "./route"
+import { errorText, folderLabel } from "./words"
 import { type FullProps, Toolbar, type MessageActions, type SearchProps } from "./toolbar"
-import type { FolderRole, MailFolder, MailMessage, MailSummary } from "./types"
+import type { DraftKind, FolderRole, MailFolder, MailMessage, MailSummary } from "./types"
 import { InviteCard } from "../calendar/invite"
+import { MessageHeader } from "./message-header"
+import { ThreadList } from "./thread-list"
 import { refreshMail } from "./unread"
 import { notesCreate, notesLinked } from "../notes/actions"
 import { notesHref } from "../notes/pure"
 import { NoteTile } from "../notes/tile"
 import type { NoteFile } from "../notes/types"
 
-export type DraftKind = "reply" | "replyAll" | "forward"
+export type { DraftKind }
 
 const MOVE_ROLES: Exclude<FolderRole, "sent" | "drafts" | "other">[] = ["inbox", "archive", "junk", "trash"]
 
@@ -204,7 +206,6 @@ export function Reader({
       }
     : undefined
 
-  const names = (l: MailMessage["to"]) => l.map((p) => (p.name ? `${p.name} <${p.addr}>` : p.addr)).join(", ")
   const others = thread.filter((m) => m.uid !== uid)
   const now = Date.now()
   const here = folders.find((x) => x.name === folder)
@@ -226,39 +227,18 @@ export function Reader({
         <MailReaderSkeleton />
       ) : (
         <article className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
-          <header className="flex shrink-0 items-start gap-3">
-            <span aria-hidden className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold">
-              {initialOf(who(msg.from, "?"))}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <div className="flex min-w-0 items-center gap-1">
-                <span className="truncate font-bold" dir="auto" title={names([msg.from])}>
-                  <bdi>{who(msg.from, t(copy.unknownSender))}</bdi>
-                </span>
-                {known === false && (
-                  <Button size="icon-sm" variant="ghost" disabled={busy} aria-label={t(contactsCopy.add)} title={t(contactsCopy.add)} onClick={() => void addSender()} className="size-6">
-                    <UserPlus />
-                  </Button>
-                )}
-              </div>
-              <h2 className="text-sm font-medium" dir="auto">
-                {msg.subject || t(copy.noSubject)}
-              </h2>
-              <p className="text-muted-foreground text-xs break-words" dir="auto">
-                <span className="font-medium">{t(copy.to)}:</span> {names(msg.to)}
-              </p>
-              {msg.cc.length > 0 && (
-                <p className="text-muted-foreground text-xs break-words" dir="auto">
-                  <span className="font-medium">{t(copy.cc)}:</span> {names(msg.cc)}
-                </p>
-              )}
-            </div>
-            <span className="text-muted-foreground shrink-0 text-end text-xs">{[here && folderLabel(here, lang), when].filter(Boolean).join(" · ")}</span>
-          </header>
+          <MessageHeader
+            msg={msg}
+            lang={lang}
+            meta={[here && folderLabel(here, lang), when].filter(Boolean).join(" · ")}
+            addable={known === false}
+            busy={busy}
+            onAdd={() => void addSender()}
+          />
 
           {msg.inviteIcs && <InviteCard ics={msg.inviteIcs} address={address} />}
 
-          {msg.html !== undefined && msg.remoteBlocked && !allowRemote && (
+          {msg.doc !== undefined && msg.remoteBlocked && !allowRemote && (
             <div className="bg-muted flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm">
               <span className="text-muted-foreground">{t(copy.imagesBlocked)}</span>
               <Button size="sm" variant="ghost" onClick={() => setAllowRemote(true)}>
@@ -267,13 +247,13 @@ export function Reader({
             </div>
           )}
 
-          {msg.html !== undefined ? (
+          {msg.doc !== undefined ? (
             // Sealed: no scripts, no same-origin (READER_SANDBOX). The iframe takes the height that is left
             // and scrolls inside: a sealed frame cannot report its content's height to this page.
             <iframe
               title={msg.subject || t(copy.noSubject)}
               sandbox={READER_SANDBOX}
-              srcDoc={readerDoc(msg.html, { allowRemote })}
+              srcDoc={msg.doc}
               referrerPolicy="no-referrer"
               className="border-border/60 min-h-96 w-full flex-1 rounded-xl border bg-white"
             />
@@ -288,7 +268,7 @@ export function Reader({
               {msg.attachments.map((a) => (
                 <li key={a.part} className="text-muted-foreground flex items-center justify-between gap-3">
                   <span dir="auto" className="min-w-0 truncate">
-                    {a.name} · {sizeText(a.size)}
+                    {a.name} · {a.sizeText}
                   </span>
                   <Button size="icon-sm" variant="ghost" aria-label={`${t(copy.download)}: ${a.name}`} title={t(copy.download)} onClick={() => void save(a.part)}>
                     <Download />
@@ -308,27 +288,7 @@ export function Reader({
             </ul>
           )}
 
-          {others.length > 0 && (
-            <section aria-label={t(copy.messagesInThread)} className="flex shrink-0 flex-col gap-1">
-              <h3 className="text-muted-foreground text-sm font-medium">{t(copy.messagesInThread)}</h3>
-              <ul className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl">
-                {others.map((m) => (
-                  <li key={m.uid}>
-                    <button
-                      type="button"
-                      onClick={() => onOpen(m.uid)}
-                      className="hover:bg-muted/50 flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-start text-sm transition-colors"
-                    >
-                      <span className="min-w-0 flex-1 truncate" dir="auto">
-                        <bdi>{who(m.from, t(copy.unknownSender))}</bdi> · {m.snippet || m.subject}
-                      </span>
-                      <span className="text-muted-foreground shrink-0 text-xs">{whenShort(m.date, now, lang)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <ThreadList lang={lang} others={others} now={now} onOpen={onOpen} />
         </article>
       )}
     </>

@@ -1,4 +1,7 @@
 use super::*;
+use crate::driver::DriverKind;
+use crate::profile::MachineProfile;
+use std::fs;
 
 #[test]
 fn defaults_when_missing() {

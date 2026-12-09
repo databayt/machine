@@ -8,7 +8,9 @@ import { useMemo } from "react"
 
 import type { Locale } from "@/components/local/config"
 
-import { addDays, eventsOn, instantOf, isoOf, keyOf, localZone, timeLabel, todayIn } from "../calendar/pure"
+import { addDays } from "../calendar/days"
+import { timeLabel } from "../calendar/words"
+import { eventsOn, instantOf, isoOf, keyOf, localZone, todayIn } from "../calendar/zone"
 import type { CalEvent } from "../calendar/types"
 import { useDayEvents } from "../calendar/use-day-events"
 import { tr } from "../chat/config"

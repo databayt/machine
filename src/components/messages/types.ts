@@ -3,7 +3,25 @@
 /**
  * A file on a message. `part` is its place among the message's attachments (for `download`).
  */
-export type Attachment = { part: number, name: string, size: number, mime: string, };
+export type Attachment = { part: number, name: string, size: number, 
+/**
+ * The size in words: "512 B", "12 KB", "1.4 MB".
+ */
+sizeText: string, mime: string, };
+
+/**
+ * What the compose form starts with.
+ */
+export type Draft = { to: string, subject: string, body: string, 
+/**
+ * Reply all keeps the others on copy.
+ */
+cc?: string, };
+
+/**
+ * Which draft the reader asks for.
+ */
+export type DraftKind = "reply" | "replyAll" | "forward";
 
 /**
  * How many messages a folder holds and how many of them are unread (`STATUS (MESSAGES UNSEEN)`).
@@ -31,7 +49,12 @@ export type MailFolder = { name: string, label: string, role: FolderRole, };
  * (scripts, forms, event handlers and anything that loads from the network removed): the page
  * only ever shows it inside `<iframe sandbox="" srcdoc>`.
  */
-export type MailMessage = { uid: number, from: Party, to: Array<Party>, cc: Array<Party>, subject: string, date: string | null, body: string, html?: string, 
+export type MailMessage = { uid: number, from: Party, to: Array<Party>, cc: Array<Party>, subject: string, date: string | null, body: string, 
+/**
+ * The sealed document the page shows in its frame: `html` in a wrapper with a content policy
+ * (remote images only when this read allowed them). Absent when the message has no HTML.
+ */
+doc?: string, 
 /**
  * True when remote images were replaced by a placeholder (the page offers "show images").
  */
@@ -45,6 +68,23 @@ inviteIcs?: string, };
  * A page of the list, newest first.
  */
 export type MailPage = { items: Array<MailSummary>, total: number, page: number, hasMore: boolean, };
+
+/**
+ * A message row that remembers its mailbox and folder, so the reader acts on the right box.
+ */
+export type MailRow = { address: string, folder: string, uid: number, from: Party, to: Array<Party>, subject: string, 
+/**
+ * RFC 3339, when the message has a date.
+ */
+date: string | null, seen: boolean, 
+/**
+ * The server's \Answered flag: someone replied from this or another client.
+ */
+answered: boolean, snippet: string, 
+/**
+ * `<id@host>` with brackets, for threading.
+ */
+messageId: string | null, inReplyTo: string | null, references: Array<string>, hasAttachments: boolean, };
 
 /**
  * One row of the list.
@@ -64,6 +104,11 @@ answered: boolean, snippet: string,
 messageId: string | null, inReplyTo: string | null, references: Array<string>, hasAttachments: boolean, };
 
 /**
+ * The merged rows (newest first), their total, whether any folder has an older page, and the conversations they form.
+ */
+export type Merged = { items: Array<MailRow>, total: number, hasMore: boolean, threads: Array<Thread>, };
+
+/**
  * A name and an address.
  */
 export type Party = { name: string, addr: string, };
@@ -71,7 +116,11 @@ export type Party = { name: string, addr: string, };
 /**
  * A file picked for sending (what the picker tells the page).
  */
-export type Picked = { path: string, name: string, size: number, };
+export type Picked = { path: string, name: string, size: number, 
+/**
+ * The size in words: "512 B", "12 KB", "1.4 MB".
+ */
+sizeText: string, };
 
 /**
  * What `send` tells the page.
@@ -81,3 +130,12 @@ export type SendOutcome = {
  * False when the mail left but its copy could not be put in Sent.
  */
 filed: boolean, };
+
+/**
+ * One conversation. `items` are newest first and `latest` is the first of them.
+ */
+export type Thread = { 
+/**
+ * Stable for the list: the newest message's uid.
+ */
+key: number, items: Array<MailRow>, latest: MailRow, unread: number, hasAttachments: boolean, };

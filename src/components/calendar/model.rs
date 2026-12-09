@@ -41,7 +41,7 @@ pub enum Answer {
 }
 
 /// A name and an address.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "calendar/types.ts")]
 pub struct Person {
     pub name: String,
@@ -49,7 +49,7 @@ pub struct Person {
 }
 
 /// An invited person and their answer.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "calendar/types.ts")]
 pub struct Guest {
     pub name: String,
@@ -72,7 +72,7 @@ pub struct CalInfo {
 }
 
 /// One event, or one occurrence of a series, as the page draws it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "calendar/types.ts")]
 #[allow(clippy::struct_excessive_bools)] // the page's own flags: all-day, series, changed series, cancelled

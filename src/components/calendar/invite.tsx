@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button"
 
 import { calInvite, calRsvp } from "./actions"
 import { copy } from "./config"
-import { errorText, localZone, whenText } from "./pure"
+import { errorText, whenText } from "./words"
+import { localZone } from "./zone"
 import type { Answer, Invite } from "./types"
 
 /** The page's language, as the shell set it on <html>. */

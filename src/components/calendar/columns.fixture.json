@@ -1,0 +1,1912 @@
+{
+ "minLength": 20,
+ "cases": [
+  {
+   "name": "a lone event",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "u@x",
+     "calendar": "/c/",
+     "href": "/c/u.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "all-day first, then by start",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20",
+    "2026-12-21"
+   ],
+   "events": [
+    {
+     "uid": "e1@x",
+     "calendar": "/c/",
+     "href": "/c/e1.ics",
+     "etag": "\"e\"",
+     "title": "B",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T11:00:00Z",
+     "end": "2026-12-20T12:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e2@x",
+     "calendar": "/c/",
+     "href": "/c/e2.ics",
+     "etag": "\"e\"",
+     "title": "A",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e3@x",
+     "calendar": "/c/",
+     "href": "/c/e3.ics",
+     "etag": "\"e\"",
+     "title": "Day",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20",
+     "end": "2026-12-21",
+     "allDay": true,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 2,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      },
+      {
+       "index": 1,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 0,
+       "cols": 1
+      },
+      {
+       "index": 0,
+       "startMin": 660,
+       "endMin": 720,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-21",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "a night in Dubai crosses midnight",
+   "zone": "Asia/Dubai",
+   "days": [
+    "2026-12-20",
+    "2026-12-21"
+   ],
+   "events": [
+    {
+     "uid": "e4@x",
+     "calendar": "/c/",
+     "href": "/c/e4.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T18:00:00Z",
+     "end": "2026-12-20T21:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 1320,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-21",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 0,
+       "endMin": 60,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ending exactly at midnight stays on the first day",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20",
+    "2026-12-21"
+   ],
+   "events": [
+    {
+     "uid": "e5@x",
+     "calendar": "/c/",
+     "href": "/c/e5.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T22:00:00Z",
+     "end": "2026-12-21T00:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 1320,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-21",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "multi-day all-day and multi-day timed",
+   "zone": "Africa/Khartoum",
+   "days": [
+    "2026-12-20",
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26"
+   ],
+   "events": [
+    {
+     "uid": "e6@x",
+     "calendar": "/c/",
+     "href": "/c/e6.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-22",
+     "end": "2026-12-25",
+     "allDay": true,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e7@x",
+     "calendar": "/c/",
+     "href": "/c/e7.ics",
+     "etag": "\"e\"",
+     "title": "Trip",
+     "location": "",
+     "description": "",
+     "start": "2026-12-21T20:00:00Z",
+     "end": "2026-12-23T03:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": []
+    },
+    {
+     "day": "2026-12-21",
+     "slots": [
+      {
+       "index": 1,
+       "startMin": 1320,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-22",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      },
+      {
+       "index": 1,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-23",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      },
+      {
+       "index": 1,
+       "startMin": 0,
+       "endMin": 330,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-24",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-25",
+     "slots": []
+    },
+    {
+     "day": "2026-12-26",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "overlaps share the width",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "e8@x",
+     "calendar": "/c/",
+     "href": "/c/e8.ics",
+     "etag": "\"e\"",
+     "title": "a",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e9@x",
+     "calendar": "/c/",
+     "href": "/c/e9.ics",
+     "etag": "\"e\"",
+     "title": "b",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:30:00Z",
+     "end": "2026-12-20T11:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e10@x",
+     "calendar": "/c/",
+     "href": "/c/e10.ics",
+     "etag": "\"e\"",
+     "title": "c",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T10:00:00Z",
+     "end": "2026-12-20T10:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e11@x",
+     "calendar": "/c/",
+     "href": "/c/e11.ics",
+     "etag": "\"e\"",
+     "title": "d",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T12:00:00Z",
+     "end": "2026-12-20T13:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 0,
+       "cols": 2
+      },
+      {
+       "index": 1,
+       "startMin": 570,
+       "endMin": 660,
+       "col": 1,
+       "cols": 2
+      },
+      {
+       "index": 2,
+       "startMin": 600,
+       "endMin": 630,
+       "col": 0,
+       "cols": 2
+      },
+      {
+       "index": 3,
+       "startMin": 720,
+       "endMin": 780,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "three at once",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "e12@x",
+     "calendar": "/c/",
+     "href": "/c/e12.ics",
+     "etag": "\"e\"",
+     "title": "a",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T10:00:00Z",
+     "end": "2026-12-20T11:40:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e13@x",
+     "calendar": "/c/",
+     "href": "/c/e13.ics",
+     "etag": "\"e\"",
+     "title": "b",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T10:10:00Z",
+     "end": "2026-12-20T11:40:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e14@x",
+     "calendar": "/c/",
+     "href": "/c/e14.ics",
+     "etag": "\"e\"",
+     "title": "c",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T10:20:00Z",
+     "end": "2026-12-20T11:40:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 600,
+       "endMin": 700,
+       "col": 0,
+       "cols": 3
+      },
+      {
+       "index": 1,
+       "startMin": 610,
+       "endMin": 700,
+       "col": 1,
+       "cols": 3
+      },
+      {
+       "index": 2,
+       "startMin": 620,
+       "endMin": 700,
+       "col": 2,
+       "cols": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a short event is counted at its drawn height",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "e15@x",
+     "calendar": "/c/",
+     "href": "/c/e15.ics",
+     "etag": "\"e\"",
+     "title": "a",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T10:00:00Z",
+     "end": "2026-12-20T10:05:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e16@x",
+     "calendar": "/c/",
+     "href": "/c/e16.ics",
+     "etag": "\"e\"",
+     "title": "b",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T10:10:00Z",
+     "end": "2026-12-20T11:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 600,
+       "endMin": 605,
+       "col": 0,
+       "cols": 2
+      },
+      {
+       "index": 1,
+       "startMin": 610,
+       "endMin": 660,
+       "col": 1,
+       "cols": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "zero length and end before start",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "e17@x",
+     "calendar": "/c/",
+     "href": "/c/e17.ics",
+     "etag": "\"e\"",
+     "title": "z",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T10:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e18@x",
+     "calendar": "/c/",
+     "href": "/c/e18.ics",
+     "etag": "\"e\"",
+     "title": "r",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T12:00:00Z",
+     "end": "2026-12-20T11:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 600,
+       "endMin": 600,
+       "col": 0,
+       "cols": 1
+      },
+      {
+       "index": 1,
+       "startMin": 720,
+       "endMin": 720,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "same start, ties by title and by key",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "e19@x",
+     "calendar": "/c/",
+     "href": "/c/e19.ics",
+     "etag": "\"e\"",
+     "title": "beta",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e20@x",
+     "calendar": "/c/",
+     "href": "/c/e20.ics",
+     "etag": "\"e\"",
+     "title": "alpha",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "zz",
+     "calendar": "/c/",
+     "href": "/c/zz.ics",
+     "etag": "\"e\"",
+     "title": "alpha",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "aa",
+     "calendar": "/c/",
+     "href": "/c/aa.ics",
+     "etag": "\"e\"",
+     "title": "gamma",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 1,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 2,
+       "cols": 4
+      },
+      {
+       "index": 2,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 3,
+       "cols": 4
+      },
+      {
+       "index": 0,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 1,
+       "cols": 4
+      },
+      {
+       "index": 3,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 0,
+       "cols": 4
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "same key twice keeps the last placement",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "u@x",
+     "calendar": "/c/",
+     "href": "/c/u.ics",
+     "etag": "\"e\"",
+     "title": "x",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "u2",
+     "calendar": "/c/",
+     "href": "/c/u2.ics",
+     "etag": "\"e\"",
+     "title": "y",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:15:00Z",
+     "end": "2026-12-20T09:45:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "u@x",
+     "calendar": "/c/",
+     "href": "/c/u.ics",
+     "etag": "\"e\"",
+     "title": "x again",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 1,
+       "cols": 3
+      },
+      {
+       "index": 2,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 1,
+       "cols": 3
+      },
+      {
+       "index": 1,
+       "startMin": 555,
+       "endMin": 585,
+       "col": 2,
+       "cols": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a series' occurrences share an href",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20",
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26"
+   ],
+   "events": [
+    {
+     "uid": "e23@x",
+     "calendar": "/c/",
+     "href": "/c/s.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T09:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": true,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e24@x",
+     "calendar": "/c/",
+     "href": "/c/s.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-21T09:00:00Z",
+     "end": "2026-12-21T09:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": true,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e25@x",
+     "calendar": "/c/",
+     "href": "/c/s.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-22T09:00:00Z",
+     "end": "2026-12-22T09:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": true,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 540,
+       "endMin": 570,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-21",
+     "slots": [
+      {
+       "index": 1,
+       "startMin": 540,
+       "endMin": 570,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-22",
+     "slots": [
+      {
+       "index": 2,
+       "startMin": 540,
+       "endMin": 570,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-23",
+     "slots": []
+    },
+    {
+     "day": "2026-12-24",
+     "slots": []
+    },
+    {
+     "day": "2026-12-25",
+     "slots": []
+    },
+    {
+     "day": "2026-12-26",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "spring forward in New York",
+   "zone": "America/New_York",
+   "days": [
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-09"
+   ],
+   "events": [
+    {
+     "uid": "e26@x",
+     "calendar": "/c/",
+     "href": "/c/e26.ics",
+     "etag": "\"e\"",
+     "title": "before",
+     "location": "",
+     "description": "",
+     "start": "2026-03-08T06:30:00Z",
+     "end": "2026-03-08T07:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e27@x",
+     "calendar": "/c/",
+     "href": "/c/e27.ics",
+     "etag": "\"e\"",
+     "title": "after",
+     "location": "",
+     "description": "",
+     "start": "2026-03-08T07:30:00Z",
+     "end": "2026-03-08T08:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e28@x",
+     "calendar": "/c/",
+     "href": "/c/e28.ics",
+     "etag": "\"e\"",
+     "title": "across",
+     "location": "",
+     "description": "",
+     "start": "2026-03-08T04:00:00Z",
+     "end": "2026-03-08T09:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-03-07",
+     "slots": [
+      {
+       "index": 2,
+       "startMin": 1380,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-03-08",
+     "slots": [
+      {
+       "index": 2,
+       "startMin": 0,
+       "endMin": 300,
+       "col": 0,
+       "cols": 2
+      },
+      {
+       "index": 0,
+       "startMin": 90,
+       "endMin": 210,
+       "col": 1,
+       "cols": 2
+      },
+      {
+       "index": 1,
+       "startMin": 210,
+       "endMin": 270,
+       "col": 1,
+       "cols": 2
+      }
+     ]
+    },
+    {
+     "day": "2026-03-09",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "fall back in New York",
+   "zone": "America/New_York",
+   "days": [
+    "2026-10-31",
+    "2026-11-01",
+    "2026-11-02"
+   ],
+   "events": [
+    {
+     "uid": "e29@x",
+     "calendar": "/c/",
+     "href": "/c/e29.ics",
+     "etag": "\"e\"",
+     "title": "first 1:30",
+     "location": "",
+     "description": "",
+     "start": "2026-11-01T05:30:00Z",
+     "end": "2026-11-01T06:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e30@x",
+     "calendar": "/c/",
+     "href": "/c/e30.ics",
+     "etag": "\"e\"",
+     "title": "second 1:30",
+     "location": "",
+     "description": "",
+     "start": "2026-11-01T06:30:00Z",
+     "end": "2026-11-01T07:30:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e31@x",
+     "calendar": "/c/",
+     "href": "/c/e31.ics",
+     "etag": "\"e\"",
+     "title": "long",
+     "location": "",
+     "description": "",
+     "start": "2026-11-01T03:00:00Z",
+     "end": "2026-11-02T06:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-10-31",
+     "slots": [
+      {
+       "index": 2,
+       "startMin": 1380,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-11-01",
+     "slots": [
+      {
+       "index": 2,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 3
+      },
+      {
+       "index": 0,
+       "startMin": 90,
+       "endMin": 90,
+       "col": 2,
+       "cols": 3
+      },
+      {
+       "index": 1,
+       "startMin": 90,
+       "endMin": 150,
+       "col": 1,
+       "cols": 3
+      }
+     ]
+    },
+    {
+     "day": "2026-11-02",
+     "slots": [
+      {
+       "index": 2,
+       "startMin": 0,
+       "endMin": 60,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "half-hour and quarter-hour zones",
+   "zone": "Asia/Kolkata",
+   "days": [
+    "2026-12-20",
+    "2026-12-21"
+   ],
+   "events": [
+    {
+     "uid": "e32@x",
+     "calendar": "/c/",
+     "href": "/c/e32.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T18:15:00Z",
+     "end": "2026-12-20T19:45:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 1425,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-21",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 0,
+       "endMin": 75,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Auckland, a day ahead",
+   "zone": "Pacific/Auckland",
+   "days": [
+    "2026-12-20",
+    "2026-12-21"
+   ],
+   "events": [
+    {
+     "uid": "e33@x",
+     "calendar": "/c/",
+     "href": "/c/e33.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T11:00:00Z",
+     "end": "2026-12-20T12:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": []
+    },
+    {
+     "day": "2026-12-21",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 0,
+       "endMin": 60,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Honolulu, a day behind",
+   "zone": "Pacific/Honolulu",
+   "days": [
+    "2026-12-19",
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "e34@x",
+     "calendar": "/c/",
+     "href": "/c/e34.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T05:00:00Z",
+     "end": "2026-12-20T06:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-19",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 1140,
+       "endMin": 1200,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-20",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "cancelled and arabic titles",
+   "zone": "Africa/Khartoum",
+   "days": [
+    "2026-12-20"
+   ],
+   "events": [
+    {
+     "uid": "e35@x",
+     "calendar": "/c/",
+     "href": "/c/e35.ics",
+     "etag": "\"e\"",
+     "title": "اجتماع",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T07:00:00Z",
+     "end": "2026-12-20T08:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": true,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e36@x",
+     "calendar": "/c/",
+     "href": "/c/e36.ics",
+     "etag": "\"e\"",
+     "title": "متابعة",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T07:00:00Z",
+     "end": "2026-12-20T08:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 0,
+       "cols": 2
+      },
+      {
+       "index": 1,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 1,
+       "cols": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "nothing on the day",
+   "zone": "UTC",
+   "days": [
+    "2026-12-25"
+   ],
+   "events": [
+    {
+     "uid": "u@x",
+     "calendar": "/c/",
+     "href": "/c/u.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-20T09:00:00Z",
+     "end": "2026-12-20T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-25",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "no events",
+   "zone": "UTC",
+   "days": [
+    "2026-12-20",
+    "2026-12-21"
+   ],
+   "events": [],
+   "expect": [
+    {
+     "day": "2026-12-20",
+     "slots": []
+    },
+    {
+     "day": "2026-12-21",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "a month of days",
+   "zone": "UTC",
+   "days": [
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-05",
+    "2026-12-06",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11",
+    "2026-12-12",
+    "2026-12-13",
+    "2026-12-14",
+    "2026-12-15",
+    "2026-12-16",
+    "2026-12-17",
+    "2026-12-18",
+    "2026-12-19",
+    "2026-12-20",
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-27",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03"
+   ],
+   "events": [
+    {
+     "uid": "e37@x",
+     "calendar": "/c/",
+     "href": "/c/e37.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-05T09:00:00Z",
+     "end": "2026-12-05T10:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e38@x",
+     "calendar": "/c/",
+     "href": "/c/e38.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-30",
+     "end": "2027-01-02",
+     "allDay": true,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    },
+    {
+     "uid": "e39@x",
+     "calendar": "/c/",
+     "href": "/c/e39.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-31T23:00:00Z",
+     "end": "2027-01-01T01:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-11-30",
+     "slots": []
+    },
+    {
+     "day": "2026-12-01",
+     "slots": []
+    },
+    {
+     "day": "2026-12-02",
+     "slots": []
+    },
+    {
+     "day": "2026-12-03",
+     "slots": []
+    },
+    {
+     "day": "2026-12-04",
+     "slots": []
+    },
+    {
+     "day": "2026-12-05",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 540,
+       "endMin": 600,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-06",
+     "slots": []
+    },
+    {
+     "day": "2026-12-07",
+     "slots": []
+    },
+    {
+     "day": "2026-12-08",
+     "slots": []
+    },
+    {
+     "day": "2026-12-09",
+     "slots": []
+    },
+    {
+     "day": "2026-12-10",
+     "slots": []
+    },
+    {
+     "day": "2026-12-11",
+     "slots": []
+    },
+    {
+     "day": "2026-12-12",
+     "slots": []
+    },
+    {
+     "day": "2026-12-13",
+     "slots": []
+    },
+    {
+     "day": "2026-12-14",
+     "slots": []
+    },
+    {
+     "day": "2026-12-15",
+     "slots": []
+    },
+    {
+     "day": "2026-12-16",
+     "slots": []
+    },
+    {
+     "day": "2026-12-17",
+     "slots": []
+    },
+    {
+     "day": "2026-12-18",
+     "slots": []
+    },
+    {
+     "day": "2026-12-19",
+     "slots": []
+    },
+    {
+     "day": "2026-12-20",
+     "slots": []
+    },
+    {
+     "day": "2026-12-21",
+     "slots": []
+    },
+    {
+     "day": "2026-12-22",
+     "slots": []
+    },
+    {
+     "day": "2026-12-23",
+     "slots": []
+    },
+    {
+     "day": "2026-12-24",
+     "slots": []
+    },
+    {
+     "day": "2026-12-25",
+     "slots": []
+    },
+    {
+     "day": "2026-12-26",
+     "slots": []
+    },
+    {
+     "day": "2026-12-27",
+     "slots": []
+    },
+    {
+     "day": "2026-12-28",
+     "slots": []
+    },
+    {
+     "day": "2026-12-29",
+     "slots": []
+    },
+    {
+     "day": "2026-12-30",
+     "slots": [
+      {
+       "index": 1,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2026-12-31",
+     "slots": [
+      {
+       "index": 1,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      },
+      {
+       "index": 2,
+       "startMin": 1380,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2027-01-01",
+     "slots": [
+      {
+       "index": 1,
+       "startMin": 0,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      },
+      {
+       "index": 2,
+       "startMin": 0,
+       "endMin": 60,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2027-01-02",
+     "slots": []
+    },
+    {
+     "day": "2027-01-03",
+     "slots": []
+    }
+   ]
+  },
+  {
+   "name": "the new year",
+   "zone": "UTC",
+   "days": [
+    "2026-12-31",
+    "2027-01-01"
+   ],
+   "events": [
+    {
+     "uid": "e40@x",
+     "calendar": "/c/",
+     "href": "/c/e40.ics",
+     "etag": "\"e\"",
+     "title": "Standup",
+     "location": "",
+     "description": "",
+     "start": "2026-12-31T23:00:00Z",
+     "end": "2027-01-01T01:00:00Z",
+     "allDay": false,
+     "zone": "",
+     "recurring": false,
+     "complex": false,
+     "cancelled": false,
+     "organizer": null,
+     "guests": [],
+     "mine": null
+    }
+   ],
+   "expect": [
+    {
+     "day": "2026-12-31",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 1380,
+       "endMin": 1440,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    },
+    {
+     "day": "2027-01-01",
+     "slots": [
+      {
+       "index": 0,
+       "startMin": 0,
+       "endMin": 60,
+       "col": 0,
+       "cols": 1
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

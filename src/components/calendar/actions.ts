@@ -1,9 +1,10 @@
 // calendar — the TS face of mod.rs (IPC to the local Rust plugin). Empty outside the machine app.
-// Errors are stable codes (see pure.ts errorText). No password goes through here: the mailbox's own
+// Errors are stable codes (see words.ts errorText). No password goes through here: the mailbox's own
 // login is read from the OS store by rust, where the mail feature keeps it.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Answer, CalEvent, CalInfo, Draft, Invite } from "./types"
+import { MIN_DRAW_MINUTES } from "./config"
+import type { Answer, CalEvent, CalInfo, Column, Draft, Invite } from "./types"
 
 export async function calCalendars(address: string): Promise<CalInfo[]> {
   if (!isTauri()) return []
@@ -14,6 +15,12 @@ export async function calCalendars(address: string): Promise<CalInfo[]> {
 export async function calEvents(address: string, from: string, to: string): Promise<CalEvent[]> {
   if (!isTauri()) return []
   return invoke<CalEvent[]>("plugin:calendar|events", { address, from, to })
+}
+
+/** What the grids draw for these `days` (`YYYY-MM-DD`): per day, the events on it in order (all-day first, then by start) with
+ *  the minutes they cover and their columns, read in the zone `tz`. A slot's `index` is its place in `events`. */
+export async function calColumns(events: CalEvent[], days: string[], tz: string): Promise<Column[]> {
+  return invoke<Column[]>("plugin:calendar|day_columns", { events, days, zone: tz, minLength: MIN_DRAW_MINUTES })
 }
 
 /** Grants or renews (true) or ends (false) the lease on one window of events for these mailboxes; the lists come as

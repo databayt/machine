@@ -1,0 +1,70 @@
+[
+ {
+  "bytes": 0,
+  "text": "0 B"
+ },
+ {
+  "bytes": 1,
+  "text": "1 B"
+ },
+ {
+  "bytes": 512,
+  "text": "512 B"
+ },
+ {
+  "bytes": 1023,
+  "text": "1023 B"
+ },
+ {
+  "bytes": 1024,
+  "text": "1 KB"
+ },
+ {
+  "bytes": 1535,
+  "text": "1 KB"
+ },
+ {
+  "bytes": 1536,
+  "text": "2 KB"
+ },
+ {
+  "bytes": 2048,
+  "text": "2 KB"
+ },
+ {
+  "bytes": 1048575,
+  "text": "1024 KB"
+ },
+ {
+  "bytes": 1047976,
+  "text": "1023 KB"
+ },
+ {
+  "bytes": 1048576,
+  "text": "1 MB"
+ },
+ {
+  "bytes": 1572864,
+  "text": "1.5 MB"
+ },
+ {
+  "bytes": 3145728,
+  "text": "3 MB"
+ },
+ {
+  "bytes": 5542880,
+  "text": "5.3 MB"
+ },
+ {
+  "bytes": 20000000,
+  "text": "19.1 MB"
+ },
+ {
+  "bytes": 25000000,
+  "text": "23.8 MB"
+ },
+ {
+  "bytes": 4294967295,
+  "text": "4096 MB"
+ }
+]

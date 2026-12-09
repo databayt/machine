@@ -6,6 +6,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+pub use super::error::MailError;
+
 /// Namecheap Private Email: IMAP over implicit TLS.
 pub const IMAP_HOST: &str = "mail.privateemail.com";
 pub const IMAP_PORT: u16 = 993;
@@ -131,7 +133,7 @@ pub struct MailAccount {
 }
 
 /// A name and an address.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "messages/types.ts")]
 pub struct Party {
     pub name: String,
@@ -139,7 +141,7 @@ pub struct Party {
 }
 
 /// One row of the list.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "messages/types.ts")]
 pub struct MailSummary {
@@ -161,7 +163,7 @@ pub struct MailSummary {
 }
 
 /// A page of the list, newest first.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "messages/types.ts")]
 pub struct MailPage {
@@ -178,6 +180,9 @@ pub struct Attachment {
     pub part: u32,
     pub name: String,
     pub size: u32,
+    /// The size in words: "512 B", "12 KB", "1.4 MB".
+    #[serde(rename = "sizeText")]
+    pub size_text: String,
     pub mime: String,
 }
 
@@ -195,9 +200,14 @@ pub struct MailMessage {
     pub subject: String,
     pub date: Option<String>,
     pub body: String,
+    #[serde(skip_serializing)]
+    #[ts(skip)]
+    pub html: Option<String>,
+    /// The sealed document the page shows in its frame: `html` in a wrapper with a content policy
+    /// (remote images only when this read allowed them). Absent when the message has no HTML.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub html: Option<String>,
+    pub doc: Option<String>,
     /// True when remote images were replaced by a placeholder (the page offers "show images").
     pub remote_blocked: bool,
     pub attachments: Vec<Attachment>,
@@ -214,6 +224,9 @@ pub struct Picked {
     pub path: String,
     pub name: String,
     pub size: u32,
+    /// The size in words: "512 B", "12 KB", "1.4 MB".
+    #[serde(rename = "sizeText")]
+    pub size_text: String,
 }
 
 /// What `send` tells the page.
@@ -233,53 +246,6 @@ pub struct Creds {
 impl fmt::Debug for Creds {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Creds").field("address", &self.address).field("password", &"…").finish()
-    }
-}
-
-/// Stable codes for the page. The text never carries a password or a message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum MailError {
-    #[error("bad_password")]
-    BadPassword,
-    #[error("unreachable")]
-    Unreachable,
-    #[error("not_connected")]
-    NotConnected,
-    #[error("bad_address")]
-    BadAddress,
-    #[error("too_large")]
-    TooLarge,
-    #[error("empty")]
-    Empty,
-    #[error("rejected")]
-    Rejected,
-    #[error("store")]
-    Store,
-    #[error("failed")]
-    Failed,
-}
-
-impl MailError {
-    /// The code the page switches on.
-    #[must_use]
-    pub fn code(self) -> &'static str {
-        match self {
-            Self::BadPassword => "bad_password",
-            Self::Unreachable => "unreachable",
-            Self::NotConnected => "not_connected",
-            Self::BadAddress => "bad_address",
-            Self::TooLarge => "too_large",
-            Self::Empty => "empty",
-            Self::Rejected => "rejected",
-            Self::Store => "store",
-            Self::Failed => "failed",
-        }
-    }
-}
-
-impl Serialize for MailError {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(self.code())
     }
 }
 

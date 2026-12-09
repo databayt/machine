@@ -1,8 +1,8 @@
 // mail — the TS face of mod.rs (IPC to the local Rust plugin). Null/empty outside the machine app.
-// Errors are stable codes (see pure.ts errorText). A password goes in, never comes back.
+// Errors are stable codes (see words.ts errorText). A password goes in, never comes back.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { FolderCount, FolderRole, MailAccount, MailFolder, MailMessage, MailPage, Picked, SendOutcome } from "./types"
+import type { Draft, DraftKind, FolderCount, FolderRole, MailAccount, MailFolder, MailMessage, MailPage, Merged, Picked, SendOutcome } from "./types"
 
 export async function mailAccounts(): Promise<MailAccount[]> {
   if (!isTauri()) return []
@@ -31,6 +31,16 @@ export async function mailCounts(address: string): Promise<FolderCount[]> {
 /** One page (50) of a folder, newest first. `query` is the search box (from: to: subject: has:attachment after: before: and words). */
 export async function mailList(address: string, folder: string, page: number, query?: string): Promise<MailPage> {
   return invoke<MailPage>("plugin:messages|list", { address, folder, page, query: query?.trim() || null })
+}
+
+/** The pages `mailList` answered, merged newest first with their conversations (rust groups and orders them). */
+export async function mailMerge(parts: { address: string; folder: string; page: MailPage }[]): Promise<Merged> {
+  return invoke<Merged>("plugin:messages|merge", { parts })
+}
+
+/** The compose form's start for a reply, a reply to all or a forward. `stamp` is the message's date as the viewer reads it. */
+export async function mailDraft(kind: DraftKind, message: MailMessage, own: string, stamp: string): Promise<Draft> {
+  return invoke<Draft>("plugin:messages|draft", { kind, message, own, stamp })
 }
 
 /** One message: text, cleaned HTML, attachments; marks it read. Remote images stay blocked unless `allowRemote`. */

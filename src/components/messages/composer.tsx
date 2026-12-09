@@ -14,9 +14,9 @@ import { tr } from "../chat/config"
 import { SuggestInput } from "../contacts/suggest"
 import { mailAttachPick, mailSend } from "./actions"
 import { copy } from "./config"
-import { errorText, type Draft, sizeText, splitAddresses } from "./pure"
+import { errorText, splitAddresses } from "./words"
 import { field } from "./styles"
-import type { Picked } from "./types"
+import type { Draft, Picked } from "./types"
 import { refreshMail } from "./unread"
 
 export function Composer({
@@ -101,7 +101,7 @@ export function Composer({
           {files.map((f) => (
             <li key={f.path} className="text-muted-foreground flex items-center justify-between gap-3">
               <span dir="auto" className="min-w-0 truncate">
-                {f.name} · {sizeText(f.size)}
+                {f.name} · {f.sizeText}
               </span>
               <Button
                 type="button"

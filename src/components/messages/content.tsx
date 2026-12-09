@@ -12,27 +12,19 @@
 // lists' sources, the count line, the sidebar's sums and the sender of a new message. The toolbar's full
 // screen button lifts the three panes over the app's own sidebar and menu button (lg and up; Esc leaves).
 import { useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import type { Locale } from "@/components/local/config"
 
-import { repoMenu } from "../chat/actions"
 import { tr } from "../chat/config"
-import type { RepoEntry } from "../chat/types"
-import { contactsList } from "../contacts/actions"
-import { loadTasks } from "../menu/data"
 import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
-import { getProfile } from "../profile/actions"
 import { PageShell } from "../shell/page"
-import { mailAccounts, mailConnect, mailDisconnect } from "./actions"
-import { Composer } from "./composer"
+import { mailAccounts, mailDisconnect, mailDraft } from "./actions"
 import { copy, type Text } from "./config"
-import { type Contact, type Ctx, hotTasks, MENU_REPOS } from "./context"
-import { BOX_KEY, MailList, type MailContext, remember, remembered, type Source } from "./list"
+import { MailList } from "./list"
+import { ListPlaceholder } from "./list-placeholder"
 import { Mailboxes, useMailboxes } from "./mailboxes"
 import {
   addressOfBox,
@@ -40,100 +32,28 @@ import {
   allFolderOf,
   allQuery,
   boxOf,
-  countLine,
-  countOf,
   defaultMailbox,
-  type Draft,
-  errorCode,
-  errorText,
   escLeavesFull,
-  folderByRole,
   folderFromParam,
-  folderLabel,
-  forwardDraft,
   isAllBox,
   mailQuery,
-  type MailRow,
   onlyMailbox,
   pickedMailbox,
-  replyAllDraft,
-  replyDraft,
   rowKey,
   type Selection,
   selectionOf,
-  type Thread,
-} from "./pure"
-import MailLoading, { MailListSkeleton, MailReaderSkeleton } from "./loading"
-import { type DraftKind, Reader } from "./reader"
-import { type FullProps, Toolbar, type SearchProps } from "./toolbar"
-import type { MailAccount, MailFolder, MailMessage } from "./types"
+} from "./route"
+import { countLine, errorText, folderLabel, stampText } from "./words"
+import MailLoading from "./loading"
+import { type Compose, MessagePane } from "./pane"
+import { BOX_KEY, remember, remembered } from "./remember"
+import type { DraftKind } from "./reader"
+import { sourcesOf, sumOf } from "./sources"
+import { useMailContext } from "./use-mail-context"
+import { type FullProps, type SearchProps } from "./toolbar"
+import type { Draft, MailAccount, MailFolder, MailMessage, Thread } from "./types"
 import { onNewMail, refreshMail } from "./unread"
-
-interface Compose {
-  id: number
-  address: string
-  draft: Draft
-  inReplyTo?: number
-  inReplyFolder?: string
-}
-
 const INBOX_ONLY: MailFolder[] = [{ name: "INBOX", label: "INBOX", role: "inbox" }]
-
-/**
- * What the classifier and the filters need, loaded once the mailboxes are known: the departments, the
- * repo menu, the sprint's tasks and the contacts of every connected mailbox. Each part falls back to
- * empty, so the list reads without any of them.
- */
-function useMailContext(connected: string[], dept: string): MailContext | null {
-  const [depts, setDepts] = useState<MailContext["depts"]>([])
-  const [repos, setRepos] = useState<readonly RepoEntry[]>([])
-  const [tasks, setTasks] = useState<Ctx["tasks"]>([])
-  const [contacts, setContacts] = useState<Ctx["contacts"]>(new Map())
-  const key = connected.join("|")
-
-  useEffect(() => {
-    let live = true
-    void getProfile()
-      .then((p) => live && setDepts((p?.departments ?? []).map((d) => ({ name: d.name, title: { en: d.title, ar: d.title_ar || d.title } }))))
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let live = true
-    void repoMenu(dept)
-      .then((m) => live && setRepos(m))
-      .catch(() => live && setRepos([]))
-    void loadTasks(dept).then((v) => live && setTasks(hotTasks(v)))
-    return () => {
-      live = false
-    }
-  }, [dept])
-
-  useEffect(() => {
-    let live = true
-    void Promise.allSettled(connected.map((a) => contactsList(a))).then((all) => {
-      if (!live) return
-      const map = new Map<string, Contact>()
-      for (const r of all) if (r.status === "fulfilled") for (const c of r.value) for (const e of c.emails) map.set(e.trim().toLowerCase(), { org: c.org })
-      setContacts(map)
-    })
-    return () => {
-      live = false
-    }
-    // `connected` is read through its joined key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-
-  return useMemo(
-    () => (depts.length === 0 && repos.length === 0 ? null : { ctx: { repos: repos.length ? repos.map((r) => r.name) : MENU_REPOS, contacts, tasks, own: connected, now: 0 }, repos, depts }),
-    // `connected` is read through its joined key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [depts, repos, contacts, tasks, key],
-  )
-}
 
 export default function Messages({ lang }: { lang: Locale }): React.JSX.Element | null {
   const isAr = lang === "ar"
@@ -151,7 +71,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const [tick, setTick] = useState(0)
   const [typed, setTyped] = useState("")
   const [query, setQuery] = useState("")
-  const [loaded, setLoaded] = useState<Thread<MailRow>[]>([])
+  const [loaded, setLoaded] = useState<Thread[]>([])
   // The mailbox pane: collapsible on `lg`; below it, one pane at a time.
   const [collapsed, setCollapsed] = useState(false)
   const [mobileBoxes, setMobileBoxes] = useState(false)
@@ -245,9 +165,14 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
     setCompose({ id: Date.now(), address: from, draft, inReplyTo: reply?.uid, inReplyFolder: reply?.folder })
   }
   const newMessage = () => (sender ? startCompose({ to: "", subject: "", body: "" }, sender) : setConnecting(address ?? defaultMailbox(dept)))
-  const draftFrom = (kind: DraftKind, m: MailMessage) => {
+  const draftFrom = async (kind: DraftKind, m: MailMessage) => {
     if (!selected) return
-    const draft = kind === "reply" ? replyDraft(m) : kind === "replyAll" ? replyAllDraft(m, selected.address) : forwardDraft(m)
+    // Rust writes the draft; the date it quotes is formatted here, in the viewer's own zone.
+    const draft = await mailDraft(kind, m, selected.address, stampText(m.date)).catch(() => null)
+    if (!draft) {
+      setNotice(t(copy.errors.failed))
+      return
+    }
     startCompose(draft, selected.address, kind === "forward" ? undefined : { uid: selected.uid, folder: selected.folder })
   }
 
@@ -262,23 +187,8 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
     },
   }
 
-  const sources: Source[] = !accounts
-    ? []
-    : allBox
-      ? connectedList.filter((a) => !picked || a === picked).flatMap((a) => {
-          const name = foldersMap[a] && folderByRole(foldersMap[a], allFolder!)
-          return name ? [{ address: a, folder: name }] : []
-        })
-      : connected
-        ? [{ address: address!, folder }]
-        : []
-  const sum = sources.reduce(
-    (n, s) => {
-      const c = countOf(counts[s.address], s.folder)
-      return c ? { total: n.total + c.total, unseen: n.unseen + c.unseen, any: true } : n
-    },
-    { total: 0, unseen: 0, any: false },
-  )
+  const sources = sourcesOf({ accounts, allBox, connectedList, picked, foldersMap, allFolder, connected, address, folder })
+  const sum = sumOf(sources, counts)
   const here = (myFolders ?? INBOX_ONLY).find((f) => f.name === folder)
   const role = allBox ? allFolder! : (here?.role ?? "other")
   const title = allBox ? t(copy[allFolder!]) : here ? folderLabel(here, lang) : folder
@@ -337,22 +247,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             onBox={pickBox}
             selected={selected}
             notice={notice}
-            placeholder={
-              accountsError ? (
-                <p role="alert" className="text-destructive px-4 py-3 text-sm">
-                  {t(accountsError)}
-                </p>
-              ) : accounts && !allBox && !connected ? (
-                <div className="flex flex-col items-start gap-2 px-4 py-4">
-                  <p className="text-muted-foreground text-sm">{t(copy.notConnected)}</p>
-                  <Button size="sm" onClick={() => setConnecting(address)}>
-                    {t(copy.connect)}
-                  </Button>
-                </div>
-              ) : accounts === null ? (
-                <MailListSkeleton />
-              ) : undefined
-            }
+            placeholder={<ListPlaceholder lang={lang} accounts={accounts} accountsError={accountsError} showConnect={!allBox && !connected} onConnect={() => setConnecting(address)} />}
             search={search}
             onToggleBoxes={() => {
               setCollapsed((c) => !c)
@@ -367,124 +262,36 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
           />
         </section>
 
-        <section aria-label={t(copy.title)} className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", reading ? "flex" : "hidden")}>
-          {compose ? (
-            <>
-              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} full={fullProps} />
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-                <Composer
-                  key={compose.id}
-                  address={compose.address}
-                  isAr={isAr}
-                  draft={compose.draft}
-                  inReplyTo={compose.inReplyTo}
-                  inReplyFolder={compose.inReplyFolder}
-                  onClose={(filed) => {
-                    setNotice(filed === undefined ? null : t(filed ? copy.sentOk : copy.notFiled))
-                    setCompose(null)
-                    changed()
-                  }}
-                />
-              </div>
-            </>
-          ) : connectFor ? (
-            <>
-              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} full={fullProps} />
-              <div className="px-5 py-4">
-                <ConnectForm
-                  key={connectFor}
-                  address={connectFor}
-                  isAr={isAr}
-                  onDone={() => {
-                    setConnecting(null)
-                    void loadAccounts()
-                  }}
-                />
-              </div>
-            </>
-          ) : selected && foldersMap[selected.address] ? (
-            <Reader
-              key={rowKey(selected.address, selected.folder, selected.uid)}
-              address={selected.address}
-              folder={selected.folder}
-              folders={foldersMap[selected.address]}
-              uid={selected.uid}
-              thread={thread}
-              lang={lang}
-              search={search}
-              full={fullProps}
-              onBack={back}
-              onCompose={newMessage}
-              onClose={() => {
-                changed()
-                close()
-              }}
-              onChanged={changed}
-              onDraft={draftFrom}
-              onOpen={(uid) => router.push(hrefFor(selection(selected.address, selected.folder, uid)))}
-            />
-          ) : (
-            <>
-              <Toolbar isAr={isAr} onBack={back} onCompose={newMessage} search={search} full={fullProps} />
-              {selected ? <MailReaderSkeleton /> : <p className="text-muted-foreground m-auto text-sm">{t(copy.noMessage)}</p>}
-            </>
-          )}
-        </section>
+        <MessagePane
+          lang={lang}
+          reading={reading}
+          compose={compose}
+          connectFor={connectFor}
+          selected={selected}
+          folders={selected ? foldersMap[selected.address] : undefined}
+          thread={thread}
+          search={search}
+          full={fullProps}
+          onBack={back}
+          onCompose={newMessage}
+          onComposeDone={(filed) => {
+            setNotice(filed === undefined ? null : t(filed ? copy.sentOk : copy.notFiled))
+            setCompose(null)
+            changed()
+          }}
+          onConnected={() => {
+            setConnecting(null)
+            void loadAccounts()
+          }}
+          onClose={() => {
+            changed()
+            close()
+          }}
+          onChanged={changed}
+          onDraft={draftFrom}
+          onOpen={(uid) => selected && router.push(hrefFor(selection(selected.address, selected.folder, uid)))}
+        />
       </div>
     </PageShell>
-  )
-}
-
-function ConnectForm({ address, isAr, onDone }: { address: string; isAr: boolean; onDone: () => void }) {
-  const t = tr(isAr)
-  const [password, setPassword] = useState("")
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!password || busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await mailConnect(address, password)
-      setPassword("")
-      refreshMail()
-      onDone()
-    } catch (err) {
-      setError(t(errorText(err)))
-      if (errorCode(err) !== "bad_password") setPassword("")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="flex max-w-md flex-col gap-3">
-      <p className="text-muted-foreground text-sm">{t(copy.connectLead)}</p>
-      <label className="flex flex-col gap-1.5 text-sm">
-        <span className="font-medium" dir="ltr">
-          {address}
-        </span>
-        <Input
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          dir="ltr"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={t(copy.password)}
-          aria-label={t(copy.password)}
-        />
-      </label>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-      <Button type="submit" disabled={!password || busy} className="self-start">
-        {busy ? t(copy.connecting) : t(copy.connect)}
-      </Button>
-    </form>
   )
 }

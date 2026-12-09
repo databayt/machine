@@ -1,6 +1,7 @@
 use tauri::{AppHandle, Runtime, ipc::Invoke};
 
 use super::{
+    columns::{Column, columns},
     model::{Answer, CalError, CalEvent, CalInfo, Draft, Invite},
     service, watch,
     wire::RealWire,
@@ -89,8 +90,16 @@ fn invite(address: String, ics: String) -> Result<Invite, CalError> {
     service::invite(&address, &ics)
 }
 
+/// What the time grid and the month draw for `days` (`YYYY-MM-DD`): the events on each, in order, with the minutes they cover and
+/// their columns, read in the viewer's `zone`. `min_length` is the shortest height an event is drawn (minutes).
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)] // Tauri hands owned arguments
+fn day_columns(events: Vec<CalEvent>, days: Vec<String>, zone: String, min_length: u32) -> Vec<Column> {
+    columns(&events, &days, &zone, min_length)
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![calendars, events, calendar_watch, event, create, update, remove, rsvp, invite]
+    tauri::generate_handler![calendars, events, calendar_watch, event, create, update, remove, rsvp, invite, day_columns]
 }

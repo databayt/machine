@@ -2,7 +2,10 @@ use tauri::{AppHandle, Runtime, ipc::Invoke};
 use tauri_plugin_dialog::DialogExt as _;
 
 use super::{
-    files, lease, service,
+    drafts::{Draft, DraftKind, Quoted, draft_of},
+    files, lease,
+    merge::{Merged, Part, merge_pages},
+    service,
     imap::RealImap,
     model::{
         FolderCount, FolderRole, MailAccount, MailError, MailFolder, MailMessage, MailPage, Picked, SendOutcome, SendRequest, clean_folder,
@@ -169,10 +172,25 @@ async fn counts(address: String) -> Result<Vec<FolderCount>, MailError> {
     service::counts(&OsStore, &RealImap, &address).await
 }
 
+/// The pages the list read, merged newest first, and the conversations they form.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)] // Tauri hands owned arguments
+fn merge(parts: Vec<Part>) -> Merged {
+    merge_pages(parts)
+}
+
+/// The compose form's start for a reply, a reply to all or a forward of the open message. `own` is the mailbox it is
+/// answered from; `stamp` is the message's date as the viewer reads it.
+#[tauri::command(async)]
+#[allow(clippy::needless_pass_by_value)] // Tauri hands owned arguments
+fn draft(kind: DraftKind, message: Quoted, own: String, stamp: String) -> Draft {
+    draft_of(kind, &message, &own, &stamp)
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread, unread_watch, counts,
+        accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread, unread_watch, counts, merge, draft,
     ]
 }

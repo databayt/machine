@@ -8,7 +8,10 @@ use std::{
     sync::{LazyLock, Mutex},
 };
 
-use super::model::{MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_ATTACHMENTS_TOTAL_BYTES, MailError, Picked};
+use super::{
+    model::{MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, MAX_ATTACHMENTS_TOTAL_BYTES, MailError, Picked},
+    sizes::size_text,
+};
 
 /// A file ready to be attached.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,6 +137,7 @@ pub fn describe(path: &Path, allowed: &Allowed) -> Option<Picked> {
         path: path.to_string_lossy().into_owned(),
         name: safe_name(&path.file_name()?.to_string_lossy()),
         size: u32::try_from(meta.len()).unwrap_or(u32::MAX),
+        size_text: size_text(meta.len()),
     })
 }
 

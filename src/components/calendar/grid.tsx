@@ -9,20 +9,11 @@ import Link from "next/link"
 import { cn } from "@/lib/utils"
 
 import { copy, HOUR_PX, MIN_DRAW_MINUTES, SLOT_MINUTES } from "./config"
-import {
-  clipToDay,
-  dayLabel,
-  eventsOn,
-  hourLabel,
-  hrefFor,
-  keyOf,
-  layoutDay,
-  spanOf,
-  timeLabel,
-  type Day,
-  type Query,
-} from "./pure"
-import type { CalEvent, CalInfo } from "./types"
+import type { Day } from "./days"
+import { type Query, hrefFor } from "./route"
+import type { CalEvent, CalInfo, Column as DayColumn, Slot } from "./types"
+import { dayLabel, hourLabel, timeLabel } from "./words"
+import { keyOf } from "./zone"
 
 export interface Ctx {
   lang: string
@@ -35,6 +26,18 @@ export interface Ctx {
   calendars: CalInfo[]
   onSlot: (day: Day, minutes: number) => void
   onOpen: (ev: CalEvent) => void
+}
+
+/** An event on a day with the place rust gave it there. */
+interface Placed {
+  ev: CalEvent
+  slot: Slot
+}
+
+/** The events of each day, in rust's order: a day rust sent nothing for (not loaded yet) has none. */
+function placedByDay(days: Day[], columns: DayColumn[], events: CalEvent[]): { day: Day; list: Placed[] }[] {
+  const byDay = new Map(columns.map((c) => [c.day, c.slots]))
+  return days.map((day) => ({ day, list: (byDay.get(day) ?? []).flatMap((slot) => (events[slot.index] ? [{ ev: events[slot.index], slot }] : [])) }))
 }
 
 const tr = (isAr: boolean) => (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
@@ -86,7 +89,7 @@ function ColumnHead({ ctx, day }: { ctx: Ctx; day: Day }) {
 const GUTTER = "w-12 shrink-0"
 
 /** A day or a week: all-day strip over a column per day, hours down the side. */
-export function TimeGrid({ ctx, days, events }: { ctx: Ctx; days: Day[]; events: CalEvent[] }) {
+export function TimeGrid({ ctx, days, events, columns }: { ctx: Ctx; days: Day[]; events: CalEvent[]; columns: DayColumn[] }) {
   const t = tr(ctx.lang === "ar")
   const marker = useRef<HTMLDivElement>(null)
   const first = days[0]
@@ -95,8 +98,8 @@ export function TimeGrid({ ctx, days, events }: { ctx: Ctx; days: Day[]; events:
     marker.current?.scrollIntoView({ block: "start" })
   }, [first])
 
-  const perDay = days.map((day) => ({ day, list: eventsOn(events, day, ctx.tz) }))
-  const hasAllDay = perDay.some((d) => d.list.some((e) => e.allDay))
+  const perDay = placedByDay(days, columns, events)
+  const hasAllDay = perDay.some((d) => d.list.some((p) => p.ev.allDay))
   const week = days.length > 1
 
   return (
@@ -121,9 +124,9 @@ export function TimeGrid({ ctx, days, events }: { ctx: Ctx; days: Day[]; events:
               className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-s p-0.5"
             >
               {list
-                .filter((e) => e.allDay)
-                .map((e) => (
-                  <EventChip key={keyOf(e)} ctx={ctx} ev={e} />
+                .filter((p) => p.ev.allDay)
+                .map((p) => (
+                  <EventChip key={keyOf(p.ev)} ctx={ctx} ev={p.ev} />
                 ))}
             </div>
           ))}
@@ -143,20 +146,15 @@ export function TimeGrid({ ctx, days, events }: { ctx: Ctx; days: Day[]; events:
           ))}
         </div>
         {perDay.map(({ day, list }) => (
-          <Column key={day} ctx={ctx} day={day} list={list.filter((e) => !e.allDay)} />
+          <Column key={day} ctx={ctx} day={day} list={list.filter((p) => !p.ev.allDay)} />
         ))}
       </div>
     </div>
   )
 }
 
-function Column({ ctx, day, list }: { ctx: Ctx; day: Day; list: CalEvent[] }) {
+function Column({ ctx, day, list }: { ctx: Ctx; day: Day; list: Placed[] }) {
   const t = tr(ctx.lang === "ar")
-  const placed = layoutDay(
-    list.map((e) => ({ id: keyOf(e), ...clipToDay(spanOf(e, ctx.tz), day) })),
-    MIN_DRAW_MINUTES,
-  )
-  const at = new Map(placed.map((p) => [p.id, p]))
   return (
     <div
       className="relative min-w-0 flex-1 cursor-pointer border-s"
@@ -176,10 +174,9 @@ function Column({ ctx, day, list }: { ctx: Ctx; day: Day; list: CalEvent[] }) {
           <span className="h-px flex-1 bg-red-500" />
         </div>
       )}
-      {list.map((e) => {
+      {list.map(({ ev: e, slot: p }) => {
         const key = keyOf(e)
-        const p = at.get(key) ?? { id: key, col: 0, cols: 1 }
-        const { startMin, endMin } = clipToDay(spanOf(e, ctx.tz), day)
+        const { startMin, endMin } = p
         const height = Math.max(endMin - startMin, MIN_DRAW_MINUTES)
         return (
           <button
@@ -216,9 +213,10 @@ function Column({ ctx, day, list }: { ctx: Ctx; day: Day; list: CalEvent[] }) {
 }
 
 /** A month of whole weeks: a cell per day with its first events, "+N more" opening that day. */
-export function MonthGrid({ ctx, weeks, month, events }: { ctx: Ctx; weeks: Day[][]; month: string; events: CalEvent[] }) {
+export function MonthGrid({ ctx, weeks, month, events, columns }: { ctx: Ctx; weeks: Day[][]; month: string; events: CalEvent[]; columns: DayColumn[] }) {
   const t = tr(ctx.lang === "ar")
   const MAX = 3
+  const byDay = new Map(placedByDay(weeks.flat(), columns, events).map((d) => [d.day, d.list]))
   return (
     <div className="flex min-w-0 flex-col border-b">
       <div className="grid grid-cols-7">
@@ -231,7 +229,7 @@ export function MonthGrid({ ctx, weeks, month, events }: { ctx: Ctx; weeks: Day[
       {weeks.map((week) => (
         <div key={week[0]} className="grid grid-cols-7">
           {week.map((day) => {
-            const list = eventsOn(events, day, ctx.tz)
+            const list = (byDay.get(day) ?? []).map((p) => p.ev)
             const on = day === ctx.today
             return (
               <div

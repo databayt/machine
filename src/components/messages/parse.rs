@@ -8,6 +8,8 @@ use mail_parser::{Address, Message, MessageParser, MimeHeaders};
 use super::{
     clean,
     model::{Attachment, MailMessage, MailSummary, Party, SNIPPET_CHARS},
+    sealed::reader_doc,
+    sizes::size_text,
 };
 
 /// One inline picture and all of them together are capped (bytes) so a message cannot fill memory.
@@ -164,6 +166,7 @@ pub fn open(uid: u32, raw: &[u8], allow_remote: bool) -> MailMessage {
             date: None,
             body: String::new(),
             html: None,
+            doc: None,
             remote_blocked: false,
             attachments: Vec::new(),
             invite_ics: None,
@@ -181,6 +184,7 @@ pub fn open(uid: u32, raw: &[u8], allow_remote: bool) -> MailMessage {
             part: u32::try_from(i).unwrap_or(u32::MAX),
             name: p.attachment_name().unwrap_or("attachment").to_owned(),
             size: u32::try_from(p.len()).unwrap_or(u32::MAX),
+            size_text: size_text(u64::try_from(p.len()).unwrap_or(u64::MAX)),
             mime: mime_of(p),
         })
         .collect();
@@ -193,6 +197,7 @@ pub fn open(uid: u32, raw: &[u8], allow_remote: bool) -> MailMessage {
         date: date_of(&m),
         body: text_of(&m),
         remote_blocked: cleaned.as_ref().is_some_and(|c| c.remote_blocked),
+        doc: cleaned.as_ref().map(|c| reader_doc(&c.html, allow_remote)),
         html: cleaned.map(|c| c.html),
         attachments,
         invite_ics: invite_of(&m),

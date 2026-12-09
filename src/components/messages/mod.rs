@@ -14,17 +14,24 @@ use tauri::{
 
 mod actions;
 pub mod clean;
+mod drafts;
 pub mod files;
 pub mod imap;
+mod error;
 mod lease;
+mod merge;
 pub mod model;
 mod outgoing;
 pub mod parse;
 mod roles;
+mod sealed;
 pub mod search;
 pub mod service;
 mod session;
+mod sizes;
 pub mod smtp;
+mod text;
+mod threads;
 pub mod watch;
 mod wire;
 

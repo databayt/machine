@@ -1,0 +1,50 @@
+//! The stable error codes mail hands the page. The text never carries a password or a message.
+
+use serde::Serialize;
+
+/// Stable codes for the page. The text never carries a password or a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum MailError {
+    #[error("bad_password")]
+    BadPassword,
+    #[error("unreachable")]
+    Unreachable,
+    #[error("not_connected")]
+    NotConnected,
+    #[error("bad_address")]
+    BadAddress,
+    #[error("too_large")]
+    TooLarge,
+    #[error("empty")]
+    Empty,
+    #[error("rejected")]
+    Rejected,
+    #[error("store")]
+    Store,
+    #[error("failed")]
+    Failed,
+}
+
+impl MailError {
+    /// The code the page switches on.
+    #[must_use]
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::BadPassword => "bad_password",
+            Self::Unreachable => "unreachable",
+            Self::NotConnected => "not_connected",
+            Self::BadAddress => "bad_address",
+            Self::TooLarge => "too_large",
+            Self::Empty => "empty",
+            Self::Rejected => "rejected",
+            Self::Store => "store",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+impl Serialize for MailError {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.code())
+    }
+}

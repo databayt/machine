@@ -60,6 +60,11 @@ href: string, name: string,
 color: string | null, readOnly: boolean, };
 
 /**
+ * A day and the events on it.
+ */
+export type Column = { day: string, slots: Array<Slot>, };
+
+/**
  * What the page sends to create or change an event.
  */
 export type Draft = { title: string, 
@@ -111,3 +116,16 @@ invited: boolean, };
  * A name and an address.
  */
 export type Person = { name: string, addr: string, };
+
+/**
+ * One event on one day. `index` is its place in the list the page sent.
+ */
+export type Slot = { index: number, 
+/**
+ * The part of the day it covers, in minutes from midnight (all-day: 0 to 1440).
+ */
+startMin: number, endMin: number, 
+/**
+ * The column it takes beside the others, from 0, and how many columns its cluster has (a timed event only).
+ */
+col: number, cols: number, };

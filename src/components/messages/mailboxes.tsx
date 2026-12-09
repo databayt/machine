@@ -19,7 +19,7 @@ import { tr } from "../chat/config"
 import { calendarHref, messagesHref } from "../shell/nav"
 import { mailCounts, mailFolders } from "./actions"
 import { copy, MAILBOXES } from "./config"
-import { ALL_FOLDERS, type AllFolder, boxOf, countOf, folderByRole } from "./pure"
+import { ALL_FOLDERS, type AllFolder, boxOf, countOf, folderByRole } from "./route"
 import { TodayEvents } from "./today"
 import type { FolderCount, FolderRole, MailAccount, MailFolder } from "./types"
 

@@ -21,35 +21,18 @@ import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { OfficeCrumbs } from "../office/crumbs"
 import { PageShell } from "../shell/page"
-import { calCreate, calEvent, calEvents, calCalendars, calRemove, calRsvp, calUpdate } from "./actions"
+import { calColumns, calCreate, calEvent, calEvents, calCalendars, calRemove, calRsvp, calUpdate } from "./actions"
 import { copy } from "./config"
 import { MonthGrid, TimeGrid, type Ctx } from "./grid"
 import CalendarLoading from "./loading"
-import {
-  addressOf,
-  defaultBox,
-  editable,
-  emptyAllDay,
-  emptyForm,
-  errorCode,
-  errorText,
-  eventToForm,
-  formToDraft,
-  hrefFor,
-  localParts,
-  localZone,
-  monthGrid,
-  rangeFor,
-  readQuery,
-  shiftDay,
-  todayIn,
-  viewLabel,
-  visibleDays,
-  weekStartFor,
-  type Form,
-} from "./pure"
-import { DetailsDialog, EditorDialog } from "./sheet"
-import type { Answer, CalEvent, CalInfo } from "./types"
+import { monthGrid, shiftDay, visibleDays, weekStartFor } from "./days"
+import { type Form, editable, emptyAllDay, emptyForm, eventToForm, formToDraft } from "./form"
+import { addressOf, defaultBox, hrefFor, readQuery } from "./route"
+import { errorCode, errorText, viewLabel } from "./words"
+import { localParts, localZone, rangeFor, todayIn } from "./zone"
+import { DetailsDialog } from "./details"
+import { EditorDialog } from "./sheet"
+import type { Answer, CalEvent, CalInfo, Column } from "./types"
 
 type Sheet =
   | { kind: "new"; form: Form }
@@ -81,9 +64,11 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
   const q = params.get("box") || params.get("item") ? asked : { ...asked, box: defaultBox(dept) }
   const address = addressOf(q.box)
   const range = rangeFor(q.view, q.day, weekStart, tz)
+  const days = visibleDays(q.view, q.day, weekStart)
 
   const [calendars, setCalendars] = useState<CalInfo[]>([])
   const [events, setEvents] = useState<CalEvent[]>([])
+  const [columns, setColumns] = useState<Column[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
   const [sheet, setSheet] = useState<Sheet | null>(null)
@@ -95,21 +80,26 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
     let live = true
     setLoading(true)
     Promise.all([calCalendars(address), calEvents(address, range.from, range.to)])
-      .then(([cals, list]) => {
+      // Rust orders each day's events and places them side by side.
+      .then(async ([cals, list]) => [cals, list, await calColumns(list, days, tz)] as const)
+      .then(([cals, list, cols]) => {
         if (!live) return
         setCalendars(cals)
         setEvents(list)
+        setColumns(cols)
         setError(null)
       })
       .catch((e) => {
         if (!live) return
         setEvents([])
+        setColumns([])
         setError(e)
       })
       .finally(() => live && setLoading(false))
     return () => {
       live = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inApp, address, range.from, range.to, version])
 
   // ← → move a step (mirrored in Arabic), T goes to today, N starts an event.
@@ -181,7 +171,6 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
     onSlot: openSlot,
     onOpen: (ev) => setSheet({ kind: "view", ev }),
   }
-  const days = visibleDays(q.view, q.day, weekStart)
   const readOnly = (ev: CalEvent) => calendars.find((c) => c.href === ev.calendar)?.readOnly ?? false
 
   return (
@@ -216,9 +205,9 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
           {/* The grid needs no events to be useful: it stays, dimmed, while a range loads. The outline is only for opening the page. */}
           <div className={cn("transition-opacity", loading && "opacity-60")}>
             {q.view === "month" ? (
-              <MonthGrid ctx={ctx} {...monthGrid(q.day, weekStart)} events={events} />
+              <MonthGrid ctx={ctx} {...monthGrid(q.day, weekStart)} events={events} columns={columns} />
             ) : (
-              <TimeGrid ctx={ctx} days={days} events={events} />
+              <TimeGrid ctx={ctx} days={days} events={events} columns={columns} />
             )}
           </div>
         </>

@@ -10,10 +10,9 @@
 // reads pages 0-3 of every source at once and Older/Newer step aside; otherwise they page under (a
 // mailbox pick only narrows the sources, so paging stays).
 // The search words come from the toolbar (`query`).
-import { ListFilter, MailIcon, PanelLeft, Paperclip, SquarePen } from "lucide-react"
+import { ListFilter, MailIcon, PanelLeft, SquarePen } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import type { Locale } from "@/components/local/config"
 
@@ -23,13 +22,16 @@ import { RepoIcon } from "../chat/repo-logo"
 import { repoLabel } from "../chat/repos"
 import type { RepoEntry } from "../chat/types"
 import { copy as menuCopy } from "../menu/config"
-import { mailList } from "./actions"
+import { mailList, mailMerge } from "./actions"
 import { copy, MAILBOXES } from "./config"
 import { MailListSkeleton } from "./loading"
+import { ThreadRow } from "./thread-row"
 import { classifyThread, type Class, type Ctx, type Focus, needsYou } from "./context"
-import { boxOf, errorText, mergePages, rowKey, type MailRow, threadsAcross, type Thread, whenShort, who } from "./pure"
+import { boxOf, rowKey } from "./route"
+import { REPO_KEY, remember, remembered } from "./remember"
 import { SearchField, type SearchProps } from "./toolbar"
-import type { MailPage } from "./types"
+import type { MailPage, MailRow, Thread } from "./types"
+import { errorText } from "./words"
 
 export interface Source {
   address: string
@@ -45,24 +47,6 @@ export interface MailContext {
 
 /** How many pages of each source a filtered list reads at once. */
 const FILTER_PAGES = [0, 1, 2, 3]
-
-export const BOX_KEY = "kun.mail.box"
-const REPO_KEY = "kun.mail.repo"
-export const remembered = (key: string): string => {
-  try {
-    return localStorage.getItem(key) || "all"
-  } catch {
-    return "all"
-  }
-}
-export const remember = (key: string, value: string) => {
-  try {
-    if (value !== "all") localStorage.setItem(key, value)
-    else localStorage.removeItem(key)
-  } catch {
-    // private mode: the pick lasts until the page closes
-  }
-}
 
 export function MailList({
   lang,
@@ -115,14 +99,14 @@ export function MailList({
   onCompose: () => void
   onOpen: (row: MailRow, thread: MailRow[]) => void
   /** The conversations now on screen, so the open message can find its own. */
-  onThreads: (threads: Thread<MailRow>[]) => void
+  onThreads: (threads: Thread[]) => void
 }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const [page, setPage] = useState(0)
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [repo, setRepo] = useState(() => remembered(REPO_KEY))
-  const [data, setData] = useState<{ items: MailRow[]; hasMore: boolean } | null>(null)
+  const [data, setData] = useState<{ hasMore: boolean; threads: Thread[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const key = sources.map((s) => `${s.address}\u0000${s.folder}`).join("|")
 
@@ -141,7 +125,7 @@ export function MailList({
     let live = true
     setError(null)
     const pages = filtered ? FILTER_PAGES : [page]
-    void Promise.allSettled(sources.flatMap((s) => pages.map((p) => mailList(s.address, s.folder, p, query).then((pg: MailPage) => ({ ...s, page: pg }))))).then((all) => {
+    void Promise.allSettled(sources.flatMap((s) => pages.map((p) => mailList(s.address, s.folder, p, query).then((pg: MailPage) => ({ ...s, page: pg }))))).then(async (all) => {
       if (!live) return
       const ok = all.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))
       if (ok.length === 0) {
@@ -149,8 +133,14 @@ export function MailList({
         setError(t(bad && bad.status === "rejected" ? errorText(bad.reason) : copy.errors.failed))
         return
       }
-      const merged = mergePages(ok)
-      setData(filtered ? { ...merged, hasMore: false } : merged)
+      // Rust puts the pages in order and groups them into conversations.
+      const merged = await mailMerge(ok).catch(() => null)
+      if (!live) return
+      if (!merged) {
+        setError(t(copy.errors.failed))
+        return
+      }
+      setData({ hasMore: filtered ? false : merged.hasMore, threads: merged.threads })
     })
     return () => {
       live = false
@@ -159,14 +149,14 @@ export function MailList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, page, query, tick, filtered])
 
-  const all: Thread<MailRow>[] = useMemo(() => (data ? threadsAcross(data.items) : []), [data])
+  const all: Thread[] = useMemo(() => data?.threads ?? [], [data])
   useEffect(() => onThreads(all), [all, onThreads])
 
   const now = useMemo(() => Date.now(), [data])
   const ctx = useMemo(() => (mail ? { ...mail.ctx, now } : null), [mail, now])
   // Each conversation's department and repo, then the filters.
   const classes = useMemo(() => new Map(all.map((th) => [rowKey(th.latest.address, th.latest.folder, th.latest.uid), ctx ? classifyThread(th, ctx) : null])), [all, ctx])
-  const classOf = (th: Thread<MailRow>): Class | null => classes.get(rowKey(th.latest.address, th.latest.folder, th.latest.uid)) ?? null
+  const classOf = (th: Thread): Class | null => classes.get(rowKey(th.latest.address, th.latest.folder, th.latest.uid)) ?? null
   const kept = useMemo(
     () =>
       all.filter((th) => {
@@ -181,73 +171,21 @@ export function MailList({
   const rest = (unreadOnly ? kept.filter((th) => th.unread > 0) : kept).filter((th) => !needsKeys.has(rowKey(th.latest.address, th.latest.folder, th.latest.uid)))
   const tags = !filtered && !!ctx && !isSent
 
-  const boxLabel = (address: string) => t(copy[MAILBOXES.find((m) => m.address === address)?.role === "sales" ? "sales" : "general"])
-  const deptTitle = (name: string) => {
-    const d = mail?.depts.find((x) => x.name === name)
-    return d ? t(d.title) : name
-  }
-
-  function item(th: Thread<MailRow>, focus?: Focus) {
-    const m = th.latest
-    const other = isSent ? m.to[0] : m.from
-    const unread = th.unread > 0 && !isSent
-    const on = !!selected && th.items.some((x) => rowKey(x.address, x.folder, x.uid) === rowKey(selected.address, selected.folder, selected.uid))
-    const muted = on ? "text-white/80" : "text-muted-foreground"
-    const c = tags ? classOf(th) : null
-    const chip = cn("rounded-full px-1.5 text-[11px] leading-5", on ? "bg-white/20" : "bg-muted text-muted-foreground")
-    const hasChips = !!focus || !!c?.dept || !!c?.repo
-    return (
-      <li key={rowKey(m.address, m.folder, m.uid)} className="border-border/50 border-b last:border-0">
-        <button
-          type="button"
-          aria-current={on ? "true" : undefined}
-          onClick={() => onOpen(m, th.items)}
-          className={cn("flex w-full min-w-0 items-start gap-1.5 rounded-xl px-2 py-2.5 text-start transition-colors", on ? "bg-blue-500 text-white dark:bg-blue-600" : "hover:bg-muted/60")}
-        >
-          <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? (on ? "bg-white" : "bg-blue-500") : "bg-transparent")} />
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="flex items-baseline gap-2">
-              <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-bold" : "font-semibold")} dir="auto">
-                <bdi>{who(other, t(copy.unknownSender))}</bdi>
-              </span>
-              {th.items.length > 1 && <span className={cn("shrink-0 rounded-full px-1.5 text-xs", on ? "bg-white/20" : "bg-muted text-muted-foreground")}>{th.items.length}</span>}
-              <span className={cn("flex shrink-0 items-center gap-1 text-xs", muted)}>
-                {showBox && <span>{boxLabel(m.address)} ·</span>}
-                <span>{whenShort(m.date, now, lang)}</span>
-              </span>
-            </span>
-            <span className="flex items-center gap-1 text-sm">
-              <span className="min-w-0 flex-1 truncate" dir="auto">
-                {m.subject || t(copy.noSubject)}
-              </span>
-              {th.hasAttachments && <Paperclip aria-label={t(copy.hasAttachment)} className={cn("size-3.5 shrink-0", muted)} />}
-            </span>
-            {m.snippet && (
-              <span className={cn("line-clamp-2 text-sm", muted)} dir="auto">
-                {m.snippet}
-              </span>
-            )}
-            {hasChips && (
-              <span className="mt-0.5 flex flex-wrap items-center gap-1">
-                {focus?.reasons.map((r) => (
-                  <span key={r} className={chip}>
-                    {r === "sprint" && focus.issue ? <bdi dir="ltr">{`#${focus.issue.split("#").pop()} · `}</bdi> : null}
-                    {t(r === "waiting" ? copy.chipWaiting : r === "sprint" ? copy.chipSprint : r === "known" ? copy.chipKnown : copy.chipMoney)}
-                  </span>
-                ))}
-                {c?.dept && <span className={chip}>{deptTitle(c.dept)}</span>}
-                {c?.repo && (
-                  <span className={chip} dir="ltr">
-                    {c.repo}
-                  </span>
-                )}
-              </span>
-            )}
-          </span>
-        </button>
-      </li>
-    )
-  }
+  const item = (th: Thread, focus?: Focus) => (
+    <ThreadRow
+      key={rowKey(th.latest.address, th.latest.folder, th.latest.uid)}
+      th={th}
+      focus={focus}
+      c={tags ? classOf(th) : null}
+      lang={lang}
+      now={now}
+      isSent={isSent}
+      showBox={showBox}
+      selected={selected}
+      depts={mail?.depts}
+      onOpen={onOpen}
+    />
+  )
 
   return (
     <>
