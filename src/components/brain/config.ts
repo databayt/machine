@@ -117,6 +117,9 @@ export const providersCopy = {
   left: { en: "{n} left", ar: "المتبقي {n}" },
   used: { en: "{used} of {limit} used", ar: "استُخدم {used} من {limit}" },
   resets: { en: "resets {when}", ar: "يُجدَّد {when}" },
+  costToday: { en: "About {n} today (estimate)", ar: "نحو {n} اليوم (تقدير)" },
+  poolCostToday: { en: "The pool cost about {n} today (estimate)", ar: "كلّف المجمّع نحو {n} اليوم (تقدير)" },
+  dead: { en: "No longer available or free: {ids}", ar: "لم تعد متاحة أو مجانية: {ids}" },
   tier: {
     keyless: { en: "Keyless", ar: "بلا مفتاح" },
     free: { en: "Free", ar: "مجاني" },

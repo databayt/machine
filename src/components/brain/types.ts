@@ -38,7 +38,15 @@ can_test: boolean, requests: number | null, success_pct: number | null, avg_ms: 
 /**
  * Paid rows: the approval line.
  */
-decide: string | null, };
+decide: string | null, 
+/**
+ * Model ids the ledger says are gone or no longer free; empty on an older ledger.
+ */
+dead: Array<string>, 
+/**
+ * What this provider cost today (an estimate); `None` when the ledger does not say.
+ */
+cost_usd_today: number | null, };
 
 export type ProvidersView = { 
 /**
@@ -52,7 +60,11 @@ stale: boolean,
 /**
  * kun's pool scripts and Node.js are here, so the actions can run.
  */
-scripts_ready: boolean, rows: Array<ProviderRow>, combos: Array<ComboRow>, 
+scripts_ready: boolean, 
+/**
+ * What the pool cost today across providers (an estimate); `None` when the ledger does not say.
+ */
+cost_usd_today: number | null, rows: Array<ProviderRow>, combos: Array<ComboRow>, 
 /**
  * Why there are no rows (no catalog), when that is the case.
  */

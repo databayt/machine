@@ -7,39 +7,15 @@
 //! Providers screen share one reading of the ledger.
 
 use std::{
-    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
-    time::{Duration, SystemTime},
+    time::Duration,
 };
 
-use serde::{Deserialize, Deserializer};
-use serde_json::Value;
+use serde::Deserialize;
 
 /// A harvest older than this is stale: the 30-minute job stopped running.
 pub const STALE_AFTER: Duration = Duration::from_hours(2);
-
-/// A number from JSON that may arrive as a number, a numeric string or null.
-fn num(v: &Value) -> Option<f64> {
-    match v {
-        Value::Number(n) => n.as_f64(),
-        Value::String(s) => s.trim().parse().ok(),
-        _ => None,
-    }
-}
-
-fn lenient<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
-    Ok(Option::<Value>::deserialize(d)?.as_ref().and_then(num))
-}
-
-/// A string from JSON that may arrive as a string or a number (a reset time as epoch seconds).
-fn lenient_text<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
-    Ok(match Option::<Value>::deserialize(d)? {
-        Some(Value::String(s)) if !s.is_empty() => Some(s),
-        Some(Value::Number(n)) => Some(n.to_string()),
-        _ => None,
-    })
-}
 
 // ---------------------------------------------------------------- the catalog
 
@@ -115,93 +91,9 @@ pub fn load_catalog(kun: &Path) -> Result<Vec<CatalogProvider>, String> {
     parse_catalog(&text)
 }
 
-// ---------------------------------------------------------------- the ledger
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct Gateway {
-    #[serde(default)]
-    pub status: String,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct Quota {
-    #[serde(default, deserialize_with = "lenient")]
-    pub used: Option<f64>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub limit: Option<f64>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub remaining: Option<f64>,
-    #[serde(default)]
-    pub unit: Option<String>,
-    #[serde(default, deserialize_with = "lenient_text")]
-    pub resets_at: Option<String>,
-}
-
-/// One provider's row in `harvest.json`.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct Row {
-    pub id: String,
-    #[serde(default)]
-    pub tier: String,
-    #[serde(default = "yes")]
-    pub enabled: bool,
-    /// `connected`, `needs-key`, `needs-sign-in`, `exhausted`, `error`, `off`, `direct-ok`, `direct-down`.
-    #[serde(default)]
-    pub status: String,
-    #[serde(default)]
-    pub connection: Option<String>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub requests: Option<f64>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub success_pct: Option<f64>,
-    #[serde(default, deserialize_with = "lenient")]
-    pub avg_ms: Option<f64>,
-    #[serde(default)]
-    pub quota: Option<Quota>,
-    #[serde(default)]
-    pub note: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct Combo {
-    #[serde(default)]
-    pub members: Vec<String>,
-    #[serde(default)]
-    pub ready: bool,
-}
-
-/// `~/.claude/state/harvest.json`.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct Harvest {
-    #[serde(default)]
-    pub updated: Option<String>,
-    #[serde(default)]
-    pub gateway: Gateway,
-    #[serde(default)]
-    pub pool_ready: bool,
-    #[serde(default)]
-    pub providers: Vec<Row>,
-    #[serde(default)]
-    pub combos: BTreeMap<String, Combo>,
-}
-
-/// Where the ledger lives.
-#[must_use]
-pub fn harvest_path() -> PathBuf {
-    crate::engine::claude_dir().join("state/harvest.json")
-}
-
-/// The ledger and how old the file is; `None` when it is missing or not the ledger's JSON.
-#[must_use]
-pub fn load_harvest(path: &Path) -> Option<(Harvest, Option<Duration>)> {
-    let text = fs::read_to_string(path).ok()?;
-    let harvest = serde_json::from_str::<Harvest>(&text).ok()?;
-    let age = fs::metadata(path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| SystemTime::now().duration_since(t).ok());
-    Some((harvest, age))
-}
+#[path = "pool_ledger.rs"]
+mod ledger;
+pub use ledger::{Combo, Gateway, Harvest, Quota, Row, Totals, harvest_path, load_harvest};
 
 // ---------------------------------------------------------------- the health item
 

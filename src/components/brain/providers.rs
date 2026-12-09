@@ -75,6 +75,10 @@ pub struct ProviderRow {
     pub note: Option<String>,
     /// Paid rows: the approval line.
     pub decide: Option<String>,
+    /// Model ids the ledger says are gone or no longer free; empty on an older ledger.
+    pub dead: Vec<String>,
+    /// What this provider cost today (an estimate); `None` when the ledger does not say.
+    pub cost_usd_today: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
@@ -96,6 +100,8 @@ pub struct ProvidersView {
     pub stale: bool,
     /// kun's pool scripts and Node.js are here, so the actions can run.
     pub scripts_ready: bool,
+    /// What the pool cost today across providers (an estimate); `None` when the ledger does not say.
+    pub cost_usd_today: Option<f64>,
     pub rows: Vec<ProviderRow>,
     pub combos: Vec<ComboRow>,
     /// Why there are no rows (no catalog), when that is the case.
@@ -155,6 +161,8 @@ fn row_of(p: &CatalogProvider, ledger: Option<&pool::Row>) -> ProviderRow {
             resets_at: q.resets_at.clone(),
         }),
         note,
+        dead: ledger.map(|r| r.dead.clone()).unwrap_or_default(),
+        cost_usd_today: ledger.and_then(|r| r.cost_usd_today),
         decide: (mode == ProviderMode::Paid).then(|| p.decide.clone()).flatten(),
         status,
     }
@@ -198,6 +206,7 @@ pub fn build_view(
         updated: harvest.and_then(|h| h.updated.clone()),
         stale: harvest.is_some() && age.is_none_or(|a| a > pool::STALE_AFTER),
         scripts_ready,
+        cost_usd_today: harvest.and_then(|h| h.totals.cost_usd_today),
         rows,
         combos,
         error: None,

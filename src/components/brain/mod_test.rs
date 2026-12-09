@@ -286,6 +286,61 @@ fn the_ledger_parses_loosely() {
     assert!(pool::parse_catalog("not json").is_err());
 }
 
+const LEDGER_PLUS: &str = r#"{
+  "gateway": {"status": "ok"}, "pool_ready": true,
+  "providers": [
+    {"id": "nous", "tier": "free", "enabled": true, "status": "connected", "dead": ["a/old", "b/gone"], "cost_usd_today": 0.42},
+    {"id": "groq", "tier": "free", "enabled": true, "status": "connected", "dead": "a/old", "cost_usd_today": "1.5"},
+    {"id": "cloudflare", "tier": "free", "enabled": true, "status": "connected", "dead": [1, null, "", "x/y"], "cost_usd_today": null},
+    {"id": "deepseek", "tier": "paid", "status": "off", "dead": null, "cost_usd_today": "n/a"}
+  ],
+  "totals": {"requests": 5, "cost_usd_today": "0.42", "cost_usd": 12.5}
+}"#;
+
+#[test]
+fn an_old_ledger_has_no_costs_and_no_dead_models() {
+    let h = harvest();
+    assert!(h.providers.iter().all(|r| r.dead.is_empty() && r.cost_usd_today.is_none()));
+    assert_eq!(h.totals, pool::Totals { cost_usd_today: None, cost_usd: Some(0.0) }, "the old ledger's totals still read");
+    let view = providers::build_view(&catalog(), Some(&h), Some(Duration::from_mins(1)), true, true);
+    assert_eq!(view.cost_usd_today, None);
+    assert!(view.rows.iter().all(|r| r.dead.is_empty() && r.cost_usd_today.is_none()));
+    assert_eq!(providers::build_view(&catalog(), None, None, true, true).cost_usd_today, None);
+}
+
+#[test]
+fn a_new_ledger_carries_dead_models_and_costs() {
+    let h: pool::Harvest = serde_json::from_str(LEDGER_PLUS).unwrap();
+    let nous = &h.providers[0];
+    assert_eq!((nous.dead.as_slice(), nous.cost_usd_today), (["a/old".to_owned(), "b/gone".to_owned()].as_slice(), Some(0.42)));
+    assert_eq!((h.totals.cost_usd_today, h.totals.cost_usd), (Some(0.42), Some(12.5)), "a numeric string is a number");
+    let view = providers::build_view(&catalog(), Some(&h), Some(Duration::from_mins(1)), true, true);
+    assert_eq!(view.cost_usd_today, Some(0.42));
+    let nous = view.rows.iter().find(|r| r.id == "nous").unwrap();
+    assert_eq!((nous.dead.len(), nous.cost_usd_today), (2, Some(0.42)));
+}
+
+#[test]
+fn odd_types_in_the_new_fields_never_fail_the_ledger() {
+    let h: pool::Harvest = serde_json::from_str(LEDGER_PLUS).unwrap();
+    assert_eq!((h.providers[1].dead.len(), h.providers[1].cost_usd_today), (0, Some(1.5)), "a lone string is not a list; a string number counts");
+    assert_eq!((h.providers[2].dead.as_slice(), h.providers[2].cost_usd_today), (["x/y".to_owned()].as_slice(), None), "junk items are skipped; null is none");
+    assert_eq!((h.providers[3].dead.len(), h.providers[3].cost_usd_today), (0, None), "null list, unreadable cost");
+    for totals in [r#""totals": null"#, r#""totals": 7"#, r#""totals": []"#, r#""totals": {"cost_usd_today": null, "cost_usd": "x"}"#] {
+        let h: pool::Harvest = serde_json::from_str(&format!("{{\"pool_ready\": true, {totals}}}")).unwrap();
+        assert_eq!(h.totals, pool::Totals::default(), "{totals}");
+    }
+}
+
+#[test]
+fn dead_models_alone_do_not_turn_the_light_yellow() {
+    let mut h: pool::Harvest = serde_json::from_str(LEDGER_PLUS).unwrap();
+    h.providers.retain(|r| r.id != "deepseek");
+    let fresh = Some(Duration::from_mins(1));
+    assert!(h.providers.iter().any(|r| !r.dead.is_empty()));
+    assert_eq!(pool::health(Some(&h), fresh).level, pool::PoolLevel::Green);
+}
+
 #[test]
 fn pool_health_is_green_yellow_or_red() {
     use pool::PoolLevel::{Green, Red, Yellow};
