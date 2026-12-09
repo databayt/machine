@@ -9,8 +9,8 @@ use super::{ghissues, gh_args::valid_repo, outbox};
 use crate::ttl::live::{key, live};
 
 /// How often the Issues tab asked `gh` (it is a GitHub call), and the lease: 2.5 intervals.
-const ISSUES_EVERY: Duration = Duration::from_secs(120);
-const ISSUES_LEASE: Duration = Duration::from_secs(300);
+const ISSUES_EVERY: Duration = Duration::from_mins(2);
+const ISSUES_LEASE: Duration = Duration::from_mins(5);
 /// How often the receipts outbox was read, and the lease.
 const RECEIPTS_EVERY: Duration = Duration::from_secs(30);
 const RECEIPTS_LEASE: Duration = Duration::from_secs(75);
