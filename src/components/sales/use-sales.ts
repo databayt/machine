@@ -8,7 +8,8 @@ import { useLive } from "@/lib/use-live"
 
 import { useInMachine } from "../shell/content"
 import { salesMe, salesNames, salesState, salesWatch } from "./actions"
-import { type Owner, filterMine, idsOf, mineDefault, mineOwnerId, nameMap, ownerForLogin, ownerMap, ownersOf } from "./pure"
+import { type Owner, filterMine, mineDefault, mineOwnerId, ownerForLogin, ownerMap, ownersOf } from "./owners"
+import { idsOf, nameMap } from "./show"
 import type { Company, Me, SalesState } from "./types"
 
 const REFRESH_MS = 60_000

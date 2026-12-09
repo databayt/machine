@@ -7,13 +7,16 @@ import type { Locale } from "@/components/local/config"
 
 import { Muted } from "../support/parts"
 import { copy } from "./config"
-import type { View } from "./pure"
+import type { View } from "./view"
 import { useMine, useSales } from "./use-sales"
 import type { StartFormula } from "./row-actions"
 import { FundingView } from "./funding-view"
 import { CrmBoard } from "./crm-board"
-import { rowsOfKind } from "./pure"
-import { FunnelView, PipelineView, TemplatesView, TodayView, WavesView } from "./views"
+import { FunnelView } from "./funnel-view"
+import { PipelineView } from "./pipeline-view"
+import { TemplatesView } from "./templates-view"
+import { TodayView } from "./today-view"
+import { WavesView } from "./waves-view"
 
 /** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens the Waves tab. */
 /** `repo` and `sub`: the gear's selection; the Due board follows them (hogwarts reads its payments, any other repo its own sub). */
@@ -27,7 +30,7 @@ export function SalesPanel({ view, lang, repo = "hogwarts", sub = "", onFormula,
   if (view === "funding") return <FundingView lang={lang} />
   // Due: today's payments to collect (a hogwarts file), then the repo's board (hogwarts: payments; another repo: its own sub).
   if (view === "due") {
-    const payments = state && repo === "hogwarts" ? { ...state.today, rows: rowsOfKind(state.today.rows, "payment") } : null
+    const payments = state && repo === "hogwarts" ? { ...state.today, rows: state.today.due } : null
     return (
       <div className="flex flex-col gap-4">
         {state && payments && payments.rows.length > 0 ? <TodayView today={payments} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={() => void reload()} /> : null}

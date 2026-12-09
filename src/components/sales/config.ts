@@ -127,7 +127,6 @@ export const copy = {
   // funnel
   noNumbers: { en: "No numbers yet.", ar: "لا أرقام بعد." },
   sar: { en: "SAR", ar: "ر.س" },
-  noSample: { en: "no sample", ar: "بلا عيّنة" },
   // templates
   id: { en: "Variant", ar: "النسخة" },
   lane: { en: "Lane", ar: "المسار" },

@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { CheckIcon, LockIcon, PlusIcon } from "lucide-react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
@@ -9,8 +8,12 @@ import { stationCompose, stationSettings } from "../pack/actions"
 import { tr } from "../chat/config"
 import { filmData, listFilms, lockStage, type FilmData } from "./actions"
 import { copy } from "./config"
-import { type Light, STAGES, defaultFilm, defaultSettings, gateOf, lightOf } from "./film"
+import { defaultFilm } from "./film"
+import { FilmList } from "./film-list"
+import { readSaved, writeSaved } from "./saved"
+import { StageList } from "./stage-list"
 import type { FilmSummary } from "./types"
+import { defaultSettings } from "./video-settings"
 import {
   type Composed,
   FALLBACK_SETTINGS,
@@ -225,96 +228,22 @@ export function ProductionStrip({
           {tabs.map((x) => (
             <TabsContent key={x.id} value={x.id} className="m-0 max-h-[min(38vh,20rem)] overflow-auto">
               {x.id === "stages" ? (
-                <>
-                {film ? null : <p className="pb-1 font-sans text-xs text-muted-foreground">{t(copy.pickFilm)}</p>}
-                <ul className="flex flex-col divide-y divide-foreground/10 font-sans">
-                  {(film ? film.stages.map((s) => s.name) : [...STAGES]).map((name, i) => {
-                    const s = film?.stages.find((y) => y.name === name)
-                    const gate = film ? gateOf(film, name) : null
-                    const isNext = film?.next?.name === name
-                    const light = s ? lightOf(s, isNext) : "grey"
-                    return (
-                      <li key={name}>
-                        <Row active={isNext} disabled={!film} onClick={() => onStage(name)} className="h-9 items-center gap-2.5">
-                          <span dir="ltr" className="w-5 shrink-0 text-xs tabular-nums text-muted-foreground">
-                            {String(s?.n ?? i + 1).padStart(2, "0")}
-                          </span>
-                          <span className={cn("min-w-0 flex-1 truncate text-start text-sm capitalize", isNext && "font-medium")}>
-                            <bdi dir="ltr">{name}</bdi>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-                            <span>
-                              {s ? (s.variants ? `${s.variants.done}/${s.variants.total} ${t(copy.variants)}` : s.done ? t(copy.done) : t(copy.todo)) : ""}
-                              {gate && (
-                                <>
-                                  {" · "}
-                                  <bdi>{gate.name}</bdi> {gate.signed ? "✔" : "○"}
-                                </>
-                              )}
-                            </span>
-                            {s?.locked && <LockIcon role="img" aria-label={t(copy.locked)} className="size-3" />}
-                            <span role="img" aria-label={t(copy[light])} className={cn("size-2 rounded-full", LIGHT[light])} />
-                          </span>
-                        </Row>
-                      </li>
-                    )
-                  })}
-                </ul>
-                </>
+                <StageList film={film} t={t} onStage={onStage} />
               ) : x.source ? (
-                <ul className="flex flex-col divide-y divide-foreground/10 font-sans">
-                  <li>
-                    <Row
-                      active={id === null}
-                      onClick={() => {
-                        chosenNew.current = true
-                        setId(null)
-                      }}
-                      className="items-center gap-2.5 py-1.5"
-                    >
-                      <PlusIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="flex min-w-0 flex-1 flex-col text-start">
-                        <span className={cn("truncate text-sm", id === null && "font-medium")}>{t(copy.newFilm)}</span>
-                        <span className="truncate text-xs text-muted-foreground">{t(copy.newFilmHint)}</span>
-                      </span>
-                      {id === null && <CheckIcon aria-hidden className="size-3.5 shrink-0" />}
-                    </Row>
-                  </li>
-                  {films.map((f) => {
-                    const on = f.id === id
-                    const done = on && film ? film.stages.filter((s) => s.done).length : null
-                    const total = film?.stages.length ?? 0
-                    return (
-                      <li key={f.id}>
-                        <Row
-                          active={on}
-                          onClick={() => {
-                            chosenNew.current = false
-                            setId(f.id)
-                          }}
-                          className="items-center gap-2.5 py-1.5"
-                        >
-                          <span className="flex min-w-0 flex-1 flex-col gap-1 text-start">
-                            <span className={cn("truncate text-start text-sm", on && "font-medium")}>
-                              <bdi dir="ltr">{f.slug}</bdi>
-                            </span>
-                            <span className="truncate text-start text-xs text-muted-foreground">
-                              <bdi dir="ltr">{f.version}
-                              {" · "}
-                              {on && done !== null && film ? `${done}/${total} · ${film.next ? film.next.name : t(copy.done)}` : f.next ?? ""}</bdi>
-                            </span>
-                            {on && done !== null && total > 0 && (
-                              <span aria-hidden className="h-1 w-full overflow-hidden rounded-full bg-muted">
-                                <span className="block h-full rounded-full bg-foreground" style={{ width: `${Math.round((done / total) * 100)}%` }} />
-                              </span>
-                            )}
-                          </span>
-                          {on && <CheckIcon aria-hidden className="size-3.5 shrink-0" />}
-                        </Row>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <FilmList
+                  films={films}
+                  film={film}
+                  id={id}
+                  t={t}
+                  onNew={() => {
+                    chosenNew.current = true
+                    setId(null)
+                  }}
+                  onPick={(fid) => {
+                    chosenNew.current = false
+                    setId(fid)
+                  }}
+                />
               ) : (
                 <div className="space-y-2.5 font-sans">
                   {x.groups.map((g) => (
@@ -347,70 +276,5 @@ export function ProductionStrip({
         </Tabs>
       </div>
     </div>
-  )
-}
-
-function readSaved(key: string): Record<string, string> {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(key) ?? "null")
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {}
-  } catch {
-    return {}
-  }
-}
-
-function writeSaved(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {}
-}
-
-const LIGHT: Record<Light, string> = {
-  green: "bg-emerald-500",
-  orange: "bg-orange-500",
-  red: "bg-red-500",
-  grey: "bg-foreground/20",
-}
-
-/** One full-width row button of a list (the Sales lists' way); the active row scrolls into view inside its own tab, never the page. */
-function Row({
-  active,
-  disabled,
-  onClick,
-  className,
-  children,
-}: {
-  active?: boolean
-  disabled?: boolean
-  onClick: () => void
-  className?: string
-  children: React.ReactNode
-}) {
-  const ref = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    const box = el?.closest<HTMLElement>("[role=tabpanel]")
-    if (!active || !el || !box) return
-    const a = el.getBoundingClientRect()
-    const b = box.getBoundingClientRect()
-    if (a.top < b.top) box.scrollTop += a.top - b.top
-    else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom
-  }, [active])
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-pressed={active}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "flex w-full min-w-0 text-start transition-colors duration-150 hover:bg-foreground/[0.04]",
-        disabled && "pointer-events-none opacity-40",
-        className,
-      )}
-    >
-      {children}
-    </button>
   )
 }

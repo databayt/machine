@@ -4,8 +4,10 @@ use serde_json::Value;
 
 use super::{
     config::{KINDS, MAX_FILE_BYTES, VIDEO_HOST},
+    today::arranged,
     types::{Approval, Company, Preview, PreviewVideo, SalesError, Today, TodayRow, Wave, WaveRow},
     validation::{valid_company_id, valid_wave},
+    waves::{market_of, number_of, tally},
 };
 
 pub(super) fn bad(m: &str) -> SalesError {
@@ -74,7 +76,7 @@ pub fn parse_today(text: &str) -> Today {
             })
         })
         .collect();
-    Today { as_of: opt_text(&v, "asOf"), rows }
+    arranged(opt_text(&v, "asOf"), rows)
 }
 
 /// A proposal file: its rows (without a valid company id they are dropped) and who approved it, if anyone.
@@ -88,13 +90,15 @@ pub fn parse_wave(text: &str) -> Option<Wave> {
     let rows: Vec<WaveRow> = list(&v, "rows")
         .iter()
         .filter(|r| valid_company_id(&text_of(r, "companyId")))
-        .map(|r| WaveRow { company_id: text_of(r, "companyId"), lane: text_of(r, "lane"), segment: text_of(r, "segment"), variant_id: text_of(r, "variantId"), sent: r.get("sent").and_then(Value::as_bool).unwrap_or(false) })
+        .map(|r| WaveRow { company_id: text_of(r, "companyId"), lane: text_of(r, "lane"), segment: text_of(r, "segment"), variant_id: text_of(r, "variantId"), sent: r.get("sent").and_then(Value::as_bool).unwrap_or(false), market: market_of(&text_of(r, "segment")) })
         .collect();
     let approved = v.get("approved").filter(|a| a.is_object()).and_then(|a| {
         let by = text_of(a, "by");
         (!by.is_empty()).then(|| Approval { by, at: text_of(a, "at") })
     });
-    Some(Wave { wave, created_at: opt_text(&v, "createdAt"), lane: text_of(&v, "lane"), size: u32::try_from(rows.len()).unwrap_or(u32::MAX).max(count(&v, "size")), rows, approved, previews: Vec::new() })
+    let mut found = Wave { number: number_of(&wave), wave, created_at: opt_text(&v, "createdAt"), lane: text_of(&v, "lane"), size: u32::try_from(rows.len()).unwrap_or(u32::MAX).max(count(&v, "size")), rows, approved, previews: Vec::new(), sent: 0, open: true };
+    tally(&mut found);
+    Some(found)
 }
 
 /// A `video` object read as a preview film: its URL (and poster) must be on the CDN, else there is none.
@@ -138,6 +142,7 @@ pub(super) fn proposals(dir: &Path) -> Vec<Wave> {
             for r in &mut wave.rows {
                 r.sent = r.sent || sent.contains(&r.company_id);
             }
+            tally(&mut wave);
             Some((wave.created_at.clone().unwrap_or_default(), e.file_name().to_string_lossy().into_owned(), wave))
         })
         .collect();

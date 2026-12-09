@@ -26,16 +26,22 @@ mod actions;
 mod config;
 mod crm_parse;
 mod crm_types;
+mod figures;
 mod funding_local;
 mod remote_crm;
 mod metrics;
 mod parse;
 mod queries;
+mod scorecard;
 mod scripts;
+mod today;
 mod types;
 mod validation;
+mod waves;
 mod watch;
 
+pub use figures::{bar_width, conv_line, interval, pct, rate_line, step_rate};
+pub use scorecard::{Scorecard, scorecard, scored};
 pub use config::{IDS_PER_FILTER, KINDS, LOG_KINDS, MAX_NOTE, MAX_TEXT, MAX_TOUCH, OPEN_FILTER};
 pub use metrics::{
     Bottleneck, Cash, Conv, Line, LineStep, Metrics, StageStat, VariantStat, Velocity,

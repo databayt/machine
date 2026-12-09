@@ -14,10 +14,11 @@ import type { Locale } from "@/components/local/config"
 import { ErrorLine, Muted, useAction, word, type T } from "../support/parts"
 import { openUrl, salesFunding, salesFundingWatch, setFundingStatus } from "./actions"
 import { copy } from "./config"
-import { FUNDING_STATUSES, dayText, deadlineInfo, errorText, fundingSections, isUrgent, openLink, scorecard } from "./pure"
+import { FUNDING_STATUSES, dayText, deadlineInfo, fundingSections, isUrgent, openLink } from "./funding"
+import { errorText } from "./show"
 import type { FundingProgram, FundingState } from "./types"
 import { useKept } from "./use-kept"
-import { Num } from "./views"
+import { Num } from "./parts"
 
 /** Loads the board now; Rust reads it again every minute while this window holds the lease and sends it when it changed. A
  *  failed read keeps the last good one and says why. */
@@ -132,7 +133,7 @@ export function FundingBoard({ state, lang, onChange }: { state: FundingState; l
   const t = tr(lang === "ar")
   const now = new Date()
   const s = fundingSections(state.programs)
-  const score = scorecard(state.programs, true)
+  const score = state.scorecard
   if (state.programs.length === 0) return <Muted>{t(copy.noFunding)}</Muted>
   return (
     <div className="flex flex-col gap-4">

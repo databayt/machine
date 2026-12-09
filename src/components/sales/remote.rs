@@ -26,6 +26,7 @@ use super::{
     valid_company_id,
     valid_wave,
     wa_url_text,
+    waves::tally,
     with_previews,
 };
 use crate::network::api::{Api, ApiError};
@@ -84,6 +85,7 @@ pub fn parse_remote_state(text: &str) -> SalesState {
             if w.approved.is_none() {
                 // The Mac has not applied it yet, but a person already said yes: show it as theirs.
                 w.approved = list(&v, "pending").iter().find(|p| text_of(p, "wave") == w.wave && !text_of(p, "by").is_empty()).map(|p| Approval { by: text_of(p, "by"), at: text_of(p, "at") });
+                tally(&mut w);
             }
             w
         })

@@ -16,6 +16,7 @@ use ts_rs::TS;
 use super::{
     SalesError,
     parse::{bad, list, num, opt_text, parse_json, read_small, text_of},
+    scorecard::Scorecard,
     valid_company_id,
 };
 
@@ -79,6 +80,8 @@ pub struct FundingState {
     pub as_of: Option<String>,
     pub wave: Option<FundingWave>,
     pub programs: Vec<FundingProgram>,
+    /// The wave's programs by status (filled in by `scorecard::scored` before the screen gets the board).
+    pub scorecard: Scorecard,
 }
 
 /// A parsed wave: its header and the `(program id, variant)` rows.
@@ -211,7 +214,7 @@ pub fn merge(mut programs: Vec<FundingProgram>, wave: Option<WaveFile>, as_of: O
         w
     });
     sort_programs(&mut programs);
-    FundingState { as_of, wave, programs }
+    FundingState { as_of, wave, programs, scorecard: Scorecard::default() }
 }
 
 /// The state from kun's answer (the same shape); a broken answer is empty, the order is re-applied.

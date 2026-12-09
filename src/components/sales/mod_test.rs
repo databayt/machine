@@ -17,9 +17,14 @@ fn today_keeps_valid_rows_only() {
     assert_eq!(t.as_of.as_deref(), Some("2026-12-02T08:00:00Z"));
     assert_eq!(t.rows.len(), 4, "no company id and an unknown kind are dropped");
     assert!(t.rows.iter().any(|r| r.kind == "draft"));
-    assert_eq!(t.rows[1].kind, "reply");
-    assert_eq!(t.rows[1].why_ar, "سأل عن السعر");
-    assert!((t.rows[1].priority - 90.0).abs() < f64::EPSILON);
+    let kinds: Vec<&str> = t.rows.iter().map(|r| r.kind.as_str()).collect();
+    assert_eq!(kinds, ["reply", "payment", "warm", "draft"], "highest priority first");
+    assert_eq!(t.rows[0].why_ar, "سأل عن السعر");
+    assert!((t.rows[0].priority - 90.0).abs() < f64::EPSILON);
+    assert_eq!(t.due.len(), 1, "the payment is the Due tab's");
+    assert_eq!(t.by_step["talking"].len(), 2, "the reply and the warm school stand at talking");
+    assert_eq!(t.by_step["trial"][0].kind, "payment", "a pilot school is at the trial step");
+    assert!(!t.by_step.contains_key("paying"), "a step with no school has no entry");
 }
 
 #[test]

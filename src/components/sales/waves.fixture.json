@@ -1,0 +1,133 @@
+{
+  "numbers": [
+    [
+      "w2",
+      "2"
+    ],
+    [
+      "W12",
+      "12"
+    ],
+    [
+      "w",
+      "w"
+    ],
+    [
+      "w0",
+      "0"
+    ],
+    [
+      "e2e-1",
+      "e2e-1"
+    ],
+    [
+      "w2a",
+      "w2a"
+    ],
+    [
+      "x3",
+      "x3"
+    ],
+    [
+      "",
+      ""
+    ],
+    [
+      "w٣",
+      "w٣"
+    ],
+    [
+      "w12345678901234567890",
+      "12345678901234567890"
+    ]
+  ],
+  "markets": [
+    [
+      "gulf-B",
+      "gulf"
+    ],
+    [
+      "Gulf-A",
+      "gulf"
+    ],
+    [
+      "sudan",
+      "sudan"
+    ],
+    [
+      "",
+      ""
+    ],
+    [
+      "-x",
+      ""
+    ],
+    [
+      "EGYPT-C-d",
+      "egypt"
+    ],
+    [
+      "خليج-B",
+      "خليج"
+    ]
+  ],
+  "tallies": [
+    {
+      "approved": false,
+      "sent": [],
+      "open": true,
+      "count": 0
+    },
+    {
+      "approved": false,
+      "sent": [
+        true,
+        true
+      ],
+      "open": true,
+      "count": 2
+    },
+    {
+      "approved": true,
+      "sent": [
+        true,
+        true
+      ],
+      "open": false,
+      "count": 2
+    },
+    {
+      "approved": true,
+      "sent": [
+        true,
+        false
+      ],
+      "open": true,
+      "count": 1
+    },
+    {
+      "approved": true,
+      "sent": [],
+      "open": false,
+      "count": 0
+    },
+    {
+      "approved": false,
+      "sent": [
+        false
+      ],
+      "open": true,
+      "count": 0
+    },
+    {
+      "approved": true,
+      "sent": [
+        false,
+        false,
+        true
+      ],
+      "open": true,
+      "count": 1
+    }
+  ]
+}

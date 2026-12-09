@@ -10,10 +10,9 @@ import { useInMachine } from "../shell/content"
 import { ErrorLine, Muted } from "../support/parts"
 import { mkanFeed, mkanWatch } from "./actions"
 import { mkanCopy } from "./mkan-config"
-import { convText, parseBrokers, parseFunnel, parseViewings, waitedText, type MkanFeed } from "./mkan-pure"
-import { barWidth } from "./pure"
+import { barWidth, convText, parseBrokers, parseFunnel, parseViewings, waitedText, type MkanFeed } from "./mkan-pure"
 import { useKept } from "./use-kept"
-import { Num } from "./views"
+import { Num } from "./parts"
 
 /** One feed, loaded on mount; Rust reads it every minute while this window holds the lease (one producer per feed) and sends it
  *  when it changed. `error` is the reason it could not be read. */

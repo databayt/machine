@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -40,7 +42,12 @@ pub struct TodayRow {
 #[serde(rename_all = "camelCase")]
 pub struct Today {
     pub as_of: Option<String>,
+    /// Highest priority first, then by kind, then by company id.
     pub rows: Vec<TodayRow>,
+    /// The payments among the rows, in the same order (the Due tab).
+    pub due: Vec<TodayRow>,
+    /// The schools standing at each step of the line (`talking`, `trial`, `paying`), one row per school.
+    pub by_step: BTreeMap<String, Vec<TodayRow>>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -57,6 +64,8 @@ pub struct WaveRow {
     pub variant_id: String,
     /// The first message went out (from the wave's ledger, or the Mac's push).
     pub sent: bool,
+    /// The market of the segment (`gulf-B` is `gulf`), lower case.
+    pub market: String,
 }
 
 /// The message a wave sends: one variant's body, as the sender will see it.
@@ -102,6 +111,12 @@ pub struct Wave {
     pub approved: Option<Approval>,
     /// The bodies of the variants the rows use (an empty list when the templates file is missing).
     pub previews: Vec<Preview>,
+    /// "2" of `w2`, else the id as written.
+    pub number: String,
+    /// How many schools got their first message.
+    pub sent: u32,
+    /// Still to approve or to finish sending.
+    pub open: bool,
 }
 
 // ---------------------------------------------------------------------------------------------

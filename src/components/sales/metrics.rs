@@ -2,7 +2,10 @@ use serde::Serialize;
 use serde_json::Value;
 use ts_rs::TS;
 
-use super::parse::{count, list, num, opt_text, parse_json, text_of};
+use super::{
+    figures::{bar_width, conv_line, rate_line, step_rate},
+    parse::{count, list, num, opt_text, parse_json, text_of},
+};
 
 // ---------------------------------------------------------------------------------------------
 // Metrics (the funnel and the templates)
@@ -51,6 +54,8 @@ pub struct VariantStat {
     pub rate: Option<f64>,
     pub lo: Option<f64>,
     pub hi: Option<f64>,
+    /// The reply rate with its interval, "20% [10–35%]"; "—" while nothing was sent.
+    pub rate_line: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -79,6 +84,7 @@ pub struct Bottleneck {
 /// One step of the sales line: how many schools, and the share of the step before that gets here, measured or only expected.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
 pub struct LineStep {
     pub id: String,
     pub count: u32,
@@ -86,6 +92,12 @@ pub struct LineStep {
     pub rate: Option<Conv>,
     /// An assumption, until it is measured.
     pub expected: Option<f64>,
+    /// The bar's width in percent of the biggest step (2 at least for any count).
+    pub bar: u32,
+    /// The share as written: "20%" measured, "~6.8%" assumed, "" for a step without one.
+    pub rate_text: String,
+    /// The measured share with its interval and sample, "25% [10–50%] n=8".
+    pub rate_title: Option<String>,
 }
 
 /// The sales line and its math (hogwarts `src/lib/funnel/line.ts` computes it).
@@ -130,7 +142,12 @@ fn line_of(v: &Value) -> Option<Line> {
     let steps: Vec<LineStep> = list(l, "steps")
         .iter()
         .filter(|s| !text_of(s, "id").is_empty())
-        .map(|s| LineStep { id: text_of(s, "id"), count: count(s, "count"), rate: conv_at(s, "rate"), expected: num(s, "expected") })
+        .map(|s| LineStep { id: text_of(s, "id"), count: count(s, "count"), rate: conv_at(s, "rate"), expected: num(s, "expected"), ..LineStep::default() })
+        .collect();
+    let max = steps.iter().map(|s| s.count).max().unwrap_or(0);
+    let steps: Vec<LineStep> = steps
+        .into_iter()
+        .map(|s| LineStep { bar: bar_width(s.count, max), rate_text: step_rate(s.rate.as_ref(), s.expected), rate_title: s.rate.as_ref().map(conv_line), ..s })
         .collect();
     (!steps.is_empty()).then(|| Line {
         steps,
@@ -181,6 +198,7 @@ pub fn parse_metrics(text: &str) -> Metrics {
                 rate: num(x, "rate"),
                 lo: num(x, "lo"),
                 hi: num(x, "hi"),
+                rate_line: rate_line(num(x, "rate"), num(x, "lo"), num(x, "hi")),
             })
             .collect(),
         cash: v.get("cash").filter(|c| c.is_object()).map(|c| Cash {

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { convText, mkanFeedOfSource, parseBrokers, parseFunnel, parseViewings, waitedText } from "./mkan-pure.ts"
+import { barWidth, convText, mkanFeedOfSource, parseBrokers, parseFunnel, parseViewings, waitedText } from "./mkan-pure.ts"
 
 test("a mkan-<feed> source draws its feed; anything else draws none", () => {
   assert.equal(mkanFeedOfSource("mkan-funnel"), "funnel")
@@ -32,4 +32,11 @@ test("waits and shares read short", () => {
   assert.equal(waitedText(72), "3 d")
   assert.equal(convText(0.256), "26%")
   assert.equal(convText(null), "-")
+})
+
+test("bars: proportional, a small count stays visible, zero stays empty", () => {
+  assert.equal(barWidth(50, 100), 50)
+  assert.equal(barWidth(1, 3000), 2)
+  assert.equal(barWidth(0, 100), 0)
+  assert.equal(barWidth(5, 0), 0)
 })

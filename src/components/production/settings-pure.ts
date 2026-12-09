@@ -13,7 +13,7 @@ import {
 } from "../gear/pure.ts"
 export type { Composed, L, SettingGroup, SettingOption, SettingTab, SettingsDoc } from "../gear/pure.ts"
 export { initialPicks, optionFits, parseCompose, parseSettings, visibleOptions, withoutNew } from "../gear/pure.ts"
-import { SETTING_CHOICES, type VideoSettings, defaultSettings, mergeSettings, settingsSlots } from "./film.ts"
+import { SETTING_CHOICES, type VideoSettings, defaultSettings, mergeSettings, settingsSlots } from "./video-settings.ts"
 
 /** Where the choices of a NEW film are kept on this computer (an open film has its own). */
 export const pickKey = (film: string | null): string => `kun.video.settings.${film ?? "_new"}`

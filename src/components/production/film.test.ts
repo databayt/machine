@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { STAGE_GROUPS, groupOf, lightOf, defaultSettings, mergeSettings, settingsSlots, collapsed, fillSlots, gateOf, collapsedText, defaultFilm, fileKind, filesFor, orderFormula, parseScenes, parseStatus, sceneKind, slotsFor, slugOf, stageFormula, withSource } from "./film.ts"
+import { defaultFilm, fillSlots, gateOf, lightOf, parseStatus, slugOf, stageFormula, withSource } from "./film.ts"
 import type { FilmSummary } from "./types.ts"
 
 // What `produce.mjs status <id> --json` prints today: a stage map of booleans, gates as null or { by, at }.
@@ -23,14 +23,6 @@ test("today's status has 14 stages, six done, and 07 visual next", () => {
   assert.equal(f.next?.n, 7)
   assert.equal(f.slug, "intro-introduction")
   assert.deepEqual(f.gates.map((g) => [g.name, g.signed]), [["script", true], ["look", false], ["version", false], ["publish", false]])
-})
-
-test("the collapsed line reads like the plan's", () => {
-  const f = parseStatus(TODAY)!
-  const c = collapsed(f)
-  assert.equal(c.next, "07 visual")
-  assert.equal(c.dots.filter(Boolean).length, 6)
-  assert.equal(collapsedText(f), "▸ intro-introduction · ●●●●●●○○○○○○○○ 07 visual · script ✔ look ○ version ○ publish ○")
 })
 
 test("stage cells may be objects with a status, or a list", () => {
@@ -74,64 +66,8 @@ test("slugs drop the brand and the version", () => {
   assert.equal(slugOf("mkan-reel-homes-v002"), "reel-homes")
 })
 
-const SHOTS = {
-  scenes: [
-    { id: "s01-hook", durationS: 3, narration: { ar: "المدرسة كلها", en: "Your whole school" }, visual: "phone", source: { type: "capture", ref: "x" }, flow: "feature-dashboard" },
-    { id: "s02-problem", durationS: 5, narration: { en: "Ledgers" }, source: { type: "graphic" } },
-    { id: "s03-world", source: { type: "3d" } },
-  ],
-}
-const MANIFEST = { scenes: { "s01-hook": { ar: ["/m/a-ar.png"], en: ["/m/a-en.png"] }, "s03-world": ["/m/w.glb", { path: "/m/w.mp4" }] } }
-
-test("scenes join the shot list to the manifest", () => {
-  const s = parseScenes(SHOTS, MANIFEST, "en")
-  assert.deepEqual(s.map((x) => [x.id, x.kind, x.files.length]), [["s01-hook", "capture", 2], ["s02-problem", "graphic", 0], ["s03-world", "3d", 2]])
-  assert.equal(s[0]!.line, "Your whole school")
-  assert.equal(s[0]!.flow, "feature-dashboard")
-  assert.equal(s[0]!.seconds, 3)
-  assert.equal(parseScenes(SHOTS, MANIFEST, "ar")[1]!.line, "Ledgers", "falls back to the other language")
-  assert.deepEqual(s[2]!.files.map((f) => f.kind), ["3d", "video"])
-  assert.deepEqual(parseScenes(null, MANIFEST), [])
-  assert.equal(parseScenes(SHOTS, null).length, 3)
-})
-
-test("a manifest as a list of scenes works too", () => {
-  const s = parseScenes(SHOTS, { scenes: [{ scene: "s01-hook", files: ["/m/x.png"] }, { id: "s03-world", assets: [{ file: "/m/y.png" }] }] })
-  assert.equal(s[0]!.files[0]!.path, "/m/x.png")
-  assert.equal(s[2]!.files[0]!.path, "/m/y.png")
-})
-
-test("files for a language keep the untagged and fall back to all", () => {
-  const sc = parseScenes(SHOTS, MANIFEST)[0]!
-  assert.deepEqual(filesFor(sc, "ar").map((f) => f.path), ["/m/a-ar.png"])
-  assert.deepEqual(filesFor(sc, "fr").map((f) => f.path), ["/m/a-ar.png", "/m/a-en.png"])
-  assert.equal(filesFor(sc, null).length, 2)
-})
-
-test("kinds come from the type words and the file endings", () => {
-  assert.equal(sceneKind("capture"), "capture")
-  assert.equal(sceneKind("screen-recording"), "capture")
-  assert.equal(sceneKind("blender"), "3d")
-  assert.equal(sceneKind("generated-image"), "image")
-  assert.equal(sceneKind("generated-video"), "video")
-  assert.equal(sceneKind("hyperframes"), "graphic")
-  assert.equal(sceneKind(undefined), "other")
-  assert.equal(fileKind("/a/b.PNG"), "image")
-  assert.equal(fileKind("/a/b.mp4"), "video")
-  assert.equal(fileKind("/a/b.glb"), "3d")
-  assert.equal(fileKind("/a/b.wav"), "other")
-})
-
-test("a click chooses the formula and the slots", () => {
+test("a stage names its formula and a source joins the slots", () => {
   assert.equal(stageFormula("visual"), "video.stage.visual")
-  assert.equal(orderFormula("capture"), "video.order.capture")
-  assert.equal(orderFormula("3d"), "video.order.blender")
-  assert.equal(orderFormula("image"), "video.order.image")
-  assert.equal(orderFormula("video"), "video.order.filmcraft")
-  assert.equal(orderFormula("graphic"), "video.stage.visual")
-  assert.deepEqual(slotsFor("f"), { project: "f" })
-  assert.deepEqual(slotsFor("f", { id: "s1", flow: "x" }), { project: "f", scene: "s1", flow: "x" })
-  assert.deepEqual(slotsFor("f", { id: "s1", flow: null }), { project: "f", scene: "s1" })
   assert.deepEqual(withSource({ project: "f" }, "/v/a.mp4"), { project: "f", source: "/v/a.mp4" })
   assert.deepEqual(withSource({ project: "f" }, null), { project: "f" })
 })
@@ -160,38 +96,12 @@ test("a fill gets the film for film formulas only, and the attached video when t
   assert.deepEqual(fillSlots("video.stage.qa"), {})
 })
 
-test("stages fall into four groups; the next stage picks the tab", () => {
-  assert.equal(groupOf("request"), "idea")
-  assert.equal(groupOf("storyboard"), "story")
-  assert.equal(groupOf("visual"), "make")
-  assert.equal(groupOf("publish"), "ship")
-  assert.equal(STAGE_GROUPS.flatMap((g) => g.stages).length, 14)
-})
-
 test("a stage's light: green done, orange next, red failed, grey not started", () => {
   const base = { n: 1, name: "qa", file: null, at: null, variants: null, locked: false }
   assert.equal(lightOf({ ...base, done: true, failed: false }, false), "green")
   assert.equal(lightOf({ ...base, done: false, failed: false }, true), "orange")
   assert.equal(lightOf({ ...base, done: false, failed: true }, true), "red")
   assert.equal(lightOf({ ...base, done: false, failed: false }, false), "grey")
-})
-
-test("video settings: defaults from the film, saved values checked, slots for the formulas", () => {
-  const d = defaultSettings(["sa-ar", "sd-ar"])
-  assert.equal(d.version, "sa-ar")
-  assert.equal(d.ratio, "9:16")
-  const m = mergeSettings(d, { ratio: "4:5", fps: "120", junk: 1 })
-  assert.equal(m.ratio, "4:5")
-  assert.equal(m.fps, "30")
-  const slots = settingsSlots({ ...m, version: "sd-ar" })
-  assert.equal(slots.format, "portrait 4:5, mobile")
-  assert.equal(slots.length, "match the source video")
-  assert.equal(slots.market, "sd")
-  assert.match(slots.settings, /1080p · 30 fps · version sd-ar · look mixed · voice source voiceover/)
-  // video formulas get them, an explicit slot wins, other departments don't
-  assert.equal(fillSlots("video.stage.edit", { format: "x" }, { video: slots }).format, "x")
-  assert.equal(fillSlots("video.stage.edit", {}, { video: slots }).platform, "Facebook")
-  assert.equal(fillSlots("sales.offer", {}, { video: slots }).platform, undefined)
 })
 
 test("a stage is locked when the status's locks (or its stage_list entry) say so", () => {

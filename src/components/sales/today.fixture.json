@@ -1,0 +1,374 @@
+{
+  "cases": [
+    {
+      "rows": [
+        {
+          "kind": "warm",
+          "companyId": "c",
+          "stage": "WARM",
+          "priority": 10
+        },
+        {
+          "kind": "stall",
+          "companyId": "b",
+          "stage": "TRIAL",
+          "priority": 50
+        },
+        {
+          "kind": "reply",
+          "companyId": "a",
+          "stage": "DEMO",
+          "priority": 50
+        },
+        {
+          "kind": "reply",
+          "companyId": "d",
+          "stage": "PAID",
+          "priority": 90
+        }
+      ],
+      "sorted": [
+        "reply:d",
+        "reply:a",
+        "stall:b",
+        "warm:c"
+      ],
+      "due": [],
+      "steps": {
+        "talking": [
+          "reply:a",
+          "warm:c"
+        ],
+        "trial": [
+          "stall:b"
+        ],
+        "paying": [
+          "reply:d"
+        ],
+        "ready": []
+      }
+    },
+    {
+      "rows": [
+        {
+          "kind": "warm",
+          "companyId": "w",
+          "stage": "WARM",
+          "priority": 5
+        },
+        {
+          "kind": "draft",
+          "companyId": "d",
+          "stage": "Discovery",
+          "priority": 5
+        },
+        {
+          "kind": "stall",
+          "companyId": "s",
+          "stage": "pilot",
+          "priority": 5
+        },
+        {
+          "kind": "reply",
+          "companyId": "r",
+          "stage": "REPLIED",
+          "priority": 5
+        },
+        {
+          "kind": "payment",
+          "companyId": "p",
+          "stage": "PAID",
+          "priority": 5
+        },
+        {
+          "kind": "zzz",
+          "companyId": "z",
+          "stage": "WARM",
+          "priority": 5
+        }
+      ],
+      "sorted": [
+        "reply:r",
+        "payment:p",
+        "stall:s",
+        "draft:d",
+        "warm:w",
+        "zzz:z"
+      ],
+      "due": [
+        "payment:p"
+      ],
+      "steps": {
+        "talking": [
+          "reply:r",
+          "draft:d",
+          "warm:w",
+          "zzz:z"
+        ],
+        "trial": [
+          "stall:s"
+        ],
+        "paying": [
+          "payment:p"
+        ],
+        "ready": []
+      }
+    },
+    {
+      "rows": [
+        {
+          "kind": "reply",
+          "companyId": "z",
+          "stage": "TRIAL",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "y",
+          "stage": "TRIAL",
+          "priority": 1
+        }
+      ],
+      "sorted": [
+        "reply:y",
+        "reply:z"
+      ],
+      "due": [],
+      "steps": {
+        "talking": [],
+        "trial": [
+          "reply:y",
+          "reply:z"
+        ],
+        "paying": [],
+        "ready": []
+      }
+    },
+    {
+      "rows": [
+        {
+          "kind": "reply",
+          "companyId": "0a",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "0A",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "a0",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "A0",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "1-",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "a-b",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "ab",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "-1",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "9",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "aB",
+          "stage": "WARM",
+          "priority": 1
+        },
+        {
+          "kind": "reply",
+          "companyId": "Ab",
+          "stage": "WARM",
+          "priority": 1
+        }
+      ],
+      "sorted": [
+        "reply:-1",
+        "reply:0a",
+        "reply:0A",
+        "reply:1-",
+        "reply:9",
+        "reply:a-b",
+        "reply:a0",
+        "reply:A0",
+        "reply:ab",
+        "reply:aB",
+        "reply:Ab"
+      ],
+      "due": [],
+      "steps": {
+        "talking": [
+          "reply:-1",
+          "reply:0a",
+          "reply:0A",
+          "reply:1-",
+          "reply:9",
+          "reply:a-b",
+          "reply:a0",
+          "reply:A0",
+          "reply:ab",
+          "reply:aB",
+          "reply:Ab"
+        ],
+        "trial": [],
+        "paying": [],
+        "ready": []
+      }
+    },
+    {
+      "rows": [
+        {
+          "kind": "reply",
+          "companyId": "123e4567-e89b-12d3-a456-426614174000",
+          "stage": "trial",
+          "priority": 7.5
+        },
+        {
+          "kind": "reply",
+          "companyId": "123E4567-e89b-12d3-a456-426614174000",
+          "stage": "Trial",
+          "priority": 7.5
+        },
+        {
+          "kind": "payment",
+          "companyId": "123e4567-e89b-12d3-a456-426614174001",
+          "stage": "paid",
+          "priority": 7.25
+        },
+        {
+          "kind": "payment",
+          "companyId": "0-",
+          "stage": "PAID",
+          "priority": -3
+        },
+        {
+          "kind": "warm",
+          "companyId": "5",
+          "stage": "talking",
+          "priority": 0
+        }
+      ],
+      "sorted": [
+        "reply:123e4567-e89b-12d3-a456-426614174000",
+        "reply:123E4567-e89b-12d3-a456-426614174000",
+        "payment:123e4567-e89b-12d3-a456-426614174001",
+        "warm:5",
+        "payment:0-"
+      ],
+      "due": [
+        "payment:123e4567-e89b-12d3-a456-426614174001",
+        "payment:0-"
+      ],
+      "steps": {
+        "talking": [],
+        "trial": [
+          "reply:123e4567-e89b-12d3-a456-426614174000",
+          "reply:123E4567-e89b-12d3-a456-426614174000"
+        ],
+        "paying": [
+          "payment:123e4567-e89b-12d3-a456-426614174001",
+          "payment:0-"
+        ],
+        "ready": []
+      }
+    },
+    {
+      "rows": [
+        {
+          "kind": "reply",
+          "companyId": "a",
+          "stage": "TRIAL",
+          "priority": 3
+        },
+        {
+          "kind": "stall",
+          "companyId": "a",
+          "stage": "TRIAL",
+          "priority": 2
+        },
+        {
+          "kind": "payment",
+          "companyId": "a",
+          "stage": "PAID",
+          "priority": 9
+        },
+        {
+          "kind": "warm",
+          "companyId": "b",
+          "stage": "warm",
+          "priority": 9
+        },
+        {
+          "kind": "warm",
+          "companyId": "b",
+          "stage": "WARM",
+          "priority": 1
+        }
+      ],
+      "sorted": [
+        "payment:a",
+        "warm:b",
+        "reply:a",
+        "stall:a",
+        "warm:b"
+      ],
+      "due": [
+        "payment:a"
+      ],
+      "steps": {
+        "talking": [
+          "warm:b"
+        ],
+        "trial": [
+          "reply:a"
+        ],
+        "paying": [
+          "payment:a"
+        ],
+        "ready": []
+      }
+    },
+    {
+      "rows": [],
+      "sorted": [],
+      "due": [],
+      "steps": {
+        "talking": [],
+        "trial": [],
+        "paying": [],
+        "ready": []
+      }
+    }
+  ]
+}

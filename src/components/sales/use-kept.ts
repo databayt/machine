@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import { useLive } from "@/lib/use-live"
 
-import { errorText } from "./pure"
+import { errorText } from "./show"
 
 export const SALES_LIVE_MS = 60_000
 

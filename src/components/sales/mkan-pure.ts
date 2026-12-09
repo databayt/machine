@@ -9,6 +9,12 @@ export const mkanFeedOfSource = (source: string | null): MkanFeed | null => {
   return MKAN_FEEDS.find((f) => f === feed) ?? null
 }
 
+/** A bar's width in percent of the biggest count; a row with any count shows at least 2%. (The funnel's own bars come from Rust; the Mkan feeds are read here.) */
+export function barWidth(count: number, max: number): number {
+  if (max <= 0 || count <= 0) return 0
+  return Math.max(2, Math.round((count / max) * 100))
+}
+
 export interface MkanFunnelRow {
   stage: string
   count7: number

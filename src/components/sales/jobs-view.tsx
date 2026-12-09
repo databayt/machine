@@ -19,7 +19,8 @@ import { useInMachine } from "../shell/content"
 import { Dot, ErrorLine, Muted, Pill, type T } from "../support/parts"
 import { salesMe, teamJobsAsk, teamJobsList, teamJobsWatch } from "./actions"
 import { copy } from "./config"
-import { SYNC_KEY, asksFirst, errorText, jobLine, jobRows, loopVerb, pendingFor, type JobFacts, type JobRow, type JobSpec } from "./pure"
+import { SYNC_KEY, asksFirst, jobLine, jobRows, loopVerb, pendingFor, type JobFacts, type JobRow, type JobSpec } from "./jobs"
+import { errorText } from "./show"
 import type { JobRequest, TeamJobs, Why } from "./types"
 
 // The same minute the Jobs page uses (use-jobs.ts): Rust reads again while this window holds the lease.

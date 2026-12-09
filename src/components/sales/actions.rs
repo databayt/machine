@@ -9,6 +9,7 @@ use super::{
         client, companies_where, hogwarts_dir, open_companies, read_state, twenty_get, twenty_key,
     },
     remote,
+    scorecard::scored,
     scripts::{
         approve_args, checkout, failure_line, log_args, newest_draft, or_failure, parse_log,
         parse_render, render_args, run_pnpm, tail,
@@ -174,10 +175,8 @@ async fn sales_approve(wave: String) -> Result<Approved, SalesError> {
 /// Databayt key), or kun's answer for the same shape on a teammate's machine.
 #[tauri::command]
 pub(super) async fn sales_funding() -> Result<funding::FundingState, SalesError> {
-    if funding::has_key() {
-        return funding::local_state().await;
-    }
-    remote::funding(&kun()?).await
+    let state = if funding::has_key() { funding::local_state().await? } else { remote::funding(&kun()?).await? };
+    Ok(scored(state))
 }
 
 /// `sales_funding_watch` — the same for `sales_funding`: `sales-funding://live`.

@@ -81,7 +81,11 @@ export type FundingApproval = { by: string, at: string, };
 
 export type FundingProgram = { id: string, name: string, type: string, status: string, rung: number | null, deadline: string | null, country: string | null, amountUsd: number | null, equity: string | null, applyUrl: string | null, programUrl: string | null, beneficiary: string | null, inWave: boolean, variant: string | null, };
 
-export type FundingState = { asOf: string | null, wave: FundingWave | null, programs: Array<FundingProgram>, };
+export type FundingState = { asOf: string | null, wave: FundingWave | null, programs: Array<FundingProgram>, 
+/**
+ * The wave's programs by status (filled in by `scorecard::scored` before the screen gets the board).
+ */
+scorecard: Scorecard, };
 
 export type FundingWave = { id: string, approved: FundingApproval | null, programIds: Array<string>, };
 
@@ -122,7 +126,19 @@ rate: Conv | null,
 /**
  * An assumption, until it is measured.
  */
-expected: number | null, };
+expected: number | null, 
+/**
+ * The bar's width in percent of the biggest step (2 at least for any count).
+ */
+bar: number, 
+/**
+ * The share as written: "20%" measured, "~6.8%" assumed, "" for a step without one.
+ */
+rateText: string, 
+/**
+ * The measured share with its interval and sample, "25% [10–50%] n=8".
+ */
+rateTitle: string | null, };
 
 /**
  * What `log.ts` recorded.
@@ -178,6 +194,11 @@ export type SalesState = { today: Today,
  */
 waves: Array<Wave>, metrics: Metrics, };
 
+/**
+ * The wave's programs by status.
+ */
+export type Scorecard = { submitted: number, interview: number, accepted: number, claimed: number, };
+
 export type StageStat = { id: string, labelEn: string, labelAr: string, count: number, conv: Conv | null, };
 
 /**
@@ -198,7 +219,19 @@ actions: Array<string>, };
  */
 export type TeamJobs = { jobs: Array<TeamJob>, pushedAt: string | null, pending: Array<JobRequest>, };
 
-export type Today = { asOf: string | null, rows: Array<TodayRow>, };
+export type Today = { asOf: string | null, 
+/**
+ * Highest priority first, then by kind, then by company id.
+ */
+rows: Array<TodayRow>, 
+/**
+ * The payments among the rows, in the same order (the Due tab).
+ */
+due: Array<TodayRow>, 
+/**
+ * The schools standing at each step of the line (`talking`, `trial`, `paying`), one row per school.
+ */
+byStep: { [key in string]: Array<TodayRow> }, };
 
 /**
  * One thing to do today (a row of `today.json`).
@@ -209,7 +242,11 @@ export type TodayRow = {
  */
 kind: string, companyId: string, stage: string, whyEn: string, whyAr: string, priority: number, };
 
-export type VariantStat = { id: string, lane: string, active: boolean, sent: number, replied: number, rate: number | null, lo: number | null, hi: number | null, };
+export type VariantStat = { id: string, lane: string, active: boolean, sent: number, replied: number, rate: number | null, lo: number | null, hi: number | null, 
+/**
+ * The reply rate with its interval, "20% [10–35%]"; "—" while nothing was sent.
+ */
+rateLine: string, };
 
 export type Velocity = { from: string, to: string, medianDays: number | null, n: number, };
 
@@ -217,13 +254,29 @@ export type Wave = { wave: string, createdAt: string | null, lane: string, size:
 /**
  * The bodies of the variants the rows use (an empty list when the templates file is missing).
  */
-previews: Array<Preview>, };
+previews: Array<Preview>, 
+/**
+ * "2" of `w2`, else the id as written.
+ */
+number: string, 
+/**
+ * How many schools got their first message.
+ */
+sent: number, 
+/**
+ * Still to approve or to finish sending.
+ */
+open: boolean, };
 
 export type WaveRow = { companyId: string, lane: string, segment: string, variantId: string, 
 /**
  * The first message went out (from the wave's ledger, or the Mac's push).
  */
-sent: boolean, };
+sent: boolean, 
+/**
+ * The market of the segment (`gulf-B` is `gulf`), lower case.
+ */
+market: string, };
 
 /**
  * A sentence in both languages (why a move asks for a yes).

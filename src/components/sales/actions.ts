@@ -4,7 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import type { Approved, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
 
 export const emptyState: SalesState = {
-  today: { asOf: null, rows: [] },
+  today: { asOf: null, rows: [], due: [], byStep: {} },
   waves: [],
   metrics: { asOf: null, stages: [], velocity: [], variants: [], cash: null, bottlenecks: [], line: null },
 }

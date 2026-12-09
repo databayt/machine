@@ -1,0 +1,91 @@
+{
+  "cases": [
+    {
+      "programs": [],
+      "wave": {
+        "submitted": 0,
+        "interview": 0,
+        "accepted": 0,
+        "claimed": 0
+      }
+    },
+    {
+      "programs": [
+        {
+          "inWave": true,
+          "status": "SUBMITTED"
+        },
+        {
+          "inWave": false,
+          "status": "SUBMITTED"
+        },
+        {
+          "inWave": true,
+          "status": "INTERVIEW"
+        },
+        {
+          "inWave": true,
+          "status": "CLAIMED"
+        },
+        {
+          "inWave": true,
+          "status": "REJECTED"
+        }
+      ],
+      "wave": {
+        "submitted": 1,
+        "interview": 1,
+        "accepted": 0,
+        "claimed": 1
+      }
+    },
+    {
+      "programs": [
+        {
+          "inWave": true,
+          "status": "ACCEPTED"
+        },
+        {
+          "inWave": true,
+          "status": "ACCEPTED"
+        },
+        {
+          "inWave": true,
+          "status": "PREPARING"
+        },
+        {
+          "inWave": false,
+          "status": "ACCEPTED"
+        },
+        {
+          "inWave": true,
+          "status": "TO_REVIEW"
+        },
+        {
+          "inWave": true,
+          "status": "submitted"
+        }
+      ],
+      "wave": {
+        "submitted": 0,
+        "interview": 0,
+        "accepted": 2,
+        "claimed": 0
+      }
+    },
+    {
+      "programs": [
+        {
+          "inWave": false,
+          "status": "CLAIMED"
+        }
+      ],
+      "wave": {
+        "submitted": 0,
+        "interview": 0,
+        "accepted": 0,
+        "claimed": 0
+      }
+    }
+  ]
+}
