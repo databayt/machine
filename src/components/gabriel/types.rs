@@ -1,0 +1,137 @@
+use std::io;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// One planned step as the preview shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct PlanStep {
+    pub n: u32,
+    pub title: String,
+    #[serde(default)]
+    pub acceptance: String,
+    #[serde(default)]
+    pub dept: String,
+    #[serde(default)]
+    pub sub: Option<String>,
+    #[serde(default)]
+    pub formula: Option<String>,
+    #[serde(default)]
+    pub lane: String,
+    #[serde(default)]
+    pub repo: String,
+    /// The `n` of the steps this one waits for.
+    #[serde(default)]
+    pub deps: Vec<u32>,
+    /// Set when only the owner can do the step.
+    #[serde(default)]
+    pub needs_owner: Option<String>,
+}
+
+/// The dry run: what Accept would open. An empty `id` means the planner refused (`errors` says why).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct PlanPreview {
+    pub id: String,
+    pub ask: String,
+    pub repo: Option<String>,
+    pub steps: Vec<PlanStep>,
+    /// Indexes into `steps`, in the order they run.
+    pub order: Vec<u32>,
+    pub errors: Vec<String>,
+}
+
+/// One issue opened for a step.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct OpenedStep {
+    pub n: u32,
+    #[serde(rename = "ref")]
+    #[ts(rename = "ref")]
+    pub reference: String,
+    #[serde(default)]
+    pub needs_owner: Option<String>,
+}
+
+/// What Accept opened: the parent issue and one child per step.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct PlanOpened {
+    pub parent: String,
+    pub url: String,
+    pub steps: Vec<OpenedStep>,
+}
+
+/// One child issue of a plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct ChildRow {
+    #[serde(rename = "ref")]
+    #[ts(rename = "ref")]
+    pub reference: String,
+    pub title: String,
+    /// `closed`, `needs-owner`, `running`, `review`, `blocked` or `ready`.
+    pub state: String,
+    #[serde(default)]
+    pub dept: String,
+    #[serde(default)]
+    pub sub: Option<String>,
+    #[serde(default)]
+    pub lane: String,
+    #[serde(default)]
+    pub blocked_by: Vec<String>,
+}
+
+/// How far a plan has got.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct PlanStatus {
+    pub parent: String,
+    pub closed: u32,
+    pub total: u32,
+    pub parent_closed: bool,
+    pub children: Vec<ChildRow>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum GabrielError {
+    #[error("the ask must be 1 to 4000 characters")]
+    BadAsk,
+    #[error("the repo is not a valid name")]
+    BadRepo,
+    #[error("the plan id is invalid")]
+    BadId,
+    #[error("the plan reference is invalid")]
+    BadParent,
+    #[error("that plan is gone; ask again")]
+    NoPlan,
+    #[error("kun has no planner here ({0})")]
+    NoPlanner(String),
+    #[error("node is not installed")]
+    NoNode,
+    #[error("could not start the planner: {0}")]
+    Spawn(String),
+    #[error("the planner took longer than {0} seconds and was stopped")]
+    Timeout(u64),
+    #[error("the planner failed: {0}")]
+    Failed(String),
+    #[error("the planner answered something unreadable: {0}")]
+    Parse(String),
+    #[error("could not find the home folder")]
+    NoHome,
+    #[error("{0}")]
+    Io(#[from] io::Error),
+}
+
+impl Serialize for GabrielError {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.to_string())
+    }
+}

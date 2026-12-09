@@ -25,17 +25,17 @@ export const GATE: Page[] = [
         head: T("From your words to the run", "من كلماتك إلى التشغيل"),
         flow: [
           S("start", "You send the first message of a chat", "ترسل الرسالة الأولى في محادثة", "gate/prepare.ts runPrepare"),
-          S("step", "Your words are corrected, then each department is scored", "تُصحَّح كلماتك ثم يُقيَّم كل قسم", "intent/read.rs score_depts"),
+          S("step", "Your words are corrected, then each department is scored", "تُصحَّح كلماتك ثم يُقيَّم كل قسم", "intent/scoring.rs score_depts"),
           S("ask", "Is one department clearly ahead?", "هل يتقدم قسم واحد بوضوح؟", undefined, undefined, [
             B("yes", "نعم", [S("step", "That department runs", "يعمل ذلك القسم")]),
             B("no", "لا", [S("step", "The department you selected runs", "يعمل القسم الذي حددته")]),
           ]),
           S("step", "A route, an agent, a repo and up to 3 skills are picked", "يُختار مسار ووكيل ومستودع وحتى 3 مهارات"),
-          S("ask", "Is the text loose?", "هل النص فضفاض؟", "intent/read.rs run_gate", undefined, [
+          S("ask", "Is the text loose?", "هل النص فضفاض؟", "intent/gating.rs run_gate", undefined, [
             B("yes", "نعم", [S("step", "A short brief is written first", "يُكتب موجز قصير أولاً", "gate/prepare.ts frontStage")]),
             B("no", "لا", [S("step", "The formula is filled with your words", "تُملأ الصيغة بكلماتك", "gate/pure.ts enhance")]),
           ]),
-          S("step", "One ledger line is written", "يُكتب سطر واحد في السجل", "gate/ledger.rs complete"),
+          S("step", "One ledger line is written", "يُكتب سطر واحد في السجل", "gate/store.rs complete"),
           S("end", "The prompt goes to the department lead", "يذهب الطلب إلى قائد القسم"),
         ],
       },
@@ -143,13 +143,13 @@ export const GATE: Page[] = [
         head: T("From points to a department", "من النقاط إلى القسم"),
         flow: [
           S("start", "Your words are corrected from the learned dictionary", "تُصحَّح كلماتك من القاموس المتعلَّم"),
-          S("step", "Every allowed department gets its points", "يحصل كل قسم مسموح به على نقاطه", "intent/read.rs score_depts"),
-          S("ask", "Is the top score at least 2, with a lead of at least 1 over the second?", "هل أعلى نقاط 2 على الأقل مع تقدم نقطة على الأقل على الثاني؟", "intent/read.rs score_depts", undefined, [
+          S("step", "Every allowed department gets its points", "يحصل كل قسم مسموح به على نقاطه", "intent/scoring.rs score_depts"),
+          S("ask", "Is the top score at least 2, with a lead of at least 1 over the second?", "هل أعلى نقاط 2 على الأقل مع تقدم نقطة على الأقل على الثاني؟", "intent/scoring.rs score_depts", undefined, [
             B("yes", "نعم", [S("step", "The top department is used", "يُستخدم القسم الأعلى")]),
             B("no", "لا", [S("step", "The department you selected stands", "يبقى القسم الذي حددته")]),
           ]),
-          S("step", "The formula and the sub-department of that department are read", "تُقرأ صيغة ذلك القسم وقسمه الفرعي", "intent/read.rs run_gate"),
-          S("ask", "Fewer than 3 words, or no department was picked?", "أقل من 3 كلمات، أو لم يُختر قسم؟", "intent/read.rs run_gate", undefined, [
+          S("step", "The formula and the sub-department of that department are read", "تُقرأ صيغة ذلك القسم وقسمه الفرعي", "intent/gating.rs run_gate"),
+          S("ask", "Fewer than 3 words, or no department was picked?", "أقل من 3 كلمات، أو لم يُختر قسم؟", "intent/gating.rs run_gate", undefined, [
             B("yes", "نعم", [S("end", "The text is loose. See Route and refine", "النص فضفاض. انظر المسار والتنقيح")]),
             B("no", "لا", [S("end", "The text is clear enough to route as it is", "النص واضح بما يكفي ليُوجَّه كما هو")]),
           ]),
@@ -197,7 +197,7 @@ export const GATE: Page[] = [
         flow: [
           S("start", "The gate has read the first message", "قرأت البوابة الرسالة الأولى", "gate/prepare.ts runPrepare"),
           S("step", "A route and up to 3 skills are picked in the pack", "يُختار مسار وحتى 3 مهارات في الحزمة"),
-          S("ask", "Is the text loose?", "هل النص فضفاض؟", "intent/read.rs run_gate", undefined, [
+          S("ask", "Is the text loose?", "هل النص فضفاض؟", "intent/gating.rs run_gate", undefined, [
             B("no", "لا", [S("step", "Enhance fills the formula with your corrected text", "يملأ التحسين الصيغة بنصك المصحَّح", "gate/pure.ts enhance")]),
             B("yes", "نعم", [
               S("ask", "Did the first layer return a brief?", "هل أعادت الطبقة الأولى موجزاً؟", "gate/prepare.ts frontStage", undefined, [
@@ -261,7 +261,7 @@ export const GATE: Page[] = [
         head: T("From the line to the hub", "من السطر إلى المركز"),
         flow: [
           S("start", "The gate has built the prompt", "بنت البوابة الطلب", "gate/prepare.ts runPrepare"),
-          S("step", "Record: the time and a fingerprint are stamped and one line is added to the ledger", "التسجيل: يُختم الوقت وبصمة ويُلحق سطر واحد بالسجل", "gate/ledger.rs complete"),
+          S("step", "Record: the time and a fingerprint are stamped and one line is added to the ledger", "التسجيل: يُختم الوقت وبصمة ويُلحق سطر واحد بالسجل", "gate/store.rs complete"),
           S("step", "The data class of the run is read from kun's files", "تُقرأ فئة بيانات التشغيل من ملفات كُن", "chat/mod.rs run_class"),
           S("ask", "Is the work private?", "هل العمل خاص؟", "chat/mod.rs private_allowed", undefined, [
             B("yes", "نعم", [S("end", "Only Claude with your own sign-in may run it. If Claude is unavailable it waits, and it never falls back", "لا يشغّله إلا Claude بتسجيل دخولك. وإن لم يتوفر Claude ينتظر ولا يرجع إلى غيره")]),

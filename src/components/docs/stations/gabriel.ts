@@ -131,12 +131,12 @@ export const GABRIEL: Page[] = [
         head: T("From ask to opened issues", "من الطلب إلى القضايا المفتوحة"),
         flow: [
           S("start", "You send an ask that spans several departments", "ترسل طلباً يمتد على عدة أقسام", "gabriel/plan-card.tsx PlanCard"),
-          S("step", "A preview is made and saved on this computer", "يُعدّ عرض مسبق ويُحفظ على هذا الجهاز", "gabriel/mod.rs gabriel_plan"),
+          S("step", "A preview is made and saved on this computer", "يُعدّ عرض مسبق ويُحفظ على هذا الجهاز", "gabriel/actions.rs gabriel_plan"),
           S("step", "Steps are proposed, then checked by code", "تُقترح الخطوات ثم تفحصها الشيفرة", "front/mod.rs split_steps"),
           S("step", "The card lists each step and which need your yes", "تسرد البطاقة كل خطوة وما يحتاج موافقتك"),
           S("ask", "Do you press Open as issues?", "هل تضغط «افتحها كمشكلات»؟", "gabriel/actions.ts gabrielOpen", undefined, [
             B("no", "لا", [S("end", "You cancel. Nothing was opened", "تلغي. ولم يُفتح شيء")]),
-            B("yes", "نعم", [S("step", "The previewed steps are replayed, with no second model call", "تُعاد الخطوات المعروضة بلا استدعاء نموذج ثانٍ", "gabriel/mod.rs gabriel_open")]),
+            B("yes", "نعم", [S("step", "The previewed steps are replayed, with no second model call", "تُعاد الخطوات المعروضة بلا استدعاء نموذج ثانٍ", "gabriel/actions.rs gabriel_open")]),
           ]),
           S("step", "The public guard checks the ask and every step", "يفحص الحارس العام الطلب وكل خطوة"),
           S("step", "The parent opens once, then each step in its own repo", "يُفتح الأب مرة واحدة، ثم كل خطوة في مستودعها"),

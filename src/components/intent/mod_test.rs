@@ -666,7 +666,7 @@ fn the_gates_packs_become_the_readers_packs() {
     )
     .unwrap();
     fs::write(dir.join("formulas/tech.web.fix.md"), TECH_FIX).unwrap();
-    let (packs, formulas) = super::load_packs(kun.path(), &["tech".to_owned()]);
+    let (packs, formulas) = super::index::load_packs(kun.path(), &["tech".to_owned()]);
     assert_eq!(packs.len(), 1, "the department loaded");
     let p = &packs[0];
     assert_eq!((p.department.as_str(), p.keywords.en.as_slice(), p.keywords.ar.len()), ("tech", ["page".to_owned()].as_slice(), 1));
@@ -678,7 +678,7 @@ fn the_gates_packs_become_the_readers_packs() {
     assert_eq!(p.sub_rules[0].formulas, ["tech.web.fix"]);
     assert_eq!(formulas["tech"]["tech.web.fix"].slots.len(), 2);
     // Not allowed: left out.
-    assert!(super::load_packs(kun.path(), &["sales".to_owned()]).0.is_empty());
+    assert!(super::index::load_packs(kun.path(), &["sales".to_owned()]).0.is_empty());
     // And the reader runs on them.
     let engine = Engine::new(&packs, &categories(), &[]);
     let v = engine.fold_vocab(&Vocab::default());
@@ -737,7 +737,7 @@ fn the_labelled_categories_are_read() {
         .iter()
         .filter(|c| {
             let text = fold::Folded::new(c["text"].as_str().unwrap());
-            super::classify(&text, engine.categories()).is_some_and(|k| Some(k.id.as_str()) == c["category"].as_str())
+            super::read::classify(&text, engine.categories()).is_some_and(|k| Some(k.id.as_str()) == c["category"].as_str())
         })
         .count();
     eprintln!("categories: {right} of {}", cases.len());
@@ -1020,7 +1020,7 @@ fn live_questions() {
         let mut q = idx.questions_with(&r, |k| idx.live_questions_sources(&r, k)).unwrap();
         let start = std::time::Instant::now();
         while q.cold() && start.elapsed() < std::time::Duration::from_secs(10) {
-            std::thread::sleep(super::COLD_WAIT);
+            std::thread::sleep(super::config::COLD_WAIT);
             q = idx.questions_with(&r, |k| idx.live_questions_sources(&r, k)).unwrap();
         }
         eprintln!("{formula}: ready {}, after {} ms", q.ready, start.elapsed().as_millis());

@@ -1,0 +1,115 @@
+use super::{
+    categories::{classify, missing_info},
+    engine::Engine,
+    fold::{Folded, correct, js_words},
+    folded::FVocab,
+    points::{HAND_PICKED, PROBE_MIN_WORDS},
+    route::{asks_to_act, match_formula, pick_route, repo_of},
+    shapes::{Gate, GateInput},
+    task::{TaskCategory, TaskDepartment, TaskFormula, TaskInput, TaskRepo, TaskSource, TaskSpec},
+};
+
+impl Engine {
+    /// Capture → correct → keywords → score → route. Deterministic; the same input gives the same gate.
+    #[must_use]
+    pub fn run_gate(&self, v: &FVocab, i: &GateInput<'_>) -> Gate {
+        let corrected = correct(i.raw, &v.dict);
+        let f = Folded::new(&corrected.text);
+        let s = self.score_depts(&f, v);
+        let used = s.dept.clone().unwrap_or_else(|| i.selected_dept.to_owned());
+        let pack = self.pack(&used);
+        let formula = pack.and_then(|p| match_formula(&f, p));
+        let named = formula.and_then(|fm| fm.route.as_deref()).and_then(|r| pack.and_then(|p| p.routes.iter().find(|x| x.id == r)));
+        let route = named.or_else(|| pick_route(&corrected.text, pack));
+        let skills = self.match_skills(&corrected.text, &used, i.hidden).into_iter().take(3).map(|m| m.name).collect();
+        let work_repo = i.repo.filter(|r| !r.is_empty()).map(str::to_owned);
+        let sub = self.pick_sub(&f, &used, formula.map(|fm| fm.id.as_str()));
+        let loose = js_words(&corrected.text).count() < PROBE_MIN_WORDS || s.dept.is_none();
+        Gate {
+            source: i.source.to_owned(),
+            raw: i.raw.to_owned(),
+            act: asks_to_act(&corrected.text),
+            corrected: corrected.text,
+            fixes: corrected.fixes,
+            dept: s.dept,
+            used_dept: used,
+            score: s.score,
+            margin: s.margin,
+            why: s.why,
+            route: route.map(|r| r.id.clone()),
+            mode: route.and_then(|r| r.mode.clone()),
+            agent: route.and_then(|r| r.agent.clone()).or_else(|| pack.and_then(|p| p.lead.clone())),
+            lane: route.and_then(|r| r.lane.clone()),
+            skills,
+            repo: repo_of(&f, pack, i.repo),
+            work_repo,
+            repo_named: repo_of(&f, pack, None),
+            formula: formula.map(|fm| fm.id.clone()),
+            sub,
+            loose,
+            scores: s.scores,
+        }
+    }
+
+}
+
+impl Engine {
+    /// The structured task of one send, from the gate's result.
+    #[must_use]
+    pub fn build_task(&self, gate: &Gate, input: &TaskInput<'_>) -> TaskSpec {
+        let folded = Folded::new(&gate.corrected);
+        let cat = classify(&folded, &self.categories);
+        let work = gate.work_repo.clone();
+        let named = gate.repo_named.clone();
+        let mismatch = matches!((&work, &named), (Some(working), Some(other)) if other != working);
+        let mut assumptions = Vec::new();
+        if gate.dept.is_none() {
+            assumptions.push(format!("{HAND_PICKED}{}, the one picked by hand, because the words did not decide", gate.used_dept));
+        }
+        if work.is_none() && named.is_none() {
+            assumptions.push("No repository is selected".to_owned());
+        }
+        if mismatch {
+            assumptions.push(format!("The text mentions {}, but the working repository is {}", named.as_deref().unwrap_or_default(), work.as_deref().unwrap_or_default()));
+        }
+        let refined = input.refined.filter(|r| !r.is_empty());
+        let brief = input.rewritten_by == Some("front");
+        if refined.is_some() {
+            assumptions.push(if brief { "The request was rewritten into a brief by the front layer before it was sent" } else { "The request was rewritten by refine before it was sent" }.to_owned());
+        }
+        let src = |kind: &str, value: Option<&str>, authority| TaskSource { kind: kind.to_owned(), value: value.map(str::to_owned), authority };
+        let mut sources = vec![src(&gate.source, None, "explicit"), src("department", Some(&gate.used_dept), if gate.dept.is_none() { "selected" } else { "inferred" })];
+        if let Some(working) = &work {
+            sources.push(src("repo", Some(working), "selected"));
+        }
+        if let Some(other) = &named {
+            sources.push(src("repo-mention", Some(other), "inferred"));
+        }
+        if let Some(formula) = &gate.formula {
+            sources.push(src("formula", Some(formula), "inferred"));
+        }
+        if refined.is_some() {
+            sources.push(src(if brief { "brief" } else { "refine" }, None, "inferred"));
+        }
+        for title in input.attachments {
+            sources.push(src("attachment", Some(title), "provided"));
+        }
+        let repo = work.clone().or_else(|| named.clone());
+        TaskSpec {
+            version: 1,
+            id: input.id.to_owned(),
+            original: gate.raw.clone(),
+            corrected: gate.corrected.clone(),
+            refined: input.refined.map(str::to_owned),
+            sources,
+            department: TaskDepartment { id: gate.used_dept.clone(), sub: gate.sub.clone(), by: if gate.dept.is_none() { "selected" } else { "words" } },
+            repo: TaskRepo { working: work, named, mismatch },
+            category: cat.map(|c| TaskCategory { id: c.id.clone(), version: c.version }),
+            formula: TaskFormula { id: gate.formula.clone(), by: if gate.formula.is_some() { "department" } else { "pack" } },
+            assumptions,
+            missing: missing_info(&folded, cat, repo.as_deref(), !input.attachments.is_empty()),
+            act: gate.act,
+        }
+    }
+
+}

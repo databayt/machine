@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Index, IntentError, LIST_MAX, WORD_MAX,
+    Index, IntentError,
+    config::{LIST_MAX, WORD_MAX},
     fold::Folded,
     options::{self, Sources},
     slots::{Kind, Label, Seen, Slot, kind_of, options_of},
@@ -44,7 +45,7 @@ pub struct QuestionsRequest {
 }
 
 impl QuestionsRequest {
-    fn check(&self) -> Result<(), IntentError> {
+    pub(super) fn check(&self) -> Result<(), IntentError> {
         if !matches!(self.lang.as_str(), "en" | "ar") {
             return Err(IntentError::Invalid("the language is en or ar"));
         }

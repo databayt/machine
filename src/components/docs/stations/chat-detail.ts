@@ -748,6 +748,6 @@ export const CHAT_DETAIL: Record<string, StepDetail> = {
       "Writing the ledger never fails a run: every error is caught. If the vocabulary file is missing or half written, the gate runs on empty defaults. A prompt the hub rejects is never retried.",
       "كتابة السجل لا تُفشل تشغيلاً أبداً: تُلتقط كل الأخطاء. وإن كان ملف القاموس مفقوداً أو ناقصاً عملت البوابة بقيم فارغة افتراضية. والطلب الذي يرفضه المركز لا يُعاد.",
     ),
-    refs: { code: ["gate/ledger.rs Entry", "gate/vocab.rs cached"], page: "order-ledger-learn" },
+    refs: { code: ["gate/entries.rs Entry", "gate/vocab.rs cached"], page: "order-ledger-learn" },
   },
 }
