@@ -20,6 +20,7 @@ import { GATE } from "./stations/gate.ts"
 import { LEDGER } from "./stations/ledger.ts"
 import { PROMPT } from "./stations/prompt.ts"
 import { STEPS } from "./stations/steps.ts"
+import { SUPPORT_LINE } from "./stations/support-line.ts"
 
 export interface Text {
   en: string
@@ -124,6 +125,8 @@ export const PAGES: Page[] = [
   ...DEPARTMENT,
   ...STEPS,
   ...LEDGER,
+  // ---- the Support line (databayt/machine#137, kun#341): a school's question from a door to the ledger, then the MCP and the five parts ----
+  ...SUPPORT_LINE,
   // ---- the guide's folders, in the order of the app's own menu: one file each in guide/ (a folder is a page others name as `parent`) ----
   ...START,
   ...ISSUES,

@@ -89,36 +89,58 @@ test("every code reference is an issue like kun#269, or '<path> <name>' with the
   for (const { page, code } of codes()) checkCode(page, code)
 })
 
-test("every card of the Chat chart has a detail in both languages, none is left over, and what it cites exists", () => {
-  const cards: FlowStep[] = []
-  const walk = (steps: FlowStep[]) => {
-    for (const s of steps) {
-      cards.push(s)
-      for (const b of s.branches ?? []) walk(b.steps)
-    }
-  }
-  for (const p of CHAT_CHART) walk(p.steps)
-  const texts = cards.map((c) => c.text.en)
-  assert.equal(new Set(texts).size, texts.length, "two cards share their English text, so one key cannot tell them apart")
+/** Every flowchart with details: the Chat chart and the pages of the Support line. A chart's block hands its details to the flowchart. */
+const charted = () => PAGES.flatMap((p) => p.blocks.filter((b) => b.phases && b.details).map((b) => ({ page: p.id, phases: b.phases!, details: b.details! })))
+
+test("every card of a chart with details has one in both languages, none is left over, and what it cites exists", () => {
   const both = (key: string, t: { en: string; ar: string }) => {
     assert.ok(t.en.trim() && t.ar.trim(), `${key}: a text is missing a language`)
     assert.match(t.ar, /[؀-ۿ]/, `${key}: the Arabic is not Arabic: ${t.ar}`)
     assert.ok(!/[\u2014\u2013]/.test(t.en), `${key}: no dashes in the English: ${t.en}`)
   }
-  for (const c of cards) {
-    const d = CHAT_DETAIL[c.text.en]
-    assert.ok(d, `no detail for the card "${c.text.en}"`)
-    both(c.text.en, d.why)
-    both(c.text.en, d.fails)
-    if (c.kind === "ask") assert.ok(d.does, `${c.text.en}: a question says what it decides`)
-    if (d.does) both(c.text.en, d.does)
-    for (const code of d.refs?.code ?? []) checkCode(c.text.en, code)
-    for (const i of d.refs?.issues ?? []) assert.match(i, /^(?:[\w.-]+#\d+|D-\d{8}-[\w-]+)$/, `${c.text.en}: bad issue or decision id ${i}`)
-    if (d.refs?.page) assert.ok(PAGES.some((p) => p.id === d.refs!.page), `${c.text.en}: no page ${d.refs.page}`)
+  const sets = charted()
+  assert.ok(sets.some((c) => c.page === "order-doors-chat") && sets.some((c) => c.page === "support-line-doors"))
+  for (const { page, phases, details } of sets) {
+    const cards: FlowStep[] = []
+    const walk = (steps: FlowStep[]) => {
+      for (const s of steps) {
+        cards.push(s)
+        for (const b of s.branches ?? []) walk(b.steps)
+      }
+    }
+    for (const p of phases) walk(p.steps)
+    const texts = cards.map((c) => c.text.en)
+    assert.equal(new Set(texts).size, texts.length, `${page}: two cards share their English text, so one key cannot tell them apart`)
+    for (const c of cards) {
+      const d = details[c.text.en]
+      assert.ok(d, `${page}: no detail for the card "${c.text.en}"`)
+      both(c.text.en, d.why)
+      both(c.text.en, d.fails)
+      if (c.kind === "ask") assert.ok(d.does, `${c.text.en}: a question says what it decides`)
+      if (d.does) both(c.text.en, d.does)
+      for (const code of d.refs?.code ?? []) checkCode(c.text.en, code)
+      for (const i of d.refs?.issues ?? []) assert.match(i, /^(?:[\w.-]+#\d+|D-\d{8}-[\w-]+)$/, `${c.text.en}: bad issue or decision id ${i}`)
+      if (d.refs?.page) assert.ok(PAGES.some((p) => p.id === d.refs!.page), `${c.text.en}: no page ${d.refs.page}`)
+    }
+    for (const key of Object.keys(details)) assert.ok(texts.includes(key), `${page}: a detail for "${key}" has no card`)
   }
-  for (const key of Object.keys(CHAT_DETAIL)) assert.ok(texts.includes(key), `a detail for "${key}" has no card`)
-  // The chart's block hands its details to the flowchart.
   assert.equal(PAGES.find((p) => p.id === "order-doors-chat")!.blocks.find((b) => b.phases)!.details, CHAT_DETAIL)
+})
+
+test("the Support line: eight stations in order, then the MCP and the five parts, each page a chart with details", () => {
+  const ids = childrenOf("support-line", PAGES).map((p) => p.id)
+  assert.deepEqual(ids, ["doors", "inbox", "triage", "diagnose", "draft", "send", "knowledge", "ledger", "mcp", "subs"].map((s) => `support-line-${s}`))
+  // The Support line comes right after the orderchain's stations.
+  assert.equal(PAGES.findIndex((p) => p.id === "support-line"), PAGES.map((p) => p.id.startsWith("order")).lastIndexOf(true) + 1)
+  for (const id of ids) {
+    const page = PAGES.find((p) => p.id === id)!
+    const b = page.blocks[0]
+    assert.ok(b.phases && b.details, `${id}: opens with a chart that has dialogs`)
+    assert.ok(b.phases!.length >= 2, `${id}: at least two parts`)
+  }
+  // The subs page lists the five parts, and the department page lists the same five.
+  const subs = PAGES.find((p) => p.id === "support-line-subs")!.blocks[0].phases!.map((p) => p.head.en)
+  assert.equal(subs.length, 5)
 })
 
 test("every station has at least two children", () => {
@@ -164,7 +186,7 @@ test("the first column is folders only, mirroring the app's menu, in order", () 
   assert.ok(childrenOf("order", PAGES).length > 0)
   assert.deepEqual(
     top.map((p) => p.title.en),
-    ["Orderchain", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
+    ["Orderchain", "Support line", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
   )
   assert.deepEqual(childrenOf("settings", PAGES).map((p) => p.title.en), ["General", "Model", "Agents", "Config", "Health", "Engine", "Jobs", "Setup"])
   assert.deepEqual(childrenOf("office", PAGES).map((p) => p.id), ["messages", "calendar", "notes", "contacts", "meetings"])
@@ -263,7 +285,7 @@ test("eight departments, each a folder with a folder for each of its parts", () 
     marketing: ["social", "content", "brand", "campaigns", "analytics", "relations"],
     video: ["production", "voiceover", "edit", "capture"],
     image: ["graphics", "screenshots"],
-    support: ["desk", "incidents"],
+    support: ["desk", "channels", "knowledge", "reports", "incidents"],
     rnd: ["research", "benchmark"],
   }
   const root = "order-department"

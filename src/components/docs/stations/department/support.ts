@@ -1,4 +1,4 @@
-// docs/stations/department/support: the Support folder: its two parts and their ready requests.
+// docs/stations/department/support: the Support folder: its five parts, their ready requests, and the page of the Support line that tells each in full.
 // Written from kun/departments/support/pack.json and its formulas.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
@@ -11,19 +11,23 @@ export const SUPPORT: Page[] = [
     parent: "order-department",
     title: T("Support", "الدعم"),
     lead: T(
-      "Support answers schools, finds why things break and keeps the products and domains healthy. Nothing reaches a person without the owner's explicit yes.",
+      "Support answers schools, finds why things break and keeps the products and domains healthy. It has five parts. Nothing reaches a person without the owner's explicit yes.",
       "الدعم يجيب المدارس، ويعرف لماذا يتعطل الشيء، ويحافظ على سلامة المنتجات والنطاقات. ولا يصل شيء إلى أي شخص دون موافقة المالك الصريحة.",
     ),
     blocks: [
       {
         head: T("Inside Support", "داخل الدعم"),
         cards: [
-          C(`${ID}-desk`, "Headset", "School cases: read, diagnose, draft, log.", "حالات المدارس: اقرأ وشخّص وصغ وسجّل."),
+          C(`${ID}-desk`, "Headset", "School cases: diagnose, draft, send, log.", "حالات المدارس: شخّص وصغ وأرسل وسجّل."),
+          C(`${ID}-channels`, "MessagesSquare", "The doors: WhatsApp, chatbot, reports, health.", "الأبواب: واتساب والمساعد والبلاغات والصحة."),
+          C(`${ID}-knowledge`, "BookOpen", "Answers, guides, videos and gaps.", "الإجابات والأدلة والفيديو والفجوات."),
+          C(`${ID}-reports`, "Flag", "User reports: take, reject, fix.", "بلاغات المستخدمين: اقبل وارفض وأصلح."),
           C(`${ID}-incidents`, "Siren", "Outages, deploys and domains.", "الانقطاعات والنشر والنطاقات."),
           C(`${ID}-classify`, "Split", "Sort an incoming case: guide or change.", "افرز حالة واردة: دليل أو تعديل."),
           C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
+      { head: T("How the line works", "كيف يعمل الخط"), cards: [C("support-line", "LifeBuoy", "The eight stations from a door to the ledger, each card with its reason.", "المحطات الثماني من الباب إلى السجل، وكل بطاقة مع سببها.")] },
       {
         head: T("Always true here", "ما يسري هنا دائماً"),
         items: [
@@ -46,47 +50,31 @@ export const SUPPORT: Page[] = [
     ],
   },
 
+
   // Desk
   {
     id: `${ID}-desk`,
     parent: ID,
     title: T("Support desk", "مكتب الدعم"),
     lead: T(
-      "The desk works one school at a time: it reads the groups, finds causes and drafts replies. Replies are held until the owner says yes. Support opens on this part.",
-      "المكتب يعمل على مدرسة واحدة في كل مرة: يقرأ المجموعات ويجد الأسباب ويصيغ الردود. وتبقى الردود محجوزة حتى يقول المالك نعم. ويفتح الدعم على هذا الجزء.",
+      "The desk works one school at a time: it finds causes, drafts replies and logs each case. Replies are held until the owner says yes. Support opens on this part.",
+      "المكتب يعمل على مدرسة واحدة في كل مرة: يجد الأسباب ويصيغ الردود ويسجّل كل حالة. وتبقى الردود محجوزة حتى يقول المالك نعم. ويفتح الدعم على هذا الجزء.",
     ),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
-          C(`${ID}-desk-read`, "MessagesSquare", "Read a school's groups, list new cases.", "اقرأ مجموعات مدرسة واسرد الحالات الجديدة."),
           C(`${ID}-desk-diagnose`, "Stethoscope", "Find the cause of one case.", "اعرف سبب حالة واحدة."),
           C(`${ID}-desk-reply`, "MessageSquareReply", "Draft replies, held until you say yes.", "صغ الردود، محجوزة حتى تقول نعم."),
-          C(`${ID}-desk-kb`, "BookOpen", "Save a solved case as an answer.", "احفظ حالة محلولة كجواب."),
           C(`${ID}-desk-ledger`, "ScrollText", "Log what happened on a case.", "سجّل ما جرى في حالة."),
           C(`${ID}-desk-loop`, "RefreshCw", "One full pass for one school.", "دورة كاملة لمدرسة واحدة."),
-          C(`${ID}-desk-decide`, "ListChecks", "The open reports, take or reject.", "البلاغات المفتوحة: اقبل أو ارفض."),
+          C(`${ID}-desk-auto`, "Bot", "Whether a reply may go without a person (off).", "هل يجوز إرسال رد دون شخص (متوقف)."),
         ],
       },
-      { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
+      { head: T("How it works", "كيف يعمل"), cards: [C("support-line-send", "Headset", "The send gate: where a person taps Send.", "بوابة الإرسال: حيث يضغط شخص إرسال.")] },
+      { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعات: hogwarts وmkan.")] },
     ],
   },
-  ready(ID + "-desk", "read", T("Read the groups", "اقرأ مجموعات المدرسة"), T("For seeing what is new in a school's WhatsApp groups. It reads and sorts, and sends nothing.", "لمعرفة الجديد في مجموعات واتساب لمدرسة. يقرأ ويفرز ولا يرسل شيئاً."), {
-    flow: [
-      S("start", "You pick the school", "تختار المدرسة"),
-      S("step", "It reads the school's groups since the last run", "يقرأ مجموعات المدرسة منذ آخر مرة"),
-      S("step", "It sorts the cases by kind and priority, a school that is down first", "يفرز الحالات بالنوع والأولوية، والمدرسة المتوقفة أولاً"),
-      S("step", "It checks whether the knowledge base already has an answer", "يتحقق هل في قاعدة المعرفة جواب جاهز"),
-      S("end", "You get one numbered table and the decision needed first", "يصلك جدول مرقّم والقرار المطلوب أولاً"),
-    ],
-    say: [T("“Read the school groups”", "«اقرأ مجموعات المدرسة»"), T("“What is new in the groups?”", "«ما الجديد في المجموعات؟»")],
-    needs: [T("The school. One school per run.", "المدرسة. مدرسة واحدة في كل مرة.")],
-    rules: [
-      T("It reads and sorts only. Nothing is sent, and nothing is written to the live product.", "يقرأ ويفرز فقط. لا يُرسل شيء، ولا يُكتب شيء في المنتج الحي."),
-      T("The groups it reads stay read-only. Only the reply group may ever receive a message, and not in this run.", "تبقى المجموعات التي يقرؤها للقراءة فقط. ومجموعة الردود وحدها قد تتلقى رسالة يوماً، وليس في هذه المرة."),
-      T("No message text, names, numbers or PINs go into the repo, an issue or a note. A case is its case number.", "لا نص رسائل ولا أسماء ولا أرقام ولا PIN في المستودع أو قضية أو ملاحظة. الحالة هي رقمها."),
-    ],
-  }),
   ready(ID + "-desk", "diagnose", T("Diagnose a case", "شخّص حالة"), T("For finding why one case happens. It never writes to the live product.", "لمعرفة لماذا تحدث حالة واحدة. لا يكتب أبداً في المنتج الحي."), {
     flow: [
       S("start", "You give the case number", "تعطي رقم الحالة"),
@@ -128,22 +116,6 @@ export const SUPPORT: Page[] = [
       T("No names, numbers, PINs or message text in the repo, an issue or a note.", "لا أسماء ولا أرقام ولا PIN ولا نص رسائل في المستودع أو قضية أو ملاحظة."),
     ],
   }),
-  ready(ID + "-desk", "kb", T("Record the answer", "سجّل الإجابة"), T("For turning a solved case into a knowledge-base entry, so the next one is answered at once.", "لتحويل حالة محلولة إلى مدخل في قاعدة المعرفة، فيُجاب عن التالية فوراً."), {
-    flow: [
-      S("start", "You name the solved case", "تسمّي الحالة المحلولة"),
-      S("step", "It reads what was solved from the ledger", "يقرأ ما حُلّ من الدفتر"),
-      S("step", "It writes the question the way people ask it", "يكتب السؤال كما يسأله الناس"),
-      S("step", "It adds the short answer and the steps, with no personal data", "يضيف الجواب القصير والخطوات، دون بيانات شخصية"),
-      S("end", "The entry joins the knowledge base, with its case number", "ينضم المدخل إلى قاعدة المعرفة، مع رقم حالته"),
-    ],
-    say: [T("“Record the answer”", "«سجّل الإجابة»"), T("“Add to the knowledge base”", "«أضف إلى قاعدة المعرفة»")],
-    needs: [T("The school.", "المدرسة."), T("The case number.", "رقم الحالة.")],
-    rules: [
-      T("The knowledge base is public to the repo, so the entry stands alone.", "قاعدة المعرفة علنية داخل المستودع، فيجب أن يكتفي المدخل بنفسه."),
-      T("No names, numbers, PINs, school names or message text. It says the user and the school.", "لا أسماء ولا أرقام ولا PIN ولا أسماء مدارس ولا نص رسائل. يقول المستخدم والمدرسة."),
-      T("It promises no date or result the product does not give.", "لا يعد بموعد أو نتيجة لا يقدمها المنتج."),
-    ],
-  }),
   ready(ID + "-desk", "ledger", T("Log the case", "سجّل الحالة"), T("For writing down what happened on a case, so nothing lives only in the chat.", "لتدوين ما جرى في حالة، فلا يبقى شيء في المحادثة وحدها."), {
     flow: [
       S("start", "You name the case and what happened", "تسمّي الحالة وما جرى فيها"),
@@ -175,7 +147,166 @@ export const SUPPORT: Page[] = [
       T("No names, numbers, PINs or message text anywhere. A case is its case number.", "لا أسماء ولا أرقام ولا PIN ولا نص رسائل في أي مكان. الحالة هي رقمها."),
     ],
   }),
-  ready(ID + "-desk", "decide", T("Open reports", "البلاغات المفتوحة"), T("For deciding on the open user reports. It shows them and changes nothing yet.", "للبتّ في بلاغات المستخدمين المفتوحة. يعرضها ولا يغيّر شيئاً بعد."), {
+  ready(ID + "-desk", "auto", T("Answer without a person", "أجب دون شخص"), T("For deciding whether one reply may be sent without a person. It sends nothing itself. The switch is off today.", "لتقرير هل يجوز إرسال رد واحد دون شخص. لا يرسل شيئاً بنفسه. والمفتاح متوقف اليوم."), {
+    flow: [
+      S("start", "You name the case", "تسمّي الحالة"),
+      S("step", "It reads the switches: enabled, minimum score, knowledge only, chat and quiet hours", "يقرأ المفاتيح: التفعيل والحد الأدنى للدرجة والمعرفة فقط والمحادثة وساعات الهدوء"),
+      S("ask", "Do all six conditions hold?", "هل تتحقق الشروط الستة كلها؟", undefined, undefined, [
+        B("no", "لا", [S("end", "The reply is held at the send gate, and it says which condition failed", "يُحجز الرد عند بوابة الإرسال، ويقول أي شرط فشل")]),
+        B("yes", "نعم", [S("end", "It writes the ledger line, marked auto, and the send goes through the same path", "يكتب سطر السجل معلَّماً بأنه آلي، ويمر الإرسال من المسار نفسه")]),
+      ]),
+    ],
+    say: [T("“Can this reply go without a person?”", "«هل يجوز إرسال هذا الرد دون شخص؟»")],
+    needs: [T("The school and the case number.", "المدرسة ورقم الحالة.")],
+    rules: [
+      T("It is off until the bench passes and the owner turns it on.", "هو متوقف حتى ينجح المقياس ويشغّله المالك."),
+      T("Only a guide case with a live knowledge entry, above the minimum score, outside quiet hours, to the reply group.", "حالة دليل فقط بمدخل معرفة حي، فوق الحد الأدنى للدرجة، خارج ساعات الهدوء، إلى مجموعة الردود."),
+      T("The send is the same script as a person's send, logged as auto. Nothing else may send.", "الإرسال هو النص نفسه الذي يرسل به شخص، ويُسجَّل أنه آلي. ولا شيء آخر يرسل."),
+    ],
+  }),
+
+  // Channels
+  {
+    id: `${ID}-channels`,
+    parent: ID,
+    title: T("Channels", "القنوات"),
+    lead: T(
+      "The doors of support: the WhatsApp groups, the chatbot, the report dialog and the help center, and whether each one is alive.",
+      "أبواب الدعم: مجموعات واتساب والمساعد ونافذة البلاغ ومركز المساعدة، وهل كل منها حي.",
+    ),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-channels-read`, "MessagesSquare", "Read a school's groups, list new cases.", "اقرأ مجموعات مدرسة واسرد الحالات الجديدة."),
+          C(`${ID}-channels-health`, "Activity", "Which door is live, off or failing.", "أي باب حي أو متوقف أو فاشل."),
+        ],
+      },
+      { head: T("How it works", "كيف يعمل"), cards: [C("support-line-doors", "MessagesSquare", "The doors: how a question comes in.", "الأبواب: كيف يدخل السؤال.")] },
+      { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
+    ],
+  },
+  ready(ID + "-channels", "read", T("Read the groups", "اقرأ مجموعات المدرسة"), T("For seeing what is new in a school's WhatsApp groups. It reads and sorts, and sends nothing.", "لمعرفة الجديد في مجموعات واتساب لمدرسة. يقرأ ويفرز ولا يرسل شيئاً."), {
+    flow: [
+      S("start", "You pick the school", "تختار المدرسة"),
+      S("step", "It reads the school's groups since the last run", "يقرأ مجموعات المدرسة منذ آخر مرة"),
+      S("step", "It sorts the cases by kind and priority, a school that is down first", "يفرز الحالات بالنوع والأولوية، والمدرسة المتوقفة أولاً"),
+      S("step", "It checks whether the knowledge base already has an answer", "يتحقق هل في قاعدة المعرفة جواب جاهز"),
+      S("end", "You get one numbered table and the decision needed first", "يصلك جدول مرقّم والقرار المطلوب أولاً"),
+    ],
+    say: [T("“Read the school groups”", "«اقرأ مجموعات المدرسة»"), T("“What is new in the groups?”", "«ما الجديد في المجموعات؟»")],
+    needs: [T("The school. One school per run.", "المدرسة. مدرسة واحدة في كل مرة.")],
+    rules: [
+      T("It reads and sorts only. Nothing is sent, and nothing is written to the live product.", "يقرأ ويفرز فقط. لا يُرسل شيء، ولا يُكتب شيء في المنتج الحي."),
+      T("The groups it reads stay read-only. Only the reply group may ever receive a message, and not in this run.", "تبقى المجموعات التي يقرؤها للقراءة فقط. ومجموعة الردود وحدها قد تتلقى رسالة يوماً، وليس في هذه المرة."),
+      T("No message text, names, numbers or PINs go into the repo, an issue or a note. A case is its case number.", "لا نص رسائل ولا أسماء ولا أرقام ولا PIN في المستودع أو قضية أو ملاحظة. الحالة هي رقمها."),
+    ],
+  }),
+  ready(ID + "-channels", "health", T("Channel health", "صحة القنوات"), T("For one table of every door of a school and its latest messages. It only reads.", "لجدول واحد لكل أبواب مدرسة وآخر رسائلها. يقرأ فقط."), {
+    flow: [
+      S("start", "You pick the school", "تختار المدرسة"),
+      S("step", "It reads the health of the groups, the chatbot, the report dialog and the help center", "يقرأ صحة المجموعات والمساعد ونافذة البلاغ ومركز المساعدة"),
+      S("step", "It marks each door live, off or failing, with the reason when it is not live", "يعلّم كل باب حياً أو متوقفاً أو فاشلاً، مع السبب إن لم يكن حياً"),
+      S("end", "You get the table and which door needs a person first", "يصلك الجدول والباب الذي يحتاج شخصاً أولاً"),
+    ],
+    say: [T("“Channel health”", "«صحة القنوات»"), T("“Which door is down?”", "«أي باب معطل؟»")],
+    needs: [T("The school. One school per run.", "المدرسة. مدرسة واحدة في كل مرة.")],
+    rules: [
+      T("A door that is switched off is off, not failing.", "الباب المعطَّل متوقف لا فاشل."),
+      T("It sends nothing and writes nothing to production.", "لا يرسل شيئاً ولا يكتب في الإنتاج."),
+      T("No message text, names, numbers or PINs. A case is its case number.", "لا نص رسائل ولا أسماء ولا أرقام ولا PIN. الحالة هي رقمها."),
+    ],
+  }),
+
+  // Knowledge
+  {
+    id: `${ID}-knowledge`,
+    parent: ID,
+    title: T("Knowledge", "المعرفة"),
+    lead: T(
+      "What the line knows: the answers, the help guides, the videos, and the questions it still cannot answer.",
+      "ما يعرفه الخط: الإجابات وأدلة المساعدة والفيديو والأسئلة التي لا يستطيع الإجابة عنها بعد.",
+    ),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-knowledge-kb`, "BookOpen", "Save a solved case as an answer.", "احفظ حالة محلولة كجواب."),
+          C(`${ID}-knowledge-gap`, "Search", "The questions the knowledge base cannot answer.", "الأسئلة التي لا تجيب عنها قاعدة المعرفة."),
+          C(`${ID}-knowledge-video`, "Video", "Which support clip is missing, and a brief for it.", "أي مقطع دعم ناقص، ووصف له."),
+        ],
+      },
+      { head: T("How it works", "كيف يعمل"), cards: [C("support-line-knowledge", "BookOpen", "Knowledge: how a solved case becomes an answer.", "المعرفة: كيف تصير الحالة المحلولة جواباً.")] },
+      { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
+    ],
+  },
+  ready(ID + "-knowledge", "kb", T("Record the answer", "سجّل الإجابة"), T("For turning a solved case into a knowledge-base entry, so the next one is answered at once.", "لتحويل حالة محلولة إلى مدخل في قاعدة المعرفة، فيُجاب عن التالية فوراً."), {
+    flow: [
+      S("start", "You name the solved case", "تسمّي الحالة المحلولة"),
+      S("step", "It reads what was solved from the ledger", "يقرأ ما حُلّ من الدفتر"),
+      S("step", "It writes the question the way people ask it", "يكتب السؤال كما يسأله الناس"),
+      S("step", "It adds the short answer and the steps, with no personal data", "يضيف الجواب القصير والخطوات، دون بيانات شخصية"),
+      S("end", "The entry joins the knowledge base, with its case number", "ينضم المدخل إلى قاعدة المعرفة، مع رقم حالته"),
+    ],
+    say: [T("“Record the answer”", "«سجّل الإجابة»"), T("“Add to the knowledge base”", "«أضف إلى قاعدة المعرفة»")],
+    needs: [T("The school.", "المدرسة."), T("The case number.", "رقم الحالة.")],
+    rules: [
+      T("The knowledge base is public to the repo, so the entry stands alone.", "قاعدة المعرفة علنية داخل المستودع، فيجب أن يكتفي المدخل بنفسه."),
+      T("No names, numbers, PINs, school names or message text. It says the user and the school.", "لا أسماء ولا أرقام ولا PIN ولا أسماء مدارس ولا نص رسائل. يقول المستخدم والمدرسة."),
+      T("It promises no date or result the product does not give.", "لا يعد بموعد أو نتيجة لا يقدمها المنتج."),
+    ],
+  }),
+  ready(ID + "-knowledge", "gap", T("Knowledge gaps", "فجوات المعرفة"), T("For finding the questions the knowledge base cannot answer yet, ranked by how often they came back. It only reads.", "لإيجاد الأسئلة التي لا تجيب عنها قاعدة المعرفة بعد، مرتبة بعدد عودتها. يقرأ فقط."), {
+    flow: [
+      S("start", "You pick the school", "تختار المدرسة"),
+      S("step", "It lists the cases whose search found no live entry, or only a draft or a stale one", "يسرد الحالات التي لم يجد بحثها مدخلاً حياً، أو وجد مسودة أو قديماً فقط"),
+      S("step", "It ranks the gaps by how many cases they came back in", "يرتب الفجوات بعدد الحالات التي عادت فيها"),
+      S("end", "You get a numbered table and the first gaps to close", "يصلك جدول مرقّم وأول الفجوات التي تُسدّ"),
+    ],
+    say: [T("“Knowledge gaps”", "«فجوات المعرفة»"), T("“Which questions have no answer?”", "«أي أسئلة بلا جواب؟»")],
+    needs: [T("The school. One school per run.", "المدرسة. مدرسة واحدة في كل مرة.")],
+    rules: [
+      T("It records no entry itself. Each gap leaves by recording an answer, writing a guide or filming a clip.", "لا يسجّل مدخلاً بنفسه. وكل فجوة تُسدّ بتسجيل جواب أو كتابة دليل أو تصوير مقطع."),
+      T("A case is named by its case number only: no names, numbers or message text.", "تُسمّى الحالة برقمها فقط: لا أسماء ولا أرقام ولا نص رسائل."),
+    ],
+  }),
+  ready(ID + "-knowledge", "video", T("Support video gap", "فجوة فيديو الدعم"), T("For finding which support clip is missing or stale, and briefing the most useful one. It records and publishes nothing.", "لإيجاد أي مقطع دعم ناقص أو قديم، ووصف أنفعها. لا يسجّل ولا ينشر شيئاً."), {
+    flow: [
+      S("start", "You pick the school", "تختار المدرسة"),
+      S("step", "It compares the help guides and the gaps with the clips on the CDN", "يقارن أدلة المساعدة والفجوات بالمقاطع على CDN"),
+      S("step", "It marks each guide: clip present, missing or stale", "يعلّم كل دليل: المقطع موجود أو ناقص أو قديم"),
+      S("end", "You get the table and a brief of six lines for the most useful missing clip", "يصلك الجدول ووصف من ستة أسطر لأنفع مقطع ناقص"),
+    ],
+    say: [T("“Which support video is missing?”", "«أي فيديو دعم ناقص؟»")],
+    needs: [T("The school. One school per run.", "المدرسة. مدرسة واحدة في كل مرة.")],
+    rules: [
+      T("A brief only. A clip is made through the video department and checked by media-qa.", "وصف فقط. ويُنتَج المقطع عبر قسم الفيديو ويفحصه media-qa."),
+      T("No student or parent data in a brief.", "لا بيانات طلاب ولا أولياء أمور في الوصف."),
+    ],
+  }),
+
+  // Reports
+  {
+    id: `${ID}-reports`,
+    parent: ID,
+    title: T("Reports", "البلاغات"),
+    lead: T(
+      "The user reports across the repos. You take or reject each one, and only the accepted ones are fixed.",
+      "بلاغات المستخدمين عبر المستودعات. تقبل كلاً منها أو ترفضها، ولا يُصلح إلا المقبول.",
+    ),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-reports-decide`, "ListChecks", "The open reports, take or reject.", "البلاغات المفتوحة: اقبل أو ارفض."),
+          C(`${ID}-reports-fix`, "Wrench", "Fix the reports you accepted.", "أصلح البلاغات التي قبلتها."),
+        ],
+      },
+      { head: T("How it works", "كيف يعمل"), cards: [C("support-line-subs", "Flag", "The parts of Support and their tabs.", "أجزاء الدعم وتبويباتها.")] },
+      { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts, kun and mkan.", "المستودعات: hogwarts وkun وmkan.")] },
+    ],
+  },
+  ready(ID + "-reports", "decide", T("Open reports", "البلاغات المفتوحة"), T("For deciding on the open user reports. It shows them and changes nothing yet.", "للبتّ في بلاغات المستخدمين المفتوحة. يعرضها ولا يغيّر شيئاً بعد."), {
     flow: [
       S("start", "You ask for the open reports", "تطلب البلاغات المفتوحة"),
       S("step", "It lists them from every repo in one numbered table", "يسردها من كل المستودعات في جدول مرقّم"),
@@ -189,6 +320,21 @@ export const SUPPORT: Page[] = [
       T("A rejection closes it as not planned, with a one-line reason for the reporter.", "الرفض يغلقه بوصفه غير مخطَّط، مع سبب في سطر للمبلِّغ."),
       T("The order: accepted, verified, team, needs a person, low confidence, old last.", "الترتيب: المقبول ثم الموثَّق ثم الفريق ثم ما يحتاج شخصاً ثم الضعيف، والقديم أخيراً."),
       T("No names or personal data in the table beyond the issue link.", "لا أسماء ولا بيانات شخصية في الجدول سوى رابط القضية."),
+    ],
+  }),
+  ready(ID + "-reports", "fix", T("Fix the accepted reports", "أصلح البلاغات المقبولة"), T("For fixing the reports you accepted, one by one, and saying what is still being fixed.", "لإصلاح البلاغات التي قبلتها، واحداً واحداً، وبيان ما لا يزال قيد الإصلاح."), {
+    flow: [
+      S("start", "You ask to fix the accepted reports", "تطلب إصلاح البلاغات المقبولة"),
+      S("step", "It takes only the reports marked accepted or verified", "يأخذ البلاغات المعلَّمة مقبولة أو موثَّقة فقط"),
+      S("step", "It reads, verifies, fixes, builds and pushes each one to main", "يقرأ كل بلاغ ويتحقق ويصلح ويبني ويدفعه إلى main"),
+      S("end", "You get a table: the issue, the state and the commit, and what waits for your yes", "يصلك جدول: القضية والحالة والإيداع، وما ينتظر موافقتك"),
+    ],
+    say: [T("“Fix the accepted reports”", "«أصلح البلاغات المقبولة»")],
+    needs: [T("Nothing. The queue is the issues labelled report.", "لا شيء. الطابور هو القضايا الموسومة report.")],
+    rules: [
+      T("A report no decision-maker accepted is never worked.", "البلاغ الذي لم يقبله صاحب قرار لا يُعمل عليه أبداً."),
+      T("Every commit names its issue, on main.", "كل إيداع يسمّي قضيته، على main."),
+      T("No names or personal data in a commit, a comment or an issue.", "لا أسماء ولا بيانات شخصية في إيداع أو تعليق أو قضية."),
     ],
   }),
 
@@ -207,6 +353,7 @@ export const SUPPORT: Page[] = [
           C(`${ID}-incidents-domain`, "Globe", "Domain expiry, DNS and mail health.", "انتهاء النطاقات وسلامة DNS والبريد."),
         ],
       },
+      { head: T("How it works", "كيف يعمل"), cards: [C("support-line-subs", "ListTree", "The parts of Support and their tabs.", "أجزاء الدعم وتبويباتها.")] },
     ],
   },
   ready(ID + "-incidents", "open", T("Open an incident", "افتح حادثة"), T("For when production is broken. A rollback or a change to the live product waits for your yes.", "لحالة تعطل الإنتاج. والتراجع أو أي تغيير في المنتج الحي ينتظر موافقتك."), {

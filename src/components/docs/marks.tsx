@@ -3,7 +3,7 @@
 import {
   ActivityIcon, AwardIcon, BadgeCheckIcon, BanknoteIcon, BookOpenIcon, BotIcon, BoxIcon, BriefcaseIcon, BugIcon, CalendarDaysIcon, CameraIcon, ChartColumnIcon, CheckCheckIcon,
   CircleDotIcon, ClapperboardIcon, ClipboardCheckIcon, ClockIcon, CodeXmlIcon, CoinsIcon, CompassIcon, CpuIcon, EyeIcon, FileSignatureIcon, FileTextIcon, FilmIcon, FlaskConicalIcon,
-  FolderGit2Icon, FolderIcon, GalleryHorizontalIcon, GaugeIcon, GlobeIcon, HandCoinsIcon, HandshakeIcon, HeadsetIcon, HeartPulseIcon, HourglassIcon, ImageIcon, ImagesIcon, InboxIcon,
+  FlagIcon, FolderGit2Icon, FolderIcon, GalleryHorizontalIcon, GaugeIcon, GlobeIcon, HandCoinsIcon, HandshakeIcon, HeadsetIcon, HeartPulseIcon, HourglassIcon, ImageIcon, ImagesIcon, InboxIcon,
   KeyRoundIcon, LanguagesIcon, LayersIcon, LayoutGridIcon, LayoutTemplateIcon, LibraryIcon, LifeBuoyIcon, LinkIcon, ListChecksIcon, ListTreeIcon, MailIcon, MegaphoneIcon, MessageSquareIcon,
   MessageSquareReplyIcon, MessagesSquareIcon, MicIcon, MicroscopeIcon, MonitorIcon, NotebookPenIcon, PackageCheckIcon, PackageIcon, PaletteIcon, PenLineIcon, PhoneCallIcon, PhoneIcon,
   PlayIcon, PlugIcon, PresentationIcon, ReceiptIcon, RefreshCwIcon, RouteIcon, ScaleIcon, ScanEyeIcon, ScissorsIcon, ScrollTextIcon, SearchIcon, SendIcon, ServerIcon, SettingsIcon,
@@ -27,7 +27,7 @@ export const MARKS = {
   Activity: ActivityIcon, Award: AwardIcon, BadgeCheck: BadgeCheckIcon, Banknote: BanknoteIcon, BookOpen: BookOpenIcon, Bot: BotIcon, Box: BoxIcon, Briefcase: BriefcaseIcon, Bug: BugIcon,
   CalendarDays: CalendarDaysIcon, Camera: CameraIcon, ChartColumn: ChartColumnIcon, CheckCheck: CheckCheckIcon, CircleDot: CircleDotIcon, Clapperboard: ClapperboardIcon,
   ClipboardCheck: ClipboardCheckIcon, CodeXml: CodeXmlIcon, Coins: CoinsIcon, Compass: CompassIcon, Cpu: CpuIcon, Eye: EyeIcon, FileSignature: FileSignatureIcon, FileText: FileTextIcon,
-  Film: FilmIcon, FlaskConical: FlaskConicalIcon, Folder: FolderIcon, FolderGit2: FolderGit2Icon, GalleryHorizontal: GalleryHorizontalIcon, Gauge: GaugeIcon, Globe: GlobeIcon,
+  Film: FilmIcon, FlaskConical: FlaskConicalIcon, Flag: FlagIcon, Folder: FolderIcon, FolderGit2: FolderGit2Icon, GalleryHorizontal: GalleryHorizontalIcon, Gauge: GaugeIcon, Globe: GlobeIcon,
   HandCoins: HandCoinsIcon, Handshake: HandshakeIcon, Headset: HeadsetIcon, HeartPulse: HeartPulseIcon, Hourglass: HourglassIcon, Image: ImageIcon, Images: ImagesIcon, Inbox: InboxIcon,
   KeyRound: KeyRoundIcon, Languages: LanguagesIcon, Layers: LayersIcon, LayoutGrid: LayoutGridIcon, LayoutTemplate: LayoutTemplateIcon, Library: LibraryIcon, LifeBuoy: LifeBuoyIcon, Link: LinkIcon,
   ListChecks: ListChecksIcon, ListTree: ListTreeIcon, Mail: MailIcon, Megaphone: MegaphoneIcon, MessageSquare: MessageSquareIcon, MessageSquareReply: MessageSquareReplyIcon,
