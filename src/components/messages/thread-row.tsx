@@ -12,6 +12,7 @@ import { copy, MAILBOXES } from "./config"
 import type { Class, Focus } from "./context"
 import type { MailContext } from "./list"
 import { rowKey } from "./route"
+import { ROW } from "./styles"
 import type { MailRow, Thread } from "./types"
 import { whenShort, who } from "./words"
 
@@ -26,6 +27,7 @@ export function ThreadRow({
   selected,
   depts,
   onOpen,
+  onWarm,
 }: {
   th: Thread
   focus?: Focus
@@ -38,6 +40,8 @@ export function ThreadRow({
   selected: { address: string; folder: string; uid: number } | null
   depts: MailContext["depts"] | undefined
   onOpen: (row: MailRow, thread: MailRow[]) => void
+  /** The pointer or focus rests on the row: the list may warm its body. */
+  onWarm?: (row: MailRow) => void
 }) {
   const t = tr(lang === "ar")
   const boxLabel = (address: string) => t(copy[MAILBOXES.find((m) => m.address === address)?.role === "sales" ? "sales" : "general"])
@@ -53,16 +57,18 @@ export function ThreadRow({
   const chip = cn("rounded-full px-1.5 text-[11px] leading-5", on ? "bg-white/20" : "bg-muted text-muted-foreground")
   const hasChips = !!focus || !!c?.dept || !!c?.repo
   return (
-    <li className="border-border/50 border-b last:border-0">
+    <li className={ROW.item}>
       <button
         type="button"
         aria-current={on ? "true" : undefined}
         onClick={() => onOpen(m, th.items)}
-        className={cn("flex w-full min-w-0 items-start gap-1.5 rounded-xl px-2 py-2.5 text-start transition-colors", on ? "bg-blue-500 text-white dark:bg-blue-600" : "hover:bg-muted/60")}
+        onMouseEnter={() => onWarm?.(m)}
+        onFocus={() => onWarm?.(m)}
+        className={cn(ROW.button, "text-start transition-colors", on ? "bg-blue-500 text-white dark:bg-blue-600" : "hover:bg-muted/60")}
       >
-        <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", unread ? (on ? "bg-white" : "bg-blue-500") : "bg-transparent")} />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-baseline gap-2">
+        <span aria-hidden className={cn(ROW.dot, unread ? (on ? "bg-white" : "bg-blue-500") : "bg-transparent")} />
+        <span className={ROW.col}>
+          <span className={cn(ROW.line, "gap-2")}>
             <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-bold" : "font-semibold")} dir="auto">
               <bdi>{who(other, t(copy.unknownSender))}</bdi>
             </span>
@@ -72,7 +78,7 @@ export function ThreadRow({
               <span>{whenShort(m.date, now, lang)}</span>
             </span>
           </span>
-          <span className="flex items-center gap-1 text-sm">
+          <span className={cn(ROW.line, "gap-1 text-sm")}>
             <span className="min-w-0 flex-1 truncate" dir="auto">
               {m.subject || t(copy.noSubject)}
             </span>

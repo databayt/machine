@@ -126,7 +126,7 @@ export function trailOf(pathname: string, params: Params): Trail {
     const view = supportView(params.get("view"))
     return { parent: "support", child: view, leaf: view ? params.get("item") || null : null }
   }
-  if (rest === "/settings") return { ...none, parent: "settings", child: params.get("view") === "general" ? "general" : null }
+  if (rest === "/settings") return { ...none, parent: "settings", child: ["general", "mail"].includes(params.get("view") ?? "") ? params.get("view") : null }
   // Jobs: one job (`?item=<key>`) is its leaf.
   if (rest === "/jobs") return { parent: "settings", child: "jobs", leaf: params.get("item") || null }
   if (rest in SETTINGS_ROUTES) return { ...none, parent: "settings", child: SETTINGS_ROUTES[rest] }
@@ -202,6 +202,7 @@ export interface SettingsChild {
 /** Settings' children: the same six everywhere (sidebar, footer, cards). */
 export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "general", label: copy.general, hint: copy.generalHint, href: (l) => `/${l}/settings/?view=general` },
+  { id: "mail", label: { en: "Mail", ar: "البريد" }, hint: { en: "Accounts, names and signatures", ar: "الحسابات والأسماء والتواقيع" }, href: (l) => `/${l}/settings/?view=mail`, app: true },
   { id: "model", label: copy.model, hint: copy.modelHint, href: (l) => `/${l}/model/`, app: true },
   { id: "agents", label: copy.agents, hint: copy.agentsHint, href: (l) => `/${l}/agents/`, app: true },
   { id: "config", label: copy.configuration, hint: copy.configHint, href: (l) => `/${l}/config/`, app: true },

@@ -13,6 +13,7 @@ use tauri::{
 };
 
 mod actions;
+pub mod cache;
 pub mod clean;
 mod drafts;
 pub mod files;
@@ -22,9 +23,12 @@ mod lease;
 mod merge;
 pub mod model;
 mod outgoing;
+mod outhtml;
+mod pool;
 pub mod parse;
 mod roles;
 mod sealed;
+pub mod settings;
 pub mod search;
 pub mod service;
 mod session;
@@ -47,6 +51,8 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
                 }
             });
             tauri::async_runtime::spawn(watch::supervise());
+            // The inbox of every connected mailbox is on disk before the page asks for it; never on the startup path.
+            tauri::async_runtime::spawn(cache::warm());
             Ok(())
         })
         .build()
@@ -55,3 +61,6 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "upgrade_test.rs"]
+mod upgrade_tests;

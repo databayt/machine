@@ -4,6 +4,7 @@
 // folder and time at the end.
 import { UserPlus } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import type { Locale } from "@/components/local/config"
 
@@ -11,6 +12,7 @@ import { tr } from "../chat/config"
 import { copy as contactsCopy } from "../contacts/config"
 import { initialOf } from "../meeting/pure"
 import { copy } from "./config"
+import { READER } from "./styles"
 import type { MailMessage } from "./types"
 import { who } from "./words"
 
@@ -35,8 +37,8 @@ export function MessageHeader({
 }) {
   const t = tr(lang === "ar")
   return (
-    <header className="flex shrink-0 items-start gap-3">
-      <span aria-hidden className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-full text-base font-semibold">
+    <header className={cn("flex shrink-0 items-start", READER.gap)}>
+      <span aria-hidden className={cn("bg-muted text-muted-foreground flex shrink-0 items-center justify-center rounded-full text-base font-semibold", READER.avatar)}>
         {initialOf(who(msg.from, "?"))}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

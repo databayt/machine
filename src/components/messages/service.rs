@@ -9,7 +9,7 @@ use super::{
     files,
     model::{
         Creds, FolderCount, FolderRole, MAILBOXES, MailAccount, MailError, MailFolder, MailMessage, MailPage, MailSummary, PAGE_SIZE,
-        clean_folder, clean_password, mailbox, secret_account,
+        clean_folder, clean_password, mailbox, secret_account, smtp_secret_account,
     },
     parse, search,
 };
@@ -43,6 +43,23 @@ pub fn creds(store: &impl SecretStore, address: &str) -> Result<Creds, MailError
     Ok(Creds { address: m.address.to_owned(), password })
 }
 
+/// The login for SMTP only: the `smtp/<address>` secret when there is one, else the mailbox password (Namecheap uses
+/// one for both, but a mailbox may have a separate sending password).
+///
+/// # Errors
+/// `bad_address`, `not_connected`.
+pub fn smtp_creds(store: &impl SecretStore, address: &str) -> Result<Creds, MailError> {
+    let m = mailbox(address)?;
+    let password = store
+        .get(&smtp_secret_account(m.address))
+        .ok()
+        .flatten()
+        .filter(|p| !p.is_empty())
+        .or_else(|| password(store, m.address))
+        .ok_or(MailError::NotConnected)?;
+    Ok(Creds { address: m.address.to_owned(), password })
+}
+
 /// Checks the password by an IMAP LOGIN, then keeps it in the credential store.
 ///
 /// # Errors
@@ -65,6 +82,8 @@ pub async fn connect(
 /// `bad_address`, or `store` when the credential store refuses.
 pub fn disconnect(store: &impl SecretStore, address: &str) -> Result<(), MailError> {
     let m = mailbox(address)?;
+    // The sending password goes with it; a store that cannot delete it blanks it, and readers treat that as absent.
+    let _ = store.delete(&smtp_secret_account(m.address));
     store.delete(&secret_account(m.address)).map_err(|_| MailError::Store)
 }
 
@@ -106,12 +125,20 @@ pub async fn list(
     let folder = clean_folder(folder)?;
     let criteria = query.and_then(search::criteria);
     let raw = imap.page(&c, &folder, page, criteria.as_deref()).await?;
+    let parsing = std::time::Instant::now();
     let items: Vec<MailSummary> = raw.items.iter().map(|r| parse::summarize(r.uid, r.seen, r.answered, r.attach, &r.bytes)).collect();
+    tracing::debug!(
+        "mail list {folder} page {page}: connect {} ms, fetch {} ms, parse {} ms ({} rows)",
+        raw.connect_ms,
+        raw.fetch_ms,
+        parsing.elapsed().as_millis(),
+        items.len()
+    );
     let has_more = u64::from(page + 1) * u64::from(PAGE_SIZE) < u64::from(raw.total);
     Ok(MailPage { items, total: raw.total, page, has_more })
 }
 
-/// One message: text, cleaned HTML, attachments; marks it read.
+/// One message: text, cleaned HTML, attachments; marks it read unless `peek`.
 ///
 /// # Errors
 /// `not_connected`, `bad_password`, `unreachable`, `failed`.
@@ -122,9 +149,10 @@ pub async fn read(
     folder: &str,
     uid: u32,
     allow_remote: bool,
+    peek: bool,
 ) -> Result<MailMessage, MailError> {
     let c = creds(store, address)?;
-    let raw = imap.fetch(&c, &clean_folder(folder)?, uid, true).await?;
+    let raw = imap.fetch(&c, &clean_folder(folder)?, uid, !peek).await?;
     Ok(parse::open(raw.uid, &raw.bytes, allow_remote))
 }
 

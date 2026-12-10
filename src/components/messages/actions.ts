@@ -2,7 +2,7 @@
 // Errors are stable codes (see words.ts errorText). A password goes in, never comes back.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Draft, DraftKind, FolderCount, FolderRole, MailAccount, MailFolder, MailMessage, MailPage, Merged, Picked, SendOutcome } from "./types"
+import type { AccountSettings, CachedPage, Draft, DraftKind, FolderCount, FolderRole, MailAccount, MailFolder, MailMessage, MailPage, MailSettings, Merged, Picked, SendOutcome } from "./types"
 
 export async function mailAccounts(): Promise<MailAccount[]> {
   if (!isTauri()) return []
@@ -43,9 +43,30 @@ export async function mailDraft(kind: DraftKind, message: MailMessage, own: stri
   return invoke<Draft>("plugin:messages|draft", { kind, message, own, stamp })
 }
 
-/** One message: text, cleaned HTML, attachments; marks it read. Remote images stay blocked unless `allowRemote`. */
-export async function mailRead(address: string, folder: string, uid: number, allowRemote = false): Promise<MailMessage> {
-  return invoke<MailMessage>("plugin:messages|read", { address, folder, uid, allowRemote })
+/** One message: text, cleaned HTML, attachments; marks it read unless `peek`. Remote images stay blocked unless `allowRemote`. */
+export async function mailRead(address: string, folder: string, uid: number, allowRemote = false, peek = false): Promise<MailMessage> {
+  return invoke<MailMessage>("plugin:messages|read", { address, folder, uid, allowRemote, peek })
+}
+
+/** What disk holds for a folder (page 0, and the folders and counts when saved), at once; null when never saved or outside the app. */
+export async function mailCached(address: string, folder: string): Promise<CachedPage | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<CachedPage | null>("plugin:messages|cached", { address, folder })
+  } catch {
+    return null
+  }
+}
+
+/** Both mailboxes' sending settings (From name, signature) and whether each is connected. */
+export async function mailSettingsGet(): Promise<AccountSettings[]> {
+  if (!isTauri()) return []
+  return invoke<AccountSettings[]>("plugin:messages|settings_get")
+}
+
+/** Keeps one mailbox's settings (rust cleans the signature HTML); resolves with what was kept. */
+export async function mailSettingsSet(address: string, settings: MailSettings): Promise<MailSettings> {
+  return invoke<MailSettings>("plugin:messages|settings_set", { address, settings })
 }
 
 export async function mailSetSeen(address: string, folder: string, uid: number, seen: boolean): Promise<void> {
@@ -76,8 +97,13 @@ export async function mailSend(args: {
   address: string
   to: string[]
   cc: string[]
+  /** Blind copies (envelope only). */
+  bcc?: string[]
+  replyTo?: string
   subject: string
   body: string
+  /** The rich body; rust cleans it and sends it with `body` as the plain-text alternative. */
+  html?: string
   inReplyTo?: number
   inReplyFolder?: string
   /** Paths from `mailAttachPick`. */
@@ -87,8 +113,11 @@ export async function mailSend(args: {
     address: args.address,
     to: args.to,
     cc: args.cc,
+    bcc: args.bcc ?? [],
+    replyTo: args.replyTo ?? null,
     subject: args.subject,
     body: args.body,
+    html: args.html ?? null,
     inReplyTo: args.inReplyTo ?? null,
     inReplyFolder: args.inReplyFolder ?? null,
     attachments: args.attachments ?? [],

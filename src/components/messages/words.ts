@@ -3,16 +3,22 @@
 import { copy, type ErrorCode, type Text } from "./config.ts"
 import type { MailFolder, Party } from "./types.ts"
 
+/** Codes rust added after config.ts's list (config.ts is another file's; fold these in there when it is next touched). */
+const moreErrors = {
+  send_password: { en: "The server refused the sending password.", ar: "رفض الخادم كلمة مرور الإرسال." },
+} satisfies Record<string, Text>
+
 /** The words for an error from rust. Anything unknown is the general failure; a password is never in it. */
 export function errorText(err: unknown): Text {
   const code = typeof err === "string" ? err : err instanceof Error ? err.message : ""
+  if (code in moreErrors) return moreErrors[code as keyof typeof moreErrors]
   return code in copy.errors ? copy.errors[code as ErrorCode] : copy.errors.failed
 }
 
 /** The code itself, for the places that branch on it (a bad password keeps the connect form open). */
 export function errorCode(err: unknown): string {
   const code = typeof err === "string" ? err : err instanceof Error ? err.message : ""
-  return code in copy.errors ? code : "failed"
+  return code in copy.errors || code in moreErrors ? code : "failed"
 }
 
 /** "Name <addr>" or the address, or the name alone. */

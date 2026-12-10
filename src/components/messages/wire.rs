@@ -18,6 +18,9 @@ pub struct Raw {
 pub struct RawPage {
     pub total: u32,
     pub items: Vec<Raw>,
+    /// How long opening the session took and how long the fetch took (for the debug timing line).
+    pub connect_ms: u32,
+    pub fetch_ms: u32,
 }
 
 /// One folder's `(total, unseen)`, or why its STATUS failed.

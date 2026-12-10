@@ -3,6 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use lettre::{
     Message,
+    Address,
     message::{Attachment as MailFile, Mailbox as MailAddr, MultiPart, SinglePart, header::ContentType},
 };
 
@@ -11,8 +12,9 @@ use crate::profile::SecretStore;
 use super::{
     files::OutFile,
     model::{MAX_BODY_BYTES, MAX_RECIPIENTS, MAX_SUBJECT_CHARS, MailError, SendOutcome, SendRequest, clean_folder},
+    outhtml,
     parse,
-    service::creds,
+    service::{creds, smtp_creds},
     wire::{Imap, Smtp},
 };
 
@@ -22,6 +24,15 @@ fn recipients(list: &[String]) -> Result<Vec<MailAddr>, MailError> {
         .filter(|s| !s.is_empty())
         .map(|s| s.parse::<MailAddr>().map_err(|_| MailError::BadAddress))
         .collect()
+}
+
+/// The From header: the address, with the display name from the mailbox's settings when there is one (control characters
+/// and angle brackets cannot ride in a name).
+fn sender(address: &str, name: Option<&str>) -> Result<MailAddr, MailError> {
+    let addr = address.parse::<Address>().map_err(|_| MailError::BadAddress)?;
+    let name: String = name.unwrap_or_default().chars().filter(|c| !c.is_control() && !matches!(c, '<' | '>')).collect();
+    let name = name.trim();
+    Ok(MailAddr::new((!name.is_empty()).then(|| name.to_owned()), addr))
 }
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -43,28 +54,41 @@ pub fn build(
 ) -> Result<Message, MailError> {
     let to = recipients(&req.to)?;
     let cc = recipients(&req.cc)?;
+    let bcc = recipients(&req.bcc)?;
+    let reply_to = req.reply_to.as_deref().map(str::trim).filter(|r| !r.is_empty()).map(|r| r.parse::<MailAddr>().map_err(|_| MailError::BadAddress)).transpose()?;
     if to.is_empty() {
         return Err(MailError::Empty);
     }
-    if to.len() + cc.len() > MAX_RECIPIENTS {
+    if to.len() + cc.len() + bcc.len() > MAX_RECIPIENTS {
         return Err(MailError::TooLarge);
     }
-    if req.body.len() > MAX_BODY_BYTES || req.subject.chars().count() > MAX_SUBJECT_CHARS {
+    let html = req.html.as_deref().map(str::trim).filter(|h| !h.is_empty());
+    if req.body.len() > MAX_BODY_BYTES || html.is_some_and(|h| h.len() > MAX_BODY_BYTES) || req.subject.chars().count() > MAX_SUBJECT_CHARS {
         return Err(MailError::TooLarge);
     }
+    let html = html.map(outhtml::sanitize);
+    // The plain alternative: what the composer wrote, else the text of the HTML.
+    let text = if req.body.trim().is_empty() { html.as_deref().map(outhtml::plain_of).unwrap_or_default() } else { req.body.clone() };
     let flat: String = req.subject.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     let mut subject = flat.trim().to_owned();
-    if subject.is_empty() && req.body.trim().is_empty() && files.is_empty() {
+    if subject.is_empty() && text.trim().is_empty() && files.is_empty() {
         return Err(MailError::Empty);
     }
     let mut b = Message::builder()
-        .from(from.parse::<MailAddr>().map_err(|_| MailError::BadAddress)?)
+        .from(sender(from, req.from_name.as_deref())?)
         .message_id(Some(message_id()));
     for t in to {
         b = b.to(t);
     }
     for c in cc {
         b = b.cc(c);
+    }
+    // lettre keeps a Bcc out of the formatted headers but in the envelope.
+    for c in bcc {
+        b = b.bcc(c);
+    }
+    if let Some(r) = reply_to {
+        b = b.reply_to(r);
     }
     if let Some(o) = origin {
         subject = parse::reply_subject(&subject);
@@ -76,10 +100,18 @@ pub fn build(
         }
     }
     let b = b.subject(subject);
+    let rich = html.map(|h| MultiPart::alternative_plain_html(text.clone(), h));
     if files.is_empty() {
-        return b.body(req.body.clone()).map_err(|_| MailError::Failed);
+        return match rich {
+            Some(alt) => b.multipart(alt),
+            None => b.body(text),
+        }
+        .map_err(|_| MailError::Failed);
     }
-    let mut parts = MultiPart::mixed().singlepart(SinglePart::plain(req.body.clone()));
+    let mut parts = match rich {
+        Some(alt) => MultiPart::mixed().multipart(alt),
+        None => MultiPart::mixed().singlepart(SinglePart::plain(text)),
+    };
     for f in files {
         let ty = ContentType::parse(&f.mime)
             .or_else(|_| ContentType::parse("application/octet-stream"))
@@ -92,7 +124,7 @@ pub fn build(
 /// Sends as the mailbox, then files a copy in Sent.
 ///
 /// # Errors
-/// `not_connected`, `bad_address`, `empty`, `too_large`, `bad_password`, `unreachable`, `rejected`.
+/// `not_connected`, `bad_address`, `empty`, `too_large`, `bad_password`, `send_password`, `unreachable`, `rejected`.
 pub async fn send(
     store: &impl SecretStore,
     imap: &impl Imap,
@@ -113,7 +145,7 @@ pub async fn send(
     };
     let message = build(&c.address, req, origin.as_ref(), files)?;
     let copy = message.formatted();
-    smtp.send(&c, message).await?;
+    smtp.send(&smtp_creds(store, &req.address)?, message).await?;
     // The mail is gone; a failed copy must not look like a failed send.
     let copied = imap.file_sent(&c, &copy).await.is_ok();
     // Best effort too: the reply is out whether or not the original gets its flag.

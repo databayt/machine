@@ -91,6 +91,8 @@ export const copy = {
   calendar: { en: "Calendar", ar: "التقويم" },
   notes: { en: "Notes", ar: "الملاحظات" },
   contacts: { en: "Contacts", ar: "جهات الاتصال" },
+  meetings: { en: "Meetings", ar: "الاجتماعات" },
+  connectAccounts: { en: "Connect mail accounts", ar: "اربط حسابات البريد" },
   today: { en: "Today", ar: "اليوم" },
   noEventsToday: { en: "No events today", ar: "لا أحداث اليوم" },
   allDay: { en: "All day", ar: "طوال اليوم" },

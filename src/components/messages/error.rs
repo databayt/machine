@@ -7,6 +7,9 @@ use serde::Serialize;
 pub enum MailError {
     #[error("bad_password")]
     BadPassword,
+    /// The SMTP server refused the sending login (the IMAP one is `BadPassword`).
+    #[error("send_password")]
+    SendPassword,
     #[error("unreachable")]
     Unreachable,
     #[error("not_connected")]
@@ -31,6 +34,7 @@ impl MailError {
     pub fn code(self) -> &'static str {
         match self {
             Self::BadPassword => "bad_password",
+            Self::SendPassword => "send_password",
             Self::Unreachable => "unreachable",
             Self::NotConnected => "not_connected",
             Self::BadAddress => "bad_address",

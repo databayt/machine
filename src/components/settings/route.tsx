@@ -10,6 +10,7 @@ import { useInMachine } from "../shell/content"
 import { CardGrid, NavCard } from "../shell/cards"
 import { settingsChildren } from "../shell/nav"
 import { PageShell } from "../shell/page"
+import MailSettings from "./mail/content"
 import SettingsContent from "./content"
 import SettingsLoading from "./loading"
 import Overview from "../setup/overview"
@@ -28,6 +29,7 @@ export default function SettingsRoute({ lang }: { lang: Locale }) {
       .catch(() => setEngine(false))
   }, [inApp])
 
+  if (view === "mail") return <MailSettings lang={lang} />
   if (view === "general") return <SettingsContent lang={lang} />
   if (inApp === null) return <SettingsLoading />
   // In the app Settings holds Setup: the readiness card, the doctor, then the cards.

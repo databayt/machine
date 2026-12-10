@@ -21,9 +21,10 @@ import { tr } from "../chat/config"
 import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
-import { mailAccounts, mailDisconnect, mailDraft } from "./actions"
+import { mailAccounts, mailDraft } from "./actions"
 import { copy, type Text } from "./config"
 import { MailList } from "./list"
+import { getAccounts, putAccounts } from "./memo"
 import { ListPlaceholder } from "./list-placeholder"
 import { Mailboxes, useMailboxes } from "./mailboxes"
 import {
@@ -52,7 +53,7 @@ import { sourcesOf, sumOf } from "./sources"
 import { useMailContext } from "./use-mail-context"
 import { type FullProps, type SearchProps } from "./toolbar"
 import type { Draft, MailAccount, MailFolder, MailMessage, Thread } from "./types"
-import { onNewMail, refreshMail } from "./unread"
+import { onNewMail } from "./unread"
 const INBOX_ONLY: MailFolder[] = [{ name: "INBOX", label: "INBOX", role: "inbox" }]
 
 export default function Messages({ lang }: { lang: Locale }): React.JSX.Element | null {
@@ -62,7 +63,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const { dept } = useDepartment()
   const params = useSearchParams()
   const router = useRouter()
-  const [accounts, setAccounts] = useState<MailAccount[] | null>(null)
+  const [accounts, setAccounts] = useState<MailAccount[] | null>(getAccounts)
   // Why the accounts could not be read (null: they were, or not yet); the empty lists say it instead of staying blank.
   const [accountsError, setAccountsError] = useState<Text | null>(null)
   const [compose, setCompose] = useState<Compose | null>(null)
@@ -97,6 +98,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
     () =>
       mailAccounts()
         .then((a) => {
+          putAccounts(a)
           setAccounts(a)
           setAccountsError(null)
         })
@@ -162,7 +164,13 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const sender = address && connected ? address : picked && connectedList.includes(picked) ? picked : connectedList.includes(own) ? own : (connectedList[0] ?? null)
   const startCompose = (draft: Draft, from: string, reply?: { uid: number; folder: string }) => {
     setNotice(null)
-    setCompose({ id: Date.now(), address: from, draft, inReplyTo: reply?.uid, inReplyFolder: reply?.folder })
+    setCompose({
+      id: Date.now(),
+      address: from,
+      draft,
+      inReplyTo: reply?.uid,
+      inReplyFolder: reply?.folder,
+    })
   }
   const newMessage = () => (sender ? startCompose({ to: "", subject: "", body: "" }, sender) : setConnecting(address ?? defaultMailbox(dept)))
   const draftFrom = async (kind: DraftKind, m: MailMessage) => {
@@ -187,7 +195,17 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
     },
   }
 
-  const sources = sourcesOf({ accounts, allBox, connectedList, picked, foldersMap, allFolder, connected, address, folder })
+  const sources = sourcesOf({
+    accounts,
+    allBox,
+    connectedList,
+    picked,
+    foldersMap,
+    allFolder,
+    connected,
+    address,
+    folder,
+  })
   const sum = sumOf(sources, counts)
   const here = (myFolders ?? INBOX_ONLY).find((f) => f.name === folder)
   const role = allBox ? allFolder! : (here?.role ?? "other")
@@ -226,8 +244,6 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
             counts={onlyMailbox(counts, picked)}
             current={ALL_FOLDERS.find((r) => r === role) ?? null}
             onBack={() => setMobileBoxes(false)}
-            onConnect={setConnecting}
-            onDisconnect={(a) => void mailDisconnect(a).finally(() => { refreshMail(); void loadAccounts() })}
           />
         </aside>
 

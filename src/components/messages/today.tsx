@@ -29,8 +29,8 @@ function dedupe(list: CalEvent[]): CalEvent[] {
   })
 }
 
-export function TodayEvents({ lang, addresses }: { lang: Locale; addresses: string[] }) {
-  const t = tr(lang === "ar")
+/** Today's events over these mailboxes' calendars (null until known). Shared by the sidebar's Calendar count and the list below it. */
+export function useTodayEvents(addresses: string[]): CalEvent[] | null {
   const inApp = useInMachine()
   // The day in this computer's zone; after midnight the next render asks for the new one. Rust reads both calendars every
   // five minutes while this window holds the lease and sends the lists when they changed.
@@ -39,11 +39,15 @@ export function TodayEvents({ lang, addresses }: { lang: Locale; addresses: stri
   const from = isoOf(instantOf(day, 0, tz))
   const to = isoOf(instantOf(addDays(day, 1), 0, tz))
   const { value, loaded } = useDayEvents("today", addresses, from, to, inApp === true)
-  const events = useMemo(
+  return useMemo(
     () => (addresses.length === 0 ? [] : loaded ? eventsOn(dedupe((value ?? []).flatMap((l) => l ?? [])), day, tz).filter((e) => !e.cancelled) : null),
     [addresses.length, loaded, value, day, tz],
   )
+}
 
+export function TodayEvents({ lang, events }: { lang: Locale; events: CalEvent[] | null }) {
+  const t = tr(lang === "ar")
+  const tz = localZone()
   if (events === null) return null
   if (events.length === 0) return <p className="text-muted-foreground px-2 py-1 text-xs">{t(copy.noEventsToday)}</p>
   return (
@@ -55,7 +59,11 @@ export function TodayEvents({ lang, addresses }: { lang: Locale; addresses: stri
             {e.title}
           </span>
           {isMeeting(e.location) && (
-            <Link href={meetingHref(lang, e.uid, e.title)} aria-label={`${t(copy.join)}: ${e.title}`} className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
+            <Link
+              href={meetingHref(lang, e.uid, e.title)}
+              aria-label={`${t(copy.join)}: ${e.title}`}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+            >
               <Video className="size-3" aria-hidden />
               {t(copy.join)}
             </Link>

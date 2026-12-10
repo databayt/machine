@@ -5,11 +5,13 @@
 // message open); only what the mail plugin supports is here (no flag).
 import { Archive, ChevronLeft, FolderInput, MailOpen, Maximize2, Minimize2, NotebookPen, Reply, ReplyAll, Search, ShieldX, SquarePen, Forward, Trash2, X } from "lucide-react"
 
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 import { tr } from "../chat/config"
 import { copy, type Text } from "./config"
+import { BAR, glass } from "./styles"
 import type { FolderRole } from "./types"
 
 export interface SearchProps {
@@ -68,7 +70,15 @@ export function SearchField({ s, isAr, className }: { s: SearchProps; isAr: bool
         className="dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-full rounded-md border bg-transparent ps-8 pe-8 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
       />
       {(s.typed || s.active) && (
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={t(copy.clearSearch)} title={t(copy.clearSearch)} onClick={s.onClear} className="absolute end-0 top-1/2 size-7 -translate-y-1/2 rounded-md">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t(copy.clearSearch)}
+          title={t(copy.clearSearch)}
+          onClick={s.onClear}
+          className="absolute end-0 top-1/2 size-7 -translate-y-1/2 rounded-md"
+        >
           <X />
         </Button>
       )}
@@ -106,7 +116,7 @@ export function Toolbar({
   const a = actions
   const off = !a || a.busy
   return (
-    <div className="border-border/60 flex shrink-0 items-center gap-0.5 overflow-hidden border-b px-3 py-2">
+    <div className={cn(BAR.cls, glass, "sticky top-0 z-10 box-border overflow-hidden")}>
       {onBack && (
         <Button type="button" size="icon-sm" variant="ghost" aria-label={t(copy.back)} title={t(copy.back)} onClick={onBack} className="lg:hidden">
           <ChevronLeft className="rtl:rotate-180" />

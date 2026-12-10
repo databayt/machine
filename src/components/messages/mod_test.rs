@@ -146,8 +146,12 @@ fn request(to: &[&str], subject: &str, body: &str, reply: Option<u32>) -> SendRe
         address: HI.into(),
         to: to.iter().map(|s| (*s).to_owned()).collect(),
         cc: Vec::new(),
+        bcc: Vec::new(),
+        reply_to: None,
         subject: subject.into(),
         body: body.into(),
+        html: None,
+        from_name: None,
         in_reply_to: reply,
         in_reply_folder: None,
         attachments: Vec::new(),
@@ -230,7 +234,7 @@ fn a_mailbox_that_is_not_connected_cannot_list_read_or_send() {
     let imap = FakeImap::default();
     let smtp = FakeSmtp::default();
     assert_eq!(run(service::list(&store, &imap, HI, "INBOX", 0, None)).unwrap_err(), MailError::NotConnected);
-    assert_eq!(run(service::read(&store, &imap, HI, "INBOX", 1, false)).unwrap_err(), MailError::NotConnected);
+    assert_eq!(run(service::read(&store, &imap, HI, "INBOX", 1, false, false)).unwrap_err(), MailError::NotConnected);
     assert_eq!(run(service::send(&store, &imap, &smtp, &request(&["a@b.com"], "s", "b", None), &[])).unwrap_err(), MailError::NotConnected);
     assert!(imap.calls().is_empty());
 }
@@ -242,6 +246,7 @@ fn the_list_summarizes_each_message_and_knows_when_there_is_more() {
     *imap.page.lock().unwrap() = RawPage {
         total: PAGE_SIZE + 3,
         items: vec![Raw { uid: 9, seen: false, answered: true, attach: true, bytes: PLAIN.to_vec() }, Raw { uid: 4, seen: true, answered: false, attach: false, bytes: HTML_ONLY.to_vec() }],
+        ..RawPage::default()
     };
     let p = run(service::list(&store, &imap, HI, "INBOX", 0, None)).unwrap();
     assert!(p.has_more);
@@ -268,15 +273,23 @@ fn a_snippet_is_about_140_characters_of_collapsed_text() {
 }
 
 #[test]
+fn a_peek_read_leaves_the_message_unseen() {
+    let store = Store::with(HI);
+    let imap = FakeImap { inbox: HashMap::from([(7, PLAIN.to_vec())]), ..FakeImap::default() };
+    run(service::read(&store, &imap, HI, "INBOX", 7, false, true)).unwrap();
+    assert_eq!(imap.calls(), vec!["fetch INBOX 7 seen=false"]);
+}
+
+#[test]
 fn reading_returns_text_only_and_marks_the_message_seen() {
     let store = Store::with(HI);
     let imap = FakeImap { inbox: HashMap::from([(1, HTML_ONLY.to_vec()), (2, WITH_FILE.to_vec())]), ..FakeImap::default() };
-    let m = run(service::read(&store, &imap, HI, "INBOX", 1, false)).unwrap();
+    let m = run(service::read(&store, &imap, HI, "INBOX", 1, false, false)).unwrap();
     let html = m.html.as_deref().unwrap();
     assert!(!html.contains("alert") && !html.contains("<script") && !html.contains("<style") && html.contains("Hi &amp; welcome"), "{html}");
     assert!(!m.body.contains('<') && !m.body.contains("alert") && !m.body.contains("color:red"), "{}", m.body);
     assert!(m.body.contains("Hi & welcome") && m.body.contains("Second line"));
-    let m = run(service::read(&store, &imap, HI, "INBOX", 2, false)).unwrap();
+    let m = run(service::read(&store, &imap, HI, "INBOX", 2, false, false)).unwrap();
     assert_eq!(m.body, "See attached.");
     assert_eq!(m.attachments.len(), 1);
     assert_eq!(m.attachments[0].name, "invoice.pdf");

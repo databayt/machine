@@ -116,8 +116,8 @@ test("tree: gating, and setup's children without the app stages", () => {
   const input = { isAr: false, inApp: false, engine: false, stages, steps: [] }
   const ids = (n: ReturnType<typeof buildTree>, p: string) => n.find((x) => x.id === p)?.children?.map((c) => c.id)
   assert.deepEqual(ids(buildTree(input), "settings"), ["general", "stage:identity", "stage:repos"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "model", "agents", "config", "health", "stage:identity", "stage:repos"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "model", "agents", "config", "health", "engine", "jobs", "stage:identity", "stage:repos"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "mail", "model", "agents", "config", "health", "stage:identity", "stage:repos"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "mail", "model", "agents", "config", "health", "engine", "jobs", "stage:identity", "stage:repos"])
   assert.deepEqual(ids(buildTree(input), "root"), [".claude", "repos"])
   const repos = buildTree(input).find((x) => x.id === "root")?.children?.find((c) => c.id === "repos")
   assert.equal(repos?.href("ar"), "/ar/root/?dir=repos")

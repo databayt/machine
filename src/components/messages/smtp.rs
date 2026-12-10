@@ -13,10 +13,10 @@ use super::{
 
 pub struct RealSmtp;
 
-/// 535 and its kin are a wrong password; a reply from the server is a refusal; the rest is the wire.
+/// 535 and its kin are a wrong sending password; a reply from the server is a refusal; the rest is the wire.
 fn classify(e: &lettre::transport::smtp::Error) -> MailError {
     match e.status().map(|c| c.to_string()).as_deref() {
-        Some("530" | "534" | "535") => MailError::BadPassword,
+        Some("530" | "534" | "535") => MailError::SendPassword,
         _ if e.is_permanent() || e.is_transient() || e.is_response() => MailError::Rejected,
         _ => MailError::Unreachable,
     }

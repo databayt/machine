@@ -5,7 +5,8 @@
 
 const READER_CSS: &str = "body{margin:0;padding:12px;font:15px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;background:#fff;overflow-wrap:anywhere}\
 img{max-width:100%;height:auto}table{max-width:100%}a{color:#0b57d0}\
-blockquote{margin:0.5em 0;padding-inline-start:.75em;border-inline-start:3px solid #ddd;color:#555}pre{white-space:pre-wrap}";
+blockquote{margin:0.5em 0;padding-inline-start:.75em;border-inline-start:3px solid #ddd;color:#555}pre{white-space:pre-wrap}\
+img{animation:kunblur .45s ease-out both}@keyframes kunblur{from{filter:blur(12px);opacity:.3}to{filter:none;opacity:1}}@media (prefers-reduced-motion:reduce){img{animation:none}}";
 
 /// The document for the sandboxed frame.
 #[must_use]

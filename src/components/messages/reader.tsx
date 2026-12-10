@@ -18,6 +18,9 @@ import { errorText as contactsErrorText } from "../contacts/pure"
 import { mailDelete, mailDownload, mailMove, mailRead, mailSetSeen } from "./actions"
 import { copy, READER_SANDBOX } from "./config"
 import { MailReaderSkeleton } from "./loading"
+import { getBody, putBody } from "./memo"
+import { READER } from "./styles"
+import { cn } from "@/lib/utils"
 import { folderByRole, roleOf } from "./route"
 import { errorText, folderLabel } from "./words"
 import { type FullProps, Toolbar, type MessageActions, type SearchProps } from "./toolbar"
@@ -72,7 +75,7 @@ export function Reader({
 }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
-  const [msg, setMsg] = useState<MailMessage | null>(null)
+  const [msg, setMsg] = useState<MailMessage | null>(() => getBody(address, folder, uid, false))
   const [allowRemote, setAllowRemote] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -89,7 +92,7 @@ export function Reader({
   // Another message (or mailbox) starts blocked again; "Show images" re-reads with them allowed.
   useEffect(() => {
     setAllowRemote(false)
-    setMsg(null)
+    setMsg(getBody(address, folder, uid, false))
     setError(null)
     setNotice(null)
     setBusy(false)
@@ -125,6 +128,7 @@ export function Reader({
     let live = true
     mailRead(address, folder, uid, allowRemote)
       .then((m) => {
+        putBody(address, folder, uid, allowRemote, m)
         if (!live) return
         setMsg(m)
         refreshMail()
@@ -154,7 +158,11 @@ export function Reader({
     setBusy(true)
     setError(null)
     try {
-      const n = await notesCreate({ title: msg.subject || t(copy.noSubject), mail: messageId, event: null })
+      const n = await notesCreate({
+        title: msg.subject || t(copy.noSubject),
+        mail: messageId,
+        event: null,
+      })
       router.push(notesHref(lang, n.path))
     } catch (e) {
       setError(t(errorText(e)))
@@ -209,9 +217,15 @@ export function Reader({
   const others = thread.filter((m) => m.uid !== uid)
   const now = Date.now()
   const here = folders.find((x) => x.name === folder)
-  const when = msg?.date ? new Intl.DateTimeFormat(isAr ? "ar-u-nu-latn" : "en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(msg.date)) : ""
+  const when = msg?.date
+    ? new Intl.DateTimeFormat(isAr ? "ar-u-nu-latn" : "en", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(msg.date))
+    : ""
   return (
-    <>
+    // One scroller: the toolbar is sticky glass at its top, the message scrolls under it.
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <Toolbar isAr={isAr} onBack={onBack} onCompose={onCompose} search={search} actions={actions} full={full} />
 
       {notice && (
@@ -226,15 +240,8 @@ export function Reader({
       ) : !msg ? (
         <MailReaderSkeleton />
       ) : (
-        <article className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
-          <MessageHeader
-            msg={msg}
-            lang={lang}
-            meta={[here && folderLabel(here, lang), when].filter(Boolean).join(" · ")}
-            addable={known === false}
-            busy={busy}
-            onAdd={() => void addSender()}
-          />
+        <article className={cn("flex min-h-0 flex-1 flex-col", READER.gap, READER.pad)}>
+          <MessageHeader msg={msg} lang={lang} meta={[here && folderLabel(here, lang), when].filter(Boolean).join(" · ")} addable={known === false} busy={busy} onAdd={() => void addSender()} />
 
           {msg.inviteIcs && <InviteCard ics={msg.inviteIcs} address={address} />}
 
@@ -291,6 +298,6 @@ export function Reader({
           <ThreadList lang={lang} others={others} now={now} onOpen={onOpen} />
         </article>
       )}
-    </>
+    </div>
   )
 }

@@ -67,7 +67,7 @@ export function MessagePane({
       {compose ? (
         <>
           <Toolbar isAr={isAr} onBack={onBack} onCompose={onCompose} search={search} full={full} />
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4">
             <Composer
               key={compose.id}
               address={compose.address}

@@ -65,6 +65,12 @@ pub fn secret_account(address: &str) -> String {
     format!("mail/{address}")
 }
 
+/// The credential-store account a mailbox's SMTP (sending) password lives under, when it differs from the IMAP one.
+#[must_use]
+pub fn smtp_secret_account(address: &str) -> String {
+    format!("smtp/{address}")
+}
+
 /// A password is one line: no control characters, not empty, not huge.
 ///
 /// # Errors
@@ -92,7 +98,7 @@ pub enum FolderRole {
 }
 
 /// One IMAP folder. `name` is what the server calls it (sent back as-is); `label` is for people.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "messages/types.ts")]
 pub struct MailFolder {
     pub name: String,
@@ -102,7 +108,7 @@ pub struct MailFolder {
 
 /// How many messages a folder holds and how many of them are unread (`STATUS (MESSAGES UNSEEN)`).
 /// `name` is the server's folder name, as in `MailFolder.name`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "messages/types.ts")]
 pub struct FolderCount {
     pub name: String,
@@ -255,8 +261,20 @@ pub struct SendRequest {
     pub address: String,
     pub to: Vec<String>,
     pub cc: Vec<String>,
+    /// Blind copies: in the envelope, never in a header.
+    #[serde(default)]
+    pub bcc: Vec<String>,
+    /// Where answers go when it is not the mailbox itself.
+    #[serde(default)]
+    pub reply_to: Option<String>,
     pub subject: String,
     pub body: String,
+    /// The rich body, as the composer wrote it; cleaned before it is sent. `body` stays the plain-text alternative.
+    #[serde(default)]
+    pub html: Option<String>,
+    /// The display name for the From header (from the mailbox's settings); the bare address when absent.
+    #[serde(default)]
+    pub from_name: Option<String>,
     pub in_reply_to: Option<u32>,
     /// The folder `in_reply_to` is in (INBOX when absent).
     pub in_reply_folder: Option<String>,
