@@ -36,8 +36,13 @@
 //! macOS Keychain through the adapter's `loginStep`, and finishes an emailed code with kun's `mail-code.sh`.
 //! It is the one place a login is read; the secret never leaves that file (no log, no error, no result).
 //!
+//! **Threads** (databayt/machine#140): an ask that carries a home chat's thread id keeps one conversation per thread.
+//! The seat is sent to the thread's saved address (a new conversation when it has none) before the prompt, the
+//! address is read back once the answer settles, and both sides are saved under `~/.kun/machine/seat-threads/<id>.json`
+//! (`thread.rs`, `thread_run.rs`, `thread_url.rs`). A turn of a thread waits 10 s between asks, not 45 s.
+//!
 //! Commands: `web_seats`, `web_open`, `web_hide`, `web_close`, `web_status`, `web_transcript`,
-//! `web_ask`, `web_signin`. The driver (`DriverKind::Web`, `driver::run`) calls [`run_seat`] with the same events.
+//! `web_ask`, `web_signin`, `seat_threads`, `seat_thread`. The driver (`DriverKind::Web`, `driver::run`) calls [`run_seat`] with the same events.
 
 // Brand names (ChatGPT, DeepSeek, IndexedDB) are prose here, not code.
 #![allow(clippy::doc_markdown)]
@@ -56,13 +61,18 @@ mod signin;
 mod signin_rules;
 mod state;
 mod tasks;
+mod thread;
+mod thread_cmd;
+mod thread_run;
+mod thread_url;
 mod types;
 mod validation;
 
 pub use account::status_state;
-pub use ask::run_seat;
+pub use ask::{run_seat, run_seat_in};
 pub use backend::store_id;
-pub use config::{ASK_TIMEOUT, MAX_PROMPT_BYTES, MIN_GAP, STABLE_FOR};
+pub use config::{ASK_TIMEOUT, MAX_PROMPT_BYTES, MIN_GAP, STABLE_FOR, THREAD_GAP};
+pub use thread::{is_fresh, valid_thread_id};
 pub use queries::{adapters_dir, known_seat_ids, load_index, seat_infos};
 pub use scripts::{
     TASK_STATE_SCRIPT, account_script, decode_result, init_script, send_script, status_from, status_script, task_step_script,
@@ -71,7 +81,7 @@ pub use scripts::{
 pub use settle::{Settle, gap_wait};
 pub use tasks::{seat_busy, bring_to_front, close_task, eval_task, hide_task, open_task, open_task_for, open_task_in, place_task};
 pub use backend::task_label;
-pub use types::{Rect, Seat, SeatInfo, SeatList, SeatStatus, SigninResult, TaskPage, Turn, WebError};
+pub use types::{Rect, Seat, SeatInfo, SeatList, SeatStatus, SeatThread, SeatThreadSummary, SeatTurn, SigninResult, TaskPage, ThreadAsk, Turn, WebError};
 pub use validation::{
     allowed_navigation, page_url_ok, parse_index, parse_page_url, parse_task_index, valid_page_id, valid_seat_id, valid_task_id,
 };
@@ -101,3 +111,6 @@ mod tests;
 #[cfg(test)]
 #[path = "signin_test.rs"]
 mod signin_tests;
+#[cfg(test)]
+#[path = "thread_test.rs"]
+mod thread_tests;

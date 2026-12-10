@@ -195,5 +195,5 @@ async fn web_open_external(url: String) -> Result<(), WebError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask, web_signin, web_page, web_open_external]
+    tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask, web_signin, web_page, web_open_external, super::thread_cmd::seat_threads, super::thread_cmd::seat_thread]
 }

@@ -27,7 +27,9 @@ use super::{ask, clean, ready, refine, repo_menu, suggest};
 /// `route` is absent: it picks the route called `plan` or `do`. Run-time failures arrive as an
 /// `error` event; only bad arguments reject the call. `department` is the main gate's pick for this
 /// message (a department the profile authorizes; anything else is ignored): it replaces the one chosen in
-/// Settings for this run only, and the data-class guard below reads the department it names.
+/// Settings for this run only, and the data-class guard below reads the department it names. `thread` (1 to 80 of
+/// `[A-Za-z0-9_-]`, else the call rejects) is the home chat's id: only a web seat uses it, as one saved conversation
+/// per thread, and its first ask carries a public-safe brief. Any other target ignores it.
 #[tauri::command]
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the IPC surface: one named argument per field the UI sends; one run, start to end
 async fn ask(
@@ -53,6 +55,7 @@ async fn ask(
     dirs: Option<Vec<String>>,
     private: Option<bool>,
     aware: Option<Aware>,
+    thread: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     ask::ask_turn(
@@ -78,6 +81,7 @@ async fn ask(
         dirs,
         private,
         aware,
+        thread,
         channel,
     )
     .await

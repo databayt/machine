@@ -7,6 +7,7 @@ import { PencilIcon, PlayIcon, Trash2Icon, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 import { RepoIcon } from "../chat/repo-logo"
+import { isSeatRow } from "../chat/seat-thread-pure"
 import { iconButton } from "../plugins/card"
 import { COPY, pill, type Copy } from "./config"
 import { MoveToBlock } from "./move"
@@ -93,6 +94,15 @@ interface RowActionsProps {
 
 /** A session row's buttons: resume, move to a block, rename, delete (which asks first). */
 export function RowActions({ s, href, name, t, isAr, confirm, setConfirm, remove, startRename, names, current, onMove }: RowActionsProps) {
+  // A seat conversation is kept by the seat: it can be opened again, not renamed, moved or deleted here.
+  if (isSeatRow(s.id))
+    return (
+      <span className="relative z-10 flex shrink-0 items-center gap-1">
+        <Link href={href} aria-label={`${t(COPY.resume)}: ${name}`} title={t(COPY.resume)} className={iconButton}>
+          <PlayIcon className="size-4 rtl:rotate-180" aria-hidden />
+        </Link>
+      </span>
+    )
   if (confirm === s.id)
     return (
       <span className="relative z-10 flex shrink-0 items-center gap-2">

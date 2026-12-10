@@ -118,3 +118,51 @@ pub struct SigninResult {
     pub ok: bool,
     pub reason: String,
 }
+
+/// One saved turn of a seat thread: what the person said, or what the seat answered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "brainstorm/types.ts")]
+pub struct SeatTurn {
+    /// `user` or `assistant`.
+    pub role: String,
+    pub text: String,
+    /// Milliseconds since the epoch.
+    #[ts(type = "number")]
+    pub at: u64,
+}
+
+/// One home chat's conversation on a seat, saved under `~/.kun/machine/seat-threads/<id>.json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "brainstorm/types.ts")]
+pub struct SeatThread {
+    pub id: String,
+    pub seat: String,
+    /// The seat's own address of the conversation, once the seat has opened one.
+    pub url: Option<String>,
+    pub title: String,
+    /// Milliseconds since the epoch.
+    #[ts(type = "number")]
+    pub updated: u64,
+    pub turns: Vec<SeatTurn>,
+}
+
+/// A row of `seat_threads`: a thread without its turns.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "brainstorm/types.ts")]
+pub struct SeatThreadSummary {
+    pub id: String,
+    pub seat: String,
+    pub title: String,
+    /// Milliseconds since the epoch.
+    #[ts(type = "number")]
+    pub updated: u64,
+    pub turns: u32,
+}
+
+/// The thread an ask belongs to: the home chat's id, and the person's own words (the prompt may carry a brief).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "brainstorm/types.ts")]
+pub struct ThreadAsk {
+    pub id: String,
+    pub said: String,
+}

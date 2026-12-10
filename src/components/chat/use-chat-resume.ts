@@ -2,12 +2,15 @@
 
 // chat — a resumed session: its title, department and sub-department
 import { getSession } from "../sessions/actions";
+import { seatThread } from "../brainstorm/actions";
+import { setChatPick } from "./target-pure";
+import { setThread, turnsToMessages, validThread } from "./seat-thread-pure";
 import { packInfo } from "../pack/actions";
 import { useEffect } from "react";
 import type { Bag5 } from "./chat-bag";
 
 export function useChatResume(s: Bag5) {
-  const { inApp, resume, setResumed, resumeTitle, sessionCtx, sessionDept, setPinned } = s;
+  const { inApp, resume, seatOpen, setResumed, setMessages, resumeTitle, sessionCtx, sessionDept, setPinned } = s;
   useEffect(() => {
     if (!inApp || !resume) return;
     void getSession(resume)
@@ -26,4 +29,21 @@ export function useChatResume(s: Bag5) {
       .catch(() => setResumed(resumeTitle ?? null));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the title only names a session the app has no record of
   }, [inApp, resume]);
+  // A saved seat conversation (Sessions): its turns come back, this chat goes to that seat, and the next message continues the
+  // same conversation on the seat's page (the thread id is the one it was saved under).
+  useEffect(() => {
+    if (!inApp || !seatOpen || !validThread(seatOpen.thread)) return;
+    let live = true;
+    setThread(seatOpen.thread);
+    void seatThread(seatOpen.thread).then((t) => {
+      if (!live || !t) return;
+      setChatPick(`seat:${t.seat}`);
+      setMessages(turnsToMessages(t.turns));
+      setResumed(t.title || null);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the chat is keyed by the thread: it opens once
+  }, [inApp, seatOpen?.thread]);
 }

@@ -225,6 +225,7 @@ async fn live_bus() {
         env: vec![("KUN_DOOR_DIR".into(), dir.display().to_string())],
         permission_mode: PermissionMode::Auto,
         seat: None,
+        thread: None,
     };
     let ctx = bus::CallerCtx { private: false, locked: None, route: crate::model::Brain::Claude, root_job: "live-1".into(), workspace: None };
     let (job, guard) = bus::global().attach(&job, &ctx);

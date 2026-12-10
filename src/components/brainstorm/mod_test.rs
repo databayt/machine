@@ -232,6 +232,9 @@ impl Backend for FakePage {
         done(serde_json::to_string(&answer.to_string()).unwrap());
         Ok(())
     }
+    fn navigate_seat(&self, _id: &str, _url: &str) -> Result<(), WebError> {
+        Ok(())
+    }
 }
 
 fn st(job: &str, busy: bool, answer: &str) -> Value {

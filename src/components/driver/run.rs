@@ -169,7 +169,7 @@ async fn run_web(job: &Job, emit: impl FnMut(Event) + Send) -> Result<(), Driver
     }
     validate_extras(job)?;
     let secs = job.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
-    tokio::time::timeout(Duration::from_secs(u64::from(secs)), crate::brainstorm::run_seat(seat, &job.prompt, emit))
+    tokio::time::timeout(Duration::from_secs(u64::from(secs)), crate::brainstorm::run_seat_in(seat, &job.prompt, job.thread.as_ref(), emit))
         .await
         .map_err(|_| DriverError::Timeout(secs))
 }

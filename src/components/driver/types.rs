@@ -152,6 +152,10 @@ pub struct Job {
     #[serde(default)]
     #[ts(optional)]
     pub seat: Option<String>,
+    /// The home chat's thread on that seat: the seat keeps one conversation per thread (see `brainstorm`).
+    #[serde(default)]
+    #[ts(optional)]
+    pub thread: Option<crate::brainstorm::ThreadAsk>,
 }
 
 /// What the UI sees while a job runs. Normalized across drivers.

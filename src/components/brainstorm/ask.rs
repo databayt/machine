@@ -3,13 +3,14 @@ use std::time::Instant;
 use super::{
     account::note_account,
     backend::Backend,
-    config::{ASK_TIMEOUT, LOAD_TIMEOUT, MAX_PROMPT_BYTES, POLL_EVERY},
+    config::{ASK_TIMEOUT, LOAD_TIMEOUT, MAX_PROMPT_BYTES, POLL_EVERY, gap_for},
     eval::{ensure, eval_value},
     queries::{adapters_dir, find_seat, read_adapter},
     scripts::{send_script, status_from, status_script},
     settle::Settle,
     state::{SeatGuard, backend, state},
-    types::WebError,
+    thread_run,
+    types::{ThreadAsk, WebError},
 };
 use crate::driver::Event;
 
@@ -43,21 +44,26 @@ pub(super) async fn wait_ready(b: &dyn Backend, id: &str, adapter: &str, name: &
     Err(WebError::Page(format!("{name} did not load: check the connection, or open Brainstorm, {name}")))
 }
 
-/// Sends `prompt` to the seat and waits for the final answer.
-async fn ask_inner(b: &dyn Backend, id: &str, prompt: &str, emit: &mut (impl FnMut(Event) + Send)) -> Result<(), WebError> {
+/// Sends `prompt` to the seat and waits for the final answer. With a `thread` the seat first moves to that
+/// thread's conversation (a new one when it has none), and the exchange is saved once the answer has settled.
+async fn ask_inner(b: &dyn Backend, id: &str, prompt: &str, thread: Option<&ThreadAsk>, emit: &mut (impl FnMut(Event) + Send)) -> Result<(), WebError> {
     if prompt.trim().is_empty() || prompt.len() > MAX_PROMPT_BYTES {
         return Err(WebError::BadPrompt);
     }
     let dir = adapters_dir(&crate::engine::kun_dir());
     let seat = find_seat(&dir, id)?;
     let adapter = read_adapter(&dir, id).ok_or_else(|| WebError::NoAdapter(seat.name.clone()))?;
-    let guard = SeatGuard::take(id, Instant::now())?;
+    let active = thread_run::open(&seat, thread);
+    let guard = SeatGuard::take_with(id, Instant::now(), gap_for(active.is_some()))?;
     emit(Event::Tool { name: format!("{} (web)", seat.name), summary: None });
     if !guard.wait.is_zero() {
         tokio::time::sleep(guard.wait).await;
     }
     ensure(b, id, None)?;
     wait_ready(b, id, &adapter, &seat.name).await?;
+    if let Some(active) = &active {
+        thread_run::bind(b, &seat, &adapter, active).await?;
+    }
 
     let before = eval_value(b, id, status_script(&adapter)).await?;
     let baseline = before["answer"].as_str().unwrap_or_default().to_owned();
@@ -88,6 +94,9 @@ async fn ask_inner(b: &dyn Backend, id: &str, prompt: &str, emit: &mut (impl FnM
             continue;
         }
         if let Some(answer) = settle.feed(started.elapsed(), st.busy, v["answer"].as_str().unwrap_or_default()) {
+            if let Some(active) = &active {
+                thread_run::finish(b, &seat, &adapter, active, &answer).await;
+            }
             emit(Event::Text { text: answer.clone() });
             emit(Event::Done { session: None, ok: true, result: Some(answer) });
             return Ok(());
@@ -98,9 +107,14 @@ async fn ask_inner(b: &dyn Backend, id: &str, prompt: &str, emit: &mut (impl FnM
 
 /// Runs one ask and reports it as driver events; every failure becomes an `error` event.
 pub(super) async fn ask_events(b: &dyn Backend, id: &str, prompt: &str, emit: &mut (impl FnMut(Event) + Send)) {
+    ask_threaded(b, id, prompt, None, emit).await;
+}
+
+/// [`ask_events`] for a turn of a thread (or none).
+pub(super) async fn ask_threaded(b: &dyn Backend, id: &str, prompt: &str, thread: Option<&ThreadAsk>, emit: &mut (impl FnMut(Event) + Send)) {
     // Every seat run tells the readiness list how it ended: an answer, a sign-in or a limit.
     let mut watch = crate::chat::ready::Watch::default();
-    let result = ask_inner(b, id, prompt, &mut |e: Event| {
+    let result = ask_inner(b, id, prompt, thread, &mut |e: Event| {
         watch.see(&e);
         emit(e);
     })
@@ -115,9 +129,14 @@ pub(super) async fn ask_events(b: &dyn Backend, id: &str, prompt: &str, emit: &m
 
 /// The driver's door: runs `prompt` on seat `id` (`web:<id>`), emitting the same events as any driver.
 /// Never raises the window: the seat is hidden unless the Brainstorm page is already showing it.
-pub async fn run_seat(id: &str, prompt: &str, mut emit: impl FnMut(Event) + Send) {
+pub async fn run_seat(id: &str, prompt: &str, emit: impl FnMut(Event) + Send) {
+    run_seat_in(id, prompt, None, emit).await;
+}
+
+/// [`run_seat`] for a turn of a home chat's thread: the seat keeps one conversation per thread, saved here.
+pub async fn run_seat_in(id: &str, prompt: &str, thread: Option<&ThreadAsk>, mut emit: impl FnMut(Event) + Send) {
     match backend() {
-        Ok(b) => ask_events(b.as_ref(), id, prompt, &mut emit).await,
+        Ok(b) => ask_threaded(b.as_ref(), id, prompt, thread, &mut emit).await,
         Err(e) => emit(ask_error(&e)),
     }
 }

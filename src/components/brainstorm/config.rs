@@ -4,6 +4,10 @@ use super::types::Rect;
 
 /// At least this long between the starts of two asks on one seat.
 pub const MIN_GAP: Duration = Duration::from_secs(45);
+/// The gap for an ask that carries a thread: a home chat turn paced by a person, not a script.
+pub const THREAD_GAP: Duration = Duration::from_secs(10);
+/// After a navigation the old page may still answer for a moment: wait this long before polling the new one.
+pub(super) const NAV_SETTLE: Duration = if cfg!(test) { Duration::ZERO } else { Duration::from_secs(2) };
 /// An answer must hold still this long (and the seat be idle) before it is the answer.
 pub const STABLE_FOR: Duration = Duration::from_secs(3);
 /// An ask gives up after this long.
@@ -23,3 +27,9 @@ pub(super) const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15
 
 /// The one site the in-app pages (Help, Mathematics) may show.
 pub(super) const PAGE_HOST: &str = "kun.databayt.org";
+
+/// The gap between two asks of a seat: [`THREAD_GAP`] for a thread's turn, [`MIN_GAP`] for everything else.
+#[must_use]
+pub(super) const fn gap_for(thread: bool) -> Duration {
+    if thread { THREAD_GAP } else { MIN_GAP }
+}

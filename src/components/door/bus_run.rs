@@ -132,6 +132,7 @@ impl Bus {
             env: vec![(BUS_ENV.to_owned(), guard.token().to_owned())],
             permission_mode: permission,
             seat: None,
+            thread: None,
         };
         let events = tokio::select! {
             events = runner.agent(&job) => Some(events),

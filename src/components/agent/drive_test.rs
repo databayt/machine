@@ -30,6 +30,7 @@ fn job(cwd: &Path, prompt: &str) -> Job {
         env: Vec::new(),
         permission_mode: PermissionMode::Auto,
         seat: None,
+        thread: None,
     }
 }
 

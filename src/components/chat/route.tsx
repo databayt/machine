@@ -13,6 +13,8 @@ export default function ChatRoute({ lang }: { lang: Locale }) {
   const prompt = q.get("prompt") ?? undefined
   const task = q.get("task") ?? undefined
   const title = q.get("title") ?? undefined
+  const seat = q.get("seat") ?? undefined
+  const thread = q.get("thread") ?? undefined
   // Keyed by the resumed session and the starter, so opening another from the menu starts that chat fresh.
-  return <ChatContent key={`${resume ?? "new"}|${prompt ?? ""}`} lang={lang} session={resume} title={title} prompt={prompt} task={task} />
+  return <ChatContent key={`${resume ?? "new"}|${prompt ?? ""}|${thread ?? ""}`} lang={lang} session={resume} title={title} prompt={prompt} task={task} seat={seat} thread={thread} />
 }

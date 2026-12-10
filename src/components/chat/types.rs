@@ -35,6 +35,8 @@ pub enum ChatError {
     BadTask,
     #[error("a web run needs its seat (chatgpt, deepseek, glm or gemini)")]
     BadSeat,
+    #[error("the thread id must be 1 to 80 letters, digits, dashes or underscores")]
+    BadThread,
     #[error("that task was not started here: start it from the task list first")]
     TaskNotStarted,
     #[error("the model is not valid: use letters, digits and . _ : / @ # - (never Fable), up to 128 characters")]

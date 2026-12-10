@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 
 import { deptIcon } from "../chat/department-select"
 import { RepoIcon } from "../chat/repo-logo"
+import { isSeatRow } from "../chat/seat-thread-pure"
 import { COPY, pill, quiet, type Copy } from "./config"
 import type { Group, View } from "./resume-pure"
 import type { Session } from "./types"
@@ -50,7 +51,10 @@ interface GroupActionProps {
   resumeAll: (group: string, rows: Session[]) => Promise<void>
 }
 
-export function GroupAction({ group, rows, t, runGroup, askAll, setAskAll, stopAll, resumeAll }: GroupActionProps) {
+export function GroupAction({ group, rows: all, t, runGroup, askAll, setAskAll, stopAll, resumeAll }: GroupActionProps) {
+  // Resume all runs chats; a seat conversation is not one.
+  const rows = all.filter((r) => !isSeatRow(r.id))
+  if (rows.length === 0) return null
   const busy = runGroup !== null
   if (runGroup === group)
     return (

@@ -34,6 +34,8 @@ import { GroupAction, GroupTitle } from "./group-head"
 import { Panel, RenameField, Row, RowActions } from "./row"
 import { useRename } from "./use-rename"
 import { useRestoredChoices } from "./use-restore-choices"
+import { useSeatRows } from "./use-seat-rows"
+import { parseSeatRow, seatHref } from "../chat/seat-thread-pure"
 import { useResumeAll } from "./use-resume-all"
 
 /** Every chat on this machine, by day, as one registry panel per day: open one, resume it, or delete it. */
@@ -45,6 +47,7 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
   const [confirm, setConfirm] = useState<string | null>(null)
   const { repo, profile } = useWorkingContext(inApp === true)
   const [cli, setCli] = useState<CliSession[]>([])
+  const seatRows = useSeatRows(inApp === true)
   const [query, setQuery] = useState("")
   const [view, setViewState] = useState<View>("block")
   const [filter, setFilter] = useState<Filter>(NO_FILTER)
@@ -124,8 +127,8 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
     }
   }, [inApp, cliRepo])
 
-  const total = (sessions?.length ?? 0) + cli.length
-  const shown = useMemo(() => filterSessions(sessions ?? [], query), [sessions, query])
+  const total = (sessions?.length ?? 0) + cli.length + seatRows.length
+  const shown = useMemo(() => filterSessions([...(sessions ?? []), ...seatRows], query), [sessions, seatRows, query])
   // Terminal sessions carry no department, sub or block, and live in the working repo only: other filters leave none.
   const hideCli = filter.department !== null || filter.sub !== null || filter.block !== null || (filter.repo !== null && filter.repo !== repo)
   const cliOnly = useMemo(
@@ -203,8 +206,8 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
 
   return (
     <PageShell title={t(COPY.title)}>
-      {sessions?.length === 0 && cli.length === 0 && <p className="text-muted-foreground">{t(COPY.empty)}</p>}
-      {sessions !== null && sessions.length > 0 && (
+      {sessions?.length === 0 && cli.length === 0 && seatRows.length === 0 && <p className="text-muted-foreground">{t(COPY.empty)}</p>}
+      {sessions !== null && sessions.length + seatRows.length > 0 && (
         <div className="flex min-w-0 flex-col gap-2">
           <FilterBar
             isAr={isAr}
@@ -236,7 +239,8 @@ export default function SessionsContent({ lang }: { lang: Locale }): React.JSX.E
           <Panel>
             {g.rows.map((s) => {
               const name = s.title || t(COPY.untitled)
-              const href = `/${lang}/?s=${encodeURIComponent(s.id)}`
+              const seat = parseSeatRow(s.id)
+              const href = seat ? seatHref(lang, { seat: seat.seat, id: seat.thread }) : `/${lang}/?s=${encodeURIComponent(s.id)}`
               const block = blockFor(s)
               const editing = renaming?.id === s.id
               return (

@@ -40,13 +40,18 @@ pub(super) struct SeatGuard {
 impl SeatGuard {
     /// Takes the seat, or says it is busy. `wait` is how long the ask must still hold off for the min gap.
     pub(super) fn take(id: &str, now: Instant) -> Result<Self, WebError> {
+        Self::take_with(id, now, MIN_GAP)
+    }
+
+    /// [`Self::take`] with its own gap (a thread's turn waits less than a script's ask).
+    pub(super) fn take_with(id: &str, now: Instant, gap: Duration) -> Result<Self, WebError> {
         let mut s = state();
         let run = s.seats.entry(id.to_owned()).or_default();
         if run.busy {
             return Err(WebError::Busy(id.to_owned()));
         }
         run.busy = true;
-        Ok(Self { id: id.to_owned(), wait: gap_wait(run.last_start, now, MIN_GAP) })
+        Ok(Self { id: id.to_owned(), wait: gap_wait(run.last_start, now, gap) })
     }
 }
 

@@ -4,6 +4,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { Event } from "../driver/types"
+import type { SeatThread, SeatThreadSummary } from "../chat/seat-thread-pure"
 import type { Rect, SeatList, SeatStatus, SigninResult, Turn } from "./types"
 
 export type { Rect, Seat, SeatInfo, SeatList, SeatStatus, SigninResult, Turn } from "./types"
@@ -70,4 +71,16 @@ export async function webAsk(id: string, prompt: string, onEvent: (event: Event)
 export async function webSignin(id: string): Promise<SigninResult> {
   if (!isTauri()) return { id, ok: false, reason: "no-keychain" }
   return invoke<SigninResult>(`${P}web_signin`, { id })
+}
+
+/** The home chats kept on a seat (ChatGPT and the others), newest first. Empty outside the app or from an older one. */
+export async function seatThreads(): Promise<SeatThreadSummary[]> {
+  if (!isTauri()) return []
+  return invoke<SeatThreadSummary[]>(`${P}seat_threads`).catch(() => [])
+}
+
+/** One saved seat conversation with both sides' turns; null when it is not kept (or an older app). */
+export async function seatThread(id: string): Promise<SeatThread | null> {
+  if (!isTauri()) return null
+  return invoke<SeatThread | null>(`${P}seat_thread`, { id }).catch(() => null)
 }

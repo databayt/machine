@@ -67,6 +67,8 @@ export interface Message {
   seatPath?: boolean
   /** Picture files this turn carries (a `/image` result, a bus result): drawn under the text, through `bus_picture`. */
   files?: string[]
+  /** On an answer from a chat seat: it ends with a prompt to build, so "Build with Claude Code" is offered under it. */
+  build?: boolean
   /** A result an app, plugin or tool sent back into the chat (`kun:chat-result`): who sent it and its title. */
   result?: { source: string; title: string }
 }

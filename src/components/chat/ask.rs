@@ -32,6 +32,7 @@ use super::prompt::{
     with_aware, with_context, with_handoff, with_route_line,
 };
 use super::repo::{block_path_here, validate_repo};
+use super::seat_brief::{brief_for, seat_text, thread_of};
 use super::run::{RunCtx, RunEnd, ready_routes, run_job, run_rung, should_fall_back};
 use super::running::{build_job, register, session_title, valid_job_id};
 use super::session::{department_for, resumable};
@@ -65,6 +66,7 @@ pub(super) async fn ask_turn(
     dirs: Option<Vec<String>>,
     private: Option<bool>,
     aware: Option<Aware>,
+    thread: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     // The message cites a CRM record (client data): it can raise the run to private, never lower it.
@@ -86,6 +88,7 @@ pub(super) async fn ask_turn(
     let kind = if tool.is_some() { DriverKind::Claude } else { pick_driver(&resolved, driver, settings.driver) };
     // A web seat (`driver: "web"` + `seat`) is a free chat site driven inside the app: it needs its seat.
     let seat = web_seat(kind, seat.as_deref())?;
+    let thread = thread_of(thread, seat.is_some())?;
     // A later turn stays one for the data gate below even when its session cannot be resumed on this agent.
     let resumed = session.is_some();
     // A session that once cited private data stays private on every later run, resumable on this agent or not.
@@ -154,6 +157,8 @@ pub(super) async fn ask_turn(
         let _ = channel.send(Event::Error { message: private_refusal(arabic) });
         return Ok(());
     }
+    // A seat thread's first ask carries a public-safe brief; private work never has one.
+    let brief = brief_for(thread.as_deref().filter(|_| !private), inputs.repo.as_deref(), &inputs.root, &prompt, seat_context.as_deref()).await;
     // The route line for an agent that has no kun hook, from the person's own words, once per ask.
     let route_line = if wants_route_line(kind, seat.is_some(), hook_installed_here()) {
         route::preview(&prompt, &inputs.department, inputs.repo.as_deref()).await.map(|r| r.preface).unwrap_or_default()
@@ -208,13 +213,14 @@ pub(super) async fn ask_turn(
         // A web seat gets the person's words and the one `Context:` line (names only: no local path,
         // no department preface or workspace context leaves the machine).
         let text = if seat.is_some() {
-            with_context(prompt.clone(), seat_context.as_deref())
+            seat_text(&prompt, seat_context.as_deref(), brief.as_deref())
         } else {
             let block = aware_for(aware_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed, settings.aware);
             with_handoff(with_route_line(with_context(with_aware(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), block), context.as_deref()), &route_line), handoff.as_deref())
         };
         let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), setup.extras, setup.env)?;
         job.seat.clone_from(&seat);
+        job.thread = thread.clone().map(|id| crate::brainstorm::ThreadAsk { id, said: prompt.clone() });
         job.timeout_secs = setup.timeout;
         job.permission_mode = setup.permission;
         Ok(job)

@@ -68,6 +68,7 @@ async fn rung_job(rung: &Rung, prompt: &str, timeout: u32) -> Result<crate::driv
         env,
         permission_mode: crate::driver::PermissionMode::Auto,
         seat: None,
+        thread: None,
     })
 }
 

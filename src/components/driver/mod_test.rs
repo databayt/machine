@@ -26,6 +26,7 @@ fn job(driver: DriverKind, prompt: &str, session: Option<&str>) -> Job {
         env: Vec::new(),
         permission_mode: PermissionMode::Auto,
         seat: None,
+        thread: None,
     }
 }
 
@@ -495,6 +496,7 @@ fn opencode_takes_exactly_one_model_as_dash_m() {
         env: Vec::new(),
         permission_mode: PermissionMode::Auto,
         seat: None,
+        thread: None,
     };
     let args = args_for(&job).unwrap();
     assert_eq!(&args[..5], ["run", "--format", "json", "-m", "opencode/deepseek-v4.1-flash-free"]);

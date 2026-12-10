@@ -7,7 +7,10 @@ import type { Message } from "./message";
 import { acceptFiles, answerPrivate, hasCrm, privacyStop, readable } from "./private-pure";
 import { acceptMessage, filedQuery, orderMessage } from "./accept";
 import { isFresh } from "../front/flow";
-import { mentionTarget, readTarget, writeTarget } from "./target-pure";
+import { mentionTarget, readTarget, setChatPick, writeTarget } from "./target-pure";
+import { carryLine, carryToClaude } from "./seat-handoff";
+import { handoffIntent, routeBySeat } from "./seat-route-pure";
+import { peekThread } from "./seat-thread-pure";
 import { namedUnready } from "./ready-pure";
 import { planFile } from "./block-pure";
 import { savePlan } from "../production/actions";
@@ -17,7 +20,7 @@ import type { Bag15 } from "./chat-bag";
 export function chatRoute(s: Bag15) {
   const {
     stationRef, messages, session, task, stageChat, cmdData, ready, isAr, say, targetRows, chatPrivate, send, chosen,
-    setFiling, working, setMessages, setRouteId, gear, filmRef, editAt,
+    setFiling, working, setMessages, setRouteId, gear, filmRef, editAt, router, lang, busy,
   } = s;
   /** Sends on the chosen route. A reply to a plan stays on the plan route: it answers or changes the plan. */
   const sendRouted = (text: string, source: GateSource = "typed", picks: IntentPick[] = [], dirs: string[] = [], route?: string | null): Promise<void> | void => {
@@ -43,11 +46,29 @@ export function chatRoute(s: Bag15) {
       // A private chat is never moved to another agent by name: the send stops, the target stays.
       if (to && privacyStop({ priv: answerPrivate(hasCrm(text), chatPrivate.current), target: to })) return say(text.trim(), stopLine("agent", isAr));
       if (to && to !== readTarget()) writeTarget(to);
+      // No agent named, and the person picked none: the words decide (discuss → ChatGPT, research → Perplexity, a second opinion →
+      // DeepSeek). A one-chat pick, never saved; a private chat stays where it is.
+      const via = !to && !answerPrivate(hasCrm(text), chatPrivate.current) ? routeBySeat(readable(text).text, readTarget(), targetRows) : null;
+      if (via) setChatPick(via);
+    }
+    // On a seat: "build it" hands the whole conversation to Claude Code at once; "write the prompt" goes to the seat as usual,
+    // and its answer then offers "Build with Claude Code".
+    const onSeat = readTarget().startsWith("seat:");
+    const hand = onSeat && !busy ? handoffIntent(readable(text).text) : null;
+    if (hand === "build" && peekThread()) {
+      return void carryToClaude(router, lang, chatPrivate.current).then((r) => {
+        if (r !== "ok") say(text.trim(), carryLine(r, isAr));
+      });
     }
     const done = send(order ? orderMessage(text, order.id) : text, base, route ?? chosen?.id ?? null, undefined, { ...(gate ? { gate } : {}), dirs });
     const query = order ? filedQuery("issue", null, text) : null;
     if (query) setFiling({ query, since: new Date().toISOString().slice(0, 10), n: Date.now() });
     if (order) stationRef.current = null;
+    if (hand === "write") {
+      void Promise.resolve(done).then(() =>
+        setMessages((all) => all.map((m, n) => (n === all.length - 1 && m.role === "assistant" && m.text.trim() && !m.error ? { ...m, build: true } : m))),
+      );
+    }
     return done;
   };
   /** Accept: the plan becomes work. Only this switches to the working route. */

@@ -456,7 +456,7 @@ async fn a_called_claude_keeps_the_workspace_deny_rules_whoever_calls_it() {
     let t = tmp();
     let (bus, fake) = (Bus::default(), Fake::new(t.path()));
     let ctx = CallerCtx { private: false, locked: None, route: Brain::Claude, root_job: "j1".into(), workspace: Some(("/ws".into(), "/ws/settings.json".into())) };
-    let chat = |driver, cwd: &str| Job { job_id: "j1".into(), driver, prompt: "x".into(), cwd: cwd.into(), session: None, timeout_secs: None, extra_args: Vec::new(), env: Vec::new(), permission_mode: PermissionMode::Auto, seat: None };
+    let chat = |driver, cwd: &str| Job { job_id: "j1".into(), driver, prompt: "x".into(), cwd: cwd.into(), session: None, timeout_secs: None, extra_args: Vec::new(), env: Vec::new(), permission_mode: PermissionMode::Auto, seat: None, thread: None };
     // In a repo's clone the chat's own Claude has no settings file either.
     let (_, clone) = bus.attach(&chat(DriverKind::Claude, "/repos/kun"), &ctx);
     assert!(ask(&bus, &fake, request(Some(clone.as_ref().unwrap().token()), "agent:claude", &json!({}))).await.ok);
@@ -535,7 +535,7 @@ async fn a_post_only_displays_and_a_token_never_appears_in_what_is_sent() {
 #[tokio::test]
 async fn the_token_goes_when_the_process_ends_and_attach_skips_a_web_seat() {
     let bus = Bus::default();
-    let job = Job { job_id: "j1".into(), driver: DriverKind::Claude, prompt: "hi".into(), cwd: "/w".into(), session: None, timeout_secs: None, extra_args: vec![], env: vec![("A".into(), "b".into())], permission_mode: PermissionMode::Plan, seat: None };
+    let job = Job { job_id: "j1".into(), driver: DriverKind::Claude, prompt: "hi".into(), cwd: "/w".into(), session: None, timeout_secs: None, extra_args: vec![], env: vec![("A".into(), "b".into())], permission_mode: PermissionMode::Plan, seat: None, thread: None };
     let ctx = CallerCtx { private: true, locked: Some(DriverKind::Claude), route: Brain::Claude, root_job: "j1".into(), workspace: None };
     let (with, guard) = bus.attach(&job, &ctx);
     let guard = guard.unwrap();

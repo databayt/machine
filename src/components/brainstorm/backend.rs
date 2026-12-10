@@ -21,6 +21,8 @@ pub(super) trait Backend: Send + Sync {
     fn hide_all_seats(&self);
     fn close_seat(&self, id: &str);
     fn eval_seat(&self, id: &str, js: String, done: Box<dyn Fn(String) + Send>) -> Result<(), WebError>;
+    /// Sends the seat's webview to `url` (https only; the caller has checked it belongs to the seat).
+    fn navigate_seat(&self, id: &str, url: &str) -> Result<(), WebError>;
     /// The seat's `<id>-config` page is open in the seat's own data store: no second webview may use it.
     fn config_page_open(&self, _id: &str) -> bool {
         false
@@ -131,6 +133,15 @@ impl<R: Runtime> Backend for AppHandle<R> {
     fn eval_seat(&self, id: &str, js: String, done: Box<dyn Fn(String) + Send>) -> Result<(), WebError> {
         let w = self.get_webview(&label(id)).ok_or_else(|| WebError::NotOpen(id.to_owned()))?;
         w.eval_with_callback(js, done).map_err(webview_err)
+    }
+
+    fn navigate_seat(&self, id: &str, url: &str) -> Result<(), WebError> {
+        let w = self.get_webview(&label(id)).ok_or_else(|| WebError::NotOpen(id.to_owned()))?;
+        let url: tauri::Url = url.parse().map_err(|_| WebError::BadPage)?;
+        if !allowed_navigation(&url) {
+            return Err(WebError::BadPage);
+        }
+        w.navigate(url).map_err(webview_err)
     }
 
     fn config_page_open(&self, id: &str) -> bool {

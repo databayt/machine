@@ -6,6 +6,7 @@ import { AgentTurn, Prose, TurnActions } from "./turn";
 import { FILE_AGAIN, showAccept } from "./accept";
 import { InfoIcon, RotateCcwIcon } from "lucide-react";
 import type { Message } from "./message";
+import { BuildWithClaude } from "./seat-handoff";
 import { Pictures } from "./pictures";
 import { TraceFold } from "./trace";
 import { copy } from "./config";
@@ -114,6 +115,7 @@ export function AgentMessage({
           )}
         </div>
       )}
+      {m.build && i === lastIdx && !busy && !m.streaming && !m.error && <BuildWithClaude lang={lang} isAr={isAr} priv={privChat} />}
       {i === firstAnswerIndex && !m.streaming && splitOpen && splitOk && !privChat && firstUserText && (
         <SplitPlanCard ask={firstUserText} repo={ctx.repo || null} lang={lang} onCancel={() => setSplitOpen(false)} />
       )}

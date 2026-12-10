@@ -64,6 +64,8 @@ export interface AskOptions {
   dirs?: string[] | null
   /** The chat holds a private record (a CRM one): Rust runs it on Claude only. Local until the generated type exists. */
   private?: boolean | null
+  /** The home chat's id for a seat run (`[A-Za-z0-9_-]{1,80}`): Rust keeps one conversation on the seat per thread and saves both sides. */
+  thread?: string | null
   /** The company context of a NEW chat on Kun (`awareOf`). Rust puts at most six lines before the words, on Claude with a new session only. */
   aware?: Aware | null
 }
@@ -71,7 +73,7 @@ export interface AskOptions {
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
-  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null, private: isPrivate = null, aware = null }: AskOptions,
+  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null, private: isPrivate = null, aware = null, thread = null }: AskOptions,
   onEvent: (event: Event) => void
 ): Promise<void> {
   if (!isTauri()) throw new Error("not in the machine app")
@@ -89,7 +91,7 @@ export async function ask(
   if (chosen?.model) model = null
   if (chosen?.effort) effort = null
   // The session always goes along: Rust knows which agent started it, and starts fresh on any other.
-  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, private: isPrivate ? true : null, aware, channel })
+  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, private: isPrivate ? true : null, aware, thread: driver === "web" && thread ? thread : null, channel })
 }
 
 /**

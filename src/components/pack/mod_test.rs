@@ -715,6 +715,7 @@ fn route_flags_pass_the_driver_validation() {
         env: vec![],
         permission_mode: m.routes[0].permission(),
         seat: None,
+        thread: None,
     };
     let args = crate::driver::args_for(&job).unwrap();
     assert!(args.windows(2).any(|w| w == ["--permission-mode", "plan"]));

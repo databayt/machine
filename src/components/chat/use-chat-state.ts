@@ -42,10 +42,14 @@ export interface ChatProps {
   prompt?: string;
   /** A started task (`databayt/<repo>#<n>`): its runs get TASK.md and the task's repos. */
   task?: string;
+  /** A saved seat conversation opened from Sessions: the seat's id and the thread's. */
+  seat?: string;
+  thread?: string;
 }
 
 export function useChatState(props: ChatProps) {
   const { lang, session: resume, title: resumeTitle, prompt, task } = props;
+  const seatOpen = props.seat && props.thread ? { seat: props.seat, thread: props.thread } : null;
   // Filled by the gear's hook below: `send` reads the gear through it, so it can sit above the gear.
   const late = {} as { gear: ReturnType<typeof useGear> };
   const isAr = lang === "ar";
@@ -238,7 +242,7 @@ export function useChatState(props: ChatProps) {
   /** Edit: the index of the user turn whose words are back in the box. The next send replaces that turn and its answer. */
   const editAt = useRef<number | null>(null);
   return {
-    lang, resume, resumeTitle, prompt, task, late, isAr, t, router, inApp, pack, setPack, ctx, health, turn,
+    lang, resume, seatOpen, resumeTitle, prompt, task, late, isAr, t, router, inApp, pack, setPack, ctx, health, turn,
     messages, setMessages, messagesRef, boxHas, setBoxHas, teamRef, awareIn, startIn, flags, readAskFirst, starter,
     startView, cardAt, startRequest, startGear, autoStart, filing, setFiling, session, setSession, firstScores,
     setFirstScores, splitOpen, setSplitOpen, firstDept, setFirstDept, splitOk, setSplitOk, targetRows, ready,

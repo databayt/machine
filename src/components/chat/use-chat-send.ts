@@ -8,6 +8,7 @@ import type { FrontOutcome } from "../front/types";
 import type { GateSource, Outcome } from "../gate/types";
 import type { IntentPick } from "../intent/types";
 import { KUN, laneOf, readTarget } from "./target-pure";
+import { chatThread } from "./seat-thread-pure";
 import type { Message } from "./message";
 import { type RunTrace, emptyTrace, traceAware, traceFront, traceGate, traceOptions, traceReduce } from "./trace-pure";
 import { answerPrivate, hasCrm, privacyStop, readable, restoreCrm } from "./private-pure";
@@ -249,7 +250,7 @@ export function useChatSend(s: Bag6) {
             keepTrace();
           }
         }
-        await ask(bus.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current }, track);
+        await ask(bus.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
         {

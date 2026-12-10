@@ -27,6 +27,7 @@ mod refine;
 mod repo;
 mod run;
 mod running;
+mod seat_brief;
 mod session;
 mod setup;
 mod tool;

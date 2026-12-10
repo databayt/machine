@@ -70,6 +70,7 @@ pub(super) fn build_job(
     }
     Ok(Job {
         seat: None,
+        thread: None,
         job_id: job_id.to_owned(),
         driver,
         prompt,
