@@ -28,7 +28,7 @@ use super::notice::{
 };
 use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, web_seat};
 use super::prompt::{
-    assemble_prompt, aware_for, context_line, handoff_block, hook_installed_here, wants_route_line,
+    assemble_prompt, aware_for, memory_for, context_line, handoff_block, hook_installed_here, wants_route_line,
     with_aware, with_context, with_handoff, with_route_line,
 };
 use super::repo::{block_path_here, validate_repo};
@@ -141,6 +141,14 @@ pub(super) async fn ask_turn(
         }
         _ => None,
     };
+    // The memory block (pinned facts, then what the first message recalls from this computer's own memory): same gate as
+    // the awareness block, and it ignores the awareness setting because it has none of its own yet.
+    let memory_block = if aware::allowed(kind, Brain::Claude, seat.is_some(), !resumed, true) {
+        let (first, dept) = (prompt.clone(), inputs.department.clone());
+        tokio::task::spawn_blocking(move || crate::memory::inject::block(&first, Some(dept.as_str()).filter(|d| !d.is_empty()))).await.ok().flatten()
+    } else {
+        None
+    };
     // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
     // from kun's files and the started task, never from a flag the webview sends.
     if !valid_job_id(&job_id) {
@@ -216,7 +224,7 @@ pub(super) async fn ask_turn(
             seat_text(&prompt, seat_context.as_deref(), brief.as_deref())
         } else {
             let block = aware_for(aware_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed, settings.aware);
-            with_handoff(with_route_line(with_context(with_aware(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), block), context.as_deref()), &route_line), handoff.as_deref())
+            with_handoff(with_route_line(with_context(with_aware(with_aware(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), memory_for(memory_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed)), block), context.as_deref()), &route_line), handoff.as_deref())
         };
         let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), setup.extras, setup.env)?;
         job.seat.clone_from(&seat);

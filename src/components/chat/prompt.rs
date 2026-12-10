@@ -126,6 +126,11 @@ pub(super) fn aware_for(block: Option<&str>, kind: DriverKind, route: Brain, has
     block.filter(|_| aware::allowed(kind, route, has_seat, is_new, setting))
 }
 
+/// The memory block for the job being built, or none: the awareness gate with the setting taken as on.
+pub(super) fn memory_for(block: Option<&str>, kind: DriverKind, route: Brain, has_seat: bool, is_new: bool) -> Option<&str> {
+    block.filter(|_| aware::allowed(kind, route, has_seat, is_new, true))
+}
+
 /// `{block}\n\n{prompt}`; the prompt unchanged when there is no block.
 pub(super) fn with_aware(prompt: String, block: Option<&str>) -> String {
     match block {
