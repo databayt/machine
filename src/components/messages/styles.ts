@@ -13,7 +13,7 @@ export const folderPill = (on: boolean) => cn("min-h-9 rounded-full px-3 text-sm
 // ---- the sizes the real panes and their skeletons share (change here, both follow) ----
 
 /** The three columns. */
-export const COL = { side: "lg:w-58", list: "lg:w-[380px]" } as const
+export const COL = { side: "lg:w-50", list: "lg:w-80" } as const
 
 /** Frosted bar: list header, reader toolbar, pane top bars. Content scrolls under it. */
 export const glass = "bg-background/60 supports-[backdrop-filter]:bg-background/50 border-border/60 border-b backdrop-blur-xl backdrop-saturate-150"

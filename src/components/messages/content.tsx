@@ -51,6 +51,7 @@ import { BOX_KEY, remember, remembered } from "./remember"
 import type { DraftKind } from "./reader"
 import { sourcesOf, sumOf } from "./sources"
 import { useMailContext } from "./use-mail-context"
+import { COL } from "./styles"
 import { type FullProps, type SearchProps } from "./toolbar"
 import type { Draft, MailAccount, MailFolder, MailMessage, Thread } from "./types"
 import { onNewMail } from "./unread"
@@ -236,7 +237,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
       {/* Full screen is the same box turned `fixed` (never another tree), so a message opening neither leaves it nor remounts the list. Menus and popovers portal to body at z-50, under the app's menu button (z-60), so while it is on their wrappers rise above this layer. */}
       {full && <style>{"[data-radix-popper-content-wrapper]{z-index:110 !important}"}</style>}
       <div className={cn("border-border/60 flex min-h-0 flex-1 overflow-hidden lg:border-t", full && "bg-background lg:fixed lg:inset-0 lg:z-[100] lg:border-t-0 lg:pt-[env(safe-area-inset-top)]")}>
-        <aside className={cn("bg-muted/40 border-border/60 min-h-0 w-full shrink-0 flex-col border-e lg:w-58", mobileBoxes ? "flex" : "hidden", collapsed ? "lg:hidden" : "lg:flex")}>
+        <aside className={cn("bg-muted/40 border-border/60 min-h-0 w-full shrink-0 flex-col border-e", COL.side, mobileBoxes ? "flex" : "hidden", collapsed ? "lg:hidden" : "lg:flex")}>
           <Mailboxes
             lang={lang}
             accounts={accounts}
@@ -247,7 +248,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
           />
         </aside>
 
-        <section aria-label={title} className={cn("border-border/60 min-h-0 w-full shrink-0 flex-col border-e lg:flex lg:w-[380px]", mobileBoxes || reading ? "hidden" : "flex")}>
+        <section aria-label={title} className={cn("border-border/60 min-h-0 w-full shrink-0 flex-col border-e lg:flex", COL.list, mobileBoxes || reading ? "hidden" : "flex")}>
           <MailList
             lang={lang}
             sources={sources}
