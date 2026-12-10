@@ -110,6 +110,7 @@ pub fn quiet_start() -> Option<Quiet> {
 }
 
 /// The person asked for the window (a Dock click): later launches of the window are normal.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // called only by the macOS Dock reopen
 pub(super) fn end_quiet() {
     QUIET_OVER.store(true, Ordering::SeqCst);
 }
