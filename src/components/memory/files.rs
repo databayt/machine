@@ -70,7 +70,8 @@ pub fn slugify(stem: &str) -> String {
 }
 
 /// The frontmatter (nested keys flattened to `metadata.type`) and the text after it.
-fn split(text: &str) -> (Vec<(String, String)>, &str) {
+#[must_use]
+pub fn split(text: &str) -> (Vec<(String, String)>, &str) {
     let text = text.trim_start_matches('\u{feff}');
     let Some(rest) = text.strip_prefix("---\n").or_else(|| text.strip_prefix("---\r\n")) else { return (Vec::new(), text) };
     let mut front = Vec::new();

@@ -7,6 +7,11 @@ fn main() {
     if mcp.next().as_deref() == Some("--mcp") && mcp.next().as_deref() == Some("computer") {
         machine_lib::computer::run_stdio();
     }
+    // `Kun --mcp memory`: the memory store as an MCP stdio server (src/components/memory/mcp.rs).
+    let mut mem = std::env::args().skip(1);
+    if mem.next().as_deref() == Some("--mcp") && mem.next().as_deref() == Some("memory") {
+        machine_lib::memory::run_stdio();
+    }
     // `Kun --agent "<prompt>"` / `--agent-tap`: the native agent's headless entries (src/components/agent/cli.rs).
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = machine_lib::agent::cli::main(&argv) {

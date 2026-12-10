@@ -12,6 +12,9 @@
 
 pub mod files;
 pub mod inject;
+pub mod mcp;
+pub mod mcp_path;
+pub mod mcp_serve;
 pub mod normalize;
 pub mod recall;
 pub mod sleep;
@@ -22,6 +25,8 @@ pub mod types;
 pub mod write;
 
 mod actions;
+
+pub use mcp_serve::run_stdio;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
