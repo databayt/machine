@@ -66,6 +66,7 @@ fn kill_group(pid: u32) {
 /// Runs `program args…` with stdin null, in its own process group, calling `on_line` for every stdout and stderr line.
 /// The child (and its group) dies with the future, so a cancel or a timeout that drops it stops all of it.
 pub(super) async fn run_lines(program: &str, args: &[String], mut on_line: impl FnMut(&str) -> bool + Send) -> Result<Ended, String> {
+    let _busy = crate::health::busy();
     let mut cmd = crate::quiet::hidden(Command::new(program));
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(unix)]

@@ -35,6 +35,7 @@ fn login() -> String {
 
 pub(super) async fn run_real() -> Result<SyncReport, NotesError> {
     let _one_at_a_time = RUNNING.lock().await;
+    let _busy = crate::health::busy();
     let dir = notes_dir()?;
     let api = HttpApi::from_process()?;
     let report = sync::run(&api, &dir, &login(), &store::now_iso()).await?;

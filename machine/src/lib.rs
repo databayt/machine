@@ -13,7 +13,19 @@ const SHOW_AT_LATEST: std::time::Duration = std::time::Duration::from_millis(150
 /// Shows and focuses the main window, filling the screen; harmless when it is already visible. On a Mac it
 /// opens in native full screen (the green button or the menu leaves it); elsewhere it is maximized, since
 /// full screen there would take the title bar, and the close button, away.
+///
+/// After an idle update relaunch (databayt/machine#142) the window comes back as it was left, not in front:
+/// placed once by `health::place_quiet`, and untouched until the person asks for it.
 fn show_main<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    static QUIET_PLACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if let Some(quiet) = health::quiet_start() {
+        if let Some(w) = app.get_webview_window(MAIN)
+            && !QUIET_PLACED.swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            health::place_quiet(&w, quiet);
+        }
+        return;
+    }
     if let Some(w) = app.get_webview_window(MAIN)
         && !w.is_visible().unwrap_or(false)
     {
@@ -33,8 +45,12 @@ pub fn run() {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
+    let builder = tauri::Builder::default();
+    // A quiet relaunch must not take the front from whatever the person is using.
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(health::quiet_start().is_none());
     register(
-        tauri::Builder::default()
+        builder
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(tauri_plugin_dialog::init())
             .on_page_load(|webview, payload| {

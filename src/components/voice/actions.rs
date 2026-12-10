@@ -77,6 +77,7 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
         return Err(VoiceError::Invalid("send raw PCM bytes"));
     };
     let partial = header(&request, "x-partial").is_some_and(|v| v.trim() == "1");
+    let _busy = crate::health::busy();
     let _pass = if partial { FLIGHT.partial()? } else { FLIGHT.final_pass() };
     let rate: u32 = header(&request, "x-rate")
         .and_then(|v| v.parse().ok())

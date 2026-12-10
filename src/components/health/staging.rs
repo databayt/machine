@@ -19,6 +19,11 @@ pub(super) fn is_staged(version: &str) -> bool {
         == Some(version)
 }
 
+/// True once an update is staged this run (waiting for a restart).
+pub(super) fn has_staged() -> bool {
+    STAGED.lock().unwrap_or_else(PoisonError::into_inner).is_some()
+}
+
 /// One background pass: install a newer version unless it is already staged. Returns what was staged.
 pub(super) async fn stage<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, UpdaterError> {
     let updater = app
@@ -134,7 +139,8 @@ fn install_ready() {
 
 /// Feeds the app's run events to the updater. `lib.rs` calls it from the run callback, which Tauri runs
 /// after every plugin's own exit hook, so the installer (which ends the process) never skips one.
-pub fn on_run_event<R: Runtime>(_app: &AppHandle<R>, event: &tauri::RunEvent) {
+pub fn on_run_event<R: Runtime>(app: &AppHandle<R>, event: &tauri::RunEvent) {
+    super::idle::on_event(app, event);
     match event {
         tauri::RunEvent::ExitRequested { code, .. } if *code == Some(RESTART_EXIT_CODE) => {
             RESTARTING.store(true, Ordering::SeqCst);

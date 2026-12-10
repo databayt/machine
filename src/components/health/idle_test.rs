@@ -1,0 +1,80 @@
+//! The idle relaunch decision, the marker, and the busy registry.
+
+use std::time::Duration;
+
+use super::{
+    Quiet, UNFOCUSED_FOR, idle_relaunch, parse_marker, quiet_for,
+};
+use crate::health::busy::{busy, is_busy};
+
+const LONG: Duration = Duration::from_mins(11);
+const SHORT: Duration = Duration::from_mins(2);
+
+#[test]
+fn an_unfocused_idle_app_with_a_staged_update_relaunches() {
+    assert!(idle_relaunch(true, LONG, false, false, false));
+    assert!(idle_relaunch(true, UNFOCUSED_FOR, false, false, false));
+}
+
+#[test]
+fn nothing_staged_means_nothing_to_install() {
+    assert!(!idle_relaunch(false, LONG, true, false, false));
+}
+
+#[test]
+fn a_window_used_a_moment_ago_waits() {
+    assert!(!idle_relaunch(true, SHORT, false, false, false));
+    assert!(!idle_relaunch(true, Duration::from_secs(UNFOCUSED_FOR.as_secs() - 1), false, false, false));
+}
+
+#[test]
+fn every_window_hidden_or_minimized_is_idle_at_once() {
+    assert!(idle_relaunch(true, Duration::ZERO, true, false, false));
+}
+
+#[test]
+fn running_work_always_blocks() {
+    assert!(!idle_relaunch(true, LONG, true, true, false));
+}
+
+#[test]
+fn a_shutdown_in_progress_blocks() {
+    assert!(!idle_relaunch(true, LONG, true, false, true));
+}
+
+#[test]
+fn the_window_comes_back_hidden_when_none_was_open_else_minimized() {
+    assert_eq!(quiet_for(false), Quiet::Hidden);
+    assert_eq!(quiet_for(true), Quiet::Minimized);
+}
+
+#[test]
+fn a_fresh_marker_is_read_and_a_stale_or_broken_one_is_ignored() {
+    let text = r#"{"mode":"minimized","at":1000}"#;
+    assert_eq!(parse_marker(text, 1060), Some(Quiet::Minimized));
+    assert_eq!(parse_marker(r#"{"mode":"hidden","at":1000}"#, 1010), Some(Quiet::Hidden));
+    assert_eq!(parse_marker(text, 1000 + 3600), None);
+    assert_eq!(parse_marker("nonsense", 1000), None);
+}
+
+#[test]
+fn the_busy_registry_holds_while_a_guard_lives() {
+    let guard = busy();
+    assert!(is_busy());
+    drop(guard);
+    // The cooldown keeps the gaps inside one piece of work from looking idle.
+    assert!(is_busy());
+}
+
+#[test]
+fn the_long_paths_hold_a_guard() {
+    for (file, src) in [
+        ("chat/running.rs", include_str!("../chat/running.rs")),
+        ("agent/run.rs", include_str!("../agent/run.rs")),
+        ("voice/actions.rs", include_str!("../voice/actions.rs")),
+        ("install/process.rs", include_str!("../install/process.rs")),
+        ("notes/runner.rs", include_str!("../notes/runner.rs")),
+    ] {
+        assert!(src.contains("crate::health::busy()"), "{file} must hold a busy guard");
+    }
+}

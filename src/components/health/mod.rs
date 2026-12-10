@@ -9,13 +9,18 @@
 //! running app by closing it, so there the background pass only downloads and verifies the update and
 //! keeps it in memory; it installs silently when the person quits (no reopen), or at once on their click
 //! (with reopen). Nothing interrupts work. Teammates who never opened the update link stayed on old
-//! builds for days (databayt/machine#31).
+//! builds for days (databayt/machine#31). One who never quits the app is covered too: a staged update
+//! installs and relaunches by itself once the app is idle (`idle.rs`, databayt/machine#142).
 
 mod actions;
+mod busy;
 mod check;
+mod idle;
 mod staging;
 mod types;
 
+pub use busy::{Busy, busy};
+pub use idle::{Quiet, idle_relaunch, place_quiet, quiet_start};
 pub use staging::{QuitInstall, at_quit, on_run_event};
 pub use types::{UpdateInfo, UpdaterError};
 
@@ -38,11 +43,11 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .setup(|app, _| {
             // Debug builds (tauri dev) never replace themselves with a release bundle.
             if !cfg!(debug_assertions) {
-                let app = app.clone();
+                let staging = app.clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(FIRST_PASS).await;
                     loop {
-                        match stage(&app).await {
+                        match stage(&staging).await {
                             Ok(Some(v)) => {
                                 tracing::info!("update {v} staged; it runs from the next launch");
                             }
@@ -50,6 +55,14 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
                             Err(e) => tracing::warn!("background update: {e}"),
                         }
                         tokio::time::sleep(EVERY).await;
+                    }
+                });
+                // An update that is staged installs by itself once the app is idle (idle.rs).
+                let idle_app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(idle::EVERY).await;
+                        idle::tick(&idle_app);
                     }
                 });
             }

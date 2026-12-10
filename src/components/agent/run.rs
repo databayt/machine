@@ -157,9 +157,9 @@ async fn call(wire: &dyn Wire, req: &Request, ev: &Events, cancel: &mut watch::R
 
 /// Runs the loop over `messages` (the last one is the new prompt).
 pub async fn run(deps: &Deps, cfg: &RunConfig, mut messages: Vec<Message>, ev: Events, mut cancel: watch::Receiver<bool>) -> Outcome {
+    let _busy = crate::health::busy(); // the idle update relaunch waits for the run
     let _ = ev.send(RunEvent::Init { model: cfg.model.clone(), tools: deps.tools.names(), mcp: cfg.mcp.clone() });
-    let (mut usage, mut turns, mut context) = (Usage::default(), 0u32, 0u64);
-    let session = Arc::new(SessionState::default());
+    let (mut usage, mut turns, mut context, session) = (Usage::default(), 0u32, 0u64, Arc::new(SessionState::default()));
     let stop = loop {
         if *cancel.borrow() {
             break Stop::Cancelled;
