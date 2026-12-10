@@ -10,6 +10,8 @@ import { tr } from "@/components/chat/config"
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
 import { PostDialog } from "./post-dialog"
+import { editPost } from "./queue-edit"
+import { QueueManager } from "./queue-manager"
 import { QueueSlide } from "./queue-slide"
 import type { QueueItem } from "./types"
 import { usePending } from "./use-pending"
@@ -22,6 +24,7 @@ export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
   const failed = usePending(s, isAr, () => void q.reload())
   const [curKey, setCurKey] = useState<string | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
+  const [manage, setManage] = useState(false)
   const row = useRef<HTMLUListElement>(null)
   const slides = useRef<(HTMLLIElement | null)[]>([])
   const snapshot = useRef<QueueItem | null>(null)
@@ -95,20 +98,39 @@ export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
               ))}
             </ul>
           </div>
-          {count > 1 ? (
-            <div className="flex items-center justify-end gap-1 pe-1">
-              <span dir="ltr" className="text-muted-foreground me-1 text-xs tabular-nums">
-                {index + 1} / {count}
-              </span>
-              <button type="button" aria-label={t(copy.prev)} disabled={index === 0} onClick={() => go(index - 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
-                <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
-              </button>
-              <button type="button" aria-label={t(copy.next)} disabled={index === count - 1} onClick={() => go(index + 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
-                <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden />
-              </button>
-            </div>
-          ) : null}
+          <div className="flex items-center justify-between gap-2 pe-1">
+            <button type="button" onClick={() => setManage(true)} className="text-muted-foreground hover:text-foreground cursor-pointer ps-1 text-xs underline underline-offset-4">
+              {t(copy.configQueue)}
+            </button>
+            {count > 1 ? (
+              <div className="flex items-center gap-1">
+                <span dir="ltr" className="text-muted-foreground me-1 text-xs tabular-nums">
+                  {index + 1} / {count}
+                </span>
+                <button type="button" aria-label={t(copy.prev)} disabled={index === 0} onClick={() => go(index - 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
+                  <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
+                </button>
+                <button type="button" aria-label={t(copy.next)} disabled={index === count - 1} onClick={() => go(index + 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
+                  <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden />
+                </button>
+              </div>
+            ) : null}
+          </div>
         </>
+      ) : null}
+      {manage ? (
+        <QueueManager
+          q={q}
+          s={s}
+          isAr={isAr}
+          onClose={() => setManage(false)}
+          onEdit={(x) =>
+            editPost(x, { s, q, isAr }).then(
+              (note) => (note ?? setManage(false), note),
+              (e: unknown) => (e instanceof Error ? e.message : String(e)),
+            )
+          }
+        />
       ) : null}
       {opened ? <PostDialog item={opened} s={s} q={q} isAr={isAr} onClose={() => setOpenKey(null)} /> : null}
     </div>
