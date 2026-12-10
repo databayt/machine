@@ -35,11 +35,13 @@ export function useLive<T>(opts: {
   /** Renewal period; the producer's interval. */
   renewMs: number
   enabled: boolean
+  /** A value seen before (a cache): `loaded` is true from the first paint and the live read replaces it quietly. */
+  initial?: T | null
 }): UseLive<T> {
   const { event, renewMs, enabled } = opts
   // Each value is stamped with the event it answers: when the event changes (another department, another repo) the old
   // value is not shown for the new one.
-  const [stored, setStored] = useState<{ value: T | null; loaded: boolean; at: number; event: string }>(() => ({ value: null, loaded: false, at: Date.now(), event }))
+  const [stored, setStored] = useState<{ value: T | null; loaded: boolean; at: number; event: string }>(() => ({ value: opts.initial ?? null, loaded: opts.initial != null, at: Date.now(), event }))
   const state = stored.event === event ? stored : { value: null, loaded: false, at: stored.at, event }
   const setValueFor = useCallback((v: T | null, ev: string) => setStored({ value: v, loaded: true, at: Date.now(), event: ev }), [])
   const setValue = useCallback((v: T | null) => setValueFor(v, ref.current.event), [setValueFor])

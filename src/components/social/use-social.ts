@@ -1,8 +1,10 @@
 "use client"
 
 // social — what the tabs share: kun's config, the drafts still waiting for an answer, and the waiting post being edited (so the
-// Media tab can attach to it). One store for the whole app session (Radix unmounts a tab that is not open), held in memory only:
-// nothing here is written to disk. The chat adds a pending ask through `addPendingDraft` when "Change with Kun" files one.
+// Media tab can attach to it). One store for the whole app session (Radix unmounts a tab that is not open), held in memory, except the config, which
+// is also kept in localStorage (stale while revalidate) so the tabs open with it on the first paint. The chat adds a pending ask
+// through `addPendingDraft` when "Change with Kun" files one.
+import { isTauri } from "@tauri-apps/api/core"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 
 import { useInMachine } from "../shell/content"
@@ -18,7 +20,17 @@ type State = {
   pending: PendingDraft[]
 }
 
-let state: State = { config: null, configError: null, pending: [] }
+const CONFIG_KEY = "kun.social.config"
+function cachedConfig(): SocialConfig | null {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(CONFIG_KEY) ?? "null") as SocialConfig | null
+    return v && Array.isArray(v.products) && Array.isArray(v.channels) ? v : null
+  } catch {
+    return null
+  }
+}
+
+let state: State = { config: cachedConfig(), configError: null, pending: [] }
 const listeners = new Set<() => void>()
 const set = (f: (s: State) => State) => {
   state = f(state)
@@ -38,13 +50,22 @@ export const dropPendingDraft = (id: string) => set((x) => ({ ...x, pending: dro
 let loading: Promise<void> | null = null
 function loadConfig(): Promise<void> {
   loading ??= socialConfig()
-    .then((c) => set((s) => ({ ...s, config: { products: c.products ?? [], channels: c.channels ?? [] }, configError: null })))
+    .then((c) => {
+      const config = { products: c.products ?? [], channels: c.channels ?? [] }
+      try {
+        localStorage.setItem(CONFIG_KEY, JSON.stringify(config))
+      } catch {}
+      set((s) => ({ ...s, config, configError: null }))
+    })
     .catch((e: unknown) => {
       loading = null
-      set((s) => ({ ...s, configError: e instanceof Error ? e.message : String(e) }))
+      // A failed refresh leaves the config that is already shown; the error is for a screen that has nothing.
+      set((s) => ({ ...s, configError: s.config ? null : e instanceof Error ? e.message : String(e) }))
     })
   return loading
 }
+// The read starts when this code loads (the gear lazy-loads it on the tab's first hover), not on the first render.
+if (typeof window !== "undefined" && isTauri()) void loadConfig()
 
 export function useSocial() {
   const inApp = useInMachine()

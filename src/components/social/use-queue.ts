@@ -8,7 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useLive } from "@/lib/use-live"
 
-import { socialDrafts, socialQueue, socialQueueOp, socialQueueWatch, type QueueLive } from "./actions"
+import { socialQueueOp, socialQueueWatch, type QueueLive } from "./actions"
+import { cachedQueue, fetchQueue, storeQueue } from "./queue-cache"
 import { applyMoves, mergeQueue, sortItems } from "./queue-pure"
 import { errorText } from "./pure"
 import type { AnsweredDraft, QueueItem, QueueMove, QueueOp, QueuedVariant } from "./types"
@@ -19,8 +20,10 @@ const POLL_MS = 15_000
 const split = (v: QueueLive): [AnsweredDraft[], QueuedVariant[]] => [v.drafts.drafts ?? [], v.queue.variants ?? []]
 
 export function useQueue(enabled: boolean) {
-  const [drafts, setDrafts] = useState<AnsweredDraft[]>([])
-  const [variants, setVariants] = useState<QueuedVariant[]>([])
+  // The last answer (this session's, or the one the last session stored) shows at once; the live read replaces it quietly.
+  const [cached] = useState(cachedQueue)
+  const [drafts, setDrafts] = useState<AnsweredDraft[]>(cached?.drafts ?? [])
+  const [variants, setVariants] = useState<QueuedVariant[]>(cached?.variants ?? [])
   const [error, setError] = useState<string | null>(null)
   const [moves, setMoves] = useState<QueueMove[]>([])
   const [notice, setNotice] = useState<string | null>(null)
@@ -34,7 +37,7 @@ export function useQueue(enabled: boolean) {
       return
     }
     try {
-      const [d, v] = await Promise.all([socialDrafts(), socialQueue()])
+      const { drafts: d, variants: v } = await fetchQueue()
       if (!force && holds.current > 0) {
         stale.current = true
         return
@@ -53,7 +56,7 @@ export function useQueue(enabled: boolean) {
     event: "social-queue://live",
     load: async () => {
       try {
-        const [drafts, variants] = await Promise.all([socialDrafts(), socialQueue()])
+        const { drafts, variants } = await fetchQueue()
         setError(null)
         return { drafts: { drafts }, queue: { variants } }
       } catch (e) {
@@ -64,6 +67,7 @@ export function useQueue(enabled: boolean) {
     watch: socialQueueWatch,
     renewMs: POLL_MS,
     enabled,
+    initial: cached ? { drafts: { drafts: cached.drafts }, queue: { variants: cached.variants } } : null,
   })
   const { value: arrived, loaded } = live
   useEffect(() => {
@@ -73,6 +77,7 @@ export function useQueue(enabled: boolean) {
       return
     }
     const [d, v] = split(arrived)
+    storeQueue({ drafts: d, variants: v })
     stale.current = false
     setDrafts(d)
     setVariants(v)

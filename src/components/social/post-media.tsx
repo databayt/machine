@@ -1,23 +1,27 @@
 "use client"
 
-// social — a post's own media: a video with its controls, one picture, several pictures that swipe.
-// Boxed (the queue slide): the media fills the box and is contained, never cropped. `natural` (the open post): the piece shows whole
-// at its own ratio, up to a sensible height, then contained. Only the visible post may play: `active={false}` pauses every video.
+// social — a post's own media: a video with its controls, one picture, several pictures that swipe. Each piece blurs in as it loads
+// (atom/blur-media.tsx) and reports its true size (media-size.ts).
+// Boxed (the queue slide): the caller gives the box its ratio, the media covers it (so nothing is cropped and no bars show).
+// `natural` (the open post): the piece shows whole at its own ratio, up to a sensible height, then contained. Only the visible post
+// may play: `active={false}` pauses every video.
 import { ChevronRightIcon } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 
+import { BlurImg, BlurVideo } from "@/components/atom/blur-media"
 import { cn } from "@/lib/utils"
 
+import { markSeen, rememberSize, wasSeen } from "./media-size"
 import { isVideoUrl } from "./pure"
 
 const NATURAL = "block h-auto max-h-[32rem] w-full bg-black object-contain"
 
 function One({ url, natural, className }: { url: string; natural?: boolean; className?: string }) {
+  const common = { url, seen: wasSeen(url), onSeen: () => markSeen(url), onSize: (w: number, h: number) => rememberSize(url, w, h) }
   return isVideoUrl(url) ? (
-    <video src={url} controls playsInline preload="metadata" className={cn(natural ? NATURAL : "size-full bg-black object-contain", className)} />
+    <BlurVideo {...common} className={cn(natural ? NATURAL : "size-full object-cover", className)} />
   ) : (
-    // eslint-disable-next-line @next/next/no-img-element -- CDN url in a static export
-    <img src={url} alt="" loading="lazy" draggable={false} className={cn(natural ? NATURAL.replace("bg-black ", "") : "size-full object-contain", className)} />
+    <BlurImg {...common} className={cn(natural ? NATURAL.replace("bg-black ", "") : "size-full object-cover", className)} />
   )
 }
 
@@ -31,7 +35,7 @@ export function PostMedia({ urls, active = true, natural, label, className }: { 
   if (urls.length === 0) return null
   if (urls.length === 1) {
     return (
-      <div ref={root} className={cn("bg-muted/60 flex items-center justify-center overflow-hidden", className)}>
+      <div ref={root} className={cn("flex items-center justify-center overflow-hidden", natural && "bg-muted/60", className)}>
         <One url={urls[0] as string} natural={natural} />
       </div>
     )
@@ -53,7 +57,7 @@ export function PostMedia({ urls, active = true, natural, label, className }: { 
   const go = (to: number) => strip.current?.children[Math.max(0, Math.min(urls.length - 1, to))]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
   const arrow = "bg-background/85 absolute top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full shadow-sm disabled:hidden"
   return (
-    <div ref={root} className={cn("bg-muted/60 relative overflow-hidden", className)}>
+    <div ref={root} className={cn("relative overflow-hidden", natural && "bg-muted/60", className)}>
       <ul ref={strip} onScroll={nearest} className={cn("no-scrollbar flex snap-x snap-mandatory items-center overflow-x-auto overscroll-x-contain", natural ? "w-full" : "size-full")}>
         {urls.map((u, i) => (
           <li key={u + i} className={cn("w-full shrink-0 snap-center", natural ? null : "size-full")} aria-label={label?.(i + 1, urls.length)}>
