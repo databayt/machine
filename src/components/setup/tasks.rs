@@ -74,7 +74,7 @@ pub(super) async fn task_poll<R: Runtime>(app: AppHandle<R>, task: String) -> Re
             // A config task is handed the compiled text for its seat; any other task gets nothing.
             let input = match &config_seat {
                 Some(seat) => match crate::brainstorm::seats::kun_home().ok_or_else(|| "no home folder".to_owned()).and_then(|h| crate::brainstorm::seats::read_config_input(&h, seat, &known)) {
-                    Ok(i) => serde_json::json!({ "text": i.text, "marker": i.marker }),
+                    Ok(i) => serde_json::json!({ "text": i.text, "marker": i.marker, "projects": i.projects }),
                     Err(e) => return Ok(TaskStatus::new(TaskState::Error, e)),
                 },
                 None => serde_json::json!({}),

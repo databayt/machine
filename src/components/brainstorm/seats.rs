@@ -15,7 +15,6 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use ts_rs::TS;
 
 /// Who wrote the cache file.
 pub const VIA: &str = "machine";
@@ -27,6 +26,11 @@ const MAX_PLAN: usize = 80;
 const MAX_MARKER: usize = 128;
 /// The longest compiled instructions a config task is given.
 pub const MAX_INSTRUCTIONS_BYTES: u64 = 16 * 1024;
+/// The longest compiled text of one project a config task is given.
+pub const MAX_PROJECT_BYTES: u64 = 8 * 1024;
+/// The most projects one seat is given, and the longest `projects/index.json` read.
+const MAX_PROJECTS: usize = 32;
+const MAX_INDEX_BYTES: u64 = 64 * 1024;
 
 /// What the account offers (`true` when the plan has it).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,7 +105,10 @@ fn clip(text: &str, max: usize) -> Option<String> {
 #[must_use]
 pub fn parse_account(v: &Value) -> Option<Account> {
     let signed_in = v.get("signedIn")?.as_bool()?;
-    let plan = v.get("plan").and_then(Value::as_str).and_then(|p| clip(p, MAX_PLAN));
+    let plan = v
+        .get("plan")
+        .and_then(Value::as_str)
+        .and_then(|p| clip(p, MAX_PLAN));
     Some(Account { signed_in, plan })
 }
 
@@ -110,7 +117,11 @@ pub fn parse_account(v: &Value) -> Option<Account> {
 pub fn parse_config_detail(text: &str) -> Option<ConfigDetail> {
     let mut d: ConfigDetail = serde_json::from_str(text.trim()).ok()?;
     d.plan = d.plan.as_deref().and_then(|p| clip(p, MAX_PLAN));
-    d.applied.marker = d.applied.marker.as_deref().and_then(|m| clip(m, MAX_MARKER));
+    d.applied.marker = d
+        .applied
+        .marker
+        .as_deref()
+        .and_then(|m| clip(m, MAX_MARKER));
     Some(d)
 }
 
@@ -119,7 +130,13 @@ pub fn parse_config_detail(text: &str) -> Option<ConfigDetail> {
 #[must_use]
 pub fn merge_account(prev: Option<SeatCache>, account: &Account, now: &str) -> SeatCache {
     let prev = prev.unwrap_or_default();
-    SeatCache { via: VIA.to_owned(), checked_at: now.to_owned(), signed_in: account.signed_in, plan: account.plan.clone(), ..prev }
+    SeatCache {
+        via: VIA.to_owned(),
+        checked_at: now.to_owned(),
+        signed_in: account.signed_in,
+        plan: account.plan.clone(),
+        ..prev
+    }
 }
 
 /// A finished config task merged into the cache: plan, features, applied and time change. The task ran
@@ -172,7 +189,9 @@ pub fn cache_dir() -> Option<PathBuf> {
 /// `~/.kun` (where kun's compiled seat text lives, in `seats/<id>/`).
 #[must_use]
 pub fn kun_home() -> Option<PathBuf> {
-    crate::pack::machine_dir().ok().and_then(|d| d.parent().map(Path::to_path_buf))
+    crate::pack::machine_dir()
+        .ok()
+        .and_then(|d| d.parent().map(Path::to_path_buf))
 }
 
 fn cache_path(dir: &Path, seat: &str) -> Option<PathBuf> {
@@ -215,50 +234,25 @@ static CACHE_LOCK: Mutex<()> = Mutex::new(());
 ///
 /// # Errors
 /// When the seat id is not one or the file cannot be written.
-pub fn update(dir: &Path, seat: &str, merge: impl FnOnce(Option<SeatCache>) -> SeatCache) -> std::io::Result<SeatCache> {
-    let path = cache_path(dir, seat).ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "not a seat id"))?;
-    let _guard = CACHE_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+pub fn update(
+    dir: &Path,
+    seat: &str,
+    merge: impl FnOnce(Option<SeatCache>) -> SeatCache,
+) -> std::io::Result<SeatCache> {
+    let path = cache_path(dir, seat)
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "not a seat id"))?;
+    let _guard = CACHE_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let next = merge(read_cache(dir, seat));
     write_private(&path, serde_json::to_string_pretty(&next)?.as_bytes())?;
     Ok(next)
 }
 
-// ----------------------------------------------------------------------------- compiled seat text
+#[path = "seats_input.rs"]
+mod input;
+pub use input::*;
 
-/// What a config task is given to apply: the compiled instructions and their marker.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "brainstorm/types.ts")]
-pub struct ConfigInput {
-    pub text: String,
-    pub marker: String,
-}
-
-/// Reads `<home>/seats/<seat>/instructions.txt` and `marker`, and nothing else. The seat must be a plain
-/// seat id that kun lists (`known`); a link in place of a file, a missing file or an instructions file
-/// over 16 KB is refused.
-///
-/// # Errors
-/// A message for the person: an unknown seat, or text that is missing, too large or not a plain file.
-pub fn read_config_input(home: &Path, seat: &str, known: &[String]) -> Result<ConfigInput, String> {
-    if !super::valid_seat_id(seat) || !known.iter().any(|k| k == seat) {
-        return Err(format!("unknown seat `{seat}`"));
-    }
-    let dir = home.join("seats").join(seat);
-    let missing = || format!("no compiled text for {seat}: run kun compile --only seats");
-    let plain = |path: &Path, max: u64| -> Result<String, String> {
-        let meta = std::fs::symlink_metadata(path).map_err(|_| missing())?;
-        if !meta.is_file() {
-            return Err(missing());
-        }
-        if meta.len() > max {
-            return Err(format!("{} is larger than {max} bytes", path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())));
-        }
-        std::fs::read_to_string(path).map_err(|_| missing())
-    };
-    let text = plain(&dir.join("instructions.txt"), MAX_INSTRUCTIONS_BYTES)?;
-    let marker = plain(&dir.join("marker"), 1024)?.trim().to_owned();
-    if text.trim().is_empty() || marker.is_empty() {
-        return Err(missing());
-    }
-    Ok(ConfigInput { text, marker })
-}
+#[cfg(test)]
+#[path = "seats_test.rs"]
+mod projects_test;
