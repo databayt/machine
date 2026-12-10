@@ -1,7 +1,7 @@
 // memory — the TS face of mod.rs (IPC to the local Rust plugin). Empty outside the machine app.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { BrainProposal } from "./types"
+import type { BrainProposal, Candidate, Decision, MemoryRow, Recalled } from "./types"
 
 /** The proposals this person made or may decide, newest first; null outside the app or when kun cannot be reached. */
 export async function listProposals(): Promise<BrainProposal[] | null> {
@@ -23,4 +23,42 @@ export function propose(args: { title: string; slug: string; kind: string; body:
 export function decide(id: string, decision: "accept" | "reject", reason?: string): Promise<BrainProposal> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<BrainProposal>("plugin:memory|decide", { id, decision, reason: reason?.trim() ? reason.trim() : null })
+}
+
+// The local memory (store.rs): markdown files under ~/.kun/memory, a rebuildable index beside them.
+
+/** The best facts for a query, best first; empty outside the app. */
+export async function recall(query: string, opts: { scopes?: string[]; dept?: string | null; k?: number } = {}): Promise<Recalled[]> {
+  if (!isTauri()) return []
+  return invoke<Recalled[]>("plugin:memory|memory_recall", { query, scopes: opts.scopes ?? null, dept: opts.dept ?? null, k: opts.k ?? null })
+}
+
+/** Remembers a fact on this computer. Rejects with the message (secrets and over-long text are refused in Rust). */
+export function remember(candidate: Partial<Candidate> & Pick<Candidate, "title" | "slug" | "kind" | "body">): Promise<Decision> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<Decision>("plugin:memory|memory_write", { candidate })
+}
+
+/** Deletes a fact written on this computer. */
+export function forget(id: number): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<void>("plugin:memory|memory_forget", { id })
+}
+
+/** Pins a fact into every new chat, or lets go. */
+export function pin(id: number, pinned: boolean): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<void>("plugin:memory|memory_pin", { id, pinned })
+}
+
+/** The open facts of a scope (all when omitted); empty outside the app. */
+export async function listMemory(scope?: "me" | "team" | "org"): Promise<MemoryRow[]> {
+  if (!isTauri()) return []
+  return invoke<MemoryRow[]>("plugin:memory|memory_list", { scope: scope ?? null })
+}
+
+/** Rebuilds the index from the markdown files; resolves with how many facts it holds. */
+export function reindexMemory(): Promise<number> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<number>("plugin:memory|memory_reindex")
 }

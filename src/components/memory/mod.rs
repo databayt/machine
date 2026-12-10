@@ -3,7 +3,22 @@
 //! The chat may end a reply with a `kun-remember` block; the person decides to propose it. A
 //! proposal goes to kun (`POST /api/machine/brain/proposals`), the people who may decide see it
 //! in `list`, and `decide` accepts or rejects it. The brain is public, so this side re-checks
-//! every field before anything leaves the computer; kun checks again. Nothing is stored here.
+//! every field before anything leaves the computer; kun checks again.
+//!
+//! Beside that, the computer has its own memory: markdown files (the source of truth) under `~/.kun/memory/me`, a
+//! rebuildable SQLite index with FTS5 (`store`), Arabic-aware matching (`normalize`), scored recall (`recall`), writes
+//! that reconcile against what is there (`write`) and the block a new chat starts with (`inject`).
+
+pub mod files;
+pub mod inject;
+pub mod normalize;
+pub mod recall;
+pub mod sources;
+pub mod store;
+pub mod types;
+pub mod write;
+
+mod actions;
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -13,7 +28,7 @@ use tauri::{
 };
 use ts_rs::TS;
 
-use crate::network::api::{Api, ApiError, HttpApi, get_json, post_json};
+use crate::network::api::{Api, ApiError, get_json, post_json};
 
 /// The longest title, in characters.
 pub const MAX_TITLE: usize = 120;
@@ -32,6 +47,9 @@ pub enum MemoryError {
     Invalid(&'static str),
     #[error("{0}")]
     Api(String),
+    /// The local index or a memory file failed.
+    #[error("{0}")]
+    Store(String),
 }
 
 impl Serialize for MemoryError {
@@ -212,40 +230,14 @@ pub async fn decide_with(
     Ok(one.proposal)
 }
 
-fn api() -> Result<HttpApi, MemoryError> {
-    HttpApi::from_process().map_err(MemoryError::from)
-}
-
-/// `propose` — sends one fact to kun for the people who decide.
-#[tauri::command]
-async fn propose(
-    title: String,
-    slug: String,
-    kind: String,
-    body: String,
-    department: Option<String>,
-) -> Result<BrainProposal, MemoryError> {
-    propose_with(&api()?, &title, &slug, &kind, &body, department.as_deref()).await
-}
-
-/// `list` — the proposals this person made or may decide.
-#[tauri::command]
-async fn list() -> Result<Vec<BrainProposal>, MemoryError> {
-    list_with(&api()?).await
-}
-
-/// `decide` — accepts or rejects a proposal.
-#[tauri::command]
-async fn decide(id: String, decision: String, reason: Option<String>) -> Result<BrainProposal, MemoryError> {
-    decide_with(&api()?, &id, &decision, reason.as_deref()).await
-}
-
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("memory")
-        .invoke_handler(tauri::generate_handler![propose, list, decide])
-        .build()
+    Builder::new("memory").invoke_handler(actions::handler()).build()
 }
+
+#[cfg(test)]
+#[path = "fixture_test.rs"]
+mod fixture;
 
 #[cfg(test)]
 #[path = "mod_test.rs"]

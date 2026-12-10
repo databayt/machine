@@ -106,7 +106,7 @@ async fn a_bad_proposal_never_reaches_kun() {
     let api = Server::status(500);
     assert!(propose_with(&api, "t", "Bad", "user", "b", None).await.is_err());
     assert!(decide_with(&api, "p", "nope", None).await.is_err());
-    assert!(api.seen.lock().unwrap().is_empty());
+    assert_eq!(api.seen.lock().unwrap().len(), 0);
 }
 
 #[tokio::test]

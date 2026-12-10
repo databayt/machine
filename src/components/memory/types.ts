@@ -16,3 +16,47 @@ status: string, decidedBy: string | null, decidedAt: string | null, reason: stri
  * Whether the caller may accept or reject it.
  */
 canDecide: boolean, };
+
+/**
+ * A fact someone wants remembered on this computer (scope `me`).
+ */
+export type Candidate = { title: string, slug: string, 
+/**
+ * `user`, `feedback`, `project` or `reference`.
+ */
+kind: string, body: string, why: string | null, how: string | null, dept: string | null, 
+/**
+ * 1 to 5; 3 when missing.
+ */
+importance: number | null, 
+/**
+ * True when this fact replaces the one it matches instead of adding to it.
+ */
+supersede: boolean, };
+
+/**
+ * What a write did.
+ */
+export type Decision = { "decision": "add", id: number, } | { "decision": "update", id: number, } | { "decision": "supersede", id: number, old: number, } | { "decision": "noop", id: number, };
+
+/**
+ * One remembered fact, as the index holds it.
+ */
+export type MemoryRow = { id: number, 
+/**
+ * `me`, `team` or `org`.
+ */
+scope: string, dept: string | null, kind: string, title: string, slug: string, body: string, why: string | null, how: string | null, 
+/**
+ * The markdown file this row was read from.
+ */
+source: string | null, importance: number, pinned: boolean, uses: number, lastUsed: number | null, validFrom: number, 
+/**
+ * Set when a newer fact replaced this one; such a row is never recalled.
+ */
+validTo: number | null, supersededBy: number | null, hash: string, };
+
+/**
+ * A recalled fact and the score that ranked it.
+ */
+export type Recalled = { row: MemoryRow, score: number, };

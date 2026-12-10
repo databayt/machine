@@ -83,6 +83,10 @@ grep-regex = "=0.1.14"
 htmd = "=0.5.6"
 url = "=2.5.8"
 
+# native memory (src/components/memory): a rebuildable SQLite index with FTS5 over the markdown facts. `bundled` compiles
+# SQLite with FTS5 in, so no system library is needed on any of the three platforms. Exact pin, over two weeks old.
+rusqlite = { version = "=0.41.1", features = ["bundled"] }
+
 [target.'cfg(windows)'.dependencies]
 # skill links without admin rights: symlink_dir, then a directory junction, then a copy.
 junction = "=2.1.0"
