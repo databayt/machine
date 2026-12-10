@@ -1042,3 +1042,52 @@ fn live_questions() {
     show("marketing", "marketing.draft.write", None, &["topic", "audience", "brand"]);
     show("tech", "tech.web.fix", Some("hogwarts"), &["page", "symptom"]);
 }
+
+// ---- answering the TS tests' recorded reader ---------------------------------------------------------------
+
+/// `INTENT_RECORD=<in.jsonl>:<out.json>` answers what `intent/recorded.ts` logged as missing (`RECORD_MISSING`): each
+/// gate with an engine built from that input's own packs and catalog, each task from its gate and options. The
+/// answers are folded into `recorded.fixture.json` by `scripts/intent-record.mjs`; read the diff before committing.
+#[test]
+fn answer_the_missing_recorded_cases() {
+    let Ok(spec) = std::env::var("INTENT_RECORD") else { return };
+    let (input, output) = spec.split_once(':').expect("INTENT_RECORD=<in.jsonl>:<out.json>");
+    let fixture_packs: Vec<Pack> = serde_json::from_str(PACKS).unwrap();
+    let fixture_cats: Value = serde_json::from_str(CATEGORIES).unwrap();
+    let fixture_catalog: Vec<SkillItem> = serde_json::from_value(serde_json::from_str::<Value>(FIXTURE).unwrap()["catalog"].clone()).unwrap();
+    let strs = |v: &Value| v.as_array().map(|a| a.iter().map(|x| x.as_str().unwrap().to_owned()).collect::<Vec<_>>()).unwrap_or_default();
+    let (mut gates, mut tasks) = (serde_json::Map::new(), serde_json::Map::new());
+    // a Gate is not read back from JSON: a task's gate is rebuilt from the logged gate input that answers it
+    let mut built: Vec<(Value, super::read::Gate)> = Vec::new();
+    let lines: Vec<Value> = fs::read_to_string(input).unwrap().lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect();
+    for m in lines.iter().filter(|m| m["kind"] == "gate").chain(lines.iter().filter(|m| m["kind"] == "task")) {
+        let (sig, i) = (m["sig"].as_str().unwrap().to_owned(), &m["input"]);
+        if m["kind"] == "gate" {
+            let packs: Vec<Pack> = serde_json::from_value(i["packs"].clone()).unwrap();
+            let catalog: Vec<SkillItem> = serde_json::from_value(i["catalog"].clone()).unwrap();
+            let engine = Engine::new(&packs, &fixture_cats, &catalog);
+            let vocab: Vocab = serde_json::from_value(i["vocab"].clone()).unwrap();
+            let hidden = strs(&i["hidden"]);
+            let gate = engine.run_gate(
+                &engine.fold_vocab(&vocab),
+                &GateInput { raw: i["raw"].as_str().unwrap(), source: i["source"].as_str().unwrap(), selected_dept: i["selectedDept"].as_str().unwrap(), repo: i["repo"].as_str(), hidden: &hidden },
+            );
+            let v = serde_json::to_value(&gate).unwrap();
+            gates.insert(sig, v.clone());
+            built.push((v, gate));
+        } else {
+            let o = &i["opts"];
+            let engine = Engine::new(&fixture_packs, &o["categories"], &fixture_catalog);
+            let Some((_, gate)) = built.iter().find(|(v, _)| diff(v, &i["gate"], "").is_none()) else {
+                panic!("no logged gate input answers the task's gate {:?}: was it changed by the test?", i["gate"]["raw"]);
+            };
+            let attachments = strs(&o["attachments"]);
+            let task = engine.build_task(
+                gate,
+                &TaskInput { id: o["id"].as_str().unwrap(), refined: o["refined"].as_str(), selected_dept: o["selectedDept"].as_str().unwrap(), attachments: &attachments, rewritten_by: o["rewrittenBy"].as_str() },
+            );
+            tasks.insert(sig, serde_json::to_value(task).unwrap());
+        }
+    }
+    fs::write(output, json!({ "gates": gates, "tasks": tasks }).to_string()).unwrap();
+}

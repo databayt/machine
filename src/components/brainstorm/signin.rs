@@ -21,7 +21,7 @@ use super::{
     scripts::{account_script, login_step_script, navigate_script},
     seats,
     signin_rules::{
-        Ask, Budget, MAX_ATTEMPTS, MAX_STEPS, Mail, Reason, Recipe, Step, link_ok, parse_acct, parse_mail, recipe, restricted, step_from,
+        Ask, Budget, MAX_ATTEMPTS, MAX_STEPS, Mail, Reason, Recipe, Step, link_ok, parse_mail, recipe, restricted, step_from,
     },
     state::SeatGuard,
     types::SigninResult,
@@ -53,7 +53,7 @@ fn read_credential(service: &str) -> Option<Credential> {
         .output()
         .ok()
         .filter(|o| o.status.success())?;
-    let account = parse_acct(&String::from_utf8_lossy(&attrs.stdout))?;
+    let account = super::signin_rules::parse_acct(&String::from_utf8_lossy(&attrs.stdout))?;
     let out = crate::quiet::hidden(Command::new("/usr/bin/security"))
         .args(["find-generic-password", "-s", service, "-a", &account, "-w"])
         .stdin(Stdio::null())

@@ -192,6 +192,7 @@ pub(super) fn parse_mail(out: &str, hosts: &[&str]) -> Option<Mail> {
 
 /// The account name from `security find-generic-password`'s attribute listing: `"acct"<blob>="name"`.
 #[must_use]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // read only by the macOS Keychain reader; the tests read it everywhere
 pub(super) fn parse_acct(attrs: &str) -> Option<String> {
     let rest = attrs.lines().find_map(|l| l.trim().strip_prefix("\"acct\"<blob>="))?;
     let name = rest.trim().strip_prefix('"')?.strip_suffix('"')?;

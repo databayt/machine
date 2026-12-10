@@ -16,7 +16,7 @@ use super::{
 };
 
 /// A session older than this idle is not reused.
-const IDLE: Duration = Duration::from_secs(60);
+const IDLE: Duration = Duration::from_mins(1);
 
 static POOL: LazyLock<Mutex<HashMap<String, (Conn, Instant)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 

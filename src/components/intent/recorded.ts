@@ -3,7 +3,7 @@
 // before it left, in recorded.fixture.json, and Rust's parity test (parity.fixture.json) keeps the two equal. Test code only:
 // it reads a file, so the page never imports it. A call that was not recorded throws: there is no reader here to ask.
 import { createHash } from "node:crypto"
-import { readFileSync } from "node:fs"
+import { appendFileSync, readFileSync } from "node:fs"
 
 import type { SkillItem } from "../chat/keywords.ts"
 import type { CategoryFile, Gate, GatePack, GateSource, TaskSpec, Vocab } from "../gate/types.ts"
@@ -43,9 +43,17 @@ interface Recorded {
 let file: Recorded | null = null
 const recorded = (): Recorded => (file ??= JSON.parse(readFileSync(new URL("recorded.fixture.json", import.meta.url), "utf8")) as Recorded)
 
+// RECORD_MISSING=<file> appends every input that has no answer yet, one JSON line each, for Rust to answer
+// (INTENT_RECORD in intent/mod_test.rs; scripts/intent-record.mjs runs the loop). A packs change re-keys every gate.
+const missing = (kind: "gate" | "task", sig: string, input: unknown) => {
+  const out = process.env.RECORD_MISSING
+  if (out) appendFileSync(out, JSON.stringify({ kind, sig, input }) + "\n")
+}
+
 /** The gate the page's reader made of this input. */
 export function runGate(i: RecordedGateInput): Gate {
   const g = recorded().gates[gateSig(i)]
+  if (!g) missing("gate", gateSig(i), i)
   if (!g) throw new Error(`no recorded gate for ${JSON.stringify(i.raw)} (${i.selectedDept}, ${i.repo ?? "no repo"}): the reader is in Rust now`)
   return structuredClone(g)
 }
@@ -53,6 +61,7 @@ export function runGate(i: RecordedGateInput): Gate {
 /** The task the page's reader made of this gate. */
 export function buildTask(g: Gate, o: RecordedTaskOptions): TaskSpec {
   const t = recorded().tasks[taskSig(g, o)]
+  if (!t) missing("task", taskSig(g, o), { gate: g, opts: o })
   if (!t) throw new Error(`no recorded task for ${JSON.stringify(g.raw)} (${o.id}): the reader is in Rust now`)
   return structuredClone(t)
 }
