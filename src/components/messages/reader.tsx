@@ -4,11 +4,9 @@
 // cleaned HTML in a sealed iframe that fills the rest of the height (or the plain text), attachments, the
 // other messages of its conversation. Remote images stay blocked until "Show images". Trash deletes for
 // good only inside Trash.
-import { Download } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 
-import { Button } from "@/components/ui/button"
 import type { Locale } from "@/components/local/config"
 
 import { tr } from "../chat/config"
@@ -16,7 +14,7 @@ import { contactsAdd, contactsSearch } from "../contacts/actions"
 import { copy as contactsCopy } from "../contacts/config"
 import { errorText as contactsErrorText } from "../contacts/pure"
 import { mailDelete, mailDownload, mailMove, mailRead, mailSetSeen } from "./actions"
-import { copy, READER_SANDBOX } from "./config"
+import { copy } from "./config"
 import { MailReaderSkeleton } from "./loading"
 import { getBody, putBody } from "./memo"
 import { READER } from "./styles"
@@ -27,11 +25,11 @@ import { type FullProps, Toolbar, type MessageActions, type SearchProps } from "
 import type { DraftKind, FolderRole, MailFolder, MailMessage, MailSummary } from "./types"
 import { InviteCard } from "../calendar/invite"
 import { MessageHeader } from "./message-header"
+import { AttachmentList, ImagesBanner, LinkedNotes, MessageBody } from "./reader-parts"
 import { ThreadList } from "./thread-list"
 import { refreshMail } from "./unread"
 import { notesCreate, notesLinked } from "../notes/actions"
 import { notesHref } from "../notes/pure"
-import { NoteTile } from "../notes/tile"
 import type { NoteFile } from "../notes/types"
 
 export type { DraftKind }
@@ -245,55 +243,13 @@ export function Reader({
 
           {msg.inviteIcs && <InviteCard ics={msg.inviteIcs} address={address} />}
 
-          {msg.doc !== undefined && msg.remoteBlocked && !allowRemote && (
-            <div className="bg-muted flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm">
-              <span className="text-muted-foreground">{t(copy.imagesBlocked)}</span>
-              <Button size="sm" variant="ghost" onClick={() => setAllowRemote(true)}>
-                {t(copy.showImages)}
-              </Button>
-            </div>
-          )}
+          {msg.doc !== undefined && msg.remoteBlocked && !allowRemote && <ImagesBanner isAr={isAr} onShow={() => setAllowRemote(true)} />}
 
-          {msg.doc !== undefined ? (
-            // Sealed: no scripts, no same-origin (READER_SANDBOX). The iframe takes the height that is left
-            // and scrolls inside: a sealed frame cannot report its content's height to this page.
-            <iframe
-              title={msg.subject || t(copy.noSubject)}
-              sandbox={READER_SANDBOX}
-              srcDoc={msg.doc}
-              referrerPolicy="no-referrer"
-              className="border-border/60 min-h-96 w-full flex-1 rounded-xl border bg-white"
-            />
-          ) : (
-            <div dir="auto" className="text-base leading-7 whitespace-pre-wrap break-words">
-              {msg.body}
-            </div>
-          )}
+          <MessageBody msg={msg} isAr={isAr} />
 
-          {msg.attachments.length > 0 && (
-            <ul className="flex shrink-0 flex-col gap-1 text-sm" aria-label={t(copy.attachments)}>
-              {msg.attachments.map((a) => (
-                <li key={a.part} className="text-muted-foreground flex items-center justify-between gap-3">
-                  <span dir="auto" className="min-w-0 truncate">
-                    {a.name} · {a.sizeText}
-                  </span>
-                  <Button size="icon-sm" variant="ghost" aria-label={`${t(copy.download)}: ${a.name}`} title={t(copy.download)} onClick={() => void save(a.part)}>
-                    <Download />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <AttachmentList attachments={msg.attachments} isAr={isAr} onSave={(part) => void save(part)} />
 
-          {linked.length > 0 && (
-            <ul className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3" aria-label={t(copy.linkedNotes)}>
-              {linked.map((n) => (
-                <li key={n.path}>
-                  <NoteTile lang={lang} note={n} compact />
-                </li>
-              ))}
-            </ul>
-          )}
+          <LinkedNotes lang={lang} notes={linked} />
 
           <ThreadList lang={lang} others={others} now={now} onOpen={onOpen} />
         </article>

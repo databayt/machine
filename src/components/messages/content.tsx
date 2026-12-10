@@ -21,10 +21,9 @@ import { tr } from "../chat/config"
 import { useDepartment } from "../menu/use-department"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
-import { mailAccounts, mailDraft } from "./actions"
-import { copy, type Text } from "./config"
+import { mailDraft } from "./actions"
+import { copy } from "./config"
 import { MailList } from "./list"
-import { getAccounts, putAccounts } from "./memo"
 import { ListPlaceholder } from "./list-placeholder"
 import { Mailboxes, useMailboxes } from "./mailboxes"
 import {
@@ -34,7 +33,6 @@ import {
   allQuery,
   boxOf,
   defaultMailbox,
-  escLeavesFull,
   folderFromParam,
   isAllBox,
   mailQuery,
@@ -44,16 +42,17 @@ import {
   type Selection,
   selectionOf,
 } from "./route"
-import { countLine, errorText, folderLabel, stampText } from "./words"
+import { countLine, folderLabel, stampText } from "./words"
 import MailLoading from "./loading"
 import { type Compose, MessagePane } from "./pane"
 import { BOX_KEY, remember, remembered } from "./remember"
 import type { DraftKind } from "./reader"
 import { sourcesOf, sumOf } from "./sources"
+import { useAccounts, useEscLeavesFull } from "./use-page"
 import { useMailContext } from "./use-mail-context"
 import { COL } from "./styles"
 import { type FullProps, type SearchProps } from "./toolbar"
-import type { Draft, MailAccount, MailFolder, MailMessage, Thread } from "./types"
+import type { Draft, MailFolder, MailMessage, Thread } from "./types"
 import { onNewMail } from "./unread"
 const INBOX_ONLY: MailFolder[] = [{ name: "INBOX", label: "INBOX", role: "inbox" }]
 
@@ -64,9 +63,6 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   const { dept } = useDepartment()
   const params = useSearchParams()
   const router = useRouter()
-  const [accounts, setAccounts] = useState<MailAccount[] | null>(getAccounts)
-  // Why the accounts could not be read (null: they were, or not yet); the empty lists say it instead of staying blank.
-  const [accountsError, setAccountsError] = useState<Text | null>(null)
   const [compose, setCompose] = useState<Compose | null>(null)
   const [connecting, setConnecting] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -80,6 +76,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   // The mailbox pill: "all", or a `box` id; a remembered pick that is not connected counts as All.
   const [box, setBox] = useState(() => remembered(BOX_KEY))
   const [full, setFull] = useState(false)
+  const { accounts, accountsError, loadAccounts } = useAccounts(inApp)
 
   // No box is the merged Inbox; an old `?box=hi&folder=X` link still opens that one mailbox's folder.
   const allBox = !params.get("box")?.trim() || isAllBox(params.get("box"))
@@ -95,24 +92,6 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   // The mailbox the lists and counts narrow to: the pill's pick, or the one an old single-mailbox link opened.
   const picked = allBox ? pickedMailbox(box, accounts ? connectedList : null) : address
 
-  const loadAccounts = useCallback(
-    () =>
-      mailAccounts()
-        .then((a) => {
-          putAccounts(a)
-          setAccounts(a)
-          setAccountsError(null)
-        })
-        .catch((e) => {
-          setAccountsError(errorText(e))
-          setAccounts([])
-        }),
-    [],
-  )
-  useEffect(() => {
-    if (inApp) void loadAccounts()
-  }, [inApp, loadAccounts])
-
   // The sidebar or the mailbox pane picked another mailbox or folder: a fresh list.
   useEffect(() => {
     setCompose(null)
@@ -123,19 +102,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
     setMobileBoxes(false)
   }, [address, folder, allFolder])
 
-  // Esc leaves full screen, unless a menu, popover or dialog already took it. It listens first (capture) and
-  // marks the key handled, so the shell's own Esc (back to Home) does not also fire.
-  useEffect(() => {
-    if (!full) return
-    const onKey = (e: KeyboardEvent) => {
-      const overlay = !!document.querySelector('[data-radix-popper-content-wrapper], [role="dialog"], [role="menu"]')
-      if (!escLeavesFull(e, overlay)) return
-      e.preventDefault()
-      setFull(false)
-    }
-    window.addEventListener("keydown", onKey, true)
-    return () => window.removeEventListener("keydown", onKey, true)
-  }, [full])
+  useEscLeavesFull(full, () => setFull(false))
 
   // New mail in any mailbox: the list and the counts ask again.
   useEffect(() => onNewMail(() => setTick((n) => n + 1)), [])

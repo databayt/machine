@@ -1,22 +1,18 @@
 use std::{fs, process::Stdio};
 
 use tauri::{AppHandle, Runtime, ipc::Invoke};
-use tokio::process::Command;
 
 use super::{
-    channels::channels_in,
-    gaps::gaps_in,
-    guides::{guides_in, videos_in},
-    help_types::{Channel, Gap, HelpGuide, HelpVideo, Report},
     config::{ACT_TIMEOUT, KB, LOOP, MAX_INDEX_BYTES, RUN_TIMEOUT, STATUS_TIMEOUT},
     outcome::{Outcome, parse_outcome},
-    parse::{bad, parse_guides, parse_wa_chats},
+    help_cmd,
+    parse::{bad, parse_guides},
     queries::{draft_in, formula_in, read_scorecard, read_state_with, reading_in},
     reader,
     run::{home, run_ledger, run_node, run_node_result},
     send::{self, Approval, FixApplied, FixDry, FixView, SendPreview},
     watch,
-    types::{GuideSlug, Scorecard, SupportError, SupportState, WaChat},
+    types::{GuideSlug, Scorecard, SupportError, SupportState},
     validation::{
         close_args, kb_input, kb_input_path, kbdraft_args, mark_args, pin_args, pull_args,
         retire_args, scorecard_args, send_args, valid_issue_url,
@@ -262,74 +258,8 @@ async fn support_scorecard_compute() -> Result<Scorecard, SupportError> {
     Ok(support_scorecard())
 }
 
-/// `support_wa_chats` — this Mac's `WhatsApp` chats, most recent first, read-only from `WhatsApp` Desktop's
-/// local database. Empty off macOS or when `WhatsApp` Desktop is not here; an error when macOS refuses
-/// the read (Kun then needs Full Disk Access).
-#[tauri::command]
-async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
-    if !cfg!(target_os = "macos") {
-        return Ok(Vec::new());
-    }
-    let Some(home) = dirs::home_dir() else {
-        return Ok(Vec::new());
-    };
-    let db = home.join("Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite");
-    if !db.is_file() {
-        return Ok(Vec::new());
-    }
-    let uri = format!("file:{}?mode=ro", db.display());
-    let out = crate::quiet::hidden(Command::new("/usr/bin/sqlite3"))
-        .args([
-            "-separator",
-            "\u{1f}",
-            &uri,
-            "SELECT Z_PK, ZPARTNERNAME, ZSESSIONTYPE FROM ZWACHATSESSION WHERE ZPARTNERNAME IS NOT NULL AND ZPARTNERNAME != '' AND ZSESSIONTYPE IN (0, 1) ORDER BY ZLASTMESSAGEDATE DESC LIMIT 300;",
-        ])
-        .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output()
-        .await
-        .map_err(|e| SupportError::Run(format!("sqlite3: {e}")))?;
-    if !out.status.success() {
-        return Err(SupportError::Run(String::from_utf8_lossy(&out.stderr).trim().chars().take(300).collect()));
-    }
-    Ok(parse_wa_chats(&String::from_utf8_lossy(&out.stdout)))
-}
-
-/// `support_channels` — the four doors of the support line: whether each works, what it got in the last day and its latest ten
-/// messages (scrubbed and masked; no names or numbers).
-#[tauri::command(async)]
-fn support_channels() -> Vec<Channel> {
-    dirs::home_dir().map(|h| channels_in(&h, reader::now_secs())).unwrap_or_default()
-}
-
-/// `support_guides` — the help-center support guides (hogwarts `content/docs-{ar,en}/support`) and the videos their flows have.
-#[tauri::command(async)]
-fn support_guides() -> Vec<HelpGuide> {
-    dirs::home_dir().map(|h| guides_in(&h)).unwrap_or_default()
-}
-
-/// `support_videos` — the help videos of the hogwarts media manifest: poster, mp4 on the CDN and the guides that show each.
-#[tauri::command(async)]
-fn support_videos() -> Vec<HelpVideo> {
-    dirs::home_dir().map(|h| videos_in(&h)).unwrap_or_default()
-}
-
-/// `support_gaps` — the questions triage found no knowledge entry for, grouped, biggest first.
-#[tauri::command(async)]
-fn support_gaps() -> Vec<Gap> {
-    dirs::home_dir().map(|h| gaps_in(&h)).unwrap_or_default()
-}
-
-/// `support_reports` — the user reports on GitHub in one state: `open`, `accepted` or `fixing`. Read-only.
-#[tauri::command]
-#[allow(clippy::needless_pass_by_value)]
-async fn support_reports(state: String) -> Result<Vec<Report>, SupportError> {
-    super::reports::reports_of(&state).await
-}
-
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![support_state, support_watch, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit, support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guide_slugs, support_scorecard, support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access, support_send_preview, support_send_approve, support_send_cancel, support_send_clear, support_fix_proposal, support_fix_dry, support_fix_apply, support_channels, support_guides, support_videos, support_gaps, support_reports]
+    tauri::generate_handler![support_state, support_watch, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit, support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guide_slugs, support_scorecard, support_scorecard_compute, help_cmd::support_wa_chats, support_groups_set, support_open_access, support_send_preview, support_send_approve, support_send_cancel, support_send_clear, support_fix_proposal, support_fix_dry, support_fix_apply, help_cmd::support_channels, help_cmd::support_guides, help_cmd::support_videos, help_cmd::support_gaps, help_cmd::support_reports]
 }

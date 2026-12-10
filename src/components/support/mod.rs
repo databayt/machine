@@ -17,6 +17,7 @@ mod channels;
 mod config;
 mod gaps;
 mod guides;
+mod help_cmd;
 mod help_types;
 mod jobs;
 mod keywords;
