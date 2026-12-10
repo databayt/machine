@@ -13,6 +13,7 @@
 pub mod files;
 pub mod inject;
 pub mod mcp;
+mod mcp_edit;
 pub mod mcp_path;
 pub mod mcp_serve;
 pub mod normalize;

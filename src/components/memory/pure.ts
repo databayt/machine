@@ -1,4 +1,6 @@
 // memory — what the screens decide from a proposal list. Pure: no React, no IPC (node --test src/components/memory/pure.test.ts).
+import type { Copy } from "../chat/config.ts"
+import { copy } from "./config.ts"
 import type { BrainProposal, MemoryRow } from "./types.ts"
 
 /** The statuses kun uses, in the order the chips run. */
@@ -56,4 +58,9 @@ export const factBySlug = (rows: MemoryRow[], slug: string | null): MemoryRow | 
 /** `/en/memory/?scope=org&item=pilot-price`; no scope is the first tab. */
 export function memoryHref(lang: string, scope: Scope = "me", item?: string | null): string {
   return `/${lang}/memory/?scope=${scope}${item ? `&item=${encodeURIComponent(item)}` : ""}`
+}
+
+/** The sidebar's Memory node: what this computer remembers (its own facts, the company's, Claude Code's), a tab per scope. Inside the app only. */
+export function memoryNode(label: Copy) {
+  return { id: "memory", label, href: (l: string) => memoryHref(l), children: SCOPES.map((id) => ({ id, label: copy.scopes[id], href: (l: string) => memoryHref(l, id) })) }
 }
