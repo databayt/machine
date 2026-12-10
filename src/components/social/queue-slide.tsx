@@ -1,30 +1,35 @@
 "use client"
 
-// social — one slide of the Queue: the post's media on one side, its words on the other. A click on the words opens the post.
+// social — one slide of the Queue: the post's media in a frame of its own true ratio (so no bars, nothing cropped), its words beside
+// it taking what width is left. A click on the words opens the post.
 import { cn } from "@/lib/utils"
 import { tr } from "@/components/chat/config"
 
 import { copy } from "./config"
 import { Chip, Stamp } from "./parts"
-import { PlatformIcon } from "./platform-icon"
+import { useRatio } from "./media-size"
 import { PostMedia } from "./post-media"
 import { markOf, productOf, whenText } from "./pure"
 import { stateTone } from "./queue-pure"
 import type { QueueItem, SocialConfig } from "./types"
 
-export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: { item: QueueItem; config: SocialConfig; isAr: boolean; index: number; near: boolean; active: boolean; onOpen: () => void }) {
+export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: { item: QueueItem; config: SocialConfig | null; isAr: boolean; index: number; near: boolean; active: boolean; onOpen: () => void }) {
   const t = tr(isAr)
   const product = productOf(config, item.brand)
   const mark = markOf(product)
   const name = mark.name || (product ? (isAr ? product.label.ar : product.label.en) : item.brand)
   const hasMedia = item.mediaUrls.length > 0
+  // The frame is as tall as it may be and as wide as the media's ratio makes it (a carousel takes its first piece's); the width is
+  // capped so the words keep a column on a narrow panel. The size is known from the cache before the media loads: no shift.
+  const ratio = useRatio(item.mediaUrls[0])
+  const frame = { aspectRatio: ratio, maxWidth: "60%" }
   return (
-    <div data-index={index} data-key={item.key} className={cn("grid items-stretch gap-4", hasMedia ? "grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" : "grid-cols-1")}>
+    <div data-index={index} data-key={item.key} className={cn("grid items-start gap-4", hasMedia ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-1")}>
       {hasMedia ? (
         near ? (
-          <PostMedia urls={item.mediaUrls} active={active} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className="h-56 rounded-xl" />
+          <PostMedia urls={item.mediaUrls} active={active} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className="h-64 rounded-xl" style={frame} />
         ) : (
-          <div className="bg-muted/60 h-56 rounded-xl" />
+          <div className="h-64 rounded-xl" style={frame} />
         )
       ) : null}
       <div role="button" tabIndex={0} aria-label={t(copy.openPost)} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="hover:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
@@ -39,8 +44,7 @@ export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: 
             <span dir="auto" className="truncate text-sm font-medium">
               {name}
             </span>
-            <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-              {item.channel ? <PlatformIcon id={item.channel} className="size-3.5" /> : null}
+            <span className="text-muted-foreground text-xs">
               <Stamp>{item.when ? whenText(item.when, isAr) : t(copy.noDate)}</Stamp>
             </span>
           </div>

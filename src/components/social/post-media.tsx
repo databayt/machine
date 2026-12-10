@@ -25,7 +25,7 @@ function One({ url, natural, className }: { url: string; natural?: boolean; clas
   )
 }
 
-export function PostMedia({ urls, active = true, natural, label, className }: { urls: string[]; active?: boolean; natural?: boolean; label?: (n: number, total: number) => string; className?: string }) {
+export function PostMedia({ urls, active = true, natural, label, className, style }: { urls: string[]; active?: boolean; natural?: boolean; label?: (n: number, total: number) => string; className?: string; style?: React.CSSProperties }) {
   const root = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLUListElement>(null)
   const [at, setAt] = useState(0)
@@ -35,7 +35,7 @@ export function PostMedia({ urls, active = true, natural, label, className }: { 
   if (urls.length === 0) return null
   if (urls.length === 1) {
     return (
-      <div ref={root} className={cn("flex items-center justify-center overflow-hidden", natural && "bg-muted/60", className)}>
+      <div ref={root} style={style} className={cn("flex items-center justify-center overflow-hidden", natural && "bg-muted/60", className)}>
         <One url={urls[0] as string} natural={natural} />
       </div>
     )
@@ -57,7 +57,7 @@ export function PostMedia({ urls, active = true, natural, label, className }: { 
   const go = (to: number) => strip.current?.children[Math.max(0, Math.min(urls.length - 1, to))]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
   const arrow = "bg-background/85 absolute top-1/2 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full shadow-sm disabled:hidden"
   return (
-    <div ref={root} className={cn("relative overflow-hidden", natural && "bg-muted/60", className)}>
+    <div ref={root} style={style} className={cn("relative overflow-hidden", natural && "bg-muted/60", className)}>
       <ul ref={strip} onScroll={nearest} className={cn("no-scrollbar flex snap-x snap-mandatory items-center overflow-x-auto overscroll-x-contain", natural ? "w-full" : "size-full")}>
         {urls.map((u, i) => (
           <li key={u + i} className={cn("w-full shrink-0 snap-center", natural ? null : "size-full")} aria-label={label?.(i + 1, urls.length)}>

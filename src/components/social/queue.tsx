@@ -1,8 +1,8 @@
 "use client"
 
-// social — Queue: every post in one row of full-width slides (media on one side, words on the other), scrolled sideways, with a
-// strip of small thumbnails under it for the whole queue. The data is use-queue.ts; a click on a post opens post-dialog.tsx.
-import { useEffect, useMemo, useRef, useState } from "react"
+// social — Queue: every post in one row of full-width slides (the media at its true ratio, the words beside it), scrolled sideways;
+// under the row, the arrows and the count at the bottom end. The data is use-queue.ts; a click on a post opens post-dialog.tsx.
+import { useEffect, useRef, useState } from "react"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
 import { tr } from "@/components/chat/config"
@@ -10,9 +10,7 @@ import { tr } from "@/components/chat/config"
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
 import { PostDialog } from "./post-dialog"
-import { planMove } from "./queue-pure"
 import { QueueSlide } from "./queue-slide"
-import { QueueStrip } from "./queue-strip"
 import type { QueueItem } from "./types"
 import { usePending } from "./use-pending"
 import { useQueue } from "./use-queue"
@@ -30,7 +28,6 @@ export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
 
   const items = q.items
   const index = Math.max(0, items.findIndex((x) => x.key === curKey))
-  const now = Date.now()
   const opened = openKey ? (items.find((x) => x.key === openKey) ?? snapshot.current) : null
   if (opened && openKey) snapshot.current = items.find((x) => x.key === openKey) ?? snapshot.current
 
@@ -57,9 +54,7 @@ export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
     lastIndex.current = index
   }, [index, curKey])
 
-  const move = useMemo(() => (key: string, to: number) => void q.move(planMove(items, key, to, Date.now())), [items, q])
-
-  if (!s.config) return null
+  // The config may still be on its way (the brand marks fall back to the initial letter); the posts do not wait for it.
   if (!q.loaded) return <Muted>{t(copy.loading)}</Muted>
   return (
     <div className="flex flex-col gap-2">
@@ -93,24 +88,26 @@ export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
                     slides.current[i] = el
                   }}
                   data-key={x.key}
-                  className="w-full shrink-0 snap-start px-9"
+                  className="w-full shrink-0 snap-start px-1"
                 >
-                  <QueueSlide item={x} config={s.config as NonNullable<Social["config"]>} isAr={isAr} index={i} near={Math.abs(i - index) <= 1} active={i === index} onOpen={() => setOpenKey(x.key)} />
+                  <QueueSlide item={x} config={s.config} isAr={isAr} index={i} near={Math.abs(i - index) <= 1} active={i === index} onOpen={() => setOpenKey(x.key)} />
                 </li>
               ))}
             </ul>
-            {count > 1 ? (
-              <>
-                <button type="button" aria-label={t(copy.prev)} disabled={index === 0} onClick={() => go(index - 1)} className="bg-muted absolute start-0 top-24 grid size-7 cursor-pointer place-items-center rounded-full shadow disabled:hidden">
-                  <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
-                </button>
-                <button type="button" aria-label={t(copy.next)} disabled={index === count - 1} onClick={() => go(index + 1)} className="bg-muted absolute end-0 top-24 grid size-7 cursor-pointer place-items-center rounded-full shadow disabled:hidden">
-                  <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden />
-                </button>
-              </>
-            ) : null}
           </div>
-          <QueueStrip items={items} current={index} onGo={go} onMove={move} hold={q.hold} isAr={isAr} now={now} />
+          {count > 1 ? (
+            <div className="flex items-center justify-end gap-1 pe-1">
+              <span dir="ltr" className="text-muted-foreground me-1 text-xs tabular-nums">
+                {index + 1} / {count}
+              </span>
+              <button type="button" aria-label={t(copy.prev)} disabled={index === 0} onClick={() => go(index - 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
+                <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
+              </button>
+              <button type="button" aria-label={t(copy.next)} disabled={index === count - 1} onClick={() => go(index + 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
+                <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden />
+              </button>
+            </div>
+          ) : null}
         </>
       ) : null}
       {opened ? <PostDialog item={opened} s={s} q={q} isAr={isAr} onClose={() => setOpenKey(null)} /> : null}
