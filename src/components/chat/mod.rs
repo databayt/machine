@@ -22,6 +22,7 @@ mod fallback;
 mod focus;
 mod notice;
 mod pick;
+mod opening;
 mod prompt;
 mod refine;
 mod repo;

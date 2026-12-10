@@ -4,9 +4,9 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use crate::{
-    model::{self, Brain},
+    model,
     driver::{DriverKind, Event, Job},
-    gabriel::aware::{self, Aware},
+    gabriel::aware::Aware,
     pack::{
         self, DataClass, PackError,
         station::{self, RunClock},
@@ -32,6 +32,7 @@ use super::prompt::{
     with_aware, with_context, with_handoff, with_route_line,
 };
 use super::repo::{block_path_here, validate_repo};
+use super::opening::opening_blocks;
 use super::seat_brief::{brief_for, seat_text, thread_of};
 use super::run::{RunCtx, RunEnd, ready_routes, run_job, run_rung, should_fall_back};
 use super::running::{build_job, register, session_title, valid_job_id};
@@ -130,25 +131,8 @@ pub(super) async fn ask_turn(
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged }, sub: sub.clone() };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
-    // The awareness block (sprint, own task, lead, who is online): rendered once, and only when this run could carry
-    // it on the Claude route; each job below asks again with the route it is really built for.
-    let aware_block = match aware {
-        Some(a) if aware::allowed(kind, Brain::Claude, seat.is_some(), !resumed, settings.aware) => {
-            let a = aware::with_dept(a, &inputs.department);
-            let (dept, me) = (a.dept.clone(), inputs.resolved.profile.login.clone());
-            let lead = tokio::task::spawn_blocking(move || aware::lead_from_kun(&dept, &me)).await.ok().flatten();
-            aware::render(&aware::with_lead(a, lead))
-        }
-        _ => None,
-    };
-    // The memory block (pinned facts, then what the first message recalls from this computer's own memory): same gate as
-    // the awareness block, and it ignores the awareness setting because it has none of its own yet.
-    let memory_block = if aware::allowed(kind, Brain::Claude, seat.is_some(), !resumed, true) {
-        let (first, dept) = (prompt.clone(), inputs.department.clone());
-        tokio::task::spawn_blocking(move || crate::memory::inject::block(&first, Some(dept.as_str()).filter(|d| !d.is_empty()))).await.ok().flatten()
-    } else {
-        None
-    };
+    // The awareness and memory blocks: rendered once, only when this run could carry them on the Claude route.
+    let (aware_block, memory_block) = opening_blocks(aware, kind, seat.is_some(), !resumed, settings.aware, &inputs.department, &inputs.resolved.profile.login, &prompt).await;
     // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
     // from kun's files and the started task, never from a flag the webview sends.
     if !valid_job_id(&job_id) {
