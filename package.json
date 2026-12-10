@@ -16,7 +16,8 @@
     "logos": "node scripts/logos.mjs",
     "gate:fixture": "node scripts/gate-fixture.mjs",
     "size": "node scripts/file-size.mjs",
-    "test": "node --test \"src/**/*.test.ts\""
+    "test": "node --test \"src/**/*.test.ts\"",
+    "kun:sync": "node scripts/kun-sync.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

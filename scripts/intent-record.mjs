@@ -17,6 +17,24 @@ const answered = join(dir, "intent-answered.json")
 const tests = process.argv.slice(2)
 rmSync(logged, { force: true })
 
+// One more run that logs every answer read; drop the rest, so a packs change does not leave its old keys behind
+function prune(run) {
+  const seen = join(dir, "intent-used.txt")
+  rmSync(seen, { force: true })
+  spawnSync(run[0], run[1], { env: { ...process.env, RECORD_USED: seen }, stdio: "ignore" })
+  if (!existsSync(seen)) return
+  const keep = new Set(readFileSync(seen, "utf8").split("\n").filter(Boolean))
+  rmSync(seen, { force: true })
+  const file = JSON.parse(readFileSync(FIXTURE, "utf8"))
+  const before = Object.keys(file.gates).length + Object.keys(file.tasks).length
+  for (const k of ["gates", "tasks"]) file[k] = Object.fromEntries(Object.entries(file[k]).filter(([sig]) => keep.has(sig)))
+  const after = Object.keys(file.gates).length + Object.keys(file.tasks).length
+  if (after < before) {
+    writeFileSync(FIXTURE, JSON.stringify(file))
+    console.log(`intent-record: ${before - after} answers no test reads any more, dropped`)
+  }
+}
+
 for (let round = 1; round <= 40; round++) {
   const before = existsSync(logged) ? readFileSync(logged, "utf8") : ""
   const run = tests.length ? ["node", ["--test", ...tests]] : ["pnpm", ["-s", "test"]]
@@ -24,6 +42,7 @@ for (let round = 1; round <= 40; round++) {
   const now = existsSync(logged) ? readFileSync(logged, "utf8") : ""
   if (now === before) {
     rmSync(logged, { force: true })
+    prune(run)
     console.log(`intent-record: nothing missing after round ${round}`)
     process.exit(0)
   }

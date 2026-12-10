@@ -281,21 +281,16 @@ test("every path of a chart starts at a start and ends at an end", () => {
   }
 })
 
-test("eight departments, each a folder with a folder for each of its parts", () => {
-  const PARTS: Record<string, string[]> = {
-    tech: ["web", "mobile", "desktop", "infra", "quality"],
-    business: ["vision", "rhythm"],
-    sales: ["leads", "outreach", "chat", "deals", "payments", "jobs"],
-    marketing: ["social", "content", "brand", "campaigns"],
-    video: ["production", "voiceover", "edit", "capture"],
-    image: ["graphics", "screenshots"],
-    support: ["desk", "knowledge", "incidents", "success"],
-    rnd: ["research", "benchmark", "curriculum"],
-  }
+test("eight departments, each a folder with a folder for each of its parts, as kun's packs list them", () => {
+  // The parts come from gate/packs.fixture.json, kun's packs as `pnpm kun:sync` last copied them: a sub added,
+  // renamed or merged in kun fails here until its docs page follows. Order inside a department is the page's own.
+  const packs = JSON.parse(readFileSync(new URL("../gate/packs.fixture.json", import.meta.url), "utf8")) as { department: string; sub_rules: { name: string }[] }[]
+  const PARTS = Object.fromEntries(packs.map((p) => [p.department, p.sub_rules.map((s) => s.name).sort()]))
   const root = "order-department"
-  assert.deepEqual(childrenOf(root, PAGES).map((p) => p.id), Object.keys(PARTS).map((d) => `${root}-${d}`))
-  for (const [d, parts] of Object.entries(PARTS)) {
+  const depts = childrenOf(root, PAGES).map((p) => p.id.replace(`${root}-`, ""))
+  assert.deepEqual([...depts].sort(), Object.keys(PARTS).sort())
+  for (const d of depts) {
     const folders = childrenOf(`${root}-${d}`, PAGES).filter((p) => childrenOf(p.id, PAGES).length > 0)
-    assert.deepEqual(folders.map((p) => p.id), parts.map((s) => `${root}-${d}-${s}`))
+    assert.deepEqual(folders.map((p) => p.id.replace(`${root}-${d}-`, "")).sort(), PARTS[d], `${d}: the docs folders and kun's subs differ`)
   }
 })

@@ -37,6 +37,20 @@ jobs:
       - run: pnpm size
       - run: pnpm typecheck
       - run: pnpm test
+      # kun's departments drive the gate: the in-repo copy of its packs must match kun's main (databayt/kun#344).
+      # Red here = a pack changed in kun; on the Mac run `pnpm kun:sync` (kun's words.mjs runs it), read the diff, commit.
+      - uses: actions/checkout@v4
+        with:
+          repository: databayt/kun
+          path: .kun
+          sparse-checkout: departments
+      - name: kun's packs match the copy
+        run: |
+          KUN_DIR=.kun node scripts/gate-fixture.mjs
+          git diff --exit-code -- src/components/gate/packs.fixture.json || {
+            echo "::error::kun's packs moved since the last sync: run pnpm kun:sync on the Mac, read the diff, commit"
+            exit 1
+          }
 
   rust:
     runs-on: ubuntu-latest

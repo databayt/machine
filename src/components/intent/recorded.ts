@@ -49,11 +49,17 @@ const missing = (kind: "gate" | "task", sig: string, input: unknown) => {
   const out = process.env.RECORD_MISSING
   if (out) appendFileSync(out, JSON.stringify({ kind, sig, input }) + "\n")
 }
+// RECORD_USED=<file> appends every answer a test read, so the loop can drop the ones no test reads any more
+const used = (sig: string) => {
+  const out = process.env.RECORD_USED
+  if (out) appendFileSync(out, sig + "\n")
+}
 
 /** The gate the page's reader made of this input. */
 export function runGate(i: RecordedGateInput): Gate {
   const g = recorded().gates[gateSig(i)]
   if (!g) missing("gate", gateSig(i), i)
+  else used(gateSig(i))
   if (!g) throw new Error(`no recorded gate for ${JSON.stringify(i.raw)} (${i.selectedDept}, ${i.repo ?? "no repo"}): the reader is in Rust now`)
   return structuredClone(g)
 }
@@ -62,6 +68,7 @@ export function runGate(i: RecordedGateInput): Gate {
 export function buildTask(g: Gate, o: RecordedTaskOptions): TaskSpec {
   const t = recorded().tasks[taskSig(g, o)]
   if (!t) missing("task", taskSig(g, o), { gate: g, opts: o })
+  else used(taskSig(g, o))
   if (!t) throw new Error(`no recorded task for ${JSON.stringify(g.raw)} (${o.id}): the reader is in Rust now`)
   return structuredClone(t)
 }
