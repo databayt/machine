@@ -7,13 +7,13 @@ use serde_json::{Value, json};
 use ts_rs::TS;
 
 use super::{
-    parse::{bad, count, list, parse_json, text_of},
+    parse::{bad, count, list, opt_text, parse_json, text_of},
     types::SalesError,
     validation::{valid_company_id, valid_wave},
 };
 
-/// The most a daily cap can be set to.
-pub const MAX_CAP: u32 = 5000;
+/// The most a daily cap can be set to (the line itself refuses more).
+pub const MAX_CAP: u32 = 500;
 /// The most chats and messages one answer keeps.
 const MAX_CHATS: usize = 500;
 const MAX_MESSAGES: usize = 200;
@@ -30,6 +30,8 @@ pub struct LineState {
     pub quiet_end: String,
     pub tz: String,
     pub stopped_waves: Vec<String>,
+    /// How many it has sent today.
+    pub sent_today: u32,
 }
 
 /// One live chat: its phone is masked at the source and masked again here; `mode` is `agent` or `human`.
@@ -40,9 +42,11 @@ pub struct ChatRow {
     pub company_id: String,
     pub phone_masked: String,
     pub wave: String,
+    /// `new`, `warm`, `discovery`, `handoff` or `stopped`.
     pub stage: String,
     pub mode: String,
     pub last_at: String,
+    /// `in` (the school wrote last), `out` (the agent) or `human`.
     pub last_from: String,
     pub opted_out: bool,
 }
@@ -175,6 +179,7 @@ pub fn parse_line(text: &str) -> LineState {
     LineState {
         paused: l.get("paused").and_then(Value::as_bool).unwrap_or(false),
         daily_cap: count(l, "dailyCap").min(MAX_CAP),
+        sent_today: count(l, "sentToday"),
         quiet_start: clip(text_of(l, "quietStart"), 8),
         quiet_end: clip(text_of(l, "quietEnd"), 8),
         tz: clip(text_of(l, "tz"), 64),
@@ -194,7 +199,7 @@ pub fn parse_chats(text: &str) -> Vec<ChatRow> {
             company_id: text_of(c, "companyId"),
             phone_masked: mask_phone(&clip(text_of(c, "phoneMasked"), 40)),
             wave: clip(text_of(c, "wave"), 64),
-            stage: clip(text_of(c, "stage"), 32).to_uppercase(),
+            stage: clip(text_of(c, "stage"), 32).to_lowercase(),
             mode: if text_of(c, "mode") == "human" { "human" } else { "agent" }.to_owned(),
             last_at: clip(text_of(c, "lastAt"), 40),
             last_from: clip(text_of(c, "lastFrom"), 16),
@@ -215,7 +220,7 @@ pub fn parse_messages(text: &str) -> Vec<ChatMessage> {
             text: clip(text_of(m, "text"), MAX_BODY),
             by: clip(text_of(m, "by"), 64),
             status: clip(text_of(m, "status"), 32),
-            created_at: clip(text_of(m, "createdAt"), 40),
+            created_at: clip(opt_text(m, "createdAt").unwrap_or_else(|| text_of(m, "at")), 40),
         })
         .collect()
 }

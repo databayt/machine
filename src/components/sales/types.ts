@@ -19,7 +19,15 @@ export type ChatMessage = { direction: string, text: string, by: string, status:
 /**
  * One live chat: its phone is masked at the source and masked again here; `mode` is `agent` or `human`.
  */
-export type ChatRow = { companyId: string, phoneMasked: string, wave: string, stage: string, mode: string, lastAt: string, lastFrom: string, optedOut: boolean, };
+export type ChatRow = { companyId: string, phoneMasked: string, wave: string, 
+/**
+ * `new`, `warm`, `discovery`, `handoff` or `stopped`.
+ */
+stage: string, mode: string, lastAt: string, 
+/**
+ * `in` (the school wrote last), `out` (the agent) or `human`.
+ */
+lastFrom: string, optedOut: boolean, };
 
 /**
  * A company as the screen needs it: no phone, no email.
@@ -128,7 +136,11 @@ assumed: boolean, };
 /**
  * The line as it is now: whether it sends, its daily cap and quiet hours, and the waves that are stopped.
  */
-export type LineState = { paused: boolean, dailyCap: number, quietStart: string, quietEnd: string, tz: string, stoppedWaves: Array<string>, };
+export type LineState = { paused: boolean, dailyCap: number, quietStart: string, quietEnd: string, tz: string, stoppedWaves: Array<string>, 
+/**
+ * How many it has sent today.
+ */
+sentToday: number, };
 
 /**
  * One step of the sales line: how many schools, and the share of the step before that gets here, measured or only expected.

@@ -15,7 +15,7 @@ import type { LineState } from "./types"
 
 const sentence = (c: LineChange, t: T): string => {
   const base = c.action === "pause" ? lineCopy.askPause : c.action === "resume" ? lineCopy.askResume : c.action === "stopWave" ? lineCopy.askStop : c.action === "startWave" ? lineCopy.askStart : lineCopy.askCap
-  return sendsMore(c) && c.action !== "resume" ? `${t(base)} ${t(lineCopy.sendsMore)}` : t(base)
+  return sendsMore(c) && c.action !== "resume" && c.action !== "startWave" ? `${t(base)} ${t(lineCopy.sendsMore)}` : t(base)
 }
 
 export function useLineAsk(act: (c: LineChange) => Promise<LineState>, lang: Locale) {
@@ -25,7 +25,7 @@ export function useLineAsk(act: (c: LineChange) => Promise<LineState>, lang: Loc
   const node = (
     <Ask
       open={asking !== null}
-      title={asking && "wave" in asking ? `${asking.wave}` : t(lineCopy.dailyCap)}
+      title={asking && "wave" in asking ? asking.wave : t(asking?.action === "setCap" ? lineCopy.dailyCap : lineCopy.line)}
       text={asking ? sentence(asking, t) : ""}
       yes={t(lineCopy.yes)}
       no={t(lineCopy.cancel)}

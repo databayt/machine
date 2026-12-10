@@ -67,6 +67,12 @@ export function LineView({ lang }: { lang: Locale }) {
         </Pill>
       </div>
       {cap !== null && parsed === null ? <span className="text-destructive text-xs">{t(lineCopy.badCap)}</span> : null}
+      <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+        <span>{t(lineCopy.sentToday)}</span>
+        <Num>
+          {line.sentToday} / {line.dailyCap}
+        </Num>
+      </div>
       {quiet ? (
         <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs" title={line.tz}>
           <span>{t(lineCopy.quiet)}</span>

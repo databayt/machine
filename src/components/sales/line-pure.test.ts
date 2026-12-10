@@ -5,8 +5,8 @@ import { test } from "node:test"
 import { MAX_CAP, canGiveBack, canTakeOver, fromSchool, isStopped, parseCap, quietText, sendsMore, sortChats, toggleOf, waitsForPerson, waveChange } from "./line-pure.ts"
 import type { ChatRow, LineState } from "./types.ts"
 
-const line = (o: Partial<LineState> = {}): LineState => ({ paused: false, dailyCap: 40, quietStart: "22:00", quietEnd: "07:00", tz: "Africa/Khartoum", stoppedWaves: [], ...o })
-const chat = (companyId: string, o: Partial<ChatRow> = {}): ChatRow => ({ companyId, phoneMasked: "•••12", wave: "w1", stage: "WARM", mode: "agent", lastAt: "2026-12-10T10:00:00Z", lastFrom: "agent", optedOut: false, ...o })
+const line = (o: Partial<LineState> = {}): LineState => ({ paused: false, dailyCap: 40, quietStart: "22:00", quietEnd: "07:00", tz: "Africa/Khartoum", stoppedWaves: [], sentToday: 3, ...o })
+const chat = (companyId: string, o: Partial<ChatRow> = {}): ChatRow => ({ companyId, phoneMasked: "•••12", wave: "w1", stage: "warm", mode: "agent", lastAt: "2026-12-10T10:00:00Z", lastFrom: "out", optedOut: false, ...o })
 
 test("only the changes that make the line send more ask a yes", () => {
   assert.equal(sendsMore({ action: "pause" }), false)
@@ -21,7 +21,7 @@ test("a cap is whole digits up to the most the line allows", () => {
   assert.equal(parseCap("0"), 0)
   assert.equal(parseCap(String(MAX_CAP)), MAX_CAP)
   assert.equal(parseCap(String(MAX_CAP + 1)), null)
-  for (const bad of ["", "-1", "1.5", "4e2", "abc", "12345", "٤٠"]) assert.equal(parseCap(bad), null, bad)
+  for (const bad of ["", "-1", "1.5", "4e2", "abc", "1234", "٤٠"]) assert.equal(parseCap(bad), null, bad)
 })
 
 test("the pause button turns the line the other way, and a wave stops or starts from where it is", () => {
@@ -44,16 +44,20 @@ test("a person takes over a chat the agent has, and gives back one they have; an
   assert.equal(canTakeOver(chat("a", { optedOut: true })), false)
   assert.equal(canGiveBack(chat("a", { mode: "human" })), true)
   assert.equal(canGiveBack(chat("a")), false)
-  assert.equal(waitsForPerson(chat("a", { mode: "human", lastFrom: "school" })), true)
-  assert.equal(waitsForPerson(chat("a", { mode: "agent", lastFrom: "school" })), false)
+  assert.equal(canGiveBack(chat("a", { mode: "human", optedOut: true })), false)
+  assert.equal(waitsForPerson(chat("a", { mode: "human", lastFrom: "in" })), true)
+  assert.equal(waitsForPerson(chat("a", { mode: "human", lastFrom: "out" })), false)
+  assert.equal(waitsForPerson(chat("a", { mode: "agent", lastFrom: "in" })), false)
+  assert.equal(waitsForPerson(chat("a", { stage: "handoff" })), true, "a handoff waits for a person")
+  assert.equal(waitsForPerson(chat("a", { stage: "handoff", optedOut: true })), false)
 })
 
-test("chats the school spoke last in come first, the newest first, opted-out last", () => {
+test("chats waiting or with the school's last word come first, the newest first, opted-out last", () => {
   const rows = [
     chat("old-agent", { lastAt: "2026-12-09T10:00:00Z" }),
-    chat("opted", { optedOut: true, lastFrom: "school", lastAt: "2026-12-10T12:00:00Z" }),
-    chat("school-old", { lastFrom: "school", lastAt: "2026-12-08T10:00:00Z" }),
-    chat("school-new", { lastFrom: "school", lastAt: "2026-12-10T11:00:00Z" }),
+    chat("opted", { optedOut: true, lastFrom: "in", lastAt: "2026-12-10T12:00:00Z" }),
+    chat("school-old", { lastFrom: "in", lastAt: "2026-12-08T10:00:00Z" }),
+    chat("school-new", { lastFrom: "in", lastAt: "2026-12-10T11:00:00Z" }),
     chat("new-agent", { lastAt: "2026-12-10T09:00:00Z" }),
   ]
   assert.deepEqual(sortChats(rows).map((c) => c.companyId), ["school-new", "school-old", "new-agent", "old-agent", "opted"])

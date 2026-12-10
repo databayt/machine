@@ -16,7 +16,7 @@ import { Dot, ErrorLine, Muted, Pill, useAction, type T } from "../support/parts
 import { chatAct, chatMessages, chatsList, chatsWatch, salesNames } from "./actions"
 import { Ask } from "./ask"
 import type { Copy } from "../chat/config"
-import { copy, lineCopy } from "./config"
+import { lineCopy } from "./config"
 import { agoText } from "./jobs"
 import { canGiveBack, canTakeOver, fromSchool, sortChats, waitsForPerson } from "./line-pure"
 import { Num } from "./parts"
@@ -65,7 +65,7 @@ export function ChatsView({ lang }: { lang: Locale }) {
       <ErrorLine error={error} />
       <ul className="divide-foreground/10 flex flex-col divide-y">
         {sortChats(chats).map((c) => {
-          const stage = (copy.stageWords as Record<string, Copy>)[c.stage.toLowerCase()]
+          const stage = (lineCopy.chatStages as Record<string, Copy>)[c.stage]
           return (
             <li key={c.companyId}>
               <button type="button" onClick={() => setOpenId(c.companyId)} className="hover:bg-foreground/5 flex w-full min-w-0 items-center gap-3 rounded-lg px-1 py-2 text-start">

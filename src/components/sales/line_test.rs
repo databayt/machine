@@ -50,7 +50,7 @@ fn block_on<F: std::future::Future>(f: F) -> F::Output {
     tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(f)
 }
 
-const LINE: &str = r#"{"line":{"paused":true,"dailyCap":40,"quietStart":"22:00","quietEnd":"07:00","tz":"Africa/Khartoum","stoppedWaves":["w1","../x"],"secret":"no"}}"#;
+const LINE: &str = r#"{"line":{"paused":true,"dailyCap":40,"quietStart":"22:00","quietEnd":"07:00","tz":"Africa/Khartoum","stoppedWaves":["w1","../x"],"sentToday":12,"secret":"no"}}"#;
 
 #[test]
 fn a_line_action_needs_what_it_acts_on() {
@@ -76,6 +76,7 @@ fn the_line_is_rebuilt_field_by_field() {
     let l = parse_line(LINE);
     assert_eq!((l.paused, l.daily_cap, l.quiet_start.as_str(), l.quiet_end.as_str(), l.tz.as_str()), (true, 40, "22:00", "07:00", "Africa/Khartoum"));
     assert_eq!(l.stopped_waves, vec!["w1".to_owned()]);
+    assert_eq!(l.sent_today, 12);
     assert_eq!(parse_line("not json"), LineState::default());
     assert_eq!(parse_line(r#"{"line":{"dailyCap":99999}}"#).daily_cap, MAX_CAP);
 }
@@ -83,17 +84,19 @@ fn the_line_is_rebuilt_field_by_field() {
 #[test]
 fn chats_drop_a_row_without_a_school_and_mask_a_loose_phone() {
     let text = json!({"chats": [
-        {"companyId": ID, "phoneMasked": "+249•••••12", "wave": "w1", "stage": "warm", "mode": "human", "lastAt": "t", "lastFrom": "school", "optedOut": false, "extra": 1},
+        {"companyId": ID, "phoneMasked": "+249•••••12", "wave": "w1", "stage": "WARM", "mode": "human", "lastAt": "t", "lastFrom": "in", "optedOut": false, "extra": 1},
         {"companyId": "bad", "phoneMasked": "x"},
         {"companyId": ID, "phoneMasked": "249912345678", "mode": "robot", "optedOut": true},
     ]})
     .to_string();
     let rows = parse_chats(&text);
     assert_eq!(rows.len(), 2);
-    assert_eq!((rows[0].stage.as_str(), rows[0].mode.as_str(), rows[0].phone_masked.as_str()), ("WARM", "human", "+249•••••12"));
+    assert_eq!((rows[0].stage.as_str(), rows[0].mode.as_str(), rows[0].phone_masked.as_str()), ("warm", "human", "+249•••••12"));
     assert_eq!(rows[1].phone_masked, "••••••••••78");
     assert_eq!((rows[1].mode.as_str(), rows[1].opted_out), ("agent", true));
     assert!(parse_chats("[]").is_empty());
+    // A chat with no company yet (null) is left out, and so is a bare array: kun wraps the list in `chats`.
+    assert!(parse_chats(r#"{"chats":[{"companyId":null}]}"#).is_empty());
 }
 
 #[test]
@@ -103,6 +106,12 @@ fn messages_keep_the_last_two_hundred_and_five_fields() {
     assert_eq!(out.len(), 200);
     assert_eq!(out[0].text, "m30");
     assert_eq!(serde_json::to_value(&out[0]).unwrap().as_object().unwrap().len(), 5);
+}
+
+#[test]
+fn a_message_time_is_read_from_at_as_the_line_writes_it() {
+    let out = parse_messages(r#"{"messages":[{"id":"x","direction":"in","text":"hi","by":"agent","status":"read","at":"2026-12-10T10:00:00Z"}]}"#);
+    assert_eq!(out[0].created_at, "2026-12-10T10:00:00Z");
 }
 
 #[test]

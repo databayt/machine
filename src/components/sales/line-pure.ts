@@ -3,7 +3,7 @@
 import type { ChatRow, LineState } from "./types.ts"
 
 /** The most a daily cap can be set to (kun and Rust refuse more). */
-export const MAX_CAP = 5000
+export const MAX_CAP = 500
 
 /** One thing the person asks of the line. */
 export type LineChange = { action: "pause" } | { action: "resume" } | { action: "stopWave"; wave: string } | { action: "startWave"; wave: string } | { action: "setCap"; cap: number }
@@ -14,7 +14,7 @@ export const sendsMore = (c: LineChange): boolean => c.action === "resume" || c.
 /** A cap as typed: whole digits from 0 to MAX_CAP, else null (nothing is sent). */
 export function parseCap(text: string): number | null {
   const s = text.trim()
-  if (!/^\d{1,4}$/.test(s)) return null
+  if (!/^\d{1,3}$/.test(s)) return null
   const n = Number(s)
   return n <= MAX_CAP ? n : null
 }
@@ -34,14 +34,16 @@ export const quietText = (line: LineState): string => (line.quietStart && line.q
 /** Whether a person can take this chat over: the agent has it, and the school has not opted out. */
 export const canTakeOver = (c: ChatRow): boolean => c.mode === "agent" && !c.optedOut
 /** Whether a person can give this chat back to the agent. */
-export const canGiveBack = (c: ChatRow): boolean => c.mode === "human"
-/** A person has the chat and the school spoke last: it is waiting for them. */
-export const waitsForPerson = (c: ChatRow): boolean => c.mode === "human" && c.lastFrom === "school"
+export const canGiveBack = (c: ChatRow): boolean => c.mode === "human" && !c.optedOut
+/** The line wrote the chat's `lastFrom` as `in` when the school spoke last. */
+const schoolSpokeLast = (c: ChatRow): boolean => c.lastFrom === "in"
+/** The chat is waiting for a person: the agent handed it off, or a person has it and the school spoke last. */
+export const waitsForPerson = (c: ChatRow): boolean => !c.optedOut && (c.stage === "handoff" || (c.mode === "human" && schoolSpokeLast(c)))
 
-/** Chats the school spoke last in first, then the rest; the newest first inside each; ties keep the line's own order. */
+/** Chats waiting for a person or with the school's last word first, then the rest; the newest first inside each; ties keep the line's own order. */
 export function sortChats(rows: ChatRow[]): ChatRow[] {
   const at = (c: ChatRow) => (Date.parse(c.lastAt) || 0)
-  const rank = (c: ChatRow) => (c.optedOut ? 2 : c.lastFrom === "school" ? 0 : 1)
+  const rank = (c: ChatRow) => (c.optedOut ? 2 : waitsForPerson(c) || schoolSpokeLast(c) ? 0 : 1)
   return rows
     .map((c, i) => ({ c, i }))
     .sort((a, b) => rank(a.c) - rank(b.c) || at(b.c) - at(a.c) || a.i - b.i)
