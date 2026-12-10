@@ -4,7 +4,7 @@ use super::{
     crm::{VERBS, valid_job_key},
     crm_types::{
         CrmAdded, CrmChanged, CrmList, CrmMatch, CrmMember, CrmRecord, CrmStage, JobRequest,
-        TeamJob, TeamJobs, Why,
+        TeamJob, TeamJobLog, TeamJobs, Why,
     },
     parse::{list, opt_text, parse_json, text_of},
     valid_company_id,
@@ -66,6 +66,14 @@ pub fn parse_changed(text: &str) -> CrmChanged {
     CrmChanged { ok, reason: if ok { None } else { Some(opt_text(&v, "reason").unwrap_or_else(|| "refused".to_owned())) }, why: why_of(&v, "why") }
 }
 
+/// The pushed log tail of one job: at most 40 lines of 200 characters; none when the field is missing or has no lines.
+fn job_log(j: &Value) -> Option<TeamJobLog> {
+    let l = j.get("log")?;
+    let lines: Vec<String> = list(l, "lines").iter().filter_map(Value::as_str).map(|s| s.chars().take(200).collect()).collect();
+    let skip = lines.len().saturating_sub(40);
+    (!lines.is_empty()).then(|| TeamJobLog { path: text_of(l, "path"), at: text_of(l, "at"), lines: lines[skip..].to_vec() })
+}
+
 /// Reads `GET /jobs`; a job with an unknown verb keeps the rest of its verbs.
 #[must_use]
 pub fn parse_team_jobs(text: &str) -> TeamJobs {
@@ -75,7 +83,7 @@ pub fn parse_team_jobs(text: &str) -> TeamJobs {
         jobs: list(&v, "jobs")
             .iter()
             .filter(|j| valid_job_key(&text_of(j, "key")))
-            .map(|j| TeamJob { key: text_of(j, "key"), state: opt_text(j, "state").unwrap_or_else(|| "unknown".to_owned()), paused: flag(j, "paused"), last_ok: opt_text(j, "lastOk"), next: opt_text(j, "next"), actions: verbs(j) })
+            .map(|j| TeamJob { key: text_of(j, "key"), state: opt_text(j, "state").unwrap_or_else(|| "unknown".to_owned()), paused: flag(j, "paused"), last_ok: opt_text(j, "lastOk"), next: opt_text(j, "next"), actions: verbs(j), log: job_log(j) })
             .collect(),
         pushed_at: opt_text(&v, "pushedAt"),
         pending: list(&v, "pending")

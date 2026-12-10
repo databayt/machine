@@ -142,6 +142,17 @@ pub struct TeamJob {
     pub next: Option<String>,
     /// A subset of `run`, `pause`, `resume`: what this row allows.
     pub actions: Vec<String>,
+    /// The tail of the job's log, already masked on the Mac (machine#138); absent when the job has none.
+    pub log: Option<TeamJobLog>,
+}
+
+/// The last lines of one job's log, as the Mac pushed them (at most 40 lines of 200 characters).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+pub struct TeamJobLog {
+    pub path: String,
+    pub at: String,
+    pub lines: Vec<String>,
 }
 
 /// A request waiting for the Mac (`id` is kun's; `by` is a login).

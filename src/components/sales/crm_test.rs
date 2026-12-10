@@ -99,3 +99,15 @@ fn team_jobs_keep_only_known_keys_and_verbs() {
     assert_eq!(t.pending.len(), 1);
     assert_eq!(parse_team_jobs("x"), TeamJobs::default());
 }
+
+#[test]
+fn team_jobs_carry_the_pushed_log_tail() {
+    let lines: Vec<String> = (0..45).map(|i| format!("\"l{i}\"")).collect();
+    let t = parse_team_jobs(&format!(
+        r#"{{"jobs":[{{"key":"a","log":{{"path":"~/x.md","at":"2026-12-10T07:00:00Z","lines":[{}]}}}},{{"key":"b","log":{{"lines":[]}}}},{{"key":"c"}}]}}"#,
+        lines.join(",")
+    ));
+    let log = t.jobs[0].log.as_ref().expect("a has a log");
+    assert_eq!((log.path.as_str(), log.lines.len(), log.lines[0].as_str()), ("~/x.md", 40, "l5"));
+    assert!(t.jobs[1].log.is_none() && t.jobs[2].log.is_none());
+}

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { SYNC_KEY, agoText, asksFirst, canRun, clockText, jobLine, jobRows, loopVerb, pendingFor } from "./jobs.ts"
+import { SYNC_KEY, agoText, asksFirst, canRun, clockText, hasLog, jobLine, jobRows, logMeta, loopVerb, pendingFor } from "./jobs.ts"
 import type { JobRequest } from "./types.ts"
 
 const req = (key: string, verb = "run"): JobRequest => ({ id: key, key, verb, by: "ali", at: "t" })
@@ -47,3 +47,19 @@ test("a job line reads 'ago · next' and leaves out what it does not know", () =
   assert.equal(jobLine({ lastOk: null, next: null }, now, true), "")
 })
 
+
+test("a Log button shows for a team row with a tail and for an engine row with a log action", () => {
+  const log = { path: "~/x.md", at: "2026-12-08T07:00:00Z", lines: ["a"] }
+  assert.equal(hasLog(facts("a", { actions: ["run", "log"] }), "team"), false, "kun carries the tail itself; the action word alone is not enough")
+  assert.equal(hasLog({ ...facts("a"), log }, "team"), true)
+  assert.equal(hasLog({ ...facts("a"), log: { ...log, lines: [] } }, "team"), false)
+  assert.equal(hasLog(facts("a", { actions: ["log"] }), "engine"), true)
+  assert.equal(hasLog(facts("a"), "engine"), false)
+})
+
+test("the log's meta line reads path and age, and is empty without a tail", () => {
+  const now = Date.parse("2026-12-08T09:00:00Z")
+  assert.equal(logMeta({ path: "~/x.md", at: "2026-12-08T07:00:00Z" }, now, false), "~/x.md · 2 hr. ago")
+  assert.equal(logMeta({ path: "~/x.md", at: "" }, now, false), "~/x.md")
+  assert.equal(logMeta(null, now, false), "")
+})

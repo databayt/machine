@@ -13,18 +13,19 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Switch } from "@/components/ui/switch"
 import { useLive } from "@/lib/use-live"
 
-import { jobsList, jobsPause, jobsResume, jobsRun, jobsWatch, type JobList } from "../jobs/actions"
+import { jobsList, jobsLog, jobsPause, jobsResume, jobsRun, jobsWatch, type JobList } from "../jobs/actions"
 import { toneOf } from "../jobs/pure"
 import { useInMachine } from "../shell/content"
 import { Dot, ErrorLine, Muted, Pill, type T } from "../support/parts"
 import { salesMe, teamJobsAsk, teamJobsList, teamJobsWatch } from "./actions"
 import { copy } from "./config"
-import { SYNC_KEY, asksFirst, jobLine, jobRows, loopVerb, pendingFor, type JobFacts, type JobRow, type JobSpec } from "./jobs"
+import { SYNC_KEY, asksFirst, hasLog, jobLine, jobRows, logMeta, loopVerb, pendingFor, type JobFacts, type JobRow, type JobSpec } from "./jobs"
 import { errorText } from "./show"
 import type { JobRequest, TeamJobs, Why } from "./types"
 
 // The same minute the Jobs page uses (use-jobs.ts): Rust reads again while this window holds the lease.
 const REFRESH_MS = 60_000
+const LOG_LINES = 40
 
 type Verb = "run" | "pause" | "resume"
 type Data = { source: "engine" | "team"; facts: JobFacts[]; pending: JobRequest[] }
@@ -40,6 +41,9 @@ export function SalesJobs({ jobs, lang }: { jobs: JobSpec[]; lang: Locale }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<Confirming | null>(null)
+  // The rows whose log is open, and the engine Mac's own reads of them (kun's rows carry their tail).
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const [own, setOwn] = useState<Record<string, string[]>>({})
 
   useEffect(() => {
     if (inApp) void salesMe().then((m) => setTeammate(m?.teammate ?? true))
@@ -84,6 +88,20 @@ export function SalesJobs({ jobs, lang }: { jobs: JobSpec[]; lang: Locale }) {
       setBusy(null)
     }
   }
+  const toggleLog = (key: string) => {
+    const closing = open.has(key)
+    setOpen((o) => {
+      const n = new Set(o)
+      if (closing) n.delete(key)
+      else n.add(key)
+      return n
+    })
+    if (closing || data?.source !== "engine") return
+    // The engine Mac reads its own log (the Jobs page's command); a failed read shows as one line, never as an error banner.
+    jobsLog(key, LOG_LINES)
+      .then((text) => setOwn((l) => ({ ...l, [key]: text.split("\n").slice(-LOG_LINES) })))
+      .catch((e) => setOwn((l) => ({ ...l, [key]: [errorText(e)] })))
+  }
   const request = (key: string, verb: Verb) => {
     const spec = jobs.find((j) => j.key === key)
     if (spec && asksFirst(verb, spec.confirm)) setConfirming({ key, verb, text: spec.confirm ? (isAr ? spec.confirm.ar : spec.confirm.en) : "" })
@@ -110,7 +128,18 @@ export function SalesJobs({ jobs, lang }: { jobs: JobSpec[]; lang: Locale }) {
       <ul className="divide-foreground/10 flex flex-col divide-y">
         {rows.map((r) => (
           <li key={r.spec.key} className="py-1.5">
-            <JobLine row={r} t={t} isAr={isAr} now={now} busy={busy === r.spec.key} onVerb={(v) => request(r.spec.key, v)} />
+            <JobLine
+              row={r}
+              t={t}
+              isAr={isAr}
+              now={now}
+              busy={busy === r.spec.key}
+              onVerb={(v) => request(r.spec.key, v)}
+              logShown={hasLog(r.facts, data.source)}
+              logOpen={open.has(r.spec.key)}
+              onLog={() => toggleLog(r.spec.key)}
+              lines={data.source === "engine" ? (own[r.spec.key] ?? null) : (r.facts.log?.lines ?? null)}
+            />
           </li>
         ))}
       </ul>
@@ -139,31 +168,52 @@ export function SalesJobs({ jobs, lang }: { jobs: JobSpec[]; lang: Locale }) {
 
 const whyText = (w: Why | null, isAr: boolean): string => (w ? (isAr ? w.ar || w.en : w.en || w.ar) : "")
 
-function JobLine({ row, t, isAr, now, busy, onVerb }: { row: JobRow; t: T; isAr: boolean; now: number; busy: boolean; onVerb: (v: Verb) => void }) {
+type LineProps = { row: JobRow; t: T; isAr: boolean; now: number; busy: boolean; onVerb: (v: Verb) => void; logShown: boolean; logOpen: boolean; onLog: () => void; lines: string[] | null }
+
+function JobLine({ row, t, isAr, now, busy, onVerb, logShown, logOpen, onLog, lines }: LineProps) {
   const { spec, facts, pending } = row
   const label = isAr ? spec.label.ar || spec.label.en : spec.label.en || spec.label.ar
   const loop = loopVerb(facts)
   const waiting = pending !== null
   const line = waiting ? t(copy.waitingMac) : jobLine(facts, now, isAr)
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <Dot tone={DOT[toneOf(facts)]} />
-      <div className="min-w-0 flex-1">
-        <p dir="auto" className="truncate text-sm">
-          {label}
-        </p>
-        {line ? (
-          <p dir="auto" className="text-muted-foreground truncate text-xs">
-            {line}
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <Dot tone={DOT[toneOf(facts)]} />
+        <div className="min-w-0 flex-1">
+          <p dir="auto" className="truncate text-sm">
+            {label}
           </p>
+          {line ? (
+            <p dir="auto" className="text-muted-foreground truncate text-xs">
+              {line}
+            </p>
+          ) : null}
+        </div>
+        {logShown ? (
+          <Button type="button" size="sm" variant="ghost" className="text-muted-foreground h-7 shrink-0 rounded-full px-2 text-xs" aria-expanded={logOpen} onClick={onLog}>
+            {t(copy.log)}
+          </Button>
         ) : null}
+        {facts.actions.includes("run") ? (
+          <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 rounded-full" aria-label={t(copy.runNow)} title={t(copy.runNow)} disabled={busy || waiting} onClick={() => onVerb("run")}>
+            <PlayIcon className="size-4" aria-hidden />
+          </Button>
+        ) : null}
+        {loop ? <Switch checked={!facts.paused} busy={busy} disabled={waiting} aria-label={facts.paused ? t(copy.loopOff) : t(copy.loopOn)} title={facts.paused ? t(copy.loopOff) : t(copy.loopOn)} onCheckedChange={() => onVerb(loop)} /> : null}
       </div>
-      {facts.actions.includes("run") ? (
-        <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 rounded-full" aria-label={t(copy.runNow)} title={t(copy.runNow)} disabled={busy || waiting} onClick={() => onVerb("run")}>
-          <PlayIcon className="size-4" aria-hidden />
-        </Button>
+      {logShown && logOpen ? (
+        <div className="bg-foreground/5 min-w-0 rounded-md p-2">
+          <pre dir="ltr" className="max-h-48 overflow-auto font-mono text-[11px] leading-snug break-all whitespace-pre-wrap">
+            {lines === null ? "…" : lines.length === 0 ? t(copy.logEmpty) : lines.join("\n")}
+          </pre>
+          {logMeta(facts.log, now, isAr) ? (
+            <p dir="ltr" className="text-muted-foreground mt-1 truncate text-[11px]">
+              {logMeta(facts.log, now, isAr)}
+            </p>
+          ) : null}
+        </div>
       ) : null}
-      {loop ? <Switch checked={!facts.paused} busy={busy} disabled={waiting} aria-label={facts.paused ? t(copy.loopOff) : t(copy.loopOn)} title={facts.paused ? t(copy.loopOff) : t(copy.loopOn)} onCheckedChange={() => onVerb(loop)} /> : null}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 // sales — the team's jobs on screen: the rows joined from the gear's settings and the engine's facts, and the clock words (the page's clock, Intl).
 import type { L } from "../gear/pure.ts"
 import { copy } from "./config.ts"
-import type { JobRequest } from "./types.ts"
+import type { JobRequest, TeamJobLog } from "./types.ts"
 
 /** What the gear's settings say about one job: its key, its short label and the question to ask before it acts (null: none). */
 export interface JobSpec {
@@ -18,6 +18,8 @@ export interface JobFacts {
   lastOk: string | null
   next: string | null
   actions: string[]
+  /** The masked log tail kun carries for a team job (machine#138); the engine Mac's own list has none and reads the log itself. */
+  log?: TeamJobLog | null
 }
 
 /** The row a job is on screen: its spec, its facts (unknown to the list: gray and nothing to press) and the request still waiting for the Mac. */
@@ -49,6 +51,12 @@ export function loopVerb(f: Pick<JobFacts, "paused" | "actions">): "pause" | "re
 
 /** Whether the row can be run now (the row allows it and no request is waiting for the Mac). */
 export const canRun = (f: Pick<JobFacts, "actions">, pending: JobRequest | null): boolean => !pending && f.actions.includes("run")
+
+/** Whether the row shows a Log button: kun's rows only when a tail came with them; the engine Mac's own rows when the job has a log action. */
+export const hasLog = (f: Pick<JobFacts, "actions" | "log">, source: "engine" | "team"): boolean => (source === "engine" ? f.actions.includes("log") : !!f.log && f.log.lines.length > 0)
+
+/** "~/…/run.md · 2 hr. ago": where the tail comes from and how old it is; the engine's own read has neither (empty). */
+export const logMeta = (log: Pick<TeamJobLog, "path" | "at"> | null | undefined, now: number, isAr: boolean): string => (log ? [log.path, agoText(log.at, now, isAr)].filter(Boolean).join(" · ") : "")
 
 /** Only running a job that has a confirm text asks first; pausing and resuming never do (kun's rule). */
 export const asksFirst = (verb: string, confirm: L | null): boolean => confirm !== null && verb === "run"

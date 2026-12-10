@@ -7,7 +7,7 @@ use super::{MAX_NOTE, SalesError, parse::bad, valid_company_id};
 
 pub use super::crm_types::{
     Change, CrmAdded, CrmChanged, CrmList, CrmMatch, CrmMember, CrmRecord, CrmStage, JobRequest,
-    TeamJob, TeamJobs, Why,
+    TeamJob, TeamJobLog, TeamJobs, Why,
 };
 pub use super::crm_parse::{parse_added, parse_changed, parse_list, parse_team_jobs};
 

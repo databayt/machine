@@ -141,6 +141,8 @@ export const copy = {
   sync: { en: "Sync", ar: "مزامنة" },
   syncing: { en: "Syncing…", ar: "جارٍ المزامنة…" },
   runNow: { en: "Run now", ar: "شغّل الآن" },
+  log: { en: "Log", ar: "السجل" },
+  logEmpty: { en: "Nothing in the log.", ar: "لا شيء في السجل." },
   loopOn: { en: "Loop on", ar: "الدورة تعمل" },
   loopOff: { en: "Loop off", ar: "الدورة متوقفة" },
   waitingMac: { en: "Waiting for the Mac", ar: "بانتظار الجهاز" },
