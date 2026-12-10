@@ -258,6 +258,11 @@ test("the new sources are drawn; an unknown one is still hidden", () => {
   assert.ok(shownTabs(d).some((t) => t.source === "sales-jobs"))
 })
 
+test("the outreach line and the chats are sources the panel draws", () => {
+  assert.ok(GEAR_SOURCES.includes("sales-line"))
+  assert.ok(GEAR_SOURCES.includes("sales-chats"))
+})
+
 test("a Jobs tab shows only when the selection has a job", () => {
   const doc = {
     tabs: [

@@ -11,8 +11,10 @@ import type { View } from "./view"
 import { useMine, useSales } from "./use-sales"
 import type { StartFormula } from "./row-actions"
 import { FundingView } from "./funding-view"
+import { ChatsView } from "./chats-view"
 import { CrmBoard } from "./crm-board"
 import { FunnelView } from "./funnel-view"
+import { LineView } from "./line-view"
 import { PipelineView } from "./pipeline-view"
 import { TemplatesView } from "./templates-view"
 import { TodayView } from "./today-view"
@@ -20,7 +22,16 @@ import { WavesView } from "./waves-view"
 
 /** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens the Waves tab. */
 /** `repo` and `sub`: the gear's selection; the Due board follows them (hogwarts reads its payments, any other repo its own sub). */
-export function SalesPanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave }: { view: View; lang: Locale; repo?: string; sub?: string; onFormula?: StartFormula; onWave?: () => void }) {
+type Props = { view: View; lang: Locale; repo?: string; sub?: string; onFormula?: StartFormula; onWave?: () => void }
+
+export function SalesPanel(props: Props) {
+  // The outreach line and the live chats read kun's line routes, not the loop's files: they never load the state.
+  if (props.view === "line") return <LineView lang={props.lang} />
+  if (props.view === "chats") return <ChatsView lang={props.lang} />
+  return <StatePanel {...props} />
+}
+
+function StatePanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave }: Props) {
   const t = tr(lang === "ar")
   const { inApp, state, failed, names, owners, companies, namesError, reload } = useSales()
   const mine = useMine(companies, owners, !!inApp)

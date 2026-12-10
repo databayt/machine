@@ -28,7 +28,10 @@ mod crm_parse;
 mod crm_types;
 mod figures;
 mod funding_local;
+mod line;
+mod line_cmd;
 mod remote_crm;
+mod remote_line;
 mod metrics;
 mod parse;
 mod queries;
@@ -40,6 +43,7 @@ mod validation;
 mod waves;
 mod watch;
 
+pub use line::{ChatAction, ChatMessage, ChatRow, LineAction, LineState, MAX_CAP, mask_phone, parse_chats, parse_line, parse_messages};
 pub use figures::{bar_width, conv_line, interval, pct, rate_line, step_rate};
 pub use scorecard::{Scorecard, scorecard, scored};
 pub use config::{IDS_PER_FILTER, KINDS, LOG_KINDS, MAX_NOTE, MAX_TEXT, MAX_TOUCH, OPEN_FILTER};

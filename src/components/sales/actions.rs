@@ -4,6 +4,7 @@ use super::{
     config::{APPROVE_TIMEOUT, MAX_TEXT, SCRIPT_TIMEOUT},
     crm,
     funding,
+    line_cmd,
     parse::bad,
     queries::{
         client, companies_where, hogwarts_dir, open_companies, read_state, twenty_get, twenty_key,
@@ -287,5 +288,5 @@ async fn sales_crm_watch<R: Runtime>(app: AppHandle<R>, on: bool, repo: String, 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![sales_state, sales_watch, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_watch, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_watch, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_watch, sales_jobs_ask, sales_mkan, sales_mkan_watch]
+    tauri::generate_handler![sales_state, sales_watch, sales_me, sales_names, sales_pipeline, sales_open_whatsapp, sales_render, sales_log, sales_draft, sales_approve, sales_funding, sales_funding_watch, sales_funding_status, sales_open_url, sales_crm_list, sales_crm_watch, sales_crm_add, sales_crm_update, sales_crm_note, sales_crm_whatsapp, sales_jobs_list, sales_jobs_watch, sales_jobs_ask, sales_mkan, sales_mkan_watch, line_cmd::sales_line, line_cmd::sales_line_act, line_cmd::sales_line_watch, line_cmd::sales_chats, line_cmd::sales_chats_watch, line_cmd::sales_chat_messages, line_cmd::sales_chat_act]
 }

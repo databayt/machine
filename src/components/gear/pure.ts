@@ -235,6 +235,9 @@ export const GEAR_SOURCES: readonly string[] = [
   "sales-templates",
   "sales-pipeline",
   "sales-funding",
+  // Sales > Outreach > Line (pause, cap, per-wave stop) and Sales > Chat > Chats (read, take over), over kun's /api/machine/sales/line and /chats.
+  "sales-line",
+  "sales-chats",
   // Sales > Mkan: the funnel ladder, today's and tomorrow's viewings, the brokers who have not answered (kun's /api/machine/sales/mkan/*).
   "mkan-funnel",
   "mkan-viewings",

@@ -1,7 +1,8 @@
 // sales — the TS face of mod.rs. IPC to the local Rust plugin; reads degrade to "nothing to show", actions reject with the message.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { Approved, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
+import type { LineChange } from "./line-pure"
+import type { Approved, ChatMessage, ChatRow, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, LineState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [], due: [], byStep: {} },
@@ -165,4 +166,47 @@ export async function mkanWatch(on: boolean, view: "funnel" | "viewings" | "brok
 export function mkanFeed(view: "funnel" | "viewings" | "brokers"): Promise<unknown> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<unknown>("plugin:sales|sales_mkan", { view })
+}
+
+// --- the outreach line and its chats (kun's routes; the line's secret stays on kun) ---
+
+/** The line now; rejects with the reason (the line is not set up, kun refused). */
+export function lineState(): Promise<LineState> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<LineState>("plugin:sales|sales_line")
+}
+
+/** One control of the line; the page has already asked for a yes. Resolves with the line as it is after. */
+export function lineAct(change: LineChange): Promise<LineState> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  const c = change as { action: string; wave?: string; cap?: number }
+  return invoke<LineState>("plugin:sales|sales_line_act", { action: c.action, wave: c.wave ?? null, cap: c.cap ?? null })
+}
+
+/** Grants or renews (true) or ends (false) the lease that keeps `sales-line://live` flowing; no payload. */
+export async function lineWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:sales|sales_line_watch", { on })
+}
+
+/** The live chats; rejects with the reason. */
+export function chatsList(): Promise<ChatRow[]> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<ChatRow[]>("plugin:sales|sales_chats")
+}
+
+/** Grants or renews (true) or ends (false) the lease that keeps `sales-chats://live` flowing; no payload. */
+export async function chatsWatch(on: boolean): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:sales|sales_chats_watch", { on })
+}
+
+/** One chat's messages, oldest first, read when it is opened. */
+export function chatMessages(companyId: string): Promise<ChatMessage[]> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<ChatMessage[]>("plugin:sales|sales_chat_messages", { companyId })
+}
+
+/** Takes a chat over or gives it back; the page has already asked for a yes. */
+export function chatAct(companyId: string, action: "takeover" | "giveback"): Promise<void> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<void>("plugin:sales|sales_chat_act", { companyId, action })
 }

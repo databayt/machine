@@ -8,7 +8,10 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Runtime};
 
-use super::actions::{sales_crm_list, sales_funding, sales_jobs_list, sales_mkan, sales_state};
+use super::{
+    actions::{sales_crm_list, sales_funding, sales_jobs_list, sales_mkan, sales_state},
+    line_cmd::{sales_chats, sales_line},
+};
 use crate::ttl::live::{key, live};
 
 const EVERY: Duration = Duration::from_mins(1);
@@ -43,6 +46,22 @@ pub(super) fn jobs<R: Runtime>(app: &AppHandle<R>, on: bool) {
         return live().stop("sales-jobs");
     }
     live().watch_app(app, "sales-jobs", EVERY, LEASE, || async { value(sales_jobs_list().await) });
+}
+
+/// The outreach line (`sales-line`).
+pub(super) fn line<R: Runtime>(app: &AppHandle<R>, on: bool) {
+    if !on {
+        return live().stop("sales-line");
+    }
+    live().watch_app(app, "sales-line", EVERY, LEASE, || async { value(sales_line().await) });
+}
+
+/// The live chats (`sales-chats`).
+pub(super) fn chats<R: Runtime>(app: &AppHandle<R>, on: bool) {
+    if !on {
+        return live().stop("sales-chats");
+    }
+    live().watch_app(app, "sales-chats", EVERY, LEASE, || async { value(sales_chats().await) });
 }
 
 /// One producer per feed (`sales-mkan/<view>`).

@@ -104,6 +104,14 @@ test("due is a view and a gear source", () => {
   assert.equal(viewOfSource("sales-due"), "due")
 })
 
+test("the line and the chats are views, drawn from sales-line and sales-chats", () => {
+  assert.equal(viewOf("line"), "line")
+  assert.equal(viewOf("chats"), "chats")
+  assert.equal(viewOfSource("sales-line"), "line")
+  assert.equal(viewOfSource("sales-chats"), "chats")
+  assert.equal(sourceOf("chats"), "sales-chats")
+})
+
 test("the shortlist folds to three, shows four or fewer whole, and puts the unsent first once approved", () => {
   const r = (id: string, sent = false) => ({ id, sent })
   const ids = (x: { id: string }[]) => x.map((y) => y.id).join("")

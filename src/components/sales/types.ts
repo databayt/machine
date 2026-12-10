@@ -12,6 +12,16 @@ export type Bottleneck = { stage: string, conv: number | null, prior: number | n
 export type Cash = { quotedSar: number, collectedSar: number, pipelineSar: number, probSource: string, };
 
 /**
+ * One message of a chat, oldest first.
+ */
+export type ChatMessage = { direction: string, text: string, by: string, status: string, createdAt: string, };
+
+/**
+ * One live chat: its phone is masked at the source and masked again here; `mode` is `agent` or `human`.
+ */
+export type ChatRow = { companyId: string, phoneMasked: string, wave: string, stage: string, mode: string, lastAt: string, lastFrom: string, optedOut: boolean, };
+
+/**
  * A company as the screen needs it: no phone, no email.
  */
 export type Company = { id: string, name: string, stage: string, 
@@ -114,6 +124,11 @@ reachable: number, expectedPaying: number, expectedSar: number,
  * At least one rate is still an assumption.
  */
 assumed: boolean, };
+
+/**
+ * The line as it is now: whether it sends, its daily cap and quiet hours, and the waves that are stopped.
+ */
+export type LineState = { paused: boolean, dailyCap: number, quietStart: string, quietEnd: string, tz: string, stoppedWaves: Array<string>, };
 
 /**
  * One step of the sales line: how many schools, and the share of the step before that gets here, measured or only expected.

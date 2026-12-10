@@ -9,13 +9,16 @@ import { tr } from "@/components/chat/config"
 import { emitChatResult } from "@/components/chat/result"
 import type { Locale } from "@/components/local/config"
 
-import { ErrorLine, Muted, useAction, type T } from "../support/parts"
+import { ErrorLine, Muted, Pill, useAction, type T } from "../support/parts"
 import { approveWave } from "./actions"
-import { copy } from "./config"
+import { copy, lineCopy } from "./config"
+import { isStopped, waveChange } from "./line-pure"
+import { useLineAsk } from "./line-ask"
 import { Num, SchoolName } from "./parts"
 import { asOfText, shortlist } from "./show"
 import type { Owner } from "./owners"
 import type { Preview, Wave } from "./types"
+import { useLine } from "./use-line"
 import { useSend } from "./use-send"
 
 /** One school of an approved wave: WhatsApp with the approved opener, then Mark sent (#548); a sent one only says so. */
@@ -39,9 +42,22 @@ export function WavesView({ waves, names, owners, lang, onChange }: { waves: Wav
   const open = waves.filter((w) => w.open)
   const [picked, setPicked] = useState<string | null>(null)
   const wave = open.find((w) => w.wave === picked) ?? open[0]
+  // The line's own Stop/Start for this wave, beside its numbers; with no line (not set up), no control, and the wave reads as before.
+  const { line, act } = useLine()
+  const ask = useLineAsk(act, lang)
   if (!wave) return <Muted>{t(copy.noWave)}</Muted>
+  const stopped = isStopped(line, wave.wave)
+  const control =
+    line && (wave.approved || stopped) ? (
+      <>
+        {stopped ? <span className="text-muted-foreground shrink-0 text-xs">{t(lineCopy.stoppedWord)}</span> : null}
+        <Pill disabled={ask.busy} onClick={() => ask.request(waveChange(line, wave.wave))}>
+          {t(stopped ? lineCopy.start : lineCopy.stop)}
+        </Pill>
+      </>
+    ) : null
   return (
-    <WaveView key={wave.wave} wave={wave} names={names} owners={owners} lang={lang} onChange={onChange}>
+    <WaveView key={wave.wave} wave={wave} names={names} owners={owners} lang={lang} onChange={onChange} control={control} after={<><ErrorLine error={ask.error} />{ask.node}</>}>
       {open.length > 1
         ? open.map((w) => (
             <button
@@ -60,7 +76,7 @@ export function WavesView({ waves, names, owners, lang, onChange }: { waves: Wav
 }
 
 /** One wave (`children`: the wave pills, on its first row): who, what they will read, and Approve; once approved, each school is sent by hand from its row. */
-function WaveView({ wave, names, owners, lang, onChange, children }: { wave: Wave; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void; children?: React.ReactNode }) {
+function WaveView({ wave, names, owners, lang, onChange, control, after, children }: { wave: Wave; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; onChange: () => void; control?: React.ReactNode; after?: React.ReactNode; children?: React.ReactNode }) {
   const t = tr(lang === "ar")
   const approve = useAction()
   const [more, setMore] = useState(false)
@@ -86,6 +102,7 @@ function WaveView({ wave, names, owners, lang, onChange, children }: { wave: Wav
             ) : null}
           </span>
         </p>
+        {control}
         {wave.approved ? (
           <span className="text-muted-foreground shrink-0 text-xs" title={asOfText(wave.approved.at)}>
             {t(copy.approvedBy)} <Num>{wave.approved.by}</Num>
@@ -110,6 +127,7 @@ function WaveView({ wave, names, owners, lang, onChange, children }: { wave: Wav
         )}
       </div>
       <ErrorLine error={approve.error} />
+      {after}
       {wave.approved ? null : <Muted className="text-xs">{t(copy.approveHint)}</Muted>}
       {wave.previews.length === 0 ? <Muted>{t(copy.noPreview)}</Muted> : wave.previews.map((p) => <MessagePreview key={p.variantId} preview={p} t={t} />)}
       {/* The shortlist itself: always open, it is what the yes is about. */}
