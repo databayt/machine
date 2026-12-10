@@ -36,6 +36,8 @@ import {
   SwatchBookIcon,
   TargetIcon,
   UserSearchIcon,
+  SendIcon,
+  MessagesSquareIcon,
   UsersIcon,
   VideoIcon,
   WorkflowIcon,
@@ -80,6 +82,8 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   benchmark: GaugeIcon,
   // sales, in the order a customer moves
   leads: UserSearchIcon,
+  outreach: SendIcon,
+  chat: MessagesSquareIcon,
   deals: HandshakeIcon,
   payments: BanknoteIcon,
   // support

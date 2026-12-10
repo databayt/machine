@@ -1,10 +1,12 @@
-// docs/stations/department/sales: the Sales folder: its three parts and their ready requests.
+// docs/stations/department/sales: the Sales folder: its five parts and their ready requests.
 // Written from kun/departments/sales/pack.json and its formulas.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
 import { ID } from "./sales-id.ts"
 import { SALES_DEALS } from "./sales-deals.ts"
+import { SALES_CHAT } from "./sales-chat.ts"
 import { SALES_LEADS } from "./sales-leads.ts"
+import { SALES_OUTREACH } from "./sales-outreach.ts"
 
 export const SALES: Page[] = [
   {
@@ -12,14 +14,16 @@ export const SALES: Page[] = [
     parent: "order-department",
     title: T("Sales", "المبيعات"),
     lead: T(
-      "Sales finds schools, turns replies into customers, writes proposals and collects what is owed. Nothing is ever sent without your yes.",
-      "المبيعات تجد المدارس، وتحوّل الردود إلى عملاء، وتكتب العروض، وتحصّل المستحق. ولا يُرسل شيء قبل موافقتك.",
+      "Sales finds schools, sends the waves, answers their chats, writes proposals and collects what is owed. Nothing is ever sent without your yes.",
+      "المبيعات تجد المدارس، وترسل الموجات، وتجيب محادثاتها، وتكتب العروض، وتحصّل المستحق. ولا يُرسل شيء قبل موافقتك.",
     ),
     blocks: [
       {
         head: T("Inside Sales", "داخل المبيعات"),
         cards: [
-          C(`${ID}-leads`, "UserSearch", "Find schools and work their replies.", "ابحث عن مدارس وتابع ردودها."),
+          C(`${ID}-leads`, "UserSearch", "Find schools, score them, shortlist the next wave.", "ابحث عن مدارس وقيّمها واختر قائمة الموجة القادمة."),
+          C(`${ID}-outreach`, "Send", "Waves, follow-ups and the controls of the line.", "الموجات والمتابعات وأزرار الخط."),
+          C(`${ID}-chat`, "MessagesSquare", "Live chats with schools, and taking one over.", "المحادثات الحية مع المدارس، واستلام إحداها."),
           C(`${ID}-deals`, "Handshake", "Quotes, proposals and closing a deal.", "عروض الأسعار والعروض وإغلاق الصفقة."),
           C(`${ID}-payments`, "Banknote", "Who owes us, and the reminder to send.", "من عليه دفعة، وتذكير يُرسل له."),
           C(`${ID}-pitch`, "Presentation", "Pitch one product block to a lead.", "اعرض بلوكاً من المنتج على عميل محتمل."),
@@ -49,6 +53,8 @@ export const SALES: Page[] = [
   },
 
   ...SALES_LEADS,
+  ...SALES_OUTREACH,
+  ...SALES_CHAT,
   ...SALES_DEALS,
 
   // Loose requests

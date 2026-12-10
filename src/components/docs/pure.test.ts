@@ -259,7 +259,7 @@ test("eight departments, each a folder with a folder for each of its parts", () 
   const PARTS: Record<string, string[]> = {
     tech: ["web", "mobile", "infra"],
     business: ["vision", "coordination"],
-    sales: ["leads", "deals", "payments"],
+    sales: ["leads", "outreach", "chat", "deals", "payments"],
     marketing: ["social", "content", "brand", "campaigns", "analytics", "relations"],
     video: ["production", "voiceover", "edit", "capture"],
     image: ["graphics", "screenshots"],

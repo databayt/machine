@@ -1218,6 +1218,26 @@
     "body": "## Task\nPrepare the pitch of one product block, {{block}}, for a lead: {{shape}}. Draft for the owner's review; send nothing.\n\n## Context\n- Block: {{block}} · code and docs at {{block_path}} · repo {{repo}}\n- Lead: CRM record {{record_id}} (read only its stage and its own words; never copy contact details elsewhere)\n- Brand: {{brand}} (the name the lead sees)\n- Language: {{language}}\n- Today: {{today}}\n\n## References\n- The block's own code and docs at {{block_path}}: read them first, they are the only source of what the block does.\n- The CRM record, when one is named, for what the lead has already said.\n\n## Constraints\n- Read the real code and docs of the block before writing a word. Name only what you saw it do.\n- Invent no feature and no price. Never quote a number, a discount or a term; for a price the answer is the approved price (the pricing and proposal skills), not this pitch.\n- Value before payment: lead with one small real result the lead can picture, not a feature list.\n- Nothing is sent. The text is a DRAFT for the owner; nothing is logged as sent.\n- If the block's path is empty or unreadable, say so and stop; do not write a pitch from memory.\n\n## Deliverable\n- The draft: {{shape}}, in the language above.\n- One line naming the files you read to write it.\n- The question \"Shall I log this on the CRM record?\". Nothing is written until the owner says yes."
    },
    {
+    "id": "sales.chat.takeover",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "take over the chat",
+      "take over a chat",
+      "give the chat back",
+      "talk to the school myself",
+      "hand the chat to a person"
+     ],
+     "ar": [
+      "استلم المحادثة",
+      "استلم محادثة",
+      "أرجع المحادثة",
+      "أتحدث مع المدرسة بنفسي"
+     ]
+    },
+    "body": "## Task\n{{action}} the chat of CRM record {{record_id}} for {{login}}: takeover makes a person answer instead of the agent; giveback hands the chat to the agent again.\n\n## Context\n- Today: {{today}}\n- Every live chat shows its stage and who is answering: the agent or a person. While a person has it, the agent writes nothing in that chat.\n- Take over when the school asks for a price, a discount, a date or anything the agent may not promise, or when the tone needs a person.\n\n## References\n- The funnel: gates, trial booking and the stall clock: {{funnel_doc_url}}\n\n## Constraints\n- Read the chat first and tell {{login}} where it stands before changing who answers.\n- A takeover is a yes from {{login}} in this conversation; never take a chat over, or give it back, on someone's behalf.\n- Give a chat back only after the last school message has been answered by a person, so the agent does not reply to an old question.\n- A school that opted out stays out: no takeover reopens it.\n- No names, numbers or message text outside the chat and the CRM; an issue or a note carries the record id only.\n\n## Deliverable\n- The chat's stage and mode before and after.\n- One line: who answers now, and the next step with its date."
+   },
+   {
     "id": "sales.followup.today",
     "route": "plan",
     "triggers": {
@@ -1283,6 +1303,26 @@
     "body": "## Task\nQualify the reply on CRM record {{record_id}}: where the lead stands, what it needs next and what to say. Draft only; send nothing.\n\n## Context\n- Lead: CRM record {{record_id}}. Read its name, stage, notes and history from the CRM; never copy them elsewhere.\n- Stage as the owner sees it: {{stage}} · last touch: {{touch}} · today: {{today}}\n\n## References\n- Follow the funnel skill: the gate ladder, the segments, the stall clock.\n- The funnel: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Use the funnel skill and stop at its gate: advance the gate only when the reply supports it, and a drafted touch never sends without a recorded human yes.\n- Never invent a price, a discount, a date or a promise. If the lead asks for one, write it as a question for the owner.\n- No contact details or personal data outside the CRM.\n\n## Deliverable\n- The verdict in two lines: the gate now, and the one thing that would move it.\n- A drafted answer in the lead's language, marked DRAFT: not sent.\n- The CRM note you would write on record {{record_id}}, and the question \"Shall I log it and send?\"."
    },
    {
+    "id": "sales.lead.score",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "score a lead",
+      "score the lead",
+      "lead score",
+      "how good is this lead",
+      "rate the lead"
+     ],
+     "ar": [
+      "قيّم العميل",
+      "قيم العميل المحتمل",
+      "تقييم العميل",
+      "درجة العميل"
+     ]
+    },
+    "body": "## Task\nScore the lead on CRM record {{record_id}} from 0 to 100: how ready it is to be reached, and why. Read only; change nothing.\n\n## Context\n- Lead: CRM record {{record_id}} · repo {{repo}} · today {{today}}. Read its fields, notes and history from the CRM; never copy them elsewhere.\n- A lead scores higher for: a verified mobile number, a described school (students, stage, city), a segment that has replied before, and a recent sign of life. It scores lower for: a missing contact, a past opt-out, a dormant gate.\n\n## References\n- The funnel: gates, segments, the stall clock: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Score only from what the CRM holds; never guess a missing field, say it is missing.\n- A lead that opted out scores 0 and is never shortlisted.\n- Write the score and its reasons as a CRM note by record id only, after the owner says yes. No contact details or personal data in the note.\n\n## Deliverable\n- One line: the score and the band (hot 70+, warm 40-69, cold below 40).\n- Up to four reasons, each one a field of the record and what it added or took away.\n- The one missing field that would raise the score most, and who can fill it."
+   },
+   {
     "id": "sales.leads.find",
     "route": "plan",
     "triggers": {
@@ -1303,6 +1343,30 @@
      ]
     },
     "body": "## Task\nPropose {{count}} new schools in {{market_name}} worth contacting this week, each with the reason it fits. Contact gap first, discovery last. Read only; change nothing.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Today: {{today}} · repo {{repo}}\n- The constraint is contactability, not discovery: measure the contact gap before looking for anything new.\n- Order of sources: schools already in the CRM that we can reach and have never messaged (CONTACTABLE); then schools whose contact can be enriched cheaply (a Facebook page or a website, not yet read); raw discovery only if the first two cannot fill the list, and then say so.\n\n## References\n- Lead acquisition, the contact gap and the lanes: {{scrape_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Start with the contact-gap numbers from the CRM (lane counts), stated in one line; do not quote numbers from memory.\n- Exclude every school that already has a touch, a reply or a stage past COLD.\n- A school fits when it is in the target market, has a way to reach it today, and shows a need the product answers; give that evidence, not a guess.\n- Do not run discovery or enrichment that writes to the CRM; propose it with its measured yield and wait for the owner's yes.\n\n## Deliverable\n- One line: the contact gap now, and how many of the {{count}} come from each source.\n- A table of {{count}} rows (fewer, if the sources run out, and say so): CRM record id · source lane · channel and whether it is verified · why it fits · the first touch to make.\n- The one next action that would add the most reachable schools, with its expected yield."
+   },
+   {
+    "id": "sales.line.pause",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "pause the line",
+      "resume the line",
+      "stop the wave",
+      "start the wave",
+      "set the daily cap",
+      "line controls",
+      "stop sending"
+     ],
+     "ar": [
+      "أوقف الخط",
+      "استأنف الخط",
+      "أوقف الموجة",
+      "شغّل الموجة",
+      "حدد السقف اليومي",
+      "إيقاف الإرسال"
+     ]
+    },
+    "body": "## Task\nApply one line control for {{login}}: {{action}} (wave {{wave}}, cap {{cap}} where they apply). Read the line state first and show it before and after.\n\n## Context\n- Today: {{today}}\n- The line is the live outreach sender. Its state is: paused or running, the daily cap, the quiet hours, and the waves that are stopped.\n- Pausing and stopping only ever make the line quieter. Resuming, starting a wave or raising the cap makes it send more, so those need a yes.\n\n## References\n- The sales journey, gates and safety rules: {{funnel_doc_url}}\n\n## Constraints\n- Ask {{login}} for a yes before any action that changes what is sent; state in one line what will change. Pause and stopWave may be done at once when {{login}} asked for them.\n- Never raise the cap past the ramp the approved wave allows, and never lift a pause that someone else set without telling them.\n- The line's secret never appears in the chat, an issue or a note.\n\n## Deliverable\n- The line state before and after: paused, cap, quiet hours, stopped waves.\n- One line saying what was done and who asked."
    },
    {
     "id": "sales.order.call",
@@ -1455,6 +1519,26 @@
     "body": "## Task\nScope the request on CRM record {{record_id}} ({{kind}}) and draft the proposal for the owner's review. Send nothing.\n\n## Context\n- Request: CRM record {{record_id}}, which arrived through databayt.org. Read the client and the details from the CRM; never copy them elsewhere.\n- Kind: {{kind}}\n- What the client asked for: {{brief}}\n- Today: {{today}}\n\n## References\n- Follow the proposal skill for the structure, and the pricing skill for the price.\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Price only from an approved rate that the pricing skill or a file in this repo states. If there is none for this kind, give the scope and the effort and write the price as a question for the owner.\n- Never invent a price, a date, a discount or a promise. Mark every assumption as one.\n- Nothing is sent: the proposal is a draft until the owner says yes.\n- No contact details or personal data outside the CRM.\n\n## Deliverable\n- The scope: what is in, what is out, and the effort in plain terms.\n- The proposal draft in Arabic first, English mirrored, marked DRAFT: not sent.\n- The price line, or the question for the owner where no approved rate exists.\n- One line stating the CRM note written on record {{record_id}}, and the question \"Shall I send it?\"."
    },
    {
+    "id": "sales.shortlist.draw",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "draw the shortlist",
+      "shortlist",
+      "shortlist for the next wave",
+      "pick the next schools",
+      "who goes in the next wave"
+     ],
+     "ar": [
+      "اسحب القائمة المختصرة",
+      "القائمة المختصرة",
+      "من يدخل الموجة القادمة",
+      "اختر المدارس القادمة"
+     ]
+    },
+    "body": "## Task\nDraw a shortlist of at most {{size}} leads from segment {{segment}} for {{login}} to review, ranked by score. Propose only; contact nobody and move no gate.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- Candidates are COLD or PROSPECT leads with a verified mobile number, no opt-out and no touch inside the cadence. Warm schools are never shortlisted: people work them.\n- Rank by the lead score (see sales.lead.score): the highest first, so one wave carries the schools most likely to answer.\n\n## References\n- The funnel: gates, segments, the cadence: {{funnel_doc_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Show every lead as a CRM record id only: no names, numbers or addresses in the issue or the chat.\n- Never exceed the wave's send cap; the shortlist feeds a wave proposal, and the wave still needs its one recorded yes (sales.wave.approve).\n- Moving a lead to SHORTLISTED in the CRM is a write: do it only after {{login}} says yes to the list.\n\n## Deliverable\n- A numbered table of at most {{size}} rows: CRM record id · score · segment · why it made the list.\n- Under the table: how many were skipped and the top two reasons (no mobile, opted out, touched recently).\n- End with the question \"Shortlist these?\". Nothing moves without the yes."
+   },
+   {
     "id": "sales.sprint.close",
     "route": "plan",
     "triggers": {
@@ -1508,21 +1592,76 @@
       "scrape",
       "enrich",
       "contact gap",
-      "cold outreach"
+      "shortlist",
+      "lead score"
      ],
      "ar": [
       "العملاء المحتملون",
       "عملاء محتملين",
-      "جمع العملاء"
+      "جمع العملاء",
+      "القائمة المختصرة",
+      "تقييم العميل"
      ]
     },
     "formulas": [
      "sales.leads.find",
      "sales.lead.qualify",
-     "sales.reply.log",
+     "sales.lead.score",
+     "sales.shortlist.draw"
+    ]
+   },
+   {
+    "name": "outreach",
+    "keywords": {
+     "en": [
+      "outreach",
+      "waves",
+      "openers",
+      "sends",
+      "cold outreach",
+      "pause the line",
+      "line controls",
+      "stop the wave"
+     ],
+     "ar": [
+      "التواصل",
+      "الموجات",
+      "الافتتاحيات",
+      "الإرسال",
+      "إيقاف الخط",
+      "إيقاف الموجة"
+     ]
+    },
+    "formulas": [
+     "sales.wave.approve",
      "sales.followup.today",
      "sales.funnel.why",
-     "sales.wave.approve"
+     "sales.line.pause"
+    ]
+   },
+   {
+    "name": "chat",
+    "keywords": {
+     "en": [
+      "sales chats",
+      "school chats",
+      "conversations",
+      "take over",
+      "takeover",
+      "trial booking",
+      "give back"
+     ],
+     "ar": [
+      "محادثات المبيعات",
+      "محادثات المدارس",
+      "المحادثات",
+      "استلام المحادثة",
+      "حجز التجربة"
+     ]
+    },
+    "formulas": [
+     "sales.reply.log",
+     "sales.chat.takeover"
     ]
    },
    {
