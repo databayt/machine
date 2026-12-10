@@ -69,6 +69,9 @@ fn every_recorded_case_is_equal() {
     let cases = f["cases"].as_array().unwrap();
     let strs = |v: &Value| v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_owned()).collect::<Vec<_>>();
     let mut bad: Vec<String> = Vec::new();
+    // INTENT_BLESS=<file> writes what Rust answers now, one case per line, for scripts/intent-bless.mjs to fold back in
+    // after a deliberate pack change (the fixture is a golden: bless only when every DIFF is the change you meant).
+    let mut blessed: Vec<String> = Vec::new();
     for c in cases {
         let i = &c["in"];
         let raw = i["raw"].as_str().unwrap();
@@ -89,6 +92,11 @@ fn every_recorded_case_is_equal() {
                 bad.push(format!("{raw:?} [{k}] {d}"));
             }
         }
+        blessed.push(json!({ "in": i, "got": got }).to_string());
+    }
+    if let Ok(out) = std::env::var("INTENT_BLESS") {
+        fs::write(out, blessed.join("\n")).unwrap();
+        return;
     }
     for b in bad.iter().take(12) {
         eprintln!("DIFF {b}");

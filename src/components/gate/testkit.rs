@@ -176,3 +176,33 @@ pub(crate) fn gate_pack(dept: &str) -> crate::gate::types::GatePack {
         sub_rules: Vec::new(),
     }
 }
+
+/// `GATE_BLESS=<dir>` makes a golden test write what Rust answers now, one `out` per line in case order, to
+/// `<dir>/<name>.jsonl` and skip its asserts; `scripts/intent-bless.mjs --gate <name> <file>` folds that back into
+/// `<name>.fixture.json`. For a deliberate pack change only: read every failure first, a blessed bug becomes the truth.
+pub(crate) struct Bless {
+    name: &'static str,
+    dir: Option<String>,
+    outs: Vec<String>,
+}
+
+impl Bless {
+    pub(crate) fn new(name: &'static str) -> Self {
+        Self { name, dir: std::env::var("GATE_BLESS").ok(), outs: Vec::new() }
+    }
+
+    /// Records `out` when blessing (null when `same` says the golden still holds, so that case keeps its bytes);
+    /// true means the caller skips its asserts.
+    pub(crate) fn keep(&mut self, out: Value, same: bool) -> bool {
+        if self.dir.is_some() {
+            self.outs.push(if same { Value::Null } else { out }.to_string());
+        }
+        self.dir.is_some()
+    }
+
+    pub(crate) fn write(self) {
+        if let Some(dir) = self.dir {
+            std::fs::write(format!("{dir}/{}.jsonl", self.name), self.outs.join("\n")).unwrap();
+        }
+    }
+}

@@ -1,10 +1,11 @@
-// docs/stations/department/sales: the Sales folder: its five parts and their ready requests.
+// docs/stations/department/sales: the Sales folder: its six parts and their ready requests.
 // Written from kun/departments/sales/pack.json and its formulas.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
 import { ID } from "./sales-id.ts"
 import { SALES_DEALS } from "./sales-deals.ts"
 import { SALES_CHAT } from "./sales-chat.ts"
+import { SALES_JOBS } from "./sales-jobs.ts"
 import { SALES_LEADS } from "./sales-leads.ts"
 import { SALES_OUTREACH } from "./sales-outreach.ts"
 
@@ -26,6 +27,7 @@ export const SALES: Page[] = [
           C(`${ID}-chat`, "MessagesSquare", "Live chats with schools, and taking one over.", "المحادثات الحية مع المدارس، واستلام إحداها."),
           C(`${ID}-deals`, "Handshake", "Quotes, proposals and closing a deal.", "عروض الأسعار والعروض وإغلاق الصفقة."),
           C(`${ID}-payments`, "Banknote", "Who owes us, and the reminder to send.", "من عليه دفعة، وتذكير يُرسل له."),
+          C(`${ID}-jobs`, "Briefcase", "Jobs, gigs, tenders and grants to apply to.", "وظائف ومهام ومناقصات ومنح للتقديم عليها."),
           C(`${ID}-pitch`, "Presentation", "Pitch one product block to a lead.", "اعرض بلوكاً من المنتج على عميل محتمل."),
           C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
@@ -56,6 +58,7 @@ export const SALES: Page[] = [
   ...SALES_OUTREACH,
   ...SALES_CHAT,
   ...SALES_DEALS,
+  ...SALES_JOBS,
 
   // Loose requests
   ready(ID, "pitch", T("Pitch a block", "اعرض بلوكاً"), T("For showing one product block to a lead. It drafts the pitch and sends nothing.", "لعرض بلوك من المنتج على عميل محتمل. يصيغ العرض ولا يرسل شيئاً."), {

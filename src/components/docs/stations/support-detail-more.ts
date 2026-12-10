@@ -139,7 +139,7 @@ export const SUBS_DETAIL: Record<string, StepDetail> = {
   "Open reports": d(
     ["A report is a person telling us something is broken. They are listed so none is forgotten.", "البلاغ شخص يقول لنا إن شيئاً معطل. وتُسرد كلها لئلا يُنسى أحدها."],
     ["Take or reject is a human gate. A rejection closes it as not planned, with a one-line reason.", "القبول أو الرفض بوابة بشرية. والرفض يغلقه بوصفه غير مخطَّط مع سبب في سطر."],
-    { code: ["support/reports.tsx ReportsView"], issues: ["machine#137"], page: "order-department-support-reports" },
+    { code: ["support/reports.tsx ReportsView"], issues: ["machine#137"], page: "order-department-support-desk" },
   ),
   "Accepted": d(
     ["Only an accepted report is worked. This list is what is allowed to be fixed.", "لا يُعمل إلا على بلاغ مقبول. وهذه القائمة ما يُسمح بإصلاحه."],

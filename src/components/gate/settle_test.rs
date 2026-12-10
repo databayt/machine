@@ -8,11 +8,17 @@ fn a_settled_task_is_the_page_task_for_every_recorded_case() {
     let cases = json(include_str!("settle.fixture.json"));
     let cases = cases.as_array().unwrap();
     assert!(cases.len() > 100);
+    let mut bless = testkit::Bless::new("settle");
     for c in cases {
         let g = &c["gate"];
         let task = settle_task(task_of(&parity_task(&c["task"])), g["raw"].as_str().unwrap(), g["corrected"].as_str().unwrap(), g["dept"].as_str(), g["usedDept"].as_str().unwrap());
-        assert!(same(&serde_json::to_value(&task).unwrap(), &c["out"]), "{c}");
+        let got = serde_json::to_value(&task).unwrap();
+        if bless.keep(got.clone(), same(&got, &c["out"])) {
+            continue;
+        }
+        assert!(same(&got, &c["out"]), "{c}");
     }
+    bless.write();
 }
 
 #[test]

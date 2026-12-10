@@ -1,4 +1,4 @@
-// docs/stations/department/tech — the Tech folder: its three parts and their ready requests.
+// docs/stations/department/tech — the Tech folder: its five parts and their ready requests.
 // Written from kun/departments/tech/pack.json and its formulas.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
@@ -17,7 +17,9 @@ export const TECH: Page[] = [
         cards: [
           C(`${ID}-web`, "Globe", "Pages and flows on the web products.", "صفحات منتجات الويب ومساراتها."),
           C(`${ID}-mobile`, "Smartphone", "The Android and iOS apps.", "تطبيقات أندرويد وiOS."),
+          C(`${ID}-desktop`, "Monitor", "The Kun desktop app and its releases.", "تطبيق كن لسطح المكتب وإصداراته."),
           C(`${ID}-infra`, "Server", "Hosting, deploys and health.", "الاستضافة والنشر والسلامة."),
+          C(`${ID}-quality`, "BadgeCheck", "The quality pass before a block ships.", "فحص الجودة قبل نشر البلوك."),
           C(`${ID}-plan`, "Wrench", "Plan any new engineering work.", "خطّط لأي عمل هندسي جديد."),
           C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
@@ -126,6 +128,37 @@ export const TECH: Page[] = [
     rules: [T("It never publishes to a store by itself.", "لا ينشر في متجر من تلقاء نفسه أبداً."), T("The signing keys stay in the Keychain.", "تبقى مفاتيح التوقيع في Keychain.")],
   }),
   {
+    id: `${ID}-desktop`,
+    parent: ID,
+    title: T("Desktop", "تطبيق سطح المكتب"),
+    lead: T("Desktop takes care of the Kun app on the Mac, Windows and Linux.", "تطبيق سطح المكتب يعتني بتطبيق كن على ماك وويندوز ولينكس."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [C(`${ID}-desktop-release`, "PackageCheck", "A new build of the Kun app.", "نسخة جديدة من تطبيق كن.")],
+      },
+      { head: T("Where it works", "أين يعمل"), items: [T("Repo: machine.", "المستودع: machine.")] },
+    ],
+  },
+  ready(`${ID}-desktop`, "release", T("Release the Kun app", "أصدر تطبيق كن"), T("For when a new build of the Kun desktop app is due.", "حين يحين موعد نسخة جديدة من تطبيق كن لسطح المكتب."), {
+    flow: [
+      S("start", "You give the version, or just “next”", "تعطي الإصدار، أو «التالي» فقط"),
+      S("step", "It runs the Rust tests and the front-end checks", "يشغّل اختبارات Rust وفحوص الواجهة"),
+      S("ask", "Is every check green?", "هل كل الفحوص سليمة؟", undefined, undefined, [
+        B("no", "لا", [S("fail", "Blocked, with the first check that failed", "محجوب، مع أول فحص فشل")]),
+        B("yes", "نعم", [S("step", "It builds each platform and writes the release notes", "يبني كل منصة ويكتب ملاحظات الإصدار")]),
+      ]),
+      S("end", "You get the one line to publish, and the release is watched after it goes out", "يصلك السطر الواحد للنشر، ويُراقَب الإصدار بعد خروجه"),
+    ],
+    say: [T("“Release the Kun app”", "«أصدر تطبيق كن»"), T("“New desktop version”", "«نسخة جديدة لسطح المكتب»")],
+    needs: [T("The version, or just “next”.", "الإصدار، أو «التالي» فقط."), T("The repo, machine if you do not choose.", "المستودع، وهو machine إن لم تختر.")],
+    rules: [
+      T("A red check blocks the release.", "الفحص الأحمر يحجب الإصدار."),
+      T("It keeps the stable signing certificate and never makes a new one.", "يحتفظ بشهادة التوقيع الثابتة ولا ينشئ شهادة جديدة."),
+      T("Publishing, and any update that reaches teammates, waits for the owner's yes.", "النشر وأي تحديث يصل إلى الزملاء ينتظران موافقة المالك."),
+    ],
+  }),
+  {
     id: `${ID}-infra`,
     parent: ID,
     title: T("Infrastructure", "البنية التحتية"),
@@ -147,6 +180,32 @@ export const TECH: Page[] = [
     say: [T("“Is it green?”", "«هل هو سليم؟»"), T("“Ready to ship?”", "«افحص قبل الشحن»")],
     needs: [T("The repo, hogwarts if you do not choose.", "المستودع، وهو hogwarts إن لم تختر.")],
     rules: [T("It fixes only small mechanical errors. Anything larger becomes an issue.", "يصلح الأخطاء الآلية الصغيرة فقط. وما هو أكبر يصبح قضية."), T("It never commits.", "لا يودع شيئاً أبداً.")],
+  }),
+  {
+    id: `${ID}-quality`,
+    parent: ID,
+    title: T("Quality", "ضمان الجودة"),
+    lead: T("Quality checks a block or a page before it ships, and says ready or blocked.", "ضمان الجودة يفحص بلوكاً أو صفحة قبل نشرها، ويقول جاهز أو محجوب."),
+    blocks: [
+      { head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-quality-run`, "BadgeCheck", "A quality pass on a block or a page.", "فحص جودة لبلوك أو صفحة.")] },
+      { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts, codebase and mkan.", "المستودعات: hogwarts وcodebase وmkan.")] },
+    ],
+  },
+  ready(`${ID}-quality`, "run", T("Run the quality pass", "شغّل فحص الجودة"), T("For a block or a page that needs checking before it ships.", "لبلوك أو صفحة تحتاج فحصاً قبل النشر."), {
+    flow: [
+      S("start", "You name the block, or a page path", "تسمّي البلوك أو مسار الصفحة"),
+      S("step", "It finds the problems and verifies each one", "يجد المشاكل ويتحقق من كل واحدة"),
+      S("step", "It fixes only the safe ones and runs the checks and tests", "يصلح الآمن منها فقط ويشغّل الفحوص والاختبارات"),
+      S("step", "It scans for security problems", "يفحص المشاكل الأمنية"),
+      S("end", "Ready or blocked, with the proof, and one issue for what a person must sign off", "جاهز أو محجوب، مع الدليل، وقضية واحدة لما يلزم أن يوقّعه شخص"),
+    ],
+    say: [T("“Run the quality pass”", "«شغّل فحص الجودة»"), T("“Is this block ready?”", "«هل هذا البلوك جاهز؟»")],
+    needs: [T("The block name, or a page path starting with /.", "اسم البلوك، أو مسار صفحة يبدأ بـ /."), T("The repo, hogwarts if you do not choose.", "المستودع، وهو hogwarts إن لم تختر.")],
+    rules: [
+      T("It verifies a problem before it fixes it.", "يتحقق من المشكلة قبل أن يصلحها."),
+      T("The pass never approves its own result: what is left waits for a person.", "الفحص لا يعتمد نتيجته بنفسه: وما بقي ينتظر شخصاً."),
+      T("It never touches production data.", "لا يمسّ بيانات الإنتاج أبداً."),
+    ],
   }),
   ready(ID, "plan", T("Plan a job", "خطّط لمهمة"), T("For new work in any part of Tech. You get a plan first, and nothing changes until you agree.", "لعمل جديد في أي جزء من التقنية. تصلك خطة أولاً، ولا يتغير شيء حتى توافق."), {
     flow: [

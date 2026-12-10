@@ -110,6 +110,47 @@
     "body": "## Task\nBrief the state of the company and name the one action this week that moves cash flow.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The captain skill: `~/.claude/skills/captain/SKILL.md`\n- The north star: https://github.com/databayt/kun/blob/main/docs/NORTH-STAR.md\n\n## Constraints\n- Read-only: recommend, decide nothing.\n- One action, tied to the paying-school number.\n\n## Deliverable\nA five-line brief and the single next action, with the reason."
    },
    {
+    "id": "business.contract.draft",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "draft a contract",
+      "write the agreement",
+      "contract for a school",
+      "commission agreement",
+      "license terms"
+     ],
+     "ar": [
+      "اكتب عقداً",
+      "مسودة اتفاقية",
+      "عقد لمدرسة",
+      "اتفاقية العمولة",
+      "شروط الترخيص"
+     ]
+    },
+    "body": "## Task\nDraft a {{kind}} contract with {{party}} from the approved terms.\n\n## Context\n- Party: {{party}}\n- Kind: {{kind}}\n- Today: {{today}}\n\n## References\n- The approved price and terms: `~/.claude/skills/pricing/SKILL.md`\n- Past decisions: `~/.claude/skills/decide/SKILL.md`\n- The entity and licensing facts in the company memory\n\n## Constraints\n- Terms and prices only from approved sources; never invent a clause, a discount or a date.\n- A draft only: signing and sending wait for Abdout or Abobaker.\n- A change to the terms themselves is a /decide first.\n\n## Deliverable\n- The draft in Arabic with an English mirror, with every open point marked.\n- The decision or approval still needed before it is signed."
+   },
+   {
+    "id": "business.cost.review",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "review the costs",
+      "where does the money go",
+      "spend report",
+      "cost review",
+      "burn check"
+     ],
+     "ar": [
+      "راجع المصروفات",
+      "أين تذهب الأموال",
+      "تقرير المصروفات",
+      "مراجعة التكاليف"
+     ]
+    },
+    "body": "## Task\nReview the {{period}} spend: infra, tools and the Anthropic plan, and name what to cut.\n\n## Context\n- Period: {{period}}\n- Today: {{today}}\n\n## References\n- The costs skill: `~/.claude/skills/costs/SKILL.md`\n- The economy skill: `~/.claude/skills/economy/SKILL.md`\n- The pricing and runway facts in the company memory\n\n## Constraints\n- Stay on the subscription-only posture: no new paid usage credits or API keys without a recorded decision.\n- Read only: report and propose; cancel and buy nothing.\n- Every number names its source.\n\n## Deliverable\n- A short table: item, cost, source, keep or cut.\n- The one change worth making this period, with its saving."
+   },
+   {
     "id": "business.lane.plan",
     "route": "plan",
     "triggers": {
@@ -132,6 +173,26 @@
      ]
     },
     "body": "## Task\nPlan a new {{lane}} job for {{repo}} in two turns: first ask the questions that change the work, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo: {{repo}}\n- Subject: {{subject}}\n- The drive: {{why}}\n- Today: {{today}}\n- The request's settings were already chosen in the app and are given above. Do not ask about them again.\n- The lane (this lane's recipe: the tools, model lanes, effort and gates it was built for; the plan follows it, and a step it leaves out is left out):\n\n{{recipe}}\n\n## References\n- The CEO canon: `docs/CANON.md` (ten books, one operating move).\n- The north star metric: `docs/NORTH-STAR.md` (active paying schools).\n- The approved price: content/media/markets.json (terms in hogwarts pricing/rates.ts).\n\n## Constraints\n- Plan only: write nothing to the journal or the CRM yet.\n- Name the paying-school number the work moves; if it moves none, say so.\n- List every action that needs the person's yes, each with its exact command.\n- Gather read-only first and say in one line what you read.\n- Reply in English; write the plan in your reply only, not in a file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read, then end the turn with a `kun-questions` block in the format of `departments/_shared/ask.md`: at most three questions in all that change the work (what the decision or plan is and what it must move), each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nLane questions come first and replace any generic question about the same choice, so the total stays at three; with none listed above, ask only what the request does not already say.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the work, ask it the same way. Otherwise write a short plan:\n- The brief in one line: what, for whom, where it lands.\n- Steps as a numbered list: step → tool → model lane → gate (tools and lanes from the recipe above).\n- The actions that need the person's yes, each with its exact command.\n- The first step and what it produces, ending with the question \"Shall I start with ...?\". Then stop."
+   },
+   {
+    "id": "business.member.onboard",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "onboard a teammate",
+      "new teammate",
+      "add a team member",
+      "invite to the team",
+      "set up a new member"
+     ],
+     "ar": [
+      "أدخل عضواً جديداً",
+      "عضو جديد في الفريق",
+      "أضف عضواً",
+      "جهّز عضواً جديداً"
+     ]
+    },
+    "body": "## Task\nOnboard {{login}}: record the request, run the approved errands and check the machine is ready.\n\n## Context\n- Teammate: {{login}}\n- Today: {{today}}\n\n## References\n- The team skill: `~/.claude/skills/team/SKILL.md`\n- The onboard-errand skill: `~/.claude/skills/onboard-errand/SKILL.md`\n- The provision skill: `~/.claude/skills/provision/SKILL.md`\n- The profile skill: `~/.claude/skills/profile/SKILL.md`\n\n## Constraints\n- A lead approves each request before any errand runs (GitHub invite, CRM seat, alias, Slack).\n- Keys and passwords never go into an issue or a chat; they travel through the keychain.\n- Steps that need the person (a code, a CAPTCHA) are handed over, never worked around.\n\n## Deliverable\n- A checklist: each errand done, failed or waiting on a person.\n- The teammate's machine readiness result and who still owes a step."
    },
    {
     "id": "business.order.pickup",
@@ -157,29 +218,74 @@
     "keywords": {
      "en": [
       "vision",
-      "visionary"
+      "strategy",
+      "direction",
+      "decide",
+      "spend",
+      "costs",
+      "budget",
+      "runway",
+      "legal",
+      "contracts",
+      "agreements",
+      "licensing",
+      "draft a contract"
      ],
      "ar": [
-      "الرؤية"
+      "الرؤية",
+      "الاستراتيجية",
+      "التوجه",
+      "المصروفات",
+      "التكاليف",
+      "الميزانية",
+      "التدفق النقدي",
+      "الشؤون القانونية",
+      "العقود",
+      "الاتفاقيات",
+      "الكيان القانوني",
+      "الترخيص"
      ]
     },
     "formulas": [
      "business.company.brief",
-     "business.lane.plan"
+     "business.lane.plan",
+     "business.order.pickup",
+     "business.cost.review",
+     "business.contract.draft"
     ]
    },
    {
-    "name": "coordination",
+    "name": "rhythm",
     "keywords": {
      "en": [
-      "coordination"
+      "rhythm",
+      "weekly",
+      "cadence",
+      "coordination",
+      "sunday plan",
+      "thursday review",
+      "people",
+      "onboard a teammate",
+      "new teammate",
+      "teammate access",
+      "machine readiness",
+      "team onboarding"
      ],
      "ar": [
-      "التنسيق"
+      "الإيقاع",
+      "الأسبوع",
+      "التنسيق",
+      "خطة الأحد",
+      "مراجعة الخميس",
+      "شؤون الفريق",
+      "انضمام عضو",
+      "عضو جديد",
+      "جاهزية الجهاز",
+      "تأهيل الفريق"
      ]
     },
     "formulas": [
-     "business.order.pickup"
+     "business.member.onboard"
     ]
    }
   ]
@@ -802,10 +908,13 @@
     "keywords": {
      "en": [
       "social queue",
-      "post queue"
+      "post queue",
+      "analytics",
+      "metrics"
      ],
      "ar": [
-      "السوشيال ميديا"
+      "السوشيال ميديا",
+      "التحليلات"
      ]
     },
     "formulas": [
@@ -814,7 +923,8 @@
      "marketing.carousel.make",
      "marketing.draft.approve",
      "marketing.post.publish",
-     "marketing.order.pickup"
+     "marketing.order.pickup",
+     "marketing.post.measure"
     ]
    },
    {
@@ -862,47 +972,21 @@
       "campaign",
       "seo",
       "newsletter",
-      "ad copy"
-     ],
-     "ar": [
-      "حملة",
-      "إعلان"
-     ]
-    },
-    "formulas": [
-     "marketing.share.kit",
-     "marketing.case.study"
-    ]
-   },
-   {
-    "name": "analytics",
-    "keywords": {
-     "en": [
-      "analytics",
-      "metrics"
-     ],
-     "ar": [
-      "التحليلات"
-     ]
-    },
-    "formulas": [
-     "marketing.post.measure"
-    ]
-   },
-   {
-    "name": "relations",
-    "keywords": {
-     "en": [
+      "ad copy",
       "relations",
       "press",
       "partners"
      ],
      "ar": [
+      "حملة",
+      "إعلان",
       "العلاقات العامة",
       "شركاء"
      ]
     },
     "formulas": [
+     "marketing.share.kit",
+     "marketing.case.study",
      "marketing.relations.note"
     ]
    }
@@ -1001,6 +1085,46 @@
   "lead": "rnd",
   "formulas": [
    {
+    "id": "rnd.benchmark.sync",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "sync the engine",
+      "sync self",
+      "improve yourself",
+      "engine health",
+      "what should kun improve"
+     ],
+     "ar": [
+      "حدّث المحرك",
+      "حسّن نفسك",
+      "صحة المحرك",
+      "ماذا يحسّن كن"
+     ]
+    },
+    "body": "## Task\nCheck the engine's health and its run evidence, then adopt the safe fixes and propose the rest.\n\n## Context\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The sync skill: `~/.claude/skills/sync/SKILL.md`\n- The health skill: `~/.claude/skills/health/SKILL.md`\n- The bench skill: `~/.claude/skills/bench/SKILL.md`\n\n## Constraints\n- Adopt only mechanical wins; anything that changes behavior is proposed, not applied.\n- Stamp the sync date only after the checks pass.\n- No new paid usage; the subscription is the budget.\n\n## Deliverable\n- What was adopted, what is proposed and what was ignored, each with its evidence.\n- The health result before and after."
+   },
+   {
+    "id": "rnd.curriculum.convert",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "convert the textbooks",
+      "textbook markdown",
+      "pdf to markdown for the grade",
+      "verify the twin",
+      "textbook twin"
+     ],
+     "ar": [
+      "حوّل الكتب",
+      "نسخة ماركداون للكتاب",
+      "تحويل كتب الصف",
+      "تحقق من النسخة"
+     ]
+    },
+    "body": "## Task\nConvert {{book}} in {{repo}} to a verified Markdown twin.\n\n## Context\n- Book: {{book}}\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The textbook skill: `~/.claude/skills/textbook/SKILL.md`\n- The md standard: `~/.claude/skills/md/SKILL.md`\n- The transcribe and adjudicate agents\n\n## Constraints\n- Transcribe exactly as printed; never correct or guess a word.\n- A page that two reads disagree on goes to adjudication against the scan.\n- Landing a twin in the catalog repo waits for the agreement score to pass.\n\n## Deliverable\n- The twin with its agreement score and the pages that needed adjudication.\n- The twin landed in the catalog repo with Refs #N."
+   },
+   {
     "id": "rnd.engine.sweep",
     "route": "plan",
     "triggers": {
@@ -1083,18 +1207,55 @@
     "name": "benchmark",
     "keywords": {
      "en": [
-      "benchmark",
       "bench",
+      "benchmark",
       "release sweep",
-      "sync self"
+      "sync self",
+      "sync",
+      "health",
+      "learn",
+      "analyze",
+      "economy",
+      "crawl-anthropic",
+      "mcp-doctor",
+      "seat",
+      "long"
      ],
      "ar": [
       "القياس",
-      "مقارنة الأداء"
+      "مقارنة الأداء",
+      "مزامنة المحرك",
+      "صحة المحرك",
+      "وضع طويل"
      ]
     },
     "formulas": [
-     "rnd.engine.sweep"
+     "rnd.engine.sweep",
+     "rnd.benchmark.sync"
+    ]
+   },
+   {
+    "name": "curriculum",
+    "keywords": {
+     "en": [
+      "curriculum",
+      "textbook",
+      "textbooks",
+      "convert the books",
+      "transcribe",
+      "catalog content",
+      "question bank"
+     ],
+     "ar": [
+      "المناهج",
+      "المنهج",
+      "الكتب المدرسية",
+      "تحويل الكتب",
+      "بنك الأسئلة"
+     ]
+    },
+    "formulas": [
+     "rnd.curriculum.convert"
     ]
    }
   ]
@@ -1278,6 +1439,27 @@
      ]
     },
     "body": "## Task\nTell {{login}} why the funnel is slow: the top bottleneck, its lever and one action. Read only.\n\n## Context\n- Today: {{today}}\n- The numbers are in `~/hogwarts/scripts/crm/.data/sales-metrics.json` (refresh: `pnpm crm:funnel-metrics` in hogwarts): stage counts with Wilson 95% intervals, velocity, the stall clock, variant and segment reply rates, cash (quoted, collected, pipeline) and the ranked bottlenecks, each with a lever.\n\n## References\n- Formulas, lever table and the journey: {{metrics_doc_url}}\n\n## Constraints\n- Quote every rate with its count and interval. At fewer than 10 sends per arm report counts and intervals only; name no winner.\n- Do not send, schedule or edit anything.\n\n## Deliverable\n- The top bottleneck in one line with its numbers, the lever the file names for it, and one action for this week.\n- One more line: the second bottleneck, if its score is close."
+   },
+   {
+    "id": "sales.jobs.apply",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "apply for jobs",
+      "find work",
+      "any new gigs",
+      "tenders to apply",
+      "grants open"
+     ],
+     "ar": [
+      "قدّم على وظائف",
+      "ابحث عن عمل",
+      "فرص جديدة",
+      "مناقصات للتقديم",
+      "منح مفتوحة"
+     ]
+    },
+    "body": "## Task\nFind the best open {{track}} for Abdout and prepare the applications.\n\n## Context\n- Track: {{track}}\n- Today: {{today}}\n\n## References\n- The jobs skill: `~/.claude/skills/jobs/SKILL.md`\n- The seek skill: `~/.claude/skills/seek/SKILL.md`\n\n## Constraints\n- Opportunities someone posted only; never cold-contact a client from this lane.\n- Tailor each application from the real profile and documents; never invent experience.\n- Nothing is sent without Abdout's yes; follow-ups are logged.\n\n## Deliverable\n- A ranked list: opportunity, fit, deadline, and the prepared application.\n- What was sent after his yes and what is waiting for replies."
    },
    {
     "id": "sales.lead.qualify",
@@ -1710,6 +1892,30 @@
     "formulas": [
      "sales.payment.collect"
     ]
+   },
+   {
+    "name": "jobs",
+    "keywords": {
+     "en": [
+      "jobs",
+      "find work",
+      "gigs",
+      "tenders",
+      "grants",
+      "opportunities",
+      "apply for work"
+     ],
+     "ar": [
+      "الفرص",
+      "الوظائف",
+      "المناقصات",
+      "المنح",
+      "البحث عن عمل"
+     ]
+    },
+    "formulas": [
+     "sales.jobs.apply"
+    ]
    }
   ]
  },
@@ -1808,6 +2014,25 @@
   "lead": "support",
   "formulas": [
    {
+    "id": "support.auto.answer",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "auto answer",
+      "answer without a person",
+      "may this be sent automatically",
+      "auto reply gate"
+     ],
+     "ar": [
+      "رد تلقائي",
+      "رد بلا شخص",
+      "هل يرسل الرد تلقائياً",
+      "بوابة الرد التلقائي"
+     ]
+    },
+    "body": "## Task\nDecide whether the reply to case {{case_id}} of school {{school}} may be sent without a person. This is the decision record; it sends nothing itself.\n\n## Context\n- The switches are `$support.auto` in .claude/engine.json: enabled (off until the bench passes and Abdout flips it), minScore, kbOnly, chat, quietHours.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the ledger, the knowledge base, the send gate.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- A reply may go without a person only when all of these hold: auto is enabled; the case kind is guide; the answer is a LIVE knowledge-base entry (kbOnly); the latest bench score is at least minScore; the time is outside quietHours; and the target is the reply chat only (chat 6), never a DM or another group.\n- If any condition fails, the reply is held at the send gate for the owner's yes, as before. Say which condition failed.\n- A send goes through scripts/support/send.mjs unchanged, and is logged in the ledger with by:\"auto\". Nothing else may send.\n- No names, numbers or message text outside the ticket.\n\n## Deliverable\n- The decision: auto or held, with the six conditions each marked pass or fail.\n- When auto: the ledger line to write (case id, entry id, score, by:\"auto\"). When held: the draft for the owner."
+   },
+   {
     "id": "support.case.diagnose",
     "route": "do",
     "triggers": {
@@ -1852,6 +2077,27 @@
      ]
     },
     "body": "## Task\nDraft the replies for the open cases of school {{school}} that wait for an answer, each one ready for the owner to read.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: {{school}}; its config is the file of that name in scripts/support/schools. One school per run.\n- Language and tone: {{reply_language}}; calm, short, no promise of a date we do not own.\n- Send rule: {{gate_rule}}.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the per-case loop and its hard rules.\n- The support department and the loop: {{support_doc_url}} and {{loop_doc_url}}\n- Answers come from the knowledge base first; a case with no answer there is marked \"needs a person\".\n\n## Constraints\n- Stop at the school-support send gate. Write each reply to the draft folder the skill names; send nothing.\n- A reply goes only to the school's reply chat, never to a person in a direct message.\n- No names, phone numbers, PINs or message text in any issue, note or file in this repo; a case is named by its case id.\n- Nothing is sent until the owner says yes to that reply, one by one.\n\n## Deliverable\n- A numbered list of drafts, each marked DRAFT: not sent, with its case id and the one-line reason for the answer.\n- The cases that have no answer yet, as questions for the owner.\n- One line saying where the drafts are held."
+   },
+   {
+    "id": "support.channel.health",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "channel health",
+      "door health",
+      "are the channels up",
+      "chatbot threads today",
+      "latest messages by channel"
+     ],
+     "ar": [
+      "صحة القنوات",
+      "صحة الأبواب",
+      "رسائل الشات بوت اليوم",
+      "آخر الرسائل في القنوات",
+      "هل القنوات تعمل"
+     ]
+    },
+    "body": "## Task\nReport the health of every support door of school {{school}} and the latest messages that came through each, in one table.\n\n## Context\n- School: {{school}}; its config is the file of that name in scripts/support/schools. One school per run.\n- The doors: the WhatsApp groups and DMs, the chatbot threads, the report dialog, the help center.\n- Health lives in ~/.claude/state/support/health.json; a door switched off in the $support switches says so, it is not a failure.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: reading the groups and the ledger.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Read-only: this run sends nothing and writes nothing to production.\n- No message text, names, phone numbers or PINs go into this repo, an issue or a note; a case is named by its case id.\n\n## Deliverable\n- One table: door, state (live, off, failing), last message time, messages today, and the reason when it is not live.\n- One line for the owner: which door needs a person first."
    },
    {
     "id": "support.deploy.sweep",
@@ -1990,6 +2236,47 @@
     "body": "## Task\nTurn the solved case {{case_id}} ({{case_kind}}) into one entry of the support knowledge base, so the next case like it is answered at once.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- School: {{school}}; case {{case_id}}. Read what was solved from the ledger.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the knowledge-base step and its tool.\n- The knowledge base is public to the repo, so the entry must stand alone.\n\n## Constraints\n- The entry holds no personal data: no names, numbers, PINs, school names or message text. Say \"the user\" and \"the school\".\n- Write the question the way people ask it, then the short answer, then the steps.\n- Never promise a date or a result the product does not give.\n\n## Deliverable\n- The entry in the knowledge base, with its kind, in Arabic first and English mirrored.\n- One line stating which case id it came from."
    },
    {
+    "id": "support.knowledge.gap",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "knowledge gaps",
+      "questions without an answer",
+      "which question has no answer",
+      "what is missing in the kb",
+      "unanswered questions"
+     ],
+     "ar": [
+      "فجوات المعرفة",
+      "أي سؤال بلا جواب",
+      "أسئلة بلا إجابة",
+      "ما الناقص في قاعدة المعرفة",
+      "أسئلة لا نملك جوابها"
+     ]
+    },
+    "body": "## Task\nList the questions of school {{school}} that the knowledge base cannot answer yet, ranked by how often they came back.\n\n## Context\n- School: {{school}}; one school per run.\n- A gap is a case whose search of the knowledge base found no live entry, or only a draft or a stale one.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the ledger and the knowledge base.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Read-only: record no entry in this run; each gap leaves through support.kb.record or support.knowledge.video.\n- A case is named by its case id only; no names, numbers or message text.\n\n## Deliverable\n- A numbered table: gap (one line, no personal data), kind, how many cases, best next step (record an answer, write a guide, or film a clip).\n- One question to the owner: which gaps to close first."
+   },
+   {
+    "id": "support.knowledge.video",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "support video gap",
+      "which support video is missing",
+      "missing help video",
+      "support clips on the cdn"
+     ],
+     "ar": [
+      "أي فيديو دعم ينقص",
+      "فيديو دعم ناقص",
+      "فيديوهات الدعم",
+      "فيديو للمساعدة",
+      "مقطع شرح ناقص"
+     ]
+    },
+    "body": "## Task\nSay which support videos for school {{school}} are missing, by comparing the help guides and the gaps against the clips on the CDN, and brief the most useful one.\n\n## Context\n- School: {{school}}; one school per run.\n- A video is missing when a guide or a repeated gap has no clip, or the clip no longer matches the screen.\n- Today: {{today}}\n\n## References\n- The help-center guides and the support clips on the CDN, read through the school-support skill.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- A brief only: no recording, no publishing in this run. A clip is made through the video department and checked by media-qa.\n- No student or parent data in a brief.\n\n## Deliverable\n- A table: guide or gap, clip present (yes, no, stale), reason.\n- A brief of at most six lines for the single most useful missing clip: the flow, the audience, the language, the length."
+   },
+   {
     "id": "support.ledger.log",
     "route": "do",
     "triggers": {
@@ -2078,6 +2365,47 @@
      ]
     },
     "body": "## Task\nShow {{login}} the open user reports in one numbered table, so each can be taken or rejected. Change nothing yet.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- The report queue is the GitHub issues labelled report across the databayt repos.\n- Order: accepted first, then verified, team, needs a person, low confidence, old ones last.\n- Today: {{today}}\n\n## References\n- Follow the report skill: the table, the take and reject choices, the fix step.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Use the report skill and stop at its decision gate: a report is worked only after the owner has accepted it.\n- A rejection is a close as not planned, with a one-line reason for the reporter; never close without one.\n- No names or personal data in the table beyond the issue link.\n\n## Deliverable\n- The numbered table: issue link, repo, one-line problem, lane, and your recommendation (take or reject, with the reason).\n- A question to the owner: which numbers to take and which to reject."
+   },
+   {
+    "id": "support.report.fix",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "fix the accepted reports",
+      "fix accepted",
+      "what is being fixed",
+      "reports in progress",
+      "work the accepted reports"
+     ],
+     "ar": [
+      "أصلح المقبول",
+      "أصلح البلاغات المقبولة",
+      "ما قيد الإصلاح",
+      "البلاغات قيد الإصلاح",
+      "نفّذ إصلاح المقبول"
+     ]
+    },
+    "body": "## Task\nFix the open user reports that {{login}} has accepted, one by one, and say what is still being fixed.\n\n## Context\n- Only reports marked accepted or verified are worked; the queue is the GitHub issues labelled report across the databayt repos.\n- Today: {{today}}\n\n## References\n- Follow the report skill: read, verify, fix, build, push, close.\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Never work a report no decision-maker has accepted. Every commit names its issue (Refs #N), on main.\n- No names or personal data in a commit, a comment or an issue; a report is named by its issue link.\n\n## Deliverable\n- A table: issue link, repo, state (queued, fixing, in review, done), the commit.\n- One line for the owner: what is waiting for his yes."
+   },
+   {
+    "id": "support.school.onboard",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "onboard a school",
+      "school go live",
+      "new school setup",
+      "start the school",
+      "school adoption"
+     ],
+     "ar": [
+      "أدخل مدرسة جديدة",
+      "إطلاق المدرسة",
+      "تجهيز مدرسة جديدة",
+      "تبني المدرسة للنظام"
+     ]
+    },
+    "body": "## Task\nTake {{school}} from yes to live on {{repo}}: setup, data, training and the first week of use.\n\n## Context\n- School: {{school}}\n- Repo: {{repo}}\n- Today: {{today}}\n\n## References\n- The school-support skill: `~/.claude/skills/school-support/SKILL.md`\n- The school's config under `scripts/support/schools/`\n- The onboarding records of past schools in the company memory\n\n## Constraints\n- Reply only in the school's own channel, in its language; never in a public place.\n- Touch production only inside the agreed window, after school hours.\n- Nothing sent to the school without a person's yes; no personal data outside the CRM.\n\n## Deliverable\n- A go-live checklist: each step done, owner, and date.\n- The questions the school asked, recorded in the knowledge base."
    }
   ],
   "sub_rules": [
@@ -2089,12 +2417,33 @@
       "help desk",
       "support desk",
       "ticket",
-      "school groups"
+      "school groups",
+      "channels",
+      "whatsapp groups",
+      "chatbot threads",
+      "report dialog",
+      "help center",
+      "door health",
+      "reports",
+      "open reports",
+      "accepted reports",
+      "take or reject",
+      "fix the reports"
      ],
      "ar": [
       "مكتب الدعم",
       "تذكرة",
-      "مجموعات المدارس"
+      "مجموعات المدارس",
+      "القنوات",
+      "مجموعات واتساب",
+      "الشات بوت",
+      "نافذة البلاغ",
+      "مركز المساعدة",
+      "صحة القنوات",
+      "البلاغات",
+      "البلاغات المفتوحة",
+      "البلاغات المقبولة",
+      "أصلح البلاغات"
      ]
     },
     "formulas": [
@@ -2104,7 +2453,35 @@
      "support.kb.record",
      "support.ledger.log",
      "support.loop.run",
-     "support.report.decide"
+     "support.auto.answer",
+     "support.channel.health",
+     "support.report.decide",
+     "support.report.fix"
+    ]
+   },
+   {
+    "name": "knowledge",
+    "keywords": {
+     "en": [
+      "knowledge",
+      "answers",
+      "kb",
+      "help guides",
+      "support videos",
+      "knowledge gaps"
+     ],
+     "ar": [
+      "المعرفة",
+      "الإجابات",
+      "الأدلة",
+      "فيديوهات الدعم",
+      "فجوات المعرفة"
+     ]
+    },
+    "formulas": [
+     "support.kb.record",
+     "support.knowledge.gap",
+     "support.knowledge.video"
     ]
    },
    {
@@ -2127,6 +2504,29 @@
      "support.incident.open",
      "support.deploy.sweep",
      "support.domain.check"
+    ]
+   },
+   {
+    "name": "success",
+    "keywords": {
+     "en": [
+      "success",
+      "school onboarding",
+      "adoption",
+      "go live",
+      "onboard a school",
+      "customer success"
+     ],
+     "ar": [
+      "نجاح العملاء",
+      "تأهيل مدرسة",
+      "الإطلاق",
+      "تبني النظام",
+      "بدء المدرسة"
+     ]
+    },
+    "formulas": [
+     "support.school.onboard"
     ]
    }
   ]
@@ -2238,6 +2638,26 @@
   "lead": "tech",
   "formulas": [
    {
+    "id": "tech.desktop.release",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "release the kun app",
+      "machine release",
+      "new desktop build",
+      "ship the machine app",
+      "tauri release"
+     ],
+     "ar": [
+      "إصدار تطبيق كن",
+      "نسخة جديدة من تطبيق الجهاز",
+      "ابن تطبيق سطح المكتب",
+      "أصدر تطبيق الجهاز"
+     ]
+    },
+    "body": "## Task\nPrepare the {{version}} release of the Machine desktop app in {{repo}}: tests green, build signed, notes written.\n\n## Context\n- Repo: {{repo}} (Rust + Tauri 2)\n- Version: {{version}}\n- Today: {{today}}\n\n## References\n- The rust agent: `.claude/agents/rust.md`\n- The check skill: `~/.claude/skills/check/SKILL.md`\n- Open Machine issues for the release scope\n\n## Constraints\n- Run cargo test in src-tauri and the front-end checks first; a red check blocks the release.\n- Keep the stable signing certificate; never create a new one.\n- Publishing the release and any update that reaches teammates waits for Abdout's yes.\n\n## Deliverable\n- The checks that passed, the build artifacts per platform and the release notes.\n- The one line Abdout runs to publish, then the release watched after it goes out."
+   },
+   {
     "id": "tech.lane.plan",
     "route": "plan",
     "triggers": {
@@ -2327,6 +2747,26 @@
      ]
     },
     "body": "## Task\nDo the tech work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The stack and security floor: {{stack_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left."
+   },
+   {
+    "id": "tech.quality.run",
+    "route": "plan",
+    "triggers": {
+     "en": [
+      "quality pass",
+      "qa the block",
+      "run the quality check",
+      "is it ready to ship",
+      "pre-demo check"
+     ],
+     "ar": [
+      "فحص الجودة",
+      "اختبر الكتلة",
+      "هل هو جاهز للشحن",
+      "فحص قبل العرض"
+     ]
+    },
+    "body": "## Task\nRun the quality pass on {{block}} in {{repo}}: qa, check, tests and the security scan, then say ready or blocked.\n\n## Context\n- Repo: {{repo}}\n- Block or URL: {{block}}\n- Today: {{today}}\n\n## References\n- The qa skill: `~/.claude/skills/qa/SKILL.md`\n- The check skill: `~/.claude/skills/check/SKILL.md`\n- The handover skill: `~/.claude/skills/handover/SKILL.md`\n- The security skill: `~/.claude/skills/security/SKILL.md`\n\n## Constraints\n- Detect and verify before fixing; fix only the safe tiers on your own.\n- Anything left over goes into one signoff issue for a person; the pass never approves its own result.\n- Never touch production data.\n\n## Deliverable\n- A verdict: ready or blocked, with the evidence for each check.\n- Fixes committed with Refs #N, and one signoff issue for the rest."
    },
    {
     "id": "tech.repo.check",
@@ -2459,6 +2899,50 @@
     "formulas": [
      "tech.repo.check"
     ]
+   },
+   {
+    "name": "desktop",
+    "keywords": {
+     "en": [
+      "desktop",
+      "desktop app",
+      "machine app",
+      "tauri",
+      "rust",
+      "kun app"
+     ],
+     "ar": [
+      "تطبيق سطح المكتب",
+      "تطبيق الجهاز",
+      "تطبيق كن"
+     ]
+    },
+    "formulas": [
+     "tech.desktop.release"
+    ]
+   },
+   {
+    "name": "quality",
+    "keywords": {
+     "en": [
+      "qa",
+      "quality",
+      "quality gate",
+      "handover",
+      "security audit",
+      "pre-ship check"
+     ],
+     "ar": [
+      "ضمان الجودة",
+      "الجودة",
+      "فحص الجودة",
+      "التسليم",
+      "تدقيق أمني"
+     ]
+    },
+    "formulas": [
+     "tech.quality.run"
+    ]
    }
   ]
  },
@@ -2467,6 +2951,7 @@
   "keywords": {
    "en": [
     "video",
+    "qa stage",
     "reel",
     "reels",
     "film",

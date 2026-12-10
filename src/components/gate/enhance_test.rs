@@ -4,7 +4,7 @@ use super::{
     enhance::{Extras, RESTATE, enhance},
     facts::{CategoryFacts, GateFacts, PackFacts, TaskFacts},
     formula::{is_loose, parse_formula},
-    testkit::{CATEGORIES, PACKS, json, pack_json, parity_gate, parity_task},
+    testkit::{self, CATEGORIES, PACKS, json, pack_json, parity_gate, parity_task},
 };
 
 fn strings(v: &Value) -> Vec<String> {
@@ -16,6 +16,7 @@ fn the_prompt_is_the_page_prompt_for_every_recorded_case() {
     let cases = json(include_str!("enhance.fixture.json"));
     let cases = cases.as_array().expect("cases");
     assert!(cases.len() > 200);
+    let mut bless = testkit::Bless::new("enhance");
     for (n, c) in cases.iter().enumerate() {
         let gate: GateFacts = serde_json::from_value(parity_gate(&c["gate"])).unwrap();
         let pack: Option<PackFacts> = match &c["pack"] {
@@ -32,9 +33,13 @@ fn the_prompt_is_the_page_prompt_for_every_recorded_case() {
         };
         let (refs, picked) = (strings(&c["refs"]), strings(&c["picked"]));
         let out = enhance(&gate, pack.as_ref(), c["lang"] == "ar", Extras { task: task.as_ref(), category: category.as_ref(), refs: &refs, picked: &picked });
-        assert_eq!(out, c["out"].as_str().unwrap(), "case {n}: {c}");
         assert!(out.ends_with(&format!("\n\n{RESTATE}")));
+        if bless.keep(Value::String(out.clone()), out == c["out"].as_str().unwrap()) {
+            continue;
+        }
+        assert_eq!(out, c["out"].as_str().unwrap(), "case {n}: {c}");
     }
+    bless.write();
 }
 
 #[test]

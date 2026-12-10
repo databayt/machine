@@ -1,4 +1,4 @@
-// docs/stations/department/marketing — the Marketing folder: its six parts and their ready requests.
+// docs/stations/department/marketing — the Marketing folder: its four parts and their ready requests.
 // Written from kun/departments/marketing/pack.json and its formulas.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
@@ -19,12 +19,10 @@ export const MARKETING: Page[] = [
       {
         head: T("Inside Marketing", "داخل التسويق"),
         cards: [
-          C(`${ID}-social`, "Share2", "The post queue: calendar, review and publishing.", "طابور المنشورات: التقويم والمراجعة والنشر."),
+          C(`${ID}-social`, "Share2", "The post queue: calendar, review, publishing and numbers.", "طابور المنشورات: التقويم والمراجعة والنشر والأرقام."),
           C(`${ID}-content`, "PenLine", "Arabic-first copy, English mirrored.", "نص يبدأ بالعربية، وتعكسه الإنجليزية."),
           C(`${ID}-brand`, "Palette", "The brand kit, voice and accounts on every platform.", "هوية العلامة ونبرتها وحساباتها على كل منصة."),
-          C(`${ID}-campaigns`, "Megaphone", "Share kits and case studies.", "حزم المشاركة وقصص النجاح."),
-          C(`${ID}-analytics`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
-          C(`${ID}-relations`, "Users", "Press and partner announcements.", "إعلانات للصحافة والشركاء."),
+          C(`${ID}-campaigns`, "Megaphone", "Share kits, case studies and press notes.", "حزم المشاركة وقصص النجاح والإعلانات الصحفية."),
           C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
@@ -165,13 +163,14 @@ export const MARKETING: Page[] = [
     id: `${ID}-campaigns`,
     parent: ID,
     title: T("Campaigns", "الحملات"),
-    lead: T("Campaigns turn one idea into a push: a message the team forwards, a school's story for outreach, and a social run as a campaign.", "الحملات تحوّل فكرة واحدة إلى دفعة: رسالة يعيد الفريق توجيهها، وقصة مدرسة للتواصل، ومنشوراً كاملاً كحملة."),
+    lead: T("Campaigns turn one idea into a push: a message the team forwards, a school's story for outreach, a social run as a campaign, and a press or partner note.", "الحملات تحوّل فكرة واحدة إلى دفعة: رسالة يعيد الفريق توجيهها، وقصة مدرسة للتواصل، ومنشوراً كاملاً كحملة، وإعلاناً للصحافة أو الشركاء."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
           C(`${ID}-campaigns-kit`, "Share2", "One message and image to forward.", "رسالة وصورة واحدة لإعادة التوجيه."),
           C(`${ID}-campaigns-case`, "Award", "A school's story, for outreach.", "قصة مدرسة، للتواصل مع غيرها."),
+          C(`${ID}-campaigns-note`, "Mail", "A press or partner announcement.", "إعلان للصحافة أو للشركاء."),
         ],
       },
     ],
@@ -219,54 +218,7 @@ export const MARKETING: Page[] = [
       T("Every piece stays marked draft until the owner records a yes.", "تبقى كل قطعة معلّمة مسودة حتى يسجّل المالك موافقته."),
     ],
   }),
-  {
-    id: `${ID}-analytics`,
-    parent: ID,
-    title: T("Analytics", "التحليلات"),
-    lead: T("Analytics reads the numbers back: reach, engagement and visits for the latest posts.", "التحليلات تقرأ الأرقام: الوصول والتفاعل والزيارات لآخر المنشورات."),
-    blocks: [
-      {
-        head: T("Ready requests", "طلبات جاهزة"),
-        cards: [
-          C(`${ID}-analytics-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
-        ],
-      },
-    ],
-  },
-  ready(`${ID}-analytics`, "measure", T("Post numbers", "أداء المنشورات"), T("For reading back how the latest posts did.", "لقراءة أداء آخر المنشورات."), {
-    flow: [
-      S("start", "You choose the brand and the channel", "تختار العلامة والقناة"),
-      S("step", "It reads the numbers the channel gave", "يقرأ الأرقام التي أعطتها القناة"),
-      S("ask", "Is there enough data to judge a post?", "هل البيانات كافية للحكم على منشور؟", undefined, undefined, [
-        B("no", "لا", [S("step", "It writes “too early” for that post", "يكتب «مبكر جداً» لذلك المنشور")]),
-        B("yes", "نعم", [S("step", "It compares reach, engagement and visits", "يقارن الوصول والتفاعل والزيارات")]),
-      ]),
-      S("end", "One line, a table, and what to do more of or stop", "سطر واحد، وجدول، وما نزيده وما نوقفه"),
-    ],
-    say: [T("“How did the posts do?”", "«كيف كان أداء المنشورات؟»"), T("“Did anyone see it?”", "«هل شاهدها أحد؟»")],
-    needs: [T("The brand and the channel. Balqalam on Facebook if you do not choose.", "العلامة والقناة. وBalqalam على Facebook إن لم تختر.")],
-    rules: [
-      T("Numbers only: it writes no copy and publishes nothing.", "أرقام فقط: لا يكتب نصاً ولا ينشر شيئاً."),
-      T("Only numbers the channel gave. Never rounded up, never guessed.", "الأرقام التي أعطتها القناة فقط. لا تُقرَّب لأعلى ولا تُخمَّن."),
-      T("Test posts are left out, and it says how many.", "تُستبعد منشورات الاختبار، ويذكر كم استبعد."),
-      T("Conversations with school decision-makers come first, reach second. If nobody counted them, it writes “not counted”, never 0.", "محادثات أصحاب القرار في المدارس أولاً، ثم الوصول. وإن لم يحصها أحد يكتب «لم تُحسب» لا صفراً."),
-    ],
-  }),
-  {
-    id: `${ID}-relations`,
-    parent: ID,
-    title: T("Public relations", "العلاقات العامة"),
-    lead: T("Public relations writes what goes to the press, partners and the community.", "العلاقات العامة تكتب ما يُوجَّه إلى الصحافة والشركاء والمجتمع."),
-    blocks: [
-      {
-        head: T("Ready requests", "طلبات جاهزة"),
-        cards: [
-          C(`${ID}-relations-note`, "Mail", "A press or partner announcement.", "إعلان للصحافة أو للشركاء."),
-        ],
-      },
-    ],
-  },
-  ready(`${ID}-relations`, "note", T("Press or partner note", "إعلان للصحافة أو الشركاء"), T("For one announcement to the press, a partner or the community.", "لإعلان واحد إلى الصحافة أو شريك أو المجتمع."), {
+  ready(`${ID}-campaigns`, "note", T("Press or partner note", "إعلان للصحافة أو الشركاء"), T("For one announcement to the press, a partner or the community.", "لإعلان واحد إلى الصحافة أو شريك أو المجتمع."), {
     flow: [
       S("start", "You say what is announced and to whom", "تقول ما يُعلَن ولمن"),
       S("step", "It checks every claim against the code, docs or records", "يتحقق من كل ادعاء من الشيفرة أو الوثائق أو السجلات"),

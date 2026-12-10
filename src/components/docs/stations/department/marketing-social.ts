@@ -10,7 +10,7 @@ export const MARKETING_SOCIAL: Page[] = [
     id: `${ID}-social`,
     parent: ID,
     title: T("Social", "السوشيال ميديا"),
-    lead: T("Social runs the post queue: the week's calendar, a post from topic to the approval gate, carousels, the review of drafts and publishing. Marketing opens on this part.", "السوشيال ميديا تدير طابور المنشورات: تقويم الأسبوع، ومنشوراً من الموضوع حتى بوابة الاعتماد، والكاروسيل، ومراجعة المسودات والنشر. ويفتح التسويق على هذا الجزء."),
+    lead: T("Social runs the post queue: the week's calendar, a post from topic to the approval gate, carousels, the review of drafts, publishing and the numbers. Marketing opens on this part.", "السوشيال ميديا تدير طابور المنشورات: تقويم الأسبوع، ومنشوراً من الموضوع حتى بوابة الاعتماد، والكاروسيل، ومراجعة المسودات، والنشر، والأرقام. ويفتح التسويق على هذا الجزء."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
@@ -20,6 +20,7 @@ export const MARKETING_SOCIAL: Page[] = [
           C(`${ID}-social-carousel`, "GalleryHorizontal", "A multi-slide carousel for a brand.", "كاروسيل متعدد الشرائح لعلامة."),
           C(`${ID}-social-approve`, "ClipboardCheck", "Bring waiting drafts to the queue.", "أحضر المسودات المنتظرة إلى الطابور."),
           C(`${ID}-social-publish`, "Send", "Send the approved posts out.", "أرسل المنشورات المعتمدة."),
+          C(`${ID}-social-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
         ],
       },
     ],
@@ -113,6 +114,25 @@ export const MARKETING_SOCIAL: Page[] = [
       T("It refuses a draft without a recorded yes.", "يرفض أي مسودة بلا موافقة مسجّلة."),
       T("It publishes nothing that was changed after its approval.", "لا ينشر ما تغيّر بعد اعتماده."),
       T("Delivery goes only through publishing, never by hand.", "التسليم يمرّ عبر النشر وحده، لا باليد أبداً."),
+    ],
+  }),
+  ready(`${ID}-social`, "measure", T("Post numbers", "أداء المنشورات"), T("For reading back how the latest posts did.", "لقراءة أداء آخر المنشورات."), {
+    flow: [
+      S("start", "You choose the brand and the channel", "تختار العلامة والقناة"),
+      S("step", "It reads the numbers the channel gave", "يقرأ الأرقام التي أعطتها القناة"),
+      S("ask", "Is there enough data to judge a post?", "هل البيانات كافية للحكم على منشور؟", undefined, undefined, [
+        B("no", "لا", [S("step", "It writes “too early” for that post", "يكتب «مبكر جداً» لذلك المنشور")]),
+        B("yes", "نعم", [S("step", "It compares reach, engagement and visits", "يقارن الوصول والتفاعل والزيارات")]),
+      ]),
+      S("end", "One line, a table, and what to do more of or stop", "سطر واحد، وجدول، وما نزيده وما نوقفه"),
+    ],
+    say: [T("“How did the posts do?”", "«كيف كان أداء المنشورات؟»"), T("“Did anyone see it?”", "«هل شاهدها أحد؟»")],
+    needs: [T("The brand and the channel. Balqalam on Facebook if you do not choose.", "العلامة والقناة. وBalqalam على Facebook إن لم تختر.")],
+    rules: [
+      T("Numbers only: it writes no copy and publishes nothing.", "أرقام فقط: لا يكتب نصاً ولا ينشر شيئاً."),
+      T("Only numbers the channel gave. Never rounded up, never guessed.", "الأرقام التي أعطتها القناة فقط. لا تُقرَّب لأعلى ولا تُخمَّن."),
+      T("Test posts are left out, and it says how many.", "تُستبعد منشورات الاختبار، ويذكر كم استبعد."),
+      T("Conversations with school decision-makers come first, reach second. If nobody counted them, it writes “not counted”, never 0.", "محادثات أصحاب القرار في المدارس أولاً، ثم الوصول. وإن لم يحصها أحد يكتب «لم تُحسب» لا صفراً."),
     ],
   }),
 ]

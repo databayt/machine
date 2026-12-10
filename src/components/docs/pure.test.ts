@@ -279,14 +279,14 @@ test("every path of a chart starts at a start and ends at an end", () => {
 
 test("eight departments, each a folder with a folder for each of its parts", () => {
   const PARTS: Record<string, string[]> = {
-    tech: ["web", "mobile", "infra"],
-    business: ["vision", "coordination"],
-    sales: ["leads", "outreach", "chat", "deals", "payments"],
-    marketing: ["social", "content", "brand", "campaigns", "analytics", "relations"],
+    tech: ["web", "mobile", "desktop", "infra", "quality"],
+    business: ["vision", "rhythm"],
+    sales: ["leads", "outreach", "chat", "deals", "payments", "jobs"],
+    marketing: ["social", "content", "brand", "campaigns"],
     video: ["production", "voiceover", "edit", "capture"],
     image: ["graphics", "screenshots"],
-    support: ["desk", "channels", "knowledge", "reports", "incidents"],
-    rnd: ["research", "benchmark"],
+    support: ["desk", "knowledge", "incidents", "success"],
+    rnd: ["research", "benchmark", "curriculum"],
   }
   const root = "order-department"
   assert.deepEqual(childrenOf(root, PAGES).map((p) => p.id), Object.keys(PARTS).map((d) => `${root}-${d}`))

@@ -15,8 +15,8 @@ export const BUSINESS: Page[] = [
       {
         head: T("Inside Business", "داخل الأعمال"),
         cards: [
-          C(`${ID}-vision`, "Eye", "What next, and new desk jobs.", "ماذا بعد، ومهام المكتب الجديدة."),
-          C(`${ID}-coordination`, "Workflow", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
+          C(`${ID}-vision`, "Eye", "What next, costs and contracts.", "ماذا بعد، والمصروفات والعقود."),
+          C(`${ID}-rhythm`, "CalendarDays", "Work orders, new teammates and the weekly beat.", "أوامر العمل والأعضاء الجدد وإيقاع الأسبوع."),
         ],
       },
       {
@@ -38,13 +38,15 @@ export const BUSINESS: Page[] = [
     id: `${ID}-vision`,
     parent: ID,
     title: T("Vision", "الرؤية"),
-    lead: T("Vision looks at the whole company and plans desk work. Business opens on this part.", "الرؤية تنظر إلى الشركة كلها وتخطّط عمل المكتب. وتفتح الأعمال على هذا الجزء."),
+    lead: T("Vision looks at the whole company: what next, the money, the contracts and the strategy. Business opens on this part.", "الرؤية تنظر إلى الشركة كلها: ماذا بعد، والمال، والعقود، والاستراتيجية. وتفتح الأعمال على هذا الجزء."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
           C(`${ID}-vision-brief`, "Compass", "The one next action for the company.", "الخطوة التالية الواحدة للشركة."),
           C(`${ID}-vision-plan`, "Briefcase", "Plan a week, a decision or a price.", "خطّط أسبوعاً أو قراراً أو سعراً."),
+          C(`${ID}-vision-cost`, "Coins", "Where the money goes, and what to cut.", "أين يذهب المال، وماذا نقطع."),
+          C(`${ID}-vision-contract`, "FileSignature", "A first draft of a contract.", "مسودة أولى لعقد."),
         ],
       },
     ],
@@ -79,14 +81,52 @@ export const BUSINESS: Page[] = [
       T("The plan is in the reply, not in a file.", "الخطة في الرد، لا في ملف."),
     ],
   }),
+  ready(`${ID}-vision`, "cost", T("Review the costs", "راجع المصروفات"), T("For a look at the spend across infra, tools and the plan.", "لنظرة على المصروفات في البنية والأدوات والاشتراك."), {
+    flow: [
+      S("start", "You choose the week or the month", "تختار الأسبوع أو الشهر"),
+      S("step", "It reads the spend on infra, tools and the Anthropic plan", "يقرأ المصروفات على البنية والأدوات واشتراك Anthropic"),
+      S("step", "It marks each item keep or cut, with its source", "يعلّم كل بند: أبقِ أو اقطع، مع مصدره"),
+      S("end", "A short table and the one change worth making, with its saving", "جدول قصير والتغيير الواحد الجدير بالعمل، مع توفيره"),
+    ],
+    say: [T("“Review the costs”", "«راجع المصروفات»"), T("“Where does the money go?”", "«أين يذهب المال؟»")],
+    needs: [T("The period: week or month. Month if you do not choose.", "الفترة: أسبوع أو شهر. وشهر إن لم تختر.")],
+    rules: [
+      T("It only reads: it cancels and buys nothing.", "يقرأ فقط: لا يلغي ولا يشتري شيئاً."),
+      T("The plan stays subscription-only: no new paid usage or API key without a recorded decision.", "تبقى الخطة اشتراكاً فقط: لا استخدام مدفوعاً ولا مفتاح API جديداً دون قرار مسجّل."),
+      T("Every number names its source.", "كل رقم يسمّي مصدره."),
+    ],
+  }),
+  ready(`${ID}-vision`, "contract", T("Draft a contract", "اكتب مسودة عقد"), T("For a first draft of a contract with a school, a sales rep or a vendor.", "لمسودة أولى لعقد مع مدرسة أو مندوب مبيعات أو مورّد."), {
+    flow: [
+      S("start", "You say who the contract is with, and which kind", "تقول مع من العقد، وأي نوع"),
+      S("step", "It takes the approved terms and price", "يأخذ الشروط والسعر المعتمدين"),
+      S("step", "It writes the draft in Arabic, with an English mirror", "يكتب المسودة بالعربية، مع نسخة إنجليزية"),
+      S("end", "The draft, every open point marked, and the approval still needed", "المسودة، وكل نقطة مفتوحة معلّمة، والموافقة المطلوبة بعد"),
+    ],
+    say: [T("“Draft a contract”", "«اكتب مسودة عقد»"), T("“A contract for a school”", "«عقد لمدرسة»")],
+    needs: [T("Who it is with.", "مع من هو."), T("The kind: school, sales rep, vendor or other. School if you do not choose.", "النوع: مدرسة أو مندوب مبيعات أو مورّد أو غيره. ومدرسة إن لم تختر.")],
+    rules: [
+      T("Terms and prices come only from approved sources. No invented clause, discount or date.", "الشروط والأسعار من مصادر معتمدة فقط. لا بند ولا خصم ولا تاريخ مختلَق."),
+      T("A draft only: signing and sending wait for the owner.", "مسودة فقط: التوقيع والإرسال ينتظران المالك."),
+      T("A change to the terms themselves is a decision first.", "تغيير الشروط نفسها قرار أولاً."),
+    ],
+  }),
   {
-    id: `${ID}-coordination`,
+    id: `${ID}-rhythm`,
     parent: ID,
-    title: T("Coordination", "التنسيق"),
-    lead: T("Coordination takes the work orders that are given to you.", "التنسيق يتولى أوامر العمل التي تُسند إليك."),
-    blocks: [{ head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-coordination-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك.")] }],
+    title: T("Rhythm", "الإيقاع"),
+    lead: T("Rhythm keeps the team moving: the work orders given to you, new teammates and the weekly beat.", "الإيقاع يُبقي الفريق متحركاً: أوامر العمل المسندة إليك، والأعضاء الجدد، وإيقاع الأسبوع."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-rhythm-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
+          C(`${ID}-rhythm-onboard`, "Users", "Bring a new teammate in.", "أدخل عضواً جديداً إلى الفريق."),
+        ],
+      },
+    ],
   },
-  ready(`${ID}-coordination`, "pickup", T("My work order", "أمر عملي"), T("For a business work order on GitHub that is assigned to you.", "لأمر عمل في الأعمال على GitHub أُسند إليك."), {
+  ready(`${ID}-rhythm`, "pickup", T("My work order", "أمر عملي"), T("For a business work order on GitHub that is assigned to you.", "لأمر عمل في الأعمال على GitHub أُسند إليك."), {
     flow: [
       S("start", "You give the link of the order", "تعطي رابط الأمر"),
       S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
@@ -98,6 +138,22 @@ export const BUSINESS: Page[] = [
     rules: [
       T("It does only what the order says. If it is blocked, it says so on the issue.", "ينفّذ ما يقوله الأمر فقط. وإن تعذّر العمل يقول ذلك على القضية."),
       T("Nothing reaches a person without the owner's yes.", "لا يصل شيء إلى شخص دون موافقة المالك."),
+    ],
+  }),
+  ready(`${ID}-rhythm`, "onboard", T("Onboard a teammate", "أدخل عضواً جديداً"), T("For a new teammate who needs access and a ready machine.", "لعضو جديد يحتاج صلاحيات وجهازاً جاهزاً."), {
+    flow: [
+      S("start", "You give the teammate's login", "تعطي اسم دخول العضو"),
+      S("step", "It records the request, and a lead approves it", "يسجّل الطلب، ويعتمده مسؤول"),
+      S("step", "It runs the approved errands: GitHub, CRM seat, alias, Slack", "ينفّذ المهام المعتمدة: GitHub ومقعد CRM وعنوان بريد وSlack"),
+      S("step", "It checks that the teammate's machine is ready", "يتحقق أن جهاز العضو جاهز"),
+      S("end", "A checklist: each errand done, failed or waiting on a person", "قائمة: كل مهمة منجزة أو فاشلة أو تنتظر شخصاً"),
+    ],
+    say: [T("“Onboard a teammate”", "«أدخل عضواً جديداً»"), T("“Give them access”", "«امنحه الصلاحيات»")],
+    needs: [T("The teammate's login: the part before @databayt.org.", "اسم دخول العضو: ما قبل @databayt.org.")],
+    rules: [
+      T("A lead approves each request before any errand runs.", "يعتمد مسؤول كل طلب قبل أي مهمة."),
+      T("Keys and passwords never go into an issue or a chat.", "لا مفاتيح ولا كلمات مرور في قضية أو محادثة."),
+      T("A step that needs the person, such as a code, is handed to them, never worked around.", "الخطوة التي تحتاج الشخص، كرمز تحقق، تُسلَّم له ولا يُلتف عليها."),
     ],
   }),
 ]
