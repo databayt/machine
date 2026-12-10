@@ -19,7 +19,7 @@ use super::{
 };
 
 /// The title overlap that makes two facts one.
-const SAME_TITLE: f64 = 0.8;
+pub(super) const SAME_TITLE: f64 = 0.8;
 
 /// Why a text must not be stored, or `None`: keys, tokens and passwords stay out of a memory that is copied around.
 #[must_use]
@@ -85,7 +85,7 @@ fn writable(row: &MemoryRow, me_dir: &Path) -> bool {
 
 /// Shared words over all words, of two titles.
 #[allow(clippy::cast_precision_loss, reason = "a title has a handful of words")]
-fn overlap(a: &str, b: &str) -> f64 {
+pub(super) fn overlap(a: &str, b: &str) -> f64 {
     let (a, b) = (terms(a), terms(b));
     let shared = a.iter().filter(|w| b.contains(w)).count();
     let all = a.len() + b.len() - shared;

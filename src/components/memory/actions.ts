@@ -1,7 +1,7 @@
 // memory — the TS face of mod.rs (IPC to the local Rust plugin). Empty outside the machine app.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { BrainProposal, Candidate, Decision, MemoryRow, Recalled } from "./types"
+import type { BrainProposal, Candidate, Decision, MemoryRow, Recalled, SleepReport } from "./types"
 
 /** The proposals this person made or may decide, newest first; null outside the app or when kun cannot be reached. */
 export async function listProposals(): Promise<BrainProposal[] | null> {
@@ -61,4 +61,10 @@ export async function listMemory(scope?: "me" | "team" | "org"): Promise<MemoryR
 export function reindexMemory(): Promise<number> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<number>("plugin:memory|memory_reindex")
+}
+
+/** Runs the tidy pass now (merge twins, let stale facts go, rewrite MEMORY.md); `dryRun` only reports what it would do. */
+export function sleepNow(dryRun = false): Promise<SleepReport> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<SleepReport>("plugin:memory|memory_sleep_now", { dryRun })
 }

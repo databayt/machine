@@ -7,12 +7,15 @@
 //!
 //! Beside that, the computer has its own memory: markdown files (the source of truth) under `~/.kun/memory/me`, a
 //! rebuildable SQLite index with FTS5 (`store`), Arabic-aware matching (`normalize`), scored recall (`recall`), writes
-//! that reconcile against what is there (`write`) and the block a new chat starts with (`inject`).
+//! that reconcile against what is there (`write`), the block a new chat starts with (`inject`) and a nightly tidy
+//! (`sleep`, run by `sleep_run`).
 
 pub mod files;
 pub mod inject;
 pub mod normalize;
 pub mod recall;
+pub mod sleep;
+pub mod sleep_run;
 pub mod sources;
 pub mod store;
 pub mod types;
@@ -232,7 +235,14 @@ pub async fn decide_with(
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("memory").invoke_handler(actions::handler()).build()
+    Builder::new("memory")
+        .invoke_handler(actions::handler())
+        .setup(|_app, _api| {
+            // A day apart, on AC power, when the computer is idle; the first look is a while after launch.
+            tauri::async_runtime::spawn(sleep_run::supervise());
+            Ok(())
+        })
+        .build()
 }
 
 #[cfg(test)]

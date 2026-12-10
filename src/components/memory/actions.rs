@@ -9,6 +9,7 @@ use super::{
     MemoryError, BrainProposal, decide_with, list_with, propose_with,
     files::{now, set_front, write_atomic},
     recall::recall,
+    sleep::{SleepReport, sleep_locked},
     sources::{Sources, memory_root},
     store::{Store, locked},
     types::{Candidate, Decision, MemoryRow, Recalled},
@@ -111,6 +112,13 @@ async fn memory_reindex() -> Result<usize, MemoryError> {
     blocking(move || locked(|| Store::open(&root)?.reindex(&Sources::standard(&root)))).await
 }
 
+/// `memory_sleep_now` — runs the tidy pass now; with `dry_run` it only reports what it would do.
+#[tauri::command]
+async fn memory_sleep_now(dry_run: Option<bool>) -> Result<SleepReport, MemoryError> {
+    let root = root()?;
+    blocking(move || sleep_locked(&root, now(), dry_run.unwrap_or(false))).await
+}
+
 /// `propose` — sends one fact to kun for the people who decide.
 #[tauri::command]
 async fn propose(title: String, slug: String, kind: String, body: String, department: Option<String>) -> Result<BrainProposal, MemoryError> {
@@ -132,7 +140,7 @@ async fn decide(id: String, decision: String, reason: Option<String>) -> Result<
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![propose, list, decide, memory_recall, memory_write, memory_forget, memory_pin, memory_list, memory_reindex]
+    tauri::generate_handler![propose, list, decide, memory_recall, memory_write, memory_forget, memory_pin, memory_list, memory_reindex, memory_sleep_now]
 }
 
 #[cfg(test)]
