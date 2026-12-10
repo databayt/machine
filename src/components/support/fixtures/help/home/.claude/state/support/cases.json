@@ -1,0 +1,7 @@
+{"updated":"2026-12-10T10:00:00Z","cases":[
+ {"id":"alabidae-20261210-001","school":"alabidae","title":"[login] raw title with a name","topic":"login","stage":"triage","lane":"script","waitingOn":"agent","openedAt":"2026-12-10T09:00:00Z"},
+ {"id":"alabidae-20261210-002","school":"alabidae","title":"t","topic":"login","stage":"triage","lane":"script","waitingOn":"agent","openedAt":"2026-12-10T08:00:00Z","door":"whatsapp"},
+ {"id":"alabidae-20261208-003","school":"alabidae","title":"t","topic":"login","stage":"done","lane":"script","waitingOn":"agent","openedAt":"2026-12-08T08:00:00Z"},
+ {"id":"alabidae-20261210-004","school":"alabidae","title":"t","topic":"other","stage":"triage","lane":"script","waitingOn":"agent","openedAt":"2026-12-10T09:30:00Z","door":"chatbot","senderRole":"teacher"},
+ {"id":"alabidae-20261210-005","school":"alabidae","title":"t","topic":"other","stage":"triage","lane":"script","waitingOn":"agent","openedAt":"2026-12-10T09:40:00Z"}
+]}

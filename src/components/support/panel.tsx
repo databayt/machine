@@ -11,21 +11,53 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
 import { CaseCards, Refresh, Waiting } from "./cases"
+import { ChannelsView } from "./channels"
+import { GapsView } from "./gaps"
+import { GuidesView } from "./guides"
+import { ReportsView } from "./reports"
+import { VideosView } from "./videos"
+import type { StartSupportFormula } from "./help-pure"
 import { copy } from "./config"
 import { Knowledge } from "./kb"
 import { Jobs, Lanes } from "./lanes"
 import { FlatProvider, Muted } from "./parts"
-import { counts, openCases, waitingCases, type SupportView, type View } from "./view"
+import { HELP_VIEWS, counts, openCases, waitingCases, type DeskView, type HelpView, type SupportView } from "./view"
 import { Trial } from "./trial"
 import { useSupport } from "./use-support"
 
-const TABS: View[] = ["waiting", "open", "knowledge", "lanes", "jobs", "trial"]
+const TABS: DeskView[] = ["waiting", "open", "knowledge", "lanes", "jobs", "trial"]
 
-export function SupportPanel({ view, lang }: { view?: SupportView; lang: Locale }): React.JSX.Element {
+/**
+ * `onFormula`: a row asked to start a department formula in the chat (the gear composes it from the formula id and the request's
+ * sentence); without it the rows only list or open their link.
+ */
+export function SupportPanel({ view, lang, onFormula }: { view?: SupportView; lang: Locale; onFormula?: StartSupportFormula }): React.JSX.Element {
+  // The channels, knowledge and reports subs read files and GitHub, not the loop's state: they never wait for it.
+  if (view && isHelpView(view)) return <HelpPanel view={view} lang={lang} onFormula={onFormula} />
+  return <DeskPanel view={view} lang={lang} />
+}
+
+const isHelpView = (v: SupportView): v is HelpView => (HELP_VIEWS as readonly string[]).includes(v)
+
+function HelpPanel({ view, lang, onFormula }: { view: HelpView; lang: Locale; onFormula?: StartSupportFormula }): React.JSX.Element {
+  return (
+    <FlatProvider value>
+      {(view === "whatsapp" || view === "chatbot" || view === "doors" || view === "health") && <ChannelsView view={view} lang={lang} />}
+      {view === "guides" && <GuidesView lang={lang} />}
+      {view === "videos" && <VideosView lang={lang} />}
+      {view === "gaps" && <GapsView lang={lang} onFormula={onFormula} />}
+      {(view === "reports" || view === "accepted" || view === "fixing") && (
+        <ReportsView key={view} state={view === "reports" ? "open" : view} lang={lang} onFormula={onFormula} />
+      )}
+    </FlatProvider>
+  )
+}
+
+function DeskPanel({ view, lang }: { view?: Exclude<SupportView, HelpView>; lang: Locale }): React.JSX.Element {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const { state, failed, now, reload } = useSupport()
-  const [tab, setTab] = useState<View>("waiting")
+  const [tab, setTab] = useState<DeskView>("waiting")
   const again = () => void reload()
 
   if (!state) return <div className={view ? undefined : "p-4"}><Muted>{t(failed ? copy.failed : copy.loading)}</Muted></div>
@@ -59,12 +91,12 @@ export function SupportPanel({ view, lang }: { view?: SupportView; lang: Locale 
       </FlatProvider>
     )
   const n = counts(state, now)
-  const badge: Partial<Record<View, string>> = {
+  const badge: Partial<Record<DeskView, string>> = {
     waiting: String(n.waiting),
     open: n.atRisk > 0 ? `${n.open} · ${n.atRisk}!` : String(n.open),
     knowledge: String(n.kb),
   }
-  const label: Record<View, string> = {
+  const label: Record<DeskView, string> = {
     waiting: t(copy.waiting),
     open: t(copy.open),
     knowledge: t(copy.knowledge),

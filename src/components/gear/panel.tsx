@@ -148,6 +148,10 @@ export function GearPanel({
     const c = rowCompose(formula, companyId, sentence)
     if (c) onComposeRef.current(c)
   }, [])
+  /** A Support row asked to start a formula (take, fix, save an answer): its ref rides in the sentence; support formulas have no record slot. */
+  const startSupport = useCallback((formula: string, sentence: L) => {
+    onComposeRef.current({ formula, route: null, record: null, picks: {}, set: {}, sentence, keywords: [], tools: [], workflow: null, missing: [] })
+  }, [])
   const choose = (g: SettingGroup, value: string) => {
     kit.touch(g.key, picks[g.key] !== value)
     const next = { ...saved, [g.key]: value }
@@ -213,7 +217,7 @@ export function GearPanel({
     const view = viewOfSource(x.source)
     const social = socialViewOfSource(x.source)
     const support = supportViewOfSource(x.source)
-    if (support) return <SupportPanel view={support} lang={lang} />
+    if (support) return <SupportPanel view={support} lang={lang} onFormula={startSupport} />
     if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
     const mkan = mkanFeedOfSource(x.source)

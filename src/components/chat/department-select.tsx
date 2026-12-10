@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   BanknoteIcon,
+  BookOpenIcon,
   BriefcaseIcon,
   CheckIcon,
   ChevronDownIcon,
@@ -12,6 +13,7 @@ import {
   CodeXmlIcon,
   EyeIcon,
   FilmIcon,
+  FlagIcon,
   FlaskConicalIcon,
   GaugeIcon,
   GlobeIcon,
@@ -88,6 +90,9 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   payments: BanknoteIcon,
   // support
   desk: HeadsetIcon,
+  channels: MessagesSquareIcon,
+  knowledge: BookOpenIcon,
+  reports: FlagIcon,
   incidents: SirenIcon,
   // tech
   web: GlobeIcon,

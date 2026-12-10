@@ -13,7 +13,11 @@ pub mod reader;
 pub mod send;
 
 mod actions;
+mod channels;
 mod config;
+mod gaps;
+mod guides;
+mod help_types;
 mod jobs;
 mod keywords;
 mod outcome;
@@ -25,6 +29,7 @@ mod send_parse;
 mod send_types;
 mod parse;
 mod queries;
+mod reports;
 mod run;
 mod trial;
 mod types;
@@ -40,6 +45,11 @@ pub use parse::{
     parse_bench, parse_cases, parse_guides, parse_kb, parse_run, parse_scorecard, parse_wa_chats,
 };
 pub use queries::{draft_in, formula_in, read_scorecard, read_state, read_state_with, reading_in};
+pub use channels::channels_in;
+pub use gaps::gaps_in;
+pub use guides::{guides_in, videos_in};
+pub use help_types::{Channel, ChannelRow, Gap, HelpGuide, HelpVideo, Report};
+pub use reports::{STATES as REPORT_STATES, parse_reports};
 pub use run::last_json_line;
 pub use trial::{GateCheck, GateKey, gate_checks, to_mark};
 pub use verdict::{ApplyGate, ApplyWhy, PreviewVerdict, apply_gate, preview_verdict};
@@ -72,3 +82,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "help_test.rs"]
+mod help_tests;

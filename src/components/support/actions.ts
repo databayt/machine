@@ -4,7 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import { forget, shared } from "@/lib/once"
 
 import type { Closer, Mark } from "./view"
-import type { Approval, FixApplied, FixDry, FixView, GuideSlug, Outcome, Scorecard, SendPreview, SupportState, WaChat } from "./types"
+import type { Approval, Channel, FixApplied, FixDry, FixView, Gap, GuideSlug, HelpGuide, HelpVideo, Outcome, Report, Scorecard, SendPreview, SupportState, WaChat } from "./types"
 
 export const emptyState: SupportState = {
   cases: { updated: null, cases: [] },
@@ -104,7 +104,7 @@ export const draftKnowledge = (caseId: string, e: { symptom: string; keywords: s
 export async function guideSlugs(): Promise<GuideSlug[]> {
   if (!isTauri()) return []
   try {
-    return await invoke<GuideSlug[]>("plugin:support|support_guides")
+    return await invoke<GuideSlug[]>("plugin:support|support_guide_slugs")
   } catch {
     return []
   }
@@ -151,3 +151,28 @@ export async function fixProposal(caseId: string): Promise<FixView | null> {
 export const fixDry = (caseId: string) => typed<FixDry>("support_fix_dry", { caseId })
 /** Applies the fix, bound to the hash of the dry run the person saw. */
 export const fixApply = (caseId: string, hash: string) => typed<FixApplied>("support_fix_apply", { caseId, hash })
+
+/** A read-only list from the Rust side; empty outside the app or on any failure (a door that cannot be read is just empty). */
+async function list<R>(cmd: string): Promise<R[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<R[]>("plugin:support|" + cmd)
+  } catch {
+    return []
+  }
+}
+/** The four doors of the support line: health, the last day's count and the latest ten messages, masked. */
+export const supportChannels = () => list<Channel>("support_channels")
+/** The help-center support guides and the videos their flows have. */
+export const supportGuides = () => list<HelpGuide>("support_guides")
+/** The help videos: poster, mp4 and the guides that show each. */
+export const supportVideos = () => list<HelpVideo>("support_videos")
+/** The questions the knowledge base has no answer for, biggest group first. */
+export const supportGaps = () => list<Gap>("support_gaps")
+/** The user reports on GitHub in one state; rejects with why when `gh` cannot read them (unlike the lists above, an empty answer must not hide that). */
+export function supportReports(state: ReportState): Promise<Report[]> {
+  if (!isTauri()) return Promise.resolve([])
+  return invoke<Report[]>("plugin:support|support_reports", { state })
+}
+/** The states of the reports tabs. */
+export type ReportState = "open" | "accepted" | "fixing"

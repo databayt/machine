@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { noticeText, canClose, cleanSlug, diagnosePrompt, isClosed, minutes, validId, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, waitingCases, supportViewOfSource, SUPPORT_SOURCES } from "./view.ts"
+import { noticeText, canClose, cleanSlug, diagnosePrompt, isClosed, minutes, validId, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, helpViewOf, waitingCases, supportViewOfSource, SUPPORT_SOURCES } from "./view.ts"
 import { APPROVAL_MS, IN_FLIGHT_MS, canSendHere, errorWord, fixCountsLine, fixRefusalText, fixSentence, isInAppDoor, sendErrorText, sendOf, sendPhase, sendReasonText } from "./view.ts"
 import { copy } from "./config.ts"
 import type { Case, FixView, SendMeta, SupportState } from "./types.ts"
@@ -270,6 +270,18 @@ test("supportViewOfSource maps the gear tab sources, keeping support-panel as wa
   assert.equal(supportViewOfSource("sales-jobs"), null)
   assert.equal(supportViewOfSource("toString"), null)
   assert.equal(supportViewOfSource(null), null)
-  assert.equal(SUPPORT_SOURCES.length, 5)
+  assert.equal(SUPPORT_SOURCES.length, 15)
   assert.ok(SUPPORT_SOURCES.every((s) => supportViewOfSource(s) !== null))
+})
+
+test("the new subs' tab sources each draw one view, and the page route knows them too", () => {
+  const pairs = { "support-whatsapp": "whatsapp", "support-chatbot": "chatbot", "support-doors": "doors", "support-health": "health", "support-guides": "guides", "support-videos": "videos", "support-gaps": "gaps", "support-reports": "reports", "support-accepted": "accepted", "support-fixing": "fixing" }
+  for (const [source, view] of Object.entries(pairs)) {
+    assert.equal(supportViewOfSource(source), view)
+    assert.equal(viewOf(view), view)
+    assert.equal(helpViewOf(view), view)
+  }
+  assert.equal(helpViewOf("waiting"), null)
+  assert.equal(helpViewOf(null), null)
+  assert.equal(supportViewOfSource("support-answers"), null)
 })

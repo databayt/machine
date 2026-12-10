@@ -86,6 +86,36 @@ planId: string | null, };
 export type CaseList = { updated: string | null, cases: Array<Case>, };
 
 /**
+ * One door of the support line: `whatsapp`, `chatbot`, `report` or `help`.
+ */
+export type Channel = { door: string, 
+/**
+ * Works (true), fails (false) or unknown (null: not wired, switched off or nothing written yet).
+ */
+ok: boolean | null, 
+/**
+ * Why it fails or is unknown: `no-access`, `missing`, `error`, `http`, `off`, `not-wired`, `unknown`.
+ */
+reason: string | null, lastAt: string | null, count24h: number, 
+/**
+ * Newest first, at most ten.
+ */
+latest: Array<ChannelRow>, };
+
+/**
+ * One message a door received, as the desk may show it: a chat label and masked text, never a name or a number.
+ */
+export type ChannelRow = { at: string | null, 
+/**
+ * The chat's label (`admin`, a sender role) or the door's name.
+ */
+chat: string, 
+/**
+ * The scrubbed text, masked again and cut short.
+ */
+text: string, caseId: string | null, };
+
+/**
  * The result of an apply.
  */
 export type FixApplied = { ok: boolean, refused: string | null, 
@@ -155,6 +185,19 @@ sectionName: string | null,
 sections: string | null, role: string | null, };
 
 /**
+ * A question the knowledge base could not answer, with how often it came.
+ */
+export type Gap = { 
+/**
+ * The first asker's scrubbed text, masked again.
+ */
+symptom: string, topic: string, count: number, lastAt: string | null, 
+/**
+ * The newest case of the group (what a recorded answer is written for).
+ */
+caseId: string, };
+
+/**
  * The gate the trial must pass: four thresholds and why it does not.
  */
 export type Gate = { closedShare: number | null, qualityShare: number | null, privacyIncidents: number, medianFirstReplyMin: number | null, pass: boolean, reasons: Array<string>, 
@@ -212,6 +255,32 @@ export type GuideSlug = { slug: string, titleEn: string, titleAr: string, };
  * `health.json`; a part the file does not have is `None` (unknown).
  */
 export type Health = { whatsapp: WhatsappHealth | null, inbox: InboxHealth | null, };
+
+/**
+ * A help-center guide (`content/docs-{ar,en}/support/<slug>.mdx` in hogwarts).
+ */
+export type HelpGuide = { slug: string, titleEn: string, titleAr: string, 
+/**
+ * The languages that have the page: `ar`, `en`.
+ */
+langs: Array<string>, 
+/**
+ * The manifest ids of the videos its flow has (`add-student/video-ar`).
+ */
+videos: Array<string>, };
+
+/**
+ * A video of the hogwarts media manifest.
+ */
+export type HelpVideo = { id: string, titleEn: string, titleAr: string, poster: string | null, 
+/**
+ * The mp4 every browser plays (H.264 first), on the CDN.
+ */
+url: string, seconds: number | null, 
+/**
+ * The slugs of the guides that show it.
+ */
+guides: Array<string>, };
 
 /**
  * The last inbox read, from `health.json`.
@@ -286,6 +355,15 @@ warn: boolean, };
  * Whether reading works, as one word.
  */
 export type ReadStatus = "ok" | "no-access" | "stale" | "error" | "off" | "unknown";
+
+/**
+ * An open user report on GitHub.
+ */
+export type Report = { repo: string, number: number, title: string, url: string, createdAt: string | null, 
+/**
+ * `accepted`, `verified`, `team`, `needs-human`, `low-confidence` or `legacy`.
+ */
+lane: string, };
 
 /**
  * `scorecard.json`; `gate` is empty until the loop has computed one.

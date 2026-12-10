@@ -4,6 +4,10 @@ use tauri::{AppHandle, Runtime, ipc::Invoke};
 use tokio::process::Command;
 
 use super::{
+    channels::channels_in,
+    gaps::gaps_in,
+    guides::{guides_in, videos_in},
+    help_types::{Channel, Gap, HelpGuide, HelpVideo, Report},
     config::{ACT_TIMEOUT, KB, LOOP, MAX_INDEX_BYTES, RUN_TIMEOUT, STATUS_TIMEOUT},
     outcome::{Outcome, parse_outcome},
     parse::{bad, parse_guides, parse_wa_chats},
@@ -235,9 +239,9 @@ async fn support_kb_draft(case_id: String, symptom: String, keywords: Vec<String
     run_node_result(LOOP, args, ACT_TIMEOUT).await.map(|out| parse_outcome(&out))
 }
 
-/// `support_guides` — the guide slugs a knowledge entry can point at (none when hogwarts is not on this computer).
+/// `support_guide_slugs` — the guide slugs a knowledge entry can point at (none when hogwarts is not on this computer).
 #[tauri::command(async)]
-fn support_guides() -> Vec<GuideSlug> {
+fn support_guide_slugs() -> Vec<GuideSlug> {
     let Some(path) = dirs::home_dir().map(|h| h.join("hogwarts/src/components/chatbot/support-index.json")) else { return Vec::new() };
     match fs::metadata(&path) {
         Ok(m) if m.is_file() && m.len() <= MAX_INDEX_BYTES => fs::read_to_string(path).map(|t| parse_guides(&t)).unwrap_or_default(),
@@ -292,8 +296,40 @@ async fn support_wa_chats() -> Result<Vec<WaChat>, SupportError> {
     Ok(parse_wa_chats(&String::from_utf8_lossy(&out.stdout)))
 }
 
+/// `support_channels` — the four doors of the support line: whether each works, what it got in the last day and its latest ten
+/// messages (scrubbed and masked; no names or numbers).
+#[tauri::command(async)]
+fn support_channels() -> Vec<Channel> {
+    dirs::home_dir().map(|h| channels_in(&h, reader::now_secs())).unwrap_or_default()
+}
+
+/// `support_guides` — the help-center support guides (hogwarts `content/docs-{ar,en}/support`) and the videos their flows have.
+#[tauri::command(async)]
+fn support_guides() -> Vec<HelpGuide> {
+    dirs::home_dir().map(|h| guides_in(&h)).unwrap_or_default()
+}
+
+/// `support_videos` — the help videos of the hogwarts media manifest: poster, mp4 on the CDN and the guides that show each.
+#[tauri::command(async)]
+fn support_videos() -> Vec<HelpVideo> {
+    dirs::home_dir().map(|h| videos_in(&h)).unwrap_or_default()
+}
+
+/// `support_gaps` — the questions triage found no knowledge entry for, grouped, biggest first.
+#[tauri::command(async)]
+fn support_gaps() -> Vec<Gap> {
+    dirs::home_dir().map(|h| gaps_in(&h)).unwrap_or_default()
+}
+
+/// `support_reports` — the user reports on GitHub in one state: `open`, `accepted` or `fixing`. Read-only.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn support_reports(state: String) -> Result<Vec<Report>, SupportError> {
+    super::reports::reports_of(&state).await
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![support_state, support_watch, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit, support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guides, support_scorecard, support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access, support_send_preview, support_send_approve, support_send_cancel, support_send_clear, support_fix_proposal, support_fix_dry, support_fix_apply]
+    tauri::generate_handler![support_state, support_watch, support_status, support_pin, support_send, support_kb_retire, support_run, support_draft, support_reading, support_formula, support_edit, support_open_issue, support_pull, support_close, support_mark, support_kb_draft, support_guide_slugs, support_scorecard, support_scorecard_compute, support_wa_chats, support_groups_set, support_open_access, support_send_preview, support_send_approve, support_send_cancel, support_send_clear, support_fix_proposal, support_fix_dry, support_fix_apply, support_channels, support_guides, support_videos, support_gaps, support_reports]
 }

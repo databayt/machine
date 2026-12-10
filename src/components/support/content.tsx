@@ -23,7 +23,9 @@ import { openFullDiskAccess } from "./actions"
 import { ErrorLine, Muted, Pill, useAction, type T } from "./parts"
 import { Trial } from "./trial"
 import type { Groups } from "./types"
-import { caseById, counts, noticeText, openCases, viewOf, waitingCases } from "./view"
+import { caseById, counts, helpViewOf, noticeText, openCases, viewOf, waitingCases } from "./view"
+import { helpTitles } from "./config-help"
+import { SupportPanel } from "./panel"
 import { useSupport } from "./use-support"
 
 export default function Support({ lang }: { lang: Locale }) {
@@ -40,6 +42,14 @@ export default function Support({ lang }: { lang: Locale }) {
     return (
       <PageShell title={t(copy.title)}>
         <OpenInMachine lang={lang} />
+      </PageShell>
+    )
+  // The channels, knowledge and reports views read files and GitHub, not the loop's state: they draw without waiting for it.
+  const help = helpViewOf(params.get("view"))
+  if (help)
+    return (
+      <PageShell title={t(helpTitles[help])} className="max-w-6xl">
+        <SupportPanel view={help} lang={lang} />
       </PageShell>
     )
   if (!state)

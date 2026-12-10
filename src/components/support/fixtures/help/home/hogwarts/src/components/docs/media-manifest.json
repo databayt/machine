@@ -1,0 +1,7 @@
+{
+ "story": {"kind":"video","title":{"ar":"قصتنا","en":"Our story"},"poster":"https://cdn.databayt.org/hogwarts/story.poster.webp?v=1","duration":94.02,"sources":[{"src":"https://cdn.databayt.org/hogwarts/story.av1.mp4?v=a","type":"video/mp4; codecs=\"av01.0.09M.10\""},{"src":"https://cdn.databayt.org/hogwarts/story.mp4?v=b","type":"video/mp4; codecs=\"avc1.64002A, mp4a.40.2\""}]},
+ "add-student/video-ar": {"kind":"video","title":{"ar":"إضافة طالب","en":"Add a student"},"poster":"https://cdn.databayt.org/hogwarts/ar/students/add/video.poster.webp?v=1","duration":130.2,"sources":[{"src":"https://cdn.databayt.org/hogwarts/ar/students/add/video.mp4?v=c","type":"video/mp4"}]},
+ "add-student/list-ar": {"kind":"image","width":1,"height":1,"alt":{"ar":"a","en":"a"},"avif":{},"webp":{}},
+ "teacher-start/reel-ar": {"kind":"video","title":{"ar":"أول دخول","en":"First login"},"duration":15,"sources":[{"src":"https://cdn.databayt.org/hogwarts/teacher-start.reel.mp4","type":"video/mp4"}]},
+ "teacher-start/bad-ar": {"kind":"video","title":{"ar":"x","en":"x"},"duration":1,"sources":[{"src":"http://insecure/x.mp4","type":"video/mp4"}]}
+}

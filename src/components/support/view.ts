@@ -12,19 +12,37 @@ export const JOBS = ["ingest", "sla", "promote", "digest", "ledger", "bench"] as
 /** A stage that can be pinned: every stage but the closed one. */
 export const PIN_STAGES = STAGES.filter((s) => s !== "done")
 
+/** The views of the department's other four subs (channels, knowledge, reports): read from files and GitHub, not from the loop's state. */
+export const HELP_VIEWS = ["whatsapp", "chatbot", "doors", "health", "guides", "videos", "gaps", "reports", "accepted", "fixing"] as const
+export type HelpView = (typeof HELP_VIEWS)[number]
+export const helpViewOf = (v: string | null): HelpView | null => HELP_VIEWS.find((x) => x === v) ?? null
+
 /** The views of the place, as the `view` query value. */
-export const VIEWS = ["open", "waiting", "knowledge", "lanes", "jobs", "trial"] as const
+export const DESK_VIEWS = ["open", "waiting", "knowledge", "lanes", "jobs", "trial"] as const
+/** The six views the loop's state draws (the nested tabs of the panel with no gear settings). */
+export type DeskView = (typeof DESK_VIEWS)[number]
+export const VIEWS = [...DESK_VIEWS, ...HELP_VIEWS] as const
 export type View = (typeof VIEWS)[number]
 export const viewOf = (v: string | null): View | null => VIEWS.find((x) => x === v) ?? null
 
 /** The gear's own tabs of the Support department: one view each. `support-panel` is kept for the first tab on purpose: older released apps know only that id. */
-export type SupportView = "waiting" | "open" | "knowledge" | "trial" | "jobs"
+export type SupportView = "waiting" | "open" | "knowledge" | "trial" | "jobs" | HelpView
 const SOURCE_VIEW: Record<string, SupportView> = {
   "support-panel": "waiting",
   "support-open": "open",
   "support-knowledge": "knowledge",
   "support-trial": "trial",
   "support-jobs": "jobs",
+  "support-whatsapp": "whatsapp",
+  "support-chatbot": "chatbot",
+  "support-doors": "doors",
+  "support-health": "health",
+  "support-guides": "guides",
+  "support-videos": "videos",
+  "support-gaps": "gaps",
+  "support-reports": "reports",
+  "support-accepted": "accepted",
+  "support-fixing": "fixing",
 }
 export const SUPPORT_SOURCES: readonly string[] = Object.keys(SOURCE_VIEW)
 export const supportViewOfSource = (source: string | null): SupportView | null => (source !== null && Object.hasOwn(SOURCE_VIEW, source) ? SOURCE_VIEW[source] : null)
