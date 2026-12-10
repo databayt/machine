@@ -45,6 +45,8 @@ export const copy = {
   engine: { en: "Engine", ar: "المحرك" },
   jobs: { en: "Jobs", ar: "المهام المجدولة" },
   jobsHint: { en: "Every scheduled job, its health and its log", ar: "كل مهمة مجدولة وصحتها وسجلها" },
+  accounts: { en: "Accounts", ar: "الحسابات" },
+  accountsHint: { en: "Your organisation's accounts, keys and pages", ar: "حسابات مؤسستك ومفاتيحها وصفحاتها" },
   engineHint: { en: "Version, updates and health", ar: "الإصدار والتحديثات والصحة" },
   start: { en: "Start", ar: "ابدأ" },
   repos: { en: "Repos", ar: "المستودعات" },

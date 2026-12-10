@@ -1,0 +1,4 @@
+{ "slug": "acme", "keychainService": "acme",
+  "org": { "name": "Acme", "domain": "acme.test", "owner": "wile", "mail": { "provider": "test", "mailboxes": ["hi@acme.test"], "imapHost": "mail.acme.test" } },
+  "person": { "name": "Road Runner", "handle": "beep", "email": "beep@acme.test", "login": "beep" },
+  "brands": [ { "id": "rocket", "name": "Rocket", "handle": "rocket.test" } ], "departments": ["sales"] }

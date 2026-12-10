@@ -1,0 +1,6 @@
+{ "id": "widget", "title": "Widget", "category": "cloud", "url": "https://widget.test", "owners": ["org", "person"], "identity": "org-alias", "cost": "paid",
+  "signup": { "url": "https://widget.test/signup", "steps": ["enter {org.mailbox}", "set domain {org.domain}"], "gates": ["captcha", "sms", "kyc", "public-post"] },
+  "login": { "method": "token", "steps": ["paste token"] },
+  "keys": [ { "env": "WIDGET_KEY", "url": "https://widget.test/keys", "how": "page", "steps": ["create a key"] } ],
+  "cli": { "name": "widget", "install": "pnpm add -g widget", "login": "widget login", "probe": "widget whoami" },
+  "verify": "test -n \"$WIDGET_KEY\"", "gotchas": [] }

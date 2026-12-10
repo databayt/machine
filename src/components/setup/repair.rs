@@ -23,8 +23,19 @@ pub(super) async fn heal_run(
     ids: &[String],
     emit: impl FnMut(crate::driver::Event) + Send,
 ) -> Result<(), ReadinessError> {
+    agent_run(&heal_prompt(ids), 1800, emit).await.map(|_| ())
+}
+
+/// Runs the first working brain of the ladder with `prompt` in the kun folder; returns the brain that answered.
+/// Any feature that hands the agent one of kun's skills goes through here, so the ladder (the person's pick,
+/// another signed-in agent, opencode free, a free route) is one thing. The caller holds the lock.
+pub(super) async fn agent_run(
+    prompt: &str,
+    timeout: u32,
+    emit: impl FnMut(crate::driver::Event) + Send,
+) -> Result<String, ReadinessError> {
     let rungs = ladder::rungs_now().await;
-    run_rungs(&rungs, &heal_prompt(ids), 1800, emit).await.map(|_| ())
+    run_rungs(&rungs, prompt, timeout, emit).await
 }
 
 /// The job one rung runs: the agent as it is, opencode on its free model, or Claude Code on a free route.

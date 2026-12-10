@@ -1,0 +1,69 @@
+{
+  "id": "widget",
+  "title": "Widget",
+  "target": "brand:rocket",
+  "address": "rocket@acme.test",
+  "warnings": [],
+  "sections": [
+    {
+      "title": "[OWNER wile] only the org owner creates org accounts — send a request",
+      "items": []
+    },
+    {
+      "title": "Ledger check",
+      "items": [
+        "no ledger row — proceed"
+      ]
+    },
+    {
+      "title": "Signup as brand:rocket with org alias rocket@acme.test",
+      "items": [
+        "open https://widget.test/signup",
+        "enter rocket@acme.test",
+        "set domain acme.test",
+        "[YOU] tick the CAPTCHA and press submit yourself",
+        "[YOU] give the SMS code",
+        "[YOU] identity verification (KYC) — stop; a person completes it",
+        "route through /approve (a public post needs the human gate)",
+        "[YOU] approve payment — stop",
+        "read the confirmation code/link: bash ~/kun/.claude/scripts/mail-code.sh --imap hi@acme.test --to rocket@acme.test --wait 180"
+      ]
+    },
+    {
+      "title": "Login (token)",
+      "items": [
+        "paste token"
+      ]
+    },
+    {
+      "title": "Key WIDGET_KEY (page)",
+      "items": [
+        "get it at https://widget.test/keys",
+        "create a key",
+        "printf %s \"$V\" | node /home/kun/kun/.claude/scripts/keychain.mjs set WIDGET_KEY"
+      ]
+    },
+    {
+      "title": "CLI widget",
+      "items": [
+        "install: pnpm add -g widget",
+        "login: widget login",
+        "probe: widget whoami"
+      ]
+    },
+    {
+      "title": "Record",
+      "items": [
+        "node /home/kun/kun/.claude/skills/account/scripts/account.mjs record widget --owner brand:rocket --keychain acme/WIDGET_KEY --used-by \"<repo .env or Worker that consumes the key>\" --notes \"<what it is for>\""
+      ]
+    },
+    {
+      "title": "Verify",
+      "items": [
+        "node /home/kun/kun/.claude/skills/account/scripts/account.mjs verify widget"
+      ]
+    }
+  ],
+  "record": "node /home/kun/kun/.claude/skills/account/scripts/account.mjs record widget --owner brand:rocket --keychain acme/WIDGET_KEY --used-by \"<repo .env or Worker that consumes the key>\" --notes \"<what it is for>\"",
+  "verify": "node /home/kun/kun/.claude/skills/account/scripts/account.mjs verify widget"
+}

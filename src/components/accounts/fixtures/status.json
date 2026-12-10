@@ -1,0 +1,28 @@
+{
+  "rows": [
+    {
+      "service": "widget",
+      "recipe": "widget",
+      "pointers": {
+        "acme/WIDGET_KEY": false
+      },
+      "state": "expiring",
+      "renewAt": "2026-12-15"
+    },
+    {
+      "service": "widget",
+      "recipe": "widget",
+      "pointers": {},
+      "state": "ok",
+      "renewAt": null
+    },
+    {
+      "service": "orphan-svc",
+      "recipe": null,
+      "pointers": {},
+      "state": "ok",
+      "renewAt": null
+    }
+  ],
+  "unrecorded": ["gadget", "not a valid id!"]
+}

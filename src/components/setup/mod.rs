@@ -45,6 +45,7 @@ mod verdict;
 pub use doctor::after_install;
 pub use model::{GateLevel, GateView, ReadinessBeat};
 pub use repair::{RepairOutcome, repair_step, repairs_reset, step_failing};
+pub use runs::run_agent;
 pub use state::{beat, failing_auto_steps, gate, heal_step, iso_now, recheck_seat, shell_quote, terminal_fix_line};
 
 #[must_use]

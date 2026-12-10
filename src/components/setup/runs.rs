@@ -8,7 +8,7 @@ use super::{
     heal,
     lock::acquire_person,
     model::{self, FixKind, FixOutcome, Mode, ReadinessError, RunEvent, RunSummary, UninstallOutcome},
-    repair::heal_run,
+    repair::{agent_run, heal_run},
     run,
     state::load_all,
     uninstall,
@@ -179,6 +179,23 @@ pub(super) async fn heal_steps(
     }
     let _guard = acquire_person().await?;
     heal_run(&ids, |e| {
+        let _ = channel.send(e);
+    })
+    .await
+}
+
+/// One agent run of a feature's own prompt (the accounts view), under the same one-run lock as every readiness
+/// run: it works in the kun folder, so it must not overlap a provision run or a heal. Returns the brain that answered.
+///
+/// # Errors
+/// Another run holds the lock, no agent can run here, or the run failed.
+pub async fn run_agent(
+    prompt: &str,
+    timeout_secs: u32,
+    channel: Channel<crate::driver::Event>,
+) -> Result<String, ReadinessError> {
+    let _guard = acquire_person().await?;
+    agent_run(prompt, timeout_secs, |e| {
         let _ = channel.send(e);
     })
     .await
