@@ -4,9 +4,9 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { Event } from "../driver/types"
-import type { Rect, SeatList, SeatStatus, Turn } from "./types"
+import type { Rect, SeatList, SeatStatus, SigninResult, Turn } from "./types"
 
-export type { Rect, Seat, SeatInfo, SeatList, SeatStatus, Turn } from "./types"
+export type { Rect, Seat, SeatInfo, SeatList, SeatStatus, SigninResult, Turn } from "./types"
 
 const P = "plugin:brainstorm|"
 
@@ -61,4 +61,13 @@ export async function webAsk(id: string, prompt: string, onEvent: (event: Event)
   const channel = new Channel<Event>()
   channel.onmessage = onEvent
   await invoke(`${P}web_ask`, { id, prompt, channel })
+}
+
+/**
+ * Signs the seat in from the Keychain, off-screen (macOS, kun's logins). Never rejects for a refusal: `ok` is false and
+ * `reason` says why a person has to do it (`no-keychain`, `captcha`, `restricted`, …). No secret ever comes back.
+ */
+export async function webSignin(id: string): Promise<SigninResult> {
+  if (!isTauri()) return { id, ok: false, reason: "no-keychain" }
+  return invoke<SigninResult>(`${P}web_signin`, { id })
 }

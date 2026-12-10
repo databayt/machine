@@ -28,7 +28,7 @@ fn take_account_slot(id: &str) -> bool {
 }
 
 /// Reads the seat's account, merges it into the cache file and re-checks the seat's readiness steps.
-async fn refresh_account(b: &dyn Backend, id: &str, adapter: &str) {
+pub(super) async fn refresh_account(b: &dyn Backend, id: &str, adapter: &str) {
     let Ok(v) = eval_value(b, id, account_script(adapter)).await else { return };
     let Some(account) = seats::parse_account(&v) else { return };
     let account_in = account.signed_in;

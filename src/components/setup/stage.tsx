@@ -14,6 +14,7 @@ import { PageShell } from "../shell/page"
 import { fixLabel, pick, wizard } from "./config"
 import { SetupCardsSkeleton, SetupStageSkeleton } from "./loading"
 import { LogPane, Mark, Messages, Quiet, button, quiet, word } from "./parts"
+import { SignInButton, canSignIn, signInAllLabel, signInLabel, useSeatSignin } from "./signin-card"
 import { stageList, stageNeedsWork, useReadiness } from "./use-readiness"
 import type { StepView } from "./types"
 
@@ -34,6 +35,7 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
   const r = useReadiness(isAr)
   const { view, steps, removed } = r
   const installing = useRef(false)
+  const seats = useSeatSignin(isAr, r.load)
 
   // After "Install this stage" finishes with nothing left here, move on to the next stage that needs work.
   useEffect(() => {
@@ -74,6 +76,7 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
   const installable = inStage.filter(
     (s) => !removed.includes(s.id) && (s.status === "fail" || s.status === "blocked") && !s.human && s.fix?.kind === "auto",
   )
+  const signable = inStage.filter((s) => !removed.includes(s.id) && canSignIn(s)).map((s) => s.id)
   const href = (step: string) => `/${lang}/setup/?stage=${encodeURIComponent(stage)}&step=${encodeURIComponent(step)}`
 
   return (
@@ -106,6 +109,9 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
           <button className={quiet} disabled={r.busy} onClick={() => r.run("check", ids)}>
             {t(wizard.check)}
           </button>
+          {signable.length > 0 && (
+            <SignInButton label={signInAllLabel(isAr)} disabled={r.busy || seats.working !== null} onClick={() => void seats.signIn(signable)} />
+          )}
           {(r.running === "check" || r.running === "complete" || r.running === "maintain" || r.running === "doctor") && (
             <button className={quiet} onClick={() => r.cancel()}>
               {t(wizard.cancel)}
@@ -137,11 +143,17 @@ export default function StageScreen({ lang, stage }: { lang: Locale; stage: stri
                   </span>
                 </span>
               </Link>
-              {label && (
-                <div className="relative z-10 mt-3 flex">
-                  <button className={quiet} disabled={r.busy} onClick={() => r.act(s)}>
-                    {label}
-                  </button>
+              {seats.lines[s.id] && <p className="mt-2 truncate text-sm text-muted-foreground">{seats.lines[s.id]}</p>}
+              {(label || canSignIn(s)) && (
+                <div className="relative z-10 mt-3 flex flex-wrap gap-2">
+                  {canSignIn(s) && !isRemoved && (
+                    <SignInButton label={signInLabel(isAr)} disabled={r.busy || seats.working !== null} onClick={() => void seats.signIn([s.id])} />
+                  )}
+                  {label && (
+                    <button className={quiet} disabled={r.busy} onClick={() => r.act(s)}>
+                      {label}
+                    </button>
+                  )}
                 </div>
               )}
             </li>

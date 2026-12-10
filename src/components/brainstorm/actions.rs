@@ -11,8 +11,9 @@ use super::{
     eval::{ensure, eval_value},
     queries::{adapters_dir, load_index, read_adapter, adapter_text},
     scripts::{status_from, status_script, transcript_script},
+    signin::signin,
     state::{is_visible, state},
-    types::{Rect, SeatInfo, SeatList, SeatStatus, Turn, WebError},
+    types::{Rect, SeatInfo, SeatList, SeatStatus, SigninResult, Turn, WebError},
     validation::{page_url_ok, parse_page_url, valid_page_id, valid_seat_id},
 };
 use crate::driver::Event;
@@ -132,6 +133,13 @@ async fn web_ask<R: Runtime>(app: AppHandle<R>, id: String, prompt: String, chan
     ask_events(&app, &id, &prompt, &mut emit).await;
 }
 
+/// `web_signin` — signs the seat in from the Keychain (off-screen, one seat at a time). Never rejects: the result says
+/// `signed-in`, or why a person has to sign in by hand (`no-keychain`, `captcha`, `restricted`, …). No secret is returned.
+#[tauri::command]
+async fn web_signin<R: Runtime>(app: AppHandle<R>, id: String) -> SigninResult {
+    signin(&app, &id).await
+}
+
 /// `web_page` — shows an in-app page (Help, Mathematics: kun.databayt.org only) over `rect` and hides the seats.
 /// No adapter, no polling; a link to anywhere else opens in the system browser. Call again to move or resize it.
 #[tauri::command]
@@ -187,5 +195,5 @@ async fn web_open_external(url: String) -> Result<(), WebError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask, web_page, web_open_external]
+    tauri::generate_handler![web_seats, web_open, web_hide, web_close, web_status, web_transcript, web_ask, web_signin, web_page, web_open_external]
 }

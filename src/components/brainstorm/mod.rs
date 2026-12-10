@@ -32,8 +32,12 @@
 //! a seat that needs a login ends it with `login:`, and a background ask never raises the window: the
 //! seat's webview is created off-screen and hidden unless the Brainstorm page is already showing it.
 //!
+//! **Signing in by itself** (`signin.rs`, databayt/machine#136): `web_signin` fills a seat's login from the
+//! macOS Keychain through the adapter's `loginStep`, and finishes an emailed code with kun's `mail-code.sh`.
+//! It is the one place a login is read; the secret never leaves that file (no log, no error, no result).
+//!
 //! Commands: `web_seats`, `web_open`, `web_hide`, `web_close`, `web_status`, `web_transcript`,
-//! `web_ask`. The driver (`DriverKind::Web`, `driver::run`) calls [`run_seat`] with the same events.
+//! `web_ask`, `web_signin`. The driver (`DriverKind::Web`, `driver::run`) calls [`run_seat`] with the same events.
 
 // Brand names (ChatGPT, DeepSeek, IndexedDB) are prose here, not code.
 #![allow(clippy::doc_markdown)]
@@ -48,6 +52,8 @@ mod eval;
 mod queries;
 mod scripts;
 mod settle;
+mod signin;
+mod signin_rules;
 mod state;
 mod tasks;
 mod types;
@@ -65,7 +71,7 @@ pub use scripts::{
 pub use settle::{Settle, gap_wait};
 pub use tasks::{seat_busy, bring_to_front, close_task, eval_task, hide_task, open_task, open_task_for, open_task_in, place_task};
 pub use backend::task_label;
-pub use types::{Rect, Seat, SeatInfo, SeatList, SeatStatus, TaskPage, Turn, WebError};
+pub use types::{Rect, Seat, SeatInfo, SeatList, SeatStatus, SigninResult, TaskPage, Turn, WebError};
 pub use validation::{
     allowed_navigation, page_url_ok, parse_index, parse_page_url, parse_task_index, valid_page_id, valid_seat_id, valid_task_id,
 };
@@ -92,3 +98,6 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "signin_test.rs"]
+mod signin_tests;

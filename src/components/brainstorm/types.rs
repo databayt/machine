@@ -108,3 +108,13 @@ pub struct TaskPage {
     pub id: String,
     pub url: String,
 }
+
+/// What `web_signin` did for one seat. `reason` is a short kebab word, never a secret: `signed-in`, or why not
+/// (`no-keychain`, `restricted`, `captcha`, `signup`, `blocked`, `unknown`, `no-account`, `no-code`, `rejected`, `stuck`, …).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "brainstorm/types.ts")]
+pub struct SigninResult {
+    pub id: String,
+    pub ok: bool,
+    pub reason: String,
+}

@@ -51,6 +51,12 @@ adapter: boolean, ready: boolean, needsLogin: boolean,
 limit: string | null, busy: boolean, url: string | null, };
 
 /**
+ * What `web_signin` did for one seat. `reason` is a short kebab word, never a secret: `signed-in`, or why not
+ * (`no-keychain`, `restricted`, `captcha`, `signup`, `blocked`, `unknown`, `no-account`, `no-code`, `rejected`, `stuck`, …).
+ */
+export type SigninResult = { id: string, ok: boolean, reason: string, };
+
+/**
  * One turn of the conversation on the page.
  */
 export type Turn = { role: string, text: string, };

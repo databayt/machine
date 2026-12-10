@@ -95,3 +95,22 @@ pub fn task_step_script(input: &Value) -> String {
     let input = serde_json::to_string(input).unwrap_or_else(|_| "{}".into());
     format!("(function () {{ try {{ var t = window.__kunTask; if (!t) return JSON.stringify({{ state: 'loading', detail: '' }}); var r = t.step({input}); return JSON.stringify(r && r.state ? r : t.state()); }} catch (e) {{ return JSON.stringify({{ state: 'error', detail: String(e && e.message || e) }}); }} }})()")
 }
+
+/// The script that makes the adapter's next sign-in move with `input` (`{email}`, `{password}`, `{code}` or `{}`).
+/// It refuses to run (and so never hands a secret over) on a page outside `hosts`, the seat's own sites.
+#[must_use]
+pub(super) fn login_step_script(adapter: &str, input: &Value, hosts: &[&str]) -> String {
+    let input = serde_json::to_string(input).unwrap_or_else(|_| "{}".into());
+    let hosts = serde_json::to_string(hosts).unwrap_or_else(|_| "[]".into());
+    let body = format!(
+        "var hosts = {hosts}; var h = location.hostname;\nif (!h || location.href === 'about:blank') return JSON.stringify({{ need: 'continue', detail: 'loading' }});\nif (!hosts.some(function (x) {{ return h === x || h.slice(-(x.length + 1)) === '.' + x; }})) return JSON.stringify({{ need: 'blocked', detail: 'host' }});\nif (typeof w.loginStep !== 'function') return JSON.stringify({{ need: 'unknown', detail: 'no sign-in step' }});\nreturn JSON.stringify(w.loginStep({input}) || {{ need: 'unknown' }});"
+    );
+    guarded(adapter, &body)
+}
+
+/// The script that sends the seat's page to `url` (already checked by the caller).
+#[must_use]
+pub(super) fn navigate_script(url: &str) -> String {
+    let url = serde_json::to_string(url).unwrap_or_else(|_| "\"\"".into());
+    format!("(function () {{ try {{ location.assign({url}); return JSON.stringify({{ ok: true }}); }} catch (e) {{ return JSON.stringify({{ error: String(e && e.message || e) }}); }} }})()")
+}
