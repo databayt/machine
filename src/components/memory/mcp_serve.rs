@@ -1,5 +1,5 @@
 //! The MCP wiring of `mcp.rs`: `Kun --mcp memory`, a stdio server named `memory`. The tool list is `mcp::tools`;
-//! every call runs on a blocking task, because SQLite and the files block. Nothing else may write to stdout.
+//! every call runs on a blocking task, because `SQLite` and the files block. Nothing else may write to stdout.
 
 use std::{future::Future, sync::Arc};
 

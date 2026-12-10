@@ -118,10 +118,14 @@ fn hook(body: &str) -> String {
     line.chars().filter(|c| !matches!(c, '*' | '_' | '`' | '#' | '>')).collect::<String>().trim().chars().take(HOOK).collect()
 }
 
-/// `MEMORY.md`: one line per live fact, pinned first.
+/// `MEMORY.md`: one line per live fact, pinned first, then by title.
 #[must_use]
 pub fn index_text(rows: &[MemoryRow]) -> String {
-    rows.iter()
+    // File times are not stable (an update rewrites a file, and some systems keep coarse clocks), so the order is by
+    // pin, title and slug: the same facts always make the same index and a second pass has nothing to write.
+    let mut rows: Vec<&MemoryRow> = rows.iter().collect();
+    rows.sort_by(|a, b| b.pinned.cmp(&a.pinned).then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase())).then_with(|| a.slug.cmp(&b.slug)));
+    rows.into_iter()
         .filter_map(|r| {
             let file = Path::new(r.source.as_deref()?).file_name()?.to_string_lossy().into_owned();
             let title = r.title.replace(['[', ']'], "");

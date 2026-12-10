@@ -106,7 +106,7 @@ impl Memory {
         Some(Self { root, src })
     }
 
-    /// Runs one tool. Blocking: SQLite and files.
+    /// Runs one tool. Blocking: `SQLite` and files.
     #[must_use]
     pub fn call(&self, tool: &str, args: &Value) -> Outcome {
         let done = match tool {

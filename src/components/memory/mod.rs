@@ -6,7 +6,7 @@
 //! every field before anything leaves the computer; kun checks again.
 //!
 //! Beside that, the computer has its own memory: markdown files (the source of truth) under `~/.kun/memory/me`, a
-//! rebuildable SQLite index with FTS5 (`store`), Arabic-aware matching (`normalize`), scored recall (`recall`), writes
+//! rebuildable `SQLite` index with `FTS5` (`store`), Arabic-aware matching (`normalize`), scored recall (`recall`), writes
 //! that reconcile against what is there (`write`), the block a new chat starts with (`inject`) and a nightly tidy
 //! (`sleep`, run by `sleep_run`).
 

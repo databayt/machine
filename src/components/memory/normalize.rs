@@ -1,6 +1,6 @@
 //! Arabic normalization, applied to indexed text and to queries alike, so a search for «المدرسة» finds «مدرسه».
 //!
-//! SQLite's tokenizer only lowercases and strips Latin accents; Arabic needs this step first: tashkeel and tatweel
+//! `SQLite`'s tokenizer only lowercases and strips Latin accents; Arabic needs this step first: tashkeel and tatweel
 //! go, the alef forms become one, `ى` becomes `ي`, `ة` becomes `ه`, Latin is lowercased. [`fold`] goes one step
 //! further for the index: a leading definite article `ال` is cut from long words.
 

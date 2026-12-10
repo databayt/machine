@@ -1,4 +1,4 @@
-//! The index: SQLite with an FTS5 table over the normalized title and body. The markdown files are the source of
+//! The index: `SQLite` with an `FTS5` table over the normalized title and body. The markdown files are the source of
 //! truth; [`Store::reindex`] throws the tables away and builds them again from the files, keeping only what the
 //! files cannot say (uses, last use, and a pin set on a read-only file).
 
@@ -71,7 +71,7 @@ fn insert_row(conn: &Connection, r: &NewRow) -> rusqlite::Result<i64> {
     Ok(id)
 }
 
-/// The SQLite file and its tables.
+/// The `SQLite` file and its tables.
 pub struct Store {
     conn: Connection,
 }
@@ -80,7 +80,7 @@ impl Store {
     /// Opens (and creates) `<root>/index.sqlite`.
     ///
     /// # Errors
-    /// When the folder or the database cannot be made, or SQLite was built without FTS5.
+    /// When the folder or the database cannot be made, or `SQLite` was built without `FTS5`.
     pub fn open(root: &Path) -> Result<Self, MemoryError> {
         std::fs::create_dir_all(root)?;
         Self::from_conn(Connection::open(root.join("index.sqlite"))?)
@@ -105,7 +105,7 @@ impl Store {
     /// An in-memory index (tests).
     ///
     /// # Errors
-    /// When SQLite was built without FTS5.
+    /// When `SQLite` was built without `FTS5`.
     pub fn in_memory() -> Result<Self, MemoryError> {
         Self::from_conn(Connection::open_in_memory()?)
     }
@@ -214,7 +214,7 @@ impl Store {
         Ok(self.conn.query_row(&sql, [hash], from_row).optional()?)
     }
 
-    /// FTS5 matches, best first, as `(id, bm25)`; bm25 is negative, more negative is a better match. `expr` must be a
+    /// `FTS5` matches, best first, as `(id, bm25)`; bm25 is negative, more negative is a better match. `expr` must be a
     /// MATCH expression made of quoted terms (see `recall::match_expr`). The title weighs three times the body.
     ///
     /// # Errors

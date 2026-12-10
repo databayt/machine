@@ -1,4 +1,4 @@
-//! The commands the page calls (`plugin:memory|...`). The store is blocking SQLite and file work, so each command
+//! The commands the page calls (`plugin:memory|...`). The store is blocking `SQLite` and file work, so each command
 //! runs on a blocking task; a write, a forget, a pin and a reindex take the one writer lock.
 
 use std::path::Path;

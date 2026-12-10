@@ -1,4 +1,4 @@
-//! Recall: FTS5 candidates, then a score that forgets slowly.
+//! Recall: `FTS5` candidates, then a score that forgets slowly.
 //!
 //! `score = relevance × exp(-age_days / 60) × importance × (1 + ln(1 + uses))`. Relevance is the bm25 match scaled to
 //! 0..1 against the best candidate of this query, so one weak match among strangers is not rewarded for being the
