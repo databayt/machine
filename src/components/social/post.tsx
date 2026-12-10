@@ -1,7 +1,7 @@
 "use client"
 
-// social — Post: what a post is going to be, as the pictures kun's Social page uses: the brands (their logos), the platforms
-// (their marks; one that is not wired shows and cannot be picked) and the nine post types as feed cards in a drag-scroll strip.
+// social — Post: what a post is going to be, as the pictures kun's Social page uses: the platforms (the brands' own coloured marks,
+// nothing else; one that is not wired is grey and cannot be picked; the brand is the repo's, never shown here) and the nine post types as feed cards in a drag-scroll strip.
 // The picks are the gear's own choices (`brand`, `channel`, `format`) and go with the next request typed in the chat. No text box.
 import { cn } from "@/lib/utils"
 import { tr } from "@/components/chat/config"
@@ -16,57 +16,33 @@ import { useDragScroll } from "./use-drag-scroll"
 
 export type PostPicks = { groups: SettingGroup[]; picks: Record<string, string>; choose: (g: SettingGroup, value: string) => void }
 
-const tile = (on: boolean, off = false) => cn("flex cursor-pointer flex-col items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs ring-2 transition", on ? "bg-muted ring-foreground" : "bg-muted/50 ring-transparent hover:ring-foreground/20", off ? "cursor-not-allowed opacity-45 hover:ring-transparent" : null)
-
 export function PostView({ s, isAr, picks }: { s: Social; isAr: boolean; picks: PostPicks }) {
   const t = tr(isAr)
   const l = (x: { en: string; ar: string }) => (isAr ? x.ar : x.en)
   const { ref, dragging } = useDragScroll()
   const group = (key: string) => picks.groups.find((g) => g.key === key)
-  const brand = group("brand")
   const channel = group("channel")
   const format = group("format")
   const brandId = picks.picks.brand ?? ""
   const brandProduct = productOf(s.config, brandId)
   const mark = markOf(brandProduct)
-  if (!brand && !channel && !format) return <p className="text-muted-foreground text-sm">{t(copy.askInChat)}</p>
+  if (!channel && !format) return <p className="text-muted-foreground text-sm">{t(copy.askInChat)}</p>
 
   return (
     <div className="flex flex-col gap-4 px-2 py-1.5">
-      {brand ? (
-        <section className="flex flex-col gap-1.5" aria-label={t(copy.brands)}>
-          <p className="text-muted-foreground text-xs">{t(copy.brands)}</p>
-          <div className="flex flex-wrap gap-2">
-            {brand.options.map((o) => {
-              const p = productOf(s.config, o.value)
-              const m = markOf(p)
-              return (
-                <button key={o.value} type="button" aria-pressed={picks.picks.brand === o.value} onClick={() => picks.choose(brand, o.value)} className={tile(picks.picks.brand === o.value)}>
-                  {m.src ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- CDN url in a static export
-                    <img src={m.src} alt="" className={cn("size-9 rounded-full", m.invert ? "bg-muted object-contain p-1 dark:invert" : "object-cover")} />
-                  ) : (
-                    <span className="bg-background text-muted-foreground grid size-9 place-items-center rounded-full text-sm">{[...l(o.label)][0]}</span>
-                  )}
-                  {l(o.label)}
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      ) : null}
       {channel ? (
         <section className="flex flex-col gap-1.5" aria-label={t(copy.platforms)}>
-          <p className="text-muted-foreground text-xs">{t(copy.platforms)}</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-3">
             {channel.options.map((o) => {
               const c = channelOf(s.config, o.value)
               const wired = !!c?.wired && (!brandId || !brandProduct || c.products.includes(brandProduct.id))
+              const on = picks.picks.channel === o.value
+              const name = wired ? l(o.label) : `${l(o.label)}, ${t(copy.notConnected)}`
+              // Only the brand's own mark: no label, no tile, no ring. The picked one is full and a little larger with a dot under it.
               return (
-                <button key={o.value} type="button" disabled={!wired} aria-pressed={picks.picks.channel === o.value} onClick={() => picks.choose(channel, o.value)} className={tile(picks.picks.channel === o.value, !wired)}>
-                  <PlatformIcon id={o.value} className="size-6" />
-                  {l(o.label)}
-                  {wired ? null : <span className="text-muted-foreground text-[10px]">{t(copy.notConnected)}</span>}
+                <button key={o.value} type="button" disabled={!wired} aria-pressed={on} aria-label={name} title={name} onClick={() => picks.choose(channel, o.value)} className={cn("flex flex-col items-center gap-1 transition duration-150 motion-reduce:transition-none", wired ? "cursor-pointer" : "cursor-not-allowed opacity-30 grayscale", wired && !on ? "opacity-60 hover:opacity-100" : null)}>
+                  <PlatformIcon id={o.value} color className={cn("size-7 text-foreground transition-transform duration-150 motion-reduce:transition-none", on ? "scale-110" : null)} />
+                  <span aria-hidden className={cn("size-1 rounded-full", on ? "bg-foreground" : "bg-transparent")} />
                 </button>
               )
             })}

@@ -11,10 +11,12 @@ import type { Locale } from "@/components/local/config"
 import { stationCompose } from "../pack/actions"
 import { mkanFeedOfSource } from "../sales/mkan-pure"
 import { rowCompose, sourceOf as salesSourceOf, viewOfSource } from "../sales/pure"
+import { warmSocial } from "../social/gear-bridge"
 import { socialViewOfSource } from "../social/pure"
 import { supportViewOfSource } from "../support/pure"
 import { copy as chatCopy, tr } from "../chat/config"
 import type { EnoughKit } from "./use-enough"
+import { useSocialPicks } from "./use-social-picks"
 import {
   type Composed,
   type L,
@@ -103,6 +105,8 @@ export function GearPanel({
   onComposeRef.current = onCompose
   const onSettingsRef = useRef(onSettings)
   onSettingsRef.current = onSettings
+
+  useSocialPicks({ doc, repo, saved, save: (next) => (setSaved(next), writeSaved(storeKey, next)), onTab })
 
   // Esc closes the panel, as on the film strip; while the ring runs, the first Esc only stops it (until the next touch).
   const ringing = kit.ringing
@@ -233,7 +237,7 @@ export function GearPanel({
         {/* Radix tabs default to left-to-right on their own: hand them the panel's direction. */}
         <Tabs value={tab} onValueChange={onTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
           {/* One row, no horizontal padding, on one baseline: sub, block, then the tabs. It stays put; only the content scrolls. */}
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 font-sans text-sm">
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 ps-1.75 font-sans text-sm">
             {selects}
             <TabsList className="h-auto w-fit flex-wrap justify-start gap-x-4 gap-y-1 rounded-none bg-transparent p-0">
               {doc.tabs.map((x) => (
@@ -246,7 +250,7 @@ export function GearPanel({
                     onTab(x.id)
                     play(x.id)
                   }}
-                  onPointerEnter={() => play(x.id)}
+                  onPointerEnter={() => (play(x.id), socialViewOfSource(x.source) && warmSocial())}
                   className="h-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 py-1 font-sans text-sm font-normal text-muted-foreground/70 shadow-none transition-colors duration-150 hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none"
                 >
                   <TabLabel text={l(x.label)} isAr={isAr} run={plays[x.id] ?? 0} />
@@ -257,7 +261,7 @@ export function GearPanel({
 
           {doc.tabs.map((x) => (
             // The Queue shows a post and its strip: it gets more room than the other tabs.
-            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto", x.source === "social-queue" || x.source === "social-post" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
+            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto ps-1.75", x.source === "social-queue" || x.source === "social-post" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
               {/* A tab's code loads on its first open: only its own content waits, never the row. */}
               <Suspense fallback={null}>{body(x)}</Suspense>
             </TabsContent>
