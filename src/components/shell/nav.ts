@@ -4,6 +4,8 @@ import type { Copy } from "../chat/config.ts"
 import { APP_STAGES, APPS } from "../apps/registry.ts"
 import { BOXES as CALENDAR_BOX_LIST, VIEWS as CALENDAR_VIEW_LIST } from "../calendar/config.ts"
 import { copy } from "../menu/config.ts"
+import { copy as memoryCopy } from "../memory/config.ts"
+import { SCOPES, memoryHref, scopeOf } from "../memory/pure.ts"
 import { MAILBOXES } from "../messages/config.ts"
 import { allFolderOf, boxOf, isAllBox } from "../messages/pure.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
@@ -11,7 +13,7 @@ import { messagesHref } from "./tools-nav.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../setup/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories" | "memory"
 
 export interface NavNode {
   id: string
@@ -105,6 +107,8 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/contacts") return { ...none, parent: "contacts" }
   // Repos: its own tab (the org and our references); a tool-row page, no child in the tree.
   if (rest === "/repositories") return { ...none, parent: "repositories" }
+  // Memory: the tab (`?scope=me|org|claude`, `me` when missing) is its child, the open fact (`?item=<slug>`) its leaf.
+  if (rest === "/memory") return { parent: "memory", child: scopeOf(params.get("scope")), leaf: params.get("item") || null }
   if (rest === "/brainstorm") return { ...none, parent: "terminal", child: params.get("item") || null }
   if (rest === "/setup") {
     const stage = params.get("stage") || null
@@ -151,6 +155,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   notes: "/notes/",
   contacts: "/contacts/",
   repositories: "/repositories/",
+  memory: "/memory/",
 }
 
 export { calendarHref, CALENDAR_BOXES, CALENDAR_VIEWS, MATHEMATICS_CHILDREN, messagesHref, MESSAGES_BOXES } from "./tools-nav.ts"
@@ -172,6 +177,7 @@ export function backHref(pathname: string, params: Params): string {
     if (parent === "support") return `/${lang}/support/?view=${encodeURIComponent(child)}`
     if (parent === "calendar") return `/${lang}/calendar/?view=${encodeURIComponent(child)}`
     if (parent === "messages") return messagesHref(lang, child)
+    if (parent === "memory") return memoryHref(lang, scopeOf(child))
   }
   if (child) return `/${lang}${PARENT_HREF[parent]}`
   return home
@@ -270,6 +276,17 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
         { id: "repos", label: copy.repos, href: (l: string) => `/${l}/root/?dir=repos` },
       ],
     },
+    // What this computer remembers: the facts of this computer, the company's and Claude Code's own. Inside the app only.
+    ...(inApp
+      ? [
+          {
+            id: "memory",
+            label: copy.memory,
+            href: (l: string) => memoryHref(l),
+            children: SCOPES.map((id) => ({ id, label: memoryCopy.scopes[id], href: (l: string) => memoryHref(l, id) })),
+          },
+        ]
+      : []),
     // Its children are the machines on the network, known only to the page: the one open on the
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
     { id: "registry", label: copy.registry, href: (l) => `/${l}/registry/`, children: [] },

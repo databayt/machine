@@ -35,4 +35,27 @@ export const copy = {
   dismiss: { en: "Dismiss", ar: "تجاهل" },
   proposing: { en: "Sending…", ar: "جارٍ الإرسال…" },
   proposed: { en: "Proposed. The people who decide will see it.", ar: "أُرسل المقترح. سيراه من يقرّر." },
+  // the Memory screen: this computer's facts, the company's, and Claude Code's own
+  screen: { en: "Memory", ar: "الذاكرة" },
+  scopes: {
+    me: { en: "Me", ar: "أنا" },
+    org: { en: "Org", ar: "المؤسسة" },
+    claude: { en: "Claude", ar: "كلود" },
+  } as Record<string, Copy>,
+  scopeHints: {
+    me: { en: "Written on this computer", ar: "مكتوبة على هذا الجهاز" },
+    org: { en: "The company's facts, read only", ar: "حقائق الشركة، للقراءة فقط" },
+    claude: { en: "Claude Code's own notes, read only", ar: "ملاحظات Claude Code، للقراءة فقط" },
+  } as Record<string, Copy>,
+  noFacts: { en: "Nothing remembered here yet.", ar: "لا شيء محفوظ هنا بعد." },
+  factMissing: { en: "That fact is not here any more.", ar: "هذه المعلومة لم تعد موجودة." },
+  pin: { en: "Pin to every new chat", ar: "ثبّتها في كل محادثة جديدة" },
+  unpin: { en: "Unpin", ar: "ألغِ التثبيت" },
+  forget: { en: "Forget", ar: "انسَ" },
+  confirmForget: { en: "Forget this fact? Its file is deleted from this computer.", ar: "نسيان هذه المعلومة؟ يُحذف ملفها من هذا الجهاز." },
+  forgetting: { en: "Forgetting…", ar: "جارٍ النسيان…" },
+  yesForget: { en: "Yes, forget", ar: "نعم، انسَ" },
+  cancel: { en: "Cancel", ar: "إلغاء" },
+  source: { en: "File", ar: "الملف" },
+  actionFailed: { en: "Something went wrong. Try again.", ar: "حدث خطأ. حاول مجدداً." },
 }

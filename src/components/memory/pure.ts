@@ -1,5 +1,5 @@
 // memory — what the screens decide from a proposal list. Pure: no React, no IPC (node --test src/components/memory/pure.test.ts).
-import type { BrainProposal } from "./types.ts"
+import type { BrainProposal, MemoryRow } from "./types.ts"
 
 /** The statuses kun uses, in the order the chips run. */
 export const STATUSES = ["pending", "accepted", "rejected", "applied"] as const
@@ -30,4 +30,30 @@ export const waitingCount = (list: BrainProposal[]): number => list.filter(canAc
 export function hintOf(body: string): string {
   const line = body.split("\n").map((l) => l.trim()).find((l) => l) ?? ""
   return line.replace(/[*_`#>]/g, "").trim()
+}
+
+/** The three tabs of the Memory screen, in the sidebar's order. */
+export const SCOPES = ["me", "org", "claude"] as const
+export type Scope = (typeof SCOPES)[number]
+
+/** The scope an address names; anything else is `me`. */
+export const scopeOf = (v: string | null | undefined): Scope => (SCOPES as readonly string[]).includes(v ?? "") ? (v as Scope) : "me"
+
+/** Which tab a fact belongs to: the company's facts are `org`, the ones imported from Claude Code's project folders `claude`, the rest `me`. */
+export function groupOf(row: MemoryRow): Scope {
+  if (row.scope === "org") return "org"
+  return /[\\/]\.claude[\\/]projects[\\/]/.test(row.source ?? "") ? "claude" : "me"
+}
+
+export const inScope = (rows: MemoryRow[], scope: Scope): MemoryRow[] => rows.filter((r) => groupOf(r) === scope)
+
+/** Only a fact written on this computer can be forgotten; the other tabs are read only. */
+export const canForget = (row: MemoryRow): boolean => groupOf(row) === "me"
+
+/** The open fact: a slug in the tab's list. */
+export const factBySlug = (rows: MemoryRow[], slug: string | null): MemoryRow | null => (slug ? (rows.find((r) => r.slug === slug) ?? null) : null)
+
+/** `/en/memory/?scope=org&item=pilot-price`; no scope is the first tab. */
+export function memoryHref(lang: string, scope: Scope = "me", item?: string | null): string {
+  return `/${lang}/memory/?scope=${scope}${item ? `&item=${encodeURIComponent(item)}` : ""}`
 }

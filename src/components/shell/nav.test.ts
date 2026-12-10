@@ -153,8 +153,13 @@ test("tree: the terminal is an app-only parent whose children are the brainstorm
   const seats = [{ id: "claude", name: "Claude" }, { id: "grok", name: "Grok" }]
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [], seats }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "terminal", "plugins", "root", "registry", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "terminal", "plugins", "root", "memory", "registry", "settings"])
   assert.equal(tree[2].href("ar"), "/ar/terminal/")
+  assert.deepEqual(tree.find((n) => n.id === "memory")?.children?.map((c) => [c.id, c.href("en")]), [
+    ["me", "/en/memory/?scope=me"],
+    ["org", "/en/memory/?scope=org"],
+    ["claude", "/en/memory/?scope=claude"],
+  ])
   assert.deepEqual(tree[2].children?.map((c) => [c.id, c.label, c.href("en")]), [
     ["claude", "Claude", "/en/brainstorm/?item=claude"],
     ["grok", "Grok", "/en/brainstorm/?item=grok"],
@@ -297,3 +302,13 @@ test("notes: the open note is the child, back goes to the list; the meeting room
   assert.equal(backHref("/ar/meeting/", q("uid=x")), "/ar/")
 })
 
+
+test("memory: the tab is the child, the open fact the leaf; back goes to the tab, then the list, then the chat", () => {
+  assert.deepEqual(trail("/en/memory/"), { parent: "memory", child: "me", leaf: null })
+  assert.deepEqual(trail("/en/memory/", "scope=org"), { parent: "memory", child: "org", leaf: null })
+  assert.deepEqual(trail("/en/memory/", "scope=bogus"), { parent: "memory", child: "me", leaf: null })
+  assert.deepEqual(trail("/ar/memory/", "scope=claude&item=pilot-price"), { parent: "memory", child: "claude", leaf: "pilot-price" })
+  assert.equal(backHref("/en/memory/", q("scope=claude&item=pilot-price")), "/en/memory/?scope=claude")
+  assert.equal(backHref("/en/memory/", q("scope=claude")), "/en/memory/")
+  assert.ok(!buildTree({ isAr: false, inApp: false, engine: true, stages: [], steps: [] }).some((n) => n.id === "memory"), "the memory is on the computer: no entry in a browser")
+})

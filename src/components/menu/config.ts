@@ -28,6 +28,7 @@ export const copy = {
   setup: { en: "Setup", ar: "الإعداد" },
   root: { en: "Root", ar: "الجذر" },
   registry: { en: "Registry", ar: "السجل" },
+  memory: { en: "Memory", ar: "الذاكرة" },
   issues: { en: "Issues", ar: "المهام" },
   notifications: { en: "Notifications", ar: "الإشعارات" },
   support: { en: "Support", ar: "الدعم" },
