@@ -1,5 +1,5 @@
 // docs/stations/support-line — the Support line: how one question from a school travels from a door to the ledger, station by station, plus
-// the support MCP and the five parts of the department. Each station page opens with its long chart (support-chart.ts); every card of it opens
+// the support MCP and the four parts of the department. Each station page opens with its long chart (support-chart.ts); every card of it opens
 // a dialog (support-detail*.ts). Written from kun/content/docs/support.mdx and support-loop.mdx, kun/scripts/support and this repo's support/.
 // A code reference is "<path under src/components> <name>" or an issue like kun#341 (kun's scripts and hogwarts are not in this repo).
 import type { Page } from "../config.ts"
@@ -33,7 +33,7 @@ export const SUPPORT_LINE: Page[] = [
           C(`${L}-knowledge`, "BookOpen", "A solved case becomes an answer.", "الحالة المحلولة تصير جواباً."),
           C(`${L}-ledger`, "ScrollText", "Write it down and measure it.", "دوّنه وقِسه."),
           C(`${L}-mcp`, "Plug", "One server that every bot asks.", "خادم واحد يسأله كل روبوت."),
-          C(`${L}-subs`, "ListTree", "The five parts of Support in the app.", "الأجزاء الخمسة للدعم في التطبيق."),
+          C(`${L}-subs`, "ListTree", "The four parts of Support in the app.", "الأجزاء الأربعة للدعم في التطبيق."),
         ],
       },
       {
@@ -149,9 +149,9 @@ export const SUPPORT_LINE: Page[] = [
     id: `${L}-subs`,
     parent: L,
     title: T("Parts of Support", "أجزاء الدعم"),
-    lead: T("Support in the app has five parts. Each one has its tabs, and each tab is a card here with its reason.", "للدعم في التطبيق خمسة أجزاء. لكل منها تبويباته، وكل تبويب بطاقة هنا مع سببه."),
+    lead: T("Support in the app has four parts. Each one has its tabs, and each tab is a card here with its reason.", "للدعم في التطبيق أربعة أجزاء. لكل منها تبويباته، وكل تبويب بطاقة هنا مع سببه."),
     blocks: [
-      { head: T("The five parts and their tabs", "الأجزاء الخمسة وتبويباتها"), phases: SUBS_CHART, details: SUBS_DETAIL },
+      { head: T("The four parts and their tabs", "الأجزاء الأربعة وتبويباتها"), phases: SUBS_CHART, details: SUBS_DETAIL },
       {
         head: T("Quick questions", "أسئلة سريعة"),
         items: [
@@ -165,7 +165,7 @@ export const SUPPORT_LINE: Page[] = [
         items: [
           T("Attach: a WhatsApp chat, an image, a document or a link.", "أرفق: محادثة واتساب أو صورة أو مستند أو رابط."),
           T("Actions: read the groups, draft the replies.", "إجراءات: اقرأ المجموعات، وصغ الردود."),
-          T("Sources: Desk, Channels, Answers and Reports open that part with its tabs.", "المصادر: المكتب والقنوات والإجابات والبلاغات تفتح ذلك الجزء بتبويباته."),
+          T("Sources: Desk, Knowledge, Incidents and Success open that part with its tabs.", "المصادر: المكتب والمعرفة والحوادث والنجاح تفتح ذلك الجزء بتبويباته."),
         ],
       },
     ],

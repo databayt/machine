@@ -1,5 +1,6 @@
-// docs/stations/support-chart-more — the charts of the two pages beside the line: the support MCP and the five parts of the department.
-// Cards that cite a view the other agent writes (channels.tsx, guides.tsx, videos.tsx, gaps.tsx, reports.tsx) are forward references.
+// docs/stations/support-chart-more — the charts of the two pages beside the line: the support MCP and the four parts of the department.
+// The parts and tabs follow kun/departments/support/settings.json (tabs, when.subs): desk, knowledge, incidents, success (kun#344).
+// Each card is one tab as it shows for hogwarts; a tab that moved keeps its view citation. The New tab of each part is a choice tab, not a view.
 import type { FlowStep, Phase, Status } from "../config.ts"
 import { B, K, Q, T } from "./helpers.ts"
 
@@ -39,29 +40,22 @@ export const MCP_CHART: Phase[] = [
   },
 ]
 
-// ---- The five subs ----
+// ---- The four subs ----
 export const SUBS_CHART: Phase[] = [
   {
     head: T("1. Desk", "1. المكتب"),
     steps: [
       K("Waiting", "الانتظار", ["The cases that only a person can decide, tightest deadline first.", "الحالات التي لا يقرر فيها إلا شخص، الأقرب موعداً أولاً."], "support/cases.tsx Waiting", "none", "start"),
       K("Open", "المفتوحة", ["Every case not yet closed, with its stage and its deadline.", "كل حالة لم تُغلق، مع مرحلتها وموعدها."], "support/cases.tsx CaseCards"),
-      K("Trial", "التجربة", ["The Al-Ibda trial: marks, closes and the gate to autopilot.", "تجربة الإبداع: التقييمات والإغلاقات وبوابة الطيار الآلي."], "support/trial.tsx Trial"),
-      K("Jobs", "المهام", ["The support jobs and their health: ingest, deadlines, promote, digest, ledger, bench.", "مهام الدعم وصحتها: الاستقبال والمواعيد والترقية والخلاصة والسجل والمقياس."], "support/lanes.tsx Jobs"),
+      K("Reports", "البلاغات", ["The user reports across the databayt repos. You take or reject each one.", "بلاغات المستخدمين عبر مستودعات databayt. تقبل كلاً منها أو ترفضها."], "support/reports.tsx ReportsView"),
+      K("Accepted", "المقبولة", ["The reports you said yes to. Only these are worked.", "البلاغات التي وافقت عليها. وهذه وحدها يُعمل عليها."], "support/reports.tsx ReportsView"),
+      K("Fixing", "قيد الإصلاح", ["Accepted reports being fixed now, with their commits.", "البلاغات المقبولة التي تُصلح الآن، مع إيداعاتها."], "support/reports.tsx ReportsView"),
     ],
   },
   {
-    head: T("2. Channels", "2. القنوات"),
+    head: T("2. Knowledge", "2. المعرفة"),
     steps: [
-      K("WhatsApp", "واتساب", ["The groups Kun reads, whether reading is on, and when it last read.", "المجموعات التي يقرؤها كُن، وهل القراءة تعمل، ومتى قرأ آخر مرة."], "support/reader_status.rs groups_of"),
       K("Chatbot", "المساعد", ["The questions that came through the chatbot door.", "الأسئلة التي جاءت من باب المساعد."], "support/channels.tsx ChannelsView"),
-      K("Report and help", "البلاغ والمساعدة", ["The report dialog and the help center, side by side.", "نافذة البلاغ ومركز المساعدة جنباً إلى جنب."], "support/channels.tsx ChannelsView"),
-      K("Health", "الصحة", ["Each door as live, off or failing, with its last message and the reason.", "كل باب حياً أو متوقفاً أو فاشلاً، مع آخر رسالة والسبب."], "support/reader_status.rs status_of"),
-    ],
-  },
-  {
-    head: T("3. Knowledge", "3. المعرفة"),
-    steps: [
       K("Answers", "الإجابات", ["The knowledge entries, live, draft and retired, with a way to retire one.", "مداخل المعرفة، الحية والمسودة والمسحوبة، مع طريقة لسحب مدخل."], "kun#343"),
       K("Guides", "الأدلة", ["The help guides by slug, in Arabic and English.", "أدلة المساعدة بمعرّفاتها، بالعربية والإنجليزية."], "support/guides.tsx GuidesView"),
       K("Videos", "الفيديو", ["Which guide has a clip, and which clip is missing or stale.", "أي دليل له مقطع، وأي مقطع ناقص أو قديم."], "support/videos.tsx VideosView"),
@@ -69,19 +63,20 @@ export const SUBS_CHART: Phase[] = [
     ],
   },
   {
-    head: T("4. Reports", "4. البلاغات"),
+    head: T("3. Incidents", "3. الحوادث"),
     steps: [
-      K("Open reports", "البلاغات المفتوحة", ["The user reports across the databayt repos. You take or reject each one.", "بلاغات المستخدمين عبر مستودعات databayt. تقبل كلاً منها أو ترفضها."], "support/reports.tsx ReportsView"),
-      K("Accepted", "المقبولة", ["The reports you said yes to. Only these are worked.", "البلاغات التي وافقت عليها. وهذه وحدها يُعمل عليها."], "support/reports.tsx ReportsView"),
-      K("Fixing", "قيد الإصلاح", ["Accepted reports being fixed now, with their commits.", "البلاغات المقبولة التي تُصلح الآن، مع إيداعاتها."], "support/reports.tsx ReportsView"),
+      K("Issues", "المسائل", ["The open issues of the part, from every product it covers.", "المسائل المفتوحة في هذا الجزء، من كل منتج يغطيه."], "kun#344"),
+      K("WhatsApp", "واتساب", ["The groups Kun reads, whether reading is on, and when it last read.", "المجموعات التي يقرؤها كُن، وهل القراءة تعمل، ومتى قرأ آخر مرة."], "support/reader_status.rs groups_of"),
+      K("Report and help", "البلاغ والمساعدة", ["The report dialog and the help center, side by side.", "نافذة البلاغ ومركز المساعدة جنباً إلى جنب."], "support/channels.tsx ChannelsView"),
+      K("Health", "الصحة", ["Each door as live, off or failing, with its last message and the reason.", "كل باب حياً أو متوقفاً أو فاشلاً، مع آخر رسالة والسبب."], "support/reader_status.rs status_of"),
+      K("Jobs", "المهام", ["The support jobs and their health: ingest, deadlines, promote, digest, ledger, bench, domains and mail.", "مهام الدعم وصحتها: الاستقبال والمواعيد والترقية والخلاصة والسجل والمقياس والنطاقات والبريد."], "support/lanes.tsx Jobs"),
     ],
   },
   {
-    head: T("5. Incidents", "5. الحوادث"),
+    head: T("4. Success", "4. النجاح"),
     steps: [
-      K("Deploy sweep", "فحص النشر", ["Deploys, uptime and spend of every product in one table. Read-only.", "نشر كل منتج وتوفره وتكلفته في جدول واحد. للقراءة فقط."], "kun#341"),
-      K("Domains", "النطاقات", ["Expiry, auto-renew, DNS and mail records, each green or red.", "الانتهاء والتجديد التلقائي وDNS وسجلات البريد، كل منها أخضر أو أحمر."], "kun#341"),
-      K("Incident", "الحادثة", ["Start a response when production is broken. A rollback waits for your yes.", "ابدأ الاستجابة حين ينكسر الإنتاج. والتراجع ينتظر موافقتك."], "kun#341", "none", "end"),
+      K("Trial", "التجربة", ["The Al-Ibda trial: marks, closes and the gate to autopilot.", "تجربة الإبداع: التقييمات والإغلاقات وبوابة الطيار الآلي."], "support/trial.tsx Trial", "none", "start"),
+      K("Issues and jobs for mkan and kun", "المسائل والمهام لـ mkan وkun", ["For mkan and kun this part shows the open issues and the team jobs instead of the trial.", "في mkan وkun يعرض هذا الجزء المسائل المفتوحة ومهام الفريق بدل التجربة."], "kun#344", "none", "end"),
     ],
   },
 ]

@@ -1,4 +1,4 @@
-// docs/stations/support-detail-more — the dialogs of the support MCP page and the five-parts page (see support-chart-more.ts).
+// docs/stations/support-detail-more — the dialogs of the support MCP page and the four-parts page (see support-chart-more.ts).
 import { d, type StepDetail } from "./support-detail-d.ts"
 
 export const MCP_DETAIL: Record<string, StepDetail> = {
@@ -92,9 +92,9 @@ export const SUBS_DETAIL: Record<string, StepDetail> = {
     { code: ["support/trial.rs gate_checks"] },
   ),
   "Jobs": d(
-    ["The line runs on jobs. A silent job looks the same as a quiet school, so its health is on screen.", "الخط يعمل بمهام. والمهمة الصامتة تشبه مدرسة هادئة، فصحتها على الشاشة."],
+    ["The line runs on jobs, and the domains and mail check is one of them. A silent job looks the same as a quiet school, so its health is on screen.", "الخط يعمل بمهام، وفحص النطاقات والبريد واحد منها. والمهمة الصامتة تشبه مدرسة هادئة، فصحتها على الشاشة."],
     ["A failed job shows its last error and can be run again from the tab.", "المهمة الفاشلة يظهر آخر خطأ لها ويمكن تشغيلها ثانية من التبويب."],
-    { code: ["support/view.ts JOBS"] },
+    { code: ["support/view.ts JOBS"], page: "order-department-support-incidents-domain" },
   ),
   "WhatsApp": d(
     ["The reader is the part that breaks quietly, so it has its own tab and its own banner.", "القارئ هو الجزء الذي ينكسر بصمت، فله تبويبه وشريطه."],
@@ -136,7 +136,7 @@ export const SUBS_DETAIL: Record<string, StepDetail> = {
     ["An empty list means every question had an answer, or that the ledger has no cases yet.", "القائمة الفارغة تعني أن لكل سؤال جواباً، أو أن السجل بلا حالات بعد."],
     { code: ["support/gaps.tsx GapsView"], issues: ["machine#137"] },
   ),
-  "Open reports": d(
+  "Reports": d(
     ["A report is a person telling us something is broken. They are listed so none is forgotten.", "البلاغ شخص يقول لنا إن شيئاً معطل. وتُسرد كلها لئلا يُنسى أحدها."],
     ["Take or reject is a human gate. A rejection closes it as not planned, with a one-line reason.", "القبول أو الرفض بوابة بشرية. والرفض يغلقه بوصفه غير مخطَّط مع سبب في سطر."],
     { code: ["support/reports.tsx ReportsView"], issues: ["machine#137"], page: "order-department-support-desk" },
@@ -151,19 +151,14 @@ export const SUBS_DETAIL: Record<string, StepDetail> = {
     ["A fix that stalls stays here with its commit link, until it is closed with evidence.", "الإصلاح المتعثر يبقى هنا مع رابط إيداعه، حتى يُغلق بدليل."],
     { code: ["support/reports.tsx ReportsView"], issues: ["machine#137"] },
   ),
-  "Deploy sweep": d(
-    ["One look at every product's deploys, uptime and spend beats opening each.", "نظرة واحدة على نشر كل منتج وتوفره وتكلفته أفضل من فتح كلٍّ منها."],
-    ["A red item becomes your question. The sweep itself deploys and changes nothing.", "العنصر الأحمر يصير سؤالاً لك. والفحص نفسه لا ينشر ولا يغيّر شيئاً."],
-    { issues: ["kun#341"], page: "order-department-support-incidents-sweep" },
+  "Issues": d(
+    ["Outages and breakage live in issues. One list of them in the part saves opening each product.", "الانقطاعات والأعطال تعيش في المسائل. وقائمة واحدة لها في الجزء توفّر فتح كل منتج."],
+    ["A red item becomes your question. The list itself deploys and changes nothing.", "العنصر الأحمر يصير سؤالاً لك. والقائمة نفسها لا تنشر ولا تغيّر شيئاً."],
+    { issues: ["kun#344"], page: "order-department-support-incidents-sweep" },
   ),
-  "Domains": d(
-    ["A lapsed domain takes a school's mail and site with it. A weekly look prevents that.", "النطاق المنتهي يأخذ بريد المدرسة وموقعها معه. ونظرة أسبوعية تمنع ذلك."],
-    ["It never renews or buys. It tells you what to renew first, as a question.", "لا يجدّد ولا يشتري. يقول لك ما تجدّده أولاً، بصيغة سؤال."],
-    { issues: ["kun#341"], page: "order-department-support-incidents-domain" },
-  ),
-  "Incident": d(
-    ["When production breaks, a school that is down is P0. The response starts with a severity and a diagnosis.", "حين ينكسر الإنتاج تكون المدرسة المتوقفة P0. وتبدأ الاستجابة بدرجة خطورة وتشخيص."],
-    ["A rollback or a change to the live product waits for your yes. The postmortem is posted only after it.", "التراجع أو أي تغيير في المنتج الحي ينتظر موافقتك. ولا يُنشر التقرير اللاحق إلا بعدها."],
-    { issues: ["kun#341"], page: "order-department-support-incidents-open" },
+  "Issues and jobs for mkan and kun": d(
+    ["mkan and kun have no school trial. Their open issues and team jobs take its place.", "لا تجربة مدرسة في mkan وkun. وتحلّ محلها مسائلهما المفتوحة ومهام الفريق."],
+    ["A job that fails shows its last error here, like any other part.", "المهمة الفاشلة يظهر آخر خطأ لها هنا، كأي جزء آخر."],
+    { issues: ["kun#344"], page: "order-department-support-success" },
   ),
 }

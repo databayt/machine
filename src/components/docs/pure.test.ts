@@ -127,7 +127,7 @@ test("every card of a chart with details has one in both languages, none is left
   assert.equal(PAGES.find((p) => p.id === "order-doors-chat")!.blocks.find((b) => b.phases)!.details, CHAT_DETAIL)
 })
 
-test("the Support line: eight stations in order, then the MCP and the five parts, each page a chart with details", () => {
+test("the Support line: eight stations in order, then the MCP and the four parts, each page a chart with details", () => {
   const ids = childrenOf("support-line", PAGES).map((p) => p.id)
   assert.deepEqual(ids, ["doors", "inbox", "triage", "diagnose", "draft", "send", "knowledge", "ledger", "mcp", "subs"].map((s) => `support-line-${s}`))
   // The Support line comes right after the orderchain's stations.
@@ -138,9 +138,13 @@ test("the Support line: eight stations in order, then the MCP and the five parts
     assert.ok(b.phases && b.details, `${id}: opens with a chart that has dialogs`)
     assert.ok(b.phases!.length >= 2, `${id}: at least two parts`)
   }
-  // The subs page lists the five parts, and the department page lists the same five.
-  const subs = PAGES.find((p) => p.id === "support-line-subs")!.blocks[0].phases!.map((p) => p.head.en)
-  assert.equal(subs.length, 5)
+  // The subs page lists the four parts, in the order of the department page, which lists the same four.
+  const subs = PAGES.find((p) => p.id === "support-line-subs")!.blocks[0].phases!.map((p) => p.head.en.replace(/^\d+\.\s*/, "").toLowerCase())
+  assert.deepEqual(subs, ["desk", "knowledge", "incidents", "success"])
+  assert.deepEqual(PAGES.find((p) => p.id === "support-line-subs")!.blocks[0].phases!.map((p, i) => p.head.en.startsWith(`${i + 1}.`)), [true, true, true, true])
+  const dept = PAGES.find((p) => p.id === "order-department-support")!.blocks[0].cards!.slice(0, 4).map((c) => c.page.replace("order-department-support-", ""))
+  assert.deepEqual(subs, dept)
+  assert.deepEqual(childrenOf("order-department-support", PAGES).filter((p) => childrenOf(p.id, PAGES).length > 0).map((p) => p.id.replace("order-department-support-", "")), dept)
 })
 
 test("every station has at least two children", () => {
