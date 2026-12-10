@@ -476,6 +476,29 @@
   "lead": "marketing",
   "formulas": [
    {
+    "id": "marketing.brand.account",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "create a brand account",
+      "set up the brand account",
+      "open an account for the brand",
+      "repair the brand account",
+      "new account on instagram",
+      "new account on tiktok"
+     ],
+     "ar": [
+      "أنشئ حساب العلامة",
+      "افتح حساباً للعلامة",
+      "جهّز حساب العلامة",
+      "أصلح حساب العلامة",
+      "حساب جديد على إنستغرام",
+      "حساب جديد على تيك توك"
+     ]
+    },
+    "body": "## Task\nCreate the account of brand {{brand}} on {{platform}}, or repair it if it exists and is broken.\n\n## Context\n- Brand: {{brand}}; platform: {{platform}}; today: {{today}}\n- The company signs in, not a person: the account's login is the brand's company email address.\n- The account map and the rules: {{accounts_doc_url}}\n\n## References\n- Follow the brand kit (name, handle, voice, logo, cover) for the profile, and the naming rule in the accounts page.\n- Use the facebook skill for a Facebook Page; for any other platform, work from the browser lane the engine allows.\n\n## Constraints\n- Sign in with the company email and turn on two-step login before anything else; keep every secret in the Keychain, never in a message, an issue or a file.\n- At most one new account per platform per day. If the platform refuses, suspends or challenges the account, stop, record it and appeal; never open a second account to get around it.\n- A CAPTCHA, a phone code or a selfie check goes to a person: stop and say exactly what they must do.\n- Never create a fake person or a personal profile for the company.\n- Record the handle in `content/docs/social/accounts.mdx`: handles only, never a password, key or recovery code.\n\n## Deliverable\n- The state of the account: created, repaired, or blocked, with the handle and the date.\n- What a person must do next, if anything."
+   },
+   {
     "id": "marketing.carousel.make",
     "route": "do",
     "triggers": {
@@ -681,6 +704,29 @@
     "body": "## Task\nPublish the approved drafts of brand {{brand}} to their channels, now or on the schedule each one carries.\n\n## Context\n- Brand: {{brand}}; today: {{today}}\n- Only a draft with a recorded yes may go.\n\n## References\n- Follow the publish skill: verify the gate, then deliver.\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Use the publish skill. It refuses without a recorded yes; if a draft has none, skip it and say so.\n- Publish nothing that was changed after its approval.\n- Delivery goes through the publish skill only, never by hand.\n\n## Deliverable\n- A table: draft, channel, published or skipped, and the reason for a skip.\n- The link of each live post."
    },
    {
+    "id": "marketing.relations.note",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "press release",
+      "partner announcement",
+      "write a press note",
+      "announce the partnership",
+      "community announcement",
+      "tell the press about"
+     ],
+     "ar": [
+      "بيان صحفي",
+      "إعلان شراكة",
+      "اكتب بياناً صحفياً",
+      "أعلن عن الشراكة",
+      "إعلان للمجتمع",
+      "أخبر الصحافة عن"
+     ]
+    },
+    "body": "## Task\nWrite a {{audience}} announcement for brand {{brand}} about: {{topic}}.\n\n## Context\n- Brand: {{brand}}; audience: {{audience}}; today: {{today}}\n- The social system: {{social_doc_url}}\n\n## References\n- Follow the draft skill for the copy, and the approve skill for the gate.\n\n## Constraints\n- Arabic first, English mirrored: the English is a sibling, not a literal translation.\n- It goes through the approve queue before it reaches anyone; deliver nothing yourself and message no one.\n- Name a partner, a school or a person only with their approved wording; never invent a number, a date or a quote.\n- No real names, faces or data of students or parents.\n\n## Deliverable\n- The Arabic note and the English note, staged in the approve queue.\n- A one-line question to the owner: approve, change or drop."
+   },
+   {
     "id": "marketing.share.kit",
     "route": "do",
     "triggers": {
@@ -759,8 +805,7 @@
       "post queue"
      ],
      "ar": [
-      "السوشيال ميديا",
-      "طابور المنشورات"
+      "السوشيال ميديا"
      ]
     },
     "formulas": [
@@ -769,19 +814,21 @@
      "marketing.carousel.make",
      "marketing.draft.approve",
      "marketing.post.publish",
-     "marketing.page.connect"
+     "marketing.order.pickup"
     ]
    },
    {
-    "name": "copywriting",
+    "name": "content",
     "keywords": {
      "en": [
+      "content",
       "copywriting",
-      "copywriter"
+      "translation"
      ],
      "ar": [
+      "المحتوى",
       "كتابة المحتوى",
-      "كتابة إعلانية"
+      "الترجمة"
      ]
     },
     "formulas": [
@@ -790,34 +837,52 @@
     ]
    },
    {
+    "name": "brand",
+    "keywords": {
+     "en": [
+      "brand",
+      "brand kit",
+      "voice",
+      "accounts"
+     ],
+     "ar": [
+      "الهوية",
+      "الحسابات"
+     ]
+    },
+    "formulas": [
+     "marketing.page.connect",
+     "marketing.brand.account"
+    ]
+   },
+   {
     "name": "campaigns",
     "keywords": {
      "en": [
-      "campaigns",
-      "marketing campaign"
+      "campaign",
+      "seo",
+      "newsletter",
+      "ad copy"
      ],
      "ar": [
-      "الحملات",
-      "حملة تسويقية"
+      "حملة",
+      "إعلان"
      ]
     },
     "formulas": [
      "marketing.share.kit",
-     "marketing.case.study",
-     "marketing.social.run"
+     "marketing.case.study"
     ]
    },
    {
     "name": "analytics",
     "keywords": {
      "en": [
-      "social analytics",
-      "post analytics",
-      "post metrics"
+      "analytics",
+      "metrics"
      ],
      "ar": [
-      "تحليلات المنشورات",
-      "أرقام المنشورات"
+      "التحليلات"
      ]
     },
     "formulas": [
@@ -825,31 +890,20 @@
     ]
    },
    {
-    "name": "translation",
-    "keywords": {
-     "en": [
-      "translation"
-     ],
-     "ar": [
-      "الترجمة",
-      "ترجمة"
-     ]
-    },
-    "formulas": []
-   },
-   {
     "name": "relations",
     "keywords": {
      "en": [
       "relations",
-      "public relations"
+      "press",
+      "partners"
      ],
      "ar": [
-      "العلاقات العامة"
+      "العلاقات العامة",
+      "شركاء"
      ]
     },
     "formulas": [
-     "marketing.page.connect"
+     "marketing.relations.note"
     ]
    }
   ]

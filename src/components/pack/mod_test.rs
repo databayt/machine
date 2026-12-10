@@ -587,6 +587,27 @@ fn routes_parse_with_snake_or_camel_fields() {
 }
 
 #[test]
+fn a_selected_sub_takes_a_non_plan_turn() {
+    let m = meta_of(
+        r#"{"subs":[{"name":"content","title":"Content"},{"name":"social","title":"Social","agent":"social-lead"}],
+            "routes":[
+            {"id":"plan","mode":"plan","agent":"marketing"},
+            {"id":"do","mode":"auto","agent":"marketing"},
+            {"id":"quick","mode":"auto"}]}"#,
+    );
+    let (plan, doit, quick) = (&m.routes[0], &m.routes[1], &m.routes[2]);
+    let agent = |r: &Route, sub: Option<&str>| turn_agent(r, &m.subs, sub);
+    assert_eq!(agent(doit, Some("content")).as_deref(), Some("content"));
+    assert_eq!(agent(plan, Some("content")).as_deref(), Some("marketing"));
+    assert_eq!(agent(doit, None).as_deref(), Some("marketing"));
+    assert_eq!(agent(doit, Some("social")).as_deref(), Some("social-lead"));
+    assert_eq!(agent(quick, Some("content")), None);
+    assert_eq!(agent(doit, Some("Bad Name")).as_deref(), Some("marketing"));
+    assert_eq!(with_agent(route_flags(doit), "content"), v(&["--agent", "content"]));
+    assert_eq!(with_agent(v(&["--agent", "marketing", "--effort", "low"]), "content"), v(&["--agent", "content", "--effort", "low"]));
+}
+
+#[test]
 fn invalid_routes_are_skipped_not_fatal() {
     let long = "x".repeat(401);
     let json = format!(
@@ -1008,8 +1029,8 @@ fn subs_parse_and_default_empty() {
     assert_eq!(
         with.subs,
         vec![
-            Sub { name: "voiceover".into(), title: "Voiceover".into(), title_ar: Some("التعليق الصوتي".into()), default: false },
-            Sub { name: "plain".into(), title: "Plain".into(), title_ar: None, default: true },
+            Sub { name: "voiceover".into(), title: "Voiceover".into(), title_ar: Some("التعليق الصوتي".into()), default: false, agent: None },
+            Sub { name: "plain".into(), title: "Plain".into(), title_ar: None, default: true, agent: None },
         ]
     );
     assert!(meta_of(r#"{"title":"Video"}"#).subs.is_empty());

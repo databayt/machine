@@ -19,7 +19,6 @@ import {
   HandshakeIcon,
   HeadsetIcon,
   ImageIcon,
-  LanguagesIcon,
   LayoutGridIcon,
   LifeBuoyIcon,
   ListTreeIcon,
@@ -34,6 +33,7 @@ import {
   Share2Icon,
   SirenIcon,
   SmartphoneIcon,
+  SwatchBookIcon,
   TargetIcon,
   UserSearchIcon,
   UsersIcon,
@@ -70,10 +70,10 @@ const SUB_ICONS: Record<string, LucideIcon> = {
   screenshots: CameraIcon,
   // marketing
   social: Share2Icon,
-  copywriting: PenLineIcon,
+  content: PenLineIcon,
+  brand: SwatchBookIcon,
   campaigns: TargetIcon,
   analytics: ChartColumnIcon,
-  translation: LanguagesIcon,
   relations: UsersIcon,
   // rnd
   research: MicroscopeIcon,

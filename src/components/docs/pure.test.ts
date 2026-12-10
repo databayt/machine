@@ -260,7 +260,7 @@ test("eight departments, each a folder with a folder for each of its parts", () 
     tech: ["web", "mobile", "infra"],
     business: ["vision", "coordination"],
     sales: ["leads", "deals", "payments"],
-    marketing: ["social", "copywriting", "campaigns", "analytics", "translation", "relations"],
+    marketing: ["social", "content", "brand", "campaigns", "analytics", "relations"],
     video: ["production", "voiceover", "edit", "capture"],
     image: ["graphics", "screenshots"],
     support: ["desk", "incidents"],

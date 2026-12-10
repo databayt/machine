@@ -74,6 +74,7 @@ pub(super) fn prepare_run(
     mode: Option<&str>,
     brain: Brain,
     over: &RunOverride,
+    sub: Option<&str>,
 ) -> Result<RunSetup, ChatError> {
     let kun = pack::kun_dir()?;
     // Code mode: the run starts in the repo's own clone (see `code_cwd`).
@@ -133,7 +134,7 @@ pub(super) fn prepare_run(
     extras.extend(dirs);
     let tagged = task_extras(kind, &extras, &over.dirs);
     extras.extend(tagged);
-    let (permission, flags, suffix) = resolve_turn(&meta, kind, route, mode, brain.is_free())?;
+    let (permission, flags, suffix) = resolve_turn(&meta, kind, route, mode, brain.is_free(), sub)?;
     let lane = turn_route(&meta, route, mode).and_then(|r| r.lane.clone());
     // The person's pick, else the formula's and Settings' model and effort, over the route's, for this run only.
     extras.extend(model_flags(kind, flags, brain.is_free(), over));
@@ -172,6 +173,7 @@ pub(super) struct SetupInputs {
     pub(super) route: Option<String>,
     pub(super) mode: Option<String>,
     pub(super) over: RunOverride,
+    pub(super) sub: Option<String>,
 }
 
 impl SetupInputs {
@@ -181,7 +183,7 @@ impl SetupInputs {
 
     /// The same run prepared for another driver (a rung of the fallback ladder).
     pub(super) async fn setup_as(&self, kind: DriverKind, brain: Brain) -> Result<RunSetup, ChatError> {
-        let (resolved, department, task_id, repo, session, root, route, mode, over) = (
+        let (resolved, department, task_id, repo, session, root, route, mode, over, sub) = (
             self.resolved.clone(),
             self.department.clone(),
             self.task_id.clone(),
@@ -191,9 +193,10 @@ impl SetupInputs {
             self.route.clone(),
             self.mode.clone(),
             self.over.for_driver(kind),
+            self.sub.clone(),
         );
         tokio::task::spawn_blocking(move || {
-            prepare_run(&resolved, &department, kind, task_id.as_deref(), repo.as_deref(), CodeWish::On { session: session.as_deref() }, &root, route.as_deref(), mode.as_deref(), brain, &over)
+            prepare_run(&resolved, &department, kind, task_id.as_deref(), repo.as_deref(), CodeWish::On { session: session.as_deref() }, &root, route.as_deref(), mode.as_deref(), brain, &over, sub.as_deref())
         })
         .await
         .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?

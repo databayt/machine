@@ -19,6 +19,7 @@ pub(super) fn resolve_turn(
     route: Option<&str>,
     mode: Option<&str>,
     free: bool,
+    sub: Option<&str>,
 ) -> Result<(PermissionMode, Vec<String>, String), ChatError> {
     let legacy = PermissionMode::parse(mode);
     if kind != DriverKind::Claude {
@@ -40,7 +41,10 @@ pub(super) fn resolve_turn(
         (None, None) => None,
     };
     Ok(found.map_or((legacy, Vec::new(), String::new()), |r| {
-        (r.permission(), pack::route_flags_for(r, free), r.suffix.clone())
+        let flags = pack::route_flags_for(r, free);
+        // A selected sub hands a non-plan turn to its own agent; plan stays on the lead.
+        let flags = pack::turn_agent(r, &meta.subs, sub).map_or(flags.clone(), |a| pack::with_agent(flags, &a));
+        (r.permission(), flags, r.suffix.clone())
     }))
 }
 

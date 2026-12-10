@@ -141,6 +141,8 @@ pub struct Sub {
     /// The sub a department opens on when none was remembered (`"default": true` in the pack); false when absent.
     /// More than one is read as the first; a department with none keeps its "All of ..." row.
     pub default: bool,
+    /// The agent a non-plan turn runs as when this sub is selected (`agent` in the pack's sub); absent = the sub's name.
+    pub agent: Option<String>,
 }
 
 /// What the UI shows about a department's pack.

@@ -280,7 +280,7 @@ test("countedTabs: a tab conditioned on the sub or repo counts whenever it fits;
   const tabs = [tab("plain", null), tab("post", { subs: ["social"], repos: null, blocks: null }), tab("pitch", { subs: null, repos: null, blocks: "any" }), tab("hog", { subs: null, repos: ["hogwarts"], blocks: null })]
   const ids = (open: string | null, sel?: { sub: string; repo: string; block: string }) => countedTabs(tabs, open, sel).map((t) => t.id)
   assert.deepEqual(ids("plain", { sub: "social", repo: "hogwarts", block: "" }), ["plain", "post", "hog"])
-  assert.deepEqual(ids("plain", { sub: "copywriting", repo: "hogwarts", block: "" }), ["plain", "hog"], "another sub: Post does not fit")
+  assert.deepEqual(ids("plain", { sub: "content", repo: "hogwarts", block: "" }), ["plain", "hog"], "another sub: Post does not fit")
   assert.deepEqual(ids("plain", { sub: "social", repo: "mkan", block: "" }), ["plain", "post"], "another repo")
   assert.deepEqual(ids("pitch", { sub: "social", repo: "hogwarts", block: "x" }), ["plain", "post", "pitch", "hog"], "the open block tab counts")
   assert.deepEqual(ids("plain"), ["plain", "post", "hog"], "no selection: the open tab rule plus the non-block ones")

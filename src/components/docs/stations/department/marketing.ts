@@ -20,11 +20,11 @@ export const MARKETING: Page[] = [
         head: T("Inside Marketing", "داخل التسويق"),
         cards: [
           C(`${ID}-social`, "Share2", "The post queue: calendar, review and publishing.", "طابور المنشورات: التقويم والمراجعة والنشر."),
-          C(`${ID}-copywriting`, "PenLine", "A post for a brand, or about a feature.", "منشور لعلامة، أو عن ميزة."),
+          C(`${ID}-content`, "PenLine", "Arabic-first copy, English mirrored.", "نص يبدأ بالعربية، وتعكسه الإنجليزية."),
+          C(`${ID}-brand`, "Palette", "The brand kit, voice and accounts on every platform.", "هوية العلامة ونبرتها وحساباتها على كل منصة."),
           C(`${ID}-campaigns`, "Megaphone", "Share kits and case studies.", "حزم المشاركة وقصص النجاح."),
           C(`${ID}-analytics`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
-          C(`${ID}-translation`, "Languages", "Arabic first, English mirrored.", "العربية أولاً والإنجليزية مرآتها."),
-          C(`${ID}-relations`, "Users", "The brand pages and their connection.", "صفحات العلامات وربطها."),
+          C(`${ID}-relations`, "Users", "Press and partner announcements.", "إعلانات للصحافة والشركاء."),
           C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
@@ -48,21 +48,21 @@ export const MARKETING: Page[] = [
   },
   ...MARKETING_SOCIAL,
   {
-    id: `${ID}-copywriting`,
+    id: `${ID}-content`,
     parent: ID,
-    title: T("Copywriting", "كتابة المحتوى"),
-    lead: T("Copywriting writes the words, Arabic first, and sends them for approval.", "كتابة المحتوى تكتب الكلام بالعربية أولاً وترسله للاعتماد."),
+    title: T("Content", "المحتوى"),
+    lead: T("Content writes the words, Arabic first with the English mirrored, and sends them for approval.", "المحتوى يكتب الكلام بالعربية أولاً وتعكسه الإنجليزية، ويرسله للاعتماد."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
-          C(`${ID}-copywriting-write`, "PenLine", "A post for a brand and a channel.", "منشور لعلامة وقناة."),
-          C(`${ID}-copywriting-feature`, "Sparkles", "A post about one product feature.", "منشور عن ميزة واحدة في المنتج."),
+          C(`${ID}-content-write`, "PenLine", "A post for a brand and a channel.", "منشور لعلامة وقناة."),
+          C(`${ID}-content-feature`, "Sparkles", "A post about one product feature.", "منشور عن ميزة واحدة في المنتج."),
         ],
       },
     ],
   },
-  ready(`${ID}-copywriting`, "write", T("Draft a post", "اكتب منشوراً"), T("For one post, on one channel, for one brand.", "لمنشور واحد، على قناة واحدة، لعلامة واحدة."), {
+  ready(`${ID}-content`, "write", T("Draft a post", "اكتب منشوراً"), T("For one post, on one channel, for one brand.", "لمنشور واحد، على قناة واحدة، لعلامة واحدة."), {
     flow: [
       S("start", "You give the topic, the brand and the channel", "تعطي الموضوع والعلامة والقناة"),
       S("step", "It reads the code and docs behind any claim", "يقرأ الشيفرة والوثائق خلف كل ادعاء"),
@@ -83,7 +83,7 @@ export const MARKETING: Page[] = [
       T("No real names, faces or data of students or parents. No invented number, price or date.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. ولا رقم ولا سعر ولا تاريخ مختلَق."),
     ],
   }),
-  ready(`${ID}-copywriting`, "feature", T("Post a feature", "منشور عن ميزة"), T("For a post that explains one thing the product does today.", "لمنشور يشرح أمراً واحداً يفعله المنتج اليوم."), {
+  ready(`${ID}-content`, "feature", T("Post a feature", "منشور عن ميزة"), T("For a post that explains one thing the product does today.", "لمنشور يشرح أمراً واحداً يفعله المنتج اليوم."), {
     flow: [
       S("start", "You name the feature, the brand and the channel", "تسمّي الميزة والعلامة والقناة"),
       S("step", "It reads the feature's code and docs first", "يقرأ شيفرة الميزة ووثائقها أولاً"),
@@ -105,6 +105,60 @@ export const MARKETING: Page[] = [
       T("The reader is the person the feature helps, not a developer, unless the brand is Databayt.", "القارئ هو من تفيده الميزة، لا مطوّر، ما لم تكن العلامة Databayt."),
       T("No real names, faces or data of students or parents. No invented number, price or date.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. ولا رقم ولا سعر ولا تاريخ مختلَق."),
       T("It stops at a draft. Approval and publishing are separate steps.", "يتوقف عند المسودة. والاعتماد والنشر خطوتان منفصلتان."),
+    ],
+  }),
+  {
+    id: `${ID}-brand`,
+    parent: ID,
+    title: T("Brand", "الهوية"),
+    lead: T("Brand keeps each brand's kit, voice and accounts: its profile on every platform, and the connection of its Page.", "الهوية تحفظ لكل علامة أدواتها ونبرتها وحساباتها: ملفها على كل منصة، وربط صفحتها."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-brand-connect`, "Link", "Connect or repair a brand's Page.", "اربط صفحة علامة أو أصلح ربطها."),
+          C(`${ID}-brand-account`, "Globe", "Create or repair a brand's account on one platform.", "أنشئ حساب علامة على منصة، أو أصلحه."),
+        ],
+      },
+    ],
+  },
+  ready(`${ID}-brand`, "connect", T("Connect a Page", "اربط صفحة فيسبوك"), T("For a brand's Facebook Page that is new, or whose connection is broken.", "لصفحة فيسبوك جديدة لعلامة، أو انقطع ربطها."), {
+    flow: [
+      S("start", "You choose the brand", "تختار العلامة"),
+      S("step", "It checks the Page, the token and the permissions", "يفحص الصفحة والتوكن والصلاحيات"),
+      S("ask", "Does a person need to sign in or approve a dialog?", "هل على شخص تسجيل الدخول أو الموافقة على نافذة؟", undefined, undefined, [
+        B("no", "لا", [S("step", "It repairs what it can", "يصلح ما يستطيع")]),
+        B("yes", "نعم", [S("step", "It stops and tells you exactly what to do, then checks again", "يتوقف ويخبرك بما تفعله بالضبط، ثم يفحص ثانية")]),
+      ]),
+      S("end", "You get the state: connected, expired or missing a permission, and the date the token runs out", "تصلك الحالة: متصل أو منتهٍ أو ناقص صلاحية، وتاريخ انتهاء التوكن"),
+    ],
+    say: [T("“Connect a Facebook Page”", "«اربط صفحة فيسبوك»"), T("“Facebook token expired”", "«انتهى توكن فيسبوك»")],
+    needs: [T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر.")],
+    rules: [
+      T("It is connection work, not content.", "هو عمل ربط، لا محتوى."),
+      T("A token or a key is never printed. They stay in the Keychain.", "لا يُطبع توكن ولا مفتاح أبداً. تبقى في Keychain."),
+      T("It posts nothing to test the connection unless you say yes.", "لا ينشر شيئاً لاختبار الربط ما لم توافق."),
+    ],
+  }),
+  ready(`${ID}-brand`, "account", T("Brand account", "حساب العلامة"), T("For creating or repairing a brand's account on one platform.", "لإنشاء حساب علامة على منصة واحدة أو إصلاحه."), {
+    flow: [
+      S("start", "You choose the brand and the platform", "تختار العلامة والمنصة"),
+      S("step", "It checks whether the account exists and is in the brand's voice", "يفحص هل الحساب موجود وبنبرة العلامة"),
+      S("ask", "Does a person need to solve a CAPTCHA or enter a code?", "هل على شخص حل اختبار CAPTCHA أو إدخال رمز؟", undefined, undefined, [
+        B("no", "لا", [S("step", "It creates or repairs the account and fills the profile from the brand kit", "ينشئ الحساب أو يصلحه ويملأ الملف من هوية العلامة")]),
+        B("yes", "نعم", [S("step", "It stops and tells you exactly what to do, then checks again", "يتوقف ويخبرك بما تفعله بالضبط، ثم يفحص ثانية")]),
+      ]),
+      S("end", "You get the state of the account on that platform", "تصلك حالة الحساب على تلك المنصة"),
+    ],
+    say: [T("“Create the brand's account”", "«أنشئ حساب العلامة»"), T("“Fix the brand profile”", "«أصلح ملف العلامة»")],
+    needs: [
+      T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر."),
+      T("The platform, one at a time.", "المنصة، واحدة في كل مرة."),
+    ],
+    rules: [
+      T("One platform per brand per day.", "منصة واحدة لكل علامة في اليوم."),
+      T("A CAPTCHA or a code goes to a person. It is never worked around.", "الـCAPTCHA والرمز يذهبان إلى شخص. ولا يُلتفّ عليهما."),
+      T("A password or a key is never printed. They stay in the Keychain.", "لا تُطبع كلمة مرور ولا مفتاح أبداً. تبقى في Keychain."),
     ],
   }),
   {
@@ -199,67 +253,35 @@ export const MARKETING: Page[] = [
     ],
   }),
   {
-    id: `${ID}-translation`,
-    parent: ID,
-    title: T("Translation", "الترجمة"),
-    lead: T("Translation keeps the two languages together: the Arabic first, the English mirrored.", "الترجمة تُبقي اللغتين معاً: العربية أولاً والإنجليزية مرآتها."),
-    blocks: [
-      {
-        head: T("Ready requests", "طلبات جاهزة"),
-        cards: [
-          C(`${ID}-translation-mirror`, "Languages", "A post in Arabic, mirrored in English.", "منشور بالعربية، تعكسه الإنجليزية."),
-        ],
-      },
-    ],
-  },
-  ready(`${ID}-translation`, "mirror", T("Arabic first, English mirrored", "العربية أولاً والإنجليزية مرآتها"), T("For one post that must read the same in both languages.", "لمنشور واحد يجب أن يُقرأ بالمعنى نفسه في اللغتين."), {
-    flow: [
-      S("start", "You give the topic, the brand and the channel", "تعطي الموضوع والعلامة والقناة"),
-      S("step", "It writes the post in Arabic first, in the voice of that brand", "يكتب المنشور بالعربية أولاً، بنبرة تلك العلامة"),
-      S("step", "It mirrors it in English, with the same claims and no more", "يعكسه بالإنجليزية، بالادعاءات نفسها دون زيادة"),
-      S("end", "A draft in both languages, marked not approved", "مسودة باللغتين، معلّمة بأنها غير معتمدة"),
-    ],
-    say: [T("“Draft a post”", "«اكتب منشوراً»"), T("“Write the caption”", "«اكتب الكابشن»")],
-    needs: [
-      T("The topic, in one line.", "الموضوع، في سطر واحد."),
-      T("The brand and the channel. Balqalam on Facebook if you do not choose.", "العلامة والقناة. وBalqalam على Facebook إن لم تختر."),
-    ],
-    rules: [
-      T("It is the same request as drafting a post: Arabic is written first and English follows it.", "هو الطلب نفسه لصياغة منشور: تُكتب العربية أولاً وتتبعها الإنجليزية."),
-      T("The English never adds a claim the Arabic does not make.", "لا تضيف الإنجليزية ادعاءً لا تقوله العربية."),
-      T("It drafts only. It does not approve or publish.", "يصوغ المسودة فقط. لا يعتمد ولا ينشر."),
-    ],
-  }),
-  {
     id: `${ID}-relations`,
     parent: ID,
     title: T("Public relations", "العلاقات العامة"),
-    lead: T("Public relations connects the brand pages and keeps their connection healthy.", "العلاقات العامة تربط صفحات العلامات وتُبقي ربطها سليماً."),
+    lead: T("Public relations writes what goes to the press, partners and the community.", "العلاقات العامة تكتب ما يُوجَّه إلى الصحافة والشركاء والمجتمع."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
-          C(`${ID}-relations-connect`, "Link", "Connect or repair a brand's Page.", "اربط صفحة علامة أو أصلح ربطها."),
+          C(`${ID}-relations-note`, "Mail", "A press or partner announcement.", "إعلان للصحافة أو للشركاء."),
         ],
       },
     ],
   },
-  ready(`${ID}-relations`, "connect", T("Connect a Page", "اربط صفحة فيسبوك"), T("For a brand's Facebook Page that is new, or whose connection is broken.", "لصفحة فيسبوك جديدة لعلامة، أو انقطع ربطها."), {
+  ready(`${ID}-relations`, "note", T("Press or partner note", "إعلان للصحافة أو الشركاء"), T("For one announcement to the press, a partner or the community.", "لإعلان واحد إلى الصحافة أو شريك أو المجتمع."), {
     flow: [
-      S("start", "You choose the brand", "تختار العلامة"),
-      S("step", "It checks the Page, the token and the permissions", "يفحص الصفحة والتوكن والصلاحيات"),
-      S("ask", "Does a person need to sign in or approve a dialog?", "هل على شخص تسجيل الدخول أو الموافقة على نافذة؟", undefined, undefined, [
-        B("no", "لا", [S("step", "It repairs what it can", "يصلح ما يستطيع")]),
-        B("yes", "نعم", [S("step", "It stops and tells you exactly what to do, then checks again", "يتوقف ويخبرك بما تفعله بالضبط، ثم يفحص ثانية")]),
-      ]),
-      S("end", "You get the state: connected, expired or missing a permission, and the date the token runs out", "تصلك الحالة: متصل أو منتهٍ أو ناقص صلاحية، وتاريخ انتهاء التوكن"),
+      S("start", "You say what is announced and to whom", "تقول ما يُعلَن ولمن"),
+      S("step", "It checks every claim against the code, docs or records", "يتحقق من كل ادعاء من الشيفرة أو الوثائق أو السجلات"),
+      S("step", "It writes the note, Arabic first, English mirrored", "يكتب الإعلان بالعربية أولاً ثم الإنجليزية"),
+      S("end", "A draft that waits for approval before it goes out", "مسودة تنتظر الاعتماد قبل أن تخرج"),
     ],
-    say: [T("“Connect a Facebook Page”", "«اربط صفحة فيسبوك»"), T("“Facebook token expired”", "«انتهى توكن فيسبوك»")],
-    needs: [T("The brand: Balqalam, Mkan or Databayt. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan أو Databayt. وBalqalam إن لم تختر.")],
+    say: [T("“A press note”", "«إعلان صحفي»"), T("“Announce to our partners”", "«أعلن لشركائنا»")],
+    needs: [
+      T("What is announced, in a few words.", "ما يُعلَن، في كلمات قليلة."),
+      T("Who it is for: the press, a partner or the community.", "لمن هو: الصحافة أو شريك أو المجتمع."),
+    ],
     rules: [
-      T("It is connection work, not content.", "هو عمل ربط، لا محتوى."),
-      T("A token or a key is never printed. They stay in the Keychain.", "لا يُطبع توكن ولا مفتاح أبداً. تبقى في Keychain."),
-      T("It posts nothing to test the connection unless you say yes.", "لا ينشر شيئاً لاختبار الربط ما لم توافق."),
+      T("It drafts only. Nothing goes out before a recorded human yes.", "يصوغ المسودة فقط. ولا يخرج شيء قبل موافقة بشرية مسجّلة."),
+      T("Nothing is invented: no feature, number, quote or date.", "لا يُختلق شيء: لا ميزة ولا رقم ولا اقتباس ولا تاريخ."),
+      T("No real names, faces or data of students or parents.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور."),
     ],
   }),
   ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a marketing work order on GitHub that is assigned to you.", "لأمر عمل تسويقي على GitHub أُسند إليك."), {

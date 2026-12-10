@@ -4,7 +4,7 @@ use serde_json::Value;
 use super::{
     config::{MAX_ROUTES, MAX_SUFFIX_CHARS, VALID_EFFORT},
     lanes::{Lanes, valid_model},
-    types::{PackError, PackMeta, Route, RunMeta, RunSpec},
+    types::{PackError, PackMeta, Route, RunMeta, RunSpec, Sub},
 };
 
 /// One `routes[]` entry as written; parsed per entry so a bad one is skipped, not fatal.
@@ -191,6 +191,26 @@ pub fn with_override(mut flags: Vec<String>, free: bool, model: Option<&str>, ef
     }
     if let Some(e) = effort.filter(|e| VALID_EFFORT.contains(e)) {
         set("--effort", e);
+    }
+    flags
+}
+
+/// The agent a turn runs as. A route with no agent stays without one, and a `plan` route stays on the lead.
+/// On any other route, a selected sub hands the turn to the sub's agent: the pack's `agent` for it, else the sub's name.
+#[must_use]
+pub fn turn_agent(route: &Route, subs: &[Sub], sub: Option<&str>) -> Option<String> {
+    let lead = route.agent.as_ref()?;
+    let Some(name) = sub.filter(|_| route.mode != "plan") else { return Some(lead.clone()) };
+    let own = subs.iter().find(|s| s.name == name).and_then(|s| s.agent.as_deref()).unwrap_or(name);
+    Some(if valid_agent(own) { own.to_owned() } else { lead.clone() })
+}
+
+/// `flags` with its `--agent` value set to `agent` (added when absent).
+#[must_use]
+pub fn with_agent(mut flags: Vec<String>, agent: &str) -> Vec<String> {
+    match flags.iter().position(|f| f == "--agent").filter(|i| i + 1 < flags.len()) {
+        Some(i) => agent.clone_into(&mut flags[i + 1]),
+        None => flags.extend(["--agent".to_owned(), agent.to_owned()]),
     }
     flags
 }

@@ -314,7 +314,11 @@ export type Sub = { name: string, title: string, title_ar: string | null,
  * The sub a department opens on when none was remembered (`"default": true` in the pack); false when absent.
  * More than one is read as the first; a department with none keeps its "All of ..." row.
  */
-default: boolean, };
+default: boolean, 
+/**
+ * The agent a non-plan turn runs as when this sub is selected (`agent` in the pack's sub); absent = the sub's name.
+ */
+agent: string | null, };
 
 /**
  * A string in both languages.

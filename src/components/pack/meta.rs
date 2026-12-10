@@ -27,6 +27,8 @@ struct RawSub {
     title_ar: Option<String>,
     #[serde(default)]
     default: bool,
+    #[serde(default)]
+    agent: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -200,6 +202,7 @@ pub fn meta_in(kun: &Path, dept: &str) -> Result<PackMeta, PackError> {
                 title: s.title.trim().to_owned(),
                 title_ar: s.title_ar.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()),
                 default: s.default,
+                agent: s.agent.map(|a| a.trim().to_owned()).filter(|a| !a.is_empty()),
             })
             .collect(),
         quick_actions: raw

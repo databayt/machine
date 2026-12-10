@@ -151,6 +151,7 @@ pub(super) async fn rewrite(
             None,
             brain,
             &RunOverride::default(),
+            None,
         )?;
         let meta = pack::meta_in(&pack::kun_dir()?, &for_dept)?;
         // No route applies (no agent, no pack model): refine is a cheap rewrite. On a free route

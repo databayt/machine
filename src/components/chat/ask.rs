@@ -124,7 +124,7 @@ pub(super) async fn ask_turn(
     };
     let context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref());
     let seat_context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), None);
-    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged } };
+    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged }, sub: sub.clone() };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
     // The awareness block (sprint, own task, lead, who is online): rendered once, and only when this run could carry
