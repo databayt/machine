@@ -22,14 +22,15 @@ export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: 
   // The frame is as tall as it may be and as wide as the media's ratio makes it (a carousel takes its first piece's); the width is
   // capped so the words keep a column on a narrow panel. The size is known from the cache before the media loads: no shift.
   const ratio = useRatio(item.mediaUrls[0])
-  const frame = { aspectRatio: ratio, maxWidth: "60%" }
+  // Width is derived (never clamped against a fixed height), so the box always keeps the media's ratio: at most 16rem tall, 22rem wide.
+  const frame = { aspectRatio: ratio, width: `min(${(16 * ratio).toFixed(3)}rem, 22rem)` }
   return (
     <div data-index={index} data-key={item.key} className={cn("grid items-start gap-4", hasMedia ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-1")}>
       {hasMedia ? (
         near ? (
-          <PostMedia urls={item.mediaUrls} active={active} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className="h-64 rounded-xl" style={frame} />
+          <PostMedia urls={item.mediaUrls} active={active} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className="rounded-xl" style={frame} />
         ) : (
-          <div className="h-64 rounded-xl" style={frame} />
+          <div className="rounded-xl" style={frame} />
         )
       ) : null}
       <div role="button" tabIndex={0} aria-label={t(copy.openPost)} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="hover:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
