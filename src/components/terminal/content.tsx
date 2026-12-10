@@ -25,7 +25,6 @@ import type { SeatInfo } from "../brainstorm/types"
 import { dotTitle, setupHref, type Health } from "./health"
 import { readinessCards } from "../setup/actions"
 import { CARDS_PAGE, TerminalCardsSkeleton, TerminalLoading } from "./loading"
-import { Worker } from "./worker"
 import { HealthDot } from "./health-dot"
 import { CARD_ORDER, host, logoOf, NO_BLURB, SEAT_LOGOS } from "./logos"
 import { OpenFromLink } from "./open-from-link"
@@ -51,8 +50,6 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
   // cards: the launchers; windowed: the terminal inside the page; full: the terminal over the whole window.
   const [mode, setMode] = useState<"cards" | "windowed" | "full">("cards")
   const [error, setError] = useState<string | null>(null)
-  // The launcher whose workspace is on the page (null: the cards).
-  const [workerId, setWorkerId] = useState<string | null>(null)
   // Each card's health, by id. No entry (or a failed read) means no dot.
   const [health, setHealth] = useState<Record<string, Health>>({})
   const router = useRouter()
@@ -153,7 +150,6 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
     return i(x) - i(y)
   })
   const sessions = list?.sessions ?? []
-  const worker = workerId ? (cards.find((l) => l.id === workerId) ?? null) : null
   const box = "ps-[26px] pe-6 pb-6 pt-[max(4.5rem,calc(env(safe-area-inset-top)+3.75rem))] lg:ps-0 lg:pe-16 lg:pb-16"
   return (
     <>
@@ -174,20 +170,6 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
       <div
         className={cn(mode === "windowed" && "hidden", CARDS_PAGE, SHELL_TOP)}
       >
-        {worker ? (
-          <div className="flex flex-col gap-3">
-            <Worker
-              lang={lang}
-              lane={worker}
-              logo={logoOf(worker.id)}
-              sessions={sessions}
-              onOpen={() => void start(worker)}
-              onReopen={reopen}
-              onBack={() => setWorkerId(null)}
-            />
-            {error && <p className="text-destructive text-sm">{error}</p>}
-          </div>
-        ) : (
         <div className="flex flex-col gap-6 lg:flex-row lg:items-stretch lg:gap-8">
         <div className="flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col gap-2">
@@ -199,7 +181,7 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
               onClick={() => {
                 const go = setupHref(health[`lane:${l.id}`], lang)
                 if (go) router.push(go)
-                else setWorkerId(l.id)
+                else void start(l)
               }}
               className={cn("bg-background hover:bg-background/60 flex items-center gap-3 rounded-2xl p-4 text-start transition-colors", !l.installed && "opacity-50")}
             >
@@ -276,7 +258,6 @@ export default function TerminalContent({ lang }: { lang: Locale }) {
           </>
         )}
         </div>
-        )}
       </div>
 
       {mode === "full" && (
