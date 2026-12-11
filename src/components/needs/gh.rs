@@ -14,7 +14,7 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 const HUMAN: &str = "needs-human";
 const REVIEW: &str = "status:review";
 
-async fn gh(args: &[String]) -> Result<String, String> {
+pub(crate) async fn gh(args: &[String]) -> Result<String, String> {
     let dirs = crate::driver::search_dirs();
     let bin = crate::driver::find_binary("gh", &dirs).ok_or_else(|| "gh is not installed".to_owned())?;
     let mut cmd = crate::quiet::hidden(Command::new(bin));
@@ -40,7 +40,7 @@ async fn gh(args: &[String]) -> Result<String, String> {
 }
 
 /// A GitHub login: letters, digits and hyphens.
-fn valid_login(login: &str) -> bool {
+pub(crate) fn valid_login(login: &str) -> bool {
     !login.is_empty() && login.len() <= 39 && !login.starts_with('-') && login.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
@@ -85,7 +85,7 @@ struct RawLabel {
 
 /// `YYYY-MM-DDTHH:MM:SSZ` in seconds since the epoch; 0 when it is not that.
 #[allow(clippy::many_single_char_names)] // y m d h mi s: the civil-date formula reads best in its own letters
-pub(super) fn epoch_of(iso: &str) -> u64 {
+pub(crate) fn epoch_of(iso: &str) -> u64 {
     let n = |r: std::ops::Range<usize>| iso.get(r).and_then(|s| s.parse::<i64>().ok());
     let (Some(y), Some(m), Some(d), Some(h), Some(mi), Some(s)) = (n(0..4), n(5..7), n(8..10), n(11..13), n(14..16), n(17..19)) else {
         return 0;
@@ -116,6 +116,7 @@ pub(super) fn parse(json: &str) -> Result<Vec<Need>, String> {
                 at: epoch_of(&r.updated_at),
                 session: None,
                 url: Some(r.url).filter(|u| u.starts_with("https://github.com/")),
+                ..Need::default()
             }
         })
         .collect())

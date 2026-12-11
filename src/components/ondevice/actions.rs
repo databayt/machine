@@ -149,6 +149,17 @@ async fn local_call(op: String, text: String, dept: Option<String>) -> Reply {
     }
 }
 
+/// The report judge's label on the 2B, for callers inside the app. Same gates as `local_call`: any setting but `off`, installed and fit.
+pub async fn local_report(text: &str) -> Reply {
+    if !uses_local(settings::load().map(|s| s.front).unwrap_or_default()) {
+        return Reply::fail("setting", 0);
+    }
+    match usable() {
+        Ok(ctx) => serve::ask(serve::supervisor(), &ctx, "report", text, None, serve::LIMIT).await,
+        Err(why) => Reply::fail(why, 0),
+    }
+}
+
 /// `local_warm` — start the 2B now and give it one fixed decision, so the first real message finds it ready. Returns whether a
 /// warm-up was begun; false (and nothing done) when the setting is `off`, it is not installed and fit, it is already
 /// serving, memory is short, or another warm-up is running. The warm-up itself runs in the background and never fails the caller.

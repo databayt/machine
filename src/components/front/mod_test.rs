@@ -259,3 +259,18 @@ fn only_haiku_and_both_may_reach_haiku_and_local_never_does() {
     assert!(!uses_haiku(FrontMode::Local));
     assert!(!uses_haiku(FrontMode::Off));
 }
+
+#[tokio::test]
+async fn a_report_label_is_read_and_checked() {
+    let api = Mock::says(json!({ "ok": true, "op": "report", "report": { "class": "spam", "confidence": 12, "reason_en": "Nonsense.", "reason_ar": "هراء." } }));
+    let Reply::Report { report, .. } = call_with(&api, FrontMode::Haiku, &req("report", "asdf"), LIMIT).await else { panic!() };
+    assert_eq!((report.class.as_str(), report.confidence), ("spam", 10), "confidence is clamped to 0-10");
+    assert_eq!(api.body()["op"], "report");
+    for bad in [json!({ "class": "weird", "confidence": 5 }), json!({ "class": "bug", "confidence": 5.5 }), json!({ "class": "bug" })] {
+        let api = Mock::says(json!({ "ok": true, "op": "report", "report": bad }));
+        assert!(!call_with(&api, FrontMode::Haiku, &req("report", "asdf"), LIMIT).await.is_ok());
+    }
+    let off = Mock::says(json!({}));
+    assert!(!call_with(&off, FrontMode::Local, &req("report", "asdf"), LIMIT).await.is_ok());
+    assert_eq!(off.calls(), 0, "the setting is respected");
+}

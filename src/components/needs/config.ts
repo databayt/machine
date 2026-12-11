@@ -11,8 +11,16 @@ export const COPY = {
   sources: {
     chats: { en: "chats", ar: "المحادثات" },
     issues: { en: "issues", ar: "المهام" },
+    reports: { en: "reports", ar: "البلاغات" },
     social: { en: "social drafts", ar: "مسودات النشر" },
   },
+  take: { en: "Take", ar: "قبول" },
+  reject: { en: "Reject", ar: "رفض" },
+  reasonPlaceholder: { en: "Why? (required)", ar: "السبب (مطلوب)" },
+  confirm: { en: "Confirm", ar: "تأكيد" },
+  cancel: { en: "Cancel", ar: "إلغاء" },
+  judge: { en: "Judge:", ar: "رأي الحَكَم:" },
+  failedAct: { en: "Could not do that:", ar: "تعذّر التنفيذ:" },
 } satisfies Record<string, Copy | Record<string, Copy>>
 
 /** The line under each kind of row. */
@@ -21,5 +29,6 @@ export const KIND: Record<Kind, Copy> = {
   "chat-limit": { en: "An agent hit its usage limit", ar: "وكيل بلغ حد الاستخدام" },
   "issue-human": { en: "Needs a person", ar: "تحتاج إلى شخص" },
   "issue-review": { en: "Waiting for your review", ar: "بانتظار مراجعتك" },
+  "report-hold": { en: "A report needs your call", ar: "بلاغ ينتظر قرارك" },
   draft: { en: "A draft waits for your yes", ar: "مسودة تنتظر موافقتك" },
 }

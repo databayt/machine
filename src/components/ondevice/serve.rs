@@ -18,6 +18,7 @@ use tokio::sync::Mutex as AsyncMutex;
 use super::{
     fit::FIXED_TEXT,
     prompt::{check_decision, check_next, decide_messages, decide_schema, next_messages, next_schema},
+    report::{check_report, report_messages, report_schema},
 };
 use crate::{
     model::supervise::{SUPERVISOR, Spec, Supervisor, port_open},
@@ -39,6 +40,8 @@ const START_WAIT: Duration = Duration::from_secs(90);
 /// The thinking budget, in tokens: the setting behind the measured 78/88 (`--think 400`, form mode).
 pub const THINK_DECIDE: u32 = 400;
 const MAX_DECIDE: u32 = 260;
+/// A report label's tokens (kun's `localReport`: 300); no thinking.
+const MAX_REPORT: u32 = 300;
 /// The longest a predicted next message may be, in tokens (120 characters of text and the JSON around it).
 const MAX_NEXT: u32 = 60;
 /// The most text `next` reads (16 KiB): a longer conversation is refused, never cut.
@@ -227,10 +230,10 @@ pub async fn next(sup: &'static Supervisor, ctx: &Ctx, conversation: &str, limit
     tokio::time::timeout(limit, work).await.ok().flatten()
 }
 
-/// The one front-layer job on the 2B (`decide`), in the reply shapes of `front::call_with`. Never errors: a reason says why it could not
+/// The front-layer jobs on the 2B (`decide`, and `report` for the report judge), in the reply shapes of `front::call_with`. Never errors: a reason says why it could not
 /// help. The 20 s limit covers the start of the server and the call; the wait for another call is part of it.
 pub async fn ask(sup: &'static Supervisor, ctx: &Ctx, op: &str, text: &str, dept: Option<&str>, limit: Duration) -> Reply {
-    if op != "decide" {
+    if !matches!(op, "decide" | "report") {
         return Reply::fail("bad_request", 0);
     }
     let text = text.trim();
@@ -247,6 +250,10 @@ pub async fn ask(sup: &'static Supervisor, ctx: &Ctx, op: &str, text: &str, dept
     let work = async {
         let _one_at_a_time = CALL.lock().await;
         ensure(sup, ctx).await?;
+        if op == "report" {
+            let v = complete(ctx.port, &request_body(&report_messages(&text), &report_schema(), MAX_REPORT, 0), limit).await?;
+            return check_report(&v).map(|report| Reply::Report { ok: true, op: "report", report, ms: ms(started) }).ok_or("bad_reply");
+        }
         let v = complete(ctx.port, &decide_body(&text, dept), limit).await?;
         let reply = check_decision(&v, dept).map(|decision| Reply::Decide { ok: true, op: "decide", decision, ms: ms(started) });
         reply.ok_or("bad_reply")

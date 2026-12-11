@@ -15,6 +15,7 @@ pub mod catalog;
 pub mod fetch;
 pub mod fit;
 pub mod prompt;
+pub mod report;
 pub mod serve;
 pub mod unpack;
 
@@ -24,7 +25,7 @@ mod install;
 mod status;
 mod store;
 
-pub use actions::uses_local;
+pub use actions::{local_report, uses_local};
 pub use install::{InstallError, Plan, check_fit, install_files};
 pub use status::{RunView, Status, status_of};
 pub use store::{Manifest, remove_files};

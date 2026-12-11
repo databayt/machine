@@ -53,7 +53,7 @@ fn a_bad_time_is_zero() {
 }
 
 fn need(id: &str, kind: &str) -> Need {
-    Need { id: id.into(), kind: kind.into(), title: "t".into(), source: id.into(), at: 1, session: None, url: None }
+    Need { id: id.into(), kind: kind.into(), title: "t".into(), source: id.into(), at: 1, ..Need::default() }
 }
 
 #[test]

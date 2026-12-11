@@ -17,6 +17,7 @@ import { loadNeeds, type Loaded } from "./actions"
 import { COPY, KIND, REFRESH_MS } from "./config"
 import { NeedsSkeleton } from "./loading"
 import { moveFocus, targetOf, waited, type Row } from "./pure"
+import { ReportRow } from "./report-row"
 
 export default function Needs({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
@@ -67,7 +68,7 @@ export default function Needs({ lang }: { lang: Locale }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
-      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, select, [contenteditable]")) return
+      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, select, [contenteditable], [data-row-actions]")) return
       if (e.key === "Enter") return void open(rows[focus])
       const next = moveFocus(e.key, focus, rows.length)
       if (next === null) return
@@ -88,7 +89,12 @@ export default function Needs({ lang }: { lang: Locale }) {
             <p className="text-muted-foreground text-sm">{t(COPY.empty)}</p>
           ) : (
             <ul className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl">
-              {d.rows.map((r, i) => (
+              {d.rows.map((r, i) =>
+                r.kind === "report-hold" ? (
+                  <li key={r.id}>
+                    <ReportRow row={r} index={i} focused={i === focus} isAr={isAr} t={t} now={now} onOpen={() => (setFocus(i), open(r))} onDone={() => void refresh()} />
+                  </li>
+                ) : (
                 <li key={r.id}>
                   <button
                     type="button"
@@ -108,7 +114,8 @@ export default function Needs({ lang }: { lang: Locale }) {
                     <span className="text-muted-foreground shrink-0 text-xs">{waited(r.at, now, isAr)}</span>
                   </button>
                 </li>
-              ))}
+                ),
+              )}
             </ul>
           )}
           {d.failed.length > 0 && (

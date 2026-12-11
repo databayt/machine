@@ -10,7 +10,10 @@
 //! The 2B on this computer is the second source (`ondevice/`), behind the same seam on the page: `front/flow.ts`. This
 //! command is Haiku only: `local` never reaches it. Under `haiku` the page asks the 2B itself when Haiku is not connected.
 
+mod report;
 pub mod stage;
+
+pub use report::{REPORT_CLASSES, Report, report_of};
 
 use std::time::{Duration, Instant};
 
@@ -85,6 +88,7 @@ pub enum Reply {
     Decide { ok: bool, op: &'static str, decision: Decision, ms: u64 },
     Split { ok: bool, op: &'static str, steps: Vec<Step>, ms: u64 },
     Brief { ok: bool, op: &'static str, brief: Brief, ms: u64 },
+    Report { ok: bool, op: &'static str, report: Report, ms: u64 },
 }
 
 impl Reply {
@@ -186,6 +190,7 @@ fn read(op: &str, body: &str, ms: u64) -> Reply {
     }
     match op {
         "decide" => decision_of(&v["decision"]).map_or_else(|| Reply::fail("bad_reply", ms), |decision| Reply::Decide { ok: true, op: "decide", decision, ms }),
+        "report" => report_of(&v["report"]).map_or_else(|| Reply::fail("bad_reply", ms), |report| Reply::Report { ok: true, op: "report", report, ms }),
         "split" => steps_of(&v["steps"]).map_or_else(|| Reply::fail("bad_reply", ms), |steps| Reply::Split { ok: true, op: "split", steps, ms }),
         _ => brief_of(&v["brief"]).map_or_else(|| Reply::fail("bad_reply", ms), |brief| Reply::Brief { ok: true, op: "brief", brief, ms }),
     }
@@ -199,7 +204,7 @@ pub async fn call_with(api: &impl Api, mode: FrontMode, req: &Request, limit: Du
     if !uses_haiku(mode) {
         return Reply::fail("setting", 0);
     }
-    if !matches!(req.op.as_str(), "decide" | "split" | "brief") {
+    if !matches!(req.op.as_str(), "decide" | "split" | "brief" | "report") {
         return Reply::fail("bad_request", 0);
     }
     let max = if req.op == "split" { SPLIT_TEXT_MAX } else { TEXT_MAX };

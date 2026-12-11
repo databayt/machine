@@ -11,6 +11,7 @@ mod chats;
 mod gh;
 mod types;
 
+pub(crate) use gh::{epoch_of, gh, valid_login};
 pub use types::{Need, NeedsView};
 
 use tauri::{

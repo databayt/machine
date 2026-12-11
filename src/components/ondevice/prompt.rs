@@ -36,7 +36,7 @@ pub const KINDS: [&str; 4] = ["answer", "delegate", "split", "unsure"];
 const TEXT_UNITS: usize = 6000;
 
 /// `String.prototype.slice(0, max)` in UTF-16 units; a pair that would be cut in two is dropped whole.
-fn slice16(s: &str, max: usize) -> String {
+pub(super) fn slice16(s: &str, max: usize) -> String {
     let mut used = 0;
     let mut out = String::new();
     for c in s.chars() {

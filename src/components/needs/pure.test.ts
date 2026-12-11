@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { dedupe, moveFocus, rank, rowOfDraft, targetOf, waited, type Row } from "./pure.ts"
+import { dedupe, moveFocus, rank, reportRef, rowOfDraft, targetOf, waited, type Row } from "./pure.ts"
 
 const row = (id: string, kind: Row["kind"], at: number, extra: Partial<Row> = {}): Row => ({ id, kind, title: id, source: "x", at, ...extra })
 
@@ -53,4 +53,16 @@ test("waited: shortest unit, empty when unknown", () => {
   assert.equal(waited(10_000_000 - 7200, now, false), "2h")
   assert.equal(waited(10_000_000 - 3 * 86400, now, true), "3ي")
   assert.equal(waited(0, now, false), "")
+})
+
+test("rank: a held report blocks like a person-gate issue", () => {
+  const out = rank([row("d", "draft", 99), row("r", "report-hold", 5), row("h", "issue-human", 9), row("q", "chat-question", 1)])
+  assert.deepEqual(out.map((r) => r.id), ["q", "h", "r", "d"])
+})
+
+test("reportRef reads repo and number from a report row only", () => {
+  assert.deepEqual(reportRef(row("report:hogwarts#7", "report-hold", 1, { source: "hogwarts#7" })), { repo: "hogwarts", number: 7 })
+  assert.equal(reportRef(row("x", "issue-human", 1, { source: "hogwarts#7" })), null)
+  assert.equal(reportRef(row("x", "report-hold", 1, { source: "../x#7" })), null)
+  assert.equal(reportRef(row("x", "report-hold", 1, { source: "nope" })), null)
 })

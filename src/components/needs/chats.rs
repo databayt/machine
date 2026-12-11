@@ -100,7 +100,7 @@ pub(super) fn questions_in(machine: &Path, projects: &Path, now: u64) -> Result<
                 source: s.department,
                 at: s.updated_at,
                 session: Some(s.id),
-                url: None,
+                ..Need::default()
             })
         })
         .collect())
@@ -117,8 +117,7 @@ pub(super) fn limits_in(machine: &Path, now: u64) -> Vec<Need> {
             title: s.until.unwrap_or_default(),
             source: target,
             at: s.at,
-            session: None,
-            url: None,
+            ..Need::default()
         })
         .collect()
 }

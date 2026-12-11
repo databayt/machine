@@ -16,10 +16,10 @@ const view = async (cmd: string): Promise<NeedsView> => invoke<NeedsView>(`plugi
 /** Every source at once; one that fails is named in `failed` and the rest still show. Null outside the app. */
 export async function loadNeeds(): Promise<Loaded | null> {
   if (!isTauri()) return null
-  const [chats, issues, drafts] = await Promise.allSettled([view("waiting_chats"), view("waiting_issues"), socialDrafts()])
+  const [chats, issues, reports, drafts] = await Promise.allSettled([view("waiting_chats"), view("waiting_issues"), view("waiting_reports"), socialDrafts()])
   const rows: Row[] = []
   const failed: string[] = []
-  for (const [name, r] of [["chats", chats], ["issues", issues]] as const) {
+  for (const [name, r] of [["chats", chats], ["issues", issues], ["reports", reports]] as const) {
     if (r.status === "rejected") failed.push(name)
     else {
       if (r.value.reason) failed.push(name)
@@ -30,3 +30,9 @@ export async function loadNeeds(): Promise<Loaded | null> {
   else rows.push(...drafts.value.map(rowOfDraft).filter((x): x is Row => x !== null))
   return { rows: rank(dedupe(rows)), failed }
 }
+
+/** The person accepts a held report: labels, the comment, and the fix run. */
+export const takeReport = (repo: string, number: number): Promise<void> => invoke("plugin:reports|take", { repo, number })
+
+/** The person rejects a held report with a reason; it closes as not planned. */
+export const rejectReport = (repo: string, number: number, reason: string): Promise<void> => invoke("plugin:reports|reject", { repo, number, reason })

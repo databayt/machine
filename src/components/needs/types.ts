@@ -2,7 +2,7 @@
 
 /**
  * One thing that waits on the person. `kind` is one of `chat-question`, `chat-limit`, `issue-human`,
- * `issue-review`; the page words it, so `title` and `source` are data only.
+ * `issue-review`, `report-hold`; the page words it, so `title` and `source` are data only.
  */
 export type Need = { id: string, kind: string, title: string, 
 /**
@@ -20,7 +20,31 @@ session?: string,
 /**
  * The page to open in the browser.
  */
-url?: string, };
+url?: string, 
+/**
+ * `report-hold` only: the report's words (at most 240 characters, one line).
+ */
+detail?: string, 
+/**
+ * `report-hold` only: the page path the report came from.
+ */
+page?: string, 
+/**
+ * `report-hold` only: the reporter's role.
+ */
+role?: string, 
+/**
+ * `report-hold` only: the judge's confidence, 0-10.
+ */
+score?: number, 
+/**
+ * `report-hold` only: the judge's reason in English.
+ */
+reason?: string, 
+/**
+ * `report-hold` only: the same reason in Arabic.
+ */
+reasonAr?: string, };
 
 /**
  * What a source answers: its rows, and why it has none when it could not look.
