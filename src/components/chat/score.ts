@@ -5,7 +5,7 @@ import type { ChatCtx } from "./context-vector.ts"
 import { tokenize } from "./keywords.ts"
 import { MAX_OPTIONS, type HomeOption } from "./options.ts"
 import {
-  type BoardCandidate, DAY_MS, DEFAULT_WEIGHTS, DISMISS_DAYS, FAMILY_MAX, POOL_CANDIDATES, type OptionKind, type RankExtras, type ScoredOption, STALE_SHOWN,
+  type BoardCandidate, DAY_MS, DEFAULT_WEIGHTS, DISMISS_DAYS, FAMILY_MAX, POOL_CANDIDATES, SENTENCE_FLOOR, type OptionKind, type RankExtras, type ScoredOption, STALE_SHOWN,
 } from "./score-board.ts"
 import {
   TURN_MAX, UNHEALTHY, clean, effortFit, familyOf, fillVars, hasVar, norm, padded, phraseHit, poolWeights, roleRank, targetFit, urgencyByFormula, weightOf,
@@ -118,6 +118,9 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
   const blockN = norm(ctx.block)
   const nowMs = extras.nowMs
   const urgent = urgencyByFormula(extras.sprint, nowMs)
+  // The sentence reader's score per formula id: the words typed beyond any name the app detected.
+  const read = new Map<string, number>()
+  for (const r of extras.read ?? []) if (r && typeof r.id === "string" && Number.isFinite(r.score) && r.score > (read.get(r.id) ?? 0)) read.set(r.id, Math.min(1, r.score))
 
   const scored: ScoredOption[] = []
   for (const [id, it] of items) {
@@ -155,6 +158,9 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
     const l = log.get(id)
     sig.urgent = urgent.get(id) ?? 0
     sig.dismiss = l && l.dismissals > 0 && l.lastDismissMs > 0 && nowMs - l.lastDismissMs <= DISMISS_DAYS * DAY_MS ? 1 : 0
+    // Only a board formula reads: a turn item or a pool prompt is not what the sentence asked for.
+    const said = c.kind === "formula" && !it.pooled && !fromTurn.has(id) ? read.get(id) ?? 0 : 0
+    sig.sentence = said > SENTENCE_FLOOR ? said : 0
     sig.stale = l && l.shown >= STALE_SHOWN && l.picks === 0 ? 1 : 0
 
     let score = 0
@@ -163,11 +169,11 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
       const part = weightOf(w, k) * v
       score += part
     }
-    for (const k of ["sub", "block", "issue", "target", "typed", "pool", "urgent", "dismiss", "stale"]) {
+    for (const k of ["sub", "block", "issue", "target", "typed", "sentence", "pool", "urgent", "dismiss", "stale"]) {
       if (!sig[k]) continue
       const label =
         k === "sub" ? `sub: ${ctx.sub}` : k === "block" ? `block: ${ctx.block}` : k === "issue" ? `issue: ${ctx.issue}` :
-        k === "target" ? `target: ${ctx.target.kind}${c.lane ? ` ${c.lane}` : ""}` : k === "typed" ? `typed: ${typedN.join(", ")}` :
+        k === "target" ? `target: ${ctx.target.kind}${c.lane ? ` ${c.lane}` : ""}` : k === "typed" ? `typed: ${typedN.join(", ")}` : k === "sentence" ? `sentence: ${sig.sentence!.toFixed(2)}` :
         k === "pool" ? "often asked" : k === "urgent" ? "your task, due soon" : k === "dismiss" ? "dismissed recently" : "shown, never tapped"
       if (weightOf(w, k) !== 0) why.push(label)
     }

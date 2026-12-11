@@ -50,7 +50,7 @@ export type BoardAll = Board & { weights: Record<string, number>; candidates: Bo
 /** The station's weights (`engine.json board.weights`); used when the board sent none. */
 export const DEFAULT_WEIGHTS: Record<string, number> = {
   waiting: 5, continue: 3, sprint: 3, drive: 2, due: 2, habit: 1,
-  repo: 2, sub: 2, block: 3, issue: 3, target: 2, pool: 1, typed: 2, dismiss: -2, stale: -1, urgent: 1,
+  repo: 2, sub: 2, block: 3, issue: 3, target: 2, pool: 1, typed: 2, dismiss: -2, stale: -1, urgent: 1, sentence: 6,
 }
 export const DAY_MS = 86_400_000
 /** A dismissal counts for this long. */
@@ -62,8 +62,11 @@ export const FAMILY_MAX = 2
 /** The pool prompts that join as candidates. */
 export const POOL_CANDIDATES = 5
 export const HALF_LIFE_DAYS = 30
+/** A read score at or under this adds nothing. Weight 6 and floor 0 won on the exam's train questions (weights 1-6 x floors 0-0.25). */
+export const SENTENCE_FLOOR = 0
 
 export interface PoolItem { text: string; count: number; lastMs: number }
+export interface ReadItem { id: string; score: number }
 export interface LogItem { id: string; picks: number; dismissals: number; shown: number; lastDismissMs: number }
 
 export interface RankExtras {
@@ -75,6 +78,8 @@ export interface RankExtras {
   turn?: HomeOption[]
   /** The station log per option id. */
   log?: LogItem[]
+  /** The sentence reader's list for the typed draft (`station match` → `read`): formula id and score 0..1, best first. */
+  read?: ReadItem[]
   nowMs: number
 }
 

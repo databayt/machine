@@ -245,3 +245,44 @@ test("the own open task's formula ranks a little higher near the end; another pe
   assert.deepEqual(ids(run(flat, undefined, { sprint: sp() })), ids(lifted))
   assert.equal(urgencyByFormula(null, NOW).size, 0)
 })
+
+// ---- the sentence signal: the station's reader of the typed draft -------------------------------------------------
+
+import { SENTENCE_FLOOR } from "./score.ts"
+
+test("sentence: a read score lifts its formula into the three, and says so in the why list", () => {
+  const flat = [cand({ id: "a.one" }), cand({ id: "b.two" }), cand({ id: "c.three" }), cand({ id: "d.four" })]
+  assert.deepEqual(ids(run(flat)), ["a.one", "b.two", "c.three"])
+  const out = run(flat, undefined, { read: [{ id: "d.four", score: 0.62 }] })
+  assert.equal(out[0]!.id, "d.four")
+  assert.equal(out[0]!.sig.sentence, 0.62)
+  assert.ok(out[0]!.why.includes("sentence: 0.62"))
+  const none = run(flat).find((o) => o.id === "a.one")!.score // the same candidate, no read: only the sentence differs
+  assert.equal(out[0]!.score, Math.round((none + DEFAULT_WEIGHTS.sentence! * 0.62) * 1e6) / 1e6)
+})
+
+test("sentence: a score at or under the floor, and a score of a formula the board lacks, add nothing", () => {
+  const flat = [cand({ id: "a.one" }), cand({ id: "b.two" }), cand({ id: "c.three" }), cand({ id: "d.four" })]
+  const base = ids(run(flat))
+  const low = run(flat, undefined, { read: [{ id: "d.four", score: SENTENCE_FLOOR }, { id: "z.none", score: 0.9 }] })
+  assert.deepEqual(ids(low), base)
+  assert.ok(low.every((o) => o.sig.sentence === 0 && !o.why.some((w) => w.startsWith("sentence"))))
+})
+
+test("sentence: no read means the order and the scores are exactly as before", () => {
+  const before = run(four, makeCtx({ dept: "tech", repo: "kun", sub: "web", typed: ["endpoint"] }))
+  for (const read of [undefined, [], [{ id: "d.cal", score: 0 }]]) {
+    const out = run(four, makeCtx({ dept: "tech", repo: "kun", sub: "web", typed: ["endpoint"] }), { read })
+    assert.deepEqual(out.map((o) => [o.id, o.score]), before.map((o) => [o.id, o.score]))
+  }
+})
+
+test("sentence: a quick action or a pool prompt is not a formula and gets 0; a weight of 0 turns it off", () => {
+  const flat = [cand({ id: "a.one" }), cand({ id: "q.quick", kind: "quick", action: "prompt", prompt: "do it" }), cand({ id: "c.three" }), cand({ id: "d.four" })]
+  const out = run(flat, undefined, { read: [{ id: "q.quick", score: 0.9 }], pool: [{ text: "ship the thing", count: 3, lastMs: NOW }] })
+  assert.equal(out.find((o) => o.id === "q.quick")?.sig.sentence ?? 0, 0)
+  const pool = rank(flat, makeCtx({}), DEFAULT_WEIGHTS, { nowMs: NOW, read: [{ id: "pool.ship-the-thing", score: 0.9 }], pool: [{ text: "ship the thing", count: 3, lastMs: NOW }] })
+  assert.ok(pool.every((o) => o.sig.sentence === 0))
+  const off = rank(flat, makeCtx({}), { ...DEFAULT_WEIGHTS, sentence: 0 }, { nowMs: NOW, read: [{ id: "d.four", score: 0.9 }] })
+  assert.deepEqual(ids(off), ids(run(flat)))
+})
