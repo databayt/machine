@@ -151,6 +151,7 @@ export function Mailboxes({
   folders,
   counts,
   current,
+  screen,
   onBack,
 }: {
   lang: Locale
@@ -159,6 +160,8 @@ export function Mailboxes({
   counts: Record<string, FolderCount[]>
   /** The open folder's role, or null when the open folder is none of the six. */
   current: AllFolder | null
+  /** The office screen that is open (messages, notes, calendar, contacts, meeting): its row is marked. */
+  screen: string
   /** Below `lg` the pane is the whole screen: the chevron returns to the list. */
   onBack: () => void
 }) {
@@ -176,17 +179,17 @@ export function Mailboxes({
         </Button>
 
         {ALL_FOLDERS.map((role) => (
-          <Row key={role} href={messagesHref(lang, "all", role)} on={current === role} icon={ICONS[role]} label={t(copy[role])} count={roleCount(role, folders, counts)} />
+          <Row key={role} href={messagesHref(lang, "all", role)} on={screen === "messages" && current === role} icon={ICONS[role]} label={t(copy[role])} count={roleCount(role, folders, counts)} />
         ))}
       </nav>
 
       {/* The office sits right under the folders (one scroller for the column): calendar, notes, contacts, the accounts, and today's events and meetings. */}
       <section aria-label={t(copy.office)} className="border-border/60 flex shrink-0 flex-col gap-0.5 border-t p-2">
         <Heading>{t(copy.office)}</Heading>
-        <Row href={calendarHref(lang)} on={false} icon={CalendarDays} label={t(copy.calendar)} count={events?.length} />
-        <Row href={`/${lang}/contacts/`} on={false} icon={Users} label={t(copy.contacts)} />
-        <Row href={`/${lang}/notes/`} on={false} icon={NotebookText} label={t(copy.notes)} />
-        <Row href={`/${lang}/meeting/`} on={false} icon={Video} label={t(copy.meetings)} />
+        <Row href={calendarHref(lang)} on={screen === "calendar"} icon={CalendarDays} label={t(copy.calendar)} count={events?.length} />
+        <Row href={`/${lang}/contacts/`} on={screen === "contacts"} icon={Users} label={t(copy.contacts)} />
+        <Row href={`/${lang}/notes/`} on={screen === "notes"} icon={NotebookText} label={t(copy.notes)} />
+        <Row href={`/${lang}/meeting/`} on={screen === "meeting"} icon={Video} label={t(copy.meetings)} />
         {missing && (
           <Link href={SETTINGS_MAIL(lang)} className={cn(SIDE_ROW, "text-muted-foreground hover:bg-muted text-xs transition-colors")}>
             <Plug className="size-3.5 shrink-0" aria-hidden />

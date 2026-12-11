@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ChevronLeftIcon } from "lucide-react"
 
 import type { Locale } from "@/components/local/config"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
@@ -18,17 +17,18 @@ import { tr } from "../chat/config"
 import { withGuestLink } from "../meeting/actions"
 import { MEET_LOCATION, newMeetingUid } from "../meeting/pure"
 import { useDepartment } from "../menu/use-department"
-import { OpenInMachine, useInMachine } from "../shell/content"
-import { OfficeCrumbs } from "../office/crumbs"
-import { PageShell } from "../shell/page"
+import { useOffice } from "../office/state"
+import { OpenInMachine } from "../shell/content"
 import { calColumns, calCreate, calEvent, calEvents, calCalendars, calRemove, calRsvp, calUpdate } from "./actions"
 import { copy } from "./config"
-import { MonthGrid, TimeGrid, type Ctx } from "./grid"
+import { TimeGrid, type Ctx } from "./grid"
+import { CalendarBar, CalendarTitle } from "./header"
+import { MonthGrid } from "./month"
 import CalendarLoading from "./loading"
 import { monthGrid, shiftDay, visibleDays, weekStartFor } from "./days"
 import { type Form, editable, emptyAllDay, emptyForm, eventToForm, formToDraft } from "./form"
 import { addressOf, defaultBox, hrefFor, readQuery } from "./route"
-import { errorCode, errorText, viewLabel } from "./words"
+import { errorCode, errorText } from "./words"
 import { localParts, localZone, rangeFor, todayIn } from "./zone"
 import { DetailsDialog } from "./details"
 import { EditorDialog } from "./sheet"
@@ -50,7 +50,7 @@ function useNow(): number {
 export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element | null {
   const isAr = lang === "ar"
   const t = tr(isAr)
-  const inApp = useInMachine()
+  const { inApp, toggleBoxes } = useOffice()
   const params = useSearchParams()
   const router = useRouter()
   const { dept } = useDepartment()
@@ -123,9 +123,9 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
   if (inApp === null) return <CalendarLoading />
   if (!inApp)
     return (
-      <PageShell title={t(copy.title)}>
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center p-6">
         <OpenInMachine lang={lang} />
-      </PageShell>
+      </section>
     )
 
   // A new event goes to the first calendar this mailbox may write to.
@@ -174,19 +174,12 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
   const readOnly = (ev: CalEvent) => calendars.find((c) => c.href === ev.calendar)?.readOnly ?? false
 
   return (
-    <PageShell crumbs={<OfficeCrumbs lang={lang} />} title={t(copy.title)} className="max-w-6xl gap-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-lg font-medium" aria-live="polite">
-          {viewLabel(q.view, q.day, lang, weekStart)}
-        </h2>
-        <span className="flex items-center">
-          <StepLink href={hrefFor(lang, { ...q, day: shiftDay(q.view, q.day, -1) })} label={t(copy.previous)} />
-          <StepLink href={hrefFor(lang, { ...q, day: shiftDay(q.view, q.day, 1) })} label={t(copy.next)} flip />
-        </span>
-      </div>
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <CalendarBar lang={lang} q={q} today={today} onBoxes={toggleBoxes} onNew={() => openSlot(q.day, q.day === today ? localParts(now, tz).minutes : 9 * 60)} />
+      <CalendarTitle lang={lang} q={q} weekStart={weekStart} />
 
       {connect ? (
-        <div className="flex flex-col items-start gap-3">
+        <div className="flex flex-col items-start gap-3 px-5">
           <p className="text-muted-foreground text-sm">{t(copy.needMail)}</p>
           <Link
             href={`/${lang}/messages/`}
@@ -198,12 +191,12 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
       ) : (
         <>
           {error !== null && (
-            <p role="alert" className="text-destructive text-sm">
+            <p role="alert" className="text-destructive px-5 pb-2 text-sm">
               {t(errorText(error))}
             </p>
           )}
           {/* The grid needs no events to be useful: it stays, dimmed, while a range loads. The outline is only for opening the page. */}
-          <div className={cn("transition-opacity", loading && "opacity-60")}>
+          <div className={cn("flex min-h-0 flex-1 flex-col transition-opacity", loading && "opacity-60")}>
             {q.view === "month" ? (
               <MonthGrid ctx={ctx} {...monthGrid(q.day, weekStart)} events={events} columns={columns} />
             ) : (
@@ -245,20 +238,6 @@ export default function Calendar({ lang }: { lang: Locale }): React.JSX.Element 
           onClose={() => setSheet(null)}
         />
       )}
-    </PageShell>
-  )
-}
-
-/** A quiet chevron that steps the view; it points the way the week reads (mirrored in Arabic). */
-function StepLink({ href, label, flip = false }: { href: string; label: string; flip?: boolean }) {
-  return (
-    <Link
-      href={href}
-      aria-label={label}
-      title={label}
-      className="text-muted-foreground hover:text-foreground focus-visible:text-foreground inline-flex size-8 items-center justify-center rounded-full outline-none"
-    >
-      <ChevronLeftIcon className={cn("size-5 rtl:rotate-180", flip && "rotate-180 rtl:rotate-0")} strokeWidth={1.75} aria-hidden />
-    </Link>
+    </section>
   )
 }

@@ -172,7 +172,7 @@ export function Toolbar({
       <Tool label={t(copy.newNote)} onClick={a?.onNote} disabled={off}>
         <NotebookPen />
       </Tool>
-      <SearchField s={search} isAr={isAr} className="ms-auto hidden max-w-56 min-w-0 flex-1 2xl:block" />
+      <SearchField s={search} isAr={isAr} className="ms-auto hidden max-w-56 min-w-24 flex-1 lg:block" />
       <Button
         type="button"
         size="icon-sm"
@@ -181,7 +181,7 @@ export function Toolbar({
         title={t(full.on ? copy.exitFullScreen : copy.fullScreen)}
         aria-pressed={full.on}
         onClick={full.onToggle}
-        className="ms-auto hidden lg:inline-flex 2xl:ms-1"
+        className="ms-1 hidden lg:inline-flex"
       >
         {full.on ? <Minimize2 /> : <Maximize2 />}
       </Button>

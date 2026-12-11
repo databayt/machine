@@ -103,6 +103,8 @@ pub struct NoteFile {
     /// Relative to the notes folder, `/`-separated, ends in `.md`.
     pub path: String,
     pub title: String,
+    /// The first line of text after the title, collapsed, at most 120 characters; empty when there is none.
+    pub preview: String,
     /// File modification time, RFC 3339 UTC.
     pub updated_at: String,
     /// Front matter `mail:`, a Message-ID.

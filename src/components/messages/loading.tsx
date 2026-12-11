@@ -8,8 +8,7 @@ import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import { Skeleton } from "@/components/ui/skeleton"
 
-import { PageShell } from "../shell/page"
-import { BAR, COL, glass, LIST_HEAD, READER, ROW, SIDE_ROW } from "./styles"
+import { BAR, COL, glass, LIST_HEAD, LIST_TOP, READER, ROW, SIDE_ROW } from "./styles"
 
 /** Renders its children only once `ms` have passed (a load that ends sooner never shows them). */
 export function Delayed({ ms = 150, children }: { ms?: number; children: React.ReactNode }) {
@@ -66,19 +65,18 @@ export function MailListSkeleton({ rows = 8 }: { rows?: number }) {
   )
 }
 
-/** The list's header: the sidebar button, title and count, the search field below `2xl`, the two pills. */
+/** The list's header: the sidebar button, title and count, the two pills. */
 export function MailListHeaderSkeleton() {
   return (
     <header className={cn(LIST_HEAD, glass)} aria-hidden>
-      <div className="flex items-center gap-1">
+      <div className={LIST_TOP}>
         <Skeleton className="size-8 shrink-0 rounded-md" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1 px-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 px-1 pt-1">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-3 w-36" />
         </div>
         <Skeleton className="size-8 shrink-0 rounded-md" />
       </div>
-      <Skeleton className="h-8 w-full rounded-md 2xl:hidden" />
       <div className="-mx-1 flex items-center gap-1">
         <Skeleton className="h-8 w-20 rounded-md" />
         <Skeleton className="h-8 w-24 rounded-md" />
@@ -157,21 +155,17 @@ export function MailReaderSkeleton() {
   )
 }
 
+/** The list and the reader's outline; the mailbox column is the office layout's own and never waits. */
 export default function MailLoading() {
   return (
-    <PageShell fill title="Messages">
-      <div className="border-border/60 flex min-h-0 flex-1 overflow-hidden lg:border-t">
-        <aside className={cn("bg-muted/40 border-border/60 hidden min-h-0 w-full shrink-0 flex-col border-e", COL.side, "lg:flex")}>
-          <MailboxesSkeleton />
-        </aside>
-        <section className={cn("border-border/60 flex min-h-0 w-full shrink-0 flex-col border-e", COL.list)}>
-          <MailListHeaderSkeleton />
-          <MailListSkeleton />
-        </section>
-        <section className="hidden min-h-0 min-w-0 flex-1 flex-col lg:flex">
-          <ToolbarSkeleton />
-        </section>
-      </div>
-    </PageShell>
+    <>
+      <section className={cn("border-border/60 flex min-h-0 w-full shrink-0 flex-col border-e", COL.list)}>
+        <MailListHeaderSkeleton />
+        <MailListSkeleton />
+      </section>
+      <section className="hidden min-h-0 min-w-0 flex-1 flex-col lg:flex">
+        <ToolbarSkeleton />
+      </section>
+    </>
   )
 }

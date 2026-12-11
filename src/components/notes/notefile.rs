@@ -1,7 +1,7 @@
 use std::{fmt::Write as _, fs, path::Path, time::UNIX_EPOCH};
 
 use super::{
-    frontmatter::{quote, slug, split_front_matter, title_of},
+    frontmatter::{preview_of, quote, slug, split_front_matter, title_of},
     model::{NoteFile, NotesError},
     names::{date_of, is_conflict},
     store::{Local, MAX_BODY, check_path, file_of, scan, write_atomic},
@@ -27,6 +27,7 @@ pub fn note_file(local: &Local) -> NoteFile {
     let (fm, rest) = split_front_matter(&text);
     NoteFile {
         title: title_of(&fm, rest, &local.path),
+        preview: preview_of(rest),
         updated_at: mtime_iso(&local.file),
         mail: fm.mail,
         event: fm.event,

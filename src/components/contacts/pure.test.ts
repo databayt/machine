@@ -83,3 +83,35 @@ test("sortContacts orders by name, nameless last, and does not mutate", () => {
   assert.equal(list[0]!.name, "bob")
   assert.deepEqual(sortContacts([person("ب", []), person("أ", [])], "ar").map((c) => c.name), ["أ", "ب"])
 })
+
+import { contactId, contactLabel, countText, findContact, groupContacts, initialOf } from "./pure.ts"
+
+const mk = (uid: string, name: string, ...emails: string[]): Contact => ({ uid, name, emails, org: null, book: "b", mailbox: "hi@x.example" })
+
+test("findContact matches uid, then any email", () => {
+  const list = [mk("u1", "Ada", "ada@x.example", "a2@x.example"), mk("u2", "Bo", "bo@x.example")]
+  assert.equal(findContact(list, "u2")?.name, "Bo")
+  assert.equal(findContact(list, "A2@X.example")?.name, "Ada")
+  assert.equal(findContact(list, "nope"), null)
+  assert.equal(findContact(list, null), null)
+  assert.equal(contactId(list[0]!), "u1")
+})
+
+test("initialOf and contactLabel", () => {
+  assert.equal(initialOf("ada"), "A")
+  assert.equal(initialOf("أحمد"), "أ")
+  assert.equal(initialOf("9lives"), "#")
+  assert.equal(initialOf(""), "#")
+  assert.equal(contactLabel(mk("u", " ", "z@x.example")), "z@x.example")
+})
+
+test("groupContacts cuts a sorted list by initial", () => {
+  const g = groupContacts([mk("1", "Ada"), mk("2", "alan"), mk("3", "Bo"), mk("4", "", "9@x.example")])
+  assert.deepEqual(g.map((x) => [x.letter, x.items.length]), [["A", 2], ["B", 1], ["#", 1]])
+})
+
+test("countText", () => {
+  assert.equal(countText(1, "en"), "1 contact")
+  assert.equal(countText(3, "en"), "3 contacts")
+  assert.equal(countText(3, "ar"), "3 جهة اتصال")
+})

@@ -139,12 +139,24 @@ fn title_falls_back_to_heading_then_file_name() {
 }
 
 #[test]
+fn preview_is_the_first_line_after_the_title() {
+    let pv = |t: &str| store::preview_of(store::split_front_matter(t).1);
+    assert_eq!(pv("---\ntitle: T\n---\n# T\n\n  Body   of\tit \nmore\n"), "Body of it");
+    assert_eq!(pv("# T\n\n"), "");
+    assert_eq!(pv(""), "");
+    assert_eq!(pv("plain first line\nsecond"), "plain first line");
+    assert_eq!(pv("## sub\ntext"), "## sub");
+    assert_eq!(pv(&format!("# T\n{}", "ع".repeat(300))).chars().count(), 120);
+}
+
+#[test]
 fn create_makes_a_unique_linked_note() {
     let tmp = tempfile::tempdir().unwrap();
     let a = store::create_in(tmp.path(), "Plan: Q1?", Some("<m@x>".into()), Some("uid-1".into()), NOW).unwrap();
     assert_eq!(a.path, "2026-12-02 Plan-Q1.md");
     assert!(store::valid_path(&a.path));
     assert_eq!(a.title, "Plan: Q1?");
+    assert_eq!(a.preview, "");
     assert_eq!(a.mail.as_deref(), Some("<m@x>"));
     assert_eq!(a.event.as_deref(), Some("uid-1"));
     assert!(!a.conflict);

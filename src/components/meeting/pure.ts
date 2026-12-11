@@ -61,3 +61,27 @@ export function joinErrorText(err: unknown): Text {
   if (/not set up on kun/i.test(s)) return copy.notSetUp
   return { en: s, ar: s }
 }
+
+/** The event uid a typed link or code names: a full link (`?uid=`, `?room=`, `?code=` or its last path word) or a bare code. Null when empty or not one word. */
+export function parseJoinInput(raw: string): string | null {
+  const s = raw.trim()
+  if (!s) return null
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s)
+      for (const k of ["uid", "room", "code"]) {
+        const v = u.searchParams.get(k)?.trim()
+        if (v) return v
+      }
+      const last = u.pathname.split("/").filter(Boolean).pop()
+      const word = last ? decodeURIComponent(last).trim() : ""
+      return word && !/^(meeting|join)$/i.test(word) ? word : null
+    } catch {
+      return null
+    }
+  }
+  return /\s/.test(s) ? null : s
+}
+
+/** The title a quick meeting gets. */
+export const quickTitle = (lang: string): string => copy.kunMeeting[lang === "ar" ? "ar" : "en"]

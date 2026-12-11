@@ -22,6 +22,15 @@ export function viewLabel(view: View, day: Day, lang: string, weekStart: number)
   return `${dayLabel(days[0], lang, { month: "short", day: "numeric" })} – ${dayLabel(days[6], lang, { month: "short", day: "numeric", year: "numeric" })}`
 }
 
+/** The big title of a view, in two weights: the month (or the full date of a day) bold, the year regular. */
+export function titleParts(view: View, day: Day, lang: string, weekStart: number): { strong: string; rest: string } {
+  const year = dayLabel(day, lang, { year: "numeric" })
+  if (view === "day") return { strong: dayLabel(day, lang, { weekday: "long", month: "long", day: "numeric" }), rest: year }
+  // A week is named for the month most of it falls in.
+  const at = view === "week" ? weekDays(day, weekStart)[3] : day
+  return { strong: dayLabel(at, lang, { month: "long" }), rest: dayLabel(at, lang, { year: "numeric" }) }
+}
+
 /** `9:00 AM`, in `tz`. */
 export function timeLabel(ms: number, tz: string, lang: string): string {
   return new Intl.DateTimeFormat(numerals(lang), { hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(ms))

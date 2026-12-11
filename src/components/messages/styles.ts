@@ -15,8 +15,8 @@ export const folderPill = (on: boolean) => cn("min-h-9 rounded-full px-3 text-sm
 /** The three columns. */
 export const COL = { side: "lg:w-50", list: "lg:w-80" } as const
 
-/** Frosted bar: list header, reader toolbar, pane top bars. Content scrolls under it. */
-export const glass = "bg-background/60 supports-[backdrop-filter]:bg-background/50 border-border/60 border-b backdrop-blur-xl backdrop-saturate-150"
+/** The bar on top of a white pane: list header, reader toolbar, pane top bars. White, so the panes read as one sheet. */
+export const glass = "bg-background border-border/60 border-b"
 
 /** A toolbar: py-2 around a size-8 button + 1px hairline. */
 export const BAR = {
@@ -24,8 +24,11 @@ export const BAR = {
   cls: "flex shrink-0 items-center gap-0.5 px-3 py-2",
 } as const
 
-/** The list header: padding and gap, as the skeleton repeats them. */
-export const LIST_HEAD = "flex shrink-0 flex-col gap-2 px-3 py-2.5"
+/** The list header: no top padding, so its first row lines up with the reader's toolbar; the pills below. */
+export const LIST_HEAD = "flex shrink-0 flex-col gap-1.5 px-3 pb-2"
+
+/** The list header's first row: the toolbar's own height (BAR), its icons on the toolbar's centre line. */
+export const LIST_TOP = "flex h-12 shrink-0 items-center gap-1"
 
 /** A conversation row: list padding, row padding, the unread dot slot, the 20px text lines (sender, subject, two of preview). */
 export const ROW = {

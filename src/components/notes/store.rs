@@ -200,7 +200,7 @@ pub fn save_index(dir: &Path, index: &SyncIndex) -> Result<(), NotesError> {
 }
 
 pub use super::{
-    frontmatter::{FrontMatter, quote, slug, split_front_matter, title_of},
+    frontmatter::{FrontMatter, preview_of, quote, slug, split_front_matter, title_of},
     names::{conflict_path, date_of, hhmm_of, is_conflict, now_iso},
     notefile::{create_in, linked_in, list_in, note_file},
 };

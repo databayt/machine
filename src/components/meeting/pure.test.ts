@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { gridCols, guestUrlOf, initialOf, isMeeting, joinErrorText, MEET_LOCATION, meetingHref, meetingLocation, newMeetingUid, noteTitleFor, withGuestLine } from "./pure.ts"
+import { gridCols, guestUrlOf, initialOf, isMeeting, joinErrorText, MEET_LOCATION, meetingHref, meetingLocation, newMeetingUid, noteTitleFor, parseJoinInput, quickTitle, withGuestLine } from "./pure.ts"
 
 test("the meeting location is the one the switch writes, and isMeeting reads it back", () => {
   assert.equal(MEET_LOCATION, "Kun meeting · اجتماع كن")
@@ -85,4 +85,24 @@ test("withGuestLine: one line in each language, once", () => {
   assert.equal(d, `Agenda\n\nJoin from a browser: ${URL1}\nللانضمام من المتصفح: ${URL1}`)
   assert.equal(withGuestLine(d, URL1), d)
   assert.equal(withGuestLine("", URL1), `Join from a browser: ${URL1}\nللانضمام من المتصفح: ${URL1}`)
+})
+
+test("parseJoinInput takes a bare code, a room link or a guest link", () => {
+  assert.equal(parseJoinInput("  abc-123@databayt.org "), "abc-123@databayt.org")
+  assert.equal(parseJoinInput("https://kun.databayt.org/en/meeting/?uid=u1%40databayt.org&t=Hi"), "u1@databayt.org")
+  assert.equal(parseJoinInput("https://kun.databayt.org/meet/room-9"), "room-9")
+  assert.equal(parseJoinInput("https://kun.databayt.org/join?code=xyz"), "xyz")
+})
+
+test("parseJoinInput refuses empty text, several words and a link with no code", () => {
+  assert.equal(parseJoinInput(""), null)
+  assert.equal(parseJoinInput("   "), null)
+  assert.equal(parseJoinInput("two words"), null)
+  assert.equal(parseJoinInput("https://kun.databayt.org/"), null)
+  assert.equal(parseJoinInput("https://kun.databayt.org/meeting"), null)
+})
+
+test("quickTitle speaks both languages", () => {
+  assert.equal(quickTitle("en"), "Kun meeting")
+  assert.equal(quickTitle("ar"), "اجتماع كن")
 })

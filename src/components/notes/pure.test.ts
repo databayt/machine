@@ -2,12 +2,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { errorText, joinNote, noteDate, noteLabel, notesHref, sortNotes, splitNote } from "./pure.ts"
+import { countText, errorText, groupNotes, joinNote, noteDate, noteFolder, noteLabel, notesHref, shortDate, sortNotes, splitNote, stampDate } from "./pure.ts"
 import type { NoteFile } from "./types.ts"
 
 const note = (path: string, updatedAt: string, over: Partial<NoteFile> = {}): NoteFile => ({
   path,
   title: path,
+  preview: "",
   updatedAt,
   mail: null,
   event: null,
@@ -68,4 +69,44 @@ test("noteDate: a short date, empty for nothing", () => {
 test("errorText shows what rust said, else the general line", () => {
   assert.equal(errorText("the note is over 256 KiB").en, "the note is over 256 KiB")
   assert.equal(errorText(undefined).en, "Something went wrong. Try again.")
+})
+
+const at = (y: number, m: number, d: number, h = 12): string => new Date(y, m - 1, d, h).toISOString()
+
+test("groupNotes: today, yesterday, 7 days, 30 days, then months of this year, then years", () => {
+  const now = new Date(2026, 11, 11, 15)
+  const list = [
+    note("a.md", at(2026, 12, 11, 9)),
+    note("b.md", at(2026, 12, 10, 23)),
+    note("c.md", at(2026, 12, 5)),
+    note("d.md", at(2026, 11, 20)),
+    note("e.md", at(2026, 9, 3)),
+    note("f.md", at(2026, 9, 1)),
+    note("g.md", at(2025, 3, 1)),
+    note("h.md", at(2026, 12, 25)),
+  ]
+  const g = groupNotes(list, now, "en")
+  assert.deepEqual(g.map((x) => x.id), ["today", "yesterday", "prev7", "prev30", "m8", "y2025", "today"])
+  assert.deepEqual(g.slice(0, 5).map((x) => x.label), ["Today", "Yesterday", "Previous 7 Days", "Previous 30 Days", "September"])
+  assert.equal(g[5]!.label, "2025")
+  assert.deepEqual(g[4]!.notes.map((n) => n.path), ["e.md", "f.md"])
+  assert.equal(groupNotes(list, now, "ar")[0]!.label, "اليوم")
+  assert.deepEqual(groupNotes([note("z.md", "nope")], now, "en").map((x) => x.id), ["?"])
+})
+
+test("shortDate, stampDate, noteFolder and countText", () => {
+  const iso = new Date(2026, 10, 7, 7, 10).toISOString()
+  assert.equal(shortDate(iso, "en"), "07/11/2026")
+  assert.equal(shortDate("nope", "en"), "")
+  assert.equal(stampDate(iso, "en"), "7 November 2026 at 7:10 AM")
+  assert.equal(stampDate(null, "ar"), "")
+  assert.match(stampDate(iso, "ar"), /2026/)
+  assert.equal(noteFolder("a/b/c.md"), "a/b")
+  assert.equal(noteFolder("c.md"), "")
+  assert.equal(countText(0, "en"), "No notes")
+  assert.equal(countText(1, "en"), "1 note")
+  assert.equal(countText(12, "en"), "12 notes")
+  assert.equal(countText(2, "ar"), "ملاحظتان")
+  assert.equal(countText(5, "ar"), "5 ملاحظات")
+  assert.equal(countText(12, "ar"), "12 ملاحظة")
 })

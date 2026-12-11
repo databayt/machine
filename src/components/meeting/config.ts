@@ -26,4 +26,16 @@ export const copy = {
   /** The calendar's switch and the event's buttons. */
   switchLabel: { en: "Kun meeting", ar: "اجتماع كن" },
   switchHint: { en: "A video room opens from this event.", ar: "تُفتح غرفة فيديو من هذا الحدث." },
+  headline: { en: "Video calls for the team", ar: "مكالمات فيديو للفريق" },
+  sub: { en: "Start a meeting now or join one with a link or code.", ar: "ابدأ اجتماعاً الآن أو انضم إلى اجتماع برابط أو رمز." },
+  newMeeting: { en: "New meeting", ar: "اجتماع جديد" },
+  creating: { en: "Creating…", ar: "جارٍ الإنشاء…" },
+  codePlaceholder: { en: "Enter a link or code", ar: "أدخل رابطاً أو رمزاً" },
+  joinBtn: { en: "Join", ar: "انضم" },
+  today: { en: "Today", ar: "اليوم" },
+  noMeetings: { en: "No meetings today", ar: "لا اجتماعات اليوم" },
+  allDay: { en: "All day", ar: "طوال اليوم" },
+  noMailbox: { en: "Connect a mailbox to start meetings.", ar: "اربط صندوق بريد لبدء الاجتماعات." },
+  createFailed: { en: "Could not create the meeting. Try again.", ar: "تعذّر إنشاء الاجتماع. حاول مجدداً." },
+  boxes: { en: "Mailboxes", ar: "صناديق البريد" },
 }

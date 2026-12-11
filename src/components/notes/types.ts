@@ -9,6 +9,10 @@ export type NoteFile = {
  */
 path: string, title: string, 
 /**
+ * The first line of text after the title, collapsed, at most 120 characters; empty when there is none.
+ */
+preview: string, 
+/**
  * File modification time, RFC 3339 UTC.
  */
 updatedAt: string, 

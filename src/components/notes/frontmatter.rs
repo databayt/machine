@@ -86,6 +86,20 @@ pub fn title_of(fm: &FrontMatter, rest: &str, path: &str) -> String {
         })
 }
 
+/// The one-line preview of a note: the first non-empty line of the text after the front matter, the title
+/// heading (a leading `# ` line) skipped, whitespace collapsed, at most 120 characters. Empty when there is none.
+#[must_use]
+pub fn preview_of(rest: &str) -> String {
+    let mut lines = rest.lines().map(str::trim).filter(|l| !l.is_empty());
+    let first = lines.next();
+    let line = match first {
+        Some(l) if l.starts_with("# ") => lines.next(),
+        other => other,
+    };
+    let text = line.map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
+    text.chars().take(120).collect()
+}
+
 /// A file name from a title: letters (Arabic too) and digits kept, spaces kept single, anything
 /// else a single `-`, combining marks dropped, trimmed, at most 80 characters; empty becomes `note`.
 #[must_use]

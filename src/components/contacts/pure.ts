@@ -94,3 +94,42 @@ export function sortContacts(list: Contact[], lang: string): Contact[] {
     return collator.compare(key(a), key(b))
   })
 }
+
+/** A contact's address in the URL: its uid. */
+export const contactId = (c: Contact): string => c.uid
+
+/** The contact an `?id=` names: by uid, else by any of its emails (case-insensitive). */
+export function findContact(list: Contact[], id: string | null): Contact | null {
+  const want = id?.trim()
+  if (!want) return null
+  const low = want.toLowerCase()
+  return list.find((c) => c.uid === want) ?? list.find((c) => c.emails.some((e) => e.toLowerCase() === low)) ?? null
+}
+
+/** What a contact is called: the name, else the first address. */
+export const contactLabel = (c: Contact): string => c.name.trim() || c.emails[0] || ""
+
+/** The letter of the avatar circle and the A–Z heading: the first letter, upper-cased; "#" when it is not one. */
+export function initialOf(label: string): string {
+  const ch = [...label.trim()][0] ?? ""
+  return /\p{L}/u.test(ch) ? ch.toUpperCase() : "#"
+}
+
+/** The sorted list cut into letter groups (consecutive contacts that share an initial). */
+export function groupContacts(sorted: Contact[]): { letter: string; items: Contact[] }[] {
+  const out: { letter: string; items: Contact[] }[] = []
+  for (const c of sorted) {
+    const letter = initialOf(contactLabel(c))
+    const last = out[out.length - 1]
+    if (last && last.letter === letter) last.items.push(c)
+    else out.push({ letter, items: [c] })
+  }
+  return out
+}
+
+/** "N contacts" in the language; `{n}` in the template is the count. */
+export function countText(n: number, lang: string): string {
+  const ar = lang === "ar"
+  if (n === 1) return ar ? copy.countOne.ar : copy.countOne.en
+  return (ar ? copy.count.ar : copy.count.en).replace("{n}", String(n))
+}

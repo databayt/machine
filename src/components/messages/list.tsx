@@ -28,7 +28,6 @@ import { ThreadRow } from "./thread-row"
 import { classifyThread, type Class, type Ctx, type Focus, needsYou } from "./context"
 import { rowKey } from "./route"
 import { REPO_KEY, remember, remembered } from "./remember"
-import type { SearchProps } from "./toolbar"
 import type { MailRow, Thread } from "./types"
 
 export interface Source {
@@ -58,7 +57,6 @@ export function MailList({
   selected,
   notice,
   placeholder,
-  search,
   mail,
   onToggleBoxes,
   onCompose,
@@ -86,8 +84,6 @@ export function MailList({
   notice: string | null
   /** Shown in place of the rows when there is nothing to read (a mailbox not connected). */
   placeholder?: React.ReactNode
-  /** The search field and compose button below `lg`, where the toolbar is out of sight. */
-  search: SearchProps
   /** The classifier's context and the filter menus; null until they load (the list still reads). */
   mail: MailContext | null
   onToggleBoxes: () => void
@@ -180,7 +176,6 @@ export function MailList({
           countText={countText}
           unreadOnly={unreadOnly}
           onUnreadOnly={() => setUnreadOnly((v) => !v)}
-          search={search}
           box={box}
           onBox={onBox}
           mail={mail}

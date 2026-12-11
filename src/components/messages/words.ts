@@ -5,7 +5,8 @@ import type { MailFolder, Party } from "./types.ts"
 
 /** Codes rust added after config.ts's list (config.ts is another file's; fold these in there when it is next touched). */
 const moreErrors = {
-  send_password: { en: "The server refused the sending password.", ar: "رفض الخادم كلمة مرور الإرسال." },
+  // Seen as SMTP 535 while the same password still reads the mailbox: the host has the account's sending shut, not a typo.
+  send_password: { en: "This mailbox can't send yet: the mail host refused it. Reading still works.", ar: "لا يمكن الإرسال من هذا البريد بعد: رفضه مزوّد البريد. القراءة تعمل." },
 } satisfies Record<string, Text>
 
 /** The words for an error from rust. Anything unknown is the general failure; a password is never in it. */

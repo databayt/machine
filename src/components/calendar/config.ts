@@ -37,6 +37,7 @@ export const copy = {
   hi: { en: "General", ar: "عام" },
   sales: { en: "Sales", ar: "المبيعات" },
   today: { en: "Today", ar: "اليوم" },
+  boxes: { en: "Mailboxes", ar: "صناديق البريد" },
   previous: { en: "Previous", ar: "السابق" },
   next: { en: "Next", ar: "التالي" },
   allDay: { en: "All day", ar: "طوال اليوم" },

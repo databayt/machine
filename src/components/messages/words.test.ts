@@ -24,7 +24,7 @@ test("an unknown error is the general failure; a known code keeps its words", ()
   assert.equal(errorCode("bad_password"), "bad_password")
   assert.equal(errorCode({}), "failed")
   assert.equal(errorCode("send_password"), "send_password")
-  assert.match(errorText("send_password").en, /sending password/)
+  assert.match(errorText("send_password").en, /can.t send yet/)
   assert.match(errorText("send_password").ar, /[؀-ۿ]/)
 })
 

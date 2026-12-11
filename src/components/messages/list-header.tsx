@@ -1,6 +1,6 @@
 "use client"
 
-// The list's header: the folder's name and count, the unread filter, the search field below `lg`, and the
+// The list's header: the folder's name and count, the unread filter, and the
 // mailbox and repo pills (the home composer's select).
 import { ListFilter, MailIcon, PanelLeft, SquarePen } from "lucide-react"
 
@@ -17,8 +17,7 @@ import { copy as menuCopy } from "../menu/config"
 import { copy, MAILBOXES } from "./config"
 import type { MailContext } from "./list"
 import { boxOf } from "./route"
-import { glass, LIST_HEAD } from "./styles"
-import { SearchField, type SearchProps } from "./toolbar"
+import { glass, LIST_HEAD, LIST_TOP } from "./styles"
 
 export function ListHeader({
   lang,
@@ -26,7 +25,6 @@ export function ListHeader({
   countText,
   unreadOnly,
   onUnreadOnly,
-  search,
   box,
   onBox,
   mail,
@@ -40,7 +38,6 @@ export function ListHeader({
   countText: string | null
   unreadOnly: boolean
   onUnreadOnly: () => void
-  search: SearchProps
   /** The mailbox pill's value: a `box` id (`hi`), or null for All. */
   box: string | null
   onBox: (box: string | null) => void
@@ -55,11 +52,11 @@ export function ListHeader({
   const t = tr(isAr)
   return (
   <header className={cn(LIST_HEAD, glass, "sticky top-0 z-10")}>
-    <div className="flex items-center gap-1">
+    <div className={LIST_TOP}>
       <Button type="button" size="icon-sm" variant="ghost" aria-label={t(copy.showMailboxes)} title={t(copy.mailboxes)} onClick={onToggleBoxes}>
         <PanelLeft className="rtl:-scale-x-100" />
       </Button>
-      <div className="min-w-0 flex-1 px-1">
+      <div className="min-w-0 flex-1 px-1 pt-1.5">
         <h1 className="truncate text-base leading-tight font-bold" dir="auto">
           {title}
         </h1>
@@ -80,7 +77,6 @@ export function ListHeader({
         <SquarePen />
       </Button>
     </div>
-    <SearchField s={search} isAr={isAr} className="2xl:hidden" />
     <div className="text-foreground/80 -mx-1 flex min-w-0 items-center gap-1 text-sm">
       <MenuSelect
         isAr={isAr}
