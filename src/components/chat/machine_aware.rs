@@ -167,13 +167,22 @@ pub(super) const fn allowed(has_seat: bool, is_new: bool) -> bool {
     is_new && !has_seat
 }
 
+/// `up-to-date`, `available`, `staged`, `unknown`, or `failed (<why>)`.
+fn update_line((state, error): (String, Option<String>)) -> String {
+    match error {
+        Some(e) => format!("{state} ({e})"),
+        None => state,
+    }
+}
+
 /// The facts of this computer, from the setup files and the profile. Blocking: reads files.
 fn facts(department: &str, sub: Option<&str>, snap: Snapshot) -> MachineFacts {
     MachineFacts {
         os: crate::profile::current().map_or_else(|_| std::env::consts::OS.to_owned(), |r| r.profile.os),
         app_version: env!("CARGO_PKG_VERSION").to_owned(),
-        // The update check and the engine status are cached inside their features, which this one may not read: unknown.
-        update: None,
+        // The app's update state from memory and the saved failure, never a network call. The engine
+        // status needs a git fetch, so its line is left out.
+        update: Some(update_line(crate::health::beat())),
         engine: None,
         department: department.to_owned(),
         sub: sub.map(str::to_owned),
