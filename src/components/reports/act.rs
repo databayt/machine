@@ -13,7 +13,7 @@ use super::{
 /// Every comment the judge writes carries this, so a later run (and a person) can tell it from a human's.
 pub const MARKER: &str = "<!-- kun:judge -->";
 /// The label and its colour; created before first use.
-const LABELS: [(&str, &str); 10] = [
+const LABELS: [(&str, &str); 9] = [
     ("needs-human", "d93f0b"),
     ("judged", "ededed"),
     ("accepted", "0e8a16"),
@@ -23,12 +23,13 @@ const LABELS: [(&str, &str); 10] = [
     ("type:bug", "d73a4a"),
     ("dept:tech", "5319e7"),
     ("rate:2", "fbca04"),
-    ("report", "ededed"),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Step {
     Gh(Vec<String>),
+    /// A `gh` call whose failure does not matter (tidying a label that may not be there).
+    Soft(Vec<String>),
     /// Hands the fix to the report agent through kun's dispatch.
     Dispatch { repo: String, number: u32 },
 }
@@ -89,20 +90,20 @@ pub fn plan(verdict: Verdict, cfg: &Config, repo: &str, number: u32, said: &Said
     }
 }
 
-/// The human's take: the same labels, the comment names the person, and the hold label goes.
+/// The human's take: the same labels, the comment names the person, and the hold label goes (best effort).
 #[must_use]
 pub fn plan_take(cfg: &Config, repo: &str, number: u32, login: &str) -> Vec<Step> {
     let mut add: Vec<String> = ["accepted", "type:bug", "dept:tech", "rate:2"].map(str::to_owned).to_vec();
     add.extend(lead_label(cfg));
     let body = format!("{MARKER}\nAccepted by {login}.\nقبلها {login}.");
-    vec![Step::Gh(edit_args(repo, number, &add, &["needs-human"])), Step::Gh(comment_args(repo, number, &body)), Step::Dispatch { repo: repo.to_owned(), number }]
+    vec![Step::Gh(edit_args(repo, number, &add, &[])), Step::Gh(comment_args(repo, number, &body)), Step::Soft(edit_args(repo, number, &[], &["needs-human"])), Step::Dispatch { repo: repo.to_owned(), number }]
 }
 
 /// The human's reject: closed as not planned, the reason in the comment.
 #[must_use]
 pub fn plan_reject(repo: &str, number: u32, login: &str, reason: &str) -> Vec<Step> {
     let body = format!("{MARKER}\nRejected by {login}: {reason}");
-    vec![Step::Gh(edit_args(repo, number, &[], &["needs-human"])), Step::Gh(close_args(repo, number, &body))]
+    vec![Step::Gh(close_args(repo, number, &body)), Step::Soft(edit_args(repo, number, &[], &["needs-human"]))]
 }
 
 /// The brief of the fix run. It names the issue and nothing the reporter wrote.
@@ -123,14 +124,17 @@ pub fn dispatch_args(cfg: &Config, repo: &str, number: u32) -> Vec<String> {
 
 static LABELLED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
-/// Creates the labels the plans use, once per repo per run of the app.
-pub async fn ensure_labels(repo: &str) {
-    let first = LABELLED.lock().is_ok_and(|mut g| g.get_or_insert_with(HashSet::new).insert(repo.to_owned()));
+/// Creates the labels the plans use (and `for:<lead>`), once per repo per run of the app.
+pub async fn ensure_labels(repo: &str, lead: &str) {
+    let first = LABELLED.lock().is_ok_and(|mut g| g.get_or_insert_with(HashSet::new).insert(format!("{repo}/{lead}")));
     if !first {
         return;
     }
     for (name, color) in LABELS {
         let _ = gh(&label_args(repo, name, color)).await;
+    }
+    if !lead.is_empty() {
+        let _ = gh(&label_args(repo, &format!("for:{lead}"), "c5def5")).await;
     }
 }
 
@@ -143,6 +147,9 @@ pub async fn run(steps: &[Step], cfg: &Config) -> Result<(), String> {
         match step {
             Step::Gh(args) => {
                 gh(args).await?;
+            }
+            Step::Soft(args) => {
+                let _ = gh(args).await;
             }
             Step::Dispatch { repo, number } => {
                 let script = kun_script(".claude/scripts/dispatch/send.mjs").ok_or("no home folder")?;

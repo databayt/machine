@@ -307,9 +307,10 @@ fn take_labels_comments_and_dispatches_without_the_report_text() {
 fn a_human_take_names_the_person_and_clears_the_hold() {
     let p = act::plan_take(&cfg(), "hogwarts", 7, "abdout");
     let g = gh_steps(&p);
-    assert!(g[0].windows(2).any(|w| w == ["--remove-label", "needs-human"]));
-    assert!(!g[0].iter().any(|a| a.contains("auto-taken")));
+    assert!(!g[0].iter().any(|a| a.contains("auto-taken") || a == "--remove-label"));
     assert!(g[1].last().unwrap().contains("Accepted by abdout"));
+    // the hold label goes best-effort, and never stands in front of the dispatch
+    assert!(matches!(&p[2], Step::Soft(a) if a.windows(2).any(|w| w == ["--remove-label", "needs-human"])));
     assert!(matches!(p.last(), Some(Step::Dispatch { .. })));
 }
 
@@ -317,7 +318,9 @@ fn a_human_take_names_the_person_and_clears_the_hold() {
 fn a_human_reject_carries_the_reason() {
     let p = act::plan_reject("hogwarts", 7, "abdout", "not a bug");
     let g = gh_steps(&p);
-    assert!(g[1].last().unwrap().ends_with("Rejected by abdout: not a bug"));
+    assert!(g[0].windows(2).any(|w| w == ["--reason", "not planned"]), "the close comes first");
+    assert!(g[0].last().unwrap().ends_with("Rejected by abdout: not a bug"));
+    assert!(matches!(&p[1], Step::Soft(_)), "the label tidy-up cannot fail the reject");
 }
 
 #[test]
@@ -341,6 +344,11 @@ fn held_rows_come_from_labels_or_the_shadow_log() {
     let ids: Vec<String> = rows(&issues, &l, &cfg()).into_iter().map(|n| n.id).collect();
     assert_eq!(ids, vec!["report:hogwarts#1", "report:hogwarts#2"]);
     assert!(!is_held(&issue(9, &["report"]), None));
+    // a person's own decision, written to the log, hides the row before the search catches up
+    let mut taken = line(2, Verdict::Take, true);
+    taken.why = "human".into();
+    assert!(!is_held(&issue(2, &["report", "needs-human", "judged"]), Some(&taken)));
+    assert!(is_held(&issue(2, &["report", "needs-human", "judged"]), Some(&line(2, Verdict::Hold, true))));
 }
 
 #[test]

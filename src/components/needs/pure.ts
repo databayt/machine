@@ -63,3 +63,9 @@ export function reportRef(r: Row): { repo: string; number: number } | null {
   const m = /^([A-Za-z0-9._-]+)#(\d+)$/.exec(r.source)
   return r.kind === "report-hold" && m ? { repo: m[1], number: Number(m[2]) } : null
 }
+
+/** A held report is also an `issue-human` (the judge labelled it `needs-human`): the report row, which has the buttons, wins. */
+export function withoutReportIssues(rows: Row[]): Row[] {
+  const reports = new Set(rows.filter((r) => r.kind === "report-hold").map((r) => r.source))
+  return rows.filter((r) => r.kind === "report-hold" || !(r.kind.startsWith("issue-") && reports.has(r.source)))
+}

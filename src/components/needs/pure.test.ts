@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { dedupe, moveFocus, rank, reportRef, rowOfDraft, targetOf, waited, type Row } from "./pure.ts"
+import { dedupe, moveFocus, rank, reportRef, rowOfDraft, targetOf, waited, withoutReportIssues, type Row } from "./pure.ts"
 
 const row = (id: string, kind: Row["kind"], at: number, extra: Partial<Row> = {}): Row => ({ id, kind, title: id, source: "x", at, ...extra })
 
@@ -65,4 +65,9 @@ test("reportRef reads repo and number from a report row only", () => {
   assert.equal(reportRef(row("x", "issue-human", 1, { source: "hogwarts#7" })), null)
   assert.equal(reportRef(row("x", "report-hold", 1, { source: "../x#7" })), null)
   assert.equal(reportRef(row("x", "report-hold", 1, { source: "nope" })), null)
+})
+
+test("withoutReportIssues: a held report hides its own issue row, nothing else", () => {
+  const rows = [row("issue:hogwarts#7", "issue-human", 1, { source: "hogwarts#7" }), row("report:hogwarts#7", "report-hold", 1, { source: "hogwarts#7" }), row("issue:hogwarts#8", "issue-human", 1, { source: "hogwarts#8" })]
+  assert.deepEqual(withoutReportIssues(rows).map((r) => r.id), ["report:hogwarts#7", "issue:hogwarts#8"])
 })

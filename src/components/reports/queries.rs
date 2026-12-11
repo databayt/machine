@@ -16,7 +16,7 @@ const DETAIL_MAX: usize = 240;
 /// Whether this open report waits for a person: the judge's hold label, or (before it labels anything) a hold in the local log.
 #[must_use]
 pub fn is_held(issue: &Issue, line: Option<&Line>) -> bool {
-    if DECIDED.iter().any(|l| issue.has(l)) {
+    if DECIDED.iter().any(|l| issue.has(l)) || line.is_some_and(|l| l.acted && l.verdict != Verdict::Hold) {
         return false;
     }
     (issue.has("needs-human") && issue.has("judged")) || line.is_some_and(|l| l.verdict == Verdict::Hold && !l.acted)

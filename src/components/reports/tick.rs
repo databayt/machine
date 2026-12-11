@@ -74,7 +74,7 @@ async fn run(cfg: &Config, log_path: &Path) -> Summary {
             at: now(),
         };
         if log::on(out.verdict, cfg) {
-            act::ensure_labels(&issue.repo).await;
+            act::ensure_labels(&issue.repo, &cfg.lead).await;
             match act::run(&act::plan(out.verdict, cfg, &issue.repo, issue.number, &said), cfg).await {
                 Ok(()) => line.acted = true,
                 Err(e) => {

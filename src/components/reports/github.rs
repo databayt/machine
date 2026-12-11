@@ -138,6 +138,10 @@ pub async fn node(script: &std::path::Path, args: &[String]) -> Result<String, S
     let dirs = crate::driver::search_dirs();
     let bin = crate::driver::find_binary("node", &dirs).ok_or_else(|| "node is not installed".to_owned())?;
     let mut cmd = crate::quiet::hidden(Command::new(bin));
+    // The scripts read the engine's files; a Finder-launched app starts in `/`, so run from the kun checkout.
+    if let Some(root) = script.ancestors().nth(4).filter(|r| r.is_dir()) {
+        cmd.current_dir(root);
+    }
     cmd.env("PATH", crate::driver::run_path(&dirs)).kill_on_drop(true).arg(script).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let out = tokio::time::timeout(NODE_TIMEOUT, cmd.output()).await.map_err(|_| "dispatch took too long".to_owned())?.map_err(|e| format!("node could not start: {e}"))?;
     if out.status.success() {
