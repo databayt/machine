@@ -41,6 +41,8 @@ pub enum ChatError {
     TaskNotStarted,
     #[error("the model is not valid: use letters, digits and . _ : / @ # - (never Fable), up to 128 characters")]
     BadPick,
+    #[error("cannot carry the chat: {0}")]
+    Carry(String),
     #[error("a tool is `blender` or `filmcraft`")]
     BadTool,
     #[error("the {0} tool is not set up on this computer")]

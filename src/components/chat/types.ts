@@ -15,6 +15,11 @@ name: string,
 path: string, };
 
 /**
+ * What `chat_carry` returns: the new session, to open as `/?s=<id>`.
+ */
+export type Carried = { session: string, };
+
+/**
  * One thing a person may tap to do. Never run by the chat itself.
  */
 export type DoAction = { "kind": "fix", id: string, } | { "kind": "run" } | { "kind": "heal" } | { "kind": "update-app" } | { "kind": "update-engine" } | { "kind": "doctor" } | { "kind": "open", route: string, };

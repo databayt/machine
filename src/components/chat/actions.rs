@@ -16,7 +16,7 @@ use super::pick::{pick_driver, run_state_of};
 use super::repo::{blocks_here, validate_repo};
 use super::running::cancel;
 use super::types::{BlockEntry, ChatError, RefineFocus, RunPick, RunState, RunTiming};
-use super::{ask, clean, ready, refine, repo_menu, suggest};
+use super::{ask, carry, clean, ready, refine, repo_menu, suggest};
 
 /// `ask` — runs one prompt, streaming events to `channel`. The frontend supplies `job_id`
 /// so it can call `stop` before this command returns. With `task_id` the run is a task's: its
@@ -177,5 +177,5 @@ async fn do_markers(text: String) -> DoMarkers {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready, suggest::suggest, do_markers]
+    tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready, suggest::suggest, do_markers, carry::chat_carry]
 }
