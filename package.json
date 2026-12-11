@@ -1,6 +1,6 @@
 {
   "name": "machine",
-  "version": "0.3.11",
+  "version": "0.3.12",
   "private": true,
   "description": "Kun on every teammate's computer — the machine desktop app (Tauri 2 + a static Next.js UI)",
   "license": "SSPL-1.0",
