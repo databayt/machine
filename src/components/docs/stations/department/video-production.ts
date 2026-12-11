@@ -17,7 +17,6 @@ export const VIDEO_PRODUCTION: Page[] = [
           C(`${ID}-production-plan`, "Film", "Plan a new film: questions, then a plan.", "خطّط لفيلم جديد: أسئلة ثم خطة."),
           C(`${ID}-production-continue`, "Play", "Where the film stands, then the next stage.", "أين وصل الفيلم، ثم المرحلة التالية."),
           C(`${ID}-production-run`, "Play", "Run the locked plan to the next gate.", "شغّل الخطة المقفلة حتى البوابة التالية."),
-          C(`${ID}-production-script`, "ScrollText", "Only a 60-second script.", "سكربت مدته ٦٠ ثانية فقط."),
           C(`${ID}-production-fanout`, "Workflow", "One stage for every version at once.", "مرحلة واحدة لكل النسخ معاً."),
         ],
       },
@@ -81,22 +80,6 @@ export const VIDEO_PRODUCTION: Page[] = [
       T("Helpers run on small, cheap models only, each in its own folder.", "يعمل المساعدون على نماذج صغيرة رخيصة فقط، كلٌّ في مجلده."),
       T("A piece meant for a person becomes a work order, not a helper's job.", "القطعة المخصصة لشخص تصبح أمر عمل، لا مهمة مساعد."),
       FREE,
-    ],
-  }),
-  ready(`${ID}-production`, "script", T("Video script", "سكربت فيديو"), T("For a script alone, with no film behind it.", "لسكربت وحده، دون فيلم خلفه."), {
-    flow: [
-      S("start", "You name the product or the feature", "تسمّي المنتج أو الميزة"),
-      S("step", "It picks one feature the product really has", "يختار ميزة واحدة موجودة فعلاً في المنتج"),
-      S("step", "It writes for the ear, in the market's language and dialect", "يكتب للأذن، بلغة السوق ولهجته"),
-      S("end", "You get the idea, the shots, the voiceover and the call to action", "تصلك الفكرة واللقطات والتعليق الصوتي ودعوة الإجراء"),
-    ],
-    say: [T("“Write a script”", "«اكتب سكربت»"), T("“Script only”", "«سكربت فقط»")],
-    needs: [T("The brand and who it is for.", "العلامة ولمن هو."), T("The version and where it goes.", "النسخة ووجهته.")],
-    rules: [
-      T("It is about 60 seconds.", "مدته نحو ٦٠ ثانية."),
-      T("It names the doc or the capture that proves the feature.", "يسمّي الوثيقة أو اللقطة التي تثبت الميزة."),
-      T("Each shot says whether it is a real capture or illustrative.", "تقول كل لقطة هل هي حقيقية أم توضيحية."),
-      T("It creates no film project.", "لا ينشئ مشروع فيلم."),
     ],
   }),
   ready(`${ID}-production`, "fanout", T("All versions", "كل النسخ معاً"), T("For one stage that every version of the film needs.", "لمرحلة واحدة تحتاجها كل نسخ الفيلم."), {

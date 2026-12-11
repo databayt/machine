@@ -1,7 +1,7 @@
 // docs/stations/department/business — the Business folder: its two parts and their ready requests.
 // Written from kun/departments/business/pack.json and its formulas.
 import type { Page } from "../../config.ts"
-import { C, ready, S, T } from "../helpers.ts"
+import { B, C, ready, S, T } from "../helpers.ts"
 
 const ID = "order-department-business"
 
@@ -17,6 +17,7 @@ export const BUSINESS: Page[] = [
         cards: [
           C(`${ID}-vision`, "Eye", "What next, costs and contracts.", "ماذا بعد، والمصروفات والعقود."),
           C(`${ID}-rhythm`, "CalendarDays", "Work orders, new teammates and the weekly beat.", "أوامر العمل والأعضاء الجدد وإيقاع الأسبوع."),
+          C(`${ID}-finance`, "Banknote", "Costs, plan usage and the month's close.", "التكاليف واستهلاك الخطة وإقفال الشهر."),
         ],
       },
       {
@@ -154,6 +155,87 @@ export const BUSINESS: Page[] = [
       T("A lead approves each request before any errand runs.", "يعتمد مسؤول كل طلب قبل أي مهمة."),
       T("Keys and passwords never go into an issue or a chat.", "لا مفاتيح ولا كلمات مرور في قضية أو محادثة."),
       T("A step that needs the person, such as a code, is handed to them, never worked around.", "الخطوة التي تحتاج الشخص، كرمز تحقق، تُسلَّم له ولا يُلتف عليها."),
+    ],
+  }),
+  {
+    id: `${ID}-finance`,
+    parent: ID,
+    title: T("Finance", "المالية"),
+    lead: T("Finance keeps the company solvent: its costs, its cash and its runway, read onto one page each month.", "المالية تُبقي الشركة قادرة على الوفاء بالتزاماتها: تكاليفها ونقدها ومدّتها المتبقية، في صفحة واحدة كل شهر."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-finance-cost`, "Coins", "Where the money goes, and the one change worth making.", "أين يذهب المال، والتغيير الواحد الجدير بالعمل."),
+          C(`${ID}-finance-usage`, "Gauge", "Token and plan usage against the plan.", "استهلاك التوكن والخطة مقابل الاشتراك."),
+          C(`${ID}-finance-close`, "Receipt", "Close a month: costs, collected cash and runway.", "أقفل شهراً: التكاليف والنقد المحصَّل والمدّة المتبقية."),
+        ],
+      },
+      {
+        head: T("How to reach it", "كيف تصل إليه"),
+        items: [
+          T("Finance is an ordinary word, so it is reached by address only: “finance” alone, or “finance: close May”. Its own phrases, such as “month close”, work anywhere.", "المالية كلمة عادية، فلا تُستدعى إلا بالعنوان: «المالية» وحدها، أو «المالية، أقفل الشهر». وعباراتها الخاصة، مثل «إقفال الشهر»، تعمل من أي مكان."),
+        ],
+      },
+      {
+        head: T("Always true here", "ما يسري هنا دائماً"),
+        items: [
+          T("A change to the runway file waits for the founder's yes.", "تغيير ملف المدّة المتبقية ينتظر موافقة المؤسس."),
+          T("Nothing is paid, bought or cancelled by a read.", "لا يُدفع شيء ولا يُشترى ولا يُلغى بالقراءة."),
+          T("Money figures stay out of public places.", "الأرقام المالية لا تظهر في أماكن عامة."),
+        ],
+      },
+    ],
+  },
+  ready(`${ID}-finance`, "cost", T("Review the costs", "راجع المصروفات"), T("For a look at the spend across infra, tools and the plan, with the one change worth making.", "لنظرة على المصروفات في البنية والأدوات والاشتراك، مع التغيير الواحد الجدير بالعمل."), {
+    flow: [
+      S("start", "You choose the week or the month", "تختار الأسبوع أو الشهر"),
+      S("step", "It reads the spend on infra, tools and the Anthropic plan", "يقرأ المصروفات على البنية والأدوات واشتراك Anthropic"),
+      S("step", "It marks each line keep or cut, with its source", "يعلّم كل بند: أبقِ أو اقطع، مع مصدره"),
+      S("end", "A short table and the one change worth making, with its saving", "جدول قصير والتغيير الواحد الجدير بالعمل، مع توفيره"),
+    ],
+    say: [T("“Review the costs”", "«راجع المصروفات»"), T("“Where does the money go?”", "«أين تذهب الأموال؟»"), T("“Burn check”", "«فحص الحرق»")],
+    needs: [T("The period: week or month. Month if you do not choose.", "الفترة: أسبوع أو شهر. وشهر إن لم تختر.")],
+    rules: [
+      T("It only reads: it cancels and buys nothing.", "يقرأ فقط: لا يلغي ولا يشتري شيئاً."),
+      T("The plan stays subscription-only: no new paid usage or API key without a recorded decision.", "تبقى الخطة اشتراكاً فقط: لا استخدام مدفوعاً ولا مفتاح API جديداً دون قرار مسجّل."),
+      T("Every number names its source.", "كل رقم يسمّي مصدره."),
+    ],
+  }),
+  ready(`${ID}-finance`, "usage", T("Read plan usage", "اقرأ استهلاك الخطة"), T("For token and plan usage read against the plan, to see whether it is near its limit.", "لقراءة استهلاك التوكن والخطة مقابل الاشتراك، لمعرفة هل اقترب من حدّه."),  {
+    flow: [
+      S("start", "You choose the window: 30 or 90 days", "تختار النافذة: ٣٠ أو ٩٠ يوماً"),
+      S("step", "It reads the usage of each surface against the plan's windows", "يقرأ استهلاك كل سطح مقابل نوافذ الخطة"),
+      S("step", "It marks each surface keep or trim, with its source", "يعلّم كل سطح: أبقِ أو قلّل، مع مصدره"),
+      S("end", "A table and the one change worth making, with the saving in tokens", "جدول والتغيير الواحد الجدير بالعمل، مع التوفير بالتوكن"),
+    ],
+    say: [T("“Are we near the plan limit?”", "«هل اقتربنا من حد الخطة؟»"), T("“Plan usage report”", "«تقرير استهلاك الخطة»")],
+    needs: [T("The window: 30 or 90 days. 30 if you do not choose.", "النافذة: ٣٠ أو ٩٠ يوماً. و٣٠ إن لم تختر.")],
+    rules: [
+      T("It only reads: a change of posture is a decision with the founder's yes.", "يقرأ فقط: وتغيير الموقف قرار بموافقة المؤسس."),
+      T("There is no dollar meter: the budget is the plan's windows, one pool for every surface.", "لا عدّاد بالدولار: الميزانية هي نوافذ الخطة، وحصة واحدة لكل الأسطح."),
+      T("No usage credits or API-key spend are proposed; only the capped included credits are an exception.", "لا تُقترح أرصدة استخدام ولا إنفاق على مفاتيح API؛ والاستثناء الوحيد هو الأرصدة المضمّنة المحدودة."),
+      T("Every row names the script or file it came from.", "كل صف يسمّي السكربت أو الملف الذي أتى منه."),
+    ],
+  }),
+  ready(`${ID}-finance`, "close", T("Close the month", "أقفل الشهر"), T("For the month's costs, collected cash and runway on one page.", "لوضع تكاليف الشهر والنقد المحصَّل والمدّة المتبقية في صفحة واحدة."), {
+    flow: [
+      S("start", "You name the month, as year and month", "تسمّي الشهر، سنة وشهراً"),
+      S("step", "It reads the cost breakdown, what was collected and the runway file", "يقرأ تفصيل التكاليف وما حُصّل وملف المدّة المتبقية"),
+      S("step", "It writes each figure with its file and the date of that file", "يكتب كل رقم مع ملفه وتاريخ ذلك الملف"),
+      S("ask", "Did the numbers move the runway?", "هل غيّرت الأرقام المدّة المتبقية؟", undefined, undefined, [
+        B("yes", "نعم", [S("step", "It proposes the update to the runway file as a diff", "يقترح تحديث ملف المدّة المتبقية كفرق"), S("end", "It stops until the founder says yes", "يتوقف حتى يوافق المؤسس")]),
+        B("no", "لا", [S("end", "The page, with each missing figure marked UNMEASURED", "الصفحة، وكل رقم ناقص معلَّم «غير مقاس»")]),
+      ]),
+    ],
+    say: [T("“Close the month”", "«أقفل الشهر»"), T("“Month-end numbers”", "«أرقام نهاية الشهر»")],
+    needs: [T("The month to close, as year and month.", "الشهر المراد إقفاله، سنة وشهراً.")],
+    rules: [
+      T("A missing or stale figure is marked UNMEASURED with the file that should hold it. Never an estimate.", "الرقم الناقص أو القديم يُعلَّم «غير مقاس» مع الملف الذي يجب أن يحمله. ولا تقدير أبداً."),
+      T("Invoices due in 30 days stay UNMEASURED until an invoice file exists.", "الفواتير المستحقة خلال ٣٠ يوماً تبقى «غير مقاسة» حتى يوجد ملف للفواتير."),
+      T("It only reads: the runway file changes only on the founder's yes.", "يقرأ فقط: وملف المدّة المتبقية لا يتغير إلا بموافقة المؤسس."),
+      T("Amounts, bank details and salaries stay out of public places.", "المبالغ والتفاصيل المصرفية والرواتب خارج الأماكن العامة."),
+      T("Collecting one school's instalment is Payments, in Sales: this page only reads what was collected.", "تحصيل قسط مدرسة واحدة من شأن المدفوعات في المبيعات: وهذه الصفحة تقرأ ما حُصّل فقط."),
     ],
   }),
 ]

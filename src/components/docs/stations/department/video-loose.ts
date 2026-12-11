@@ -118,6 +118,7 @@ export const VIDEO_LOOSE: Page[] = [
       {
         head: T("Other orders have their own page", "أوامر لها صفحاتها"),
         items: [
+          T("Script and storyboard writing: in the Script part.", "كتابة السكربت والقصة المصورة: في جزء السكربت."),
           T("Voiceover, FilmCraft assembly, motion graphics and capture.", "التعليق الصوتي، والتجميع في FilmCraft، والرسوم المتحركة، والتصوير."),
           T("Doing one that was given to you: My work order.", "لتنفيذ أمر أُسند إليك: «أمر عملي»."),
         ],

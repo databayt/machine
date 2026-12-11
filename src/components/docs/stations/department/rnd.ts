@@ -18,6 +18,7 @@ export const RND: Page[] = [
           C(`${ID}-research`, "Microscope", "Plan a new research job.", "خطّط لمهمة بحث جديدة."),
           C(`${ID}-benchmark`, "Gauge", "What is new upstream, and the engine's health.", "ما الجديد في المصدر، وصحة المحرك."),
           C(`${ID}-curriculum`, "BookOpen", "Textbooks turned into verified Markdown.", "كتب مدرسية تتحول إلى Markdown موثَّق."),
+          C(`${ID}-product`, "Compass", "Requests and ideas, each with a spec you approve.", "طلبات وأفكار، لكلٍّ منها مواصفات توافق عليها."),
           C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
@@ -130,6 +131,87 @@ export const RND: Page[] = [
       T("Transcribe exactly as printed. Never correct or guess a word.", "النسخ كما هو مطبوع. لا تصحيح ولا تخمين لكلمة."),
       T("A page the two reads disagree on goes to a check against the scan.", "الصفحة التي تختلف فيها القراءتان تُفحص على المسح."),
       T("A twin lands in the catalog only after its agreement score passes.", "لا تُودَع النسخة في catalog إلا بعد نجاح درجة الاتفاق."),
+    ],
+  }),
+  {
+    id: `${ID}-product`,
+    parent: ID,
+    title: T("Product", "المنتج"),
+    lead: T("Product decides what to build next: it files each request as an issue and writes the spec you approve before anything is built.", "المنتج يقرر ما نبنيه تالياً: يسجّل كل طلب كقضية ويكتب المواصفات التي توافق عليها قبل أن يُبنى أي شيء."),
+    blocks: [
+      {
+        head: T("Ready requests", "طلبات جاهزة"),
+        cards: [
+          C(`${ID}-product-capture`, "Compass", "Turn a request into one issue, without duplicates.", "حوّل طلباً إلى قضية واحدة، دون تكرار."),
+          C(`${ID}-product-spec`, "FileText", "Write the spec of an approved idea.", "اكتب مواصفات فكرة معتمدة."),
+          C(`${ID}-product-review`, "ClipboardCheck", "What shipped as specified, and the requests triaged.", "ما شُحن كما وُصف، والطلبات التي رُتّبت."),
+        ],
+      },
+      {
+        head: T("How to reach it", "كيف تصل إليه"),
+        items: [
+          T("Product is an ordinary word, so it is reached by address only: “product” alone, or “product: the new request”. Its own phrases, such as “write the spec for”, work anywhere.", "المنتج كلمة عادية، فلا يُستدعى إلا بالعنوان: «المنتج» وحده، أو «المنتج، سجّل الطلب». وعباراته الخاصة، مثل «اكتب المواصفات لـ»، تعمل من أي مكان."),
+        ],
+      },
+      {
+        head: T("Always true here", "ما يسري هنا دائماً"),
+        items: [
+          T("The spec waits for the person's approval before any plan, schema or code.", "المواصفات تنتظر موافقة صاحب القرار قبل أي خطة أو مخطط بيانات أو شيفرة."),
+          T("A request's priority is set by the person; Product only suggests one.", "أولوية الطلب يضعها صاحب القرار؛ والمنتج يقترح واحدة فقط."),
+          T("How a feature is built belongs to Tech; a report that something is broken goes to the desk.", "كيفية بناء الميزة من شأن التقنية؛ وبلاغ العطل يذهب إلى مكتب الدعم."),
+        ],
+      },
+    ],
+  },
+  ready(`${ID}-product`, "capture", T("Capture a request", "سجّل طلب ميزة"), T("For a new idea or request that should become one issue, counted and not lost.", "لفكرة أو طلب جديد يجب أن يصبح قضية واحدة، تُحسب ولا تضيع."), {
+    flow: [
+      S("start", "You give the request in one sentence: who asked and why", "تعطي الطلب في جملة: من طلبه ولماذا"),
+      S("step", "It searches open and closed issues for the same request", "يبحث في القضايا المفتوحة والمغلقة عن الطلب نفسه"),
+      S("ask", "Is there a match?", "هل يوجد طلب مطابق؟", undefined, undefined, [
+        B("yes", "نعم", [S("step", "It adds to that issue and names it", "يضيف إلى تلك القضية ويسمّيها")]),
+        B("no", "لا", [S("step", "It files one issue with a user story and acceptance criteria", "يفتح قضية واحدة فيها قصة مستخدم ومعايير قبول")]),
+      ]),
+      S("end", "The issue link, what is out of scope, and a suggested priority for you to set", "رابط القضية وما هو خارج النطاق وأولوية مقترحة لتضعها أنت"),
+    ],
+    say: [T("“Triage the new requests”", "«فرز طلبات الميزات»"), T("“Turn this request into an issue”", "«حوّل الطلب إلى مهمة»")],
+    needs: [T("The request in one sentence, with who asked and why.", "الطلب في جملة، ومن طلبه ولماذا."), T("The product: hogwarts, mkan, kun, souq or shifa. Hogwarts if you do not choose.", "المنتج: hogwarts أو mkan أو kun أو souq أو shifa. وhogwarts إن لم تختر.")],
+    rules: [
+      T("It searches before it files, so a duplicate never splits the votes.", "يبحث قبل أن يفتح قضية، فلا يشتّت التكرار الأصوات."),
+      T("It files through the issue ledger, as a feature for R&D.", "يفتح القضية عبر سجل القضايا، كميزة للبحث والتطوير."),
+      T("The requester is named by role only: this text is public.", "يُسمّى صاحب الطلب بدوره فقط: فهذا النص عام."),
+      T("It captures only: no spec, no code, no schema. A request with no clear user is asked back, not guessed.", "يسجّل فقط: لا مواصفات ولا شيفرة ولا مخطط. والطلب بلا مستخدم واضح يُسأل عنه ولا يُخمَّن."),
+    ],
+  }),
+  ready(`${ID}-product`, "spec", T("Write the spec", "اكتب المواصفات"), T("For an approved idea that needs a spec, posted on its issue for your approval.", "لفكرة معتمدة تحتاج مواصفات، تُنشر على قضيتها لتوافق عليها."), {
+    flow: [
+      S("start", "You give the issue of the approved idea", "تعطي قضية الفكرة المعتمدة"),
+      S("step", "It reads the idea and lists what is still unclear", "يقرأ الفكرة ويسرد ما لا يزال غير واضح"),
+      S("step", "It writes the data model sketch, the file plan and testable acceptance criteria", "يكتب رسماً أولياً للبيانات وخطة الملفات ومعايير قبول قابلة للاختبار"),
+      S("step", "It posts the spec as a comment on the issue", "ينشر المواصفات تعليقاً على القضية"),
+      S("end", "It asks you: approve, or what to change, and stops", "يسألك: وافق أو ماذا تغيّر، ويتوقف"),
+    ],
+    say: [T("“Write the spec for #42”", "«اكتب المواصفات لـ #42»"), T("“Acceptance criteria for the request”", "«معايير القبول للطلب»")],
+    needs: [T("The issue number or link of the idea.", "رقم قضية الفكرة أو رابطها."), T("The product. Hogwarts if you do not choose.", "المنتج. وhogwarts إن لم تختر.")],
+    rules: [
+      T("It stops at your approval: no plan, schema or code runs before that yes.", "يتوقف عند موافقتك: لا خطة ولا مخطط ولا شيفرة قبل هذه الموافقة."),
+      T("Every acceptance criterion can be tested by someone who did not write it.", "كل معيار قبول يمكن اختباره ممن لم يكتبه."),
+      T("A gap the spec leaves is an open question, never a guess.", "الفجوة التي تتركها المواصفات سؤال مفتوح، لا تخمين."),
+      T("No person or school is named: this text is public.", "لا يُذكر شخص أو مدرسة: فهذا النص عام."),
+    ],
+  }),
+  ready(`${ID}-product`, "review", T("Shipped vs asked", "ما شُحن مقابل المطلوب"), T("For the week's two product numbers: features shipped as specified, and requests triaged.", "لرقمَي المنتج في الأسبوع: الميزات المشحونة كما وُصفت، والطلبات المرتَّبة."),  {
+    flow: [
+      S("start", "You choose the window: 7, 14 or 30 days", "تختار النافذة: ٧ أو ١٤ أو ٣٠ يوماً"),
+      S("step", "It lists the features closed in the window and the requests filed", "يسرد الميزات المغلقة في النافذة والطلبات المسجّلة"),
+      S("step", "It checks each closed feature against its acceptance list", "يفحص كل ميزة مغلقة على قائمة قبولها"),
+      S("end", "Two numbers, the features that missed, and the one move that would raise the lower number", "رقمان، والميزات التي أخفقت، والخطوة الواحدة التي ترفع الرقم الأدنى"),
+    ],
+    say: [T("“Shipped versus asked”", "«ما شُحن مقابل المطلوب»"), T("“Did we ship what we specified?”", "«هل سلّمنا ما وُصف؟»")],
+    needs: [T("The window: 7, 14 or 30 days. 7 if you do not choose.", "النافذة: ٧ أو ١٤ أو ٣٠ يوماً. و٧ إن لم تختر."), T("The product. Hogwarts if you do not choose.", "المنتج. وhogwarts إن لم تختر.")],
+    rules: [
+      T("A feature counts as shipped as specified only when every acceptance box is ticked, or the issue says which criterion was dropped and why.", "تُحسب الميزة مشحونة كما وُصفت فقط إذا عُلّمت كل خانات القبول، أو ذكرت القضية أي معيار أُسقط ولماذا."),
+      T("A closed feature with no acceptance list counts as not specified, and is listed.", "الميزة المغلقة بلا قائمة قبول تُحسب غير موصوفة، وتُدرج."),
+      T("It only reads: nothing is reopened or edited, and issues are named by number.", "يقرأ فقط: لا يُعاد فتح شيء ولا يُعدَّل، وتُسمّى القضايا برقمها."),
     ],
   }),
   ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a research work order on GitHub that is assigned to you.", "لأمر عمل في البحث على GitHub أُسند إليك."), {

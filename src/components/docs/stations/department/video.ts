@@ -6,6 +6,7 @@ import { ID } from "./video-phrases.ts"
 import { VIDEO_EDIT } from "./video-edit.ts"
 import { VIDEO_LOOSE } from "./video-loose.ts"
 import { VIDEO_PRODUCTION } from "./video-production.ts"
+import { VIDEO_SCRIPT } from "./video-script.ts"
 
 export const VIDEO: Page[] = [
   {
@@ -22,6 +23,7 @@ export const VIDEO: Page[] = [
         cards: [
           C(`${ID}-production`, "Film", "Plan, run and follow a whole film.", "خطّط لفيلم كامل ونفّذه وتابعه."),
           C(`${ID}-voiceover`, "Mic", "The narration of a film.", "التعليق الصوتي للفيلم."),
+          C(`${ID}-script`, "ScrollText", "Research, brief, script and shot list, before any heavy stage.", "البحث والملخص والسكربت وقائمة اللقطات، قبل أي مرحلة ثقيلة."),
           C(`${ID}-edit`, "Scissors", "Cut, caption, render and animate.", "قص وترجمة وإخراج ورسوم متحركة."),
           C(`${ID}-capture`, "Video", "Real footage of the product.", "لقطات حقيقية من المنتج."),
           C(`${ID}-line`, "Route", "How one film goes, gate by gate.", "كيف يمضي فيلم، بوابة بوابة."),
@@ -51,6 +53,7 @@ export const VIDEO: Page[] = [
   },
 
   ...VIDEO_PRODUCTION,
+  ...VIDEO_SCRIPT,
   ...VIDEO_EDIT,
   ...VIDEO_LOOSE,
 ]
