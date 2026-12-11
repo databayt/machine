@@ -60,10 +60,7 @@ async fn spawn_result(program: PathBuf, args: Vec<String>, timeout: Duration, ho
 }
 
 pub(super) fn node() -> Result<PathBuf, SupportError> {
-    crate::driver::search_dirs()
-        .iter()
-        .map(|d| d.join("node"))
-        .find(|p| p.is_file())
+    crate::driver::find_node(&crate::driver::search_dirs())
         .ok_or_else(|| SupportError::Run("node was not found on this computer".to_owned()))
 }
 

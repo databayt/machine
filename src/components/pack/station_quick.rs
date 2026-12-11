@@ -74,10 +74,7 @@ pub fn cap_output(stdout: &str, stderr: &str) -> String {
 /// Runs `argv` (already checked) with no shell in `cwd`; never takes anything from the webview.
 async fn run_quick_argv(argv: &[String], cwd: &Path, timeout: Duration) -> Result<QuickRun, String> {
     let dirs = crate::driver::search_dirs();
-    let node = dirs
-        .iter()
-        .map(|d| d.join("node"))
-        .find(|p| p.is_file())
+    let node = crate::driver::find_node(&dirs)
         .ok_or_else(|| "node was not found on this computer".to_owned())?;
     let mut cmd = crate::quiet::hidden(tokio::process::Command::new(node));
     cmd.args(&argv[1..])

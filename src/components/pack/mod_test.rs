@@ -1263,3 +1263,11 @@ mod quick_tests {
         assert!(parse_board(out, "tech", None).candidates.is_none());
     }
 }
+
+#[test]
+fn a_windows_verbatim_script_path_reaches_node_plain() {
+    // machine#173: `canonicalize` on Windows gives `\\?\C:\…`, which node's ESM loader does not take.
+    assert_eq!(health::plain_path(r"\\?\C:\Users\m\kun\.claude\scripts\station.mjs"), r"C:\Users\m\kun\.claude\scripts\station.mjs");
+    assert_eq!(health::plain_path(r"\\?\UNC\host\share\x.mjs"), r"\\host\share\x.mjs");
+    assert_eq!(health::plain_path("/Users/m/kun/.claude/scripts/station.mjs"), "/Users/m/kun/.claude/scripts/station.mjs");
+}

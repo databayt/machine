@@ -4,7 +4,7 @@ use std::{path::PathBuf, time::{Duration, Instant}};
 
 use super::{
     config::MODELS_TTL,
-    locate::{candidates, pick_binary, registry_path_dirs, session_markers, windows_dirs},
+    locate::{candidates, pick_binary, pick_node, registry_path_dirs, session_markers, windows_dirs},
     models::{ModelCache, read_models},
     run::inherited_to_remove,
     *,
@@ -832,4 +832,41 @@ fn a_program_that_is_not_a_shim_is_started_as_it_is() {
     let claude = dir.path().join("claude");
     std::fs::write(&claude, "#!/bin/sh\n").unwrap();
     assert_eq!(command_for_in(&claude, &[]), (claude, Vec::new()));
+}
+
+#[test]
+fn node_is_node_exe_on_windows() {
+    // machine#173: the home rows, quick actions, support, points and route ran `<dir>/node`, never there on Windows.
+    let dir = tempfile::tempdir().unwrap();
+    let dirs = [dir.path().to_path_buf()];
+    assert_eq!(pick_node(&dirs, true), None);
+    let exe = dir.path().join("node.exe");
+    std::fs::write(&exe, "").unwrap();
+    assert_eq!(pick_node(&dirs, true), Some(exe));
+    assert_eq!(pick_node(&dirs, false), None);
+    let bare = dir.path().join("node");
+    std::fs::write(&bare, "").unwrap();
+    assert_eq!(pick_node(&dirs, false), Some(bare));
+}
+
+#[test]
+fn no_script_runner_looks_for_a_bare_node_file() {
+    // Every node lookup goes through `find_node`; a bare `join("node")` breaks Windows again.
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/components");
+    let mut bad = Vec::new();
+    let mut stack = vec![root];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "rs") && !p.to_string_lossy().ends_with("_test.rs") {
+                let text = std::fs::read_to_string(&p).unwrap();
+                if text.contains(concat!(".join(", "\"node\")")) {
+                    bad.push(p.display().to_string());
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "use crate::driver::find_node: {bad:?}");
 }

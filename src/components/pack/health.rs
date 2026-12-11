@@ -161,18 +161,28 @@ pub fn safe_argv_under(argv: &[String], home: &Path, roots: &[PathBuf]) -> Resul
     if !real.is_file() || !roots.iter().any(|r| real.starts_with(r)) {
         return Err("the script is outside the allowed folders".to_owned());
     }
-    let mut out = vec![prog.clone(), real.display().to_string()];
+    let mut out = vec![prog.clone(), plain_path(&real.display().to_string())];
     out.extend(rest.iter().cloned());
     Ok(out)
+}
+
+/// A Windows verbatim path (`\\?\C:\…`, what `canonicalize` returns there) as the plain path node
+/// expects (`C:\…`; `\\?\UNC\host\share` becomes `\\host\share`). Any other path is unchanged.
+#[must_use]
+pub fn plain_path(p: &str) -> String {
+    if let Some(rest) = p.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{rest}");
+    }
+    match p.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => rest.to_owned(),
+        _ => p.to_owned(),
+    }
 }
 
 /// Runs one validated argv with no shell, `node` found on the GUI-safe search dirs; stdout on success.
 pub(super) async fn run(argv: &[String], timeout: Duration, home: &Path) -> Result<String, String> {
     let dirs = crate::driver::search_dirs();
-    let node = dirs
-        .iter()
-        .map(|d| d.join("node"))
-        .find(|p| p.is_file())
+    let node = crate::driver::find_node(&dirs)
         .ok_or_else(|| "node was not found on this computer".to_owned())?;
     let mut cmd = crate::quiet::hidden(Command::new(node));
     cmd.args(&argv[1..])

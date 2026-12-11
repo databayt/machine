@@ -75,10 +75,7 @@ pub(super) async fn run_produce_with(extra: Vec<String>, timeout: Duration, kun_
     let checked = health::safe_argv(&argv, &home, &kun).map_err(ProductionError::Run)?;
 
     let dirs = crate::driver::search_dirs();
-    let node = dirs
-        .iter()
-        .map(|d| d.join("node"))
-        .find(|p| p.is_file())
+    let node = crate::driver::find_node(&dirs)
         .ok_or_else(|| ProductionError::Run("node was not found on this computer".to_owned()))?;
     let mut cmd = crate::quiet::hidden(Command::new(node));
     cmd.args(&checked[1..])

@@ -164,6 +164,17 @@ pub(crate) fn find_binary(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     pick_binary(name, dirs, cfg!(windows))
 }
 
+/// Node in `dirs`: `node` on macOS and Linux, `node.exe` on Windows. Every script the app runs
+/// with node finds it here; a bare file named `node` never matches on Windows (machine#173).
+pub(crate) fn find_node(dirs: &[PathBuf]) -> Option<PathBuf> {
+    pick_node(dirs, cfg!(windows))
+}
+
+pub(super) fn pick_node(dirs: &[PathBuf], windows: bool) -> Option<PathBuf> {
+    let name = if windows { "node.exe" } else { "node" };
+    dirs.iter().map(|d| d.join(name)).find(|p| p.is_file())
+}
+
 /// The program and leading arguments that really run a program `find_binary` returned: itself, except an
 /// npm `.cmd` shim, which becomes node plus its script (a `.cmd` cannot take a prompt with line breaks).
 /// Every spawn of a found CLI goes through this, inside `crate::quiet::hidden`.
