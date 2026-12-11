@@ -28,7 +28,7 @@ const RESERVE: usize = 40;
 
 /// One thing worth carrying.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Item {
+pub(crate) enum Item {
     User(String),
     Assistant(String),
     /// A command's short outcome: what ran, whether it failed, the first and last lines.
@@ -40,7 +40,7 @@ pub(super) enum Item {
 /// The estimated cost of `text` in tokens: one per four ASCII bytes, one per byte of anything else. Rounds up,
 /// so it errs high.
 #[must_use]
-pub(super) fn tokens(text: &str) -> usize {
+pub(crate) fn tokens(text: &str) -> usize {
     let ascii = text.bytes().filter(u8::is_ascii).count();
     ascii.div_ceil(4) + (text.len() - ascii)
 }
@@ -116,7 +116,7 @@ fn is_edit(tool: &str) -> bool {
 /// Reads a transcript (one JSON object per line) into the items worth carrying, oldest first. Lines that do
 /// not parse are skipped; reasoning, tool-call JSON and attachments never become items.
 #[must_use]
-pub(super) fn parse(jsonl: &str) -> Vec<Item> {
+pub(crate) fn parse(jsonl: &str) -> Vec<Item> {
     let mut items = Vec::new();
     // tool_use id -> (is a command, label)
     let mut calls: HashMap<String, (bool, String)> = HashMap::new();
@@ -172,7 +172,7 @@ fn render(item: &Item) -> String {
 }
 
 /// `text` cut to at most `budget` tokens on a character boundary, with a mark when it was cut.
-fn fit(text: &str, budget: usize) -> String {
+pub(crate) fn fit(text: &str, budget: usize) -> String {
     if tokens(text) <= budget {
         return text.to_owned();
     }
@@ -207,9 +207,15 @@ pub(super) const FRAME: &str = "You are continuing a conversation started on Cla
 /// and the path line; the budget covers the whole text.
 #[must_use]
 pub(super) fn handoff(items: &[Item], path: &str, budget: usize) -> String {
+    handoff_with(FRAME, items, path, budget)
+}
+
+/// [`handoff`] under another framing `head` (the peers feature reads a session for a different agent).
+#[must_use]
+pub(crate) fn handoff_with(head: &str, items: &[Item], path: &str, budget: usize) -> String {
     let mut budget = budget;
     loop {
-        let out = build(items, path, budget);
+        let out = build(head, items, path, budget);
         if out.len() <= MAX_BYTES || budget <= MIN_PIECE {
             return out;
         }
@@ -218,8 +224,8 @@ pub(super) fn handoff(items: &[Item], path: &str, budget: usize) -> String {
     }
 }
 
-fn build(items: &[Item], path: &str, budget: usize) -> String {
-    let head = format!("{FRAME}\n\n");
+fn build(frame: &str, items: &[Item], path: &str, budget: usize) -> String {
+    let head = format!("{frame}\n\n");
     let tail = format!("\n\n{}", path_line(path));
     let mut left = budget.saturating_sub(tokens(&head) + tokens(&tail) + RESERVE);
     let first = items.iter().position(|i| matches!(i, Item::User(_)));

@@ -64,7 +64,7 @@ fn typed_text(line: &str) -> Option<String> {
 }
 
 /// The title of a transcript: its first typed prompt, found in the head of the file.
-fn head_title(path: &Path) -> String {
+pub(crate) fn head_title(path: &Path) -> String {
     let mut head = Vec::new();
     let read = fs::File::open(path).and_then(|f| f.take(HEAD_BYTES).read_to_end(&mut head));
     if read.is_err() {

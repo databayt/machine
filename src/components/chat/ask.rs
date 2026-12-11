@@ -172,6 +172,8 @@ pub(super) async fn ask_turn(
     };
     let first = sticky.unwrap_or(configured);
     let mut setup = inputs.setup(first).await?;
+    // The other live sessions in this repo, so parallel sessions on one checkout do not collide (peers).
+    setup.extras.extend(crate::peers::awareness_flags(kind, inputs.repo.clone(), session.clone()).await);
     // A tool run loads kun's server for it, from a file in the app's own folder (also in code mode).
     if let Some(tool) = tool {
         let config = tokio::task::spawn_blocking(move || {

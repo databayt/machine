@@ -4,7 +4,7 @@ pub(super) const DEFAULT_TIMEOUT_SECS: u32 = 30 * 60;
 pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
 pub(super) const MAX_EXTRA_ARGS: usize = 32;
 /// The only flags a caller may add, each with one value.
-pub(super) const EXTRA_FLAGS: [&str; 6] = ["--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent"];
+pub(super) const EXTRA_FLAGS: [&str; 7] = ["--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt"];
 /// Environment names a run may never override.
 pub(super) const PROTECTED_ENV: [&str; 6] = [
     "PATH",
