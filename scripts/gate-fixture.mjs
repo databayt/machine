@@ -53,7 +53,17 @@ function formulasOf(dept) {
 function subsOf(raw) {
   return (Array.isArray(raw.subs) ? raw.subs : [])
     .filter((s) => s && validName(s.name))
-    .map((s) => ({ name: s.name, keywords: { en: strings(s.keywords?.en), ar: strings(s.keywords?.ar) }, formulas: strings(s.formulas) }))
+    .map((s) => {
+      const door = s.word === "door"
+      const title = typeof s.title_ar === "string" ? s.title_ar.trim() : ""
+      return {
+        name: s.name,
+        keywords: { en: strings(s.keywords?.en), ar: strings(s.keywords?.ar) },
+        formulas: strings(s.formulas),
+        ...(door ? { word: "door" } : {}),
+        ...(door && title ? { title_ar: title } : {}),
+      }
+    })
 }
 
 function pack(dept) {

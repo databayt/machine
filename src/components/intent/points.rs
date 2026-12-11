@@ -10,6 +10,9 @@ pub const REPO_POINTS: f64 = 1.0;
 /// A formula trigger phrase of the pack named in the text (once per formula).
 pub const FORMULA_POINTS: f64 = 3.0;
 
+/// A prompt addressed to a door sub (`script: ...`): more than any words of the rest of the sentence can add.
+pub(super) const ADDRESS_POINTS: f64 = 100.0;
+
 /// A misroute subtracts this much from the department that got it wrong.
 pub const MISROUTE_POINTS: f64 = 3.0;
 

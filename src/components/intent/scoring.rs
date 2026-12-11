@@ -5,23 +5,27 @@ use super::{
     fold::{Folded, cmp16, js_round},
     folded::FVocab,
     points::{
-        FORMULA_POINTS, ITEM_POINTS, KEYWORD_POINTS, MISROUTE_POINTS, PICK_MIN_MARGIN,
+        ADDRESS_POINTS, FORMULA_POINTS, ITEM_POINTS, KEYWORD_POINTS, MISROUTE_POINTS, PICK_MIN_MARGIN,
         PICK_MIN_SCORE, REPO_POINTS, SINGLE_WORD_MAX,
     },
     shapes::Scores,
-    subs::{Span, span_of},
+    subs::{Address, Span, span_of},
 };
 
 impl Engine {
     /// Which department the words point at. A pack keyword is worth 3, a skill or agent of its items 2, a repo 1;
     /// learned phrases add their weight; misroutes subtract. The pick needs a score of at least 2 and a lead of
     /// at least 1, otherwise `dept` is none and the person's own choice stands.
-    pub(super) fn score_depts(&self, f: &Folded, v: &FVocab) -> DeptScore {
+    pub(super) fn score_depts(&self, f: &Folded, v: &FVocab, addr: Option<Address<'_>>) -> DeptScore {
         let mut t = Tally::default();
         self.score_words(f, &mut t);
         // A sub-department's word routes to its parent at the keyword weight.
         for h in self.sub_hits(f).iter().filter(|h| !h.parent) {
             t.add(&h.dept, KEYWORD_POINTS, format!("sub:{}:{}", h.sub, h.term));
+        }
+        // A prompt addressed to a door sub goes to its department, past the words of the rest of the sentence.
+        if let Some(a) = addr {
+            t.add(a.dept, ADDRESS_POINTS, format!("address:{}", a.sub));
         }
         self.score_formulas(f, &mut t);
         score_learned(f, v, &mut t);

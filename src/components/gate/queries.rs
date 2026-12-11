@@ -12,7 +12,10 @@ fn subs_of(raw: &serde_json::Value) -> Vec<GateSub> {
                     if !pack::valid_name(&name) {
                         return None;
                     }
+                    let door = s.get("word").and_then(serde_json::Value::as_str) == Some("door");
                     Some(GateSub {
+                        word: door.then(|| "door".to_owned()),
+                        title_ar: s.get("title_ar").and_then(serde_json::Value::as_str).map(|t| t.trim().to_owned()).filter(|t| door && !t.is_empty()),
                         keywords: Triggers { en: strings_of(&s["keywords"], "en"), ar: strings_of(&s["keywords"], "ar") },
                         formulas: s.get("formulas").and_then(serde_json::Value::as_array).map(|f| f.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default(),
                         name,

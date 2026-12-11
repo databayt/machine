@@ -72,5 +72,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 mod tests;
 
 #[cfg(test)]
+#[path = "door_test.rs"]
+mod door_tests;
+
+#[cfg(test)]
 #[path = "exam_test.rs"]
 mod exam_tests;

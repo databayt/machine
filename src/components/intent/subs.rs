@@ -1,11 +1,21 @@
 use std::collections::HashSet;
 
-use super::{engine::Engine, fold::{Folded, cmp16}, points::{FORMULA_POINTS, KEYWORD_POINTS}};
+use super::{engine::Engine, fold::{Folded, cmp16, words_of}, points::{ADDRESS_POINTS, FORMULA_POINTS, KEYWORD_POINTS}};
+
+/// The door sub a prompt is addressed to.
+#[derive(Clone, Copy)]
+pub(super) struct Address<'a> {
+    pub(super) dept: &'a str,
+    pub(super) sub: &'a str,
+}
+
+/// The separators that close an address (`script: ...`, `السكربت، ...`).
+const ADDRESS_MARKS: [char; 5] = [':', ',', '،', '-', '—'];
 
 impl Engine {
     /// The sub-department of `dept` the text points at: the one with the most points (a keyword hit is 3, the matched
     /// formula belonging to it 3). None when nothing hits, or when two tie.
-    pub(super) fn pick_sub(&self, f: &Folded, dept: &str, formula: Option<&str>) -> Option<String> {
+    pub(super) fn pick_sub(&self, f: &Folded, dept: &str, formula: Option<&str>, addr: Option<Address<'_>>) -> Option<String> {
         let pack = self.pack(dept).filter(|p| !p.subs.is_empty())?;
         let mut points: Vec<(String, f64)> = Vec::new();
         let mut add = |name: &str, pts: f64| match points.iter_mut().find(|(n, _)| n == name) {
@@ -15,6 +25,9 @@ impl Engine {
         for h in self.sub_hits(f).iter().filter(|h| h.dept == dept) {
             add(&h.sub, KEYWORD_POINTS);
         }
+        if let Some(a) = addr.filter(|a| a.dept == dept) {
+            add(a.sub, ADDRESS_POINTS);
+        }
         if let Some(id) = formula {
             for s in pack.subs.iter().filter(|s| s.formulas.iter().any(|x| x == id)) {
                 add(&s.name, FORMULA_POINTS);
@@ -23,6 +36,18 @@ impl Engine {
         points.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| cmp16(&a.0, &b.0)));
         let top = points.first()?;
         (top.1 > points.get(1).map_or(0.0, |n| n.1)).then(|| top.0.clone())
+    }
+
+    /// The door sub the text is addressed to: the whole text is its name or Arabic title, or the text opens with one
+    /// followed by a separator. As a plain opening word the name is ordinary text.
+    pub(super) fn address_of(&self, text: &str) -> Option<Address<'_>> {
+        let whole = words_of(text).join(" ");
+        // A hyphen closes an address only with a space after it: "script - the intro" is one, "product-led growth" is a word.
+        let mark = text.find(ADDRESS_MARKS).filter(|&at| !text[at..].starts_with('-') || text[at + 1..].chars().next().is_none_or(char::is_whitespace));
+        let head = mark.map(|at| words_of(&text[..at]).join(" ")).unwrap_or_default();
+        self.packs.iter().find_map(|p| {
+            p.subs.iter().find(|s| s.addresses.iter().any(|a| *a == whole || *a == head)).map(|s| Address { dept: &p.department, sub: &s.name })
+        })
     }
 
     /// The words of every sub-department found in the text. A word that a parent keyword already spends scores once,

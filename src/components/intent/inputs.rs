@@ -62,6 +62,10 @@ pub struct PackSub {
     pub keywords: Terms,
     #[serde(default, deserialize_with = "nz")]
     pub formulas: Vec<String>,
+    /// `door` when the sub's own name is an ordinary word: it is then reached by address only (see `subs::Address`).
+    pub word: Option<String>,
+    /// The Arabic title, carried for a door sub only: its second address.
+    pub title_ar: Option<String>,
 }
 
 /// A department's pack, in the shape of `gate::GatePack` serialized (and the page's `GatePack`).

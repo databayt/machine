@@ -15,7 +15,8 @@ impl Engine {
     pub fn run_gate(&self, v: &FVocab, i: &GateInput<'_>) -> Gate {
         let corrected = correct(i.raw, &v.dict);
         let f = Folded::new(&corrected.text);
-        let s = self.score_depts(&f, v);
+        let addr = self.address_of(&corrected.text);
+        let s = self.score_depts(&f, v, addr);
         let used = s.dept.clone().unwrap_or_else(|| i.selected_dept.to_owned());
         let pack = self.pack(&used);
         let formula = pack.and_then(|p| match_formula(&f, p));
@@ -23,7 +24,7 @@ impl Engine {
         let route = named.or_else(|| pick_route(&corrected.text, pack));
         let skills = self.match_skills(&corrected.text, &used, i.hidden).into_iter().take(3).map(|m| m.name).collect();
         let work_repo = i.repo.filter(|r| !r.is_empty()).map(str::to_owned);
-        let sub = self.pick_sub(&f, &used, formula.map(|fm| fm.id.as_str()));
+        let sub = self.pick_sub(&f, &used, formula.map(|fm| fm.id.as_str()), addr);
         let loose = js_words(&corrected.text).count() < PROBE_MIN_WORDS || s.dept.is_none();
         Gate {
             source: i.source.to_owned(),

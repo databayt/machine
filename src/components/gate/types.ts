@@ -36,6 +36,10 @@ export interface GateSub {
   keywords: { en: string[]; ar: string[] }
   /** Formula ids of the department that belong to this sub. */
   formulas: string[]
+  /** `door`: the name is an ordinary word, so the sub is reached by address only (`script: ...`). */
+  word?: "door"
+  /** The Arabic title of a door sub: its second address. */
+  title_ar?: string
 }
 
 /** A department's pack as the gate scores it (`plugin:gate|packs`): the pack loader's data plus `items` and `repos`. */

@@ -34,9 +34,11 @@ pub(super) struct FFormula {
 #[derive(Debug, Clone)]
 pub(super) struct FSub {
     pub(super) name: String,
-    /// The name, then the keywords.
+    /// The name, then the keywords; a door sub's name is not a term, its keywords are.
     pub(super) terms: Vec<Term>,
     pub(super) formulas: Vec<String>,
+    /// The name and Arabic title of a door sub as folded words joined (its addresses); empty for any other sub.
+    pub(super) addresses: Vec<String>,
 }
 
 /// A pack with every term folded.
@@ -85,10 +87,11 @@ impl FPack {
             subs: p
                 .sub_rules
                 .iter()
-                .map(|s| FSub {
-                    name: s.name.clone(),
-                    terms: std::iter::once(Term::new(&s.name)).chain(s.keywords.all().map(|k| Term::new(k))).collect(),
-                    formulas: s.formulas.clone(),
+                .map(|s| {
+                    let door = s.word.as_deref() == Some("door");
+                    let name = (!door).then(|| Term::new(&s.name));
+                    let addresses = if door { [Some(s.name.as_str()), s.title_ar.as_deref()].into_iter().flatten().map(|a| words_of(a).join(" ")).filter(|k| !k.is_empty()).collect() } else { Vec::new() };
+                    FSub { name: s.name.clone(), terms: name.into_iter().chain(s.keywords.all().map(|k| Term::new(k))).collect(), formulas: s.formulas.clone(), addresses }
                 })
                 .collect(),
         }

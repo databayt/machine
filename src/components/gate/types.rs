@@ -40,6 +40,12 @@ pub struct GateSub {
     pub name: String,
     pub keywords: Triggers,
     pub formulas: Vec<String>,
+    /// `door` when the sub declares it (its name is an ordinary word: reached by address only); absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub word: Option<String>,
+    /// The Arabic title of a door sub, its second address; absent for any other sub.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title_ar: Option<String>,
 }
 
 /// The trigger phrases of one formula, English and Arabic.
