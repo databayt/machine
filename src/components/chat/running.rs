@@ -18,7 +18,7 @@ static RUNNING: LazyLock<Mutex<HashMap<String, Cancel>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Removes the job from [`RUNNING`] however the run ends.
-pub(super) struct Registration(String, crate::health::Busy);
+pub(super) struct Registration(String, crate::health::Busy, crate::host::Awake);
 
 impl Drop for Registration {
     fn drop(&mut self) {
@@ -35,7 +35,7 @@ pub(super) fn register(job_id: &str, cancel: Cancel) -> Result<Registration, Cha
         return Err(ChatError::Duplicate);
     }
     map.insert(job_id.to_owned(), cancel);
-    Ok(Registration(job_id.to_owned(), crate::health::busy()))
+    Ok(Registration(job_id.to_owned(), crate::health::busy(), crate::host::awake()))
 }
 
 /// Asks a running job to stop. False when no such job is running.
