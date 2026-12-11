@@ -10,7 +10,8 @@ publish = false
 
 [lib]
 name = "machine_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Desktop only: staticlib/cdylib are for iOS/Android and cost ~800 MB per build hash (machine#165)
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "=2.7.5", features = [] }
@@ -162,6 +163,10 @@ module_name_repetitions = "allow"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# Dependencies carry no debug info: backtraces in our own code stay readable, target/ stays small (machine#165)
+[profile.dev.package."*"]
+debug = false
 
 [profile.release]
 codegen-units = 1
