@@ -78,10 +78,7 @@ const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": 
 export function trailOf(pathname: string, params: Params): Trail {
   const { rest } = splitPath(pathname)
   const none: Trail = { parent: null, child: null, leaf: null }
-  if (rest === "/issues") return { ...none, parent: "issues" }
-  if (rest === "/sessions") return { ...none, parent: "sessions" }
-  if (rest === "/needs") return { ...none, parent: "needs" }
-  if (rest === "/terminal") return { ...none, parent: "terminal" }
+  if (["/issues", "/sessions", "/needs", "/terminal"].includes(rest)) return { ...none, parent: rest.slice(1) as ParentId }
   // Docs (built-in guide) and Wallet (route /mathematics) are pages listed in the sidebar's second column.
   if (rest === "/docs") return { ...none, parent: "docs" }
   // Points is Mathematics' child: the same page, switched in the client by `?view=points`.
@@ -243,7 +240,6 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
     // The work area the mega menu opens on: the banner, workflows and the upcoming issues.
     { id: "issues", label: copy.issues, href: (l) => `/${l}/issues/` },
     { id: "sessions", label: copy.sessions, href: (l) => `/${l}/sessions/` },
-    // Everything that waits on the person (chats, issues, drafts), one list.
     { id: "needs", label: { en: "Needs you", ar: "يحتاجك" }, href: (l) => `/${l}/needs/` },
     // A pty and the seats' native webviews need the app: the entry exists only inside it. Its children are
     // the Brainstorm seats, listed on the Terminal page beside the code agents.

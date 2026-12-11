@@ -157,6 +157,7 @@ test("tree: the terminal is an app-only parent whose children are the brainstorm
   assert.equal(tree[3].href("ar"), "/ar/terminal/")
   assert.deepEqual(tree.find((n) => n.id === "memory")?.children?.map((c) => [c.id, c.href("en")]), [
     ["me", "/en/memory/?scope=me"],
+    ["team", "/en/memory/?scope=team"],
     ["org", "/en/memory/?scope=org"],
     ["claude", "/en/memory/?scope=claude"],
   ])
