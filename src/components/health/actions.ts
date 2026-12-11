@@ -4,9 +4,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import { onFresh } from "@/lib/fresh"
 import { forget, shared } from "@/lib/once"
 
-import type { UpdateInfo } from "./types"
+import type { LastError, UpdateInfo, UpdateStatus } from "./types"
 
-export type { UpdateInfo }
+export type { LastError, UpdateInfo, UpdateStatus }
 
 let watching = false
 
@@ -19,6 +19,12 @@ export async function updateCheck(): Promise<UpdateInfo | null> {
     onFresh("update://fresh", () => forget("update_check"))
   }
   return shared("update_check", 600_000, () => invoke<UpdateInfo | null>("plugin:health|update_check"))
+}
+
+/** This version, the last check's time and answer, and the last saved update failure (no network). */
+export async function updateStatus(): Promise<UpdateStatus | null> {
+  if (!isTauri()) return null
+  return invoke<UpdateStatus>("plugin:health|update_status")
 }
 
 /** Downloads, verifies, installs and restarts. Only after the person confirms. */

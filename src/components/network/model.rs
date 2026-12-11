@@ -55,6 +55,11 @@ pub struct LocalRepo {
 #[serde(rename_all = "camelCase")]
 pub struct Heartbeat {
     pub app_version: String,
+    /// `up-to-date`, `available`, `staged`, `failed` or `unknown` (from `health::beat`, no network call).
+    pub update_state: String,
+    /// The last update failure's message, at most 200 characters; absent unless `update_state` is `failed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub update_error: Option<String>,
     pub os: String,
     pub health: HealthReport,
     pub repos: Vec<LocalRepo>,

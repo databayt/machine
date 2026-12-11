@@ -27,8 +27,11 @@ pub async fn sync_once<H: Host + 'static>(
     })
     .await
     .map_err(|_| NetError::Join)?;
+    let (update_state, update_error) = crate::health::beat();
     let beat = Heartbeat {
         app_version: env!("CARGO_PKG_VERSION").to_owned(),
+        update_state,
+        update_error,
         os: os.to_owned(),
         health: repos_report,
         repos,

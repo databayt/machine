@@ -7,7 +7,7 @@ import { isTauri } from "@tauri-apps/api/core"
 
 import { onUpdateFresh } from "@/lib/fresh"
 
-import { updateCheck, type UpdateInfo } from "./actions"
+import { updateCheck, updateStatus, type UpdateInfo, type UpdateStatus } from "./actions"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -16,6 +16,7 @@ export function useUpdateCheck() {
   const [update, setUpdate] = useState<UpdateInfo | null>(null)
   const [checked, setChecked] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [status, setStatus] = useState<UpdateStatus | null>(null)
   const check = useCallback(async () => {
     try {
       setUpdate(await updateCheck())
@@ -24,6 +25,8 @@ export function useUpdateCheck() {
     } catch (e) {
       setError(String(e))
     }
+    // The saved failure and this version, whether or not the check itself worked.
+    setStatus(await updateStatus().catch(() => null))
   }, [])
   useEffect(() => {
     if (!isTauri()) return
@@ -33,12 +36,13 @@ export function useUpdateCheck() {
       setUpdate(info)
       setChecked(new Date())
       setError(null)
+      void updateStatus().then(setStatus, () => null)
     })
     return () => {
       clearInterval(id)
       off()
     }
   }, [check])
-  return { update, checked, error, check }
+  return { update, checked, error, status, check }
 }
 

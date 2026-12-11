@@ -3,6 +3,9 @@ use tauri_plugin_updater::UpdaterExt;
 
 use super::{
     check::{CHECKED, check_now, with_staged},
+    last_error::{self, Stage},
+    staging::fail,
+    status::{self, UpdateStatus},
     types::{UpdateInfo, UpdaterError},
 };
 #[cfg(windows)]
@@ -22,29 +25,41 @@ async fn update_check<R: Runtime>(app: AppHandle<R>) -> Result<Option<UpdateInfo
                 async move { check_now(&app).await }
             },
             move |fresh| {
+                status::note(fresh.clone());
                 let _ = emitter.emit("update://fresh", with_staged(fresh.clone()));
             },
         )
         .await?;
+    status::note(answer.clone());
     Ok(with_staged(answer))
 }
 
+/// `update_status` — this version, when it was last checked, the newer one found, and the last saved
+/// failure. Read from memory and disk: no network.
+#[tauri::command]
+fn update_status() -> UpdateStatus {
+    status::current()
+}
+
 /// `update_install` — downloads, verifies the signature, installs and restarts. Called only after
-/// the person confirms.
+/// the person confirms. Every failure is saved (`last_error`) so the Health tab can show it.
 #[tauri::command]
 async fn update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), UpdaterError> {
+    let current = env!("CARGO_PKG_VERSION");
     let updater = app
         .updater()
-        .map_err(|e| UpdaterError::Install(e.to_string()))?;
+        .map_err(|e| fail(current, Stage::Install, UpdaterError::Install(e.to_string())))?;
     let update = updater
         .check()
         .await
-        .map_err(|e| UpdaterError::Check(e.to_string()))?
+        .map_err(|e| fail(current, Stage::Download, UpdaterError::Check(e.to_string())))?
         .ok_or(UpdaterError::Nothing)?;
+    let version = update.version.clone();
     #[cfg(windows)]
     {
         // The installer ends this process, so it runs from the exit event (every exit hook first).
-        keep(update).await?;
+        keep(update).await.map_err(|e| fail(&version, Stage::Download, e))?;
+        last_error::clear();
         app.restart()
     }
     #[cfg(not(windows))]
@@ -52,7 +67,8 @@ async fn update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), UpdaterErro
         update
             .download_and_install(|_, _| {}, || {})
             .await
-            .map_err(|e| UpdaterError::Install(e.to_string()))?;
+            .map_err(|e| fail(&version, Stage::Install, UpdaterError::Install(e.to_string())))?;
+        last_error::clear();
         app.restart()
     }
 }
@@ -70,5 +86,5 @@ fn update_restart<R: Runtime>(app: AppHandle<R>) {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![update_check, update_install, update_restart]
+    tauri::generate_handler![update_check, update_status, update_install, update_restart]
 }

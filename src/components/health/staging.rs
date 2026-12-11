@@ -6,7 +6,10 @@ use std::sync::{
 use tauri::{AppHandle, RESTART_EXIT_CODE, Runtime};
 use tauri_plugin_updater::UpdaterExt;
 
-use super::types::UpdaterError;
+use super::{
+    last_error::{self, Stage},
+    types::UpdaterError,
+};
 
 /// The version installed in the background this run, waiting for a restart.
 static STAGED: Mutex<Option<String>> = Mutex::new(None);
@@ -25,35 +28,47 @@ pub(super) fn has_staged() -> bool {
 }
 
 /// One background pass: install a newer version unless it is already staged. Returns what was staged.
+/// A failure is saved (`last_error`) with the version it was installing; a check that finds nothing
+/// to do clears the saved failure.
 pub(super) async fn stage<R: Runtime>(app: &AppHandle<R>) -> Result<Option<String>, UpdaterError> {
+    let current = env!("CARGO_PKG_VERSION");
     let updater = app
         .updater()
-        .map_err(|e| UpdaterError::Check(e.to_string()))?;
+        .map_err(|e| UpdaterError::Check(e.to_string()))
+        .map_err(|e| fail(current, Stage::Download, e))?;
     let Some(update) = updater
         .check()
         .await
-        .map_err(|e| UpdaterError::Check(e.to_string()))?
+        .map_err(|e| UpdaterError::Check(e.to_string()))
+        .map_err(|e| fail(current, Stage::Download, e))?
     else {
+        last_error::clear();
+        super::status::note(None);
         return Ok(None);
     };
     if is_staged(&update.version) {
         return Ok(None);
     }
+    let version = update.version.clone();
     #[cfg(windows)]
-    {
-        let version = update.version.clone();
-        keep(update).await?;
-        Ok(Some(version))
-    }
+    keep(update).await.map_err(|e| fail(&version, Stage::Download, e))?;
     #[cfg(not(windows))]
     {
         update
             .download_and_install(|_, _| {}, || {})
             .await
-            .map_err(|e| UpdaterError::Install(e.to_string()))?;
-        *STAGED.lock().unwrap_or_else(PoisonError::into_inner) = Some(update.version.clone());
-        Ok(Some(update.version))
+            .map_err(|e| UpdaterError::Install(e.to_string()))
+            .map_err(|e| fail(&version, Stage::Install, e))?;
+        *STAGED.lock().unwrap_or_else(PoisonError::into_inner) = Some(version.clone());
     }
+    last_error::clear();
+    Ok(Some(version))
+}
+
+/// Saves the failure and hands the error back, for `map_err`.
+pub(super) fn fail(version: &str, stage: Stage, e: UpdaterError) -> UpdaterError {
+    last_error::record(version, stage, &e.to_string());
+    e
 }
 
 /// What the quit hook does with a ready update.
@@ -110,6 +125,7 @@ pub(super) async fn keep(update: tauri_plugin_updater::Update) -> Result<(), Upd
         .download(|_, _| {}, || {})
         .await
         .map_err(|e| UpdaterError::Install(e.to_string()))?;
+    super::staged_file::write(&update.version, false);
     *STAGED.lock().unwrap_or_else(PoisonError::into_inner) = Some(update.version.clone());
     *READY.lock().unwrap_or_else(PoisonError::into_inner) = Some(Ready { update, bytes });
     Ok(())
@@ -128,12 +144,15 @@ fn install_ready() {
         QuitInstall::Silent => false,
         QuitInstall::Reopen => true,
     };
+    // Written before the installer starts: if the process ends there, the next launch sees "attempted".
+    super::staged_file::write(&ready.update.version, true);
     if let Err(e) = ready
         .update
         .restart_after_install(reopen)
         .install(&ready.bytes)
     {
         tracing::warn!("update install at exit: {e}");
+        last_error::record(&ready.update.version, Stage::Install, &e.to_string());
     }
 }
 

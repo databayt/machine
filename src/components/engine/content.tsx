@@ -13,10 +13,13 @@ import { EngineSkeleton } from "./loading"
 import { engineHealth, engineState, engineStatus, engineUpdate } from "./actions"
 import type { EngineStatus, HealthReport, LiveState, UpdateReport } from "./types"
 
-function Card({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+function Card({ title, note, action, children }: { title: string; note?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Section title={title} action={action}>
-      <div className="rounded-2xl bg-background p-4">{children}</div>
+      <div className="rounded-2xl bg-background p-4">
+        {note && <p className="mb-3 text-xs text-muted-foreground">{note}</p>}
+        {children}
+      </div>
     </Section>
   )
 }
@@ -83,7 +86,8 @@ export default function EngineContent({ lang }: { lang: Locale }) {
   return (
     <PageShell title={isAr ? "المحرك" : "Engine"}>
       <Card
-        title={isAr ? "الإصدار والتحديث" : "Version & update"}
+        title={isAr ? "محرك الشركة (kun)" : "Company engine (kun)"}
+        note={isAr ? "يسحب آخر إعدادات الشركة — لا التطبيق" : "Pulls the latest company config — not the app"}
         action={
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => void refresh()}>

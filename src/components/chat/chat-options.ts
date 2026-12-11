@@ -24,8 +24,9 @@ export function chatOptions(s: Bag14) {
   const pickTurn = async (item: TurnItem, edit = false) => {
     if (item.kind === "update") {
       // Staged (macOS/Linux): only the restart is left. Otherwise download, install and restart now.
-      await (item.restart ? updateRestart() : updateInstall()).catch(() =>
-        router.push(`/${lang}/settings/`),
+      // A failure is never swallowed: Settings opens with the message (updateError) and Health shows the saved error.
+      await (item.restart ? updateRestart() : updateInstall()).catch((e: unknown) =>
+        router.push(`/${lang}/settings/?updateError=${encodeURIComponent(String(e).slice(0, 200))}`),
       );
       return;
     }
