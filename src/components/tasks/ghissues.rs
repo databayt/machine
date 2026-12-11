@@ -21,13 +21,13 @@ pub use super::{
 };
 
 /// The open issues, ranked for the department. Never an error.
-pub async fn issues(department: &str, repos: Option<Vec<String>>) -> IssuesView {
+pub async fn issues(department: &str, sub: &str, repos: Option<Vec<String>>) -> IssuesView {
     let repos: Vec<String> = repos
         .unwrap_or_default()
         .into_iter()
         .filter(|r| valid_repo(r))
         .collect();
-    match run(&search_args(department, &repos), None).await {
+    match run(&search_args(department, sub, &repos), None).await {
         Err(reason) => IssuesView {
             issues: Vec::new(),
             reason: Some(reason),

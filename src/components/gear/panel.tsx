@@ -218,7 +218,7 @@ export function GearPanel({
     const social = socialViewOfSource(x.source)
     const support = supportViewOfSource(x.source)
     if (support) return <SupportPanel view={support} lang={lang} onFormula={startSupport} />
-    if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} lang={lang} />
+    if (x.source === "dept-issues") return <IssuesTab dept={dept} repo={repo} sub={sel.sub} lang={lang} />
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
     const mkan = mkanFeedOfSource(x.source)
     if (mkan) return <MkanView feed={mkan} lang={lang} />

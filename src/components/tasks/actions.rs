@@ -190,8 +190,8 @@ async fn submit_work(
 /// `issues` — the open GitHub issues of the org, ranked for the department. Empty with a reason when
 /// `gh` is missing or signed out; never an error.
 #[tauri::command]
-async fn issues(department: String, repos: Option<Vec<String>>) -> ghissues::IssuesView {
-    ghissues::issues(&department, repos).await
+async fn issues(department: String, sub: Option<String>, repos: Option<Vec<String>>) -> ghissues::IssuesView {
+    ghissues::issues(&department, sub.as_deref().unwrap_or(""), repos).await
 }
 
 /// The lane's generated issues: the last-known list answers at once (also right after a launch) while
@@ -200,10 +200,10 @@ static GENERATED: crate::ttl::swr::Swr<(String, String), ghissues::IssuesView> =
     crate::ttl::swr::Swr::new("generated-issues", std::time::Duration::from_secs(30));
 
 /// `issues_watch` — `on` leases one lane's `issues` read: it is asked of `gh` every two minutes and
-/// `tasks-issues/<department>/<repo>://live` (names escaped, see `ttl::live::key`) carries the view when it changed.
+/// `tasks-issues/<department>/<repo>[/<sub>]://live` (names escaped, see `ttl::live::key`) carries the view when it changed.
 #[tauri::command]
-async fn issues_watch<R: Runtime>(app: AppHandle<R>, on: bool, department: String, repo: String) {
-    watch::issues(&app, on, department, repo);
+async fn issues_watch<R: Runtime>(app: AppHandle<R>, on: bool, department: String, repo: String, sub: Option<String>) {
+    watch::issues(&app, on, department, repo, sub.unwrap_or_default());
 }
 
 /// `receipts_watch` — `on` leases the pending receipts: read every half minute, `receipts://live` carries them when they changed.

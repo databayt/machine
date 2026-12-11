@@ -28,19 +28,30 @@ pub(super) fn valid_login(login: &str) -> bool {
 /// The label a department's issues carry (`dept:sales`), or `None` for "All" or a name that is not one
 /// plain word: the name reaches `gh` as one argument, but only a clean one is worth searching for.
 pub(super) fn dept_label(department: &str) -> Option<String> {
-    let d = department.trim().to_lowercase();
+    plain_word(department).map(|d| format!("dept:{d}"))
+}
+
+/// The label a sub-department's issues carry (`sub:leads`), under the same one-plain-word rule as `dept_label`.
+pub(super) fn sub_label(sub: &str) -> Option<String> {
+    plain_word(sub).map(|s| format!("sub:{s}"))
+}
+
+/// The trimmed lowercase word when it is one plain word (a-z, 0-9, `_`; at most 40; never a flag).
+fn plain_word(raw: &str) -> Option<String> {
+    let d = raw.trim().to_lowercase();
     let clean = !d.is_empty()
         && d.len() <= 40
         && d.chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         && !d.starts_with('-');
-    clean.then(|| format!("dept:{d}"))
+    clean.then_some(d)
 }
 
 /// The argv of the search. With a department it is filtered by the `dept:<d>` label and reads more
 /// rows (the filter is the server's, so the page is wider); with none it is the plain org search.
-/// One repo narrows it on the server too, so its issues are never lost past the cap.
-pub(super) fn search_args(department: &str, repos: &[String]) -> Vec<String> {
+/// One repo narrows it on the server too, so its issues are never lost past the cap. A clean `sub` (with a
+/// department label) adds a second `--label sub:<s>`, which `gh search` ANDs; an empty or unclean one adds nothing.
+pub(super) fn search_args(department: &str, sub: &str, repos: &[String]) -> Vec<String> {
     let label = dept_label(department);
     let mut args: Vec<String> = ["search", "issues", "--owner", OWNER, "--state", "open"]
         .map(str::to_owned)
@@ -52,6 +63,10 @@ pub(super) fn search_args(department: &str, repos: &[String]) -> Vec<String> {
     if let Some(l) = label.as_ref() {
         args.push("--label".to_owned());
         args.push(l.clone());
+        if let Some(s) = sub_label(sub) {
+            args.push("--label".to_owned());
+            args.push(s);
+        }
     }
     args.push("--limit".to_owned());
     args.push(if label.is_some() { "100" } else { "50" }.to_owned());

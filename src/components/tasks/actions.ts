@@ -50,10 +50,10 @@ export async function submitWork(
 }
 
 /** The open GitHub issues of the org, ranked for the department. Empty with a reason when `gh` is missing or signed out. */
-export async function getIssues(department: string, repos: string[]): Promise<IssuesView> {
+export async function getIssues(department: string, repos: string[], sub = ""): Promise<IssuesView> {
   if (!isTauri()) return { issues: [], reason: null }
   try {
-    return await invoke<IssuesView>("plugin:tasks|issues", { department, repos })
+    return await invoke<IssuesView>("plugin:tasks|issues", { department, repos, sub: sub || null })
   } catch (e) {
     return { issues: [], reason: String(e) }
   }
@@ -108,9 +108,9 @@ export async function receiptsWatch(on: boolean): Promise<void> {
   if (isTauri()) await invoke<void>("plugin:tasks|receipts_watch", { on })
 }
 
-/** The same for one lane's issues: `tasks-issues/<department>/<repo>://live` (see `liveKey`). */
-export async function issuesWatch(on: boolean, department: string, repo: string): Promise<void> {
-  if (isTauri()) await invoke<void>("plugin:tasks|issues_watch", { on, department, repo })
+/** The same for one lane's issues: `tasks-issues/<department>/<repo>[/<sub>]://live` (see `liveKey`). */
+export async function issuesWatch(on: boolean, department: string, repo: string, sub = ""): Promise<void> {
+  if (isTauri()) await invoke<void>("plugin:tasks|issues_watch", { on, department, repo, sub: sub || null })
 }
 
 /** Tries every pending receipt now; resolves with what is still pending. */

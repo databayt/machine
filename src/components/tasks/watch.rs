@@ -17,20 +17,28 @@ const RECEIPTS_LEASE: Duration = Duration::from_secs(75);
 
 /// The live name of one lane's issues, `None` for a repo that is not a name or a department too long to be one (the
 /// department may be empty: that is every department). The read itself takes both as it always did.
-fn issues_name(department: &str, repo: &str) -> Option<String> {
-    (department.chars().count() <= 64 && (repo.is_empty() || valid_repo(repo))).then(|| key("tasks-issues", &[department, repo]))
+/// A sub-department adds a third part; none keeps the two-part name.
+fn issues_name(department: &str, repo: &str, sub: &str) -> Option<String> {
+    let ok = department.chars().count() <= 64 && sub.chars().count() <= 64 && (repo.is_empty() || valid_repo(repo));
+    ok.then(|| {
+        let mut parts = vec![department, repo];
+        if !sub.is_empty() {
+            parts.push(sub);
+        }
+        key("tasks-issues", &parts)
+    })
 }
 
 /// Grants or renews the lease on one lane's issues (`on`), or ends it. One producer per lane.
-pub(super) fn issues<R: Runtime>(app: &AppHandle<R>, on: bool, department: String, repo: String) {
-    let Some(name) = issues_name(&department, &repo) else { return };
+pub(super) fn issues<R: Runtime>(app: &AppHandle<R>, on: bool, department: String, repo: String, sub: String) {
+    let Some(name) = issues_name(&department, &repo, &sub) else { return };
     if !on {
         live().stop(&name);
         return;
     }
     live().watch_app(app, &name, ISSUES_EVERY, ISSUES_LEASE, move || {
-        let (department, repos) = (department.clone(), (!repo.is_empty()).then(|| vec![repo.clone()]));
-        async move { serde_json::to_value(ghissues::issues(&department, repos).await).ok() }
+        let (department, sub, repos) = (department.clone(), sub.clone(), (!repo.is_empty()).then(|| vec![repo.clone()]));
+        async move { serde_json::to_value(ghissues::issues(&department, &sub, repos).await).ok() }
     });
 }
 
@@ -52,10 +60,11 @@ mod tests {
 
     #[test]
     fn a_lane_has_one_name_and_a_bad_one_none() {
-        assert_eq!(issues_name("tech", "kun").as_deref(), Some("tasks-issues/tech/kun"));
-        assert_eq!(issues_name("tech", "").as_deref(), Some("tasks-issues/tech/"));
-        assert_eq!(issues_name("tech", "a.b").as_deref(), Some("tasks-issues/tech/a_2e_b"));
-        assert_eq!(issues_name("", "kun").as_deref(), Some("tasks-issues//kun"));
-        assert_eq!(issues_name("tech", "a b"), None);
+        assert_eq!(issues_name("tech", "kun", "").as_deref(), Some("tasks-issues/tech/kun"));
+        assert_eq!(issues_name("tech", "", "").as_deref(), Some("tasks-issues/tech/"));
+        assert_eq!(issues_name("tech", "a.b", "").as_deref(), Some("tasks-issues/tech/a_2e_b"));
+        assert_eq!(issues_name("", "kun", "").as_deref(), Some("tasks-issues//kun"));
+        assert_eq!(issues_name("sales", "kun", "leads").as_deref(), Some("tasks-issues/sales/kun/leads"));
+        assert_eq!(issues_name("tech", "a b", ""), None);
     }
 }

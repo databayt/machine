@@ -1,7 +1,7 @@
 use super::*;
 use crate::tasks::{
     gh_args::{
-        OWNER, assign_args, assignees_args, dept_label, find_args, generated_args, reply_args,
+        OWNER, assign_args, assignees_args, dept_label, find_args, sub_label, generated_args, reply_args,
         search_args, take_args, valid_login,
     },
     gh_parse::reason_of,
@@ -111,19 +111,19 @@ fn the_argv_is_fixed_and_carries_values_as_single_arguments() {
             "-"
         ]
     );
-    assert!(search_args("", &[]).contains(&"--owner".to_owned()));
+    assert!(search_args("", "", &[]).contains(&"--owner".to_owned()));
 }
 
 #[test]
 fn a_department_filters_by_its_label_and_widens_the_page() {
-    let all = search_args("", &[]);
+    let all = search_args("", "", &[]);
     assert!(!all.contains(&"--label".to_owned()), "All keeps the plain search");
     let at = |a: &[String], k: &str| a.iter().position(|x| x == k).unwrap();
     assert_eq!(all[at(&all, "--limit") + 1], "50");
 
-    let one = search_args("Sales", &["mkan".to_owned()]);
+    let one = search_args("Sales", "", &["mkan".to_owned()]);
     assert!(one.contains(&format!("{OWNER}/mkan")), "one repo is asked of the server");
-    let sales = search_args("Sales", &[]);
+    let sales = search_args("Sales", "", &[]);
     assert_eq!(sales[at(&sales, "--label") + 1], "dept:sales");
     assert_eq!(sales[at(&sales, "--limit") + 1], "100");
     assert_eq!(sales.iter().filter(|a| *a == "--label").count(), 1);
@@ -213,4 +213,28 @@ fn marker_decides_generated() {
     assert!(!is_generated("<!-- kun: task=x -->\nweight=3 later in the body"));
     assert!(!is_generated("A human wrote this"));
     assert!(!is_generated("<!-- kun-toolkit: [] -->"));
+}
+
+#[test]
+fn a_sub_adds_a_second_label_that_gh_ands() {
+    let at = |a: &[String], k: &str| a.iter().position(|x| x == k).unwrap();
+    let base = search_args("Sales", "", &[]);
+    let leads = search_args("Sales", "Leads", &["mkan".to_owned()]);
+    let labels: Vec<&String> = leads.iter().enumerate().filter(|(_, a)| *a == "--label").map(|(i, _)| &leads[i + 1]).collect();
+    assert_eq!(labels, ["dept:sales", "sub:leads"]);
+    assert_eq!(leads[at(&leads, "--limit") + 1], "100");
+    assert_eq!(search_args("Sales", "  ", &[]), base, "an empty sub is today's search");
+    assert_eq!(base.iter().filter(|a| *a == "--label").count(), 1);
+}
+
+#[test]
+fn an_unclean_sub_or_a_sub_without_a_department_is_no_filter() {
+    let base = search_args("Sales", "", &[]);
+    for bad in ["a b", "x:y", "--limit", "a\nb", "é", "-x"] {
+        assert!(sub_label(bad).is_none(), "{bad:?}");
+        assert_eq!(search_args("Sales", bad, &[]), base, "{bad:?}");
+    }
+    assert!(sub_label(&"a".repeat(41)).is_none());
+    assert_eq!(sub_label("leads").as_deref(), Some("sub:leads"));
+    assert_eq!(search_args("", "leads", &[]), search_args("", "", &[]), "a sub needs its department");
 }

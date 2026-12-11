@@ -25,7 +25,7 @@ const REFRESH_MS = 120_000
 /** The rows shown before "Show all". */
 const FIRST = 20
 
-export function IssuesTab({ dept, repo, lang }: { dept: string; repo: string; lang: Locale }): React.JSX.Element | null {
+export function IssuesTab({ dept, repo, sub = "", lang }: { dept: string; repo: string; sub?: string; lang: Locale }): React.JSX.Element | null {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const inApp = useInMachine()
@@ -39,9 +39,9 @@ export function IssuesTab({ dept, repo, lang }: { dept: string; repo: string; la
   const [dialog, setDialog] = useState<Dialogs>(null)
   // One producer per lane: its event carries the lane in its name, so another lane's rows never arrive here.
   const { value } = useLive<IssuesView>({
-    event: `${liveKey("tasks-issues", dept, repo)}://live`,
-    load: () => getIssues(dept, repo ? [repo] : []),
-    watch: (on) => issuesWatch(on, dept, repo),
+    event: `${liveKey("tasks-issues", dept, repo, ...(sub ? [sub] : []))}://live`,
+    load: () => getIssues(dept, repo ? [repo] : [], sub),
+    watch: (on) => issuesWatch(on, dept, repo, sub),
     renewMs: REFRESH_MS,
     enabled: inApp === true,
   })
@@ -54,7 +54,7 @@ export function IssuesTab({ dept, repo, lang }: { dept: string; repo: string; la
     setAll(false)
     setPeople({})
     setErrors({})
-  }, [dept, repo])
+  }, [dept, repo, sub])
   useEffect(() => {
     let live = true
     // The GitHub name learned from an earlier Take; else the profile's.
