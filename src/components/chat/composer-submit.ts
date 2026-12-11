@@ -4,6 +4,9 @@ import { resolveTags } from "../files/actions";
 import { recordEdit } from "../gate/actions";
 import { type Attachment, mergeAttachments, withReferences } from "./attach";
 import { dirsOf, isFileTag, parseTags, tagAttachments } from "./mention-pure";
+import { isModelTag } from "./model-mention-pure";
+import { withCite } from "./cite-pure";
+import { getCite, setCite } from "./cite-store";
 import { editsOf } from "./live-pure";
 import type { ComposerEnv } from "./composer-env";
 import type { composerWrite } from "./composer-write";
@@ -24,7 +27,8 @@ export function composerSubmit(env: ComposerEnv, w: ReturnType<typeof composerWr
     const sent = text;
     const stop = canSend?.(sent, attached.some((a) => a.kind === "crm")) ?? null;
     if (stop) return setNotice(stop);
-    const tags = mentionOn ? parseTags(sent).filter((x) => isFileTag(x.path)) : [];
+    // A model named in the words (`@opus`) is text for the agent: it is never looked up as a path.
+    const tags = mentionOn ? parseTags(sent).filter((x) => isFileTag(x.path) && !isModelTag(x.path, props.mentionModels)) : [];
     const go = (tagged: Attachment[]) => {
       const voiced = dictated.current !== null && sent.includes(dictated.current);
       // A dictated word the person changed before sending is a lesson: heard -> sent (the gate learns pairs seen twice).
@@ -33,7 +37,9 @@ export function composerSubmit(env: ComposerEnv, w: ReturnType<typeof composerWr
       if (heard && voice?.dept) for (const p of editsOf(heard, sent)) void recordEdit(p.heard, p.sent, voice.dept);
       dictated.current = null;
       const refs = mergeAttachments([...repoChips, ...attached], tagged);
-      onSend(withReferences(sent, refs), voiced ? "voice" : "typed", dirsOf(refs));
+      // A quote picked in a reply goes first, as `> ` lines; it is spent with this send.
+      onSend(withReferences(withCite(sent, getCite()), refs), voiced ? "voice" : "typed", dirsOf(refs));
+      setCite(null);
       dismissed.current = null;
       // Words typed while the tags were being looked up stay in the box.
       setText((now) => (now === sent ? "" : now.startsWith(sent) ? now.slice(sent.length).trimStart() : now));

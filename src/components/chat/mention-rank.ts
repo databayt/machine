@@ -9,7 +9,7 @@ import { normWord } from "./keywords.ts"
 /** A path query: it starts with "~", "/" or ".", or holds a "/". Assets never answer one. */
 export const isPathQuery = (fragment: string): boolean => /^[~/.]/.test(fragment) || fragment.includes("/")
 
-const fold = (s: string): string => s.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).map(normWord).join(" ")
+export const fold = (s: string): string => s.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).map(normWord).join(" ")
 
 /** The assets a word filters: id, or title in either language, folded like the skills (Arabic forms joined). A bare "@" gives the first few; at most `max`. */
 export function filterAssets(items: readonly MediaItem[] | null, fragment: string, bare = 5, max = 8): MediaItem[] {
@@ -40,14 +40,14 @@ export interface Source {
   kind: "disk" | "cloud"
 }
 
-export type Scope = { kind: "repo" | "cdn" | "crm"; q: string } | { kind: "cloud"; id: string; q: string }
+export type Scope = { kind: "repo" | "cdn" | "crm" | "session"; q: string } | { kind: "cloud"; id: string; q: string }
 
 /** The prefix a fragment starts with (`repo:`, `cdn:`, `crm:`, or a cloud drive that exists), or null. `C:\x` is not one. */
 export function scopeOf(fragment: string, cloudIds: readonly string[] = []): Scope | null {
   const m = /^([A-Za-z][A-Za-z0-9-]*):([\s\S]*)$/.exec(fragment)
   if (!m) return null
   const id = m[1]!.toLowerCase()
-  if (id === "repo" || id === "cdn" || id === "crm") return { kind: id, q: m[2]! }
+  if (id === "repo" || id === "cdn" || id === "crm" || id === "session") return { kind: id, q: m[2]! }
   return cloudIds.includes(id) ? { kind: "cloud", id, q: m[2]! } : null
 }
 

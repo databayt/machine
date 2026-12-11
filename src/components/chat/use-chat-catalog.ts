@@ -5,6 +5,7 @@ import type { CatalogItem } from "../root/types";
 import { type CommandName, commandEntries, completeArgs, hiddenByCommand } from "./command-pure";
 import type { FormulaMeta } from "../pack/types";
 import { type SlashEntry, matchSkills, packIds } from "./keywords";
+import { nativeEntries } from "./native-pure";
 import { loadCatalog } from "../menu/data";
 import { formulas as loadFormulas } from "../pack/actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -58,10 +59,12 @@ export function useChatCatalog(s: Bag1) {
     // A command wins over a skill of the same name: the skill's row is not offered.
     return [
       ...commandEntries(isAr, cmdData.snap.toolIds, pickNow?.label || pickNow?.model || null),
+      // Claude Code's own /goal, /compact and /clear: the Claude lane only, sent as typed.
+      ...nativeEntries(isAr, target),
       ...formulas,
       ...skills.filter((x) => !hiddenByCommand(x.name, cmdData.snap.toolIds)).sort((a, b) => a.group - b.group || a.name.localeCompare(b.name)),
     ];
-  }, [formulaList, catalog, ctx.dept, hidden, isAr, cmdData.snap.toolIds, pickNow]);
+  }, [formulaList, catalog, ctx.dept, hidden, isAr, cmdData.snap.toolIds, pickNow, target]);
   /** The rows for a command's argument (`/model op`): the models, efforts, agents or targets that fit. */
   const commandArgs = useCallback(
     (command: CommandName, fragment: string) => completeArgs(command, fragment, { isAr, lanes: cmdData.snap.lanes, rows: cmdData.snap.rows, current: target }),

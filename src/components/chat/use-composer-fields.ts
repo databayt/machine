@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import type { IntentHint, IntentOption } from "../intent/types";
 import type { AppliedFix } from "./live-pure";
 import type { ComposerProps } from "./composer-props";
+import { IDLE, type Recall } from "./recall-pure";
 
 export type GhostText = { forText: string; text: string; hint?: boolean };
 export type IntentRead = { forText: string; hint: IntentHint; options: IntentOption[] };
@@ -21,6 +22,8 @@ export function useComposerFields(text: string, ghost: ComposerProps["ghost"], h
 
   /** The last dictated piece: the next send is `voice` while the box still holds it. */
   const dictated = useRef<string | null>(null);
+  /** ArrowUp recall: which earlier prompt of this chat the box shows (none: the box is the person's own). */
+  const recall = useRef<Recall>(IDLE);
   /** The completion shown after the caret, for the text it was asked for. */
   const [ghostText, setGhostText] = useState<GhostText | null>(null);
   const ghostSeq = useRef(0);
@@ -52,7 +55,7 @@ export function useComposerFields(text: string, ghost: ComposerProps["ghost"], h
   /** The text as the dictation left it, to learn what the person changed before sending. */
   const heardFull = useRef<string | null>(null);
   return {
-    slashIdx, setSlashIdx, slashOff, setSlashOff, pickerOpen, setPickerOpen, overflowing, setOverflowing, listId, dictated,
+    slashIdx, setSlashIdx, slashOff, setSlashOff, pickerOpen, setPickerOpen, overflowing, setOverflowing, listId, dictated, recall,
     ghostText, setGhostText, ghostSeq, nextOff, setNextOff, ghostRef, hintRef, intent, setIntent, optionAt, setOptionAt,
     intentTick, setIntentTick, optionsId, textRef, spellRef, applied, pendingCaret, flash, setFlash, flashTimer, voiceDraft, setVoiceDraft, heardFull,
   };

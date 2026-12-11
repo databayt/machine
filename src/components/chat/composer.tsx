@@ -8,6 +8,9 @@ import { copy } from "./config";
 import { dropCrmTags } from "./private-pure";
 import { SlashMenu } from "./slash";
 import { mentionCopy } from "./mention-config";
+import { trigger } from "./trigger-config";
+import { CiteButton, CiteChip } from "./cite";
+import { setCite, useCite } from "./cite-store";
 import { ComposerAttachments } from "./composer-attachments";
 import { ComposerEnd } from "./composer-end";
 import { ComposerField } from "./composer-field";
@@ -70,6 +73,12 @@ export function Composer(props: ComposerProps) {
   useComposerProbe(text, onProbe, ed);
   const mn = useComposerMenu(text, isAr, menuPlacement, props, ed, fl);
   const mk = useComposerMarks(text, busy, mn.slashOpen, props, ed, fl);
+  // Cite: a quote picked in a reply waits above the box; the box takes the keyboard when it arrives.
+  const cite = useCite();
+  const hasCite = !!cite;
+  useEffect(() => {
+    if (hasCite) ed.ref.current?.focus();
+  }, [hasCite, ed.ref]);
   const base: ComposerBase = { props, lang, isAr, t, text, setText, setWritten, menuPlacement, at, ed, fl, mn, mk };
   const sh = composerShown(base);
   const env: ComposerEnv = { ...base, sh };
@@ -90,6 +99,7 @@ export function Composer(props: ComposerProps) {
 
   return (
     <>
+      {menuPlacement === "flow" && <CiteButton isAr={isAr} />}
       {props.queue && <QueueRows queue={props.queue} busy={busy} isAr={isAr} />}
       <div className="relative">
         {/* The composed sentence is not drawn over the box (Abdout, 2026-12-02): Tab still fills it, silently. */}
@@ -107,6 +117,7 @@ export function Composer(props: ComposerProps) {
           className="flex min-h-[60px] w-full flex-col rounded-[30px] border border-border/60 bg-background p-2 shadow-[0_4px_16px_-10px_rgb(0_0_0/0.10)] transition-shadow focus-within:shadow-[0_4px_18px_-10px_rgb(0_0_0/0.14)]"
         >
           {topChip && <ComposerChip label={topChip.label} onRemove={topChip.onRemove} removeLabel={t(copy.remove)} isAr={isAr} />}
+          {cite && <CiteChip cite={cite} isAr={isAr} onComment={(comment) => setCite({ ...cite, comment })} onRemove={() => setCite(null)} onDone={() => ed.ref.current?.focus()} />}
           {at.repoChips.length + at.attached.length > 0 && (
             <ComposerAttachments
               items={[...at.repoChips, ...at.attached]}
@@ -188,7 +199,7 @@ export function Composer(props: ComposerProps) {
             listId={listId}
             onPick={(e) => void pickSlash(e, true)}
             onHover={fl.setSlashIdx}
-            menuLabel={menu?.kind === "mention" ? mentionCopy.label : undefined}
+            menuLabel={menu?.kind === "mention" ? mentionCopy.label : menu?.kind === "issue" ? trigger.issuesLabel : menu?.kind === "dollar" ? trigger.skillsLabel : undefined}
             placement={menuPlacement}
             query={menu?.fragment ?? ""}
           />

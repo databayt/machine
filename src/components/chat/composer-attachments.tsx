@@ -7,6 +7,7 @@ import {
   LinkIcon,
   LockIcon,
   MessageCircleIcon,
+  MessagesSquareIcon,
   MusicIcon,
   UserRoundIcon,
   XIcon,
@@ -53,6 +54,8 @@ export function ComposerAttachments({ items, isAr, t, onRemove }: { items: Attac
               <UserRoundIcon className="size-5" aria-hidden />
             ) : a.kind === "cloud" ? (
               <CloudIcon className="size-5" aria-hidden />
+            ) : a.kind === "session" ? (
+              <MessagesSquareIcon className="size-5" aria-hidden />
             ) : a.kind === "whatsapp" ? (
               <MessageCircleIcon className="size-5" aria-hidden />
             ) : (

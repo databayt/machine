@@ -6,6 +6,8 @@ import { ContextLine } from "./context";
 import type { MenuPlacement } from "./slash";
 import { ModelPicker } from "./model-picker";
 import { readPick } from "./target-pure";
+import { modelMentions } from "./model-mention-pure";
+import { userPrompts } from "./recall-pure";
 import type { Bag21 } from "./chat-bag";
 import type { ComponentProps } from "react";
 
@@ -15,7 +17,7 @@ type ComposerBase = Pick<
   | "settings" | "lang" | "onSend" | "canSend" | "onStop" | "busy" | "fill" | "repo" | "onRefine" | "ghost" | "onDraft" | "onProbe"
   | "onAcceptChip" | "onDismissChip" | "skillMatches" | "slashEntries" | "commandTools" | "commandArgs" | "modelPicker"
   | "onCommandOpen" | "onPickFormula" | "onAttachVideo" | "plus" | "onOpenSource" | "chip" | "spell" | "voice" | "block"
-  | "onFocusHere" | "autoFocus" | "queue"
+  | "onFocusHere" | "autoFocus" | "queue" | "mentionModels" | "sessionId" | "history"
 >;
 
 export function chatPanels(s: Bag21) {
@@ -24,7 +26,7 @@ export function chatPanels(s: Bag21) {
     toggleSettings, isAr, startGear, draftComposed, messages, cmdData, target, pickNow, privChat, applyModelPick,
     loadCommandModels, submitText, canSend, stopJob, fill, routes, refineText, ghost, onDraft, probe, acceptChip,
     dismissChip, skillMatches, slashEntries, commandArgs, onCommandOpen, pickFormula, attachVideo, refineChip,
-    liveProps, queue,
+    liveProps, queue, session,
   } = s;
   const contextLine = (
     <ContextLine
@@ -108,6 +110,10 @@ export function chatPanels(s: Bag21) {
     plus: gear.plus,
     onOpenSource: gear.openSource,
     chip: refineChip,
+    // "@opus" in a message, "@session" without the chat itself, and ArrowUp recall of this chat's own prompts.
+    mentionModels: modelMentions(cmdData.snap.lanes, privChat),
+    sessionId: session ?? null,
+    history: userPrompts(messages),
     ...liveProps,
     autoFocus: true,
   };

@@ -4,6 +4,8 @@ import type { PathMatch } from "../files/types.ts"
 import type { MediaItem } from "../media/types.ts"
 import type { SlashEntry } from "./keywords.ts"
 import { mentionCopy as M } from "./mention-config.ts"
+import { modelRows, type ModelMention } from "./model-mention-pure.ts"
+import { filterSessions, sessionRows, type Peer } from "./session-mention-pure.ts"
 import { CRM_MAX, type CrmRead, type Place, type RepoPick, type Source, filterAssets, filterRepos, isPathQuery, matchPlaces, places, scopeOf } from "./mention-rank.ts"
 
 export interface MentionRows {
@@ -17,6 +19,12 @@ export interface MentionRows {
   sources?: readonly Source[] | null
   repos?: readonly RepoPick[] | null
   crm?: CrmRead | null
+  /** The models the picker lists (the Models group); null or empty: the group is absent. */
+  models?: readonly ModelMention[] | null
+  /** The other sessions (the Sessions group); null: the command is missing or not answered, the group is absent. */
+  sessions?: readonly Peer[] | null
+  /** This chat's own session, left out of the list. */
+  ownSession?: string | null
 }
 
 const entry = (e: Partial<SlashEntry> & Pick<SlashEntry, "kind" | "id" | "name" | "title" | "group">): SlashEntry => ({ hint: "", keywords: [], ...e })
@@ -76,6 +84,10 @@ export function mentionEntries(r: MentionRows): SlashEntry[] {
       out.push(entry({ kind: "record", id: `${h.repo}:${h.sub}:${h.id}`, name: h.name, title: h.name, hint: `${h.repo} · ${h.stage}`, group: 8 }))
     return out
   }
+  if (scope?.kind === "session") {
+    out.push(...sessionRows(filterSessions(r.sessions, scope.q, r.ownSession ?? null, 8, 10), r.isAr))
+    return out
+  }
   if (scope?.kind === "cloud") {
     fileRows(r.files ?? [], f)
     return out
@@ -83,11 +95,15 @@ export function mentionEntries(r: MentionRows): SlashEntry[] {
   if (f === "") {
     for (const m of (r.files ?? []).slice(0, BARE_FILES)) out.push(entry({ kind: "path", id: m.path, name: m.shown, title: m.shown, value: m.shown, dir: m.dir, complete: !m.dir, group: 4 }))
     placeRows(list)
+    out.push(...modelRows(r.models, "", r.isAr))
+    out.push(...sessionRows(filterSessions(r.sessions, "", r.ownSession ?? null), r.isAr))
     return out
   }
   fileRows(r.files ?? [], f)
   if (!isPathQuery(f)) {
     placeRows(matchPlaces(list, f))
+    out.push(...modelRows(r.models, f, r.isAr))
+    out.push(...sessionRows(filterSessions(r.sessions, f, r.ownSession ?? null), r.isAr))
     repoRows(filterRepos(r.repos ?? null, f, WORD_REPOS))
     assetRows(filterAssets(r.assets, f))
   }

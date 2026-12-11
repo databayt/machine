@@ -4,6 +4,7 @@ import { takesSuggestion } from "./suggest-pure";
 import { clockFor, nextWord, noteKey } from "./pause-pure";
 import { liveFix, pairKey, undoFix } from "./live-pure";
 import type { SlashEntry } from "./keywords";
+import { onEdgeLine, recallStep } from "./recall-pure";
 import type { ComposerEnv } from "./composer-env";
 import type { composerWrite } from "./composer-write";
 import type { composerOptions } from "./composer-options";
@@ -17,9 +18,9 @@ export function composerKeys(
   submit: () => void,
 ) {
   const { props, text, setText, setWritten, ed, fl, mn, mk, sh } = env;
-  const { settings, next, onNextUsed } = props;
+  const { settings, next, onNextUsed, history } = props;
   const { ref, setCaret, setRefineError, beforeRefine } = ed;
-  const { spellRef, textRef, applied, setFlash, pendingCaret, flashTimer, setSlashIdx, setSlashOff, setNextOff, setGhostText, setOptionAt } = fl;
+  const { recall, spellRef, textRef, applied, setFlash, pendingCaret, flashTimer, setSlashIdx, setSlashOff, setNextOff, setGhostText, setOptionAt } = fl;
   const { slashOpen, slashItems, slashAt, menu, slashKey } = mn;
   const { chipShown } = mk;
   const { nextShown, composedShown, ghostShown, intentShown, optionsOpen, optionAtShown, optionsShown } = sh;
@@ -97,6 +98,25 @@ export function composerKeys(
         e.preventDefault();
         e.stopPropagation();
         setSlashOff(slashKey);
+        return;
+      }
+    }
+    // ArrowUp in an empty box brings back this chat's last prompt, and goes on back; ArrowDown goes forward. Edit one and it is a draft again.
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && history?.length && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      const out = el.selectionStart === el.selectionEnd ? recallStep(recall.current, e.key, text, history, onEdgeLine(text, el.selectionStart, e.key)) : null;
+      if (out) {
+        e.preventDefault();
+        recall.current = out.state;
+        applied.current = null;
+        pendingCaret.current = out.text.length;
+        setWritten(out.text);
+        requestAnimationFrame(() => {
+          const box = ref.current;
+          if (!box) return;
+          box.setSelectionRange(out.text.length, out.text.length);
+          setCaret(out.text.length);
+        });
         return;
       }
     }

@@ -1,12 +1,13 @@
 "use client";
 
-import { ClapperboardIcon, CloudIcon, FileIcon, FolderIcon, HardDriveIcon, HomeIcon, ImageIcon, ImagesIcon, UserRoundIcon, UsersIcon } from "lucide-react";
+import { CircleDotIcon, ClapperboardIcon, CloudIcon, FileIcon, FolderIcon, HardDriveIcon, HomeIcon, ImageIcon, ImagesIcon, MessagesSquareIcon, UserRoundIcon, UsersIcon } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import { command as commandCopy } from "./command-config";
 import { nameColumn } from "./command-pure";
 import { mentionCopy } from "./mention-config";
+import { trigger } from "./trigger-config";
 import { copy, tr } from "./config";
 import { matchSpan, type SlashEntry } from "./keywords";
 import { RepoIcon } from "./repo-logo";
@@ -14,7 +15,7 @@ import { iconFor } from "./suggestions";
 import { TargetLogo } from "./target-logo";
 
 // Group 3 (an argument's completions) has no heading: the box already says what is being completed.
-const GROUP = { [-1]: commandCopy.slashCommands, 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills, 3: null, 4: mentionCopy.files, 5: mentionCopy.assets, 6: mentionCopy.places, 7: mentionCopy.reposGroup, 8: mentionCopy.crmGroup } as const;
+const GROUP = { [-1]: commandCopy.slashCommands, 0: copy.slashFormulas, 1: copy.slashPack, 2: copy.slashSkills, 3: null, 4: mentionCopy.files, 5: mentionCopy.assets, 6: mentionCopy.places, 7: mentionCopy.reposGroup, 8: mentionCopy.crmGroup, 9: trigger.modelsGroup, 10: trigger.sessionsGroup, 11: trigger.issuesGroup } as const;
 
 /** `over`: an overlay under the box (the home, where the box sits mid-screen). `flow`: in the page right under the box, which moves up (a chat, where the box is at the bottom). */
 export type MenuPlacement = "over" | "flow";
@@ -115,10 +116,11 @@ function RowText({ e, query, col }: { e: SlashEntry; query: string; col: number 
     return <span className="block min-w-0 flex-1 truncate text-muted-foreground" dir="auto">{e.title}</span>;
   }
   const columned = e.kind === "command" || e.kind === "skill" || e.kind === "argument";
-  const name = e.kind === "command" || e.kind === "skill" ? `/${e.name}` : e.title;
-  const desc = e.kind === "formula" || e.kind === "command" ? e.hint : e.kind === "skill" ? (e.title !== e.name ? e.title : e.hint) : e.kind === "argument" ? e.hint : (e.hint ?? "");
+  // An issue leads with its number (the title follows as the description); a model's id and an issue's number are left-to-right text.
+  const name = e.kind === "command" || e.kind === "skill" ? `/${e.name}` : e.kind === "issue" ? e.name : e.title;
+  const desc = e.kind === "formula" || e.kind === "command" ? e.hint : e.kind === "skill" ? (e.title !== e.name ? e.title : e.hint) : e.kind === "argument" ? e.hint : e.kind === "issue" ? e.title : (e.hint ?? "");
   // A command, a path, a repo key or a folder is left-to-right text: its own isolate keeps it from flipping in an Arabic line.
-  const ltr = columned || e.kind === "repo" || (e.kind === "path" && e.id !== `here:${e.value}`);
+  const ltr = columned || e.kind === "repo" || e.kind === "issue" || (e.kind === "path" && e.id !== `here:${e.value}`);
   const nameNode = <Hit text={name} query={query} />;
   return (
     <>
@@ -195,7 +197,9 @@ export function SlashMenu({
               {e.kind === "place" && <PlaceIcon icon={e.icon} />}
               {e.kind === "repo" && <RepoIcon className={ICON} />}
               {e.kind === "record" && <UserRoundIcon className={ICON} aria-hidden />}
-              {e.kind === "argument" && <TargetLogo src={e.logo} />}
+              {(e.kind === "argument" || e.kind === "model") && <TargetLogo src={e.logo} />}
+              {e.kind === "session" && <MessagesSquareIcon className={ICON} aria-hidden />}
+              {e.kind === "issue" && <CircleDotIcon className={ICON} aria-hidden />}
               {e.kind === "asset" &&
                 (e.thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a CDN thumbnail, 24px

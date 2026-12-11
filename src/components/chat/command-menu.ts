@@ -52,7 +52,7 @@ export const hiddenByCommand = (skillName: string, tools: ReadonlySet<string> | 
 
 /** What the box's text offers right now: the rows, which kind of menu, where its fragment starts. */
 export interface Menu {
-  kind: "word" | "argument" | "mention"
+  kind: "word" | "argument" | "mention" | "dollar" | "issue"
   /** The text offset the fragment starts at (a "/" for the word, the first character of an argument). */
   start: number
   fragment: string

@@ -6,7 +6,7 @@ import type { PickedRepo } from "../repositories/pure"
 export interface Attachment {
   /** Unique within the composer: the library id, or the file path. */
   key: string
-  kind: "image" | "video" | "audio" | "folder" | "link" | "file" | "whatsapp" | "repo" | "crm" | "cloud"
+  kind: "image" | "video" | "audio" | "folder" | "link" | "file" | "whatsapp" | "repo" | "crm" | "cloud" | "session"
   title: string
   /** The CDN url or the absolute local path, as the message cites it. */
   ref: string

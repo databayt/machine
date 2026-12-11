@@ -7,6 +7,7 @@ import type { GateSource } from "../gate/types";
 import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
 import type { SpellKit } from "./live-pure";
 import type { QueueUi } from "./queue-rows";
+import type { ModelMention } from "./model-mention-pure";
 
 /** A brief an option writes into the box; a new object (`n`) is a new fill. */
 export interface Fill {
@@ -116,6 +117,12 @@ export interface ComposerProps {
   menuPlacement?: MenuPlacement;
   /** A `flow` menu opened or changed: the chat keeps its end in view. */
   onMenuFlow?: () => void;
+  /** The models the "@" menu can name ("ask @opus to review"): the picker's list. Naming one never changes the chat's model. */
+  mentionModels?: ModelMention[];
+  /** This chat's own session id: the "@session" list leaves it out. */
+  sessionId?: string | null;
+  /** The prompts this chat has sent, oldest first: ArrowUp in the empty box recalls them. */
+  history?: string[];
   /** The model picker a bare `/model` opens, in the menu's place; without it a bare `/model` is answered in the chat. */
   modelPicker?: (p: { onClose: () => void; placement: MenuPlacement }) => React.ReactNode;
 }

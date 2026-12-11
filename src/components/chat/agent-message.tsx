@@ -44,7 +44,12 @@ export function AgentMessage({
           <span>{note.note}</span>
         </p>
       )}
-      {note.rest && <Prose text={note.rest} />}
+      {/* data-cite: text selected here can be quoted in the composer (Cite). */}
+      {note.rest && (
+        <div data-cite>
+          <Prose text={note.rest} />
+        </div>
+      )}
       {!m.streaming && <DoRows actions={m.doActions} lang={lang} isAr={isAr} />}
       {m.files?.length ? <Pictures files={m.files} isAr={isAr} /> : null}
       {m.error && (

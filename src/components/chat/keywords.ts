@@ -160,7 +160,7 @@ export function slashContext(text: string, caret: number): { start: number; frag
 /** One row of the slash menu. */
 export interface SlashEntry {
   /** `command` (a chat command: `/model`) and `argument` (a completion of one: `opus`) come before the formulas and skills. */
-  kind: "formula" | "skill" | "command" | "argument" | "path" | "asset" | "place" | "repo" | "record" | "note"
+  kind: "formula" | "skill" | "command" | "argument" | "path" | "asset" | "place" | "repo" | "record" | "note" | "model" | "session" | "issue"
   /** A formula id, or a catalog id. */
   id: string
   /** What is typed after "/": a skill's name, a formula's id, a command's name. */
@@ -168,8 +168,8 @@ export interface SlashEntry {
   title: string
   hint: string
   keywords: string[]
-  /** -1 the commands, 0 the department's formulas, 1 its pack's skills, 2 the other skills, 3 an argument's completions (no heading), 4 the "@" menu's files, 5 its assets, 6 its places, 7 its repos, 8 its CRM records and notes. */
-  group: -1 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+  /** -1 the commands, 0 the department's formulas, 1 its pack's skills, 2 the other skills, 3 an argument's completions (no heading), 4 the "@" menu's files, 5 its assets, 6 its places, 7 its repos, 8 its CRM records and notes, 9 its models, 10 its sessions, 11 the "#" menu's issues. */
+  group: -1 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11
   icon?: string | null
   /** A command's name, on a command row and on each of its argument rows. */
   command?: string

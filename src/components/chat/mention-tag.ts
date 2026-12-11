@@ -29,11 +29,11 @@ export function mentionContext(text: string, caret: number): MentionContext | nu
 }
 
 /** The words the menu writes before a colon: `@repo:`, `@cdn:`, `@crm:` and the cloud drives. */
-export const SCOPE_WORDS = ["repo", "cdn", "crm", "drive", "icloud", "archive"] as const
+export const SCOPE_WORDS = ["repo", "cdn", "crm", "session", "drive", "icloud", "archive"] as const
 const SCOPE_BARE = new RegExp(`^(${SCOPE_WORDS.join("|")}):$`)
 
-/** A tag that names a file or folder (Rust may resolve it). A bare prefix, and `repo:`, `cdn:` and `crm:` tags, never go to it. */
-export const isFileTag = (path: string): boolean => !SCOPE_BARE.test(path) && !/^(repo|cdn|crm):/.test(path)
+/** A tag that names a file or folder (Rust may resolve it). A bare prefix, and `repo:`, `cdn:`, `crm:` and `session:` tags, never go to it. */
+export const isFileTag = (path: string): boolean => !SCOPE_BARE.test(path) && !/^(repo|cdn|crm|session):/.test(path)
 
 /** Punctuation that ends a sentence, not a path. */
 const TRAILING = new Set([".", ",", ";", ":", "!", "?", ")", "،", "؛", "؟", '"', "'", "”", "’", "»"])
