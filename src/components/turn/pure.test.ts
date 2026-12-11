@@ -105,3 +105,24 @@ test("an unlinked machine leads, then the update; a staged update asks only for 
   assert.equal(install.items[0].title, "Install Kun 0.3.1")
   assert.equal(buildTurn({ ...base, linked: null }).items.length, 0)
 })
+
+const card = (level: "green" | "orange" | "red" | "unknown", missing = 0) =>
+  ({ id: "claude", kind: "lane", level, missing: Array.from({ length: missing }, (_, n) => ({ id: `s${n}`, title: { ar: "", en: "" }, stage: "x" })) }) as never
+
+test("a newcomer (a red card) sees the setup rows instead of the usual items", () => {
+  const r = buildTurn({ ...base, cases: [kase("c1", -30)], cards: [card("red", 2)], department: "support", update: { version: "9.9.9", current: "0.1.0", staged: false } as never })
+  assert.deepEqual(r.items.map((x) => x.id), ["do:run", "do:update-app"])
+  assert.ok(r.items.every((x) => x.kind === "do" && x.action))
+  assert.equal(r.items[0].title, "Finish setup (2 steps left)")
+})
+
+test("no department makes a newcomer even with green cards; a ready person keeps the usual items", () => {
+  assert.deepEqual(buildTurn({ ...base, cards: [card("green")], department: "" }).items.map((x) => x.id), ["do:open:settings", "do:update-app"])
+  const ready = buildTurn({ ...base, cards: [card("green")], department: "support", cases: [kase("c1", -30)] })
+  assert.deepEqual(ready.items.map((x) => x.id), ["support:c1"])
+})
+
+test("while the cards or the department are unknown nothing changes", () => {
+  assert.deepEqual(buildTurn({ ...base, cards: null, department: null, cases: [kase("c1", -30)] }).items.map((x) => x.id), ["support:c1"])
+  assert.deepEqual(buildTurn({ ...base, cards: [card("red", 1)], department: null, cases: [kase("c1", -30)] }).items.map((x) => x.id), ["support:c1"])
+})

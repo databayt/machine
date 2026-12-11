@@ -7,6 +7,7 @@ import { FILE_AGAIN, showAccept } from "./accept";
 import { InfoIcon, RotateCcwIcon } from "lucide-react";
 import type { Message } from "./message";
 import { BuildWithClaude } from "./seat-handoff";
+import { DoRows } from "./do-rows";
 import { Pictures } from "./pictures";
 import { TraceFold } from "./trace";
 import { copy } from "./config";
@@ -43,6 +44,7 @@ export function AgentMessage({
         </p>
       )}
       {note.rest && <Prose text={note.rest} />}
+      {!m.streaming && <DoRows actions={m.doActions} lang={lang} isAr={isAr} />}
       {m.files?.length ? <Pictures files={m.files} isAr={isAr} /> : null}
       {m.error && (
         <p

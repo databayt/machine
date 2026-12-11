@@ -10,12 +10,14 @@ import { busStop } from "../door/actions";
 import { copy } from "./config";
 import { gateFinish, speakReplyIfAvailable } from "../gate/actions";
 import { parseTurn } from "./block-pure";
+import { doMarkers } from "./actions";
+import { stripDoMarkers } from "./do-pure";
 import { plainFailure } from "./ready-pure";
 import { speak } from "../voice/actions";
 import { speakSummary } from "../gate/pure";
 import { stageSessionKey } from "./stage-pure";
 import { stop } from "./actions";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useStickToBottom } from "./use-stick-to-bottom";
 import { useSuggest } from "./use-suggest";
 import type { Bag5 } from "./chat-bag";
@@ -57,6 +59,19 @@ export function useChatRun(s: Bag5) {
     setMessages((all) => all.map((m, i) => (i === all.length - 1 ? f(m) : m)));
   }, []);
 
+  // A finished reply that carried markers: Rust checks them against the allowlist, the ones that pass become rows (the text is already clean).
+  const pendingRaw = messages.at(-1)?.doRaw;
+  useEffect(() => {
+    if (!pendingRaw) return;
+    let live = true;
+    void doMarkers(pendingRaw).then((acts) => {
+      if (live) setMessages((all) => all.map((m) => (m.doRaw === pendingRaw ? { ...m, doRaw: undefined, doActions: acts.length ? acts : undefined } : m)));
+    });
+    return () => {
+      live = false;
+    };
+  }, [pendingRaw]);
+
   /** A stage chat remembers its session, so the stage's discussion is its own chat next time. */
   const rememberStageSession = useCallback((id: string) => {
     const s = stageChat.current;
@@ -96,13 +111,16 @@ export function useChatRun(s: Bag5) {
             const failed = !e.ok && e.result !== "stopped";
             const why = failed ? plainFailure(e.result ?? "", isAr, chatPrivate.current) : null;
             // A finished turn that ends with a block: questions show the wizard, a plan the plan card, a spec the spec card.
+            const raw = m.text || e.result || "";
             const { prose, questions, plan, spec, remember } = failed
-              ? { prose: m.text || e.result || "", questions: null, plan: null, spec: null, remember: null }
-              : parseTurn(m.text || e.result || "");
+              ? { prose: raw, questions: null, plan: null, spec: null, remember: null }
+              : parseTurn(stripDoMarkers(raw));
             return {
               ...settle(m),
               streaming: false,
               text: prose,
+              // A setup reply ends with markers: they leave the text now; Rust checks them below and the allowed ones become rows.
+              doRaw: !failed && raw.includes("[[do:") ? raw : undefined,
               asked: questions,
               planBlock: plan,
               spec,

@@ -1,7 +1,6 @@
 use tauri::ipc::Channel;
 
 use super::{
-    cards,
     catalog::{self, Scope},
     config::OWNER,
     fix,
@@ -20,8 +19,7 @@ pub(super) async fn card_health() -> Result<Vec<model::CardHealth>, ReadinessErr
         let Some(catalog) = catalog else {
             return Ok(Vec::new());
         };
-        let seats: Vec<String> = crate::brainstorm::seat_infos().into_iter().filter(|s| s.adapter).map(|s| s.id).collect();
-        Ok(cards::card_view(&catalog, state.as_ref(), &Scope::current(), &crate::agents::lanes_ready(), &seats))
+        Ok(super::snapshot::cards_now(&catalog, state.as_ref(), &Scope::current()))
     })
     .await
     .map_err(|e| ReadinessError::Other(e.to_string()))?

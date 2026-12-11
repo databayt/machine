@@ -22,6 +22,7 @@ use super::class::{
 use super::code::code_note;
 use super::extras::tagged_dirs;
 use super::fallback::{Cause, climb};
+use super::machine_aware;
 use super::notice::{
     dept_note, fallback_stop, is_arabic, lead_notes, no_route_message, private_refusal,
     private_waits, still_notice,
@@ -133,6 +134,8 @@ pub(super) async fn ask_turn(
     let arabic = is_arabic(&prompt);
     // The awareness and memory blocks: rendered once, only when this run could carry them on the Claude route.
     let (aware_block, memory_block) = opening_blocks(aware, kind, seat.is_some(), !resumed, settings.aware, &inputs.department, &inputs.resolved.profile.login, &prompt).await;
+    // The machine block: a newcomer's chat, or one that asks about setup, knows what this computer lacks.
+    let machine_block = machine_aware::block_for(&prompt, seat.is_some(), !resumed, &inputs.department, sub.as_deref()).await;
     // The data gate, before anything is spawned (or a free route's proxy is started). The class comes
     // from kun's files and the started task, never from a flag the webview sends.
     if !valid_job_id(&job_id) {
@@ -208,7 +211,7 @@ pub(super) async fn ask_turn(
             seat_text(&prompt, seat_context.as_deref(), brief.as_deref())
         } else {
             let block = aware_for(aware_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed, settings.aware);
-            with_handoff(with_route_line(with_context(with_aware(with_aware(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), memory_for(memory_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed)), block), context.as_deref()), &route_line), handoff.as_deref())
+            with_handoff(with_route_line(with_context(with_aware(with_aware(with_aware(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), memory_for(memory_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed)), block), machine_block.as_deref()), context.as_deref()), &route_line), handoff.as_deref())
         };
         let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), setup.extras, setup.env)?;
         job.seat.clone_from(&seat);
@@ -223,7 +226,7 @@ pub(super) async fn ask_turn(
         let text = if alt_seat.is_some() {
             with_context(prompt.clone(), seat_context.as_deref())
         } else {
-            with_route_line(with_context(assemble_prompt(&prompt, &inputs, false, &setup.suffix), context.as_deref()), &route_line)
+            with_route_line(with_context(with_aware(assemble_prompt(&prompt, &inputs, false, &setup.suffix), machine_block.as_deref()), context.as_deref()), &route_line)
         };
         let (extras, env) = if alt_seat.is_some() { (Vec::new(), Vec::new()) } else { (setup.extras, setup.env) };
         let mut job = build_job(&job_id, alt, text, setup.cwd, None, extras, env)?;

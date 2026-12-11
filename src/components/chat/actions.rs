@@ -11,6 +11,7 @@ use crate::{
 };
 
 use super::code::code_clone;
+use super::do_marker::{DoMarkers, parse_here};
 use super::pick::{pick_driver, run_state_of};
 use super::repo::{blocks_here, validate_repo};
 use super::running::cancel;
@@ -165,8 +166,16 @@ async fn ready(fresh: Option<bool>) -> Vec<ready::Ready> {
     tokio::task::spawn_blocking(move || ready::rows_now(fresh.unwrap_or(false))).await.unwrap_or_default()
 }
 
+/// `do_markers` — takes the `[[do:…]]` action markers out of a finished reply and returns the ones on the allowlist
+/// (a step the readiness catalog has, a settings page of the app) with the text the person reads. Nothing runs.
+#[tauri::command]
+async fn do_markers(text: String) -> DoMarkers {
+    let shown = text.clone();
+    tokio::task::spawn_blocking(move || parse_here(&text)).await.unwrap_or(DoMarkers { prose: shown, actions: Vec::new() })
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready, suggest::suggest]
+    tauri::generate_handler![ask, refine, voice_clean, stop, repo_menu, blocks, cli_sessions, run_state, ready, suggest::suggest, do_markers]
 }

@@ -9,6 +9,7 @@ import { copy } from "./config";
 import { emitChatResult } from "./result";
 import { emptyTrace, traceOptions, traceReduce } from "./trace-pure";
 import { openHref } from "./home-ctx";
+import { runDo } from "./do-run";
 import { recordDismiss, recordPick } from "./home-log";
 import { runQuick, stationLog } from "../pack/actions";
 import { updateInstall, updateRestart } from "../health/actions";
@@ -28,6 +29,13 @@ export function chatOptions(s: Bag14) {
       await (item.restart ? updateRestart() : updateInstall()).catch((e: unknown) =>
         router.push(`/${lang}/settings/?updateError=${encodeURIComponent(String(e).slice(0, 200))}`),
       );
+      return;
+    }
+    if (item.kind === "do") {
+      // A newcomer's setup row runs on a tap only (the pencil does nothing); what happened, or why it did not, lands in the chat as a result.
+      if (edit || !item.action) return;
+      const out = await runDo(item.action, { lang, isAr: lang === "ar", push: (href) => router.push(href) });
+      emitChatResult({ session: null, source: "setup", title: out.ok ? item.title : `${item.title} · ${t(copy.resultFailed)}`, body: out.message });
       return;
     }
     if (item.kind === "link") {

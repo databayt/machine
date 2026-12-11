@@ -43,6 +43,9 @@ export function trailingBlock(text: string, info: string): { prose: string; json
 export function hideBlocks(text: string): string {
   let at = -1
   for (const b of BLOCKS) at = Math.max(at, text.lastIndexOf(FENCE + b))
+  // An action marker (`[[do:…]]`) ends a setup reply: it is never shown, finished or half written.
+  const marker = text.indexOf("[[do:")
+  if (marker >= 0) at = at < 0 ? marker : Math.min(at, marker)
   return at < 0 ? text : text.slice(0, at).trimEnd()
 }
 

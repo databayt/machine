@@ -34,6 +34,11 @@ test("a block that is not last is ignored, and bad JSON leaves the text exactly 
   assert.equal(trailingBlock("plain text", "kun-plan").prose, "plain text")
 })
 
+test("hideBlocks never shows an action marker, finished or half written", () => {
+  assert.equal(hideBlocks("Do this.\n[[do:run]]"), "Do this.")
+  assert.equal(hideBlocks("Do this.\n[[do:fi"), "Do this.")
+})
+
 test("hideBlocks cuts a streaming text at the last opener of any block", () => {
   assert.equal(hideBlocks("Just prose"), "Just prose")
   assert.equal(hideBlocks('Prose.\n\n```kun-plan\n{ "film": { "a"'), "Prose.")

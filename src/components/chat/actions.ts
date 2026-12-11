@@ -5,7 +5,7 @@ import { shared } from "@/lib/once"
 import { localNext } from "../ondevice/actions"
 import type { DriverKind, Event } from "../driver/types"
 import type { Aware } from "../gabriel/types"
-import type { BlockEntry, RefineFocus, RepoEntry } from "./types"
+import type { BlockEntry, DoAction, DoMarkers, RefineFocus, RepoEntry } from "./types"
 import type { RunStateLike } from "./command-pure"
 import { protectTags } from "./mention-pure"
 import type { Ready } from "./ready-pure"
@@ -116,6 +116,16 @@ export async function suggest(conversation: string): Promise<string | null> {
     return await invoke<string | null>("plugin:chat|suggest", { conversation })
   } catch {
     return null
+  }
+}
+
+/** The action markers (`[[do:fix:<step>]]`…) of a finished reply that are on the allowlist; nothing runs. Never throws: no actions outside the app. */
+export async function doMarkers(text: string): Promise<DoAction[]> {
+  if (!isTauri() || !text.includes("[[do:")) return []
+  try {
+    return (await invoke<DoMarkers>("plugin:chat|do_markers", { text })).actions
+  } catch {
+    return []
   }
 }
 

@@ -29,7 +29,9 @@ export function homeOptions(s: Bag11) {
           labelEn: text,
         }))
       : [];
-  const options: HomeOption[] = scored && scored.length > 0 ? scored : mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
+  // A newcomer's setup rows (the turn's `do` items) take the place of all three; otherwise the ranked board, else the merge.
+  const setupRows = turnOptions.filter((o) => o.key.startsWith("turn:do:"));
+  const options: HomeOption[] = setupRows.length > 0 ? setupRows : scored && scored.length > 0 ? scored : mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
   /** While the box asks for a detail of the message, its options take the place of the rows. */
   const intentList = intentView?.options.length ? intentRows(intentView.slot, intentView.options) : null;
   const chosen =

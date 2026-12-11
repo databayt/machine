@@ -7,7 +7,7 @@ import { onFresh, onUpdateFresh } from "@/lib/fresh"
 import { loadTasks, type TasksView } from "../menu/data"
 import { hasMachineToken } from "../network/actions"
 import { getProfile } from "../profile/actions"
-import { readinessState } from "../setup/actions"
+import { readinessCards, readinessState } from "../setup/actions"
 import { updateCheck } from "../health/actions"
 import type { TurnInput, TurnItem } from "./pure"
 
@@ -46,6 +46,8 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
       view: null,
       update: null,
       linked: null,
+      cards: null,
+      department: profile.department ?? "",
     }
     const show = () => n === seq.current && setTurn(buildTurn({ ...input, now: Date.now() }))
     show()
@@ -57,6 +59,7 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
     void part(readinessState(), (v) => (input.gate = v?.gate ?? null))
     void part(updateCheck(), (v) => (input.update = v))
     void part(hasMachineToken(), (v) => (input.linked = v))
+    void part(readinessCards(), (v) => (input.cards = v))
     if (depts.includes("support")) void part(import("../support/actions").then((m) => m.supportState()), (v) => (input.cases = v?.cases.cases ?? null))
     if (depts.includes("sales")) void part(import("../sales/actions").then((m) => m.salesState()), (v) => (input.sales = v))
     if (profile.department) void part(loadTasks(profile.department), (v) => (input.view = v))

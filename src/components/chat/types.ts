@@ -15,6 +15,16 @@ name: string,
 path: string, };
 
 /**
+ * One thing a person may tap to do. Never run by the chat itself.
+ */
+export type DoAction = { "kind": "fix", id: string, } | { "kind": "run" } | { "kind": "heal" } | { "kind": "update-app" } | { "kind": "update-engine" } | { "kind": "doctor" } | { "kind": "open", route: string, };
+
+/**
+ * The reply with its markers taken out, and the actions that passed the allowlist.
+ */
+export type DoMarkers = { prose: string, actions: Array<DoAction>, };
+
+/**
  * One row of the list: `target` is `agent:codex` or `seat:chatgpt`.
  */
 export type Ready = { target: string, ready: boolean, reason: Reason | null, 

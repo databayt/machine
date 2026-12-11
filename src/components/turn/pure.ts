@@ -4,9 +4,12 @@ import type { GateView } from "../setup/types.ts"
 import type { Case } from "../support/types.ts"
 import type { SalesState } from "../sales/types.ts"
 import type { UpdateInfo } from "../health/types.ts"
+import type { CardHealth } from "../setup/types.ts"
+import type { DoAction } from "../chat/types.ts"
+import { newcomerRows } from "../chat/do-pure.ts"
 import { atRiskCases, slaClock, slaOf, waitingCases } from "../support/pure.ts"
 
-export type TurnKind = "setup" | "support" | "sales" | "issue" | "name" | "update" | "link"
+export type TurnKind = "setup" | "support" | "sales" | "issue" | "name" | "update" | "link" | "do"
 
 export interface TurnItem {
   id: string
@@ -22,6 +25,8 @@ export interface TurnItem {
   prompt: string
   /** Update items only: true when the new version is installed and a restart finishes it. */
   restart?: boolean
+  /** `do` items only (a newcomer's setup rows): what a tap runs. */
+  action?: DoAction
 }
 
 export interface TurnInput {
@@ -39,6 +44,10 @@ export interface TurnInput {
   update: UpdateInfo | null
   /** Whether this machine holds a kun token; false means it is not on the team's network. Null while unknown. */
   linked: boolean | null
+  /** The readiness cards (red, orange, green); null while unknown. With `department`, they say whether this person is a newcomer. */
+  cards?: CardHealth[] | null
+  /** The profile's default department ("" = none yet); null while unknown. */
+  department?: string | null
 }
 
 export const MAX_ITEMS = 3
@@ -61,6 +70,20 @@ export function buildTurn(i: TurnInput): { greeting: string; items: TurnItem[]; 
   const w = (en: string, ar: string) => (i.isAr ? ar : en)
   const has = (d: string) => i.depts.includes(d)
   const all: TurnItem[] = []
+
+  // A newcomer (a red or orange card, or no department yet) sees the setup rows instead of the usual three.
+  if (i.department != null && (i.cards != null || i.department.trim() === "")) {
+    const rows = newcomerRows(
+      { cards: (i.cards ?? []).map((c) => ({ level: c.level, missing: c.missing.length })), department: i.department, updateAvailable: !!i.update },
+      i.isAr,
+    )
+    if (rows.length > 0)
+      return {
+        greeting: greetingFor(i.isAr, i.now, i.name, 0),
+        items: rows.map((r, n) => ({ id: r.id, kind: "do" as const, dept: "", title: r.title, why: r.why, rank: n, due: null, prompt: "", action: r.action })),
+        more: 0,
+      }
+  }
 
   if (i.gate && (i.gate.level === "red" || i.gate.level === "orange")) {
     const n = i.gate.failing.length

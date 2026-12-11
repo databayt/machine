@@ -2,6 +2,7 @@
 import type { AskQuestion } from "./ask-pure.ts"
 import type { PlanView, SpecView } from "./block-pure.ts"
 import type { Remember } from "./remember-pure.ts"
+import type { DoAction } from "./types.ts"
 import type { StageView } from "./stage-pure.ts"
 import type { RunTrace } from "./trace-pure.ts"
 
@@ -45,6 +46,10 @@ export interface Message {
   spec?: SpecView | null
   /** The turn ended with a `kun-remember` block: drawn as a card the person may propose to the company brain. */
   remember?: Remember | null
+  /** A setup reply ended with action markers: the ones on the allowlist, drawn as rows to tap. Nothing runs without a tap. */
+  doActions?: DoAction[]
+  /** The finished reply as it came, markers included, until Rust has checked them (then `doActions`). */
+  doRaw?: string
   /** A turn written locally, no model: one stage of a film. */
   stage?: StageView | null
   /** Never retried, no turn actions. */
