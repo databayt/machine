@@ -142,7 +142,7 @@ export async function stationPlan(department: string, id: string, repo: string |
 
 /** Typed text to a formula id; never rejects, no match is `{ id: null }`. */
 export async function matchText(department: string, text: string, repo: string | null, focus: Partial<StationFocus> | null = null): Promise<Match> {
-  const none: Match = { id: null, confidence: 0, dept: null, set: {} }
+  const none: Match = { id: null, confidence: 0, dept: null, set: {}, read: [] }
   if (!isTauri()) return none
   try {
     return await invoke<Match>("plugin:pack|match_text", { department, text, repo, focus })
@@ -162,13 +162,26 @@ export async function formulas(department: string): Promise<FormulaMeta[]> {
 }
 
 /** Records a tap or a dismissal for the board's scoring (`~/.kun/machine/station-log.jsonl`); best effort. */
-export async function stationLog(department: string, repo: string | null, id: string, event: LogEvent): Promise<void> {
+export async function stationLog(department: string, repo: string | null, id: string, event: LogEvent, pos?: number): Promise<void> {
   if (!isTauri()) return
   try {
-    await invoke("plugin:pack|station_log", { department, repo, id, event })
+    await invoke("plugin:pack|station_log", { department, repo, id, event, pos })
     forget("pack:")
   } catch {
     // the log only sharpens the next board
+  }
+}
+
+/**
+ * Records which options were on screen, in slot order (ids only; "" holds the slot of a row with no formula id).
+ * Unlike a tap it leaves the board's cache alone: an impression changes nothing the board reads now.
+ */
+export async function stationShown(department: string, repo: string | null, ids: string[]): Promise<void> {
+  if (!isTauri()) return
+  try {
+    await invoke("plugin:pack|station_log", { department, repo, id: "", event: "shown", ids })
+  } catch {
+    // the log only sharpens a later ranker
   }
 }
 

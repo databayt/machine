@@ -17,9 +17,12 @@ use super::{
 pub enum LogEvent {
     Pick,
     Dismiss,
+    /// The options on screen, in slot order: the line carries `ids`, no `id`.
+    Shown,
 }
 
-/// One line of the log: `{ts, login, dept, repo, id, event}`.
+/// One line of the log: `{ts, login, dept, repo, id, event}`, plus `ids` on a `shown` line and `pos` on a `pick`
+/// when the slot is known. Old lines have neither and stay valid.
 #[derive(Serialize)]
 struct LogLine<'a> {
     ts: &'a str,
@@ -28,13 +31,35 @@ struct LogLine<'a> {
     repo: Option<&'a str>,
     id: &'a str,
     event: LogEvent,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ids: Option<&'a [String]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pos: Option<u32>,
 }
 
 /// The log line for one event, without the newline.
 #[must_use]
 pub fn log_line(ts: &str, login: &str, dept: &str, repo: Option<&str>, id: &str, event: LogEvent) -> String {
+    log_line_at(ts, login, dept, repo, id, event, &Slots::default())
+}
+
+/// Where an event happened on the home: the ordered ids on screen (`shown`) or the picked slot (`pick`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Slots<'a> {
+    pub ids: &'a [String],
+    pub pos: Option<u32>,
+}
+
+/// The most options one `shown` line may list; the home shows three.
+const MAX_SHOWN: usize = 8;
+
+/// [`log_line`] with the impression's ids and the picked slot.
+#[must_use]
+pub fn log_line_at(ts: &str, login: &str, dept: &str, repo: Option<&str>, id: &str, event: LogEvent, at: &Slots) -> String {
     let repo = repo.filter(|r| !r.is_empty());
-    serde_json::to_string(&LogLine { ts, login, dept, repo, id, event }).unwrap_or_default()
+    let ids = (event == LogEvent::Shown).then_some(at.ids);
+    let pos = if event == LogEvent::Pick { at.pos } else { None };
+    serde_json::to_string(&LogLine { ts, login, dept, repo, id, event, ids, pos }).unwrap_or_default()
 }
 
 /// A UTC time as `2026-11-22T09:30:00Z`, from seconds since the epoch.
@@ -155,6 +180,14 @@ pub fn log_event(dept: &str, repo: Option<&str>, id: &str, event: LogEvent) -> R
     log_event_in(&machine_dir()?, &saved_login(), dept, repo, id, event, now_secs())
 }
 
+/// [`log_event`] for the home's impressions (`ids`, slot order) and a pick's slot (`pos`).
+///
+/// # Errors
+/// As [`log_event`], and on an empty or invalid id in `ids`.
+pub fn log_event_at(dept: &str, repo: Option<&str>, id: &str, event: LogEvent, at: &Slots) -> Result<(), PackError> {
+    log_event_slots_in(&machine_dir()?, &saved_login(), dept, repo, id, event, at, now_secs())
+}
+
 fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -168,6 +201,20 @@ pub(super) fn log_event_in(
     event: LogEvent,
     now: u64,
 ) -> Result<(), PackError> {
+    log_event_slots_in(machine, login, dept, repo, id, event, &Slots::default(), now)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn log_event_slots_in(
+    machine: &Path,
+    login: &str,
+    dept: &str,
+    repo: Option<&str>,
+    id: &str,
+    event: LogEvent,
+    at: &Slots,
+    now: u64,
+) -> Result<(), PackError> {
     if !valid_name(dept) {
         return Err(PackError::BadName);
     }
@@ -176,9 +223,16 @@ pub(super) fn log_event_in(
     {
         return Err(PackError::BadRepo(r.to_owned()));
     }
-    if !valid_formula_id(id) {
+    if event == LogEvent::Shown {
+        // An impression names no single option: the ids on screen are the payload, ids only. A slot held by a row
+        // with no formula id (a turn row) is an empty string, so the other ids keep their slots.
+        let held = |i: &String| i.is_empty() || valid_formula_id(i);
+        if !id.is_empty() || at.ids.len() > MAX_SHOWN || !at.ids.iter().all(held) || at.ids.iter().all(String::is_empty) {
+            return Err(PackError::Station("shown ids are invalid".to_owned()));
+        }
+    } else if !valid_formula_id(id) {
         return Err(PackError::Station("formula id is invalid".to_owned()));
     }
     let login = if crate::profile::valid_login(login) { login } else { "" };
-    append_line(&log_path(machine), &log_line(&iso_utc(now), login, dept, repo, id, event))
+    append_line(&log_path(machine), &log_line_at(&iso_utc(now), login, dept, repo, id, event, at))
 }

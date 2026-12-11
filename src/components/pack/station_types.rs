@@ -247,6 +247,30 @@ fn known_kind<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     })
 }
 
+/// One formula the sentence reader ranked for the typed draft.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "pack/types.ts")]
+#[serde(default)]
+pub struct ReadItem {
+    pub id: String,
+    /// 0..1, best first.
+    pub score: f64,
+}
+
+/// The reader's list: a missing key, a null or a non-array is empty; a row without a string id and a number
+/// score is skipped, so one bad row never fails the whole match.
+fn lenient_read<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<ReadItem>, D::Error> {
+    let Some(Value::Array(rows)) = Option::<Value>::deserialize(d)? else { return Ok(Vec::new()) };
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| {
+            let id = row.get("id")?.as_str().filter(|s| !s.is_empty())?.to_owned();
+            let score = row.get("score")?.as_f64().filter(|n| n.is_finite())?;
+            Some(ReadItem { id, score })
+        })
+        .collect())
+}
+
 /// The switch's answer for typed text.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "pack/types.ts")]
@@ -261,4 +285,8 @@ pub struct Match {
     /// and the person); handed to `fill` with the id.
     #[serde(deserialize_with = "lenient_map")]
     pub set: BTreeMap<String, String>,
+    /// The sentence reader's ranked formulas for the draft, best first; empty from a station that sends none.
+    /// Only the home's ranker reads it: it never fills anything.
+    #[serde(deserialize_with = "lenient_read")]
+    pub read: Vec<ReadItem>,
 }

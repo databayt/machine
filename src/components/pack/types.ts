@@ -139,7 +139,7 @@ export type Keywords = { en: Array<string>, ar: Array<string>, };
 /**
  * What the person did with an option.
  */
-export type LogEvent = "pick" | "dismiss";
+export type LogEvent = "pick" | "dismiss" | "shown";
 
 /**
  * The switch's answer for typed text.
@@ -157,7 +157,12 @@ dept: string | null,
  * Slot values the sentence itself gave ("give the classroom scene to sedon" names the piece
  * and the person); handed to `fill` with the id.
  */
-set: { [key in string]: string }, };
+set: { [key in string]: string }, 
+/**
+ * The sentence reader's ranked formulas for the draft, best first; empty from a station that sends none.
+ * Only the home's ranker reads it: it never fills anything.
+ */
+read: Array<ReadItem>, };
 
 /**
  * What the UI shows about a department's pack.
@@ -255,6 +260,15 @@ blocks: Array<string>,
  * Words that make the action relevant (issue labels, keywords); empty = none.
  */
 triggers: Array<string>, };
+
+/**
+ * One formula the sentence reader ranked for the typed draft.
+ */
+export type ReadItem = { id: string, 
+/**
+ * 0..1, best first.
+ */
+score: number, };
 
 /**
  * A named place a home prompt runs: permission mode, model, effort, agent and an instruction

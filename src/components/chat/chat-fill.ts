@@ -17,7 +17,7 @@ export function chatFill(s: Bag13) {
   const {
     stationRef, setFormulaModel, setFormulaEffort, setFill, fillN, setRouteId, tapRef, slotsFor, ctx, focusRef,
     lastFill, gear, setSettingsOpen, carry, routes, probeN, formulaList, isAr, t, hidden, skillMatches, draft,
-    startRequest, sourceRef,
+    startRequest, sourceRef, setReadList,
   } = s;
   /** Writes a filled prompt into the box, caret at the end, nothing sent; the route is set silently. */
   const writeFilled = (
@@ -101,11 +101,14 @@ export function chatFill(s: Bag13) {
    */
   const probe = async (text: string): Promise<Chip | null> => {
     const n = ++probeN.current;
+    const dept = ctx.dept;
     const [m, route] = await Promise.all([
-      matchText(ctx.dept, text, ctx.repo || null, stationFocus(focusRef.current)),
+      matchText(dept, text, ctx.repo || null, stationFocus(focusRef.current)),
       routePreview(text, ctx.dept, ctx.repo || null).catch(() => null),
     ]);
     if (n !== probeN.current) return null;
+    // The reader's list goes to the home's ranker, never into the box; a match sent to another department says nothing about this one.
+    setReadList({ dept, items: m.dept ? [] : (m.read ?? []) });
     if (usableMatch(m)) {
       const meta = formulaList.list.find((f) => f.id === m.id);
       const label = (meta && (isAr ? meta.label_ar || meta.label_en : meta.label_en || meta.label_ar)) || m.id;

@@ -33,6 +33,7 @@ import { warmCards } from "./chat-cards";
 import { whenIdle } from "@/lib/idle";
 import type { useGear } from "../gear/content";
 import type { Locale } from "@/components/local/config";
+import type { ReadItem } from "../pack/types";
 
 export interface ChatProps {
   lang: Locale;
@@ -130,6 +131,11 @@ export function useChatState(props: ChatProps) {
   /** What the home remembers about each option (shown, picked, dismissed); the ref is the truth, the state is what ranking reads. */
   const [homeLog, setHomeLog] = useState<HomeLog>(EMPTY_LOG);
   const logRef = useRef<HomeLog>(EMPTY_LOG);
+  /**
+   * The sentence reader's list for the draft (`match.read`), kept under the department the probe ran in. State, not a ref:
+   * the vector re-ranks when it arrives. `chatFill.probe` writes it; `useChatVector` reads it for a non-empty box only.
+   */
+  const [readList, setReadList] = useState<{ dept: string; items: ReadItem[] }>({ dept: "", items: [] });
   /** The board the shown counts were last bumped for. */
   const bumpedFor = useRef<unknown>(null);
   /** The "why these options" lines of the home as it stands: the trace of the next first message keeps them. */
@@ -248,7 +254,7 @@ export function useChatState(props: ChatProps) {
     setFirstScores, splitOpen, setSplitOpen, firstDept, setFirstDept, splitOk, setSplitOk, targetRows, ready,
     cmdData, resumed, setResumed, jobId, setJobId, speakReplies, fill, setFill, boardAll, setBoardAll, board,
     setBoard, target, setTarget, pickNow, setPickNow, vocab, setVocab, gateKit, setGateKit, typed, setTyped,
-    typedTimer, rejected, homeLog, setHomeLog, logRef, bumpedFor, explainRef, running, setRunning, pendingResults,
+    typedTimer, rejected, readList, setReadList, homeLog, setHomeLog, logRef, bumpedFor, explainRef, running, setRunning, pendingResults,
     sprintOf, setSprintOf, stationRef, carry, draft, hintState, intentView, setIntentView, intentControl, detectRef,
     onDraft, routeId, setRouteId, fillN, formulaModel, setFormulaModel, formulaEffort, setFormulaEffort, runModel,
     filmRef, settingsOpen, setSettingsOpen, refresh, setRefresh, stageChat, rev, lockError, setLockError,

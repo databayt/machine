@@ -71,6 +71,21 @@ export function recordDismiss(l: HomeLog, id: string, nowMs: number): HomeLog {
   return { ...l, dismissals: trim({ ...l.dismissals, [id]: (l.dismissals[id] ?? 0) + 1 }), lastDismiss: trim({ ...l.lastDismiss, [id]: nowMs }) }
 }
 
+/** How long the three stay the same before they count as an impression: the reshuffles while a person types do not. */
+export const SHOWN_DEBOUNCE_MS = 1500
+
+/** The ordered ids as one string: two impressions are the same when it is. */
+export const impressionKey = (ids: readonly string[]): string => ids.join("|")
+
+/** An impression is worth a log line when something with a formula id is on screen and the order is not the last one logged. */
+export const shouldLogShown = (ids: readonly string[], lastKey: string | undefined): boolean =>
+  ids.some((id) => id !== "") && impressionKey(ids) !== lastKey
+
+/** The reader's list the ranker may use: only for the department it ran in, and only while the box has words. */
+export function readFor<T>(stored: { dept: string; items: T[] }, dept: string, boxHas: boolean, none: T[]): T[] {
+  return boxHas && stored.dept === dept ? stored.items : none
+}
+
 /** What goes into the two storage keys. */
 export const serializeLog = (l: HomeLog): { shown: string; log: string } => ({
   shown: JSON.stringify(l.shown),

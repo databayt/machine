@@ -18,7 +18,7 @@ import type { Bag14 } from "./chat-bag";
 export function chatOptions(s: Bag14) {
   const {
     router, lang, startRequest, ctx, setFill, fillN, setSettingsOpen, saveLog, logRef, setHomeLog, writeFilled,
-    stationRef, routes, setRouteId, fillWith, running, setRunning, explainRef, t,
+    stationRef, routes, setRouteId, fillWith, running, setRunning, explainRef, t, scored,
   } = s;
   /** A "Your turn" row: switch to its department, put the prepared prompt in the box, open the gear. */
   /** A "For you" row: a tap starts its request in its own department; the pencil (`edit`) puts it in the box. */
@@ -58,7 +58,9 @@ export function chatOptions(s: Bag14) {
   /** A tap: a formula option fills the box with the station's script (no model) and the person presses Send; a quick action writes its brief and refines. */
   const pickOption = async (o: HomeOption) => {
     if (o.logId) {
-      void stationLog(ctx.dept, ctx.repo || null, o.logId, "pick");
+      // The slot among the three on screen; absent when the tapped row is not one of the ranked options (the "/" menu, a detail's rows).
+      const slot = scored?.findIndex((x) => x.key === o.key) ?? -1;
+      void stationLog(ctx.dept, ctx.repo || null, o.logId, "pick", slot >= 0 ? slot : undefined);
       saveLog(recordPick(logRef.current, o.logId));
       setHomeLog(logRef.current);
     }

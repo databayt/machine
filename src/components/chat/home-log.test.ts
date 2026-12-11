@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { EMPTY_LOG, SHOWN_CAP, bumpShown, logItems, parseLog, recordDismiss, recordPick, serializeLog } from "./home-log.ts"
+import { EMPTY_LOG, SHOWN_CAP, bumpShown, impressionKey, logItems, readFor, shouldLogShown, parseLog, recordDismiss, recordPick, serializeLog } from "./home-log.ts"
 
 test("parseLog is tolerant", () => {
   assert.deepEqual(parseLog(null, null), EMPTY_LOG)
@@ -32,4 +32,21 @@ test("serialize and parse round-trip", () => {
   const l = recordDismiss(recordPick(bumpShown(EMPTY_LOG, ["a"]), "a"), "z", 5)
   const s = serializeLog(l)
   assert.deepEqual(parseLog(s.shown, s.log), l)
+})
+
+test("an impression is logged once per order, never for an empty or id-less list", () => {
+  assert.equal(shouldLogShown([], undefined), false)
+  assert.equal(shouldLogShown(["", ""], undefined), false)
+  assert.equal(shouldLogShown(["a", "b", "c"], undefined), true)
+  assert.equal(shouldLogShown(["a", "b", "c"], impressionKey(["a", "b", "c"])), false)
+  assert.equal(shouldLogShown(["b", "a", "c"], impressionKey(["a", "b", "c"])), true)
+  assert.equal(shouldLogShown(["a", "", "c"], impressionKey(["a", "b", "c"])), true)
+})
+
+test("the reader's list counts for its department and a box with words", () => {
+  const none: string[] = []
+  const stored = { dept: "video", items: ["x"] }
+  assert.deepEqual(readFor(stored, "video", true, none), ["x"])
+  assert.equal(readFor(stored, "video", false, none), none)
+  assert.equal(readFor(stored, "sales", true, none), none)
 })

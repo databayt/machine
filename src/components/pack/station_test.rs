@@ -10,7 +10,8 @@ use super::super::{
     health,
     paths::kun_dir,
     station_film::{object_of, settings_args_plain},
-    station_log::log_event_in,
+    station_types::ReadItem,
+    station_log::{log_event_in, log_event_slots_in, log_line_at, Slots},
     station_run::run_station_in,
     types::PackError,
 };
@@ -213,6 +214,55 @@ fn a_match_parses_and_a_failure_is_no_match() {
         let m = parse_match(bad);
         assert_eq!(m.id, None, "{bad}");
     }
+}
+
+#[test]
+fn the_reader_list_is_lenient_like_set() {
+    let read = |json: &str| parse_match(json).read;
+    // An older station sends no key; a null, a non-array and an object are all empty, and the match survives.
+    assert!(read(r#"{"id":"a.b","confidence":0.9}"#).is_empty());
+    assert!(read(r#"{"read":null}"#).is_empty());
+    for bad in [r#""x""#, "7", r#"{"id":"a.b","score":0.5}"#, "true"] {
+        let m = parse_match(&format!(r#"{{"id":"a.b","confidence":0.9,"read":{bad}}}"#));
+        assert!(m.read.is_empty(), "{bad}");
+        assert_eq!(m.id.as_deref(), Some("a.b"), "{bad}");
+    }
+    // One bad row among good ones is skipped, the order of the rest is kept.
+    let rows = read(
+        r#"{"read":[{"id":"a.b","score":0.8},{"id":7,"score":0.5},{"id":"c.d"},{"id":"e.f","score":"x"},null,"s",{"id":"","score":1},{"id":"g.h","score":0.4,"extra":1}]}"#,
+    );
+    assert_eq!(
+        rows,
+        vec![ReadItem { id: "a.b".into(), score: 0.8 }, ReadItem { id: "g.h".into(), score: 0.4 }]
+    );
+}
+
+#[test]
+fn an_impression_line_carries_ids_and_a_pick_its_slot() {
+    let ids = vec!["a.b".to_owned(), "c.d".to_owned(), "e.f".to_owned()];
+    let at = Slots { ids: &ids, pos: Some(1) };
+    let shown: Value = serde_json::from_str(&log_line_at("t", "abdout", "video", None, "", LogEvent::Shown, &at)).unwrap();
+    assert_eq!((shown["event"].as_str(), shown["id"].as_str()), (Some("shown"), Some("")));
+    assert_eq!(shown["ids"], serde_json::json!(["a.b", "c.d", "e.f"]));
+    assert!(shown.get("pos").is_none());
+    let pick: Value = serde_json::from_str(&log_line_at("t", "", "video", None, "c.d", LogEvent::Pick, &at)).unwrap();
+    assert_eq!((pick["pos"].as_u64(), pick.get("ids").is_none()), (Some(1), true));
+    // Unknown slot: the key is absent, as in an old line.
+    let old: Value = serde_json::from_str(&log_line("t", "", "video", None, "c.d", LogEvent::Pick)).unwrap();
+    assert!(old.get("pos").is_none() && old.get("ids").is_none());
+
+    let machine = tempfile::tempdir().unwrap();
+    log_event_slots_in(machine.path(), "abdout", "video", None, "", LogEvent::Shown, &at, 1_795_339_800).unwrap();
+    assert_eq!(fs::read_to_string(log_path(machine.path())).unwrap().lines().count(), 1);
+    // Bad impressions write nothing: no ids, a bad id, an id on the line, too many.
+    let bad = ["BAD".to_owned()];
+    let many = vec!["a.b".to_owned(); 9];
+    let blank = vec![String::new(); 3];
+    for (id, ids) in [("", &[][..]), ("", &bad[..]), ("a.b", &ids[..]), ("", &many[..]), ("", &blank[..])] {
+        let r = log_event_slots_in(machine.path(), "", "video", None, id, LogEvent::Shown, &Slots { ids, pos: None }, 0);
+        assert!(r.is_err());
+    }
+    assert_eq!(fs::read_to_string(log_path(machine.path())).unwrap().lines().count(), 1);
 }
 
 #[test]

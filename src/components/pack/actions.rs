@@ -127,7 +127,8 @@ fn formulas(department: String) -> Result<Vec<FormulaMeta>, PackError> {
     formulas_in(&kun_dir()?, &department)
 }
 
-/// `station_log` — appends a tap or a dismissal to `~/.kun/machine/station-log.jsonl`.
+/// `station_log` — appends a tap, a dismissal or an impression to `~/.kun/machine/station-log.jsonl`.
+/// `ids` (the options on screen, in slot order) belongs to `shown`; `pos` (the picked slot) to `pick`.
 #[tauri::command(async)]
 #[allow(clippy::needless_pass_by_value)]
 fn station_log(
@@ -135,8 +136,11 @@ fn station_log(
     repo: Option<String>,
     id: String,
     event: station::LogEvent,
+    ids: Option<Vec<String>>,
+    pos: Option<u32>,
 ) -> Result<(), PackError> {
-    station::log_event(&department, repo.as_deref(), &id, event)
+    let ids = ids.unwrap_or_default();
+    station::log_event_at(&department, repo.as_deref(), &id, event, &station::Slots { ids: &ids, pos })
 }
 
 /// `health` — runs the department's declared check and returns the light.

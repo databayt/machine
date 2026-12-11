@@ -6,16 +6,21 @@ import { type ScoredOption, explain, rank } from "./score";
 import type { SpellKit } from "./live-pure";
 import type { TurnItem } from "../turn/pure";
 import { buildKnown, detectSources, sprintWords, targetCtx } from "./home-ctx";
-import { bumpShown, logItems } from "./home-log";
+import { SHOWN_DEBOUNCE_MS, bumpShown, impressionKey, logItems, readFor, shouldLogShown } from "./home-log";
+import { stationShown } from "../pack/actions";
+import type { ReadItem } from "../pack/types";
 import { ctxKey, makeCtx } from "./context-vector";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { Bag9 } from "./chat-bag";
+
+const NO_READ: ReadItem[] = [];
+const NO_IDS: string[] = [];
 
 export function useChatVector(s: Bag9) {
   const {
     ctx, focus, target, formulaModel, formulaEffort, gear, level, isAr, typed, awareIn, sprintNow, catalog, hidden,
     vocab, detectRef, rejected, turn, boardAll, fKey, poolList, homeLog, explainRef, isEmpty, bumpedFor, saveLog,
-    logRef,
+    logRef, readList, setReadList, boxHas,
   } = s;
   // ---- the context vector: one key for everything the home reads ----
   const rawCtx = makeCtx({
@@ -78,17 +83,23 @@ export function useChatVector(s: Bag9) {
   const turnByKey = useMemo(() => new Map<string, TurnItem>((turn?.items ?? []).map((it) => [`turn:${it.id}`, it])), [turn]);
 
   // The home's three rows: the station's candidates re-ranked by the vector on every change, synchronously.
+  // The sentence reader's list counts for this department and a box with words in it; emptying the box or leaving the department drops it.
+  const readNow = readFor(readList, ctx.dept, boxHas, NO_READ);
+  useEffect(() => {
+    if ((!boxHas || readList.dept !== ctx.dept) && readList.items.length) setReadList({ dept: ctx.dept, items: [] });
+  }, [boxHas, ctx.dept, readList, setReadList]);
   const scored = useMemo<ScoredOption[] | null>(() => {
     const all = boardAll?.key === fKey ? boardAll.value : null;
     if (!all) return null;
     return rank(all.candidates, chatCtx, all.weights, {
+      read: readNow,
       pool: poolList,
       turn: turnOptions,
       log: logItems(homeLog),
       nowMs: Date.now(),
       sprint: sprintNow ? { end: sprintNow.end, login: ctx.profile?.login ?? "", tasks: sprintNow.tasks } : null,
     });
-  }, [boardAll, fKey, chatCtx, poolList, turnOptions, homeLog, sprintNow, ctx.profile?.login]);
+  }, [boardAll, fKey, chatCtx, readNow, poolList, turnOptions, homeLog, sprintNow, ctx.profile?.login]);
   // Why these three: the trace of the next first message keeps it. The shown counts grow once per board, never per re-rank.
   useEffect(() => {
     explainRef.current = scored ? explain(scored) : [];
@@ -96,6 +107,21 @@ export function useChatVector(s: Bag9) {
     bumpedFor.current = boardAll;
     if (scored.length) saveLog(bumpShown(logRef.current, scored.map((o) => o.id)));
   }, [scored, isEmpty, boardAll, saveLog]);
+  // The impression: which three were on screen, in which slot, once they have held still (the home's reshuffles while a person types are not logged).
+  // Ids only. The last one logged is kept per department, so going back to a department with the same three adds nothing.
+  const shownLast = useRef(new Map<string, string>());
+  const shownIds = isEmpty && scored ? scored.map((o) => o.logId ?? "") : NO_IDS;
+  const shownKey = impressionKey(shownIds);
+  useEffect(() => {
+    if (!shouldLogShown(shownIds, shownLast.current.get(ctx.dept))) return;
+    const dept = ctx.dept;
+    const timer = setTimeout(() => {
+      shownLast.current.set(dept, shownKey);
+      void stationShown(dept, ctx.repo || null, shownIds);
+    }, SHOWN_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says when the ordered ids changed
+  }, [shownKey, ctx.dept, ctx.repo]);
   return {
     rawCtx, cKey, chatCtx, termInputs, detect, known, spellKit, turnOptions, turnByKey, scored,
   };

@@ -26,7 +26,7 @@ pub use super::station_parse::{
 };
 pub use super::station_run::{board, fill, match_text, questions, with_all};
 pub use super::station_log::{
-    LogEvent, RunClock, iso_utc, iso_utc_ms, log_event, log_line, log_path, log_run, now_ms,
+    LogEvent, RunClock, Slots, iso_utc, iso_utc_ms, log_event, log_event_at, log_line, log_line_at, log_path, log_run, now_ms,
     run_line,
 };
 pub use super::station_quick::{
