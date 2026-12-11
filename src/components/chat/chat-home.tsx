@@ -10,13 +10,13 @@ import type { Bag } from "./chat-bag";
 
 export function ChatHome({
   isAr, resumed, t, warmer, composerBase, prompt, hint, onPickOption, onSkipSlot, setIntentView, intentControl,
-  contextLine, task, privChat, lang, draft, afterSubmit, askSummary, settingsOpen, intentList, options, turnByKey,
+  contextLine, task, privChat, lang, draft, afterSubmit, askSummary, settingsOpen, intentList, options, more, turnByKey,
   pickTurn, pickOption, dismissOption, editOption, busy, running, intentView,
 }: Pick<
   Bag,
   | "isAr" | "resumed" | "t" | "warmer" | "composerBase" | "prompt" | "hint" | "onPickOption" | "onSkipSlot"
   | "setIntentView" | "intentControl" | "contextLine" | "task" | "privChat" | "lang" | "draft" | "afterSubmit"
-  | "askSummary" | "settingsOpen" | "intentList" | "options" | "turnByKey" | "pickTurn" | "pickOption"
+  | "askSummary" | "settingsOpen" | "intentList" | "options" | "more" | "turnByKey" | "pickTurn" | "pickOption"
   | "dismissOption" | "editOption" | "busy" | "running" | "intentView"
 >) {
   return (
@@ -53,6 +53,7 @@ export function ChatHome({
       {!settingsOpen && (
       <Suggestions
         options={intentList ?? options}
+        more={intentList ? undefined : more ?? undefined}
         isAr={isAr}
         onPick={(o) => {
           // The options of the detail the box asks: the box writes them in (and keeps the caret).

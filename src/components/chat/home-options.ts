@@ -8,7 +8,7 @@ import type { Bag11 } from "./chat-bag";
 
 export function homeOptions(s: Bag11) {
   const {
-    messages, board, fKey, isAr, boardAll, pack, ctx, pool, scored, turnOptions, intentView, routes, routeId,
+    messages, board, fKey, isAr, boardAll, pack, ctx, pool, scored, ranked, turnOptions, intentView, routes, routeId,
   } = s;
   const empty = messages.length === 0;
   // The older path, for a kun with no `board --all`: the board of this department and repo, the pool and "for you", merged.
@@ -32,6 +32,8 @@ export function homeOptions(s: Bag11) {
   // A newcomer's setup rows (the turn's `do` items) take the place of all three; otherwise the ranked board, else the merge.
   const setupRows = turnOptions.filter((o) => o.key.startsWith("turn:do:"));
   const options: HomeOption[] = setupRows.length > 0 ? setupRows : scored && scored.length > 0 ? scored : mergeHome(turnOptions, poolOptions, boardOptions, quickOptions);
+  /** The rest of the ranked top ten for "More": only with the ranked board and no setup rows. */
+  const more: HomeOption[] | null = setupRows.length === 0 && scored && scored.length > 0 && ranked ? ranked : null;
   /** While the box asks for a detail of the message, its options take the place of the rows. */
   const intentList = intentView?.options.length ? intentRows(intentView.slot, intentView.options) : null;
   const chosen =
@@ -42,6 +44,6 @@ export function homeOptions(s: Bag11) {
   /** The route that carries work on: the first that is not plan mode. */
   const working = workingRoute(routes);
   return {
-    empty, boardOptions, quickOptions, poolOptions, options, intentList, chosen, working,
+    empty, boardOptions, quickOptions, poolOptions, options, more, intentList, chosen, working,
   };
 }

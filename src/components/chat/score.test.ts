@@ -128,7 +128,7 @@ test("a prompt with an unfilled variable is dropped; filled ones are substituted
 test("server base signals are weighted; dismiss and stale subtract", () => {
   const c = [cand({ id: "a.x", base: { ...zero, sprint: 1 } }), cand({ id: "b.y", base: { ...zero, sprint: 1 } })]
   assert.equal(run(c)[0]!.id, "a.x")
-  const log = [{ id: "a.x", picks: 0, dismissals: 1, shown: 1, lastDismissMs: NOW - 86_400_000 }]
+  const log = [{ id: "a.x", picks: 0, dismissals: 1, shown: 1, lastDismissMs: NOW - 86_400_000, picksHere: 0, lastPickMs: 0 }]
   const out = run(c, makeCtx(), { log })
   assert.equal(out[0]!.id, "b.y")
   assert.equal(out[1]!.sig.dismiss, 1)
@@ -136,10 +136,10 @@ test("server base signals are weighted; dismiss and stale subtract", () => {
   const old = run(c, makeCtx(), { log: [{ ...log[0]!, lastDismissMs: NOW - 8 * 86_400_000 }] })
   assert.equal(old[0]!.id, "a.x")
   // Shown three times, never picked.
-  const stale = run(c, makeCtx(), { log: [{ id: "a.x", picks: 0, dismissals: 0, shown: 3, lastDismissMs: 0 }] })
+  const stale = run(c, makeCtx(), { log: [{ id: "a.x", picks: 0, dismissals: 0, shown: 3, lastDismissMs: 0, picksHere: 0, lastPickMs: 0 }] })
   assert.equal(stale[0]!.id, "b.y")
   assert.equal(stale[1]!.sig.stale, 1)
-  const picked = run(c, makeCtx(), { log: [{ id: "a.x", picks: 1, dismissals: 0, shown: 5, lastDismissMs: 0 }] })
+  const picked = run(c, makeCtx(), { log: [{ id: "a.x", picks: 1, dismissals: 0, shown: 5, lastDismissMs: 0, picksHere: 0, lastPickMs: 0 }] })
   assert.equal(picked[0]!.id, "a.x")
 })
 
@@ -285,4 +285,74 @@ test("sentence: a quick action or a pool prompt is not a formula and gets 0; a w
   assert.ok(pool.every((o) => o.sig.sentence === 0))
   const off = rank(flat, makeCtx({}), { ...DEFAULT_WEIGHTS, sentence: 0 }, { nowMs: NOW, read: [{ id: "d.four", score: 0.9 }] })
   assert.deepEqual(ids(off), ids(run(flat)))
+})
+
+// ---- the person's own picks, one row per formula, the top ten ----------------------------------------
+const quick = (id: string, over: Partial<BoardCandidate> = {}) => cand({ id, kind: "quick", action: "prompt", prompt: `do ${id}`, ...over })
+const logOf = (id: string, picks: number, picksHere: number, lastPickMs: number) => ({ id, picks, picksHere, lastPickMs, shown: 0, dismissals: 0, lastDismissMs: 0 })
+const DAY = 86_400_000
+
+test("picked: a quick action picked in its repo and sub rises there, and not in another repo", () => {
+  const cs = [quick("quick.a.0"), quick("quick.b.0"), quick("quick.c.0"), quick("quick.d.0"), quick("quick.e.0")]
+  const log = [logOf("quick.e.0", 3, 3, NOW - DAY)]
+  const here = run(cs, makeCtx({ dept: "tech", repo: "kun", sub: "web" }), { log })
+  assert.equal(here[0]!.id, "quick.e.0")
+  assert.ok(here[0]!.why.includes("you use this here"))
+  // Another context reads the log with no picks there: only the global half remains, still a lift but a smaller one.
+  const there = run(cs, makeCtx({ dept: "tech", repo: "other", sub: "web" }), { log: [logOf("quick.e.0", 3, 0, NOW - DAY)] })
+  const score = (r: ReturnType<typeof run>) => r.find((o) => o.id === "quick.e.0")!.score
+  assert.ok(score(here) > score(there))
+  assert.ok(there[0]!.why.length >= 0 && there.find((o) => o.id === "quick.e.0")!.why.includes("you use this"))
+  assert.equal(run(cs, makeCtx({ dept: "tech", repo: "kun" }), { log: [] })[0]!.id, "quick.a.0")
+})
+
+test("picked: the lift fades with age", () => {
+  const cs = [quick("quick.a.0")]
+  const at = (days: number) => run(cs, undefined, { log: [logOf("quick.a.0", 3, 3, NOW - days * DAY)] })[0]!.score
+  assert.ok(at(1) > at(30))
+  assert.ok(at(30) > at(90))
+})
+
+test("picked: a formula keeps the station's habit, no client lift", () => {
+  const f = cand({ id: "f.one" })
+  const r = run([f], undefined, { log: [logOf("f.one", 3, 3, NOW)] })
+  assert.equal(r[0]!.sig.picked, undefined)
+})
+
+test("one row per formula: two quick actions naming the same formula cannot both be in the top 3", () => {
+  const cs = [
+    quick("quick.a.0", { formula: "video.cut", base: { ...zero, habit: 1 } }),
+    quick("quick.b.0", { formula: "video.cut", base: { ...zero, habit: 1 } }),
+    quick("quick.c.0", { formula: "video.mix" }),
+    quick("quick.d.0", { formula: null }),
+  ]
+  const top = ids(run(cs))
+  assert.equal(top.filter((i) => i === "quick.a.0" || i === "quick.b.0").length, 1)
+  // Nothing else left: both stay.
+  assert.equal(run(cs.slice(0, 2)).length, 2)
+})
+
+test("three quick actions from different families fill 3 rows", () => {
+  const cs = [quick("quick.a.0", { formula: "f.a" }), quick("tool.b.0", { formula: "f.b" }), quick("note.c.0", { formula: "f.c" })]
+  assert.equal(run(cs).length, 3)
+})
+
+test("rank(..., 10) has the same first 3 as rank(..., 3) and returns more when there are more", () => {
+  const cs = Array.from({ length: 14 }, (_, i) => quick(`quick.k${i % 5}.${i}`, { formula: i % 3 === 0 ? "same" : `f${i}`, terms: i % 4 === 0 ? ["web"] : [] }))
+  const ctx = makeCtx({ dept: "tech", repo: "kun", sub: "web" })
+  const three = rank(cs, ctx, DEFAULT_WEIGHTS, { nowMs: NOW })
+  const ten = rank(cs, ctx, DEFAULT_WEIGHTS, { nowMs: NOW }, 10)
+  assert.equal(three.length, 3)
+  assert.equal(ten.length, 10)
+  assert.deepEqual(ids(ten.slice(0, 3)), ids(three))
+  assert.equal(new Set(ids(ten)).size, 10)
+})
+
+test("urgent reads the formula a quick action names", () => {
+  const cs = [quick("quick.a.0"), quick("quick.b.0", { formula: "video.cut" })]
+  const sprint = { end: "2026-12-06", login: "Abdout", tasks: [{ formula: "video.cut", owner: "abdout", due: null, state: "todo" }] }
+  const plain = run(cs).find((o) => o.id === "quick.b.0")!
+  const urgent = run(cs, undefined, { sprint }).find((o) => o.id === "quick.b.0")!
+  assert.ok(urgent.score > plain.score)
+  assert.ok(urgent.why.includes("your task, due soon"))
 })

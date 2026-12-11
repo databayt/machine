@@ -61,7 +61,7 @@ export function chatOptions(s: Bag14) {
       // The slot among the three on screen; absent when the tapped row is not one of the ranked options (the "/" menu, a detail's rows).
       const slot = scored?.findIndex((x) => x.key === o.key) ?? -1;
       void stationLog(ctx.dept, ctx.repo || null, o.logId, "pick", slot >= 0 ? slot : undefined);
-      saveLog(recordPick(logRef.current, o.logId));
+      saveLog(recordPick(logRef.current, o.logId, Date.now(), ctx.repo || "", ctx.sub || ""));
       setHomeLog(logRef.current);
     }
     // An option that opens an app page or runs a tool does it at once (only the pack's own tools; Rust checks the id).

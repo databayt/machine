@@ -42,6 +42,12 @@ export interface BoardCandidate {
   base: CandidateBase
   why: string[]
   health_only: boolean
+  /** A quick action's named formula, or a formula candidate's own id. Absent on an older kun. */
+  formula?: string | null
+  /** Tags, already folded into `terms` server-side. */
+  tags?: string[]
+  /** Old ids of a renamed quick action (e.g. `quick.tech.0`): the log migrates them. */
+  was?: string[]
 }
 
 /** `board --all`: today's board plus the weights and every candidate. */
@@ -50,7 +56,7 @@ export type BoardAll = Board & { weights: Record<string, number>; candidates: Bo
 /** The station's weights (`engine.json board.weights`); used when the board sent none. */
 export const DEFAULT_WEIGHTS: Record<string, number> = {
   waiting: 5, continue: 3, sprint: 3, drive: 2, due: 2, habit: 1,
-  repo: 2, sub: 2, block: 3, issue: 3, target: 2, pool: 1, typed: 2, dismiss: -2, stale: -1, urgent: 1, sentence: 6,
+  repo: 2, sub: 2, block: 3, issue: 3, target: 2, pool: 1, picked: 2, typed: 2, dismiss: -2, stale: -1, urgent: 1, sentence: 6,
 }
 export const DAY_MS = 86_400_000
 /** A dismissal counts for this long. */
@@ -67,7 +73,13 @@ export const SENTENCE_FLOOR = 0
 
 export interface PoolItem { text: string; count: number; lastMs: number }
 export interface ReadItem { id: string; score: number }
-export interface LogItem { id: string; picks: number; dismissals: number; shown: number; lastDismissMs: number }
+export interface LogItem {
+  id: string; picks: number; dismissals: number; shown: number; lastDismissMs: number
+  /** Picks of this id in the repo and sub being ranked. */
+  picksHere: number
+  /** When it was last picked (any context), 0 when never. */
+  lastPickMs: number
+}
 
 export interface RankExtras {
   /** The person's own sprint: their open tasks rank a little higher as the end or a due date nears. */
@@ -97,4 +109,6 @@ export interface ScoredOption extends HomeOption {
   sig: Record<string, number>
   open: string | null
   exec: { argv: string[] } | null
+  /** The formula the row names or runs (a quick action's formula, a formula row's own id); null when none. Not "fill this formula": that is `formula`. */
+  runs?: string | null
 }

@@ -1,12 +1,12 @@
 "use client";
 
 // chat — the context vector: one key for what the home reads, the spelling kit and the scored options
-import type { HomeOption } from "./options";
+import { type HomeOption, MAX_OPTIONS } from "./options";
 import { type ScoredOption, explain, rank } from "./score";
 import type { SpellKit } from "./live-pure";
 import type { TurnItem } from "../turn/pure";
 import { buildKnown, detectSources, sprintWords, targetCtx } from "./home-ctx";
-import { SHOWN_DEBOUNCE_MS, bumpShown, impressionKey, logItems, readFor, shouldLogShown } from "./home-log";
+import { SHOWN_DEBOUNCE_MS, bumpShown, impressionKey, logItems, migrateIds, readFor, shouldLogShown } from "./home-log";
 import { stationShown } from "../pack/actions";
 import type { ReadItem } from "../pack/types";
 import { ctxKey, makeCtx } from "./context-vector";
@@ -20,7 +20,7 @@ export function useChatVector(s: Bag9) {
   const {
     ctx, focus, target, formulaModel, formulaEffort, gear, level, isAr, typed, awareIn, sprintNow, catalog, hidden,
     vocab, detectRef, rejected, turn, boardAll, fKey, poolList, homeLog, explainRef, isEmpty, bumpedFor, saveLog,
-    logRef, readList, setReadList, boxHas,
+    logRef, readList, setReadList, boxHas, setHomeLog,
   } = s;
   // ---- the context vector: one key for everything the home reads ----
   const rawCtx = makeCtx({
@@ -88,18 +88,33 @@ export function useChatVector(s: Bag9) {
   useEffect(() => {
     if ((!boxHas || readList.dept !== ctx.dept) && readList.items.length) setReadList({ dept: ctx.dept, items: [] });
   }, [boxHas, ctx.dept, readList, setReadList]);
-  const scored = useMemo<ScoredOption[] | null>(() => {
+  // The top ten (the home shows three, "More" shows the rest); the three keep the diversity rules.
+  const ranked = useMemo<ScoredOption[] | null>(() => {
     const all = boardAll?.key === fKey ? boardAll.value : null;
     if (!all) return null;
     return rank(all.candidates, chatCtx, all.weights, {
       read: readNow,
       pool: poolList,
       turn: turnOptions,
-      log: logItems(homeLog),
+      log: logItems(homeLog, ctx.repo, ctx.sub),
       nowMs: Date.now(),
       sprint: sprintNow ? { end: sprintNow.end, login: ctx.profile?.login ?? "", tasks: sprintNow.tasks } : null,
-    });
-  }, [boardAll, fKey, chatCtx, readNow, poolList, turnOptions, homeLog, sprintNow, ctx.profile?.login]);
+    }, 10);
+  }, [boardAll, fKey, chatCtx, readNow, poolList, turnOptions, homeLog, sprintNow, ctx.profile?.login, ctx.repo, ctx.sub]);
+  const scored = useMemo<ScoredOption[] | null>(() => (ranked ? ranked.slice(0, MAX_OPTIONS) : null), [ranked]);
+  // A renamed quick action keeps its history: the board names its old ids (`was`); the log moves them to the new id, once.
+  useEffect(() => {
+    const all = boardAll?.key === fKey ? boardAll.value : null;
+    if (!all) return;
+    const was: Record<string, string> = {};
+    for (const c of all.candidates) for (const old of c.was ?? []) if (old && old !== c.id) was[old] = c.id;
+    if (Object.keys(was).length === 0) return;
+    const next = migrateIds(logRef.current, was);
+    if (next === logRef.current) return;
+    saveLog(next);
+    setHomeLog(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the log or the board changing is when a migration can apply
+  }, [boardAll, fKey, homeLog]);
   // Why these three: the trace of the next first message keeps it. The shown counts grow once per board, never per re-rank.
   useEffect(() => {
     explainRef.current = scored ? explain(scored) : [];
@@ -123,6 +138,6 @@ export function useChatVector(s: Bag9) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key says when the ordered ids changed
   }, [shownKey, ctx.dept, ctx.repo]);
   return {
-    rawCtx, cKey, chatCtx, termInputs, detect, known, spellKit, turnOptions, turnByKey, scored,
+    rawCtx, cKey, chatCtx, termInputs, detect, known, spellKit, turnOptions, turnByKey, scored, ranked,
   };
 }

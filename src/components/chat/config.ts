@@ -8,6 +8,8 @@ export const copy = {
   name: { en: "Kun", ar: "كن" },
   placeholder: { en: "Ask Kun", ar: "اسأل كن" },
   quick: { en: "Quick actions", ar: "إجراءات سريعة" },
+  more: { en: "More", ar: "المزيد" },
+  moreTitle: { en: "More quick actions", ar: "إجراءات سريعة أخرى" },
   send: { en: "Send", ar: "إرسال" },
   stop: { en: "Stop", ar: "إيقاف" },
   settings: { en: "Settings", ar: "الإعدادات" },

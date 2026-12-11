@@ -5,7 +5,7 @@ import type { ChatCtx } from "./context-vector.ts"
 import { tokenize } from "./keywords.ts"
 import { MAX_OPTIONS, type HomeOption } from "./options.ts"
 import {
-  type BoardCandidate, DAY_MS, DEFAULT_WEIGHTS, DISMISS_DAYS, FAMILY_MAX, POOL_CANDIDATES, SENTENCE_FLOOR, type OptionKind, type RankExtras, type ScoredOption, STALE_SHOWN,
+  type BoardCandidate, DAY_MS, DEFAULT_WEIGHTS, DISMISS_DAYS, FAMILY_MAX, HALF_LIFE_DAYS, POOL_CANDIDATES, SENTENCE_FLOOR, type OptionKind, type RankExtras, type ScoredOption, STALE_SHOWN,
 } from "./score-board.ts"
 import {
   TURN_MAX, UNHEALTHY, clean, effortFit, familyOf, fillVars, hasVar, norm, padded, phraseHit, poolWeights, roleRank, targetFit, urgencyByFormula, weightOf,
@@ -29,10 +29,13 @@ interface Cand {
 // ---- rank -------------------------------------------------------------------------------------------
 
 /**
- * Score every candidate against the context and return the top three. Deterministic: ties break on role (waiting, next,
- * start) and then id. No more than two of one id family unless nothing else is left.
+ * Score every candidate against the context and return the top `limit` (three by default). Deterministic: ties break on
+ * role (waiting, next, start) and then id. The first MAX_OPTIONS slots keep the diversity rules (no more than two of one id
+ * family, one row per named formula, one "for you" row) unless nothing else is left; the slots after them are the rest in score order.
  */
-export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<string, number> | null | undefined, extras: RankExtras): ScoredOption[] {
+export function rank(
+  cands: BoardCandidate[], ctx: ChatCtx, weights: Record<string, number> | null | undefined, extras: RankExtras, limit: number = MAX_OPTIONS,
+): ScoredOption[] {
   const w = weights ?? DEFAULT_WEIGHTS
   const isAr = ctx.lang === "ar"
   const log = new Map((extras.log ?? []).map((l) => [l.id, l]))
@@ -156,7 +159,15 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
     }
 
     const l = log.get(id)
-    sig.urgent = urgent.get(id) ?? 0
+    let pickedHere = false
+    sig.urgent = Math.max(urgent.get(id) ?? 0, c.formula ? urgent.get(c.formula) ?? 0 : 0)
+    // Quick actions only (a formula keeps the station's habit): picks in this repo and sub count fully, picks elsewhere half, fading by age.
+    if (c.kind === "quick" && l && l.picks > 0) {
+      const age = l.lastPickMs > 0 ? Math.max(0, nowMs - l.lastPickMs) / DAY_MS : 0
+      const decay = 0.5 ** (age / HALF_LIFE_DAYS)
+      sig.picked = l.picksHere > 0 ? Math.min(1, l.picksHere / 3) * decay : 0.5 * Math.min(1, l.picks / 3) * decay
+      pickedHere = l.picksHere > 0
+    }
     sig.dismiss = l && l.dismissals > 0 && l.lastDismissMs > 0 && nowMs - l.lastDismissMs <= DISMISS_DAYS * DAY_MS ? 1 : 0
     // Only a board formula reads: a turn item or a pool prompt is not what the sentence asked for.
     const said = c.kind === "formula" && !it.pooled && !fromTurn.has(id) ? read.get(id) ?? 0 : 0
@@ -169,12 +180,12 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
       const part = weightOf(w, k) * v
       score += part
     }
-    for (const k of ["sub", "block", "issue", "target", "typed", "sentence", "pool", "urgent", "dismiss", "stale"]) {
+    for (const k of ["sub", "block", "issue", "target", "typed", "sentence", "pool", "picked", "urgent", "dismiss", "stale"]) {
       if (!sig[k]) continue
       const label =
         k === "sub" ? `sub: ${ctx.sub}` : k === "block" ? `block: ${ctx.block}` : k === "issue" ? `issue: ${ctx.issue}` :
         k === "target" ? `target: ${ctx.target.kind}${c.lane ? ` ${c.lane}` : ""}` : k === "typed" ? `typed: ${typedN.join(", ")}` : k === "sentence" ? `sentence: ${sig.sentence!.toFixed(2)}` :
-        k === "pool" ? "often asked" : k === "urgent" ? "your task, due soon" : k === "dismiss" ? "dismissed recently" : "shown, never tapped"
+        k === "pool" ? "often asked" : k === "picked" ? (pickedHere ? "you use this here" : "you use this") : k === "urgent" ? "your task, due soon" : k === "dismiss" ? "dismissed recently" : "shown, never tapped"
       if (weightOf(w, k) !== 0) why.push(label)
     }
     score = Math.round(score * 1e6) / 1e6
@@ -190,15 +201,18 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
       sig,
       open: c.open,
       exec: c.exec,
+      runs: c.formula ?? null,
     })
   }
 
   scored.sort((a, b) => b.score - a.score || roleRank(a.role) - roleRank(b.role) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 
-  // Diversity: at most FAMILY_MAX of one family; skipped rows backfill only when nothing else is left.
+  // Diversity (the first MAX_OPTIONS slots only): at most FAMILY_MAX of one family, one row per named formula, TURN_MAX "for you"
+  // rows; skipped rows backfill only when nothing else is left.
   const out: ScoredOption[] = []
   const skipped: ScoredOption[] = []
   const per = new Map<string, number>()
+  const formulas = new Set<string>()
   let turns = 0
   for (const o of scored) {
     if (out.length >= MAX_OPTIONS) break
@@ -208,15 +222,24 @@ export function rank(cands: BoardCandidate[], ctx: ChatCtx, weights: Record<stri
     }
     const f = familyOf(o.id)
     const n = per.get(f) ?? 0
-    if (n >= FAMILY_MAX) { skipped.push(o); continue }
+    if (n >= FAMILY_MAX || (o.runs && formulas.has(o.runs))) { skipped.push(o); continue }
     per.set(f, n + 1)
+    if (o.runs) formulas.add(o.runs)
     out.push(o)
   }
   for (const o of skipped) {
     if (out.length >= MAX_OPTIONS) break
     out.push(o)
   }
-  return out
+  // The rest, in score order, including the rows the diversity rules skipped.
+  if (limit > out.length) {
+    const taken = new Set(out)
+    for (const o of scored) {
+      if (out.length >= limit) break
+      if (!taken.has(o)) out.push(o)
+    }
+  }
+  return out.slice(0, Math.max(limit, 0))
 }
 
 /** One short line per option for the trace's "why these three". */

@@ -13,9 +13,15 @@ export interface HomeLog {
   picks: Record<string, number>
   dismissals: Record<string, number>
   lastDismiss: Record<string, number>
+  /** Picks per context, keyed `<id>|<repo>|<sub>`. */
+  picksIn: Record<string, number>
+  /** When each id was last picked. */
+  lastPick: Record<string, number>
 }
 
-export const EMPTY_LOG: HomeLog = { shown: {}, picks: {}, dismissals: {}, lastDismiss: {} }
+export const EMPTY_LOG: HomeLog = { shown: {}, picks: {}, dismissals: {}, lastDismiss: {}, picksIn: {}, lastPick: {} }
+
+const inKey = (id: string, repo: string, sub: string): string => `${id}|${repo}|${sub}`
 
 export const shownKey = (dept: string): string => `kun.home.shown.${dept}`
 export const logKey = (dept: string): string => `kun.home.log.${dept}`
@@ -41,13 +47,23 @@ export function parseLog(shownRaw: string | null | undefined, logRaw: string | n
     picks: numMap(l?.picks),
     dismissals: numMap(l?.dismissals),
     lastDismiss: numMap(l?.lastDismiss),
+    picksIn: numMap(l?.picksIn),
+    lastPick: numMap(l?.lastPick),
   }
 }
 
 /** The ranker's view of the log. */
-export function logItems(l: HomeLog): LogItem[] {
+export function logItems(l: HomeLog, repo = "", sub = ""): LogItem[] {
   const ids = new Set([...Object.keys(l.shown), ...Object.keys(l.picks), ...Object.keys(l.dismissals)])
-  return [...ids].map((id) => ({ id, shown: l.shown[id] ?? 0, picks: l.picks[id] ?? 0, dismissals: l.dismissals[id] ?? 0, lastDismissMs: l.lastDismiss[id] ?? 0 }))
+  return [...ids].map((id) => ({
+    id,
+    shown: l.shown[id] ?? 0,
+    picks: l.picks[id] ?? 0,
+    dismissals: l.dismissals[id] ?? 0,
+    lastDismissMs: l.lastDismiss[id] ?? 0,
+    picksHere: l.picksIn[inKey(id, repo, sub)] ?? 0,
+    lastPickMs: l.lastPick[id] ?? 0,
+  }))
 }
 
 const trim = (m: Record<string, number>): Record<string, number> => {
@@ -63,8 +79,49 @@ export function bumpShown(l: HomeLog, ids: readonly string[]): HomeLog {
   return { ...l, shown: trim(shown) }
 }
 
-export function recordPick(l: HomeLog, id: string): HomeLog {
-  return { ...l, picks: trim({ ...l.picks, [id]: (l.picks[id] ?? 0) + 1 }) }
+export function recordPick(l: HomeLog, id: string, nowMs = 0, repo = "", sub = ""): HomeLog {
+  const k = inKey(id, repo, sub)
+  return {
+    ...l,
+    picks: trim({ ...l.picks, [id]: (l.picks[id] ?? 0) + 1 }),
+    picksIn: trim({ ...l.picksIn, [k]: (l.picksIn[k] ?? 0) + 1 }),
+    lastPick: trim({ ...l.lastPick, [id]: nowMs }),
+  }
+}
+
+/**
+ * A renamed quick action keeps its history: counts of each old id (old → new) merge into the new id (counts add, timestamps
+ * take the later, `picksIn` keys are rewritten) and the old keys go. Idempotent: a second run finds no old key. Returns the
+ * same object when nothing changed.
+ */
+export function migrateIds(l: HomeLog, was: Record<string, string>): HomeLog {
+  const olds = Object.keys(was).filter((o) => o !== was[o])
+  const touches = (m: Record<string, number>) => olds.some((o) => o in m)
+  const touchesIn = olds.some((o) => Object.keys(l.picksIn).some((k) => k.startsWith(`${o}|`)))
+  if (!touches(l.shown) && !touches(l.picks) && !touches(l.dismissals) && !touches(l.lastDismiss) && !touches(l.lastPick) && !touchesIn) return l
+  const sum = (m: Record<string, number>, max: boolean) => {
+    const out = { ...m }
+    for (const o of olds) {
+      if (!(o in out)) continue
+      const n = was[o]!
+      out[n] = max ? Math.max(out[n] ?? 0, out[o]!) : (out[n] ?? 0) + out[o]!
+      delete out[o]
+    }
+    return out
+  }
+  const picksIn = { ...l.picksIn }
+  for (const k of Object.keys(l.picksIn)) {
+    const i = k.indexOf("|")
+    const o = k.slice(0, i)
+    if (i < 0 || !olds.includes(o)) continue
+    const nk = `${was[o]}${k.slice(i)}`
+    picksIn[nk] = (picksIn[nk] ?? 0) + picksIn[k]!
+    delete picksIn[k]
+  }
+  return {
+    shown: Object.fromEntries(Object.entries(sum(l.shown, false)).map(([k, v]) => [k, Math.min(SHOWN_CAP, v)])), picks: sum(l.picks, false), dismissals: sum(l.dismissals, false),
+    lastDismiss: sum(l.lastDismiss, true), picksIn, lastPick: sum(l.lastPick, true),
+  }
 }
 
 export function recordDismiss(l: HomeLog, id: string, nowMs: number): HomeLog {
@@ -89,5 +146,5 @@ export function readFor<T>(stored: { dept: string; items: T[] }, dept: string, b
 /** What goes into the two storage keys. */
 export const serializeLog = (l: HomeLog): { shown: string; log: string } => ({
   shown: JSON.stringify(l.shown),
-  log: JSON.stringify({ picks: l.picks, dismissals: l.dismissals, lastDismiss: l.lastDismiss }),
+  log: JSON.stringify({ picks: l.picks, dismissals: l.dismissals, lastDismiss: l.lastDismiss, picksIn: l.picksIn, lastPick: l.lastPick }),
 })
