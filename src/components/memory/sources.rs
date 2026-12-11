@@ -11,6 +11,20 @@ pub fn memory_root() -> Option<PathBuf> {
     }
 }
 
+/// `$KUN_TEAM_MEMORY_DIR`, else the reserved `memory/` folder of the notes folder (`crate::notes`): the notes sync
+/// already carries that folder to every teammate, so team facts need no sync of their own. `None` when the notes
+/// folder cannot be made.
+#[must_use]
+pub fn team_root() -> Option<PathBuf> {
+    match std::env::var_os("KUN_TEAM_MEMORY_DIR") {
+        Some(p) if !p.is_empty() => Some(PathBuf::from(p)),
+        _ => crate::notes::notes_dir().ok().map(|d| d.join(TEAM_FOLDER)),
+    }
+}
+
+/// The reserved folder of the notes folder that holds the team's facts. The Notes screen leaves it out.
+pub const TEAM_FOLDER: &str = "memory";
+
 /// Where the markdown lives.
 #[derive(Debug, Clone)]
 pub struct Sources {
@@ -18,6 +32,11 @@ pub struct Sources {
     pub me: PathBuf,
     /// `<kun>/.claude/memory/facts` (read only).
     pub org: Option<PathBuf>,
+    /// The company's private facts, shared by every teammate through the notes sync (read and write).
+    ///
+    /// Every registered teammate can read every note, so a fact's `dept` is a recall filter and never a privacy
+    /// boundary: do not put anything in `team` that the whole team may not read.
+    pub team: Option<PathBuf>,
     /// `~/.claude/projects/*/memory` folders, imported read-only as scope `me`.
     pub imports: Vec<PathBuf>,
 }
@@ -38,6 +57,6 @@ impl Sources {
             .map(|e| e.path().join("memory"))
             .filter(|p| p.is_dir())
             .collect();
-        Self { me: root.join("me"), org: kun.map(|k| k.join(".claude/memory/facts")), imports }
+        Self { me: root.join("me"), team: team_root(), org: kun.map(|k| k.join(".claude/memory/facts")), imports }
     }
 }

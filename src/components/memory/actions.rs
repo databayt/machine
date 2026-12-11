@@ -13,7 +13,7 @@ use super::{
     sources::{Sources, memory_root},
     store::{Store, locked},
     types::{Candidate, Decision, MemoryRow, Recalled},
-    write::write,
+    write::write_in,
 };
 use crate::network::api::HttpApi;
 
@@ -50,6 +50,33 @@ pub(super) fn forget_in(store: &Store, me_dir: &Path, id: i64) -> Result<(), Mem
     store.delete(id)
 }
 
+/// Retires a team fact: `valid_to` goes into its file (the edit syncs to everyone and can be undone by removing the
+/// line) and into its row, so recall and the lists stop returning it. The file stays. The notes folder is shared, so
+/// a team fact is never deleted from here.
+///
+/// # Errors
+/// When the fact is not in the team folder, or a file or the index cannot be changed.
+pub(super) fn retire_in(store: &Store, team_dir: &Path, id: i64, at: i64) -> Result<(), MemoryError> {
+    let row = store.row(id)?.ok_or(MemoryError::Invalid("that memory is not there"))?;
+    let path = row.source.as_deref().map(Path::new).filter(|p| row.scope == "team" && p.parent() == Some(team_dir));
+    let Some(path) = path else { return Err(MemoryError::Invalid("only a team fact can be retired")) };
+    let text = std::fs::read_to_string(path)?;
+    write_atomic(path, &set_front(&text, "valid_to", &at.to_string()))?;
+    store.close(id, at, None, None)
+}
+
+/// Forgets a fact of this computer, or retires a team fact; anything else is refused.
+///
+/// # Errors
+/// As [`forget_in`] and [`retire_in`].
+pub(super) fn forget_any(store: &Store, src: &Sources, id: i64, at: i64) -> Result<(), MemoryError> {
+    let row = store.row(id)?.ok_or(MemoryError::Invalid("that memory is not there"))?;
+    match (row.scope.as_str(), src.team.as_deref()) {
+        ("team", Some(team)) => retire_in(store, team, id, at),
+        _ => forget_in(store, &src.me, id),
+    }
+}
+
 /// Pins or unpins a fact. A fact of this computer's folder keeps the pin in its file; any other keeps it in the index.
 ///
 /// # Errors
@@ -74,18 +101,44 @@ async fn memory_recall(query: String, scopes: Option<Vec<String>>, dept: Option<
     blocking(move || recall(&Store::open(&root)?, &query, &scopes, dept.as_deref(), k.unwrap_or(8), now())).await
 }
 
-/// `memory_write` — remembers a fact on this computer.
-#[tauri::command]
-async fn memory_write(candidate: Candidate) -> Result<Decision, MemoryError> {
-    let root = root()?;
-    blocking(move || locked(|| write(&Store::open(&root)?, &Sources::standard(&root).me, &candidate, now()))).await
+/// Writes a fact to this computer (`me`) or the shared team folder (`team`). `org` is refused: the company's facts
+/// are proposed to kun.
+///
+/// # Errors
+/// When the scope is org or unknown, the fact breaks a rule, or the team folder is not there.
+pub(super) fn write_scoped(store: &Store, src: &Sources, scope: Option<&str>, c: &Candidate, at: i64) -> Result<Decision, MemoryError> {
+    match scope.or(c.scope.as_deref()).map(str::trim) {
+        None | Some("" | "me") => write_in(store, &src.me, "me", c, at),
+        Some("team") => {
+            let team = src.team.as_deref().ok_or(MemoryError::Invalid("this computer has no shared notes folder"))?;
+            write_in(store, team, "team", c, at)
+        }
+        Some("org") => Err(MemoryError::Invalid("the company's facts are proposed to kun, not written here")),
+        Some(_) => Err(MemoryError::Invalid("the scope must be me or team")),
+    }
 }
 
-/// `memory_forget` — deletes a fact written on this computer.
+/// `memory_write` — remembers a fact on this computer, or for the team with `scope: "team"`. A team fact is a file in
+/// the synced notes folder: the notes sync is asked to run soon, and otherwise carries it within a minute.
+#[tauri::command]
+async fn memory_write(candidate: Candidate, scope: Option<String>) -> Result<Decision, MemoryError> {
+    let root = root()?;
+    let team = scope.as_deref().or(candidate.scope.as_deref()) == Some("team");
+    let done = blocking(move || locked(|| write_scoped(&Store::open(&root)?, &Sources::standard(&root), scope.as_deref(), &candidate, now()))).await?;
+    if team && !matches!(done, Decision::Noop { .. }) {
+        crate::notes::nudge_sync();
+    }
+    Ok(done)
+}
+
+/// `memory_forget` — deletes a fact written on this computer; a team fact is retired instead (its file stays,
+/// marked closed, and the notes sync tells everyone).
 #[tauri::command]
 async fn memory_forget(id: i64) -> Result<(), MemoryError> {
     let root = root()?;
-    blocking(move || locked(|| forget_in(&Store::open(&root)?, &Sources::standard(&root).me, id))).await
+    let done = blocking(move || locked(|| forget_any(&Store::open(&root)?, &Sources::standard(&root), id, now()))).await;
+    crate::notes::nudge_sync();
+    done
 }
 
 /// `memory_pin` — keeps a fact in every new chat, or lets go.

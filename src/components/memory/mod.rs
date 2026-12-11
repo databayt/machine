@@ -5,7 +5,8 @@
 //! in `list`, and `decide` accepts or rejects it. The brain is public, so this side re-checks
 //! every field before anything leaves the computer; kun checks again.
 //!
-//! Beside that, the computer has its own memory: markdown files (the source of truth) under `~/.kun/memory/me`, a
+//! Beside that, the computer has its own memory: markdown files (the source of truth) under `~/.kun/memory/me` (and the
+//! team's, shared through the notes sync, in the notes folder's `memory/`), a
 //! rebuildable `SQLite` index with `FTS5` (`store`), Arabic-aware matching (`normalize`), scored recall (`recall`), writes
 //! that reconcile against what is there (`write`), the block a new chat starts with (`inject`) and a nightly tidy
 //! (`sleep`, run by `sleep_run`).
@@ -15,6 +16,8 @@ pub mod inject;
 pub mod mcp;
 mod mcp_edit;
 pub mod mcp_path;
+mod mcp_team;
+mod mcp_tools;
 pub mod mcp_serve;
 pub mod normalize;
 pub mod recall;
@@ -258,3 +261,7 @@ mod fixture;
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "team_test.rs"]
+mod team_tests;

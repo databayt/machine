@@ -33,13 +33,16 @@ export async function recall(query: string, opts: { scopes?: string[]; dept?: st
   return invoke<Recalled[]>("plugin:memory|memory_recall", { query, scopes: opts.scopes ?? null, dept: opts.dept ?? null, k: opts.k ?? null })
 }
 
-/** Remembers a fact on this computer. Rejects with the message (secrets and over-long text are refused in Rust). */
-export function remember(candidate: Partial<Candidate> & Pick<Candidate, "title" | "slug" | "kind" | "body">): Promise<Decision> {
+/**
+ * Remembers a fact on this computer, or for the whole team with `scope: "team"` (shared through the notes sync; every
+ * teammate can read it, `dept` only narrows recall). Rejects with the message (secrets and over-long text are refused in Rust).
+ */
+export function remember(candidate: Partial<Candidate> & Pick<Candidate, "title" | "slug" | "kind" | "body">, scope: "me" | "team" = "me"): Promise<Decision> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
-  return invoke<Decision>("plugin:memory|memory_write", { candidate })
+  return invoke<Decision>("plugin:memory|memory_write", { candidate, scope })
 }
 
-/** Deletes a fact written on this computer. */
+/** Deletes a fact written on this computer; a team fact is retired instead (kept, closed, for everyone). */
 export function forget(id: number): Promise<void> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<void>("plugin:memory|memory_forget", { id })

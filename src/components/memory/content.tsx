@@ -1,6 +1,6 @@
 "use client"
 
-// `/memory/` — what this computer remembers. Bare: no title, no toolbar, no search. The tabs (Me, Org, Claude) are
+// `/memory/` — what this computer remembers. Bare: no title, no toolbar, no search. The tabs (Me, Team, Org, Claude) are
 // the sidebar's level under Memory; the screen is the open tab's facts as quiet rows, and one fact (`?item=<slug>`)
 // swaps the list for its text, with the pin and forget buttons in the corner and the file's path under it.
 import { useState } from "react"
@@ -144,6 +144,7 @@ function Fact({ lang, scope, fact, onChanged }: { lang: Locale; scope: Scope; fa
 /** The forget icon and its one confirmation, the dialog Notes uses. */
 function ForgetButton({ lang, scope, fact, onDone }: { lang: Locale; scope: Scope; fact: MemoryRow; onDone: () => void }) {
   const t = tr(lang === "ar")
+  const team = fact.scope === "team"
   const router = useRouter()
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -165,14 +166,14 @@ function ForgetButton({ lang, scope, fact, onDone }: { lang: Locale; scope: Scop
 
   return (
     <>
-      <Button size="icon" variant="ghost" className={corner} aria-label={t(copy.forget)} title={t(copy.forget)} onClick={() => setAsking(true)}>
+      <Button size="icon" variant="ghost" className={corner} aria-label={t(team ? copy.retire : copy.forget)} title={t(team ? copy.retire : copy.forget)} onClick={() => setAsking(true)}>
         <Trash2Icon strokeWidth={1.75} />
       </Button>
       {asking && (
         <Dialog open onOpenChange={(open) => !open && !busy && setAsking(false)}>
           <DialogContent dir={lang === "ar" ? "rtl" : "ltr"}>
-            <DialogTitle className="text-base">{t(copy.forget)}</DialogTitle>
-            <DialogDescription>{t(copy.confirmForget)}</DialogDescription>
+            <DialogTitle className="text-base">{t(team ? copy.retire : copy.forget)}</DialogTitle>
+            <DialogDescription>{t(team ? copy.confirmRetire : copy.confirmForget)}</DialogDescription>
             {error && (
               <p role="alert" className="text-destructive text-sm" dir="auto">
                 {t(copy.actionFailed)}
@@ -183,7 +184,7 @@ function ForgetButton({ lang, scope, fact, onDone }: { lang: Locale; scope: Scop
                 {t(copy.cancel)}
               </Button>
               <Button variant="destructive" onClick={() => void run()} disabled={busy}>
-                {t(busy ? copy.forgetting : copy.yesForget)}
+                {t(busy ? copy.forgetting : team ? copy.yesRetire : copy.yesForget)}
               </Button>
             </div>
           </DialogContent>

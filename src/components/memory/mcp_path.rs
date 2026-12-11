@@ -1,8 +1,10 @@
 //! The virtual paths of the memory tool and where they land on disk. Strict on purpose: a path is `/memories`, one of
-//! its three roots, or a `.md` file under one, and every component is plain ASCII (`a-z A-Z 0-9 . _ -`, never `.` or
+//! its four roots, or a `.md` file under one, and every component is plain ASCII (`a-z A-Z 0-9 . _ -`, never `.` or
 //! `..`). Nothing is decoded, nothing is normalised, and a file that is a link is not followed.
 //!
 //! - `/memories/me/<name>.md` — this computer's own facts (read and write)
+//! - `/memories/team/<name>.md` — the company's private facts, shared through the notes sync (read and write; a
+//!   delete retires)
 //! - `/memories/org/<name>.md` — the company's facts from kun's checkout (read only)
 //! - `/memories/claude/<project>/<name>.md` — Claude Code's own project memories (read only)
 
@@ -10,10 +12,11 @@ use std::path::{Path, PathBuf};
 
 use super::sources::Sources;
 
-/// The three roots under `/memories`.
+/// The four roots under `/memories`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Root {
     Me,
+    Team,
     Org,
     Claude,
 }
@@ -23,6 +26,7 @@ impl Root {
     pub fn name(self) -> &'static str {
         match self {
             Self::Me => "me",
+            Self::Team => "team",
             Self::Org => "org",
             Self::Claude => "claude",
         }
@@ -45,7 +49,7 @@ fn plain(part: &str) -> bool {
 }
 
 fn bad<T>(why: &str) -> Result<T, String> {
-    Err(format!("not a valid memory path ({why}): use /memories/me/<name>.md, /memories/org/<name>.md or /memories/claude/<project>/<name>.md"))
+    Err(format!("not a valid memory path ({why}): use /memories/me/<name>.md, /memories/team/<name>.md, /memories/org/<name>.md or /memories/claude/<project>/<name>.md"))
 }
 
 /// Reads a virtual path.
@@ -65,9 +69,10 @@ pub fn parse(path: &str) -> Result<Target, String> {
     }
     let root = match parts[0] {
         "me" => Root::Me,
+        "team" => Root::Team,
         "org" => Root::Org,
         "claude" => Root::Claude,
-        _ => return bad("the first folder must be me, org or claude"),
+        _ => return bad("the first folder must be me, team, org or claude"),
     };
     let file = |project: Option<String>, name: &str| {
         if name.strip_suffix(".md").is_some_and(|s| !s.is_empty()) {
@@ -78,7 +83,7 @@ pub fn parse(path: &str) -> Result<Target, String> {
     };
     match (root, &parts[1..]) {
         (_, []) => Ok(Target::Dir { root, project: None }),
-        (Root::Me | Root::Org, [name]) => file(None, name),
+        (Root::Me | Root::Team | Root::Org, [name]) => file(None, name),
         (Root::Claude, [project]) => Ok(Target::Dir { root, project: Some((*project).to_owned()) }),
         (Root::Claude, [project, name]) => file(Some((*project).to_owned()), name),
         _ => bad("too deep"),
@@ -90,6 +95,7 @@ pub fn parse(path: &str) -> Result<Target, String> {
 pub fn folder(src: &Sources, root: Root, project: Option<&str>) -> Option<PathBuf> {
     match root {
         Root::Me => Some(src.me.clone()),
+        Root::Team => src.team.clone(),
         Root::Org => src.org.clone(),
         Root::Claude => {
             let project = project?;
@@ -126,6 +132,9 @@ pub fn virtual_of(src: &Sources, source: &str) -> Option<String> {
     let (dir, name) = (path.parent()?, path.file_name()?.to_string_lossy());
     if dir == src.me {
         return Some(format!("/memories/me/{name}"));
+    }
+    if src.team.as_deref() == Some(dir) {
+        return Some(format!("/memories/team/{name}"));
     }
     if src.org.as_deref() == Some(dir) {
         return Some(format!("/memories/org/{name}"));

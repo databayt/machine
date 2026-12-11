@@ -123,11 +123,16 @@ impl Store {
         tx.execute_batch("DELETE FROM memory; DELETE FROM memory_fts; DELETE FROM sqlite_sequence WHERE name = 'memory';")?;
         let mut folders: Vec<(&str, &Path)> = vec![("me", &src.me)];
         folders.extend(src.imports.iter().map(|p| ("me", p.as_path())));
+        folders.extend(src.team.iter().map(|p| ("team", p.as_path())));
         folders.extend(src.org.iter().map(|p| ("org", p.as_path())));
         let mut count = 0;
         let mut replaced: Vec<(i64, String, String)> = Vec::new();
         for (scope, dir) in folders {
             for file in files::scan(dir) {
+                // A conflict copy of a team fact is the sync keeping two edits apart, not a second fact.
+                if scope == "team" && file.file_name().is_some_and(|n| crate::notes::store::is_conflict(&n.to_string_lossy())) {
+                    continue;
+                }
                 let Some(mut row) = files::parse(&file, scope) else { continue };
                 if let Some((pinned, uses, last)) = row.source.as_ref().and_then(|s| carry.get(s)) {
                     row.pinned |= *pinned;

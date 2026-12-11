@@ -23,7 +23,7 @@ status: string, decidedBy: string | null, decidedAt: string | null, reason: stri
 canDecide: boolean, };
 
 /**
- * A fact someone wants remembered on this computer (scope `me`).
+ * A fact someone wants remembered: on this computer (scope `me`) or for the whole team (scope `team`).
  */
 export type Candidate = { title: string, slug: string, 
 /**
@@ -37,7 +37,12 @@ importance: number | null,
 /**
  * True when this fact replaces the one it matches instead of adding to it.
  */
-supersede: boolean, };
+supersede: boolean, 
+/**
+ * `me` (this computer, the default) or `team` (shared with every teammate through the notes sync). A team fact's
+ * `dept` only filters recall: every teammate can read every team fact.
+ */
+scope: string | null, };
 
 /**
  * What a write did.

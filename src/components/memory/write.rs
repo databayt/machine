@@ -2,15 +2,19 @@
 //!
 //! The decision is rule-based: an identical fact anywhere is a `Noop`; a fact that matches a file of this computer
 //! (same slug, or a title that shares at least 80% of its words) is an `Update`, or a `Supersede` when the writer
-//! says it replaces it; anything else is an `Add`. Only `me` files in the memory folder are ever written: a match
-//! with an imported or org file is not a neighbour, because those files are read-only.
+//! says it replaces it; anything else is an `Add`. Only files of the folder being written (`me`, or the shared `team`
+//! folder) are ever rewritten: a match with an imported or org file is not a neighbour, because those files are
+//! read-only. A `team` fact is a note in the synced notes folder, so its file name must also pass the notes path rule.
 
-use std::{fs, path::Path};
+use std::{fs, path::{Path, PathBuf}};
 
 use regex::Regex;
 
+use crate::notes::store::check_path;
+
 use super::{
     KINDS, MAX_BODY, MAX_SLUG, MAX_TITLE, MemoryError, valid_slug,
+    sources::TEAM_FOLDER,
     files::{append_update, content_hash, free_path, full_body, render, set_front, write_atomic, ymd},
     normalize::{fold, terms},
     recall::match_expr,
@@ -51,6 +55,11 @@ pub fn checked(c: &Candidate) -> Result<Candidate, MemoryError> {
         dept: trim(&c.dept),
         importance: c.importance,
         supersede: c.supersede,
+        scope: match c.scope.as_deref().map(str::trim) {
+            None | Some("" | "me") => None,
+            Some("team") => Some("team".to_owned()),
+            Some(_) => return Err(MemoryError::Invalid("only a me or team fact can be written here")),
+        },
     };
     if out.title.is_empty() || out.title.chars().count() > MAX_TITLE {
         return Err(MemoryError::Invalid("the title must be 1 to 120 characters"));
@@ -78,9 +87,9 @@ pub fn checked(c: &Candidate) -> Result<Candidate, MemoryError> {
     Ok(out)
 }
 
-/// Whether `row` is a file this program may rewrite: its file sits in `me_dir`.
-fn writable(row: &MemoryRow, me_dir: &Path) -> bool {
-    row.scope == "me" && row.source.as_deref().is_some_and(|s| Path::new(s).parent() == Some(me_dir))
+/// Whether `row` is a file this program may rewrite: it is of `scope` and its file sits in `dir`.
+fn writable(row: &MemoryRow, scope: &str, dir: &Path) -> bool {
+    row.scope == scope && row.source.as_deref().is_some_and(|s| Path::new(s).parent() == Some(dir))
 }
 
 /// Shared words over all words, of two titles.
@@ -92,41 +101,69 @@ pub(super) fn overlap(a: &str, b: &str) -> f64 {
     if all == 0 { 0.0 } else { shared as f64 / all as f64 }
 }
 
-/// The open file of this computer a candidate is about, if any.
-fn neighbour(store: &Store, me_dir: &Path, c: &Candidate) -> Result<Option<MemoryRow>, MemoryError> {
-    if let Some(row) = store.by_slug("me", &c.slug)?.filter(|r| writable(r, me_dir)) {
+/// The open file of `scope` in `dir` a candidate is about, if any.
+fn neighbour(store: &Store, scope: &str, dir: &Path, c: &Candidate) -> Result<Option<MemoryRow>, MemoryError> {
+    if let Some(row) = store.by_slug(scope, &c.slug)?.filter(|r| writable(r, scope, dir)) {
         return Ok(Some(row));
     }
     let Some(expr) = match_expr(&c.title) else { return Ok(None) };
     for (id, _) in store.search(&expr, 10)? {
-        if let Some(row) = store.row(id)?.filter(|r| r.valid_to.is_none() && writable(r, me_dir) && overlap(&r.title, &c.title) >= SAME_TITLE) {
+        if let Some(row) = store.row(id)?.filter(|r| r.valid_to.is_none() && writable(r, scope, dir) && overlap(&r.title, &c.title) >= SAME_TITLE) {
             return Ok(Some(row));
         }
     }
     Ok(None)
 }
 
-/// A new fact's file, indexed. Returns the new row's id.
-fn add(store: &Store, me_dir: &Path, c: &Candidate) -> Result<i64, MemoryError> {
-    let path = free_path(me_dir, &c.slug);
-    let text = render(&c.title, &c.kind, c.dept.as_deref(), c.importance.unwrap_or(3), &c.body, c.why.as_deref(), c.how.as_deref());
-    write_atomic(&path, &text)?;
-    store.index_file(&path, "me")
+/// The file a new fact goes to: `<dir>/<slug>.md`. A team file must be a valid note path under `memory/`; the slug is
+/// already kebab-case ASCII, so this holds unless a rule changes, and then the name falls back to the content hash.
+fn target(scope: &str, dir: &Path, c: &Candidate, hash: &str) -> Result<PathBuf, MemoryError> {
+    let path = free_path(dir, &c.slug);
+    if scope != "team" {
+        return Ok(path);
+    }
+    let rel = |p: &Path| format!("{TEAM_FOLDER}/{}", p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+    if check_path(&rel(&path)).is_ok() {
+        return Ok(path);
+    }
+    let safe = free_path(dir, &format!("fact-{}", hash.chars().take(12).collect::<String>()));
+    check_path(&rel(&safe)).map_err(|_| MemoryError::Invalid("that fact cannot be given a file name the shared notes allow"))?;
+    Ok(safe)
 }
 
-/// Remembers `c` on this computer (scope `me`) and says what it did. Team and org facts do not come through here:
-/// they are proposed to kun and arrive by `reindex` once accepted.
+/// A new fact's file, indexed. Returns the new row's id.
+fn add(store: &Store, scope: &str, dir: &Path, c: &Candidate, hash: &str) -> Result<i64, MemoryError> {
+    let path = target(scope, dir, c, hash)?;
+    let text = render(&c.title, &c.kind, c.dept.as_deref(), c.importance.unwrap_or(3), &c.body, c.why.as_deref(), c.how.as_deref());
+    write_atomic(&path, &text)?;
+    store.index_file(&path, scope)
+}
+
+/// Remembers `c` on this computer (scope `me`) and says what it did. Org facts do not come through here: they are
+/// proposed to kun and arrive by `reindex` once accepted. A team fact goes through [`write_in`].
 ///
 /// # Errors
 /// When the fact breaks a rule or a file or the index cannot be written.
 pub fn write(store: &Store, me_dir: &Path, c: &Candidate, now: i64) -> Result<Decision, MemoryError> {
+    write_in(store, me_dir, "me", c, now)
+}
+
+/// Remembers `c` in `dir` as a fact of `scope` (`me`, or `team` for the shared notes folder's `memory/`), the
+/// candidate's own scope notwithstanding: the caller decides where it lands. A team fact leaves the computer with the
+/// notes sync, so it passes the same secret refusal as every write and its file name the notes path rule.
+///
+/// # Errors
+/// When the fact breaks a rule or a file or the index cannot be written.
+pub fn write_in(store: &Store, dir: &Path, scope: &str, c: &Candidate, now: i64) -> Result<Decision, MemoryError> {
     let c = checked(c)?;
     let hash = content_hash(&c.title, &full_body(&c.body, c.why.as_deref(), c.how.as_deref()));
-    if let Some(same) = store.by_hash(&hash)? {
+    // A fact of this computer is a duplicate of a fact anywhere; a team fact only of another team fact, or the
+    // team would never get the fact a person already keeps for themselves.
+    if let Some(same) = store.by_hash(&hash)?.filter(|r| scope != "team" || r.scope == "team") {
         return Ok(Decision::Noop { id: same.id });
     }
-    let Some(old) = neighbour(store, me_dir, &c)? else {
-        return Ok(Decision::Add { id: add(store, me_dir, &c)? });
+    let Some(old) = neighbour(store, scope, dir, &c)? else {
+        return Ok(Decision::Add { id: add(store, scope, dir, &c, &hash)? });
     };
     let old_path = Path::new(old.source.as_deref().unwrap_or_default()).to_path_buf();
     let old_text = fs::read_to_string(&old_path)?;
@@ -141,13 +178,13 @@ pub fn write(store: &Store, me_dir: &Path, c: &Candidate, now: i64) -> Result<De
     }
     // The old file is closed in place, or moved aside when the new fact takes its name.
     let closed = set_front(&set_front(&old_text, "valid_to", &now.to_string()), "superseded_by", &c.slug);
-    let takes_name = old_path == me_dir.join(format!("{}.md", c.slug));
-    let archive = if takes_name { free_path(me_dir, &format!("{}.{}", c.slug, ymd(now))) } else { old_path.clone() };
+    let takes_name = old_path == dir.join(format!("{}.md", c.slug));
+    let archive = if takes_name { free_path(dir, &format!("{}.{}", c.slug, ymd(now))) } else { old_path.clone() };
     write_atomic(&archive, &closed)?;
     if archive != old_path {
         fs::remove_file(&old_path)?;
     }
-    let id = add(store, me_dir, &c)?;
+    let id = add(store, scope, dir, &c, &hash)?;
     store.close(old.id, now, Some(id), Some(&archive.display().to_string()))?;
     Ok(Decision::Supersede { id, old: old.id })
 }

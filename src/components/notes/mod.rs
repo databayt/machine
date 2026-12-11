@@ -34,6 +34,12 @@ pub fn notes_dir() -> Result<PathBuf, NotesError> {
     store::notes_dir()
 }
 
+/// Asks the sync to run soon (after the debounce) instead of at the next minute. Other features that write into
+/// the notes folder call it.
+pub fn nudge_sync() {
+    runner::KICK.notify_one();
+}
+
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("notes")

@@ -17,7 +17,7 @@ impl Fx {
     pub(super) fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("memory");
-        let src = Sources { me: root.join("me"), org: Some(tmp.path().join("kun/facts")), imports: vec![tmp.path().join("claude/p1/memory")] };
+        let src = Sources { me: root.join("me"), team: Some(tmp.path().join("notes/memory")), org: Some(tmp.path().join("kun/facts")), imports: vec![tmp.path().join("claude/p1/memory")] };
         fs::create_dir_all(&src.me).unwrap();
         fs::create_dir_all(src.org.as_ref().unwrap()).unwrap();
         fs::create_dir_all(&src.imports[0]).unwrap();
@@ -27,6 +27,11 @@ impl Fx {
 
     pub(super) fn me(&self, name: &str, text: &str) -> PathBuf {
         put(&self.src.me, name, text)
+    }
+
+    pub(super) fn team(&self, name: &str, text: &str) -> PathBuf {
+        fs::create_dir_all(self.src.team.as_ref().unwrap()).unwrap();
+        put(self.src.team.as_ref().unwrap(), name, text)
     }
 
     pub(super) fn org(&self, name: &str, text: &str) -> PathBuf {

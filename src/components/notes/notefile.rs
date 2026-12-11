@@ -35,10 +35,14 @@ pub fn note_file(local: &Local) -> NoteFile {
     }
 }
 
-/// Every note, newest first.
+/// The folder other features keep their own synced files in (the team's memory facts). Its files travel with the
+/// sync like any note but are not notes: the list leaves them out.
+const RESERVED: &str = "memory/";
+
+/// Every note, newest first, the reserved `memory/` folder left out.
 #[must_use]
 pub fn list_in(dir: &Path) -> Vec<NoteFile> {
-    let mut rows: Vec<NoteFile> = scan(dir).iter().map(note_file).collect();
+    let mut rows: Vec<NoteFile> = scan(dir).iter().filter(|l| !l.path.starts_with(RESERVED)).map(note_file).collect();
     rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then_with(|| a.path.cmp(&b.path)));
     rows
 }

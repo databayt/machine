@@ -39,11 +39,13 @@ export const copy = {
   screen: { en: "Memory", ar: "الذاكرة" },
   scopes: {
     me: { en: "Me", ar: "أنا" },
+    team: { en: "Team", ar: "الفريق" },
     org: { en: "Org", ar: "المؤسسة" },
     claude: { en: "Claude", ar: "كلود" },
   } as Record<string, Copy>,
   scopeHints: {
     me: { en: "Written on this computer", ar: "مكتوبة على هذا الجهاز" },
+    team: { en: "Shared with every teammate", ar: "مشتركة مع كل أفراد الفريق" },
     org: { en: "The company's facts, read only", ar: "حقائق الشركة، للقراءة فقط" },
     claude: { en: "Claude Code's own notes, read only", ar: "ملاحظات Claude Code، للقراءة فقط" },
   } as Record<string, Copy>,
@@ -53,6 +55,9 @@ export const copy = {
   unpin: { en: "Unpin", ar: "ألغِ التثبيت" },
   forget: { en: "Forget", ar: "انسَ" },
   confirmForget: { en: "Forget this fact? Its file is deleted from this computer.", ar: "نسيان هذه المعلومة؟ يُحذف ملفها من هذا الجهاز." },
+  retire: { en: "Retire", ar: "أوقفها" },
+  confirmRetire: { en: "Retire this fact? It stops being recalled for everyone on the team; its file stays.", ar: "إيقاف هذه المعلومة؟ تتوقف عن الاستدعاء لدى كل الفريق، ويبقى ملفها." },
+  yesRetire: { en: "Yes, retire", ar: "نعم، أوقفها" },
   forgetting: { en: "Forgetting…", ar: "جارٍ النسيان…" },
   yesForget: { en: "Yes, forget", ar: "نعم، انسَ" },
   cancel: { en: "Cancel", ar: "إلغاء" },

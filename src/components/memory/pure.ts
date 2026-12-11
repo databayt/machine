@@ -34,23 +34,24 @@ export function hintOf(body: string): string {
   return line.replace(/[*_`#>]/g, "").trim()
 }
 
-/** The three tabs of the Memory screen, in the sidebar's order. */
-export const SCOPES = ["me", "org", "claude"] as const
+/** The four tabs of the Memory screen, in the sidebar's order. */
+export const SCOPES = ["me", "team", "org", "claude"] as const
 export type Scope = (typeof SCOPES)[number]
 
 /** The scope an address names; anything else is `me`. */
 export const scopeOf = (v: string | null | undefined): Scope => (SCOPES as readonly string[]).includes(v ?? "") ? (v as Scope) : "me"
 
-/** Which tab a fact belongs to: the company's facts are `org`, the ones imported from Claude Code's project folders `claude`, the rest `me`. */
+/** Which tab a fact belongs to: the team's shared facts are `team`, the company's `org`, the ones imported from Claude Code's project folders `claude`, the rest `me`. */
 export function groupOf(row: MemoryRow): Scope {
   if (row.scope === "org") return "org"
+  if (row.scope === "team") return "team"
   return /[\\/]\.claude[\\/]projects[\\/]/.test(row.source ?? "") ? "claude" : "me"
 }
 
 export const inScope = (rows: MemoryRow[], scope: Scope): MemoryRow[] => rows.filter((r) => groupOf(r) === scope)
 
-/** Only a fact written on this computer can be forgotten; the other tabs are read only. */
-export const canForget = (row: MemoryRow): boolean => groupOf(row) === "me"
+/** A fact written on this computer is forgotten, a team fact is retired (its file stays, closed, for everyone); the other tabs are read only. */
+export const canForget = (row: MemoryRow): boolean => groupOf(row) === "me" || groupOf(row) === "team"
 
 /** The open fact: a slug in the tab's list. */
 export const factBySlug = (rows: MemoryRow[], slug: string | null): MemoryRow | null => (slug ? (rows.find((r) => r.slug === slug) ?? null) : null)
@@ -60,7 +61,7 @@ export function memoryHref(lang: string, scope: Scope = "me", item?: string | nu
   return `/${lang}/memory/?scope=${scope}${item ? `&item=${encodeURIComponent(item)}` : ""}`
 }
 
-/** The sidebar's Memory node: what this computer remembers (its own facts, the company's, Claude Code's), a tab per scope. Inside the app only. */
+/** The sidebar's Memory node: what this computer remembers (its own facts, the team's, the company's, Claude Code's), a tab per scope. Inside the app only. */
 export function memoryNode(label: Copy) {
   return { id: "memory", label, href: (l: string) => memoryHref(l), children: SCOPES.map((id) => ({ id, label: copy.scopes[id], href: (l: string) => memoryHref(l, id) })) }
 }

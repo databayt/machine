@@ -45,7 +45,7 @@ pub struct Recalled {
     pub score: f64,
 }
 
-/// A fact someone wants remembered on this computer (scope `me`).
+/// A fact someone wants remembered: on this computer (scope `me`) or for the whole team (scope `team`).
 #[derive(Debug, Clone, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export, export_to = "memory/types.ts", rename_all = "camelCase")]
@@ -62,6 +62,9 @@ pub struct Candidate {
     pub importance: Option<u8>,
     /// True when this fact replaces the one it matches instead of adding to it.
     pub supersede: bool,
+    /// `me` (this computer, the default) or `team` (shared with every teammate through the notes sync). A team fact's
+    /// `dept` only filters recall: every teammate can read every team fact.
+    pub scope: Option<String>,
 }
 
 /// What a write did.
