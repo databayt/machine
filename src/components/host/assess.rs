@@ -6,6 +6,9 @@
 //!   pressure level is the kernel's own judgement; swap is the fallback for machines that sit just under it;
 //! - battery: on battery power and under 30 %.
 
+// The OS readers are macOS-only (probe.rs); elsewhere only the tests call them.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+
 use super::types::{Heaviest, HostNotice, HostReading};
 
 pub(super) const LOW_DISK_GB: f64 = 10.0;

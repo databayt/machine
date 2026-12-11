@@ -1,3 +1,5 @@
+#![allow(clippy::float_cmp)] // the values are parsed from literal JSON: exact on purpose
+
 use std::fs;
 
 use super::*;

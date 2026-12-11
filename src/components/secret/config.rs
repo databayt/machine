@@ -17,7 +17,7 @@ pub(super) const EVENT_DONE: &str = "secret://done";
 /// The Keychain account every secret is filed under: `security find-generic-password -s <name> -a kun -w`.
 pub(super) const ACCOUNT: &str = "kun";
 /// How long a person has: after this the call returns `declined`.
-pub(super) const TIMEOUT: Duration = Duration::from_secs(600);
+pub(super) const TIMEOUT: Duration = Duration::from_mins(10);
 /// The longest request line, and the longest value.
 pub(super) const MAX_LINE: usize = 64 * 1024;
 pub(super) const VALUE_MAX: usize = 8 * 1024;

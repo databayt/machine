@@ -146,13 +146,15 @@ fn install_ready() {
     };
     // Written before the installer starts: if the process ends there, the next launch sees "attempted".
     super::staged_file::write(&ready.update.version, true);
+    // `restart_after_install` takes the update by value: keep the version for the error record.
+    let version = ready.update.version.clone();
     if let Err(e) = ready
         .update
         .restart_after_install(reopen)
         .install(&ready.bytes)
     {
         tracing::warn!("update install at exit: {e}");
-        last_error::record(&ready.update.version, Stage::Install, &e.to_string());
+        last_error::record(&version, Stage::Install, &e.to_string());
     }
 }
 
