@@ -1,0 +1,65 @@
+//! The exam's `department` layer: which department the reader sends each banked prompt to, on the packs alone (empty
+//! vocabulary, no catalog), written as a results file for `kun/.claude/scripts/exam.mjs grade`. Measures; tunes nothing.
+//!
+//! `KUN_EXAM_ROOT=<kun root> KUN_EXAM_OUT=<file> cargo test --manifest-path machine/Cargo.toml exam_department -- --ignored --nocapture`
+//! (`pnpm exam` does it). Without both variables the test returns at once.
+
+use serde_json::{Value, json};
+
+use std::{fs, path::Path};
+
+use super::{
+    index::load_packs,
+    read::{Engine, GateInput},
+};
+use crate::{gate::{self, vocab::Vocab}, pack};
+
+/// The banks under `<root>/departments/*/bank.jsonl`, `_shared` first; a line that is not JSON is skipped.
+fn banks(root: &Path) -> Vec<Value> {
+    let dir = root.join("departments");
+    let mut names: Vec<String> = fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    names.sort_by_key(|n| (n != "_shared", n.clone()));
+    names
+        .iter()
+        .filter_map(|n| fs::read_to_string(dir.join(n).join("bank.jsonl")).ok())
+        .flat_map(|t| t.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).collect::<Vec<_>>())
+        .filter(|q| q["id"].is_string() && q["prompt"].is_string())
+        .collect()
+}
+
+/// The department a question expects: its formula's first segment, else its own `dept` (null: nothing should be picked).
+fn expected(q: &Value) -> Option<String> {
+    match q["formula"].as_str() {
+        Some(f) => f.split('.').next().map(str::to_owned),
+        None => q["dept"].as_str().map(str::to_owned),
+    }
+}
+
+#[test]
+#[ignore = "reads a kun snapshot named by KUN_EXAM_ROOT and writes KUN_EXAM_OUT"]
+fn exam_department() {
+    let (Ok(root), Ok(out)) = (std::env::var("KUN_EXAM_ROOT"), std::env::var("KUN_EXAM_OUT")) else { return };
+    let root = Path::new(&root);
+    let all = pack::departments_in(root);
+    let (packs, _) = load_packs(root, &all);
+    let categories = gate::categories_in(root).unwrap_or_else(|_| json!({ "categories": [] }));
+    let engine = Engine::new(&packs, &categories, &[]);
+    let vocab = engine.fold_vocab(&Vocab::default());
+    let qs = banks(root);
+    let (mut picked, mut right) = (0, 0);
+    let results: Vec<Value> = qs
+        .iter()
+        .map(|q| {
+            let text = q["prompt"].as_str().unwrap_or_default();
+            // The way the labelled tests call the reader: typed, the tech department selected, no repo.
+            let g = engine.run_gate(&vocab, &GateInput { raw: text, source: "typed", selected_dept: "tech", repo: None, hidden: &[] });
+            let want = expected(q);
+            picked += usize::from(g.dept.is_some());
+            right += usize::from(g.dept.is_some() && g.dept == want);
+            json!({ "id": q["id"], "layer": "department", "expected": want, "got": g.dept, "pass": g.dept == want, "kind": q["kind"], "split": q["split"] })
+        })
+        .collect();
+    let meta = json!({ "router": "machine.intent (packs alone)", "ran": results.len(), "root": root, "questions": qs.len(), "picked": picked, "right": right, "departments": all });
+    fs::write(out, json!({ "meta": meta, "results": results }).to_string()).unwrap();
+    eprintln!("exam department: {} questions, {picked} picked, {right} right", qs.len());
+}
