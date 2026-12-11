@@ -8,6 +8,7 @@ import { InfoIcon, RotateCcwIcon } from "lucide-react";
 import type { Message } from "./message";
 import { BuildWithClaude } from "./seat-handoff";
 import { DoRows } from "./do-rows";
+import { LimitCard } from "./limit-card";
 import { Pictures } from "./pictures";
 import { TraceFold } from "./trace";
 import { copy } from "./config";
@@ -73,6 +74,7 @@ export function AgentMessage({
           )}
         </p>
       )}
+      {m.limit && !m.streaming && <LimitCard limit={m.limit} session={session} lang={lang} isAr={isAr} active={i === lastIdx && !busy} />}
       {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} onStop={stopJob} />}
       {m.planBlock && !m.streaming && <PlanCard plan={m.planBlock} isAr={isAr} />}
       {m.remember && !privChat && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}

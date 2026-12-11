@@ -4,6 +4,7 @@ import type { PlanView, SpecView } from "./block-pure.ts"
 import type { Remember } from "./remember-pure.ts"
 import type { DoAction } from "./types.ts"
 import type { StageView } from "./stage-pure.ts"
+import type { LimitHit } from "./limit-pure.ts"
 import type { RunTrace } from "./trace-pure.ts"
 
 /** One answered question, as the `⎿` block lists it. */
@@ -24,6 +25,8 @@ export interface Message {
   error?: string
   /** The run failed on a sign-in, a limit or a restriction: "Use Kun" is offered beside Retry. */
   failKind?: "login" | "limit" | "restricted" | "private"
+  /** The run ended on a usage limit: when it lifts (ms; null when the words name no time). The turn offers "Resume at reset". */
+  limit?: LimitHit
   /** The route the turn ran on (null: none was named). */
   route?: string | null
   /** The turn ran in plan mode: it ends with Accept. */

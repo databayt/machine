@@ -11,7 +11,7 @@ import type { composerWrite } from "./composer-write";
 /** Send: the private check, the "@" tags resolved into attachments (one second at most), then the words go and the box empties. */
 export function composerSubmit(env: ComposerEnv, w: ReturnType<typeof composerWrite>, resolving: MutableRefObject<boolean>) {
   const { props, text, setText, at, ed, fl, mn, sh } = env;
-  const { busy, canSend, onSend, voice, repo, modelPicker } = props;
+  const { busy, canSend, onSend, voice, repo, modelPicker, queue } = props;
   const { repoChips, attached, setAttached, setNotice } = at;
   const { beforeRefine, dismissed } = ed;
   const { dictated, heardFull } = fl;
@@ -19,7 +19,7 @@ export function composerSubmit(env: ComposerEnv, w: ReturnType<typeof composerWr
   const { hasText } = sh;
   const { openPicker } = w;
   const submit = () => {
-    if (busy || !hasText || resolving.current) return;
+    if ((busy && !queue) || !hasText || resolving.current) return;
     if (modelPicker && /^\s*\/model\s*$/i.test(text)) return openPicker();
     const sent = text;
     const stop = canSend?.(sent, attached.some((a) => a.kind === "crm")) ?? null;

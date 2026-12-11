@@ -6,6 +6,7 @@ import type { CommandName } from "./command-pure";
 import type { GateSource } from "../gate/types";
 import type { IntentControl, IntentHint, IntentOption, IntentView } from "../intent/types";
 import type { SpellKit } from "./live-pure";
+import type { QueueUi } from "./queue-rows";
 
 /** A brief an option writes into the box; a new object (`n`) is a new fill. */
 export interface Fill {
@@ -40,6 +41,8 @@ export interface ComposerProps {
   onSend: (text: string, source: GateSource, dirs?: string[]) => void;
   onStop: () => void;
   busy: boolean;
+  /** Messages sent while a turn runs wait here. Without it a send while a turn runs does nothing, as before. */
+  queue?: QueueUi;
   autoFocus?: boolean;
   /** Fills the box without sending (a starter from the menu). */
   initialText?: string;

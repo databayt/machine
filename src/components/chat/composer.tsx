@@ -32,6 +32,7 @@ import { useComposerSpell } from "./use-composer-spell";
 import { useComposerMarks } from "./use-composer-marks";
 import { useComposerMenu } from "./use-composer-menu";
 import { useComposerProbe } from "./use-composer-probe";
+import { QueueRows } from "./queue-rows";
 
 export type { Fill } from "./composer-props";
 
@@ -89,6 +90,7 @@ export function Composer(props: ComposerProps) {
 
   return (
     <>
+      {props.queue && <QueueRows queue={props.queue} busy={busy} isAr={isAr} />}
       <div className="relative">
         {/* The composed sentence is not drawn over the box (Abdout, 2026-12-02): Tab still fills it, silently. */}
         {/* Routing is silent: a route chip (the agent the text would go to) is never shown, only Tab-able skill and formula chips. */}
@@ -163,6 +165,7 @@ export function Composer(props: ComposerProps) {
               ring={sh.ring}
               settings={settings}
               hasText={sh.hasText}
+              canQueue={!!props.queue}
             />
           </div>
           {settings?.panel && (

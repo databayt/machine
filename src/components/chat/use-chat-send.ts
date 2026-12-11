@@ -25,7 +25,9 @@ import { refineFocus } from "./focus";
 import { rememberJob } from "./bus-result-pure";
 import { speak } from "../voice/actions";
 import { stopLine } from "./chat-local";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { disarm, onSession } from "./limit-store";
+import { limitCopy } from "./limit-config";
 import type { Bag6 } from "./chat-bag";
 
 export function useChatSend(s: Bag6) {
@@ -267,12 +269,28 @@ export function useChatSend(s: Bag6) {
           trace: finalTrace,
         }));
         setJobId(null);
-        if (end === "ok") setEnded((n) => n + 1);
+        if (end === "ok") {
+          setEnded((n) => n + 1);
+          // The limit is over: nothing is left to wait for.
+          if (seenSession) disarm(seenSession);
+        }
         if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText, finalTrace);
       }
     },
     [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate, markPrivate, starter],
   );
+  // A chat waiting for a usage limit to lift continues by itself (the app's list outlives a restart; see limit-store.ts).
+  const latest = useRef({ send, busy, isAr });
+  latest.current = { send, busy, isAr };
+  useEffect(() => {
+    if (!session) return;
+    return onSession(session, () => {
+      const l = latest.current;
+      if (l.busy) return false;
+      void l.send(l.isAr ? limitCopy.continueText.ar : limitCopy.continueText.en);
+      return true;
+    });
+  }, [session]);
   return {
     send,
   };

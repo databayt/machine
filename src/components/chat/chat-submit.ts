@@ -20,7 +20,7 @@ import type { Bag19 } from "./chat-bag";
 export function chatSubmit(s: Bag19) {
   const {
     chatPrivate, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
-    stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt,
+    stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt, queue,
   } = s;
   /**
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
@@ -51,6 +51,8 @@ export function chatSubmit(s: Bag19) {
     setFill({ text, focus: true, n: ++fillN.current });
   };
   const submitText = async (text: string, source: GateSource = "typed", dirs: string[] = []) => {
+    // A turn is running: the message waits in the chat's queue and goes when the turn ends well.
+    if (busy) return queue.add(text, source, dirs);
     // A chat command is answered here, before the stage chat, the formula match, the gate and the front layer: no model runs.
     // Anything else that starts with a slash goes on exactly as before (skills keep working).
     const cmd = parseCommand(text, cmdData.snap.toolIds);
@@ -92,6 +94,8 @@ export function chatSubmit(s: Bag19) {
     }
     void sendRouted(text, source, picks, dirs);
   };
+  // A queued message goes the way a typed one does (commands, the gate and the routes), once its turn comes.
+  queue.dispatch.current = (item) => void submitText(item.text, item.source, item.dirs);
   /** A held work order's Submit: clear the box, or put the caret in it to ask for the summary line. */
   const afterSubmit = () => setFill({ text: "", focus: false, n: ++fillN.current });
   const askSummary = () => setFill({ text: draft.current, focus: true, n: ++fillN.current });

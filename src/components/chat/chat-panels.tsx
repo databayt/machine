@@ -15,7 +15,7 @@ type ComposerBase = Pick<
   | "settings" | "lang" | "onSend" | "canSend" | "onStop" | "busy" | "fill" | "repo" | "onRefine" | "ghost" | "onDraft" | "onProbe"
   | "onAcceptChip" | "onDismissChip" | "skillMatches" | "slashEntries" | "commandTools" | "commandArgs" | "modelPicker"
   | "onCommandOpen" | "onPickFormula" | "onAttachVideo" | "plus" | "onOpenSource" | "chip" | "spell" | "voice" | "block"
-  | "onFocusHere" | "autoFocus"
+  | "onFocusHere" | "autoFocus" | "queue"
 >;
 
 export function chatPanels(s: Bag21) {
@@ -24,7 +24,7 @@ export function chatPanels(s: Bag21) {
     toggleSettings, isAr, startGear, draftComposed, messages, cmdData, target, pickNow, privChat, applyModelPick,
     loadCommandModels, submitText, canSend, stopJob, fill, routes, refineText, ghost, onDraft, probe, acceptChip,
     dismissChip, skillMatches, slashEntries, commandArgs, onCommandOpen, pickFormula, attachVideo, refineChip,
-    liveProps,
+    liveProps, queue,
   } = s;
   const contextLine = (
     <ContextLine
@@ -88,6 +88,7 @@ export function chatPanels(s: Bag21) {
     canSend,
     onStop: stopJob,
     busy,
+    queue: { rows: queue.rows, paused: queue.paused, onSendNow: queue.sendNow, onEdit: queue.editRow, onRemove: queue.drop, onResume: queue.resume },
     fill,
     repo: ctx.repo,
     onRefine: routes.length ? refineText : undefined,

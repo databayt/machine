@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { VoiceButton } from "../voice/content";
 import { copy } from "./config";
+import { queueCopy } from "./queue-config";
 import { ICON, RING_C } from "./composer-config";
 import type { T } from "./composer-env";
 import type { ComposerProps } from "./composer-props";
@@ -12,7 +13,7 @@ import type { ComposerProps } from "./composer-props";
 type Settings = NonNullable<ComposerProps["settings"]>;
 
 /** The end of the line: the mic (dictation), then the one round button: stop, the composed start, the gear, or send. */
-export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText, dictated, textRef, heardFull, onStop, composedShown, ring, settings, hasText }: {
+export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText, dictated, textRef, heardFull, onStop, composedShown, ring, settings, hasText, canQueue }: {
   lang: Locale;
   t: T;
   busy: boolean;
@@ -28,6 +29,8 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   ring: number | null;
   settings: Settings | undefined;
   hasText: boolean;
+  /** A message typed while a turn runs is queued: the send arrow stays beside Stop. */
+  canQueue: boolean;
 }) {
   return (
     <>
@@ -50,15 +53,27 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
     )}
 
     {busy ? (
-      <button
-        type="button"
-        onClick={onStop}
-        aria-label={t(copy.stop)}
-        title={t(copy.stop)}
-        className={cn(ICON, "bg-foreground text-background")}
-      >
-        <SquareIcon className="size-3.5 fill-current" aria-hidden />
-      </button>
+      <>
+        {canQueue && hasText && (
+          <button
+            type="submit"
+            aria-label={t(queueCopy.queue)}
+            title={t(queueCopy.queue)}
+            className={cn(ICON, "bg-foreground/15 text-foreground hover:bg-foreground/25")}
+          >
+            <ArrowUpIcon className="size-5" strokeWidth={2.5} aria-hidden />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onStop}
+          aria-label={t(copy.stop)}
+          title={t(copy.stop)}
+          className={cn(ICON, "bg-foreground text-background")}
+        >
+          <SquareIcon className="size-3.5 fill-current" aria-hidden />
+        </button>
+      </>
     ) : composedShown ? (
       <button
         type="button"

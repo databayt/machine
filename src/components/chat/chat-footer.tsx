@@ -4,6 +4,7 @@
 import { ArrowDownIcon } from "lucide-react";
 import { Composer } from "./composer";
 import { SubmitWork, Wizard } from "./chat-cards";
+import { UsageBar } from "./usage-bar";
 import { copy } from "./config";
 import type { Bag } from "./chat-bag";
 
@@ -58,6 +59,7 @@ export function ChatFooter({
         menuPlacement="flow"
       />
       {contextLine}
+      <UsageBar isAr={isAr} />
       {task && !privChat && (
         <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
       )}

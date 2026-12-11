@@ -12,12 +12,14 @@ import { gateFinish, speakReplyIfAvailable } from "../gate/actions";
 import { parseTurn } from "./block-pure";
 import { doMarkers } from "./actions";
 import { stripDoMarkers } from "./do-pure";
+import { limitOf } from "./limit-pure";
 import { plainFailure } from "./ready-pure";
 import { speak } from "../voice/actions";
 import { speakSummary } from "../gate/pure";
 import { stageSessionKey } from "./stage-pure";
 import { stop } from "./actions";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useChatQueue } from "./use-chat-queue";
 import { useStickToBottom } from "./use-stick-to-bottom";
 import { useSuggest } from "./use-suggest";
 import type { Bag5 } from "./chat-bag";
@@ -25,19 +27,27 @@ import type { Bag5 } from "./chat-bag";
 export function useChatRun(s: Bag5) {
   const {
     jobId, messages, privChat, stageChat, ctx, stoppedRef, imageJob, setMessages, setSession, speakRef, isAr,
-    chatPrivate, t,
+    chatPrivate, t, draft, fillN, setFill,
   } = s;
   const busy = jobId !== null;
   /** Runs that ended well: each one asks for the grey next message. */
   const [ended, setEnded] = useState(0);
   const suggested = useSuggest({ ended, messages, busy, off: privChat || !!stageChat.current, dept: ctx.dept });
   /** Stop: a run is stopped in Rust; a send still being prepared (refine runs first) never starts. */
-  const stopJob = () => {
+  const stopRaw = () => {
     if (!jobId) return;
     stoppedRef.current.add(jobId);
     void (imageJob.current === jobId ? busStop(jobId) : stop(jobId));
   };
+  /** The person's Stop: the queue behind the turn pauses (the queue's own "send now" uses `stopRaw`). */
+  const userStop = useRef(false);
+  const stopJob = () => {
+    if (jobId) userStop.current = true;
+    stopRaw();
+  };
   const last = messages.at(-1);
+  /** Messages sent while a turn runs wait here and go one by one when it ends well. */
+  const queue = useChatQueue({ busy, failed: !!last?.error, userStop, stopRaw, draft, fillN, setFill });
   /** The last real turn: a result an app sent back, or a command and its reply, is not one (Accept, the wizard and the follow-ups belong to the turn before it). */
   const lastIdx = messages.findLastIndex((m) => !m.result && !m.command);
   const lastTurn = lastIdx >= 0 ? messages[lastIdx] : undefined;
@@ -127,13 +137,14 @@ export function useChatRun(s: Bag5) {
               remember,
               error: failed ? (why?.kind ? why.text : t(copy.runError)) : undefined,
               failKind: why?.kind ?? undefined,
+              limit: failed ? (limitOf(e.result ?? "", Date.now()) ?? m.limit) : undefined,
             };
           });
           break;
         case "error":
           patchLast((m) => {
             const why = plainFailure(e.message, isAr, chatPrivate.current);
-            return { ...settle(m), streaming: false, error: why.text, failKind: why.kind ?? undefined };
+            return { ...settle(m), streaming: false, error: why.text, failKind: why.kind ?? undefined, limit: limitOf(e.message, Date.now()) ?? undefined };
           });
           break;
       }
@@ -158,7 +169,7 @@ export function useChatRun(s: Bag5) {
     [isAr],
   );
   return {
-    busy, ended, setEnded, suggested, stopJob, last, lastIdx, lastTurn, scrollRef, onScroll, away, scrollToBottom,
+    busy, ended, setEnded, suggested, stopJob, queue, last, lastIdx, lastTurn, scrollRef, onScroll, away, scrollToBottom,
     keepEnd, patchLast, rememberStageSession, onEvent, closeGate,
   };
 }
