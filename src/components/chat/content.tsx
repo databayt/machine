@@ -99,6 +99,7 @@ export default function ChatContent(props: ChatProps) {
               settingsOpen={s.settingsOpen}
               intentList={s.intentList}
               options={s.options}
+              more={s.more}
               turnByKey={s.turnByKey}
               pickTurn={s.pickTurn}
               pickOption={s.pickOption}
