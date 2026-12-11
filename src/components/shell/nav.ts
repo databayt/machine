@@ -12,7 +12,7 @@ import { messagesHref } from "./tools-nav.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../setup/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories" | "memory"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories" | "memory" | "needs"
 
 export interface NavNode {
   id: string
@@ -80,6 +80,7 @@ export function trailOf(pathname: string, params: Params): Trail {
   const none: Trail = { parent: null, child: null, leaf: null }
   if (rest === "/issues") return { ...none, parent: "issues" }
   if (rest === "/sessions") return { ...none, parent: "sessions" }
+  if (rest === "/needs") return { ...none, parent: "needs" }
   if (rest === "/terminal") return { ...none, parent: "terminal" }
   // Docs (built-in guide) and Wallet (route /mathematics) are pages listed in the sidebar's second column.
   if (rest === "/docs") return { ...none, parent: "docs" }
@@ -154,6 +155,7 @@ const PARENT_HREF: Record<ParentId, string> = {
   contacts: "/contacts/",
   repositories: "/repositories/",
   memory: "/memory/",
+  needs: "/needs/",
 }
 
 export { calendarHref, CALENDAR_BOXES, CALENDAR_VIEWS, MATHEMATICS_CHILDREN, messagesHref, MESSAGES_BOXES } from "./tools-nav.ts"
@@ -241,6 +243,8 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
     // The work area the mega menu opens on: the banner, workflows and the upcoming issues.
     { id: "issues", label: copy.issues, href: (l) => `/${l}/issues/` },
     { id: "sessions", label: copy.sessions, href: (l) => `/${l}/sessions/` },
+    // Everything that waits on the person (chats, issues, drafts), one list.
+    { id: "needs", label: { en: "Needs you", ar: "يحتاجك" }, href: (l) => `/${l}/needs/` },
     // A pty and the seats' native webviews need the app: the entry exists only inside it. Its children are
     // the Brainstorm seats, listed on the Terminal page beside the code agents.
     ...(inApp

@@ -140,7 +140,7 @@ test("tree: gating, and setup's children without the app stages", () => {
 test("tree: the six parents in the order a person works", () => {
   const input = { isAr: false, inApp: false, engine: false, stages: [], steps: [] }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "plugins", "root", "registry", "settings"])
+  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "needs", "plugins", "root", "registry", "settings"])
   const kids = (p: string) => tree.find((n) => n.id === p)?.children ?? []
   assert.ok(kids("plugins").some((k) => k.id === "blender" && k.href("en") === "/en/plugins/?item=blender"))
   assert.ok(kids("plugins").some((k) => k.id === "claude.cli" && k.href("en") === "/en/plugins/?item=claude.cli"))
@@ -153,14 +153,14 @@ test("tree: the terminal is an app-only parent whose children are the brainstorm
   const seats = [{ id: "claude", name: "Claude" }, { id: "grok", name: "Grok" }]
   const input = { isAr: false, inApp: true, engine: false, stages: [], steps: [], seats }
   const tree = buildTree(input)
-  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "terminal", "plugins", "root", "memory", "registry", "settings"])
-  assert.equal(tree[2].href("ar"), "/ar/terminal/")
+  assert.deepEqual(tree.map((n) => n.id), ["issues", "sessions", "needs", "terminal", "plugins", "root", "memory", "registry", "settings"])
+  assert.equal(tree[3].href("ar"), "/ar/terminal/")
   assert.deepEqual(tree.find((n) => n.id === "memory")?.children?.map((c) => [c.id, c.href("en")]), [
     ["me", "/en/memory/?scope=me"],
     ["org", "/en/memory/?scope=org"],
     ["claude", "/en/memory/?scope=claude"],
   ])
-  assert.deepEqual(tree[2].children?.map((c) => [c.id, c.label, c.href("en")]), [
+  assert.deepEqual(tree[3].children?.map((c) => [c.id, c.label, c.href("en")]), [
     ["claude", "Claude", "/en/brainstorm/?item=claude"],
     ["grok", "Grok", "/en/brainstorm/?item=grok"],
   ])
