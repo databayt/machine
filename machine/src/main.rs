@@ -12,6 +12,11 @@ fn main() {
     if mem.next().as_deref() == Some("--mcp") && mem.next().as_deref() == Some("memory") {
         machine_lib::memory::run_stdio();
     }
+    // `Kun --mcp secret`: the private secret card as an MCP stdio server (src/components/secret/mod.rs).
+    let mut sec = std::env::args().skip(1);
+    if sec.next().as_deref() == Some("--mcp") && sec.next().as_deref() == Some("secret") {
+        machine_lib::secret::run_stdio();
+    }
     // `Kun --agent "<prompt>"` / `--agent-tap`: the native agent's headless entries (src/components/agent/cli.rs).
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = machine_lib::agent::cli::main(&argv) {
