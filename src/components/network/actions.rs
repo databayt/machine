@@ -32,7 +32,7 @@ async fn check_now() -> Result<HealthReport, NetError> {
 /// A refusal rejects with `{status, message, body}`: a 409 carries kun's `current` document in `body`.
 #[tauri::command]
 async fn loop_config(r#loop: String, method: String, body: Option<serde_json::Value>) -> Result<serde_json::Value, loops::LoopError> {
-    let api = HttpApi::from_process().map_err(|e| loops::LoopError::from(e))?;
+    let api = HttpApi::from_process().map_err(loops::LoopError::from)?;
     loops::loop_config_with(&api, &r#loop, &method, body).await
 }
 
