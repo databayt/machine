@@ -20,4 +20,5 @@ pub async fn held(count: usize) {
 }
 
 #[cfg(not(target_os = "macos"))]
+#[allow(clippy::unused_async)] // same signature as the macOS notifier; nothing to await here
 pub async fn held(_count: usize) {}
