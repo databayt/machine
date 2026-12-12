@@ -1,7 +1,7 @@
-// docs/stations/department/marketing-social — the Social part of the Marketing folder: the queue, post, calendar and media tabs.
-// Written from kun/departments/marketing/pack.json and its formulas.
+// docs/stations/department/marketing-social — the Social part of the Marketing folder: its card, its tabs and its ready requests.
+// Written from kun/departments/marketing/pack.json (subs.social), settings.json (the tabs) and its formulas.
 import type { Page } from "../../config.ts"
-import { B, C, ready, S, T } from "../helpers.ts"
+import { B, C, part, ready, S, T } from "../helpers.ts"
 import { SOCIAL_LINE_ID } from "../social-line.ts"
 import { sprintRunId, sprintRunPage } from "../sprint-run.ts"
 
@@ -12,7 +12,10 @@ export const MARKETING_SOCIAL: Page[] = [
     id: `${ID}-social`,
     parent: ID,
     title: T("Social", "السوشيال ميديا"),
-    lead: T("Social runs the post queue: the week's calendar, a post from topic to the approval gate, carousels, the review of drafts, publishing and the numbers. Marketing opens on this part.", "السوشيال ميديا تدير طابور المنشورات: تقويم الأسبوع، ومنشوراً من الموضوع حتى بوابة الاعتماد، والكاروسيل، ومراجعة المسودات، والنشر، والأرقام. ويفتح التسويق على هذا الجزء."),
+    lead: T(
+      "Social makes sure every planned post goes out on time and is measured: the week's calendar, a post from topic to the approval gate, carousels, the review of drafts, the stock of scheduled posts, publishing, paid boosts and the numbers. Marketing opens on this part.",
+      "السوشيال ميديا تضمن أن يخرج كل منشور مخطط في موعده ويُقاس: تقويم الأسبوع، ومنشوراً من الموضوع حتى بوابة الاعتماد، والكاروسيل، ومراجعة المسودات، ومخزون المنشورات المجدولة، والنشر، والترويج المدفوع، والأرقام. ويفتح التسويق على هذا الجزء.",
+    ),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
@@ -23,10 +26,54 @@ export const MARKETING_SOCIAL: Page[] = [
           C(`${ID}-social-approve`, "ClipboardCheck", "Bring waiting drafts to the queue.", "أحضر المسودات المنتظرة إلى الطابور."),
           C(`${ID}-social-publish`, "Send", "Send the approved posts out.", "أرسل المنشورات المعتمدة."),
           C(`${ID}-social-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
+          C(`${ID}-social-refill`, "Layers", "Ready waiting drafts so the stock stays above three weeks.", "جهّز المسودات المنتظرة ليبقى المخزون فوق ثلاثة أسابيع."),
           C(sprintRunId(`${ID}-social`), "Workflow", "The sprint, its standard issues and prompts, the issue door, and the first run.", "السبرنت وقضاياه وأوامره القياسية، وباب القضايا، والتشغيل الأول."),
         ],
       },
+      ...part({
+        owns: [
+          T("The week's slots per brand: the calendar.", "خانات الأسبوع لكل علامة: التقويم."),
+          T("The approval step in the review queue.", "خطوة الاعتماد في طابور المراجعة."),
+          T("The scheduled-post queue and its stock.", "طابور المنشورات المجدولة ومخزونه."),
+          T("Carousel decks and their rendered slides.", "سلايدات الكاروسيل وشرائحها المرسومة."),
+          T("The numbers of the published posts, and the paid boosts.", "أرقام المنشورات المنشورة، والترويج المدفوع."),
+        ],
+        not: [
+          T("Writing the words of a post is Content's. Social takes the written draft through approval, publishing and the numbers.", "كتابة كلام المنشور للمحتوى. والسوشيال ميديا تأخذ المسودة المكتوبة عبر الاعتماد والنشر والأرقام."),
+          T("Creating a brand's account or renewing its Page token is Brand's.", "إنشاء حساب العلامة أو تجديد توكن صفحتها للهوية."),
+          T("Making a film or a reel is Video's.", "صنع الفيلم أو الريل للفيديو."),
+        ],
+        numbers: [
+          T("The result: messages that start from a post.", "النتيجة: الرسائل التي تبدأ من منشور."),
+          T("The lead: approved posts in stock. The floor is three weeks.", "المؤشر السابق: المنشورات المعتمدة في المخزون. والحد الأدنى ثلاثة أسابيع."),
+        ],
+        runs: [
+          T("Sunday: the week's slots are planned per brand, and waiting drafts are readied so the stock stays above three weeks.", "الأحد: تُخطَّط خانات الأسبوع لكل علامة، وتُجهَّز المسودات المنتظرة ليبقى المخزون فوق ثلاثة أسابيع."),
+          T("Monday: the week's draft briefs are filed from the content pillars.", "الاثنين: تُسجَّل أوصاف مسودات الأسبوع من محاور المحتوى."),
+          T("Every day: what has waited for a yes longer than three days is named.", "كل يوم: يُسمّى ما انتظر الموافقة أكثر من ثلاثة أيام."),
+          T("Friday: the social line of the marketing review, messages from posts and the stock.", "الجمعة: سطر السوشيال ميديا في مراجعة التسويق، الرسائل من المنشورات والمخزون."),
+          T("Mkan's TikTok line (sweep, numbers, posting and uploads) runs as jobs of this part.", "وخط تيك توك لمكان (المسح والأرقام والنشر والرفع) يعمل مهامَّ لهذا الجزء."),
+        ],
+        menu: [
+          T("Queue: the scheduled posts as rows. Move, pause or edit one; a boosted post shows “AD $N”.", "الطابور: المنشورات المجدولة صفوفاً. انقل أحدها أو أوقفه أو عدّله، والمنشور المموّل يظهر عليه «AD $N»."),
+          T("Post: one post with its brand, channel and format. Its editor adds an ad, switches it on or off, and changes its dollars and days.", "المنشور: منشور واحد بعلامته وقناته وشكله. ومحرّره يضيف إعلاناً ويشغّله أو يوقفه ويغيّر دولاراته وأيامه."),
+          T("Calendar and Media: the week's slots, and the pictures and videos of each post.", "التقويم والوسائط: خانات الأسبوع، وصور كل منشور وفيديوهاته."),
+          T("Measure: the numbers of the published posts.", "القياس: أرقام المنشورات المنشورة."),
+          T("Ads: every paid boost with its state, spend, reach and plays. Only a published video post can be boosted.", "الإعلانات: كل ترويج مدفوع بحالته وإنفاقه ووصوله ومشاهداته. ولا يُموَّل إلا منشور فيديو منشور."),
+          T("An ad runs at least $1 a day, at most $50 in all, for 1 to 30 days. Meta refuses targeting Sudan.", "الإعلان دولار في اليوم على الأقل، و50 دولاراً على الأكثر، من يوم إلى 30 يوماً. وMeta ترفض استهداف السودان."),
+          T("Jobs: the jobs of this part, with a button to run each now.", "المهام: مهام هذا الجزء، مع زر لتشغيل كل منها الآن."),
+        ],
+      }),
       { head: T("How the line works", "كيف يعمل الخط"), cards: [C(SOCIAL_LINE_ID, "Share2", "From an order to a digest, with the live controls of each step.", "من الطلب إلى الملخص، مع التحكم المباشر بكل خطوة.")] },
+      {
+        head: T("Gates", "البوابات"),
+        items: [
+          T("A post is published only with the owner's recorded yes, through publishing. The craft gate and media-qa are to take that yes over (kun#376).", "لا يُنشر منشور إلا بموافقة المالك المسجّلة، وعبر النشر. وستتولى بوابة الصنعة وmedia-qa هذه الموافقة (kun#376)."),
+          T("A draft changed after its approval is approved again before it goes.", "المسودة التي تتغير بعد اعتمادها تُعتمد ثانية قبل أن تخرج."),
+          T("TikTok posts and uploads ask for a yes before they run.", "نشر تيك توك ورفعه يطلبان موافقة قبل التشغيل."),
+          T("An ad is created planned, and spends nothing until someone switches it on.", "يُنشأ الإعلان مخططاً، ولا ينفق شيئاً حتى يشغّله أحد."),
+        ],
+      },
     ],
   },
   ready(`${ID}-social`, "week", T("Week's calendar", "تقويم الأسبوع"), T("For planning what a brand publishes this week. You get a plan, and nothing is written or published.", "لتخطيط ما تنشره علامة هذا الأسبوع. تصلك خطة، ولا يُكتب شيء ولا يُنشر."), {
@@ -137,6 +184,30 @@ export const MARKETING_SOCIAL: Page[] = [
       T("Only numbers the channel gave. Never rounded up, never guessed.", "الأرقام التي أعطتها القناة فقط. لا تُقرَّب لأعلى ولا تُخمَّن."),
       T("Test posts are left out, and it says how many.", "تُستبعد منشورات الاختبار، ويذكر كم استبعد."),
       T("Conversations with school decision-makers come first, reach second. If nobody counted them, it writes “not counted”, never 0.", "محادثات أصحاب القرار في المدارس أولاً، ثم الوصول. وإن لم يحصها أحد يكتب «لم تُحسب» لا صفراً."),
+    ],
+  }),
+  ready(`${ID}-social`, "refill", T("Refill the queue", "عبّئ الطابور"), T("For keeping a brand's scheduled posts above three weeks, by readying waiting drafts so a person only has to approve them.", "لإبقاء منشورات العلامة المجدولة فوق ثلاثة أسابيع، بتجهيز المسودات المنتظرة حتى لا يبقى على الشخص إلا اعتمادها."), {
+    flow: [
+      S("start", "You choose the brand, or Sunday's job does", "تختار العلامة، أو تختارها مهمة الأحد"),
+      S("step", "It reads the stock and how many posts are owed to the three-week floor", "يقرأ المخزون وكم منشوراً ينقص عن حد الأسابيع الثلاثة"),
+      S("step", "It takes the waiting drafts in order, lowest number first", "يأخذ المسودات المنتظرة بالترتيب، الأصغر رقماً أولاً"),
+      S("step", "For each one it writes the slides and a short caption, Arabic first", "لكل منها يكتب الشرائح وكابشناً قصيراً، بالعربية أولاً"),
+      S("ask", "Does the craft gate pass the caption?", "هل تمرّر بوابة الصنعة الكابشن؟", undefined, undefined, [
+        B("no", "لا", [S("step", "It rewrites; after two refusals it leaves that draft and takes the next", "يعيد الكتابة، وبعد رفضين يترك تلك المسودة ويأخذ التالية")]),
+        B("yes", "نعم", [S("step", "The draft waits in the queue for a yes", "تنتظر المسودة في الطابور موافقة")]),
+      ]),
+      S("end", "The drafts readied and skipped, and the stock before and after", "المسودات التي جُهّزت والتي تُخطّيت، والمخزون قبل وبعد"),
+    ],
+    say: [T("“Refill the queue”", "«عبّئ الطابور»"), T("“Top up the post stock”", "«زد مخزون المنشورات»")],
+    needs: [
+      T("The brand: Balqalam or Mkan. Balqalam if you do not choose.", "العلامة: Balqalam أو Mkan. وBalqalam إن لم تختر."),
+      T("How many, if you care. The stock gap if you do not choose, and at least 3.", "كم منشوراً، إن أردت. وفجوة المخزون إن لم تختر، وثلاثة على الأقل."),
+    ],
+    rules: [
+      T("It readies only. It never approves, schedules or publishes. A person approves in the Kun app.", "يجهّز فقط. لا يعتمد ولا يجدول ولا ينشر أبداً. والشخص يعتمد في تطبيق Kun."),
+      T("A caption is at most 300 characters, with the hook in the first 125 and no link.", "الكابشن 300 حرف على الأكثر، والخطّاف في أول 125 حرفاً، وبلا رابط."),
+      T("A draft that wants a screen or a video gets its slides now, and the capture is noted as owed.", "المسودة التي تحتاج لقطة شاشة أو فيديو تأخذ شرائحها الآن، ويُسجَّل التصوير ديناً عليها."),
+      T("Facts only from the draft and its spotlight. No real names, faces or data of students or parents.", "الوقائع من المسودة وبطاقتها فقط. ولا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور."),
     ],
   }),
   sprintRunPage(`${ID}-social`, T("social", "السوشيال ميديا"), {
