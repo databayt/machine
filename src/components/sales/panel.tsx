@@ -18,9 +18,9 @@ import { LineView } from "./line-view"
 import { PipelineView } from "./pipeline-view"
 import { TemplatesView } from "./templates-view"
 import { TodayView } from "./today-view"
-import { WavesView } from "./waves-view"
+import { QueueView } from "./queue-view"
 
-/** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens the Waves tab. */
+/** `onFormula`: a row asked to start a department formula in the chat (the gear composes it). `onWave`: opens the Queue tab. */
 /** `repo` and `sub`: the gear's selection; the Due board follows them (hogwarts reads its payments, any other repo its own sub). */
 type Props = { view: View; lang: Locale; repo?: string; sub?: string; onFormula?: StartFormula; onWave?: () => void }
 
@@ -52,7 +52,7 @@ function StatePanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
   const onChange = () => void reload()
   if (view === "today") return <TodayView today={state.today} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={onChange} />
-  if (view === "wave") return <WavesView waves={state.waves} names={names} owners={owners} lang={lang} onChange={onChange} />
+  if (view === "wave") return <QueueView state={state} names={names} owners={owners} lang={lang} onChange={onChange} />
   // The funnel: every step with its schools, the math, then which opener gets replies (once something was sent).
   if (view === "funnel") {
     const used = state.metrics.variants.filter((v) => v.sent > 0)

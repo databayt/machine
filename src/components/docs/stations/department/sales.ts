@@ -23,7 +23,7 @@ export const SALES: Page[] = [
         head: T("Inside Sales", "داخل المبيعات"),
         cards: [
           C(`${ID}-leads`, "UserSearch", "Find schools, score them, shortlist the next wave.", "ابحث عن مدارس وقيّمها واختر قائمة الموجة القادمة."),
-          C(`${ID}-outreach`, "Send", "Waves, follow-ups and the controls of the line.", "الموجات والمتابعات وأزرار الخط."),
+          C(`${ID}-outreach`, "Send", "The queue, follow-ups and the controls of the line.", "الطابور والمتابعات وأزرار الخط."),
           C(`${ID}-chat`, "MessagesSquare", "Live chats with schools, and taking one over.", "المحادثات الحية مع المدارس، واستلام إحداها."),
           C(`${ID}-deals`, "Handshake", "Quotes, proposals and closing a deal.", "عروض الأسعار والعروض وإغلاق الصفقة."),
           C(`${ID}-payments`, "Banknote", "Who owes us, and the reminder to send.", "من عليه دفعة، وتذكير يُرسل له."),
