@@ -43,9 +43,13 @@ pub fn pick_say_voice(voices: &[SayVoice], lang: &str) -> Option<String> {
     } else {
         &["Samantha", "Alex", "Daniel"]
     };
+    // Newer macOS names a voice `Samantha (English (US))`: match the part before ` (`, or the first voice of the language
+    // wins, and on this list that is a novelty voice (Albert, Bells, Bubbles…) nobody can follow (databayt/machine#187).
+    let base = |v: &SayVoice| v.name.split(" (").next().unwrap_or(&v.name).trim().to_owned();
     preferred
         .iter()
-        .find_map(|p| voices.iter().filter(ok).find(|v| v.name == *p))
+        .find_map(|p| voices.iter().filter(ok).find(|v| base(v) == *p))
+        .or_else(|| voices.iter().filter(ok).find(|v| v.name.contains(" (")))
         .or_else(|| voices.iter().find(ok))
         .map(|v| v.name.clone())
 }

@@ -157,6 +157,25 @@ fn say_voices_parse_and_pick() {
 }
 
 #[test]
+/// The list as macOS 26 prints it: names carry the language, and a novelty voice comes first.
+const SAY_LIST_NEW: &str = "\
+Albert              en_US    # Hello! My name is Albert.
+Bubbles             en_US    # Hello! My name is Bubbles.
+Eddy (English (US)) en_US    # Hello! My name is Eddy.
+Majed (Arabic (World)) ar_001   # مرحبًا! اسمي ماجد.
+Samantha (English (US)) en_US    # Hello! My name is Samantha.
+";
+
+#[test]
+fn say_voice_pick_reads_the_new_names() {
+    let v = parse_say_voices(SAY_LIST_NEW);
+    assert_eq!(pick_say_voice(&v, "en").as_deref(), Some("Samantha (English (US))"));
+    assert_eq!(pick_say_voice(&v, "ar").as_deref(), Some("Majed (Arabic (World))"));
+    // No preferred voice: a real (named-language) voice before a novelty one.
+    let no_pref: Vec<_> = v.into_iter().filter(|x| !x.name.starts_with("Samantha")).collect();
+    assert_eq!(pick_say_voice(&no_pref, "en").as_deref(), Some("Eddy (English (US))"));
+}
+
 fn speech_text_is_cleaned() {
     let md =
         "# عنوان\n**مهم** انظر https://kun.databayt.org الآن\n```rs\nfn main() {}\n```\nتم `الأمر`";
