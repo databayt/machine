@@ -23,7 +23,31 @@ state: string, why: string, needsHuman: boolean, lastOk: string | null, issue: s
 /**
  * A subset of [`ACTIONS`], in that order.
  */
-actions: Array<string>, };
+actions: Array<string>, 
+/**
+ * The modes the job offers (`auto`, `time`, `interval`); absent on a plain launchd job (time and interval only).
+ */
+modes: Array<string> | null, 
+/**
+ * The mode the job runs in now.
+ */
+mode: string | null, 
+/**
+ * The daily time (`HH:MM`) in `time` mode.
+ */
+at: string | null, 
+/**
+ * The hours between runs in `interval` mode.
+ */
+every: number | null, 
+/**
+ * A plain sentence on why an auto job is waiting.
+ */
+waiting: string | null, 
+/**
+ * The last run (ISO).
+ */
+lastRun: string | null, };
 
 /**
  * The jobs. `available` is false for a missing or older kun and for a failed read: the page offers nothing.

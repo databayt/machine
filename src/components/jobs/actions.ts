@@ -30,6 +30,9 @@ export const jobsResume = (key: string) => invoke<void>(`${P}jobs_resume`, { key
 /** Moves a launchd job to a new daily time (`HH:MM`); Rust re-checks the key, the platform and the time. */
 export const jobsReschedule = (key: string, time: string) => invoke<void>(`${P}jobs_reschedule`, { key, time })
 
+/** Sets how a job is scheduled: `auto`, `time` (value `HH:MM`) or `interval` (value = hours, 1 to 24); Rust re-checks all of it. */
+export const jobsSetMode = (key: string, mode: "auto" | "time" | "interval", value?: string) => invoke<void>(`${P}jobs_set_mode`, { key, mode, value: value ?? null })
+
 /** The last lines of a job's log, as plain text. */
 export const jobsLog = (key: string, lines = 80) => invoke<string>(`${P}jobs_log`, { key, lines })
 

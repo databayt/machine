@@ -6,7 +6,7 @@ use super::{
     config::{ACT_TIMEOUT, WATCH_EVERY, WATCH_LEASE},
     queries::{call_for, failure, list_with, tail_text},
     types::{JobList, JobsError},
-    validation::{check_action, log_lines, valid_key, valid_time},
+    validation::{check_action, log_lines, mode_words, valid_key, valid_time},
 };
 use crate::{
     pack,
@@ -76,6 +76,40 @@ pub async fn reschedule_with<R: Runner>(
         &["reschedule".to_owned(), key.to_owned(), time.to_owned(), "--apply".to_owned()],
         ACT_TIMEOUT,
     )?;
+    match runner.run(&call).await {
+        Ok(out) if out.code == Some(0) => Ok(()),
+        Ok(out) => Err(JobsError::Run(failure(&out))),
+        Err(e) => Err(JobsError::Run(e)),
+    }
+}
+
+/// Sets how a listed job is scheduled: `jobs.mjs mode <key> auto|time HH:MM|every N --apply`.
+///
+/// # Errors
+/// A bad key, mode or value (nothing runs), a key not listed, a job that is neither launchd nor offers modes, or the script's line.
+pub async fn set_mode_with<R: Runner>(
+    runner: &R,
+    kun: &Path,
+    key: &str,
+    mode: &str,
+    value: Option<&str>,
+) -> Result<(), JobsError> {
+    if !valid_key(key) {
+        return Err(JobsError::BadKey);
+    }
+    let words = mode_words(mode, value)?;
+    let listed = list_with(runner, kun).await;
+    if !listed.available {
+        return Err(listed.error.map_or(JobsError::NoEngine, JobsError::Run));
+    }
+    let job = listed.jobs.iter().find(|j| j.key == key).ok_or(JobsError::NotFound)?;
+    if job.platform != "launchd" && job.modes.as_ref().is_none_or(Vec::is_empty) {
+        return Err(JobsError::NotAllowed);
+    }
+    let mut argv = vec!["mode".to_owned(), key.to_owned()];
+    argv.extend(words);
+    argv.push("--apply".to_owned());
+    let call = call_for(kun, &argv, ACT_TIMEOUT)?;
     match runner.run(&call).await {
         Ok(out) if out.code == Some(0) => Ok(()),
         Ok(out) => Err(JobsError::Run(failure(&out))),
@@ -174,6 +208,13 @@ async fn jobs_reschedule(key: String, time: String) -> Result<(), JobsError> {
     reschedule_with(&runner_in(&k), &k, &key, &time).await
 }
 
+/// `jobs_set_mode` — how a job is scheduled: `auto`, `time` (`value` = `HH:MM`) or `interval` (`value` = hours, 1 to 24).
+#[tauri::command]
+async fn jobs_set_mode(key: String, mode: String, value: Option<String>) -> Result<(), JobsError> {
+    let k = kun()?;
+    set_mode_with(&runner_in(&k), &k, &key, &mode, value.as_deref()).await
+}
+
 /// `jobs_log` — the last lines of the job's log (80 by default).
 #[tauri::command]
 async fn jobs_log(key: String, lines: Option<u32>) -> Result<String, JobsError> {
@@ -199,5 +240,5 @@ fn jobs_open_issue(url: String) -> Result<(), JobsError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![jobs_list, jobs_watch, jobs_run, jobs_pause, jobs_resume, jobs_reschedule, jobs_log, jobs_open_issue]
+    tauri::generate_handler![jobs_list, jobs_watch, jobs_run, jobs_pause, jobs_resume, jobs_reschedule, jobs_set_mode, jobs_log, jobs_open_issue]
 }

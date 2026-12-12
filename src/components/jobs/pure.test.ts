@@ -2,12 +2,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { byRank, canReschedule, countJobs, doneLine, groupJobs, itemHref, jobByKey, platformLabel, rankOf, relative, summary, timeChange, toneOf, validTime, whenLine } from "./pure.ts"
+import { byRank, canReschedule, countJobs, doneLine, groupJobs, itemHref, jobByKey, modesOf, platformLabel, rankOf, relative, scheduleLine, validMode, summary, timeChange, toneOf, validTime, whenLine } from "./pure.ts"
 import type { Job } from "./types.ts"
 
 const job = (key: string, over: Partial<Job> = {}): Job => ({
   key, platform: "launchd", repo: "databayt/kun", owner: "kun", schedule: "daily", cron: null, next: null, time: null, purpose: "", state: "ok", why: "",
-  needsHuman: false, lastOk: null, issue: null, label: null, logs: null, paused: false, actions: ["run", "log"], ...over,
+  needsHuman: false, lastOk: null, issue: null, label: null, logs: null, paused: false, actions: ["run", "log"], modes: null, mode: null, at: null, every: null, waiting: null, lastRun: null, ...over,
 })
 
 test("rank: red, needs a person, stale and warn, running, paused, unknown, ok", () => {
@@ -73,4 +73,25 @@ test("a time is HH:MM, and only a launchd job that reports one can be moved", ()
   assert.equal(timeChange({ time: "08:00" }, "08:00"), null)
   assert.equal(timeChange({ time: "08:00" }, "9:15"), null)
   assert.equal(doneLine("reschedule", false), "Time changed.")
+})
+
+test("scheduleLine tells auto, daily and interval in both languages", () => {
+  assert.equal(scheduleLine(job("a", { mode: "auto", waiting: "waiting: on battery" }), false), "Auto · waiting: on battery")
+  assert.equal(scheduleLine(job("a", { mode: "auto" }), false), "Auto")
+  assert.equal(scheduleLine(job("a", { mode: "time", at: "08:00" }), false), "Daily at 08:00")
+  assert.equal(scheduleLine(job("a", { mode: "interval", every: 4 }), false), "Every 4 hours")
+  assert.equal(scheduleLine(job("a", { mode: "interval", every: 4 }), true), "كل 4 ساعات")
+  assert.equal(scheduleLine(job("a"), false), "")
+})
+
+test("modesOf: its own list, time + interval for plain launchd, none elsewhere", () => {
+  assert.deepEqual(modesOf(job("a", { modes: ["auto", "time", "interval"] })), ["auto", "time", "interval"])
+  assert.deepEqual(modesOf(job("a")), ["time", "interval"])
+  assert.deepEqual(modesOf(job("a", { platform: "gh" })), [])
+  assert.deepEqual(modesOf(job("a", { modes: ["bogus"] })), ["time", "interval"])
+})
+
+test("validMode: auto takes nothing, time is HH:MM, interval is 1 to 24", () => {
+  assert.ok(validMode("auto") && validMode("time", "08:30") && validMode("interval", "24") && validMode("interval", "1"))
+  assert.ok(!validMode("auto", "1") && !validMode("time", "8:30") && !validMode("time") && !validMode("interval", "0") && !validMode("interval", "25") && !validMode("interval", "1.5") && !validMode("interval", "") && !validMode("cron", "1"))
 })

@@ -106,8 +106,8 @@ export function whenLine(j: Pick<Job, "schedule" | "next">, now: number, isAr: b
 export const itemHref = (lang: string, key: string): string => `/${lang}/jobs/?item=${encodeURIComponent(key)}`
 
 /** The result line for an action. */
-export function doneLine(verb: "run" | "pause" | "resume" | "reschedule", isAr: boolean): string {
-  const c = verb === "run" ? copy.doneRun : verb === "pause" ? copy.donePause : verb === "reschedule" ? copy.doneTime : copy.doneResume
+export function doneLine(verb: "run" | "pause" | "resume" | "reschedule" | "mode", isAr: boolean): string {
+  const c = verb === "run" ? copy.doneRun : verb === "pause" ? copy.donePause : verb === "reschedule" ? copy.doneTime : verb === "mode" ? copy.doneMode : copy.doneResume
   return isAr ? c.ar : c.en
 }
 
@@ -119,3 +119,30 @@ export const canReschedule = (j: Pick<Job, "platform" | "time">): boolean => j.p
 
 /** The time the screen may send: valid and not the one it already has. */
 export const timeChange = (j: Pick<Job, "time">, next: string): string | null => (validTime(next) && next !== j.time ? next : null)
+
+export type Mode = "auto" | "time" | "interval"
+const MODES: readonly Mode[] = ["auto", "time", "interval"]
+
+/** The modes a row offers: its own list, else time + interval for a launchd job, none for any other platform. */
+export function modesOf(j: Pick<Job, "platform" | "modes">): Mode[] {
+  const own = (j.modes ?? []).filter((m): m is Mode => (MODES as readonly string[]).includes(m))
+  if (own.length > 0) return own
+  return j.platform === "launchd" ? ["time", "interval"] : []
+}
+
+/** Whether `value` fits `mode`: auto takes none, time is `HH:MM`, interval is a whole number of hours, 1 to 24 (Rust's `mode_words`). */
+export function validMode(mode: string, value?: string | null): boolean {
+  if (mode === "auto") return value == null || value === ""
+  if (mode === "time") return validTime(value ?? "")
+  if (mode === "interval") return /^\d{1,2}$/.test(value ?? "") && Number(value) >= 1 && Number(value) <= 24
+  return false
+}
+
+/** The one line a job's schedule reads as: `Auto · waiting: on battery`, `Daily at 08:00` or `Every 4 hours`; empty when unknown. */
+export function scheduleLine(j: Pick<Job, "mode" | "at" | "every" | "time" | "waiting">, isAr: boolean): string {
+  const t = (c: Copy) => (isAr ? c.ar : c.en)
+  if (j.mode === "auto") return [t(copy.autoWord), j.waiting].filter(Boolean).join(" · ")
+  if (j.mode === "interval" && j.every) return t(copy.everyHours).replace("{n}", String(j.every))
+  const at = j.mode === "time" ? (j.at ?? j.time) : null
+  return at ? `${t(copy.dailyAt)} ${at}` : ""
+}

@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::{
     config::{ACTIONS, LIST_TIMEOUT, LOG_BYTES, SCRIPT, STATES},
     types::{Job, JobList, JobsError},
-    validation::{source_is_new, valid_key, valid_time},
+    validation::{MODES, source_is_new, valid_key, valid_time},
 };
 use crate::server::{Call, Program, RunOut, Runner};
 
@@ -57,6 +57,12 @@ fn parse_job(v: &Value) -> Option<Job> {
         logs: text(v, "logs"),
         paused: flag(v, "paused"),
         actions,
+        modes: v.get("modes").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).filter(|m| MODES.contains(m)).map(str::to_owned).collect()),
+        mode: text(v, "mode").filter(|m| MODES.contains(&m.as_str())),
+        at: text(v, "at").filter(|t| valid_time(t)),
+        every: v.get("every").and_then(Value::as_u64).and_then(|n| u8::try_from(n).ok()).filter(|n| (1..=24).contains(n)),
+        waiting: text(v, "waiting"),
+        last_run: text(v, "lastRun"),
     })
 }
 

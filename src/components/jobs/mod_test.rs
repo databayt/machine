@@ -246,6 +246,24 @@ fn a_time_is_hh_mm_and_only_a_launchd_job_is_moved() {
 }
 
 #[test]
+fn a_mode_is_checked_before_anything_runs() {
+    assert_eq!(mode_words("auto", None).unwrap(), ["auto"]);
+    assert_eq!(mode_words("time", Some("08:30")).unwrap(), ["time", "08:30"]);
+    assert_eq!(mode_words("interval", Some("4")).unwrap(), ["every", "4"]);
+    assert!(matches!(mode_words("time", Some("8:30")), Err(JobsError::BadTime)));
+    for (m, v) in [("cron", None), ("auto", Some("1")), ("time", None), ("interval", None), ("interval", Some("0")), ("interval", Some("25")), ("interval", Some("-1")), ("interval", Some("+4")), ("interval", Some("1.5"))] {
+        assert!(matches!(mode_words(m, v), Err(JobsError::BadMode | JobsError::BadTime)), "{m} {v:?}");
+    }
+    let kun = kun_with(Some(NEW_SOURCE));
+    let fake = Fake::with(vec![ok(FIXTURE), ok("{\"ok\":true}"), ok(FIXTURE)]);
+    block_on(set_mode_with(&fake, kun.path(), "domains", "interval", Some("6"))).unwrap();
+    assert_eq!(&fake.argvs()[1][1..], ["mode", "domains", "every", "6", "--apply"]);
+    assert!(matches!(block_on(set_mode_with(&fake, kun.path(), "domains", "interval", Some("99"))), Err(JobsError::BadMode)));
+    assert!(matches!(block_on(set_mode_with(&fake, kun.path(), "hermes:databayt-4h-heartbeat", "auto", None)), Err(JobsError::NotAllowed)));
+    assert_eq!(fake.argvs().len(), 3);
+}
+
+#[test]
 fn an_unlisted_key_or_a_disallowed_verb_never_reaches_the_script() {
     let kun = kun_with(Some(NEW_SOURCE));
     let fake = Fake::with(vec![ok(FIXTURE), ok(FIXTURE), ok(FIXTURE)]);

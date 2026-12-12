@@ -16,11 +16,12 @@ import { AppScreen } from "@/components/template/app-screen"
 import { useAction } from "@/lib/use-action"
 
 import { Card, Field, Pill, type T } from "../support/parts"
-import { jobsLog, jobsOpenIssue, jobsPause, jobsReschedule, jobsResume, jobsRun } from "./actions"
+import { jobsLog, jobsOpenIssue, jobsPause, jobsResume, jobsRun, jobsSetMode } from "./actions"
 import { copy } from "./config"
 import { JobsSkeleton } from "./loading"
-import { canReschedule, countJobs, doneLine, groupJobs, itemHref, jobByKey, platformLabel, relative, summary, timeChange, toneOf, whenLine } from "./pure"
+import { countJobs, doneLine, groupJobs, itemHref, jobByKey, modesOf, platformLabel, relative, summary, toneOf, whenLine } from "./pure"
 import type { Job } from "./types"
+import { ScheduleControl } from "./schedule-control"
 import { useJobs } from "./use-jobs"
 
 export default function Jobs({ lang }: { lang: Locale }) {
@@ -94,11 +95,9 @@ function JobDetail({ job, isAr, now, t, onChange }: { job: Job; isAr: boolean; n
   const [done, setDone] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const can = (a: string) => job.actions.includes(a)
-  const [time, setTime] = useState(job.time ?? "")
-  useEffect(() => setTime(job.time ?? ""), [job.time, job.key])
-  const next = timeChange(job, time)
+  const scheduled = modesOf(job).length > 0
 
-  const go = async (verb: "run" | "pause" | "resume" | "reschedule", f: (key: string) => Promise<void>) => {
+  const go = async (verb: "run" | "pause" | "resume" | "mode", f: (key: string) => Promise<void>) => {
     setConfirming(false)
     setDone(null)
     const r = await act.run(async () => {
@@ -142,7 +141,7 @@ function JobDetail({ job, isAr, now, t, onChange }: { job: Job; isAr: boolean; n
         <ErrorLine error={open.error} />
       </Card>
       {job.platform === "cf" && <Muted>{t(copy.watchOnly)}</Muted>}
-      {(can("run") || can("pause") || can("resume") || canReschedule(job)) && (
+      {(can("run") || can("pause") || can("resume") || scheduled) && (
         <Card>
           <div className="flex flex-wrap items-center gap-2">
             {can("run") && (
@@ -161,15 +160,7 @@ function JobDetail({ job, isAr, now, t, onChange }: { job: Job; isAr: boolean; n
               </Pill>
             )}
           </div>
-          {canReschedule(job) && (
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="job-time" className="text-muted-foreground text-sm">{t(copy.time)}</label>
-              <input id="job-time" type="time" dir="ltr" value={time} onChange={(e) => setTime(e.target.value)} disabled={act.busy} className="bg-background rounded-md border px-2 py-1 text-sm" />
-              <Pill disabled={act.busy || !next} onClick={() => next && void go("reschedule", (k) => jobsReschedule(k, next))}>
-                {t(copy.setTime)}
-              </Pill>
-            </div>
-          )}
+          {scheduled && <ScheduleControl job={job} isAr={isAr} now={now} t={t} busy={act.busy} onSave={(m, v) => void go("mode", (k) => jobsSetMode(k, m, v))} />}
           {confirming && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm">{t(copy.confirmPause)}</span>

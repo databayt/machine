@@ -58,3 +58,22 @@ pub fn check_action<'a>(jobs: &'a [Job], key: &str, verb: &str) -> Result<&'a Jo
         Err(JobsError::NotAllowed)
     }
 }
+
+/// The schedule modes the page may ask for.
+pub(super) const MODES: [&str; 3] = ["auto", "time", "interval"];
+
+/// The argv words after `mode <key>` for a mode and its value: `auto`, `time HH:MM` or `every N` (N = 1 to 24 hours).
+///
+/// # Errors
+/// [`JobsError::BadMode`] for an unknown mode or a value that does not fit it; [`JobsError::BadTime`] for a bad time.
+pub fn mode_words(mode: &str, value: Option<&str>) -> Result<Vec<String>, JobsError> {
+    match (mode, value) {
+        ("auto", None) => Ok(vec!["auto".to_owned()]),
+        ("time", Some(t)) if valid_time(t) => Ok(vec!["time".to_owned(), t.to_owned()]),
+        ("time", Some(_)) => Err(JobsError::BadTime),
+        ("interval", Some(n)) if n.len() <= 2 && n.bytes().all(|b| b.is_ascii_digit()) && n.parse::<u8>().is_ok_and(|h| (1..=24).contains(&h)) => {
+            Ok(vec!["every".to_owned(), n.parse::<u8>().unwrap_or(1).to_string()])
+        }
+        _ => Err(JobsError::BadMode),
+    }
+}

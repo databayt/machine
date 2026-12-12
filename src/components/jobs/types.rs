@@ -13,6 +13,8 @@ pub enum JobsError {
     NotFound,
     #[error("the time must be HH:MM, 00:00 to 23:59")]
     BadTime,
+    #[error("the mode must be auto, time (HH:MM) or interval (1 to 24 hours)")]
+    BadMode,
     #[error("that job does not offer this action")]
     NotAllowed,
     #[error("{0}")]
@@ -53,6 +55,18 @@ pub struct Job {
     pub paused: bool,
     /// A subset of [`ACTIONS`], in that order.
     pub actions: Vec<String>,
+    /// The modes the job offers (`auto`, `time`, `interval`); absent on a plain launchd job (time and interval only).
+    pub modes: Option<Vec<String>>,
+    /// The mode the job runs in now.
+    pub mode: Option<String>,
+    /// The daily time (`HH:MM`) in `time` mode.
+    pub at: Option<String>,
+    /// The hours between runs in `interval` mode.
+    pub every: Option<u8>,
+    /// A plain sentence on why an auto job is waiting.
+    pub waiting: Option<String>,
+    /// The last run (ISO).
+    pub last_run: Option<String>,
 }
 
 /// The jobs. `available` is false for a missing or older kun and for a failed read: the page offers nothing.
