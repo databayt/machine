@@ -23,10 +23,15 @@ import { PaidConfirm, type StartFormula } from "./row-actions"
 import { errorText } from "./show"
 import type { CrmList, CrmRecord } from "./types"
 import { useKept } from "./use-kept"
+import { activeWorkspace, workspaceChoices } from "./workspace"
 
 const DEBOUNCE_MS = 300
 
-export function CrmBoard({ repo, sub, lang, onFormula }: { repo: string; sub: string; lang: Locale; onFormula?: StartFormula }) {
+export function CrmBoard({ repo: gearRepo, sub, lang, onFormula }: { repo: string; sub: string; lang: Locale; onFormula?: StartFormula }) {
+  // The gear's repo is the default workspace; the selector below switches to the other CRM (hogwarts | mkan) without leaving the tab.
+  const [picked, setPicked] = useState<string | null>(null)
+  useEffect(() => setPicked(null), [gearRepo])
+  const repo = activeWorkspace(gearRepo, picked)
   const isAr = lang === "ar"
   const t = tr(isAr)
   const known = (REPOS as readonly string[]).includes(repo) && (SUBS as readonly string[]).includes(sub)
@@ -133,6 +138,13 @@ export function CrmBoard({ repo, sub, lang, onFormula }: { repo: string; sub: st
   }
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-1" role="tablist" aria-label="workspace">
+        {workspaceChoices(gearRepo).map((w) => (
+          <Button key={w} type="button" role="tab" aria-selected={w === repo} size="sm" variant={w === repo ? "secondary" : "ghost"} className="h-7 rounded-full px-3 text-xs" onClick={() => setPicked(w)}>
+            {w}
+          </Button>
+        ))}
+      </div>
       <div className="flex items-center gap-2">
         <Input dir="auto" value={q} placeholder={t(copy.search)} aria-label={t(copy.search)} className="h-8 flex-1 text-sm" onChange={(e) => setQ(e.target.value)} onKeyDown={stayOnEnter} />
         {list.canAdd && !adding ? (
