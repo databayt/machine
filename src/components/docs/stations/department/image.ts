@@ -17,7 +17,6 @@ export const IMAGE: Page[] = [
         cards: [
           C(`${ID}-graphics`, "Palette", "Plan a new set of pictures.", "خطّط لمجموعة صور جديدة."),
           C(`${ID}-screenshots`, "Camera", "Check a finished set of images.", "افحص مجموعة صور منتهية."),
-          C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
       {
@@ -86,20 +85,6 @@ export const IMAGE: Page[] = [
     rules: [
       T("It only reads. It never edits the pixels; it reports.", "يقرأ فقط. لا يعدّل البكسلات أبداً، بل يبلّغ."),
       T("It ends with one verdict: ready or blocked.", "ينتهي بحكم واحد: جاهزة أو محجوبة."),
-    ],
-  }),
-  ready(ID, "pickup", T("My work order", "أمر عملي"), T("For an image work order on GitHub that is assigned to you.", "لأمر عمل في الصور على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
-      S("step", "It does the work and checks it", "ينجز العمل ويفحصه"),
-      S("end", "It replies on the issue: what is done, where it stands, what is left", "يرد على القضية: ما تم وأين وصل وما بقي"),
-    ],
-    say: [T("“Start my image order”", "«ابدأ طلب الصور»"), T("“My image task”", "«مهمة الصور»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [
-      T("It does only what the order says. If it is blocked, it says so on the issue.", "ينفّذ ما يقوله الأمر فقط. وإن تعذّر العمل يقول ذلك على القضية."),
-      T("Nothing reaches a person without the owner's yes.", "لا يصل شيء إلى شخص دون موافقة المالك."),
     ],
   }),
 ]

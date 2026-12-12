@@ -21,7 +21,6 @@ export const TECH: Page[] = [
           C(`${ID}-infra`, "Server", "Hosting, deploys and health.", "الاستضافة والنشر والسلامة."),
           C(`${ID}-quality`, "BadgeCheck", "The quality pass before a block ships.", "فحص الجودة قبل نشر البلوك."),
           C(`${ID}-plan`, "Wrench", "Plan any new engineering work.", "خطّط لأي عمل هندسي جديد."),
-          C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
       {
@@ -218,16 +217,5 @@ export const TECH: Page[] = [
     say: [T("“Build a feature”", "«ابنِ ميزة»"), T("“Fix a bug”", "«أصلح خطأ»")],
     needs: [T("The kind of job.", "نوع المهمة."), T("What it is about, if you like.", "موضوعها، إن أردت."), T("For a deploy: preview or production.", "للنشر: معاينة أو إنتاج.")],
     rules: [T("Plan only: no edit, no commit, no deploy.", "خطة فقط: لا تعديل ولا إيداع ولا نشر.")],
-  }),
-  ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a work order on GitHub that is assigned to you.", "لأمر عمل على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
-      S("step", "It does the work and checks it", "ينجز العمل ويفحصه"),
-      S("end", "It replies on the issue: what is done, and what is left", "يرد على القضية: ما تم وما بقي"),
-    ],
-    say: [T("“Start the tech order”", "«ابدأ طلب التقنية»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [T("It does only what the order says.", "ينفّذ ما يقوله الأمر فقط."), T("If it is blocked, it says so on the issue.", "إن تعذّر العمل، يقول ذلك على القضية.")],
   }),
 ]

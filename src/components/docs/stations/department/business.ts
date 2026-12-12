@@ -116,31 +116,16 @@ export const BUSINESS: Page[] = [
     id: `${ID}-rhythm`,
     parent: ID,
     title: T("Rhythm", "الإيقاع"),
-    lead: T("Rhythm keeps the team moving: the work orders given to you, new teammates and the weekly beat.", "الإيقاع يُبقي الفريق متحركاً: أوامر العمل المسندة إليك، والأعضاء الجدد، وإيقاع الأسبوع."),
+    lead: T("Rhythm keeps the team moving: new teammates and the weekly beat.", "الإيقاع يُبقي الفريق متحركاً: الأعضاء الجدد، وإيقاع الأسبوع."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
-          C(`${ID}-rhythm-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
           C(`${ID}-rhythm-onboard`, "Users", "Bring a new teammate in.", "أدخل عضواً جديداً إلى الفريق."),
         ],
       },
     ],
   },
-  ready(`${ID}-rhythm`, "pickup", T("My work order", "أمر عملي"), T("For a business work order on GitHub that is assigned to you.", "لأمر عمل في الأعمال على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
-      S("step", "It does the work and checks it", "ينجز العمل ويفحصه"),
-      S("end", "It replies on the issue: what is done, where it stands, what is left", "يرد على القضية: ما تم وأين وصل وما بقي"),
-    ],
-    say: [T("“Start my business order”", "«ابدأ طلب الأعمال»"), T("“My desk task”", "«مهمة المكتب»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [
-      T("It does only what the order says. If it is blocked, it says so on the issue.", "ينفّذ ما يقوله الأمر فقط. وإن تعذّر العمل يقول ذلك على القضية."),
-      T("Nothing reaches a person without the owner's yes.", "لا يصل شيء إلى شخص دون موافقة المالك."),
-    ],
-  }),
   ready(`${ID}-rhythm`, "onboard", T("Onboard a teammate", "أدخل عضواً جديداً"), T("For a new teammate who needs access and a ready machine.", "لعضو جديد يحتاج صلاحيات وجهازاً جاهزاً."), {
     flow: [
       S("start", "You give the teammate's login", "تعطي اسم دخول العضو"),

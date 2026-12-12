@@ -19,7 +19,6 @@ export const RND: Page[] = [
           C(`${ID}-benchmark`, "Gauge", "What is new upstream, and the engine's health.", "ما الجديد في المصدر، وصحة المحرك."),
           C(`${ID}-curriculum`, "BookOpen", "Textbooks turned into verified Markdown.", "كتب مدرسية تتحول إلى Markdown موثَّق."),
           C(`${ID}-product`, "Compass", "Requests and ideas, each with a spec you approve.", "طلبات وأفكار، لكلٍّ منها مواصفات توافق عليها."),
-          C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
       {
@@ -212,20 +211,6 @@ export const RND: Page[] = [
       T("A feature counts as shipped as specified only when every acceptance box is ticked, or the issue says which criterion was dropped and why.", "تُحسب الميزة مشحونة كما وُصفت فقط إذا عُلّمت كل خانات القبول، أو ذكرت القضية أي معيار أُسقط ولماذا."),
       T("A closed feature with no acceptance list counts as not specified, and is listed.", "الميزة المغلقة بلا قائمة قبول تُحسب غير موصوفة، وتُدرج."),
       T("It only reads: nothing is reopened or edited, and issues are named by number.", "يقرأ فقط: لا يُعاد فتح شيء ولا يُعدَّل، وتُسمّى القضايا برقمها."),
-    ],
-  }),
-  ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a research work order on GitHub that is assigned to you.", "لأمر عمل في البحث على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
-      S("step", "It does the work and checks it", "ينجز العمل ويفحصه"),
-      S("end", "It replies on the issue: what is done, where it stands, what is left", "يرد على القضية: ما تم وأين وصل وما بقي"),
-    ],
-    say: [T("“Start my research order”", "«ابدأ طلب البحث»"), T("“My rnd task”", "«مهمة البحث»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [
-      T("It does only what the order says. If it is blocked, it says so on the issue.", "ينفّذ ما يقوله الأمر فقط. وإن تعذّر العمل يقول ذلك على القضية."),
-      T("Nothing reaches a person without the owner's yes.", "لا يصل شيء إلى شخص دون موافقة المالك."),
     ],
   }),
 ]

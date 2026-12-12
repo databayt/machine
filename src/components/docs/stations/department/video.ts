@@ -30,7 +30,6 @@ export const VIDEO: Page[] = [
           C(`${ID}-orders`, "ClipboardCheck", "Work orders for a teammate.", "أوامر عمل لزميل."),
           C(`${ID}-stage`, "MessageSquare", "Talk through one stage of a film.", "ناقش مرحلة واحدة من فيلم."),
           C(`${ID}-tools`, "Wrench", "Are the video tools ready?", "هل أدوات الفيديو جاهزة؟"),
-          C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
       {

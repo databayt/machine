@@ -120,7 +120,7 @@ export const VIDEO_LOOSE: Page[] = [
         items: [
           T("Script and storyboard writing: in the Script part.", "كتابة السكربت والقصة المصورة: في جزء السكربت."),
           T("Voiceover, FilmCraft assembly, motion graphics and capture.", "التعليق الصوتي، والتجميع في FilmCraft، والرسوم المتحركة، والتصوير."),
-          T("Doing one that was given to you: My work order.", "لتنفيذ أمر أُسند إليك: «أمر عملي»."),
+          T("An order given to a teammate runs from the issue queue, not from a request here.", "الأمر المسند إلى زميل يعمل من طابور القضايا، لا من طلب هنا."),
         ],
       },
       {
@@ -163,22 +163,6 @@ export const VIDEO_LOOSE: Page[] = [
       T("Installed is not enough: each tool has to answer.", "التثبيت لا يكفي: يجب أن تستجيب كل أداة."),
       T("It repairs only if you say yes. A repair can take up to 15 minutes.", "لا يصلح إلا إن قلت نعم. وقد يستغرق الإصلاح حتى ١٥ دقيقة."),
       T("It does not make the video.", "لا يصنع الفيديو."),
-    ],
-  }),
-  ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a work order on GitHub that is assigned to you.", "لأمر عمل على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and every link in it, and claims it", "يقرأ الأمر وكل رابط فيه ويستلمه"),
-      S("step", "It builds the piece the order names", "يبني القطعة التي يسمّيها الأمر"),
-      S("step", "You submit the files in the Kun app", "ترفع الملفات من تطبيق كُن"),
-      S("end", "It replies on the issue with one line for the next person", "يرد على القضية بسطر واحد للشخص التالي"),
-    ],
-    say: [T("“My work order”", "«طلب العمل»"), T("“Start the order”", "«ابدأ الطلب»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [
-      T("The issue is the whole specification. If a link does not open, ask on the issue.", "القضية هي المواصفات كلها. وإن لم يُفتح رابط فاسأل على القضية."),
-      T("It does only what the order asks. If a decision is needed, it asks and waits.", "ينفّذ ما يطلبه الأمر فقط. وإن لزم قرار سأل وانتظر."),
-      T("If this computer lacks a tool the order names, it says so first instead of improvising.", "إن نقصت هذا الجهاز أداة يسمّيها الأمر قال ذلك أولاً بدل الارتجال."),
     ],
   }),
 ]

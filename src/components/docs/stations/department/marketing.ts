@@ -1,4 +1,4 @@
-// docs/stations/department/marketing — the Marketing folder: its four parts, what it answers for, and the order pickup.
+// docs/stations/department/marketing — the Marketing folder: its four parts and what it answers for.
 // Written from kun/departments/marketing/pack.json (its card and constraints) and its formulas.
 import type { Page } from "../../config.ts"
 import { C, ready, S, T } from "../helpers.ts"
@@ -26,7 +26,6 @@ export const MARKETING: Page[] = [
           C(`${ID}-content`, "PenLine", "Arabic-first copy, English mirrored.", "نص يبدأ بالعربية، وتعكسه الإنجليزية."),
           C(`${ID}-brand`, "Palette", "The brand kit, voice and accounts on every platform.", "هوية العلامة ونبرتها وحساباتها على كل منصة."),
           C(`${ID}-campaigns`, "Megaphone", "Share kits, case studies and press notes.", "حزم المشاركة وقصص النجاح والإعلانات الصحفية."),
-          C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
       {
@@ -81,19 +80,4 @@ export const MARKETING: Page[] = [
   ...MARKETING_CONTENT,
   ...MARKETING_BRAND,
   ...MARKETING_CAMPAIGNS,
-  ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a marketing work order on GitHub that is assigned to you.", "لأمر عمل تسويقي على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
-      S("step", "It does the work and logs the result", "ينجز العمل ويسجّل النتيجة"),
-      S("end", "It replies on the issue: what is done, where it stands, what is left", "يرد على القضية: ما تم وأين وصل وما بقي"),
-    ],
-    say: [T("“Start my work order”", "«ابدأ طلب العمل»"), T("“My task”", "«مهمتي»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [
-      T("It does only what the order says. If it is blocked, it says so on the issue.", "ينفّذ ما يقوله الأمر فقط. وإن تعذّر العمل يقول ذلك على القضية."),
-      T("No names, numbers or personal data on the issue.", "لا أسماء ولا أرقام ولا بيانات شخصية على القضية."),
-      T("Anything addressed to a person is a draft that waits for the owner's yes.", "كل ما يُوجَّه إلى شخص مسودة تنتظر موافقة المالك."),
-    ],
-  }),
 ]

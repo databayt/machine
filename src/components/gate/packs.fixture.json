@@ -270,23 +270,6 @@
     "body": "## Task\nClose {{month}} on one page: the cost breakdown, what was collected and the months of runway, so the owner sees whether the company stayed solvent.\n\n## Context\n- Month: {{month}} · Today: {{today}}\n- Runway is read from `.claude/memory/runway.json`; collected cash from `payments.json` in hogwarts `scripts/crm/.data/`, the file `sales.payment.record` writes. When a file is missing or stale, the line says UNMEASURED and names the file that should hold it.\n- Invoices due in 30 days are UNMEASURED: no invoice file or generator exists yet.\n\n## References\n- The cost breakdown: the costs skill, `~/.claude/skills/costs/SKILL.md`\n- Plan usage: the economy skill, `~/.claude/skills/economy/SKILL.md`\n- Runway and burn: `.claude/memory/runway.json` (its `last_updated` and notes say how fresh it is)\n- Collected cash: hogwarts `scripts/crm/.data/payments.json`\n- The month's accepted work and shares: `.claude/scripts/ledger.mjs` (`statement`, read only)\n\n## Constraints\n- Every figure names its file and the date of that file, because a stale number read as current misleads the decision.\n- Never fill a gap with an estimate; write UNMEASURED and the file that should hold it, because a guessed runway is worse than none.\n- Read only: updating `runway.json` is proposed as a diff and applied only on the founder's yes, because it is the file the weekly review trusts.\n- Keep amounts, bank details and salaries out of any public place; the page goes to the owner or the private repo.\n- Collecting one school's instalment is `payments` (sales); this page only reads what was collected.\n\n## Deliverable\n- One page: costs by service, collected, runway in months, each with source and date.\n- The lines marked UNMEASURED and the file that would fix each.\n- A proposed `runway.json` update, if the numbers moved.\n\nDone when: the page has costs, collected and runway for the month, each with a source and a date or the word UNMEASURED.\nStops at: the founder's yes before `runway.json` is changed."
    },
    {
-    "id": "business.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my business order",
-      "start the business order",
-      "my desk task"
-     ],
-     "ar": [
-      "طلب الأعمال",
-      "ابدأ طلب الأعمال",
-      "مهمة المكتب"
-     ]
-    },
-    "body": "## Task\nDo the business work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The CEO canon: {{canon_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left.\n\nDone when: the work the order describes is done and the reply on the issue states what was done, the gate now and what is left."
-   },
-   {
     "id": "business.sprint.check",
     "route": "plan",
     "triggers": {
@@ -610,23 +593,6 @@
      ]
     },
     "body": "## Task\nPlan a new {{lane}} job for {{repo}} in two turns: first ask the questions that change the work, then, once the answers come back, write the plan. Plan only; change nothing.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}}\n- Subject: {{subject}}\n- Shape and destination: {{ratio}} · {{platform}}\n- Today: {{today}}\n- The request's settings were already chosen in the app and are given above. Do not ask about them again.\n- The lane (this lane's recipe: the tools, model lanes, effort and gates it was built for; the plan follows it, and a step it leaves out is left out):\n\n{{recipe}}\n\n## References\n- Brand kit (identity): https://github.com/databayt/kun/blob/main/content/media/brand-kit.json\n- Real captures: look in ~/media/{{repo}}/ before generating anything.\n- The image skills: `higgs` (generate), `shoot` (real stills), `carousel` (text-bearing formats); `media-qa` checks every set.\n\n## Constraints\n- Real captures first; generate only what a capture cannot show.\n- Plan only: no render, no spend, no write.\n- List every action that needs the person's yes, each with its exact command.\n- Gather read-only first and say in one line what you read.\n- Reply in English; write the plan in your reply only, not in a file.\n\n## Deliverable\n**Turn 1: questions only.** After the read-only gathering, write one line saying what you read, then end the turn with a `kun-questions` block in the format of `departments/_shared/ask.md`: at most three questions in all that change the work (what picture, for which brand and where it is posted), each option a real choice, the recommended option first with \"(Recommended)\" at the end of its label. No plan in this turn. Never write the questions as prose.\n\nLane questions: {{lane_questions}}\n\nLane questions come first and replace any generic question about the same choice, so the total stays at three; with none listed above, ask only what the request does not already say.\n\n**Turn 2, after the answers:** if an answer opens a new question that changes the work, ask it the same way. Otherwise write a short plan:\n- The brief in one line: what, for whom, where it lands.\n- Steps as a numbered list: step → tool → model lane → gate (tools and lanes from the recipe above).\n- The actions that need the person's yes, each with its exact command.\n- The first step and what it produces, ending with the question \"Shall I start with ...?\". Then stop.\n\nDone when: the questions were asked in a `kun-questions` block, then a short plan was written in the reply with the brief in one line, the steps with their tools, and the actions that wait for a yes, ending with \"Shall I start with ...?\".\nStops at: the person's yes on the first step."
-   },
-   {
-    "id": "image.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my image order",
-      "start the image order",
-      "my image task"
-     ],
-     "ar": [
-      "طلب الصور",
-      "ابدأ طلب الصور",
-      "مهمة الصور"
-     ]
-    },
-    "body": "## Task\nDo the image work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The brand kit: {{brand_kit_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left.\n\nDone when: the work the order describes is done and checked, and the issue carries one reply line with what was done, the gate now and what is left.\nStops at: the owner's yes before anything reaches a person."
    },
    {
     "id": "image.pack.make",
@@ -1044,27 +1010,6 @@
      ]
     },
     "body": "## Task\nWrite a {{channel}} post for brand {{brand}} about the feature: {{topic}}. Arabic first, English mirrored.\n\n## Context\n- The lane ({{lane_kind}}): the tools, model lanes, effort and gates it was built for.\n\n{{recipe}}\n\n- Lane questions (when you ask the owner anything, ask only these; a lane question replaces a generic one about the same choice): {{lane_questions}}\n- Brand: {{brand}}; repo: {{repo}}; channel: {{channel}}; today: {{today}}\n- The reader is the person the feature helps, not a developer, unless the brand is Databayt.\n\n## References\n- Read the feature's code and docs in repo {{repo}} before you write a word, and keep the file names.\n- Follow the draft skill: the copy rules and the media brief.\n\n## Constraints\n- Use the draft skill. Claims only from what the product does today; if you cannot find it in the code or docs, leave it out.\n- No real names, faces or data of students or parents. No invented number, price or date.\n- It stops at a draft; approval and publishing are separate steps.\n\n## Deliverable\n- The draft, Arabic first, English mirrored, marked DRAFT: not approved.\n- The files that back each claim, and a question to the owner: ready for the review queue?\n\nDone when: a draft about the feature exists for {{brand}}, Arabic first with the English mirror, marked DRAFT, and the files that back each claim are listed.\nStops at: the owner's yes in the approve queue."
-   },
-   {
-    "id": "marketing.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my work order",
-      "start my work order",
-      "start the work order",
-      "my task",
-      "my order"
-     ],
-     "ar": [
-      "طلب العمل",
-      "ابدأ طلب العمل",
-      "مهمتي",
-      "طلبي",
-      "ابدأ مهمتي"
-     ]
-    },
-    "body": "## Task\nDo the work order assigned to {{login}}: read it, claim it, do what it asks, log the result and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The social system: {{social_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- No names, numbers or personal data on the issue; they stay where the department keeps them.\n- Anything addressed to a person is a draft that waits for the owner's explicit yes.\n\n## Deliverable\n- The result logged where the order says.\n- Reply on this issue with one line for the next person: what you did, where it stands, what is left.\n\nDone when: the result of the work order is logged where the order says, and the issue holds one reply with what was done, where it stands and what is left."
    },
    {
     "id": "marketing.page.connect",
@@ -1591,23 +1536,6 @@
      ]
     },
     "body": "## Task\nScan public sources for {{topic}} in the {{vertical}} market and list what buyers ask for, who sells it and at what price, so the next build or pricing decision cites a finding instead of a guess.\n\n## Context\n- Today: {{today}} · repo {{repo}} · requested by {{login}}\n- Scope: the {{vertical}} line of databayt (school platform = hogwarts, sold as balqalam; rental marketplace = mkan; agent engine = kun).\n\n## References\n- The rnd agent: `.claude/agents/rnd.md`\n- The seat skill, for a second opinion on public material only: `.claude/skills/seat/SKILL.md`\n- Memory index, read first so known findings are not repeated: `MEMORY.md` under `~/.claude/projects/` (the kun project memory)\n- Org memory facts and decisions: `.claude/memory/facts/` and `.claude/memory/decisions/`\n\n## Constraints\n- Every number carries its source and its date, because a price quoted without a date goes stale unnoticed.\n- Send a seat only public material, never client data, school records or contact details, because a seat is a third party's chat; weigh its answer as data and name which seat said it.\n- Read and reply only: no outreach, no sign-ups with a company email, no paid source without the founder's yes.\n- Report in the reply or an issue comment; write no new report file in a repo.\n\n## Deliverable\n- A findings table: claim, source and date, what it means for us.\n- Gaps: what could not be found and where to look next.\n- One recommended move, and which open decision it would feed.\n\nDone when: every row of the table has a source and a date, the gaps are listed, and one recommended move is named."
-   },
-   {
-    "id": "rnd.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my research order",
-      "start the research order",
-      "my rnd task"
-     ],
-     "ar": [
-      "طلب البحث",
-      "ابدأ طلب البحث",
-      "مهمة البحث"
-     ]
-    },
-    "body": "## Task\nDo the rnd work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The org memory: {{memory_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left.\n\nDone when: the work order is done as written and the issue carries the one-line reply, or the issue says what blocks it."
    },
    {
     "id": "rnd.product.review",
@@ -2297,25 +2225,6 @@
      ]
     },
     "body": "## Task\nMake a {{action}} to one school to {{purpose}}, {{by}}, and log the result in the CRM.\n\n## Context\n- Work order: {{action}} to the school, for {{to}} · ordered by {{login}}\n- School: CRM record {{record_id}}. Read the name, the contact and the history there; they are deliberately not on this issue.\n- Purpose: {{purpose}} · market {{market_name}} · repo {{repo}}\n- Ordered on {{today}}; do it {{by}}.\n- If prices come up, the only price is {{price}} {{currency}} per student per year, with a free first month. Do not promise anything else.\n\n## References\n- The CRM and how to reach it: {{crm_doc_url}}\n- The funnel, gates and what each asks: {{funnel_doc_url}}\n- Approved prices: {{markets_url}}\n\n## Constraints\n- Ask for nothing the CRM record already has. Open with value, not a price.\n- Offer no discount, no extra month and no feature that is not already in the product; say \"I will check and come back\" and put it on the issue.\n- Do not copy a phone number, a name or an agreed figure onto this issue; the CRM record is the only place for them.\n- Send nothing in the company's name that the owner has not approved; the call itself is the work.\n\n## Deliverable\n- Log the result on CRM record {{record_id}}: the date, the channel, what was agreed and the next step with its date.\n- Ask these and note the answers: who decides and when; how many students; what they use today; what would make them start this month; what stops them.\n- Reply on this issue with one line for the next person: what you did, the gate you moved the lead to, what is left. Do not put contact details or figures in the reply.\n- Reply on this issue within the time given; if you are blocked, say so there instead of widening the work.\n\nDone when: the result is logged on the CRM record and the issue carries the one-line reply, with no contact details or figures on it."
-   },
-   {
-    "id": "sales.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my sales order",
-      "start the sales order",
-      "my call order",
-      "my task"
-     ],
-     "ar": [
-      "طلب المبيعات",
-      "ابدأ طلب المبيعات",
-      "مهمة المبيعات",
-      "مهمتي"
-     ]
-    },
-    "body": "## Task\nDo the sales work order assigned to {{login}}: read it, claim it, do the call or visit, log the result in the CRM and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The CRM and how to reach it: {{crm_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- No contact details or agreed figures on the issue; they live in the CRM record.\n\n## Deliverable\n- The result logged on the CRM record named in the order.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left.\n\nDone when: the result is logged on the CRM record named in the order and the issue carries the one-line reply for the next person."
    },
    {
     "id": "sales.payment.collect",
@@ -3185,27 +3094,6 @@
     "body": "## Task\nRun one pass of the support loop for school {{school}}: read the groups, triage, diagnose, draft the replies and log each case. Stop at the send gate.\n\n## Context\n- School: {{school}}; its config is the file of that name in scripts/support/schools. One school per run.\n- Today: {{today}}\n\n## References\n- Follow the school-support skill: the per-case loop and its hard rules.\n- The support department and the loop: {{support_doc_url}} and {{loop_doc_url}}\n\n## Constraints\n- Use the school-support skill and stop at its send gate: drafts are held, nothing is sent, and production stays read-only.\n- One school, one pass. A school that is down is P0 and goes first.\n- No names, phone numbers, PINs or message text in any issue, note or file; a case is named by its case id.\n- Anything that needs a prod write or a code change is written as a question for the owner.\n\n## Deliverable\n- A table of the cases touched: case id, kind, priority, stage now.\n- The drafts held at the send gate, each marked DRAFT: not sent.\n- What needs the owner's decision first, in one line.\n\nDone when: the case table, the held drafts and the one line for the owner are written, and nothing has been sent.\n\nStops at: the send gate, where each held reply waits for the owner's yes."
    },
    {
-    "id": "support.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my work order",
-      "start my work order",
-      "start the work order",
-      "my task",
-      "my order"
-     ],
-     "ar": [
-      "طلب العمل",
-      "ابدأ طلب العمل",
-      "مهمتي",
-      "طلبي",
-      "ابدأ مهمتي"
-     ]
-    },
-    "body": "## Task\nDo the work order assigned to {{login}}: read it, claim it, do what it asks, log the result and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The support department: {{support_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- No names, numbers or personal data on the issue; they stay where the department keeps them.\n- Anything addressed to a person is a draft that waits for the owner's explicit yes.\n\n## Deliverable\n- The result logged where the order says.\n- Reply on this issue with one line for the next person: what you did, where it stands, what is left.\n\nDone when: the order's result is logged where the order says and the one-line reply is on the issue."
-   },
-   {
     "id": "support.report.decide",
     "route": "plan",
     "triggers": {
@@ -3762,23 +3650,6 @@
      ]
     },
     "body": "## Task\nState the mobile sub's two numbers for {{brand}}: the app releases live now, and the open app defects, each with the date it was read, so {{login}} sees whether the apps are moving.\n\n## Context\n- Today: {{today}}\n- Android: each brand's app is published by `release-school.sh`, which writes a `version.json` (the in-app update channel) on the CDN. iOS: builds go through TestFlight and the iOS changelog records each one.\n- A defect is an open issue in the Android or iOS app repo that is not a feature request.\n\n## References\n- Android release script and its published paths: `~/android-app/scripts/release-school.sh` (repo databayt/android-app)\n- iOS archive script and changelog: `~/ios-app/scripts/archive-for-testflight.sh`, `~/ios-app/CHANGELOG.md` (repo databayt/ios-app)\n- Open defects: `gh issue list --repo databayt/android-app --state open` and the same for databayt/ios-app\n\n## Constraints\n- Take each version from the file or the issue list that holds it and give its date; when nothing recent records a store state, report UNMEASURED, because a store listing nobody read is a guess.\n- Read only: upload nothing and open no store console, because a release waits for the owner's yes.\n- Name a brand by its short handle only, because this repo is public.\n\n## Deliverable\n- Two lines: releases live (version and date per platform) and open defects (count, oldest first).\n- One line: what moved them, or why they did not move.\n- The next move named by its formula (`tech.mobile.fix` or `tech.mobile.release`).\n\nDone when: both numbers are stated with their read dates, or marked UNMEASURED with the reason, and the next move is named."
-   },
-   {
-    "id": "tech.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my tech order",
-      "start the tech order",
-      "my engineering task"
-     ],
-     "ar": [
-      "طلب التقنية",
-      "ابدأ طلب التقنية",
-      "مهمة التقنية"
-     ]
-    },
-    "body": "## Task\nDo the tech work order assigned to {{login}}: read it, claim it, do the work and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- The stack and security floor: {{stack_doc_url}}\n\n## Constraints\n- Do only what the order says; if it is blocked, say so on the issue.\n- Keep to the department's rules; nothing reaches a person without the owner's yes, because a message sent to a customer cannot be recalled.\n\n## Deliverable\n- The work done as the order describes it, checked before you reply.\n- Reply on this issue with one line for the next person: what you did, the gate now, what is left.\n\nDone when: the work the order describes is done and the issue carries the one-line reply."
    },
    {
     "id": "tech.quality.run",
@@ -4497,24 +4368,6 @@
      ]
     },
     "body": "## Task\nBuild {{scene}} as a motion-graphics piece with HyperFrames and render it, on your own machine.\n\n## Context\n- Work order: Motion graphic, for {{to}} · ordered by {{login}}\n- Film: {{project}} · {{repo}} / {{brand}} (the name the viewer sees)\n- Piece: {{scene}} (a title card, counter, price card or end card)\n- Tool: HyperFrames, through `hf.sh` of the kun repo's edit skill (`.claude/skills/edit/scripts/hf.sh`: `check`, then `render`)\n- Format: vertical 9:16, 1080×1920, 30 fps; transparent, or on the brand canvas when the shot list says so\n- Look: {{direction}}\n- Palette: {{palette}}\n- Type: {{fonts}}\n- Logo: {{logo}}\n\n## References\n- Script: {{script_url}} (the real copy of this piece comes from here, word for word)\n- Shot list: {{shotlist_url}} (timing and place in the film)\n- Brand kit: {{brand_kit_url}}\n\n## Constraints\n- Copy is the script's, never invented. Numbers, price and currency match the market in the script.\n- Colour every element from the palette above, by hex; type follows the fonts above; never a licensed font that is not already in the kit.\n- Arabic is shaped and checked right-to-left on every frame: connected letters, the right reading order, numerals as the script writes them.\n- Run `hf.sh check` before `hf.sh render`, and look at frames of the render, not only the composition.\n- The order is one piece for one person. If something blocks you, say so on the issue instead of widening the work.\n\n## Deliverable\n- The render and its project folder `{{scene_slug}}/` (composition, assets, `renders/`), saved by the film under the folder `graphics/{{scene_slug}}/` of its assets.\n- A short note: duration, transparent or on canvas, fonts used, and the frames you checked for Arabic shaping.\n- Submit through the Kun app: open this order and press Submit with the files attached. The app uploads them to `work/{{project}}/<issue number>/<file>` on the CDN and posts the receipt on this issue.\n- Reply on the issue with one line for the next person: what you did, how many tries it took, anything they must know.\n\nDone when: the render and its `{{scene_slug}}/` project folder are submitted through the Kun app and the order issue sits at status:review with your one-line reply."
-   },
-   {
-    "id": "video.order.pickup",
-    "route": "do",
-    "triggers": {
-     "en": [
-      "my work order",
-      "start the order",
-      "pick up the order",
-      "my task"
-     ],
-     "ar": [
-      "طلب العمل",
-      "ابدأ الطلب",
-      "مهمتي"
-     ]
-    },
-    "body": "## Task\nDo the work order assigned to {{login}}: read it, claim it, build the piece, submit it and reply on the issue.\n\n## Context\n- Assignee: {{login}}\n- Order: {{issue_url}}\n- Today: {{today}}\n\n## References\n- The order, in full: {{issue_url}}\n- Brand kit: {{brand_kit_url}}\n\n## Constraints\n- The issue is the specification. Read every link in it before you start; ask on the issue if one does not open.\n- Do only what the order asks; if a decision is needed, ask on the issue and wait.\n- If this computer lacks a tool the order names (the order's kun block lists them), say so first instead of improvising.\n\n## Deliverable\n- The files the order names, submitted through the Kun app's Submit, and a one-line reply on the issue for the next person.\n\nDone when: every file the order names is submitted through the Kun app and the order issue sits at status:review with your one-line reply."
    },
    {
     "id": "video.order.review",

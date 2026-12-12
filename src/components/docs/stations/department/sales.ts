@@ -29,7 +29,6 @@ export const SALES: Page[] = [
           C(`${ID}-deals`, "Handshake", "Quote, propose, pitch and close at the approved price.", "سعّر واعرض وقدّم وأغلق بالسعر المعتمد."),
           C(`${ID}-payments`, "Banknote", "What is due, the reminder, and the money that arrived.", "المستحق، والتذكير، والمال الذي وصل."),
           C(`${ID}-jobs`, "Briefcase", "Posted jobs, gigs, tenders and grants that pay us.", "وظائف ومهام ومناقصات ومنح منشورة تدفع لنا."),
-          C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
       {
@@ -86,19 +85,4 @@ export const SALES: Page[] = [
   ...SALES_JOBS,
 
   // A loose request
-  ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a sales work order on GitHub that is assigned to you.", "لأمر عمل في المبيعات على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
-      S("step", "The call or visit is made", "يتم الاتصال أو الزيارة"),
-      S("step", "The result is logged on the CRM record the order names", "تُسجَّل النتيجة في سجل الـ CRM الذي يذكره الأمر"),
-      S("end", "It replies on the issue: what is done, the stage, what is left", "يرد على القضية: ما تم والمرحلة وما بقي"),
-    ],
-    say: [T("“My sales order”", "«طلب المبيعات»"), T("“My task”", "«مهمتي»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [
-      T("It does only what the order says. If it is blocked, it says so on the issue.", "ينفّذ ما يقوله الأمر فقط. وإن تعذّر العمل قال ذلك على القضية."),
-      T("No contact details or agreed figures on the issue. They live in the CRM record.", "لا بيانات اتصال ولا أرقام متفق عليها على القضية. تبقى في سجل الـ CRM."),
-    ],
-  }),
 ]

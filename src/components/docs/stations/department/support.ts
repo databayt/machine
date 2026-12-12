@@ -26,7 +26,6 @@ export const SUPPORT: Page[] = [
           C(`${ID}-incidents`, "Siren", "Outages, deploys and domains.", "الانقطاعات والنشر والنطاقات."),
           C(`${ID}-success`, "HeartPulse", "Take a school from yes to live.", "خذ مدرسة من الموافقة إلى التشغيل."),
           C(`${ID}-classify`, "Split", "Sort an incoming case: guide or change.", "افرز حالة واردة: دليل أو تعديل."),
-          C(`${ID}-pickup`, "Inbox", "Do a work order given to you.", "نفّذ أمر عمل أُسند إليك."),
         ],
       },
       { head: T("How the line works", "كيف يعمل الخط"), cards: [C("support-line", "LifeBuoy", "The eight stations from a door to the ledger, each card with its reason.", "المحطات الثماني من الباب إلى السجل، وكل بطاقة مع سببها.")] },
@@ -76,22 +75,6 @@ export const SUPPORT: Page[] = [
       T("It only reads. It edits no file, posts nothing and touches no production.", "يقرأ فقط. لا يعدّل ملفاً ولا ينشر شيئاً ولا يمس الإنتاج."),
       T("It never invents a feature. If neither the guides nor the code show it exists, it chooses change.", "لا يخترع ميزة. وإن لم تُظهر الأدلة ولا الشيفرة أنها موجودة اختار تعديلاً."),
       T("No names, numbers, emails or PINs. A person is described by role only.", "لا أسماء ولا أرقام ولا بريد ولا PIN. يوصف الشخص بدوره فقط."),
-    ],
-  }),
-  ready(ID, "pickup", T("My work order", "أمر عملي"), T("For a support work order on GitHub that is assigned to you.", "لأمر عمل في الدعم على GitHub أُسند إليك."), {
-    flow: [
-      S("start", "You give the link of the order", "تعطي رابط الأمر"),
-      S("step", "It reads the order and claims it", "يقرأ الأمر ويستلمه"),
-      S("step", "It does what the order asks", "ينفّذ ما يطلبه الأمر"),
-      S("step", "It logs the result where the order says", "يسجّل النتيجة حيث يقول الأمر"),
-      S("end", "It replies on the issue: what is done, where it stands, what is left", "يرد على القضية: ما تم وأين وصل وما بقي"),
-    ],
-    say: [T("“My work order”", "«طلب العمل»"), T("“My task”", "«مهمتي»")],
-    needs: [T("The link of the issue.", "رابط القضية.")],
-    rules: [
-      T("It does only what the order says. If it is blocked, it says so on the issue.", "ينفّذ ما يقوله الأمر فقط. وإن تعذّر العمل قال ذلك على القضية."),
-      T("No names, numbers or personal data on the issue.", "لا أسماء ولا أرقام ولا بيانات شخصية على القضية."),
-      T("Anything addressed to a person is a draft that waits for the owner's explicit yes.", "كل ما يوجَّه إلى شخص مسودة تنتظر موافقة المالك الصريحة."),
     ],
   }),
 ]
