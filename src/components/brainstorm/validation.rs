@@ -25,6 +25,13 @@ pub fn allowed_navigation(url: &tauri::Url) -> bool {
     url.scheme() == "https" || url.as_str() == "about:blank"
 }
 
+/// Which site may use the microphone in a seat webview: only ChatGPT, for its voice mode (machine#183). Nothing gets the
+/// camera, and every other request is refused (with no handler WKWebView would grant them all, silently).
+#[must_use]
+pub fn mic_allowed(url: Option<&tauri::Url>) -> bool {
+    url.is_some_and(|u| u.scheme() == "https" && matches!(u.host_str(), Some("chatgpt.com" | "www.chatgpt.com")))
+}
+
 /// A page id names a webview label: only the two in-app pages pass.
 #[must_use]
 pub fn valid_page_id(id: &str) -> bool {

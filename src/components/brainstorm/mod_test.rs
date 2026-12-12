@@ -444,3 +444,14 @@ fn a_seats_page_status_is_its_readiness() {
     assert_eq!(status_state(&st(true, false, false, None)), None, "a page still loading says nothing");
     assert_eq!(status_state(&st(false, true, false, None)), None, "no adapter, no word");
 }
+
+#[test]
+fn only_chatgpt_gets_the_mic() {
+    use super::validation::mic_allowed;
+    let u = |s: &str| s.parse::<tauri::Url>().ok();
+    assert!(mic_allowed(u("https://chatgpt.com/c/abc").as_ref()));
+    assert!(!mic_allowed(u("http://chatgpt.com/").as_ref()));
+    assert!(!mic_allowed(u("https://chatgpt.com.evil.test/").as_ref()));
+    assert!(!mic_allowed(u("https://claude.ai/").as_ref()));
+    assert!(!mic_allowed(None));
+}

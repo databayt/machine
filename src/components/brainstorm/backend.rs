@@ -1,13 +1,13 @@
 use sha2::{Digest, Sha256};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, Position, Runtime, Size, WebviewUrl,
-    webview::{NewWindowResponse, WebviewBuilder},
+    webview::{NewWindowResponse, PermissionKind, PermissionResponse, WebviewBuilder},
 };
 
 use super::{
     config::{PARKED, SAFARI_UA},
     types::{Rect, Seat, WebError},
-    validation::allowed_navigation,
+    validation::{allowed_navigation, mic_allowed},
 };
 
 /// What the ask loop needs from the app window; implemented by [`AppHandle`] so the loop does not
@@ -65,6 +65,11 @@ pub(super) fn create_child<R: Runtime>(app: &AppHandle<R>, name: &str, url: taur
         .initialization_script(init)
         .focused(visible)
         .on_navigation(allowed_navigation)
+        // Mic for ChatGPT's voice mode only; never the camera, nothing else (machine#183).
+        .on_permission_request(|webview, kind| match kind {
+            PermissionKind::Microphone if mic_allowed(webview.url().ok().as_ref()) => PermissionResponse::Allow,
+            _ => PermissionResponse::Deny,
+        })
         // A sign-in popup (`window.open`) loads in the webview itself, so the flow stays in one webview.
         .on_new_window(move |url, _features| {
             if allowed_navigation(&url)
