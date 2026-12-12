@@ -23,7 +23,7 @@ status: string, decidedBy: string | null, decidedAt: string | null, reason: stri
 canDecide: boolean, };
 
 /**
- * A fact someone wants remembered: on this computer (scope `me`) or for the whole team (scope `team`).
+ * A fact someone wants remembered: for the whole team (scope `team`, the default) or on this computer only (scope `me`).
  */
 export type Candidate = { title: string, slug: string, 
 /**
@@ -39,8 +39,8 @@ importance: number | null,
  */
 supersede: boolean, 
 /**
- * `me` (this computer, the default) or `team` (shared with every teammate through the notes sync). A team fact's
- * `dept` only filters recall: every teammate can read every team fact.
+ * `team` (shared with every teammate through the notes sync; the default when this computer has a team folder) or
+ * `me` (this computer only). A team fact's `dept` only filters recall: every teammate can read every team fact.
  */
 scope: string | null, };
 

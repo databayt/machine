@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { canAct, canForget, factBySlug, groupOf, hintOf, inScope, memoryHref, orderProposals, proposalById, scopeOf, toneOf, waitingCount } from "./pure.ts"
+import { canAct, canForget, factBySlug, hintOf, listFacts, memoryHref, orderProposals, proposalById, sourceOf, toneOf, waitingCount } from "./pure.ts"
 import type { BrainProposal, MemoryRow } from "./types.ts"
 
 const p = (id: string, status: string, canDecide: boolean, createdAt: string): BrainProposal => ({
@@ -44,24 +44,31 @@ const row = (id: number, scope: string, slug: string, source: string | null): Me
   lastUsed: null, validFrom: 1, validTo: null, supersededBy: null, hash: String(id),
 })
 
-test("a fact belongs to the tab its file says: the company's, Claude Code's, or this computer's", () => {
+test("a fact says where it came from, and only this Mac's and the team's can be forgotten", () => {
   const mine = row(1, "me", "a", "/Users/x/.kun/memory/me/a.md")
   const org = row(2, "org", "b", "/Users/x/kun/.claude/memory/facts/b.md")
   const claude = row(3, "me", "c", "/Users/x/.claude/projects/-Users-x-kun/memory/c.md")
   const win = row(4, "me", "d", "C:\\Users\\x\\.claude\\projects\\p\\memory\\d.md")
   const team = row(5, "team", "e", "/Users/x/.kun/machine/notes/memory/e.md")
-  assert.deepEqual([mine, org, claude, win, team].map(groupOf), ["me", "org", "claude", "claude", "team"])
-  assert.deepEqual(inScope([mine, org, claude], "claude").map((r) => r.slug), ["c"])
-  assert.deepEqual([canForget(mine), canForget(org), canForget(claude), canForget(team)], [true, false, false, true])
+  const codex = row(6, "me", "f", "/Users/x/.codex/AGENTS.md#1")
+  const gemini = row(7, "me", "g", "/Users/x/.gemini/GEMINI.md")
+  const drop = row(8, "me", "h", "/Users/x/.kun/memory/import/chat-export.md#2")
+  assert.deepEqual([mine, org, claude, win, team, codex, gemini, drop].map(sourceOf), ["mac", "kun", "claude", "claude", "team", "codex", "gemini", "import"])
+  assert.deepEqual([mine, org, claude, team, codex, gemini, drop].map(canForget), [true, false, false, true, false, false, false])
 })
 
-test("the tab and the open fact come from the address", () => {
-  assert.equal(scopeOf("org"), "org")
-  assert.equal(scopeOf("team"), "team")
-  assert.equal(scopeOf("everyone"), "me")
-  assert.equal(scopeOf(null), "me")
-  assert.equal(memoryHref("ar", "claude", "a b"), "/ar/memory/?scope=claude&item=a%20b")
-  assert.equal(memoryHref("en"), "/en/memory/?scope=me")
+test("the one list searches title and body, most important first, newest first inside", () => {
+  const r = (id: number, title: string, body: string, importance: number, validFrom: number): MemoryRow => ({ ...row(id, "me", title, null), title, body, importance, validFrom })
+  const rows = [r(1, "Pilot price", "24 SAR", 3, 10), r(2, "Ports", "always 3000", 5, 5), r(3, "Hogwarts", "price list", 3, 20), r(4, "Old", "x", 1, 99)]
+  assert.deepEqual(listFacts(rows, "").map((x) => x.id), [2, 3, 1, 4])
+  assert.deepEqual(listFacts(rows, "  PRICE ").map((x) => x.id), [3, 1])
+  assert.deepEqual(listFacts(rows, "zzz"), [])
+  assert.equal(rows[0].id, 1, "the input is not mutated")
+})
+
+test("the open fact comes from the address, and the memory lives in Settings", () => {
+  assert.equal(memoryHref("ar", "a b"), "/ar/settings/?view=memory&item=a%20b")
+  assert.equal(memoryHref("en"), "/en/settings/?view=memory")
   const list = [row(1, "me", "a", null)]
   assert.equal(factBySlug(list, "a")?.id, 1)
   assert.equal(factBySlug(list, "zzz"), null)

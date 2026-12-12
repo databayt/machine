@@ -95,7 +95,7 @@ fn a_secret_is_refused_for_the_team_and_nothing_is_written() {
 fn a_team_write_is_not_a_noop_against_a_fact_of_me() {
     let fx = Fx::new();
     let c = cand("pilot-price", "Pilot price", "24 SAR a student.");
-    let Decision::Add { id: mine } = write_scoped(&fx.store, &fx.src, None, &c, T).unwrap() else { panic!() };
+    let Decision::Add { id: mine } = write_scoped(&fx.store, &fx.src, Some("me"), &c, T).unwrap() else { panic!() };
     let Decision::Add { id: shared } = write_scoped(&fx.store, &fx.src, Some("team"), &c, T).unwrap() else { panic!("the team gets its own copy") };
     assert_ne!(mine, shared);
     assert_eq!(write_scoped(&fx.store, &fx.src, Some("team"), &c, T).unwrap(), Decision::Noop { id: shared });
@@ -204,4 +204,19 @@ fn the_mcp_team_folder_creates_views_renames_and_retires() {
     let text = fs::read_to_string(team_dir(&fx).join("launch.md")).unwrap();
     assert!(text.contains("valid_to:"), "{text}");
     assert!(call(&m, "recall", &json!({ "query": "launch" })).1.contains("no matching memory"));
+}
+
+#[test]
+fn a_write_with_no_scope_goes_to_the_team_when_it_has_a_folder_and_to_me_otherwise() {
+    let mut fx = Fx::new();
+    let Decision::Add { id } = write_scoped(&fx.store, &fx.src, None, &cand("one", "One", "First fact."), T).unwrap() else { panic!() };
+    assert_eq!(fx.store.row(id).unwrap().unwrap().scope, "team");
+    let Decision::Add { id } = write_scoped(&fx.store, &fx.src, Some(""), &cand("two", "Two", "Second fact."), T).unwrap() else { panic!() };
+    assert_eq!(fx.store.row(id).unwrap().unwrap().scope, "team");
+    let own = crate::memory::types::Candidate { scope: Some("me".into()), ..cand("three", "Three", "Third fact.") };
+    let Decision::Add { id } = write_scoped(&fx.store, &fx.src, None, &own, T).unwrap() else { panic!() };
+    assert_eq!(fx.store.row(id).unwrap().unwrap().scope, "me");
+    fx.src.team = None;
+    let Decision::Add { id } = write_scoped(&fx.store, &fx.src, None, &cand("four", "Four", "Fourth fact."), T).unwrap() else { panic!() };
+    assert_eq!(fx.store.row(id).unwrap().unwrap().scope, "me");
 }

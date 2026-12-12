@@ -198,6 +198,21 @@ fn generated_args_carry_the_lane() {
 }
 
 #[test]
+fn generated_args_lane_cases() {
+    // department + repo: both narrow the search
+    let both = generated_args("sales", "hogwarts");
+    assert!(pair(&both, "--label", "dept:sales") && pair(&both, "--repo", "databayt/hogwarts"));
+    // department + empty repo: no --repo, so every repo of the org
+    let no_repo = generated_args("sales", "");
+    assert!(pair(&no_repo, "--label", "dept:sales"));
+    assert!(!no_repo.iter().any(|x| x == "--repo"));
+    // an unclean department: no label, the repo still narrows
+    let unclean = generated_args("sales; rm", "hogwarts");
+    assert!(!unclean.iter().any(|x| x == "--label"));
+    assert!(pair(&unclean, "--repo", "databayt/hogwarts"));
+}
+
+#[test]
 fn generated_args_drop_bad_names() {
     for bad in ["../x", "a b", "--limit", "-x", ".."] {
         let a = generated_args(bad, bad);

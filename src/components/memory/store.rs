@@ -2,7 +2,7 @@
 //! truth; [`Store::reindex`] throws the tables away and builds them again from the files, keeping only what the
 //! files cannot say (uses, last use, and a pin set on a read-only file).
 
-use std::{collections::HashMap, path::Path, sync::Mutex};
+use std::{collections::HashMap, path::{Path, PathBuf}, sync::Mutex};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -126,6 +126,20 @@ impl Store {
         folders.extend(src.team.iter().map(|p| ("team", p.as_path())));
         folders.extend(src.org.iter().map(|p| ("org", p.as_path())));
         let mut count = 0;
+        // Single files and the drop folder: read only, each file one fact or one fact per `##` section.
+        let mut loose: Vec<PathBuf> = src.import_files.clone();
+        loose.extend(src.drop.iter().flat_map(|d| files::scan(d)));
+        for file in loose {
+            for mut row in files::parse_loose(&file, "me") {
+                if let Some((pinned, uses, last)) = row.source.as_ref().and_then(|s| carry.get(s)) {
+                    row.pinned |= *pinned;
+                    row.uses = *uses;
+                    row.last_used = *last;
+                }
+                insert_row(&tx, &row)?;
+                count += 1;
+            }
+        }
         let mut replaced: Vec<(i64, String, String)> = Vec::new();
         for (scope, dir) in folders {
             for file in files::scan(dir) {

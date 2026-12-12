@@ -1,6 +1,4 @@
 // memory — what the screens decide from a proposal list. Pure: no React, no IPC (node --test src/components/memory/pure.test.ts).
-import type { Copy } from "../chat/config.ts"
-import { copy } from "./config.ts"
 import type { BrainProposal, MemoryRow } from "./types.ts"
 
 /** The statuses kun uses, in the order the chips run. */
@@ -34,34 +32,35 @@ export function hintOf(body: string): string {
   return line.replace(/[*_`#>]/g, "").trim()
 }
 
-/** The four tabs of the Memory screen, in the sidebar's order. */
-export const SCOPES = ["me", "team", "org", "claude"] as const
-export type Scope = (typeof SCOPES)[number]
+/** Where a fact came from: kun's own (`kun`), the team's shared folder (`team`), Claude Code, Codex, Gemini or the import folder (read only), or written on this computer (`mac`). */
+export const SOURCES = ["mac", "team", "kun", "claude", "codex", "gemini", "import"] as const
+export type Source = (typeof SOURCES)[number]
 
-/** The scope an address names; anything else is `me`. */
-export const scopeOf = (v: string | null | undefined): Scope => (SCOPES as readonly string[]).includes(v ?? "") ? (v as Scope) : "me"
-
-/** Which tab a fact belongs to: the team's shared facts are `team`, the company's `org`, the ones imported from Claude Code's project folders `claude`, the rest `me`. */
-export function groupOf(row: MemoryRow): Scope {
-  if (row.scope === "org") return "org"
+export function sourceOf(row: MemoryRow): Source {
+  if (row.scope === "org") return "kun"
   if (row.scope === "team") return "team"
-  return /[\\/]\.claude[\\/]projects[\\/]/.test(row.source ?? "") ? "claude" : "me"
+  const at = row.source ?? ""
+  if (/[\\/]\.claude[\\/]projects[\\/]/.test(at)) return "claude"
+  if (/[\\/]\.codex[\\/]/.test(at)) return "codex"
+  if (/[\\/]\.gemini[\\/]/.test(at)) return "gemini"
+  if (/[\\/]\.kun[\\/]memory[\\/]import[\\/]/.test(at) || /[\\/]memory[\\/]import[\\/]/.test(at)) return "import"
+  return "mac"
 }
 
-export const inScope = (rows: MemoryRow[], scope: Scope): MemoryRow[] => rows.filter((r) => groupOf(r) === scope)
+/** A fact written on this computer is forgotten, a team fact is retired (its file stays, closed, for everyone); every import is read only. */
+export const canForget = (row: MemoryRow): boolean => sourceOf(row) === "mac" || sourceOf(row) === "team"
 
-/** A fact written on this computer is forgotten, a team fact is retired (its file stays, closed, for everyone); the other tabs are read only. */
-export const canForget = (row: MemoryRow): boolean => groupOf(row) === "me" || groupOf(row) === "team"
+/** The one list: the facts matching the search (title or body, case-folded), the most important first, the newest first inside each. */
+export function listFacts(rows: MemoryRow[], query: string): MemoryRow[] {
+  const q = query.trim().toLowerCase()
+  const hit = (r: MemoryRow) => !q || r.title.toLowerCase().includes(q) || r.body.toLowerCase().includes(q)
+  return rows.filter(hit).sort((a, b) => b.importance - a.importance || b.validFrom - a.validFrom || b.id - a.id)
+}
 
-/** The open fact: a slug in the tab's list. */
+/** The open fact: a slug in the list. */
 export const factBySlug = (rows: MemoryRow[], slug: string | null): MemoryRow | null => (slug ? (rows.find((r) => r.slug === slug) ?? null) : null)
 
-/** `/en/memory/?scope=org&item=pilot-price`; no scope is the first tab. */
-export function memoryHref(lang: string, scope: Scope = "me", item?: string | null): string {
-  return `/${lang}/memory/?scope=${scope}${item ? `&item=${encodeURIComponent(item)}` : ""}`
-}
-
-/** The sidebar's Memory node: what this computer remembers (its own facts, the team's, the company's, Claude Code's), a tab per scope. Inside the app only. */
-export function memoryNode(label: Copy) {
-  return { id: "memory", label, href: (l: string) => memoryHref(l), children: SCOPES.map((id) => ({ id, label: copy.scopes[id], href: (l: string) => memoryHref(l, id) })) }
+/** `/en/settings/?view=memory&item=pilot-price`: the memory lives in Settings. */
+export function memoryHref(lang: string, item?: string | null): string {
+  return `/${lang}/settings/?view=memory${item ? `&item=${encodeURIComponent(item)}` : ""}`
 }

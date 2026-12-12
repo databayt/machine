@@ -4,7 +4,6 @@ import type { Copy } from "../chat/config.ts"
 import { APP_STAGES, APPS } from "../apps/registry.ts"
 import { BOXES as CALENDAR_BOX_LIST, VIEWS as CALENDAR_VIEW_LIST } from "../calendar/config.ts"
 import { copy } from "../menu/config.ts"
-import { memoryHref, memoryNode, scopeOf } from "../memory/pure.ts"
 import { MAILBOXES } from "../messages/config.ts"
 import { allFolderOf, boxOf, isAllBox } from "../messages/pure.ts"
 import { CONNECTORS } from "../plugins/registry.ts"
@@ -12,7 +11,7 @@ import { messagesHref } from "./tools-nav.ts"
 import { viewOf as supportView } from "../support/pure.ts"
 import type { Stage, StepStatus } from "../setup/types.ts"
 
-export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories" | "memory" | "needs"
+export type ParentId = "issues" | "sessions" | "terminal" | "plugins" | "root" | "registry" | "support" | "settings" | "docs" | "mathematics" | "calendar" | "messages" | "notes" | "contacts" | "repositories"
 
 export interface NavNode {
   id: string
@@ -78,7 +77,7 @@ const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": 
 export function trailOf(pathname: string, params: Params): Trail {
   const { rest } = splitPath(pathname)
   const none: Trail = { parent: null, child: null, leaf: null }
-  if (["/issues", "/sessions", "/needs", "/terminal"].includes(rest)) return { ...none, parent: rest.slice(1) as ParentId }
+  if (["/issues", "/sessions", "/terminal"].includes(rest)) return { ...none, parent: rest.slice(1) as ParentId }
   // Docs (built-in guide) and Wallet (route /mathematics) are pages listed in the sidebar's second column.
   if (rest === "/docs") return { ...none, parent: "docs" }
   // Points is Mathematics' child: the same page, switched in the client by `?view=points`.
@@ -104,7 +103,6 @@ export function trailOf(pathname: string, params: Params): Trail {
   if (rest === "/contacts") return { ...none, parent: "contacts" }
   // Repos: its own tab (the org and our references); a tool-row page, no child in the tree.
   if (rest === "/repositories") return { ...none, parent: "repositories" }
-  if (rest === "/memory") return { parent: "memory", child: scopeOf(params.get("scope")), leaf: params.get("item") || null }
   if (rest === "/brainstorm") return { ...none, parent: "terminal", child: params.get("item") || null }
   if (rest === "/setup") {
     const stage = params.get("stage") || null
@@ -126,7 +124,7 @@ export function trailOf(pathname: string, params: Params): Trail {
     const view = supportView(params.get("view"))
     return { parent: "support", child: view, leaf: view ? params.get("item") || null : null }
   }
-  if (rest === "/settings") return { ...none, parent: "settings", child: ["general", "mail"].includes(params.get("view") ?? "") ? params.get("view") : null }
+  if (rest === "/settings") return { ...none, parent: "settings", child: ["general", "mail", "memory"].includes(params.get("view") ?? "") ? params.get("view") : null }
   // Jobs: one job (`?item=<key>`) is its leaf.
   if (rest === "/jobs") return { parent: "settings", child: "jobs", leaf: params.get("item") || null }
   // Accounts: one service (`?item=<recipe>`) is its leaf.
@@ -151,8 +149,6 @@ const PARENT_HREF: Record<ParentId, string> = {
   notes: "/notes/",
   contacts: "/contacts/",
   repositories: "/repositories/",
-  memory: "/memory/",
-  needs: "/needs/",
 }
 
 export { calendarHref, CALENDAR_BOXES, CALENDAR_VIEWS, MATHEMATICS_CHILDREN, messagesHref, MESSAGES_BOXES } from "./tools-nav.ts"
@@ -174,7 +170,6 @@ export function backHref(pathname: string, params: Params): string {
     if (parent === "support") return `/${lang}/support/?view=${encodeURIComponent(child)}`
     if (parent === "calendar") return `/${lang}/calendar/?view=${encodeURIComponent(child)}`
     if (parent === "messages") return messagesHref(lang, child)
-    if (parent === "memory") return memoryHref(lang, scopeOf(child))
   }
   if (child) return `/${lang}${PARENT_HREF[parent]}`
   return home
@@ -212,6 +207,7 @@ export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "model", label: copy.model, hint: copy.modelHint, href: (l) => `/${l}/model/`, app: true },
   { id: "agents", label: copy.agents, hint: copy.agentsHint, href: (l) => `/${l}/agents/`, app: true },
   { id: "config", label: copy.configuration, hint: copy.configHint, href: (l) => `/${l}/config/`, app: true },
+  { id: "memory", label: { en: "Memory", ar: "الذاكرة" }, hint: { en: "What the company remembers", ar: "ما تتذكره الشركة" }, href: (l) => `/${l}/settings/?view=memory`, app: true },
   { id: "health", label: copy.healthUpdates, hint: copy.healthHint, href: (l) => `/${l}/health/`, app: true },
   { id: "engine", label: copy.engine, hint: copy.engineHint, href: (l) => `/${l}/engine/`, app: true, engine: true },
   { id: "jobs", label: copy.jobs, hint: copy.jobsHint, href: (l) => `/${l}/jobs/`, app: true, engine: true },
@@ -240,7 +236,6 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
     // The work area the mega menu opens on: the banner, workflows and the upcoming issues.
     { id: "issues", label: copy.issues, href: (l) => `/${l}/issues/` },
     { id: "sessions", label: copy.sessions, href: (l) => `/${l}/sessions/` },
-    { id: "needs", label: { en: "Needs you", ar: "يحتاجك" }, href: (l) => `/${l}/needs/` },
     // A pty and the seats' native webviews need the app: the entry exists only inside it. Its children are
     // the Brainstorm seats, listed on the Terminal page beside the code agents.
     ...(inApp
@@ -274,7 +269,6 @@ export function buildTree({ isAr, inApp, engine, stages, steps, seats = [] }: Tr
         { id: "repos", label: copy.repos, href: (l: string) => `/${l}/root/?dir=repos` },
       ],
     },
-    ...(inApp ? [memoryNode(copy.memory)] : []),
     // Its children are the machines on the network, known only to the page: the one open on the
     // address is added by the sidebar (like an open Setup stage the catalog does not list).
     { id: "registry", label: copy.registry, href: (l) => `/${l}/registry/`, children: [] },

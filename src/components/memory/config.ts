@@ -35,20 +35,19 @@ export const copy = {
   dismiss: { en: "Dismiss", ar: "تجاهل" },
   proposing: { en: "Sending…", ar: "جارٍ الإرسال…" },
   proposed: { en: "Proposed. The people who decide will see it.", ar: "أُرسل المقترح. سيراه من يقرّر." },
-  // the Memory screen: this computer's facts, the company's, and Claude Code's own
+  // the Memory screen: one memory for driving and running the company
   screen: { en: "Memory", ar: "الذاكرة" },
-  scopes: {
-    me: { en: "Me", ar: "أنا" },
+  sources: {
+    mac: { en: "This Mac", ar: "هذا الجهاز" },
     team: { en: "Team", ar: "الفريق" },
-    org: { en: "Org", ar: "المؤسسة" },
+    kun: { en: "Kun", ar: "كن" },
     claude: { en: "Claude", ar: "كلود" },
+    codex: { en: "Codex", ar: "Codex" },
+    gemini: { en: "Gemini", ar: "Gemini" },
+    import: { en: "Imported", ar: "مستورد" },
   } as Record<string, Copy>,
-  scopeHints: {
-    me: { en: "Written on this computer", ar: "مكتوبة على هذا الجهاز" },
-    team: { en: "Shared with every teammate", ar: "مشتركة مع كل أفراد الفريق" },
-    org: { en: "The company's facts, read only", ar: "حقائق الشركة، للقراءة فقط" },
-    claude: { en: "Claude Code's own notes, read only", ar: "ملاحظات Claude Code، للقراءة فقط" },
-  } as Record<string, Copy>,
+  search: { en: "Search the memory", ar: "ابحث في الذاكرة" },
+  noMatch: { en: "Nothing matches.", ar: "لا شيء يطابق." },
   noFacts: { en: "Nothing remembered here yet.", ar: "لا شيء محفوظ هنا بعد." },
   factMissing: { en: "That fact is not here any more.", ar: "هذه المعلومة لم تعد موجودة." },
   pin: { en: "Pin to every new chat", ar: "ثبّتها في كل محادثة جديدة" },

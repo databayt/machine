@@ -150,6 +150,63 @@ pub fn parse(path: &Path, scope: &str) -> Option<NewRow> {
     })
 }
 
+/// One file that is not in the memory folder format, as index rows of `scope`: a file with frontmatter is one fact (as
+/// [`parse`]); a plain markdown file (an `AGENTS.md`, a chat model's export) becomes one fact per `##` section, titled by
+/// its heading, plus one for the text before the first `##` (titled by the `# ` heading, or the file name). A file with no
+/// `##` heading is one fact. `##` inside a code fence does not split. A section's source is `<path>#<n>`, so every row
+/// keeps its own pin and use count; an empty section is dropped.
+#[must_use]
+pub fn parse_loose(path: &Path, scope: &str) -> Vec<NewRow> {
+    let Ok(text) = fs::read_to_string(path) else { return Vec::new() };
+    let (front, body) = split(&text);
+    if !front.is_empty() {
+        return parse(path, scope).into_iter().collect();
+    }
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut sections: Vec<(Option<String>, Vec<&str>)> = vec![(None, Vec::new())];
+    let mut fence = false;
+    for line in body.lines() {
+        if line.trim_start().starts_with("```") {
+            fence = !fence;
+        }
+        if let Some(h) = line.strip_prefix("## ").filter(|_| !fence) {
+            sections.push((Some(h.trim().to_owned()), Vec::new()));
+        } else if let Some(last) = sections.last_mut() {
+            last.1.push(line);
+        }
+    }
+    let valid_from = fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or_else(now, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    let single = sections.len() == 1;
+    let mut out: Vec<NewRow> = Vec::new();
+    for (n, (heading, lines)) in sections.into_iter().enumerate() {
+        let text = lines.join("\n");
+        let text = text.trim();
+        let top = text.lines().find_map(|l| l.strip_prefix("# ")).map(|h| h.trim().to_owned());
+        let title = heading.or(top).unwrap_or_else(|| humanize(&stem));
+        // A section (or preamble) that is only blank lines or a `# ` heading says nothing.
+        if text.lines().all(|l| l.trim().is_empty() || l.starts_with("# ")) {
+            continue;
+        }
+        let slug = format!("{}-{}", slugify(&stem), slugify(&title)).chars().take(64).collect::<String>().trim_end_matches('-').to_owned();
+        let slug = if out.iter().any(|r| r.slug == slug) { format!("{}-{n}", slug.chars().take(60).collect::<String>().trim_end_matches('-')) } else { slug };
+        out.push(NewRow {
+            scope: scope.to_owned(),
+            kind: "reference".to_owned(),
+            slug,
+            why: tagged(text, "**Why:**"),
+            how: tagged(text, "**How to apply:**"),
+            source: Some(if single { path.display().to_string() } else { format!("{}#{n}", path.display()) }),
+            importance: 3,
+            valid_from,
+            hash: content_hash(&title, text),
+            title,
+            body: text.to_owned(),
+            ..NewRow::default()
+        });
+    }
+    out
+}
+
 /// A new fact's file: frontmatter, the body, then the why and how lines.
 #[must_use]
 pub fn render(title: &str, kind: &str, dept: Option<&str>, importance: u8, body: &str, why: Option<&str>, how: Option<&str>) -> String {

@@ -1,25 +1,42 @@
 "use client"
 
-// `/needs/` — every open thing that waits on this person, in one list. J/K move, 1-9 or Enter open. Refreshes
-// every 60 s while the window shows, and when it gets focus.
+// The Needs list and its dialog — every open thing that waits on this person. J/K move, 1-9 or Enter open (only
+// while the dialog is open). Refreshes every 60 s while the window shows, and when it gets focus. The entry is a
+// quiet text link on the Issues page (menu/home.tsx); there is no page and no sidebar entry.
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useVisibleInterval } from "@/lib/use-visible-interval"
 
 import { openExternal } from "../brainstorm/actions"
 import { tr } from "../chat/config"
 import { useInMachine } from "../shell/content"
-import { AppScreen } from "../template/app-screen"
 import { loadNeeds, type Loaded } from "./actions"
 import { COPY, KIND, REFRESH_MS } from "./config"
 import { NeedsSkeleton } from "./loading"
 import { moveFocus, targetOf, waited, type Row } from "./pure"
 import { ReportRow } from "./report-row"
 
-export default function Needs({ lang }: { lang: Locale }) {
+/** The dialog: a shadcn Dialog around the list; the keys listen only while it is open. */
+export function NeedsDialog({ lang, open, onOpenChange }: { lang: Locale; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = tr(lang === "ar")
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-2xl" dir={lang === "ar" ? "rtl" : "ltr"}>
+        <DialogHeader>
+          <DialogTitle>{t(COPY.title)}</DialogTitle>
+          <DialogDescription className="sr-only">{t(COPY.title)}</DialogDescription>
+        </DialogHeader>
+        {open && <NeedsList lang={lang} active onNavigate={() => onOpenChange(false)} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function NeedsList({ lang, active, onNavigate }: { lang: Locale; /** Keys and refresh run only while true. */ active: boolean; /** A row left for a route (the dialog closes). */ onNavigate?: () => void }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const router = useRouter()
@@ -43,22 +60,26 @@ export default function Needs({ lang }: { lang: Locale }) {
   }, [inApp])
 
   useEffect(() => {
+    if (!active) return
     void refresh()
     const on = () => void refresh()
     window.addEventListener("focus", on)
     return () => window.removeEventListener("focus", on)
-  }, [refresh])
-  useVisibleInterval(() => void refresh(), inApp ? REFRESH_MS : null)
+  }, [refresh, active])
+  useVisibleInterval(() => void refresh(), inApp && active ? REFRESH_MS : null)
 
   const rows = data?.rows ?? []
   const open = useCallback(
     (r: Row | undefined) => {
       const target = r && targetOf(r, lang)
       if (!target) return
-      if (target.kind === "route") router.push(target.path)
+      if (target.kind === "route") {
+        onNavigate?.()
+        router.push(target.path)
+      }
       else void openExternal(target.url)
     },
-    [lang, router],
+    [lang, router, onNavigate],
   )
 
   useEffect(() => {
@@ -66,6 +87,7 @@ export default function Needs({ lang }: { lang: Locale }) {
   }, [rows.length])
 
   useEffect(() => {
+    if (!active) return
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, select, [contenteditable], [data-row-actions]")) return
@@ -78,18 +100,22 @@ export default function Needs({ lang }: { lang: Locale }) {
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [focus, rows, open])
+  }, [active, focus, rows, open])
 
   const now = Date.now()
   return (
-    <AppScreen lang={lang} title={t(COPY.title)} className="max-w-3xl gap-4" inApp={inApp} data={data} error={error} loading={<NeedsSkeleton />}>
-      {(d) => (
+    <div className="flex min-w-0 flex-col gap-4">
+      {error && !data ? (
+        <p className="text-muted-foreground text-sm">{error}</p>
+      ) : !data ? (
+        <NeedsSkeleton />
+      ) : (
         <>
-          {d.rows.length === 0 ? (
+          {data.rows.length === 0 ? (
             <p className="text-muted-foreground text-sm">{t(COPY.empty)}</p>
           ) : (
-            <ul className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl">
-              {d.rows.map((r, i) =>
+            <ul className="bg-muted/30 divide-border/60 divide-y overflow-hidden rounded-2xl">
+              {data.rows.map((r, i) =>
                 r.kind === "report-hold" ? (
                   <li key={r.id}>
                     <ReportRow row={r} index={i} focused={i === focus} isAr={isAr} t={t} now={now} onOpen={() => (setFocus(i), open(r))} onDone={() => void refresh()} />
@@ -118,13 +144,13 @@ export default function Needs({ lang }: { lang: Locale }) {
               )}
             </ul>
           )}
-          {d.failed.length > 0 && (
+          {data.failed.length > 0 && (
             <p className="text-muted-foreground text-xs">
-              {t(COPY.partial)} {d.failed.map((f) => t(COPY.sources[f as keyof typeof COPY.sources])).join("، ")}
+              {t(COPY.partial)} {data.failed.map((f) => t(COPY.sources[f as keyof typeof COPY.sources])).join("، ")}
             </p>
           )}
         </>
       )}
-    </AppScreen>
+    </div>
   )
 }

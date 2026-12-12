@@ -75,3 +75,57 @@ fn episodes_are_kept_and_survive_a_reindex() {
     fx.reindex();
     assert_eq!(fx.store.add_episode("s1", "again").unwrap(), 2);
 }
+
+#[test]
+fn single_files_and_the_drop_folder_are_read_only_imports_split_by_section() {
+    let mut fx = Fx::new();
+    let dir = fx._tmp.path().join("codex");
+    std::fs::create_dir_all(&dir).unwrap();
+    let agents = dir.join("AGENTS.md");
+    std::fs::write(&agents, "# Agents\nIntro line.\n\n## Style\nUse pnpm.\n```\n## not a heading\n```\n\n## Empty\n\n## Ports\nAlways 3000.\n").unwrap();
+    let drop = fx._tmp.path().join("memory/import");
+    std::fs::create_dir_all(&drop).unwrap();
+    std::fs::write(drop.join("export.md"), "Just one paragraph about the user.").unwrap();
+    std::fs::write(drop.join("framed.md"), &fact("framed", "has frontmatter", "user", "Prefers Arabic.")).unwrap();
+    fx.src.import_files = vec![agents.clone(), dir.join("missing.md")];
+    fx.src.drop = Some(drop);
+    assert_eq!(fx.reindex(), 5);
+    let rows = fx.store.list(Some("me"), false).unwrap();
+    let from = |needle: &str| rows.iter().filter(|r| r.source.as_deref().is_some_and(|s| s.contains(needle))).collect::<Vec<_>>();
+    let codex = from("AGENTS.md");
+    let mut titles = codex.iter().map(|r| r.title.as_str()).collect::<Vec<_>>();
+    titles.sort_unstable();
+    assert_eq!(titles, ["Agents", "Ports", "Style"]);
+    assert!(codex.iter().find(|r| r.title == "Style").unwrap().body.contains("## not a heading"), "a fence does not split");
+    assert!(codex.iter().all(|r| r.scope == "me"));
+    assert_eq!(from("export.md").len(), 1);
+    assert_eq!(from("framed.md")[0].title, "framed");
+    let slugs: std::collections::HashSet<_> = rows.iter().map(|r| r.slug.clone()).collect();
+    assert_eq!(slugs.len(), rows.len(), "slugs are unique");
+    assert_eq!(std::fs::read_to_string(&agents).unwrap().lines().next(), Some("# Agents"));
+    assert_eq!(fx.reindex(), 5, "idempotent");
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn standard_sources_find_codex_and_gemini_files_and_make_the_drop_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (codex, gemini) = (tmp.path().join("codex"), tmp.path().join("gemini"));
+    std::fs::create_dir_all(&codex).unwrap();
+    std::fs::create_dir_all(&gemini).unwrap();
+    std::fs::write(codex.join("AGENTS.md"), "x").unwrap();
+    // SAFETY: only this test touches these two variables.
+    unsafe {
+        std::env::set_var("CODEX_DIR", &codex);
+        std::env::set_var("GEMINI_DIR", &gemini);
+    }
+    let root = tmp.path().join("memory");
+    let src = crate::memory::sources::Sources::standard(&root);
+    unsafe {
+        std::env::remove_var("CODEX_DIR");
+        std::env::remove_var("GEMINI_DIR");
+    }
+    assert_eq!(src.import_files, vec![codex.join("AGENTS.md")], "GEMINI.md is absent, so it is not listed");
+    assert!(root.join("import").is_dir());
+    assert_eq!(src.drop.as_deref(), Some(root.join("import").as_path()));
+}

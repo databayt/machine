@@ -20,8 +20,32 @@ export function dedupe(rows: Row[]): Row[] {
   return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
 }
 
+/** A chat row (a question, a usage limit) older than this is no longer waiting on anyone. */
+export const CHAT_MAX_AGE_S = 7 * 24 * 3600
+
+/** Local midnight of the day `nowMs` falls in, in ms. */
+export function startOfDay(nowMs: number): number {
+  const d = new Date(nowMs)
+  d.setHours(0, 0, 0, 0)
+  return d.getTime()
+}
+
+/** Drops stale chat rows (older than 7 days; an unknown time, `at` 0, is kept). Issue, report and draft rows are not touched here. */
+export function fresh(rows: Row[], nowMs: number = Date.now()): Row[] {
+  const now = Math.floor(nowMs / 1000)
+  return rows.filter((r) => !((r.kind === "chat-question" || r.kind === "chat-limit") && r.at > 0 && now - r.at > CHAT_MAX_AGE_S))
+}
+
 /** A social draft that waits for a yes, as a row. `answeredAt` / `createdAt` are ISO strings. */
-export function rowOfDraft(d: { id: string; brand: string; ar: string; en: string; answeredAt: string | null; createdAt: string }): Row | null {
+export function rowOfDraft(
+  d: { id: string; brand: string; ar: string; en: string; answeredAt: string | null; createdAt: string; plannedFor?: string | null },
+  nowMs: number = Date.now(),
+): Row | null {
+  // A draft planned for a day that has passed is stale; one waiting with no plan, or planned for today or later, stays.
+  if (d.plannedFor) {
+    const planned = Date.parse(d.plannedFor)
+    if (Number.isFinite(planned) && planned < startOfDay(nowMs)) return null
+  }
   const text = (d.ar?.trim() || d.en?.trim() || "").replace(/\s+/g, " ")
   if (!text) return null
   const at = Date.parse(d.answeredAt ?? d.createdAt)

@@ -26,7 +26,7 @@ pub fn team_root() -> Option<PathBuf> {
 pub const TEAM_FOLDER: &str = "memory";
 
 /// Where the markdown lives.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Sources {
     /// This computer's own facts (read and write).
     pub me: PathBuf,
@@ -39,7 +39,15 @@ pub struct Sources {
     pub team: Option<PathBuf>,
     /// `~/.claude/projects/*/memory` folders, imported read-only as scope `me`.
     pub imports: Vec<PathBuf>,
+    /// Single files other tools keep (`~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`), imported read-only as scope `me`
+    /// when present. A file without frontmatter becomes one fact per `##` section (see `files::parse_loose`).
+    pub import_files: Vec<PathBuf>,
+    /// `~/.kun/memory/import/`: markdown a person drops there (a chat model's memory export); read only, created lazily.
+    pub drop: Option<PathBuf>,
 }
+
+/// The folder of dropped imports under the memory root.
+pub const DROP_FOLDER: &str = "import";
 
 impl Sources {
     /// The usual places under `root`: `me/` beside the index, kun's checkout, Claude Code's project folders.
@@ -57,6 +65,15 @@ impl Sources {
             .map(|e| e.path().join("memory"))
             .filter(|p| p.is_dir())
             .collect();
-        Self { me: root.join("me"), team: team_root(), org: kun.map(|k| k.join(".claude/memory/facts")), imports }
+        let env_dir = |var: &str, dot: &str| std::env::var_os(var).filter(|p| !p.is_empty()).map(PathBuf::from).or_else(|| home.as_ref().map(|h| h.join(dot)));
+        let import_files = [env_dir("CODEX_DIR", ".codex").map(|d| d.join("AGENTS.md")), env_dir("GEMINI_DIR", ".gemini").map(|d| d.join("GEMINI.md"))]
+            .into_iter()
+            .flatten()
+            .filter(|p| p.is_file())
+            .collect();
+        let drop = root.join(DROP_FOLDER);
+        // Created lazily, so a person finds the folder to drop into; a failure only means nothing is imported from it.
+        let _ = std::fs::create_dir_all(&drop);
+        Self { me: root.join("me"), team: team_root(), org: kun.map(|k| k.join(".claude/memory/facts")), imports, import_files, drop: Some(drop) }
     }
 }

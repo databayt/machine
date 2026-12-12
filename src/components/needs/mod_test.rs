@@ -74,3 +74,16 @@ fn merge_dedupes_and_needs_human_wins() {
     assert_eq!(out.len(), 2);
     assert_eq!(out[0].kind, "issue-human");
 }
+
+#[test]
+fn a_chat_older_than_a_week_is_not_looked_at() {
+    let machine = tempfile::tempdir().unwrap();
+    let projects = tempfile::tempdir().unwrap();
+    crate::sessions::upsert_in(machine.path(), "s-1", "Fix it", "tech", None, crate::driver::DriverKind::Claude, None, None, None).unwrap();
+    let dir = projects.path().join("-Users-x-repo");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("s-1.jsonl"), assistant("Shall I go on?")).unwrap();
+    let updated = crate::sessions::list_in(machine.path()).unwrap()[0].updated_at;
+    assert_eq!(questions_in(machine.path(), projects.path(), updated + 6 * 24 * 3600).unwrap().len(), 1);
+    assert!(questions_in(machine.path(), projects.path(), updated + 8 * 24 * 3600).unwrap().is_empty());
+}

@@ -10,12 +10,13 @@ import { useInMachine } from "../shell/content"
 import { CardGrid, NavCard } from "../shell/cards"
 import { settingsChildren } from "../shell/nav"
 import { PageShell } from "../shell/page"
+import Memory from "../memory/content"
 import MailSettings from "./mail/content"
 import SettingsContent from "./content"
 import SettingsLoading from "./loading"
 import Overview from "../setup/overview"
 
-/** `/settings/` — in the app, Settings with Setup inside it (setup/overview); outside, the cards; `?view=general` — the general form (read in the client, static export). */
+/** `/settings/` — in the app, Settings with Setup inside it (setup/overview); outside, the cards; `?view=memory` — the one memory; `?view=general` — the general form (read in the client, static export). */
 export default function SettingsRoute({ lang }: { lang: Locale }) {
   const t = tr(lang === "ar")
   const inApp = useInMachine()
@@ -29,6 +30,7 @@ export default function SettingsRoute({ lang }: { lang: Locale }) {
       .catch(() => setEngine(false))
   }, [inApp])
 
+  if (view === "memory") return <Memory lang={lang} />
   if (view === "mail") return <MailSettings lang={lang} />
   if (view === "general") return <SettingsContent lang={lang} />
   if (inApp === null) return <SettingsLoading />

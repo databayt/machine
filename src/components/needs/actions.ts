@@ -2,7 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { socialDrafts } from "../social/actions"
-import { dedupe, rank, rowOfDraft, withoutReportIssues, type Row } from "./pure"
+import { dedupe, fresh, rank, rowOfDraft, withoutReportIssues, type Row } from "./pure"
 import type { NeedsView } from "./types"
 
 export interface Loaded {
@@ -28,7 +28,7 @@ export async function loadNeeds(): Promise<Loaded | null> {
   }
   if (drafts.status === "rejected") failed.push("social")
   else rows.push(...drafts.value.map(rowOfDraft).filter((x): x is Row => x !== null))
-  return { rows: rank(dedupe(withoutReportIssues(rows))), failed }
+  return { rows: rank(dedupe(withoutReportIssues(fresh(rows)))), failed }
 }
 
 /** The person accepts a held report: labels, the comment, and the fix run. */

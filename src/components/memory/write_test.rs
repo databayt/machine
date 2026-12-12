@@ -147,6 +147,12 @@ fn secrets_are_refused_in_any_field() {
         "password = hunter2hunter",
         "postgres://user:pw@host/db",
         "eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4fw",
+        "gho_abcdefghijklmnopqrstuvwxyz0123",
+        "github_pat_11ABCDEFG0abcdefghijklmnop",
+        "xoxb-1234567890-abcdefghij",
+        "AKIAIOSFODNN7EXAMPLE",
+        "secret: abcdefghijklmnopqrstuvwxyzabcdefghij",
+        "api_key = deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
     ];
     for s in bad {
         for c in [cand("a", "t", s), Candidate { why: Some(s.into()), ..cand("a", "t", "ok") }, cand("a", s, "ok")] {

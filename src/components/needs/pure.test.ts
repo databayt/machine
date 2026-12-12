@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { dedupe, moveFocus, rank, reportRef, rowOfDraft, targetOf, waited, withoutReportIssues, type Row } from "./pure.ts"
+import { dedupe, fresh, moveFocus, rank, reportRef, rowOfDraft, targetOf, waited, withoutReportIssues, type Row } from "./pure.ts"
 
 const row = (id: string, kind: Row["kind"], at: number, extra: Partial<Row> = {}): Row => ({ id, kind, title: id, source: "x", at, ...extra })
 
@@ -70,4 +70,31 @@ test("reportRef reads repo and number from a report row only", () => {
 test("withoutReportIssues: a held report hides its own issue row, nothing else", () => {
   const rows = [row("issue:hogwarts#7", "issue-human", 1, { source: "hogwarts#7" }), row("report:hogwarts#7", "report-hold", 1, { source: "hogwarts#7" }), row("issue:hogwarts#8", "issue-human", 1, { source: "hogwarts#8" })]
   assert.deepEqual(withoutReportIssues(rows).map((r) => r.id), ["report:hogwarts#7", "issue:hogwarts#8"])
+})
+
+test("fresh: a chat older than 7 days drops, newer and unknown stay, issues and reports are untouched", () => {
+  const nowMs = 100 * 86400 * 1000
+  const nowS = nowMs / 1000
+  const old = nowS - 8 * 86400
+  const rows = [
+    row("c-old", "chat-question", old),
+    row("l-old", "chat-limit", old),
+    row("c-new", "chat-question", nowS - 6 * 86400),
+    row("c-unknown", "chat-question", 0),
+    row("i-old", "issue-human", old),
+    row("r-old", "issue-review", old),
+    row("rep-old", "report-hold", old),
+  ]
+  assert.deepEqual(fresh(rows, nowMs).map((r) => r.id), ["c-new", "c-unknown", "i-old", "r-old", "rep-old"])
+})
+
+test("rowOfDraft: a draft planned for a past day drops; waiting, today and later stay", () => {
+  const nowMs = Date.parse("2026-12-12T15:00:00")
+  const d = { id: "1", brand: "mkan", ar: "مرحبا", en: "hi", answeredAt: "2026-12-11T10:00:00", createdAt: "2026-12-10T10:00:00" }
+  assert.ok(rowOfDraft(d, nowMs), "no plan: waiting for review")
+  assert.ok(rowOfDraft({ ...d, plannedFor: null }, nowMs))
+  assert.equal(rowOfDraft({ ...d, plannedFor: "2026-12-11T20:00:00" }, nowMs), null, "yesterday")
+  assert.ok(rowOfDraft({ ...d, plannedFor: "2026-12-12T08:00:00" }, nowMs), "earlier today still counts")
+  assert.ok(rowOfDraft({ ...d, plannedFor: "2026-12-14T08:00:00" }, nowMs), "later")
+  assert.ok(rowOfDraft({ ...d, plannedFor: "not a date" }, nowMs), "an unreadable plan does not hide a draft")
 })

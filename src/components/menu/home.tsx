@@ -12,17 +12,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { Locale } from "@/components/local/config"
 import { onIssuesFresh } from "@/lib/fresh"
+import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { tr } from "../chat/config"
 import { longResume, longStart, longStatus, longStop, type LongList } from "../long/actions"
 import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
 import { matchText, stationPlan } from "../pack/actions"
 import { getProfile, type MachineProfile } from "../profile/actions"
+import { loadNeeds } from "../needs/actions"
+import { REFRESH_MS } from "../needs/config"
+import { NeedsDialog } from "../needs/content"
 import { loadSettings } from "../settings/actions"
 import { useInMachine } from "../shell/content"
 import { getGeneratedIssues } from "../tasks/actions"
 import { mergeIssues, type BannerIssue, type IssuesView } from "../tasks/issues"
 import { Banner } from "./banner"
-import { copy } from "./config"
+import { copy, DEPT_EVENT } from "./config"
 import { execution } from "./execution"
 import { ForIssue, IssuesSkeleton } from "./for-issue"
 import { parseKunLine } from "./issue-line"
@@ -88,16 +92,17 @@ export function MenuHome({
       .finally(() => setProfileRead(true))
   }, [inApp])
 
-  // Reloads when the department changes and each time the view becomes active, which also picks up a repository
-  // changed in the composer.
+  // The department's repository from Settings, followed while the view is active: the composer saves it without
+  // an event of its own, so it is re-read on focus, on a department change and every few seconds while visible.
+  const repoNow = useLaneRepo(dept, active && inApp === true)
+
+  // Reloads when the department or its repository changes and each time the view becomes active.
   useEffect(() => {
-    if (!active || !inApp || !dept) return
+    if (!active || !inApp || !dept || repoNow === null) return
     let live = true
     let off = () => {}
     void (async () => {
-      const settings = await loadSettings().catch(() => null)
-      if (!live) return
-      const repo = settings?.repo_by_department?.[dept] ?? ""
+      const repo = repoNow
       const put = (v: IssuesView) => {
         if (!live) return
         lastLane = { dept, repo, issues: mergeIssues(v.issues, []), reason: v.reason }
@@ -115,7 +120,7 @@ export function MenuHome({
       live = false
       off()
     }
-  }, [active, inApp, dept])
+  }, [active, inApp, dept, repoNow])
 
   const here = lane && lane.dept === dept ? lane : null
   const issues = useMemo(() => here?.issues ?? [], [here])
@@ -141,6 +146,9 @@ export function MenuHome({
   // The issues whose split preview is open, so flipping away and back finds it again.
   const [splits, setSplits] = useState<string[]>([])
 
+  const [needsOpen, setNeedsOpen] = useState(false)
+  const needsCount = useNeedsCount(active && inApp === true, needsOpen)
+
   if (inApp === false) return <p className={quiet}>{t(copy.appOnly)}</p>
   if (profileRead && !profile?.departments.length) return <p className={quiet}>{t(copy.noDept)}</p>
   if (!profile || !here) return <IssuesSkeleton />
@@ -150,6 +158,14 @@ export function MenuHome({
   const laneName = here.repo ? `${deptTitle} · ${here.repo}` : deptTitle
   return (
     <div className="flex min-w-0 flex-col gap-10">
+      {needsCount > 0 && (
+        <div className="-mb-6">
+          <button type="button" onClick={() => setNeedsOpen(true)} className="text-muted-foreground text-sm underline-offset-4 hover:underline">
+            {t({ en: "Needs you", ar: "يحتاجك" })} · {needsCount.toLocaleString(isAr ? "ar-u-nu-latn" : "en")}
+          </button>
+        </div>
+      )}
+      <NeedsDialog lang={lang} open={needsOpen} onOpenChange={setNeedsOpen} />
       <Banner
         key={`${here.dept}:${here.repo}`}
         issues={issues}
@@ -174,6 +190,55 @@ export function MenuHome({
       )}
     </div>
   )
+}
+
+/** How many things wait on this person; refreshed every minute while visible and again when the dialog closes. */
+function useNeedsCount(on: boolean, dialogOpen: boolean): number {
+  const [count, setCount] = useState(0)
+  const busy = useRef(false)
+  const read = useCallback(async () => {
+    if (!on || busy.current) return
+    busy.current = true
+    try {
+      setCount((await loadNeeds())?.rows.length ?? 0)
+    } catch {
+      // keep the last count
+    } finally {
+      busy.current = false
+    }
+  }, [on])
+  useEffect(() => {
+    if (!dialogOpen) void read()
+  }, [read, dialogOpen])
+  useVisibleInterval(() => void read(), on && !dialogOpen ? REFRESH_MS : null)
+  return count
+}
+
+const REPO_POLL_MS = 3000
+
+/** `settings.repo_by_department[dept]` ("" for none); null until read. Re-read on focus, on a department change and while visible. */
+function useLaneRepo(dept: string, on: boolean): string | null {
+  const [read, setRead] = useState<{ dept: string; repo: string } | null>(null)
+  const check = useCallback(() => {
+    if (!on || !dept) return
+    loadSettings()
+      .then((s) => setRead((r) => {
+        const repo = s?.repo_by_department?.[dept] ?? ""
+        return r && r.dept === dept && r.repo === repo ? r : { dept, repo }
+      }))
+      .catch(() => {})
+  }, [on, dept])
+  useEffect(() => {
+    check()
+    window.addEventListener("focus", check)
+    window.addEventListener(DEPT_EVENT, check)
+    return () => {
+      window.removeEventListener("focus", check)
+      window.removeEventListener(DEPT_EVENT, check)
+    }
+  }, [check])
+  useVisibleInterval(check, on && dept ? REPO_POLL_MS : null)
+  return read && read.dept === dept ? read.repo : null
 }
 
 /**

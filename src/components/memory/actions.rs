@@ -101,15 +101,16 @@ async fn memory_recall(query: String, scopes: Option<Vec<String>>, dept: Option<
     blocking(move || recall(&Store::open(&root)?, &query, &scopes, dept.as_deref(), k.unwrap_or(8), now())).await
 }
 
-/// Writes a fact to this computer (`me`) or the shared team folder (`team`). `org` is refused: the company's facts
-/// are proposed to kun.
+/// Writes a fact to the shared team folder (`team`, the default whenever this computer has one) or, when asked for
+/// `me` or when there is no team folder, to this computer. `org` is refused: the company's facts are proposed to kun.
 ///
 /// # Errors
 /// When the scope is org or unknown, the fact breaks a rule, or the team folder is not there.
 pub(super) fn write_scoped(store: &Store, src: &Sources, scope: Option<&str>, c: &Candidate, at: i64) -> Result<Decision, MemoryError> {
     match scope.or(c.scope.as_deref()).map(str::trim) {
-        None | Some("" | "me") => write_in(store, &src.me, "me", c, at),
-        Some("team") => {
+        Some("me") => write_in(store, &src.me, "me", c, at),
+        None | Some("") if src.team.is_none() => write_in(store, &src.me, "me", c, at),
+        None | Some("" | "team") => {
             let team = src.team.as_deref().ok_or(MemoryError::Invalid("this computer has no shared notes folder"))?;
             write_in(store, team, "team", c, at)
         }
@@ -118,12 +119,12 @@ pub(super) fn write_scoped(store: &Store, src: &Sources, scope: Option<&str>, c:
     }
 }
 
-/// `memory_write` — remembers a fact on this computer, or for the team with `scope: "team"`. A team fact is a file in
+/// `memory_write` — remembers a fact for the team (the default), or on this computer only with `scope: "me"`. A team fact is a file in
 /// the synced notes folder: the notes sync is asked to run soon, and otherwise carries it within a minute.
 #[tauri::command]
 async fn memory_write(candidate: Candidate, scope: Option<String>) -> Result<Decision, MemoryError> {
     let root = root()?;
-    let team = scope.as_deref().or(candidate.scope.as_deref()) == Some("team");
+    let team = scope.as_deref().or(candidate.scope.as_deref()) != Some("me");
     let done = blocking(move || locked(|| write_scoped(&Store::open(&root)?, &Sources::standard(&root), scope.as_deref(), &candidate, now()))).await?;
     if team && !matches!(done, Decision::Noop { .. }) {
         crate::notes::nudge_sync();
