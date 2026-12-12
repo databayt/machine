@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/components/chat/config"
 
+import { AdSection } from "./ad-section"
 import { DialogControls } from "./dialog-controls"
 import { OutcomeView } from "./dialog-outcome"
 import { copy } from "./config"
@@ -68,6 +69,7 @@ export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: 
             {d.editing && d.text !== item.text ? <p className="text-muted-foreground text-xs">{t(copy.unsavedHint)}</p> : null}
             {d.outcome ? <OutcomeView o={d.outcome} channels={config.channels} isAr={isAr} /> : null}
             <DialogControls item={item} d={d} config={config} isAr={isAr} />
+            <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} />
           </div>
         </div>
       </DialogContent>

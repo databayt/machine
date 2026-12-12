@@ -5,6 +5,7 @@
 import { cn } from "@/lib/utils"
 import { tr } from "@/components/chat/config"
 
+import { adChipDim, adChipLabel, adChipShown } from "./ads-pure"
 import { copy } from "./config"
 import { Chip, Stamp } from "./parts"
 import { useRatio } from "./media-size"
@@ -49,6 +50,11 @@ export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: 
               <Stamp>{item.when ? whenText(item.when, isAr) : t(copy.noDate)}</Stamp>
             </span>
           </div>
+          {adChipShown(item.ad) ? (
+            <span className={cn(adChipDim(item.ad) && "opacity-50")} title={t(copy.adChip)}>
+              <Chip tone="run">{adChipLabel(item.ad)}</Chip>
+            </span>
+          ) : null}
           <Chip tone={stateTone(item.state)}>{t(copy.postStates[item.state])}</Chip>
         </div>
         <p dir="auto" className="line-clamp-6 text-sm leading-6 whitespace-pre-wrap">

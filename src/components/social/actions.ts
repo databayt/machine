@@ -1,7 +1,7 @@
 // social — the TS face of mod.rs. IPC to the local Rust plugin, which asks kun; every call rejects with the reason in words.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { AnsweredDraft, ApproveBody, ApproveResult, DismissReason, BrandMedia, DraftRead, LedgerRow, PostBody, PostResult, QueueOp, QueuedVariant, ReviewResult, ScheduleResult, SocialConfig, Slot } from "./types"
+import type { AdOp, AdsRead, AnsweredDraft, ApproveBody, ApproveResult, DismissReason, BrandMedia, DraftRead, LedgerRow, PostBody, PostResult, QueueOp, QueuedVariant, ReviewResult, ScheduleResult, SocialConfig, Slot } from "./types"
 
 const NOT_IN_APP = "not in the machine app"
 
@@ -37,3 +37,10 @@ export const socialReview = (body: PostBody) => call<ReviewResult>("social_revie
 export const socialMeasure = async (): Promise<LedgerRow[]> => (await call<{ rows?: LedgerRow[] }>("social_measure")).rows ?? []
 export const socialApprove = (body: ApproveBody) => call<ApproveResult>("social_approve", { body })
 export const socialDismiss = (body: { draftId: string; reason?: DismissReason; note?: string }) => call<{ ok: boolean }>("social_dismiss", { body })
+/** Every paid ad with its numbers and kun's limits; an older kun has no route and says so. */
+export const socialAds = async (brand?: string): Promise<AdsRead> => {
+  const r = await call<{ ads?: AdsRead["ads"]; limits?: AdsRead["limits"] }>("social_ads", { brand: brand ?? null })
+  return { ads: r.ads ?? [], limits: r.limits ?? { minDailyDollars: 1, maxTotalDollars: 50, maxDays: 30 } }
+}
+/** One change to an ad: add, enable, disable, budget, remove. Rejects with kun's sentence. */
+export const socialAdsOp = (body: AdOp) => call<{ ok: boolean }>("social_ads_op", { body })

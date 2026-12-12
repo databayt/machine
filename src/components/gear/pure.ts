@@ -249,6 +249,7 @@ export const GEAR_SOURCES: readonly string[] = [
   "social-draft",
   "social-media",
   "social-measure",
+  "social-ads",
 ]
 
 /** Whether the document draws from the film ledger. */

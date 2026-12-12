@@ -15,7 +15,7 @@ mod watch;
 
 pub use config::{DISMISS_REASONS, MAX_BRIEF, MAX_CHANNELS, MAX_INSTRUCTION, MAX_MEDIA, MAX_NOTE, MAX_TEXT, MAX_URL};
 pub use types::SocialError;
-pub use validation::{check_approve, check_dismiss, check_draft, check_post, check_queue_op, check_refine, valid_id, valid_name, valid_slot};
+pub use validation::{check_ads_op, check_approve, check_dismiss, check_draft, check_post, check_queue_op, check_refine, valid_id, valid_name, valid_slot};
 use validation::bad;
 
 #[cfg(test)]

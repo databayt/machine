@@ -7,6 +7,7 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
 import { ErrorLine, Muted, Pill } from "../support/parts"
+import { AdsView } from "./ads"
 import { CalendarView } from "./calendar"
 import { copy } from "./config"
 import { DraftView } from "./draft"
@@ -39,5 +40,6 @@ export function SocialPanel({ view, lang, picks }: { view: SocialView; lang: Loc
   if (view === "calendar") return <CalendarView s={s} isAr={isAr} />
   if (view === "draft") return <DraftView s={s} isAr={isAr} />
   if (view === "media") return <MediaView s={s} isAr={isAr} />
+  if (view === "ads") return <AdsView s={s} isAr={isAr} />
   return <MeasureView s={s} isAr={isAr} />
 }

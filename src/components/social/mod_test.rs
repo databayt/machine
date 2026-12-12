@@ -366,3 +366,59 @@ fn a_refused_move_shows_kuns_sentence() {
     let on200 = Fake::new(vec![("POST /api/machine/social/queue", Ok(r#"{"ok":false,"error":"Already sent."}"#))]);
     assert_eq!(block_on(remote::queue_op(&on200, &move_body())).unwrap_err().to_string(), "Already sent.");
 }
+
+#[test]
+fn an_ads_change_is_checked_before_it_leaves() {
+    for ok in [
+        json!({ "op": "add", "variantId": "cm0abc", "dollars": 6, "days": 3 }),
+        json!({ "op": "add", "variantId": "cm0abc", "dollars": 50, "days": 30 }),
+        json!({ "op": "add", "variantId": "cm0abc", "dollars": 1, "days": 1 }),
+        json!({ "op": "budget", "id": "cm0abc", "dollars": 10, "days": 5 }),
+        json!({ "op": "enable", "id": "cm0abc" }),
+        json!({ "op": "disable", "id": "cm0abc" }),
+        json!({ "op": "remove", "id": "cm0abc" }),
+    ] {
+        assert!(check_ads_op(&ok).is_ok(), "{ok}");
+    }
+    for (what, body) in [
+        ("not an object", json!([])),
+        ("no op", json!({ "id": "cm0abc" })),
+        ("unknown op", json!({ "op": "boost", "id": "cm0abc" })),
+        ("add without variant", json!({ "op": "add", "dollars": 6, "days": 3 })),
+        ("add bad variant", json!({ "op": "add", "variantId": "a b", "dollars": 6, "days": 3 })),
+        ("fractional dollars", json!({ "op": "add", "variantId": "cm0abc", "dollars": 2.5, "days": 1 })),
+        ("dollars as text", json!({ "op": "add", "variantId": "cm0abc", "dollars": "6", "days": 3 })),
+        ("51 dollars", json!({ "op": "add", "variantId": "cm0abc", "dollars": 51, "days": 3 })),
+        ("0 days", json!({ "op": "add", "variantId": "cm0abc", "dollars": 6, "days": 0 })),
+        ("31 days", json!({ "op": "add", "variantId": "cm0abc", "dollars": 40, "days": 31 })),
+        ("under a dollar a day", json!({ "op": "budget", "id": "cm0abc", "dollars": 2, "days": 3 })),
+        ("negative", json!({ "op": "budget", "id": "cm0abc", "dollars": -1, "days": 1 })),
+        ("budget bad id", json!({ "op": "budget", "id": "", "dollars": 6, "days": 3 })),
+        ("enable bad id", json!({ "op": "enable", "id": "a/b" })),
+        ("remove no id", json!({ "op": "remove" })),
+    ] {
+        assert!(check_ads_op(&body).is_err(), "{what}");
+    }
+}
+
+#[test]
+fn ads_are_read_by_brand_and_changed_with_the_body_as_it_is() {
+    let api = Fake::new(vec![
+        ("GET /api/machine/social/ads?brand=mkan", Ok(r#"{"ok":true,"ads":[],"limits":{"minDailyDollars":1,"maxTotalDollars":50,"maxDays":30}}"#)),
+        ("POST /api/machine/social/ads", Ok(r#"{"ok":true}"#)),
+    ]);
+    assert_eq!(block_on(remote::ads(&api, Some("mkan"))).unwrap()["limits"]["maxDays"], 30);
+    assert!(block_on(remote::ads(&api, Some("a b"))).is_err());
+    let body = json!({ "op": "add", "variantId": "cm0abc", "dollars": 6, "days": 3 });
+    assert_eq!(block_on(remote::ads_op(&api, &body)).unwrap()["ok"], true);
+    assert!(block_on(remote::ads_op(&api, &json!({ "op": "add", "variantId": "cm0abc", "dollars": 99, "days": 3 }))).is_err());
+    assert_eq!(api.calls().len(), 2, "a bad change sends nothing");
+    assert_eq!(serde_json::from_str::<Value>(&api.calls()[1].1).unwrap(), body);
+}
+
+#[test]
+fn a_refused_ad_shows_kuns_sentence() {
+    let refused = Fake::new(vec![("POST /api/machine/social/ads", Err(status(400, r#"{"ok":false,"error":"Only posts with a video can have an ad."}"#)))]);
+    let body = json!({ "op": "add", "variantId": "cm0abc", "dollars": 6, "days": 3 });
+    assert_eq!(block_on(remote::ads_op(&refused, &body)).unwrap_err().to_string(), "Only posts with a video can have an ad.");
+}

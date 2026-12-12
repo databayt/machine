@@ -1,0 +1,42 @@
+// social — the words of the Ads tab and the ad section of the post editor, ar + en (merged into `copy` by config.ts).
+import type { Copy } from "../chat/config.ts"
+
+export const adsCopy = {
+  noAds: { en: "No ads yet. Open a post with a video and add one.", ar: "لا إعلانات بعد. افتح منشورًا فيه فيديو وأضف إعلانًا." },
+  adSection: { en: "Ad", ar: "إعلان" },
+  adAdd: { en: "Add ad", ar: "أضف إعلانًا" },
+  adSave: { en: "Save", ar: "احفظ" },
+  adRemove: { en: "Remove ad", ar: "أزل الإعلان" },
+  adRemoveTitle: { en: "Remove this ad?", ar: "إزالة هذا الإعلان؟" },
+  adRemoveHint: { en: "It stops at once and its numbers go.", ar: "يتوقف فورًا وتُمحى أرقامه." },
+  adOn: { en: "Ad on", ar: "الإعلان يعمل" },
+  adOff: { en: "Ad off", ar: "الإعلان متوقف" },
+  adDollars: { en: "Total dollars", ar: "المبلغ الكلي بالدولار" },
+  adDays: { en: "Days", ar: "الأيام" },
+  adDown: { en: "Less", ar: "أقل" },
+  adUp: { en: "More", ar: "أكثر" },
+  adPerDay: { en: "{n} a day", ar: "{n} في اليوم" },
+  adWaits: { en: "Starts when the post goes out.", ar: "يبدأ حين يُنشر المنشور." },
+  adEnded: { en: "This ad has ended.", ar: "انتهى هذا الإعلان." },
+  adChip: { en: "Ad", ar: "إعلان" },
+  adStates: {
+    planned: { en: "Planned", ar: "مخطط" },
+    active: { en: "Running", ar: "يعمل" },
+    paused: { en: "Paused", ar: "متوقف" },
+    ended: { en: "Ended", ar: "انتهى" },
+    failed: { en: "Failed", ar: "تعذّر" },
+  },
+  adProblems: {
+    whole: { en: "Use whole dollars and days.", ar: "استخدم دولارات وأيامًا صحيحة." },
+    days: { en: "An ad runs 1 to {max} days.", ar: "يعمل الإعلان من يوم إلى {max} يومًا." },
+    max: { en: "An ad costs {max} dollars at most.", ar: "أقصى تكلفة للإعلان {max} دولارًا." },
+    daily: { en: "An ad needs at least {min} dollar a day.", ar: "يحتاج الإعلان {min} دولارًا في اليوم على الأقل." },
+  },
+  colAd: { en: "Ad", ar: "الإعلان" },
+  colSpent: { en: "Spent", ar: "المصروف" },
+  colDays: { en: "Days", ar: "الأيام" },
+  colPlays: { en: "Plays", ar: "التشغيلات" },
+  colReach: { en: "Reach", ar: "الوصول" },
+  colEnds: { en: "Ends", ar: "ينتهي" },
+  openAd: { en: "Open the ad", ar: "افتح الإعلان" },
+} satisfies Record<string, Copy | Record<string, Copy>>

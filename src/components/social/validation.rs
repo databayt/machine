@@ -223,3 +223,44 @@ pub fn check_queue_op(body: &Value) -> Result<(), SocialError> {
         _ => Err(bad("not a change to the queue")),
     }
 }
+
+/// The most one ad may spend in all, in dollars, and the longest it may run (kun's limits; kun's sentence still wins).
+const MAX_AD_DOLLARS: u64 = 50;
+const MAX_AD_DAYS: u64 = 30;
+
+fn whole(body: &Value, key: &str) -> Option<u64> {
+    body.get(key).and_then(Value::as_u64)
+}
+
+fn check_budget(body: &Value) -> Result<(), SocialError> {
+    let dollars = whole(body, "dollars").ok_or_else(|| bad("the dollars are a whole number"))?;
+    let days = whole(body, "days").ok_or_else(|| bad("the days are a whole number"))?;
+    if !(1..=MAX_AD_DAYS).contains(&days) {
+        return Err(bad("an ad runs 1 to 30 days"));
+    }
+    if dollars > MAX_AD_DOLLARS {
+        return Err(bad("an ad costs 50 dollars at most"));
+    }
+    if dollars < days {
+        return Err(bad("an ad needs at least 1 dollar a day"));
+    }
+    Ok(())
+}
+
+/// A change to an ad. `add`: a `variantId`, whole `dollars` (at most 50) and `days` (1 to 30, with at least a dollar a day).
+/// `budget`: an `id` and the same two numbers. `enable`, `disable`, `remove`: an `id`.
+///
+/// # Errors
+/// When something is plainly wrong, before any request leaves.
+pub fn check_ads_op(body: &Value) -> Result<(), SocialError> {
+    object(body)?;
+    let id_of = |key: &str| body.get(key).and_then(Value::as_str).is_some_and(valid_id);
+    match body.get("op").and_then(Value::as_str) {
+        Some("add") if id_of("variantId") => check_budget(body),
+        Some("add") => Err(bad("not a post id")),
+        Some("budget") if id_of("id") => check_budget(body),
+        Some("enable" | "disable" | "remove") if id_of("id") => Ok(()),
+        Some("budget" | "enable" | "disable" | "remove") => Err(bad("not an ad id")),
+        _ => Err(bad("not a change to an ad")),
+    }
+}

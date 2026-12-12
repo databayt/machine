@@ -26,6 +26,8 @@ export const itemOfVariant = (v: QueuedVariant): QueueItem => ({
   url: v.url ?? null,
   locked: v.locked === true,
   draft: null,
+  ad: v.ad ?? null,
+  adEligible: v.adEligible === true,
 })
 
 /** The language a draft shows in: Arabic first, English when there is no Arabic. */

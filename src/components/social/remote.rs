@@ -4,7 +4,7 @@
 
 use serde_json::Value;
 
-use super::{SocialError, bad, check_approve, check_dismiss, check_draft, check_post, check_queue_op, check_refine, valid_id, valid_name};
+use super::{SocialError, bad, check_ads_op, check_approve, check_dismiss, check_draft, check_post, check_queue_op, check_refine, valid_id, valid_name};
 use crate::network::api::{Api, ApiError};
 
 const BASE: &str = "/api/machine/social";
@@ -178,4 +178,21 @@ pub async fn review(api: &impl Api, body: &Value) -> Result<Value, SocialError> 
 /// When kun cannot be reached or refuses.
 pub async fn measure(api: &impl Api) -> Result<Value, SocialError> {
     get(api, &format!("{BASE}/measure")).await
+}
+
+/// The paid ads, one row each with its numbers; one brand when given.
+///
+/// # Errors
+/// When the brand is not a plain name, or kun cannot be reached or refuses.
+pub async fn ads(api: &impl Api, brand: Option<&str>) -> Result<Value, SocialError> {
+    get(api, &format!("{BASE}/ads{}", query(&[("brand", brand)])?)).await
+}
+
+/// One change to an ad: `add`, `enable`, `disable`, `budget` or `remove` (see [`check_ads_op`]). kun answers `{ok}` or its own sentence.
+///
+/// # Errors
+/// When the change is plainly wrong, or kun cannot be reached or refuses (its sentence is shown as it is).
+pub async fn ads_op(api: &impl Api, body: &Value) -> Result<Value, SocialError> {
+    check_ads_op(body)?;
+    post(api, &format!("{BASE}/ads"), body).await
 }

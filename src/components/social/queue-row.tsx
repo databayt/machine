@@ -7,6 +7,7 @@ import { CheckIcon } from "lucide-react"
 import { BlurImg, BlurVideo } from "@/components/atom/blur-media"
 import { cn } from "@/lib/utils"
 
+import { adChipDim, adChipLabel, adChipShown } from "./ads-pure"
 import { Chip } from "./parts"
 import { PlatformIcon } from "./platform-icon"
 import { excerpt, isVideoUrl, whenText } from "./pure"
@@ -31,6 +32,11 @@ export function QueueRow({ item, isAr, selected, onToggle, onOpen, stateLabel, l
           <span className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
             {item.channel ? <PlatformIcon id={item.channel} color className="size-3.5 shrink-0 text-foreground" /> : null}
             <span className="truncate tabular-nums">{item.when ? whenText(item.when, isAr) : "—"}</span>
+            {adChipShown(item.ad) ? (
+              <span className={cn(adChipDim(item.ad) && "opacity-50")}>
+                <Chip tone="run">{adChipLabel(item.ad)}</Chip>
+              </span>
+            ) : null}
             {item.state === "paused" || item.state === "failed" ? <Chip tone={item.state === "paused" ? "run" : stateTone(item.state)}>{stateLabel}</Chip> : null}
           </span>
         </span>

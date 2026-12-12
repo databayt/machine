@@ -2,7 +2,7 @@
 import type { AnsweredDraft, ApproveBody, Channel, L, LedgerRow, PendingDraft, PostBody, Product, QueueItem, Slot, SocialConfig } from "./types.ts"
 
 /** The views of Social; each is a tab of the home page gear when Marketing is the selected department. */
-export const SOCIAL_VIEWS = ["queue", "post", "calendar", "draft", "media", "measure"] as const
+export const SOCIAL_VIEWS = ["queue", "post", "calendar", "draft", "media", "measure", "ads"] as const
 export type SocialView = (typeof SOCIAL_VIEWS)[number]
 /** The tab source a view is drawn for (kun's registry sends it): `social-<view>`. */
 export const SOCIAL_SOURCE_PREFIX = "social-"

@@ -120,6 +120,20 @@ async fn social_measure() -> Result<Value, SocialError> {
     remote::measure(&kun()?).await
 }
 
+/// `social_ads` — every paid ad with its numbers (and kun's limits), for one brand or all.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn social_ads(brand: Option<String>) -> Result<Value, SocialError> {
+    remote::ads(&kun()?, brand.as_deref()).await
+}
+
+/// `social_ads_op` — one change to an ad: add, enable, disable, budget or remove.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+async fn social_ads_op(body: Value) -> Result<Value, SocialError> {
+    remote::ads_op(&kun()?, &body).await
+}
+
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         social_config,
@@ -137,6 +151,8 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         social_review,
         social_approve,
         social_dismiss,
-        social_measure
+        social_measure,
+        social_ads,
+        social_ads_op
     ]
 }
