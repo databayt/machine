@@ -1,7 +1,8 @@
-// docs/stations/department/sales-deals: the Sales folder's Deals and Payments parts with their ready requests.
+// docs/stations/department/sales-deals: the Sales folder's Deals part with its ready requests (the pitch and the reviews in sales-deals-more).
 import type { Page } from "../../config.ts"
-import { B, C, ready, S, T } from "../helpers.ts"
+import { B, C, part, ready, S, T } from "../helpers.ts"
 import { ID } from "./sales-id.ts"
+import { DEALS_MORE } from "./sales-deals-more.ts"
 
 export const SALES_DEALS: Page[] = [
   // Deals
@@ -9,7 +10,7 @@ export const SALES_DEALS: Page[] = [
     id: `${ID}-deals`,
     parent: ID,
     title: T("Deals", "الصفقات"),
-    lead: T("Deals turns a warm school into a signed one: quotes, proposals and the close. Sales opens on this part.", "الصفقات تحوّل مدرسة مهتمة إلى مدرسة موقِّعة: عروض الأسعار والعروض والإغلاق. وتفتح المبيعات على هذا الجزء."),
+    lead: T("Deals turns a school that asked for a price into a signed one: quotes, proposals, the pitch of a block, the trial month and the close, always at the approved price.", "الصفقات تحوّل مدرسة سألت عن السعر إلى مدرسة موقِّعة: عروض الأسعار والعروض وتقديم البلوك وشهر التجربة والإغلاق، بالسعر المعتمد دائماً."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
@@ -19,9 +20,33 @@ export const SALES_DEALS: Page[] = [
           C(`${ID}-deals-proposal`, "FileText", "Write a full proposal for a school.", "اكتب عرضاً كاملاً لمدرسة."),
           C(`${ID}-deals-sprint`, "Handshake", "Move a sprint deal to its close.", "قرّب صفقة الدورة من إغلاقها."),
           C(`${ID}-deals-call`, "Phone", "Hand a call or a visit to one person.", "أسند اتصالاً أو زيارة إلى شخص."),
+          C(`${ID}-deals-pitch`, "Presentation", "Pitch one product block to a lead.", "اعرض بلوكاً من المنتج على عميل محتمل."),
+          C(`${ID}-deals-trial`, "FlaskConical", "Where a school in its trial month stands.", "أين وصلت مدرسة في شهر تجربتها."),
+          C(`${ID}-deals-review`, "ChartColumn", "The open deals, nearest to the money first.", "الصفقات المفتوحة، الأقرب إلى المال أولاً."),
         ],
       },
-      { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
+      ...part({
+        owns: [
+          T("Quotes and proposals.", "عروض الأسعار والعروض."),
+          T("The pitch of a product block.", "تقديم بلوك من المنتج."),
+          T("Work orders for a call or a visit, and the sprint deals.", "أوامر الاتصال أو الزيارة، وصفقات الدورة."),
+        ],
+        not: [
+          T("A reply before the school first asks for a price: Chat.", "الرد قبل أن تسأل المدرسة عن السعر أول مرة: المحادثات."),
+          T("Collecting an instalment after the signature: Payments.", "تحصيل قسط بعد التوقيع: التحصيل."),
+          T("Taking a signed school live: Success, in Support.", "إطلاق مدرسة موقِّعة: النجاح، في الدعم."),
+        ],
+        numbers: [
+          T("The result: SAR signed.", "النتيجة: الريالات الموقَّعة."),
+          T("The lead: quotes out.", "المؤشر السابق: العروض المرسلة."),
+        ],
+        runs: [T("Tuesday: the pipeline line. The open deals and what each needs.", "الثلاثاء: سطر خط الصفقات. الصفقات المفتوحة وما تحتاجه كل واحدة.")],
+        menu: [
+          T("Hogwarts: Funnel, Follow up and the Board. Mkan: Funnel, Viewings and the Board. Kun: the Board.", "هوغورتس: القمع والمتابعة واللوحة. مكان: القمع والمعاينات واللوحة. كن: اللوحة."),
+          T("Pick a block and a Pitch tab appears.", "اختر بلوكاً فيظهر لسان التقديم."),
+        ],
+      }),
+      { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعان: hogwarts وmkan.")] },
     ],
   },
   ready(ID + "-deals", "quote", T("Quote a school", "عرض سعر لمدرسة"), T("For pricing one school. It drafts the quote and sends nothing.", "لتسعير مدرسة واحدة. يصيغ العرض ولا يرسل شيئاً."), {
@@ -115,36 +140,5 @@ export const SALES_DEALS: Page[] = [
       T("Nothing is sent in the company's name without your approval.", "لا يُرسل شيء باسم الشركة دون موافقتك."),
     ],
   }),
-
-  // Payments
-  {
-    id: `${ID}-payments`,
-    parent: ID,
-    title: T("Payments", "التحصيل"),
-    lead: T("Payments keeps track of what schools owe and drafts the reminders.", "التحصيل يتابع ما على المدارس من دفعات ويصيغ التذكيرات."),
-    blocks: [
-      {
-        head: T("Ready requests", "طلبات جاهزة"),
-        cards: [C(`${ID}-payments-collect`, "Banknote", "Instalments that are late or due soon.", "الدفعات المتأخرة أو القريبة الاستحقاق.")],
-      },
-      { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
-    ],
-  },
-  ready(ID + "-payments", "collect", T("Collect a payment", "تحصيل دفعة"), T("For seeing which instalments are late or due soon. It only reads and drafts.", "لمعرفة أي دفعات متأخرة أو قريبة الاستحقاق. يقرأ ويصيغ فقط."), {
-    flow: [
-      S("start", "You ask who owes us", "تسأل من عليه دفعة"),
-      S("step", "It reads each deal's contract and the payments logged", "يقرأ عقد كل صفقة والدفعات المسجّلة"),
-      S("step", "It lists every instalment that is late or due soon", "يسرد كل دفعة متأخرة أو قريبة الاستحقاق"),
-      S("step", "It drafts one short reminder for each, Arabic first", "يصيغ تذكيراً قصيراً لكل واحدة، بالعربية أولاً"),
-      S("end", "You get the table, and two questions: what was paid, shall I send", "يصلك الجدول وسؤالان: ما الذي دُفع، وهل أرسل"),
-    ],
-    say: [T("“Collect a payment”", "«تحصيل دفعة»"), T("“Who owes us?”", "«من عليه دفعة؟»")],
-    needs: [T("Nothing. It reads the CRM.", "لا شيء. يقرأ الـ CRM."), T("How far ahead to look, if you want a window.", "إلى أي مدى يتطلع، إن أردت نافذة زمنية.")],
-    rules: [
-      T("Amounts come only from the contract on the deal. If there is none, it says unknown and asks you.", "المبالغ من عقد الصفقة فقط. وإن لم يوجد قال غير معروف وسألك."),
-      T("A payment counts as collected only when you confirm the money arrived. A promise or a screenshot is logged as a promise.", "لا تُحسب الدفعة محصّلة إلا حين تؤكد وصول المال. والوعد أو لقطة الشاشة يُسجَّل وعداً."),
-      T("Reminders are polite and short, on the school's own channel. None before the due date unless the school asked.", "التذكيرات مهذبة وقصيرة، على قناة المدرسة نفسها. ولا شيء قبل الاستحقاق إلا إذا طلبت المدرسة."),
-      T("It changes nothing in the CRM and sends nothing.", "لا يغيّر شيئاً في الـ CRM ولا يرسل شيئاً."),
-    ],
-  }),
+  ...DEALS_MORE,
 ]

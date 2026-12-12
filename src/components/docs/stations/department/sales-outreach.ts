@@ -1,6 +1,6 @@
 // docs/stations/department/sales-outreach: the Sales folder's Outreach part with its ready requests.
 import type { Page } from "../../config.ts"
-import { B, C, ready, S, T } from "../helpers.ts"
+import { B, C, part, ready, S, T } from "../helpers.ts"
 import { OUTREACH_LINE_ID } from "../outreach-line.ts"
 import { sprintRunId, sprintRunPage } from "../sprint-run.ts"
 import { ID } from "./sales-id.ts"
@@ -17,12 +17,42 @@ export const SALES_OUTREACH: Page[] = [
         cards: [
           C(`${ID}-outreach-followup`, "PhoneCall", "Who to follow up today.", "من نتابع اليوم."),
           C(`${ID}-outreach-why`, "Gauge", "Why the funnel is slow.", "لماذا يتباطأ القمع."),
+          C(`${ID}-outreach-propose`, "Send", "Draw the next wave for your yes.", "اسحب الموجة القادمة لموافقتك."),
           C(`${ID}-outreach-wave`, "CheckCheck", "Review and approve the next wave.", "راجع الموجة القادمة واعتمدها."),
+          C(`${ID}-outreach-report`, "ChartColumn", "What the last wave did.", "ماذا فعلت الموجة الأخيرة."),
           C(`${ID}-outreach-line`, "SlidersHorizontal", "Pause or resume the line, stop a wave, set the cap.", "أوقف الخط أو استأنفه، أوقف موجة، حدّد السقف."),
           C(sprintRunId(`${ID}-outreach`), "Workflow", "The sprint, its standard issues and prompts, the issue door, and the first run.", "السبرنت وقضاياه وأوامره القياسية، وباب القضايا، والتشغيل الأول."),
         ],
       },
       { head: T("How the line works", "كيف يعمل الخط"), cards: [C(OUTREACH_LINE_ID, "Route", "From an order to a digest, with the live controls of each step.", "من الأمر إلى الملخص، مع التحكم المباشر بكل خطوة.")] },
+      ...part({
+        owns: [
+          T("The wave proposal, its ledger and its one yes.", "مقترح الموجة وسجلّها وموافقتها الواحدة."),
+          T("The line's controls: pause, daily cap and quiet hours.", "أزرار الخط: الإيقاف والسقف اليومي وساعات الهدوء."),
+          T("The daily follow-up list and the funnel numbers.", "قائمة المتابعة اليومية وأرقام القمع."),
+        ],
+        not: [
+          T("Finding, scoring and ranking the shortlist: Leads.", "إيجاد القائمة المختصرة وتقييمها وترتيبها: العملاء المحتملون."),
+          T("A reply once it has arrived: Chat.", "الرد بعد وصوله: المحادثات."),
+          T("Brand posts and campaigns that bring schools in: Marketing.", "منشورات العلامة والحملات التي تجلب المدارس: التسويق."),
+        ],
+        numbers: [
+          T("The result: the reply rate per wave.", "النتيجة: نسبة الرد لكل موجة."),
+          T("The lead: waves sent.", "المؤشر السابق: الموجات المرسلة."),
+        ],
+        runs: [
+          T("Daily: the follow-up list, who needs a person today.", "يومياً: قائمة المتابعة، من يحتاج شخصاً اليوم."),
+          T("Thursday: the next wave is proposed for your yes. It asks first, because it files a public issue.", "الخميس: تُقترح الموجة القادمة لموافقتك. ويسأل أولاً لأنه يفتح قضية عامة."),
+        ],
+        menu: [T("Hogwarts: Queue (it opens here), Funnel, Follow up and Line. Mkan: Funnel and Viewings.", "هوغورتس: الطابور (تفتح عليه)، والقمع، والمتابعة، والخط. مكان: القمع والمعاينات.")],
+      }),
+      {
+        head: T("The funnel", "القمع"),
+        items: [
+          T("Hogwarts funnel v1: eight stages from the opener to payment, each with a goal, an owner and an exit signal.", "قمع هوغورتس v1: ثماني مراحل من الافتتاحية إلى الدفع، لكلٍّ هدف ومسؤول وإشارة خروج."),
+          T("Its messages are written in Arabic and English, at the approved price.", "رسائله مكتوبة بالعربية والإنجليزية، بالسعر المعتمد."),
+        ],
+      },
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعات: hogwarts وmkan.")] },
     ],
   },
@@ -59,6 +89,24 @@ export const SALES_OUTREACH: Page[] = [
       T("It sends, schedules and edits nothing.", "لا يرسل ولا يجدول ولا يعدّل شيئاً."),
     ],
   }),
+  ready(ID + "-outreach", "propose", T("Propose the next wave", "اقترح الموجة التالية"), T("For drawing a wave out of turn, or drawing the weekly one again. It draws and stops.", "لسحب موجة خارج موعدها، أو إعادة سحب موجة الأسبوع. يسحب ويتوقف."), {
+    flow: [
+      S("start", "You ask for the next wave, from the top, the bottom or a spread", "تطلب الموجة القادمة، من الأعلى أو الأسفل أو عيّنة موزّعة"),
+      S("step", "The planner prints the wave: recipients, segments, variants and caps", "يطبع المخطِّط الموجة: المستلمين والشرائح والنسخ والسقوف"),
+      S("ask", "Write the proposal?", "هل نكتب المقترح؟", undefined, undefined, [
+        B("no", "لا", [S("end", "Nothing is written.", "لا يُكتب شيء.")]),
+        B("yes", "نعم", [S("step", "It writes the proposal, still not approved", "يكتب المقترح، غير معتمد بعد")]),
+      ]),
+      S("end", "The proposal waits for its own yes in Approve the wave", "ينتظر المقترح موافقته في اعتمد الموجة"),
+    ],
+    say: [T("“Propose the next wave”", "«اقترح الموجة التالية»"), T("“Draw up the next wave”", "«جهّز اقتراح موجة جديدة»")],
+    needs: [T("The draw order, if not from the top.", "ترتيب السحب، إن لم يكن من الأعلى.")],
+    rules: [
+      T("The wave grows 10, 20, 30 only after the last one delivered to at least 80% of the schools it reached.", "تكبر الموجة 10 ثم 20 ثم 30 فقط بعد أن تُسلَّم سابقتها إلى 80% على الأقل ممن وصلتهم."),
+      T("A warm school is never in a wave. People work it.", "المدرسة الدافئة لا تدخل موجة. يتولاها الناس."),
+      T("Recipients show as record numbers and messages by their hash: the proposal is public.", "يظهر المستلمون بأرقام السجلات والرسائل ببصمتها: المقترح علني."),
+    ],
+  }),
   ready(ID + "-outreach", "wave", T("Approve the wave", "اعتمد الموجة"), T("For the next outreach wave. Nothing is approved without your yes.", "للموجة القادمة من الرسائل. لا يُعتمد شيء دون موافقتك."), {
     flow: [
       S("start", "You ask for the pending wave", "تطلب الموجة المنتظرة"),
@@ -77,6 +125,22 @@ export const SALES_OUTREACH: Page[] = [
       T("One yes covers the schools and the exact messages. If a message changes afterwards, it is refused.", "موافقة واحدة تشمل المدارس والرسائل كما هي. وإن تغيّرت رسالة بعدها رُفض إرسالها."),
       T("After the yes, the first two touches go out on their own.", "بعد الموافقة تخرج أول محاولتين من تلقاء نفسهما."),
       T("A school that is warm is never in a wave. People work it.", "المدرسة الدافئة لا تدخل موجة. يتولاها الناس."),
+    ],
+  }),
+  ready(ID + "-outreach", "report", T("What the wave did", "ماذا فعلت الموجة"), T("For reading a wave back, so the next one is drawn from evidence. It only reads.", "لقراءة نتيجة موجة، كي تُسحب التالية من دليل. يقرأ فقط."), {
+    flow: [
+      S("start", "You name the wave", "تسمّي الموجة"),
+      S("step", "It reads the wave's ledger: sent, delivered, replied", "يقرأ سجل الموجة: أُرسل، سُلّم، ردّ"),
+      S("step", "It gives each rate with its count and interval", "يعطي كل نسبة مع عددها ومجالها"),
+      S("step", "It splits the replies by variant and by segment", "يقسم الردود حسب النسخة والشريحة"),
+      S("end", "You get the table and the one change for the next wave", "يصلك الجدول والتغيير الواحد للموجة القادمة"),
+    ],
+    say: [T("“How did the last wave do?”", "«نتيجة الموجة الأخيرة»"), T("“What the wave did”", "«ماذا فعلت الموجة»")],
+    needs: [T("The wave, if not the last one.", "الموجة، إن لم تكن الأخيرة.")],
+    rules: [
+      T("Under 10 sends per arm it gives counts only and names no winner.", "تحت 10 رسائل لكل ذراع يعطي الأعداد فقط ولا يسمّي فائزاً."),
+      T("A ledger row is never copied: it holds a contact and a reply.", "لا يُنسخ صف من السجل: فيه جهة اتصال ورد."),
+      T("It sends nothing and changes no ledger.", "لا يرسل شيئاً ولا يغيّر أي سجل."),
     ],
   }),
   ready(ID + "-outreach", "line", T("Control the line", "تحكّم بالخط"), T("For pausing the sender, stopping one wave or setting the daily cap.", "لإيقاف المرسِل أو موجة بعينها أو تحديد السقف اليومي."), {

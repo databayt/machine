@@ -41,3 +41,15 @@ export const ready = (
     { head: T("Its rules", "قواعده"), items: of.rules },
   ] satisfies Block[],
 })
+
+/**
+ * The card of a part (subs[].card in kun/departments/<d>/pack.json) as blocks: what it owns, what goes elsewhere,
+ * its two numbers, when it runs on its own, and its tabs in the department's menu.
+ */
+export const part = (of: { owns: Text[]; not: Text[]; numbers: Text[]; runs: Text[]; menu: Text[] }): Block[] => [
+  { head: T("What it owns", "ما يملكه"), items: of.owns },
+  { head: T("Not here", "ليس هنا"), items: of.not },
+  { head: T("Its two numbers", "رقماه"), items: of.numbers },
+  { head: T("When it runs", "متى يعمل"), items: of.runs },
+  { head: T("In the menu", "في القائمة"), items: of.menu },
+]
