@@ -86,3 +86,9 @@ test("filterIssues: all, mine (case-insensitive), free", () => {
   assert.deepEqual(filterIssues(list, "free", "ali").map((i) => i.number), [2])
   assert.deepEqual(filterIssues(list, "mine", null), [])
 })
+
+test("a kun task's createdAt is the API's when it has one, else its updatedAt", () => {
+  const withDate = { ...task("kun", 5), createdAt: "2026-10-01T00:00:00Z" } as unknown as Task
+  assert.equal(mergeIssues([], [withDate])[0].createdAt, "2026-10-01T00:00:00Z")
+  assert.equal(mergeIssues([], [task("kun", 6)])[0].createdAt, "2026-11-01T00:00:00Z")
+})

@@ -104,6 +104,11 @@ pub struct Task {
     pub body: String,
     #[serde(default)]
     pub updated_at: String,
+    /// When the issue was opened (ISO), when the server says so. Absent on older servers.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub created_at: Option<String>,
     /// The login the issue is assigned to (`for:<login>` label): an order given to a person, who may
     /// be outside the task's department. Absent on older servers.
     #[serde(default)]

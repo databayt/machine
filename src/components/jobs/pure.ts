@@ -106,7 +106,16 @@ export function whenLine(j: Pick<Job, "schedule" | "next">, now: number, isAr: b
 export const itemHref = (lang: string, key: string): string => `/${lang}/jobs/?item=${encodeURIComponent(key)}`
 
 /** The result line for an action. */
-export function doneLine(verb: "run" | "pause" | "resume", isAr: boolean): string {
-  const c = verb === "run" ? copy.doneRun : verb === "pause" ? copy.donePause : copy.doneResume
+export function doneLine(verb: "run" | "pause" | "resume" | "reschedule", isAr: boolean): string {
+  const c = verb === "run" ? copy.doneRun : verb === "pause" ? copy.donePause : verb === "reschedule" ? copy.doneTime : copy.doneResume
   return isAr ? c.ar : c.en
 }
+
+/** A time of day as `HH:MM`, 00:00 to 23:59 (the same rule as Rust's `valid_time`). */
+export const validTime = (time: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(time)
+
+/** Whether the row can be moved: a launchd job that reports its daily time (an older kun reports none). */
+export const canReschedule = (j: Pick<Job, "platform" | "time">): boolean => j.platform === "launchd" && typeof j.time === "string" && validTime(j.time)
+
+/** The time the screen may send: valid and not the one it already has. */
+export const timeChange = (j: Pick<Job, "time">, next: string): string | null => (validTime(next) && next !== j.time ? next : null)

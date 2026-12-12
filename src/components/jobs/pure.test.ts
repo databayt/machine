@@ -2,11 +2,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { byRank, countJobs, doneLine, groupJobs, itemHref, jobByKey, platformLabel, rankOf, relative, summary, toneOf, whenLine } from "./pure.ts"
+import { byRank, canReschedule, countJobs, doneLine, groupJobs, itemHref, jobByKey, platformLabel, rankOf, relative, summary, timeChange, toneOf, validTime, whenLine } from "./pure.ts"
 import type { Job } from "./types.ts"
 
 const job = (key: string, over: Partial<Job> = {}): Job => ({
-  key, platform: "launchd", repo: "databayt/kun", owner: "kun", schedule: "daily", cron: null, next: null, purpose: "", state: "ok", why: "",
+  key, platform: "launchd", repo: "databayt/kun", owner: "kun", schedule: "daily", cron: null, next: null, time: null, purpose: "", state: "ok", why: "",
   needsHuman: false, lastOk: null, issue: null, label: null, logs: null, paused: false, actions: ["run", "log"], ...over,
 })
 
@@ -59,4 +59,18 @@ test("lookup, labels and the address", () => {
   assert.equal(platformLabel("launchd", true), "على الجهاز")
   assert.equal(platformLabel("newthing", false), "newthing")
   assert.equal(doneLine("pause", false), "Paused.")
+})
+
+test("a time is HH:MM, and only a launchd job that reports one can be moved", () => {
+  for (const ok of ["00:00", "08:30", "19:05", "23:59"]) assert.ok(validTime(ok), ok)
+  for (const bad of ["", "8:30", "24:00", "12:60", "12-30", "1230", "08:30:00", " 08:30", "ab:cd"]) assert.ok(!validTime(bad), bad)
+  assert.ok(canReschedule(job("a", { time: "08:00" })))
+  assert.ok(!canReschedule(job("a", { time: null })))
+  assert.ok(!canReschedule(job("a", { time: undefined })))
+  assert.ok(!canReschedule(job("a", { time: "8:00" })))
+  assert.ok(!canReschedule(job("a", { platform: "hermes", time: "08:00" })))
+  assert.equal(timeChange({ time: "08:00" }, "09:15"), "09:15")
+  assert.equal(timeChange({ time: "08:00" }, "08:00"), null)
+  assert.equal(timeChange({ time: "08:00" }, "9:15"), null)
+  assert.equal(doneLine("reschedule", false), "Time changed.")
 })

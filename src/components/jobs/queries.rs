@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::{
     config::{ACTIONS, LIST_TIMEOUT, LOG_BYTES, SCRIPT, STATES},
     types::{Job, JobList, JobsError},
-    validation::{source_is_new, valid_key},
+    validation::{source_is_new, valid_key, valid_time},
 };
 use crate::server::{Call, Program, RunOut, Runner};
 
@@ -43,6 +43,7 @@ fn parse_job(v: &Value) -> Option<Job> {
         schedule: text(v, "schedule").unwrap_or_default(),
         cron: text(v, "cron"),
         next: text(v, "next"),
+        time: text(v, "time").filter(|t| valid_time(t)),
         purpose: text(v, "purpose").unwrap_or_default(),
         state,
         why: text(v, "why").unwrap_or_default(),

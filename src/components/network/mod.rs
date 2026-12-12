@@ -23,6 +23,7 @@ mod clock;
 mod config;
 mod cycle;
 mod gather;
+pub mod loops;
 mod parse_mac;
 mod parse_win;
 mod pass;

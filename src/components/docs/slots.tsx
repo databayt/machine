@@ -15,6 +15,7 @@ import { DISCUSS_REPO, discussPrompt } from "./discuss-pure"
 import type { StepSlots } from "./flow"
 import { MessageView } from "./message-view"
 import type { StepDetail } from "./stations/chat-detail"
+import { LoopControls } from "./loop-controls"
 import { Switches } from "./switches"
 
 /** Discuss: a plan-only Kun chat about this step, in the machine repo, with the settings as they are stored now. */
@@ -41,6 +42,7 @@ export function chatSlots(lang: Locale): (step: FlowStep, part: Text, detail: St
     message: (
       <>
         <Switches card={step.text.en} lang={lang} />
+        <LoopControls card={step.text.en} lang={lang} />
         <MessageView card={step.text.en} lang={lang} />
       </>
     ),

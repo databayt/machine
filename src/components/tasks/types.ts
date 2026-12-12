@@ -109,6 +109,10 @@ auto: boolean, kun: KunBlock,
  */
 afterOpen: Array<string>, body: string, updatedAt: string, 
 /**
+ * When the issue was opened (ISO), when the server says so. Absent on older servers.
+ */
+createdAt?: string, 
+/**
  * The login the issue is assigned to (`for:<login>` label): an order given to a person, who may
  * be outside the task's department. Absent on older servers.
  */

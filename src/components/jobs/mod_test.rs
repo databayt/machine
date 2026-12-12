@@ -228,6 +228,24 @@ fn an_action_lists_first_then_runs_one_argv_element_per_word() {
 }
 
 #[test]
+fn a_time_is_hh_mm_and_only_a_launchd_job_is_moved() {
+    for ok_time in ["00:00", "08:00", "23:59"] {
+        assert!(valid_time(ok_time), "{ok_time}");
+    }
+    for bad in ["", "8:00", "24:00", "12:60", "12-30", "12:3a", "08:00 ", "08:000"] {
+        assert!(!valid_time(bad), "{bad:?}");
+    }
+    let kun = kun_with(Some(NEW_SOURCE));
+    let fake = Fake::with(vec![ok(FIXTURE), ok("{\"ok\":true}"), ok(FIXTURE)]);
+    block_on(reschedule_with(&fake, kun.path(), "domains", "08:30")).unwrap();
+    assert_eq!(&fake.argvs()[1][1..], ["reschedule", "domains", "08:30", "--apply"]);
+    // A bad time stops before the list; a hermes job is refused after it.
+    assert!(matches!(block_on(reschedule_with(&fake, kun.path(), "domains", "8:30")), Err(JobsError::BadTime)));
+    assert!(matches!(block_on(reschedule_with(&fake, kun.path(), "hermes:databayt-4h-heartbeat", "08:30")), Err(JobsError::NotAllowed)));
+    assert_eq!(fake.argvs().len(), 3);
+}
+
+#[test]
 fn an_unlisted_key_or_a_disallowed_verb_never_reaches_the_script() {
     let kun = kun_with(Some(NEW_SOURCE));
     let fake = Fake::with(vec![ok(FIXTURE), ok(FIXTURE), ok(FIXTURE)]);

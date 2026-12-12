@@ -75,6 +75,7 @@ fn task(id: &str, title: &str) -> Task {
         after_open: Vec::new(),
         body: String::new(),
         updated_at: String::new(),
+        created_at: None,
         assignee: None,
         film: None,
         formula: None,

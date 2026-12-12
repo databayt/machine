@@ -2,6 +2,7 @@
 // Written from kun/departments/marketing/pack.json and its formulas.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
+import { SOCIAL_LINE_ID } from "../social-line.ts"
 
 const ID = "order-department-marketing"
 
@@ -23,6 +24,7 @@ export const MARKETING_SOCIAL: Page[] = [
           C(`${ID}-social-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
         ],
       },
+      { head: T("How the line works", "كيف يعمل الخط"), cards: [C(SOCIAL_LINE_ID, "Share2", "From an order to a digest, with the live controls of each step.", "من الطلب إلى الملخص، مع التحكم المباشر بكل خطوة.")] },
     ],
   },
   ready(`${ID}-social`, "week", T("Week's calendar", "تقويم الأسبوع"), T("For planning what a brand publishes this week. You get a plan, and nothing is written or published.", "لتخطيط ما تنشره علامة هذا الأسبوع. تصلك خطة، ولا يُكتب شيء ولا يُنشر."), {

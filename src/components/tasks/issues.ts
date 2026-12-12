@@ -59,7 +59,7 @@ export function fromTask(t: Task): BannerIssue {
     updatedAt: t.updatedAt,
     body: t.body,
     author: null,
-    createdAt: t.updatedAt,
+    createdAt: t.createdAt || t.updatedAt,
     authorAssociation: "",
   }
 }

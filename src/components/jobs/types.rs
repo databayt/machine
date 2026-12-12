@@ -11,6 +11,8 @@ pub enum JobsError {
     BadKey,
     #[error("no job with that key")]
     NotFound,
+    #[error("the time must be HH:MM, 00:00 to 23:59")]
+    BadTime,
     #[error("that job does not offer this action")]
     NotAllowed,
     #[error("{0}")]
@@ -37,6 +39,8 @@ pub struct Job {
     pub cron: Option<String>,
     /// The next run (ISO), when it is known.
     pub next: Option<String>,
+    /// The daily time a launchd job fires (`HH:MM`), when kun reports it; absent on older kun.
+    pub time: Option<String>,
     pub purpose: String,
     /// One of [`STATES`].
     pub state: String,

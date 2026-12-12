@@ -6,7 +6,7 @@ use super::{
     config::{ACT_TIMEOUT, WATCH_EVERY, WATCH_LEASE},
     queries::{call_for, failure, list_with, tail_text},
     types::{JobList, JobsError},
-    validation::{check_action, log_lines, valid_key},
+    validation::{check_action, log_lines, valid_key, valid_time},
 };
 use crate::{
     pack,
@@ -38,6 +38,42 @@ pub async fn act_with<R: Runner>(
     let call = call_for(
         kun,
         &[verb.to_owned(), key.to_owned(), "--json".to_owned()],
+        ACT_TIMEOUT,
+    )?;
+    match runner.run(&call).await {
+        Ok(out) if out.code == Some(0) => Ok(()),
+        Ok(out) => Err(JobsError::Run(failure(&out))),
+        Err(e) => Err(JobsError::Run(e)),
+    }
+}
+
+/// Moves a listed launchd job to a new daily time: `jobs.mjs reschedule <key> <time> --apply`.
+///
+/// # Errors
+/// A time that is not `HH:MM`, a key that is not valid or not listed, a job that is not a launchd job, or the script's line.
+pub async fn reschedule_with<R: Runner>(
+    runner: &R,
+    kun: &Path,
+    key: &str,
+    time: &str,
+) -> Result<(), JobsError> {
+    if !valid_key(key) {
+        return Err(JobsError::BadKey);
+    }
+    if !valid_time(time) {
+        return Err(JobsError::BadTime);
+    }
+    let listed = list_with(runner, kun).await;
+    if !listed.available {
+        return Err(listed.error.map_or(JobsError::NoEngine, JobsError::Run));
+    }
+    let job = listed.jobs.iter().find(|j| j.key == key).ok_or(JobsError::NotFound)?;
+    if job.platform != "launchd" {
+        return Err(JobsError::NotAllowed);
+    }
+    let call = call_for(
+        kun,
+        &["reschedule".to_owned(), key.to_owned(), time.to_owned(), "--apply".to_owned()],
         ACT_TIMEOUT,
     )?;
     match runner.run(&call).await {
@@ -131,6 +167,13 @@ async fn jobs_resume(key: String) -> Result<(), JobsError> {
     act_with(&runner_in(&k), &k, "resume", &key).await
 }
 
+/// `jobs_reschedule` — move a launchd job to a new daily time (`HH:MM`).
+#[tauri::command]
+async fn jobs_reschedule(key: String, time: String) -> Result<(), JobsError> {
+    let k = kun()?;
+    reschedule_with(&runner_in(&k), &k, &key, &time).await
+}
+
 /// `jobs_log` — the last lines of the job's log (80 by default).
 #[tauri::command]
 async fn jobs_log(key: String, lines: Option<u32>) -> Result<String, JobsError> {
@@ -156,5 +199,5 @@ fn jobs_open_issue(url: String) -> Result<(), JobsError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![jobs_list, jobs_watch, jobs_run, jobs_pause, jobs_resume, jobs_log, jobs_open_issue]
+    tauri::generate_handler![jobs_list, jobs_watch, jobs_run, jobs_pause, jobs_resume, jobs_reschedule, jobs_log, jobs_open_issue]
 }

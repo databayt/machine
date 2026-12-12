@@ -147,6 +147,25 @@ test("the Support line: eight stations in order, then the MCP and the four parts
   assert.deepEqual(childrenOf("order-department-support", PAGES).filter((p) => childrenOf(p.id, PAGES).length > 0).map((p) => p.id.replace("order-department-support-", "")), dept)
 })
 
+test("the Social and Outreach lines: four station pages each, eight numbered stations in order, linked from their department, no \"wave\" in the Outreach line", () => {
+  const lines = [
+    { id: "social-line", pages: ["order", "variants", "queue", "digest"], first: ["1.", "2."], from: "order-department-marketing-social", last: "8." },
+    { id: "outreach-line", pages: ["order", "draw", "funnel", "digest"], first: ["1.", "2."], from: "order-department-sales-outreach", last: "8." },
+  ]
+  for (const line of lines) {
+    assert.deepEqual(childrenOf(line.id, PAGES).map((p) => p.id), line.pages.map((s) => `${line.id}-${s}`))
+    const heads = line.pages.flatMap((s) => PAGES.find((p) => p.id === `${line.id}-${s}`)!.blocks[0].phases!.map((p) => p.head.en))
+    const numbered = heads.map((h) => h.match(/^(\d+)\./)?.[1]).filter(Boolean).map(Number)
+    assert.deepEqual(numbered, [1, 2, 3, 4, 5, 6, 7, 8], `${line.id}: stations are numbered 1 to 8 in order`)
+    const from = PAGES.find((p) => p.id === line.from)!
+    assert.ok(from.blocks.some((b) => b.cards?.some((c) => c.page === line.id)), `${line.from} links ${line.id}`)
+    for (const p of PAGES.filter((q) => q.id === line.id || q.parent === line.id)) assert.ok(!/\bwaves?\b/i.test(JSON.stringify(p)), `${p.id}: the word wave`)
+  }
+  // The line comes right after the Support line, in the order Support, Social, Outreach.
+  const at = (id: string) => PAGES.findIndex((p) => p.id === id)
+  assert.ok(at("social-line") > at("support-line-subs") && at("outreach-line") > at("social-line-digest"))
+})
+
 test("every station has at least two children", () => {
   for (const st of childrenOf("order", PAGES)) assert.ok(childrenOf(st.id, PAGES).length >= 2, `${st.id}: fewer than two children`)
 })
@@ -190,7 +209,7 @@ test("the first column is folders only, mirroring the app's menu, in order", () 
   assert.ok(childrenOf("order", PAGES).length > 0)
   assert.deepEqual(
     top.map((p) => p.title.en),
-    ["Orderchain", "Support line", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
+    ["Orderchain", "Support line", "Social line", "Outreach line", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
   )
   assert.deepEqual(childrenOf("settings", PAGES).map((p) => p.title.en), ["General", "Model", "Agents", "Config", "Health", "Engine", "Jobs", "Setup"])
   assert.deepEqual(childrenOf("office", PAGES).map((p) => p.id), ["messages", "calendar", "notes", "contacts", "meetings"])

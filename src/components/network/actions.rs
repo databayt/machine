@@ -7,6 +7,7 @@ use super::{
     model::{HealthReport, MessageKind, MessagesResponse, TeamResponse},
     pass::{LAST, emit, run_real},
     queries::{ROSTER, send_with, team_with},
+    loops,
     register,
     report,
     requests,
@@ -25,6 +26,14 @@ fn health() -> Option<HealthReport> {
 #[tauri::command]
 async fn check_now() -> Result<HealthReport, NetError> {
     run_real().await
+}
+
+/// `loop_config` — one loop's config from kun (`method` GET), or saved on the version it was read at (PUT, `body` = `{baseVersion, config}`).
+/// A refusal rejects with `{status, message, body}`: a 409 carries kun's `current` document in `body`.
+#[tauri::command]
+async fn loop_config(r#loop: String, method: String, body: Option<serde_json::Value>) -> Result<serde_json::Value, loops::LoopError> {
+    let api = HttpApi::from_process().map_err(|e| loops::LoopError::from(e))?;
+    loops::loop_config_with(&api, &r#loop, &method, body).await
 }
 
 /// `team` — every machine's status: one department, or (no `department`) the whole roster in one
@@ -154,5 +163,5 @@ fn has_token() -> Result<bool, NetError> {
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![health, check_now, team, team_watch, messages, messages_watch, send_message, request_create, requests_mine, request_decide, report_submit, report_mine, report_upload, set_token, register, has_token]
+    tauri::generate_handler![health, check_now, team, team_watch, messages, messages_watch, send_message, request_create, requests_mine, request_decide, report_submit, report_mine, report_upload, set_token, register, has_token, loop_config]
 }

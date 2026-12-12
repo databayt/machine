@@ -47,6 +47,7 @@ fn task(id_n: u32) -> Task {
         after_open: Vec::new(),
         body: "Quote Al-Ibda.".into(),
         updated_at: "t".into(),
+        created_at: None,
         assignee: None,
         film: None,
         formula: None,

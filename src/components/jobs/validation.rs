@@ -24,6 +24,17 @@ pub fn valid_key(key: &str) -> bool {
         })
 }
 
+/// A time of day as `HH:MM`, 00:00 to 23:59.
+#[must_use]
+pub fn valid_time(time: &str) -> bool {
+    let b = time.as_bytes();
+    b.len() == 5
+        && b[2] == b':'
+        && b[..2].iter().chain(&b[3..]).all(u8::is_ascii_digit)
+        && time[..2].parse::<u8>().is_ok_and(|h| h < 24)
+        && time[3..].parse::<u8>().is_ok_and(|m| m < 60)
+}
+
 /// The log length the page may ask for: its own number cut to `1..=LOG_MAX`, else the default.
 #[must_use]
 pub fn log_lines(asked: Option<u32>) -> u32 {

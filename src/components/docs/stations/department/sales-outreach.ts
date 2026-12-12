@@ -1,6 +1,7 @@
 // docs/stations/department/sales-outreach: the Sales folder's Outreach part with its ready requests.
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
+import { OUTREACH_LINE_ID } from "../outreach-line.ts"
 import { ID } from "./sales-id.ts"
 
 export const SALES_OUTREACH: Page[] = [
@@ -19,6 +20,7 @@ export const SALES_OUTREACH: Page[] = [
           C(`${ID}-outreach-line`, "SlidersHorizontal", "Pause or resume the line, stop a wave, set the cap.", "أوقف الخط أو استأنفه، أوقف موجة، حدّد السقف."),
         ],
       },
+      { head: T("How the line works", "كيف يعمل الخط"), cards: [C(OUTREACH_LINE_ID, "Route", "From an order to a digest, with the live controls of each step.", "من الأمر إلى الملخص، مع التحكم المباشر بكل خطوة.")] },
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعات: hogwarts وmkan.")] },
     ],
   },

@@ -11,7 +11,11 @@ platform: string, repo: string, owner: string, schedule: string, cron: string | 
 /**
  * The next run (ISO), when it is known.
  */
-next: string | null, purpose: string, 
+next: string | null, 
+/**
+ * The daily time a launchd job fires (`HH:MM`), when kun reports it; absent on older kun.
+ */
+time: string | null, purpose: string, 
 /**
  * One of [`STATES`].
  */

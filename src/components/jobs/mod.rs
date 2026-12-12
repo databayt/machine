@@ -14,11 +14,11 @@ mod queries;
 mod types;
 mod validation;
 
-pub use actions::{act_with, log_with};
+pub use actions::{act_with, log_with, reschedule_with};
 pub use config::{ACT_TIMEOUT, ACTIONS, LIST_TIMEOUT, LOG_DEFAULT, LOG_MAX, MARKER, SCRIPT, STATES};
 pub use queries::{list_with, parse_list};
 pub use types::{Job, JobList, JobsError};
-pub use validation::{check_action, log_lines, source_is_new, valid_key};
+pub use validation::{check_action, log_lines, source_is_new, valid_key, valid_time};
 
 use tauri::{
     Runtime,

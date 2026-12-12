@@ -39,6 +39,20 @@ pub trait Api: Send + Sync {
         path: &str,
         body: String,
     ) -> impl Future<Output = Result<String, ApiError>> + Send;
+    /// PUT a JSON body. A provided method, so a transport that never writes this way (a test double) needs nothing; only
+    /// [`HttpApi`] sends.
+    ///
+    /// # Errors
+    /// As [`Api::get`]; a transport without PUT answers [`ApiError::Transport`].
+    fn put(
+        &self,
+        _path: &str,
+        _body: String,
+    ) -> impl Future<Output = Result<String, ApiError>> + Send {
+        std::future::ready(Err(ApiError::Transport(
+            "this transport cannot PUT".to_owned(),
+        )))
+    }
     /// POST one file as `multipart/form-data` (the report block's voice note). A provided method, so a
     /// transport that never uploads (a test double) needs nothing; only [`HttpApi`] sends.
     ///
@@ -150,7 +164,7 @@ impl HttpApi {
         } else {
             Err(ApiError::Status {
                 status: status.as_u16(),
-                body: body.chars().take(500).collect(),
+                body: body.chars().take(8000).collect(),
             })
         }
     }
@@ -166,6 +180,15 @@ impl Api for HttpApi {
         let req = self
             .client
             .post(format!("{}{path}", self.base))
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body);
+        self.send(req).await
+    }
+
+    async fn put(&self, path: &str, body: String) -> Result<String, ApiError> {
+        let req = self
+            .client
+            .put(format!("{}{path}", self.base))
             .header(reqwest::header::CONTENT_TYPE, "application/json")
             .body(body);
         self.send(req).await
