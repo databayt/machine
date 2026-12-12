@@ -184,11 +184,10 @@ fn contract_limits_hold() {
 }
 
 #[test]
-fn api_base_prefers_the_env_then_the_build() {
-    assert_eq!(api_base(Some("http://x.test/"), false), "http://x.test");
-    assert_eq!(api_base(Some("  "), false), "https://kun.databayt.org");
-    assert_eq!(api_base(None, true), "http://localhost:3000");
-    assert_eq!(api_base(None, false), "https://kun.databayt.org");
+fn api_base_prefers_the_env_then_production() {
+    assert_eq!(api_base(Some("http://x.test/")), "http://x.test");
+    assert_eq!(api_base(Some("  ")), "https://kun.databayt.org");
+    assert_eq!(api_base(None), "https://kun.databayt.org");
 }
 
 #[test]

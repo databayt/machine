@@ -5,12 +5,13 @@ use std::{future::Future, time::Duration};
 
 use serde::de::DeserializeOwned;
 
-/// Where kun's API lives: `KUN_API`, else localhost in a dev build, else production.
+/// Where kun's API lives: `KUN_API`, else production — in a dev build too. Port 3000 is the app's own page
+/// server under `pnpm tauri dev`, so a localhost default reached no kun at all (databayt/machine#187); to test
+/// against a local kun, start the app with `KUN_API=http://localhost:<port>`.
 #[must_use]
-pub fn api_base(env: Option<&str>, debug: bool) -> String {
+pub fn api_base(env: Option<&str>) -> String {
     match env.map(str::trim).filter(|s| !s.is_empty()) {
         Some(url) => url.trim_end_matches('/').to_owned(),
-        None if debug => "http://localhost:3000".to_owned(),
         None => "https://kun.databayt.org".to_owned(),
     }
 }
@@ -120,10 +121,7 @@ impl HttpApi {
     /// # Errors
     /// When the HTTP client cannot be built.
     pub fn from_process() -> Result<Self, ApiError> {
-        let base = api_base(
-            std::env::var("KUN_API").ok().as_deref(),
-            cfg!(debug_assertions),
-        );
+        let base = api_base(std::env::var("KUN_API").ok().as_deref());
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(20))
             .user_agent(concat!("kun-machine/", env!("CARGO_PKG_VERSION")))
