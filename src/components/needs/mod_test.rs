@@ -85,5 +85,5 @@ fn a_chat_older_than_a_week_is_not_looked_at() {
     fs::write(dir.join("s-1.jsonl"), assistant("Shall I go on?")).unwrap();
     let updated = crate::sessions::list_in(machine.path()).unwrap()[0].updated_at;
     assert_eq!(questions_in(machine.path(), projects.path(), updated + 6 * 24 * 3600).unwrap().len(), 1);
-    assert!(questions_in(machine.path(), projects.path(), updated + 8 * 24 * 3600).unwrap().is_empty());
+    assert_eq!(questions_in(machine.path(), projects.path(), updated + 8 * 24 * 3600).unwrap().len(), 0);
 }

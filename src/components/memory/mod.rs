@@ -18,6 +18,7 @@ mod mcp_edit;
 pub mod mcp_path;
 mod mcp_team;
 mod mcp_tools;
+mod rows;
 pub mod mcp_serve;
 pub mod normalize;
 pub mod recall;

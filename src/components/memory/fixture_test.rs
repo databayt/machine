@@ -7,7 +7,7 @@ use tempfile::TempDir;
 use super::{sources::Sources, store::Store, types::Candidate};
 
 pub(super) struct Fx {
-    pub(super) _tmp: TempDir,
+    pub(super) tmp: TempDir,
     pub(super) root: PathBuf,
     pub(super) src: Sources,
     pub(super) store: Store,
@@ -22,7 +22,7 @@ impl Fx {
         fs::create_dir_all(src.org.as_ref().unwrap()).unwrap();
         fs::create_dir_all(&src.imports[0]).unwrap();
         let store = Store::open(&root).unwrap();
-        Self { _tmp: tmp, root, src, store }
+        Self { tmp, root, src, store }
     }
 
     pub(super) fn me(&self, name: &str, text: &str) -> PathBuf {

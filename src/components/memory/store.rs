@@ -4,14 +4,15 @@
 
 use std::{collections::HashMap, path::{Path, PathBuf}, sync::Mutex};
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{
     MemoryError,
     files::{self, now},
     normalize::fold,
     sources::Sources,
-    types::{MemoryRow, NewRow},
+    rows::{COLS, from_row, insert_row},
+    types::MemoryRow,
 };
 
 /// One writer at a time inside the process (the files and the index change together).
@@ -33,42 +34,6 @@ impl From<std::io::Error> for MemoryError {
     fn from(e: std::io::Error) -> Self {
         Self::Store(e.to_string())
     }
-}
-
-const COLS: &str = "id,scope,dept,kind,title,slug,body,why,how,source,importance,pinned,uses,last_used,valid_from,valid_to,superseded_by,hash";
-
-fn from_row(r: &Row<'_>) -> rusqlite::Result<MemoryRow> {
-    Ok(MemoryRow {
-        id: r.get(0)?,
-        scope: r.get(1)?,
-        dept: r.get(2)?,
-        kind: r.get(3)?,
-        title: r.get(4)?,
-        slug: r.get(5)?,
-        body: r.get(6)?,
-        why: r.get(7)?,
-        how: r.get(8)?,
-        source: r.get(9)?,
-        importance: r.get(10)?,
-        pinned: r.get(11)?,
-        uses: r.get(12)?,
-        last_used: r.get(13)?,
-        valid_from: r.get(14)?,
-        valid_to: r.get(15)?,
-        superseded_by: r.get(16)?,
-        hash: r.get(17)?,
-    })
-}
-
-fn insert_row(conn: &Connection, r: &NewRow) -> rusqlite::Result<i64> {
-    conn.execute(
-        "INSERT INTO memory (scope,dept,kind,title,slug,body,why,how,source,importance,pinned,uses,last_used,valid_from,valid_to,hash) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
-        params![r.scope, r.dept, r.kind, r.title, r.slug, r.body, r.why, r.how, r.source, r.importance, r.pinned, r.uses, r.last_used, r.valid_from, r.valid_to, r.hash],
-    )?;
-    let id = conn.last_insert_rowid();
-    conn.execute("INSERT INTO memory_fts (rowid,title,body) VALUES (?1,?2,?3)", params![id, fold(&r.title), fold(&r.body)])?;
-    Ok(id)
 }
 
 /// The `SQLite` file and its tables.

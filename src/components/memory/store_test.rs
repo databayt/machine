@@ -79,14 +79,14 @@ fn episodes_are_kept_and_survive_a_reindex() {
 #[test]
 fn single_files_and_the_drop_folder_are_read_only_imports_split_by_section() {
     let mut fx = Fx::new();
-    let dir = fx._tmp.path().join("codex");
+    let dir = fx.tmp.path().join("codex");
     std::fs::create_dir_all(&dir).unwrap();
     let agents = dir.join("AGENTS.md");
     std::fs::write(&agents, "# Agents\nIntro line.\n\n## Style\nUse pnpm.\n```\n## not a heading\n```\n\n## Empty\n\n## Ports\nAlways 3000.\n").unwrap();
-    let drop = fx._tmp.path().join("memory/import");
+    let drop = fx.tmp.path().join("memory/import");
     std::fs::create_dir_all(&drop).unwrap();
     std::fs::write(drop.join("export.md"), "Just one paragraph about the user.").unwrap();
-    std::fs::write(drop.join("framed.md"), &fact("framed", "has frontmatter", "user", "Prefers Arabic.")).unwrap();
+    std::fs::write(drop.join("framed.md"), fact("framed", "has frontmatter", "user", "Prefers Arabic.")).unwrap();
     fx.src.import_files = vec![agents.clone(), dir.join("missing.md")];
     fx.src.drop = Some(drop);
     assert_eq!(fx.reindex(), 5);
