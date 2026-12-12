@@ -19,10 +19,10 @@ export const OUTREACH_ORDER_DETAIL: Record<string, StepDetail> = {
     ["A pause said in the chat holds at once. A follow-up that names two schools is asked about.", "الإيقاف المنطوق يسري فوراً. والمتابعة التي تسمّي مدرستين يُسأل عنها."],
     { code: ["sales/line-pure.ts toggleOf"] },
   ),
-  "The 08:00 sub-tick looks at the line": d(
-    ["One look each morning keeps the line fed and honest without anyone asking.", "نظرة واحدة كل صباح تُبقي الخط مغذّى وصادقاً دون أن يسأل أحد."],
-    ["If it does not run, nothing breaks: the line keeps the stock it has. The Jobs tab shows it late.", "إن لم تعمل لا ينكسر شيء: يبقى للخط ما عنده. وتُظهر تبويبة المهام تأخرها."],
-    { issues: ["kun#376", "D-20261212-loops-on-the-clock"] },
+  "The sprint job takes the next outreach task": d(
+    ["The line's own work (the funnel, the scrape, the CRM) is built one task at a time without anyone asking. Its first run wrote funnel v1 for hogwarts (kun#378).", "عمل الخط نفسه (القمع والسحب والـ CRM) يُبنى مهمة بعد مهمة دون أن يسأل أحد. وأول تشغيل كتب القمع v1 لهوغورتس (kun#378)."],
+    ["If it does not run, nothing breaks: the line keeps what it has. The Jobs tab shows why it waited.", "إن لم تعمل لا ينكسر شيء: يبقى للخط ما عنده. وتُظهر تبويبة المهام سبب انتظارها."],
+    { issues: ["kun#376", "kun#378", "D-20261212-loops-on-the-clock"] },
   ),
   "Each brand has its own workspace": d(
     ["A school asked about Hogwarts must never see Mkan's tenants. Separate workspaces make that impossible.", "المدرسة التي تُسأل عن هوغورتس يجب ألا ترى مستأجري مكان. والمساحات المنفصلة تمنع ذلك."],

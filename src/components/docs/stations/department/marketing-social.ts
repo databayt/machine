@@ -3,6 +3,7 @@
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
 import { SOCIAL_LINE_ID } from "../social-line.ts"
+import { sprintRunId, sprintRunPage } from "../sprint-run.ts"
 
 const ID = "order-department-marketing"
 
@@ -22,6 +23,7 @@ export const MARKETING_SOCIAL: Page[] = [
           C(`${ID}-social-approve`, "ClipboardCheck", "Bring waiting drafts to the queue.", "أحضر المسودات المنتظرة إلى الطابور."),
           C(`${ID}-social-publish`, "Send", "Send the approved posts out.", "أرسل المنشورات المعتمدة."),
           C(`${ID}-social-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
+          C(sprintRunId(`${ID}-social`), "Workflow", "The sprint, its standard issues and prompts, the issue door, and the first run.", "السبرنت وقضاياه وأوامره القياسية، وباب القضايا، والتشغيل الأول."),
         ],
       },
       { head: T("How the line works", "كيف يعمل الخط"), cards: [C(SOCIAL_LINE_ID, "Share2", "From an order to a digest, with the live controls of each step.", "من الطلب إلى الملخص، مع التحكم المباشر بكل خطوة.")] },
@@ -135,6 +137,21 @@ export const MARKETING_SOCIAL: Page[] = [
       T("Only numbers the channel gave. Never rounded up, never guessed.", "الأرقام التي أعطتها القناة فقط. لا تُقرَّب لأعلى ولا تُخمَّن."),
       T("Test posts are left out, and it says how many.", "تُستبعد منشورات الاختبار، ويذكر كم استبعد."),
       T("Conversations with school decision-makers come first, reach second. If nobody counted them, it writes “not counted”, never 0.", "محادثات أصحاب القرار في المدارس أولاً، ثم الوصول. وإن لم يحصها أحد يكتب «لم تُحسب» لا صفراً."),
+    ],
+  }),
+  sprintRunPage(`${ID}-social`, T("social", "السوشيال ميديا"), {
+    issue: "kun#396",
+    happened: [
+      T("12-12, 15:22. The sprint job picked kun#396 (P0): rewrite each post for its platform when the variants are made, with a rule table of tweak, share or skip.", "12-12، 15:22. اختارت مهمة السبرنت kun#396 (P0): إعادة صياغة كل منشور لمنصته عند صنع النسخ، بجدول قواعد: تعديل أو مشاركة أو تخطٍّ."),
+      T("The prompt compiler wrote its prompt, but the issue door refused the task and closed it.", "كتب مُعدّ الأوامر أمرها، لكن باب القضايا رفض المهمة وأغلقها."),
+      T("Its Metric section says “Publish success rate”, and the rule that keeps publishing for Abdout matched the word.", "قسم المقياس فيها يقول «نسبة نجاح النشر»، وقاعدة إبقاء النشر لعبدوت طابقت الكلمة."),
+      T("Every social task carries that metric, so every one would have been refused.", "كل مهام السوشيال تحمل هذا المقياس، فكانت ستُرفض كلها."),
+      T("The door now skips the Metric section; a task that really asks to publish is still refused. kun#396 was reopened and runs at the next check.", "صار الباب يقرأ ما تطلبه المهمة ويتخطى قسم المقياس، وما يطلب النشر فعلاً ما زال يُرفض. وأُعيد فتح kun#396 فتعمل في فحص الباب التالي."),
+    ],
+    taught: [
+      T("A metric names what is measured; it is never an order.", "المقياس يسمّي ما يُقاس، ولا يكون أمراً أبداً."),
+      T("A refusal closes the issue, so a wrong refusal needs a person to reopen it. The Issues tab shows it.", "الرفض يغلق القضية، فالرفض الخاطئ يحتاج شخصاً يعيد فتحها. وتُظهره تبويبة القضايا."),
+      T("Posting itself never runs on the door: the loop publishes, under its gates, and the build tasks only build.", "النشر نفسه لا يعمل عبر الباب أبداً: الحلقة تنشر ضمن بواباتها، ومهام البناء تبني فقط."),
     ],
   }),
 ]

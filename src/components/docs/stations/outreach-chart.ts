@@ -15,7 +15,7 @@ const ORDER: Phase[] = [
       K("An order is given", "يُعطى أمر", ["Two doors give it: you, in the home chat, and the clock.", "بابان يعطيانه: أنت في محادثة البداية، والساعة."], "kun#338", "none", "start"),
       Q("Where does it come from?", "من أين جاء؟", [
         B("home chat", "المحادثة", [K("You say it in the home chat", "تقولها في محادثة البداية", ["“Follow up Al-Noor”, “pause the line”, “what is stalled?” are enough.", "تكفي «تابع النور» و«أوقف الخط» و«ما المتأخر؟»."], "sales/line-pure.ts toggleOf")]),
-        B("08:00 cron", "الساعة 08:00", [K("The 08:00 sub-tick looks at the line", "فحص الثامنة صباحاً ينظر في الخط", ["Every morning it reads the stock, the cap and the stalled chats, and orders what is needed.", "كل صباح يقرأ المخزون والسقف والمحادثات المتأخرة، ويطلب ما يلزم."], "kun#376")]),
+        B("sprint job", "مهمة السبرنت", [K("The sprint job takes the next outreach task", "مهمة السبرنت تأخذ مهمة التواصل التالية", ["When the Mac is free it takes the next open outreach task, writes its prompt, and the issue door runs it.", "حين يتفرغ الجهاز تأخذ مهمة التواصل المفتوحة التالية وتكتب أمرها، وباب القضايا يشغّلها."], "kun#376")]),
       ]),
       K("Each brand has its own workspace", "لكل علامة مساحة عملها", ["Hogwarts, Mkan and Kun each keep their own leads and their own Twenty workspace.", "لكل من هوغورتس ومكان وكُن عملاؤها ومساحة Twenty الخاصة بها."], "kun#338"),
     ],

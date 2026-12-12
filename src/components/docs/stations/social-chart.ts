@@ -15,7 +15,7 @@ const ORDER: Phase[] = [
       K("A post is asked for", "يُطلب منشور", ["Three doors ask, and all three end in the same list of orders.", "ثلاثة أبواب تطلب، وكلها تنتهي في قائمة الطلبات نفسها."], "kun#357", "none", "start"),
       Q("Where does the order come from?", "من أين جاء الطلب؟", [
         B("home chat", "المحادثة", [K("You say it in the home chat", "تقولها في محادثة البداية", ["A line like “a post about the new timetable for Balqalam” is enough.", "يكفي سطر مثل «منشور عن الجدول الجديد لبلقلم»."], "kun#357")]),
-        B("08:00 cron", "الساعة 08:00", [K("The 08:00 sub-tick asks for what is missing", "فحص الثامنة صباحاً يطلب ما ينقص", ["Every morning it counts the drafts of each brand and orders only the missing ones.", "كل صباح يعدّ مسودات كل علامة ويطلب الناقص فقط."], "kun#376")]),
+        B("sprint job", "مهمة السبرنت", [K("The sprint job takes the next social task", "مهمة السبرنت تأخذ مهمة السوشيال التالية", ["When the Mac is free it takes the next open social task, writes its prompt, and the issue door runs it.", "حين يتفرغ الجهاز تأخذ مهمة السوشيال المفتوحة التالية وتكتب أمرها، وباب القضايا يشغّلها."], "kun#376")]),
         B("calendar", "التقويم", [K("A calendar slot comes due", "تحين خانة في التقويم", ["A planned slot with no draft becomes an order.", "الخانة المخططة بلا مسودة تصير طلباً."], "social/pure.ts canDraft")]),
       ]),
       K("Brands go in a fixed order", "العلامات تمضي بترتيب ثابت", ["Hogwarts (Balqalam) first, then Mkan, then Kun, then Databayt.", "هوغورتس (بلقلم) أولاً، ثم مكان، ثم كُن، ثم داتابايت."], "kun#357"),

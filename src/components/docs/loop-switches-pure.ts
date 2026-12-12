@@ -41,7 +41,7 @@ export const LOOP_SHAPE: Record<LoopId, { models: ModelStep[]; numbers: NumberKe
 /** The controls of each card, by the card's English text (stations/social-chart.ts, outreach-chart.ts). */
 export const LOOP_CONTROLS_OF: Record<string, { loop: LoopId; keys: ControlKey[] }> = {
   // Social
-  "The 08:00 sub-tick asks for what is missing": { loop: "social", keys: ["num:cronTime"] },
+  "The sprint job takes the next social task": { loop: "social", keys: ["num:cronTime"] },
   "Each platform is decided: tweak, share or skip": { loop: "social", keys: ["networks"] },
   "Tweak: a rewrite for this platform": { loop: "social", keys: ["model:rewrite"] },
   "A post can be paused or edited": { loop: "social", keys: ["num:pauseMinutes"] },
@@ -49,7 +49,7 @@ export const LOOP_CONTROLS_OF: Record<string, { loop: LoopId; keys: ControlKey[]
   "Ten posts are counted": { loop: "social", keys: ["num:digestEvery"] },
   "The digest reads what worked": { loop: "social", keys: ["model:digest"] },
   // Outreach
-  "The 08:00 sub-tick looks at the line": { loop: "outreach", keys: ["num:cronTime"] },
+  "The sprint job takes the next outreach task": { loop: "outreach", keys: ["num:cronTime"] },
   "Evolution carries the message": { loop: "outreach", keys: ["networks"] },
   "The stock is counted": { loop: "outreach", keys: ["num:stockFloor"] },
   "A new lead is enriched": { loop: "outreach", keys: ["model:enrich"] },

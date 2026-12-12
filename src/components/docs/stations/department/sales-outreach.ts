@@ -2,6 +2,7 @@
 import type { Page } from "../../config.ts"
 import { B, C, ready, S, T } from "../helpers.ts"
 import { OUTREACH_LINE_ID } from "../outreach-line.ts"
+import { sprintRunId, sprintRunPage } from "../sprint-run.ts"
 import { ID } from "./sales-id.ts"
 
 export const SALES_OUTREACH: Page[] = [
@@ -9,7 +10,7 @@ export const SALES_OUTREACH: Page[] = [
     id: `${ID}-outreach`,
     parent: ID,
     title: T("Outreach", "التواصل"),
-    lead: T("Outreach sends the waves, follows up, and holds the controls of the line: pause, stop a wave, set the daily cap.", "هذا الجزء يرسل الموجات ويتابع ويملك أزرار الخط: إيقاف، وإيقاف موجة، وتحديد السقف اليومي."),
+    lead: T("Outreach runs the loop: one queue per brand, each send replaced by a new school, and every 10 sends a pause, a digest and the next funnel version. It follows up and holds the controls of the line: pause, resume, set the daily cap.", "هذا الجزء يدير الحلقة: طابور لكل علامة، وكل إرسال تحل محله مدرسة جديدة، وكل 10 رسائل توقف وملخص ونسخة قمع تالية. ويتابع ويملك أزرار الخط: إيقاف واستئناف وتحديد السقف اليومي."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
@@ -18,6 +19,7 @@ export const SALES_OUTREACH: Page[] = [
           C(`${ID}-outreach-why`, "Gauge", "Why the funnel is slow.", "لماذا يتباطأ القمع."),
           C(`${ID}-outreach-wave`, "CheckCheck", "Review and approve the next wave.", "راجع الموجة القادمة واعتمدها."),
           C(`${ID}-outreach-line`, "SlidersHorizontal", "Pause or resume the line, stop a wave, set the cap.", "أوقف الخط أو استأنفه، أوقف موجة، حدّد السقف."),
+          C(sprintRunId(`${ID}-outreach`), "Workflow", "The sprint, its standard issues and prompts, the issue door, and the first run.", "السبرنت وقضاياه وأوامره القياسية، وباب القضايا، والتشغيل الأول."),
         ],
       },
       { head: T("How the line works", "كيف يعمل الخط"), cards: [C(OUTREACH_LINE_ID, "Route", "From an order to a digest, with the live controls of each step.", "من الأمر إلى الملخص، مع التحكم المباشر بكل خطوة.")] },
@@ -93,6 +95,22 @@ export const SALES_OUTREACH: Page[] = [
       T("Pausing and stopping only make the line quieter. Starting, resuming and raising the cap need your yes.", "الإيقاف يجعل الخط أهدأ فقط. أما التشغيل والاستئناف ورفع السقف فتحتاج موافقتك."),
       T("The cap never goes past what the approved wave allows.", "السقف لا يتجاوز ما تسمح به الموجة المعتمدة."),
       T("The line's secret never appears in a chat, an issue or a note.", "سرّ الخط لا يظهر في محادثة ولا قضية ولا ملاحظة."),
+    ],
+  }),
+  sprintRunPage(`${ID}-outreach`, T("outreach", "التواصل"), {
+    issue: "kun#378",
+    happened: [
+      T("12-12, 15:22. The sprint job picked kun#378 (P0): write funnel v1 for hogwarts, opener to payments, in Arabic and English.", "12-12، 15:22. اختارت مهمة السبرنت kun#378 (P0): كتابة القمع v1 لهوغورتس، من الافتتاحية إلى الدفع، بالعربية والإنجليزية."),
+      T("The prompt compiler wrote its five-part prompt on the issue; the issue door saw the engine's fingerprint and ran it with no yes.", "كتب مُعدّ الأوامر أمره ذا الأجزاء الخمسة على القضية، ورأى باب القضايا بصمة المحرك فشغّلها دون موافقة."),
+      T("A headless Sonnet run took 28 turns, about ten minutes, and wrote departments/sales/funnel/hogwarts/v1.json with five tests.", "أخذ تشغيل Sonnet بلا واجهة 28 دورة، نحو عشر دقائق، وكتب departments/sales/funnel/hogwarts/v1.json مع خمسة اختبارات."),
+      T("Eight stages, each with a goal, Arabic and English templates, an owner and an exit signal, priced from the 11-29 decision.", "ثماني مراحل لكل منها هدف وقوالب عربية وإنجليزية ومسؤول وإشارة خروج، بسعر قرار 11-29."),
+      T("One test elsewhere on main was red, so the run committed nothing and reported on the issue. That is the rule working.", "كان اختبار آخر على main أحمر، فلم يودع التشغيل شيئاً وكتب تقريره على القضية. هكذا تعمل القاعدة."),
+      T("The red test was fixed, all 1017 passed, and the funnel landed on main (8be7f33).", "أُصلح الاختبار الأحمر، ونجحت الـ 1017 كلها، ودخل القمع إلى main (8be7f33)."),
+    ],
+    taught: [
+      T("The run listed Fable beside Sonnet: the advisor setting was leaking into headless runs. Every headless run now pins the advisor to Sonnet.", "أظهر التشغيل Fable بجانب Sonnet: إعداد المستشار كان يتسرب إلى التشغيل بلا واجهة. والآن يُثبَّت المستشار على Sonnet في كل تشغيل بلا واجهة."),
+      T("The door marks a task for review even when the run committed nothing. Fixing that is next.", "الباب يضع المهمة للمراجعة حتى لو لم يودع التشغيل شيئاً. وإصلاح ذلك هو التالي."),
+      T("Before the loop sends from it, a person reads: the UAE and USD minimums (worked out as price × 250), the follow-up days, and the new wording for touches 3–4 and objections.", "قبل أن ترسل الحلقة منه يقرأ شخص: الحد الأدنى للإمارات والدولار (محسوباً كالسعر × 250)، وأيام المتابعة، والصياغة الجديدة للمحاولتين 3 و4 والاعتراضات."),
     ],
   }),
 ]

@@ -15,14 +15,14 @@ export const SALES: Page[] = [
     parent: "order-department",
     title: T("Sales", "المبيعات"),
     lead: T(
-      "Sales finds schools, sends the waves, answers their chats, writes proposals and collects what is owed. Nothing is ever sent without your yes.",
-      "المبيعات تجد المدارس، وترسل الموجات، وتجيب محادثاتها، وتكتب العروض، وتحصّل المستحق. ولا يُرسل شيء قبل موافقتك.",
+      "Sales finds schools, runs the outreach loop, answers their chats, writes proposals and collects what is owed. The loop sends on its own, inside its caps and quiet hours.",
+      "المبيعات تجد المدارس، وتدير حلقة التواصل، وتجيب محادثاتها، وتكتب العروض، وتحصّل المستحق. والحلقة ترسل وحدها ضمن سقفها وساعات هدوئها.",
     ),
     blocks: [
       {
         head: T("Inside Sales", "داخل المبيعات"),
         cards: [
-          C(`${ID}-leads`, "UserSearch", "Find schools, score them, shortlist the next wave.", "ابحث عن مدارس وقيّمها واختر قائمة الموجة القادمة."),
+          C(`${ID}-leads`, "UserSearch", "Find schools, score them, keep the stock full.", "ابحث عن مدارس وقيّمها وأبقِ المخزون ممتلئاً."),
           C(`${ID}-outreach`, "Send", "The queue, follow-ups and the controls of the line.", "الطابور والمتابعات وأزرار الخط."),
           C(`${ID}-chat`, "MessagesSquare", "Live chats with schools, and taking one over.", "المحادثات الحية مع المدارس، واستلام إحداها."),
           C(`${ID}-deals`, "Handshake", "Quotes, proposals and closing a deal.", "عروض الأسعار والعروض وإغلاق الصفقة."),
@@ -37,8 +37,8 @@ export const SALES: Page[] = [
         items: [
           T("A price comes only from the approved pricing. Nobody invents a price, a discount or a clause.", "السعر يأتي من التسعير المعتمد فقط. ولا أحد يخترع سعراً أو خصماً أو بنداً."),
           T(
-            "Nothing reaches a school outside an approved wave. One yes covers a wave's schools and its exact messages. Replies, later touches and anything off the template wait for a person.",
-            "لا يصل شيء إلى مدرسة خارج موجة معتمدة. موافقة واحدة تشمل مدارس الموجة ونصوص رسائلها كما هي. أما الردود والمحاولات اللاحقة وكل ما يخرج عن القالب فينتظر شخصاً.",
+            "Nothing reaches a school outside the outreach loop: its funnel, daily cap, quiet hours (09–20 Khartoum) and stop list. Discounts, contracts and anger go to a person.",
+            "لا يصل شيء إلى مدرسة خارج حلقة التواصل. ترسل الحلقة من نسخة القمع الحالية، ضمن السقف اليومي وساعات الهدوء (09–20 بتوقيت الخرطوم) وقائمة التوقف. أما استثناءات السعر والخصومات والعقود والغضب وكل ما يتجاوز مراحل القمع فتذهب إلى شخص.",
           ),
           T("Every contact is logged in the CRM. Nothing lives only in the chat.", "كل تواصل يُسجَّل في الـ CRM. ولا يبقى شيء في المحادثة وحدها."),
           T("No contact details or personal data outside the CRM. A note or an issue carries the record number only.", "لا بيانات اتصال ولا بيانات شخصية خارج الـ CRM. والملاحظة أو القضية تحمل رقم السجل فقط."),

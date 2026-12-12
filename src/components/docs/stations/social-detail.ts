@@ -21,10 +21,10 @@ export const SOCIAL_ORDER_DETAIL: Record<string, StepDetail> = {
     ["A line too short to carry a topic is asked back once, in your language.", "السطر الأقصر من أن يحمل موضوعاً يُسأل عنه مرة بلغتك."],
     { code: ["social/pure.ts briefOk"] },
   ),
-  "The 08:00 sub-tick asks for what is missing": d(
-    ["The morning count keeps the queue full without anyone remembering to ask.", "العدّ الصباحي يُبقي الطابور ممتلئاً دون أن يتذكر أحد الطلب."],
-    ["If the job does not run, the stock simply stops being refilled. It shows in the Jobs tab.", "إن لم تعمل المهمة يتوقف تعويض المخزون فقط. ويظهر ذلك في تبويب المهام."],
-    { issues: ["kun#376", LOOPS] },
+  "The sprint job takes the next social task": d(
+    ["The line's own work (the rewrite rules, the refill, the queue) is built one task at a time without anyone remembering to ask.", "عمل الخط نفسه (قواعد إعادة الصياغة والتعويض والطابور) يُبنى مهمة بعد مهمة دون أن يتذكر أحد الطلب."],
+    ["If the job does not run, nothing breaks; the Jobs tab shows why it waited.", "إن لم تعمل المهمة لا ينكسر شيء، وتُظهر تبويبة المهام سبب انتظارها."],
+    { issues: ["kun#376", "kun#396", LOOPS] },
   ),
   "A calendar slot comes due": d(
     ["A slot is a plan already made. Turning it into an order keeps the calendar honest.", "الخانة خطة جاهزة. وتحويلها إلى طلب يُبقي التقويم صادقاً."],
