@@ -96,10 +96,27 @@ export function usePostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; 
     if (!at) return setProblem(t(copy.needTime))
     setProblem(null)
     void act.run(async () => {
-      await q.run({ op: "move", items: [{ kind: opKind(item), id: item.id, from: item.when, at }] })
+      // A paused post has no turn in the drain: its date is set alone (kun's `date`), never through `move`.
+      await q.run(item.state === "paused" ? { op: "date", id: item.id, at } : { op: "move", items: [{ kind: opKind(item), id: item.id, from: item.when, at }] })
       setStep("idle")
     })
   }
+  const pause = () =>
+    void act.run(async () => {
+      await q.run({ op: "pause", id: item.id })
+      done()
+    })
+  const resume = () =>
+    void act.run(async () => {
+      await q.run({ op: "resume", id: item.id })
+      done()
+    })
+  const saveMedia = () =>
+    void act.run(async () => {
+      await q.run({ op: "edit", kind: "scheduled", id: item.id, text: (typed ?? item.text).trim() || item.text, mediaUrls: urls })
+      setMedia(null)
+      setLibrary(false)
+    })
   const unschedule = () =>
     void act.run(async () => {
       const r = (await q.run({ op: "unschedule", id: item.id })) as { draft?: string }
@@ -126,7 +143,7 @@ export function usePostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; 
     library, setLibrary,
     toggleMediaUrl: (u: string) => setMedia(toggleMedia(urls, u)),
     mediaChanged: media !== null,
-    approve, review, reject, saveText, saveTime, unschedule, remove, changeWithKun,
+    approve, review, reject, saveText, saveTime, unschedule, remove, changeWithKun, pause, resume, saveMedia,
   }
 }
 export type PostDialogState = ReturnType<typeof usePostDialog>

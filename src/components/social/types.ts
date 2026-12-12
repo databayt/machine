@@ -53,7 +53,7 @@ export type PendingDraft = { id: string; product: string; brief: string; turn: n
 
 export type BrandMedia = { id: string; title: string; url: string; type: string; feature: string | null }
 
-export type VariantKind = "scheduled" | "sending" | "published" | "failed"
+export type VariantKind = "scheduled" | "paused" | "sending" | "published" | "failed"
 /** `error`, `url` and `locked` come from `?all=1`; an older kun omits them (and the sending and failed kinds). */
 export type QueuedVariant = { id: string; kind: VariantKind; brand: string; channel: string; text: string; mediaUrls: string[]; when: string; error?: string | null; url?: string | null; locked?: boolean }
 
@@ -84,7 +84,10 @@ export type QueueItem = {
 export type QueueMove = { kind: "scheduled" | "draft"; id: string; from: string | null; at: string }
 export type QueueOp =
   | { op: "move"; items: QueueMove[] }
-  | { op: "edit"; kind: "scheduled" | "draft"; id: string; text: string; lang?: "ar" | "en" }
+  | { op: "edit"; kind: "scheduled" | "draft"; id: string; text: string; lang?: "ar" | "en"; /** Scheduled or paused posts only: replaces the post's media. */ mediaUrls?: string[] }
+  | { op: "pause"; id: string }
+  | { op: "resume"; id: string }
+  | { op: "date"; id: string; at: string }
   | { op: "unschedule"; id: string }
   | { op: "remove"; id: string }
 

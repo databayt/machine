@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { applyMoves, arrayMove, clampIndex, indexAtX, isMovable, itemOfDraft, keyTarget, mergeQueue, planMove, sortItems, stepDelta } from "./queue-pure.ts"
+import { applyMoves, arrayMove, clampIndex, indexAtX, isMovable, itemOfDraft, keyTarget, mergeQueue, planMove, sortItems, stepDelta, canEditText, stateTone } from "./queue-pure.ts"
 import type { AnsweredDraft, QueueItem, QueuedVariant } from "./types.ts"
 
 const NOW = new Date("2026-12-08T12:00:00Z").getTime()
@@ -95,4 +95,14 @@ test("direction: the arrows follow the row, and a drop reads the boxes' own plac
   assert.equal(indexAtX([], 5), -1)
   assert.equal(clampIndex(-1, 3), 0)
   assert.equal(clampIndex(5, 3), 2)
+})
+
+test("a paused post is editable, never movable by drag, and listed on the timeline", () => {
+  const list = mergeQueue([], [v("p", "paused", day(1)), v("s", "scheduled", day(2))])
+  assert.deepEqual(ids(list), ["p", "s"])
+  const paused = list[0] as QueueItem
+  assert.equal(paused.state, "paused")
+  assert.equal(canEditText(paused), true)
+  assert.equal(isMovable(paused, NOW), false)
+  assert.equal(stateTone("paused"), "muted")
 })

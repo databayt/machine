@@ -80,9 +80,10 @@ export function DialogControls({ item, d, config, isAr }: { item: QueueItem; d: 
     )
   }
 
-  if (item.state === "scheduled") {
+  if (item.state === "scheduled" || item.state === "paused") {
     return (
       <div className="flex flex-col gap-3">
+        {item.state === "paused" ? <p className="text-muted-foreground text-xs">{t(copy.pausedHint)}</p> : null}
         {d.step === "time" ? (
           <div className="flex flex-wrap items-center gap-2">
             <TimeField d={d} isAr={isAr} />
@@ -99,9 +100,24 @@ export function DialogControls({ item, d, config, isAr }: { item: QueueItem; d: 
           <Confirm title={t(copy.removeTitle)} yes={t(copy.removePost)} d={d} onYes={d.remove} isAr={isAr} />
         ) : (
           <div className="flex flex-wrap gap-2">
+            {item.state === "paused" ? (
+              <Pill variant="default" disabled={d.busy} onClick={d.resume}>
+                {t(copy.resumePost)}
+              </Pill>
+            ) : (
+              <Pill disabled={d.busy} onClick={d.pause}>
+                {t(copy.pausePost)}
+              </Pill>
+            )}
             <Pill disabled={d.busy} onClick={() => d.setStep("time")}>
               {t(copy.changeTime)}
             </Pill>
+            <Pill onClick={() => d.setLibrary(!d.library)}>{t(d.library ? copy.hideMedia : copy.addMedia)}</Pill>
+            {d.mediaChanged ? (
+              <Pill variant="default" disabled={d.busy} onClick={d.saveMedia}>
+                {t(copy.saveMedia)}
+              </Pill>
+            ) : null}
             {canEditText(item) && !d.editing ? <Pill onClick={() => d.setEditing(true)}>{t(copy.editText)}</Pill> : null}
             {canUnschedule(item) ? (
               <Pill disabled={d.busy} onClick={d.unschedule}>
@@ -113,6 +129,7 @@ export function DialogControls({ item, d, config, isAr }: { item: QueueItem; d: 
             </Pill>
           </div>
         )}
+        {d.library ? <MediaGrid product={item.brand} chosen={d.urls} onPick={(m) => d.toggleMediaUrl(m.url)} isAr={isAr} className="max-h-56 overflow-y-auto" /> : null}
         {errors}
       </div>
     )

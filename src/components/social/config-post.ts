@@ -8,6 +8,7 @@ export const postCopy = {
   postStates: {
     waiting: { en: "Waiting", ar: "بانتظار الاعتماد" },
     scheduled: { en: "Scheduled", ar: "مجدول" },
+    paused: { en: "Paused", ar: "متوقف مؤقتًا" },
     sending: { en: "Sending", ar: "قيد الإرسال" },
     published: { en: "Published", ar: "منشور" },
     failed: { en: "Failed", ar: "فشل" },
@@ -25,6 +26,10 @@ export const postCopy = {
   // the dialog
   openPost: { en: "Open the post", ar: "افتح المنشور" },
   approveSchedule: { en: "Approve and schedule", ar: "اعتمد وجدوِل" },
+  pausePost: { en: "Pause", ar: "أوقف مؤقتًا" },
+  resumePost: { en: "Resume", ar: "استأنف" },
+  pausedHint: { en: "Paused: it will not go out until you resume it.", ar: "متوقف: لن يُنشر حتى تستأنفه." },
+  saveMedia: { en: "Save the media", ar: "احفظ الوسائط" },
   changeTime: { en: "Change time", ar: "غيّر الموعد" },
   saveTime: { en: "Save the time", ar: "احفظ الموعد" },
   editText: { en: "Edit text", ar: "عدّل النص" },

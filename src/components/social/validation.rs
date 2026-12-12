@@ -178,7 +178,7 @@ fn queue_kind(body: &Value) -> Result<(), SocialError> {
 
 /// A change to the queue. `move`: 1 to 50 items, each a kind (`scheduled` or `draft`), an id, the `from` instant it was read
 /// at (null for none) and the `at` instant it moves to. `edit`: a kind, an id, a text of 1 to 4000 characters and a language
-/// (`ar` or `en`) when given. `unschedule` and `remove`: an id.
+/// (`ar` or `en`) when given. `pause`, `resume`, `unschedule` and `remove`: an id; `date`: an id and the instant it moves to.
 ///
 /// # Errors
 /// When something is plainly wrong, before any request leaves.
@@ -216,8 +216,10 @@ pub fn check_queue_op(body: &Value) -> Result<(), SocialError> {
                 Some(_) => Err(bad("the language is ar or en")),
             }
         }
-        Some("unschedule" | "remove") if id_ok(body) => Ok(()),
-        Some("unschedule" | "remove") => Err(bad("not a post id")),
+        Some("date") if id_ok(body) && instant(body.get("at")) => Ok(()),
+        Some("date") => Err(bad("choose when to send it")),
+        Some("pause" | "resume" | "unschedule" | "remove") if id_ok(body) => Ok(()),
+        Some("pause" | "resume" | "unschedule" | "remove") => Err(bad("not a post id")),
         _ => Err(bad("not a change to the queue")),
     }
 }

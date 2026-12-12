@@ -162,13 +162,13 @@ export const clampIndex = (i: number, n: number): number => (n <= 0 ? 0 : Math.m
 
 // ---- the post, in words ----------------------------------------------------------------------------------
 
-export const stateTone = (s: QueueState): "muted" | "ok" | "run" | "fail" => (s === "published" ? "ok" : s === "failed" ? "fail" : s === "waiting" ? "muted" : "run")
+export const stateTone = (s: QueueState): "muted" | "ok" | "run" | "fail" => (s === "published" ? "ok" : s === "failed" ? "fail" : s === "waiting" || s === "paused" ? "muted" : "run")
 
 /** The kind kun's `move` and `edit` take for a post: scheduled (a variant) or draft. */
 export const opKind = (x: QueueItem): "scheduled" | "draft" => (x.source === "draft" ? "draft" : "scheduled")
 
 /** Whether the text can be edited in place: a waiting draft or a scheduled post, never one on its way or gone. */
-export const canEditText = (x: QueueItem): boolean => !x.locked && (x.state === "waiting" || x.state === "scheduled")
+export const canEditText = (x: QueueItem): boolean => !x.locked && (x.state === "waiting" || x.state === "scheduled" || x.state === "paused")
 
 /** Whether a failed or scheduled post may go back to waiting. */
 export const canUnschedule = (x: QueueItem): boolean => !x.locked && x.source === "variant" && (x.state === "failed" || x.state === "scheduled")

@@ -6,6 +6,7 @@ export const queueCopy = {
   managerTitle: { en: "Config the queue", ar: "ضبط الطابور" },
   arrange: { en: "Arrange", ar: "ترتيب" },
   arrangeDone: { en: "Done", ar: "تم" },
+  tickRow: { en: "Select this post", ar: "حدّد هذا المنشور" },
   allOf: { en: "All", ar: "الكل" },
   fPlatform: { en: "Platform", ar: "المنصة" },
   fBrand: { en: "Brand", ar: "العلامة" },

@@ -322,6 +322,10 @@ fn a_queue_change_is_checked_before_it_leaves() {
     assert!(check_queue_op(&json!({ "op": "edit", "kind": "scheduled", "id": "cm0abc", "text": "new" })).is_ok());
     assert!(check_queue_op(&json!({ "op": "unschedule", "id": "cm0abc" })).is_ok());
     assert!(check_queue_op(&json!({ "op": "remove", "id": "cm0abc" })).is_ok());
+    assert!(check_queue_op(&json!({ "op": "pause", "id": "cm0abc" })).is_ok());
+    assert!(check_queue_op(&json!({ "op": "resume", "id": "cm0abc" })).is_ok());
+    assert!(check_queue_op(&json!({ "op": "date", "id": "cm0abc", "at": "2027-01-01T10:00:00Z" })).is_ok());
+    assert!(check_queue_op(&json!({ "op": "date", "id": "cm0abc", "at": "soon" })).is_err());
     let item = |o: Value| json!({ "op": "move", "items": [o] });
     let ok = json!({ "kind": "draft", "id": "cm0abc", "from": null, "at": "2026-12-09T20:30:00.000Z" });
     for (what, body) in [
