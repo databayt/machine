@@ -321,3 +321,11 @@
   &:where([dir="rtl"], [dir="rtl"] *) { animation-direction: reverse; }
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
+
+/* Scrolls, shows no scrollbar (the opened post, the media strip). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
