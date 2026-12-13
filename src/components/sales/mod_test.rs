@@ -163,7 +163,7 @@ fn ids_and_the_approve_command_are_checked() {
     assert!(!valid_company_id("../etc/passwd"));
     assert!(valid_wave("w2") && valid_wave("2026-12-02.a") && !valid_wave("") && !valid_wave("a b") && !valid_wave("..") && !valid_wave(".x"));
     let args = approve_args(Path::new("/h"), "w2", "osman").unwrap();
-    assert_eq!(args, ["--dir", "/h", "exec", "tsx", "scripts/funnel/next-wave.ts", "--approve", "w2", "--by", "osman"]);
+    assert_eq!(args, ["--config.verify-deps-before-run=false", "--dir", "/h", "exec", "tsx", "scripts/funnel/next-wave.ts", "--approve", "w2", "--by", "osman"]);
     assert!(approve_args(Path::new("/h"), "w2; rm", "osman").is_err());
     assert!(approve_args(Path::new("/h"), "w2", "Bad Login").is_err());
 }
@@ -183,7 +183,7 @@ fn log(kind: &str, note: Option<&str>, wave: Option<&str>, touch: Option<u32>) -
 #[test]
 fn log_args_are_checked_and_one_entry_each() {
     let a = log("sent", None, Some("w2"), Some(1)).unwrap();
-    assert_eq!(a, ["--dir", "/h", "exec", "tsx", "scripts/funnel/log.ts", &format!("--company={ID}"), "--kind=sent", "--by=osman", "--wave=w2", "--touch=1"]);
+    assert_eq!(a, ["--config.verify-deps-before-run=false", "--dir", "/h", "exec", "tsx", "scripts/funnel/log.ts", &format!("--company={ID}"), "--kind=sent", "--by=osman", "--wave=w2", "--touch=1"]);
     let note = log("note", Some("  called; \"quote\" $(rm -rf) -x  "), None, None).unwrap();
     assert_eq!(note.last().unwrap(), "--note=called; \"quote\" $(rm -rf) -x", "trimmed, one argv element, no shell");
     assert_eq!(log("note", Some("   "), None, None).unwrap().len(), 8, "a blank note is not sent");
@@ -207,7 +207,7 @@ fn log_args_are_checked_and_one_entry_each() {
 
 #[test]
 fn render_args_need_a_company_id() {
-    assert_eq!(render_args(Path::new("/h"), ID).unwrap(), ["--dir", "/h", "exec", "tsx", "scripts/funnel/render.ts", &format!("--company={ID}")]);
+    assert_eq!(render_args(Path::new("/h"), ID).unwrap(), ["--config.verify-deps-before-run=false", "--dir", "/h", "exec", "tsx", "scripts/funnel/render.ts", &format!("--company={ID}")]);
     assert!(render_args(Path::new("/h"), "nope").is_err());
 }
 
@@ -343,4 +343,12 @@ fn the_line_is_read_with_its_math_and_is_none_in_an_older_file() {
     assert_eq!((l.steps[0].count, l.steps[1].rate.as_ref().unwrap().n, l.steps[1].expected), (341, 20, Some(0.068)));
     assert_eq!((l.from_chat, l.from_people, l.reachable, l.assumed), (1, 3, 361, true));
     assert!((l.per_paying - 280.0).abs() < f64::EPSILON && (l.expected_sar - 7700.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn edit_args_carry_the_text_as_one_entry_and_refuse_a_flag_for_an_id() {
+    let args = super::scripts::edit_args(Path::new("/h"), "wa-ar@6", "-a\nb").unwrap();
+    assert_eq!(args.last().unwrap(), "--body=LWEKYg==");
+    assert!(super::scripts::edit_args(Path::new("/h"), "--body", "x").is_err());
+    assert!(super::scripts::edit_args(Path::new("/h"), "wa-ar@6", "  ").is_err());
 }

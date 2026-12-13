@@ -1,5 +1,6 @@
 use std::{fs, path::{Path, PathBuf}, process::Stdio, time::Duration};
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::Value;
 use tokio::process::Command;
 
@@ -7,7 +8,7 @@ use super::{
     config::{LOG_KINDS, MAX_NOTE, MAX_TOUCH, PNPM10},
     parse::{bad, opt_text, parse_json, read_small, text_of},
     queries::hogwarts_dir,
-    types::{Draft, Logged, Ran, Rendered, SalesError},
+    types::{Draft, Edited, Logged, Ran, Rendered, SalesError},
     validation::{valid_company_id, valid_wave},
 };
 use crate::profile;
@@ -16,11 +17,40 @@ use crate::profile;
 // The funnel scripts: no shell, GUI-safe PATH with pnpm 10 first
 // ---------------------------------------------------------------------------------------------
 
-/// The argument vector after `pnpm`: `--dir <hogwarts> exec tsx scripts/funnel/<script>.ts <rest...>`.
+/// The argument vector after `pnpm`: `<flag> --dir <hogwarts> exec tsx scripts/funnel/<script>.ts <rest...>`. The flag stops
+/// pnpm from refusing to run a script because the checkout's install is behind its lockfile; it installs nothing.
 fn funnel_args(hogwarts: &Path, script: &str, rest: &[String]) -> Vec<String> {
-    let mut args: Vec<String> = ["--dir", &hogwarts.display().to_string(), "exec", "tsx", &format!("scripts/funnel/{script}.ts")].map(str::to_owned).to_vec();
+    let mut args: Vec<String> = ["--config.verify-deps-before-run=false", "--dir", &hogwarts.display().to_string(), "exec", "tsx", &format!("scripts/funnel/{script}.ts")].map(str::to_owned).to_vec();
     args.extend(rest.iter().cloned());
     args
+}
+
+/// The argument vector for editing a message: the text travels as base64, so no line of it can read as an argument.
+///
+/// # Errors
+/// When the id is not a variant id, or the text is empty or too long.
+pub fn edit_args(hogwarts: &Path, variant_id: &str, body: &str) -> Result<Vec<String>, SalesError> {
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
+    if variant_id.is_empty() || variant_id.len() > 64 || variant_id.starts_with('-') || !variant_id.chars().all(plain) {
+        return Err(bad("not a message id"));
+    }
+    if body.trim().is_empty() || body.chars().count() > 4000 {
+        return Err(bad("the message is empty or too long"));
+    }
+    Ok(funnel_args(hogwarts, "variant", &["edit".to_owned(), variant_id.to_owned(), format!("--body={}", STANDARD.encode(body))]))
+}
+
+/// The edit script's one JSON line.
+///
+/// # Errors
+/// With the script's own reason when it refused, or when it printed no such line.
+pub fn parse_edit(stdout: &str) -> Result<Edited, SalesError> {
+    let v = last_json_line(stdout).ok_or_else(|| SalesError::Run("the edit printed no answer".to_owned()))?;
+    if v.get("ok").and_then(Value::as_bool) != Some(true) {
+        return Err(SalesError::Run(text_of(&v, "error")));
+    }
+    let kept = v.get("kept").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect()).unwrap_or_default();
+    Ok(Edited { variant_id: text_of(&v, "variantId"), kept })
 }
 
 /// The argument vector for approving: `... next-wave.ts --approve <wave> --by <login>`.

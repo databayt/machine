@@ -9,17 +9,18 @@ import { Dialog } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { MorphContent } from "../social/morph-content"
+import { editMessage } from "./actions"
 import { Body, EmailPreview } from "./channel-preview"
 import { copy, queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
 import type { Owner } from "./owners"
-import { previewOf, type NextSend } from "./queue-pure"
+import { nextSends, previewOf, type NextSend } from "./queue-pure"
 import { fillMessage } from "./reach"
 import { schoolLabel } from "./school"
 import type { Wave } from "./types"
 import { WaScreen } from "./wa-screen"
 
-export type SchoolData = { waves: Wave[]; names: Record<string, string>; owners: Record<string, Owner>; isAr: boolean }
+export type SchoolData = { waves: Wave[]; names: Record<string, string>; owners: Record<string, Owner>; isAr: boolean; /** A message was edited: read the files again. */ onChange: () => void }
 
 type Props = SchoolData & { send: NextSend; onClose: () => void }
 
@@ -37,14 +38,28 @@ export function SchoolDialog(props: Props) {
 }
 
 /** `onClose` leaves the school: the dialog closes, or the config list comes back. */
-export function SchoolBody({ send, waves, names, owners, isAr, onClose }: Props) {
+export function SchoolBody({ send: opened, waves, names, owners, isAr, onChange, onClose }: Props) {
   const t = tr(isAr)
+  // The school as the files have it now: an edit can move it to the next version of its message.
+  const send = nextSends(waves, Number.MAX_SAFE_INTEGER).find((x) => x.companyId === opened.companyId) ?? opened
   const { name, named, detail } = schoolLabel(send, names, owners, t)
   const preview = previewOf(waves, send)
   const school = named ? name : undefined
   if (preview && preview.lane.toLowerCase() === "whatsapp")
     return (
-      <WaScreen lang={preview.lang} onBack={onClose} backLabel={t(slideCopy.back)}>
+      <WaScreen
+        lang={preview.lang}
+        onBack={onClose}
+        backLabel={t(slideCopy.back)}
+        edit={{
+          template: preview.body,
+          save: async (body) => {
+            const done = await editMessage(preview.variantId, body)
+            onChange()
+            return done.kept
+          },
+        }}
+      >
         <Body text={fillMessage(preview.body, { school, video: preview.video?.url })} t={t} />
       </WaScreen>
     )

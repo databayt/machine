@@ -322,3 +322,8 @@ market: string, };
  * A sentence in both languages (why a move asks for a yes).
  */
 export type Why = { en: string, ar: string, };
+
+/**
+ * What an edit of a message did: the version that holds the text now, and the approved waves left on the old words.
+ */
+export type Edited = { variantId: string, kept: Array<string>, };

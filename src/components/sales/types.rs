@@ -153,6 +153,15 @@ pub struct Company {
     pub owner: String,
 }
 
+/// What an edit of a message did: the version that holds the text now, and the approved waves left on the old words.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "sales/types.ts")]
+#[serde(rename_all = "camelCase")]
+pub struct Edited {
+    pub variant_id: String,
+    pub kept: Vec<String>,
+}
+
 /// What an approval printed: its exit was zero, or `sales_approve` would have failed.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "sales/types.ts")]

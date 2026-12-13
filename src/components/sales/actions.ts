@@ -2,7 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { LineChange } from "./line-pure"
-import type { Approved, ChatMessage, ChatRow, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, LineState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
+import type { Edited, Approved, ChatMessage, ChatRow, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, LineState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [], due: [], byStep: {} },
@@ -209,4 +209,10 @@ export function chatMessages(companyId: string): Promise<ChatMessage[]> {
 export function chatAct(companyId: string, action: "takeover" | "giveback"): Promise<void> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   return invoke<void>("plugin:sales|sales_chat_act", { companyId, action })
+}
+
+/** New words for a queued message, blanks and all; rejects with the reason. Only the Mac that sends can do it. */
+export function editMessage(variantId: string, body: string): Promise<Edited> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<Edited>("plugin:sales|sales_edit_message", { variantId, body })
 }

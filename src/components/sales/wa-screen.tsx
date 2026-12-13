@@ -3,12 +3,15 @@
 // sales — the school's iPhone with our message on it: hogwarts' WhatsApp clone, measured there off iPhone screenshots
 // (school-dashboard/messaging/mobile: chat/message-bubble, bubble-tail, top-contact-header, input-bar,
 // date-separator, chat-wallpaper, the glass styles and --wa-* colours of its globals.css), at the phone's own point sizes: the
-// card is about an iPhone wide, so 1px is 1pt. It is a picture of the chat: only the back chevron does anything. The picture in the header is Balqalam's own (kun's
+// card is about an iPhone wide, so 1px is 1pt. It is a picture of the chat: the back chevron works, and a held (or right-
+// clicked) message can be edited (wa-edit.tsx). The picture in the header is Balqalam's own (kun's
 // public/brands/balqalam-avatar.jpg); the encryption card is left out.
 // No preview card is drawn under a link: the line sends text only, and what the phone adds for a video file is not known.
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
+
+import { WaEdit, type Editable } from "./wa-edit"
 
 /** One line of the 17/24 body; anything taller has wrapped. */
 const LINE_PX = 24
@@ -60,12 +63,33 @@ const GLASS = "border-[0.5px] border-white/65 bg-[rgba(255,253,247,0.85)] text-[
 const GREEN = "bg-[#1dab61] text-white"
 
 /** `lang` is the message's: an Arabic one is drawn as on an Arabic phone, so the screen is mirrored. */
-export function WaScreen({ lang, onBack, backLabel, children }: { lang: string; onBack: () => void; backLabel: string; children: ReactNode }) {
+export function WaScreen({ lang, onBack, backLabel, edit, children }: { lang: string; onBack: () => void; backLabel: string; edit?: Editable; children: ReactNode }) {
   const rtl = lang === "ar"
   const words = CHAT[rtl ? "ar" : "en"]
   // As if it had just arrived.
   const [time] = useState(() => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))
   const text = useHugLongestLine(children)
+  const [held, setHeld] = useState(false)
+  // A press that stays put for half a second opens the menu, as on the phone; a scroll or a release cancels it.
+  const press = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const drop = () => clearTimeout(press.current)
+  useEffect(() => drop, [])
+  const hold = edit
+    ? {
+        onPointerDown: () => {
+          drop()
+          press.current = setTimeout(() => setHeld(true), 500)
+        },
+        onPointerUp: drop,
+        onPointerLeave: drop,
+        onPointerCancel: drop,
+        onContextMenu: (e: React.MouseEvent) => {
+          e.preventDefault()
+          drop()
+          setHeld(true)
+        },
+      }
+    : {}
   return (
     <div
       dir={rtl ? "rtl" : "ltr"}
@@ -103,12 +127,12 @@ export function WaScreen({ lang, onBack, backLabel, children }: { lang: string; 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-[104px] pb-[14px]">
         <div className="mx-auto mb-[14px] w-fit rounded-[8px] bg-[#fdfdfd] px-[12px] py-[3px] text-[13px] leading-[15px] font-semibold dark:bg-[#1f2c33]">{words.today}</div>
         <div className="flex items-end justify-start px-[16px]">
-        <div className="relative flex max-w-[283px] min-w-[64px] flex-col items-start gap-[3px] rounded-[20px] rounded-es-[4px] border-[0.33px] border-black/[0.06] bg-white px-[12px] pt-[7px] pb-[6px] dark:border-black/20 dark:bg-[#202c33]">
+        <div {...hold} className="relative flex max-w-[283px] min-w-[64px] flex-col items-start gap-[3px] rounded-[20px] rounded-es-[4px] border-[0.33px] border-black/[0.06] bg-white px-[12px] pt-[7px] pb-[6px] dark:border-black/20 dark:bg-[#202c33]">
           {/* One concave sweep from the bubble's edge down to the tip; the path points right, so each direction states its own flip. */}
           <svg aria-hidden viewBox="0 0 13.4 18" width="15" height="18" className="pointer-events-none absolute -start-[7.5px] bottom-0 scale-x-[-1] text-white rtl:scale-x-100 dark:text-[#202c33]">
             <path d="M0 0H7.5C7.5 7 9.2 13.2 13.1 16.9C13.5 17.3 13.3 18 12.7 18H0Z" fill="currentColor" />
           </svg>
-          <p ref={text} dir="auto" className="max-w-[259px] text-[17px] leading-[24px] tracking-[-0.2px] break-words whitespace-pre-wrap select-text">
+          <p ref={text} dir="auto" className="max-w-[259px] text-[17px] leading-[24px] tracking-[-0.2px] break-words whitespace-pre-wrap select-none">
             {children}
           </p>
           <span className="h-[15px] self-end text-[11.5px] leading-none text-black/50 tabular-nums dark:text-[#e9edef]/50">
@@ -137,6 +161,7 @@ export function WaScreen({ lang, onBack, backLabel, children }: { lang: string; 
           <span className="h-[5px] w-[140px] rounded-full bg-black dark:bg-white" />
         </div>
       </div>
+      {held && edit ? <WaEdit lang={rtl ? "ar" : "en"} edit={edit} sent={() => text.current?.textContent ?? ""} onClose={() => setHeld(false)} /> : null}
     </div>
   )
 }

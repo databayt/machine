@@ -24,6 +24,7 @@ pub mod remote;
 
 mod actions;
 mod config;
+mod edit_cmd;
 mod crm_parse;
 mod crm_types;
 mod figures;
