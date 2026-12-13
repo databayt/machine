@@ -10,6 +10,8 @@ fn req(lang: &str) -> BrainRequest {
         history: vec![ChatTurn { role: "user".into(), text: "hi".into() }, ChatTurn { role: "assistant".into(), text: "hello".into() }],
         dept: Some("tech".into()),
         repo: None,
+        sub: None,
+        block: None,
         cancel: Arc::new(AtomicBool::new(false)),
     }
 }

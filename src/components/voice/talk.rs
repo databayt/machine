@@ -34,18 +34,18 @@ fn api() -> Result<&'static HttpApi, String> {
 /// Opens the connection to kun and has it build the company brief for this person, department, repo and language
 /// when a conversation starts (kun#449), so the first turn pays for neither a TLS handshake nor a brief. With no
 /// language yet, both are built. Fire and forget: a failure only means it was not warmed.
-pub(super) fn warm(lang: Option<&str>, dept: Option<&str>, repo: Option<&str>) {
+pub(super) fn warm(lang: Option<&str>, place: [Option<&str>; 4]) {
+    let [dept, repo, sub, block] = place.map(|p| p.map(str::to_owned));
     let langs: Vec<&'static str> = match lang {
         Some("ar") => vec!["ar"],
         Some("en") => vec!["en"],
         _ => vec!["ar", "en"],
     };
-    let (dept, repo) = (dept.map(str::to_owned), repo.map(str::to_owned));
     tauri::async_runtime::spawn(async move {
         let Ok(api) = api() else { return };
         for lang in langs {
             let t = std::time::Instant::now();
-            let body = json!({ "lang": lang, "dept": dept, "repo": repo }).to_string();
+            let body = json!({ "lang": lang, "dept": dept, "repo": repo, "sub": sub, "block": block }).to_string();
             let ok = crate::network::api::Api::post(api, "/api/machine/talk/warm", body).await.is_ok();
             tracing::debug!("talk: warmed the {lang} brief in {} ms (ok: {ok})", t.elapsed().as_millis());
         }
@@ -96,7 +96,7 @@ impl Lines {
 #[must_use]
 pub(super) fn request_body(req: &BrainRequest) -> String {
     let history: Vec<Value> = req.history.iter().map(|t| json!({ "role": t.role, "text": t.text })).collect();
-    json!({ "text": req.text, "lang": req.lang, "history": history, "dept": req.dept, "repo": req.repo }).to_string()
+    json!({ "text": req.text, "lang": req.lang, "history": history, "dept": req.dept, "repo": req.repo, "sub": req.sub, "block": req.block }).to_string()
 }
 
 /// The same spoken-style instruction the server uses, for the 2B.

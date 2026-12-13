@@ -31,6 +31,9 @@ export interface ConverseProps {
   /** What the chat is about: the department leads the brain's context, the repo too. */
   dept?: string
   repo?: string
+  /** The selected sub-department and block: the narrowest context, searched first. */
+  sub?: string
+  block?: string
   /** The chat holds client data: Rust refuses the start. */
   privateChat?: boolean
   /** Earlier spoken turns (the archive): the brain starts with them as context. Never shown. */
@@ -43,7 +46,7 @@ export interface ConverseProps {
   onClose: (lines: ConverseLine[]) => void
 }
 
-export function Converse({ lang, dept, repo, privateChat, history, notice, onHandoff, onClose }: ConverseProps) {
+export function Converse({ lang, dept, repo, sub, block, privateChat, history, notice, onHandoff, onClose }: ConverseProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [s, dispatch] = useReducer(reduce, initialState)
@@ -112,7 +115,7 @@ export function Converse({ lang, dept, repo, privateChat, history, notice, onHan
     }
     ;(async () => {
       try {
-        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, history, privateChat }, onEvent)
+        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, history, privateChat }, onEvent)
         if (dead) {
           void converseStop(id).catch(() => {})
           return

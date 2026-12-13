@@ -41,7 +41,7 @@ function archive(key: string, lines: ConverseLine[]) {
 interface Props {
   lang: Locale
   /** `private`: the chat holds client data. A live conversation leaves the computer, so there is no button then. */
-  context?: { dept?: string; repo?: string; private?: boolean }
+  context?: { dept?: string; repo?: string; sub?: string; block?: string; private?: boolean }
   /** The brain asked for real work: the text goes to the chat as a normal message. */
   onHandoff: (dept: string, text: string) => void
   className?: string
@@ -119,6 +119,8 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
               notice={notice}
               dept={context?.dept}
               repo={context?.repo}
+              sub={context?.sub}
+              block={context?.block}
               privateChat={closed}
               history={readArchive(archiveKey(context)).slice(-20)}
               onHandoff={onHandoff}

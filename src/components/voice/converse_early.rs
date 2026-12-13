@@ -46,7 +46,7 @@ pub(super) struct Spec {
 impl Actor {
     /// The request for one turn of the brain, as `start_turn` and an early stream both make it.
     pub(super) fn request(&self, text: String, lang: String, cancel: &Arc<AtomicBool>) -> BrainRequest {
-        BrainRequest { text, lang, history: self.history.clone(), dept: self.dept.clone(), repo: self.repo.clone(), cancel: Arc::clone(cancel) }
+        BrainRequest { text, lang, history: self.history.clone(), dept: self.dept.clone(), repo: self.repo.clone(), sub: self.sub.clone(), block: self.block.clone(), cancel: Arc::clone(cancel) }
     }
 
     /// The listener's early decode found `e.text` at `at`. Starts a held brain stream when nothing is in the way.

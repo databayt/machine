@@ -38,25 +38,28 @@ pub(super) async fn voice_live_allowed(dept: Option<String>) -> bool {
 }
 
 /// `voice_converse_start` — begins a live conversation on `on_event`; returns its id. `lang` is `ar` / `en` / `auto`,
-/// `history` the turns so far (the last 20 are kept), `dept` and `repo` scope the hotwords and the brain. A department
+/// `history` the turns so far (the last 20 are kept), `dept`, `repo`, `sub` and `block` scope the hotwords and the brain (narrowest first). A department
 /// that works on private data is refused, and so is a `private` chat (one that holds client data): the turns go to
 /// kun's talk route.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // the IPC surface: one named argument per field the UI sends
 pub(super) async fn voice_converse_start(
     lang: Option<String>,
     dept: Option<String>,
     repo: Option<String>,
+    sub: Option<String>,
+    block: Option<String>,
     history: Option<Vec<ChatTurn>>,
     private: Option<bool>,
     on_event: Channel<ConverseEvent>,
 ) -> Result<u32, VoiceError> {
     validation::ensure_live(dept.as_deref(), private == Some(true)).await?;
-    let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), None, None))?;
+    let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()))?;
     // A voice's first sentence is cold (about 2 s): pay it now, while the person is still speaking.
     #[cfg(target_os = "macos")]
     super::speaker_av::warm(lang.as_deref());
     // And the connection to kun's talk route, while the person is still speaking.
-    super::talk::warm(lang.as_deref(), dept.as_deref(), repo.as_deref());
+    super::talk::warm(lang.as_deref(), [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()]);
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
     history.drain(..history.len().saturating_sub(HISTORY_MAX));
@@ -66,7 +69,7 @@ pub(super) async fn voice_converse_start(
     Ok(SESSIONS.start(|id, active| {
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         cfg.session.interims = ready.interims;
-        (cfg.history, cfg.dept, cfg.repo) = (history, dept, repo);
+        (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block) = (history, dept, repo, sub, block);
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
         cfg.log = Some(Arc::new(super::turnlog::append));

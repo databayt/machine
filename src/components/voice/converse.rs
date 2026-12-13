@@ -56,6 +56,8 @@ pub struct ConverseConfig {
     pub history: Vec<ChatTurn>,
     pub dept: Option<String>,
     pub repo: Option<String>,
+    pub sub: Option<String>,
+    pub block: Option<String>,
     /// The speech model's id, for the turn log.
     pub model: Option<String>,
     /// Receives one row per finished turn.
@@ -68,7 +70,7 @@ impl ConverseConfig {
         let mut session = SessionConfig::new(id, active, hint, hot_prompt);
         session.vad.hangover = HANGOVER_FRAMES;
         session.vad.early = EARLY_FRAMES;
-        Self { session, history: Vec::new(), dept: None, repo: None, model: None, log: None }
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, model: None, log: None }
     }
 }
 
@@ -125,6 +127,8 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         hint: cfg.session.hint,
         dept: cfg.dept,
         repo: cfg.repo,
+        sub: cfg.sub,
+        block: cfg.block,
         history: cfg.history,
         brain,
         speaker,
@@ -174,6 +178,8 @@ struct Actor {
     hint: Option<String>,
     dept: Option<String>,
     repo: Option<String>,
+    sub: Option<String>,
+    block: Option<String>,
     history: Vec<ChatTurn>,
     brain: Arc<dyn Brain>,
     speaker: Arc<dyn Speaker>,

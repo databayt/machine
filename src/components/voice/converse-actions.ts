@@ -7,6 +7,9 @@ export interface ConverseStart {
   lang: "ar" | "en" | null
   dept?: string
   repo?: string
+  /** The sub-department and block selected: the brain looks there first, then wider. */
+  sub?: string
+  block?: string
   history?: { role: "user" | "assistant"; text: string }[]
   /** The chat holds client data: Rust refuses the start. */
   privateChat?: boolean
@@ -27,6 +30,8 @@ export async function converseStart(o: ConverseStart, onEvent: (e: ConverseEvent
     lang: o.lang,
     dept: o.dept ?? null,
     repo: o.repo ?? null,
+    sub: o.sub ?? null,
+    block: o.block ?? null,
     history: (o.history ?? []).slice(-20),
     private: !!o.privateChat,
     onEvent: channel,

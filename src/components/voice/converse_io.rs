@@ -28,6 +28,9 @@ pub struct BrainRequest {
     pub history: Vec<ChatTurn>,
     pub dept: Option<String>,
     pub repo: Option<String>,
+    /// The sub-department and block the chat is on: kun searches there first, then wider (kun#449).
+    pub sub: Option<String>,
+    pub block: Option<String>,
     /// Set when the turn is cancelled: stop reading and return.
     pub cancel: Arc<AtomicBool>,
 }
