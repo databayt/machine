@@ -8,9 +8,11 @@ import { cn } from "@/lib/utils"
 import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, transcribe, voiceClean, voiceStatus } from "./actions"
+import type { Snapshot } from "./hold-pure"
 import { startLiveRecording, type LiveRecording } from "./live"
 import { logTiming, markText } from "./timing"
 import type { ModelEvent, VoiceStatus } from "./types"
+import { useVoiceKeys, type VoiceKeys } from "./use-voice-keys"
 
 interface VoiceButtonProps {
   lang: Locale
@@ -23,8 +25,8 @@ interface VoiceButtonProps {
   onDraft?: (text: string | null) => void
   /** The deterministic fix of the final text (gate dictionary, known terms); runs before the model cleanup. */
   polish?: (text: string) => string
-  /** Recording starts (the press): the composer notes where the caret is, so the words land there. */
-  onBegin?: () => void
+  /** Recording starts: the composer notes where the caret is, so the words land there. A held Space passes the box as it was before it. */
+  onBegin?: (before?: Snapshot) => void
   /** The model cleanup, later and only when it changed the words: `heard` is what `onTranscript` got. */
   onCleaned?: (heard: string, cleaned: string) => void
 }
@@ -36,13 +38,11 @@ type Mode = Phase | "starting"
 const HOLD_MS = 300
 
 /**
- * One button, three ways to talk. Press and hold: it records while held. Tap: it records until the next tap.
- * Hold ⌥Space in the composer of the same form: it records while held. Esc cancels and discards. Enter/Space on the
- * focused button toggles. Transcribes locally with whisper; the first use downloads the speech model. Disabled
- * outside the machine app.
+ * One button, and the keys of `useVoiceKeys`. Hold Space in the composer of the same form (or the button): it
+ * records while held, and the text waits for Enter. Tap the button: it records until the next tap. Esc cancels
+ * and discards. Enter/Space on the focused button toggles. Transcribes locally with whisper; the first use
+ * downloads the speech model. Disabled outside the machine app.
  */
-/** ⌥Space is a Mac key; elsewhere Alt+Space belongs to the window. */
-const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent)
 
 export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish, onBegin, onCleaned }: VoiceButtonProps) {
   const isAr = lang === "ar"
@@ -55,10 +55,11 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
   const mode = useRef<Mode>("idle")
   const pending = useRef<"finish" | "cancel" | null>(null) // asked to stop while the microphone was still opening
   const downAt = useRef<number | null>(null)
-  const keyHold = useRef(false)
+  const discarded = useRef(false) // Esc while the transcript was on its way
   const draft = useRef<string | null>(null)
   const button = useRef<HTMLButtonElement>(null)
-  const api = useRef({ begin: async () => {}, finish: async () => {}, cancel: async () => {} })
+  const keys = useRef<VoiceKeys>({ ready: () => false, begin: async () => {}, finish: async () => {}, cancel: () => false })
+  useVoiceKeys(button, keys)
 
   const setMode = (m: Mode) => {
     mode.current = m
@@ -83,54 +84,12 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     [],
   )
 
-  // ⌥Space held in the composer talks; Esc while recording cancels (and closes nothing else).
-  useEffect(() => {
-    const inComposer = () => {
-      const form = button.current?.closest("form")
-      const at = document.activeElement
-      return !!form && !!at && form.contains(at) && at instanceof HTMLTextAreaElement
-    }
-    const down = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && mode.current !== "idle" && mode.current !== "working" && mode.current !== "downloading") {
-        e.preventDefault()
-        e.stopPropagation()
-        e.stopImmediatePropagation()
-        keyHold.current = false
-        void api.current.cancel()
-        return
-      }
-      // Mac only: on Windows Alt+Space opens the window menu.
-      if (e.code === "Space" && e.altKey && IS_MAC && (keyHold.current || inComposer())) {
-        e.preventDefault()
-        if (!keyHold.current && mode.current === "idle") {
-          keyHold.current = true
-          void api.current.begin()
-        }
-      }
-    }
-    const release = () => {
-      if (!keyHold.current) return
-      keyHold.current = false
-      void api.current.finish()
-    }
-    const up = (e: KeyboardEvent) => {
-      if (e.code === "Space" || e.key === "Alt") release()
-    }
-    window.addEventListener("keydown", down, true)
-    window.addEventListener("keyup", up)
-    window.addEventListener("blur", release)
-    return () => {
-      window.removeEventListener("keydown", down, true)
-      window.removeEventListener("keyup", up)
-      window.removeEventListener("blur", release)
-    }
-  }, [])
-
   const t = {
     off: isAr ? "الصوت يعمل داخل تطبيق كن فقط" : "Voice works inside the Kun app only",
     notBuilt: isAr ? "الصوت غير مفعّل في هذا الإصدار" : "Voice is not built into this version",
     download: isAr ? `نزّل نموذج الصوت (${status?.model_mb ?? 141} م.ب)` : `Download the speech model (${status?.model_mb ?? 141} MB)`,
-    talk: isAr ? "اضغط أو اضغط مطولاً للتحدث" : "Tap or hold to talk",
+    talk: isAr ? "اضغط للتحدث، أو اضغط مطولاً على المسافة" : "Tap to talk, or hold Space",
+    listening: isAr ? "أستمع…" : "Listening…",
     stop: isAr ? "اضغط للإيقاف" : "Tap to stop",
     working: isAr ? "جارٍ التحويل…" : "Transcribing…",
   }
@@ -154,13 +113,16 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     onDraft?.(d)
   }
 
-  async function begin() {
-    if (mode.current !== "idle" || !available || !status?.built || !status.model_ready) return
+  const ready = () => mode.current === "idle" && available && !!status?.built && status.model_ready
+
+  async function begin(before?: Snapshot) {
+    if (!ready()) return
     setError(null)
     mode.current = "starting"
     pending.current = null
+    discarded.current = false
     performance.mark("voice-press")
-    onBegin?.()
+    onBegin?.(before)
     try {
       const rec = await startLiveRecording({ lang, context: context ?? {}, onDraft: showDraft })
       if (mode.current !== "starting") {
@@ -178,7 +140,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     const asked = pending.current
     pending.current = null
     if (asked === "finish") await finish()
-    else if (asked === "cancel") await cancel()
+    else if (asked === "cancel") cancel()
   }
 
   /** Stop, transcribe the whole clip, deliver it. While it runs the grey draft ends in "…". */
@@ -198,7 +160,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
       // One pass over the whole clip, on the more accurate model when it is on disk.
       const small = status?.models?.some((m) => m.id === "small" && m.ready) ? ("small" as const) : undefined
       const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
-      if (result.text) {
+      if (result.text && !discarded.current) {
         const fixed = polish ? polish(result.text) : result.text
         onTranscript(fixed) // the words are in the box now; the cleanup never holds the button
         markText({ lang: result.language, model: small ?? "base", audioMs: (pcm.length / sampleRate) * 1000 })
@@ -223,21 +185,27 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     logTiming(changed)
   }
 
-  /** Esc: stop the microphone, throw the clip away, no transcript. */
-  async function cancel() {
+  /** Esc: stop the microphone and throw the clip away, or drop the transcript still on its way. */
+  function cancel(): boolean {
     if (mode.current === "starting") {
       pending.current = "cancel"
-      return
+      return true
+    }
+    if (mode.current === "working" && !discarded.current) {
+      discarded.current = true
+      showDraft(null)
+      return true
     }
     const rec = recording.current
-    if (mode.current !== "recording" || !rec) return
+    if (mode.current !== "recording" || !rec) return false
     recording.current = null
     showDraft(null)
     setMode("idle")
-    await rec.stop().catch(() => {})
+    void rec.stop().catch(() => {})
+    return true
   }
 
-  api.current = { begin, finish, cancel }
+  keys.current = { ready, begin, finish, cancel }
 
   const needsModel = available && status?.built && !status.model_ready
   const disabled = !available || status?.built === false || phase === "working" || phase === "downloading"
@@ -296,6 +264,9 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
       </button>
       {phase === "downloading" && progress !== null && (
         <span className="absolute bottom-full end-0 mb-2 rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground shadow-sm" dir="ltr">{progress}%</span>
+      )}
+      {phase === "recording" && (
+        <span role="status" className="absolute bottom-full end-0 mb-2 whitespace-nowrap rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground shadow-sm">{t.listening}</span>
       )}
       {error && (
         <span role="alert" className="absolute bottom-full end-0 mb-2 w-56 rounded-lg border bg-background px-2 py-1 text-xs text-destructive shadow-sm">{error}</span>

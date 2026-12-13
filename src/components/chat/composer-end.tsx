@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { VoiceButton } from "../voice/content";
 import { ConverseButton } from "../voice/converse-button";
+import type { Snapshot } from "../voice/hold-pure";
 import { insertAt, replaceIfUnchanged } from "../voice/insert-pure";
 import { copy } from "./config";
 import { queueCopy } from "./queue-config";
@@ -40,11 +41,21 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   /** Live voice mode asked for real work: the text is sent as a normal message. */
   onConverse: (text: string) => void;
 }) {
-  /** The caret and text when the mic was pressed; the dictation lands there while the box is unchanged. */
+  /** The caret and text when recording began; the dictation lands there while the box is unchanged. */
   const begun = useRef<{ start: number; end: number; text: string } | null>(null);
   /** The dictated words in the box and where, so the later cleanup can swap exactly them. */
   const placed = useRef<{ range: [number, number]; piece: string } | null>(null);
-  const onBegin = () => {
+  const onBegin = (before?: Snapshot) => {
+    // A held Space typed one (and may have autocorrected the word before it): the box goes back.
+    if (before && before.text !== textRef.current) {
+      textRef.current = before.text;
+      pendingCaret.current = before.start;
+      setText(before.text);
+    }
+    if (before) {
+      begun.current = before;
+      return;
+    }
     const el = textareaRef.current;
     begun.current = el ? { start: el.selectionStart, end: el.selectionEnd, text: textRef.current } : null;
   };
