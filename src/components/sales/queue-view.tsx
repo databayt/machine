@@ -69,10 +69,7 @@ export function QueueView({ state, names, owners, lang, repo, onChange, onFormul
         label={t(slideCopy.queue)}
         link={t(slideCopy.configQueue)}
         onLink={(from) => setManage({ from })}
-        render={(x, active) => {
-          const { name, detail } = schoolLabel(x, names, owners, t)
-          return <QueueSlide name={name} detail={detail} approved={x.approved} preview={previewOf(waves, x)} isAr={isAr} active={active} onOpen={() => setOpened(x)} />
-        }}
+        render={(x, active) => <QueueSlide name={schoolLabel(x, names, owners, t).name} preview={previewOf(waves, x)} isAr={isAr} active={active} onOpen={() => setOpened(x)} />}
       />
       {manage ? <QueueManager {...data} sends={sends} loop={loop} from={manage.from} onClose={() => setManage(null)} /> : null}
       {opened ? <SchoolDialog {...data} send={opened} onClose={() => setOpened(null)} /> : null}
