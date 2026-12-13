@@ -117,10 +117,13 @@ pub(super) async fn start(b: &dyn Backend, dept: Option<&str>, repo: Option<&str
         b.close_seat(SEAT);
     }
     ensure(b, SEAT, None)?;
-    let brief = fetch_brief(dept, repo, lang).await;
     b.navigate_seat(SEAT, HOME)?;
-    tokio::time::sleep(Duration::from_millis(600)).await;
-    wait_ready(b, SEAT, &adapter, &seat.name).await?;
+    // The brief (~4 s on kun) is fetched while the fresh chat loads.
+    let (brief, ready) = tokio::join!(fetch_brief(dept, repo, lang), async {
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        wait_ready(b, SEAT, &adapter, &seat.name).await
+    });
+    ready?;
     let mut failed = None;
     ask_events(b, SEAT, &opening_message(brief.as_deref(), dept, repo, lang), &mut |e: Event| {
         if let Event::Error { message } = e {
@@ -156,10 +159,19 @@ pub(super) async fn end(b: &dyn Backend) -> Result<Vec<VoiceTurn>, WebError> {
     Ok(voice_turns(&all))
 }
 
+/// One start at a time: a second press while the seat is being briefed is refused, not raced.
+static STARTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 #[tauri::command]
 pub(super) async fn web_voice_start(dept: Option<String>, repo: Option<String>, lang: String) -> Result<(), WebError> {
+    use std::sync::atomic::Ordering;
     let lang = if lang == "en" { "en" } else { "ar" };
-    start(backend()?.as_ref(), dept.as_deref(), repo.as_deref(), lang).await
+    if STARTING.swap(true, Ordering::AcqRel) {
+        return Err(WebError::Busy(SEAT.into()));
+    }
+    let out = start(backend()?.as_ref(), dept.as_deref(), repo.as_deref(), lang).await;
+    STARTING.store(false, Ordering::Release);
+    out
 }
 
 #[tauri::command]

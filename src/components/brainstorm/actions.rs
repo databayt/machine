@@ -161,6 +161,8 @@ async fn web_page<R: Runtime>(app: AppHandle<R>, id: String, url: String, rect: 
         let handle = app.clone();
         let nav_label = name.clone();
         let builder = WebviewBuilder::new(&name, WebviewUrl::External(url))
+            // The in-app kun pages need no mic or camera: refuse every request (WKWebView grants them with no handler).
+            .on_permission_request(|_webview, _kind| tauri::webview::PermissionResponse::Deny)
             .on_navigation(|to| {
                 // The page's own blank frames stay; kun.databayt.org stays; anything else goes to the browser.
                 if page_url_ok(to) || to.scheme() == "about" {
