@@ -16,7 +16,7 @@ import { Pill } from "../support/parts"
 import { adChipDim, adChipLabel, adChipShown } from "./ads-pure"
 import { copy } from "./config"
 import { Chip } from "./parts"
-import { excerpt, isVideoUrl, plannedLocal, whenText } from "./pure"
+import { excerpt, isVideoUrl, plannedLocal } from "./pure"
 import { stateTone } from "./queue-pure"
 import type { QueueItem } from "./types"
 import type { Intent } from "./use-post-dialog"
@@ -55,7 +55,7 @@ export function QueueRow({ item, isAr, hands, busy, dragging, over, grip, rowRef
         ) : (
           <div className="text-muted-foreground flex items-center gap-1.5 text-[11px]">
             <button type="button" disabled={!movable(item)} onClick={startTime} title={t(copy.mTime)} className="hover:text-foreground cursor-pointer tabular-nums hover:underline disabled:cursor-default disabled:no-underline">
-              {item.when ? whenText(item.when, isAr) : t(copy.noDate)}
+              {item.when ? new Date(item.when).toLocaleDateString(isAr ? "ar" : "en", { day: "numeric", month: "short" }) : t(copy.noDate)}
             </button>
             {adChipShown(item.ad) ? (
               <span className={cn(adChipDim(item.ad) && "opacity-50")}>
