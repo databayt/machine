@@ -114,7 +114,6 @@ export function Composer(props: ComposerProps) {
             e.preventDefault();
             submit();
           }}
-          data-composer
           className="flex min-h-[60px] w-full flex-col rounded-[30px] border border-border/60 bg-background p-2 shadow-[0_4px_16px_-10px_rgb(0_0_0/0.10)] transition-shadow focus-within:shadow-[0_4px_18px_-10px_rgb(0_0_0/0.14)]"
         >
           {topChip && <ComposerChip label={topChip.label} onRemove={topChip.onRemove} removeLabel={t(copy.remove)} isAr={isAr} />}
