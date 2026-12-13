@@ -1,7 +1,7 @@
 // sales — the pure half of the outreach Queue: the brands, what a brand's loop config says, which schools send next, and the counts
 // the loop keeps (sends since the last digest, the funnel version). No DOM, no network (node --test src/components/sales/queue-pure.test.ts).
 import type { LoopDoc } from "../docs/loop-switches-pure.ts"
-import type { LineState, Wave, WaveRow } from "./types.ts"
+import type { LineState, Preview, Wave, WaveRow } from "./types.ts"
 
 /** The brands the outreach loop serves, in the order they are served. */
 export const QUEUE_BRANDS = ["hogwarts", "mkan", "kun", "databayt"] as const
@@ -62,6 +62,9 @@ export interface NextSend {
   market: string
   /** Its list is approved, so the person can send it; otherwise it only waits. */
   approved: boolean
+  /** The list it waits in, and which opener it gets there. */
+  wave: string
+  variantId: string
 }
 
 /** The schools not yet sent, in the order they will go: approved lists first, each in its own order; at most `limit`. */
@@ -74,11 +77,14 @@ export function nextSends(waves: Wave[], limit = 12): NextSend[] {
     for (const r of w.rows as WaveRow[]) {
       if (r.sent || seen.has(r.companyId)) continue
       seen.add(r.companyId)
-      out.push({ companyId: r.companyId, market: r.market, approved: w.approved !== null })
+      out.push({ companyId: r.companyId, market: r.market, approved: w.approved !== null, wave: w.wave, variantId: r.variantId })
     }
   }
   return out.slice(0, Math.max(0, limit))
 }
+
+/** The message a school will read: its list's body for its variant; null when the templates were not read. */
+export const previewOf = (waves: Wave[], send: Pick<NextSend, "wave" | "variantId">): Preview | null => waves.find((w) => w.wave === send.wave)?.previews.find((p) => p.variantId === send.variantId) ?? null
 
 /** How many ready schools wait, against the floor the loop keeps. */
 export const stockCount = (waves: Wave[]): number => nextSends(waves, Number.MAX_SAFE_INTEGER).length

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { emptyConfig, type LoopDoc } from "../docs/loop-switches-pure.ts"
-import { DEFAULT_BRAND, brandLoop, canSendNow, funnelVersion, nextSends, queueBrandOf, sinceDigest, stockCount } from "./queue-pure.ts"
+import { DEFAULT_BRAND, brandLoop, canSendNow, funnelVersion, nextSends, previewOf, queueBrandOf, sinceDigest, stockCount } from "./queue-pure.ts"
 import type { LineState, Wave } from "./types.ts"
 
 const row = (companyId: string, sent = false, market = "sd") => ({ companyId, lane: "", segment: "", variantId: "", sent, market })
@@ -50,6 +50,16 @@ test("the next sends are the unsent schools, approved lists first, each once", (
   assert.equal(nextSends(waves, 2).length, 2)
   assert.equal(stockCount(waves), 3)
   assert.deepEqual(nextSends([]), [])
+})
+
+test("a school reads the body of its own list and variant", () => {
+  const body = { variantId: "v2", lane: "whatsapp", lang: "ar", body: "hello", video: null }
+  const w: Wave = { ...wave("w1", [{ ...row("a"), variantId: "v2" }], true), previews: [body] }
+  const [send] = nextSends([w])
+  assert.deepEqual([send?.wave, send?.variantId], ["w1", "v2"])
+  assert.equal(previewOf([w], send!), body)
+  assert.equal(previewOf([w], { wave: "w9", variantId: "v2" }), null)
+  assert.equal(previewOf([w], { wave: "w1", variantId: "v9" }), null)
 })
 
 test("a send is allowed while the line runs and today's cap is not reached", () => {
