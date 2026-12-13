@@ -90,7 +90,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
       <DialogContent dir={rtl ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[min(46rem,calc(100vh-8rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[43rem]">
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-12 py-5">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-14 py-5">
           <ErrorLine error={m.message} />
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
