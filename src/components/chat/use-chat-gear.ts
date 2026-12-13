@@ -12,7 +12,7 @@ import type { Bag8 } from "./chat-bag";
 
 export function useChatGear(s: Bag8) {
   const {
-    ctx, t, slotsRef, filmRef, sourceRef, lang, busy, refresh, settingsOpen, setSettingsOpen, onFilm, onSettings,
+    ctx, t, stageChat, slotsRef, filmRef, sourceRef, lang, busy, refresh, settingsOpen, setSettingsOpen, onFilm, onSettings,
     autoStart, focusRef, boxHas, late,
   } = s;
   // One gear for every department, from `station settings`: Video keeps its film strip as the whole panel.
@@ -58,6 +58,7 @@ export function useChatGear(s: Bag8) {
     open: settingsOpen,
     onOpenChange: setSettingsOpen,
     onStage: (name) => onStageRef.current(name),
+    stageOpen: stageChat.current ? { film: stageChat.current.film, stage: stageChat.current.stage } : null,
     onFilm,
     onSettings,
     focus: gearFocus,

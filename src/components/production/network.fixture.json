@@ -1,0 +1,1019 @@
+{
+ "repos": [
+  {
+   "id": "hogwarts",
+   "brand": "hogwarts"
+  }
+ ],
+ "brands": [
+  {
+   "id": "hogwarts",
+   "label": {
+    "en": "Hogwarts",
+    "ar": "بالقلم"
+   },
+   "ready": true,
+   "lanes": [
+    "introduction",
+    "tutorial",
+    "promo",
+    "tip"
+   ]
+  }
+ ],
+ "lanes": [
+  {
+   "id": "introduction",
+   "label": {
+    "en": "Introduction",
+    "ar": "تعريفي"
+   },
+   "purpose": "promote"
+  },
+  {
+   "id": "tutorial",
+   "label": {
+    "en": "Tutorial",
+    "ar": "شرح خطوة بخطوة"
+   },
+   "purpose": "teach"
+  },
+  {
+   "id": "promo",
+   "label": {
+    "en": "Promo",
+    "ar": "ترويجي"
+   },
+   "purpose": "promote"
+  },
+  {
+   "id": "tip",
+   "label": {
+    "en": "Tip",
+    "ar": "نصيحة"
+   },
+   "purpose": "value"
+  }
+ ],
+ "stages": [
+  {
+   "key": "request",
+   "n": 1,
+   "label": {
+    "en": "Request",
+    "ar": "الطلب"
+   },
+   "gate": null,
+   "tool": "produce"
+  },
+  {
+   "key": "research",
+   "n": 2,
+   "label": {
+    "en": "Research",
+    "ar": "البحث"
+   },
+   "gate": null,
+   "tool": "explore"
+  },
+  {
+   "key": "brief",
+   "n": 3,
+   "label": {
+    "en": "Brief",
+    "ar": "الملخص"
+   },
+   "gate": null,
+   "tool": "video-agent"
+  },
+  {
+   "key": "script",
+   "n": 4,
+   "label": {
+    "en": "Script",
+    "ar": "السكربت"
+   },
+   "gate": "script",
+   "tool": "video-agent"
+  },
+  {
+   "key": "storyboard",
+   "n": 5,
+   "label": {
+    "en": "Storyboard",
+    "ar": "القصة المصورة"
+   },
+   "gate": null,
+   "tool": "video-agent"
+  },
+  {
+   "key": "assets",
+   "n": 6,
+   "label": {
+    "en": "Assets",
+    "ar": "الأصول"
+   },
+   "gate": null,
+   "tool": "shoot"
+  },
+  {
+   "key": "visual",
+   "n": 7,
+   "label": {
+    "en": "Visual",
+    "ar": "المرئيات"
+   },
+   "gate": "look",
+   "tool": "blender"
+  },
+  {
+   "key": "audio",
+   "n": 8,
+   "label": {
+    "en": "Audio",
+    "ar": "الصوت"
+   },
+   "gate": null,
+   "tool": "voice"
+  },
+  {
+   "key": "edit",
+   "n": 9,
+   "label": {
+    "en": "Edit",
+    "ar": "المونتاج"
+   },
+   "gate": null,
+   "tool": "filmcraft"
+  },
+  {
+   "key": "render",
+   "n": 10,
+   "label": {
+    "en": "Render",
+    "ar": "الإخراج"
+   },
+   "gate": null,
+   "tool": "filmcraft"
+  },
+  {
+   "key": "qa",
+   "n": 11,
+   "label": {
+    "en": "QA",
+    "ar": "فحص الجودة"
+   },
+   "gate": null,
+   "tool": "media-qa"
+  },
+  {
+   "key": "approval",
+   "n": 12,
+   "label": {
+    "en": "Approval",
+    "ar": "الاعتماد"
+   },
+   "gate": "version",
+   "tool": "person"
+  },
+  {
+   "key": "cdn",
+   "n": 13,
+   "label": {
+    "en": "CDN",
+    "ar": "الرفع"
+   },
+   "gate": null,
+   "tool": "ship"
+  },
+  {
+   "key": "publish",
+   "n": 14,
+   "label": {
+    "en": "Publish",
+    "ar": "النشر"
+   },
+   "gate": "publish",
+   "tool": "publish"
+  }
+ ],
+ "tools": [
+  {
+   "id": "produce",
+   "label": "produce (the ledger)",
+   "kind": "script",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "person",
+   "label": "A person's yes",
+   "kind": "person",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "video-agent",
+   "label": "The video agent, drafting with a Sonnet sub-agent",
+   "kind": "agent",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "explore",
+   "label": "An Explore agent with a written brief",
+   "kind": "agent",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "shoot",
+   "label": "shoot: stills of real product screens",
+   "kind": "skill",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "record",
+   "label": "record: video of real product flows",
+   "kind": "skill",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "blender",
+   "label": "Blender on this Mac (blender.sh, MCP blender / blender-lab)",
+   "kind": "mcp",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "blender-order",
+   "label": "A Blender work order to a teammate",
+   "kind": "person",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "gemini-web",
+   "label": "Nano Banana in the Gemini app seat (scripts/gemini-web.mjs)",
+   "kind": "seat",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "chatgpt-seat",
+   "label": "ChatGPT image seat (a person pastes the prompt)",
+   "kind": "person",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "higgs",
+   "label": "Higgsfield",
+   "kind": "skill",
+   "paid": true,
+   "state": "paid"
+  },
+  {
+   "id": "gemini-seat-video",
+   "label": "Veo in the Gemini app seat (a person pastes the prompt)",
+   "kind": "person",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "veo-api",
+   "label": "Veo by API (scripts/gemini-media.mjs)",
+   "kind": "script",
+   "paid": true,
+   "state": "paid"
+  },
+  {
+   "id": "fal",
+   "label": "fal: Seedance, Kling, Veo by API",
+   "kind": "mcp",
+   "paid": true,
+   "state": "paid"
+  },
+  {
+   "id": "hyperframes",
+   "label": "HyperFrames motion graphics (hf.sh)",
+   "kind": "skill",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "carousel",
+   "label": "Carousel engine: cards with real Thmanyah type",
+   "kind": "skill",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "voice",
+   "label": "voice.mjs: the Gemini stock voice in the market's dialect",
+   "kind": "script",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "chatterbox",
+   "label": "Chatterbox clone of one consenting teammate (local)",
+   "kind": "script",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "elevenlabs",
+   "label": "ElevenLabs: voice, dubbing, effects, music",
+   "kind": "mcp",
+   "paid": true,
+   "state": "paid"
+  },
+  {
+   "id": "brand-bed",
+   "label": "The brand's music bed from the kit",
+   "kind": "script",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "lyria",
+   "label": "Lyria RealTime music bed (edit/scripts/media/lyria.py, free tier, AI-music label)",
+   "kind": "script",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "media-use",
+   "label": "media-use: free music, effects and stock libraries, licence recorded",
+   "kind": "skill",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "epidemic",
+   "label": "Epidemic Sound: licensed music and effects",
+   "kind": "mcp",
+   "paid": true,
+   "state": "paid"
+  },
+  {
+   "id": "filmcraft",
+   "label": "FilmCraft (fc/assemble.mjs, MCP filmcraft)",
+   "kind": "mcp",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "video-use",
+   "label": "video-use: transcript-driven cuts of real footage",
+   "kind": "skill",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "media-qa",
+   "label": "The media-qa agent",
+   "kind": "agent",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "ship",
+   "label": "produce ship (the CDN video tier)",
+   "kind": "script",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "publish",
+   "label": "publish and facebook, after the publish gate",
+   "kind": "skill",
+   "paid": false,
+   "state": "free"
+  },
+  {
+   "id": "remotion",
+   "label": "Remotion",
+   "kind": "off",
+   "paid": false,
+   "state": "off"
+  },
+  {
+   "id": "saas-promo-video",
+   "label": "saas-promo-video",
+   "kind": "off",
+   "paid": false,
+   "state": "off"
+  }
+ ],
+ "routes": {
+  "hogwarts/introduction": [
+   {
+    "stage": "request",
+    "skipped": false,
+    "tool": "produce",
+    "rungs": [
+     "produce"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "research",
+    "skipped": false,
+    "tool": "explore",
+    "rungs": [
+     "explore"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "brief",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "script",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": "script"
+   },
+   {
+    "stage": "storyboard",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "assets",
+    "skipped": false,
+    "tool": "shoot",
+    "rungs": [
+     "shoot",
+     "record",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "hyperframes",
+     "carousel"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "visual",
+    "skipped": false,
+    "tool": "blender",
+    "rungs": [
+     "blender",
+     "blender-order",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "gemini-seat-video",
+     "veo-api",
+     "fal",
+     "hyperframes",
+     "carousel",
+     "shoot",
+     "record"
+    ],
+    "gate": "look"
+   },
+   {
+    "stage": "audio",
+    "skipped": false,
+    "tool": "voice",
+    "rungs": [
+     "voice",
+     "chatterbox",
+     "elevenlabs",
+     "brand-bed",
+     "lyria",
+     "media-use",
+     "epidemic"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "edit",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft",
+     "video-use"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "render",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "qa",
+    "skipped": false,
+    "tool": "media-qa",
+    "rungs": [
+     "media-qa"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "approval",
+    "skipped": false,
+    "tool": "person",
+    "rungs": [
+     "person"
+    ],
+    "gate": "version"
+   },
+   {
+    "stage": "cdn",
+    "skipped": false,
+    "tool": "ship",
+    "rungs": [
+     "ship"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "publish",
+    "skipped": false,
+    "tool": "publish",
+    "rungs": [
+     "publish"
+    ],
+    "gate": "publish"
+   }
+  ],
+  "hogwarts/tutorial": [
+   {
+    "stage": "request",
+    "skipped": false,
+    "tool": "produce",
+    "rungs": [
+     "produce"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "research",
+    "skipped": false,
+    "tool": "explore",
+    "rungs": [
+     "explore"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "brief",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "script",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": "script"
+   },
+   {
+    "stage": "storyboard",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "assets",
+    "skipped": false,
+    "tool": "shoot",
+    "rungs": [
+     "shoot",
+     "record",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "hyperframes",
+     "carousel"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "visual",
+    "skipped": false,
+    "tool": "shoot",
+    "rungs": [
+     "blender",
+     "blender-order",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "gemini-seat-video",
+     "veo-api",
+     "fal",
+     "hyperframes",
+     "carousel",
+     "shoot",
+     "record"
+    ],
+    "gate": "look"
+   },
+   {
+    "stage": "audio",
+    "skipped": false,
+    "tool": "voice",
+    "rungs": [
+     "voice",
+     "chatterbox",
+     "elevenlabs",
+     "brand-bed",
+     "lyria",
+     "media-use",
+     "epidemic"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "edit",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft",
+     "video-use"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "render",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "qa",
+    "skipped": false,
+    "tool": "media-qa",
+    "rungs": [
+     "media-qa"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "approval",
+    "skipped": false,
+    "tool": "person",
+    "rungs": [
+     "person"
+    ],
+    "gate": "version"
+   },
+   {
+    "stage": "cdn",
+    "skipped": false,
+    "tool": "ship",
+    "rungs": [
+     "ship"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "publish",
+    "skipped": false,
+    "tool": "publish",
+    "rungs": [
+     "publish"
+    ],
+    "gate": "publish"
+   }
+  ],
+  "hogwarts/promo": [
+   {
+    "stage": "request",
+    "skipped": false,
+    "tool": "produce",
+    "rungs": [
+     "produce"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "research",
+    "skipped": true,
+    "tool": null,
+    "rungs": []
+   },
+   {
+    "stage": "brief",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "script",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": "script"
+   },
+   {
+    "stage": "storyboard",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "assets",
+    "skipped": false,
+    "tool": "shoot",
+    "rungs": [
+     "shoot",
+     "record",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "hyperframes",
+     "carousel"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "visual",
+    "skipped": false,
+    "tool": "gemini-web",
+    "rungs": [
+     "blender",
+     "blender-order",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "gemini-seat-video",
+     "veo-api",
+     "fal",
+     "hyperframes",
+     "carousel",
+     "shoot",
+     "record"
+    ],
+    "gate": "look"
+   },
+   {
+    "stage": "audio",
+    "skipped": false,
+    "tool": "voice",
+    "rungs": [
+     "voice",
+     "chatterbox",
+     "elevenlabs",
+     "brand-bed",
+     "lyria",
+     "media-use",
+     "epidemic"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "edit",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft",
+     "video-use"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "render",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "qa",
+    "skipped": false,
+    "tool": "media-qa",
+    "rungs": [
+     "media-qa"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "approval",
+    "skipped": false,
+    "tool": "person",
+    "rungs": [
+     "person"
+    ],
+    "gate": "version"
+   },
+   {
+    "stage": "cdn",
+    "skipped": false,
+    "tool": "ship",
+    "rungs": [
+     "ship"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "publish",
+    "skipped": false,
+    "tool": "publish",
+    "rungs": [
+     "publish"
+    ],
+    "gate": "publish"
+   }
+  ],
+  "hogwarts/tip": [
+   {
+    "stage": "request",
+    "skipped": false,
+    "tool": "produce",
+    "rungs": [
+     "produce"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "research",
+    "skipped": false,
+    "tool": "explore",
+    "rungs": [
+     "explore"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "brief",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "script",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": "script"
+   },
+   {
+    "stage": "storyboard",
+    "skipped": false,
+    "tool": "video-agent",
+    "rungs": [
+     "video-agent"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "assets",
+    "skipped": false,
+    "tool": "shoot",
+    "rungs": [
+     "shoot",
+     "record",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "hyperframes",
+     "carousel"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "visual",
+    "skipped": false,
+    "tool": "hyperframes",
+    "rungs": [
+     "blender",
+     "blender-order",
+     "gemini-web",
+     "chatgpt-seat",
+     "higgs",
+     "gemini-seat-video",
+     "veo-api",
+     "fal",
+     "hyperframes",
+     "carousel",
+     "shoot",
+     "record"
+    ],
+    "gate": "look"
+   },
+   {
+    "stage": "audio",
+    "skipped": false,
+    "tool": "voice",
+    "rungs": [
+     "voice",
+     "chatterbox",
+     "elevenlabs",
+     "brand-bed",
+     "lyria",
+     "media-use",
+     "epidemic"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "edit",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft",
+     "video-use"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "render",
+    "skipped": false,
+    "tool": "filmcraft",
+    "rungs": [
+     "filmcraft"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "qa",
+    "skipped": false,
+    "tool": "media-qa",
+    "rungs": [
+     "media-qa"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "approval",
+    "skipped": false,
+    "tool": "person",
+    "rungs": [
+     "person"
+    ],
+    "gate": "version"
+   },
+   {
+    "stage": "cdn",
+    "skipped": false,
+    "tool": "ship",
+    "rungs": [
+     "ship"
+    ],
+    "gate": null
+   },
+   {
+    "stage": "publish",
+    "skipped": false,
+    "tool": "publish",
+    "rungs": [
+     "publish"
+    ],
+    "gate": "publish"
+   }
+  ]
+ }
+}

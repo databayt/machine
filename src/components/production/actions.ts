@@ -2,7 +2,8 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { type Film, parseStatus } from "./film"
-import type { Brand, FilmSummary } from "./types"
+import { type Graph, parseGraph } from "./network-pure"
+import type { Brand, FilmSummary, ToolReady } from "./types"
 
 /** A film's status with the raw shot list and asset manifest beside it (parsed into scenes by `parseScenes`). */
 export interface FilmData {
@@ -83,4 +84,27 @@ export async function lockStage(id: string, stage: string | null, opts: { set?: 
 export async function savePlan(plan: string): Promise<string> {
   if (!isTauri()) throw new Error("not in the machine app")
   return invoke<string>("plugin:production|production_save_plan", { plan })
+}
+
+let graph: Promise<Graph | null> | null = null
+
+/** The video line as one graph (kun's `video-network.mjs`), read once per session; null outside the app or from a kun without it. */
+export function loadNetwork(): Promise<Graph | null> {
+  if (!isTauri()) return Promise.resolve(null)
+  if (!graph) {
+    graph = invoke<unknown>("plugin:production|production_network").then(parseGraph, () => null)
+    void graph.then((g) => g ?? (graph = null))
+  }
+  return graph
+}
+
+/** Which paid tools are set up on this Mac, by id; null when it cannot be read (every paid tool then shows as not set up). */
+export async function loadReady(): Promise<Record<string, boolean> | null> {
+  if (!isTauri()) return null
+  try {
+    const rows = await invoke<ToolReady[]>("plugin:production|production_tools")
+    return Object.fromEntries(rows.map((r) => [r.id, r.ready]))
+  } catch {
+    return null
+  }
 }

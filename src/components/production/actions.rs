@@ -6,11 +6,12 @@ use tauri::{Runtime, ipc::Invoke};
 use super::{
     assets::{BRANDS, brand_in, exist_in, thumb_of},
     brand::{Brand, parse_brand},
-    config::{LIST_TIMEOUT, LOCK_TIMEOUT, STATUS_TIMEOUT},
+    config::{LIST_TIMEOUT, LOCK_TIMEOUT, NETWORK_TIMEOUT, STATUS_TIMEOUT},
     films::{projects_root, status_in},
     list::{FilmSummary, parse_list},
+    network::{NETWORK_SCRIPT, TOOLS_SCRIPT, ToolReady, check_graph, parse_tools},
     plan::{check_plan, check_spec, lock_args, now_ms, plan_path, spec_path, write_video_file},
-    produce::{json_of, list_args, run_produce, run_produce_with, status_args},
+    produce::{json_of, list_args, run_kun_script, run_produce, run_produce_with, status_args},
     types::ProductionError,
 };
 use crate::pack;
@@ -102,6 +103,25 @@ fn production_exist(paths: Vec<String>) -> Vec<bool> {
     dirs::home_dir().map_or_else(|| vec![false; paths.len()], |h| exist_in(&paths, &h))
 }
 
+/// `production_network` — the whole video line as one graph (`video-network.mjs --json`), checked for its shape.
+#[tauri::command]
+async fn production_network() -> Result<Value, ProductionError> {
+    let out = run_kun_script(NETWORK_SCRIPT, vec!["--json".to_owned()], NETWORK_TIMEOUT).await?;
+    json_of(&out)
+        .filter(|v| check_graph(v).is_some())
+        .ok_or_else(|| ProductionError::Run("the video network printed something that is not a graph".to_owned()))
+}
+
+/// `production_tools` — which paid tools are set up here (`video-tools.mjs list --json`); free tools are not listed.
+#[tauri::command]
+async fn production_tools() -> Result<Vec<ToolReady>, ProductionError> {
+    let out = run_kun_script(TOOLS_SCRIPT, vec!["list".to_owned(), "--json".to_owned()], NETWORK_TIMEOUT).await?;
+    json_of(&out)
+        .filter(Value::is_array)
+        .map(|raw| parse_tools(&raw))
+        .ok_or_else(|| ProductionError::Run("the video tools printed something that is not a list".to_owned()))
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
@@ -113,5 +133,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         production_exist,
         production_lock,
         production_save_plan,
+        production_network,
+        production_tools,
     ]
 }

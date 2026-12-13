@@ -14,3 +14,8 @@ export type FilmSummary = { id: string, title: string, brand: string, slug: stri
  * `updatedAt`, else `updated`, else `createdAt` (ISO), for the default pick.
  */
 updated: string, next: string | null, focus: Array<string>, };
+
+/**
+ * A paid tool and whether it is set up on this computer.
+ */
+export type ToolReady = { id: string, ready: boolean, };

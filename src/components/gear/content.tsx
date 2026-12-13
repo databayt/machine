@@ -44,6 +44,8 @@ export interface GearOptions {
   onOpenChange: (open: boolean) => void
   /** Video only: a stage card was tapped. */
   onStage: (stage: string) => void
+  /** Video only: the stage the chat has open, with its film (the Network tab pulses it while a run is busy). */
+  stageOpen?: { film: string; stage: string } | null
   /** Video only: the selected film. */
   onFilm: (id: string | null) => void
   /** The choices' slots (without the reserved `new`), whenever they change: every later fill carries them. */
@@ -177,6 +179,7 @@ export function useGear(o: GearOptions): Gear {
         repo={repo}
         busy={busy}
         onStage={onStage}
+        stageOpen={o.stageOpen}
         onFilm={onFilmReset}
         open={open}
         onOpenChange={onOpenChange}

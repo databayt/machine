@@ -10,6 +10,7 @@ import { filmData, listFilms, lockStage, type FilmData } from "./actions"
 import { copy } from "./config"
 import { defaultFilm } from "./film"
 import { FilmList } from "./film-list"
+import { NetworkTab } from "./network"
 import { readSaved, writeSaved } from "./saved"
 import { StageList } from "./stage-list"
 import type { FilmSummary } from "./types"
@@ -49,6 +50,7 @@ export function ProductionStrip({
   selects,
   onTouch,
   holds,
+  stageOpen = null,
 }: {
   isAr: boolean
   repo: string
@@ -73,6 +75,8 @@ export function ProductionStrip({
   onTouch?: (key: string, changed: boolean) => void
   /** Props for the panel's root: what holds the clock of "enough" (a field with focus, an open list, a moving pointer). */
   holds?: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }
+  /** The stage the chat has open (with its film), for the Network tab: a busy run pulses it. */
+  stageOpen?: { film: string; stage: string } | null
 }) {
   const t = tr(isAr)
   const l = (x: L) => (isAr ? x.ar : x.en)
@@ -229,6 +233,8 @@ export function ProductionStrip({
             <TabsContent key={x.id} value={x.id} className="m-0 max-h-[min(38vh,20rem)] overflow-auto">
               {x.id === "stages" ? (
                 <StageList film={film} t={t} onStage={onStage} />
+              ) : x.source === "network" ? (
+                <NetworkTab isAr={isAr} repo={repo} t={t} films={films} id={id} film={film} busy={busy} open={stageOpen} onStage={onStage} />
               ) : x.source ? (
                 <FilmList
                   films={films}

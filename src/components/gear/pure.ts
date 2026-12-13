@@ -214,6 +214,8 @@ export function firstTab(doc: SettingsDoc): string | null {
 export const LEDGER = "ledger"
 /** The sources the generic panel can draw. Any other source ("schools", "calendar", …) hides its tab for now. */
 export const GEAR_SOURCES: readonly string[] = [
+  // Video: the line as a map, lit by the films on it (drawn by the film strip, which owns the open film).
+  "network",
   // Support: one tab per view of the desk. `support-panel` is Waiting; older apps know only that id and draw the whole desk.
   "support-panel",
   "support-open",
