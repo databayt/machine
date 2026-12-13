@@ -10,6 +10,12 @@ const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platfor
 export interface VoiceKeys {
   /** The mic is idle and able: built, and its model on disk. */
   ready: () => boolean
+  /** Able to talk, at once or when the clip being transcribed is done. */
+  open: () => boolean
+  /** How many times dictation has written into the box: a snapshot older than the last one is not put back. */
+  written: () => number
+  /** Puts the box back as it was before the held Space typed. */
+  untype: (before: Snapshot) => void
   /** `before`: the box without the space the hold typed. */
   begin: (before?: Snapshot) => Promise<void>
   finish: () => Promise<void>
@@ -24,6 +30,9 @@ export interface VoiceKeys {
 export function useVoiceKeys(button: RefObject<HTMLButtonElement | null>, keys: RefObject<VoiceKeys>): void {
   useEffect(() => {
     let altHeld = false
+    let armedAt = 0
+    /** The snapshot, unless a transcript has landed since it was taken. */
+    const fresh = (before?: Snapshot) => (keys.current.written() === armedAt ? before : undefined)
     const box = () => {
       const at = document.activeElement
       return at instanceof HTMLTextAreaElement && button.current?.closest("form")?.contains(at) ? at : null
@@ -31,7 +40,12 @@ export function useVoiceKeys(button: RefObject<HTMLButtonElement | null>, keys: 
     const hold = createHold({
       onStart: (before) => {
         // Focus moved while Space was down: nothing to talk into.
-        if (box()) void keys.current.begin(before)
+        if (box()) void keys.current.begin(fresh(before))
+      },
+      idle: () => keys.current.ready(),
+      onBusy: (before) => {
+        const b = fresh(before)
+        if (b) keys.current.untype(b)
       },
       onRelease: () => void keys.current.finish(),
     })
@@ -58,7 +72,9 @@ export function useVoiceKeys(button: RefObject<HTMLButtonElement | null>, keys: 
       }
       const swallow = hold.down({ space, modified: e.altKey || e.ctrlKey || e.metaKey || e.shiftKey, repeat: e.repeat }, () => {
         const el = box()
-        return el && keys.current.ready() ? { text: el.value, start: el.selectionStart, end: el.selectionEnd } : null
+        if (!el || !keys.current.open()) return null
+        armedAt = keys.current.written()
+        return { text: el.value, start: el.selectionStart, end: el.selectionEnd }
       })
       if (swallow) e.preventDefault()
     }

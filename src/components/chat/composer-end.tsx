@@ -45,13 +45,14 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   const begun = useRef<{ start: number; end: number; text: string } | null>(null);
   /** The dictated words in the box and where, so the later cleanup can swap exactly them. */
   const placed = useRef<{ range: [number, number]; piece: string } | null>(null);
+  // A held Space typed one (and may have autocorrected the word before it): the box goes back.
+  const onUntype = (before: Snapshot) => {
+    if (before.text === textRef.current) return;
+    textRef.current = before.text;
+    pendingCaret.current = before.start;
+    setText(before.text);
+  };
   const onBegin = (before?: Snapshot) => {
-    // A held Space typed one (and may have autocorrected the word before it): the box goes back.
-    if (before && before.text !== textRef.current) {
-      textRef.current = before.text;
-      pendingCaret.current = before.start;
-      setText(before.text);
-    }
     if (before) {
       begun.current = before;
       return;
@@ -96,6 +97,7 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
           polish={polish}
           onDraft={setDraftNow}
           onBegin={onBegin}
+          onUntype={onUntype}
           onTranscript={onTranscript}
           onCleaned={onCleaned}
         />

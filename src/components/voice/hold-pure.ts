@@ -12,8 +12,12 @@ export interface Snapshot {
 }
 
 export interface HoldOptions {
-  /** The hold is long enough: start recording. */
-  onStart: (before: Snapshot) => void
+  /** The hold is long enough: start recording. No snapshot after a wait: the box has moved on. */
+  onStart: (before?: Snapshot) => void
+  /** False while the last clip is still being transcribed: the recording waits, Space still down. */
+  idle?: () => boolean
+  /** Held, but not idle yet: take the typed space back. */
+  onBusy?: (before: Snapshot) => void
   /** Space came up after a start: stop and transcribe. */
   onRelease: () => void
   delay?: number
@@ -26,26 +30,42 @@ const timer = (fn: () => void, ms: number) => {
   return () => clearTimeout(id)
 }
 
+/** How often a held Space looks again while the last clip is transcribed. */
+const AGAIN_MS = 100
+
 export interface Hold {
   down: (key: { space: boolean; modified: boolean; repeat: boolean }, before: () => Snapshot | null) => boolean
   release: () => void
   reset: () => void
 }
 
-export function createHold({ onStart, onRelease, delay = HOLD_SPACE_MS, later = timer }: HoldOptions): Hold {
+export function createHold({ onStart, onRelease, idle = () => true, onBusy, delay = HOLD_SPACE_MS, later = timer }: HoldOptions): Hold {
   let state: "idle" | "armed" | "held" = "idle"
   let disarm: (() => void) | null = null
+  let started = false
+
+  const start = (before?: Snapshot) => {
+    disarm = null
+    if (idle()) {
+      started = true
+      onStart(before)
+      return
+    }
+    if (before) onBusy?.(before)
+    disarm = later(() => start(), AGAIN_MS)
+  }
 
   const reset = () => {
     disarm?.()
     disarm = null
     state = "idle"
+    started = false
   }
 
   const release = () => {
-    const was = state
+    const was = started
     reset()
-    if (was === "held") onRelease()
+    if (was) onRelease()
   }
 
   return {
@@ -65,9 +85,8 @@ export function createHold({ onStart, onRelease, delay = HOLD_SPACE_MS, later = 
       if (!snapshot) return false
       state = "armed"
       disarm = later(() => {
-        disarm = null
         state = "held"
-        onStart(snapshot)
+        start(snapshot)
       }, delay)
       return false // the space types at once; the hold takes it back
     },

@@ -27,6 +27,8 @@ interface VoiceButtonProps {
   polish?: (text: string) => string
   /** Recording starts: the composer notes where the caret is, so the words land there. A held Space passes the box as it was before it. */
   onBegin?: (before?: Snapshot) => void
+  /** Puts the box back as it was before a held Space typed into it. */
+  onUntype?: (before: Snapshot) => void
   /** The model cleanup, later and only when it changed the words: `heard` is what `onTranscript` got. */
   onCleaned?: (heard: string, cleaned: string) => void
 }
@@ -44,7 +46,7 @@ const HOLD_MS = 300
  * downloads the speech model. Disabled outside the machine app.
  */
 
-export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish, onBegin, onCleaned }: VoiceButtonProps) {
+export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish, onBegin, onUntype, onCleaned }: VoiceButtonProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [status, setStatus] = useState<VoiceStatus | null>(null)
@@ -58,7 +60,8 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
   const discarded = useRef(false) // Esc while the transcript was on its way
   const draft = useRef<string | null>(null)
   const button = useRef<HTMLButtonElement>(null)
-  const keys = useRef<VoiceKeys>({ ready: () => false, begin: async () => {}, finish: async () => {}, cancel: () => false })
+  const written = useRef(0)
+  const keys = useRef<VoiceKeys>({ ready: () => false, open: () => false, written: () => 0, untype: () => {}, begin: async () => {}, finish: async () => {}, cancel: () => false })
   useVoiceKeys(button, keys)
 
   const setMode = (m: Mode) => {
@@ -113,7 +116,9 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     onDraft?.(d)
   }
 
-  const ready = () => mode.current === "idle" && available && !!status?.built && status.model_ready
+  const able = () => available && !!status?.built && status.model_ready
+  const ready = () => mode.current === "idle" && able()
+  const open = () => (mode.current === "idle" || mode.current === "working") && able()
 
   async function begin(before?: Snapshot) {
     if (!ready()) return
@@ -122,6 +127,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     pending.current = null
     discarded.current = false
     performance.mark("voice-press")
+    if (before) onUntype?.(before)
     onBegin?.(before)
     try {
       const rec = await startLiveRecording({ lang, context: context ?? {}, onDraft: showDraft })
@@ -162,6 +168,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
       const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
       if (result.text && !discarded.current) {
         const fixed = polish ? polish(result.text) : result.text
+        written.current++
         onTranscript(fixed) // the words are in the box now; the cleanup never holds the button
         markText({ lang: result.language, model: small ?? "base", audioMs: (pcm.length / sampleRate) * 1000 })
         // A private department keeps the deterministic text (voiceClean answers null).
@@ -180,7 +187,10 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
   async function cleanUp(fixed: string, dept: string) {
     const cleaned = await voiceClean(fixed, dept).catch(() => null)
     const changed = !!cleaned?.trim() && cleaned.trim() !== fixed.trim()
-    if (changed) onCleaned?.(fixed, cleaned!)
+    if (changed) {
+      written.current++
+      onCleaned?.(fixed, cleaned!)
+    }
     performance.mark("voice-cleaned")
     logTiming(changed)
   }
@@ -205,7 +215,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     return true
   }
 
-  keys.current = { ready, begin, finish, cancel }
+  keys.current = { ready, open, written: () => written.current, untype: (b) => onUntype?.(b), begin, finish, cancel }
 
   const needsModel = available && status?.built && !status.model_ready
   const disabled = !available || status?.built === false || phase === "working" || phase === "downloading"

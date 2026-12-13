@@ -12,7 +12,7 @@ function rig(before: Snapshot | null = BOX) {
   const log: string[] = []
   let fire: (() => void) | null = null
   const hold = createHold({
-    onStart: (s) => log.push(`start:${s.text}@${s.start}`),
+    onStart: (s) => log.push(`start:${s?.text}@${s?.start}`),
     onRelease: () => log.push("release"),
     later: (fn) => {
       fire = fn
@@ -92,4 +92,57 @@ test("reset after Esc: the release that follows stops nothing", () => {
   r.hold.reset()
   r.hold.release()
   assert.deepEqual(r.log, ["start:fix the@7"])
+})
+
+test("held while the last clip is transcribed: the space comes back out, then it records", () => {
+  const log: string[] = []
+  let fire: (() => void) | null = null
+  let busy = true
+  const hold = createHold({
+    onStart: (s) => log.push(`start:${s?.text ?? "-"}`),
+    onRelease: () => log.push("release"),
+    idle: () => !busy,
+    onBusy: (s) => log.push(`untype:${s.text}`),
+    later: (fn) => {
+      fire = fn
+      return () => {
+        fire = null
+      }
+    },
+  })
+  const elapse = () => {
+    const fn = fire as (() => void) | null
+    fire = null
+    fn?.()
+  }
+  hold.down(SPACE, () => BOX)
+  elapse()
+  assert.equal(hold.down(REPEAT, () => BOX), true)
+  elapse()
+  busy = false
+  elapse()
+  hold.release()
+  assert.deepEqual(log, ["untype:fix the", "start:-", "release"])
+})
+
+test("released before the wait ends: nothing starts and nothing stops", () => {
+  const log: string[] = []
+  let fire: (() => void) | null = null
+  const hold = createHold({
+    onStart: () => log.push("start"),
+    onRelease: () => log.push("release"),
+    idle: () => false,
+    later: (fn) => {
+      fire = fn
+      return () => {
+        fire = null
+      }
+    },
+  })
+  hold.down(SPACE, () => BOX)
+  const first = fire as (() => void) | null
+  first?.()
+  hold.release()
+  assert.equal(fire, null)
+  assert.deepEqual(log, [])
 })
