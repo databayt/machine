@@ -1,0 +1,147 @@
+# Voice eval — the speech-to-text scorecard
+
+`Kun --voice-eval` runs a folder of recorded clips through the dictation path the app uses today and prints
+a scorecard: word error rate per language, how many product names came out right, and seconds per clip.
+Every later speech change (a new model, new hotwords, a new engine) is judged against this baseline.
+The numbers mean nothing without the clips, so this page is mostly about recording them.
+
+## The clip set
+
+60 clips to start: 20 Arabic, 20 English, 20 mixed (Arabic with English product names).
+
+- At least 5 teammates, each on their own laptop with their own microphone.
+- Say the six product names (hogwarts, mkan, balqalam, kun, souq, shifa) often: aim for about 100 name
+  occurrences across the set. Say them in every language group.
+- Some noisy rooms (a cafe, a fan, a street window) and at least one quiet speaker.
+- One sentence per clip, 3 to 15 seconds. Speak as you dictate, not as you read.
+
+### Naming
+
+A clip is `name.wav` plus `name.txt`. The name is dash-separated parts:
+
+- exactly one language part: `ar`, `en` or `mixed`;
+- optional `names` (the clip is about product names) and `noisy` (a loud room);
+- anything else is free: the speaker, a number.
+
+Examples: `ar-cmd-1`, `mixed-names-osman-03`, `en-noisy-2`. A `.wav` with no `.txt`, or with no language
+part, is skipped and listed by name in the output. Two language parts is also skipped.
+
+### The reference text
+
+`name.txt` holds exactly what was said, typed by hand. Product names in Latin letters as spelled
+(`hogwarts`, not `هوجورتس`), except `بالقلم`, which may be written either way: both are counted.
+Punctuation, case, Arabic diacritics and the spellings أ إ آ, ى and ة do not matter: both sides are
+normalised before they are compared. Do not tidy what was said: if the speaker stumbled, write the stumble.
+
+### The audio
+
+16-bit PCM WAV, mono or stereo, at the microphone's own rate (44.1 or 48 kHz is fine; the app resamples
+exactly as it does for live dictation). Do not convert or clean the files first: the point is to hear what the
+app hears.
+
+Nothing in the clip folder goes in git. These are people's voices.
+
+### Names list
+
+The names counted are `hogwarts, mkan, balqalam, بالقلم, kun, souq, shifa, databayt`. A `names.txt` in the clip
+folder, one name per line, replaces that list.
+
+## Capture mode
+
+Real dictation is the best source of clips. To collect them:
+
+1. `touch RECORD` in the clip folder.
+2. Dictate in the app as usual. Each dictation saves `<lang>-cap-<unix seconds>.wav` and a `.txt` holding
+   the draft transcript.
+3. Open each `.txt` and correct it to what was actually said. A draft is whisper's guess, not a reference.
+4. Rename the files to the naming rule (add `names` or `noisy`, a speaker, a number).
+5. Delete `RECORD` when done.
+
+Capture is off for private departments and for private chats: audio of a department that works on client data
+is never saved, a chat marked private is never saved, and a department whose privacy cannot be read is treated
+as private. The clips stay on your computer until you copy them somewhere; listen to a clip before you hand
+it over.
+
+## Running it
+
+The folder is the argument, else `$KUN_VOICE_EVAL`, else `~/.kun/machine/voice-eval/`.
+
+```
+Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--dept ID] [--no-hotwords] [--json] [--out FILE]
+```
+
+On macOS the binary is inside the app bundle:
+
+```
+/Applications/Kun.app/Contents/MacOS/Kun --voice-eval ~/clips
+```
+
+The speech engine prints its own loading lines on the error stream; add `2>/dev/null`, or use `--out FILE`,
+for a clean copy.
+
+On Windows a release build has no console, so write the scorecard to a file and open it:
+
+```
+Kun.exe --voice-eval C:\clips --out scorecard.txt
+```
+
+| Flag | Meaning |
+|---|---|
+| `--models` | Which models to score. Default: every model on disk. A model that is not on disk is skipped and named; nothing downloads. |
+| `--stream` | Score the conversation path (`session.rs`: pauses, interims, finals) instead of one pass per clip. |
+| `--dept ID` | Hotwords as the app would build them for that department. |
+| `--no-hotwords` | Pass no hotwords: shows what the hotwords are worth. |
+| `--json` | The same data as one JSON object. |
+| `--out FILE` | Also write the output to FILE. |
+
+The engine is always the local whisper, whatever `voice.engine` or `KUN_VOICE_ENGINE` says, so a baseline
+never depends on a remote worker. Exit code 0: scored. 1: nothing to score (no clips, or no model on disk).
+2: bad flags.
+
+## The latency report
+
+`Kun --voice-eval --latency [--days N] [--json]` prints the turn log's report instead (7 days by default). It
+needs no clips and no model. The app writes one line of numbers per voice turn to
+`~/.kun/machine/voice-turns.jsonl`: stage times in milliseconds, the language, the speech model, where the
+reply came from. Never the words, and the file never leaves the computer (the gate sync reads `prompts.jsonl`
+only). Three kinds of turn:
+
+| Mode | Clock starts | Stages |
+|---|---|---|
+| `converse` | the last loud frame of the person's speech | end of turn, transcript, first token, first sentence, audio ready, first audio, audio end; `interrupt` and `interrupt_stop` when the person cut the reply |
+| `dictation` | the mic button is released | transcript, cleanup |
+| `reply` | a dictated message is sent | first token, handed to the voice, audio end |
+
+Each stage shows the count, p50 and p90, and `pass` or `over` when it has a budget: end of turn 500 ms,
+transcript 300 ms, first sentence 500 ms, first audio 200 ms, speech end to first audio 1000 ms, interrupt
+to silence 200 ms. A stage passes when its p90 is inside the budget. A turn cut at the 25 second limit or
+flushed by Stop has no pause to subtract: it is tagged `forced` and left out of the end-of-turn number.
+ChatGPT-seat sessions expose no stages; the report shows their count, success rate and time to live from
+`voice-metrics.jsonl`.
+
+## Reading the table
+
+```
+model   group  clips  words   WER %  s/clip  x real time
+base    ar        20    210    18.1    0.84          6.2
+...
+base    ALL       60    640    14.0    0.80          7.1
+names [base]: 71/100 (71%)
+```
+
+- **Rows** are a model by a tag group: `ar`, `en`, `mixed`, `noisy` and `ALL`. A noisy clip is also in its
+  language group, so `noisy` overlaps the others; `ALL` is every clip once.
+- **WER %** is pooled: (substitutions + deletions + insertions) divided by reference words, over every clip in
+  the group. A long clip counts more than a short one. Lower is better. Compare runs on the same clips only.
+- **names** counts each occurrence of a name in the reference, over all clips. It is a hit when the
+  transcript has that word at least as many times in that clip. A name said twice and heard once is one hit
+  out of two.
+- **s/clip** is the time of the app's own path per clip (resample, silence check, decode); **x real time** is
+  audio seconds divided by that time (6 means a clip is transcribed six times faster than it was spoken). The model load and the first decode (the GPU's warm-up)
+  are timed apart and shown on the `warm-up` lines; they are not in the table. With `--stream` the time is
+  the wall time from the first chunk to the session closing, with audio fed faster than real time.
+- **Refused** clips (silence, too short, a failed decode) are scored as every word missed, so they raise the
+  WER, and they are listed by name with the reason. They carry no timing.
+
+A change is better when WER and names improve on the same clip set, without the s/clip getting worse than you
+can live with. Keep each run's `--json` output outside git, beside the date and the app version.

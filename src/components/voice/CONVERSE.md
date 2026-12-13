@@ -60,3 +60,18 @@ spoken style: 1–3 short sentences, the person's language, no markdown, no list
 
 ## Targets
 End of user speech → first `reply_audio`: ≤ 1.5 s p50. Barge-in → audio stops: ≤ 300 ms.
+
+## Numbers (machine#193)
+Every turn leaves one row in `~/.kun/machine/voice-turns.jsonl` (`turnlog.rs`): stage times in milliseconds from the
+last loud frame of the person's speech, the language, the speech model and the reply's source. Never the words, and
+the file never leaves the computer. `ConverseConfig.model` names the speech model for the row and
+`ConverseConfig.log` receives it (`None` in tests, `turnlog::append` in the app).
+
+The clock is `converse_clock.rs`. The actor's own detector stamps each piece it closes, the listener's final jobs are
+numbered the same way (`LangTap`), and a turn is timed from its own piece, so a draft decode that holds the listener
+shows up as transcript delay. A piece cut at the 25 s limit, or a turn whose piece was not found, is tagged `forced`.
+`first_audio`, `audio_end` and `interrupt_stop` come from `voice_converse_playback`.
+
+`Kun --voice-eval --latency` reads the rows back as p50 and p90 per stage (`EVAL.md`). Its budgets are the voice
+plan's, which are tighter than the targets above: speech end to first audio 1.0 s and interrupt to silence 200 ms,
+both at p90.
