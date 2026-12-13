@@ -48,7 +48,7 @@ export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: 
               <Chip tone="run">{adChipLabel(item.ad)}</Chip>
             </span>
           ) : null}
-          <Chip tone={stateTone(item.state)}>{t(copy.postStates[item.state])}</Chip>
+          {item.state !== "scheduled" ? <Chip tone={stateTone(item.state)}>{t(copy.postStates[item.state])}</Chip> : null}
         </div>
         <p dir="auto" className="line-clamp-6 text-sm leading-6 whitespace-pre-wrap">
           {item.text}
