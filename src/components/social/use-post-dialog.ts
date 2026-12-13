@@ -91,6 +91,20 @@ export function usePostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; 
       setEditing(false)
     })
   }
+  // The Edit post panel's Save: one edit carrying the text, and the media when the post is already scheduled (a waiting post takes
+  // media on approval). One write, so the text and the media cannot race each other.
+  const saveEdit = () => {
+    const withMedia = media !== null && (item.state === "scheduled" || item.state === "paused")
+    const n = [...text.trim()].length
+    if (n < 1 || n > MAX_TEXT) return setProblem(t(n < 1 ? copy.needText : copy.tooLong))
+    setProblem(null)
+    void act.run(async () => {
+      await q.run({ op: "edit", kind: withMedia ? "scheduled" : opKind(item), id: item.id, text: text.trim(), ...(withMedia ? { mediaUrls: urls } : {}), ...(item.lang ? { lang: item.lang } : {}) })
+      setTyped(null)
+      if (withMedia) (setMedia(null), setLibrary(false))
+      setEditing(false)
+    })
+  }
   const saveTime = () => {
     const at = scheduleIso(when, Date.now() + MIN_AHEAD)
     if (!at) return setProblem(t(copy.needTime))
@@ -143,7 +157,7 @@ export function usePostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; 
     library, setLibrary,
     toggleMediaUrl: (u: string) => setMedia(toggleMedia(urls, u)),
     mediaChanged: media !== null,
-    approve, review, reject, saveText, saveTime, unschedule, remove, changeWithKun, pause, resume, saveMedia,
+    approve, review, reject, saveText, saveEdit, saveTime, unschedule, remove, changeWithKun, pause, resume, saveMedia,
   }
 }
 export type PostDialogState = ReturnType<typeof usePostDialog>

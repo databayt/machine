@@ -53,6 +53,17 @@ export const postCopy = {
   reviewSent: { en: "Sent for review.", ar: "أُرسل للمراجعة." },
   attachedMedia: { en: "Media", ar: "الوسائط" },
   removeMedia: { en: "Take this media off", ar: "أزل هذه الوسيلة" },
+  // the Facebook-style edit panel (edit-post.tsx, add-text.tsx)
+  editPostTitle: { en: "Edit post", ar: "تعديل المنشور" },
+  addTextTitle: { en: "Add text", ar: "إضافة نص" },
+  doneWord: { en: "Done", ar: "تم" },
+  saveWord: { en: "Save", ar: "حفظ" },
+  addMediaFb: { en: "Add media", ar: "إضافة وسائط" },
+  people: { en: "People", ar: "الأشخاص" },
+  location: { en: "Location", ar: "الموقع" },
+  feeling: { en: "Feeling/activity", ar: "الشعور/النشاط" },
+  audiencePublic: { en: "Public", ar: "عام" },
+  mention: { en: "Mention", ar: "إشارة" },
   // the chat chip
   refineChip: { en: "Change: {brand}", ar: "تغيير: {brand}" },
   refineLine: { en: "Asked Kun to change the post.", ar: "طُلب من كن تغيير المنشور." },

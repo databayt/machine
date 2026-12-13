@@ -1,20 +1,20 @@
 "use client"
 
-// social — the post, opened: the Facebook card at real size beside its controls (dialog-controls.tsx). The only text area in the
-// Marketing tabs is the one that appears here when "Edit text" is pressed, in the card where the words are.
+// social — the post, opened: the Facebook card at real size beside its controls (dialog-controls.tsx). Pressing "Edit text" swaps the card
+// for the Edit post panel (edit-post.tsx), where the words, their Add text screen and Save live.
 import { XIcon } from "lucide-react"
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Textarea } from "@/components/ui/textarea"
 import { tr } from "@/components/chat/config"
 
 import { AdSection } from "./ad-section"
 import { DialogControls } from "./dialog-controls"
 import { OutcomeView } from "./dialog-outcome"
+import { EditPost } from "./edit-post"
 import { copy } from "./config"
 import { Thumb } from "./parts"
 import { PostCard } from "./post-card"
-import { MAX_TEXT, markOf, productOf, whenText } from "./pure"
+import { markOf, productOf, whenText } from "./pure"
 import type { QueueItem } from "./types"
 import { usePostDialog } from "./use-post-dialog"
 import type { useQueue } from "./use-queue"
@@ -37,21 +37,11 @@ export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: 
         <DialogTitle className="sr-only">{t(copy.openPost)}</DialogTitle>
         <DialogDescription className="sr-only">{name}</DialogDescription>
         <div className="grid items-start gap-4 md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-          <PostCard
-            full
-            mark={markOf(product)}
-            name={name}
-            when={item.when ? whenText(item.when, isAr) : t(copy.noDate)}
-            channel={item.channel}
-            text={d.text}
-            media={d.urls}
-            isAr={isAr}
-            textSlot={
-              d.editing ? (
-                <Textarea dir="auto" autoFocus onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)} value={d.text} maxLength={MAX_TEXT} aria-label={t(copy.textLabel)} onChange={(e) => d.setTyped(e.target.value)} className="min-h-32 text-sm" />
-              ) : undefined
-            }
-          />
+          {d.editing ? (
+            <EditPost item={item} d={d} mark={markOf(product)} name={name} isAr={isAr} />
+          ) : (
+            <PostCard full mark={markOf(product)} name={name} when={item.when ? whenText(item.when, isAr) : t(copy.noDate)} channel={item.channel} text={d.text} media={d.urls} isAr={isAr} />
+          )}
           <div className="flex min-w-0 flex-col gap-3">
             {d.mediaChanged ? (
               <ul className="flex flex-wrap gap-1.5" aria-label={t(copy.attachedMedia)}>
@@ -66,7 +56,6 @@ export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: 
               </ul>
             ) : null}
             {d.mediaChanged && item.state === "waiting" ? <p className="text-muted-foreground text-xs">{t(copy.mediaOnApprove)}</p> : null}
-            {d.editing && d.text !== item.text ? <p className="text-muted-foreground text-xs">{t(copy.unsavedHint)}</p> : null}
             {d.outcome ? <OutcomeView o={d.outcome} channels={config.channels} isAr={isAr} /> : null}
             <DialogControls item={item} d={d} config={config} isAr={isAr} />
             <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} />

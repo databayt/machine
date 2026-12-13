@@ -42,17 +42,8 @@ function Confirm({ title, yes, d, onYes, isAr }: { title: string; yes: string; d
 
 export function DialogControls({ item, d, config, isAr }: { item: QueueItem; d: PostDialogState; config: SocialConfig; isAr: boolean }) {
   const t = tr(isAr)
-  const editBar = d.editing ? (
-    <div className="flex gap-2">
-      <Pill variant="default" disabled={d.busy} onClick={d.saveText}>
-        {t(copy.saveText)}
-      </Pill>
-      <Pill variant="ghost" disabled={d.busy} onClick={d.discard}>
-        {t(copy.discard)}
-      </Pill>
-    </div>
-  ) : null
-  const errors = <ErrorLine error={d.error} />
+  // While the Edit post panel is open it shows the error under its footer.
+  const errors = d.editing ? null : <ErrorLine error={d.error} />
 
   if (item.state === "published") {
     return <div className="flex flex-col gap-2">{item.url ? <Pill onClick={() => void openExternal(item.url as string)}>{t(copy.openFacebook)}</Pill> : null}</div>
@@ -95,7 +86,6 @@ export function DialogControls({ item, d, config, isAr }: { item: QueueItem; d: 
             </Pill>
           </div>
         ) : null}
-        {editBar}
         {d.step === "remove" ? (
           <Confirm title={t(copy.removeTitle)} yes={t(copy.removePost)} d={d} onYes={d.remove} isAr={isAr} />
         ) : (
@@ -157,7 +147,6 @@ export function DialogControls({ item, d, config, isAr }: { item: QueueItem; d: 
           {t(copy.approveSchedule)}
         </Pill>
       </div>
-      {editBar}
       {d.step === "send" ? (
         <Confirm title={`${t(copy.confirmTitle)} ${t(copy.confirmHint)}`} yes={t(copy.sendNow)} d={d} isAr={isAr} onYes={() => (d.setStep("idle"), d.approve(false))} />
       ) : d.step === "reject" ? (
