@@ -12,15 +12,18 @@ use super::{
         io::{Brain, Speaker},
     },
     queries::scope_from,
-    speaker::SaySpeaker,
     talk::TalkBrain,
     types::{ChatTurn, ConverseEvent, VoiceError},
     validation,
 };
 
-/// The voice of replies. A neural speaker is one more `Speaker` chosen here; nothing else changes.
+/// The voice of replies. A neural speaker is one more `Speaker` chosen here; nothing else changes. On the Mac the OS
+/// voices render in-process (machine#202), with `say` behind them.
 fn speaker() -> Arc<dyn Speaker> {
-    Arc::new(SaySpeaker::default())
+    #[cfg(target_os = "macos")]
+    return Arc::new(super::speaker_av::AvSpeaker::default());
+    #[cfg(not(target_os = "macos"))]
+    Arc::new(super::speaker::SaySpeaker::default())
 }
 
 fn brain() -> Arc<dyn Brain> {
@@ -49,6 +52,9 @@ pub(super) async fn voice_converse_start(
 ) -> Result<u32, VoiceError> {
     validation::ensure_live(dept.as_deref(), private == Some(true)).await?;
     let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), None, None))?;
+    // A voice's first sentence is cold (about 2 s): pay it now, while the person is still speaking.
+    #[cfg(target_os = "macos")]
+    super::speaker_av::warm(lang.as_deref());
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
     history.drain(..history.len().saturating_sub(HISTORY_MAX));

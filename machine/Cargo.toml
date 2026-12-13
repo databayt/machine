@@ -130,6 +130,8 @@ objc2-screen-capture-kit = "=0.3.2"
 objc2-application-services = "=0.3.2"
 # block2: the completion blocks ScreenCaptureKit and NSWorkspace call back into (already in the lock through objc2).
 block2 = "=0.6.2"
+# objc2-avf-audio: AVSpeechSynthesizer for spoken replies, rendered in-process (voice/speaker_av.rs, machine#202). Same 0.3.2 family.
+objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["std", "block2", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # computer use backend (src/components/computer/linux*.rs). Exact pins, each at least two weeks old on 2026-12-09.

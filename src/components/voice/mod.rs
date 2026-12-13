@@ -17,6 +17,8 @@ pub mod model;
 mod queries;
 pub mod session;
 mod speaker;
+#[cfg(target_os = "macos")]
+mod speaker_av;
 mod talk;
 mod transcript;
 pub mod tts;
