@@ -17,6 +17,7 @@ import { queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
 import { previewOf, type NextSend } from "./queue-pure"
 import { schoolLabel } from "./school"
+import { schoolName } from "./school-name"
 import { SchoolBody, type SchoolData } from "./school-dialog"
 
 type Props = SchoolData & { sends: NextSend[]; /** The card "config queue" was pressed in: the dialog grows out of it. */ from?: Origin; onClose: () => void }
@@ -29,7 +30,7 @@ export function QueueManager({ sends, from, onClose, ...data }: Props) {
   const [closing, setClosing] = useState(false)
   // The list leaves the card while a school is open; it comes back where it was.
   const scrolled = useRef(0)
-  const rtl = sends.length ? readsRtl(sends.map((x) => names[x.companyId] ?? "")) : isAr
+  const rtl = sends.length ? readsRtl(sends.map((x) => schoolName(names[x.companyId] ?? "", "ar"))) : isAr
   return (
     <Dialog open onOpenChange={(o) => !o && (opened ? setOpened(null) : setClosing(true))}>
       <MorphContent label={t(opened ? slideCopy.school : slideCopy.queue)} closing={closing} onClosed={onClose} from={from} width={opened ? 390 : (from?.width ?? 688)} contentKey={opened ? opened.companyId : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
@@ -49,8 +50,9 @@ export function QueueManager({ sends, from, onClose, ...data }: Props) {
               ) : (
                 <ul aria-label={t(slideCopy.queue)} className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl">
                   {sends.map((x) => {
-                    const { name, detail } = schoolLabel(x, names, owners, t)
-                    const video = previewOf(waves, x)?.video
+                    const preview = previewOf(waves, x)
+                    const { name, detail } = schoolLabel(x, names, owners, t, preview?.lang)
+                    const video = preview?.video
                     return (
                       <li key={x.companyId} className="hover:bg-muted/50 flex items-start gap-3 px-0 py-3.5 transition-colors select-none">
                         <button type="button" onClick={() => setOpened(x)} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">

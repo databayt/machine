@@ -42,8 +42,8 @@ export function SchoolBody({ send: opened, waves, names, owners, isAr, onChange,
   const t = tr(isAr)
   // The school as the files have it now: an edit can move it to the next version of its message.
   const send = nextSends(waves, Number.MAX_SAFE_INTEGER).find((x) => x.companyId === opened.companyId) ?? opened
-  const { name, named, detail } = schoolLabel(send, names, owners, t)
   const preview = previewOf(waves, send)
+  const { name, named, detail } = schoolLabel(send, names, owners, t, preview?.lang)
   const school = named ? name : undefined
   if (preview && preview.lane.toLowerCase() === "whatsapp")
     return (
