@@ -1,7 +1,7 @@
 "use client"
 
-// social — one dialog card that changes shape around its own centre: it opens by expanding in both directions from the middle of the
-// window, eases to each next width while the old content melts into the new, and shrinks back to the middle when `closing`. The centre
+// social — one dialog card that changes shape around its own centre: it opens at its final width and grows in height, up and down from
+// the middle of the window, eases to each next width while the old content melts into the new, and folds back the same way when `closing`. The centre
 // never moves and the content keeps its final size from the start, so nothing jumps or reflows.
 import { useEffect, useEffectEvent, useState } from "react"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
@@ -18,7 +18,7 @@ export function MorphContent({ label, width, contentKey, dir, closing, onClosed,
   const [view] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
   const w = Math.min(width, view.w - 32)
   const h = Math.min(736, view.h - 128)
-  const small = { width: w * 0.6, height: h * 0.4, opacity: 0 }
+  const small = { width: w, height: h * 0.4, opacity: 0 }
   // A timer, not onAnimationComplete: that one also fires at once for an animation the new target replaces.
   const closed = useEffectEvent(onClosed)
   useEffect(() => {
