@@ -1,25 +1,25 @@
 "use client"
 
-// sales — one school of the Queue, opened: who it is, the message as it will reach it, and its hands (WhatsApp then Mark sent once its list is
-// approved; replied, paid, a note, the formulas). `SchoolDialog` grows from the middle (a slide); the config list shows
-// `SchoolBody` inside its own card.
+// sales — one school of the Queue, opened: the message as it will reach it. A WhatsApp message is the whole chat screen on the
+// school's phone (wa-screen.tsx), an email is who it is to and the mail; neither carries the app's controls (those are in Follow
+// up and Funnel). `SchoolDialog` grows from the middle (a slide); the config list shows `SchoolBody` inside its own card.
 import { useCallback, useState } from "react"
 
 import { Dialog } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { MorphContent } from "../social/morph-content"
-import { ChannelPreview } from "./channel-preview"
+import { Body, EmailPreview } from "./channel-preview"
 import { copy, queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
 import type { Owner } from "./owners"
 import { previewOf, type NextSend } from "./queue-pure"
-import { RowActions, type StartFormula } from "./row-actions"
+import { fillMessage } from "./reach"
 import { schoolLabel } from "./school"
 import type { Wave } from "./types"
-import { useSend } from "./use-send"
+import { WaScreen } from "./wa-screen"
 
-export type SchoolData = { waves: Wave[]; names: Record<string, string>; owners: Record<string, Owner>; isAr: boolean; onChange: () => void; onFormula?: StartFormula }
+export type SchoolData = { waves: Wave[]; names: Record<string, string>; owners: Record<string, Owner>; isAr: boolean }
 
 type Props = SchoolData & { send: NextSend; onClose: () => void }
 
@@ -36,27 +36,27 @@ export function SchoolDialog(props: Props) {
   )
 }
 
-export function SchoolBody({ send, waves, names, owners, isAr, onChange, onFormula, onClose }: Props) {
+/** `onClose` leaves the school: the dialog closes, or the config list comes back. */
+export function SchoolBody({ send, waves, names, owners, isAr, onClose }: Props) {
   const t = tr(isAr)
   const { name, named, detail } = schoolLabel(send, names, owners, t)
   const preview = previewOf(waves, send)
-  const wa = useSend(send.companyId, t, onChange)
-  // A formula is written into the chat box under the dialog: the dialog leaves first.
-  const formula: StartFormula | undefined = onFormula ? (...a) => (onClose(), onFormula(...a)) : undefined
+  const school = named ? name : undefined
+  if (preview && preview.lane.toLowerCase() === "whatsapp")
+    return (
+      <WaScreen lang={preview.lang} onBack={onClose} backLabel={t(slideCopy.back)}>
+        <Body text={fillMessage(preview.body, { school, video: preview.video?.url })} t={t} />
+      </WaScreen>
+    )
   return (
     <div className="flex flex-col gap-3 p-4">
-      <div className="flex min-w-0 items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">
-            <bdi>{name}</bdi>
-          </span>
-          <span className="text-muted-foreground text-xs">{[detail, t(send.approved ? slideCopy.approved : queueCopy.waitsApproval)].filter(Boolean).join(" · ")}</span>
-        </div>
-        {send.approved ? wa.button : null}
+      <div className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium">
+          <bdi>{name}</bdi>
+        </span>
+        <span className="text-muted-foreground text-xs">{[detail, t(send.approved ? slideCopy.approved : queueCopy.waitsApproval)].filter(Boolean).join(" · ")}</span>
       </div>
-      {send.approved ? wa.status : null}
-      {preview ? <ChannelPreview preview={preview} school={named ? name : undefined} t={t} /> : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
-      <RowActions companyId={send.companyId} t={t} onChange={onChange} onFormula={formula} />
+      {preview ? <EmailPreview preview={preview} school={school} t={t} /> : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
     </div>
   )
 }

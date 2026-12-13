@@ -8,6 +8,7 @@ export const slideCopy = {
   configJobs: { en: "config jobs", ar: "ضبط المهام" },
   queue: { en: "Next sends", ar: "الإرسالات القادمة" },
   jobs: { en: "Jobs", ar: "المهام" },
+  back: { en: "Back", ar: "رجوع" },
   loopNumbers: { en: "Loop numbers", ar: "أرقام الحلقة" },
   school: { en: "School", ar: "المدرسة" },
   job: { en: "Job", ar: "المهمة" },

@@ -1,16 +1,14 @@
 "use client"
 
-// sales — the message as the school sees it, on the channel it goes by. A WhatsApp message is plain text with the film as a
-// link (no film is attached); an email is a subject over the same plain text, from sales@. Every line break is the sender's.
+// sales — a message's words as they are sent: plain text with the film as a link (no film is attached), every line break the
+// sender's. And the email that carries them.
 import { MailIcon } from "lucide-react"
 import { Fragment } from "react"
 
 import type { T } from "../support/parts"
 import { copy } from "./config"
-import { WhatsappIcon } from "./parts"
 import { emailFrom, fillMessage, messageParts } from "./reach"
 import type { Preview } from "./types"
-import { WaChat } from "./wa-chat"
 
 export function Body({ text, t }: { text: string; t: T }) {
   return messageParts(text).map((p, i) => {
@@ -38,40 +36,31 @@ export function Body({ text, t }: { text: string; t: T }) {
   })
 }
 
-/** `school` is the CRM's name (none while it has not loaded: the blank then shows as one). */
-export function ChannelPreview({ preview, school, t }: { preview: Preview; school?: string; t: T }) {
-  const lane = preview.lane.toLowerCase()
+/** An email as it reaches the school: the subject over the plain text, from sales@. `school` is the CRM's name (none while it
+ * has not loaded: the blank then shows as one). A WhatsApp message is drawn on the phone instead (wa-screen.tsx). */
+export function EmailPreview({ preview, school, t }: { preview: Preview; school?: string; t: T }) {
   const values = { school, video: preview.video?.url }
-  const text = fillMessage(preview.body, values)
-  const label = copy.lanes[lane as keyof typeof copy.lanes]
-  const email = lane === "email"
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-        {email ? <MailIcon className="size-3.5" aria-hidden /> : lane === "whatsapp" ? <WhatsappIcon className="size-3.5" /> : null}
-        {label ? t(label) : preview.lane}
+        <MailIcon className="size-3.5" aria-hidden />
+        {t(copy.lanes.email)}
       </span>
-      {email ? (
-        <div className="border-border/60 overflow-hidden rounded-xl border">
-          <div className="border-border/60 flex flex-col gap-1 border-b px-3 py-2">
-            {preview.subject ? (
-              <p dir="auto" className="text-sm font-semibold select-text">
-                {fillMessage(preview.subject, values)}
-              </p>
-            ) : null}
-            <p className="text-muted-foreground text-xs">
-              <bdi>{emailFrom(preview.lang)}</bdi>
+      <div className="border-border/60 overflow-hidden rounded-xl border">
+        <div className="border-border/60 flex flex-col gap-1 border-b px-3 py-2">
+          {preview.subject ? (
+            <p dir="auto" className="text-sm font-semibold select-text">
+              {fillMessage(preview.subject, values)}
             </p>
-          </div>
-          <p dir="auto" className="px-3 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap select-text">
-            <Body text={text} t={t} />
+          ) : null}
+          <p className="text-muted-foreground text-xs">
+            <bdi>{emailFrom(preview.lang)}</bdi>
           </p>
         </div>
-      ) : (
-        <WaChat lang={preview.lang}>
-          <Body text={text} t={t} />
-        </WaChat>
-      )}
+        <p dir="auto" className="px-3 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap select-text">
+          <Body text={fillMessage(preview.body, values)} t={t} />
+        </p>
+      </div>
     </div>
   )
 }

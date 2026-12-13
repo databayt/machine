@@ -15,7 +15,6 @@ import type { Owner } from "./owners"
 import { QueueManager } from "./queue-manager"
 import { nextSends, previewOf, queueBrandOf, type NextSend } from "./queue-pure"
 import { QueueSlide } from "./queue-slide"
-import type { StartFormula } from "./row-actions"
 import { schoolLabel } from "./school"
 import { SchoolDialog } from "./school-dialog"
 import { SlideRow } from "./slide-row"
@@ -24,7 +23,7 @@ import type { SalesState } from "./types"
 /** How many schools the tab slides through; the dialog lists all. */
 const SLIDES = 12
 
-export function QueueView({ state, names, owners, lang, repo, onChange, onFormula }: { state: SalesState; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; /** The repo picked under the card: the queue is its brand's. */ repo: string; onChange: () => void; onFormula?: StartFormula }) {
+export function QueueView({ state, names, owners, lang, repo }: { state: SalesState; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; /** The repo picked under the card: the queue is its brand's. */ repo: string }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const brand = queueBrandOf(repo)
@@ -35,7 +34,7 @@ export function QueueView({ state, names, owners, lang, repo, onChange, onFormul
   const own = brand === "hogwarts"
   const waves = own ? state.waves : []
   const sends = nextSends(waves, Number.MAX_SAFE_INTEGER)
-  const data = { waves, names, owners, isAr, onChange, onFormula }
+  const data = { waves, names, owners, isAr }
 
   return (
     <div className="flex flex-col gap-3 font-sans text-sm">

@@ -34,8 +34,7 @@ export function QueueManager({ sends, from, onClose, ...data }: Props) {
     <Dialog open onOpenChange={(o) => !o && (opened ? setOpened(null) : setClosing(true))}>
       <MorphContent label={t(opened ? slideCopy.school : slideCopy.queue)} closing={closing} onClosed={onClose} from={from} width={opened ? 390 : (from?.width ?? 688)} contentKey={opened ? opened.companyId : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
         {opened ? (
-          // `onClose` is the body's way out before a formula writes into the chat box: the whole dialog goes, not just the school.
-          <SchoolBody {...data} send={opened} onClose={onClose} />
+          <SchoolBody {...data} send={opened} onClose={() => setOpened(null)} />
         ) : (
           <>
             <div
