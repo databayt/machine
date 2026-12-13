@@ -5,16 +5,17 @@
 // two lines of words and a thumbnail; a click opens the post's editor (post-dialog: text, media, date, pause / resume).
 import { useEffect, useRef, useState } from "react"
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
+import { MorphContent } from "./morph-content"
 import { indexAtPoint, NO_FILTER, readsRtl } from "./queue-manager-pure"
 import { movable, QueueRow, type RowHands } from "./queue-row"
 import type { QueueItem } from "./types"
 import type { Intent } from "./use-post-dialog"
-import { PostDialog } from "./post-dialog"
+import { PostBody } from "./post-dialog"
 import { useQueueManager } from "./use-queue-manager"
 import type { useQueue } from "./use-queue"
 import type { Social } from "./use-social"
@@ -29,6 +30,9 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const [drag, setDrag] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
   const rows = useRef<(HTMLLIElement | null)[]>([])
+  const [postBusy, setPostBusy] = useState(false)
+  // The list leaves the card while a post is open; it comes back where it was.
+  const scrolled = useRef(0)
   // The list is the footer repo's brand only (hogwarts → balqalam), matched as the queue spells it; no brand, every post.
   const want = brand?.toLowerCase()
   const brandKey = want ? (m.all.find((x) => x.brand.toLowerCase() === want)?.brand ?? brand ?? null) : null
@@ -86,11 +90,20 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const rtl = m.shown.length ? readsRtl(m.shown.map((x) => x.text)) : isAr
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
-    <Dialog open onOpenChange={(o) => !o && !m.busy && onClose()}>
-      <DialogContent dir={rtl ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[min(46rem,calc(100vh-8rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[43rem]">
+    <Dialog open onOpenChange={(o) => !o && (opened ? !postBusy && setOpenKey(null) : !m.busy && onClose())}>
+      <MorphContent width={opened ? 390 : 688} contentKey={opened ? `${opened.key}-${intent}` : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
+        {opened ? (
+          <PostBody item={opened} s={s} q={q} isAr={isAr} intent={intent} onClose={() => setOpenKey(null)} onBusy={setPostBusy} />
+        ) : (
+          <>
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-14 py-5">
+        <div
+          ref={(el) => {
+            if (el) el.scrollTop = scrolled.current
+          }}
+          onScroll={(e) => (scrolled.current = e.currentTarget.scrollTop)}
+          className="min-h-0 flex-1 space-y-2 overflow-y-auto px-14 py-5">
           <ErrorLine error={m.message} />
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
@@ -115,8 +128,9 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
             </ul>
           )}
         </div>
-        {opened ? <PostDialog key={`${opened.key}-${intent}`} item={opened} s={s} q={q} isAr={isAr} intent={intent} onClose={() => setOpenKey(null)} /> : null}
-      </DialogContent>
+          </>
+        )}
+      </MorphContent>
     </Dialog>
   )
 }

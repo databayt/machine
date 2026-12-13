@@ -79,7 +79,7 @@ function useSeeMore(text: string, first: string | undefined, hasMedia: boolean) 
   const [fits, setFits] = useState(false)
   useLayoutEffect(() => {
     const el = ref.current
-    const box = el?.closest<HTMLElement>("[role=dialog]")
+    const box = el?.closest<HTMLElement>("[data-morph]")
     const card = el?.closest("article")
     if (!el || !box || !card || !hasMedia) return
     const chrome = [...card.querySelectorAll<HTMLElement>(":scope > header, :scope > footer")].reduce((n, x) => n + x.offsetHeight, 0)
