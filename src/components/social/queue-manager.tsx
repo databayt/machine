@@ -108,6 +108,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
                   }}
                   item={x}
                   isAr={isAr}
+                  rtl={rtl}
                   hands={hands}
                   busy={m.busy}
                   dragging={drag === x.key}
