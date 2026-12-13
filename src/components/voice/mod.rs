@@ -10,6 +10,7 @@ mod actions_converse;
 pub mod audio;
 pub mod converse;
 pub mod engine;
+pub mod eval;
 mod flight;
 pub mod hotwords;
 pub mod model;
@@ -19,6 +20,7 @@ mod speaker;
 mod talk;
 mod transcript;
 pub mod tts;
+pub mod turnlog;
 mod types;
 mod validation;
 

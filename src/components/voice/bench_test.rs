@@ -1,6 +1,6 @@
 //! The dictation bench: real whisper over real clips, no IPC and no window.
 //!
-//! Clips live in `$KUN_VOICE_BENCH` (default `~/.kun/voice-bench/`): `name.wav` (16 kHz mono 16-bit)
+//! Clips live in `$KUN_VOICE_BENCH` (default `~/.kun/voice-bench/`): `name.wav` (16-bit PCM at any rate, resampled to 16 kHz)
 //! with `name.txt`, the words that were said. A name starting with `ar` or `en` is the page's
 //! language hint for that clip; any other name is auto. Not committed: they are one person's voice.
 //!
@@ -16,49 +16,23 @@
 #![allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, Mutex, atomic::AtomicU32},
     time::{Duration, Instant},
 };
 
 use super::{
-    Model, audio::pad_for_whisper, engine, model,
+    Model,
+    audio::{pad_for_whisper, resample_to_16k},
+    engine,
+    eval::{read_wav, wer, word_errors},
+    model,
     session::{self, SessionConfig, WhisperTranscriber},
     types::SessionEvent,
 };
 
 // ───────────── word error rate ─────────────
-
-/// Lowercase words with punctuation gone and Arabic diacritics dropped (they are not part of a spelling here).
-fn words(text: &str) -> Vec<String> {
-    let kept: String = text
-        .chars()
-        .filter(|c| !matches!(*c, '\u{064B}'..='\u{065F}' | '\u{0670}' | '\u{0640}'))
-        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-        .collect();
-    kept.to_lowercase().split_whitespace().map(str::to_owned).collect()
-}
-
-/// Word-level edit distance and the length of the reference.
-fn word_errors(reference: &str, hypothesis: &str) -> (usize, usize) {
-    let (r, h) = (words(reference), words(hypothesis));
-    let mut row: Vec<usize> = (0..=h.len()).collect();
-    for (i, rw) in r.iter().enumerate() {
-        let mut diag = row[0];
-        row[0] = i + 1;
-        for (j, hw) in h.iter().enumerate() {
-            let up = row[j + 1];
-            row[j + 1] = (diag + usize::from(rw != hw)).min(up + 1).min(row[j] + 1);
-            diag = up;
-        }
-    }
-    (row[h.len()], r.len())
-}
-
-#[allow(clippy::cast_precision_loss)]
-fn wer(errors: usize, reference_words: usize) -> f64 {
-    errors as f64 / reference_words.max(1) as f64
-}
+// The metric lives in `eval.rs` (one implementation, shared with `Kun --voice-eval`).
 
 #[test]
 fn wer_counts_substitutions_insertions_and_deletions() {
@@ -87,34 +61,6 @@ struct Clip {
     reference: String,
 }
 
-/// 16 kHz mono 16-bit PCM from a RIFF/WAVE file.
-fn read_wav(path: &Path) -> Result<Vec<f32>, String> {
-    let b = std::fs::read(path).map_err(|e| e.to_string())?;
-    if b.len() < 12 || &b[..4] != b"RIFF" || &b[8..12] != b"WAVE" {
-        return Err("not a RIFF/WAVE file".into());
-    }
-    let (mut at, mut fmt_ok, mut data) = (12, false, None);
-    while at + 8 <= b.len() {
-        let size = u32::from_le_bytes([b[at + 4], b[at + 5], b[at + 6], b[at + 7]]) as usize;
-        let body = &b[at + 8..(at + 8 + size).min(b.len())];
-        match &b[at..at + 4] {
-            b"fmt " if body.len() >= 16 => {
-                let u16_at = |i: usize| u16::from_le_bytes([body[i], body[i + 1]]);
-                let rate = u32::from_le_bytes([body[4], body[5], body[6], body[7]]);
-                fmt_ok = u16_at(0) == 1 && u16_at(2) == 1 && rate == 16_000 && u16_at(14) == 16;
-            }
-            b"data" => data = Some(body),
-            _ => {}
-        }
-        at += 8 + size + (size & 1);
-    }
-    let data = data.ok_or("no data chunk")?;
-    if !fmt_ok {
-        return Err("needs 16 kHz mono 16-bit PCM".into());
-    }
-    Ok(data.as_chunks::<2>().0.iter().map(|c| f32::from(i16::from_le_bytes(*c)) / 32_768.0).collect())
-}
-
 fn bench_dir() -> PathBuf {
     match std::env::var_os("KUN_VOICE_BENCH") {
         Some(v) if !v.is_empty() => PathBuf::from(v),
@@ -135,7 +81,8 @@ fn load_clips() -> Vec<Clip> {
         .filter_map(|wav| {
             let name = wav.file_stem()?.to_string_lossy().into_owned();
             let reference = std::fs::read_to_string(wav.with_extension("txt")).ok()?;
-            let pcm = read_wav(wav).map_err(|e| eprintln!("skip {name}: {e}")).ok()?;
+            let (raw, rate) = read_wav(wav).map_err(|e| eprintln!("skip {name}: {e}")).ok()?;
+            let pcm = resample_to_16k(&raw, rate).map_err(|e| eprintln!("skip {name}: {e}")).ok()?;
             let hint = if name.starts_with("ar") { Some("ar") } else if name.starts_with("en") { Some("en") } else { None };
             Some(Clip { name, hint, pcm, reference })
         })

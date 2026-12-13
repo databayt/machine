@@ -27,5 +27,9 @@ fn main() {
     if let Some(code) = machine_lib::agent::cli::main(&argv) {
         std::process::exit(code);
     }
+    // `Kun --voice-eval [DIR]`: the speech scorecard, and `--latency` for the turn log (src/components/voice/EVAL.md).
+    if let Some(code) = machine_lib::voice::eval::main(&argv) {
+        std::process::exit(code);
+    }
     machine_lib::run();
 }

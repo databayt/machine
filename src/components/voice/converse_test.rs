@@ -8,7 +8,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{split::Splitter, *};
+use super::{
+    super::{session::Job, types::VoiceError},
+    split::Splitter,
+    *,
+};
 
 fn tone(secs: f32) -> Vec<f32> {
     (0..(secs * 16_000.0) as usize).map(|i| 0.3 * (TAU * 440.0 * i as f32 / 16_000.0).sin()).collect()
@@ -16,6 +20,11 @@ fn tone(secs: f32) -> Vec<f32> {
 
 fn room(secs: f32) -> Vec<f32> {
     (0..(secs * 16_000.0) as usize).map(|i| 0.0015 * ((i % 7) as f32 - 3.0) / 3.0).collect()
+}
+
+/// A sound loud enough to open a piece, in which the fake speech model finds no words.
+fn mumble(secs: f32) -> Vec<f32> {
+    tone(secs).into_iter().map(|s| s * 0.5).collect()
 }
 
 /// One spoken sentence of the person: a pause, speech, then silence longer than the 700 ms hangover.
@@ -34,6 +43,10 @@ impl Transcriber for FakeTr {
     fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
         if job.draft {
             return Ok(("partial words".into(), self.lang.into()));
+        }
+        // A `mumble`: heard, but no words.
+        if job.pcm.iter().fold(0.0_f32, |peak, s| peak.max(s.abs())) < 0.2 {
+            return Ok((String::new(), self.lang.into()));
         }
         Ok((format!("question {}", self.n.fetch_add(1, Ordering::SeqCst) + 1), self.lang.into()))
     }
@@ -430,4 +443,92 @@ fn the_script_decides_the_language_when_nothing_else_does() {
     assert_eq!(script_lang("مرحبا بك"), "ar");
     assert_eq!(script_lang("hello there"), "en");
     assert_eq!(script_lang("open the مشروع"), "en");
+}
+
+// ───────────── the turn log ─────────────
+
+fn logging_rig(brain: Arc<FakeBrain>) -> (Rig, Arc<Mutex<Vec<TurnRow>>>) {
+    let rows = Arc::new(Mutex::new(Vec::new()));
+    let store = Arc::clone(&rows);
+    let r = rig_with(brain, FakeSpeaker::new(false), move |cfg| cfg.log = Some(Arc::new(move |row| store.lock().unwrap().push(row))));
+    (r, rows)
+}
+
+fn wait_rows(rows: &Mutex<Vec<TurnRow>>, n: usize) -> Vec<TurnRow> {
+    let end = Instant::now() + Duration::from_secs(10);
+    loop {
+        let got = rows.lock().unwrap().clone();
+        if got.len() >= n {
+            return got;
+        }
+        assert!(Instant::now() < end, "timed out waiting for {n} turn rows: {got:?}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn a_full_turn_leaves_one_row_of_numbers_and_no_words() {
+    let (r, rows) = logging_rig(FakeBrain::says("Hello there. "));
+    r.feed(&utterance());
+    r.wait("reply done", |e| done(e, 1));
+    r.h.playing(true);
+    r.h.playing(false);
+    let got = wait_rows(&rows, 1);
+    r.close();
+    assert_eq!(rows.lock().unwrap().len(), 1, "one turn, one row");
+    let row = &got[0];
+    assert_eq!(row.mode, super::super::turnlog::TurnMode::Converse);
+    assert_eq!(row.lang.as_deref(), Some("en"));
+    let m = &row.ms;
+    assert_eq!(m.endpoint, Some(700));
+    for (name, v) in [
+        ("transcript", m.transcript),
+        ("first_token", m.first_token),
+        ("first_sentence", m.first_sentence),
+        ("audio_ready", m.audio_ready),
+        ("first_audio", m.first_audio),
+        ("audio_end", m.audio_end),
+    ] {
+        assert!(v.is_some(), "{name} missing: {row:?}");
+    }
+    let json = serde_json::to_string(row).unwrap();
+    assert!(!json.contains("question") && !json.contains("Hello"), "words leaked into the log: {json}");
+}
+
+#[test]
+fn a_barge_in_leaves_a_row_with_interrupt_and_interrupt_stop() {
+    let (r, rows) = logging_rig(FakeBrain::new(vec![BrainEvent::Delta("Sure. ".into())], true));
+    r.feed(&utterance());
+    r.wait("first audio", |e| e.iter().any(|x| matches!(x, ConverseEvent::ReplyAudio { .. })));
+    r.h.playing(true);
+    r.feed(&[tone(1.0), room(1.2)].concat());
+    r.h.playing(false);
+    let got = wait_rows(&rows, 1);
+    let m = &got[0].ms;
+    assert!(m.interrupt.is_some() && m.interrupt_stop.is_some(), "{m:?}");
+    assert_eq!(m.audio_end, None);
+    // The speech that cut the reply is the next turn, and it still finds its own piece.
+    r.wait("turn 2", |e| user_finals(e) == 2);
+    r.close();
+    let got = rows.lock().unwrap().clone();
+    assert_eq!(got.len(), 2, "{got:?}");
+    assert!(!got[1].forced, "turn 2 lost its piece: {got:?}");
+    assert_eq!(got[1].ms.endpoint, Some(700));
+}
+
+#[test]
+fn a_piece_with_no_words_does_not_shift_the_next_turns_clock() {
+    let (r, rows) = logging_rig(FakeBrain::says("Hello there. "));
+    r.feed(&[room(0.5), mumble(1.0), room(1.2)].concat());
+    // Real time passes between the two pieces: paired with the wrong one, the transcript would look this much later.
+    std::thread::sleep(Duration::from_millis(1_500));
+    r.feed(&utterance());
+    r.wait("reply done", |e| done(e, 1));
+    assert_eq!(user_finals(&r.close()), 1, "the mumble is not a turn");
+    let got = rows.lock().unwrap().clone();
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(!got[0].forced, "{got:?}");
+    assert_eq!(got[0].ms.endpoint, Some(700));
+    let transcript = got[0].ms.transcript.unwrap();
+    assert!((700..1_700).contains(&transcript), "the turn was timed from the mumble's piece: {transcript} ms");
 }

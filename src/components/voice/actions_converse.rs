@@ -59,6 +59,9 @@ pub(super) async fn voice_converse_start(
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         cfg.session.interims = ready.interims;
         (cfg.history, cfg.dept, cfg.repo) = (history, dept, repo);
+        // The same pick `prepare` made above (no model named): the id goes in the turn log.
+        cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
+        cfg.log = Some(Arc::new(super::turnlog::append));
         let handle = converse::spawn(cfg, ready.transcriber, brain(), speaker(), sink);
         CURRENT.set(id, handle.clone());
         handle.session()

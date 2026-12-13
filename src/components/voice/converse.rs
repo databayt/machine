@@ -4,27 +4,41 @@
 //! order. The listening half is `session::spawn` untouched (its hangover set to 700 ms); a second `Vad` on the same audio
 //! only detects speech over the reply (barge-in). Contract: `CONVERSE.md`.
 
-use std::sync::{
-    Arc, LazyLock, Mutex,
-    atomic::{AtomicBool, AtomicU32, Ordering},
-    mpsc::{Receiver, Sender, channel},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU32, Ordering},
+        mpsc::{Receiver, Sender, channel},
+    },
+    time::{Duration, Instant},
 };
 
 use base64::Engine as _;
 
+#[path = "converse_clock.rs"]
+pub mod clock;
+#[path = "converse_handle.rs"]
+mod handle;
 #[path = "converse_io.rs"]
 pub mod io;
 #[path = "converse_split.rs"]
 pub mod split;
+#[path = "converse_tap.rs"]
+mod tap;
 
+pub use handle::{CURRENT, ConverseHandle, Current};
 use io::{Brain, BrainEvent, BrainRequest, Speaker, Speech};
+use tap::LangTap;
 
 use super::{
-    session::{self, Job, SessionConfig, SessionHandle, Transcriber, vad},
-    types::{ChatTurn, ConverseEvent, ReplySource, SessionEvent, VoiceError},
+    session::{self, SessionConfig, SessionHandle, Transcriber, vad},
+    turnlog::TurnRow,
+    types::{ChatTurn, ConverseEvent, ReplySource, SessionEvent},
 };
 
 pub type ConverseSink = Arc<dyn Fn(ConverseEvent) + Send + Sync>;
+/// Where a finished turn's row of numbers goes.
+pub type TurnLog = Arc<dyn Fn(TurnRow) + Send + Sync>;
 
 /// Quiet frames that end the person's turn (28 x 25 ms = 700 ms).
 pub const HANGOVER_FRAMES: usize = 28;
@@ -38,6 +52,10 @@ pub struct ConverseConfig {
     pub history: Vec<ChatTurn>,
     pub dept: Option<String>,
     pub repo: Option<String>,
+    /// The speech model's id, for the turn log.
+    pub model: Option<String>,
+    /// Receives one row per finished turn.
+    pub log: Option<TurnLog>,
 }
 
 impl ConverseConfig {
@@ -45,7 +63,7 @@ impl ConverseConfig {
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
         let mut session = SessionConfig::new(id, active, hint, hot_prompt);
         session.vad.hangover = HANGOVER_FRAMES;
-        Self { session, history: Vec::new(), dept: None, repo: None }
+        Self { session, history: Vec::new(), dept: None, repo: None, model: None, log: None }
     }
 }
 
@@ -63,95 +81,6 @@ enum Cmd {
     SpeakEnd(u32),
 }
 
-/// The page's end of a conversation.
-#[derive(Clone)]
-pub struct ConverseHandle {
-    tx: Sender<Cmd>,
-    session: SessionHandle,
-}
-
-impl ConverseHandle {
-    /// 16 kHz mono samples.
-    pub fn feed(&self, pcm: Vec<f32>) {
-        let _ = self.tx.send(Cmd::Pcm(pcm));
-    }
-    /// Whether reply audio is audible now; speech over it counts as barge-in only while `true`.
-    pub fn playing(&self, on: bool) {
-        let _ = self.tx.send(Cmd::Playing(on));
-    }
-    pub fn mute(&self, on: bool) {
-        let _ = self.tx.send(Cmd::Mute(on));
-    }
-    /// Cancel the reply in flight.
-    pub fn interrupt(&self) {
-        let _ = self.tx.send(Cmd::Interrupt);
-    }
-    /// End the session; `Closed` follows.
-    pub fn stop(&self) {
-        let _ = self.tx.send(Cmd::Stop);
-    }
-    /// Drop everything; no more events.
-    pub fn cancel(&self) {
-        self.session.cancel();
-        let _ = self.tx.send(Cmd::Cancel);
-    }
-    /// The listening half, for the shared session slot (starting a dictation cancels it).
-    #[must_use]
-    pub fn session(&self) -> SessionHandle {
-        self.session.clone()
-    }
-}
-
-/// The one conversation that is current.
-#[derive(Default)]
-pub struct Current(Mutex<Option<(u32, ConverseHandle)>>);
-
-impl Current {
-    /// Makes `handle` current and cancels the conversation before it.
-    pub fn set(&self, id: u32, handle: ConverseHandle) {
-        if let Ok(mut cur) = self.0.lock()
-            && let Some((_, old)) = cur.replace((id, handle))
-        {
-            old.cancel();
-        }
-    }
-    /// Cancels the current conversation, if any (a dictation is starting).
-    pub fn cancel_all(&self) {
-        if let Ok(mut cur) = self.0.lock()
-            && let Some((_, old)) = cur.take()
-        {
-            old.cancel();
-        }
-    }
-    /// Runs `f` on session `id` when it is the current one.
-    pub fn with(&self, id: u32, f: impl FnOnce(&ConverseHandle)) {
-        if let Ok(cur) = self.0.lock()
-            && let Some((cur_id, h)) = cur.as_ref()
-            && *cur_id == id
-        {
-            f(h);
-        }
-    }
-}
-
-pub static CURRENT: LazyLock<Current> = LazyLock::new(Current::default);
-
-/// Remembers the language the decoder reports for the last final piece.
-struct LangTap {
-    inner: Arc<dyn Transcriber>,
-    last: Mutex<Option<String>>,
-}
-
-impl Transcriber for LangTap {
-    fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
-        let out = self.inner.transcribe(job)?;
-        if !job.draft && let Ok(mut last) = self.last.lock() {
-            *last = Some(out.1.clone());
-        }
-        Ok(out)
-    }
-}
-
 /// `ar` when most letters are Arabic, else `en`.
 #[must_use]
 pub fn script_lang(text: &str) -> &'static str {
@@ -160,10 +89,17 @@ pub fn script_lang(text: &str) -> &'static str {
     if ar * 2 > all { "ar" } else { "en" }
 }
 
+/// `n` detector frames as a duration.
+fn frames(n: usize) -> Duration {
+    Duration::from_micros(u64::try_from(n * vad::FRAME).unwrap_or(0) * 1_000_000 / 16_000)
+}
+
 /// Starts a conversation: its listening session and its actor thread.
 pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain>, speaker: Arc<dyn Speaker>, sink: ConverseSink) -> ConverseHandle {
     let (tx, rx) = channel();
-    let tap = Arc::new(LangTap { inner: tr, last: Mutex::new(None) });
+    let tap = Arc::new(LangTap::new(tr));
+    let v = cfg.session.vad;
+    let track = clock::Tracker::new(frames(v.hangover), frames(v.min_speech), v.max_piece, cfg.model);
     let sess_tx = tx.clone();
     let session_sink: session::Sink = Arc::new(move |e| {
         let _ = sess_tx.send(Cmd::Sess(e));
@@ -191,6 +127,8 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         said_error: false,
         turn: 0,
         reply: None,
+        track,
+        log: cfg.log,
     };
     std::thread::spawn(move || actor.run(&rx));
     ConverseHandle { tx, session }
@@ -234,6 +172,8 @@ struct Actor {
     said_error: bool,
     turn: u32,
     reply: Option<Reply>,
+    track: clock::Tracker,
+    log: Option<TurnLog>,
 }
 
 impl Actor {
@@ -241,20 +181,26 @@ impl Actor {
         for cmd in rx {
             match cmd {
                 Cmd::Pcm(pcm) => self.on_pcm(pcm),
-                Cmd::Playing(on) => self.playing = on,
+                Cmd::Playing(on) => {
+                    self.playing = on;
+                    let row = self.track.playing(on, Instant::now());
+                    self.logged(row);
+                }
                 Cmd::Mute(on) => self.muted = on,
                 Cmd::Interrupt => {
                     if self.reply.is_some() {
-                        self.cut_off();
+                        self.cut_off(false);
                     }
                 }
                 Cmd::Stop => {
                     self.stopping = true;
                     self.drop_reply();
+                    self.flush_log();
                     self.session.stop();
                 }
                 Cmd::Cancel => {
                     self.drop_reply();
+                    self.flush_log();
                     return;
                 }
                 Cmd::Sess(ev) => self.on_session(ev),
@@ -280,30 +226,50 @@ impl Actor {
         }
     }
 
+    fn logged(&self, row: Option<TurnRow>) {
+        if let (Some(log), Some(row)) = (&self.log, row) {
+            log(row);
+        }
+    }
+
+    fn flush_log(&mut self) {
+        let row = self.track.flush();
+        self.logged(row);
+    }
+
     fn on_pcm(&mut self, pcm: Vec<f32>) {
         if self.muted || self.stopping {
             return;
         }
-        let spoke = self.barge.push(&pcm).iter().any(|o| matches!(o, vad::Out::Piece(_))) || self.barge.current().is_some();
+        let now = Instant::now();
+        let outs = self.barge.push(&pcm);
+        for out in &outs {
+            if let vad::Out::Piece(p) = out {
+                self.track.piece_closed(now, p.len());
+            }
+        }
+        let spoke = outs.iter().any(|o| matches!(o, vad::Out::Piece(_))) || self.barge.current().is_some();
         if !spoke {
             self.barged = false;
         } else if self.playing && !self.barged && self.turn > 0 {
             self.barged = true;
-            self.cut_off();
+            self.cut_off(true);
         }
         self.session.feed(pcm);
     }
 
     fn on_session(&mut self, ev: SessionEvent) {
         let session = self.id;
+        let piece = matches!(ev, SessionEvent::Final { .. } | SessionEvent::Error { .. }).then(|| self.tap.next_piece()).flatten();
         match ev {
             SessionEvent::Level { rms, .. } => self.emit(ConverseEvent::Level { session, rms }),
             SessionEvent::Interim { text, .. } if !self.stopping => self.emit(ConverseEvent::Interim { session, text }),
-            SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.start_turn(text.trim().to_owned()),
+            SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.start_turn(text.trim().to_owned(), piece),
             SessionEvent::SilentInput { .. } => self.emit(ConverseEvent::SilentInput { session }),
             SessionEvent::Error { msg, .. } => self.emit(ConverseEvent::Error { session, msg }),
             SessionEvent::Closed { .. } => {
                 self.drop_reply();
+                self.flush_log();
                 self.emit(ConverseEvent::Closed { session });
                 self.done = true;
             }
@@ -313,17 +279,19 @@ impl Actor {
 
     /// The language of a turn: the page's hint, else what the decoder reported, else the script of the text.
     fn lang_of(&self, text: &str) -> String {
-        let said = self.tap.last.lock().ok().and_then(|l| l.clone());
+        let said = self.tap.lang();
         [self.hint.clone(), said].into_iter().flatten().find(|l| l == "ar" || l == "en").unwrap_or_else(|| script_lang(text).to_owned())
     }
 
-    fn start_turn(&mut self, text: String) {
+    fn start_turn(&mut self, text: String, piece: Option<u32>) {
         if self.reply.is_some() {
-            self.cut_off();
+            self.cut_off(false);
         }
         self.turn += 1;
         let (session, turn) = (self.id, self.turn);
         let lang = self.lang_of(&text);
+        let row = self.track.turn(piece, Instant::now(), &lang);
+        self.logged(row);
         self.emit(ConverseEvent::UserFinal { session, turn, text: text.clone(), lang: lang.clone() });
         self.emit(ConverseEvent::Thinking { session, turn });
         let cancel = Arc::new(AtomicBool::new(false));
@@ -366,14 +334,16 @@ impl Actor {
     }
 
     fn on_brain(&mut self, turn: u32, ev: BrainEvent) {
-        let session = self.id;
+        let (session, now) = (self.id, Instant::now());
         let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
         match ev {
             BrainEvent::Delta(text) => {
+                self.track.mark(clock::Stage::FirstToken, now);
                 r.text.push_str(&text);
                 for s in r.split.push(&text) {
                     if let Some(tx) = &r.speak_tx {
                         let _ = tx.send(s);
+                        self.track.mark(clock::Stage::FirstSentence, now);
                     }
                 }
                 self.emit(ConverseEvent::ReplyDelta { session, turn, text });
@@ -392,6 +362,7 @@ impl Actor {
         let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
         if let (Some(rest), Some(tx)) = (r.split.finish(), &r.speak_tx) {
             let _ = tx.send(rest);
+            self.track.mark(clock::Stage::FirstSentence, Instant::now());
         }
         r.speak_tx = None;
         r.brain_done = true;
@@ -406,6 +377,7 @@ impl Actor {
                 let bytes: Vec<u8> = speech.pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
                 let seq = r.audio_seq;
                 r.audio_seq += 1;
+                self.track.audio(Instant::now());
                 let pcm = base64::engine::general_purpose::STANDARD.encode(bytes);
                 self.emit(ConverseEvent::ReplyAudio { session, turn, seq, sample_rate: speech.sample_rate, pcm });
             }
@@ -424,13 +396,17 @@ impl Actor {
         }
         let source = self.reply.as_ref().and_then(|r| r.source).unwrap_or(ReplySource::None);
         self.drop_reply();
+        let row = self.track.reply_done(source);
+        self.logged(row);
         self.emit(ConverseEvent::ReplyDone { session: self.id, turn, source });
     }
 
     /// The reply of the current turn is cut off: tell the page, stop the brain and the voice.
-    fn cut_off(&mut self) {
+    fn cut_off(&mut self, by_voice: bool) {
         self.emit(ConverseEvent::BargeIn { session: self.id, turn: self.turn });
         self.drop_reply();
+        let row = self.track.interrupted(Instant::now(), by_voice);
+        self.logged(row);
     }
 
     /// Ends the reply in flight without a word to the page; what was said joins the history.

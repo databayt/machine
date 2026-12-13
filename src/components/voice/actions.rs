@@ -12,7 +12,7 @@ use super::{
     converse::CURRENT,
     session::{self, SessionConfig, Slot, WhisperTranscriber},
     transcript::parse_hint,
-    tts,
+    tts, turnlog,
     types::{SessionEvent, Transcript, VoiceError, VoiceStatus},
     validation,
 };
@@ -105,12 +105,18 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
     let local = engine::WhisperLocal { path, partial };
     // A draft never leaves the computer and never waits for a remote worker; a private department's audio never leaves at all.
     let dept = header(&request, "x-dept").map(str::to_owned);
-    let remote = if !partial && engine::wants_vibevoice(cfg, pcm.len()) && validation::audio_may_leave(dept.as_deref()).await {
+    let private_chat = header(&request, "x-private").is_some_and(|v| v.trim() == "1");
+    let remote = if !partial && !private_chat && engine::wants_vibevoice(cfg, pcm.len()) && validation::audio_may_leave(dept.as_deref()).await {
         engine::VibeVoiceRemote::from_process().ok()
     } else {
         None
     };
-    engine::with_fallback(remote.as_ref(), &local, &pcm, hint, &words).await
+    let heard = engine::with_fallback(remote.as_ref(), &local, &pcm, hint, &words).await?;
+    if !partial {
+        let lang = hint.unwrap_or(&heard.language);
+        validation::capture(&validation::Heard { raw: bytes, rate, lang, dept: dept.as_deref(), private_chat, draft: &heard.text });
+    }
+    Ok(heard)
 }
 
 /// `voice_session_start` — begins a streaming dictation: the page then sends small chunks with
@@ -260,6 +266,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         actions_converse::voice_converse_playback,
         actions_converse::voice_converse_interrupt,
         actions_converse::voice_converse_mute,
-        actions_converse::voice_converse_stop
+        actions_converse::voice_converse_stop,
+        turnlog::voice_turn_log
     ]
 }

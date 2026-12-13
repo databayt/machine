@@ -1,0 +1,270 @@
+//! `Kun --voice-eval`: parses the flags, runs every clip through the real dictation path for each model on disk, and
+//! prints the scorecard. Nothing downloads, and the engine is always the local whisper. Exit codes: 0 scored, 1 nothing
+//! to score, 2 bad usage.
+
+use std::{
+    io::Write as _,
+    path::{Path, PathBuf},
+    time::Instant,
+};
+
+use tokio::runtime::Runtime;
+
+use super::{
+    clips::{self, Found, Skip},
+    report::{self, ClipScore, Header, Report, Warmup, Who},
+    stream::Stream,
+};
+use crate::voice::{
+    audio, engine,
+    engine::SttEngine as _,
+    hotwords,
+    model::{self, Model},
+    queries::{kun_home, scope_from},
+};
+
+const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--dept ID] [--no-hotwords] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N] [--json] [--out FILE]";
+const NOT_BUILT: &str = "هذا الإصدار بلا الصوت، ابنِه بميزة `voice` · this build has no voice; build with the `voice` feature";
+
+/// What the command line asked for.
+#[allow(clippy::struct_excessive_bools)] // one bool per flag
+pub(super) struct Opts {
+    pub(super) dir: Option<String>,
+    pub(super) models: Vec<Model>,
+    pub(super) stream: bool,
+    pub(super) dept: Option<String>,
+    pub(super) hotwords: bool,
+    pub(super) json: bool,
+    pub(super) out: Option<PathBuf>,
+    pub(super) latency: bool,
+    pub(super) days: u32,
+}
+
+fn parse_models(list: &str) -> Result<Vec<Model>, String> {
+    let mut models = Vec::new();
+    for id in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let m = Model::parse(Some(id)).map_err(|e| format!("نموذج غير صالح · bad model: {e}"))?;
+        if !models.contains(&m) {
+            models.push(m);
+        }
+    }
+    if models.is_empty() { Err("لا نماذج · no models named".to_owned()) } else { Ok(models) }
+}
+
+/// The flags after `--voice-eval`.
+pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
+    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7 };
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        let mut value = |flag: &str| it.next().cloned().ok_or(format!("ينقص قيمة · {flag} needs a value"));
+        match a.as_str() {
+            "--stream" => o.stream = true,
+            "--no-hotwords" => o.hotwords = false,
+            "--json" => o.json = true,
+            "--latency" => o.latency = true,
+            "--models" => o.models = parse_models(&value("--models")?)?,
+            "--dept" => o.dept = Some(value("--dept")?),
+            "--out" => o.out = Some(PathBuf::from(value("--out")?)),
+            "--days" => o.days = value("--days")?.parse().map_err(|_| "--days يحتاج عددًا صحيحًا · --days needs a whole number".to_owned())?,
+            flag if flag.starts_with("--") => return Err(format!("خيار غير معروف · unknown option {flag}")),
+            dir if o.dir.is_none() => o.dir = Some(dir.to_owned()),
+            _ => return Err("مجلد واحد فقط · one folder only".to_owned()),
+        }
+    }
+    Ok(o)
+}
+
+/// The engine the scorecard uses. Always the local whisper, whatever `voice.engine` or `KUN_VOICE_ENGINE` says:
+/// the baseline must not depend on a remote worker.
+#[must_use]
+pub(super) fn local_engine(_configured: engine::VoiceConfig, path: PathBuf) -> engine::WhisperLocal {
+    engine::WhisperLocal { path, partial: false }
+}
+
+fn f32_bytes(samples: &[f32]) -> Vec<u8> {
+    samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+}
+
+/// Prints `text` and, with `--out`, writes it to the file too (a Windows release build has no console).
+fn emit(text: &str, out: Option<&Path>) {
+    let _ = writeln!(std::io::stdout(), "{text}");
+    if let Some(path) = out
+        && let Err(e) = std::fs::write(path, format!("{text}\n"))
+    {
+        eprintln!("--out {}: {e}", path.display());
+    }
+}
+
+/// Runs `Kun --voice-eval …` when `args` (without the program name) starts with it. `Some(code)` is the exit code.
+#[must_use]
+pub fn main(args: &[String]) -> Option<i32> {
+    let (first, rest) = args.split_first()?;
+    if first != "--voice-eval" {
+        return None;
+    }
+    let o = match parse_opts(rest) {
+        Ok(o) => o,
+        Err(why) => {
+            eprintln!("{why}\n{USAGE}");
+            return Some(2);
+        }
+    };
+    // The latency arm: the turn log's own report, no clips and no model involved.
+    if o.latency {
+        emit(&super::super::turnlog::latency_main(o.days, o.json), o.out.as_deref());
+        return Some(0);
+    }
+    if !cfg!(feature = "voice") {
+        emit(NOT_BUILT, o.out.as_deref());
+        return Some(1);
+    }
+    let result = scorecard(&o);
+    engine::evict_all();
+    Some(match result {
+        Ok(report) => {
+            emit(&if o.json { report::render_json(&report) } else { report::render_text(&report) }, o.out.as_deref());
+            0
+        }
+        Err(message) => {
+            emit(&message, o.out.as_deref());
+            1
+        }
+    })
+}
+
+fn hotword_list(o: &Opts) -> Vec<String> {
+    if !o.hotwords {
+        return Vec::new();
+    }
+    let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
+    hotwords::hotword_list_in(&vocab, &scope_from(o.dept.as_deref(), None, None, None).as_scope())
+}
+
+fn ready_models(want: &[Model]) -> (Vec<(Model, PathBuf)>, Vec<Skip>) {
+    let (mut ready, mut skipped) = (Vec::new(), Vec::new());
+    for &m in want {
+        let path = model::model_path(m);
+        if model::is_ready(&path, m) {
+            ready.push((m, path));
+        } else {
+            skipped.push(Skip { name: m.id().to_owned(), reason: "غير محمّل، لا شيء يُنزَّل هنا · not on disk, nothing downloads here".to_owned() });
+        }
+    }
+    (ready, skipped)
+}
+
+/// What every model's run shares.
+struct Ctx<'a> {
+    clips: &'a [Found],
+    names: &'a [String],
+    words: &'a [String],
+    rt: &'a Runtime,
+}
+
+/// Decodes one clip: its samples and rate in, `(text, decode seconds)` or the reason it was refused out.
+type Decode<'a> = dyn FnMut(&Found, &[f32], u32) -> Result<(String, f64), String> + 'a;
+
+fn score_all(model: &str, ctx: &Ctx<'_>, decode: &mut Decode<'_>) -> Vec<ClipScore> {
+    ctx.clips
+        .iter()
+        .map(|c| {
+            let who = Who { clip: &c.name, model, tags: c.tags };
+            let (samples, rate) = match clips::read_wav(&c.wav) {
+                Ok(v) => v,
+                Err(e) => return ClipScore::refused(&who, &c.reference, e.to_string(), 0.0, ctx.names),
+            };
+            let audio_secs = report::count(samples.len()) / f64::from(rate);
+            match decode(c, &samples, rate) {
+                Ok((text, secs)) => ClipScore::scored(&who, &c.reference, &text, audio_secs, secs, ctx.names),
+                Err(why) => ClipScore::refused(&who, &c.reference, why, audio_secs, ctx.names),
+            }
+        })
+        .collect()
+}
+
+/// The page's path: `audio::prepare`, then `WhisperLocal` through the `SttEngine` trait, as `transcribe` does.
+fn decode_clip(local: &engine::WhisperLocal, ctx: &Ctx<'_>, hint: &str, samples: &[f32], rate: u32) -> Result<(String, f64), String> {
+    let started = Instant::now();
+    let pcm = audio::prepare(&f32_bytes(samples), rate).map_err(|e| e.to_string())?;
+    let out = ctx.rt.block_on(local.transcribe(&pcm, Some(hint), ctx.words)).map_err(|e| e.to_string())?;
+    Ok((out.text, started.elapsed().as_secs_f64()))
+}
+
+/// Loads the model cold and runs one silent decode, so neither lands in the clips' numbers.
+fn warm_up(model: &str, path: &Path) -> Result<Warmup, String> {
+    engine::evict_all();
+    let started = Instant::now();
+    engine::warm(path).map_err(|e| e.to_string())?;
+    let load_secs = started.elapsed().as_secs_f64();
+    let started = Instant::now();
+    engine::run_blocking(path, &audio::pad_for_whisper(vec![0.0; 16_000]), Some("en"), "", true).map_err(|e| e.to_string())?;
+    Ok(Warmup { model: model.to_owned(), load_secs, first_decode_secs: started.elapsed().as_secs_f64() })
+}
+
+fn run_model(o: &Opts, model: Model, path: PathBuf, ctx: &Ctx<'_>) -> Result<(Vec<ClipScore>, Warmup), String> {
+    let id = model.id();
+    let warm = warm_up(id, &path)?;
+    let scores = if o.stream {
+        let draft = Some(model::model_path(Model::DEFAULT)).filter(|p| model::is_ready(p, Model::DEFAULT));
+        let mut stream = Stream::new(path, draft, ctx.words);
+        score_all(id, ctx, &mut |c, samples, rate| stream.decode(c.tags.lang.hint(), samples, rate))
+    } else {
+        let local = local_engine(engine::load_config(), path);
+        score_all(id, ctx, &mut |c, samples, rate| decode_clip(&local, ctx, c.tags.lang.hint(), samples, rate))
+    };
+    Ok((scores, warm))
+}
+
+fn nothing(why: &str, skipped: &[Skip]) -> String {
+    let lines = skipped.iter().map(|s| format!("  {}: {}", s.name, s.reason));
+    std::iter::once(why.to_owned()).chain(lines).collect::<Vec<_>>().join("\n")
+}
+
+/// The whole run: discover, load what is on disk, score every clip under every model.
+fn scorecard(o: &Opts) -> Result<Report, String> {
+    let dir = o.dir.as_deref().map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).or_else(clips::default_dir).ok_or("لا مجلد منزل · no home folder to look in")?;
+    let found = clips::discover(&dir).map_err(|e| format!("تعذّرت قراءة {} · cannot read {}: {e}", dir.display(), dir.display()))?;
+    if found.clips.is_empty() {
+        return Err(nothing(&format!("لا مقاطع للتقييم في {0} · no clips to score in {0}", dir.display()), &found.skipped));
+    }
+    let (ready, models_skipped) = ready_models(&o.models);
+    if ready.is_empty() {
+        return Err(nothing("لا نموذج على القرص · no speech model on disk", &models_skipped));
+    }
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().map_err(|e| e.to_string())?;
+    let (names, words) = (clips::load_names(&dir), hotword_list(o));
+    let ctx = Ctx { clips: &found.clips, names: &names, words: &words, rt: &rt };
+    let (mut scores, mut warmups, mut ids, mut models_skipped) = (Vec::new(), Vec::new(), Vec::new(), models_skipped);
+    for (model, path) in ready {
+        match run_model(o, model, path, &ctx) {
+            Ok((mut s, w)) => {
+                ids.push(model.id().to_owned());
+                scores.append(&mut s);
+                warmups.push(w);
+            }
+            Err(reason) => models_skipped.push(Skip { name: model.id().to_owned(), reason }),
+        }
+    }
+    if ids.is_empty() {
+        return Err(nothing("لا نموذج اشتغل · no model could run", &models_skipped));
+    }
+    Ok(Report {
+        header: Header {
+            version: env!("CARGO_PKG_VERSION"),
+            os: std::env::consts::OS,
+            arch: std::env::consts::ARCH,
+            gpu: if cfg!(target_os = "macos") { "metal" } else { "cpu" },
+            hotwords: o.hotwords,
+            hotword_count: words.len(),
+            path: if o.stream { "stream" } else { "clip" },
+            folder: dir.display().to_string(),
+            clips: found.clips.len(),
+        },
+        warmups,
+        rows: report::rows(&scores, &ids),
+        names: report::names_blocks(&scores, &ids),
+        models_skipped,
+        skipped: found.skipped,
+        refused: report::refused_list(&scores),
+    })
+}

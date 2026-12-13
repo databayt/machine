@@ -40,6 +40,51 @@ export type ReplySource = "haiku" | "local" | "none";
 export type SessionEvent = { "kind": "interim", session: number, text: string, } | { "kind": "final", session: number, seq: number, text: string, } | { "kind": "endpoint", session: number, } | { "kind": "level", session: number, rms: number, } | { "kind": "silent_input", session: number, } | { "kind": "error", session: number, msg: string, } | { "kind": "closed", session: number, };
 
 /**
+ * Milliseconds from the turn's start to each stage, whichever the mode has.
+ */
+export type StageMs = { 
+/**
+ * The pause that ended the person's turn was waited out.
+ */
+endpoint?: number, 
+/**
+ * The words came back from the speech model.
+ */
+transcript?: number, 
+/**
+ * The dictated text was cleaned up.
+ */
+cleaned?: number, 
+/**
+ * The brain's first token.
+ */
+first_token?: number, 
+/**
+ * The first whole sentence of the reply.
+ */
+first_sentence?: number, 
+/**
+ * The first sentence was turned into audio.
+ */
+audio_ready?: number, 
+/**
+ * The page began to play the first audio.
+ */
+first_audio?: number, 
+/**
+ * The last audio finished.
+ */
+audio_end?: number, 
+/**
+ * The person spoke over the reply.
+ */
+interrupt?: number, 
+/**
+ * The reply went quiet after the interruption.
+ */
+interrupt_stop?: number, };
+
+/**
  * One transcription.
  */
 export type Transcript = { text: string, 
@@ -47,6 +92,44 @@ export type Transcript = { text: string,
  * ISO code whisper settled on (`ar`, `en`, ...).
  */
 language: string, millis: number, };
+
+/**
+ * Which kind of turn a row measures, and so where its clock started.
+ */
+export type TurnMode = "converse" | "dictation" | "reply";
+
+/**
+ * One turn's line in `voice-turns.jsonl`. Numbers and short ids only.
+ */
+export type TurnRow = { 
+/**
+ * Unix seconds, set by the writer whatever the caller sent.
+ */
+at: string, mode: TurnMode, 
+/**
+ * `ar`, `en`, ...
+ */
+lang?: string, 
+/**
+ * The speech model: `base`, `small` or `turbo`.
+ */
+model?: string, 
+/**
+ * Which brain answered, e.g. `haiku` or `local`.
+ */
+source?: string, 
+/**
+ * The gate id of a push-to-talk send, so the line joins the gate trace in `prompts.jsonl`.
+ */
+gate?: string, 
+/**
+ * The piece was cut at the length limit or flushed by stop: there was no pause to measure.
+ */
+forced: boolean, 
+/**
+ * Length of the person's clip (dictation), for times real time.
+ */
+audio_ms?: number, ms: StageMs, };
 
 /**
  * What the UI needs to decide which controls to show.

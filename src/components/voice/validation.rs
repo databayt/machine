@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use super::types::VoiceError;
+use super::{eval, types::VoiceError};
 use crate::pack::{self, DataClass};
 
 /// Only own data may leave; private data, or a class nobody could read (`None`), stays.
@@ -60,6 +60,40 @@ pub async fn ensure_live(dept: Option<&str>, private_chat: bool) -> Result<(), V
 /// Whether the dictated audio of `dept` may go to a remote speech engine (a pool worker).
 pub(super) async fn audio_may_leave(dept: Option<&str>) -> bool {
     may_leave(class_for(dept).await)
+}
+
+/// What one dictation was, for capture mode.
+pub(super) struct Heard<'a> {
+    /// The page's little-endian f32 samples, at the microphone's rate.
+    pub(super) raw: &'a [u8],
+    pub(super) rate: u32,
+    pub(super) lang: &'a str,
+    pub(super) dept: Option<&'a str>,
+    pub(super) private_chat: bool,
+    pub(super) draft: &'a str,
+}
+
+/// Capture mode (`EVAL.md`): while a `RECORD` file sits in the clip folder, a finished dictation in an open chat of
+/// an own-data department is saved there with its draft text, for the scorecard. Never for private data. It returns
+/// at once: the privacy check and the write run after the transcript is on its way; a failed save is only logged.
+pub(super) fn capture(h: &Heard<'_>) {
+    if h.private_chat {
+        return;
+    }
+    let Some(dir) = eval::default_dir().filter(|d| eval::capture_wanted(d)) else { return };
+    let (raw, rate, lang, dept, draft) = (h.raw.to_vec(), h.rate, h.lang.to_owned(), h.dept.map(str::to_owned), h.draft.to_owned());
+    tokio::spawn(async move {
+        if !eval::capture_allowed(class_for(dept.as_deref()).await, false) {
+            return;
+        }
+        let saved = tokio::task::spawn_blocking(move || {
+            let samples: Vec<f32> = raw.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
+            eval::save_capture(&dir, &samples, rate, &lang, &draft)
+        });
+        if let Ok(Err(e)) = saved.await {
+            tracing::warn!("voice capture: {e}");
+        }
+    });
 }
 
 #[cfg(test)]
