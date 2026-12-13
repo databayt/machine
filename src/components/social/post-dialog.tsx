@@ -1,14 +1,15 @@
 "use client"
 
-// social — the post, opened: the Facebook card at real size beside its controls (dialog-controls.tsx). Pressing "Edit text" swaps the card
-// for the Edit post panel (edit-post.tsx), where the words, their Add text screen and Save live.
+// social — the post, opened: the Facebook card at an iPhone's width (390px, the same as the Edit post panel), its actions in the
+// "…" at the card's top end (PostMenu), and under it only what an action needs next (StepPanel, dialog-controls.tsx). Pressing
+// "Edit text" swaps the card for the Edit post panel (edit-post.tsx), where the words, their Add text screen and Save live.
 import { XIcon } from "lucide-react"
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { AdSection } from "./ad-section"
-import { DialogControls } from "./dialog-controls"
+import { PostMenu, StepPanel } from "./dialog-controls"
 import { OutcomeView } from "./dialog-outcome"
 import { EditPost } from "./edit-post"
 import { copy } from "./config"
@@ -32,34 +33,32 @@ export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: 
         dir={isAr ? "rtl" : "ltr"}
         // Esc closes the dialog only, not the gear panel behind it (its Esc listener sits on the window).
         onEscapeKeyDown={(e) => e.stopPropagation()}
-        className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-3xl"
+        className="max-h-[calc(100vh-2rem)] w-[390px] gap-0 overflow-y-auto p-0 sm:max-w-[390px]"
       >
         <DialogTitle className="sr-only">{t(copy.openPost)}</DialogTitle>
         <DialogDescription className="sr-only">{name}</DialogDescription>
-        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-          {d.editing ? (
-            <EditPost item={item} d={d} mark={markOf(product)} name={name} isAr={isAr} />
-          ) : (
-            <PostCard full mark={markOf(product)} name={name} when={item.when ? whenText(item.when, isAr) : t(copy.noDate)} channel={item.channel} text={d.text} media={d.urls} isAr={isAr} />
-          )}
-          <div className="flex min-w-0 flex-col gap-3">
-            {d.mediaChanged ? (
-              <ul className="flex flex-wrap gap-1.5" aria-label={t(copy.attachedMedia)}>
-                {d.urls.map((u) => (
-                  <li key={u} className="bg-muted relative size-14 overflow-hidden rounded-md">
-                    <Thumb url={u} />
-                    <button type="button" onClick={() => d.dropMedia(u)} aria-label={t(copy.removeMedia)} title={t(copy.removeMedia)} className="bg-background/80 absolute end-0.5 top-0.5 grid size-4 cursor-pointer place-items-center rounded-full">
-                      <XIcon className="size-3" aria-hidden />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {d.mediaChanged && item.state === "waiting" ? <p className="text-muted-foreground text-xs">{t(copy.mediaOnApprove)}</p> : null}
-            {d.outcome ? <OutcomeView o={d.outcome} channels={config.channels} isAr={isAr} /> : null}
-            <DialogControls item={item} d={d} config={config} isAr={isAr} />
-            <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} />
-          </div>
+        {d.editing ? (
+          <EditPost item={item} d={d} mark={markOf(product)} name={name} isAr={isAr} />
+        ) : (
+          <PostCard full mark={markOf(product)} name={name} when={item.when ? whenText(item.when, isAr) : t(copy.noDate)} channel={item.channel} text={d.text} media={d.urls} isAr={isAr} action={<PostMenu item={item} d={d} config={config} isAr={isAr} />} className="rounded-none border-0 shadow-none" />
+        )}
+        <div className="flex min-w-0 flex-col gap-3 px-3 empty:hidden [&:has(>*)]:py-3">
+          {d.mediaChanged ? (
+            <ul className="flex flex-wrap gap-1.5" aria-label={t(copy.attachedMedia)}>
+              {d.urls.map((u) => (
+                <li key={u} className="bg-muted relative size-14 overflow-hidden rounded-md">
+                  <Thumb url={u} />
+                  <button type="button" onClick={() => d.dropMedia(u)} aria-label={t(copy.removeMedia)} title={t(copy.removeMedia)} className="bg-background/80 absolute end-0.5 top-0.5 grid size-4 cursor-pointer place-items-center rounded-full">
+                    <XIcon className="size-3" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {d.mediaChanged && item.state === "waiting" ? <p className="text-muted-foreground text-xs">{t(copy.mediaOnApprove)}</p> : null}
+          {d.outcome ? <OutcomeView o={d.outcome} channels={config.channels} isAr={isAr} /> : null}
+          <StepPanel item={item} d={d} isAr={isAr} />
+          <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} />
         </div>
       </DialogContent>
     </Dialog>

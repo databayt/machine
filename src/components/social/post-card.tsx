@@ -13,7 +13,7 @@ import { PostMedia } from "./post-media"
 
 export type PostMark = { src: string | null; invert: boolean; name: string | null }
 
-export function PostCard({ mark, name, when, channel, text, media, isAr, full, active = true, textSlot, mediaClass, className }: { mark: PostMark; name: string; when: string; channel: string | null; text: string; media: string[]; isAr: boolean; full?: boolean; active?: boolean; /** Replaces the words (the dialog puts its editor here). */ textSlot?: React.ReactNode; mediaClass?: string; className?: string }) {
+export function PostCard({ mark, name, when, channel, text, media, isAr, full, active = true, textSlot, action, mediaClass, className }: { mark: PostMark; name: string; when: string; channel: string | null; text: string; media: string[]; isAr: boolean; full?: boolean; active?: boolean; /** Replaces the words (the dialog puts its editor here). */ textSlot?: React.ReactNode; /** At the header's end, where Facebook puts its "…" (the dialog's actions menu). */ action?: React.ReactNode; mediaClass?: string; className?: string }) {
   const t = tr(isAr)
   const page = mark.name || name
   return (
@@ -34,6 +34,7 @@ export function PostCard({ mark, name, when, channel, text, media, isAr, full, a
             {channel ? <PlatformIcon id={channel} className="size-3" /> : null}
           </span>
         </div>
+        {action}
       </header>
       {textSlot ? (
         <div className="px-3 pb-2">{textSlot}</div>
