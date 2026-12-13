@@ -6,7 +6,7 @@
 // its button, a confirm, the reject reasons, the media library, the failure reason, the ad, an error.
 import { CheckIcon, EllipsisIcon } from "lucide-react"
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { tr } from "@/components/chat/config"
 
@@ -68,7 +68,6 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
         {d.channels.includes(ch.id) ? <CheckIcon className="size-3.5" aria-hidden /> : null}
       </DropdownMenuItem>
     ))
-    if (d.available.length) rest.push(<DropdownMenuSeparator key="sep" />)
     rest.push(item1("rev", go(d.review), copy.mReview), item1("media", go(() => d.setLibrary(!d.library)), copy.mMedia), item1("kun", go(d.changeWithKun), copy.mRewrite))
   }
   return (
@@ -78,9 +77,7 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
         {lead}
-        {lead.length ? <DropdownMenuSeparator /> : null}
         {rest}
-        {rest.length ? <DropdownMenuSeparator /> : null}
         {item1("copy", go(() => void navigator.clipboard?.writeText(d.text)), copy.mCopy)}
       </DropdownMenuContent>
     </DropdownMenu>

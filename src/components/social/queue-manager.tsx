@@ -12,7 +12,8 @@ import { tr } from "@/components/chat/config"
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
 import { indexAtPoint, NO_FILTER } from "./queue-manager-pure"
-import { QueueRow, type RowHands } from "./queue-row"
+import { movable, QueueRow, type RowHands } from "./queue-row"
+import type { QueueItem } from "./types"
 import type { Intent } from "./use-post-dialog"
 import { PostDialog } from "./post-dialog"
 import { useQueueManager } from "./use-queue-manager"
@@ -34,21 +35,52 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const brandKey = want ? (m.all.find((x) => x.brand.toLowerCase() === want)?.brand ?? brand ?? null) : null
   const { setFilter } = m
   useEffect(() => setFilter({ ...NO_FILTER, brand: brandKey }), [setFilter, brandKey])
-  const hands: RowHands = { open: (x, i = "idle") => (setIntent(i), setOpenKey(x.key)), pause: m.pause, resume: m.resume, setTime: m.setTime }
-  const grip = (key: string): React.HTMLAttributes<HTMLButtonElement> => ({
-    onPointerDown: (e) => (e.currentTarget.setPointerCapture(e.pointerId), setDrag(key), setOver(key)),
-    onPointerMove: (e) => {
-      if (drag !== key) return
-      const i = indexAtPoint(rows.current.slice(0, m.shown.length).map((el) => el?.getBoundingClientRect() ?? { left: 0, right: 0, top: 0, bottom: 0 }), e.clientX, e.clientY)
-      setOver(m.shown[i]?.key ?? null)
-    },
-    onPointerUp: () => {
-      if (drag && over && over !== drag) m.drop(drag, over)
-      setDrag(null)
-      setOver(null)
-    },
-    onPointerCancel: () => (setDrag(null), setOver(null)),
-  })
+  const hands: RowHands = { open: (x, i = "idle") => (setIntent(i), setOpenKey(x.key)), setTime: m.setTime }
+  // Click and hold (220 ms, or a press that moves 6 px) starts a drag on the row itself; the click that ends a drag opens nothing.
+  const press = useRef<{ key: string; x: number; y: number; timer: number } | null>(null)
+  const dragged = useRef(false)
+  const overAt = (x: number, y: number) => m.shown[indexAtPoint(rows.current.slice(0, m.shown.length).map((el) => el?.getBoundingClientRect() ?? { left: 0, right: 0, top: 0, bottom: 0 }), x, y)]?.key ?? null
+  const end = () => {
+    if (press.current) window.clearTimeout(press.current.timer)
+    press.current = null
+    setDrag(null)
+    setOver(null)
+  }
+  const grip = (x: QueueItem): React.HTMLAttributes<HTMLLIElement> =>
+    movable(x)
+      ? {
+          onPointerDown: (e) => {
+            if (e.button !== 0 || (e.target as HTMLElement).closest("input, [data-no-drag]")) return
+            const el = e.currentTarget
+            const id = e.pointerId
+            const start = () => (el.setPointerCapture(id), setDrag(x.key), setOver(x.key))
+            press.current = { key: x.key, x: e.clientX, y: e.clientY, timer: window.setTimeout(start, 220) }
+          },
+          onPointerMove: (e) => {
+            const p = press.current
+            if (!p || p.key !== x.key) return
+            if (drag !== x.key) {
+              if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return
+              window.clearTimeout(p.timer)
+              e.currentTarget.setPointerCapture(e.pointerId)
+              setDrag(x.key)
+            }
+            setOver(overAt(e.clientX, e.clientY))
+          },
+          onPointerUp: () => {
+            if (drag) {
+              dragged.current = true
+              if (over && over !== drag) m.drop(drag, over)
+            }
+            end()
+          },
+          onPointerCancel: end,
+          onClickCapture: (e) => {
+            if (dragged.current) (e.preventDefault(), e.stopPropagation())
+            dragged.current = false
+          },
+        }
+      : {}
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
     <Dialog open onOpenChange={(o) => !o && !m.busy && onClose()}>
@@ -76,7 +108,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
                   busy={m.busy}
                   dragging={drag === x.key}
                   over={!!drag && over === x.key && over !== drag}
-                  grip={grip(x.key)}
+                  grip={grip(x)}
                 />
               ))}
             </ul>
