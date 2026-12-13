@@ -49,14 +49,19 @@ export function ComposerAttachments({ items, isAr, t, onRemove }: { items: Attac
         const removeLabel = `${t(copy.remove)}: ${a.title}`;
         const type = a.kind === "file" ? fileType(a.ref) : null;
         const Icon = ICONS[a.kind] ?? FileIcon;
+        // A picked repo rides every message: it stays a small chip, not a card.
+        const chip = a.kind === "repo";
         const card = (
           <li
             key={a.key}
-            className="group relative flex h-14 w-64 max-w-full items-center gap-2.5 rounded-[14px] border border-border bg-background p-2"
+            className={cn(
+              "group relative flex max-w-full items-center rounded-[14px] border border-border bg-background",
+              chip ? "h-9 gap-2 p-1 pe-3" : "h-14 w-64 gap-2.5 p-2",
+            )}
             title={a.kind === "crm" ? t(mentionCopy.crmPrivate) : a.title}
           >
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg text-white", TONE[type?.tone ?? "gray"])}>
-              <Icon className="size-5" aria-hidden />
+            <span className={cn("flex shrink-0 items-center justify-center rounded-lg text-white", chip ? "size-7" : "size-10", TONE[type?.tone ?? "gray"])}>
+              <Icon className={chip ? "size-4" : "size-5"} aria-hidden />
             </span>
             <span className="min-w-0 flex-1 text-start">
               <span className="block truncate text-sm font-medium" dir="auto">

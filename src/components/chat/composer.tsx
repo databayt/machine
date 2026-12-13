@@ -100,7 +100,7 @@ export function Composer(props: ComposerProps) {
   const { slashOpen, noteShown, slashItems, slashAt, menu } = mn;
   const { pickerOpen, listId } = fl;
   /** With something attached, the words take their own line under it and the buttons the line below. */
-  const stacked = at.attached.length > 0;
+  const stacked = at.repoChips.length + at.attached.length > 0;
   const takeFiles = (paths: string[]) => {
     const files = paths.map(fromPath);
     at.add(files);
