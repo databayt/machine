@@ -3,7 +3,7 @@
 // social — one row of the queue manager (Registry pattern: px-4 py-3.5, hairlines between rows). No icons of its own: click and
 // hold anywhere on the row to drag it to a new place (the posts keep the dates and take them in the new order); a click opens the
 // post (its "…" holds the controls); the date under the words sets the date and time right here; the state shows when paused or
-// failed; the thumbnail sits at the end.
+// failed; the thumbnail sits at the end, and a post with no media has none (no empty box).
 import { useState } from "react"
 import { XIcon } from "lucide-react"
 
@@ -66,9 +66,11 @@ export function QueueRow({ item, isAr, hands, busy, dragging, over, grip, rowRef
           </div>
         )}
       </div>
-      <button type="button" tabIndex={-1} aria-hidden onClick={() => hands.open(item)} className="bg-muted/60 grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg">
-        {first ? isVideoUrl(first) ? <BlurVideo url={first} controls={false} muted className="pointer-events-none size-full object-cover" /> : <BlurImg url={first} className="pointer-events-none size-full object-cover" /> : null}
-      </button>
+      {first ? (
+        <button type="button" tabIndex={-1} aria-hidden onClick={() => hands.open(item)} className="bg-muted/60 relative grid size-11 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg">
+          {isVideoUrl(first) ? <BlurVideo url={first} controls={false} muted className="pointer-events-none size-full object-cover" /> : <BlurImg url={first} className="pointer-events-none size-full object-cover" />}
+        </button>
+      ) : null}
     </li>
   )
 }

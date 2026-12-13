@@ -15,6 +15,12 @@ export const isFiltered = (f: Filter): boolean => f.channel !== null || f.brand 
 /** What a post carries: a video if any piece is one, else a picture, else words only. */
 export const typeOf = (x: Pick<QueueItem, "mediaUrls">): PostType => (x.mediaUrls.some(isVideoUrl) ? "video" : x.mediaUrls.length ? "image" : "text")
 
+/** Whether a list reads right to left: most of its posts are written in Arabic letters (the dialog then flips, close and scrollbar too). */
+export const readsRtl = (texts: string[]): boolean => {
+  const written = texts.filter((t) => /\p{L}/u.test(t))
+  return written.length > 0 && written.filter((t) => /[\u0600-\u06FF]/.test(t)).length * 2 > written.length
+}
+
 /** The Post tab's `format` pick for a post's media (the nine types: text, image, gallery, video). */
 export const formatOf = (urls: string[]): "text" | "image" | "gallery" | "video" => (urls.some(isVideoUrl) ? "video" : urls.length > 1 ? "gallery" : urls.length === 1 ? "image" : "text")
 

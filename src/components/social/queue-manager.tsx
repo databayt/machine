@@ -1,7 +1,7 @@
 "use client"
 
 // social — "config queue": the footer repo's posts as rows in a dialog as wide as the chat input (43rem = max-w-3xl minus lg:px-10;
-// as tall as the opened post and the Edit post panel: min(46rem, 100vh - 8rem)). Bare: no header, no footer, no ticks; only a close icon in the top-left corner. Each row is
+// as tall as the opened post and the Edit post panel: min(46rem, 100vh - 8rem)). Bare: no header, no footer, no ticks; only a close icon in the top start corner (right when the posts read right to left). Each row is
 // two lines of words and a thumbnail; a click opens the post's editor (post-dialog: text, media, date, pause / resume).
 import { useEffect, useRef, useState } from "react"
 import { XIcon } from "lucide-react"
@@ -11,7 +11,7 @@ import { tr } from "@/components/chat/config"
 
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
-import { indexAtPoint, NO_FILTER } from "./queue-manager-pure"
+import { indexAtPoint, NO_FILTER, readsRtl } from "./queue-manager-pure"
 import { movable, QueueRow, type RowHands } from "./queue-row"
 import type { QueueItem } from "./types"
 import type { Intent } from "./use-post-dialog"
@@ -81,13 +81,16 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
           },
         }
       : {}
+  // The list's direction follows its words, not the UI's language: Arabic posts read right to left, the close icon and the
+  // scrollbar move to the right with them.
+  const rtl = m.shown.length ? readsRtl(m.shown.map((x) => x.text)) : isAr
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
     <Dialog open onOpenChange={(o) => !o && !m.busy && onClose()}>
-      <DialogContent dir={isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[min(46rem,calc(100vh-8rem))] flex-col gap-2 overflow-hidden px-4 pt-11 pb-4 sm:max-w-[43rem]">
+      <DialogContent dir={rtl ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[min(46rem,calc(100vh-8rem))] flex-col gap-2 overflow-hidden px-6 pt-12 pb-5 sm:max-w-[43rem]">
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
-        <button type="button" aria-label={t(copy.closeQueue)} onClick={() => !m.busy && onClose()} className="text-muted-foreground hover:text-foreground absolute top-3 left-3 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-muted">
+        <button type="button" aria-label={t(copy.closeQueue)} onClick={() => !m.busy && onClose()} className="text-muted-foreground hover:text-foreground absolute start-4 top-4 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-muted">
           <XIcon className="size-4" aria-hidden />
         </button>
         <ErrorLine error={m.message} />

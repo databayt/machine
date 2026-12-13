@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { archivable, BATCH, chunk, distinct, filterItems, formatOf, indexAtPoint, NO_FILTER, planDrop, planSpread, planToDate, spreadTimes, typeOf } from "./queue-manager-pure.ts"
+import { archivable, BATCH, chunk, distinct, filterItems, formatOf, indexAtPoint, NO_FILTER, planDrop, planSpread, planToDate, readsRtl, spreadTimes, typeOf } from "./queue-manager-pure.ts"
 import { mergeQueue } from "./queue-pure.ts"
 import type { AnsweredDraft, QueuedVariant } from "./types.ts"
 
@@ -97,4 +97,11 @@ test("the box nearest a point, in a grid of two rows", () => {
   assert.equal(indexAtPoint(rects, 3, 24), 2)
   assert.equal(indexAtPoint(rects, 100, 100), 3)
   assert.equal(indexAtPoint([], 1, 1), -1)
+})
+
+test("readsRtl: most posts in Arabic letters flip the list; English or empty does not", () => {
+  assert.equal(readsRtl(["العمل المكرر", "كتابة التعليمات", "Claude Code"]), true)
+  assert.equal(readsRtl(["hello", "world", "العمل"]), false)
+  assert.equal(readsRtl([]), false)
+  assert.equal(readsRtl(["", "123"]), false)
 })
