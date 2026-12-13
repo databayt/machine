@@ -7,56 +7,16 @@
 // clicked) message can be edited (wa-edit.tsx). The picture in the header is Balqalam's own (kun's
 // public/brands/balqalam-avatar.jpg); the encryption card is left out.
 // No preview card is drawn under a link: the line sends text only, and what the phone adds for a video file is not known.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
+import { Icon, WaBubble } from "./wa-bubble"
 import { WaEdit, type Editable } from "./wa-edit"
 
-/** One line of the 17/24 body; anything taller has wrapped. */
-const LINE_PX = 24
-
-/** iOS hugs a wrapped message's longest line; CSS keeps the width it wrapped at, so it is measured (as hogwarts does). */
-function useHugLongestLine(of: ReactNode) {
-  const ref = useRef<HTMLParagraphElement>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const fit = () => {
-      el.style.width = ""
-      if (el.offsetHeight <= LINE_PX * 1.5) return
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      const lines = new Map<number, [number, number]>()
-      for (const r of range.getClientRects()) {
-        if (!r.width) continue
-        const key = Math.round(r.top)
-        const line = lines.get(key)
-        lines.set(key, line ? [Math.min(line[0], r.left), Math.max(line[1], r.right)] : [r.left, r.right])
-      }
-      let widest = 0
-      for (const [l, r] of lines.values()) widest = Math.max(widest, r - l)
-      if (widest) el.style.width = `${Math.ceil(widest)}px`
-    }
-    fit()
-    let live = true
-    void document.fonts?.ready.then(() => live && fit())
-    return () => {
-      live = false
-    }
-  }, [of])
-  return ref
-}
-
 const CHAT = {
-  ar: { name: "بالقلم", today: "اليوم", message: "رسالة" },
-  en: { name: "Balqalam", today: "Today", message: "Message" },
-}
-
-/** One of the clone's glyphs, in the text's colour. */
-function Icon({ name, className }: { name: string; className: string }) {
-  const url = `url(/icons/whatsapp/ic-wa-${name}.svg)`
-  return <span aria-hidden className={cn("inline-block shrink-0 bg-current", className)} style={{ WebkitMaskImage: url, maskImage: url, WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat", WebkitMaskSize: "contain", maskSize: "contain", WebkitMaskPosition: "center", maskPosition: "center" }} />
+  ar: { name: "بالقلم", today: "اليوم", message: "رسالة", edited: "تم التعديل" },
+  en: { name: "Balqalam", today: "Today", message: "Message", edited: "Edited" },
 }
 
 const GLASS = "border-[0.5px] border-white/65 bg-[rgba(255,253,247,0.85)] text-[#1a1a1a] backdrop-blur-[7px] shadow-[inset_1px_1px_1.5px_rgba(255,255,255,0.95),inset_-1px_-1px_1.5px_rgba(0,0,0,0.07),0_8px_40px_rgba(0,0,0,0.12)] dark:border-white/[0.18] dark:bg-[rgba(60,70,78,0.55)] dark:text-[#f2f2f2] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
@@ -68,7 +28,8 @@ export function WaScreen({ lang, onBack, backLabel, edit, children }: { lang: st
   const words = CHAT[rtl ? "ar" : "en"]
   // As if it had just arrived.
   const [time] = useState(() => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))
-  const text = useHugLongestLine(children)
+  const text = useRef<HTMLParagraphElement>(null)
+  const [edited, setEdited] = useState(false)
   const [held, setHeld] = useState(false)
   // A press that stays put for half a second opens the menu, as on the phone; a scroll or a release cancels it.
   const press = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -127,18 +88,9 @@ export function WaScreen({ lang, onBack, backLabel, edit, children }: { lang: st
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-[104px] pb-[14px]">
         <div className="mx-auto mb-[14px] w-fit rounded-[8px] bg-[#fdfdfd] px-[12px] py-[3px] text-[13px] leading-[15px] font-semibold dark:bg-[#1f2c33]">{words.today}</div>
         <div className="flex items-end justify-start px-[16px]">
-        <div {...hold} className="relative flex max-w-[283px] min-w-[64px] flex-col items-start gap-[3px] rounded-[20px] rounded-es-[4px] border-[0.33px] border-black/[0.06] bg-white px-[12px] pt-[7px] pb-[6px] dark:border-black/20 dark:bg-[#202c33]">
-          {/* One concave sweep from the bubble's edge down to the tip; the path points right, so each direction states its own flip. */}
-          <svg aria-hidden viewBox="0 0 13.4 18" width="15" height="18" className="pointer-events-none absolute -start-[7.5px] bottom-0 scale-x-[-1] text-white rtl:scale-x-100 dark:text-[#202c33]">
-            <path d="M0 0H7.5C7.5 7 9.2 13.2 13.1 16.9C13.5 17.3 13.3 18 12.7 18H0Z" fill="currentColor" />
-          </svg>
-          <p ref={text} dir="auto" className="max-w-[259px] text-[17px] leading-[24px] tracking-[-0.2px] break-words whitespace-pre-wrap select-none">
-            {children}
-          </p>
-          <span className="h-[15px] self-end text-[11.5px] leading-none text-black/50 tabular-nums dark:text-[#e9edef]/50">
-            <bdi>{time}</bdi>
-          </span>
-        </div>
+        <WaBubble {...hold} textRef={text} time={time} edited={edited ? words.edited : undefined}>
+          {children}
+        </WaBubble>
         </div>
       </div>
 
@@ -161,7 +113,11 @@ export function WaScreen({ lang, onBack, backLabel, edit, children }: { lang: st
           <span className="h-[5px] w-[140px] rounded-full bg-black dark:bg-white" />
         </div>
       </div>
-      {held && edit ? <WaEdit lang={rtl ? "ar" : "en"} edit={edit} sent={() => text.current?.textContent ?? ""} onClose={() => setHeld(false)} /> : null}
+      {held && edit ? (
+        <WaEdit lang={rtl ? "ar" : "en"} edit={edit} time={time} editedLabel={edited ? words.edited : undefined} onSaved={() => setEdited(true)} onClose={() => setHeld(false)}>
+          {children}
+        </WaEdit>
+      ) : null}
     </div>
   )
 }
