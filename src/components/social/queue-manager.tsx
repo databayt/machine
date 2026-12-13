@@ -42,7 +42,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
           ) : (
-            <ul aria-label={t(copy.queueTab)} className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl border">
+            <ul aria-label={t(copy.queueTab)} className="bg-background divide-border/60 divide-y overflow-hidden rounded-2xl">
               {m.shown.map((x) => (
                 <QueueRow key={x.key} item={x} onOpen={() => setOpenKey(x.key)} stateLabel={t(copy.postStates[x.state])} label={`${t(copy.postStates[x.state])}, ${x.text.slice(0, 40)}`} />
               ))}

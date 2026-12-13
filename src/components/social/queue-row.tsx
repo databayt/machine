@@ -35,9 +35,9 @@ export function QueueRow({
         type="button"
         aria-label={label}
         onClick={onOpen}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-6 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-4 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
       >
-        <span className="flex min-w-0 max-w-[30rem] flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span dir="auto" className="line-clamp-2 text-sm leading-snug">
             {excerpt(item.text, 200)}
           </span>
@@ -60,7 +60,7 @@ export function QueueRow({
             </span>
           ) : null}
         </span>
-        <span className="bg-muted/60 ms-auto grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg">
+        <span className="bg-muted/60 grid size-11 shrink-0 place-items-center overflow-hidden rounded-lg">
           {first ? (
             isVideoUrl(first) ? (
               <BlurVideo
