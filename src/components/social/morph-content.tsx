@@ -46,7 +46,7 @@ export function MorphContent({ from, label, width, contentKey, dir, closing, onC
   }, [closing])
   return (
     <DialogContent asChild overlayClassName={cn("transition-opacity duration-500", closing && "opacity-0")} className={cn("block max-w-none overflow-hidden p-0 sm:max-w-none data-[state=open]:animate-none", from && "rounded-[30px]")} {...props}>
-      <motion.div dir={dir} initial={start} animate={closing ? start : open} transition={{ ...shape, opacity: fade }}>
+      <motion.div dir={dir} data-morph-dialog={closing ? "closing" : "open"} initial={start} animate={closing ? start : open} transition={{ ...shape, opacity: fade }}>
         <DialogTitle className="sr-only">{label}</DialogTitle>
         <DialogDescription className="sr-only">{label}</DialogDescription>
         <MotionConfig reducedMotion="user">

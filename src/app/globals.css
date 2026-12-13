@@ -329,3 +329,12 @@
     display: none;
   }
 }
+
+/* A post or the config queue is open (social/morph-content): the chat box, its settings, the greeting and the selects step out of
+   sight, so the dialog stands alone. They come back while it folds away. */
+[data-chat-column] {
+  transition: opacity 0.3s ease;
+}
+body:has([data-morph-dialog="open"]) [data-chat-column] {
+  opacity: 0;
+}

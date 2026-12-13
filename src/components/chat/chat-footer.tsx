@@ -18,7 +18,7 @@ export function ChatFooter({
   | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary"
 >) {
   return (
-    <div className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
+    <div data-chat-column className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
       {startView.phase === "asking" && startView.pending && (
         <div className="pb-1 max-sm:-mx-2">
           <Wizard

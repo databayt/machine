@@ -20,7 +20,7 @@ export function ChatHome({
   | "dismissOption" | "editOption" | "busy" | "running" | "intentView"
 >) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-8 px-6 pb-[12vh] pt-20 lg:px-10 lg:pt-24">
+    <div data-chat-column className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center gap-8 px-6 pb-[12vh] pt-20 lg:px-10 lg:pt-24">
       <div className="text-center">
         <h1
           className={`text-balance font-display font-bold leading-snug ${isAr ? "text-3xl sm:text-4xl" : "text-xl tracking-tight sm:text-2xl"}`}
