@@ -1,6 +1,6 @@
 "use client"
 
-// social — "config queue": the whole queue as compact rows, as wide as the chat column (max-w-3xl). One line of selects on top
+// social — "config queue": the whole queue as one-line rows in a small dialog (max-w-xl, at most 70vh, shrinks to its rows). One line of selects on top
 // (platform, brand, state, type). Each row shows the media first, then the words; a click opens the post's editor (post-dialog:
 // text, media, date, pause / resume). A tick selects rows to act on together in the bar: Edit, Spread, Move to date, a single date
 // and time, Archive, Delete. The state and ops are use-queue-manager.ts; the rules are queue-manager-pure.ts. No title, no toolbar.
@@ -44,7 +44,7 @@ export function QueueManager({ q, s, isAr, onClose, onEdit }: { q: ReturnType<ty
   )
   return (
     <Dialog open onOpenChange={(o) => !o && !m.busy && onClose()}>
-      <DialogContent dir={isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[calc(100vh-2rem)] max-h-[calc(100vh-2rem)] flex-col gap-3 overflow-hidden sm:max-w-3xl">
+      <DialogContent dir={isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex max-h-[min(70vh,34rem)] flex-col gap-2 overflow-hidden p-4 sm:max-w-xl">
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
         <div className="flex flex-wrap items-center gap-2 pe-6">
@@ -66,7 +66,7 @@ export function QueueManager({ q, s, isAr, onClose, onEdit }: { q: ReturnType<ty
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
           ) : (
-            <ul aria-label={t(copy.queueTab)} className="flex flex-col gap-0.5">
+            <ul aria-label={t(copy.queueTab)} className="flex flex-col">
               {m.shown.map((x) => (
                 <QueueRow key={x.key} item={x} isAr={isAr} selected={m.selected.has(x.key)} onToggle={() => m.toggle(x.key)} onOpen={() => setOpenKey(x.key)} stateLabel={t(copy.postStates[x.state])} label={`${t(copy.postStates[x.state])}, ${x.text.slice(0, 40)}`} tickLabel={t(copy.tickRow)} />
               ))}
