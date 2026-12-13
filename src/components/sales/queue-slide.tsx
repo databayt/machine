@@ -18,7 +18,7 @@ export function QueueSlide({ name, named, preview, isAr, active, onOpen }: Props
   const video = preview?.video ?? null
   return (
     <div className={cn("grid items-start gap-4", video ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1")}>
-      <div role="button" tabIndex={0} aria-label={`${t(slideCopy.school)} · ${name}`} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="hover:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
+      <div role="button" tabIndex={0} aria-label={`${t(slideCopy.school)} · ${name}`} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
         <span className="truncate text-end text-sm font-medium">
           <bdi>{name}</bdi>
         </span>

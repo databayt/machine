@@ -27,7 +27,7 @@ export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: 
   const frame = { aspectRatio: ratio, width: `min(${(16 * ratio).toFixed(3)}rem, 22rem)` }
   return (
     <div data-index={index} data-key={item.key} className={cn("grid items-start gap-4", hasMedia ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1")}>
-      <div role="button" tabIndex={0} aria-label={t(copy.openPost)} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="hover:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
+      <div role="button" tabIndex={0} aria-label={t(copy.openPost)} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
         <div className="flex items-center gap-2">
           {mark.src ? (
             // eslint-disable-next-line @next/next/no-img-element -- CDN url in a static export
