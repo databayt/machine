@@ -28,7 +28,7 @@ export const SALES: Page[] = [
           C(`${ID}-chat`, "MessagesSquare", "Turn a reply into a qualified conversation, or take it over.", "حوّل الرد إلى محادثة مؤهَّلة، أو استلمها."),
           C(`${ID}-deals`, "Handshake", "Quote, propose, pitch and close at the approved price.", "سعّر واعرض وقدّم وأغلق بالسعر المعتمد."),
           C(`${ID}-payments`, "Banknote", "What is due, the reminder, and the money that arrived.", "المستحق، والتذكير، والمال الذي وصل."),
-          C(`${ID}-jobs`, "Briefcase", "Posted jobs, gigs, tenders and grants that pay us.", "وظائف ومهام ومناقصات ومنح منشورة تدفع لنا."),
+          C(`${ID}-jobs`, "Briefcase", "Opportunities: eleven roles reaching whom it may concern, from clients to investors.", "الفرص: أحد عشر دوراً تصل إلى من يهمه الأمر، من العملاء إلى المستثمرين."),
         ],
       },
       {
