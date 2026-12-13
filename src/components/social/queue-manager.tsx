@@ -4,7 +4,8 @@
 // (platform, brand, state, type). Each row shows the media first, then the words; a click opens the post's editor (post-dialog:
 // text, media, date, pause / resume). A tick selects rows to act on together in the bar: Edit, Spread, Move to date, a single date
 // and time, Archive, Delete. The state and ops are use-queue-manager.ts; the rules are queue-manager-pure.ts. No title, no toolbar.
-import { useState } from "react"
+import { useState, type ComponentType } from "react"
+import { BoxIcon, CircleDashedIcon, ShapesIcon, Share2Icon } from "lucide-react"
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
@@ -32,26 +33,30 @@ export function QueueManager({ q, s, isAr, onClose, onEdit }: { q: ReturnType<ty
   const channels = distinct(m.all, (x) => x.channel)
   const brands = distinct(m.all, (x) => x.brand)
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
-  const pick = <T extends string>(label: string, value: T | null, options: { id: T; text: string }[], on: (v: T | null) => void) => (
-    <NativeSelect size="sm" aria-label={label} value={value ?? ""} onChange={(e) => on((e.target.value || null) as T | null)}>
-      <NativeSelectOption value="">{`${label}: ${t(copy.allOf)}`}</NativeSelectOption>
-      {options.map((o) => (
-        <NativeSelectOption key={o.id} value={o.id}>
-          {o.text}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+  // Each select is an outline icon and its value, no border, like the composer's chips; the name lives in the icon's title and aria-label.
+  const pick = <T extends string>(Icon: ComponentType<{ className?: string }>, label: string, value: T | null, options: { id: T; text: string }[], on: (v: T | null) => void) => (
+    <div title={label} className="relative">
+      <Icon className="text-muted-foreground pointer-events-none absolute start-2 top-1/2 z-10 size-4 -translate-y-1/2" aria-hidden />
+      <NativeSelect size="sm" aria-label={label} value={value ?? ""} onChange={(e) => on((e.target.value || null) as T | null)} className="hover:bg-muted/60 rounded-md [&_select]:cursor-pointer [&_select]:border-0 [&_select]:bg-transparent [&_select]:ps-8 [&_select]:shadow-none">
+        <NativeSelectOption value="">{t(copy.allOf)}</NativeSelectOption>
+        {options.map((o) => (
+          <NativeSelectOption key={o.id} value={o.id}>
+            {o.text}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </div>
   )
   return (
     <Dialog open onOpenChange={(o) => !o && !m.busy && onClose()}>
       <DialogContent dir={isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex max-h-[min(80vh,42rem)] flex-col gap-2 overflow-hidden p-4 sm:max-w-[43rem]">
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
-        <div className="flex flex-wrap items-center gap-2 pe-6">
-          {pick(t(copy.fPlatform), m.filter.channel, channels.map((c) => ({ id: c, text: labelOf(s.config?.channels ?? [], c, isAr) })), (v) => set({ channel: v }))}
-          {brands.length > 1 ? pick(t(copy.fBrand), m.filter.brand, brands.map((b) => ({ id: b, text: labelOf(s.config?.products ?? [], b, isAr) })), (v) => set({ brand: v })) : null}
-          {pick(t(copy.fState), m.filter.state, STATES.filter((x) => m.all.some((i) => i.state === x)).map((x) => ({ id: x, text: t(copy.postStates[x]) })), (v) => set({ state: v }))}
-          {pick<PostType>(t(copy.fType), m.filter.type, (["image", "video", "text"] as const).map((x) => ({ id: x, text: t(copy.types[x]) })), (v) => set({ type: v }))}
+        <div className="flex flex-wrap items-center gap-1 pe-6">
+          {pick(Share2Icon, t(copy.fPlatform), m.filter.channel, channels.map((c) => ({ id: c, text: labelOf(s.config?.channels ?? [], c, isAr) })), (v) => set({ channel: v }))}
+          {brands.length > 1 ? pick(BoxIcon, t(copy.fBrand), m.filter.brand, brands.map((b) => ({ id: b, text: labelOf(s.config?.products ?? [], b, isAr) })), (v) => set({ brand: v })) : null}
+          {pick(CircleDashedIcon, t(copy.fState), m.filter.state, STATES.filter((x) => m.all.some((i) => i.state === x)).map((x) => ({ id: x, text: t(copy.postStates[x]) })), (v) => set({ state: v }))}
+          {pick<PostType>(ShapesIcon, t(copy.fType), m.filter.type, (["image", "video", "text"] as const).map((x) => ({ id: x, text: t(copy.types[x]) })), (v) => set({ type: v }))}
           {isFiltered(m.filter) ? (
             <button type="button" onClick={() => m.setFilter(NO_FILTER)} className="text-muted-foreground hover:text-foreground cursor-pointer text-xs underline">
               {t(copy.clearSel)}
