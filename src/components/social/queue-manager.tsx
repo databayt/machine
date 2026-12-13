@@ -94,7 +94,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
         <button type="button" aria-label={t(copy.closeQueue)} onClick={() => !m.busy && onClose()} className="text-muted-foreground hover:text-foreground bg-background absolute start-4 top-4 z-10 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-muted">
           <XIcon className="size-4" aria-hidden />
         </button>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-6 pt-12 pb-5">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-8 pt-12 pb-5">
           <ErrorLine error={m.message} />
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
