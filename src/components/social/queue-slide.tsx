@@ -1,7 +1,7 @@
 "use client"
 
-// social — one slide of the Queue: the post's media in a frame of its own true ratio (so no bars, nothing cropped), its words beside
-// it taking what width is left. A click on the words opens the post.
+// social — one slide of the Queue: the post's words first, taking what width is left, and its media at the end in a frame of its
+// own true ratio (so no bars, nothing cropped). A click on the words opens the post.
 import { cn } from "@/lib/utils"
 import { tr } from "@/components/chat/config"
 
@@ -26,14 +26,7 @@ export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: 
   // Width is derived (never clamped against a fixed height), so the box always keeps the media's ratio: at most 16rem tall, 22rem wide.
   const frame = { aspectRatio: ratio, width: `min(${(16 * ratio).toFixed(3)}rem, 22rem)` }
   return (
-    <div data-index={index} data-key={item.key} className={cn("grid items-start gap-4", hasMedia ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-1")}>
-      {hasMedia ? (
-        near ? (
-          <PostMedia urls={item.mediaUrls} active={active} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className="rounded-xl" style={frame} />
-        ) : (
-          <div className="rounded-xl" style={frame} />
-        )
-      ) : null}
+    <div data-index={index} data-key={item.key} className={cn("grid items-start gap-4", hasMedia ? "grid-cols-[minmax(0,1fr)_auto]" : "grid-cols-1")}>
       <div role="button" tabIndex={0} aria-label={t(copy.openPost)} onClick={onOpen} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())} className="hover:bg-muted/40 flex min-w-0 cursor-pointer flex-col gap-2 rounded-xl p-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
         <div className="flex items-center gap-2">
           {mark.src ? (
@@ -66,6 +59,13 @@ export function QueueSlide({ item, config, isAr, index, near, active, onOpen }: 
           </p>
         ) : null}
       </div>
+      {hasMedia ? (
+        near ? (
+          <PostMedia urls={item.mediaUrls} active={active} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className="rounded-xl" style={frame} />
+        ) : (
+          <div className="rounded-xl" style={frame} />
+        )
+      ) : null}
     </div>
   )
 }
