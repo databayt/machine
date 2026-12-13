@@ -1,14 +1,14 @@
 "use client"
 
 // sales — the outreach loop's numbers for the picked brand, at the foot of the Line tab. The line's own rows (sent today, quiet
-// hours, the cap) sit above them, so only what the line does not say is here; a brand with no line shows its settings instead.
+// hours, the cap) sit above them, so only what the line does not say is here; a brand with no line shows its stock floor and channels.
 import { useEffect, useState } from "react"
 
 import { loopConfigGet } from "../docs/loop-config"
 import type { LoopDoc } from "../docs/loop-switches-pure"
 import { Muted, type T } from "../support/parts"
 import { salesState } from "./actions"
-import { lineCopy, queueCopy } from "./config"
+import { queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
 import { Num } from "./parts"
 import { brandLoop, funnelVersion, queueBrandOf, sinceDigest, stockCount } from "./queue-pure"
@@ -69,19 +69,9 @@ export function LoopNumbers({ repo, t }: { repo: string; t: T }) {
       ) : (
         <>
           <Muted className="text-xs">{t(queueCopy.noLine)}</Muted>
-          <Row label={t(lineCopy.dailyCap)}>
-            <Num>{cfg.dailyCap}</Num>
-          </Row>
           <Row label={t(queueCopy.stock)}>
             <Num>0 / {cfg.stockFloor}</Num>
           </Row>
-          {cfg.quietStart && cfg.quietEnd ? (
-            <Row label={t(queueCopy.quiet)}>
-              <Num>
-                {cfg.quietStart} – {cfg.quietEnd}
-              </Num>
-            </Row>
-          ) : null}
         </>
       )}
       {cfg.channels.length > 0 ? (
