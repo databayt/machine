@@ -25,12 +25,13 @@ export type SchoolData = { waves: Wave[]; names: Record<string, string>; owners:
 type Props = SchoolData & { send: NextSend; onClose: () => void }
 
 export function SchoolDialog(props: Props) {
+  const phone = previewOf(props.waves, props.send)?.lane.toLowerCase() === "whatsapp"
   const [closing, setClosing] = useState(false)
   const close = useCallback(() => setClosing(true), [])
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
       {/* Esc closes the dialog only, not the gear panel behind it (its Esc listener sits on the window). */}
-      <MorphContent label={tr(props.isAr)(slideCopy.school)} closing={closing} onClosed={props.onClose} width={390} contentKey={props.send.companyId} dir={props.isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
+      <MorphContent label={tr(props.isAr)(slideCopy.school)} closing={closing} onClosed={props.onClose} width={390} phone={phone} contentKey={props.send.companyId} dir={props.isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
         <SchoolBody {...props} onClose={close} />
       </MorphContent>
     </Dialog>
@@ -49,6 +50,7 @@ export function SchoolBody({ send: opened, waves, names, owners, isAr, onChange,
     return (
       <WaScreen
         lang={preview.lang}
+        name={name}
         onBack={onClose}
         backLabel={t(slideCopy.back)}
         edit={{

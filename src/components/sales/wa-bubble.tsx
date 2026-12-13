@@ -1,9 +1,12 @@
 "use client"
 
-// sales — the clone's message bubble (hogwarts messaging/mobile: message-bubble, bubble-tail) and its glyphs.
+// sales — our message as the sender's iPhone shows it: the clone's outgoing bubble (hogwarts messaging/mobile:
+// message-bubble, bubble-tail), at the size and colours of the phone's screenshots.
 import { useLayoutEffect, type HTMLAttributes, type ReactNode, type RefObject } from "react"
 
 import { cn } from "@/lib/utils"
+
+import { DoubleCheck } from "./wa-icons"
 
 /** One line of the 17/24 body; anything taller has wrapped. */
 const LINE_PX = 24
@@ -18,6 +21,8 @@ function useHugLongestLine(ref: RefObject<HTMLParagraphElement | null>, of: Reac
       if (el.offsetHeight <= LINE_PX * 1.5) return
       const range = document.createRange()
       range.selectNodeContents(el)
+      // Screen pixels; the phone may be drawn scaled.
+      const scale = el.getBoundingClientRect().width / el.offsetWidth || 1
       const lines = new Map<number, [number, number]>()
       for (const r of range.getClientRects()) {
         if (!r.width) continue
@@ -27,7 +32,7 @@ function useHugLongestLine(ref: RefObject<HTMLParagraphElement | null>, of: Reac
       }
       let widest = 0
       for (const [l, r] of lines.values()) widest = Math.max(widest, r - l)
-      if (widest) el.style.width = `${Math.ceil(widest)}px`
+      if (widest) el.style.width = `${Math.ceil(widest / scale)}px`
     }
     fit()
     let live = true
@@ -38,34 +43,23 @@ function useHugLongestLine(ref: RefObject<HTMLParagraphElement | null>, of: Reac
   }, [ref, of])
 }
 
-/** One of the clone's glyphs, in the text's colour. */
-export function Icon({ name, className }: { name: string; className: string }) {
-  const url = `url(/icons/whatsapp/ic-wa-${name}.svg)`
-  return <span aria-hidden className={cn("inline-block shrink-0 bg-current", className)} style={{ WebkitMaskImage: url, maskImage: url, WebkitMaskRepeat: "no-repeat", maskRepeat: "no-repeat", WebkitMaskSize: "contain", maskSize: "contain", WebkitMaskPosition: "center", maskPosition: "center" }} />
-}
-
-type Props = HTMLAttributes<HTMLDivElement> & { textRef: RefObject<HTMLParagraphElement | null>; time: string; edited?: string; children: ReactNode }
+type Props = HTMLAttributes<HTMLDivElement> & { textRef: RefObject<HTMLParagraphElement | null>; time: string; edited?: boolean; children: ReactNode }
 
 export function WaBubble({ textRef, time, edited, className, children, ...rest }: Props) {
   useHugLongestLine(textRef, children)
   return (
-    <div
-      {...rest}
-      className={cn(
-        "relative flex max-w-[283px] min-w-[64px] flex-col items-start gap-[3px] rounded-[20px] rounded-es-[4px] border-[0.33px] border-black/[0.06] bg-white px-[12px] pt-[7px] pb-[6px] text-[#0a0a0a] dark:border-black/20 dark:bg-[#202c33] dark:text-[#e9edef]",
-        className,
-      )}
-    >
-      {/* One concave sweep from the bubble's edge down to the tip; the path points right, so each direction states its own flip. */}
-      <svg aria-hidden viewBox="0 0 13.4 18" width="15" height="18" className="pointer-events-none absolute -start-[7.5px] bottom-0 scale-x-[-1] text-white rtl:scale-x-100 dark:text-[#202c33]">
+    <div {...rest} className={cn("relative flex max-w-[284px] min-w-[84px] flex-col rounded-[19px] rounded-br-[6px] bg-[#d9fcd3] px-[12px] pt-[7px] pb-[3px] text-[#0a0a0a] dark:bg-[#005c4b] dark:text-[#e9edef]", className)}>
+      {/* One concave sweep from the bubble's edge down to the tip. */}
+      <svg aria-hidden viewBox="0 0 13.4 18" width="13" height="17" className="pointer-events-none absolute -right-[6px] bottom-0 text-[#d9fcd3] dark:text-[#005c4b]">
         <path d="M0 0H7.5C7.5 7 9.2 13.2 13.1 16.9C13.5 17.3 13.3 18 12.7 18H0Z" fill="currentColor" />
       </svg>
-      <p ref={textRef} dir="auto" className="max-w-[259px] text-[17px] leading-[24px] tracking-[-0.2px] break-words whitespace-pre-wrap select-none">
+      <p ref={textRef} dir="auto" className="max-w-[260px] self-start text-[17px] leading-[24px] tracking-[-0.2px] break-words whitespace-pre-wrap select-none [&_span[dir=ltr]]:text-[#1b8755]! [&:dir(rtl)]:self-end dark:[&_span[dir=ltr]]:text-[#7fdba0]!">
         {children}
       </p>
-      <span className="flex h-[15px] items-center gap-[4px] self-end text-[11.5px] leading-none text-black/50 tabular-nums dark:text-[#e9edef]/50">
-        {edited ? <span>{edited}</span> : null}
+      <span className="mt-[3px] flex h-[18px] items-center gap-[4px] self-end text-[12px] leading-none text-[#0a0a0a]/55 tabular-nums dark:text-[#e9edef]/60">
+        {edited ? <span>Edited</span> : null}
         <bdi>{time}</bdi>
+        <DoubleCheck className="h-[11px] w-[17px]" />
       </span>
     </div>
   )

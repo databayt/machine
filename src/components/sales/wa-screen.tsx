@@ -1,123 +1,137 @@
 "use client"
 
-// sales — the school's iPhone with our message on it: hogwarts' WhatsApp clone, measured there off iPhone screenshots
-// (school-dashboard/messaging/mobile: chat/message-bubble, bubble-tail, top-contact-header, input-bar,
-// date-separator, chat-wallpaper, the glass styles and --wa-* colours of its globals.css), at the phone's own point sizes: the
-// card is about an iPhone wide, so 1px is 1pt. It is a picture of the chat: the back chevron works, and a held (or right-
-// clicked) message can be edited (wa-edit.tsx). The picture in the header is Balqalam's own (kun's
-// public/brands/balqalam-avatar.jpg); the encryption card is left out.
+// sales — our message on the sender's iPhone, as WhatsApp draws it, copied point for point from screenshots of that phone
+// (390 × 844, the English interface; the message keeps its own direction) and scaled to the card. The back chevron works,
+// and a tap on the message opens its menu (wa-edit.tsx). The school has no picture of its own, so WhatsApp's default shows.
 // No preview card is drawn under a link: the line sends text only, and what the phone adds for a video file is not known.
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { AnimatePresence } from "motion/react"
 
-import { cn } from "@/lib/utils"
+import { WaBubble } from "./wa-bubble"
+import { WaEdit, type Editable, type Held } from "./wa-edit"
+import { Avatar, Back, Battery, BellSlash, Call, Cellular, Icon, Wifi } from "./wa-icons"
 
-import { Icon, WaBubble } from "./wa-bubble"
-import { WaEdit, type Editable } from "./wa-edit"
+/** The phone's screen, in points. */
+export const PHONE = { w: 390, h: 844 }
 
-const CHAT = {
-  ar: { name: "بالقلم", today: "اليوم", message: "رسالة", edited: "تم التعديل" },
-  en: { name: "Balqalam", today: "Today", message: "Message", edited: "Edited" },
-}
+const GLASS = "bg-[#fdfbf6] text-[#1a1a1a] shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.9),0_2px_22px_rgba(0,0,0,0.07)] dark:bg-[#2a3339] dark:text-[#f2f2f2]"
 
-const GLASS = "border-[0.5px] border-white/65 bg-[rgba(255,253,247,0.85)] text-[#1a1a1a] backdrop-blur-[7px] shadow-[inset_1px_1px_1.5px_rgba(255,255,255,0.95),inset_-1px_-1px_1.5px_rgba(0,0,0,0.07),0_8px_40px_rgba(0,0,0,0.12)] dark:border-white/[0.18] dark:bg-[rgba(60,70,78,0.55)] dark:text-[#f2f2f2] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
-const GREEN = "bg-[#1dab61] text-white"
+type Props = { lang: string; name: string; onBack: () => void; backLabel: string; edit?: Editable; children: ReactNode }
 
-/** `lang` is the message's: an Arabic one is drawn as on an Arabic phone, so the screen is mirrored. */
-export function WaScreen({ lang, onBack, backLabel, edit, children }: { lang: string; onBack: () => void; backLabel: string; edit?: Editable; children: ReactNode }) {
-  const rtl = lang === "ar"
-  const words = CHAT[rtl ? "ar" : "en"]
-  // As if it had just arrived.
+/** `lang` is the message's: it picks the keyboard. */
+export function WaScreen({ lang, name, onBack, backLabel, edit, children }: Props) {
+  // As if it had just been sent.
   const [time] = useState(() => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }))
+  const frame = useRef<HTMLDivElement>(null)
+  const bubble = useRef<HTMLDivElement>(null)
   const text = useRef<HTMLParagraphElement>(null)
+  const [scale, setScale] = useState(1)
+  const [held, setHeld] = useState<Held | null>(null)
+  const [hidden, setHidden] = useState(false)
   const [edited, setEdited] = useState(false)
-  const [held, setHeld] = useState(false)
-  // A press that stays put for half a second opens the menu, as on the phone; a scroll or a release cancels it.
-  const press = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const drop = () => clearTimeout(press.current)
-  useEffect(() => drop, [])
-  const hold = edit
-    ? {
-        onPointerDown: () => {
-          drop()
-          press.current = setTimeout(() => setHeld(true), 500)
-        },
-        onPointerUp: drop,
-        onPointerLeave: drop,
-        onPointerCancel: drop,
-        onContextMenu: (e: React.MouseEvent) => {
-          e.preventDefault()
-          drop()
-          setHeld(true)
-        },
-      }
-    : {}
+
+  useLayoutEffect(() => {
+    const el = frame.current
+    if (!el) return
+    const fit = () => setScale(Math.min(el.clientWidth / PHONE.w, el.clientHeight / PHONE.h) || 1)
+    fit()
+    const watch = new ResizeObserver(fit)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+
+  // Where the bubble sits now, in the phone's points: the lifted one starts there.
+  const hold = () => {
+    const el = bubble.current
+    const screen = el?.closest("[data-phone]")
+    if (!el || !screen || !edit) return
+    const a = el.getBoundingClientRect()
+    const b = screen.getBoundingClientRect()
+    const by = b.width / PHONE.w
+    setHeld({ top: (a.top - b.top) / by, height: a.height / by })
+    setHidden(true)
+  }
+
   return (
-    <div
-      dir={rtl ? "rtl" : "ltr"}
-      className="relative flex min-h-0 flex-1 flex-col bg-[#F4F0E9] bg-[url(/icons/whatsapp/wp-wa-chat-bg.svg)] bg-[length:432px_auto] bg-repeat text-[#0a0a0a] dark:bg-[#0B141A] dark:bg-[url(/icons/whatsapp/wp-wa-chat-bg-dark.svg)] dark:text-[#e9edef]"
-      style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif' }}
-    >
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-10">
-        {/* The thread fades out under the floating controls. */}
-        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[116px] bg-gradient-to-b from-[rgba(245,242,235,0.92)] via-[rgba(245,242,235,0.72)] to-transparent backdrop-blur-[14px] [mask-image:linear-gradient(to_bottom,#000_0%,#000_60%,transparent_100%)] dark:from-[rgba(11,20,26,0.92)] dark:via-[rgba(11,20,26,0.72)]" />
-        {/* The status bar reads left to right in any language. */}
-        <div dir="ltr" aria-hidden className="flex h-[44px] items-center justify-between px-[24px]">
-          <span className="text-[16px] font-semibold tabular-nums">{time}</span>
-          <span className="flex items-center gap-[6px]">
-            <Icon name="status-cellular" className="h-[12px] w-[19px]" />
-            <Icon name="status-wifi" className="h-[12px] w-[17px]" />
-            <Icon name="status-battery" className="h-[13px] w-[27px]" />
+    <div ref={frame} className="relative min-h-0 w-full flex-1 overflow-hidden bg-[#f3f0eb] dark:bg-[#0b141a]">
+      <div
+        data-phone
+        dir="ltr"
+        className="absolute top-0 left-1/2 overflow-hidden bg-[#f3f0eb] bg-[url(/icons/whatsapp/wp-wa-chat-bg.svg)] bg-[length:432px_auto] bg-repeat text-[#0a0a0a] dark:bg-[#0b141a] dark:bg-[url(/icons/whatsapp/wp-wa-chat-bg-dark.svg)] dark:text-[#e9edef]"
+        style={{ width: PHONE.w, height: PHONE.h, transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center", fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif' }}
+      >
+        <header className="absolute inset-x-0 top-0 z-10 h-[101px] bg-[#f3f0eb]/[0.97] dark:bg-[#0b141a]/[0.97]">
+          <div aria-hidden>
+            <span className="absolute top-[15px] left-[31px] flex items-center gap-[5px] text-[17px] leading-[22px] font-semibold tracking-[-0.2px] tabular-nums">
+              {time}
+              <BellSlash className="h-[15px] w-[14px]" />
+            </span>
+            <Cellular className="absolute top-[20px] left-[285px] h-[12px] w-[19px]" />
+            <Wifi className="absolute top-[20px] left-[312px] h-[12.5px] w-[17px]" />
+            <Battery className="absolute top-[19.5px] left-[336px] h-[13px] w-[27px]" />
+          </div>
+          <button type="button" onClick={onBack} aria-label={backLabel} className={`absolute top-[47px] left-[16px] flex size-[44px] cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-foreground/30 ${GLASS}`}>
+            <Back className="me-[3px] h-[20px] w-[11px]" />
+          </button>
+          <Avatar className="absolute top-[49px] left-[69px] size-[40px]" />
+          <span dir="auto" className="absolute top-[58px] left-[117px] w-[195px] truncate text-left text-[17px] leading-[22px] font-semibold tracking-[-0.34px]">
+            {name}
+          </span>
+          <span aria-hidden className={`absolute top-[47px] left-[324px] flex h-[44px] w-[50px] items-center justify-center rounded-full ${GLASS}`}>
+            <Call className="ms-[3px] h-[24px] w-[32px]" />
+          </span>
+        </header>
+
+        <div className="no-scrollbar absolute inset-x-0 top-0 bottom-[84px] overflow-y-auto overscroll-contain pt-[119px] pb-[12px]">
+          <div className="mx-auto mb-[14px] flex h-[21px] w-[63px] items-center justify-center rounded-[10px] bg-[#fdfdfc] text-[13px] font-semibold dark:bg-[#1f2c33]">Today</div>
+          <div className="flex justify-end pr-[17px]">
+            <div ref={bubble} className={hidden ? "invisible" : undefined}>
+              <WaBubble
+                textRef={text}
+                time={time}
+                edited={edited}
+                role={edit ? "button" : undefined}
+                tabIndex={edit ? 0 : undefined}
+                className={edit ? "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-foreground/30" : undefined}
+                onClick={(e) => {
+                  e.preventDefault()
+                  hold()
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  hold()
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault()
+                    hold()
+                  }
+                }}
+              >
+                {children}
+              </WaBubble>
+            </div>
+          </div>
+        </div>
+
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-[84px] bg-[#f4f0eb] dark:bg-[#111b21]">
+          <Icon name="plus-input-32" className="absolute top-[10px] left-[7px] size-[32px]" />
+          <span className="absolute top-[10px] left-[47px] h-[32px] w-[246px] rounded-full border-[0.5px] border-black/20 bg-white dark:border-white/10 dark:bg-[#1f2c33]" />
+          <Icon name="sticker-24" className="absolute top-[14px] left-[261px] size-[24px] text-[#1a1a1a] dark:text-[#e9edef]" />
+          <Icon name="camera-small-32" className="absolute top-[10px] left-[305px] size-[32px]" />
+          <span className="absolute top-[10px] left-[349px] flex size-[32px] items-center justify-center rounded-full bg-[#1daa61] text-white">
+            <Icon name="mic-32" className="size-[23px]" />
           </span>
         </div>
-        <div className="flex h-[52px] items-end gap-[9px] px-[16px] pb-[8px]">
-          <button type="button" onClick={onBack} aria-label={backLabel} className={cn("pointer-events-auto flex size-[44px] shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-foreground/30", GLASS)}>
-            <Icon name="chevron-lt-32" className="size-[34px] rtl:scale-x-[-1]" />
-          </button>
-          <div className="flex h-[44px] min-w-0 flex-1 items-center gap-[10px]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a local file in a static export */}
-            <img src="/brands/balqalam-avatar.jpg" alt="" className="size-[40px] shrink-0 rounded-full object-cover" />
-            <span className="truncate text-[17px] leading-[22px] font-semibold tracking-[-0.34px]">{words.name}</span>
-          </div>
-          <div aria-hidden className={cn("flex h-[44px] w-[102px] shrink-0 items-center gap-[17px] rounded-full ps-[10px]", GLASS)}>
-            <Icon name="video-32" className="size-[32px]" />
-            <Icon name="phone-32" className="size-[32px]" />
-          </div>
-        </div>
-      </header>
 
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-[104px] pb-[14px]">
-        <div className="mx-auto mb-[14px] w-fit rounded-[8px] bg-[#fdfdfd] px-[12px] py-[3px] text-[13px] leading-[15px] font-semibold dark:bg-[#1f2c33]">{words.today}</div>
-        <div className="flex items-end justify-start px-[16px]">
-        <WaBubble {...hold} textRef={text} time={time} edited={edited ? words.edited : undefined}>
-          {children}
-        </WaBubble>
-        </div>
+        <AnimatePresence onExitComplete={() => setHidden(false)}>
+          {held && edit ? (
+            <WaEdit lang={lang === "ar" ? "ar" : "en"} held={held} edit={edit} time={time} edited={edited} onSaved={() => setEdited(true)} onClose={() => setHeld(null)}>
+              {children}
+            </WaEdit>
+          ) : null}
+        </AnimatePresence>
       </div>
-
-      <div aria-hidden className="bg-[rgba(245,242,235,0.8)] backdrop-blur-[25px] dark:bg-[rgba(17,27,33,0.85)]">
-        <div className="flex items-end gap-[8px] py-[5.5px] ps-[7px] pe-[9px]">
-          <Icon name="plus-input-32" className="size-[32px]" />
-          <div className="flex min-w-0 flex-1 items-center gap-[16px] rounded-[15px] border-[0.33px] border-black/10 bg-white ps-[10px] pe-[9px] py-[3px] dark:border-white/10 dark:bg-[#1f2c33]">
-            <span className="min-w-0 flex-1 text-[16px] leading-[25px] tracking-[-0.32px] text-black/50 dark:text-[#e9edef]/50">{words.message}</span>
-            <Icon name="sticker-24" className="size-[24px] text-[#767779] dark:text-[#8696a0]" />
-          </div>
-          <div className="flex shrink-0 gap-[7px] ps-[6px]">
-            <Icon name="camera-small-32" className="size-[32px]" />
-            <span className={cn("flex size-[32px] items-center justify-center rounded-full", GREEN)}>
-              <Icon name="mic-32" className="size-[23px]" />
-            </span>
-          </div>
-        </div>
-        {/* The home indicator. */}
-        <div className="flex h-[21px] items-end justify-center pb-[8px]">
-          <span className="h-[5px] w-[140px] rounded-full bg-black dark:bg-white" />
-        </div>
-      </div>
-      {held && edit ? (
-        <WaEdit lang={rtl ? "ar" : "en"} edit={edit} time={time} editedLabel={edited ? words.edited : undefined} onSaved={() => setEdited(true)} onClose={() => setHeld(false)}>
-          {children}
-        </WaEdit>
-      ) : null}
     </div>
   )
 }

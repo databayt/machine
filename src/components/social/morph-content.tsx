@@ -19,11 +19,12 @@ const HANDOVER = 0.14
 /** The card a dialog grows out of, in window pixels. */
 export type Origin = Pick<DOMRect, "top" | "left" | "width" | "height">
 
-export function MorphContent({ from, label, width, contentKey, dir, closing, onClosed, className, children, ...props }: Omit<React.ComponentProps<typeof DialogContent>, "width" | "dir"> & { from?: Origin; /** The dialog's name for a screen reader. */ label: string; width: number; contentKey: string; dir: "rtl" | "ltr"; /** Play the way back, then call `onClosed`. */ closing: boolean; onClosed: () => void }): React.ReactElement {
+export function MorphContent({ from, label, width, contentKey, dir, phone, closing, onClosed, className, children, ...props }: Omit<React.ComponentProps<typeof DialogContent>, "width" | "dir"> & { from?: Origin; /** The dialog's name for a screen reader. */ label: string; width: number; contentKey: string; dir: "rtl" | "ltr"; /** A phone's screen: as tall as the window allows, up to the phone's own, and as wide as that makes it. */ phone?: boolean; /** Play the way back, then call `onClosed`. */ closing: boolean; onClosed: () => void }): React.ReactElement {
   // The queue list, the opened post and the Edit post panel share one height.
   const [view] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
-  const w = Math.min(width, view.w - 32)
-  const h = Math.min(736, view.h - 128)
+  // 844 × 390 points inside the card's 1px edge.
+  const h = phone ? Math.min(846, view.h - 32) : Math.min(736, view.h - 128)
+  const w = Math.min(phone ? Math.round(((h - 2) * 390) / 844) + 2 : width, view.w - 32)
   // Offsets from the window's centre, where the dialog is placed. Sideways it stays over `from`; up and down it ends as near the
   // middle as it can while still covering `from`, so neither edge ever moves inwards.
   const x = from ? from.left + from.width / 2 - view.w / 2 : 0

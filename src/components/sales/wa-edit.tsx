@@ -1,21 +1,18 @@
 "use client"
 
-// sales — editing a queued message as iPhone WhatsApp does it: hold the message and the chat blurs behind it, with the
-// reactions above and the menu below; Edit leaves the message over the input bar (X, the text, the green check) and the
-// keyboard. The held message is the chat's own bubble, lifted where it is. What is edited is
-// the template every waiting school shares, so its {school} and {video} blanks show in the field as written.
+// sales — the message's menu and editor, as iPhone WhatsApp does them: a tap dims the chat, the message rises and grows a
+// little, the reactions open above it and the menu drops over its foot; Edit leaves the message over the input bar (X, the
+// text, the green check) and the keyboard. What is edited is the template every waiting school shares, so its {school} and
+// {video} blanks show in the field as written.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { CheckIcon, CopyIcon, ForwardIcon, InfoIcon, PencilIcon, PlusIcon, ReplyIcon, StarIcon, Trash2Icon } from "lucide-react"
+import { CheckIcon, PlusIcon } from "lucide-react"
+import { motion } from "motion/react"
 
 import { cn } from "@/lib/utils"
 
-import { Icon, WaBubble } from "./wa-bubble"
+import { WaBubble } from "./wa-bubble"
+import { CopyDocs, Forward, Icon, MetaAi, More, Pencil, Reply, Trash } from "./wa-icons"
 import { WaKeyboard } from "./wa-keyboard"
-
-const WORDS = {
-  ar: { reply: "رد", forward: "إعادة توجيه", copy: "نسخ", edit: "تعديل", info: "معلومات", star: "تمييز بنجمة", delete: "حذف", more: "المزيد…", cancel: "إلغاء", save: "حفظ", field: "تعديل الرسالة", kept: "القوائم المعتمدة تبقى على النص القديم:", ok: "حسنًا" },
-  en: { reply: "Reply", forward: "Forward", copy: "Copy", edit: "Edit", info: "Info", star: "Star", delete: "Delete", more: "More…", cancel: "Cancel", save: "Save", field: "Edit message", kept: "Approved lists keep the old text:", ok: "OK" },
-}
 
 export type Editable = {
   /** The template, blanks and all. */
@@ -24,13 +21,22 @@ export type Editable = {
   save: (text: string) => Promise<string[]>
 }
 
-type Props = { lang: "ar" | "en"; edit: Editable; time: string; editedLabel?: string; children: ReactNode; onSaved: () => void; onClose: () => void }
+/** Where the held bubble was, in the phone's points. */
+export type Held = { top: number; height: number }
+
+type Props = { lang: "ar" | "en"; held: Held; edit: Editable; time: string; edited: boolean; children: ReactNode; onSaved: () => void; onClose: () => void }
+
+// The phone's own places: the reactions start under the status bar, the menu ends above the home area.
+const LIFT = 1.026
+const BUBBLE_TOP = 110
+const MENU_TOP = 475
+const SPRING = { type: "spring", stiffness: 420, damping: 34 } as const
+const GLASS = "border border-white/70 bg-[rgba(240,240,238,0.84)] shadow-[0_12px_44px_rgba(0,0,0,0.16)] backdrop-blur-[28px] backdrop-saturate-150 dark:border-white/10 dark:bg-[rgba(44,52,58,0.85)]"
 
 /** The field grows with its text this far, then scrolls. */
 const FIELD_MAX = 148
 
-export function WaEdit({ lang, edit, time, editedLabel, children, onSaved, onClose }: Props) {
-  const w = WORDS[lang]
+export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onClose }: Props) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(edit.template)
   const [busy, setBusy] = useState(false)
@@ -87,7 +93,7 @@ export function WaEdit({ lang, edit, time, editedLabel, children, onSaved, onClo
       .save(text)
       .then((kept) => {
         onSaved()
-        if (kept.length) setAlert({ text: `${w.kept} ${kept.join(", ")}`, done: true })
+        if (kept.length) setAlert({ text: `Approved lists keep the old text: ${kept.join(", ")}`, done: true })
         else onClose()
       })
       .catch((e: unknown) => setAlert({ text: e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String(e.message) : String(e), done: false }))
@@ -95,28 +101,40 @@ export function WaEdit({ lang, edit, time, editedLabel, children, onSaved, onClo
   }
 
   const bubble = (
-    <WaBubble textRef={message} time={time} edited={editedLabel} className="shrink-0">
+    <WaBubble textRef={message} time={time} edited={edited} className="shrink-0">
       {children}
     </WaBubble>
   )
   const items = [
-    { label: w.reply, Glyph: ReplyIcon },
-    { label: w.forward, Glyph: ForwardIcon },
-    { label: w.copy, Glyph: CopyIcon, run: () => void navigator.clipboard.writeText(message.current?.textContent ?? "").finally(onClose) },
-    { label: w.edit, Glyph: PencilIcon, run: () => setEditing(true) },
-    { label: w.info, Glyph: InfoIcon },
-    { label: w.star, Glyph: StarIcon },
-    { label: w.delete, Glyph: Trash2Icon, red: true },
+    { label: "Reply", Glyph: Reply },
+    { label: "Forward", Glyph: Forward },
+    { label: "Copy", Glyph: CopyDocs, run: () => void navigator.clipboard.writeText(message.current?.textContent ?? "").finally(onClose) },
+    { label: "Edit", Glyph: Pencil, run: () => setEditing(true) },
+    { label: "Ask Meta AI", Glyph: MetaAi },
+    { label: "Delete", Glyph: Trash, red: true },
   ]
+  // The message rises only as far as it must for the menu to sit under it; a long one rises to the top and is covered.
+  const top = Math.min(held.top, Math.max(BUBBLE_TOP, MENU_TOP - 8 - held.height * LIFT))
+  const menuTop = Math.min(top + held.height * LIFT + 8, MENU_TOP)
+  const item = "flex h-[42.33px] w-full cursor-pointer items-center gap-[14px] pl-[25px] text-[17px] tracking-[-0.3px] outline-none hover:bg-black/[0.04] focus-visible:bg-black/[0.06]"
 
   return (
-    <div className="animate-in fade-in-0 absolute inset-0 z-30 flex flex-col bg-black/20 backdrop-blur-[14px] duration-200">
+    <motion.div className="absolute inset-0 z-30" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
+      <motion.div
+        aria-hidden
+        onClick={editing ? undefined : onClose}
+        className={cn("absolute inset-0", editing ? "bg-black/30 backdrop-blur-[14px]" : "bg-black/30")}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.22 }}
+      />
       {editing ? (
-        <>
+        <div className="absolute inset-0 flex flex-col">
           {/* The message as it was, resting on the input bar. */}
-          <div className="no-scrollbar flex min-h-0 flex-1 flex-col-reverse items-start overflow-y-auto px-[16px] pt-[52px] pb-[8px]">{bubble}</div>
-          <div className="flex items-end gap-[9px] bg-[#f6f5f3] px-[10px] py-[7px] dark:bg-[#111b21]">
-            <button type="button" onClick={onClose} aria-label={w.cancel} className="mb-[4px] flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[#1a1a1a] dark:text-[#f2f2f2]">
+          <div className="no-scrollbar flex min-h-0 flex-1 mt-[50px] flex-col-reverse items-end overflow-y-auto pr-[17px] pb-[8px]">{bubble}</div>
+          <div className="flex items-end gap-[9px] bg-[#f4f0eb] px-[10px] py-[7px] dark:bg-[#111b21]">
+            <button type="button" onClick={onClose} aria-label="Cancel" className="mb-[4px] flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-full text-[#1a1a1a] dark:text-[#f2f2f2]">
               <Icon name="close-circular-24" className="size-[24px]" />
             </button>
             <textarea
@@ -125,45 +143,52 @@ export function WaEdit({ lang, edit, time, editedLabel, children, onSaved, onClo
               rows={1}
               value={text}
               maxLength={4000}
-              aria-label={w.field}
+              aria-label="Edit message"
               onChange={(e) => setText(e.target.value)}
               // Inside the chat box's React tree: no key of the editor's may reach it.
               onKeyDown={(e) => {
                 e.stopPropagation()
                 if (e.key === "Enter" && e.metaKey) save()
               }}
-              className="min-w-0 flex-1 resize-none rounded-[18px] border-[0.33px] border-black/10 bg-white px-[12px] py-[4px] text-[17px] leading-[24px] text-[#0a0a0a] caret-[#1dab61] outline-none dark:border-white/10 dark:bg-[#1f2c33] dark:text-[#e9edef]"
+              className="min-w-0 flex-1 resize-none rounded-[18px] border-[0.5px] border-black/15 bg-white px-[12px] py-[4px] text-[17px] leading-[24px] text-[#0a0a0a] caret-[#1daa61] outline-none dark:border-white/10 dark:bg-[#1f2c33] dark:text-[#e9edef]"
             />
-            <button type="button" onClick={save} disabled={busy || !text.trim()} aria-label={w.save} className="flex size-[32px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1dab61] text-white disabled:cursor-default disabled:opacity-40">
+            <button type="button" onClick={save} disabled={busy || !text.trim()} aria-label="Save" className="flex size-[32px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#1daa61] text-white disabled:cursor-default disabled:opacity-40">
               <CheckIcon className="size-[20px]" strokeWidth={3} aria-hidden />
             </button>
           </div>
           <WaKeyboard lang={lang} onType={type} onDelete={erase} />
-        </>
-      ) : (
-        // Reactions and menu always fit; a long message gives up the room and scrolls, as the phone's preview does.
-        <div className="animate-in zoom-in-95 flex min-h-0 flex-1 flex-col items-start justify-center gap-[8px] px-[8px] pt-[46px] pb-[14px] duration-200" onClick={(e) => e.target === e.currentTarget && onClose()}>
-            <div aria-hidden className="ms-[8px] flex shrink-0 items-center gap-[10px] rounded-full bg-white px-[14px] py-[6px] text-[26px] leading-[32px] shadow-lg dark:bg-[#202c33]">
-              {["👍", "❤️", "😂", "😮", "😢", "🙏"].map((e) => (
-                <span key={e}>{e}</span>
-              ))}
-              <span className="flex size-[30px] items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/10">
-                <PlusIcon className="size-[18px] text-[#767779]" />
-              </span>
-            </div>
-            <div className="no-scrollbar flex min-h-[72px] w-full flex-col items-start overflow-y-auto px-[8px]">{bubble}</div>
-            <div role="menu" className="ms-[8px] w-[250px] shrink-0 divide-y divide-black/10 overflow-hidden rounded-[13px] bg-[#f4f4f4]/95 shadow-xl dark:divide-white/10 dark:bg-[#202c33]/95">
-              {items.map(({ label, Glyph, run, red }) => (
-                <button key={label} type="button" role="menuitem" onClick={run ?? onClose} className={cn("flex h-[43px] w-full cursor-pointer items-center justify-between px-[16px] text-[17px] active:bg-black/10", red ? "text-[#d5232f]" : "text-[#0a0a0a] dark:text-[#e9edef]")}>
-                  {label}
-                  <Glyph className="size-[20px]" strokeWidth={1.6} aria-hidden />
-                </button>
-              ))}
-              <button type="button" role="menuitem" onClick={onClose} className="flex h-[43px] w-full cursor-pointer items-center border-t-[7px] border-black/10 px-[16px] text-[17px] text-[#0a0a0a] active:bg-black/10 dark:border-black/40 dark:text-[#e9edef]">
-                {w.more}
-              </button>
-            </div>
         </div>
+      ) : (
+        <>
+          <motion.div className="absolute right-[17px] origin-top-right" initial={{ top: held.top, scale: 1 }} animate={{ top, scale: LIFT }} exit={{ top: held.top, scale: 1 }} transition={SPRING}>
+            {bubble}
+          </motion.div>
+          <motion.div aria-hidden className={cn("absolute left-[38px] h-[56px] w-[336px] origin-bottom-right overflow-hidden rounded-full", GLASS)} style={{ top: top - 63 }} initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.4 }} transition={SPRING}>
+            {["👍", "❤️", "😂", "😮", "😢", "🙏", "👏"].map((e, i) => (
+              <motion.span key={e} className="absolute top-[9px] w-[40px] text-center text-[31px] leading-[38px]" style={{ left: 3 + i * 43 }} initial={{ scale: 0.2 }} animate={{ scale: 1 }} transition={{ ...SPRING, delay: 0.03 * i }}>
+                {e}
+              </motion.span>
+            ))}
+            <span className="absolute top-[9px] left-[289px] flex size-[36px] items-center justify-center rounded-full bg-[#f6f5f3] shadow-[0_0_10px_rgba(0,0,0,0.06)] dark:bg-[#3a444b]">
+              <PlusIcon className="size-[24px] text-[#4a4a4a] dark:text-[#d0d0d0]" strokeWidth={1.8} />
+            </span>
+          </motion.div>
+          <motion.div role="menu" className={cn("absolute right-[17px] w-[249px] origin-top-right overflow-hidden rounded-[34px] py-[9px]", GLASS)} style={{ top: menuTop }} initial={{ opacity: 0, scale: 0.2 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.2 }} transition={SPRING}>
+            {items.map(({ label, Glyph, run, red }) => (
+              <button key={label} type="button" role="menuitem" onClick={run ?? onClose} className={cn(item, red ? "text-[#ae2237] dark:text-[#ff6b6b]" : "text-[#0a0a0a] dark:text-[#e9edef]")}>
+                <Glyph className="size-[20px] shrink-0" />
+                {label}
+              </button>
+            ))}
+            <div aria-hidden className="mx-[23px] flex h-[20px] items-center">
+              <span className="h-px w-full bg-black/10 dark:bg-white/15" />
+            </div>
+            <button type="button" role="menuitem" onClick={onClose} className={cn(item, "text-[#0a0a0a] dark:text-[#e9edef]")}>
+              <More className="size-[20px] shrink-0" />
+              More...
+            </button>
+          </motion.div>
+        </>
       )}
       {alert ? (
         <div role="alertdialog" className="absolute inset-0 z-10 flex items-center justify-center bg-black/25">
@@ -172,11 +197,11 @@ export function WaEdit({ lang, edit, time, editedLabel, children, onSaved, onClo
               {alert.text}
             </p>
             <button type="button" onClick={alert.done ? onClose : () => setAlert(null)} className="h-[44px] w-full cursor-pointer border-t border-black/10 text-[17px] font-semibold text-[#1dab61] dark:border-white/10">
-              {w.ok}
+              OK
             </button>
           </div>
         </div>
       ) : null}
-    </div>
+    </motion.div>
   )
 }
