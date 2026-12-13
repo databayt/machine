@@ -1,18 +1,15 @@
 "use client"
 
-// social — the composer card itself seems to grow into a dialog. A change happens in three beats: the old words and controls vanish, the
-// empty card resizes, the new ones come in (mounted only then, so a long list never stalls the resize). `closing` plays it back into the
-// composer. The composer is hidden meanwhile and a copy of it (the ghost) does its vanishing and returning.
+// social — the composer card itself seems to grow into a dialog. The card resizes while the old words and controls melt into the new ones,
+// so it is never empty; `closing` plays it back into the composer. The composer is hidden meanwhile and a copy of it (the ghost) stands in.
 import { useCallback, useEffect, useEffectEvent, useState } from "react"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
 
 import { DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 
-// Seconds: what leaves takes OUT, the card then takes SIZE, what arrives takes IN.
-const OUT = 0.14
+// Seconds the card takes to change shape; the content cross-fades inside that time.
 const SIZE = 0.42
-const IN = 0.22
 const EASE = [0.4, 0, 0.2, 1] as const
 
 const composer = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-composer]")
@@ -39,18 +36,12 @@ export function MorphContent({ label, width, contentKey, dir, closing, onClosed,
   const h = Math.min(736, window.innerHeight - 128)
   // The composer is read again on the way back: it may have changed size meanwhile.
   const back = closing ? composer()?.getBoundingClientRect() : undefined
-  // The content that may show: none while the card is on its way to it.
-  const [shown, setShown] = useState<string | null>(null)
-  useEffect(() => {
-    const id = window.setTimeout(() => setShown(contentKey), (OUT + SIZE) * 1000)
-    return () => window.clearTimeout(id)
-  }, [contentKey])
   // A timer, not onAnimationComplete: that one also fires at once for an animation the new target replaces.
   const closed = useEffectEvent(onClosed)
   useEffect(() => {
     if (!closing) return
     // A little over the animation, which starts a frame or two late.
-    const id = window.setTimeout(() => closed(), (OUT + SIZE) * 1000 + 80)
+    const id = window.setTimeout(() => closed(), SIZE * 1000 + 80)
     return () => window.clearTimeout(id)
   }, [closing])
   useEffect(() => {
@@ -65,18 +56,16 @@ export function MorphContent({ label, width, contentKey, dir, closing, onClosed,
         dir={dir}
         initial={from ? onComposer(from.rect) : { opacity: 0 }}
         animate={closing ? (back ? onComposer(back) : { opacity: 0 }) : { width: w, height: h, x: 0, y: 0, borderRadius: 16, opacity: 1 }}
-        transition={{ duration: SIZE, delay: OUT, ease: EASE }}
+        transition={{ duration: SIZE, ease: EASE }}
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>
         <DialogDescription className="sr-only">{label}</DialogDescription>
         <MotionConfig reducedMotion="user">
-          {from ? <motion.div ref={hold} aria-hidden className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2" initial={{ opacity: 1 }} animate={{ opacity: closing ? 1 : 0 }} transition={closing ? { duration: IN, delay: OUT + SIZE - IN } : { duration: OUT }} /> : null}
+          {from ? <motion.div ref={hold} aria-hidden className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2" initial={{ opacity: 1 }} animate={{ opacity: closing ? 1 : 0 }} transition={{ duration: SIZE, ease: EASE }} /> : null}
           <AnimatePresence>
-            {shown === contentKey && !closing ? (
-              <motion.div key={contentKey} data-morph initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: { duration: IN, ease: "easeOut" } }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: OUT, ease: "easeIn" } }} style={{ width: w - 2, height: h - 2, marginLeft: -(w - 2) / 2 }} className={cn("no-scrollbar absolute top-0 left-1/2 flex flex-col overflow-y-auto", className)}>
-                {children}
-              </motion.div>
-            ) : null}
+            <motion.div key={contentKey} data-morph initial={{ opacity: 0 }} animate={{ opacity: closing ? 0 : 1 }} exit={{ opacity: 0, pointerEvents: "none" }} transition={{ duration: SIZE, ease: EASE }} style={{ width: w - 2, height: h - 2, marginLeft: -(w - 2) / 2 }} className={cn("no-scrollbar absolute top-0 left-1/2 flex flex-col overflow-y-auto", className)}>
+              {children}
+            </motion.div>
           </AnimatePresence>
         </MotionConfig>
       </motion.div>
