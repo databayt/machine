@@ -2,6 +2,7 @@
 
 // social — a post as a Facebook feed card: the Page's picture and name, the time, the copy, the media, the action bar. Filled with
 // a real post; the placeholders for a post type are post-shape.tsx.
+import { useLayoutEffect, useRef, useState } from "react"
 import { MessageCircleIcon, ShareIcon, ThumbsUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -39,9 +40,13 @@ export function PostCard({ mark, name, when, channel, text, media, isAr, full, a
       {textSlot ? (
         <div className="px-3 pb-2">{textSlot}</div>
       ) : text ? (
-        <p dir="auto" className={cn("px-3 pb-2 text-start text-sm leading-6 whitespace-pre-wrap", full ? null : "line-clamp-6")}>
-          {text}
-        </p>
+        full ? (
+          <SeeMore text={text} label={t(copy.seeMore)} />
+        ) : (
+          <p dir="auto" className="line-clamp-6 px-3 pb-2 text-start text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {text}
+          </p>
+        )
       ) : null}
       {media.length ? <PostMedia urls={media} active={active} natural={full} label={(n, total) => t(copy.imageOf).replace("{n}", String(n)).replace("{total}", String(total))} className={full ? undefined : (mediaClass ?? "h-56")} /> : null}
       <footer aria-hidden className="text-muted-foreground mt-auto flex items-center justify-around border-t p-2 text-xs">
@@ -59,5 +64,29 @@ export function PostCard({ mark, name, when, channel, text, media, isAr, full, a
         </span>
       </footer>
     </article>
+  )
+}
+
+/** The opened post's words as Facebook shows them: five lines, then "See more" (only when there is more), which opens the rest in place. */
+function SeeMore({ text, label }: { text: string; label: string }) {
+  const ref = useRef<HTMLParagraphElement>(null)
+  const [open, setOpen] = useState(false)
+  const [cut, setCut] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && !open) setCut(el.scrollHeight > el.clientHeight + 1)
+  }, [text, open])
+  return (
+    // dir="auto" on the block too, so "See more" sits under the words' own start (the right for Arabic).
+    <div dir="auto" className="flex flex-col items-start px-3 pb-2">
+      <p ref={ref} dir="auto" className={cn("w-full text-start text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", open ? null : "line-clamp-5")}>
+        {text}
+      </p>
+      {cut && !open ? (
+        <button type="button" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
+          {label}
+        </button>
+      ) : null}
+    </div>
   )
 }

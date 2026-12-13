@@ -14,6 +14,7 @@ export const postCopy = {
     failed: { en: "Failed", ar: "فشل" },
   },
   more: { en: "more", ar: "المزيد" },
+  seeMore: { en: "See more", ar: "عرض المزيد" },
   slideOf: { en: "Post {n} of {total}", ar: "المنشور {n} من {total}" },
   moveHint: { en: "Alt and the arrow keys move it", ar: "Alt مع الأسهم لنقله" },
   noDate: { en: "No date", ar: "بلا موعد" },
