@@ -3,7 +3,7 @@
 // social — the post, opened: the Facebook card at an iPhone's width (390px, the same as the Edit post panel), its actions in the
 // "…" at the card's top end (PostMenu), and under it only what an action needs next (StepPanel, dialog-controls.tsx). Pressing
 // "Edit text" swaps the card for the Edit post panel (edit-post.tsx), where the words, their Add text screen and Save live.
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { XIcon } from "lucide-react"
 
 import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -28,11 +28,13 @@ type Props = { item: QueueItem; s: Social; q: ReturnType<typeof useQueue>; isAr:
 /** The post in its own dialog (the queue slide, the calendar, a draft); the queue list shows PostBody inside its own card instead. */
 export function PostDialog(props: Props): React.ReactElement {
   const [busy, setBusy] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const close = useCallback(() => setClosing(true), [])
   return (
-    <Dialog open onOpenChange={(o) => !o && !busy && props.onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !busy && close()}>
       {/* Esc closes the dialog only, not the gear panel behind it (its Esc listener sits on the window). */}
-      <MorphContent width={390} contentKey={props.item.key} dir={props.isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
-        <PostBody {...props} onBusy={setBusy} />
+      <MorphContent closing={closing} onClosed={props.onClose} width={390} contentKey={props.item.key} dir={props.isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
+        <PostBody {...props} onClose={close} onBusy={setBusy} />
       </MorphContent>
     </Dialog>
   )

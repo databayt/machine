@@ -31,6 +31,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const [over, setOver] = useState<string | null>(null)
   const rows = useRef<(HTMLLIElement | null)[]>([])
   const [postBusy, setPostBusy] = useState(false)
+  const [closing, setClosing] = useState(false)
   // The list leaves the card while a post is open; it comes back where it was.
   const scrolled = useRef(0)
   // The list is the footer repo's brand only (hogwarts → balqalam), matched as the queue spells it; no brand, every post.
@@ -90,8 +91,8 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const rtl = m.shown.length ? readsRtl(m.shown.map((x) => x.text)) : isAr
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
-    <Dialog open onOpenChange={(o) => !o && (opened ? !postBusy && setOpenKey(null) : !m.busy && onClose())}>
-      <MorphContent width={opened ? 390 : 688} contentKey={opened ? `${opened.key}-${intent}` : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
+    <Dialog open onOpenChange={(o) => !o && (opened ? !postBusy && setOpenKey(null) : !m.busy && setClosing(true))}>
+      <MorphContent closing={closing} onClosed={onClose} width={opened ? 390 : 688} contentKey={opened ? `${opened.key}-${intent}` : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
         {opened ? (
           <PostBody item={opened} s={s} q={q} isAr={isAr} intent={intent} onClose={() => setOpenKey(null)} onBusy={setPostBusy} />
         ) : (
