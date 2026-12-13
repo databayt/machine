@@ -83,6 +83,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
       : {}
   // The list's direction follows its words, not the UI's language: Arabic posts read right to left, the close icon and the
   // scrollbar move to the right with them.
+  // The scroll box reaches into the end padding (-me-5 pe-5), so the scrollbar sits near the dialog edge, not against the rows.
   const rtl = m.shown.length ? readsRtl(m.shown.map((x) => x.text)) : isAr
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
@@ -94,7 +95,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
           <XIcon className="size-4" aria-hidden />
         </button>
         <ErrorLine error={m.message} />
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="-me-5 min-h-0 flex-1 overflow-y-auto pe-5">
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
           ) : (
