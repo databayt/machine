@@ -40,6 +40,7 @@ const SalesPanel = dynamic(() => import("../sales/panel").then((m) => m.SalesPan
 const CrmBoard = dynamic(() => import("../sales/crm-board").then((m) => m.CrmBoard))
 const MkanView = dynamic(() => import("../sales/mkan-view").then((m) => m.MkanView))
 const SalesJobs = dynamic(() => import("../sales/jobs-view").then((m) => m.SalesJobs))
+const SalesJobSlides = dynamic(() => import("../sales/jobs-slides").then((m) => m.SalesJobSlides))
 const SocialPanel = dynamic(() => import("../social/panel").then((m) => m.SocialPanel))
 const IssuesTab = dynamic(() => import("../tasks/issues-view").then((m) => m.IssuesTab))
 export const SupportPanel = dynamic(() => import("../support/panel").then((m) => m.SupportPanel))
@@ -222,7 +223,7 @@ export function GearPanel({
     if (x.source === "crm-board") return <CrmBoard repo={repo} sub={sel.sub} lang={lang} onFormula={startFormula} />
     const mkan = mkanFeedOfSource(x.source)
     if (mkan) return <MkanView feed={mkan} lang={lang} />
-    if (isJobsSource(x.source)) return <SalesJobs jobs={jobs} lang={lang} />
+    if (isJobsSource(x.source)) return x.source === "sales-jobs" ? <SalesJobSlides jobs={jobs} lang={lang} /> : <SalesJobs jobs={jobs} lang={lang} />
     if (view) return <SalesPanel view={view} lang={lang} repo={repo} sub={sel.sub} onFormula={startFormula} onWave={() => openSourceTab(salesSourceOf("wave"))} />
     // The Post tab's brand, platform and type are this panel's own choices: the groups, what is picked, and how a pick is made.
     if (social) return <SocialPanel view={social} lang={lang} picks={{ groups: x.groups, picks, choose }} />
@@ -264,8 +265,8 @@ export function GearPanel({
           </div>
 
           {doc.tabs.map((x) => (
-            // The Queue shows a post and its strip: it gets more room than the other tabs.
-            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto ps-1.75", x.source === "social-queue" || x.source === "social-post" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
+            // A Queue shows a post or a school with its film: it gets more room than the other tabs.
+            <TabsContent key={x.id} value={x.id} className={cn("m-0 overflow-auto ps-1.75", x.source === "social-queue" || x.source === "social-post" || x.source === "sales-wave" ? "max-h-[min(66vh,32rem)]" : "max-h-[min(38vh,20rem)]")}>
               {/* A tab's code loads on its first open: only its own content waits, never the row. */}
               <Suspense fallback={null}>{body(x)}</Suspense>
             </TabsContent>

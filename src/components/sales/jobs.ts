@@ -20,6 +20,8 @@ export interface JobFacts {
   actions: string[]
   /** The masked log tail kun carries for a team job (machine#138); the engine Mac's own list has none and reads the log itself. */
   log?: TeamJobLog | null
+  /** How the job is scheduled, in words; only the engine Mac's own list says. */
+  schedule?: string
 }
 
 /** The row a job is on screen: its spec, its facts (unknown to the list: gray and nothing to press) and the request still waiting for the Mac. */
