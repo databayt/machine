@@ -77,6 +77,8 @@ impl TurnClock {
 
     /// The marks as the turn log's `StageMs` (`cleaned` belongs to dictation and stays empty).
     #[must_use]
+    // The `..` keeps this compiling when dictation adds fields of its own to `StageMs` (turnlog.rs).
+    #[allow(clippy::needless_update)]
     pub fn ms(&self) -> StageMs {
         StageMs {
             endpoint: self.get(Stage::Endpoint),
@@ -89,6 +91,7 @@ impl TurnClock {
             audio_end: self.get(Stage::AudioEnd),
             interrupt: self.get(Stage::Interrupt),
             interrupt_stop: self.get(Stage::InterruptStop),
+            ..StageMs::default()
         }
     }
 }
