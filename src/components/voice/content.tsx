@@ -9,7 +9,7 @@ import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, transcribe, voiceClean, voiceStatus } from "./actions"
 import { startLiveRecording, type LiveRecording } from "./live"
-import { logTiming } from "./timing"
+import { logTiming, markText } from "./timing"
 import type { ModelEvent, VoiceStatus } from "./types"
 
 interface VoiceButtonProps {
@@ -18,7 +18,7 @@ interface VoiceButtonProps {
   onTranscript: (text: string) => void
   className?: string
   /** What the chat is about: leads the speech hotwords, picks the cleanup's department. */
-  context?: { dept?: string; repo?: string; sub?: string; block?: string }
+  context?: { dept?: string; repo?: string; sub?: string; block?: string; private?: boolean }
   /** The live grey draft while recording; null when it is over. */
   onDraft?: (text: string | null) => void
   /** The deterministic fix of the final text (gate dictionary, known terms); runs before the model cleanup. */
@@ -201,7 +201,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
       if (result.text) {
         const fixed = polish ? polish(result.text) : result.text
         onTranscript(fixed) // the words are in the box now; the cleanup never holds the button
-        performance.mark("voice-text")
+        markText({ lang: result.language, model: small ?? "base", audioMs: (pcm.length / sampleRate) * 1000 })
         // A private department keeps the deterministic text (voiceClean answers null).
         if (context?.dept) void cleanUp(fixed, context.dept)
         else logTiming(false)

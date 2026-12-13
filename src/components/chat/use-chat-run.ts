@@ -13,7 +13,9 @@ import { parseTurn } from "./block-pure";
 import { doMarkers } from "./actions";
 import { stripDoMarkers } from "./do-pure";
 import { limitOf } from "./limit-pure";
+import { logTurn } from "../voice/turn-actions";
 import { plainFailure } from "./ready-pure";
+import { replyRow } from "../voice/turn-pure";
 import { speak } from "../voice/actions";
 import { speakSummary } from "../gate/pure";
 import { stageSessionKey } from "./stage-pure";
@@ -91,6 +93,8 @@ export function useChatRun(s: Bag5) {
     } catch {}
   }, []);
 
+  /** When this run's first text arrived (ms, `Date.now()`): the turn log's first token of a spoken reply. */
+  const firstText = useRef<number | null>(null);
   const onEvent = useCallback(
     (e: Event) => {
       // A tool still running when the next thing arrives has finished.
@@ -98,10 +102,12 @@ export function useChatRun(s: Bag5) {
         m.live ? { ...m, tools: [...m.tools, m.live], live: null } : m;
       switch (e.kind) {
         case "started":
+          firstText.current = null;
           setSession(e.session);
           rememberStageSession(e.session);
           break;
         case "text":
+          firstText.current ??= Date.now();
           patchLast((m) => ({
             ...settle(m),
             text: m.text ? `${m.text}\n\n${e.text}` : e.text,
@@ -163,7 +169,13 @@ export function useChatRun(s: Bag5) {
       // The trace goes to the local ledger line only (sync strips it before upload).
       void gateFinish(gateId, outcome, Date.now() - startedAt, sid, trace);
       if (source === "voice" && outcome !== "fail" && !speakRef.current && finalText.trim()) {
-        void speakReplyIfAvailable(speakSummary(parseTurn(finalText).prose), isAr ? "ar" : "en");
+        const lang = isAr ? "ar" : "en";
+        const first = firstText.current;
+        const spoken = Date.now();
+        // Numbers only, on this computer: send to first text, to the voice, to the end of the speech (voice/turnlog.rs).
+        void speakReplyIfAvailable(speakSummary(parseTurn(finalText).prose), lang).then((said) => {
+          if (said) void logTurn(replyRow({ send: startedAt, firstToken: first !== null && first >= startedAt ? first : undefined, spoken, speechEnd: Date.now() }, { gate: gateId, lang }));
+        });
       }
     },
     [isAr],
