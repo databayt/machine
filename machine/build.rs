@@ -19,6 +19,7 @@ fn main() {
     // ld64 marks a framework weak when -weak_framework names it, even if a crate also links it strongly.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
+        link_clang_runtime();
     }
     let features_dir = Path::new("../src/components")
         .canonicalize()
@@ -230,4 +231,28 @@ fn serde_json_like(permissions: &[String]) -> String {
 }}
 "#
     )
+}
+
+/// whisper.cpp's Metal backend guards newer GPU calls with `@available`. Built for the app's 11.0
+/// minimum, that check calls `___isPlatformVersionAtLeast`, which lives in clang's runtime
+/// (libclang_rt.osx.a). rustc links with -nodefaultlibs, so the release link failed without it
+/// (v0.3.14). The archive is fat (arm64 + x86_64) and only pulled in for undefined symbols.
+fn link_clang_runtime() {
+    let out = std::process::Command::new("xcrun")
+        .args(["clang", "--print-resource-dir"])
+        .output();
+    let Ok(out) = out else {
+        println!("cargo:warning=xcrun not found: clang runtime not linked");
+        return;
+    };
+    let dir = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let lib = Path::new(&dir).join("lib/darwin/libclang_rt.osx.a");
+    if lib.exists() {
+        println!("cargo:rustc-link-arg={}", lib.display());
+    } else {
+        println!(
+            "cargo:warning={} missing: clang runtime not linked",
+            lib.display()
+        );
+    }
 }

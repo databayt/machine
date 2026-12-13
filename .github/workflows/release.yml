@@ -19,6 +19,8 @@ on:
   push:
     tags:
       - "v*"
+  # A manual run builds the three apps from a branch without publishing: proves a build before a tag.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -210,6 +212,7 @@ jobs:
 
   publish:
     needs: [macos, windows, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
