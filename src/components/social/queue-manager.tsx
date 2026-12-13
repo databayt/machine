@@ -83,19 +83,19 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
       : {}
   // The list's direction follows its words, not the UI's language: Arabic posts read right to left, the close icon and the
   // scrollbar move to the right with them.
-  // The scroll box reaches into the end padding (-me-5 pe-5), so the scrollbar sits near the dialog edge, not against the rows.
+  // The scroll box is the whole dialog (no padded header or footer): the scrollbar runs edge to edge, the padding scrolls with the rows.
   const rtl = m.shown.length ? readsRtl(m.shown.map((x) => x.text)) : isAr
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
     <Dialog open onOpenChange={(o) => !o && !m.busy && onClose()}>
-      <DialogContent dir={rtl ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[min(46rem,calc(100vh-8rem))] flex-col gap-2 overflow-hidden px-6 pt-12 pb-5 sm:max-w-[43rem]">
+      <DialogContent dir={rtl ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[min(46rem,calc(100vh-8rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[43rem]">
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
-        <button type="button" aria-label={t(copy.closeQueue)} onClick={() => !m.busy && onClose()} className="text-muted-foreground hover:text-foreground absolute start-4 top-4 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-muted">
+        <button type="button" aria-label={t(copy.closeQueue)} onClick={() => !m.busy && onClose()} className="text-muted-foreground hover:text-foreground bg-background absolute start-4 top-4 z-10 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-muted">
           <XIcon className="size-4" aria-hidden />
         </button>
-        <ErrorLine error={m.message} />
-        <div className="-me-5 min-h-0 flex-1 overflow-y-auto pe-5">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-6 pt-12 pb-5">
+          <ErrorLine error={m.message} />
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
           ) : (
