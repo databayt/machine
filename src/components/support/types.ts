@@ -16,6 +16,32 @@ export type ApplyWhy = "refused" | "window" | "live";
 export type Approval = { expiresAt: string | null, };
 
 /**
+ * One file or link that goes with the reply.
+ */
+export type Attachment = { 
+/**
+ * `video` or `guide`.
+ */
+kind: string, slug: string, 
+/**
+ * The file's own name (never its folder).
+ */
+file: string | null, 
+/**
+ * A `https` link.
+ */
+url: string | null, };
+
+/**
+ * What `auto-switch` answers: the switch, whether the pack allows live sending, and the mode that results.
+ */
+export type AutoStatus = { on: boolean, enabled: boolean, 
+/**
+ * `live` (it sends) or `shadow` (it decides and traces, sends nothing).
+ */
+mode: string, };
+
+/**
  * What the replies took before the trial.
  */
 export type Baseline = { medianFirstReplyMin: number | null, p90FirstReplyMin: number | null, };
@@ -81,7 +107,27 @@ formulaBlocked: boolean,
 /**
  * The Gabriel plan opened for the case (missing until there is one).
  */
-planId: string | null, };
+planId: string | null, 
+/**
+ * The live queue: one of [`QUEUES`], derived from the stage when the loop wrote none (`done` is done, anything else new).
+ */
+queue: string, 
+/**
+ * Why a case waits, one word (`needs-human`, `unsure`, `fix-pending`, `brain-failed`, ...); missing when it does not wait.
+ */
+waitReason: string | null, 
+/**
+ * When the brain last gave a verdict (missing until it has).
+ */
+brainAt: string | null, 
+/**
+ * The playbook the verdict used (an id; missing until there is one).
+ */
+playbook: string | null, 
+/**
+ * How sure the verdict is, 0 to 1 (missing until there is one).
+ */
+confidence: number | null, };
 
 export type CaseList = { updated: string | null, cases: Array<Case>, };
 
@@ -337,6 +383,8 @@ export type Outcome = { ok: boolean, posted: boolean,
  */
 detail: string, };
 
+export type OutcomeCount = { outcome: string, n: number, };
+
 /**
  * What a preview allows. `ready` and `user-active` (a person sits at the Mac: normal) confirm with no warning; a reason that
  * can never pass withholds Confirm; any other reason lets the person approve, and the reply waits.
@@ -364,6 +412,11 @@ export type Report = { repo: string, number: number, title: string, url: string,
  * `accepted`, `verified`, `team`, `needs-human`, `low-confidence` or `legacy`.
  */
 lane: string, };
+
+/**
+ * The week's answers, counted by outcome (most common first).
+ */
+export type Rollup = { days: number, outcomes: Array<OutcomeCount>, };
 
 /**
  * `scorecard.json`; `gate` is empty until the loop has computed one.
@@ -443,6 +496,11 @@ groups: Groups,
  * Each case's send state from `cases-meta.json`: approved replies waiting for the Mac, sends that ended unknown.
  */
 sends: Array<SendMeta>, };
+
+/**
+ * One station a case passed.
+ */
+export type TraceLine = { at: string, station: string, outcome: string, ms: number | null, model: string | null, tokens: number | null, reason: string | null, };
 
 /**
  * One `WhatsApp` chat on this computer, for the composer's + → `WhatsApp` picker.

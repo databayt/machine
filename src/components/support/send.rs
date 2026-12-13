@@ -35,7 +35,7 @@ pub use super::send_types::{
     Proposal, SendMeta, SendPreview,
 };
 pub use super::send_check::{
-    allowed_args, approve_args, cancel_args, clear_unknown_args, fix_args, outgoing_args,
+    allowed_args, approve_args, attach_args, attach_path_in, cancel_args, clear_unknown_args, fix_args, outgoing_args,
     refusal_word, valid_arg, valid_fix_hash, valid_send_hash, valid_tag,
 };
 pub use super::send_parse::{

@@ -4,7 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import { forget, shared } from "@/lib/once"
 
 import type { Closer, Mark } from "./view"
-import type { Approval, Channel, FixApplied, FixDry, FixView, Gap, GuideSlug, HelpGuide, HelpVideo, Outcome, Report, Scorecard, SendPreview, SupportState, WaChat } from "./types"
+import type { Approval, Attachment, AutoStatus, Channel, FixApplied, FixDry, FixView, Gap, GuideSlug, HelpGuide, HelpVideo, Outcome, Report, Rollup, Scorecard, SendPreview, SupportState, TraceLine, WaChat } from "./types"
 
 export const emptyState: SupportState = {
   cases: { updated: null, cases: [] },
@@ -176,3 +176,42 @@ export function supportReports(state: ReportState): Promise<Report[]> {
 }
 /** The states of the reports tabs. */
 export type ReportState = "open" | "accepted" | "fixing"
+
+/** The stations a case passed (oldest first), read in Rust from the loop's trace file; empty outside the app or on any failure. */
+export async function supportTrace(caseId: string): Promise<TraceLine[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<TraceLine[]>("plugin:support|support_trace", { caseId })
+  } catch {
+    return []
+  }
+}
+/** This week's answers by outcome; null outside the app or on any failure. */
+export async function supportRollup(): Promise<Rollup | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<Rollup>("plugin:support|support_trace_rollup")
+  } catch {
+    return null
+  }
+}
+/** The files the verdict sends with the reply (read-only); empty outside the app or on any failure. */
+export async function supportAttachments(caseId: string): Promise<Attachment[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<Attachment[]>("plugin:support|support_attachments", { caseId })
+  } catch {
+    return []
+  }
+}
+/** «يجاوب لوحده»: the switch and its mode; null outside the app or when the loop does not answer. */
+export async function autoStatus(): Promise<AutoStatus | null> {
+  if (!isTauri()) return null
+  try {
+    return await invoke<AutoStatus>("plugin:support|support_auto_status")
+  } catch {
+    return null
+  }
+}
+/** Turns «يجاوب لوحده» on or off; resolves with the new status. */
+export const setAuto = (on: boolean) => typed<AutoStatus>("support_auto_set", { on })

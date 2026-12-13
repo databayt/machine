@@ -1,5 +1,6 @@
 // support — every string the place shows, ar + en (the send gate and the trial have their own files).
 import type { Copy } from "../chat/config.ts"
+import { deskLiveCopy } from "./config-desk.ts"
 import { sendCopy } from "./config-send.ts"
 import { trialCopy } from "./config-trial.ts"
 
@@ -90,4 +91,4 @@ const deskCopy = {
   refreshing: { en: "Refreshing…", ar: "جارٍ التحديث…" },
 } satisfies Record<string, Copy | Record<string, Copy>>
 
-export const copy = { ...deskCopy, ...sendCopy, ...trialCopy }
+export const copy = { ...deskCopy, ...deskLiveCopy, ...sendCopy, ...trialCopy }

@@ -1,6 +1,6 @@
 //! support/reader — the app reads the school `WhatsApp` groups itself, and says plainly when it cannot.
 //!
-//! Every 5 minutes (the first time 60 s after launch) the app runs the support loop's `ingest` through `job-run.sh`, so the run
+//! Every 5 minutes (the first time 60 s after launch) the app runs the support loop's `tick` (ingest, the brain, the automatic answer, the follow-ups) through `job-run.sh` as `support:ingest`, so the run
 //! ledger records it, exactly as "Run now" does. The timer lives here in Rust, not in the web view, whose interval sleeps while the
 //! window is hidden. A tick runs only when this is macOS, the kun support scripts are here, `WhatsApp`'s `ChatStorage.sqlite`
 //! exists and the person turned "read the school groups" on (off by default, kept in `~/.kun/machine/support.json`).
@@ -157,9 +157,10 @@ pub async fn background() {
     }
     loop {
         let g = gates_now();
-        match tick_with(&INGEST, g.enabled && g.available, || super::run::run_ledger("ingest")).await {
-            Tick::Failed(e) => tracing::warn!("support: reading the school groups failed: {e}"),
-            Tick::Skipped | Tick::Busy | Tick::Ran => {}
+        match tick_with(&INGEST, g.enabled && g.available, super::run::run_tick).await {
+            Tick::Failed(e) => tracing::warn!("support: the support tick failed: {e}"),
+            Tick::Ran => super::notify::after_tick().await,
+            Tick::Skipped | Tick::Busy => {}
         }
         tokio::select! {
             () = tokio::time::sleep(EVERY) => {}

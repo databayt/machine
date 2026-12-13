@@ -13,14 +13,18 @@ pub mod reader;
 pub mod send;
 
 mod actions;
+mod attach;
+mod auto;
 mod channels;
 mod config;
+mod desk_cmd;
 mod gaps;
 mod guides;
 mod help_cmd;
 mod help_types;
 mod jobs;
 mod keywords;
+mod notify;
 mod outcome;
 mod reader_status;
 mod reader_types;
@@ -30,8 +34,10 @@ mod send_parse;
 mod send_types;
 mod parse;
 mod queries;
+mod queue;
 mod reports;
 mod run;
+mod trace;
 mod trial;
 mod types;
 mod validation;
@@ -39,6 +45,7 @@ mod verdict;
 mod watch;
 
 pub use config::{CLOSERS, JOBS, LANES, MARKS, STAGES};
+pub use queue::{QUEUES, queue_of};
 pub use jobs::{JobTone, job_tone};
 pub use keywords::derive_keywords;
 pub use outcome::{Outcome, parse_outcome};
@@ -87,3 +94,7 @@ mod tests;
 #[cfg(test)]
 #[path = "help_test.rs"]
 mod help_tests;
+
+#[cfg(test)]
+#[path = "desk_test.rs"]
+mod desk_tests;

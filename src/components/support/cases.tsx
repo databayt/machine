@@ -14,6 +14,10 @@ import { ago, slaClock, slaOf } from "./view"
 import type { Case, SendMeta } from "./types"
 import { Door, Reading, Title, Verdict, href } from "./case-parts"
 import { DraftGate } from "./draft-gate"
+import { Attachments, Trace } from "./trace"
+
+/** Why a case in the waiting queue waits, as a small word (nothing for any other queue). */
+const why = (c: Case, t: T): string => (c.queue === "waiting" && c.waitReason ? word(copy.waitReasons, c.waitReason, t) : "")
 
 /** The open cases as cards: the title, and the deadline on the end. Overdue and at-risk cases read in the warning colour. */
 export function CaseCards({ cases, lang, view, now, t, empty, column }: { cases: Case[]; lang: Locale; view: string; now: number; t: T; empty: string; column?: boolean }) {
@@ -26,7 +30,7 @@ export function CaseCards({ cases, lang, view, now, t, empty, column }: { cases:
       <RowList>
         {cases.map((c) => {
           const sla = slaOf(c, now)
-          const line = [word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : "", slaClock(sla, isAr), c.senderRole ?? "", c.school].filter(Boolean)
+          const line = [word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : "", why(c, t), slaClock(sla, isAr), c.senderRole ?? "", c.school].filter(Boolean)
           return (
             <li key={c.id} className="min-w-0">
               <Link href={href(lang, view, c.id)} className="flex min-w-0 items-center gap-2 py-2 no-underline outline-none focus-visible:ring-2 focus-visible:ring-foreground/40">
@@ -59,7 +63,7 @@ export function CaseCards({ cases, lang, view, now, t, empty, column }: { cases:
             hint={
               <>
                 <Door c={c} lang={lang} />{" "}
-                {[c.school, word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : ""].filter(Boolean).join(" · ")}
+                {[c.school, word(copy.stages, c.stage, t), c.waitingOn === "human" ? t(copy.waiting) : "", why(c, t)].filter(Boolean).join(" · ")}
               </>
             }
             state={<span className={sla.atRisk ? "text-destructive" : undefined}>{slaClock(sla, isAr)}</span>}
@@ -132,6 +136,7 @@ export function CaseDetail({ c, sends, lang, now, t, onChange }: { c: Case; send
         <Door c={c} lang={lang} />
         <Reading c={c} t={t} />
         <Verdict c={c} lang={lang} t={t} />
+        <Attachments c={c} t={t} />
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
           <Field label={t(copy.stage)}>{word(copy.stages, c.stage, t)}</Field>
           <Field label={t(copy.lane)}>{word(copy.lanesNames, c.lane, t)}</Field>
@@ -157,6 +162,7 @@ export function CaseDetail({ c, sends, lang, now, t, onChange }: { c: Case; send
         </div>
         <ErrorLine error={open.error} />
       </Card>
+      <Trace c={c} t={t} />
       <Card>
         <CaseActions c={c} lang={lang} t={t} onChange={onChange} />
       </Card>

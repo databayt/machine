@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use super::{
     SupportError,
     send_config::{FIX_VERBS, WORDS},
@@ -78,6 +80,47 @@ pub fn refusal_word(stderr: &str) -> &'static str {
     } else {
         "refused"
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Attachments: `send.mjs <school> --attach <file>`
+// ---------------------------------------------------------------------------------------------
+
+/// The file kinds `send.mjs --attach` takes.
+pub const ATTACH_EXTS: [&str; 5] = ["mp4", "png", "jpg", "jpeg", "pdf"];
+
+/// An attachment's real path: it exists, is a file of an allowed kind, and lies under `~/media/hogwarts/` or
+/// `~/.cache/support/<school>/attach/` (symlinks and `..` are resolved first, so neither can lead out).
+///
+/// # Errors
+/// `bad-input` for a school that is not a plain name, a path that is not absolute, missing, of another kind or outside both folders.
+pub fn attach_path_in(school: &str, file: &str, home: &Path) -> Result<PathBuf, SupportError> {
+    if !valid_id(school) || file.is_empty() || file.len() > 1024 || file.chars().any(char::is_control) || !Path::new(file).is_absolute() {
+        return Err(word("bad-input"));
+    }
+    let real = Path::new(file).canonicalize().map_err(|_| word("bad-input"))?;
+    let kind_ok = real.extension().and_then(|e| e.to_str()).is_some_and(|e| ATTACH_EXTS.contains(&e.to_ascii_lowercase().as_str()));
+    let roots = [home.join("media/hogwarts"), home.join(".cache/support").join(school).join("attach")];
+    let inside = roots.iter().filter_map(|r| r.canonicalize().ok()).any(|r| real.starts_with(r));
+    if real.is_file() && kind_ok && inside { Ok(real) } else { Err(word("bad-input")) }
+}
+
+/// `send.mjs <school> --attach <file> [--check] [--case <id>]`, with the file checked by [`attach_path_in`]. `--auto` is never passed: only
+/// the loop sends on its own.
+///
+/// # Errors
+/// On a school, case id or file outside the allowlist.
+pub fn attach_args(school: &str, file: &str, check: bool, case_id: Option<&str>, home: &Path) -> Result<Vec<String>, SupportError> {
+    let real = attach_path_in(school, file, home)?;
+    let mut args = vec![school.to_owned(), "--attach".to_owned(), real.display().to_string()];
+    if check {
+        args.push("--check".to_owned());
+    }
+    if let Some(id) = case_id {
+        checked_id(id)?;
+        args.extend(["--case".to_owned(), id.to_owned()]);
+    }
+    Ok(args)
 }
 
 // ---------------------------------------------------------------------------------------------

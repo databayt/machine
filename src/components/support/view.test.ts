@@ -4,6 +4,7 @@ import { test } from "node:test"
 
 import { noticeText, canClose, cleanSlug, diagnosePrompt, isClosed, minutes, validId, ago, atRiskCases, bySla, canRetire, counts, doorLabel, planLine, verdictLabel, mediaSummary, openCases, percent, slaClock, slaOf, span, stageRow, viewOf, helpViewOf, waitingCases, supportViewOfSource, SUPPORT_SOURCES } from "./view.ts"
 import { APPROVAL_MS, IN_FLIGHT_MS, canSendHere, errorWord, fixCountsLine, fixRefusalText, fixSentence, isInAppDoor, sendErrorText, sendOf, sendPhase, sendReasonText } from "./view.ts"
+import { DONE_SHOWN, QUEUES, attachLabel, autoState, queueColumns, queueOf, queueTotal, stationMs } from "./view.ts"
 import { copy } from "./config.ts"
 import type { Case, FixView, SendMeta, SupportState } from "./types.ts"
 
@@ -11,7 +12,7 @@ const NOW = Date.parse("2026-11-29T18:00:00Z")
 const at = (h: number) => new Date(NOW + h * 3_600_000).toISOString()
 const c = (id: string, over: Partial<Case> = {}): Case => ({
   id, school: "alabidae", issue: null, url: null, title: id, topic: "login", stage: "triage", lane: "script", tier: 1,
-  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null, door: null, senderRole: null, inboxId: null, media: null, readAt: null, readBlocked: false, kind: null, formulaBlocked: false, planId: null, ...over,
+  openedAt: null, slaDueAt: at(5), waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null, door: null, senderRole: null, inboxId: null, media: null, readAt: null, readBlocked: false, kind: null, formulaBlocked: false, planId: null, queue: "new", waitReason: null, brainAt: null, playbook: null, confidence: null, ...over,
 })
 
 test("open and waiting: done cases leave both, waiting means a human", () => {
@@ -201,7 +202,7 @@ test("sendOf finds a case's row", () => {
 })
 
 test("every reason send.mjs can give, and every error word, has a sentence in both languages", () => {
-  for (const r of ["no-school", "no-text-file", "no-reply-chat", "read-only-chat", "empty-text", "too-long", "unfilled-tag", "pin-like", "db-error", "no-chat-title", "duplicate-title", "lock-held", "locked", "user-active", "not-running", "cannot-read-title", "cannot-read-composer", "wrong-chat-open", "cannot-open-chat", "composer-not-empty", "title-changed", "fill-failed", "composer-mismatch", "submit-failed", "row-not-confirmed", "wrong-chat", "no-access", "no-result", "other"]) {
+  for (const r of ["no-school", "no-text-file", "no-reply-chat", "read-only-chat", "empty-text", "too-long", "unfilled-tag", "pin-like", "db-error", "no-chat-title", "duplicate-title", "lock-held", "locked", "user-active", "not-running", "cannot-read-title", "cannot-read-composer", "wrong-chat-open", "cannot-open-chat", "composer-not-empty", "title-changed", "fill-failed", "composer-mismatch", "submit-failed", "row-not-confirmed", "wrong-chat", "no-access", "no-result", "attach-missing", "attach-not-allowed", "other"]) {
     assert.ok(copy.sendReasons[r as keyof typeof copy.sendReasons], r)
     assert.ok(sendReasonText(r, "ar") && sendReasonText(r, "en"))
   }
@@ -284,4 +285,37 @@ test("the new subs' tab sources each draw one view, and the page route knows the
   assert.equal(helpViewOf("waiting"), null)
   assert.equal(helpViewOf(null), null)
   assert.equal(supportViewOfSource("support-answers"), null)
+})
+
+test("the queue of a case is the loop's word, else derived from the stage", () => {
+  assert.equal(queueOf(c("a", { queue: "thinking" })), "thinking")
+  assert.equal(queueOf(c("a", { queue: "" as never, stage: "done" })), "done")
+  assert.equal(queueOf(c("a", { queue: "weird" as never, stage: "send" })), "new")
+})
+
+test("the columns are in queue order, tightest deadline first, and done shows only the latest few", () => {
+  const done = Array.from({ length: DONE_SHOWN + 3 }, (_, i) => c(`d${i}`, { queue: "done", stage: "done", updatedAt: at(-i) }))
+  const cols = queueColumns([c("late", { queue: "waiting", slaDueAt: at(9) }), c("soon", { queue: "waiting", slaDueAt: at(1) }), c("n"), ...done])
+  assert.deepEqual(Object.keys(cols), [...QUEUES])
+  assert.deepEqual(cols.waiting.map((x) => x.id), ["soon", "late"])
+  assert.deepEqual(cols.new.map((x) => x.id), ["n"])
+  assert.deepEqual(cols.done.map((x) => x.id), ["d0", "d1", "d2", "d3", "d4"])
+  assert.equal(queueTotal(cols), 3)
+})
+
+test("the automatic answer reads as live, shadow, pack-off, off or unknown", () => {
+  assert.equal(autoState({ on: true, enabled: true, mode: "live" }), "live")
+  assert.equal(autoState({ on: true, enabled: true, mode: "shadow" }), "shadow")
+  assert.equal(autoState({ on: true, enabled: false, mode: "shadow" }), "pack-off")
+  assert.equal(autoState({ on: false, enabled: true, mode: "shadow" }), "off")
+  assert.equal(autoState(null), "unknown")
+})
+
+test("a station's time and an attachment's label are short words", () => {
+  assert.equal(stationMs(null), "")
+  assert.equal(stationMs(250), "250 ms")
+  assert.equal(stationMs(1800), "1.8 s")
+  assert.equal(attachLabel({ kind: "video", slug: "login", file: "video.mp4", url: null }), "video.mp4")
+  assert.equal(attachLabel({ kind: "guide", slug: "login", file: null, url: "https://hogwarts.databayt.org/g" }), "hogwarts.databayt.org")
+  assert.equal(attachLabel({ kind: "guide", slug: "login", file: null, url: null }), "login")
 })

@@ -56,6 +56,8 @@ export const sendCopy = {
     "wrong-chat": { en: "The wrong chat was open.", ar: "كانت محادثة خاطئة مفتوحة." },
     "no-access": { en: "Kun needs Accessibility access to use WhatsApp.", ar: "يحتاج كن إلى صلاحية «تسهيلات الاستخدام» ليعمل مع واتساب." },
     "no-result": { en: "The check gave no answer.", ar: "لم يُعطِ الفحص جواباً." },
+    "attach-missing": { en: "The attached file is missing.", ar: "الملف المرفق مفقود." },
+    "attach-not-allowed": { en: "That file cannot be attached.", ar: "لا يمكن إرفاق هذا الملف." },
     other: { en: "It cannot be sent right now.", ar: "لا يمكن إرسالها الآن." },
   } satisfies Record<string, Copy>,
   // apply: one proposed fix to the school

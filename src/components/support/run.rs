@@ -97,7 +97,17 @@ pub(super) async fn run_node_result(name: &str, args: Vec<String>, timeout: Dura
 
 /// The job through `job-run.sh`, so the run ledger records it (what "Run now" and the timer both run).
 pub(super) async fn run_ledger(job: &str) -> Result<String, SupportError> {
-    let (name, sub) = job_args(job)?;
+    ledger(job, None).await
+}
+
+/// The ingest timer's round: recorded as `support:ingest`, but it runs `loop.mjs tick` (ingest, then the brain, the auto answer and the follow-ups).
+pub(super) async fn run_tick() -> Result<String, SupportError> {
+    ledger("ingest", Some("tick")).await
+}
+
+async fn ledger(job: &str, sub: Option<&str>) -> Result<String, SupportError> {
+    let (name, default_sub) = job_args(job)?;
+    let sub = sub.map_or(default_sub, |s| vec![s.to_owned()]);
     let (kun, home) = env_dirs()?;
     let wrapper = home.join(".claude/bin/job-run.sh");
     if !wrapper.is_file() {

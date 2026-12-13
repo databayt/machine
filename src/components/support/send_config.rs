@@ -29,11 +29,11 @@ pub const WORDS: [&str; 10] =
     ["bad-input", "not-here", "not-ready", "busy", "changed", "unknown-send", "refused", "timeout", "failed", "no-proposal"];
 
 /// Why `send.mjs --check` may refuse (its `REASONS`), plus `other` for a word this app does not know.
-pub const CHECK_REASONS: [&str; 29] = [
+pub const CHECK_REASONS: [&str; 31] = [
     "no-school", "no-text-file", "no-reply-chat", "read-only-chat", "empty-text", "too-long", "unfilled-tag", "pin-like", "db-error",
     "no-chat-title", "duplicate-title", "lock-held", "locked", "user-active", "not-running", "cannot-read-title", "cannot-read-composer",
     "wrong-chat-open", "cannot-open-chat", "composer-not-empty", "title-changed", "fill-failed", "composer-mismatch", "submit-failed",
-    "row-not-confirmed", "wrong-chat", "no-access", "no-result", "other",
+    "row-not-confirmed", "wrong-chat", "no-access", "no-result", "attach-missing", "attach-not-allowed", "other",
 ];
 
 /// Why a send ended unknown or is in flight (`sendUnknown.reason`): the check reasons plus `in-flight`.

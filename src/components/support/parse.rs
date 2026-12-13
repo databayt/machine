@@ -75,6 +75,11 @@ pub fn parse_cases(text: &str) -> CaseList {
             kind: opt_text(c, "kind").filter(|k| ["guide", "change", "both"].contains(&k.as_str())),
             formula_blocked: c.get("formulaBlocked").and_then(Value::as_bool).unwrap_or(false),
             plan_id: opt_text(c, "planId"),
+            queue: super::queue::queue_of(opt_text(c, "queue").as_deref(), &text_of(c, "stage")),
+            wait_reason: super::queue::word_of(opt_text(c, "waitReason").as_deref()),
+            brain_at: opt_text(c, "brainAt"),
+            playbook: opt_text(c, "playbook").filter(|p| super::valid_id(p)),
+            confidence: c.get("confidence").and_then(Value::as_f64).filter(|n| (0.0..=1.0).contains(n)),
         })
         .filter(|c| !c.id.is_empty())
         .collect();

@@ -19,6 +19,7 @@ import { copy } from "./config"
 import { Knowledge } from "./kb"
 import SupportLoading, { SupportSkeleton } from "./loading"
 import { Jobs, Lanes } from "./lanes"
+import { AutoSwitch, Queue, WeekRollup } from "./queue"
 import { openFullDiskAccess } from "./actions"
 import { ErrorLine, Muted, Pill, useAction, type T } from "./parts"
 import { Trial } from "./trial"
@@ -112,8 +113,11 @@ export default function Support({ lang }: { lang: Locale }) {
   const n = counts(state, now)
   const base = `/${lang}/support/?view=`
   return (
-    <PageShell title={t(copy.title)}>
+    <PageShell title={t(copy.title)} className="max-w-6xl">
       <ReadingNotice groups={state.groups} lang={lang} now={now} t={t} />
+      <AutoSwitch t={t} />
+      <Queue cases={cases} lang={lang} now={now} t={t} />
+      <WeekRollup t={t} reload={state.cases.cases.length} />
       <HomeOptions
         options={[
           { key: "waiting", href: base + "waiting", label: t(copy.waiting), state: String(n.waiting), Icon: InboxIcon },

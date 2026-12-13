@@ -65,6 +65,16 @@ pub struct Case {
     pub formula_blocked: bool,
     /// The Gabriel plan opened for the case (missing until there is one).
     pub plan_id: Option<String>,
+    /// The live queue: one of [`QUEUES`], derived from the stage when the loop wrote none (`done` is done, anything else new).
+    pub queue: String,
+    /// Why a case waits, one word (`needs-human`, `unsure`, `fix-pending`, `brain-failed`, ...); missing when it does not wait.
+    pub wait_reason: Option<String>,
+    /// When the brain last gave a verdict (missing until it has).
+    pub brain_at: Option<String>,
+    /// The playbook the verdict used (an id; missing until there is one).
+    pub playbook: Option<String>,
+    /// How sure the verdict is, 0 to 1 (missing until there is one).
+    pub confidence: Option<f64>,
 }
 
 /// What came with a case, counted by kind.

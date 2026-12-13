@@ -1,7 +1,7 @@
 // support — what the loop's state means for the screen: views, deadlines and spans, the sentences of config.ts, send and fix words (no React, no IPC, so node can test it).
 import type { Copy } from "../chat/config.ts"
 import { copy } from "./config.ts"
-import type { BenchView, Case, FixDry, FixView, KbEntry, Notice, SendMeta, StageBench, SupportState } from "./types.ts"
+import type { Attachment, AutoStatus, BenchView, Case, FixDry, FixView, KbEntry, Notice, SendMeta, StageBench, SupportState, TraceLine } from "./types.ts"
 
 /** The stages of a case, in the order they run (the same list the Rust side checks against). */
 export const STAGES = ["ingest", "triage", "diagnose", "draft", "fix", "review", "send", "kb", "done"] as const
@@ -280,4 +280,63 @@ export const sendReasonText = (reason: string, lang: "ar" | "en"): string => {
 export const sendErrorText = (word: string, lang: "ar" | "en"): string => {
   const map = copy.sendErrors as Record<string, Copy>
   return (map[word] ?? map.failed)[lang]
+}
+
+// ---------------------------------------------------------------------------------------------
+// The live queue, the trace and the automatic answer
+// ---------------------------------------------------------------------------------------------
+
+/** The columns of the queue, in order (the same list the Rust side checks against). */
+export const QUEUES = ["new", "thinking", "waiting", "sent", "followup", "done"] as const
+export type Queue = (typeof QUEUES)[number]
+
+/** The queue of a case: the loop's own word, else `done` for a closed stage and `new` for the rest (an older loop wrote none). */
+export function queueOf(c: Pick<Case, "queue" | "stage">): Queue {
+  return QUEUES.find((q) => q === c.queue) ?? (c.stage === "done" ? "done" : "new")
+}
+
+/** Each queue's cases, tightest deadline first. `done` keeps only the most recently updated few, so a long history never fills the screen. */
+export const DONE_SHOWN = 5
+export function queueColumns(cases: Case[]): Record<Queue, Case[]> {
+  const cols: Record<Queue, Case[]> = { new: [], thinking: [], waiting: [], sent: [], followup: [], done: [] }
+  for (const c of [...cases].sort(bySla)) cols[queueOf(c)].push(c)
+  cols.done = cols.done.sort((a, b) => (time(b.updatedAt) ?? 0) - (time(a.updatedAt) ?? 0)).slice(0, DONE_SHOWN)
+  return cols
+}
+
+/** The queue as the home's number: every case that is not done. */
+export const queueTotal = (cols: Record<Queue, Case[]>): number => QUEUES.filter((q) => q !== "done").reduce((n, q) => n + cols[q].length, 0)
+
+/** What the switch says: `live` sends; `shadow` decides and traces only; the switch may be on while the pack has not enabled sending. */
+export type AutoState = "live" | "shadow" | "pack-off" | "off" | "unknown"
+export function autoState(s: Pick<AutoStatus, "on" | "enabled" | "mode"> | null): AutoState {
+  if (!s) return "unknown"
+  if (!s.on) return "off"
+  if (s.mode === "live") return "live"
+  return s.enabled ? "shadow" : "pack-off"
+}
+
+/** The trace's lines for the screen: only the stations the loop has, in the order they were written, each with `ms` as a short word. */
+export function stationMs(ms: number | null): string {
+  if (ms === null) return ""
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
+}
+export const traceTime = (l: Pick<TraceLine, "at">): string => {
+  const t = time(l.at)
+  if (t === null) return ""
+  const d = new Date(t)
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+}
+
+/** A file or link to show: the file's own name, else the link's host, else the slug. */
+export function attachLabel(a: Attachment): string {
+  if (a.file) return a.file
+  if (a.url) {
+    try {
+      return new URL(a.url).host
+    } catch {
+      return a.slug
+    }
+  }
+  return a.slug
 }
