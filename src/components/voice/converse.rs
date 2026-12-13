@@ -1,7 +1,7 @@
 //! A live conversation: the streaming session's VAD hears the person, each finished piece is a turn, a brain writes the
 //! reply, and it is voiced sentence by sentence. One actor thread owns the turn state; the session worker, the brain
 //! (one thread per turn) and the speaker (one thread per turn) talk to it through one channel, so events leave in one
-//! order. The listening half is `session::spawn` untouched (its hangover set to 700 ms); a second `Vad` on the same audio
+//! order. The listening half is `session::spawn` untouched (its hangover set to 500 ms); a second `Vad` on the same audio
 //! only detects speech over the reply (barge-in). Contract: `CONVERSE.md`.
 
 use std::{
@@ -40,8 +40,8 @@ pub type ConverseSink = Arc<dyn Fn(ConverseEvent) + Send + Sync>;
 /// Where a finished turn's row of numbers goes.
 pub type TurnLog = Arc<dyn Fn(TurnRow) + Send + Sync>;
 
-/// Quiet frames that end the person's turn (28 x 25 ms = 700 ms).
-pub const HANGOVER_FRAMES: usize = 28;
+/// Quiet frames that end the person's turn (20 x 25 ms = 500 ms, the voice plan's end-of-turn budget; was 700 ms).
+pub const HANGOVER_FRAMES: usize = 20;
 /// The most earlier turns the brain is given.
 pub const HISTORY_MAX: usize = 20;
 

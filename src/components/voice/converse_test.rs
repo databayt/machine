@@ -27,7 +27,7 @@ fn mumble(secs: f32) -> Vec<f32> {
     tone(secs).into_iter().map(|s| s * 0.5).collect()
 }
 
-/// One spoken sentence of the person: a pause, speech, then silence longer than the 700 ms hangover.
+/// One spoken sentence of the person: a pause, speech, then silence longer than the 500 ms hangover.
 fn utterance() -> Vec<f32> {
     [room(0.5), tone(1.0), room(1.2)].concat()
 }
@@ -480,7 +480,7 @@ fn a_full_turn_leaves_one_row_of_numbers_and_no_words() {
     assert_eq!(row.mode, super::super::turnlog::TurnMode::Converse);
     assert_eq!(row.lang.as_deref(), Some("en"));
     let m = &row.ms;
-    assert_eq!(m.endpoint, Some(700));
+    assert_eq!(m.endpoint, Some(500));
     for (name, v) in [
         ("transcript", m.transcript),
         ("first_token", m.first_token),
@@ -513,7 +513,7 @@ fn a_barge_in_leaves_a_row_with_interrupt_and_interrupt_stop() {
     let got = rows.lock().unwrap().clone();
     assert_eq!(got.len(), 2, "{got:?}");
     assert!(!got[1].forced, "turn 2 lost its piece: {got:?}");
-    assert_eq!(got[1].ms.endpoint, Some(700));
+    assert_eq!(got[1].ms.endpoint, Some(500));
 }
 
 #[test]
@@ -528,7 +528,7 @@ fn a_piece_with_no_words_does_not_shift_the_next_turns_clock() {
     let got = rows.lock().unwrap().clone();
     assert_eq!(got.len(), 1, "{got:?}");
     assert!(!got[0].forced, "{got:?}");
-    assert_eq!(got[0].ms.endpoint, Some(700));
+    assert_eq!(got[0].ms.endpoint, Some(500));
     let transcript = got[0].ms.transcript.unwrap();
-    assert!((700..1_700).contains(&transcript), "the turn was timed from the mumble's piece: {transcript} ms");
+    assert!((500..1_500).contains(&transcript), "the turn was timed from the mumble's piece: {transcript} ms");
 }

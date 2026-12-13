@@ -40,7 +40,7 @@ A live conversation leaves the computer: the ChatGPT seat hears the microphone, 
 |---|---|---|
 | `level` | `rms: f32` | mic level, ~20/s |
 | `interim` | `text` | grey live words of the user's current piece |
-| `user_final` | `turn: u32`, `text`, `lang` | the user's turn ended (VAD hangover 700 ms); the brain starts |
+| `user_final` | `turn: u32`, `text`, `lang` | the user's turn ended (VAD hangover 500 ms); the brain starts |
 | `thinking` | `turn` | waiting for the brain's first words |
 | `reply_delta` | `turn`, `text` | reply text as it arrives (append) |
 | `reply_audio` | `turn`, `seq: u32` (from 0 each turn), `sample_rate: u32`, `pcm: String` | base64 of LE i16 mono; play in `seq` order |
