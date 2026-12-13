@@ -2,7 +2,10 @@
 //! (no token, offline, an `error` event before any words) the 2B on this computer, if it is installed. With neither, the
 //! reply is `none` plus one short error. The text of a turn is never logged.
 
-use std::{sync::atomic::Ordering, time::Duration};
+use std::{
+    sync::{OnceLock, atomic::Ordering},
+    time::Duration,
+};
 
 use serde_json::{Value, json};
 
@@ -15,6 +18,18 @@ use crate::network::api::HttpApi;
 pub(super) const PATH: &str = "/api/machine/talk";
 /// The longest one streamed reply may take.
 const LIMIT: Duration = Duration::from_secs(30);
+
+/// One client for every turn, so its connection to kun stays open between turns: a new client paid a TLS handshake
+/// (about 150 ms) before each reply (machine#197). Built on the first turn; a failed build is tried again next turn.
+static API: OnceLock<HttpApi> = OnceLock::new();
+
+fn api() -> Result<&'static HttpApi, String> {
+    if let Some(api) = API.get() {
+        return Ok(api);
+    }
+    let built = HttpApi::from_process().map_err(|e| e.to_string())?;
+    Ok(API.get_or_init(|| built))
+}
 
 /// One server-sent event of the contract.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,8 +110,7 @@ impl Brain for TalkBrain {
 
 /// The server's stream. `Err` means nothing was said and the 2B may try.
 async fn remote(req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) -> Result<(), String> {
-    let api = HttpApi::from_process().map_err(|e| e.to_string())?;
-    let mut res = api.post_stream(PATH, request_body(req), LIMIT).await.map_err(|e| e.to_string())?;
+    let mut res = api()?.post_stream(PATH, request_body(req), LIMIT).await.map_err(|e| e.to_string())?;
     let (mut lines, mut spoke) = (Lines::default(), false);
     loop {
         if req.cancel.load(Ordering::Acquire) {
