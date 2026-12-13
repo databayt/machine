@@ -3,6 +3,7 @@ import type { Copy } from "../chat/config.ts"
 
 export const queueCopy = {
   configQueue: { en: "config queue", ar: "ضبط الطابور" },
+  closeQueue: { en: "Close", ar: "إغلاق" },
   managerTitle: { en: "Config the queue", ar: "ضبط الطابور" },
   arrange: { en: "Arrange", ar: "ترتيب" },
   arrangeDone: { en: "Done", ar: "تم" },

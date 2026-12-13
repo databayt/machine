@@ -10,7 +10,6 @@ import { tr } from "@/components/chat/config"
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
 import { PostDialog } from "./post-dialog"
-import { editPost } from "./queue-edit"
 import { QueueManager } from "./queue-manager"
 import { QueueSlide } from "./queue-slide"
 import type { QueueItem } from "./types"
@@ -120,12 +119,6 @@ export function QueueView({ s, isAr, brand }: { s: Social; isAr: boolean; /** Th
           isAr={isAr}
           brand={brand}
           onClose={() => setManage(false)}
-          onEdit={(x) =>
-            editPost(x, { s, q, isAr }).then(
-              (note) => (note ?? setManage(false), note),
-              (e: unknown) => (e instanceof Error ? e.message : String(e)),
-            )
-          }
         />
       ) : null}
       {opened ? <PostDialog item={opened} s={s} q={q} isAr={isAr} onClose={() => setOpenKey(null)} /> : null}
