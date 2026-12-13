@@ -1,9 +1,10 @@
 "use client"
 
 // sales — the school's iPhone with our message on it: hogwarts' WhatsApp clone, measured there off iPhone screenshots
-// (school-dashboard/messaging/mobile: chat/message-bubble, bubble-tail, top-contact-header, encryption-notice, input-bar,
+// (school-dashboard/messaging/mobile: chat/message-bubble, bubble-tail, top-contact-header, input-bar,
 // date-separator, chat-wallpaper, the glass styles and --wa-* colours of its globals.css), at the phone's own point sizes: the
-// card is about an iPhone wide, so 1px is 1pt. It is a picture of the chat: only the back chevron does anything.
+// card is about an iPhone wide, so 1px is 1pt. It is a picture of the chat: only the back chevron does anything. The picture in the header is Balqalam's own (kun's
+// public/brands/balqalam-avatar.jpg); the encryption card is left out.
 // No preview card is drawn under a link: the line sends text only, and what the phone adds for a video file is not known.
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
@@ -45,8 +46,8 @@ function useHugLongestLine(of: ReactNode) {
 }
 
 const CHAT = {
-  ar: { name: "بالقلم", today: "اليوم", message: "رسالة", encrypted: "الرسائل والمكالمات مشفرة تمامًا بين الطرفين. يمكن للأشخاص في هذه الدردشة فقط قراءتها أو الاستماع إليها أو مشاركتها." },
-  en: { name: "Balqalam", today: "Today", message: "Message", encrypted: "Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them." },
+  ar: { name: "بالقلم", today: "اليوم", message: "رسالة" },
+  en: { name: "Balqalam", today: "Today", message: "Message" },
 }
 
 /** One of the clone's glyphs, in the text's colour. */
@@ -88,7 +89,8 @@ export function WaScreen({ lang, onBack, backLabel, children }: { lang: string; 
             <Icon name="chevron-lt-32" className="size-[34px] rtl:scale-x-[-1]" />
           </button>
           <div className="flex h-[44px] min-w-0 flex-1 items-center gap-[10px]">
-            <span aria-hidden className="flex size-[40px] shrink-0 items-center justify-center rounded-full bg-neutral-300 text-[15px] font-semibold text-white dark:bg-neutral-600">{words.name.charAt(0)}</span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a local file in a static export */}
+            <img src="/brands/balqalam-avatar.jpg" alt="" className="size-[40px] shrink-0 rounded-full object-cover" />
             <span className="truncate text-[17px] leading-[22px] font-semibold tracking-[-0.34px]">{words.name}</span>
           </div>
           <div aria-hidden className={cn("flex h-[44px] w-[102px] shrink-0 items-center gap-[17px] rounded-full ps-[10px]", GLASS)}>
@@ -100,13 +102,6 @@ export function WaScreen({ lang, onBack, backLabel, children }: { lang: string; 
 
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-[104px] pb-[14px]">
         <div className="mx-auto mb-[14px] w-fit rounded-[8px] bg-[#fdfdfd] px-[12px] py-[3px] text-[13px] leading-[15px] font-semibold dark:bg-[#1f2c33]">{words.today}</div>
-        <p className="mx-auto mb-[13px] max-w-[280px] rounded-[8px] bg-[#ffeed1] px-[14px] py-[6px] text-center text-[14.5px] leading-[20px] dark:bg-[#182229] dark:text-[#ffd279]">
-          <svg aria-hidden viewBox="0 0 10 12" className="me-[5px] inline-block h-[12.5px] w-[10.5px] align-[-1.5px]" fill="currentColor">
-            <path d="M5 0a3 3 0 0 0-3 3v1.2h1.6V3a1.4 1.4 0 0 1 2.8 0v1.2H8V3a3 3 0 0 0-3-3Z" />
-            <path d="M1.4 5.2h7.2c.44 0 .8.36.8.8v5.2c0 .44-.36.8-.8.8H1.4a.8.8 0 0 1-.8-.8V6c0-.44.36-.8.8-.8Z" />
-          </svg>
-          {words.encrypted}
-        </p>
         <div className="flex items-end justify-start px-[16px]">
         <div className="relative flex max-w-[283px] min-w-[64px] flex-col items-start gap-[3px] rounded-[20px] rounded-es-[4px] border-[0.33px] border-black/[0.06] bg-white px-[12px] pt-[7px] pb-[6px] dark:border-black/20 dark:bg-[#202c33]">
           {/* One concave sweep from the bubble's edge down to the tip; the path points right, so each direction states its own flip. */}
