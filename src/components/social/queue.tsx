@@ -1,7 +1,7 @@
 "use client"
 
 // social — Queue: every post in one row of full-width slides (the media at its true ratio, the words beside it), scrolled sideways;
-// under the row, the arrows and the count at the bottom end. The data is use-queue.ts; a click on a post opens post-dialog.tsx.
+// under the row, the arrows at the start side (under the words), and "config queue" on its own line below them. The data is use-queue.ts; a click on a post opens post-dialog.tsx.
 import { useEffect, useRef, useState } from "react"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 
@@ -98,24 +98,19 @@ export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
               ))}
             </ul>
           </div>
-          <div className="flex items-center justify-between gap-2 pe-1">
-            <button type="button" onClick={() => setManage(true)} className="text-muted-foreground hover:text-foreground cursor-pointer ps-1 text-xs underline underline-offset-4">
-              {t(copy.configQueue)}
-            </button>
-            {count > 1 ? (
-              <div className="flex items-center gap-1">
-                <span dir="ltr" className="text-muted-foreground me-1 text-xs tabular-nums">
-                  {index + 1} / {count}
-                </span>
-                <button type="button" aria-label={t(copy.prev)} disabled={index === 0} onClick={() => go(index - 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
-                  <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
-                </button>
-                <button type="button" aria-label={t(copy.next)} disabled={index === count - 1} onClick={() => go(index + 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
-                  <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden />
-                </button>
-              </div>
-            ) : null}
-          </div>
+          {count > 1 ? (
+            <div className="flex items-center gap-1 ps-1">
+              <button type="button" aria-label={t(copy.prev)} disabled={index === 0} onClick={() => go(index - 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
+                <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden />
+              </button>
+              <button type="button" aria-label={t(copy.next)} disabled={index === count - 1} onClick={() => go(index + 1)} className="bg-muted grid size-7 cursor-pointer place-items-center rounded-full disabled:opacity-40">
+                <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden />
+              </button>
+            </div>
+          ) : null}
+          <button type="button" onClick={() => setManage(true)} className="text-muted-foreground hover:text-foreground w-fit cursor-pointer ps-1 text-xs underline underline-offset-4">
+            {t(copy.configQueue)}
+          </button>
         </>
       ) : null}
       {manage ? (
