@@ -3,7 +3,7 @@
 // social — the post dialog's state and hands. A draft is always sent through approve with its draftId, and with the text as the
 // dialog holds it now (an edit not saved yet is what goes out); a partial send is never retried (the draft is spent); an error
 // stays on screen. A poll never touches this state: it lives here, keyed by the post.
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import { emitChatResult } from "@/components/chat/result"
@@ -14,6 +14,7 @@ import { copy } from "./config"
 import type { Outcome } from "./dialog-outcome"
 import { MAX_TEXT, approveFor, channelsFor, defaultChannels, partialSend, plannedLocal, postProblem, reviewFor, scheduleIso, toggleChannel, toggleMedia } from "./pure"
 import { MIN_AHEAD, opKind } from "./queue-pure"
+import { fetchQueue } from "./queue-cache"
 import { REFINE_DEPT, setRefineTarget } from "./refine-target"
 import type { DismissReason, QueueItem } from "./types"
 import type { Social } from "./use-social"
@@ -37,6 +38,7 @@ export function usePostDialog({ item, s, q, isAr, onClose, intent = "idle" }: { 
   const [spent, setSpent] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const act = useAction()
+  const returned = useRef(false)
   const text = typed ?? item.text
   const urls = media ?? item.mediaUrls
 
@@ -100,6 +102,7 @@ export function usePostDialog({ item, s, q, isAr, onClose, intent = "idle" }: { 
     const n = [...text.trim()].length
     if (n < 1 || n > MAX_TEXT) return setProblem(t(n < 1 ? copy.needText : copy.tooLong))
     setProblem(null)
+    if (item.state === "failed") return saveFailed(text.trim())
     void act.run(async () => {
       await q.run({ op: "edit", kind: withMedia ? "scheduled" : opKind(item), id: item.id, text: text.trim(), ...(withMedia ? { mediaUrls: urls } : {}), ...(item.lang ? { lang: item.lang } : {}) })
       setTyped(null)
@@ -107,6 +110,24 @@ export function usePostDialog({ item, s, q, isAr, onClose, intent = "idle" }: { 
       setEditing(false)
     })
   }
+  // kun edits no failed post: it goes back to the drafts, and the new words are written there. kun answers how it went back,
+  // not which draft it became, so the draft is found by the words it still has. The text stays typed until it is saved.
+  const saveFailed = (next: string) =>
+    void act.run(async () => {
+      const same = (v: string | null) => v?.replace(/\s+/g, " ").trim() === item.text.replace(/\s+/g, " ").trim()
+      const find = async () => (await fetchQueue()).drafts.find((x) => x.brand === item.brand && (same(x.ar) || same(x.en)))
+      // A second try after a refused edit finds the post already back among the drafts.
+      let draft = returned.current ? await find() : undefined
+      if (!draft) {
+        const r = (await q.run({ op: "unschedule", id: item.id })) as { draft?: string }
+        if (r.draft === "none") return say(copy.notReturned)
+        returned.current = true
+        draft = await find()
+      }
+      if (!draft) return say(copy.notReturned)
+      await q.run({ op: "edit", kind: "draft", id: draft.id, text: next, lang: same(draft.ar) ? "ar" : "en" })
+      done()
+    })
   const saveTime = () => {
     const at = scheduleIso(when, Date.now() + MIN_AHEAD)
     if (!at) return setProblem(t(copy.needTime))
