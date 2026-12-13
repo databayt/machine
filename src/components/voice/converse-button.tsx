@@ -9,7 +9,6 @@ import { AudioLinesIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { Converse } from "./converse"
-import { liveAllowed } from "./converse-actions"
 import { SeatConverse } from "./seat-converse"
 import type { ConverseLine } from "./converse-pure"
 
@@ -40,7 +39,7 @@ function archive(key: string, lines: ConverseLine[]) {
 
 interface Props {
   lang: Locale
-  /** `private`: the chat holds client data. A live conversation leaves the computer, so there is no button then. */
+  /** `private`: the chat holds client data. The ChatGPT seat refuses it; Kun's voice still talks. */
   context?: { dept?: string; repo?: string; sub?: string; block?: string; private?: boolean }
   /** The brain asked for real work: the text goes to the chat as a normal message. */
   onHandoff: (dept: string, text: string) => void
@@ -57,26 +56,8 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
    */
   const [engine, setEngine] = useState<"chatgpt" | "kun">("kun")
   const [notice, setNotice] = useState<string | undefined>()
-  /** Rust's answer for one department: it may talk live (not private data). No answer yet, or another department's: hidden. */
-  const [verdict, setVerdict] = useState<{ dept: string | undefined; ok: boolean } | null>(null)
-  const dept = context?.dept
-  const closed = !!context?.private
   useEffect(() => setAvailable(isTauri()), [])
-  useEffect(() => {
-    let stale = false
-    void liveAllowed(dept).then((ok) => {
-      if (!stale) setVerdict({ dept, ok })
-    })
-    return () => {
-      stale = true
-    }
-  }, [dept])
-  const allowed = !!verdict && verdict.dept === dept && verdict.ok && !closed
-  // The department or the chat turned private while a call was open: the call ends with it.
-  useEffect(() => {
-    if (!allowed) setOpen(false)
-  }, [allowed])
-  if (!available || !allowed) return null
+  if (!available) return null
   const label = lang === "ar" ? "محادثة صوتية" : "Voice conversation"
   return (
     <>
@@ -121,7 +102,6 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
               repo={context?.repo}
               sub={context?.sub}
               block={context?.block}
-              privateChat={closed}
               history={readArchive(archiveKey(context)).slice(-20)}
               onHandoff={onHandoff}
               onClose={(lines) => {

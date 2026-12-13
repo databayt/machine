@@ -89,8 +89,8 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   };
   return (
     <>
-    {!busy && (
-      <span className="contents">
+    <span className="contents">
+      {!busy && (
         <VoiceDictation
           lang={lang}
           context={voice}
@@ -101,9 +101,10 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
           onTranscript={onTranscript}
           onCleaned={onCleaned}
         />
-        <ConverseButton lang={lang} context={voice} onHandoff={(_dept, text) => onConverse(text)} />
-      </span>
-    )}
+      )}
+      {/* Always there: a call stays open while its own request runs (a message sent then waits in the queue). */}
+      <ConverseButton lang={lang} context={voice} onHandoff={(_dept, text) => onConverse(text)} />
+    </span>
 
     {busy ? (
       <>

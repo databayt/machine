@@ -260,7 +260,6 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         set_voice_engine,
         speak,
         stop_speaking,
-        actions_converse::voice_live_allowed,
         actions_converse::voice_converse_start,
         actions_converse::voice_converse_feed,
         actions_converse::voice_converse_playback,

@@ -14,7 +14,6 @@ use super::{
     queries::scope_from,
     talk::TalkBrain,
     types::{ChatTurn, ConverseEvent, VoiceError},
-    validation,
 };
 
 /// The voice of replies. A neural speaker is one more `Speaker` chosen here; nothing else changes. On the Mac the OS
@@ -30,17 +29,9 @@ fn brain() -> Arc<dyn Brain> {
     Arc::new(TalkBrain)
 }
 
-/// `voice_live_allowed` — whether this chat's department may open a live conversation at all (the page shows the
-/// button only then). The start commands check again: this answer is a courtesy, not the guard.
-#[tauri::command]
-pub(super) async fn voice_live_allowed(dept: Option<String>) -> bool {
-    validation::ensure_live(dept.as_deref(), false).await.is_ok()
-}
-
 /// `voice_converse_start` — begins a live conversation on `on_event`; returns its id. `lang` is `ar` / `en` / `auto`,
-/// `history` the turns so far (the last 20 are kept), `dept`, `repo`, `sub` and `block` scope the hotwords and the brain (narrowest first). A department
-/// that works on private data is refused, and so is a `private` chat (one that holds client data): the turns go to
-/// kun's talk route.
+/// `history` the turns so far (the last 20 are kept), `dept`, `repo`, `sub` and `block` scope the hotwords and the brain (narrowest first). Every
+/// department may talk, a private one too (owner, 2026-12-13): the turns go to kun's talk route.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // the IPC surface: one named argument per field the UI sends
 pub(super) async fn voice_converse_start(
@@ -50,10 +41,8 @@ pub(super) async fn voice_converse_start(
     sub: Option<String>,
     block: Option<String>,
     history: Option<Vec<ChatTurn>>,
-    private: Option<bool>,
     on_event: Channel<ConverseEvent>,
 ) -> Result<u32, VoiceError> {
-    validation::ensure_live(dept.as_deref(), private == Some(true)).await?;
     let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()))?;
     // A voice's first sentence is cold (about 2 s): pay it now, while the person is still speaking.
     #[cfg(target_os = "macos")]

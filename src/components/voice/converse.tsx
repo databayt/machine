@@ -34,8 +34,6 @@ export interface ConverseProps {
   /** The selected sub-department and block: the narrowest context, searched first. */
   sub?: string
   block?: string
-  /** The chat holds client data: Rust refuses the start. */
-  privateChat?: boolean
   /** Earlier spoken turns (the archive): the brain starts with them as context. Never shown. */
   history?: { role: "user" | "assistant"; text: string }[]
   /** Why this is the Kun voice and not ChatGPT's (shown under the status, small). */
@@ -46,7 +44,7 @@ export interface ConverseProps {
   onClose: (lines: ConverseLine[]) => void
 }
 
-export function Converse({ lang, dept, repo, sub, block, privateChat, history, notice, onHandoff, onClose }: ConverseProps) {
+export function Converse({ lang, dept, repo, sub, block, history, notice, onHandoff, onClose }: ConverseProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [s, dispatch] = useReducer(reduce, initialState)
@@ -115,7 +113,7 @@ export function Converse({ lang, dept, repo, sub, block, privateChat, history, n
     }
     ;(async () => {
       try {
-        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, history, privateChat }, onEvent)
+        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, history }, onEvent)
         if (dead) {
           void converseStop(id).catch(() => {})
           return
