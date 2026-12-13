@@ -20,10 +20,12 @@ mod talk;
 mod transcript;
 pub mod tts;
 mod types;
+mod validation;
 
 pub use flight::{Flight, Pass};
 pub use model::{Model, ModelEvent};
 pub use transcript::{clean_transcript, needs_rerun, parse_hint};
+pub use validation::ensure_live;
 pub use types::{ModelStatus, Transcript, VoiceError, VoiceStatus};
 
 #[cfg(test)]

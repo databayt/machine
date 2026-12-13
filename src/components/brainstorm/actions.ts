@@ -93,9 +93,9 @@ export interface SeatVoiceState {
 }
 
 /** Briefs ChatGPT with the company brain, then starts its voice mode in the hidden seat. Rejects with the reason. */
-export async function seatVoiceStart(o: { dept?: string; repo?: string; lang: "ar" | "en" }): Promise<void> {
+export async function seatVoiceStart(o: { dept?: string; repo?: string; lang: "ar" | "en"; privateChat?: boolean }): Promise<void> {
   if (!isTauri()) throw new Error("not in the app")
-  await invoke(`${P}web_voice_start`, { dept: o.dept ?? null, repo: o.repo ?? null, lang: o.lang })
+  await invoke(`${P}web_voice_start`, { dept: o.dept ?? null, repo: o.repo ?? null, lang: o.lang, private: !!o.privateChat })
 }
 
 export async function seatVoiceState(): Promise<SeatVoiceState> {

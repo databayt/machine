@@ -337,8 +337,11 @@ pub(super) async fn end(b: &dyn Backend) -> Result<Vec<VoiceTurn>, WebError> {
 static STARTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[tauri::command]
-pub(super) async fn web_voice_start(dept: Option<String>, repo: Option<String>, lang: String) -> Result<(), WebError> {
+pub(super) async fn web_voice_start(dept: Option<String>, repo: Option<String>, lang: String, private: Option<bool>) -> Result<(), WebError> {
     use std::sync::atomic::Ordering;
+    // The call sends the person's speech to ChatGPT: a department that works on private data gets none, nor does a
+    // chat that holds client data, like every web seat.
+    crate::voice::ensure_live(dept.as_deref(), private == Some(true)).await.map_err(|e| WebError::Page(e.to_string()))?;
     let lang = if lang == "en" { "en" } else { "ar" };
     if STARTING.swap(true, Ordering::AcqRel) {
         return Err(WebError::Busy(SEAT.into()));

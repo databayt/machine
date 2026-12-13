@@ -9,6 +9,7 @@ import { AudioLinesIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { Converse } from "./converse"
+import { liveAllowed } from "./converse-actions"
 import { SeatConverse } from "./seat-converse"
 import type { ConverseLine } from "./converse-pure"
 
@@ -39,7 +40,8 @@ function archive(key: string, lines: ConverseLine[]) {
 
 interface Props {
   lang: Locale
-  context?: { dept?: string; repo?: string }
+  /** `private`: the chat holds client data. A live conversation leaves the computer, so there is no button then. */
+  context?: { dept?: string; repo?: string; private?: boolean }
   /** The brain asked for real work: the text goes to the chat as a normal message. */
   onHandoff: (dept: string, text: string) => void
   className?: string
@@ -51,8 +53,26 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
   /** ChatGPT's own voice first (machine#192); the Kun voice when it cannot run. `kun.voice.engine = "kun"` skips ChatGPT. */
   const [engine, setEngine] = useState<"chatgpt" | "kun">("chatgpt")
   const [notice, setNotice] = useState<string | undefined>()
+  /** Rust's answer for one department: it may talk live (not private data). No answer yet, or another department's: hidden. */
+  const [verdict, setVerdict] = useState<{ dept: string | undefined; ok: boolean } | null>(null)
+  const dept = context?.dept
+  const closed = !!context?.private
   useEffect(() => setAvailable(isTauri()), [])
-  if (!available) return null
+  useEffect(() => {
+    let stale = false
+    void liveAllowed(dept).then((ok) => {
+      if (!stale) setVerdict({ dept, ok })
+    })
+    return () => {
+      stale = true
+    }
+  }, [dept])
+  const allowed = !!verdict && verdict.dept === dept && verdict.ok && !closed
+  // The department or the chat turned private while a call was open: the call ends with it.
+  useEffect(() => {
+    if (!allowed) setOpen(false)
+  }, [allowed])
+  if (!available || !allowed) return null
   const label = lang === "ar" ? "محادثة صوتية" : "Voice conversation"
   return (
     <>
@@ -79,6 +99,7 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
               lang={lang}
               dept={context?.dept}
               repo={context?.repo}
+              privateChat={closed}
               onFallback={(why) => {
                 setNotice(`${lang === "ar" ? "صوت كن بدل ChatGPT" : "Kun voice instead of ChatGPT"}: ${why}`)
                 setEngine("kun")
@@ -94,6 +115,7 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
               notice={notice}
               dept={context?.dept}
               repo={context?.repo}
+              privateChat={closed}
               history={readArchive(archiveKey(context)).slice(-20)}
               onHandoff={onHandoff}
               onClose={(lines) => {

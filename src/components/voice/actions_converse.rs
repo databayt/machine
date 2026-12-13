@@ -15,6 +15,7 @@ use super::{
     speaker::SaySpeaker,
     talk::TalkBrain,
     types::{ChatTurn, ConverseEvent, VoiceError},
+    validation,
 };
 
 /// The voice of replies. A neural speaker is one more `Speaker` chosen here; nothing else changes.
@@ -26,16 +27,27 @@ fn brain() -> Arc<dyn Brain> {
     Arc::new(TalkBrain)
 }
 
+/// `voice_live_allowed` — whether this chat's department may open a live conversation at all (the page shows the
+/// button only then). The start commands check again: this answer is a courtesy, not the guard.
+#[tauri::command]
+pub(super) async fn voice_live_allowed(dept: Option<String>) -> bool {
+    validation::ensure_live(dept.as_deref(), false).await.is_ok()
+}
+
 /// `voice_converse_start` — begins a live conversation on `on_event`; returns its id. `lang` is `ar` / `en` / `auto`,
-/// `history` the turns so far (the last 20 are kept), `dept` and `repo` scope the hotwords and the brain.
+/// `history` the turns so far (the last 20 are kept), `dept` and `repo` scope the hotwords and the brain. A department
+/// that works on private data is refused, and so is a `private` chat (one that holds client data): the turns go to
+/// kun's talk route.
 #[tauri::command]
 pub(super) async fn voice_converse_start(
     lang: Option<String>,
     dept: Option<String>,
     repo: Option<String>,
     history: Option<Vec<ChatTurn>>,
+    private: Option<bool>,
     on_event: Channel<ConverseEvent>,
 ) -> Result<u32, VoiceError> {
+    validation::ensure_live(dept.as_deref(), private == Some(true)).await?;
     let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), None, None))?;
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());

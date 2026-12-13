@@ -34,13 +34,15 @@ export interface SeatConverseProps {
   lang: Locale
   dept?: string
   repo?: string
+  /** The chat holds client data: Rust refuses the start. */
+  privateChat?: boolean
   /** The call ended: the spoken turns, for the archive. */
   onClose: (lines: ConverseLine[]) => void
   /** ChatGPT voice could not run (signed out, limit, no button…): the Kun voice takes over. */
   onFallback: (reason: string) => void
 }
 
-export function SeatConverse({ lang, dept, repo, onClose, onFallback }: SeatConverseProps) {
+export function SeatConverse({ lang, dept, repo, privateChat, onClose, onFallback }: SeatConverseProps) {
   const l = lang === "ar" ? "ar" : "en"
   // Gate like Converse: the call starts once `available` flips, so a dev double-mount never starts two calls.
   const [available, setAvailable] = useState(false)
@@ -78,7 +80,7 @@ export function SeatConverse({ lang, dept, repo, onClose, onFallback }: SeatConv
       const ticker = setInterval(() => void seatVoiceProgress().then((p) => !dead && setProgress(p), () => {}), 500)
       try {
         await Promise.race([
-          seatVoiceStart({ dept, repo, lang: l }),
+          seatVoiceStart({ dept, repo, lang: l, privateChat }),
           new Promise((_, reject) => setTimeout(() => reject(new Error("ChatGPT took too long to start")), START_MS)),
         ])
       } catch (e) {

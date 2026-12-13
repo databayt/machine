@@ -8,6 +8,14 @@ export interface ConverseStart {
   dept?: string
   repo?: string
   history?: { role: "user" | "assistant"; text: string }[]
+  /** The chat holds client data: Rust refuses the start. */
+  privateChat?: boolean
+}
+
+/** Whether this chat's department may talk live at all: one that works on private data never does. Rust checks again at every start. */
+export async function liveAllowed(dept?: string): Promise<boolean> {
+  if (!isTauri()) return false
+  return invoke<boolean>("plugin:voice|voice_live_allowed", { dept: dept ?? null }).catch(() => false)
 }
 
 /** Starts a live conversation; every event arrives on `onEvent`. Resolves with the session id. */
@@ -20,6 +28,7 @@ export async function converseStart(o: ConverseStart, onEvent: (e: ConverseEvent
     dept: o.dept ?? null,
     repo: o.repo ?? null,
     history: (o.history ?? []).slice(-20),
+    private: !!o.privateChat,
     onEvent: channel,
   })
 }

@@ -13,10 +13,22 @@ mic (page) ─feed─▶ VAD session ─UserFinal─▶ brain (kun /api/machine/
      barge-in: a VAD piece opens while the page is playing ─▶ BargeIn, reply cancelled
 ```
 
+## Privacy (machine#194)
+A live conversation leaves the computer: the ChatGPT seat hears the microphone, and Kun's own loop posts each turn
+(and up to 20 earlier ones) to kun's talk route. So it runs on own data only. `validation.rs` holds the rule:
+- A department whose pack says `"data": "private"` gets no live voice, on either engine. Checked in Rust at
+  `voice_converse_start` and at the seat's `web_voice_start`; the page hides the button (`voice_live_allowed`).
+- A chat that holds client data (a cited CRM record) gets none either, in any department: the page passes `private`
+  and Rust refuses.
+- A department name that cannot be read, or no kun checkout, is refused: unknown is not own.
+- The same rule keeps a private department's dictation off the remote speech engine (`stt.vibevoice`): it is decoded
+  on this computer whatever `voice.engine` says.
+
 ## Commands (plugin `voice`)
 | Command | Args | Returns |
 |---|---|---|
-| `voice_converse_start` | `lang: "ar"\|"en"\|null`, `dept?`, `repo?`, `history?: {role:"user"\|"assistant", text}[]` (≤ 20), `onEvent: Channel<ConverseEvent>` | `u32` id. Starting cancels any converse or dictation session before it. |
+| `voice_live_allowed` | `dept?` | `bool`: whether this department may talk live at all. The page shows the button only then; the start commands check again. |
+| `voice_converse_start` | `lang: "ar"\|"en"\|null`, `dept?`, `repo?`, `history?: {role:"user"\|"assistant", text}[]` (≤ 20), `private?: bool`, `onEvent: Channel<ConverseEvent>` | `u32` id. Starting cancels any converse or dictation session before it. Refused for private data (see Privacy). |
 | `voice_converse_feed` | raw body: LE f32 mono; headers `x-session`, `x-rate` (same as `voice_session_feed`) | `()` |
 | `voice_converse_playback` | `session: u32`, `playing: bool` | `()`: the page says whether reply audio is audible now (barge-in only counts while `true`). |
 | `voice_converse_interrupt` | `session: u32` | `()`: cancel the reply in flight (tap on the orb). |

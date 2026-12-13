@@ -9,10 +9,10 @@ export function chatStart(s: Bag20) {
   const {
     spellKit, ctx, focusHere, startIn, isAr, pack, busyRef, messagesRef, setMessages, scrollToBottom, draft,
     setBoxHas, slotsFor, focusRef, tapRef, lastFill, stationRef, stageChat, task, setSession, setFiling, send,
-    sendRouted, routes, chatRepo, setSettingsOpen, gear, newChatRef, setFill, fillN,
+    sendRouted, routes, chatRepo, setSettingsOpen, gear, newChatRef, setFill, fillN, privChat,
   } = s;
   /** What the box needs for live spelling, dictation and "focus here". */
-  const liveProps = { spell: spellKit, voice: { dept: ctx.dept, repo: ctx.repo, sub: ctx.sub, block: ctx.block }, block: ctx.block, onFocusHere: focusHere };
+  const liveProps = { spell: spellKit, voice: { dept: ctx.dept, repo: ctx.repo, sub: ctx.sub, block: ctx.block, private: privChat }, block: ctx.block, onFocusHere: focusHere };
   startIn.current = {
     isAr,
     dept: ctx.dept,

@@ -27,6 +27,10 @@ pub enum VoiceError {
     Busy,
     #[error("المسودة الحية مشغولة · a live draft is already running")]
     PartialBusy,
+    #[error("المحادثة الصوتية متوقفة في قسم بياناته خاصة · live voice is off in a department that works on private data")]
+    PrivateLive,
+    #[error("تعذّر التحقق من خصوصية القسم، فالمحادثة الصوتية متوقفة · the department's privacy could not be checked, so live voice stays off")]
+    ClassUnknown,
 }
 
 impl Serialize for VoiceError {

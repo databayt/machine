@@ -14,6 +14,7 @@ use super::{
     transcript::parse_hint,
     tts,
     types::{SessionEvent, Transcript, VoiceError, VoiceStatus},
+    validation,
 };
 
 /// The one dictation session that is current.
@@ -102,8 +103,9 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
     let words = hotwords::hotword_list_in(&vocab, &scope.as_scope());
     let cfg = engine::load_config();
     let local = engine::WhisperLocal { path, partial };
-    // A draft never leaves the computer and never waits for a remote worker.
-    let remote = if !partial && engine::wants_vibevoice(cfg, pcm.len()) {
+    // A draft never leaves the computer and never waits for a remote worker; a private department's audio never leaves at all.
+    let dept = header(&request, "x-dept").map(str::to_owned);
+    let remote = if !partial && engine::wants_vibevoice(cfg, pcm.len()) && validation::audio_may_leave(dept.as_deref()).await {
         engine::VibeVoiceRemote::from_process().ok()
     } else {
         None
@@ -252,6 +254,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         set_voice_engine,
         speak,
         stop_speaking,
+        actions_converse::voice_live_allowed,
         actions_converse::voice_converse_start,
         actions_converse::voice_converse_feed,
         actions_converse::voice_converse_playback,
