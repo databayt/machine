@@ -5,7 +5,7 @@
 // two lines of words and a thumbnail; a click opens the post's editor (post-dialog: text, media, date, pause / resume).
 import { useEffect, useRef, useState } from "react"
 
-import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { ErrorLine, Muted } from "../support/parts"
@@ -92,13 +92,11 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
     <Dialog open onOpenChange={(o) => !o && (opened ? !postBusy && setOpenKey(null) : !m.busy && setClosing(true))}>
-      <MorphContent closing={closing} onClosed={onClose} width={opened ? 390 : 688} contentKey={opened ? `${opened.key}-${intent}` : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
+      <MorphContent label={t(opened ? copy.openPost : copy.managerTitle)} closing={closing} onClosed={onClose} width={opened ? 390 : 688} contentKey={opened ? `${opened.key}-${intent}` : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
         {opened ? (
           <PostBody item={opened} s={s} q={q} isAr={isAr} intent={intent} onClose={() => setOpenKey(null)} onBusy={setPostBusy} />
         ) : (
           <>
-        <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
-        <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
         <div
           ref={(el) => {
             if (el) el.scrollTop = scrolled.current

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { XIcon } from "lucide-react"
 
-import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { AdSection } from "./ad-section"
@@ -33,7 +33,7 @@ export function PostDialog(props: Props): React.ReactElement {
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && close()}>
       {/* Esc closes the dialog only, not the gear panel behind it (its Esc listener sits on the window). */}
-      <MorphContent closing={closing} onClosed={props.onClose} width={390} contentKey={props.item.key} dir={props.isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
+      <MorphContent label={tr(props.isAr)(copy.openPost)} closing={closing} onClosed={props.onClose} width={390} contentKey={props.item.key} dir={props.isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
         <PostBody {...props} onClose={close} onBusy={setBusy} />
       </MorphContent>
     </Dialog>
@@ -52,8 +52,6 @@ export function PostBody({ item, s, q, isAr, onClose, intent, onBusy }: Props & 
   }, [d.busy, onBusy])
   return (
     <>
-      <DialogTitle className="sr-only">{t(copy.openPost)}</DialogTitle>
-      <DialogDescription className="sr-only">{name}</DialogDescription>
       {d.editing ? (
         <EditPost item={item} d={d} mark={markOf(product)} name={name} isAr={isAr} />
       ) : (
