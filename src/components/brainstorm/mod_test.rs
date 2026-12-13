@@ -455,3 +455,26 @@ fn only_chatgpt_gets_the_mic() {
     assert!(!mic_allowed(u("https://claude.ai/").as_ref()));
     assert!(!mic_allowed(None));
 }
+
+#[test]
+fn voice_opening_carries_the_brief_and_one_reply_word() {
+    use super::voice::opening_message;
+    let m = opening_message(Some("Who you are\nKun."), Some("tech"), Some("machine"), "ar");
+    assert!(m.starts_with("Who you are\nKun."));
+    assert!(m.contains("tech department, working on the machine repository"));
+    assert!(m.ends_with("Reply with only: جاهز"));
+    let bare = opening_message(None, None, None, "en");
+    assert!(bare.starts_with("This is your briefing") && bare.ends_with("Ready"));
+}
+
+#[test]
+fn voice_turns_skip_the_brief_exchange_and_state_reads_safely() {
+    use super::voice::{VoiceTurn, parse_state, voice_turns};
+    let t = |r: &str, x: &str| VoiceTurn { role: r.into(), text: x.into() };
+    let all = [t("user", "brief"), t("assistant", "جاهز"), t("user", "what is kun?"), t("assistant", "the company OS"), t("assistant", " ")];
+    assert_eq!(voice_turns(&all), vec![t("user", "what is kun?"), t("assistant", "the company OS")]);
+    assert_eq!(voice_turns(&[t("user", "brief")]), Vec::<VoiceTurn>::new());
+    let s = parse_state(&serde_json::json!({"active": true, "level": 0.4, "limit": null, "since": 1, "button": false}));
+    assert!(s.active && (s.level - 0.4).abs() < 1e-6 && s.limit.is_none());
+    assert!(!parse_state(&serde_json::Value::Null).active);
+}

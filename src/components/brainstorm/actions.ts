@@ -84,3 +84,29 @@ export async function seatThread(id: string): Promise<SeatThread | null> {
   if (!isTauri()) return null
   return invoke<SeatThread | null>(`${P}seat_thread`, { id }).catch(() => null)
 }
+
+/** Live voice on the ChatGPT seat (machine#192): what the page reports while the call runs. */
+export interface SeatVoiceState {
+  active: boolean
+  level: number
+  limit: string | null
+}
+
+/** Briefs ChatGPT with the company brain, then starts its voice mode in the hidden seat. Rejects with the reason. */
+export async function seatVoiceStart(o: { dept?: string; repo?: string; lang: "ar" | "en" }): Promise<void> {
+  if (!isTauri()) throw new Error("not in the app")
+  await invoke(`${P}web_voice_start`, { dept: o.dept ?? null, repo: o.repo ?? null, lang: o.lang })
+}
+
+export async function seatVoiceState(): Promise<SeatVoiceState> {
+  return invoke<SeatVoiceState>(`${P}web_voice_state`)
+}
+
+export async function seatVoiceMute(on: boolean): Promise<void> {
+  await invoke(`${P}web_voice_mute`, { on })
+}
+
+/** Ends the call; resolves with the spoken turns (without the briefing). */
+export async function seatVoiceEnd(): Promise<{ role: string; text: string }[]> {
+  return invoke<{ role: string; text: string }[]>(`${P}web_voice_end`)
+}
