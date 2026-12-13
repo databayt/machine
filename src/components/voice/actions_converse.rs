@@ -56,7 +56,7 @@ pub(super) async fn voice_converse_start(
     #[cfg(target_os = "macos")]
     super::speaker_av::warm(lang.as_deref());
     // And the connection to kun's talk route, while the person is still speaking.
-    super::talk::warm();
+    super::talk::warm(lang.as_deref(), dept.as_deref(), repo.as_deref());
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
     history.drain(..history.len().saturating_sub(HISTORY_MAX));

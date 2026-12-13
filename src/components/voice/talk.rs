@@ -31,15 +31,23 @@ fn api() -> Result<&'static HttpApi, String> {
     Ok(API.get_or_init(|| built))
 }
 
-/// Opens the connection to kun and wakes its server when a conversation starts, so the first turn does not pay for a
-/// TLS handshake and a cold server on top of the model (machine#202). Fire and forget: a failure only means it was not
-/// warmed.
-pub(super) fn warm() {
-    tauri::async_runtime::spawn(async {
-        if let Ok(api) = api() {
+/// Opens the connection to kun and has it build the company brief for this person, department, repo and language
+/// when a conversation starts (kun#449), so the first turn pays for neither a TLS handshake nor a brief. With no
+/// language yet, both are built. Fire and forget: a failure only means it was not warmed.
+pub(super) fn warm(lang: Option<&str>, dept: Option<&str>, repo: Option<&str>) {
+    let langs: Vec<&'static str> = match lang {
+        Some("ar") => vec!["ar"],
+        Some("en") => vec!["en"],
+        _ => vec!["ar", "en"],
+    };
+    let (dept, repo) = (dept.map(str::to_owned), repo.map(str::to_owned));
+    tauri::async_runtime::spawn(async move {
+        let Ok(api) = api() else { return };
+        for lang in langs {
             let t = std::time::Instant::now();
-            let ok = crate::network::api::Api::get(api, "/api/health").await.is_ok();
-            tracing::debug!("talk: warmed the connection in {} ms (ok: {ok})", t.elapsed().as_millis());
+            let body = json!({ "lang": lang, "dept": dept, "repo": repo }).to_string();
+            let ok = crate::network::api::Api::post(api, "/api/machine/talk/warm", body).await.is_ok();
+            tracing::debug!("talk: warmed the {lang} brief in {} ms (ok: {ok})", t.elapsed().as_millis());
         }
     });
 }
