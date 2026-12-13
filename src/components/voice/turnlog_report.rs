@@ -75,7 +75,8 @@ fn times_real(r: &TurnRow) -> Option<u32> {
 
 const CONVERSE: &[Spec] = &[
     ms("end of turn", Some(500), |r| if r.forced { None } else { r.ms.endpoint }),
-    ms("transcript", Some(300), |r| span(r.ms.transcript, r.ms.endpoint)),
+    // Words ready before the end of turn (the early final) wait 0 ms after it.
+    ms("transcript", Some(300), |r| r.ms.transcript.zip(r.ms.endpoint).map(|(t, e)| t.saturating_sub(e))),
     ms("first token", None, |r| span(r.ms.first_token, r.ms.transcript)),
     ms("first sentence", Some(500), |r| span(r.ms.first_sentence, r.ms.transcript)),
     ms("audio ready", None, |r| span(r.ms.audio_ready, r.ms.first_sentence)),

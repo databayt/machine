@@ -218,3 +218,11 @@ fn the_turn_log_is_its_own_file_and_leaves_the_gate_ledger_alone() {
     assert_eq!(fs::read(&ledger).unwrap(), before, "a turn row changed the ledger");
     assert_eq!(read_in(dir.path(), 0).len(), 1);
 }
+
+#[test]
+fn words_ready_before_the_end_of_turn_count_as_no_transcript_wait() {
+    // The early final: the text was ready 150 ms before the pause ended. The row stays in the numbers, at 0.
+    let r = report(&[converse(500, 350, 900, 1_000)], &[]);
+    let m = measure(&r, TurnMode::Converse, "transcript");
+    assert_eq!((m.n, m.p50, m.pass), (1, Some(0), Some(true)));
+}

@@ -30,11 +30,14 @@ pub struct VadConfig {
     pub dead_frames: usize,
     /// One `Out::Level` per this many frames (2 = 20 a second).
     pub level_every: usize,
+    /// Quiet frames after which an open piece is offered early as `Out::Early` (10 = 250 ms); 0 = never. Must be
+    /// below `hangover`.
+    pub early: usize,
 }
 
 impl Default for VadConfig {
     fn default() -> Self {
-        Self { ratio: 3.0, abs_min: 0.006, hangover: 24, min_speech: 10, max_piece: 25 * 16_000, preroll: 8, trail: 8, dead_frames: 80, level_every: 2 }
+        Self { ratio: 3.0, abs_min: 0.006, hangover: 24, min_speech: 10, max_piece: 25 * 16_000, preroll: 8, trail: 8, dead_frames: 80, level_every: 2, early: 0 }
     }
 }
 
@@ -45,6 +48,17 @@ pub enum Out {
     Silent,
     /// A finished piece of audio.
     Piece(Vec<f32>),
+    /// The open piece as it stands, early in its closing pause (see [`Early`]).
+    Early(Early),
+}
+
+/// The piece as it would close if the quiet lasted to the hangover, taken `VadConfig::early` quiet frames into the pause.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Early {
+    /// Exactly the samples `Out::Piece` carries when no speech comes before the hangover ends.
+    pub piece: Vec<f32>,
+    /// `Vad::loud()` when it was taken: any later loud frame makes this piece stale.
+    pub loud: u64,
 }
 
 #[derive(Debug)]
@@ -61,6 +75,7 @@ pub struct Vad {
     dead_raised: bool,
     level_sq: f32,
     level_n: usize,
+    loud: u64,
 }
 
 impl Vad {
@@ -79,7 +94,14 @@ impl Vad {
             dead_raised: false,
             level_sq: 0.0,
             level_n: 0,
+            loud: 0,
         }
+    }
+
+    /// Loud frames heard so far, ever. Two detectors fed the same audio agree on it at the same sample.
+    #[must_use]
+    pub fn loud(&self) -> u64 {
+        self.loud
     }
 
     /// Feeds samples (any length); returns what the whole frames in them produced, in order.
@@ -131,6 +153,7 @@ impl Vad {
         // Down fast, up slowly; slower still while it is loud, so speech does not lift it but a noisy room does.
         let rate = if rms < floor { 0.5 } else if loud { 0.0002 } else { 0.05 };
         self.floor = Some((floor + (rms - floor) * rate).min(FLOOR_MAX));
+        self.loud += u64::from(loud);
         if self.open {
             self.buf.extend_from_slice(frame);
             if loud {
@@ -138,6 +161,9 @@ impl Vad {
                 self.quiet = 0;
             } else {
                 self.quiet += 1;
+            }
+            if let Some(early) = self.early() {
+                out.push(Out::Early(early));
             }
             if self.quiet >= self.cfg.hangover || self.buf.len() >= self.cfg.max_piece {
                 let forced = self.quiet < self.cfg.hangover;
@@ -158,6 +184,22 @@ impl Vad {
                 (self.speech, self.quiet) = (1, 0);
             }
         }
+    }
+
+    /// The open piece, once, on the frame its pause reaches `cfg.early` quiet frames: only for a piece that counts, and
+    /// never one the length limit could still cut before the hangover (a forced piece is not the early one).
+    fn early(&self) -> Option<Early> {
+        let c = &self.cfg;
+        let left = c.hangover.saturating_sub(self.quiet);
+        let safe = self.buf.len() + left * FRAME < c.max_piece;
+        let due = c.early > 0 && c.early < c.hangover && self.quiet == c.early && self.speech >= c.min_speech;
+        (self.open && due && safe).then(|| Early { piece: self.trimmed().to_vec(), loud: self.loud })
+    }
+
+    /// What `close` keeps of the buffer: the speech plus `trail` quiet frames.
+    fn trimmed(&self) -> &[f32] {
+        let cut = self.quiet.saturating_sub(self.cfg.trail) * FRAME;
+        &self.buf[..self.buf.len().saturating_sub(cut)]
     }
 
     fn close(&mut self) -> Option<Vec<f32>> {

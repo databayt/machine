@@ -17,6 +17,8 @@ use base64::Engine as _;
 
 #[path = "converse_clock.rs"]
 pub mod clock;
+#[path = "converse_early.rs"]
+mod early;
 #[path = "converse_handle.rs"]
 mod handle;
 #[path = "converse_io.rs"]
@@ -27,7 +29,7 @@ pub mod split;
 mod tap;
 
 pub use handle::{CURRENT, ConverseHandle, Current};
-use io::{Brain, BrainEvent, BrainRequest, Speaker, Speech};
+use io::{Brain, BrainEvent, Speaker, Speech};
 use tap::LangTap;
 
 use super::{
@@ -42,6 +44,8 @@ pub type TurnLog = Arc<dyn Fn(TurnRow) + Send + Sync>;
 
 /// Quiet frames that end the person's turn (20 x 25 ms = 500 ms, the voice plan's end-of-turn budget; was 700 ms).
 pub const HANGOVER_FRAMES: usize = 20;
+/// Quiet frames into a pause at which the piece is decoded early (10 x 25 ms = 250 ms), while the pause goes on.
+pub const EARLY_FRAMES: usize = 10;
 /// The most earlier turns the brain is given.
 pub const HISTORY_MAX: usize = 20;
 
@@ -63,6 +67,7 @@ impl ConverseConfig {
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
         let mut session = SessionConfig::new(id, active, hint, hot_prompt);
         session.vad.hangover = HANGOVER_FRAMES;
+        session.vad.early = EARLY_FRAMES;
         Self { session, history: Vec::new(), dept: None, repo: None, model: None, log: None }
     }
 }
@@ -77,6 +82,11 @@ enum Cmd {
     Sess(SessionEvent),
     Brain(u32, BrainEvent),
     BrainEnd(u32),
+    /// The listener's early decode found words (`converse_early.rs`).
+    Early(tap::Early, Instant),
+    /// An event / the end of an early brain stream, by stream id, with the moment it came.
+    SpecBrain(u32, BrainEvent, Instant),
+    SpecEnd(u32),
     Audio(u32, Result<Speech, String>),
     SpeakEnd(u32),
 }
@@ -97,7 +107,11 @@ fn frames(n: usize) -> Duration {
 /// Starts a conversation: its listening session and its actor thread.
 pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain>, speaker: Arc<dyn Speaker>, sink: ConverseSink) -> ConverseHandle {
     let (tx, rx) = channel();
-    let tap = Arc::new(LangTap::new(tr));
+    let early_tx = tx.clone();
+    let on_early: tap::OnEarly = Box::new(move |e| {
+        let _ = early_tx.send(Cmd::Early(e, Instant::now()));
+    });
+    let tap = Arc::new(LangTap::new(tr, (cfg.session.vad.early > 0).then_some(on_early)));
     let v = cfg.session.vad;
     let track = clock::Tracker::new(frames(v.hangover), frames(v.min_speech), v.max_piece, cfg.model);
     let sess_tx = tx.clone();
@@ -118,7 +132,8 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         tap,
         tx: tx.clone(),
         session: session.clone(),
-        barge: vad::Vad::new(cfg.session.vad),
+        // The same detector as the listener's, minus the early offer: it only needs to hear speech.
+        barge: vad::Vad::new(vad::VadConfig { early: 0, ..cfg.session.vad }),
         playing: false,
         muted: false,
         barged: false,
@@ -127,6 +142,9 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         said_error: false,
         turn: 0,
         reply: None,
+        spec: None,
+        spec_seq: 0,
+        spec_live: None,
         track,
         log: cfg.log,
     };
@@ -172,6 +190,11 @@ struct Actor {
     said_error: bool,
     turn: u32,
     reply: Option<Reply>,
+    /// A brain started on the early words, held until the close (`converse_early.rs`).
+    spec: Option<early::Spec>,
+    spec_seq: u32,
+    /// An adopted early stream still running: (stream id, turn).
+    spec_live: Option<(u32, u32)>,
     track: clock::Tracker,
     log: Option<TurnLog>,
 }
@@ -186,7 +209,12 @@ impl Actor {
                     let row = self.track.playing(on, Instant::now());
                     self.logged(row);
                 }
-                Cmd::Mute(on) => self.muted = on,
+                Cmd::Mute(on) => {
+                    self.muted = on;
+                    if on {
+                        self.drop_spec();
+                    }
+                }
                 Cmd::Interrupt => {
                     if self.reply.is_some() {
                         self.cut_off(false);
@@ -194,11 +222,13 @@ impl Actor {
                 }
                 Cmd::Stop => {
                     self.stopping = true;
+                    self.drop_spec();
                     self.drop_reply();
                     self.flush_log();
                     self.session.stop();
                 }
                 Cmd::Cancel => {
+                    self.drop_spec();
                     self.drop_reply();
                     self.flush_log();
                     return;
@@ -206,6 +236,9 @@ impl Actor {
                 Cmd::Sess(ev) => self.on_session(ev),
                 Cmd::Brain(turn, ev) => self.on_brain(turn, ev),
                 Cmd::BrainEnd(turn) => self.on_brain_end(turn),
+                Cmd::Early(e, at) => self.on_early(&e, at),
+                Cmd::SpecBrain(id, ev, at) => self.on_spec_event(id, ev, at),
+                Cmd::SpecEnd(id) => self.on_spec_end(id),
                 Cmd::Audio(turn, res) => self.on_audio(turn, res),
                 Cmd::SpeakEnd(turn) => {
                     if let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) {
@@ -248,6 +281,7 @@ impl Actor {
                 self.track.piece_closed(now, p.len());
             }
         }
+        self.void_spec();
         let spoke = outs.iter().any(|o| matches!(o, vad::Out::Piece(_))) || self.barge.current().is_some();
         if !spoke {
             self.barged = false;
@@ -264,10 +298,11 @@ impl Actor {
         match ev {
             SessionEvent::Level { rms, .. } => self.emit(ConverseEvent::Level { session, rms }),
             SessionEvent::Interim { text, .. } if !self.stopping => self.emit(ConverseEvent::Interim { session, text }),
-            SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.start_turn(text.trim().to_owned(), piece),
+            SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.start_turn(text.trim(), piece),
             SessionEvent::SilentInput { .. } => self.emit(ConverseEvent::SilentInput { session }),
             SessionEvent::Error { msg, .. } => self.emit(ConverseEvent::Error { session, msg }),
             SessionEvent::Closed { .. } => {
+                self.drop_spec();
                 self.drop_reply();
                 self.flush_log();
                 self.emit(ConverseEvent::Closed { session });
@@ -283,28 +318,32 @@ impl Actor {
         [self.hint.clone(), said].into_iter().flatten().find(|l| l == "ar" || l == "en").unwrap_or_else(|| script_lang(text).to_owned())
     }
 
-    fn start_turn(&mut self, text: String, piece: Option<u32>) {
+    fn start_turn(&mut self, text: &str, piece: Option<u32>) {
         // Product names the speech model missed ("data bait") are put right before the page and the brain see them.
-        let text = super::namefix::fix(&text);
+        let text = super::namefix::fix(text);
+        let lang = self.lang_of(&text);
+        // Words the brain already works on (the early final): only when this is exactly what it was asked.
+        let early = self.take_early(&text, &lang);
         if self.reply.is_some() {
             self.cut_off(false);
         }
         self.turn += 1;
         let (session, turn) = (self.id, self.turn);
-        let lang = self.lang_of(&text);
-        let row = self.track.turn(piece, Instant::now(), &lang);
+        let row = self.track.turn(piece, Self::ready_at(early.as_ref()), &lang);
         self.logged(row);
         self.emit(ConverseEvent::UserFinal { session, turn, text: text.clone(), lang: lang.clone() });
         self.emit(ConverseEvent::Thinking { session, turn });
-        let cancel = Arc::new(AtomicBool::new(false));
-        let req = BrainRequest { text: text.clone(), lang: lang.clone(), history: self.history.clone(), dept: self.dept.clone(), repo: self.repo.clone(), cancel: Arc::clone(&cancel) };
-        let (brain, tx) = (Arc::clone(&self.brain), self.tx.clone());
-        std::thread::spawn(move || {
-            brain.run(&req, &mut |ev| {
-                let _ = tx.send(Cmd::Brain(turn, ev));
+        let cancel = early.as_ref().map_or_else(|| Arc::new(AtomicBool::new(false)), Self::cancel_of);
+        if early.is_none() {
+            let req = self.request(text.clone(), lang.clone(), &cancel);
+            let (brain, tx) = (Arc::clone(&self.brain), self.tx.clone());
+            std::thread::spawn(move || {
+                brain.run(&req, &mut |ev| {
+                    let _ = tx.send(Cmd::Brain(turn, ev));
+                });
+                let _ = tx.send(Cmd::BrainEnd(turn));
             });
-            let _ = tx.send(Cmd::BrainEnd(turn));
-        });
+        }
         let (speak_tx, speak_rx) = channel::<String>();
         let (speaker, tx, stop) = (Arc::clone(&self.speaker), self.tx.clone(), Arc::clone(&cancel));
         std::thread::spawn(move || {
@@ -333,14 +372,23 @@ impl Actor {
             errored: false,
             audio_seq: 0,
         });
+        if let Some(spec) = early {
+            self.adopt(spec, turn);
+        }
     }
 
     fn on_brain(&mut self, turn: u32, ev: BrainEvent) {
+        self.on_brain_at(turn, ev, Instant::now());
+    }
+
+    /// `at` is when the brain said it: for an early stream that is before the turn began, and `first_token` keeps it.
+    /// A sentence is stamped when it is handed to the voice, which is now.
+    fn on_brain_at(&mut self, turn: u32, ev: BrainEvent, at: Instant) {
         let (session, now) = (self.id, Instant::now());
         let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
         match ev {
             BrainEvent::Delta(text) => {
-                self.track.mark(clock::Stage::FirstToken, now);
+                self.track.mark(clock::Stage::FirstToken, at);
                 r.text.push_str(&text);
                 for s in r.split.push(&text) {
                     if let Some(tx) = &r.speak_tx {

@@ -45,6 +45,10 @@ pub struct Job {
     /// Detect the language (the first long piece): the answer's language is what the session locks.
     pub detect: bool,
     pub prompt: String,
+    /// A final decode of a piece that is still open, started early in its closing pause (`Some` holds the detector's
+    /// `loud()` count when it was taken). It is not a piece of its own: the real final job follows with the same audio
+    /// (and may be answered from this result), or with other audio when speech resumed.
+    pub early: Option<u64>,
 }
 
 /// Blocking speech-to-text, `(text, language)`.
@@ -205,6 +209,7 @@ impl Worker {
                     let result = self.tr.transcribe(&job);
                     self.settle(&job, result);
                 }
+                vad::Out::Early(early) => self.early(early),
             }
         }
         if self.cfg.interims && self.since_interim >= self.cfg.interim_every {
@@ -214,7 +219,17 @@ impl Worker {
 
     fn job(&self, pcm: Vec<f32>, draft: bool) -> Job {
         let detect = !draft && self.lang.is_none() && pcm.len() >= self.cfg.lock_after;
-        Job { pcm, draft, lang: self.lang.clone(), detect, prompt: compose_prompt(&self.cfg.hot_prompt, &self.tail) }
+        Job { pcm, draft, lang: self.lang.clone(), detect, prompt: compose_prompt(&self.cfg.hot_prompt, &self.tail), early: None }
+    }
+
+    /// Decodes the open piece early in its pause. The result goes to the transcriber's own cache, not to the page; a
+    /// failure costs nothing (the close decodes as before). The interim clock restarts so a draft cannot delay the close.
+    fn early(&mut self, early: vad::Early) {
+        let job = Job { early: Some(early.loud), ..self.job(early.piece, false) };
+        self.since_interim = 0;
+        if let Err(e) = self.tr.transcribe(&job) {
+            tracing::debug!("voice early decode: {e}");
+        }
     }
 
     fn interim(&mut self) {

@@ -10,6 +10,7 @@ use std::{
 
 use super::{
     super::{session::Job, types::VoiceError},
+    io::BrainRequest,
     split::Splitter,
     *,
 };
@@ -37,6 +38,14 @@ fn utterance() -> Vec<f32> {
 struct FakeTr {
     n: AtomicUsize,
     lang: &'static str,
+    /// Every non-draft decode asked of the model, early or not (an answer from the early cache never gets here).
+    decodes: Mutex<Vec<Option<u64>>>,
+}
+
+impl FakeTr {
+    fn new(lang: &'static str) -> Arc<Self> {
+        Arc::new(Self { n: AtomicUsize::new(0), lang, decodes: Mutex::new(Vec::new()) })
+    }
 }
 
 impl Transcriber for FakeTr {
@@ -44,6 +53,7 @@ impl Transcriber for FakeTr {
         if job.draft {
             return Ok(("partial words".into(), self.lang.into()));
         }
+        self.decodes.lock().unwrap().push(job.early);
         // A `mumble`: heard, but no words.
         if job.pcm.iter().fold(0.0_f32, |peak, s| peak.max(s.abs())) < 0.2 {
             return Ok((String::new(), self.lang.into()));
@@ -54,6 +64,8 @@ impl Transcriber for FakeTr {
 
 struct FakeBrain {
     script: Vec<BrainEvent>,
+    /// First say what was asked, so a test can tell whose words reached the page.
+    echo: bool,
     /// After the script, wait until the turn is cancelled.
     hang: bool,
     seen: Mutex<Vec<BrainRequest>>,
@@ -62,7 +74,11 @@ struct FakeBrain {
 
 impl FakeBrain {
     fn new(script: Vec<BrainEvent>, hang: bool) -> Arc<Self> {
-        Arc::new(Self { script, hang, seen: Mutex::new(Vec::new()), cancelled: AtomicUsize::new(0) })
+        Arc::new(Self { script, echo: false, hang, seen: Mutex::new(Vec::new()), cancelled: AtomicUsize::new(0) })
+    }
+    /// Answers "Re <what was asked>." and, when `hang`, never ends by itself.
+    fn echoes(hang: bool) -> Arc<Self> {
+        Arc::new(Self { script: vec![BrainEvent::Done(ReplySource::Haiku)], echo: true, hang, seen: Mutex::new(Vec::new()), cancelled: AtomicUsize::new(0) })
     }
     fn says(text: &str) -> Arc<Self> {
         Self::new(vec![BrainEvent::Delta(text.into()), BrainEvent::Done(ReplySource::Haiku)], false)
@@ -72,6 +88,9 @@ impl FakeBrain {
 impl Brain for FakeBrain {
     fn run(&self, req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) {
         self.seen.lock().unwrap().push(req.clone());
+        if self.echo {
+            emit(BrainEvent::Delta(format!("Re {}. ", req.text)));
+        }
         for ev in &self.script {
             emit(ev.clone());
         }
@@ -107,6 +126,7 @@ struct Rig {
     events: Arc<Mutex<Vec<ConverseEvent>>>,
     brain: Arc<FakeBrain>,
     speaker: Arc<FakeSpeaker>,
+    tr: Arc<FakeTr>,
 }
 
 fn rig_with(brain: Arc<FakeBrain>, speaker: Arc<FakeSpeaker>, tweak: impl FnOnce(&mut ConverseConfig)) -> Rig {
@@ -116,9 +136,9 @@ fn rig_with(brain: Arc<FakeBrain>, speaker: Arc<FakeSpeaker>, tweak: impl FnOnce
     let mut cfg = ConverseConfig::new(1, Arc::new(AtomicU32::new(1)), Some("en".into()), String::new());
     cfg.session.interims = false;
     tweak(&mut cfg);
-    let tr = Arc::new(FakeTr { n: AtomicUsize::new(0), lang: "en" });
-    let h = spawn(cfg, tr, brain.clone(), speaker.clone(), sink);
-    Rig { h, events, brain, speaker }
+    let tr = FakeTr::new("en");
+    let h = spawn(cfg, tr.clone(), brain.clone(), speaker.clone(), sink);
+    Rig { h, events, brain, speaker, tr }
 }
 
 fn rig(brain: Arc<FakeBrain>) -> Rig {
@@ -371,7 +391,7 @@ fn a_stale_conversation_is_mute() {
     let sink: ConverseSink = Arc::new(move |e| store.lock().unwrap().push(e));
     let mut cfg = ConverseConfig::new(1, Arc::clone(&active), Some("en".into()), String::new());
     cfg.session.interims = false;
-    let h = spawn(cfg, Arc::new(FakeTr { n: AtomicUsize::new(0), lang: "en" }), FakeBrain::says("x"), FakeSpeaker::new(false), sink);
+    let h = spawn(cfg, FakeTr::new("en"), FakeBrain::says("x"), FakeSpeaker::new(false), sink);
     active.store(2, Ordering::SeqCst);
     for c in utterance().chunks(1600) {
         h.feed(c.to_vec());
@@ -532,3 +552,7 @@ fn a_piece_with_no_words_does_not_shift_the_next_turns_clock() {
     let transcript = got[0].ms.transcript.unwrap();
     assert!((500..1_500).contains(&transcript), "the turn was timed from the mumble's piece: {transcript} ms");
 }
+
+#[cfg(test)]
+#[path = "converse_early_test.rs"]
+mod early;

@@ -13,6 +13,22 @@ mic (page) ─feed─▶ VAD session ─UserFinal─▶ brain (kun /api/machine/
      barge-in: a VAD piece opens while the page is playing ─▶ BargeIn, reply cancelled
 ```
 
+## Early final (`converse_early.rs`)
+The pause that ends a turn is 500 ms (`HANGOVER_FRAMES`). Waiting for it, then decoding, then asking the brain puts all three
+in a row. The early final overlaps them:
+1. 250 ms into the pause (`EARLY_FRAMES` = 10 quiet frames, a piece that already counts as speech) the detector offers the
+   piece as it stands (`Out::Early`). The listener decodes it on the final model without closing it. That decode is not a
+   piece: it takes no number, and the tap (`converse_tap.rs`) keeps its answer.
+2. When it finds words and the person has not spoken since, the brain starts on them at once. Everything it says is held:
+   no `user_final`, `thinking`, `reply_delta`, `reply_audio` or `handed_off`, nothing voiced, nothing in the history.
+3. At 500 ms the piece closes with the same audio. The tap answers the close's final job from the early decode (the piece is
+   decoded once), `user_final` goes out, the held stream becomes the turn: its events are replayed, the rest flows live.
+4. Speech before the close, an empty or failed early decode, or a text that differs at the close: the held brain is cancelled
+   and dropped, and the turn runs as it always did (decode at the close, brain after it).
+No early brain starts while a reply is in flight (its history is only known once it is cut off), when muted, or for a piece
+the 25 s limit could cut before the pause ends. Barge-in, interrupt, mute, stop and the forced cut behave as before.
+A cancelled early brain is still one call to kun's talk route (and its monthly cap).
+
 ## Privacy (machine#194)
 A live conversation leaves the computer: the ChatGPT seat hears the microphone, and Kun's own loop posts each turn
 (and up to 20 earlier ones) to kun's talk route. So it runs on own data only. `validation.rs` holds the rule:
@@ -40,7 +56,7 @@ A live conversation leaves the computer: the ChatGPT seat hears the microphone, 
 |---|---|---|
 | `level` | `rms: f32` | mic level, ~20/s |
 | `interim` | `text` | grey live words of the user's current piece |
-| `user_final` | `turn: u32`, `text`, `lang` | the user's turn ended (VAD hangover 500 ms); the brain starts |
+| `user_final` | `turn: u32`, `text`, `lang` | the user's turn ended (VAD hangover 500 ms); the brain starts, or, with the early final, already has |
 | `thinking` | `turn` | waiting for the brain's first words |
 | `reply_delta` | `turn`, `text` | reply text as it arrives (append) |
 | `reply_audio` | `turn`, `seq: u32` (from 0 each turn), `sample_rate: u32`, `pcm: String` | base64 of LE i16 mono; play in `seq` order |
@@ -71,6 +87,15 @@ The clock is `converse_clock.rs`. The actor's own detector stamps each piece it 
 numbered the same way (`LangTap`), and a turn is timed from its own piece, so a draft decode that holds the listener
 shows up as transcript delay. A piece cut at the 25 s limit, or a turn whose piece was not found, is tagged `forced`.
 `first_audio`, `audio_end` and `interrupt_stop` come from `voice_converse_playback`.
+
+With the early final (above) the stages are dated by when they happened, not by when the page was told:
+- `endpoint` is still the close at 500 ms. `transcript` is when the early decode finished, so it can be below `endpoint`; the
+  report shows the wait after the end of turn (`transcript` minus `endpoint`) as 0 then, not as a missing number.
+- `first_token` is when the brain's first words arrived, also possibly below `endpoint` (recorded as it was, not clamped to
+  the close). The report's "first token" is `first_token` minus `transcript` and stays a brain latency.
+- `first_sentence` is when the first sentence was handed to the voice: the close at the earliest, since nothing is voiced
+  before it. "first audio" (`first_audio` minus `first_sentence`) is therefore still the voice's own delay.
+- A turn that took the normal path (speech resumed, no early words) is timed exactly as before.
 
 `Kun --voice-eval --latency` reads the rows back as p50 and p90 per stage (`EVAL.md`). Its budgets are the voice
 plan's, which are tighter than the targets above: speech end to first audio 1.0 s and interrupt to silence 200 ms,
