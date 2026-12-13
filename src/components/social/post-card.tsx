@@ -78,14 +78,14 @@ function SeeMore({ text, label }: { text: string; label: string }) {
     const el = ref.current
     if (el && !open) setCut(el.scrollHeight > el.clientHeight + 1)
   }, [text, open])
-  // "See more" lies over the end of the last line (the left for Arabic), as Facebook puts it: it adds no height, so the dialog does not scroll.
+  // "See more" on its own line at the words' end side (the left for Arabic); the dialog grows to the window, so it does not scroll.
   return (
-    <div dir="auto" className="relative px-3 pb-2">
+    <div dir="auto" className="flex flex-col px-3 pb-2">
       <p ref={ref} dir="auto" className={cn("text-start text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", open ? null : "line-clamp-5")}>
         {text}
       </p>
       {(cut || long) && !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="bg-card text-muted-foreground hover:text-foreground absolute end-3 bottom-2 cursor-pointer ps-1 text-sm leading-6 font-medium before:content-['…_']">
+        <button type="button" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-foreground cursor-pointer self-end text-sm leading-6 font-medium">
           {label}
         </button>
       ) : null}
