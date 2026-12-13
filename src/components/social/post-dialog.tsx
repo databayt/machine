@@ -33,7 +33,7 @@ export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: 
         dir={isAr ? "rtl" : "ltr"}
         // Esc closes the dialog only, not the gear panel behind it (its Esc listener sits on the window).
         onEscapeKeyDown={(e) => e.stopPropagation()}
-        className="max-h-[calc(100vh-2rem)] w-[390px] gap-0 overflow-y-auto p-0 sm:max-w-[390px]"
+        className="max-h-[min(46rem,calc(100vh-8rem))] w-[390px] gap-0 overflow-y-auto p-0 sm:max-w-[390px]"
       >
         <DialogTitle className="sr-only">{t(copy.openPost)}</DialogTitle>
         <DialogDescription className="sr-only">{name}</DialogDescription>
