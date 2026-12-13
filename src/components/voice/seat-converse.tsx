@@ -5,6 +5,7 @@
 // on screen; the turns are handed to onClose for the archive. Any failure hands over to the Kun voice (onFallback).
 import { useCallback, useEffect, useRef, useState } from "react"
 import { isTauri } from "@tauri-apps/api/core"
+import { useRouter } from "next/navigation"
 import { MicIcon, MicOffIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -22,7 +23,13 @@ const t = {
   mute: { en: "Mute microphone", ar: "كتم الميكروفون" },
   unmute: { en: "Unmute microphone", ar: "إلغاء كتم الميكروفون" },
   end: { en: "End", ar: "إنهاء" },
+  signIn: { en: "ChatGPT needs you to sign in, once. It stays signed in after that.", ar: "يحتاج ChatGPT أن تسجّل الدخول مرة واحدة، ويبقى الدخول محفوظاً بعدها." },
+  signInGo: { en: "Sign in to ChatGPT", ar: "سجّل الدخول في ChatGPT" },
+  kunVoice: { en: "Use Kun voice", ar: "استخدم صوت كن" },
 }
+
+/** ChatGPT is signed out (Rust's `login: …` / "signed you out"): the person signs in, not a silent fallback (machine#198). */
+const isSignedOut = (why: string) => /\blogin:|signed you out/i.test(why)
 
 /** How long the call may take to come up after the voice button is pressed. */
 const CONNECT_MS = 12_000
@@ -47,7 +54,9 @@ export function SeatConverse({ lang, dept, repo, privateChat, onClose, onFallbac
   // Gate like Converse: the call starts once `available` flips, so a dev double-mount never starts two calls.
   const [available, setAvailable] = useState(false)
   useEffect(() => setAvailable(isTauri()), [])
-  const [phase, setPhase] = useState<"briefing" | "connecting" | "live" | "ending">("briefing")
+  const router = useRouter()
+  const [phase, setPhase] = useState<"briefing" | "connecting" | "live" | "ending" | "signin">("briefing")
+  const [signedOut, setSignedOut] = useState("")
   const [muted, setMuted] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [progress, setProgress] = useState("")
@@ -60,8 +69,19 @@ export function SeatConverse({ lang, dept, repo, privateChat, onClose, onFallbac
     if (done.current) return
     done.current = true
     void seatVoiceEnd().catch(() => [])
+    // Signed out: the page used to flash and vanish. Now the call stops here and offers the sign-in page.
+    if (isSignedOut(why)) {
+      setSignedOut(why)
+      setPhase("signin")
+      return
+    }
     live.current.onFallback(why)
   }, [])
+
+  const goSignIn = () => {
+    live.current.onClose([])
+    router.push(`/${l}/brainstorm/?item=chatgpt`)
+  }
 
   const finish = useCallback(async () => {
     if (done.current) return
@@ -136,8 +156,8 @@ export function SeatConverse({ lang, dept, repo, privateChat, onClose, onFallbac
     void seatVoiceMute(next).catch(() => {})
   }
 
-  const mode: OrbMode = phase === "live" ? (speaking ? "speaking" : "listening") : phase === "ending" ? "idle" : "thinking"
-  const status = phase === "briefing" ? progress || t.briefing[l] : phase === "connecting" ? t.connecting[l] : phase === "ending" ? t.ending[l] : speaking ? t.speaking[l] : t.talk[l]
+  const mode: OrbMode = phase === "live" ? (speaking ? "speaking" : "listening") : phase === "ending" || phase === "signin" ? "idle" : "thinking"
+  const status = phase === "signin" ? t.signIn[l] : phase === "briefing" ? progress || t.briefing[l] : phase === "connecting" ? t.connecting[l] : phase === "ending" ? t.ending[l] : speaking ? t.speaking[l] : t.talk[l]
 
   return (
     <div
@@ -152,6 +172,33 @@ export function SeatConverse({ lang, dept, repo, privateChat, onClose, onFallbac
           {status}
         </p>
       </div>
+      {phase === "signin" ? (
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={goSignIn}
+            className="h-11 rounded-full bg-foreground px-6 text-sm font-medium text-background transition-opacity hover:opacity-90"
+          >
+            {t.signInGo[l]}
+          </button>
+          <button
+            type="button"
+            onClick={() => live.current.onFallback(signedOut)}
+            className="h-11 rounded-full bg-muted px-6 text-sm text-foreground transition-colors hover:bg-muted/70"
+          >
+            {t.kunVoice[l]}
+          </button>
+          <button
+            type="button"
+            onClick={() => live.current.onClose([])}
+            aria-label={t.end[l]}
+            title={t.end[l]}
+            className="flex size-11 items-center justify-center rounded-full bg-muted text-foreground transition-colors hover:bg-muted/70"
+          >
+            <XIcon className="size-5" aria-hidden />
+          </button>
+        </div>
+      ) : (
       <div className="flex items-center gap-4">
         <button
           type="button"
@@ -177,6 +224,7 @@ export function SeatConverse({ lang, dept, repo, privateChat, onClose, onFallbac
           <XIcon className="size-6" aria-hidden />
         </button>
       </div>
+      )}
     </div>
   )
 }

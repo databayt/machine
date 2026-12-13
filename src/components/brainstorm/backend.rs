@@ -5,9 +5,9 @@ use tauri::{
 };
 
 use super::{
-    config::{PARKED, SAFARI_UA},
+    config::{NO_GOOGLE_JS, PARKED, SAFARI_UA},
     types::{Rect, Seat, WebError},
-    validation::{allowed_navigation, mic_allowed},
+    validation::{allowed_navigation, google_signin, mic_allowed},
 };
 
 /// What the ask loop needs from the app window; implemented by [`AppHandle`] so the loop does not
@@ -65,10 +65,13 @@ pub(super) fn create_child<R: Runtime>(app: &AppHandle<R>, name: &str, url: taur
     let window = app.get_window("main").ok_or(WebError::NoWindow)?;
     let handle = app.clone();
     let nav_label = name.to_owned();
+    // Windows: Google refuses an embedded browser's sign-in (machine#198), so its button is hidden and its page refused.
+    let windows = cfg!(target_os = "windows");
+    let init = if windows { format!("{init}\n{NO_GOOGLE_JS}") } else { init.to_owned() };
     let mut builder = WebviewBuilder::new(name, WebviewUrl::External(url))
         .initialization_script(init)
         .focused(visible)
-        .on_navigation(allowed_navigation)
+        .on_navigation(move |to| allowed_navigation(to) && !(windows && google_signin(to)))
         // Mic for ChatGPT's voice mode only; never the camera, nothing else (machine#183).
         .on_permission_request(|webview, kind| match kind {
             PermissionKind::Microphone if mic_allowed(webview.url().ok().as_ref()) => PermissionResponse::Allow,
@@ -77,6 +80,7 @@ pub(super) fn create_child<R: Runtime>(app: &AppHandle<R>, name: &str, url: taur
         // A sign-in popup (`window.open`) loads in the webview itself, so the flow stays in one webview.
         .on_new_window(move |url, _features| {
             if allowed_navigation(&url)
+                && !(windows && google_signin(&url))
                 && let Some(w) = handle.get_webview(&nav_label)
             {
                 let _ = w.navigate(url);

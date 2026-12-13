@@ -502,3 +502,14 @@ fn voice_failures_read_as_one_word() {
     assert_eq!(failure_kind("chatgpt is busy with another ask"), "busy");
     assert_eq!(failure_kind("something else"), "other");
 }
+
+#[test]
+fn google_sign_in_is_recognised_for_the_windows_guard() {
+    use super::validation::google_signin;
+    let u = |s: &str| s.parse::<tauri::Url>().unwrap();
+    assert!(google_signin(&u("https://accounts.google.com/v3/signin/identifier?x=1")));
+    assert!(google_signin(&u("https://accounts.youtube.com/accounts/SetSID")));
+    for other in ["https://chatgpt.com/", "https://auth.openai.com/log-in", "https://google.com/", "https://accounts.google.com.evil.test/"] {
+        assert!(!google_signin(&u(other)), "{other}");
+    }
+}

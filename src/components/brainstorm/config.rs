@@ -25,6 +25,35 @@ pub(super) const PARKED: Rect = Rect { x: -5000.0, y: -5000.0, width: 1100.0, he
 /// A browser the sign-in pages of the four sites accept (WKWebView's own user agent has no `Safari/` token).
 pub(super) const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15";
 
+/// Windows only (machine#198): Google refuses to sign in from an embedded browser, so on the sites' sign-in pages the
+/// "Continue with Google" button is hidden and one line points to the email code instead. Text-matched, so it
+/// survives the sites' markup changes; it touches nothing but those buttons.
+pub(super) const NO_GOOGLE_JS: &str = r#"(function(){
+  if (window.__kunNoGoogle) return; window.__kunNoGoogle = true;
+  var ar = (document.documentElement.lang || navigator.language || "").indexOf("ar") === 0;
+  var note = ar
+    ? "تسجيل الدخول عبر Google لا يعمل داخل التطبيق على ويندوز. اكتب بريدك (نفس بريد Google) واضغط متابعة، وسيصلك رمز على البريد."
+    : "Google sign-in does not work inside the app on Windows. Type your email (the same Google address) and press Continue: a code comes by email.";
+  function sweep(){
+    var hid = false;
+    document.querySelectorAll("button, a[role=button], a[href*='google']").forEach(function(b){
+      if (b.dataset.kunNoGoogle) return;
+      var t = (b.textContent || "") + " " + (b.getAttribute("aria-label") || "") + " " + (b.getAttribute("href") || "");
+      if (!/google/i.test(t)) return;
+      b.dataset.kunNoGoogle = "1"; b.style.display = "none"; hid = true;
+      if (!document.getElementById("kun-no-google")) {
+        var p = document.createElement("p");
+        p.id = "kun-no-google"; p.dir = "auto"; p.textContent = note;
+        p.style.cssText = "margin:12px 0;padding:10px 12px;border-radius:10px;background:#fff4d6;color:#5a4400;font:14px/1.5 system-ui,sans-serif;";
+        b.parentNode && b.parentNode.insertBefore(p, b);
+      }
+    });
+    return hid;
+  }
+  function start(){ sweep(); new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true }); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();"#;
+
 /// The one site the in-app pages (Help, Mathematics) may show.
 pub(super) const PAGE_HOST: &str = "kun.databayt.org";
 

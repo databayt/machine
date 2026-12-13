@@ -25,6 +25,14 @@ pub fn allowed_navigation(url: &tauri::Url) -> bool {
     url.scheme() == "https" || url.as_str() == "about:blank"
 }
 
+/// Google's own sign-in page. Google refuses to sign anyone in from an embedded browser (WebView2 on Windows): it
+/// shows its create-account form instead (machine#198). On Windows a seat never goes there; the person signs in with
+/// the site's email code instead.
+#[must_use]
+pub(super) fn google_signin(url: &tauri::Url) -> bool {
+    matches!(url.host_str(), Some("accounts.google.com" | "accounts.youtube.com"))
+}
+
 /// Which site may use the microphone in a seat webview: only ChatGPT, for its voice mode (machine#183). Nothing gets the
 /// camera, and every other request is refused (with no handler WKWebView would grant them all, silently).
 #[must_use]
