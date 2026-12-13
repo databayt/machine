@@ -4,12 +4,13 @@ import { useEffect, useRef } from "react"
 
 import { onLevel } from "./level"
 
-/** Under this the room is quiet: the bar rests, grey. */
-const QUIET = 0.15
+/** Claude Code's two: light purple where the bar starts, its orange when full. */
+const LOW = "#b1b9f9"
+const FULL = "#d77757"
 
 /**
- * Claude Code's voice cursor: where the caret was, a bar one letter wide that rises and falls with the voice.
- * Gone when the recording stops.
+ * Claude Code's voice cursor: where the caret was, a bar one letter wide that rises and falls with the voice,
+ * purple when low and orange as it fills. Gone when the recording stops.
  */
 export function VoiceBar() {
   const slot = useRef<HTMLSpanElement>(null)
@@ -23,14 +24,14 @@ export function VoiceBar() {
       s.hidden = level === null
       smooth = level === null ? 0 : smooth * 0.4 + level * 0.6
       b.style.height = `${Math.max(12, smooth * 100)}%`
-      b.style.opacity = smooth < QUIET ? "0.35" : "1"
+      b.style.backgroundColor = `color-mix(in oklab, ${FULL} ${Math.round(smooth * 100)}%, ${LOW})`
     })
   }, [])
   // A long text scrolls inside the box: the bar stays in sight.
   useEffect(() => slot.current?.scrollIntoView({ block: "nearest" }))
   return (
     <span ref={slot} hidden aria-hidden className="relative mx-px inline-block h-[1.15em] w-[0.6em] align-text-bottom">
-      <span ref={bar} className="absolute inset-x-0 bottom-0 rounded-[1px] bg-foreground transition-[height,opacity] duration-75 motion-reduce:!h-full motion-reduce:transition-none" />
+      <span ref={bar} className="absolute inset-x-0 bottom-0 rounded-[1px] transition-[height,background-color] duration-75 motion-reduce:!h-full motion-reduce:transition-none" />
     </span>
   )
 }
