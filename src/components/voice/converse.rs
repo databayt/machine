@@ -15,12 +15,18 @@ use std::{
 
 use base64::Engine as _;
 
+#[path = "converse_ack.rs"]
+mod ack;
 #[path = "converse_clock.rs"]
 pub mod clock;
 #[path = "converse_early.rs"]
 mod early;
 #[path = "converse_handle.rs"]
 mod handle;
+#[path = "converse_hold.rs"]
+pub mod hold;
+#[path = "converse_join.rs"]
+mod join;
 #[path = "converse_io.rs"]
 pub mod io;
 #[path = "converse_split.rs"]
@@ -62,6 +68,8 @@ pub struct ConverseConfig {
     pub model: Option<String>,
     /// Receives one row per finished turn.
     pub log: Option<TurnLog>,
+    /// Say a short acknowledgement when the reply is slow to start (`converse_ack.rs`).
+    pub ack: bool,
 }
 
 impl ConverseConfig {
@@ -70,7 +78,8 @@ impl ConverseConfig {
         let mut session = SessionConfig::new(id, active, hint, hot_prompt);
         session.vad.hangover = HANGOVER_FRAMES;
         session.vad.early = EARLY_FRAMES;
-        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, model: None, log: None }
+        session.hold = Some(Arc::new(hold::HoldLink::default()));
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, model: None, log: None, ack: false }
     }
 }
 
@@ -91,6 +100,8 @@ enum Cmd {
     SpecEnd(u32),
     Audio(u32, Result<Speech, String>),
     SpeakEnd(u32),
+    /// The 700 ms after turn `.0` began are up (`converse_ack.rs`).
+    AckDue(u32),
 }
 
 /// `ar` when most letters are Arabic, else `en`.
@@ -113,7 +124,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
     let on_early: tap::OnEarly = Box::new(move |e| {
         let _ = early_tx.send(Cmd::Early(e, Instant::now()));
     });
-    let tap = Arc::new(LangTap::new(tr, (cfg.session.vad.early > 0).then_some(on_early)));
+    let tap = Arc::new(LangTap::new(tr, (cfg.session.vad.early > 0).then_some(on_early)).with_hold(cfg.session.hold.clone()));
     let v = cfg.session.vad;
     let track = clock::Tracker::new(frames(v.hangover), frames(v.min_speech), v.max_piece, cfg.model);
     let sess_tx = tx.clone();
@@ -121,6 +132,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         let _ = sess_tx.send(Cmd::Sess(e));
     });
     let session = session::spawn(cfg.session.clone(), tap.clone(), session_sink);
+    let ack = if cfg.ack { ack::Ack::start(&speaker, cfg.session.hint.as_deref()) } else { ack::Ack::off() };
     let actor = Actor {
         id: cfg.session.id,
         active: cfg.session.active,
@@ -151,6 +163,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         spec_live: None,
         track,
         log: cfg.log,
+        ack,
     };
     std::thread::spawn(move || actor.run(&rx));
     ConverseHandle { tx, session }
@@ -169,6 +182,8 @@ struct Reply {
     speak_done: bool,
     errored: bool,
     audio_seq: u32,
+    /// When the turn began (`converse_join.rs`).
+    began: Instant,
 }
 
 #[allow(clippy::struct_excessive_bools)] // independent flags of one state machine
@@ -203,6 +218,7 @@ struct Actor {
     spec_live: Option<(u32, u32)>,
     track: clock::Tracker,
     log: Option<TurnLog>,
+    ack: ack::Ack,
 }
 
 impl Actor {
@@ -246,6 +262,7 @@ impl Actor {
                 Cmd::SpecBrain(id, ev, at) => self.on_spec_event(id, ev, at),
                 Cmd::SpecEnd(id) => self.on_spec_end(id),
                 Cmd::Audio(turn, res) => self.on_audio(turn, res),
+                Cmd::AckDue(turn) => self.on_ack_due(turn),
                 Cmd::SpeakEnd(turn) => {
                     if let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) {
                         r.speak_done = true;
@@ -327,6 +344,8 @@ impl Actor {
     fn start_turn(&mut self, text: &str, piece: Option<u32>) {
         // Product names the speech model missed ("data bait") are put right before the page and the brain see them.
         let text = super::namefix::fix(text);
+        // A sentence split by a long pause: the first half's silent reply is dropped and the halves are asked together.
+        let (text, replaces) = self.join_split(text);
         let lang = self.lang_of(&text);
         // Words the brain already works on (the early final): only when this is exactly what it was asked.
         let early = self.take_early(&text, &lang);
@@ -337,8 +356,9 @@ impl Actor {
         let (session, turn) = (self.id, self.turn);
         let row = self.track.turn(piece, Self::ready_at(early.as_ref()), &lang);
         self.logged(row);
-        self.emit(ConverseEvent::UserFinal { session, turn, text: text.clone(), lang: lang.clone() });
+        self.emit(ConverseEvent::UserFinal { session, turn, text: text.clone(), lang: lang.clone(), replaces });
         self.emit(ConverseEvent::Thinking { session, turn });
+        self.arm_ack(turn, &lang, early.is_some());
         let cancel = early.as_ref().map_or_else(|| Arc::new(AtomicBool::new(false)), Self::cancel_of);
         if early.is_none() {
             let req = self.request(text.clone(), lang.clone(), &cancel);
@@ -377,6 +397,7 @@ impl Actor {
             speak_done: false,
             errored: false,
             audio_seq: 0,
+            began: Instant::now(),
         });
         if let Some(spec) = early {
             self.adopt(spec, turn);

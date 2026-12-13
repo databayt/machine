@@ -52,6 +52,8 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [fault, setFault] = useState<string | null>(null)
+  /** A note from the voice engine (a better voice can be installed), shown with the page's own `notice`. */
+  const [voiceNote, setVoiceNote] = useState<string | null>(null)
   /** A reply finished with no audio (no voice on this system): only then is its text shown. */
   const [unvoiced, setUnvoiced] = useState<string | null>(null)
   const voiced = useRef(new Set<number>())
@@ -105,6 +107,9 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
           break
         case "handed_off":
           live.current.onHandoff(e.dept, e.text)
+          break
+        case "notice":
+          setVoiceNote(e.text)
           break
         case "closed":
           finish()
@@ -192,9 +197,11 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
         >
           {status}
         </p>
-        {notice && (
+        {(notice || voiceNote) && (
           <p dir="auto" className="max-w-md text-balance text-center text-xs text-muted-foreground/80">
             {notice}
+            {notice && voiceNote ? " " : ""}
+            {voiceNote}
           </p>
         )}
         {/* Voice only: the words are kept (onClose archives them), not shown. A reply with no audio is the exception. */}

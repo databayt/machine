@@ -5,6 +5,9 @@ use std::sync::Arc;
 
 use tauri::ipc::{Channel, InvokeBody, Request};
 
+#[path = "actions_notice.rs"]
+mod notice;
+
 use super::{
     actions::{SESSIONS, feed_args, prepare},
     converse::{
@@ -55,13 +58,16 @@ pub(super) async fn voice_converse_start(
     let sink: converse::ConverseSink = Arc::new(move |e| {
         let _ = on_event.send(e);
     });
+    let tell = sink.clone();
     Ok(SESSIONS.start(|id, active| {
+        notice::check(lang.as_deref(), id, active.clone(), tell);
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         cfg.session.interims = ready.interims;
         (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block) = (history, dept, repo, sub, block);
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
         cfg.log = Some(Arc::new(super::turnlog::append));
+        cfg.ack = true;
         let handle = converse::spawn(cfg, ready.transcriber, brain(), speaker(), sink);
         CURRENT.set(id, handle.clone());
         handle.session()

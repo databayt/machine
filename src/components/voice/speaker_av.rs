@@ -2,6 +2,8 @@
 //! (machine#202). `say` starts a process and loads its voice for every sentence: 0.7 to 1.4 s before the first sound.
 //! Here one long-lived thread owns the synthesizer and keeps the voices warm, and a sentence renders in about 50 ms.
 //! The first sentence of a voice is cold (about 2 s), so a conversation warms its voices when it starts (`warm`).
+//! The voice is the best installed one for the language (`tts::pick_voice`: quality first, so a Premium voice the person
+//! downloaded wins over the compact ones), and every sentence ends with a 0.12 s pause that the renderer writes itself.
 //! Any failure falls back to `say` (`SaySpeaker`), so a reply is never silenced by this path.
 //!
 //! The synthesizer hands its buffers over on the main dispatch queue, whatever thread asked. In the app the main thread
@@ -33,14 +35,23 @@ use super::{
 /// The longest one sentence may take to render before `say` is asked instead. A cold voice takes about 2 s.
 const RENDER_LIMIT: Duration = Duration::from_secs(4);
 
+/// The pause after every sentence, in seconds. `postUtteranceDelay` is honoured in rendered audio (checked: a 0.5 s delay
+/// adds 0.5 s of silence to the buffers), so the voice makes it and nothing is padded here.
+const SENTENCE_GAP: f64 = 0.12;
+
 /// Set when a render timed out: the main queue is not being drained here, so this path cannot work in this process.
 static BROKEN: AtomicBool = AtomicBool::new(false);
 
-struct Job {
-    text: String,
-    lang: String,
-    done: SyncSender<Result<Speech, String>>,
+/// What the engine thread is asked.
+enum Job {
+    /// Render one sentence.
+    Speak { text: String, lang: String, done: SyncSender<Result<Speech, String>> },
+    /// The best quality among the usable voices of a language.
+    Quality { lang: String, done: SyncSender<Option<i64>> },
 }
+
+/// An installed voice and its handle.
+type Installed = Vec<(tts::VoiceInfo, Retained<AVSpeechSynthesisVoice>)>;
 
 /// The engine thread's inbox, started on first use.
 fn engine() -> &'static Mutex<std::sync::mpsc::Sender<Job>> {
@@ -56,28 +67,50 @@ fn engine() -> &'static Mutex<std::sync::mpsc::Sender<Job>> {
 fn run(rx: &Receiver<Job>) {
     // SAFETY: a plain allocation of an AppKit-free class; it lives and is used on this thread only.
     let synth = unsafe { AVSpeechSynthesizer::new() };
-    let mut voices: Option<Vec<(tts::SayVoice, Retained<AVSpeechSynthesisVoice>)>> = None;
+    let mut voices: Option<Installed> = None;
     while let Ok(job) = rx.recv() {
-        let out = autoreleasepool(|_| {
+        autoreleasepool(|_| {
             let list = voices.get_or_insert_with(installed);
-            render(&synth, list, &job.text, &job.lang)
+            match job {
+                Job::Speak { text, lang, done } => {
+                    let _ = done.send(render(&synth, list, &text, &lang));
+                }
+                Job::Quality { lang, done } => {
+                    let _ = done.send(quality_of(list, &lang));
+                }
+            }
         });
-        let _ = job.done.send(out);
     }
 }
 
-/// The installed voices, named and localed as `say -v ?` names them, so `tts::pick_say_voice` makes the same pick.
-fn installed() -> Vec<(tts::SayVoice, Retained<AVSpeechSynthesisVoice>)> {
+/// The installed voices, with what `tts::pick_voice` ranks them by.
+fn installed() -> Installed {
     // SAFETY: class methods and getters without preconditions.
     unsafe {
         AVSpeechSynthesisVoice::speechVoices()
             .iter()
             .map(|v| {
-                let say = tts::SayVoice { name: v.name().to_string(), locale: v.language().to_string().replace('-', "_") };
-                (say, v)
+                let info = tts::VoiceInfo { id: v.identifier().to_string(), name: v.name().to_string(), locale: v.language().to_string(), quality: v.quality().0 as i64 };
+                (info, v)
             })
             .collect()
     }
+}
+
+/// The voice a sentence of `lang` is rendered with, built from its identifier.
+fn chosen(voices: &Installed, lang: &str) -> Option<Retained<AVSpeechSynthesisVoice>> {
+    let infos: Vec<tts::VoiceInfo> = voices.iter().map(|(i, _)| i.clone()).collect();
+    let id = tts::pick_voice(&infos, lang)?;
+    // SAFETY: a class method taking a string.
+    let built = unsafe { AVSpeechSynthesisVoice::voiceWithIdentifier(&NSString::from_str(&id)) };
+    built.or_else(|| voices.iter().find(|(i, _)| i.id == id).map(|(_, v)| v.clone()))
+}
+
+/// The quality (1 compact, 2 enhanced, 3 premium) of the voice a reply in `lang` would use.
+fn quality_of(voices: &Installed, lang: &str) -> Option<i64> {
+    let infos: Vec<tts::VoiceInfo> = voices.iter().map(|(i, _)| i.clone()).collect();
+    let id = tts::pick_voice(&infos, lang)?;
+    infos.iter().find(|i| i.id == id).map(|i| i.quality)
 }
 
 /// Collected samples of one utterance, and whether its last (empty) buffer has come.
@@ -88,13 +121,12 @@ struct Take {
     failed: Option<String>,
 }
 
-fn render(synth: &AVSpeechSynthesizer, voices: &[(tts::SayVoice, Retained<AVSpeechSynthesisVoice>)], text: &str, lang: &str) -> Result<Speech, String> {
+fn render(synth: &AVSpeechSynthesizer, voices: &Installed, text: &str, lang: &str) -> Result<Speech, String> {
     let said = tts::clean_for_speech(text);
     if said.is_empty() {
         return Ok(Speech { pcm: Vec::new(), sample_rate: 22_050 });
     }
-    let names: Vec<tts::SayVoice> = voices.iter().map(|(s, _)| s.clone()).collect();
-    let voice = tts::pick_say_voice(&names, lang).and_then(|name| voices.iter().find(|(s, _)| s.name == name).map(|(_, v)| v.clone()));
+    let voice = chosen(voices, lang);
     let take = Arc::new(Mutex::new(Take::default()));
     let (end_tx, end_rx) = sync_channel::<()>(1);
     let sink = Arc::clone(&take);
@@ -142,6 +174,7 @@ fn render(synth: &AVSpeechSynthesizer, voices: &[(tts::SayVoice, Retained<AVSpee
     unsafe {
         let utterance = AVSpeechUtterance::speechUtteranceWithString(&NSString::from_str(&said));
         utterance.setVoice(voice.as_deref());
+        utterance.setPostUtteranceDelay(SENTENCE_GAP);
         synth.writeUtterance_toBufferCallback(&utterance, RcBlock::as_ptr(&block));
     }
     if end_rx.recv_timeout(RENDER_LIMIT).is_err() {
@@ -167,9 +200,21 @@ fn speak_av(text: &str, lang: &str) -> Result<Speech, String> {
     engine()
         .lock()
         .map_err(|_| "speech: engine lock".to_owned())?
-        .send(Job { text: text.to_owned(), lang: lang.to_owned(), done })
+        .send(Job::Speak { text: text.to_owned(), lang: lang.to_owned(), done })
         .map_err(|_| "speech: the engine stopped".to_owned())?;
     wait.recv_timeout(RENDER_LIMIT + Duration::from_secs(2)).map_err(|_| "speech: no answer from the engine".to_owned())?
+}
+
+/// The best voice quality installed for `lang` (1 compact, 2 enhanced, 3 premium), asked of the engine thread. It waits
+/// behind the sentences already queued, so call it off the caller's thread. `None` when no voice of the language exists
+/// or the engine is not there.
+pub(super) fn best_quality(lang: &str) -> Option<i64> {
+    if BROKEN.load(Ordering::Acquire) {
+        return None;
+    }
+    let (done, wait) = sync_channel(1);
+    engine().lock().ok()?.send(Job::Quality { lang: lang.to_owned(), done }).ok()?;
+    wait.recv_timeout(RENDER_LIMIT * 4).ok()?
 }
 
 /// Pays the cold start of each language's voice in the background, before the first reply needs it.
@@ -198,7 +243,10 @@ impl Speaker for AvSpeaker {
             Ok(speech) => Ok(speech),
             Err(why) => {
                 tracing::debug!("{why}; speaking with say");
-                self.say.speak(sentence, lang)
+                // `say` does not end a sentence with the pause the in-process voice makes.
+                let mut speech = self.say.speak(sentence, lang)?;
+                super::speaker::pad_silence(&mut speech, SENTENCE_GAP);
+                Ok(speech)
             }
         }
     }

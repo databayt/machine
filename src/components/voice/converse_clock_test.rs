@@ -228,3 +228,29 @@ fn a_new_turn_flushes_the_open_one_and_flush_with_nothing_open_is_none() {
     assert!(t.flush().is_none());
     assert!(tracker().flush().is_none());
 }
+
+#[test]
+fn an_acknowledgement_is_not_the_replys_first_audio() {
+    let base = Instant::now(); // speech ended at base + 300 ms
+    let mut t = open_turn(base);
+    t.ack(base + ms(1_500)); // the ack is handed over and plays until +1 500
+    t.playing(true, base + ms(1_250)); // the page starts the ack
+    t.playing(false, base + ms(1_500));
+    t.audio(base + ms(1_800)); // the reply's own first sentence is ready
+    t.playing(true, base + ms(1_830));
+    t.playing(false, base + ms(2_500));
+    let row = t.reply_done(ReplySource::Haiku).expect("row");
+    assert_eq!(row.ms.first_audio, Some(1_530), "the first real sentence, not the ack");
+}
+
+#[test]
+fn a_reply_that_follows_the_ack_without_a_pause_is_heard_when_the_ack_ends() {
+    let base = Instant::now();
+    let mut t = open_turn(base);
+    t.ack(base + ms(1_500));
+    t.playing(true, base + ms(1_250));
+    t.audio(base + ms(1_400)); // the page is still on the ack: no new playing event will come
+    t.playing(false, base + ms(2_500));
+    let row = t.reply_done(ReplySource::Haiku).expect("row");
+    assert_eq!(row.ms.first_audio, Some(1_200));
+}

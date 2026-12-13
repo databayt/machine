@@ -556,3 +556,15 @@ fn a_piece_with_no_words_does_not_shift_the_next_turns_clock() {
 #[cfg(test)]
 #[path = "converse_early_test.rs"]
 mod early;
+
+#[cfg(test)]
+#[path = "converse_ack_rig_test.rs"]
+mod ack_rig;
+
+#[cfg(test)]
+#[path = "converse_hold_rig_test.rs"]
+mod hold_rig;
+
+#[cfg(test)]
+#[path = "converse_join_rig_test.rs"]
+mod join_rig;

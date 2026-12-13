@@ -18,7 +18,7 @@ use std::{
     time::Duration,
 };
 
-use super::{hotwords::PROMPT_MAX_CHARS, types::SessionEvent, types::VoiceError};
+use super::{converse::hold::HoldLink, hotwords::PROMPT_MAX_CHARS, types::SessionEvent, types::VoiceError};
 
 #[path = "session_vad.rs"]
 pub mod vad;
@@ -27,36 +27,15 @@ mod whisper;
 #[path = "session_slot.rs"]
 mod slot;
 
+#[path = "session_job.rs"]
+mod job;
+
+pub use job::{Job, Transcriber};
 pub use slot::Slot;
 pub use whisper::WhisperTranscriber;
 
 /// Where events go (the page's `Channel`, or a collector in tests).
 pub type Sink = Arc<dyn Fn(SessionEvent) + Send + Sync>;
-
-/// What one decode is asked for.
-#[derive(Debug, Clone)]
-pub struct Job {
-    /// 16 kHz mono.
-    pub pcm: Vec<f32>,
-    /// Interim (draft model, may be refused when busy) or final.
-    pub draft: bool,
-    /// Forced language; `None` lets the model listen.
-    pub lang: Option<String>,
-    /// Detect the language (the first long piece): the answer's language is what the session locks.
-    pub detect: bool,
-    pub prompt: String,
-    /// A final decode of a piece that is still open, started early in its closing pause (`Some` holds the detector's
-    /// `loud()` count when it was taken). It is not a piece of its own: the real final job follows with the same audio
-    /// (and may be answered from this result), or with other audio when speech resumed.
-    pub early: Option<u64>,
-}
-
-/// Blocking speech-to-text, `(text, language)`.
-pub trait Transcriber: Send + Sync + 'static {
-    /// # Errors
-    /// `PartialBusy` for a draft that cannot run now, else any decode failure.
-    fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError>;
-}
 
 #[derive(Clone)]
 pub struct SessionConfig {
@@ -70,6 +49,8 @@ pub struct SessionConfig {
     /// Run interims (a draft model is on disk).
     pub interims: bool,
     pub vad: vad::VadConfig,
+    /// A conversation's link to the tap: a hold the early decode asks for is applied here (`converse_hold.rs`).
+    pub hold: Option<Arc<HoldLink>>,
     /// Audio between interims (16 000 = 1 s).
     pub interim_every: usize,
     /// A first piece this long may fix the language (48 000 = 3 s).
@@ -88,6 +69,7 @@ impl SessionConfig {
             hot_prompt,
             interims: true,
             vad: vad::VadConfig::default(),
+            hold: None,
             interim_every: 16_000,
             lock_after: 48_000,
             safety: Duration::from_secs(8),
@@ -205,6 +187,9 @@ impl Worker {
                 vad::Out::Level(rms) => self.emit(SessionEvent::Level { session, rms }),
                 vad::Out::Silent => self.emit(SessionEvent::SilentInput { session }),
                 vad::Out::Piece(piece) => {
+                    if let Some(link) = &self.cfg.hold {
+                        link.set_merged(self.vad.merged());
+                    }
                     let job = self.job(piece, false);
                     let result = self.tr.transcribe(&job);
                     self.settle(&job, result);
@@ -229,6 +214,10 @@ impl Worker {
         self.since_interim = 0;
         if let Err(e) = self.tr.transcribe(&job) {
             tracing::debug!("voice early decode: {e}");
+        }
+        // The decode may have asked to wait longer: applied before the next frame, so at the same audio position.
+        if let Some(frames) = self.cfg.hold.as_ref().map(|l| l.take()).filter(|n| *n > 0) {
+            self.vad.hold(frames);
         }
     }
 

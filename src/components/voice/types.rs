@@ -130,8 +130,9 @@ pub enum ConverseEvent {
     Level { session: u32, rms: f32 },
     /// Grey live words of the user's current piece.
     Interim { session: u32, text: String },
-    /// The user's turn ended; the brain starts.
-    UserFinal { session: u32, turn: u32, text: String, lang: String },
+    /// The user's turn ended; the brain starts. `replaces` is an earlier turn whose words this one continues (a pause split
+    /// a sentence): the page drops that turn's lines and shows this one in their place.
+    UserFinal { session: u32, turn: u32, text: String, lang: String, replaces: Option<u32> },
     /// Waiting for the brain's first words.
     Thinking { session: u32, turn: u32 },
     /// Reply text as it arrives (append).
@@ -147,6 +148,8 @@ pub enum ConverseEvent {
     HandedOff { session: u32, turn: u32, dept: String, text: String },
     /// Two seconds of a dead microphone.
     SilentInput { session: u32 },
+    /// A hint for the person, shown with the status (a better voice can be installed). Not an error; once per start.
+    Notice { session: u32, text: String },
     /// Shown once; the session goes on.
     Error { session: u32, msg: String },
     /// After `stop`: nothing more will come.

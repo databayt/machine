@@ -110,3 +110,18 @@ test("seq queue: flush releases the rest sorted, drop forgets, a stuck gap is sk
   g.push(5, 3, 3)
   assert.deepEqual(g.push(5, 4, 4), [1, 2, 3, 4])
 })
+
+test("a user_final that replaces a turn takes its place, with its cancelled reply", () => {
+  const s = run([
+    START,
+    { session: S, kind: "user_final", turn: 1, text: "one", lang: "en" },
+    { session: S, kind: "reply_delta", turn: 1, text: "partial" },
+    { session: S, kind: "barge_in", turn: 1 },
+    { session: S, kind: "user_final", turn: 2, text: "one two", lang: "en", replaces: 1 },
+  ])
+  assert.deepEqual(
+    s.lines.map((l) => [l.who, l.text, l.turn]),
+    [["you", "one two", 2]],
+  )
+  assert.equal(s.phase, "thinking")
+})

@@ -196,9 +196,10 @@ fn muting_drops_the_early_brain() {
 
 #[test]
 fn a_reply_in_flight_blocks_the_early_brain() {
-    let r = rig(FakeBrain::new(vec![BrainEvent::Delta("Well, ".into())], true));
+    // The first reply has spoken (a silent one would be joined to the next question: `converse_join.rs`).
+    let r = rig(FakeBrain::new(vec![BrainEvent::Delta("Well. ".into())], true));
     r.feed(&utterance());
-    r.wait("first words", |e| e.iter().any(|x| matches!(x, ConverseEvent::ReplyDelta { .. })));
+    r.wait("first words", |e| e.iter().any(|x| matches!(x, ConverseEvent::ReplyAudio { .. })));
     // A second question while the first reply is still going: its history is only known once that reply is cut off.
     r.feed(&speech_then_part_of_the_pause());
     std::thread::sleep(Duration::from_millis(200));

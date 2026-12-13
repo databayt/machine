@@ -29,6 +29,28 @@ No early brain starts while a reply is in flight (its history is only known once
 the 25 s limit could cut before the pause ends. Barge-in, interrupt, mute, stop and the forced cut behave as before.
 A cancelled early brain is still one call to kun's talk route (and its monthly cap).
 
+## The voice (machine#210)
+- **Voice pick** (`speaker_av.rs`, `tts::pick_voice`): the best installed voice by quality (premium, then enhanced, then
+  compact), then a well-known name, then a usual region. Novelty voices, the Eloquence and old speech-synthesis voices, and
+  other languages are never chosen. Every sentence ends with a 0.12 s pause (`postUtteranceDelay`, which the renderer does
+  write into the buffers; the `say` fallback is padded with silence instead). `warm` renders with the chosen voice.
+- **Notice** (`actions_notice.rs`): when the best voice for the conversation's language (both, when it is not known) is
+  compact, `notice` tells the person how to download a Premium one. It is a `ConverseEvent::Notice`, shown with the status.
+- **First sound sooner** (`converse_split.rs`): the first piece of a reply is cut at its first comma once the open text is
+  over 40 characters, if that leaves at least 20 characters; after it the 120-character rule applies.
+- **A sign of listening** (`converse_ack.rs`, off unless `ConverseConfig.ack`): "Mm." / "Okay." (ar: "طيب." / "أيوه.") are
+  rendered when the conversation starts. 700 ms into a turn, with no audio of the reply ready and the turn before not acked,
+  one is sent as the reply's `reply_audio` with `seq` 0; the reply's own sentences follow from `seq` 1, so the page's
+  in-order queue needs no change. The turn log's `first_audio` stays the first real sentence (`Tracker::ack`).
+- **Patience mid-thought** (`converse_hold.rs`): when the early decode ends on a connective or a filler (and, but, so,
+  because, um, uh, like, or; و بس يعني عشان لأنو لكن; never after a `?`), the detector waits 900 ms for that piece, once, and
+  no early brain starts. The tap asks through a `HoldLink` the session worker reads right after the early decode returns.
+  Speech that comes back inside the extra pause continues the piece and the next pause is the plain 500 ms.
+- **Join a split turn** (`converse_join.rs`): a `Final` that arrives while the previous reply has said nothing (an ack does
+  not count) and began under 6 s ago is asked together with the previous turn's words. The new `user_final` carries
+  `replaces` (the earlier turn); the page drops that turn's lines. Neither half nor the cancelled reply enters the history
+  on its own. A reply that has spoken is cut off by barge-in as before.
+
 ## Privacy (machine#194)
 A live conversation leaves the computer. Since 2026-12-13 the owner lets Kun's own loop talk in **every** department
 and chat: each turn (and up to 20 earlier ones) goes to kun's talk route, private departments included.
@@ -53,7 +75,7 @@ and chat: each turn (and up to 20 earlier ones) goes to kun's talk route, privat
 |---|---|---|
 | `level` | `rms: f32` | mic level, ~20/s |
 | `interim` | `text` | grey live words of the user's current piece |
-| `user_final` | `turn: u32`, `text`, `lang` | the user's turn ended (VAD hangover 500 ms); the brain starts, or, with the early final, already has |
+| `user_final` | `turn: u32`, `text`, `lang`, `replaces: u32\|null` | the user's turn ended (VAD hangover 500 ms); the brain starts, or, with the early final, already has. `replaces`: an earlier turn this one continues (see "Join a split turn") |
 | `thinking` | `turn` | waiting for the brain's first words |
 | `reply_delta` | `turn`, `text` | reply text as it arrives (append) |
 | `reply_audio` | `turn`, `seq: u32` (from 0 each turn), `sample_rate: u32`, `pcm: String` | base64 of LE i16 mono; play in `seq` order |
@@ -61,6 +83,7 @@ and chat: each turn (and up to 20 earlier ones) goes to kun's talk route, privat
 | `barge_in` | `turn` | the user spoke over the reply: stop playback now, drop queued audio of `turn` |
 | `handed_off` | `turn`, `dept`, `text` | the brain asked for real work: the page sends `text` to the chat for `dept` |
 | `silent_input` | | 2 s of dead mic |
+| `notice` | `text` | a hint, not an error (a better voice can be installed) |
 | `error` | `msg` | shown once, the session goes on |
 | `closed` | | after stop |
 

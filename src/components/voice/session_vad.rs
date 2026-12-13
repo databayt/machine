@@ -76,6 +76,15 @@ pub struct Vad {
     level_sq: f32,
     level_n: usize,
     loud: u64,
+    /// The hangover of the open piece when it was raised (`hold`); 0 = the configured one.
+    limit: usize,
+    /// A hold was used on the open piece: it is asked for once per piece.
+    held: bool,
+    /// The piece's loud-frame count when speech came back inside a hold's extra pause.
+    resumed_at: Option<usize>,
+    /// Pieces whose hold was spent on a pause that speech then broke: a detector with the plain hangover, fed the same
+    /// audio, closed one more piece there (a resumed run that is only a blip does not count, it is not a piece there).
+    merged: u64,
 }
 
 impl Vad {
@@ -95,6 +104,10 @@ impl Vad {
             level_sq: 0.0,
             level_n: 0,
             loud: 0,
+            limit: 0,
+            held: false,
+            resumed_at: None,
+            merged: 0,
         }
     }
 
@@ -102,6 +115,28 @@ impl Vad {
     #[must_use]
     pub fn loud(&self) -> u64 {
         self.loud
+    }
+
+    /// Pieces whose hold was spent on a pause that speech then broke (see the field).
+    #[must_use]
+    pub fn merged(&self) -> u64 {
+        self.merged
+    }
+
+    /// The open piece's pause is waited out for `frames` quiet frames instead of the configured hangover, this once: the
+    /// listener thinks the person has not finished. Ignored when no piece is open, when one was held already, when the
+    /// pause is already as long, or when the length limit could cut the piece first. The hold ends when the piece closes,
+    /// or when speech comes back (the next pause is the plain one).
+    pub fn hold(&mut self, frames: usize) {
+        let room = self.buf.len() + frames.saturating_sub(self.quiet) * FRAME < self.cfg.max_piece;
+        if self.open && !self.held && frames > self.cfg.hangover && self.quiet < self.cfg.hangover && room {
+            (self.limit, self.held) = (frames, true);
+        }
+    }
+
+    /// Quiet frames that end the open piece now.
+    fn hangover(&self) -> usize {
+        if self.limit > 0 { self.limit } else { self.cfg.hangover }
     }
 
     /// Feeds samples (any length); returns what the whole frames in them produced, in order.
@@ -157,6 +192,9 @@ impl Vad {
         if self.open {
             self.buf.extend_from_slice(frame);
             if loud {
+                if self.limit > 0 && self.quiet >= self.cfg.hangover {
+                    (self.resumed_at, self.limit) = (Some(self.speech), 0);
+                }
                 self.speech += 1;
                 self.quiet = 0;
             } else {
@@ -165,8 +203,8 @@ impl Vad {
             if let Some(early) = self.early() {
                 out.push(Out::Early(early));
             }
-            if self.quiet >= self.cfg.hangover || self.buf.len() >= self.cfg.max_piece {
-                let forced = self.quiet < self.cfg.hangover;
+            if self.quiet >= self.hangover() || self.buf.len() >= self.cfg.max_piece {
+                let forced = self.quiet < self.hangover();
                 if let Some(p) = self.close() {
                     out.push(Out::Piece(p));
                 }
@@ -208,8 +246,15 @@ impl Vad {
         if self.quiet > self.cfg.trail {
             buf.truncate(buf.len() - (self.quiet - self.cfg.trail) * FRAME);
         }
+        let resumed = self.resumed_at.is_some_and(|at| self.speech - at >= self.cfg.min_speech);
+        self.merged += u64::from(kept && resumed);
         (self.open, self.speech, self.quiet) = (false, 0, 0);
+        (self.limit, self.held, self.resumed_at) = (0, false, None);
         self.ring.clear();
         kept.then_some(buf)
     }
 }
+
+#[cfg(test)]
+#[path = "session_vad_test.rs"]
+mod tests;

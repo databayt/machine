@@ -58,3 +58,15 @@ fn what_is_not_a_16_bit_pcm_wav_is_refused() {
     float[20] = 3; // format 3: IEEE float
     assert!(parse_wav(&float).is_err());
 }
+
+#[test]
+fn a_sentence_gets_its_pause_as_silence_and_an_empty_one_stays_empty() {
+    let mut speech = Speech { pcm: vec![5, -5], sample_rate: 24_000 };
+    pad_silence(&mut speech, 0.12);
+    assert_eq!(speech.pcm.len(), 2 + 2_880, "0.12 s at 24 kHz");
+    assert_eq!(&speech.pcm[..2], &[5, -5]);
+    assert!(speech.pcm[2..].iter().all(|s| *s == 0));
+    let mut none = Speech { pcm: Vec::new(), sample_rate: 24_000 };
+    pad_silence(&mut none, 0.12);
+    assert_eq!(none.pcm.len(), 0);
+}

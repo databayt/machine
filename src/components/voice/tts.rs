@@ -54,6 +54,45 @@ pub fn pick_say_voice(voices: &[SayVoice], lang: &str) -> Option<String> {
         .map(|v| v.name.clone())
 }
 
+/// One voice the in-process engine can use (`AVSpeechSynthesisVoice`): its identifier, name, locale (`en-US`, `ar-001`)
+/// and quality (1 compact, 2 enhanced, 3 premium).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VoiceInfo {
+    pub id: String,
+    pub name: String,
+    pub locale: String,
+    pub quality: i64,
+}
+
+/// Voices that are a joke or a synthesizer from the past, never the voice of a reply.
+const NOVELTY: [&str; 27] = [
+    "Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Wobble", "Fred", "Good News", "Jester", "Organ", "Superstar", "Trinoids", "Whisper",
+    "Zarvox", "Junior", "Ralph", "Kathy", "Grandma", "Grandpa", "Eddy", "Flo", "Reed", "Rocko", "Sandy", "Shelley",
+];
+
+/// The name without a ` (English (US))` tail.
+fn base_name(name: &str) -> &str {
+    name.split(" (").next().unwrap_or(name).trim()
+}
+
+/// The best installed voice for `lang` (`ar` / `en`), by id: higher quality first, then a well-known name, then a usual
+/// region over another. A novelty voice, a voice of another language and a speech-synthesis add-on are never chosen.
+#[must_use]
+pub fn pick_voice(voices: &[VoiceInfo], lang: &str) -> Option<String> {
+    let (names, regions): (&[&str], &[&str]) = if lang == "ar" { (&["Majed", "Maged", "Laila", "Tarik"], &["ar-001", "ar-sa"]) } else { (&["Ava", "Zoe", "Nora", "Samantha", "Daniel"], &["en-us", "en-gb"]) };
+    let locale = |v: &VoiceInfo| v.locale.replace('_', "-").to_lowercase();
+    let usable = |v: &&VoiceInfo| {
+        let id = v.id.to_lowercase();
+        locale(v).split('-').next() == Some(lang) && !NOVELTY.contains(&base_name(&v.name)) && !id.contains("eloquence") && !id.contains("speech.synthesis")
+    };
+    let rank = |v: &&VoiceInfo| {
+        let name = names.iter().position(|n| base_name(&v.name) == *n).unwrap_or(names.len());
+        let region = regions.iter().position(|r| locale(v) == *r).unwrap_or(regions.len());
+        (std::cmp::Reverse(v.quality), name, region)
+    };
+    voices.iter().filter(usable).min_by_key(rank).map(|v| v.id.clone())
+}
+
 /// Drops what a voice should not read aloud: code blocks, markdown marks, links.
 #[must_use]
 pub fn clean_for_speech(text: &str) -> String {
@@ -217,3 +256,7 @@ pub async fn speak(text: &str, lang: &str) -> Result<(), VoiceError> {
 pub fn stop() {
     STOP.notify_waiters();
 }
+
+#[cfg(test)]
+#[path = "tts_test.rs"]
+mod tests;

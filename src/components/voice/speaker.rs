@@ -42,6 +42,16 @@ pub(super) fn parse_wav(bytes: &[u8]) -> Result<Speech, String> {
     Err("no audio in the WAV".into())
 }
 
+/// Appends `secs` of silence to a sentence, when it has any sound: the pause between two spoken sentences.
+pub(super) fn pad_silence(speech: &mut Speech, secs: f64) {
+    if speech.pcm.is_empty() {
+        return;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a small positive count of samples
+    let extra = (secs * f64::from(speech.sample_rate)).round() as usize;
+    speech.pcm.resize(speech.pcm.len() + extra, 0);
+}
+
 /// The OS voice.
 #[derive(Default)]
 pub(super) struct SaySpeaker {

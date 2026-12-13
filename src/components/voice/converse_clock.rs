@@ -117,6 +117,8 @@ struct Open {
     playing: bool,
     got_audio: bool,
     quiet: Option<Instant>,
+    /// When the spoken acknowledgement (`converse_ack.rs`) ends: it is audio, but not the reply's.
+    acked: Option<Instant>,
 }
 
 /// Owns the lifecycle of the turns of one conversation and returns each finished turn's row. Pure: every time is passed in.
@@ -172,7 +174,7 @@ impl Tracker {
             None => TurnClock::start(at, true),
         };
         clock.mark(Stage::Transcript, at);
-        let open = Open { clock, lang: lang.to_owned(), source: None, cut: false, playing: false, got_audio: false, quiet: None };
+        let open = Open { clock, lang: lang.to_owned(), source: None, cut: false, playing: false, got_audio: false, quiet: None, acked: None };
         self.open = Some(open);
         prev
     }
@@ -188,7 +190,18 @@ impl Tracker {
     pub fn audio(&mut self, at: Instant) {
         if let Some(o) = self.open.as_mut() {
             o.clock.mark(Stage::AudioReady, at);
+            // The page is still playing the acknowledgement and goes on without a pause: the reply is heard when it ends.
+            if let (false, true, Some(end)) = (o.got_audio, o.playing, o.acked) {
+                o.clock.mark(Stage::FirstAudio, end.max(at));
+            }
             (o.got_audio, o.quiet) = (true, None);
+        }
+    }
+
+    /// An acknowledgement was handed to the page; it will be heard until `ends`. It is not the reply's first audio.
+    pub fn ack(&mut self, ends: Instant) {
+        if let Some(o) = self.open.as_mut() {
+            o.acked = Some(ends);
         }
     }
 
@@ -198,7 +211,10 @@ impl Tracker {
         let o = self.open.as_mut()?;
         o.playing = on;
         if on {
-            o.clock.mark(Stage::FirstAudio, at);
+            // Only the acknowledgement is playing: `FirstAudio` waits for the reply's own first sentence.
+            if o.acked.is_none() || o.got_audio {
+                o.clock.mark(Stage::FirstAudio, at);
+            }
             o.quiet = None;
             return None;
         }

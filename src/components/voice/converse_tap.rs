@@ -11,9 +11,13 @@ use std::{
     },
 };
 
-use super::super::{
-    session::{Job, Transcriber},
-    types::VoiceError,
+use super::{
+    super::{
+        namefix,
+        session::{Job, Transcriber},
+        types::VoiceError,
+    },
+    hold::{HOLD_FRAMES, HoldLink, trails_off},
 };
 
 /// What an early decode found.
@@ -40,11 +44,19 @@ pub(super) struct LangTap {
     count: AtomicU32,
     /// Numbers of the pieces that will be answered by a `Final` or an `Error` (not the ones that decoded to nothing).
     heard: Mutex<VecDeque<u32>>,
+    /// Shared with the session worker: where a hold is asked for, and the detector's merged count is read.
+    hold: Option<Arc<HoldLink>>,
 }
 
 impl LangTap {
     pub(super) fn new(inner: Arc<dyn Transcriber>, on_early: Option<OnEarly>) -> Self {
-        Self { inner, on_early, early: Mutex::new(None), last: Mutex::new(None), count: AtomicU32::new(0), heard: Mutex::new(VecDeque::new()) }
+        Self { inner, on_early, early: Mutex::new(None), last: Mutex::new(None), count: AtomicU32::new(0), heard: Mutex::new(VecDeque::new()), hold: None }
+    }
+
+    /// Lets the tap ask the session worker to wait longer for a piece that trails off (`converse_hold.rs`).
+    pub(super) fn with_hold(mut self, hold: Option<Arc<HoldLink>>) -> Self {
+        self.hold = hold;
+        self
     }
 
     /// The language the decoder reported for the last final piece.
@@ -52,7 +64,8 @@ impl LangTap {
         self.last.lock().ok().and_then(|l| l.clone())
     }
 
-    /// The number of the piece the next `Final` / `Error` event answers.
+    /// The number of the piece the next `Final` / `Error` event answers, as the actor's own detector numbers it: a piece
+    /// the session held through a break in the speech is one piece here and was two there (`Vad::merged`).
     pub(super) fn next_piece(&self) -> Option<u32> {
         self.heard.lock().ok()?.pop_front()
     }
@@ -69,7 +82,8 @@ impl Transcriber for LangTap {
         let piece = (!job.draft).then(|| self.count.fetch_add(1, Ordering::SeqCst));
         let res = hit.map_or_else(|| self.inner.transcribe(job), Ok);
         // The session answers a final job with `Final` or `Error` unless it decoded to no words: only those are queued.
-        if let Some(n) = piece
+        let merged = self.hold.as_ref().map_or(0, |h| h.merged());
+        if let Some(n) = piece.map(|n| n + merged)
             && !matches!(&res, Ok((text, _)) if text.is_empty())
             && let Ok(mut heard) = self.heard.lock()
         {
@@ -95,6 +109,11 @@ impl LangTap {
         }
         if let Ok(mut early) = self.early.lock() {
             *early = Some((job.pcm.clone(), res.clone()));
+        }
+        // The words stop on a connective or a filler: the person is not done. Wait longer, and start no brain on them.
+        if let Some(link) = self.hold.as_ref().filter(|_| trails_off(&namefix::fix(res.0.trim()))) {
+            link.ask(HOLD_FRAMES);
+            return Ok(res);
         }
         if let Some(on_early) = &self.on_early {
             on_early(Early { text: res.0.clone(), loud });

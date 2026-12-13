@@ -6,7 +6,7 @@
 export type ConverseEvent = { session: number } & (
   | { kind: "level"; rms: number }
   | { kind: "interim"; text: string }
-  | { kind: "user_final"; turn: number; text: string; lang: string }
+  | { kind: "user_final"; turn: number; text: string; lang: string; replaces?: number | null }
   | { kind: "thinking"; turn: number }
   | { kind: "reply_delta"; turn: number; text: string }
   | { kind: "reply_audio"; turn: number; seq: number; sample_rate: number; pcm: string }
@@ -14,6 +14,7 @@ export type ConverseEvent = { session: number } & (
   | { kind: "barge_in"; turn: number }
   | { kind: "handed_off"; turn: number; dept: string; text: string }
   | { kind: "silent_input" }
+  | { kind: "notice"; text: string }
   | { kind: "error"; msg: string }
   | { kind: "closed" }
 )
@@ -71,7 +72,9 @@ export function reduce(s: ConverseState, ev: ConverseAction): ConverseState {
       return { ...s, lines, silent: false, phase: s.phase === "idle" ? "listening" : s.phase }
     }
     case "user_final": {
-      const base = lastIsInterim(s.lines) ? s.lines.slice(0, -1) : s.lines
+      const kept = lastIsInterim(s.lines) ? s.lines.slice(0, -1) : s.lines
+      // A pause split a sentence: this turn continues an earlier one, whose lines (and cancelled reply) give way.
+      const base = ev.replaces == null ? kept : kept.filter((l) => l.turn !== ev.replaces)
       const text = ev.text.trim()
       const lines = text ? [...base, { who: "you" as const, text, final: true, turn: ev.turn }] : base
       return { ...s, lines, turn: ev.turn, phase: text ? "thinking" : "listening", silent: false }
@@ -102,6 +105,8 @@ export function reduce(s: ConverseState, ev: ConverseAction): ConverseState {
       return { ...s, handoff: { dept: ev.dept, text: ev.text, turn: ev.turn } }
     case "silent_input":
       return { ...s, silent: true }
+    case "notice":
+      return s // shown by the page, not part of the transcript
     case "error":
       return { ...s, error: ev.msg }
     case "closed":
