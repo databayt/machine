@@ -17,14 +17,14 @@ import { Thumb } from "./parts"
 import { PostCard } from "./post-card"
 import { markOf, productOf, whenText } from "./pure"
 import type { QueueItem } from "./types"
-import { usePostDialog } from "./use-post-dialog"
+import { usePostDialog, type Intent } from "./use-post-dialog"
 import type { useQueue } from "./use-queue"
 import type { Social } from "./use-social"
 
-export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: Social; q: ReturnType<typeof useQueue>; isAr: boolean; onClose: () => void }) {
+export function PostDialog({ item, s, q, isAr, onClose, intent }: { item: QueueItem; s: Social; q: ReturnType<typeof useQueue>; isAr: boolean; onClose: () => void; /** What it opens on (from the queue list menu): a step, or the editor. */ intent?: Intent }) {
   const t = tr(isAr)
   const config = s.config as NonNullable<Social["config"]>
-  const d = usePostDialog({ item, s, q, isAr, onClose })
+  const d = usePostDialog({ item, s, q, isAr, onClose, intent })
   const product = productOf(config, item.brand)
   const name = product ? (isAr ? product.label.ar : product.label.en) : item.brand
   return (
@@ -33,7 +33,7 @@ export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: 
         dir={isAr ? "rtl" : "ltr"}
         // Esc closes the dialog only, not the gear panel behind it (its Esc listener sits on the window).
         onEscapeKeyDown={(e) => e.stopPropagation()}
-        className="max-h-[min(46rem,calc(100vh-8rem))] w-[390px] gap-0 overflow-y-auto p-0 sm:max-w-[390px]"
+        className="max-h-[calc(100vh-2rem)] w-[390px] gap-0 overflow-y-auto p-0 sm:max-w-[390px]"
       >
         <DialogTitle className="sr-only">{t(copy.openPost)}</DialogTitle>
         <DialogDescription className="sr-only">{name}</DialogDescription>
@@ -58,7 +58,7 @@ export function PostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: 
           {d.mediaChanged && item.state === "waiting" ? <p className="text-muted-foreground text-xs">{t(copy.mediaOnApprove)}</p> : null}
           {d.outcome ? <OutcomeView o={d.outcome} channels={config.channels} isAr={isAr} /> : null}
           <StepPanel item={item} d={d} isAr={isAr} />
-          <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} />
+          {d.step === "ad" ? <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} /> : null}
         </div>
       </DialogContent>
     </Dialog>

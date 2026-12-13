@@ -19,18 +19,20 @@ import type { DismissReason, QueueItem } from "./types"
 import type { Social } from "./use-social"
 import type { useQueue } from "./use-queue"
 
-export type Step = "idle" | "time" | "send" | "remove" | "reject" | "why"
+export type Step = "idle" | "time" | "send" | "remove" | "reject" | "why" | "ad"
+/** What the dialog opens on: a step, or the text editor ("edit"). */
+export type Intent = Step | "edit"
 
-export function usePostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: Social; q: ReturnType<typeof useQueue>; isAr: boolean; onClose: () => void }) {
+export function usePostDialog({ item, s, q, isAr, onClose, intent = "idle" }: { item: QueueItem; s: Social; q: ReturnType<typeof useQueue>; isAr: boolean; onClose: () => void; intent?: Intent }) {
   const t = tr(isAr)
   const available = channelsFor(s.config, item.brand)
   const [typed, setTyped] = useState<string | null>(null)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(intent === "edit")
   const [media, setMedia] = useState<string[] | null>(null)
   const [library, setLibrary] = useState(false)
   const [channels, setChannels] = useState(() => defaultChannels(available))
   const [when, setWhen] = useState(() => plannedLocal(item.when))
-  const [step, setStep] = useState<Step>("idle")
+  const [step, setStep] = useState<Step>(intent === "edit" ? "idle" : intent)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [spent, setSpent] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
