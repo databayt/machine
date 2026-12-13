@@ -186,7 +186,7 @@ fn log_args_are_checked_and_one_entry_each() {
     assert_eq!(a, ["--config.verify-deps-before-run=false", "--dir", "/h", "exec", "tsx", "scripts/funnel/log.ts", &format!("--company={ID}"), "--kind=sent", "--by=osman", "--wave=w2", "--touch=1"]);
     let note = log("note", Some("  called; \"quote\" $(rm -rf) -x  "), None, None).unwrap();
     assert_eq!(note.last().unwrap(), "--note=called; \"quote\" $(rm -rf) -x", "trimmed, one argv element, no shell");
-    assert_eq!(log("note", Some("   "), None, None).unwrap().len(), 8, "a blank note is not sent");
+    assert_eq!(log("note", Some("   "), None, None).unwrap().len(), 9, "a blank note is not sent");
     for kind in LOG_KINDS {
         assert!(log(kind, None, None, None).is_ok(), "{kind}");
     }

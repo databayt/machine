@@ -95,6 +95,11 @@ why: Why | null, };
  */
 export type Draft = { wave: string, touch: number, text: string, };
 
+/**
+ * What an edit of a message did: the version that holds the text now, and the approved waves left on the old words.
+ */
+export type Edited = { variantId: string, kept: Array<string>, };
+
 export type FundingApproval = { by: string, at: string, };
 
 export type FundingProgram = { id: string, name: string, type: string, status: string, rung: number | null, deadline: string | null, country: string | null, amountUsd: number | null, equity: string | null, applyUrl: string | null, programUrl: string | null, beneficiary: string | null, inWave: boolean, variant: string | null, };
@@ -322,8 +327,3 @@ market: string, };
  * A sentence in both languages (why a move asks for a yes).
  */
 export type Why = { en: string, ar: string, };
-
-/**
- * What an edit of a message did: the version that holds the text now, and the approved waves left on the old words.
- */
-export type Edited = { variantId: string, kept: Array<string>, };
