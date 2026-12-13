@@ -31,6 +31,19 @@ fn api() -> Result<&'static HttpApi, String> {
     Ok(API.get_or_init(|| built))
 }
 
+/// Opens the connection to kun and wakes its server when a conversation starts, so the first turn does not pay for a
+/// TLS handshake and a cold server on top of the model (machine#202). Fire and forget: a failure only means it was not
+/// warmed.
+pub(super) fn warm() {
+    tauri::async_runtime::spawn(async {
+        if let Ok(api) = api() {
+            let t = std::time::Instant::now();
+            let ok = crate::network::api::Api::get(api, "/api/health").await.is_ok();
+            tracing::debug!("talk: warmed the connection in {} ms (ok: {ok})", t.elapsed().as_millis());
+        }
+    });
+}
+
 /// One server-sent event of the contract.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Wire {
@@ -110,7 +123,10 @@ impl Brain for TalkBrain {
 
 /// The server's stream. `Err` means nothing was said and the 2B may try.
 async fn remote(req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) -> Result<(), String> {
+    let sent = std::time::Instant::now();
     let mut res = api()?.post_stream(PATH, request_body(req), LIMIT).await.map_err(|e| e.to_string())?;
+    // The server sends its headers with its first event, so this is the whole server path: auth, budget, model.
+    tracing::debug!("talk: first answer from kun after {} ms", sent.elapsed().as_millis());
     let (mut lines, mut spoke) = (Lines::default(), false);
     loop {
         if req.cancel.load(Ordering::Acquire) {

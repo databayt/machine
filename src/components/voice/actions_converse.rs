@@ -55,6 +55,8 @@ pub(super) async fn voice_converse_start(
     // A voice's first sentence is cold (about 2 s): pay it now, while the person is still speaking.
     #[cfg(target_os = "macos")]
     super::speaker_av::warm(lang.as_deref());
+    // And the connection to kun's talk route, while the person is still speaking.
+    super::talk::warm();
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
     history.drain(..history.len().saturating_sub(HISTORY_MAX));
