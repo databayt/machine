@@ -72,6 +72,8 @@ export function useQueueManager(q: ReturnType<typeof useQueue>, isAr: boolean) {
       if (!at) return setMessage(t(copy.needTime))
       await q.run({ op: "move", items: [{ kind: item.source === "draft" ? "draft" : "scheduled", id: item.id, from: item.when, at }] })
     })
+  const pause = (item: QueueItem) => void guard(async () => void (await q.run({ op: "pause", id: item.id })))
+  const resume = (item: QueueItem) => void guard(async () => void (await q.run({ op: "resume", id: item.id })))
   const drop = (key: string, onto: string) => {
     const moves = planDrop(all, key, onto, Date.now())
     if (moves.length) void guard(async () => void (await q.move(moves)))
@@ -93,6 +95,6 @@ export function useQueueManager(q: ReturnType<typeof useQueue>, isAr: boolean) {
       setAsk(false)
     })
 
-  return { filter, setFilter, arrange, setArrange, shown, all, chosen, selected: live, toggle, askRemove, ask, selectShown, clear, message: message ?? q.notice, busy, spread, toDate, setTime, drop, archive, remove, say: setMessage }
+  return { filter, setFilter, arrange, setArrange, shown, all, chosen, selected: live, toggle, askRemove, ask, selectShown, clear, message: message ?? q.notice, busy, spread, toDate, setTime, pause, resume, drop, archive, remove, say: setMessage }
 }
 export type Manager = ReturnType<typeof useQueueManager>
