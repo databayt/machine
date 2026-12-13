@@ -3,19 +3,27 @@
 // sales — the message as the school sees it, on the channel it goes by. A WhatsApp message is plain text with the film as a
 // link (no film is attached); an email is a subject over the same plain text, from sales@. Every line break is the sender's.
 import { MailIcon } from "lucide-react"
+import { Fragment } from "react"
 
 import type { T } from "../support/parts"
 import { copy } from "./config"
 import { WhatsappIcon } from "./parts"
 import { emailFrom, fillMessage, messageParts } from "./reach"
 import type { Preview } from "./types"
+import { WaChat } from "./wa-chat"
 
 export function Body({ text, t }: { text: string; t: T }) {
   return messageParts(text).map((p, i) => {
     if (p.kind === "link")
       return (
-        <span key={i} dir="ltr" className="break-all text-[#027eb5] underline dark:text-[#53bdeb]">
-          {p.text}
+        <span key={i} dir="ltr" className="[overflow-wrap:anywhere] text-[#027eb5] underline dark:text-[#53bdeb]">
+          {/* A phone wraps an address after its slashes and hyphens, not inside a word. */}
+          {p.text.split(/(?<=[/-])/).map((piece, j) => (
+            <Fragment key={j}>
+              {piece}
+              <wbr />
+            </Fragment>
+          ))}
         </span>
       )
     if (p.kind === "blank") {
@@ -60,12 +68,9 @@ export function ChannelPreview({ preview, school, t }: { preview: Preview; schoo
           </p>
         </div>
       ) : (
-        // The school's side of the chat: our message is the white bubble on its wallpaper.
-        <div className="rounded-xl bg-[#efeae2] p-2.5 dark:bg-[#0b141a]">
-          <p dir="auto" className="w-fit max-w-[92%] rounded-lg rounded-ss-none bg-white px-2.5 py-1.5 text-[14.2px] leading-[19px] break-words whitespace-pre-wrap text-[#111b21] shadow-sm select-text dark:bg-[#202c33] dark:text-[#e9edef]" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, sans-serif" }}>
-            <Body text={text} t={t} />
-          </p>
-        </div>
+        <WaChat lang={preview.lang}>
+          <Body text={text} t={t} />
+        </WaChat>
       )}
     </div>
   )
