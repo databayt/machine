@@ -50,8 +50,12 @@ interface Props {
 export function ConverseButton({ lang, context, onHandoff, className }: Props) {
   const [available, setAvailable] = useState(false)
   const [open, setOpen] = useState(false)
-  /** ChatGPT's own voice first (machine#192); the Kun voice when it cannot run. `kun.voice.engine = "kun"` skips ChatGPT. */
-  const [engine, setEngine] = useState<"chatgpt" | "kun">("chatgpt")
+  /**
+   * Kun's own voice (native Rust loop) by default: it is measured and tuned, and the free ChatGPT seat failed most starts
+   * (login, call, voice limit) after waiting up to 12 s. `kun.voice.engine = "chatgpt"` asks for ChatGPT's voice first
+   * (machine#192); it still hands over to the Kun voice when it cannot run.
+   */
+  const [engine, setEngine] = useState<"chatgpt" | "kun">("kun")
   const [notice, setNotice] = useState<string | undefined>()
   /** Rust's answer for one department: it may talk live (not private data). No answer yet, or another department's: hidden. */
   const [verdict, setVerdict] = useState<{ dept: string | undefined; ok: boolean } | null>(null)
@@ -79,7 +83,7 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
       <button
         type="button"
         onClick={() => {
-          setEngine(localStorage.getItem("kun.voice.engine") === "kun" ? "kun" : "chatgpt")
+          setEngine(localStorage.getItem("kun.voice.engine") === "chatgpt" ? "chatgpt" : "kun")
           setNotice(undefined)
           setOpen(true)
         }}
