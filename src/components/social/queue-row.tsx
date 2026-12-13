@@ -1,6 +1,6 @@
 "use client"
 
-// social — one row of the queue manager (Registry pattern: px-4 py-3.5, hairlines between rows). No icons of its own: click and
+// social — one row of the queue manager (px-2 py-3.5, hairlines between rows). No icons of its own: click and
 // hold anywhere on the row to drag it to a new place (the posts keep the dates and take them in the new order); a click opens the
 // post (its "…" holds the controls); the date under the words sets the date and time right here; the state shows when paused or
 // failed; the thumbnail sits on the right (the end of an English list, the start of an Arabic one, beside its words), and a post with no media has none (no empty box).
@@ -35,7 +35,7 @@ export function QueueRow({ item, isAr, hands, busy, dragging, over, grip, rowRef
   const [when, setWhen] = useState(() => plannedLocal(item.when))
   const startTime = () => (setWhen(plannedLocal(item.when)), setTiming(true))
   return (
-    <li ref={rowRef} {...grip} className={cn("hover:bg-muted/50 flex items-start gap-3 px-4 py-3.5 transition-colors select-none", movable(item) && "touch-none", item.state === "paused" && "opacity-60", dragging && "opacity-40", over && "bg-muted")}>
+    <li ref={rowRef} {...grip} className={cn("hover:bg-muted/50 flex items-start gap-3 px-2 py-3.5 transition-colors select-none", movable(item) && "touch-none", item.state === "paused" && "opacity-60", dragging && "opacity-40", over && "bg-muted")}>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <button type="button" onClick={() => hands.open(item)} className="cursor-pointer text-start outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
           <span dir="auto" className="line-clamp-2 block text-sm leading-snug">

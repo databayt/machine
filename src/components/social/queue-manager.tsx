@@ -1,10 +1,9 @@
 "use client"
 
 // social — "config queue": the footer repo's posts as rows in a dialog as wide as the chat input (43rem = max-w-3xl minus lg:px-10;
-// as tall as the opened post and the Edit post panel: min(46rem, 100vh - 8rem)). Bare: no header, no footer, no ticks; only a close icon in the top start corner (right when the posts read right to left). Each row is
+// as tall as the opened post and the Edit post panel: min(46rem, 100vh - 8rem)). Bare: no header, no footer, no ticks, no close icon (Escape or a click outside closes it). Each row is
 // two lines of words and a thumbnail; a click opens the post's editor (post-dialog: text, media, date, pause / resume).
 import { useEffect, useRef, useState } from "react"
-import { XIcon } from "lucide-react"
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
@@ -91,10 +90,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
       <DialogContent dir={rtl ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex h-[min(46rem,calc(100vh-8rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[43rem]">
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
-        <button type="button" aria-label={t(copy.closeQueue)} onClick={() => !m.busy && onClose()} className="text-muted-foreground hover:text-foreground bg-background absolute start-4 top-4 z-10 grid size-7 cursor-pointer place-items-center rounded-full hover:bg-muted">
-          <XIcon className="size-4" aria-hidden />
-        </button>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-8 pt-12 pb-5">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-12 py-5">
           <ErrorLine error={m.message} />
           {m.shown.length === 0 ? (
             <Muted>{t(copy.nothingShown)}</Muted>
