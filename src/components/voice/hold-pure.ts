@@ -3,6 +3,8 @@
 
 /** Held this long, Space is talking. Under it, it was typing. */
 export const HOLD_SPACE_MS = 450
+/** Held this long, the microphone opens quietly, so the first words are not lost. A tapped Space is shorter. */
+export const ARM_SPACE_MS = 150
 
 /** The box as it was before the Space was typed: put back when the hold turns out to be talk. */
 export interface Snapshot {
@@ -18,6 +20,11 @@ export interface HoldOptions {
   idle?: () => boolean
   /** Held, but not idle yet: take the typed space back. */
   onBusy?: (before: Snapshot) => void
+  /** Space is still down after `armDelay`: open the microphone, shown to nobody yet. */
+  onArm?: () => void
+  /** Armed, then it was typing after all: throw that recording away. */
+  onDisarm?: () => void
+  armDelay?: number
   /** Space came up after a start: stop and transcribe. */
   onRelease: () => void
   delay?: number
@@ -39,10 +46,12 @@ export interface Hold {
   reset: () => void
 }
 
-export function createHold({ onStart, onRelease, idle = () => true, onBusy, delay = HOLD_SPACE_MS, later = timer }: HoldOptions): Hold {
+export function createHold(options: HoldOptions): Hold {
+  const { onStart, onRelease, idle = () => true, onBusy, onArm, onDisarm, armDelay = ARM_SPACE_MS, delay = HOLD_SPACE_MS, later = timer } = options
   let state: "idle" | "armed" | "held" = "idle"
   let disarm: (() => void) | null = null
   let started = false
+  let primed = false
 
   const start = (before?: Snapshot) => {
     disarm = null
@@ -55,7 +64,26 @@ export function createHold({ onStart, onRelease, idle = () => true, onBusy, dela
     disarm = later(() => start(), AGAIN_MS)
   }
 
+  const hold = (snapshot: Snapshot) => {
+    state = "held"
+    start(snapshot)
+  }
+
+  /** The wait before talking: in two parts when there is a microphone to open on the way. */
+  const wait = (snapshot: Snapshot) => {
+    if (!onArm) return later(() => hold(snapshot), delay)
+    return later(() => {
+      if (idle()) {
+        primed = true
+        onArm()
+      }
+      disarm = later(() => hold(snapshot), delay - armDelay)
+    }, armDelay)
+  }
+
   const reset = () => {
+    if (primed && !started) onDisarm?.()
+    primed = false
     disarm?.()
     disarm = null
     state = "idle"
@@ -84,10 +112,7 @@ export function createHold({ onStart, onRelease, idle = () => true, onBusy, dela
       const snapshot = before()
       if (!snapshot) return false
       state = "armed"
-      disarm = later(() => {
-        state = "held"
-        start(snapshot)
-      }, delay)
+      disarm = wait(snapshot)
       return false // the space types at once; the hold takes it back
     },
     /** Space came up, or the window lost focus. */

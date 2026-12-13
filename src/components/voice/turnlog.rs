@@ -77,6 +77,22 @@ pub struct StageMs {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub interrupt_stop: Option<u32>,
+    /// Dictation: from asking for the microphone to its first sound. Speech before that is lost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mic: Option<u32>,
+    /// Dictation: from asking for the microphone to the first grey words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub first_draft: Option<u32>,
+    /// Dictation: from release until the recorder handed over the clip.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub stopped: Option<u32>,
+    /// Dictation: what the speech model itself took over the clip.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decode: Option<u32>,
 }
 
 impl StageMs {
@@ -93,6 +109,10 @@ impl StageMs {
             audio_end: c(self.audio_end),
             interrupt: c(self.interrupt),
             interrupt_stop: c(self.interrupt_stop),
+            mic: c(self.mic),
+            first_draft: c(self.first_draft),
+            stopped: c(self.stopped),
+            decode: c(self.decode),
         }
     }
 }

@@ -16,6 +16,9 @@ export interface VoiceKeys {
   written: () => number
   /** Puts the box back as it was before the held Space typed. */
   untype: (before: Snapshot) => void
+  /** The microphone opens while Space is still an open question; `unprime` throws that recording away. */
+  prime: () => void
+  unprime: () => void
   /** `before`: the box without the space the hold typed. */
   begin: (before?: Snapshot) => Promise<void>
   finish: () => Promise<void>
@@ -41,7 +44,12 @@ export function useVoiceKeys(anchor: RefObject<HTMLElement | null>, keys: RefObj
       onStart: (before) => {
         // Focus moved while Space was down: nothing to talk into.
         if (box()) void keys.current.begin(fresh(before))
+        else keys.current.unprime()
       },
+      onArm: () => {
+        if (box()) keys.current.prime()
+      },
+      onDisarm: () => keys.current.unprime(),
       idle: () => keys.current.ready(),
       onBusy: (before) => {
         const b = fresh(before)

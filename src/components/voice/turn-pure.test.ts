@@ -35,3 +35,8 @@ test("a non-finite mark is treated as missing", () => {
   const r = replyRow({ send: 0, firstToken: Number.NaN }, {})
   assert.deepEqual(r.ms, {})
 })
+
+test("dictationRow: the microphone and speech model timings ride along when measured", () => {
+  const row = dictationRow({ release: 100, text: 900 }, { micMs: 120, stoppedMs: 30, decodeMs: 700 })
+  assert.deepEqual(row.ms, { transcript: 800, mic: 120, stopped: 30, decode: 700 })
+})

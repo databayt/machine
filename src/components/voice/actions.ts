@@ -63,6 +63,12 @@ export async function transcribe(
   })
 }
 
+/** Loads the speech models (the final one and the draft's) without transcribing anything. */
+export async function voiceWarm(model?: VoiceModel): Promise<void> {
+  if (!isTauri()) return
+  await invoke("plugin:voice|transcribe", new Uint8Array(0), { headers: { "x-warm": "1", ...(model ? { "x-model": model } : {}) } })
+}
+
 export async function speak(text: string, lang: "ar" | "en"): Promise<void> {
   if (!isTauri()) return
   await invoke("plugin:voice|speak", { text, lang })

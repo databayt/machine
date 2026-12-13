@@ -5,7 +5,7 @@ import { isTauri } from "@tauri-apps/api/core"
 
 import { transcribe, type TranscribeOptions, type VoiceLang } from "./actions"
 import { setLevel } from "./level"
-import { PARTIAL_EVERY_MS, PARTIAL_MIN_SECONDS, PARTIAL_SECONDS, agree, draftOf, draftText, levelOf, secondsOf, tailSamples } from "./live-pure"
+import { PARTIAL_EVERY_MS, PARTIAL_FIRST_LOOK_MS, PARTIAL_HURRY_SECONDS, PARTIAL_MIN_SECONDS, PARTIAL_RETRY_MS, PARTIAL_SECONDS, agree, draftLang, draftOf, draftText, levelOf, secondsOf, tailSamples } from "./live-pure"
 
 const WORKLET = `class Tap extends AudioWorkletProcessor {
   process(inputs) { const c = inputs[0] && inputs[0][0]; if (c) this.port.postMessage(c.slice(0)); return true }
@@ -59,32 +59,55 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
   // Local agreement: words two consecutive partials share are committed and never rewritten.
   let committed = ""
   let prevPartial = ""
+  // Auto-detect until the language is clear; nothing is committed before that, so a wrong guess is not kept.
+  let locked: "ar" | "en" | null = null
+  let sent = false
+  let drafted = false
+  const show = (text: string) => {
+    if (!drafted) performance.mark("voice-draft") // the first grey words, for the turn log
+    drafted = true
+    o.onDraft(text)
+  }
   const tick = () => {
-    if (!live || inFlight || !isTauri() || secondsOf(chunks, sampleRate) < PARTIAL_MIN_SECONDS) return
-    inFlight = true
+    const seconds = secondsOf(chunks, sampleRate)
+    if (!live || inFlight || !isTauri() || seconds < PARTIAL_MIN_SECONDS) return
+    inFlight = sent = true
     const pcm = tailSamples(chunks, sampleRate, PARTIAL_SECONDS)
-    transcribe(pcm, sampleRate, { lang: o.lang, ...o.context, partial: true })
+    const asked = locked
+    transcribe(pcm, sampleRate, { lang: asked ?? "auto", ...o.context, partial: true })
       .then((r) => {
         const d = live ? draftOf(r.text) : null
         if (!d) return
+        if (!asked) {
+          const guess = draftLang(r.language, seconds, o.lang)
+          locked = guess.lock
+          if (guess.show) show(d)
+          return
+        }
         const next = agree(prevPartial, d, committed)
         committed = next.committed
         prevPartial = d
-        o.onDraft(draftText(next.committed, next.tail))
+        show(draftText(next.committed, next.tail))
       })
       .catch(() => {})
       .finally(() => {
         inFlight = false
       })
   }
-  const timer = setInterval(tick, PARTIAL_EVERY_MS)
+  let timer: ReturnType<typeof setTimeout>
+  const loop = () => {
+    tick()
+    const hurry = !drafted && secondsOf(chunks, sampleRate) < PARTIAL_HURRY_SECONDS
+    timer = setTimeout(loop, !hurry ? PARTIAL_EVERY_MS : sent ? PARTIAL_RETRY_MS : PARTIAL_FIRST_LOOK_MS)
+  }
+  timer = setTimeout(loop, PARTIAL_FIRST_LOOK_MS)
 
   return {
     stop: async () => {
       live = false
       node.port.onmessage = null // a chunk still on its way must not bring the bar back
       setLevel(null)
-      clearInterval(timer)
+      clearTimeout(timer)
       source.disconnect()
       node.disconnect()
       stream.getTracks().forEach((t) => t.stop())

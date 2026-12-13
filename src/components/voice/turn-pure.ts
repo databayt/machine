@@ -21,7 +21,7 @@ function defined<T extends object>(o: T): T {
 /** A dictation: the clock starts when the mic is released. `release`, `text`, `cleaned` are `performance.now()` values. */
 export function dictationRow(
   m: { release: number; text: number; cleaned?: number },
-  meta: { lang?: string; model?: string; audioMs?: number },
+  meta: { lang?: string; model?: string; audioMs?: number; micMs?: number; draftMs?: number; stoppedMs?: number; decodeMs?: number },
 ): TurnRowInput {
   const audio = meta.audioMs === undefined ? undefined : Math.max(0, Math.round(meta.audioMs))
   return defined({
@@ -29,7 +29,14 @@ export function dictationRow(
     lang: meta.lang,
     model: meta.model,
     audio_ms: audio,
-    ms: defined({ transcript: offset(m.release, m.text), cleaned: offset(m.release, m.cleaned) }),
+    ms: defined({
+      transcript: offset(m.release, m.text),
+      cleaned: offset(m.release, m.cleaned),
+      mic: meta.micMs,
+      first_draft: meta.draftMs,
+      stopped: meta.stoppedMs,
+      decode: meta.decodeMs,
+    }),
   })
 }
 

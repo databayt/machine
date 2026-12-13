@@ -6,7 +6,27 @@ export const PARTIAL_SECONDS = 20
 /** A partial is attempted this often while recording (ms). */
 export const PARTIAL_EVERY_MS = 1500
 /** Less than this much audio is not worth a partial (seconds). */
-export const PARTIAL_MIN_SECONDS = 0.8
+export const PARTIAL_MIN_SECONDS = 0.6
+/** Until the first words are on screen: how often to look for enough audio (ms)... */
+export const PARTIAL_FIRST_LOOK_MS = 100
+/** ...how soon to ask again when a partial came back with nothing (ms)... */
+export const PARTIAL_RETRY_MS = 500
+/** ...and for how long to keep hurrying (seconds): past this the recording is mostly silence. */
+export const PARTIAL_HURRY_SECONDS = 4
+/** A detected language is trusted for the rest of the recording once this much audio was behind it (seconds). */
+export const DRAFT_LOCK_SECONDS = 2
+
+/**
+ * The drafts' language. They start on auto-detect, so Arabic spoken on an English screen drafts as Arabic.
+ * `lock`: what the next partials are forced to; `show`: false for a guess that is neither language (short
+ * Arabic is often heard as Persian or Urdu). Such a guess is asked again, and only after two seconds falls
+ * back to the page's language.
+ */
+export function draftLang(heard: string, seconds: number, page: string): { lock: "ar" | "en" | null; show: boolean } {
+  const sure = seconds >= DRAFT_LOCK_SECONDS
+  if (heard !== "ar" && heard !== "en") return { lock: sure ? (page === "ar" ? "ar" : "en") : null, show: false }
+  return { lock: sure ? heard : null, show: true }
+}
 
 /** The last `seconds` of the captured chunks as one array; fewer samples when the recording is shorter. */
 export function tailSamples(chunks: readonly Float32Array[], sampleRate: number, seconds: number): Float32Array {

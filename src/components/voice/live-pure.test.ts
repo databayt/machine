@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { agree, draftOf, draftText, secondsOf, tailSamples } from "./live-pure.ts"
+import { agree, draftLang, draftOf, draftText, secondsOf, tailSamples } from "./live-pure.ts"
 
 const f = (...n: number[]) => Float32Array.from(n)
 
@@ -65,4 +65,12 @@ test("agree tolerates one garbled leading word at the window edge", () => {
   const r = agree("cc d e f", "cc d e f g", "a b c d e")
   assert.equal(r.committed, "a b c d e f")
   assert.equal(r.tail, "g")
+})
+
+test("drafts trust a detected language only after two seconds, and never a third one", () => {
+  assert.deepEqual(draftLang("ar", 0.8, "en"), { lock: null, show: true })
+  assert.deepEqual(draftLang("ar", 2.4, "en"), { lock: "ar", show: true })
+  assert.deepEqual(draftLang("fa", 0.8, "en"), { lock: null, show: false })
+  assert.deepEqual(draftLang("fa", 2.3, "ar"), { lock: "ar", show: false })
+  assert.deepEqual(draftLang("ur", 3, "en"), { lock: "en", show: false })
 })

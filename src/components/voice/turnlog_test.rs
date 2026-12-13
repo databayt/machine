@@ -169,7 +169,11 @@ fn dictation_and_reply_measures() {
     let mut d = row(TurnMode::Dictation, StageMs { transcript: Some(1_000), cleaned: Some(1_400), ..StageMs::default() });
     d.audio_ms = Some(6_000);
     let reply = row(TurnMode::Reply, StageMs { first_token: Some(700), audio_end: Some(5_000), ..StageMs::default() });
+    d.ms.mic = Some(120);
+    d.ms.decode = Some(900);
     let r = report(&[d, reply], &[]);
+    assert_eq!(measure(&r, TurnMode::Dictation, "mic opens").p50, Some(120));
+    assert_eq!(measure(&r, TurnMode::Dictation, "speech model").p50, Some(900));
     assert_eq!(measure(&r, TurnMode::Dictation, "cleanup").p50, Some(400));
     let x = measure(&r, TurnMode::Dictation, "times real time");
     assert_eq!((x.unit, x.p50), ("x100", Some(600)));

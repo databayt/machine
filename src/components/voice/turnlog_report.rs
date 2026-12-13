@@ -86,6 +86,10 @@ const CONVERSE: &[Spec] = &[
 ];
 
 const DICTATION: &[Spec] = &[
+    ms("mic opens", None, |r| r.ms.mic),
+    ms("first draft", None, |r| r.ms.first_draft),
+    ms("recorder stops", None, |r| r.ms.stopped),
+    ms("speech model", None, |r| r.ms.decode),
     ms("transcript", None, |r| r.ms.transcript),
     ms("cleanup", None, |r| span(r.ms.cleaned, r.ms.transcript)),
     Spec { name: "times real time", unit: "x100", budget: None, of: times_real },

@@ -82,7 +82,23 @@ interrupt?: number,
 /**
  * The reply went quiet after the interruption.
  */
-interrupt_stop?: number, };
+interrupt_stop?: number, 
+/**
+ * Dictation: from asking for the microphone to its first sound. Speech before that is lost.
+ */
+mic?: number, 
+/**
+ * Dictation: from asking for the microphone to the first grey words.
+ */
+first_draft?: number, 
+/**
+ * Dictation: from release until the recorder handed over the clip.
+ */
+stopped?: number, 
+/**
+ * Dictation: what the speech model itself took over the clip.
+ */
+decode?: number, };
 
 /**
  * One transcription.

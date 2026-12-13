@@ -5,10 +5,10 @@ import { isTauri } from "@tauri-apps/api/core"
 
 import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
-import { downloadModel, transcribe, voiceClean, voiceStatus } from "./actions"
+import { downloadModel, transcribe, voiceClean, voiceStatus, voiceWarm } from "./actions"
 import type { Snapshot } from "./hold-pure"
 import { startLiveRecording, type LiveRecording } from "./live"
-import { logTiming, markText } from "./timing"
+import { logTiming, markText, measured } from "./timing"
 import type { ModelEvent, VoiceStatus } from "./types"
 import { useVoiceKeys, type VoiceKeys } from "./use-voice-keys"
 
@@ -53,7 +53,8 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
   const draft = useRef<string | null>(null)
   const anchor = useRef<HTMLSpanElement>(null)
   const written = useRef(0)
-  const keys = useRef<VoiceKeys>({ ready: () => false, open: () => false, written: () => 0, untype: () => {}, begin: async () => {}, finish: async () => {}, cancel: () => false })
+  const primed = useRef<Promise<LiveRecording> | null>(null) // a microphone opened before the hold is certain
+  const keys = useRef<VoiceKeys>({ ready: () => false, open: () => false, written: () => 0, untype: () => {}, begin: async () => {}, finish: async () => {}, cancel: () => false, prime: () => {}, unprime: () => {} })
   useVoiceKeys(anchor, keys)
 
   const setMode = (m: Mode) => {
@@ -75,6 +76,7 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
       recording.current = null
       mode.current = "idle"
       void rec?.stop().catch(() => {})
+      unprime()
     },
     [],
   )
@@ -105,6 +107,33 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
   const ready = () => mode.current === "idle" && able()
   const open = () => (mode.current === "idle" || mode.current === "working") && able()
 
+  const smallModel = () => (status?.models?.some((m) => m.id === "small" && m.ready) ? ("small" as const) : undefined)
+
+  /** A microphone and its draft loop. Drafts count only once the recording is being shown. */
+  function record() {
+    performance.mark("voice-press")
+    void voiceWarm(smallModel()).catch(() => {}) // the models load while the person is still talking
+    return startLiveRecording({
+      lang,
+      context: context ?? {},
+      onDraft: (d) => {
+        if (mode.current !== "idle") showDraft(d)
+      },
+    })
+  }
+
+  function prime() {
+    if (primed.current || !ready() || !status?.model_ready) return
+    primed.current = record()
+    primed.current.catch(() => {}) // `begin` reports it
+  }
+
+  function unprime() {
+    const p = primed.current
+    primed.current = null
+    void p?.then((rec) => rec.stop()).catch(() => {})
+  }
+
   async function begin(before?: Snapshot) {
     if (!ready()) return
     if (before) onUntype?.(before)
@@ -113,10 +142,11 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
     mode.current = "starting"
     pending.current = null
     discarded.current = false
-    performance.mark("voice-press")
     onBegin?.(before)
     try {
-      const rec = await startLiveRecording({ lang, context: context ?? {}, onDraft: showDraft })
+      const opening = primed.current ?? record()
+      primed.current = null
+      const rec = await opening
       if (mode.current !== "starting") {
         void rec.stop().catch(() => {}) // unmounted while the microphone opened
         return
@@ -145,19 +175,22 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
     const rec = recording.current
     if (mode.current !== "recording" || !rec) return
     performance.mark("voice-release")
+    // Read now: the next recording sets these marks again.
+    const opened = { micMs: measured("voice-press", "voice-first-chunk"), draftMs: measured("voice-press", "voice-draft") }
     setMode("working")
     showDraft(`${draft.current ?? ""}…`)
     try {
       const { pcm, sampleRate } = await rec.stop()
       recording.current = null
+      performance.mark("voice-stopped")
       // One pass over the whole clip, on the more accurate model when it is on disk.
-      const small = status?.models?.some((m) => m.id === "small" && m.ready) ? ("small" as const) : undefined
+      const small = smallModel()
       const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
       if (result.text && !discarded.current) {
         const fixed = polish ? polish(result.text) : result.text
         written.current++
         onTranscript(fixed) // the words are in the box now; the cleanup never holds the button
-        markText({ lang: result.language, model: small ?? "base", audioMs: (pcm.length / sampleRate) * 1000 })
+        markText({ lang: result.language, model: small ?? "base", audioMs: (pcm.length / sampleRate) * 1000, ...opened, stoppedMs: measured("voice-release", "voice-stopped"), decodeMs: result.millis })
         // A private department keeps the deterministic text (voiceClean answers null).
         if (context?.dept) void cleanUp(fixed, context.dept)
         else logTiming(false)
@@ -202,7 +235,7 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
     return true
   }
 
-  keys.current = { ready, open, written: () => written.current, untype: (b) => onUntype?.(b), begin, finish, cancel }
+  keys.current = { ready, open, written: () => written.current, untype: (b) => onUntype?.(b), begin, finish, cancel, prime, unprime }
 
   const bubble = "absolute bottom-full end-0 mb-2 rounded-lg border bg-background px-2 py-1 text-xs shadow-sm"
   return (

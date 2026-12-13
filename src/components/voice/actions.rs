@@ -76,12 +76,17 @@ async fn download_model(
 /// optional `x-dept` (the department whose phrases become hotwords) and `x-repo`, `x-sub`, `x-block`
 /// (what the chat is about: their names lead the hotwords). `x-partial: 1` is a live draft: it always
 /// runs on the `base` model, one greedy pass, and returns [`VoiceError::PartialBusy`] at once when a
-/// draft or a final pass is already running.
+/// draft or a final pass is already running. `x-warm: 1` transcribes nothing: it loads `x-model` and
+/// the draft model behind the reply, so the first pass of a dictation does not wait for a cold load.
 #[tauri::command]
 async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err(VoiceError::Invalid("send raw PCM bytes"));
     };
+    if header(&request, "x-warm").is_some_and(|v| v.trim() == "1") {
+        warm_behind(Model::parse(header(&request, "x-model"))?);
+        return Ok(Transcript { text: String::new(), language: String::new(), millis: 0 });
+    }
     let partial = header(&request, "x-partial").is_some_and(|v| v.trim() == "1");
     let _busy = crate::health::busy();
     let _pass = if partial { FLIGHT.partial()? } else { FLIGHT.final_pass() };
@@ -117,6 +122,23 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
         validation::capture(&validation::Heard { raw: bytes, rate, lang, dept: dept.as_deref(), private_chat, draft: &heard.text });
     }
     Ok(heard)
+}
+
+/// Loads `model` and the draft model, those that are on disk, on a blocking thread.
+fn warm_behind(model: Model) {
+    let paths: Vec<_> = [model, Model::DEFAULT]
+        .into_iter()
+        .map(|m| (model::model_path(m), m))
+        .filter(|(path, m)| model::is_ready(path, *m))
+        .map(|(path, _)| path)
+        .collect();
+    tokio::task::spawn_blocking(move || {
+        for path in paths {
+            if let Err(e) = engine::warm(&path) {
+                tracing::warn!("voice warm-up: {e}");
+            }
+        }
+    });
 }
 
 /// `voice_session_start` — begins a streaming dictation: the page then sends small chunks with

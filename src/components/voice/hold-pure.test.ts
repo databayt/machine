@@ -146,3 +146,57 @@ test("released before the wait ends: nothing starts and nothing stops", () => {
   assert.equal(fire, null)
   assert.deepEqual(log, [])
 })
+
+function armed() {
+  const log: string[] = []
+  const due: { fn: () => void; ms: number }[] = []
+  const hold = createHold({
+    onStart: () => log.push("start"),
+    onRelease: () => log.push("release"),
+    onArm: () => log.push("arm"),
+    onDisarm: () => log.push("disarm"),
+    later: (fn, ms) => {
+      const t = { fn, ms }
+      due.push(t)
+      return () => {
+        const i = due.indexOf(t)
+        if (i >= 0) due.splice(i, 1)
+      }
+    },
+  })
+  const elapse = () => {
+    const t = due.shift()
+    t?.fn()
+    return t?.ms
+  }
+  return { log, hold, elapse }
+}
+
+test("the microphone arms at 150 ms and talking starts at 450", () => {
+  const r = armed()
+  r.hold.down(SPACE, () => BOX)
+  assert.equal(r.elapse(), 150)
+  assert.equal(r.elapse(), 300)
+  r.hold.release()
+  assert.deepEqual(r.log, ["arm", "start", "release"])
+})
+
+test("a tap never opens the microphone", () => {
+  const r = armed()
+  r.hold.down(SPACE, () => BOX)
+  r.hold.release()
+  r.elapse()
+  assert.deepEqual(r.log, [])
+})
+
+test("released or typed over after arming: that recording is thrown away", () => {
+  for (const end of ["release", "letter"]) {
+    const r = armed()
+    r.hold.down(SPACE, () => BOX)
+    r.elapse()
+    if (end === "release") r.hold.release()
+    else r.hold.down(LETTER, () => BOX)
+    r.elapse()
+    assert.deepEqual(r.log, ["arm", "disarm"])
+  }
+})
