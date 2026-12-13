@@ -125,7 +125,7 @@ pub fn parse_previews(text: &str, ids: &[String]) -> Vec<Preview> {
                 _ => String::new(),
             };
             let video = if body.contains("{video}") { x.get("video").or(shared).and_then(video_of) } else { None };
-            Preview { variant_id: text_of(x, "id"), lane: text_of(x, "lane"), lang: text_of(x, "lang"), body, video }
+            Preview { variant_id: text_of(x, "id"), lane: text_of(x, "lane"), lang: text_of(x, "lang"), subject: text_of(x, "subject"), body, video }
         })
         .collect()
 }

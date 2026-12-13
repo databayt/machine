@@ -53,7 +53,7 @@ test("the next sends are the unsent schools, approved lists first, each once", (
 })
 
 test("a school reads the body of its own list and variant", () => {
-  const body = { variantId: "v2", lane: "whatsapp", lang: "ar", body: "hello", video: null }
+  const body = { variantId: "v2", lane: "whatsapp", lang: "ar", subject: "", body: "hello", video: null }
   const w: Wave = { ...wave("w1", [{ ...row("a"), variantId: "v2" }], true), previews: [body] }
   const [send] = nextSends([w])
   assert.deepEqual([send?.wave, send?.variantId], ["w1", "v2"])

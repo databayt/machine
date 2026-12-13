@@ -1,6 +1,6 @@
 "use client"
 
-// sales — one school of the Queue, opened: who it is, the whole message, and its hands (WhatsApp then Mark sent once its list is
+// sales — one school of the Queue, opened: who it is, the message as it will reach it, and its hands (WhatsApp then Mark sent once its list is
 // approved; replied, paid, a note, the formulas). `SchoolDialog` grows from the middle (a slide); the config list shows
 // `SchoolBody` inside its own card.
 import { useCallback, useState } from "react"
@@ -9,9 +9,9 @@ import { Dialog } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { MorphContent } from "../social/morph-content"
+import { ChannelPreview } from "./channel-preview"
 import { copy, queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
-import { MessageText, MessageVideo } from "./message"
 import type { Owner } from "./owners"
 import { previewOf, type NextSend } from "./queue-pure"
 import { RowActions, type StartFormula } from "./row-actions"
@@ -38,7 +38,7 @@ export function SchoolDialog(props: Props) {
 
 export function SchoolBody({ send, waves, names, owners, isAr, onChange, onFormula, onClose }: Props) {
   const t = tr(isAr)
-  const { name, detail } = schoolLabel(send, names, owners, t)
+  const { name, named, detail } = schoolLabel(send, names, owners, t)
   const preview = previewOf(waves, send)
   const wa = useSend(send.companyId, t, onChange)
   // A formula is written into the chat box under the dialog: the dialog leaves first.
@@ -55,8 +55,7 @@ export function SchoolBody({ send, waves, names, owners, isAr, onChange, onFormu
         {send.approved ? wa.button : null}
       </div>
       {send.approved ? wa.status : null}
-      {preview?.video ? <MessageVideo video={preview.video} t={t} className="w-48 self-center" /> : null}
-      {preview ? <MessageText preview={preview} t={t} className="bg-muted/60 rounded-xl px-3 py-2 select-text" /> : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
+      {preview ? <ChannelPreview preview={preview} school={named ? name : undefined} t={t} /> : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
       <RowActions companyId={send.companyId} t={t} onChange={onChange} onFormula={formula} />
     </div>
   )

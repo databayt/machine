@@ -199,7 +199,11 @@ renderError: string | null, };
 /**
  * The message a wave sends: one variant's body, as the sender will see it.
  */
-export type Preview = { variantId: string, lane: string, lang: string, body: string, 
+export type Preview = { variantId: string, lane: string, lang: string, 
+/**
+ * The subject line of an email variant; empty for the other lanes.
+ */
+subject: string, body: string, 
 /**
  * The video the `{video}` link stands for (only on the CDN), when the body carries that blank.
  */

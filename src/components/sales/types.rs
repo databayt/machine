@@ -76,6 +76,8 @@ pub struct Preview {
     pub variant_id: String,
     pub lane: String,
     pub lang: String,
+    /// The subject line of an email variant; empty for the other lanes.
+    pub subject: String,
     pub body: String,
     /// The video the `{video}` link stands for (only on the CDN), when the body carries that blank.
     pub video: Option<PreviewVideo>,

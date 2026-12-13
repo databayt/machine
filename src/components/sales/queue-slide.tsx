@@ -6,12 +6,14 @@ import { tr } from "@/components/chat/config"
 
 import { copy } from "./config"
 import { slideCopy } from "./config-queue"
-import { MessageText, MessageVideo } from "./message"
+import { Body } from "./channel-preview"
+import { MessageVideo } from "./message"
+import { fillMessage } from "./reach"
 import type { Preview } from "./types"
 
-type Props = { name: string; preview: Preview | null; isAr: boolean; active: boolean; onOpen: () => void }
+type Props = { name: string; /** The CRM name has loaded, so it can stand in the message. */ named: boolean; preview: Preview | null; isAr: boolean; active: boolean; onOpen: () => void }
 
-export function QueueSlide({ name, preview, isAr, active, onOpen }: Props) {
+export function QueueSlide({ name, named, preview, isAr, active, onOpen }: Props) {
   const t = tr(isAr)
   const video = preview?.video ?? null
   return (
@@ -20,7 +22,11 @@ export function QueueSlide({ name, preview, isAr, active, onOpen }: Props) {
         <span className="truncate text-end text-sm font-medium">
           <bdi>{name}</bdi>
         </span>
-        {preview ? <MessageText preview={preview} t={t} className="line-clamp-6" /> : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
+        {preview ? (
+          <p dir="auto" className="line-clamp-6 text-start text-sm leading-6 break-words whitespace-pre-wrap">
+            <Body text={fillMessage(preview.body, { school: named ? name : undefined, video: video?.url })} t={t} />
+          </p>
+        ) : <p className="text-muted-foreground text-sm">{t(copy.noPreview)}</p>}
       </div>
       {video ? <MessageVideo video={video} t={t} active={active} className="h-64" /> : null}
     </div>
