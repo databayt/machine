@@ -94,14 +94,14 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
   },
 
   // ---- 5. Speak and attach ----
-  "Tap the mic and speak": {
+  "Hold Space and speak": {
     why: T(
-      "Speech becomes text with a speech model downloaded to this computer, so the sound is not sent anywhere. A tap starts and a second tap stops; a press held over 0.3 seconds stops when you let go. The grey draft reads the last 20 seconds every 1.5 seconds, and words two drafts agree on are kept, so the text does not jump. At the end the whole clip is read once, with the more exact model if it is on disk, and the draft shows … until it is done.",
-      "يتحول الكلام إلى نص بنموذج صوت منزَّل على هذا الجهاز، فلا يُرسل الصوت إلى أي مكان. لمسة تبدأ ولمسة ثانية توقف، والضغط المطوّل فوق 0.3 ثانية يتوقف حين تترك. تقرأ المسودة الرمادية آخر 20 ثانية كل 1.5 ثانية، وتُثبَّت الكلمات التي تتفق عليها مسودتان فلا يقفز النص. وعند التوقف يُقرأ المقطع كله مرة واحدة، بالنموذج الأدق إن وُجد على القرص، وتعرض المسودة … حتى ينتهي.",
+      "Speech becomes text with a speech model downloaded to this computer, so the sound is not sent anywhere. Holding Space for about half a second starts and letting go stops; a tap still types a space. While you speak, a bar at the cursor rises and falls with your voice. The grey draft reads the last 20 seconds every 1.5 seconds, and words two drafts agree on are kept, so the text does not jump. At the end the whole clip is read once, with the more exact model if it is on disk, and the draft shows … until it is done.",
+      "يتحول الكلام إلى نص بنموذج صوت منزَّل على هذا الجهاز، فلا يُرسل الصوت إلى أي مكان. ضغط المسافة مطولاً نحو نصف ثانية يبدأ وتركها يوقف، ولمستها لا تزال تكتب مسافة. وأثناء الكلام يعلو مؤشر عند موضع الكتابة وينخفض مع صوتك. تقرأ المسودة الرمادية آخر 20 ثانية كل 1.5 ثانية، وتُثبَّت الكلمات التي تتفق عليها مسودتان فلا يقفز النص. وعند التوقف يُقرأ المقطع كله مرة واحدة، بالنموذج الأدق إن وُجد على القرص، وتعرض المسودة … حتى ينتهي.",
     ),
     fails: T(
-      "If the speech model is not here yet, the button offers to download it first. If the microphone cannot be reached, it says to allow it in system settings. A draft that fails (busy, no model) is skipped and the next one tries again. Esc while recording throws the clip away and nothing is written.",
-      "إن لم يكن نموذج الصوت موجوداً عرض الزر تنزيله أولاً. وإن تعذّر الوصول إلى الميكروفون قال أن تسمح به من إعدادات النظام. والمسودة التي تفشل (مشغول أو بلا نموذج) تُتخطى وتحاول التالية. وEsc أثناء التسجيل يرمي المقطع ولا يُكتب شيء.",
+      "If the speech model is not here yet, the first hold downloads it. If the microphone cannot be reached, it says to allow it in system settings. A draft that fails (busy, no model) is skipped and the next one tries again. Esc while recording throws the clip away and nothing is written.",
+      "إن لم يكن نموذج الصوت موجوداً نزّله أول ضغط مطوّل. وإن تعذّر الوصول إلى الميكروفون قال أن تسمح به من إعدادات النظام. والمسودة التي تفشل (مشغول أو بلا نموذج) تُتخطى وتحاول التالية. وEsc أثناء التسجيل يرمي المقطع ولا يُكتب شيء.",
     ),
     refs: { code: ["voice/live-pure.ts agree"], issues: ["machine#83", "machine#130"] },
   },

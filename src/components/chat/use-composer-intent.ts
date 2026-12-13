@@ -14,7 +14,7 @@ export function useComposerIntent(env: ComposerEnv, onIntent: ComposerProps["onI
   const { intent, overflowing, voiceDraft, optionsId } = fl;
   const { slashOpen } = mn;
   const { composedShown, optionAtShown } = sh;
-  const intentRowsFor = intent?.options.length && text.trim() && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? intent : null;
+  const intentRowsFor = intent?.options.length && text.trim() && !overflowing && !slashOpen && !composedShown && !busy && voiceDraft === null ? intent : null;
   const intentView = useMemo<IntentView | null>(
     () => (intentRowsFor ? { slot: intentRowsFor.hint.slot, options: intentRowsFor.options, highlighted: optionAtShown, listId: optionsId } : null),
     [intentRowsFor, optionAtShown, optionsId],

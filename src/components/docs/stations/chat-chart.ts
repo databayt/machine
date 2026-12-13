@@ -52,7 +52,7 @@ export const CHAT_CHART: Phase[] = [
   {
     head: T("5. Speak and attach", "5. تكلّم وأرفق"),
     steps: [
-      K("Tap the mic and speak", "المس الميكروفون وتكلّم", ["Tap, or hold and let go; or hold Space in the box (⌥Space on a Mac starts at once). Esc throws it away. Grey words settle as you speak, and the sound stays on this computer.", "المس، أو اضغط مطولاً ثم اترك؛ أو اضغط المسافة مطولاً في المربع (و⌥Space على ماك يبدأ فوراً). وEsc يرميه. تستقر الكلمات الرمادية وأنت تتكلم، ويبقى الصوت على هذا الجهاز."], "voice/content.tsx VoiceButton", "hear"),
+      K("Hold Space and speak", "اضغط المسافة مطولاً وتكلّم", ["Let go to finish; ⌥Space on a Mac starts at once. A bar at the cursor moves with your voice. Esc throws it away. Grey words settle as you speak, and the sound stays on this computer.", "اترك لتنتهي؛ و⌥Space على ماك يبدأ فوراً. ويتحرك مؤشر عند موضع الكتابة مع صوتك. وEsc يرميه. تستقر الكلمات الرمادية وأنت تتكلم، ويبقى الصوت على هذا الجهاز."], "voice/content.tsx VoiceDictation", "hear"),
       K("Known names are put right", "تُصحَّح الأسماء المعروفة", ["From the gate's dictionary and your own repos and blocks.", "من قاموس البوابة ومستودعاتك وبلوكاتك."], "chat/live-pure.ts polishDictation"),
       K("Hearing mistakes are fixed", "تُصحَّح أخطاء السمع", ["10 seconds at most. Skipped for private departments.", "10 ثوانٍ كحد أقصى. ويُتخطّى للأقسام الخاصة."], "voice/actions.ts voiceClean", "clean"),
       K("Press + to attach", "اضغط + للإرفاق", ["Files, links or a WhatsApp chat. They travel beside your words.", "ملفات أو روابط أو محادثة WhatsApp. وترافق كلماتك."], "chat/composer-submit.ts withReferences"),

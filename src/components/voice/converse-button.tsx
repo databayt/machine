@@ -1,6 +1,6 @@
 "use client"
 
-// voice — the entry of live voice mode: a waveform button beside the mic that opens the overlay. Nothing outside the app.
+// voice — the entry of live voice mode: a waveform button in the composer that opens the overlay. Nothing outside the app.
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { isTauri } from "@tauri-apps/api/core"

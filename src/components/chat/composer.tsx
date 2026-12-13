@@ -41,7 +41,7 @@ export type { Fill } from "./composer-props";
 
 /**
  * The chatgpt.com composer: one white pill with a soft shadow. `+` sits inside at the start (the attach
- * menu), the text grows to six lines, then the mic (dictation) and one dark round button at the end:
+ * menu), the text grows to six lines, then live voice and one dark round button at the end (dictation is hold Space, no button):
  * the gear while the box is empty, a send arrow once there is text (never both), or a stop square while a turn runs. Enter sends, Shift+Enter breaks a line.
  * The hooks run in the order of the original single file; each `use-composer-*` holds a run of them, and the `composer-*`
  * factories make the closures (write, pick, options, submit, keys) from the same render's values.

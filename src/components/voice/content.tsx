@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { isTauri } from "@tauri-apps/api/core"
-import { DownloadIcon, LoaderIcon, MicIcon, SquareIcon } from "lucide-react"
 
-import { cn } from "@/lib/utils"
 import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, transcribe, voiceClean, voiceStatus } from "./actions"
@@ -14,11 +12,10 @@ import { logTiming, markText } from "./timing"
 import type { ModelEvent, VoiceStatus } from "./types"
 import { useVoiceKeys, type VoiceKeys } from "./use-voice-keys"
 
-interface VoiceButtonProps {
+interface VoiceDictationProps {
   lang: Locale
   /** The dictation, finished: fixed words and (for a department that may) a model's cleanup. Never sent by itself. */
   onTranscript: (text: string) => void
-  className?: string
   /** What the chat is about: leads the speech hotwords, picks the cleanup's department. */
   context?: { dept?: string; repo?: string; sub?: string; block?: string; private?: boolean }
   /** The live grey draft while recording; null when it is over. */
@@ -36,17 +33,13 @@ interface VoiceButtonProps {
 type Phase = "idle" | "recording" | "working" | "downloading"
 type Mode = Phase | "starting"
 
-/** A press longer than this is hold-to-talk (stops on release); a shorter one is a tap (stops on the next tap). */
-const HOLD_MS = 300
-
 /**
- * One button, and the keys of `useVoiceKeys`. Hold Space in the composer of the same form (or the button): it
- * records while held, and the text waits for Enter. Tap the button: it records until the next tap. Esc cancels
- * and discards. Enter/Space on the focused button toggles. Transcribes locally with whisper; the first use
- * downloads the speech model. Disabled outside the machine app.
+ * Dictation with no button: the keys of `useVoiceKeys` while the composer of the same form has the keyboard. Hold
+ * Space, it records while held, and the text waits for Enter; Esc cancels and discards. Transcribes locally with
+ * whisper; the first hold downloads the speech model. Nothing outside the machine app. It draws only what has no
+ * place in the box: the download and an error.
  */
-
-export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish, onBegin, onUntype, onCleaned }: VoiceButtonProps) {
+export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, onBegin, onUntype, onCleaned }: VoiceDictationProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [status, setStatus] = useState<VoiceStatus | null>(null)
@@ -56,13 +49,12 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
   const recording = useRef<LiveRecording | null>(null)
   const mode = useRef<Mode>("idle")
   const pending = useRef<"finish" | "cancel" | null>(null) // asked to stop while the microphone was still opening
-  const downAt = useRef<number | null>(null)
   const discarded = useRef(false) // Esc while the transcript was on its way
   const draft = useRef<string | null>(null)
-  const button = useRef<HTMLButtonElement>(null)
+  const anchor = useRef<HTMLSpanElement>(null)
   const written = useRef(0)
   const keys = useRef<VoiceKeys>({ ready: () => false, open: () => false, written: () => 0, untype: () => {}, begin: async () => {}, finish: async () => {}, cancel: () => false })
-  useVoiceKeys(button, keys)
+  useVoiceKeys(anchor, keys)
 
   const setMode = (m: Mode) => {
     mode.current = m
@@ -76,7 +68,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     return onVoiceFresh(setStatus)
   }, [])
 
-  // The microphone and the draft loop stop with the button (the composer can be swapped while recording).
+  // The microphone and the draft loop stop with this (the composer can be swapped while recording).
   useEffect(
     () => () => {
       const rec = recording.current
@@ -87,18 +79,10 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     [],
   )
 
-  const t = {
-    off: isAr ? "الصوت يعمل داخل تطبيق كن فقط" : "Voice works inside the Kun app only",
-    notBuilt: isAr ? "الصوت غير مفعّل في هذا الإصدار" : "Voice is not built into this version",
-    download: isAr ? `نزّل نموذج الصوت (${status?.model_mb ?? 141} م.ب)` : `Download the speech model (${status?.model_mb ?? 141} MB)`,
-    talk: isAr ? "اضغط للتحدث، أو اضغط مطولاً على المسافة" : "Tap to talk, or hold Space",
-    listening: isAr ? "أستمع…" : "Listening…",
-    stop: isAr ? "اضغط للإيقاف" : "Tap to stop",
-    working: isAr ? "جارٍ التحويل…" : "Transcribing…",
-  }
+  const listening = isAr ? "أستمع…" : "Listening…"
 
   async function fetchModel() {
-    setPhase("downloading")
+    setMode("downloading")
     setError(null)
     try {
       await downloadModel((e: ModelEvent) => setProgress(e.kind === "downloading" ? e.percent : e.kind === "ready" ? 100 : null))
@@ -106,7 +90,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     } catch (e) {
       setError(String(e))
     } finally {
-      setPhase("idle")
+      setMode("idle")
       setProgress(null)
     }
   }
@@ -116,18 +100,20 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     onDraft?.(d)
   }
 
-  const able = () => available && !!status?.built && status.model_ready
+  // A missing model is still "able": the first hold downloads it.
+  const able = () => available && !!status?.built
   const ready = () => mode.current === "idle" && able()
   const open = () => (mode.current === "idle" || mode.current === "working") && able()
 
   async function begin(before?: Snapshot) {
     if (!ready()) return
+    if (before) onUntype?.(before)
+    if (!status?.model_ready) return void fetchModel()
     setError(null)
     mode.current = "starting"
     pending.current = null
     discarded.current = false
     performance.mark("voice-press")
-    if (before) onUntype?.(before)
     onBegin?.(before)
     try {
       const rec = await startLiveRecording({ lang, context: context ?? {}, onDraft: showDraft })
@@ -137,6 +123,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
       }
       recording.current = rec
       setMode("recording")
+      showDraft(draft.current ?? "") // the bar is at the cursor before the first words
     } catch {
       mode.current = "idle"
       pending.current = null
@@ -217,72 +204,20 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
 
   keys.current = { ready, open, written: () => written.current, untype: (b) => onUntype?.(b), begin, finish, cancel }
 
-  const needsModel = available && status?.built && !status.model_ready
-  const disabled = !available || status?.built === false || phase === "working" || phase === "downloading"
-  const label = !available ? t.off : status?.built === false ? t.notBuilt : needsModel ? t.download : phase === "recording" ? t.stop : phase === "working" ? t.working : t.talk
-
-  // Sits inside the composer's pill like mkan's mic; progress and errors float above it, not in the pill.
+  const bubble = "absolute bottom-full end-0 mb-2 rounded-lg border bg-background px-2 py-1 text-xs shadow-sm"
   return (
-    <span className="relative inline-flex">
-      <button
-        type="button"
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40",
-          phase === "recording" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          className
-        )}
-        ref={button}
-        disabled={disabled}
-        title={label}
-        aria-label={label}
-        aria-pressed={phase === "recording"}
-        onPointerDown={(e) => {
-          if (e.button !== 0 || needsModel) return
-          if (mode.current !== "idle") {
-            downAt.current = null // the next tap ends a tap-started recording
-            void finish()
-            return
-          }
-          downAt.current = performance.now()
-          e.currentTarget.setPointerCapture?.(e.pointerId)
-          void begin()
-        }}
-        onPointerUp={() => {
-          const at = downAt.current
-          downAt.current = null
-          if (at !== null && performance.now() - at > HOLD_MS) void finish() // held: release stops; a tap keeps going
-        }}
-        onPointerCancel={() => {
-          const at = downAt.current
-          downAt.current = null
-          if (at !== null && performance.now() - at > HOLD_MS) void finish()
-        }}
-        onClick={(e) => {
-          if (needsModel) void fetchModel()
-          else if (e.detail === 0) void (mode.current === "idle" ? begin() : finish()) // Enter / Space on the focused button
-        }}
-      >
-        {phase === "working" || phase === "downloading" ? (
-          <LoaderIcon className="size-5 animate-spin" aria-hidden />
-        ) : phase === "recording" ? (
-          <SquareIcon className="size-3.5 animate-pulse fill-current" aria-hidden />
-        ) : needsModel ? (
-          <DownloadIcon className="size-5" aria-hidden />
-        ) : (
-          <MicIcon className="size-[22px]" aria-hidden />
-        )}
-      </button>
-      {phase === "downloading" && progress !== null && (
-        <span className="absolute bottom-full end-0 mb-2 rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground shadow-sm" dir="ltr">{progress}%</span>
-      )}
-      {phase === "recording" && (
-        <span role="status" className="absolute bottom-full end-0 mb-2 whitespace-nowrap rounded-lg border bg-background px-2 py-1 text-xs text-muted-foreground shadow-sm">{t.listening}</span>
+    <span ref={anchor} className="relative w-0 self-end">
+      <span role="status" className="sr-only">{phase === "recording" ? listening : ""}</span>
+      {phase === "downloading" && (
+        <span className={`${bubble} whitespace-nowrap text-muted-foreground`}>
+          {isAr ? "تنزيل نموذج الصوت" : "Downloading the speech model"} <bdi dir="ltr">{progress ?? 0}%</bdi>
+        </span>
       )}
       {error && (
-        <span role="alert" className="absolute bottom-full end-0 mb-2 w-56 rounded-lg border bg-background px-2 py-1 text-xs text-destructive shadow-sm">{error}</span>
+        <span role="alert" className={`${bubble} w-56 text-destructive`}>{error}</span>
       )}
     </span>
   )
 }
 
-export default VoiceButton
+export default VoiceDictation

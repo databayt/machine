@@ -1,12 +1,13 @@
 import { cn } from "@/lib/utils";
 import { hasArabic } from "../intent/pure";
+import { VoiceBar } from "../voice/voice-bar";
 import { slashOptionId } from "./slash";
 import { copy } from "./config";
 import { highlight } from "./composer-highlight";
 import type { GhostText } from "./use-composer-fields";
 import type { T } from "./composer-env";
 
-/** The text area with the layers drawn under it: underlined words, the dictation draft and the grey completion. */
+/** The text area with the layers drawn under it: underlined words, dictation (draft and voice bar) and the grey completion. */
 export function ComposerField({ t, text, spans, flashing, voiceDraft, busy, ghostShown, nextShown, textareaRef, onChange, onKeyDown, onSelect, autoFocus, slashOpen, optionsOpen, listId, slashAt, optionsId, optionAtShown }: {
   t: T;
   text: string;
@@ -28,9 +29,15 @@ export function ComposerField({ t, text, spans, flashing, voiceDraft, busy, ghos
   optionsId: string;
   optionAtShown: number | null;
 }) {
+  /** Dictating: the box is drawn by the layer below, with the words and the voice bar at the caret. */
+  const talking = voiceDraft !== null && !busy;
+  // The selection, not the caret state: the composer puts the caret back before the recording starts.
+  const caretAt = talking ? (textareaRef.current?.selectionStart ?? text.length) : 0;
+  const head = text.slice(0, caretAt);
+  const tail = text.slice(caretAt);
   return (
     <div className="relative min-w-0 flex-1 self-center">
-      {(spans.length > 0 || flashing) && (
+      {!talking && (spans.length > 0 || flashing) && (
         <div
           aria-hidden
           dir="auto"
@@ -39,23 +46,15 @@ export function ComposerField({ t, text, spans, flashing, voiceDraft, busy, ghos
           {highlight(text, spans, flashing)}
         </div>
       )}
-      {voiceDraft && !busy && (
-        <>
-          {/* In flow, invisible: it gives the box the height of the text plus the draft (up to six lines). */}
-          <div aria-hidden dir="auto" className="pointer-events-none invisible max-h-[168px] overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6">
-            {text}
-            {text.trim() ? " " : ""}
-            {voiceDraft}
-          </div>
-          <div
-            aria-hidden
-            dir="auto"
-            className="pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6 text-transparent"
-          >
-            {text}
-            <span className="text-muted-foreground/60">{text.trim() ? " " : ""}{voiceDraft}</span>
-          </div>
-        </>
+      {talking && (
+        // In flow: it gives the box the height of the text with the draft (up to six lines).
+        <div aria-hidden dir="auto" className="max-h-[168px] overflow-hidden whitespace-pre-wrap break-words px-1 py-2 text-[17px] leading-6">
+          {head}
+          {voiceDraft && head && !/\s$/.test(head) ? " " : ""}
+          <span className="text-muted-foreground/60">{voiceDraft}</span>
+          <VoiceBar />
+          {tail}
+        </div>
       )}
       {ghostShown && (
         <div
@@ -96,11 +95,11 @@ export function ComposerField({ t, text, spans, flashing, voiceDraft, busy, ghos
         aria-controls={slashOpen ? listId : optionsOpen ? optionsId : undefined}
         aria-activedescendant={slashOpen ? slashOptionId(listId, slashAt) : optionsOpen && optionAtShown !== null ? slashOptionId(optionsId, optionAtShown) : undefined}
         aria-autocomplete="list"
-        placeholder={voiceDraft ? "" : !text && nextShown ? nextShown : t(copy.placeholder)}
+        placeholder={talking ? "" : !text && nextShown ? nextShown : t(copy.placeholder)}
         aria-label={t(copy.placeholder)}
         className={cn(
           "relative block w-full resize-none bg-transparent px-1 py-2 text-[17px] leading-6 outline-none placeholder:text-muted-foreground",
-          voiceDraft && !busy && "absolute inset-0 h-full",
+          talking && "absolute inset-0 h-full text-transparent caret-transparent",
         )}
       />
     </div>

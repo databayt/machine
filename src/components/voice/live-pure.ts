@@ -77,3 +77,12 @@ export function agree(prevPartial: string, nextPartial: string, committed: strin
 
 /** What the box shows: the committed words, then the tail. */
 export const draftText = (committed: string, tail: string): string => [committed, tail].filter(Boolean).join(" ")
+
+/** The loudness (RMS of samples in -1..1) at which the voice bar is full: ordinary speech, close to the laptop. */
+const FULL_RMS = 0.06
+
+/** 0..1 for the voice bar. The square root lifts quiet speech so it still moves. */
+export function levelOf(sumOfSquares: number, samples: number): number {
+  if (samples <= 0) return 0
+  return Math.sqrt(Math.min(1, Math.sqrt(sumOfSquares / samples) / FULL_RMS))
+}

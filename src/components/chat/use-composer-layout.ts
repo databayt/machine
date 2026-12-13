@@ -36,7 +36,7 @@ export function useComposerLayout(text: string, busy: boolean, ed: Edit, fl: Fie
     const el = ref.current;
     if (!el || !el.offsetWidth) return;
     // While a dictation draft is on screen the sizer under the box sets the height (the textarea fills it).
-    if (voiceDraft && !busy) {
+    if (voiceDraft !== null && !busy) {
       el.style.height = "";
       return;
     }

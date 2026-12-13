@@ -15,13 +15,13 @@ export function composerShown(b: ComposerBase) {
   const composedShown = settings?.open && settings.composed && !hasText && !busy ? settings.composed : null;
   /** The suggested next message, or what is left of it: never over a menu, a dictation or an attached draft, and not again once Esc closed it. */
   const nextRest = next && next !== nextOff && !topChip ? restOf(next, text) : null;
-  const nextShown = nextRest && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? nextRest : null;
+  const nextShown = nextRest && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && voiceDraft === null ? nextRest : null;
   /** The ghost completion: only for the text it was asked for, with the caret at the end, and nothing else open. */
   const ghostShown: GhostText | null =
-    nextShown && text ? { forText: text, text: nextShown } : ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? ghostText : null;
+    nextShown && text ? { forText: text, text: nextShown } : ghostText && ghostText.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && voiceDraft === null ? ghostText : null;
   /** The detail the box asks, for this text: only with the caret at the end, and nothing else open. */
   const intentShown =
-    intent && intent.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && !voiceDraft ? intent : null;
+    intent && intent.forText === text && caret === text.length && !overflowing && !slashOpen && !composedShown && !busy && voiceDraft === null ? intent : null;
   const optionsShown = intentShown?.options ?? [];
   const optionsOpen = optionsShown.length > 0;
   const optionAtShown = optionAt !== null && optionAt < optionsShown.length ? optionAt : null;

@@ -3,7 +3,7 @@ import { ArrowUpIcon, SettingsIcon, SquareIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
-import { VoiceButton } from "../voice/content";
+import { VoiceDictation } from "../voice/content";
 import { ConverseButton } from "../voice/converse-button";
 import type { Snapshot } from "../voice/hold-pure";
 import { insertAt, replaceIfUnchanged } from "../voice/insert-pure";
@@ -15,7 +15,7 @@ import type { ComposerProps } from "./composer-props";
 
 type Settings = NonNullable<ComposerProps["settings"]>;
 
-/** The end of the line: the mic (dictation), then the one round button: stop, the composed start, the gear, or send. */
+/** The end of the line: live voice, then the one round button: stop, the composed start, the gear, or send. */
 export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText, dictated, textRef, textareaRef, pendingCaret, heardFull, onStop, composedShown, ring, settings, hasText, canQueue, onConverse }: {
   lang: Locale;
   t: T;
@@ -26,7 +26,7 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   setText: (v: string) => void;
   dictated: MutableRefObject<string | null>;
   textRef: MutableRefObject<string>;
-  /** The box: its caret is where the dictation lands. */
+  /** The box: its caret is where the dictation (hold Space) lands. */
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   /** The caret to set once the next text is in the box. */
   pendingCaret: MutableRefObject<number | null>;
@@ -91,7 +91,7 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
     <>
     {!busy && (
       <span className="contents">
-        <VoiceButton
+        <VoiceDictation
           lang={lang}
           context={voice}
           polish={polish}

@@ -4,7 +4,8 @@
 import { isTauri } from "@tauri-apps/api/core"
 
 import { transcribe, type TranscribeOptions, type VoiceLang } from "./actions"
-import { PARTIAL_EVERY_MS, PARTIAL_MIN_SECONDS, PARTIAL_SECONDS, agree, draftOf, draftText, secondsOf, tailSamples } from "./live-pure"
+import { setLevel } from "./level"
+import { PARTIAL_EVERY_MS, PARTIAL_MIN_SECONDS, PARTIAL_SECONDS, agree, draftOf, draftText, levelOf, secondsOf, tailSamples } from "./live-pure"
 
 const WORKLET = `class Tap extends AudioWorkletProcessor {
   process(inputs) { const c = inputs[0] && inputs[0][0]; if (c) this.port.postMessage(c.slice(0)); return true }
@@ -37,9 +38,18 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
   const source = ctx.createMediaStreamSource(stream)
   const node = new AudioWorkletNode(ctx, "kun-tap-live")
   const chunks: Float32Array[] = []
+  let squares = 0
+  let counted = 0
+  setLevel(0)
   node.port.onmessage = (e: MessageEvent<Float32Array>) => {
     if (!chunks.length) performance.mark("voice-first-chunk") // press -> first audio: the microphone's real start
     chunks.push(e.data)
+    for (const v of e.data) squares += v * v
+    counted += e.data.length
+    if (counted >= ctx.sampleRate / 20) {
+      setLevel(levelOf(squares, counted))
+      squares = counted = 0
+    }
   }
   source.connect(node)
   const sampleRate = ctx.sampleRate
@@ -72,6 +82,8 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
   return {
     stop: async () => {
       live = false
+      node.port.onmessage = null // a chunk still on its way must not bring the bar back
+      setLevel(null)
       clearInterval(timer)
       source.disconnect()
       node.disconnect()

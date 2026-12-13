@@ -8,7 +8,7 @@ import { createHold, type Snapshot } from "./hold-pure"
 const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent)
 
 export interface VoiceKeys {
-  /** The mic is idle and able: built, and its model on disk. */
+  /** Idle and able: voice is built into the app. */
   ready: () => boolean
   /** Able to talk, at once or when the clip being transcribed is done. */
   open: () => boolean
@@ -24,10 +24,10 @@ export interface VoiceKeys {
 }
 
 /**
- * The keys that talk, while the composer of the mic's form has the keyboard: hold Space (a tap still types one),
+ * The keys that talk, while the composer of the dictation's form has the keyboard: hold Space (a tap still types one),
  * or hold ⌥Space on a Mac to record from the first press. Esc cancels. `keys` is a ref: the listeners mount once.
  */
-export function useVoiceKeys(button: RefObject<HTMLButtonElement | null>, keys: RefObject<VoiceKeys>): void {
+export function useVoiceKeys(anchor: RefObject<HTMLElement | null>, keys: RefObject<VoiceKeys>): void {
   useEffect(() => {
     let altHeld = false
     let armedAt = 0
@@ -35,7 +35,7 @@ export function useVoiceKeys(button: RefObject<HTMLButtonElement | null>, keys: 
     const fresh = (before?: Snapshot) => (keys.current.written() === armedAt ? before : undefined)
     const box = () => {
       const at = document.activeElement
-      return at instanceof HTMLTextAreaElement && button.current?.closest("form")?.contains(at) ? at : null
+      return at instanceof HTMLTextAreaElement && anchor.current?.closest("form")?.contains(at) ? at : null
     }
     const hold = createHold({
       onStart: (before) => {
@@ -100,5 +100,5 @@ export function useVoiceKeys(button: RefObject<HTMLButtonElement | null>, keys: 
       window.removeEventListener("keyup", up)
       window.removeEventListener("blur", release)
     }
-  }, [button, keys])
+  }, [anchor, keys])
 }
