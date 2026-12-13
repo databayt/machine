@@ -85,7 +85,7 @@ function useSeeMore(text: string, first: string | undefined, hasMedia: boolean) 
     const chrome = [...card.querySelectorAll<HTMLElement>(":scope > header, :scope > footer")].reduce((n, x) => n + x.offsetHeight, 0)
     // NATURAL in post-media.tsx caps a piece at 32rem.
     const media = Math.min(512, card.clientWidth / ratio)
-    setFits(chrome + el.scrollHeight + 8 + media <= box.clientHeight)
+    setFits(chrome + el.scrollHeight + 8 + media + ((card.nextElementSibling as HTMLElement | null)?.offsetHeight ?? 0) <= box.clientHeight)
   }, [text, ratio, hasMedia])
   return { ref, expanded: open || !hasMedia || fits, show: () => setOpen(true) }
 }

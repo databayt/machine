@@ -1,9 +1,9 @@
 "use client"
 
 // social — the post dialog's hands. PostMenu is the "…" at the card's top end, one word per action: the controls first (Edit, Pause or
-// Resume, Time, Ad, Delete — as the state allows; a waiting post: Edit, Schedule, Send, Delete), then the rest (platforms, Review,
+// Resume, Time, Delete — as the state allows; a waiting post: Edit, Schedule, Send, Delete), then the rest (platforms, Review,
 // Media, Return, Reason, Rewrite), then Copy. StepPanel sits under the card and shows only what an action needs next: the time and
-// its button, a confirm, the reject reasons, the media library, the failure reason, the ad, an error.
+// its button, a confirm, the reject reasons, the media library, the failure reason, an error. (The ad has its own section, always shown: ad-section.tsx.)
 import { CheckIcon, EllipsisIcon } from "lucide-react"
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -35,14 +35,12 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
       {t(word)}
     </DropdownMenuItem>
   )
-  const adOk = item.adEligible || !!item.ad
-  // One word each. The controls first — Edit, Pause, Time, Ad, Delete — as far as the state allows; the rest under a line.
+  // One word each. The controls first — Edit, Pause, Time, Delete — as far as the state allows; the rest under a line.
   let lead: React.ReactNode[] = []
   let rest: React.ReactNode[] = []
   if (!pressable(item, d)) lead = []
   else if (item.state === "published") {
     if (item.url) lead.push(item1("open", go(() => void openExternal(item.url as string)), copy.mOpen))
-    if (adOk) lead.push(item1("ad", step("ad"), copy.mAd))
   } else if (item.state === "failed") {
     // kun does not edit or pause a failed post: Return makes it a waiting post again.
     lead = [item1("del", step("remove"), copy.deletePost, true)]
@@ -53,7 +51,6 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
     if (canEditText(item)) lead.push(item1("edit", go(() => d.setEditing(true)), copy.mEdit))
     lead.push(item.state === "paused" ? item1("res", go(d.resume), copy.mResume) : item1("pause", go(d.pause), copy.mPause))
     lead.push(item1("time", step("time"), copy.mTime))
-    if (adOk) lead.push(item1("ad", step("ad"), copy.mAd))
     lead.push(item1("del", step("remove"), copy.deletePost, true))
     rest = [item1("media", go(() => d.setLibrary(!d.library)), copy.mMedia)]
     if (canUnschedule(item)) rest.push(item1("ret", go(d.unschedule), copy.mReturn))

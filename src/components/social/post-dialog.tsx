@@ -42,7 +42,7 @@ export function PostDialog({ item, s, q, isAr, onClose, intent }: { item: QueueI
         ) : (
           <PostCard full mark={markOf(product)} name={name} when={item.when ? whenText(item.when, isAr) : t(copy.noDate)} channel={item.channel} text={d.text} media={d.urls} isAr={isAr} action={<PostMenu item={item} d={d} config={config} isAr={isAr} />} className="rounded-none border-0 shadow-none" />
         )}
-        <div className="flex min-w-0 flex-col gap-3 px-3 empty:hidden [&:has(>*)]:py-3">
+        <div className="flex min-w-0 shrink-0 flex-col gap-3 px-3 empty:hidden [&:has(>*)]:py-3">
           {d.mediaChanged ? (
             <ul className="flex flex-wrap gap-1.5" aria-label={t(copy.attachedMedia)}>
               {d.urls.map((u) => (
@@ -58,7 +58,7 @@ export function PostDialog({ item, s, q, isAr, onClose, intent }: { item: QueueI
           {d.mediaChanged && item.state === "waiting" ? <p className="text-muted-foreground text-xs">{t(copy.mediaOnApprove)}</p> : null}
           {d.outcome ? <OutcomeView o={d.outcome} channels={config.channels} isAr={isAr} /> : null}
           <StepPanel item={item} d={d} isAr={isAr} />
-          {d.step === "ad" ? <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} /> : null}
+          {d.editing ? null : <AdSection key={item.key} item={item} reload={q.reload} isAr={isAr} />}
         </div>
       </DialogContent>
     </Dialog>

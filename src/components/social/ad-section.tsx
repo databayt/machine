@@ -1,6 +1,6 @@
 "use client"
 
-// social — the "Ad" section of the post editor, for a post with a video (kun's `adEligible`). No ad yet: the budget steppers (default $2 a day for 3 days) and Add ad. An ad: its
+// social — the "Ad" section of the post editor, for a post with a video (kun's `adEligible`), always shown under the card. No ad yet: the budget steppers (default $2 a day for 3 days) and Add ad. An ad: its
 // switch (running or paused ads), the steppers with Save, and Remove. Every change is asked of kun, then the queue is read again; kun's sentence is shown when it refuses.
 import { useState } from "react"
 
@@ -15,6 +15,7 @@ import { adProblemText } from "./ads"
 import { budgetProblem, canEditBudget, canSwitch, DEFAULT_LIMITS, defaultBudget, money, sameBudget, type Budget } from "./ads-pure"
 import { copy } from "./config"
 import { Chip, Num } from "./parts"
+import { isVideoUrl } from "./pure"
 import type { QueueItem } from "./types"
 import type { AdOp } from "./types"
 
@@ -37,7 +38,10 @@ export function AdSection({ item, reload, isAr }: { item: QueueItem; reload: () 
       }
     })
 
-  if (!item.adEligible && !ad) return null
+  if (!item.adEligible && !ad) {
+    // kun boosts only a queued Facebook video, so a waiting draft with a video says what comes first.
+    return item.state === "waiting" && item.mediaUrls.some(isVideoUrl) ? <p className="text-muted-foreground border-foreground/10 border-t pt-3 text-xs">{t(copy.adAfterSchedule)}</p> : null
+  }
   return (
     <section aria-label={t(copy.adSection)} className="border-foreground/10 flex flex-col gap-2 border-t pt-3">
       <div className="flex items-center gap-2">

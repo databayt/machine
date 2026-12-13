@@ -19,6 +19,7 @@ export const adsCopy = {
   adWaits: { en: "Starts when the post goes out.", ar: "يبدأ حين يُنشر المنشور." },
   adEnded: { en: "This ad has ended.", ar: "انتهى هذا الإعلان." },
   adChip: { en: "Ad", ar: "إعلان" },
+  adAfterSchedule: { en: "Schedule this post to add an ad.", ar: "جدوِل المنشور لإضافة إعلان." },
   adStates: {
     planned: { en: "Planned", ar: "مخطط" },
     active: { en: "Running", ar: "يعمل" },
