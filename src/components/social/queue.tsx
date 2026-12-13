@@ -18,7 +18,7 @@ import { usePending } from "./use-pending"
 import { useQueue } from "./use-queue"
 import type { Social } from "./use-social"
 
-export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
+export function QueueView({ s, isAr, brand }: { s: Social; isAr: boolean; /** The brand the footer repo picks: the config-queue list shows only its posts. */ brand?: string }) {
   const t = tr(isAr)
   const q = useQueue(true)
   const failed = usePending(s, isAr, () => void q.reload())
@@ -118,6 +118,7 @@ export function QueueView({ s, isAr }: { s: Social; isAr: boolean }) {
           q={q}
           s={s}
           isAr={isAr}
+          brand={brand}
           onClose={() => setManage(false)}
           onEdit={(x) =>
             editPost(x, { s, q, isAr }).then(

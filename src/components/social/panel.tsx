@@ -35,7 +35,7 @@ export function SocialPanel({ view, lang, picks }: { view: SocialView; lang: Loc
   if (!s.config) return <Muted>{t(copy.loading)}</Muted>
   if (s.config.products.length === 0) return <Muted>{t(copy.noProducts)}</Muted>
 
-  if (view === "queue") return <QueueView s={s} isAr={isAr} />
+  if (view === "queue") return <QueueView s={s} isAr={isAr} brand={picks?.picks.brand} />
   if (view === "post") return <PostView s={s} isAr={isAr} picks={picks ?? { groups: [], picks: {}, choose: () => undefined }} />
   if (view === "calendar") return <CalendarView s={s} isAr={isAr} />
   if (view === "draft") return <DraftView s={s} isAr={isAr} />
