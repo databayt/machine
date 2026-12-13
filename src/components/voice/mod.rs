@@ -2,15 +2,21 @@
 //!
 //! The webview captures the microphone (`getUserMedia` + `AudioWorklet`) and sends raw f32 mono
 //! PCM; Rust resamples to 16 kHz and runs whisper.cpp (`whisper-rs`, cargo feature `voice`)
-//! on a multilingual ggml model (`base` by default, `small` on request). Replies are spoken with the OS voices.
+//! on a multilingual ggml model (`base` by default, `small` or `turbo` on request). `session` streams: it finds
+//! pauses in the audio it is fed and sends each finished piece (see its docs). Replies are spoken with the OS voices.
 
 mod actions;
+mod actions_converse;
 pub mod audio;
+pub mod converse;
 pub mod engine;
 mod flight;
 pub mod hotwords;
 pub mod model;
 mod queries;
+pub mod session;
+mod speaker;
+mod talk;
 mod transcript;
 pub mod tts;
 mod types;
@@ -35,3 +41,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "bench_test.rs"]
+mod bench;

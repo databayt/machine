@@ -37,7 +37,10 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
   const source = ctx.createMediaStreamSource(stream)
   const node = new AudioWorkletNode(ctx, "kun-tap-live")
   const chunks: Float32Array[] = []
-  node.port.onmessage = (e: MessageEvent<Float32Array>) => chunks.push(e.data)
+  node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+    if (!chunks.length) performance.mark("voice-first-chunk") // press -> first audio: the microphone's real start
+    chunks.push(e.data)
+  }
   source.connect(node)
   const sampleRate = ctx.sampleRate
 

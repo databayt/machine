@@ -44,6 +44,13 @@ impl bus::Runner for WebAsker {
 impl Asker for WebAsker {
     async fn ask(&self, seat: &str, prompt: &str) -> Vec<Event> {
         let mut events = Vec::new();
+        // A local test hook for the ChatGPT voice sequence (machine#192): never sent to the seat as a prompt.
+        if let Some(cmd) = prompt.strip_prefix("kun-probe:").filter(|_| seat == "chatgpt") {
+            let text = crate::brainstorm::voice_probe(cmd.trim()).await;
+            events.push(Event::Text { text: text.clone() });
+            events.push(Event::Done { session: None, ok: true, result: Some(text) });
+            return events;
+        }
         crate::brainstorm::run_seat(seat, prompt, |e| events.push(e)).await;
         events
     }

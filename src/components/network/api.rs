@@ -146,6 +146,36 @@ impl HttpApi {
         Self::finish(builder.bearer_auth(token)).await
     }
 
+    /// POSTs a JSON body and hands back the response before its body is read, for a server-sent-events answer. A
+    /// non-2xx answer is a status error. The caller reads the stream (`Response::chunk`).
+    ///
+    /// # Errors
+    /// On a missing token, a network failure or a non-2xx answer.
+    pub async fn post_stream(&self, path: &str, body: String, limit: Duration) -> Result<reqwest::Response, ApiError> {
+        let token = tokio::task::spawn_blocking(super::token::load)
+            .await
+            .map_err(|e| ApiError::Transport(e.to_string()))?
+            .map_err(ApiError::Transport)?
+            .ok_or(ApiError::NoToken)?;
+        let res = self
+            .client
+            .post(format!("{}{path}", self.base))
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .header(reqwest::header::ACCEPT, "text/event-stream")
+            .bearer_auth(token)
+            .timeout(limit)
+            .body(body)
+            .send()
+            .await
+            .map_err(|e| ApiError::Transport(e.without_url().to_string()))?;
+        if res.status().is_success() {
+            return Ok(res);
+        }
+        let status = res.status().as_u16();
+        let body = res.text().await.unwrap_or_default();
+        Err(ApiError::Status { status, body: body.chars().take(500).collect() })
+    }
+
     /// Sends the request and reads the answer: the body on 2xx, a status error otherwise.
     async fn finish(builder: reqwest::RequestBuilder) -> Result<String, ApiError> {
         let res = builder

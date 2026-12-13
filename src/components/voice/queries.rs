@@ -61,10 +61,15 @@ impl OwnedScope {
 /// Reads `x-dept`, `x-repo`, `x-sub` and `x-block` (each only when a plain name) and looks the
 /// repo's blocks up in `~/.claude/kun-index.json` and the sub's keywords in the department's pack.
 pub(super) fn scope_of(request: &Request<'_>) -> OwnedScope {
-    let department = hotwords::plain_id(header(request, "x-dept"));
-    let repo = hotwords::plain_id(header(request, "x-repo"));
-    let sub = hotwords::plain_id(header(request, "x-sub"));
-    let block = hotwords::plain_id(header(request, "x-block")).map(str::to_owned);
+    scope_from(header(request, "x-dept"), header(request, "x-repo"), header(request, "x-sub"), header(request, "x-block"))
+}
+
+/// The same scope from plain values (a session's start arguments).
+pub(super) fn scope_from(dept: Option<&str>, repo: Option<&str>, sub: Option<&str>, block: Option<&str>) -> OwnedScope {
+    let department = hotwords::plain_id(dept);
+    let repo = hotwords::plain_id(repo);
+    let sub = hotwords::plain_id(sub);
+    let block = hotwords::plain_id(block).map(str::to_owned);
     let repo_blocks = repo
         .and_then(|r| {
             let json = dirs::home_dir().and_then(|h| std::fs::read_to_string(h.join(".claude/kun-index.json")).ok())?;

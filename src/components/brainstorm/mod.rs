@@ -71,6 +71,7 @@ mod voice;
 
 pub use account::status_state;
 pub use ask::{run_seat, run_seat_in};
+pub use voice::probe as voice_probe;
 pub use backend::store_id;
 pub use config::{ASK_TIMEOUT, MAX_PROMPT_BYTES, MIN_GAP, STABLE_FOR, THREAD_GAP};
 pub use thread::{is_fresh, valid_thread_id};

@@ -1,0 +1,73 @@
+use std::sync::{Arc, atomic::AtomicBool};
+
+use super::*;
+use crate::voice::types::ChatTurn;
+
+fn req(lang: &str) -> BrainRequest {
+    BrainRequest {
+        text: "what is next".into(),
+        lang: lang.into(),
+        history: vec![ChatTurn { role: "user".into(), text: "hi".into() }, ChatTurn { role: "assistant".into(), text: "hello".into() }],
+        dept: Some("tech".into()),
+        repo: None,
+        cancel: Arc::new(AtomicBool::new(false)),
+    }
+}
+
+#[test]
+fn the_four_event_types_parse() {
+    assert_eq!(parse_line(r#"data: {"type":"delta","text":"Hi "}"#), Some(Wire::Delta("Hi ".into())));
+    assert_eq!(parse_line(r#"data:{"type":"handoff","dept":"tech","text":"fix it"}"#), Some(Wire::Handoff { dept: "tech".into(), text: "fix it".into() }));
+    assert_eq!(parse_line("data: {\"type\":\"done\"}\r"), Some(Wire::Done));
+    assert_eq!(parse_line(r#"data: {"type":"error","reason":"cap"}"#), Some(Wire::Error("cap".into())));
+}
+
+#[test]
+fn anything_else_is_ignored() {
+    for line in ["", ": keep-alive", "event: message", "data: not json", r#"data: {"type":"weird"}"#, r#"data: {"type":"delta"}"#, r#"data: {"type":"handoff","dept":"tech"}"#] {
+        assert_eq!(parse_line(line), None, "{line}");
+    }
+}
+
+#[test]
+fn lines_are_rebuilt_across_chunks_even_inside_a_character() {
+    let mut l = Lines::default();
+    let line = "data: {\"type\":\"delta\",\"text\":\"مرحبا\"}\n";
+    let bytes = line.as_bytes();
+    // cut in the middle of an Arabic letter
+    let cut = line.find('م').unwrap() + 1;
+    assert_eq!(l.push(&bytes[..cut]).len(), 0);
+    let got = l.push(&[&bytes[cut..], b"data: {\"type\":\"done\"}\n\ndata: tail"].concat());
+    assert_eq!(parse_line(&got[0]), Some(Wire::Delta("مرحبا".into())));
+    assert_eq!(parse_line(&got[1]), Some(Wire::Done));
+    assert_eq!(got.len(), 3, "{got:?}");
+    assert!(l.push(b"\n").iter().any(|s| s == "data: tail"));
+}
+
+#[test]
+fn the_request_body_is_the_contract() {
+    let v: serde_json::Value = serde_json::from_str(&request_body(&req("ar"))).unwrap();
+    assert_eq!(v["text"], "what is next");
+    assert_eq!(v["lang"], "ar");
+    assert_eq!(v["dept"], "tech");
+    assert!(v["repo"].is_null());
+    assert_eq!(v["history"][1], serde_json::json!({ "role": "assistant", "text": "hello" }));
+}
+
+#[test]
+fn the_local_prompt_is_spoken_style_in_the_persons_language() {
+    let m = local_messages(&req("ar"));
+    assert_eq!(m[0]["role"], "system");
+    let sys = m[0]["content"].as_str().unwrap();
+    assert!(sys.contains("Arabic") && sys.contains("no markdown"), "{sys}");
+    assert!(local_messages(&req("en"))[0]["content"].as_str().unwrap().contains("English"));
+    assert_eq!(m.len(), 4);
+    assert_eq!(m[3], serde_json::json!({ "role": "user", "content": "what is next" }));
+    assert_eq!(m[2]["role"], "assistant");
+}
+
+#[test]
+fn the_failure_line_is_in_the_persons_language_first() {
+    assert!(failure_text("ar").starts_with("لا"));
+    assert!(failure_text("en").starts_with("I cannot"));
+}

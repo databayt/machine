@@ -4,15 +4,20 @@ use tauri::{
 };
 
 use super::{
-    audio, engine,
+    actions_converse, audio, engine,
     flight::FLIGHT,
     hotwords, model,
     model::{Model, ModelEvent},
-    queries::{STATUS, header, kun_home, scope_of, status_now},
+    queries::{STATUS, header, kun_home, scope_from, scope_of, status_now},
+    converse::CURRENT,
+    session::{self, SessionConfig, Slot, WhisperTranscriber},
     transcript::parse_hint,
     tts,
-    types::{Transcript, VoiceError, VoiceStatus},
+    types::{SessionEvent, Transcript, VoiceError, VoiceStatus},
 };
+
+/// The one dictation session that is current.
+pub(super) static SESSIONS: std::sync::LazyLock<Slot> = std::sync::LazyLock::new(Slot::default);
 
 /// `voice_status` — what is ready on this machine. Served from the snapshot when there is one; a
 /// changed answer follows as a `voice://fresh` event carrying the new [`VoiceStatus`].
@@ -106,6 +111,106 @@ async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
     engine::with_fallback(remote.as_ref(), &local, &pcm, hint, &words).await
 }
 
+/// `voice_session_start` — begins a streaming dictation: the page then sends small chunks with
+/// `voice_session_feed` and gets `Interim` / `Final` / `Endpoint` / `Level` / `SilentInput` / `Error` /
+/// `Closed` events on `on_event`, each carrying the returned id. Starting cancels the session before it.
+/// `lang` is `ar` / `en` / `auto`; `model` is the final model (`base` default); the draft model is `base`.
+/// `dept`, `repo`, `sub`, `block` scope the hotwords as for `transcribe`.
+#[tauri::command]
+async fn voice_session_start(
+    lang: Option<String>,
+    model: Option<String>,
+    dept: Option<String>,
+    repo: Option<String>,
+    sub: Option<String>,
+    block: Option<String>,
+    on_event: Channel<SessionEvent>,
+) -> Result<u32, VoiceError> {
+    let ready = prepare(lang.as_deref(), model.as_deref(), &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()))?;
+    let sink: session::Sink = std::sync::Arc::new(move |e| {
+        let _ = on_event.send(e);
+    });
+    // A live conversation and a dictation never run together.
+    CURRENT.cancel_all();
+    Ok(SESSIONS.start(|id, active| {
+        let mut cfg = SessionConfig::new(id, active, ready.hint, ready.hot_prompt);
+        cfg.interims = ready.interims;
+        session::spawn(cfg, ready.transcriber, sink)
+    }))
+}
+
+/// What a listening session needs, checked and warmed.
+pub(super) struct Prepared {
+    pub transcriber: std::sync::Arc<WhisperTranscriber>,
+    pub hint: Option<String>,
+    pub hot_prompt: String,
+    pub interims: bool,
+}
+
+/// The models, the hotwords and the language of a new session; loads both models behind the start, so the first piece does
+/// not wait for a cold load.
+pub(super) fn prepare(lang: Option<&str>, model: Option<&str>, scope: &super::queries::OwnedScope) -> Result<Prepared, VoiceError> {
+    if !cfg!(feature = "voice") {
+        return Err(VoiceError::NotBuilt);
+    }
+    let model = Model::parse(model)?;
+    let final_model = model::model_path(model);
+    if !model::is_ready(&final_model, model) {
+        return Err(VoiceError::NoModel);
+    }
+    let draft = model::model_path(Model::DEFAULT);
+    let draft_model = model::is_ready(&draft, Model::DEFAULT).then_some(draft);
+    let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
+    let hot_prompt = hotwords::build_prompt(&hotwords::hotword_list_in(&vocab, &scope.as_scope()));
+    let warm: Vec<_> = std::iter::once(final_model.clone()).chain(draft_model.clone()).collect();
+    tokio::task::spawn_blocking(move || {
+        for path in warm {
+            if let Err(e) = engine::warm(&path) {
+                tracing::warn!("voice warm-up: {e}");
+            }
+        }
+    });
+    Ok(Prepared {
+        interims: draft_model.is_some(),
+        transcriber: std::sync::Arc::new(WhisperTranscriber { final_model, draft_model }),
+        hint: parse_hint(lang).map(str::to_owned),
+        hot_prompt,
+    })
+}
+
+/// `voice_session_feed` — raw body: little-endian f32 mono samples. Headers: `x-session` (the id
+/// from start) and `x-rate` (Hz of the samples). Runs in order on the calling thread: it only
+/// decodes, resamples and queues. A chunk for a session that is no longer current is dropped.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // tauri hands the request over by value
+fn voice_session_feed(request: Request<'_>) -> Result<(), VoiceError> {
+    let (id, pcm) = feed_args(&request)?;
+    SESSIONS.feed(id, pcm);
+    Ok(())
+}
+
+/// The session id and the 16 kHz samples of a feed request.
+pub(super) fn feed_args(request: &Request<'_>) -> Result<(u32, Vec<f32>), VoiceError> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err(VoiceError::Invalid("send raw PCM bytes"));
+    };
+    let id: u32 = header(request, "x-session").and_then(|v| v.parse().ok()).ok_or(VoiceError::Invalid("x-session header"))?;
+    let rate: u32 = header(request, "x-rate").and_then(|v| v.parse().ok()).ok_or(VoiceError::Invalid("x-rate header"))?;
+    Ok((id, audio::resample_to_16k(&audio::decode_pcm(bytes)?, rate)?))
+}
+
+/// `voice_session_stop` — flush the last piece; `Closed` follows it.
+#[tauri::command]
+fn voice_session_stop(session: u32) {
+    SESSIONS.stop(session);
+}
+
+/// `voice_session_cancel` — drop everything; no more events.
+#[tauri::command]
+fn voice_session_cancel(session: u32) {
+    SESSIONS.cancel(session);
+}
+
 /// `voice_engine` — the saved `voice.engine`: `auto`, `whisper` or `vibevoice`.
 #[tauri::command(async)]
 fn voice_engine() -> engine::EngineSetting {
@@ -139,9 +244,19 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         voice_status,
         download_model,
         transcribe,
+        voice_session_start,
+        voice_session_feed,
+        voice_session_stop,
+        voice_session_cancel,
         voice_engine,
         set_voice_engine,
         speak,
-        stop_speaking
+        stop_speaking,
+        actions_converse::voice_converse_start,
+        actions_converse::voice_converse_feed,
+        actions_converse::voice_converse_playback,
+        actions_converse::voice_converse_interrupt,
+        actions_converse::voice_converse_mute,
+        actions_converse::voice_converse_stop
     ]
 }

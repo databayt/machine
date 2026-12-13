@@ -4,7 +4,11 @@
 //! `~/.kun/machine/voice.json` (`KUN_VOICE_ENGINE` overrides). Any `VibeVoice` failure falls
 //! back to whisper with one log line.
 
-use std::{future::Future, path::PathBuf, time::Instant};
+use std::{
+    future::Future,
+    path::{Path, PathBuf},
+    time::Instant,
+};
 
 use super::{Transcript, VoiceError};
 
@@ -93,22 +97,40 @@ mod whisper {
 
     use super::super::{VoiceError, clean_transcript, needs_rerun};
 
-    /// The loaded context and the file it came from, so switching models reloads.
-    static CTX: Mutex<Option<(PathBuf, Arc<WhisperContext>)>> = Mutex::new(None);
+    /// The loaded contexts, least recently used first: two slots, so a draft model and a final model
+    /// stay loaded together and stop reloading each other.
+    static CTX: Mutex<Vec<(PathBuf, Arc<WhisperContext>)>> = Mutex::new(Vec::new());
+    const SLOTS: usize = 2;
 
     fn context(path: &Path) -> Result<Arc<WhisperContext>, VoiceError> {
         let mut guard = CTX.lock().map_err(|_| VoiceError::Whisper("lock poisoned".into()))?;
-        if let Some((loaded, c)) = guard.as_ref()
-            && loaded == path
-        {
-            return Ok(Arc::clone(c));
+        if let Some(i) = guard.iter().position(|(p, _)| p == path) {
+            let hit = guard.remove(i);
+            let ctx = Arc::clone(&hit.1);
+            guard.push(hit);
+            return Ok(ctx);
         }
         let name = path.to_str().ok_or(VoiceError::Invalid("model path"))?;
         let ctx = WhisperContext::new_with_params(name, WhisperContextParameters::default())
             .map_err(|e| VoiceError::Whisper(e.to_string()))?;
         let ctx = Arc::new(ctx);
-        *guard = Some((path.to_path_buf(), Arc::clone(&ctx)));
+        if guard.len() >= SLOTS {
+            guard.remove(0);
+        }
+        guard.push((path.to_path_buf(), Arc::clone(&ctx)));
         Ok(ctx)
+    }
+
+    /// Loads the model into a slot now, so the first pass does not pay for it.
+    pub(super) fn warm(path: &Path) -> Result<(), VoiceError> {
+        context(path).map(|_| ())
+    }
+
+    /// Drops every loaded model (the bench measures a cold load).
+    pub(super) fn evict_all() {
+        if let Ok(mut g) = CTX.lock() {
+            g.clear();
+        }
     }
 
     fn run(ctx: &WhisperContext, pcm: &[f32], language: Option<&str>, prompt: &str) -> Result<(String, String), VoiceError> {
@@ -163,6 +185,35 @@ mod whisper {
     pub(super) fn transcribe(_: &Path, _: &[f32], _: Option<&str>, _: &str, _: bool) -> Result<(String, String), VoiceError> {
         Err(VoiceError::NotBuilt)
     }
+
+    pub(super) fn warm(_: &Path) -> Result<(), VoiceError> {
+        Err(VoiceError::NotBuilt)
+    }
+
+    pub(super) fn evict_all() {}
+}
+
+/// Blocking: one whisper pass over 16 kHz mono `pcm`, returning `(text, language)`. `partial` is one
+/// greedy run forced to `lang` (a draft, or a session's locked language); otherwise the language is
+/// detected and re-run when it is wrong for the page's hint. The session and the bench call this.
+///
+/// # Errors
+/// `NotBuilt`, a model that will not load, or a failed pass.
+pub fn run_blocking(path: &Path, pcm: &[f32], lang: Option<&str>, prompt: &str, partial: bool) -> Result<(String, String), VoiceError> {
+    whisper::transcribe(path, pcm, lang, prompt, partial)
+}
+
+/// Loads the model at `path` into a context slot.
+///
+/// # Errors
+/// `NotBuilt`, or a model that will not load.
+pub fn warm(path: &Path) -> Result<(), VoiceError> {
+    whisper::warm(path)
+}
+
+/// Drops every loaded context (for the bench's cold-load number).
+pub fn evict_all() {
+    whisper::evict_all();
 }
 
 // ───────────────────────── vibevoice (pool) ─────────────────────────

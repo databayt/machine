@@ -1,0 +1,301 @@
+#![allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+use std::{
+    f32::consts::TAU,
+    sync::{Mutex, mpsc},
+    time::Duration,
+};
+
+use super::{vad::*, *};
+
+fn tone(secs: f32) -> Vec<f32> {
+    (0..(secs * 16_000.0) as usize).map(|i| 0.3 * (TAU * 440.0 * i as f32 / 16_000.0).sin()).collect()
+}
+
+/// A quiet room: a faint repeating wobble, well above the dead-mic limit and below speech.
+fn room(secs: f32) -> Vec<f32> {
+    (0..(secs * 16_000.0) as usize).map(|i| 0.0015 * ((i % 7) as f32 - 3.0) / 3.0).collect()
+}
+
+fn run(vad: &mut Vad, pcm: &[f32]) -> Vec<Out> {
+    pcm.chunks(1600).flat_map(|c| vad.push(c)).collect()
+}
+
+fn pieces(outs: &[Out]) -> Vec<usize> {
+    outs.iter().filter_map(|o| if let Out::Piece(p) = o { Some(p.len()) } else { None }).collect()
+}
+
+#[test]
+fn two_bursts_make_two_pieces_with_the_right_edges() {
+    let mut vad = Vad::new(VadConfig::default());
+    let audio = [room(1.0), tone(1.0), room(1.0), tone(1.5), room(1.2)].concat();
+    let outs = run(&mut vad, &audio);
+    let lens = pieces(&outs);
+    assert_eq!(lens.len(), 2, "{lens:?}");
+    // speech + 200 ms before + 200 ms after, give or take a frame
+    let near = |got: usize, secs: f32| (got as f32 - secs * 16_000.0).abs() < 1_600.0;
+    assert!(near(lens[0], 1.4), "{lens:?}");
+    assert!(near(lens[1], 1.9), "{lens:?}");
+    assert!(vad.flush().is_none());
+}
+
+#[test]
+fn a_blip_is_not_a_piece() {
+    let mut vad = Vad::new(VadConfig::default());
+    let audio = [room(1.0), tone(0.1), room(2.0)].concat();
+    assert_eq!(pieces(&run(&mut vad, &audio)).len(), 0);
+}
+
+#[test]
+fn a_short_pause_does_not_split_a_piece() {
+    let mut vad = Vad::new(VadConfig::default());
+    let audio = [room(0.5), tone(1.0), room(0.3), tone(1.0), room(1.0)].concat();
+    assert_eq!(pieces(&run(&mut vad, &audio)).len(), 1);
+}
+
+#[test]
+fn speech_that_never_stops_is_cut_at_25_seconds() {
+    let mut vad = Vad::new(VadConfig::default());
+    let outs = run(&mut vad, &[room(0.5), tone(30.0)].concat());
+    let lens = pieces(&outs);
+    assert_eq!(lens.len(), 1);
+    assert!(lens[0] >= 25 * 16_000 && lens[0] < 25 * 16_000 + 1_600, "{lens:?}");
+    // the rest is still open, and flush hands it out
+    let rest = vad.flush().expect("the speech after the cut");
+    assert!(rest.len() > 4 * 16_000);
+}
+
+#[test]
+fn flush_hands_out_the_open_piece_without_the_long_silence() {
+    let mut vad = Vad::new(VadConfig::default());
+    run(&mut vad, &[room(0.5), tone(1.0), room(0.4)].concat());
+    let piece = vad.flush().expect("an open piece");
+    assert!(piece.len() < 24_800);
+}
+
+#[test]
+fn a_dead_mic_raises_silent_once_and_a_quiet_room_never() {
+    let mut vad = Vad::new(VadConfig::default());
+    let n = |outs: &[Out]| outs.iter().filter(|o| **o == Out::Silent).count();
+    assert_eq!(n(&run(&mut vad, &vec![0.0; 16_000 * 5])), 1);
+    assert_eq!(n(&run(&mut vad, &tone(0.5))), 0);
+    assert_eq!(n(&run(&mut vad, &vec![0.0; 16_000 * 3])), 1, "raised again after sound came back");
+    let mut vad = Vad::new(VadConfig::default());
+    assert_eq!(n(&run(&mut vad, &room(5.0))), 0);
+}
+
+#[test]
+fn levels_come_about_twenty_times_a_second() {
+    let mut vad = Vad::new(VadConfig::default());
+    let levels = run(&mut vad, &tone(1.0)).iter().filter(|o| matches!(o, Out::Level(_))).count();
+    assert!((19..=21).contains(&levels), "{levels}");
+}
+
+// ───────────── the session, with a mock decoder ─────────────
+
+struct Mock {
+    jobs: Mutex<Vec<Job>>,
+    final_delay: Duration,
+    lang: &'static str,
+}
+
+impl Mock {
+    fn new(final_delay: Duration) -> Arc<Self> {
+        Arc::new(Self { jobs: Mutex::new(Vec::new()), final_delay, lang: "ar" })
+    }
+    fn finals(&self) -> Vec<Job> {
+        self.jobs.lock().unwrap().iter().filter(|j| !j.draft).cloned().collect()
+    }
+}
+
+impl Transcriber for Mock {
+    fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
+        let n = {
+            let mut jobs = self.jobs.lock().unwrap();
+            jobs.push(job.clone());
+            jobs.iter().filter(|j| !j.draft).count()
+        };
+        if job.draft {
+            return Ok(("partial words".into(), self.lang.into()));
+        }
+        std::thread::sleep(self.final_delay);
+        Ok((format!("piece {n}"), self.lang.into()))
+    }
+}
+
+struct Collected {
+    events: Arc<Mutex<Vec<SessionEvent>>>,
+    closed: mpsc::Receiver<()>,
+    sink: Sink,
+}
+
+fn collector() -> Collected {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let (tx, closed) = mpsc::channel();
+    let store = Arc::clone(&events);
+    let sink: Sink = Arc::new(move |e| {
+        let done = matches!(e, SessionEvent::Closed { .. });
+        store.lock().unwrap().push(e);
+        if done {
+            let _ = tx.send(());
+        }
+    });
+    Collected { events, closed, sink }
+}
+
+impl Collected {
+    fn wait(&self) {
+        self.closed.recv_timeout(Duration::from_secs(10)).expect("Closed");
+    }
+    /// Everything but the level meter.
+    fn seen(&self) -> Vec<SessionEvent> {
+        self.events.lock().unwrap().iter().filter(|e| !matches!(e, SessionEvent::Level { .. })).cloned().collect()
+    }
+}
+
+fn config(id: u32, hint: Option<&str>) -> SessionConfig {
+    let mut cfg = SessionConfig::new(id, Arc::new(AtomicU32::new(id)), hint.map(str::to_owned), "Names and terms: kun.".into());
+    cfg.interims = false;
+    cfg
+}
+
+fn feed(h: &SessionHandle, pcm: &[f32]) {
+    for c in pcm.chunks(1600) {
+        h.feed(c.to_vec());
+    }
+}
+
+#[test]
+fn pieces_are_finalized_at_pauses_in_order_and_stop_flushes_the_last() {
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    let h = spawn(config(1, Some("ar")), mock.clone(), got.sink.clone());
+    feed(&h, &[room(0.5), tone(1.0), room(1.0), tone(1.0), room(0.3)].concat());
+    h.stop();
+    got.wait();
+    let kinds: Vec<_> = got.seen().into_iter().map(|e| match e {
+        SessionEvent::Final { seq, text, .. } => format!("final {seq} {text}"),
+        SessionEvent::Endpoint { .. } => "endpoint".into(),
+        SessionEvent::Closed { .. } => "closed".into(),
+        other => format!("{other:?}"),
+    }).collect();
+    assert_eq!(kinds, ["final 0 piece 1", "endpoint", "final 1 piece 2", "endpoint", "closed"]);
+    assert_eq!(mock.finals().len(), 2, "a finished piece never runs again");
+}
+
+#[test]
+fn the_language_is_locked_by_the_first_long_piece_and_forced_after() {
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    let h = spawn(config(1, None), mock.clone(), got.sink.clone());
+    // 1 s piece (too short to lock), 4 s piece (locks), 1 s piece (forced)
+    feed(&h, &[room(0.5), tone(1.0), room(1.0), tone(4.0), room(1.0), tone(1.0), room(1.0)].concat());
+    h.stop();
+    got.wait();
+    let jobs = mock.finals();
+    assert_eq!(jobs.len(), 3);
+    assert!(jobs[0].lang.is_none() && !jobs[0].detect, "short first piece: listen, do not lock");
+    assert!(jobs[1].lang.is_none() && jobs[1].detect, "first long piece detects");
+    assert_eq!(jobs[2].lang.as_deref(), Some("ar"));
+    assert!(!jobs[2].detect);
+}
+
+#[test]
+fn a_hint_is_forced_from_the_first_piece() {
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    let h = spawn(config(1, Some("en")), mock.clone(), got.sink.clone());
+    feed(&h, &[room(0.5), tone(4.0), room(1.0)].concat());
+    h.stop();
+    got.wait();
+    let jobs = mock.finals();
+    assert_eq!(jobs[0].lang.as_deref(), Some("en"));
+    assert!(!jobs[0].detect);
+}
+
+#[test]
+fn the_next_piece_is_prompted_with_the_hotwords_and_the_text_so_far() {
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    let h = spawn(config(1, Some("ar")), mock.clone(), got.sink.clone());
+    feed(&h, &[room(0.5), tone(1.0), room(1.0), tone(1.0), room(1.0)].concat());
+    h.stop();
+    got.wait();
+    let jobs = mock.finals();
+    assert_eq!(jobs[0].prompt, "Names and terms: kun.");
+    assert_eq!(jobs[1].prompt, "Names and terms: kun. piece 1");
+}
+
+#[test]
+fn events_of_a_stale_session_are_dropped() {
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    // session 1 runs while the current id is already 2
+    let mut cfg = config(1, Some("ar"));
+    cfg.active = Arc::new(AtomicU32::new(2));
+    let h = spawn(cfg, mock, got.sink.clone());
+    feed(&h, &[room(0.5), tone(1.0), room(1.0)].concat());
+    h.stop();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(got.events.lock().unwrap().is_empty());
+}
+
+#[test]
+fn starting_a_session_cancels_the_one_before_and_drops_its_audio() {
+    let (mock, a, b) = (Mock::new(Duration::ZERO), collector(), collector());
+    let slot = Slot::default();
+    let first = slot.start(|id, active| spawn(SessionConfig::new(id, active, Some("ar".into()), String::new()), mock.clone(), a.sink.clone()));
+    let second = slot.start(|id, active| spawn(SessionConfig::new(id, active, Some("ar".into()), String::new()), mock.clone(), b.sink.clone()));
+    assert_ne!(first, second);
+    slot.feed(first, [room(0.5), tone(1.0), room(1.0)].concat());
+    slot.stop(first);
+    slot.feed(second, [room(0.5), tone(1.0), room(1.0)].concat());
+    slot.stop(second);
+    b.wait();
+    assert!(a.events.lock().unwrap().is_empty());
+    assert!(b.seen().iter().any(|e| matches!(e, SessionEvent::Final { session, .. } if *session == second)));
+}
+
+#[test]
+fn cancel_drops_everything() {
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    let h = spawn(config(1, Some("ar")), mock, got.sink.clone());
+    feed(&h, &[room(0.5), tone(1.0), room(1.0)].concat());
+    h.cancel();
+    h.stop();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(got.seen().iter().all(|e| !matches!(e, SessionEvent::Final { .. } | SessionEvent::Closed { .. })));
+}
+
+#[test]
+fn a_last_piece_that_takes_too_long_is_replaced_by_the_last_interim() {
+    let (mock, got) = (Mock::new(Duration::from_secs(3)), collector());
+    let mut cfg = config(1, Some("ar"));
+    cfg.interims = true;
+    cfg.safety = Duration::from_millis(300);
+    let h = spawn(cfg, mock, got.sink.clone());
+    feed(&h, &[room(0.3), tone(2.0)].concat());
+    h.stop();
+    let started = std::time::Instant::now();
+    got.wait();
+    assert!(started.elapsed() < Duration::from_secs(2), "did not wait for the slow decode");
+    let seen = got.seen();
+    assert!(seen.iter().any(|e| matches!(e, SessionEvent::Interim { text, .. } if text == "partial words")));
+    assert!(seen.iter().any(|e| matches!(e, SessionEvent::Final { text, .. } if text == "partial words")));
+}
+
+#[test]
+fn a_dead_mic_reaches_the_page_as_silent_input() {
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    let h = spawn(config(1, Some("ar")), mock, got.sink.clone());
+    feed(&h, &vec![0.0; 16_000 * 3]);
+    h.stop();
+    got.wait();
+    assert!(got.seen().contains(&SessionEvent::SilentInput { session: 1 }));
+}
+
+#[test]
+fn the_prompt_keeps_the_hotwords_and_the_newest_text_within_the_limit() {
+    assert_eq!(compose_prompt("", ""), "");
+    assert_eq!(compose_prompt("Names: a.", ""), "Names: a.");
+    assert_eq!(compose_prompt("", " hello "), "hello");
+    assert_eq!(compose_prompt("Names: a.", "hello"), "Names: a. hello");
+    let long = "x".repeat(2_000) + "END";
+    let p = compose_prompt("Names: a.", &long);
+    assert_eq!(p.chars().count(), PROMPT_MAX_CHARS);
+    assert!(p.starts_with("Names: a. ") && p.ends_with("END"));
+}

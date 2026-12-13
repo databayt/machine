@@ -18,6 +18,10 @@ pub(super) trait Backend: Send + Sync {
     fn create_seat(&self, seat: &Seat, init: &str, rect: Rect, visible: bool) -> Result<(), WebError>;
     fn place_seat(&self, id: &str, rect: Rect, focus: bool) -> Result<(), WebError>;
     fn hide_seat(&self, id: &str) -> Result<(), WebError>;
+    /// Shows the seat at `rect` underneath the app's page: running, unseen (live voice).
+    fn place_seat_behind(&self, id: &str, rect: Rect) -> Result<(), WebError>;
+    /// The main window: `(visible, minimized)`; `show` brings it up without taking focus (local tests).
+    fn main_window(&self, show: bool) -> (bool, bool);
     fn hide_all_seats(&self);
     fn close_seat(&self, id: &str);
     fn eval_seat(&self, id: &str, js: String, done: Box<dyn Fn(String) + Send>) -> Result<(), WebError>;
@@ -87,6 +91,9 @@ pub(super) fn create_child<R: Runtime>(app: &AppHandle<R>, name: &str, url: taur
     let start = if visible { rect } else { PARKED };
     let (pos, size) = logical(start);
     let webview = window.add_child(builder, pos, size).map_err(webview_err)?;
+    if store_key == super::voice::SEAT {
+        awake_when_covered(&webview);
+    }
     if !visible {
         webview.hide().map_err(webview_err)?;
     }
@@ -107,11 +114,29 @@ impl<R: Runtime> Backend for AppHandle<R> {
         let w = self.get_webview(&label(id)).ok_or_else(|| WebError::NotOpen(id.to_owned()))?;
         let (pos, size) = logical(rect);
         w.set_bounds(tauri::Rect { position: Position::Logical(pos), size: Size::Logical(size) }).map_err(webview_err)?;
+        restack(&w, true);
         w.show().map_err(webview_err)?;
         if focus {
             w.set_focus().map_err(webview_err)?;
         }
         Ok(())
+    }
+
+    fn main_window(&self, show: bool) -> (bool, bool) {
+        let Some(w) = self.get_window("main") else { return (false, false) };
+        if show {
+            let _ = w.unminimize();
+            let _ = w.show();
+        }
+        (w.is_visible().unwrap_or(false), w.is_minimized().unwrap_or(false))
+    }
+
+    fn place_seat_behind(&self, id: &str, rect: Rect) -> Result<(), WebError> {
+        let w = self.get_webview(&label(id)).ok_or_else(|| WebError::NotOpen(id.to_owned()))?;
+        let (pos, size) = logical(rect);
+        w.set_bounds(tauri::Rect { position: Position::Logical(pos), size: Size::Logical(size) }).map_err(webview_err)?;
+        restack(&w, false);
+        w.show().map_err(webview_err)
     }
 
     fn hide_seat(&self, id: &str) -> Result<(), WebError> {
@@ -159,3 +184,58 @@ impl<R: Runtime> Backend for AppHandle<R> {
 pub fn task_label(id: &str) -> String {
     format!("web-task-{id}")
 }
+
+/// The ChatGPT seat carries live voice: WebKit must not freeze it when the Kun window is covered by another window
+/// (`visibilityState` hidden, no frames, the call stalls). `-[WKWebView _setWindowOcclusionDetectionEnabled:]` is
+/// WebKit's own switch for this (the one Safari uses for picture-in-picture); asked only when the view answers it.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code, reason = "one Objective-C message to the seat's own WKWebView, guarded by respondsToSelector")]
+fn awake_when_covered<R: Runtime>(webview: &tauri::Webview<R>) {
+    let _ = webview.with_webview(|pv| {
+        use objc2::{msg_send, runtime::AnyObject, sel};
+        let view = pv.inner().cast::<AnyObject>();
+        if view.is_null() {
+            return;
+        }
+        // SAFETY: `view` is the live WKWebView tauri hands this closure on the main thread; both selectors take and
+        // return plain C values.
+        unsafe {
+            let answers: bool = msg_send![view, respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)];
+            if answers {
+                let _: () = msg_send![view, _setWindowOcclusionDetectionEnabled: false];
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn awake_when_covered<R: Runtime>(_webview: &tauri::Webview<R>) {}
+
+/// Moves the seat's view to the bottom (`front: false`) or top of the window's views. At the bottom the app's own page
+/// covers it: full size and running (occlusion detection is off for the voice seat), yet unseen and out of the
+/// pointer's way. The Brainstorm panel brings it back to the top when it shows the seat.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code, reason = "two AppKit messages to the seat's own view on the main thread")]
+pub(super) fn restack<R: Runtime>(webview: &tauri::Webview<R>, front: bool) {
+    let _ = webview.with_webview(move |pv| {
+        use objc2::{msg_send, runtime::AnyObject};
+        let view = pv.inner().cast::<AnyObject>();
+        if view.is_null() {
+            return;
+        }
+        // SAFETY: `view` is the live WKWebView, on the main thread; `superview` may be nil (checked). Re-adding a
+        // subview to its own superview only reorders it. NSWindowAbove = 1, NSWindowBelow = -1.
+        unsafe {
+            let parent: *mut AnyObject = msg_send![view, superview];
+            if parent.is_null() {
+                return;
+            }
+            let place: isize = if front { 1 } else { -1 };
+            let none: *mut AnyObject = std::ptr::null_mut();
+            let _: () = msg_send![parent, addSubview: view, positioned: place, relativeTo: none];
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(super) fn restack<R: Runtime>(_webview: &tauri::Webview<R>, _front: bool) {}

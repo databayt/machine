@@ -57,7 +57,7 @@ pub struct VoiceStatus {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "voice/types.ts")]
 pub struct ModelStatus {
-    /// `base` or `small`.
+    /// `base`, `small` or `turbo`.
     pub id: String,
     pub mb: u32,
     pub ready: bool,
@@ -72,4 +72,79 @@ pub struct Transcript {
     /// ISO code whisper settled on (`ar`, `en`, ...).
     pub language: String,
     pub millis: u32,
+}
+
+/// What a streaming dictation session tells the page, each tagged with the session id. Events of a
+/// session that is no longer the current one are dropped before they are sent.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export, export_to = "voice/types.ts")]
+pub enum SessionEvent {
+    /// Grey live text for the piece being spoken (replaced by the next interim).
+    Interim { session: u32, text: String },
+    /// A finished piece; never changes afterwards.
+    Final { session: u32, seq: u32, text: String },
+    /// A pause ended the piece just sent.
+    Endpoint { session: u32 },
+    /// Input level (RMS), about 20 times a second.
+    Level { session: u32, rms: f32 },
+    /// Two seconds of a dead signal: the microphone gives no sound.
+    SilentInput { session: u32 },
+    Error { session: u32, msg: String },
+    /// After `stop`: the last piece is out and nothing more will come.
+    Closed { session: u32 },
+}
+
+/// One earlier turn of a conversation, as the brain is given it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "voice/types.ts")]
+pub struct ChatTurn {
+    /// `user` or `assistant`.
+    pub role: String,
+    pub text: String,
+}
+
+/// Who wrote a spoken reply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "voice/types.ts")]
+pub enum ReplySource {
+    /// kun's `/api/machine/talk` (Haiku).
+    Haiku,
+    /// The 2B on this computer.
+    Local,
+    /// Nobody could answer.
+    None,
+}
+
+/// What a live conversation (`converse.rs`) tells the page, each tagged with the session id. Contract: `CONVERSE.md`.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(export, export_to = "voice/types.ts")]
+pub enum ConverseEvent {
+    /// Microphone level (RMS), about 20 times a second.
+    Level { session: u32, rms: f32 },
+    /// Grey live words of the user's current piece.
+    Interim { session: u32, text: String },
+    /// The user's turn ended; the brain starts.
+    UserFinal { session: u32, turn: u32, text: String, lang: String },
+    /// Waiting for the brain's first words.
+    Thinking { session: u32, turn: u32 },
+    /// Reply text as it arrives (append).
+    ReplyDelta { session: u32, turn: u32, text: String },
+    /// One spoken sentence: base64 of little-endian i16 mono PCM. Play in `seq` order.
+    ReplyAudio { session: u32, turn: u32, seq: u32, sample_rate: u32, pcm: String },
+    /// No more deltas or audio for this turn.
+    ReplyDone { session: u32, turn: u32, source: ReplySource },
+    /// The reply of `turn` was cut off (the user spoke over it, a new turn began, or an interrupt): stop playback now
+    /// and drop its queued audio.
+    BargeIn { session: u32, turn: u32 },
+    /// The brain asked for real work: the page sends `text` to the chat for `dept`.
+    HandedOff { session: u32, turn: u32, dept: String, text: String },
+    /// Two seconds of a dead microphone.
+    SilentInput { session: u32 },
+    /// Shown once; the session goes on.
+    Error { session: u32, msg: String },
+    /// After `stop`: nothing more will come.
+    Closed { session: u32 },
 }

@@ -17,10 +17,12 @@ use super::VoiceError;
 pub enum Model {
     Base,
     Small,
+    /// `large-v3-turbo`, 5-bit quantised: the final model on a Mac with a GPU (Metal).
+    Turbo,
 }
 
 impl Model {
-    pub const ALL: [Model; 2] = [Model::Base, Model::Small];
+    pub const ALL: [Model; 3] = [Model::Base, Model::Small, Model::Turbo];
     /// Used when the page names no model.
     pub const DEFAULT: Model = Model::Base;
 
@@ -29,6 +31,7 @@ impl Model {
         match self {
             Model::Base => "base",
             Model::Small => "small",
+            Model::Turbo => "turbo",
         }
     }
 
@@ -37,6 +40,7 @@ impl Model {
         match self {
             Model::Base => "ggml-base.bin",
             Model::Small => "ggml-small.bin",
+            Model::Turbo => "ggml-large-v3-turbo-q5_0.bin",
         }
     }
 
@@ -49,6 +53,9 @@ impl Model {
             Model::Small => {
                 "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
             }
+            Model::Turbo => {
+                "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin"
+            }
         }
     }
 
@@ -57,6 +64,7 @@ impl Model {
         match self {
             Model::Base => 147_951_465,
             Model::Small => 487_601_967,
+            Model::Turbo => 574_041_195,
         }
     }
 
@@ -65,11 +73,12 @@ impl Model {
         match self {
             Model::Base => "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
             Model::Small => "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+            Model::Turbo => "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
         }
     }
 
     #[must_use]
-    #[allow(clippy::cast_possible_truncation)] // the largest model is under 500 MiB
+    #[allow(clippy::cast_possible_truncation)] // the largest model is under 600 MiB
     pub const fn mb(self) -> u32 {
         // Whole MiB, rounded down (the figure the UI shows).
         (self.size() / 1_048_576) as u32
@@ -84,7 +93,8 @@ impl Model {
             None | Some("") => Ok(Model::DEFAULT),
             Some("base") => Ok(Model::Base),
             Some("small") => Ok(Model::Small),
-            Some(_) => Err(VoiceError::Invalid("model must be base or small")),
+            Some("turbo") => Ok(Model::Turbo),
+            Some(_) => Err(VoiceError::Invalid("model must be base, small or turbo")),
         }
     }
 }

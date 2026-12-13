@@ -213,6 +213,14 @@ impl Backend for FakePage {
         *self.exists.lock().unwrap() = true;
         Ok(())
     }
+    fn place_seat_behind(&self, _id: &str, _rect: Rect) -> Result<(), WebError> {
+        Ok(())
+    }
+
+    fn main_window(&self, _show: bool) -> (bool, bool) {
+        (true, false)
+    }
+
     fn place_seat(&self, _id: &str, _rect: Rect, _focus: bool) -> Result<(), WebError> {
         Ok(())
     }
@@ -474,7 +482,23 @@ fn voice_turns_skip_the_brief_exchange_and_state_reads_safely() {
     let all = [t("user", "brief"), t("assistant", "جاهز"), t("user", "what is kun?"), t("assistant", "the company OS"), t("assistant", " ")];
     assert_eq!(voice_turns(&all), vec![t("user", "what is kun?"), t("assistant", "the company OS")]);
     assert_eq!(voice_turns(&[t("user", "brief")]), Vec::<VoiceTurn>::new());
+    // The call's first words written into the same reply as the ready word stay; the ready word goes.
+    let merged = [t("user", "brief"), t("assistant", "Ready\n\nHey! Sprint 4 is four lanes."), t("user", "and sales?")];
+    assert_eq!(voice_turns(&merged), vec![t("assistant", "Hey! Sprint 4 is four lanes."), t("user", "and sales?")]);
+    assert_eq!(voice_turns(&[t("user", "brief"), t("assistant", "جاهز.")]), Vec::<VoiceTurn>::new());
     let s = parse_state(&serde_json::json!({"active": true, "level": 0.4, "limit": null, "since": 1, "button": false}));
     assert!(s.active && (s.level - 0.4).abs() < 1e-6 && s.limit.is_none());
     assert!(!parse_state(&serde_json::Value::Null).active);
+}
+
+#[test]
+fn voice_failures_read_as_one_word() {
+    use super::voice::failure_kind;
+    assert_eq!(failure_kind("page: limit: You've reached your voice limit"), "limit");
+    assert_eq!(failure_kind("page: ChatGPT signed you out: open Brainstorm"), "login");
+    assert_eq!(failure_kind("page: ChatGPT's voice button was not found"), "button");
+    assert_eq!(failure_kind("page: ChatGPT did not answer the briefing"), "briefing");
+    assert_eq!(failure_kind("page: ChatGPT's voice call did not start"), "call");
+    assert_eq!(failure_kind("chatgpt is busy with another ask"), "busy");
+    assert_eq!(failure_kind("something else"), "other");
 }

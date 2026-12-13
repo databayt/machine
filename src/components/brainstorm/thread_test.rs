@@ -129,6 +129,14 @@ impl Backend for Page {
     fn create_seat(&self, _s: &Seat, _i: &str, _r: Rect, _v: bool) -> Result<(), WebError> {
         Ok(())
     }
+    fn place_seat_behind(&self, _id: &str, _rect: Rect) -> Result<(), WebError> {
+        Ok(())
+    }
+
+    fn main_window(&self, _show: bool) -> (bool, bool) {
+        (true, false)
+    }
+
     fn place_seat(&self, _id: &str, _r: Rect, _f: bool) -> Result<(), WebError> {
         Ok(())
     }

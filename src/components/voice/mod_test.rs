@@ -99,6 +99,7 @@ fn model_argument_is_validated() {
     assert_eq!(Model::parse(None).unwrap(), Model::Base);
     assert_eq!(Model::parse(Some("")).unwrap(), Model::Base);
     assert_eq!(Model::parse(Some(" small ")).unwrap(), Model::Small);
+    assert_eq!(Model::parse(Some("turbo")).unwrap(), Model::Turbo);
     assert!(Model::parse(Some("large")).is_err());
     assert!(Model::parse(Some("../small")).is_err());
     assert_eq!(Model::DEFAULT.file(), "ggml-base.bin");
@@ -156,7 +157,6 @@ fn say_voices_parse_and_pick() {
     assert!(parse_say_voices("garbage line").is_empty());
 }
 
-#[test]
 /// The list as macOS 26 prints it: names carry the language, and a novelty voice comes first.
 const SAY_LIST_NEW: &str = "\
 Albert              en_US    # Hello! My name is Albert.
@@ -176,6 +176,7 @@ fn say_voice_pick_reads_the_new_names() {
     assert_eq!(pick_say_voice(&no_pref, "en").as_deref(), Some("Eddy (English (US))"));
 }
 
+#[test]
 fn speech_text_is_cleaned() {
     let md =
         "# عنوان\n**مهم** انظر https://kun.databayt.org الآن\n```rs\nfn main() {}\n```\nتم `الأمر`";
@@ -189,7 +190,8 @@ async fn status_reports_the_build() {
     let status = status_now().await;
     assert_eq!(status.built, cfg!(feature = "voice"));
     assert_eq!(status.model_mb, 141);
-    assert_eq!(status.models.len(), 2);
+    assert_eq!(status.models.len(), 3);
+    assert!(status.models.iter().any(|m| m.id == "turbo" && m.mb == 547 && !m.default));
     assert!(
         status
             .models

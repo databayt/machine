@@ -115,6 +115,8 @@ windows = { version = "=0.62.2", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# voice on the Mac decodes on the GPU (Metal); Windows and Linux stay on the CPU. Same optional dep and pin as above (features merge).
+whisper-rs = { version = "=0.16.0", optional = true, features = ["metal"] }
 # computer use, macOS backend (src/components/computer/macos.rs). Public APIs only. objc2 and the objc2-* crates are the
 # 0.3.2 family tauri already pulls (one copy each in the lock; the new transitive ones are 0.3.2 too, published 2025-10-04).
 # objc2-screen-capture-kit: capture with the non-granted apps left out at the compositor (macOS 14+).

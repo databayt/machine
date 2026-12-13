@@ -110,3 +110,8 @@ export async function seatVoiceMute(on: boolean): Promise<void> {
 export async function seatVoiceEnd(): Promise<{ role: string; text: string }[]> {
   return invoke<{ role: string; text: string }[]>(`${P}web_voice_end`)
 }
+
+/** The step the voice start is on (for the overlay's status line while ChatGPT is being briefed). */
+export async function seatVoiceProgress(): Promise<string> {
+  return invoke<string>(`${P}web_voice_progress`)
+}

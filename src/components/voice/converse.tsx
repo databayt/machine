@@ -1,0 +1,232 @@
+"use client"
+
+// voice — live voice mode: a full-window bare screen. The orb, a status line, mute and end; the transcript is archived, not shown.
+// Mount it to start talking, unmount (or press end / Esc) to stop. Outside the machine app it renders nothing.
+import { useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { isTauri } from "@tauri-apps/api/core"
+import { MicIcon, MicOffIcon, XIcon } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+import type { Locale } from "@/components/local/config"
+import { converseInterrupt, converseMute, converseStart, converseStop } from "./converse-actions"
+import { createSpeaker, startMic, type Mic, type Speaker } from "./converse-audio"
+import { START, finalLines, initialState, reduce, type ConverseEvent, type ConverseLine } from "./converse-pure"
+import { Orb, type OrbMode } from "./orb"
+
+const t = {
+  listening: { en: "Listening", ar: "أستمع" },
+  thinking: { en: "Thinking", ar: "أفكّر" },
+  speaking: { en: "Tap the orb to interrupt", ar: "المس الدائرة للمقاطعة" },
+  starting: { en: "Starting…", ar: "جارٍ البدء…" },
+  silent: { en: "I can't hear you. Check the microphone.", ar: "لا أسمعك. تحقق من الميكروفون." },
+  mute: { en: "Mute microphone", ar: "كتم الميكروفون" },
+  unmute: { en: "Unmute microphone", ar: "إلغاء كتم الميكروفون" },
+  end: { en: "End", ar: "إنهاء" },
+  micFailed: { en: "The microphone could not be opened.", ar: "تعذّر فتح الميكروفون." },
+  interrupt: { en: "Interrupt", ar: "مقاطعة" },
+}
+
+export interface ConverseProps {
+  lang: Locale
+  /** What the chat is about: the department leads the brain's context, the repo too. */
+  dept?: string
+  repo?: string
+  /** Earlier spoken turns (the archive): the brain starts with them as context. Never shown. */
+  history?: { role: "user" | "assistant"; text: string }[]
+  /** Why this is the Kun voice and not ChatGPT's (shown under the status, small). */
+  notice?: string
+  /** The brain asked for real work: send `text` to the chat for `dept`. */
+  onHandoff: (dept: string, text: string) => void
+  /** The overlay closed (end, Esc, or the session ended): the final transcript. */
+  onClose: (lines: ConverseLine[]) => void
+}
+
+export function Converse({ lang, dept, repo, history, notice, onHandoff, onClose }: ConverseProps) {
+  const isAr = lang === "ar"
+  const [available, setAvailable] = useState(false)
+  const [s, dispatch] = useReducer(reduce, initialState)
+  const [muted, setMuted] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [fault, setFault] = useState<string | null>(null)
+  /** A reply finished with no audio (no voice on this system): only then is its text shown. */
+  const [unvoiced, setUnvoiced] = useState<string | null>(null)
+  const voiced = useRef(new Set<number>())
+  const session = useRef<number | null>(null)
+  const speaker = useRef<Speaker | null>(null)
+  const mic = useRef<Mic | null>(null)
+  const micLevel = useRef(0)
+  const linesRef = useRef<ConverseLine[]>([])
+  const closed = useRef(false)
+  const live = useRef({ onHandoff, onClose })
+  live.current = { onHandoff, onClose }
+  micLevel.current = s.level
+  linesRef.current = s.lines
+
+  useEffect(() => setAvailable(isTauri()), [])
+
+  const finish = useCallback(() => {
+    if (closed.current) return
+    closed.current = true
+    const id = session.current
+    session.current = null
+    speaker.current?.close()
+    speaker.current = null
+    void mic.current?.stop().catch(() => {})
+    mic.current = null
+    if (id !== null) void converseStop(id).catch(() => {})
+    live.current.onClose(finalLines(linesRef.current))
+  }, [])
+
+  useEffect(() => {
+    if (!available) return
+    let dead = false
+    const onEvent = (e: ConverseEvent) => {
+      if (dead || (session.current !== null && e.session !== session.current)) return
+      dispatch(e)
+      const sp = speaker.current
+      switch (e.kind) {
+        case "reply_audio":
+          voiced.current.add(e.turn)
+          setUnvoiced(null)
+          sp?.push(e.turn, e.seq, e.sample_rate, e.pcm)
+          break
+        case "reply_done": {
+          sp?.done(e.turn)
+          const said = linesRef.current.find((l) => l.who === "kun" && l.turn === e.turn)?.text
+          setUnvoiced(!voiced.current.has(e.turn) && said ? said : null)
+          break
+        }
+        case "barge_in":
+          sp?.stop() // the reply is dropped on this machine too, at once
+          break
+        case "handed_off":
+          live.current.onHandoff(e.dept, e.text)
+          break
+        case "closed":
+          finish()
+          break
+      }
+    }
+    ;(async () => {
+      try {
+        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, history }, onEvent)
+        if (dead) {
+          void converseStop(id).catch(() => {})
+          return
+        }
+        session.current = id
+        speaker.current = createSpeaker(id, setPlaying)
+        try {
+          const m = await startMic(id, (err) => setFault(String(err)))
+          if (dead) {
+            void m.stop().catch(() => {})
+            return
+          }
+          mic.current = m
+        } catch {
+          setFault(t.micFailed[isAr ? "ar" : "en"])
+        }
+        dispatch(START)
+        setReady(true)
+      } catch (err) {
+        if (!dead) setFault(String(err))
+      }
+    })()
+    return () => {
+      dead = true
+      finish()
+    }
+    // The session belongs to the mount; language, dept and repo are read once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [available])
+
+  useEffect(() => {
+    if (!available) return
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      e.preventDefault()
+      e.stopPropagation()
+      finish()
+    }
+    window.addEventListener("keydown", key, true)
+    return () => window.removeEventListener("keydown", key, true)
+  }, [available, finish])
+
+  // The orb's level is read every frame, never through React.
+  const level = useCallback(() => (speaker.current?.playing() ? speaker.current.level() : micLevel.current), [])
+
+  if (!available) return null
+
+  const l = isAr ? "ar" : "en"
+  const mode: OrbMode = !ready ? "idle" : playing ? "speaking" : s.phase === "thinking" ? "thinking" : s.phase === "listening" || s.phase === "speaking" ? "listening" : "idle"
+  const interruptible = playing
+  const status = fault ?? s.error ?? (!ready ? t.starting[l] : s.silent ? t.silent[l] : playing ? t.speaking[l] : s.phase === "thinking" ? t.thinking[l] : t.listening[l])
+
+  const interrupt = () => {
+    speaker.current?.stop()
+    if (session.current !== null) void converseInterrupt(session.current).catch(() => {})
+  }
+  const toggleMute = () => {
+    const next = !muted
+    setMuted(next)
+    mic.current?.setMuted(next)
+    if (session.current !== null) void converseMute(session.current, next).catch(() => {})
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      dir={isAr ? "rtl" : "ltr"}
+      className="fixed inset-0 z-[200] flex flex-col items-center justify-between gap-6 bg-background px-6 pb-10 pt-16 text-foreground"
+    >
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-8">
+        <Orb mode={mode} level={level} onClick={interruptible ? interrupt : undefined} label={interruptible ? t.interrupt[l] : undefined} />
+        <p
+          role={fault || s.error ? "alert" : "status"}
+          className={cn("h-5 text-sm", fault || s.error || s.silent ? "text-destructive" : "text-muted-foreground")}
+        >
+          {status}
+        </p>
+        {notice && (
+          <p dir="auto" className="max-w-md text-balance text-center text-xs text-muted-foreground/80">
+            {notice}
+          </p>
+        )}
+        {/* Voice only: the words are kept (onClose archives them), not shown. A reply with no audio is the exception. */}
+        {unvoiced && (
+          <p dir="auto" className="w-full max-w-xl text-balance text-center text-[15px] leading-6 text-foreground">
+            {unvoiced}
+          </p>
+        )}
+      </div>
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          onClick={toggleMute}
+          aria-pressed={muted}
+          aria-label={muted ? t.unmute[l] : t.mute[l]}
+          title={muted ? t.unmute[l] : t.mute[l]}
+          className={cn(
+            "flex size-14 items-center justify-center rounded-full transition-colors",
+            muted ? "bg-foreground text-background" : "bg-muted text-foreground hover:bg-muted/70",
+          )}
+        >
+          {muted ? <MicOffIcon className="size-6" aria-hidden /> : <MicIcon className="size-6" aria-hidden />}
+        </button>
+        <button
+          type="button"
+          onClick={finish}
+          aria-label={t.end[l]}
+          title={t.end[l]}
+          className="flex size-14 items-center justify-center rounded-full bg-muted text-foreground transition-colors hover:bg-muted/70"
+        >
+          <XIcon className="size-6" aria-hidden />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default Converse

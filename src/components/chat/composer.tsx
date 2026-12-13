@@ -170,6 +170,8 @@ export function Composer(props: ComposerProps) {
               setText={setText}
               dictated={fl.dictated}
               textRef={fl.textRef}
+              textareaRef={ed.ref}
+              pendingCaret={fl.pendingCaret}
               heardFull={fl.heardFull}
               onStop={onStop}
               composedShown={sh.composedShown}
@@ -177,6 +179,7 @@ export function Composer(props: ComposerProps) {
               settings={settings}
               hasText={sh.hasText}
               canQueue={!!props.queue}
+              onConverse={(text) => props.onSend(text, "voice")}
             />
           </div>
           {settings?.panel && (

@@ -1,9 +1,11 @@
-import type { MutableRefObject } from "react";
+import { useRef, type MutableRefObject, type RefObject } from "react";
 import { ArrowUpIcon, SettingsIcon, SquareIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/components/local/config";
 import { VoiceButton } from "../voice/content";
+import { ConverseButton } from "../voice/converse-button";
+import { insertAt, replaceIfUnchanged } from "../voice/insert-pure";
 import { copy } from "./config";
 import { queueCopy } from "./queue-config";
 import { ICON, RING_C } from "./composer-config";
@@ -13,7 +15,7 @@ import type { ComposerProps } from "./composer-props";
 type Settings = NonNullable<ComposerProps["settings"]>;
 
 /** The end of the line: the mic (dictation), then the one round button: stop, the composed start, the gear, or send. */
-export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText, dictated, textRef, heardFull, onStop, composedShown, ring, settings, hasText, canQueue }: {
+export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText, dictated, textRef, textareaRef, pendingCaret, heardFull, onStop, composedShown, ring, settings, hasText, canQueue, onConverse }: {
   lang: Locale;
   t: T;
   busy: boolean;
@@ -23,6 +25,10 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   setText: (v: string) => void;
   dictated: MutableRefObject<string | null>;
   textRef: MutableRefObject<string>;
+  /** The box: its caret is where the dictation lands. */
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  /** The caret to set once the next text is in the box. */
+  pendingCaret: MutableRefObject<number | null>;
   heardFull: MutableRefObject<string | null>;
   onStop: () => void;
   composedShown: { sentence: string } | null | undefined | false;
@@ -31,7 +37,44 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   hasText: boolean;
   /** A message typed while a turn runs is queued: the send arrow stays beside Stop. */
   canQueue: boolean;
+  /** Live voice mode asked for real work: the text is sent as a normal message. */
+  onConverse: (text: string) => void;
 }) {
+  /** The caret and text when the mic was pressed; the dictation lands there while the box is unchanged. */
+  const begun = useRef<{ start: number; end: number; text: string } | null>(null);
+  /** The dictated words in the box and where, so the later cleanup can swap exactly them. */
+  const placed = useRef<{ range: [number, number]; piece: string } | null>(null);
+  const onBegin = () => {
+    const el = textareaRef.current;
+    begun.current = el ? { start: el.selectionStart, end: el.selectionEnd, text: textRef.current } : null;
+  };
+  const onTranscript = (v: string) => {
+    const now = textRef.current;
+    const b = begun.current;
+    begun.current = null;
+    // Typed since the press: the saved caret no longer points at the same place, so append.
+    const at = b && b.text === now ? b : { start: now.length, end: now.length };
+    const r = insertAt(now, at.start, at.end, v);
+    if (r.text === now) return;
+    dictated.current = v.trim() || dictated.current;
+    heardFull.current = r.text;
+    placed.current = { range: r.range, piece: v.trim() };
+    pendingCaret.current = r.caret;
+    setText(r.text);
+  };
+  const onCleaned = (heard: string, cleaned: string) => {
+    const p = placed.current;
+    // Sent already, or the words were edited, moved or replaced: the person's box wins.
+    if (!p || p.piece !== heard.trim() || dictated.current !== p.piece) return;
+    const el = textareaRef.current;
+    const r = replaceIfUnchanged(textRef.current, p.range, p.piece, cleaned, el?.selectionStart);
+    if (!r) return;
+    placed.current = { range: r.range, piece: cleaned.trim() };
+    dictated.current = cleaned.trim();
+    heardFull.current = r.text;
+    pendingCaret.current = r.caret;
+    setText(r.text);
+  };
   return (
     <>
     {!busy && (
@@ -41,14 +84,11 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
           context={voice}
           polish={polish}
           onDraft={setDraftNow}
-          onTranscript={(v) => {
-            dictated.current = v.trim() || dictated.current;
-            const base = textRef.current.trim();
-            const next = base ? `${base} ${v}` : v;
-            heardFull.current = next;
-            setText(next);
-          }}
+          onBegin={onBegin}
+          onTranscript={onTranscript}
+          onCleaned={onCleaned}
         />
+        <ConverseButton lang={lang} context={voice} onHandoff={(_dept, text) => onConverse(text)} />
       </span>
     )}
 

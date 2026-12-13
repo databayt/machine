@@ -160,6 +160,18 @@ pub async fn local_report(text: &str) -> Reply {
     }
 }
 
+/// A plain reply from the 2B for a spoken conversation (`voice::talk`), when it is installed and fit. Same gates as `local_report`.
+///
+/// # Errors
+/// The reason it could not answer: `setting`, `not_installed`, `too_slow`, or the call's own.
+pub async fn local_chat(messages: &[serde_json::Value]) -> Result<String, &'static str> {
+    if !uses_local(settings::load().map(|s| s.front).unwrap_or_default()) {
+        return Err("setting");
+    }
+    let ctx = usable()?;
+    serve::chat(serve::supervisor(), &ctx, messages, 200, serve::LIMIT).await
+}
+
 /// `local_warm` — start the 2B now and give it one fixed decision, so the first real message finds it ready. Returns whether a
 /// warm-up was begun; false (and nothing done) when the setting is `off`, it is not installed and fit, it is already
 /// serving, memory is short, or another warm-up is running. The warm-up itself runs in the background and never fails the caller.

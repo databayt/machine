@@ -265,6 +265,28 @@ pub async fn ask(sup: &'static Supervisor, ctx: &Ctx, op: &str, text: &str, dept
     }
 }
 
+/// A plain chat completion (no schema, no thinking): the model's text, for the spoken fallback of a conversation. The same
+/// lock, start and checks as `ask`.
+///
+/// # Errors
+/// The reason: `port_busy`, `start_failed`, `timeout`, `unreachable`, `status`, `bad_json` or `empty`.
+pub async fn chat(sup: &'static Supervisor, ctx: &Ctx, messages: &[Value], max_tokens: u32, limit: Duration) -> Result<String, &'static str> {
+    let body = json!({ "messages": messages, "temperature": 0.7, "max_tokens": max_tokens, "stream": false, "chat_template_kwargs": { "enable_thinking": false } });
+    let work = async {
+        let _one_at_a_time = CALL.lock().await;
+        ensure(sup, ctx).await?;
+        let c = client(limit).ok_or("error")?;
+        let resp = c.post(format!("http://127.0.0.1:{}/v1/chat/completions", ctx.port)).json(&body).send().await.map_err(|e| if e.is_timeout() { "timeout" } else { "unreachable" })?;
+        if !resp.status().is_success() {
+            return Err("status");
+        }
+        let v: Value = resp.json().await.map_err(|_| "bad_json")?;
+        let text = v["choices"][0]["message"]["content"].as_str().ok_or("bad_json")?.trim().to_owned();
+        if text.is_empty() { Err("empty") } else { Ok(text) }
+    };
+    tokio::time::timeout(limit, work).await.unwrap_or(Err("timeout"))
+}
+
 /// The app-wide supervisor, for callers that do not hold one.
 #[must_use]
 pub fn supervisor() -> &'static Supervisor {

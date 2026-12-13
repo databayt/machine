@@ -1,0 +1,52 @@
+//! The two seams of a conversation: the brain that writes the reply and the speaker that voices a sentence. Real
+//! ones are `talk.rs` and `speaker.rs`; tests use fakes, so no model, network or microphone is needed.
+
+use std::sync::{Arc, atomic::AtomicBool};
+
+use crate::voice::types::{ChatTurn, ReplySource};
+
+/// What a brain says while it answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BrainEvent {
+    /// More reply text.
+    Delta(String),
+    /// The ask needs real work: the page sends `text` to the chat for `dept`.
+    Handoff { dept: String, text: String },
+    /// The reply is complete.
+    Done(ReplySource),
+    /// Said once to the person; a `Done` still follows.
+    Error(String),
+}
+
+/// One turn put to the brain.
+#[derive(Debug, Clone)]
+pub struct BrainRequest {
+    pub text: String,
+    /// `ar` or `en`.
+    pub lang: String,
+    /// The conversation before `text`, oldest first, at most 20.
+    pub history: Vec<ChatTurn>,
+    pub dept: Option<String>,
+    pub repo: Option<String>,
+    /// Set when the turn is cancelled: stop reading and return.
+    pub cancel: Arc<AtomicBool>,
+}
+
+/// Writes a reply, blocking on its own thread, one event at a time through `emit`.
+pub trait Brain: Send + Sync + 'static {
+    fn run(&self, req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent));
+}
+
+/// One sentence of voice: mono 16-bit samples.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Speech {
+    pub pcm: Vec<i16>,
+    pub sample_rate: u32,
+}
+
+/// Voices one sentence, blocking. An empty `pcm` means nothing speakable.
+pub trait Speaker: Send + Sync + 'static {
+    /// # Errors
+    /// A short reason the sentence could not be voiced (the page then shows text only).
+    fn speak(&self, sentence: &str, lang: &str) -> Result<Speech, String>;
+}

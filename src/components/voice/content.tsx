@@ -9,6 +9,7 @@ import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, transcribe, voiceClean, voiceStatus } from "./actions"
 import { startLiveRecording, type LiveRecording } from "./live"
+import { logTiming } from "./timing"
 import type { ModelEvent, VoiceStatus } from "./types"
 
 interface VoiceButtonProps {
@@ -16,12 +17,16 @@ interface VoiceButtonProps {
   /** The dictation, finished: fixed words and (for a department that may) a model's cleanup. Never sent by itself. */
   onTranscript: (text: string) => void
   className?: string
-  /** What the chat is about: it leads the speech hotwords and picks the cleanup's department. */
+  /** What the chat is about: leads the speech hotwords, picks the cleanup's department. */
   context?: { dept?: string; repo?: string; sub?: string; block?: string }
   /** The live grey draft while recording; null when it is over. */
   onDraft?: (text: string | null) => void
   /** The deterministic fix of the final text (gate dictionary, known terms); runs before the model cleanup. */
   polish?: (text: string) => string
+  /** Recording starts (the press): the composer notes where the caret is, so the words land there. */
+  onBegin?: () => void
+  /** The model cleanup, later and only when it changed the words: `heard` is what `onTranscript` got. */
+  onCleaned?: (heard: string, cleaned: string) => void
 }
 
 type Phase = "idle" | "recording" | "working" | "downloading"
@@ -39,7 +44,7 @@ const HOLD_MS = 300
 /** ⌥Space is a Mac key; elsewhere Alt+Space belongs to the window. */
 const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent)
 
-export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish }: VoiceButtonProps) {
+export function VoiceButton({ lang, onTranscript, className, context, onDraft, polish, onBegin, onCleaned }: VoiceButtonProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [status, setStatus] = useState<VoiceStatus | null>(null)
@@ -154,6 +159,8 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     setError(null)
     mode.current = "starting"
     pending.current = null
+    performance.mark("voice-press")
+    onBegin?.()
     try {
       const rec = await startLiveRecording({ lang, context: context ?? {}, onDraft: showDraft })
       if (mode.current !== "starting") {
@@ -182,6 +189,7 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
     }
     const rec = recording.current
     if (mode.current !== "recording" || !rec) return
+    performance.mark("voice-release")
     setMode("working")
     showDraft(`${draft.current ?? ""}…`)
     try {
@@ -192,9 +200,11 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
       const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
       if (result.text) {
         const fixed = polish ? polish(result.text) : result.text
+        onTranscript(fixed) // the words are in the box now; the cleanup never holds the button
+        performance.mark("voice-text")
         // A private department keeps the deterministic text (voiceClean answers null).
-        const cleaned = context?.dept ? await voiceClean(fixed, context.dept) : null
-        onTranscript(cleaned ?? fixed)
+        if (context?.dept) void cleanUp(fixed, context.dept)
+        else logTiming(false)
       }
     } catch (e) {
       setError(String(e))
@@ -202,6 +212,15 @@ export function VoiceButton({ lang, onTranscript, className, context, onDraft, p
       showDraft(null)
       setMode("idle")
     }
+  }
+
+  /** The model cleanup in the background; the composer decides whether the swap is safe. */
+  async function cleanUp(fixed: string, dept: string) {
+    const cleaned = await voiceClean(fixed, dept).catch(() => null)
+    const changed = !!cleaned?.trim() && cleaned.trim() !== fixed.trim()
+    if (changed) onCleaned?.(fixed, cleaned!)
+    performance.mark("voice-cleaned")
+    logTiming(changed)
   }
 
   /** Esc: stop the microphone, throw the clip away, no transcript. */

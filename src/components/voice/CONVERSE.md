@@ -1,0 +1,50 @@
+# Converse — live voice mode (machine#183)
+
+Talk to Kun hands-free: an orb, a live transcript of both sides, spoken replies, interruption.
+The listening half is the existing streaming session (`session.rs`, `session_vad.rs`); this adds
+the turn loop, a fast streaming brain, and a voice that plays in the webview.
+
+## The loop
+```
+mic (page) ─feed─▶ VAD session ─UserFinal─▶ brain (kun /api/machine/talk, SSE; 2B fallback)
+                                                   │ text deltas
+                                                   ▼
+                        sentence splitter ─sentence─▶ Speaker (PCM) ─ReplyAudio─▶ page plays it
+     barge-in: a VAD piece opens while the page is playing ─▶ BargeIn, reply cancelled
+```
+
+## Commands (plugin `voice`)
+| Command | Args | Returns |
+|---|---|---|
+| `voice_converse_start` | `lang: "ar"\|"en"\|null`, `dept?`, `repo?`, `history?: {role:"user"\|"assistant", text}[]` (≤ 20), `onEvent: Channel<ConverseEvent>` | `u32` id. Starting cancels any converse or dictation session before it. |
+| `voice_converse_feed` | raw body: LE f32 mono; headers `x-session`, `x-rate` (same as `voice_session_feed`) | `()` |
+| `voice_converse_playback` | `session: u32`, `playing: bool` | `()`: the page says whether reply audio is audible now (barge-in only counts while `true`). |
+| `voice_converse_interrupt` | `session: u32` | `()`: cancel the reply in flight (tap on the orb). |
+| `voice_converse_mute` | `session: u32`, `muted: bool` | `()`: muted input is dropped before the VAD. |
+| `voice_converse_stop` | `session: u32` | `()`: ends the session; `Closed` follows. |
+
+## Events (`ConverseEvent`, serde `tag = "kind"`, `rename_all = "snake_case"`, every event carries `session`)
+| kind | fields | meaning |
+|---|---|---|
+| `level` | `rms: f32` | mic level, ~20/s |
+| `interim` | `text` | grey live words of the user's current piece |
+| `user_final` | `turn: u32`, `text`, `lang` | the user's turn ended (VAD hangover 700 ms); the brain starts |
+| `thinking` | `turn` | waiting for the brain's first words |
+| `reply_delta` | `turn`, `text` | reply text as it arrives (append) |
+| `reply_audio` | `turn`, `seq: u32` (from 0 each turn), `sample_rate: u32`, `pcm: String` | base64 of LE i16 mono; play in `seq` order |
+| `reply_done` | `turn`, `source: "haiku"\|"local"\|"none"` | no more deltas or audio for this turn |
+| `barge_in` | `turn` | the user spoke over the reply: stop playback now, drop queued audio of `turn` |
+| `handed_off` | `turn`, `dept`, `text` | the brain asked for real work: the page sends `text` to the chat for `dept` |
+| `silent_input` | | 2 s of dead mic |
+| `error` | `msg` | shown once, the session goes on |
+| `closed` | | after stop |
+
+## Brain: `POST /api/machine/talk` (kun)
+Body `{ text, lang, history: {role,text}[] (≤20), dept?, repo? }`, machine-token auth like `/api/machine/front`.
+Answers `text/event-stream`: `data: {"type":"delta","text":"…"}`, `data: {"type":"handoff","dept":"tech","text":"…"}`,
+`data: {"type":"done"}`, or one `data: {"type":"error","reason":"off|cap|billing|model_error|invalid"}`
+(then the app falls back to the on-device 2B). Haiku on the front lane's key and monthly cap; replies are
+spoken style: 1–3 short sentences, the person's language, no markdown, no lists.
+
+## Targets
+End of user speech → first `reply_audio`: ≤ 1.5 s p50. Barge-in → audio stops: ≤ 300 ms.
