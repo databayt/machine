@@ -52,7 +52,7 @@ function StatePanel({ view, lang, repo = "hogwarts", sub = "", onFormula, onWave
   if (!state) return <Muted>{t(failed ? copy.failed : copy.loading)}</Muted>
   const onChange = () => void reload()
   if (view === "today") return <TodayView today={state.today} names={names} owners={owners} mine={mine} onFormula={onFormula} namesError={namesError} lang={lang} onChange={onChange} />
-  if (view === "wave") return <QueueView state={state} names={names} owners={owners} lang={lang} onChange={onChange} onFormula={onFormula} />
+  if (view === "wave") return <QueueView state={state} names={names} owners={owners} lang={lang} repo={repo} onChange={onChange} onFormula={onFormula} />
   // The funnel: every step with its schools, the math, then which opener gets replies (once something was sent).
   if (view === "funnel") {
     const used = state.metrics.variants.filter((v) => v.sent > 0)
