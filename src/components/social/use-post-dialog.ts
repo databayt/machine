@@ -19,7 +19,7 @@ import type { DismissReason, QueueItem } from "./types"
 import type { Social } from "./use-social"
 import type { useQueue } from "./use-queue"
 
-export type Step = "idle" | "time" | "send" | "remove" | "reject"
+export type Step = "idle" | "time" | "send" | "remove" | "reject" | "why"
 
 export function usePostDialog({ item, s, q, isAr, onClose }: { item: QueueItem; s: Social; q: ReturnType<typeof useQueue>; isAr: boolean; onClose: () => void }) {
   const t = tr(isAr)

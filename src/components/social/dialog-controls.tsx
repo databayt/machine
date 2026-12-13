@@ -2,9 +2,10 @@
 
 // social — the post dialog's hands. PostMenu is the "…" at the card's top end: every action the post's state allows, in one dropdown
 // — waiting (send to, approve and schedule, send now, review, edit, media, change with Kun, reject), scheduled / paused (pause or
-// resume, change time, media, edit, back to waiting, remove), failed (back to waiting), published (open on Facebook). StepPanel sits
-// under the card and shows only what an action needs next: the time and its button, a confirm, the reject reasons, the media
-// library, the failure reason, an error.
+// resume, change time, media, edit, back to waiting, remove), failed (why it failed, back to waiting, change with Kun), published
+// (open on Facebook); every post ends with Copy text, so the menu is never empty. StepPanel sits under the card and shows only what
+// an action needs next: the time and its button, a confirm, the reject reasons, the media library, the failure reason (Why it
+// failed), an error.
 import { CheckIcon, EllipsisIcon } from "lucide-react"
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -23,18 +24,26 @@ import type { DismissReason, QueueItem, SocialConfig } from "./types"
 
 const REASONS: DismissReason[] = ["hook", "two-posts", "untrue", "register", "cta", "length", "other"]
 
-/** Whether the post has anything to press at all (sending, locked and spent posts do not). */
-const pressable = (item: QueueItem, d: PostDialogState): boolean =>
-  item.state === "published" ? !!item.url : item.state === "failed" ? canUnschedule(item) : !(item.state === "sending" || item.locked) && !(item.state === "waiting" && d.spent)
+/** Whether the post's state actions apply (sending, locked and spent posts have only Copy text). */
+const pressable = (item: QueueItem, d: PostDialogState): boolean => item.state === "published" || item.state === "failed" || (!(item.state === "sending" || item.locked) && !(item.state === "waiting" && d.spent))
 
 export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDialogState; config: SocialConfig; isAr: boolean }) {
   const t = tr(isAr)
-  if (d.editing || !pressable(item, d)) return null
+  if (d.editing) return null
   const go = (fn: () => void) => () => fn()
   const media = <DropdownMenuItem onSelect={go(() => d.setLibrary(!d.library))}>{t(d.library ? copy.hideMedia : copy.addMedia)}</DropdownMenuItem>
+  const copyText = <DropdownMenuItem onSelect={go(() => void navigator.clipboard?.writeText(d.text))}>{t(copy.copyText)}</DropdownMenuItem>
   let items: React.ReactNode
-  if (item.state === "published") items = <DropdownMenuItem onSelect={go(() => void openExternal(item.url as string))}>{t(copy.openFacebook)}</DropdownMenuItem>
-  else if (item.state === "failed") items = <DropdownMenuItem disabled={d.busy} onSelect={go(d.unschedule)}>{t(copy.backToWaiting)}</DropdownMenuItem>
+  if (!pressable(item, d)) items = null
+  else if (item.state === "published") items = item.url ? <DropdownMenuItem onSelect={go(() => void openExternal(item.url as string))}>{t(copy.openFacebook)}</DropdownMenuItem> : null
+  else if (item.state === "failed")
+    items = (
+      <>
+        {item.error ? <DropdownMenuItem onSelect={go(() => d.setStep(d.step === "why" ? "idle" : "why"))}>{t(copy.whyFailed)}</DropdownMenuItem> : null}
+        {canUnschedule(item) ? <DropdownMenuItem disabled={d.busy} onSelect={go(d.unschedule)}>{t(copy.backToWaiting)}</DropdownMenuItem> : null}
+        <DropdownMenuItem onSelect={go(d.changeWithKun)}>{t(copy.changeWithKun)}</DropdownMenuItem>
+      </>
+    )
   else if (item.state === "scheduled" || item.state === "paused")
     items = (
       <>
@@ -82,6 +91,8 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
         {items}
+        {items ? <DropdownMenuSeparator /> : null}
+        {copyText}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -117,7 +128,7 @@ export function StepPanel({ item, d, isAr }: { item: QueueItem; d: PostDialogSta
   const timed = item.state === "scheduled" || item.state === "paused"
 
   if (item.state === "sending" || (item.locked && item.state !== "failed")) parts.push(<Muted key="lock" className="text-xs">{t(copy.lockedHint)}</Muted>)
-  if (item.state === "failed" && item.error)
+  if (item.state === "failed" && item.error && d.step === "why")
     parts.push(
       <p key="why" dir="auto" className="text-destructive text-sm">
         <span className="text-muted-foreground">{t(copy.reasonLabel)}: </span>
