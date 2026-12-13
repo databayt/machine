@@ -1,14 +1,11 @@
 "use client"
 
 // sales — "config queue", as the Social Queue's: every school waiting to be sent to as a row, in a dialog as wide as the card it
-// was opened from. Bare: no header, no footer, no close icon (Escape or a click outside closes it); the loop's numbers sit behind
-// the "…". The list reads in its names' direction. A row turns the same card into that school; Escape brings the list back.
+// was opened from. Bare: no header, no footer, no close icon (Escape or a click outside closes it). The list reads in its names' direction. A row turns the same card into that school; Escape brings the list back.
 import { useRef, useState } from "react"
-import { EllipsisIcon } from "lucide-react"
 
 import { BlurImg, BlurVideo } from "@/components/atom/blur-media"
 import { Dialog } from "@/components/ui/dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { tr } from "@/components/chat/config"
 import { cn } from "@/lib/utils"
 
@@ -18,14 +15,13 @@ import { Chip } from "../social/parts"
 import { readsRtl } from "../social/queue-manager-pure"
 import { queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
-import { LoopNumbers, type LoopFacts } from "./loop-numbers"
 import { previewOf, type NextSend } from "./queue-pure"
 import { schoolLabel } from "./school"
 import { SchoolBody, type SchoolData } from "./school-dialog"
 
-type Props = SchoolData & { sends: NextSend[]; loop: LoopFacts; /** The card "config queue" was pressed in: the dialog grows out of it. */ from?: Origin; onClose: () => void }
+type Props = SchoolData & { sends: NextSend[]; /** The card "config queue" was pressed in: the dialog grows out of it. */ from?: Origin; onClose: () => void }
 
-export function QueueManager({ sends, loop, from, onClose, ...data }: Props) {
+export function QueueManager({ sends, from, onClose, ...data }: Props) {
   const { isAr, names, owners, waves } = data
   const t = tr(isAr)
   // The school itself, not its id: marking it sent takes it out of the list while its card is still open.
@@ -42,16 +38,6 @@ export function QueueManager({ sends, loop, from, onClose, ...data }: Props) {
           <SchoolBody {...data} send={opened} onClose={onClose} />
         ) : (
           <>
-            <DropdownMenu>
-              <DropdownMenuTrigger aria-label={t(slideCopy.loopNumbers)} title={t(slideCopy.loopNumbers)} className="text-muted-foreground hover:text-foreground hover:bg-muted absolute end-3 top-3 z-10 grid size-8 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-foreground/30">
-                <EllipsisIcon className="size-5" aria-hidden />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align={rtl ? "start" : "end"} className="z-[120] w-64 p-3" onEscapeKeyDown={(e) => e.stopPropagation()}>
-                <div dir={isAr ? "rtl" : "ltr"}>
-                  <LoopNumbers {...loop} t={t} />
-                </div>
-              </DropdownMenuContent>
-            </DropdownMenu>
             <div
               ref={(el) => {
                 if (el) el.scrollTop = scrolled.current

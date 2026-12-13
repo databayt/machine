@@ -1,28 +1,25 @@
 "use client"
 
-// sales — Outreach > Queue: the loop of one brand, in the Social Queue's pattern. The schools that send next, one per slide; "config queue" opens the loop's numbers and the whole list (queue-manager.tsx), a slide opens its school
+// sales — Outreach > Queue: the loop of one brand, in the Social Queue's pattern. The schools that send next, one per slide; "config queue" opens the whole list (queue-manager.tsx), a slide opens its school
 // (school-dialog.tsx).
-import { useEffect, useState } from "react"
+import { useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { loopConfigGet } from "../docs/loop-config"
-import type { LoopDoc } from "../docs/loop-switches-pure"
 import type { Origin } from "../social/morph-content"
 import { Muted } from "../support/parts"
 import { queueCopy } from "./config"
 import { slideCopy } from "./config-queue"
 import type { Owner } from "./owners"
 import { QueueManager } from "./queue-manager"
-import { QUEUE_BRANDS, brandLoop, funnelVersion, nextSends, previewOf, queueBrandOf, sinceDigest, stockCount, type NextSend } from "./queue-pure"
+import { nextSends, previewOf, queueBrandOf, type NextSend } from "./queue-pure"
 import { QueueSlide } from "./queue-slide"
 import type { StartFormula } from "./row-actions"
 import { schoolLabel } from "./school"
 import { SchoolDialog } from "./school-dialog"
 import { SlideRow } from "./slide-row"
 import type { SalesState } from "./types"
-import { useLine } from "./use-line"
 
 /** How many schools the tab slides through; the dialog lists all. */
 const SLIDES = 12
@@ -31,30 +28,13 @@ export function QueueView({ state, names, owners, lang, repo, onChange, onFormul
   const isAr = lang === "ar"
   const t = tr(isAr)
   const brand = queueBrandOf(repo)
-  const [doc, setDoc] = useState<LoopDoc | null>(null)
-  const [failed, setFailed] = useState(false)
   // "config queue" grows out of the card it was pressed in: the chat box, which holds the settings.
   const [manage, setManage] = useState<{ from?: Origin } | null>(null)
   const [opened, setOpened] = useState<NextSend | null>(null)
-  const { line } = useLine()
-
-  useEffect(() => {
-    let live = true
-    loopConfigGet("outreach")
-      .then((d) => live && (setDoc(d), setFailed(d === null)))
-      .catch(() => live && setFailed(true))
-    return () => {
-      live = false
-    }
-  }, [])
-
-  const cfg = brandLoop(doc, brand)
-  // The sends, the stock and the line are the Hogwarts line's own files; another brand has none yet, so it shows its settings and no stock.
+  // The waves are the Hogwarts line's own files; another brand has none yet.
   const own = brand === "hogwarts"
   const waves = own ? state.waves : []
   const sends = nextSends(waves, Number.MAX_SAFE_INTEGER)
-  const sent = state.metrics.variants.reduce((n, v) => n + v.sent, 0)
-  const loop = { cfg, failed, own, line, version: funnelVersion(state.metrics.variants.map((v) => v.id)), sent: cfg ? sinceDigest(sent, cfg.digestEvery) : 0, stock: own ? stockCount(waves) : 0 }
   const data = { waves, names, owners, isAr, onChange, onFormula }
 
   return (
@@ -74,7 +54,7 @@ export function QueueView({ state, names, owners, lang, repo, onChange, onFormul
           return <QueueSlide name={name} named={named} preview={previewOf(waves, x)} isAr={isAr} active={active} onOpen={() => setOpened(x)} />
         }}
       />
-      {manage ? <QueueManager {...data} sends={sends} loop={loop} from={manage.from} onClose={() => setManage(null)} /> : null}
+      {manage ? <QueueManager {...data} sends={sends} from={manage.from} onClose={() => setManage(null)} /> : null}
       {opened ? <SchoolDialog {...data} send={opened} onClose={() => setOpened(null)} /> : null}
     </div>
   )

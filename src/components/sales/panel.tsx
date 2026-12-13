@@ -26,7 +26,7 @@ type Props = { view: View; lang: Locale; repo?: string; sub?: string; onFormula?
 
 export function SalesPanel(props: Props) {
   // The outreach line and the live chats read kun's line routes, not the loop's files: they never load the state.
-  if (props.view === "line") return <LineView lang={props.lang} />
+  if (props.view === "line") return <LineView lang={props.lang} repo={props.repo} />
   if (props.view === "chats") return <ChatsView lang={props.lang} />
   return <StatePanel {...props} />
 }

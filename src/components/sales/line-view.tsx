@@ -12,10 +12,11 @@ import { Dot, ErrorLine, Muted, Pill } from "../support/parts"
 import { lineCopy } from "./config"
 import { MAX_CAP, parseCap, quietText, toggleOf } from "./line-pure"
 import { useLineAsk } from "./line-ask"
+import { LoopNumbers } from "./loop-numbers"
 import { Num } from "./parts"
 import { useLine } from "./use-line"
 
-export function LineView({ lang }: { lang: Locale }) {
+export function LineView({ lang, repo = "hogwarts" }: { lang: Locale; /** The repo picked under the card: the loop's numbers are its brand's. */ repo?: string }) {
   const t = tr(lang === "ar")
   const { inApp, line, error, act } = useLine()
   const ask = useLineAsk(act, lang)
@@ -96,6 +97,7 @@ export function LineView({ lang }: { lang: Locale }) {
           </ul>
         )}
       </div>
+      <LoopNumbers key={repo} repo={repo} t={t} />
       {ask.node}
     </div>
   )
