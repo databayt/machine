@@ -1,6 +1,6 @@
 "use client"
 
-// social — "config queue": the whole queue as one-line rows in a small dialog (max-w-xl, at most 70vh, shrinks to its rows). One line of selects on top
+// social — "config queue": the whole queue as one-line rows in a dialog as wide as the chat input (43rem = max-w-3xl minus lg:px-10; at most 80vh, shrinks to its rows). One line of selects on top
 // (platform, brand, state, type). Each row shows the media first, then the words; a click opens the post's editor (post-dialog:
 // text, media, date, pause / resume). A tick selects rows to act on together in the bar: Edit, Spread, Move to date, a single date
 // and time, Archive, Delete. The state and ops are use-queue-manager.ts; the rules are queue-manager-pure.ts. No title, no toolbar.
@@ -44,7 +44,7 @@ export function QueueManager({ q, s, isAr, onClose, onEdit }: { q: ReturnType<ty
   )
   return (
     <Dialog open onOpenChange={(o) => !o && !m.busy && onClose()}>
-      <DialogContent dir={isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex max-h-[min(70vh,34rem)] flex-col gap-2 overflow-hidden p-4 sm:max-w-xl">
+      <DialogContent dir={isAr ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()} className="flex max-h-[min(80vh,42rem)] flex-col gap-2 overflow-hidden p-4 sm:max-w-[43rem]">
         <DialogTitle className="sr-only">{t(copy.managerTitle)}</DialogTitle>
         <DialogDescription className="sr-only">{t(copy.queueTab)}</DialogDescription>
         <div className="flex flex-wrap items-center gap-2 pe-6">
