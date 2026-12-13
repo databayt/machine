@@ -72,6 +72,8 @@ function SeeMore({ text, label }: { text: string; label: string }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const [open, setOpen] = useState(false)
   const [cut, setCut] = useState(false)
+  // The measure can miss (the dialog still animating, fonts late), so a long text always offers the rest too.
+  const long = text.split("\n").length > 5 || [...text].length > 220
   useLayoutEffect(() => {
     const el = ref.current
     if (el && !open) setCut(el.scrollHeight > el.clientHeight + 1)
@@ -82,7 +84,7 @@ function SeeMore({ text, label }: { text: string; label: string }) {
       <p ref={ref} dir="auto" className={cn("w-full text-start text-sm leading-6 whitespace-pre-wrap [overflow-wrap:anywhere]", open ? null : "line-clamp-5")}>
         {text}
       </p>
-      {cut && !open ? (
+      {(cut || long) && !open ? (
         <button type="button" onClick={() => setOpen(true)} className="text-muted-foreground hover:text-foreground cursor-pointer text-sm font-medium">
           {label}
         </button>

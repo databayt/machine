@@ -1,6 +1,6 @@
 "use client"
 
-// social — the post dialog's hands. PostMenu is the "…" at the card's top end: every action the post's state allows, in one dropdown
+// social — the post dialog's hands. PostMenu is the "…" at the card's top end: Edit, Pause (or Resume), Delete first, as the state allows, then the rest
 // — waiting (send to, approve and schedule, send now, review, edit, media, change with Kun, reject), scheduled / paused (pause or
 // resume, change time, media, edit, back to waiting, remove), failed (why it failed, back to waiting, change with Kun), published
 // (open on Facebook); every post ends with Copy text, so the menu is never empty. StepPanel sits under the card and shows only what
@@ -33,35 +33,55 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
   const go = (fn: () => void) => () => fn()
   const media = <DropdownMenuItem onSelect={go(() => d.setLibrary(!d.library))}>{t(d.library ? copy.hideMedia : copy.addMedia)}</DropdownMenuItem>
   const copyText = <DropdownMenuItem onSelect={go(() => void navigator.clipboard?.writeText(d.text))}>{t(copy.copyText)}</DropdownMenuItem>
-  let items: React.ReactNode
-  if (!pressable(item, d)) items = null
-  else if (item.state === "published") items = item.url ? <DropdownMenuItem onSelect={go(() => void openExternal(item.url as string))}>{t(copy.openFacebook)}</DropdownMenuItem> : null
-  else if (item.state === "failed")
-    items = (
+  const del = (step: "remove" | "reject") => (
+    <DropdownMenuItem disabled={d.busy} onSelect={go(() => d.setStep(step))} className="text-destructive">
+      {t(copy.deletePost)}
+    </DropdownMenuItem>
+  )
+  const edit = <DropdownMenuItem onSelect={go(() => d.setEditing(true))}>{t(copy.editText)}</DropdownMenuItem>
+  // Every menu leads with the three that matter most — Edit, Pause (or Resume), Delete — as far as the state allows; the rest follow.
+  let lead: React.ReactNode = null
+  let rest: React.ReactNode = null
+  if (!pressable(item, d)) lead = null
+  else if (item.state === "published") rest = item.url ? <DropdownMenuItem onSelect={go(() => void openExternal(item.url as string))}>{t(copy.openFacebook)}</DropdownMenuItem> : null
+  else if (item.state === "failed") {
+    // kun does not edit or pause a failed post: Back to waiting makes it editable again.
+    lead = item.locked ? null : del("remove")
+    rest = (
       <>
         {item.error ? <DropdownMenuItem onSelect={go(() => d.setStep(d.step === "why" ? "idle" : "why"))}>{t(copy.whyFailed)}</DropdownMenuItem> : null}
         {canUnschedule(item) ? <DropdownMenuItem disabled={d.busy} onSelect={go(d.unschedule)}>{t(copy.backToWaiting)}</DropdownMenuItem> : null}
         <DropdownMenuItem onSelect={go(d.changeWithKun)}>{t(copy.changeWithKun)}</DropdownMenuItem>
       </>
     )
-  else if (item.state === "scheduled" || item.state === "paused")
-    items = (
+  } else if (item.state === "scheduled" || item.state === "paused") {
+    lead = (
       <>
+        {canEditText(item) ? edit : null}
         {item.state === "paused" ? (
           <DropdownMenuItem disabled={d.busy} onSelect={go(d.resume)}>{t(copy.resumePost)}</DropdownMenuItem>
         ) : (
           <DropdownMenuItem disabled={d.busy} onSelect={go(d.pause)}>{t(copy.pausePost)}</DropdownMenuItem>
         )}
-        <DropdownMenuItem disabled={d.busy} onSelect={go(() => d.setStep("time"))}>{t(copy.changeTime)}</DropdownMenuItem>
-        {canEditText(item) ? <DropdownMenuItem onSelect={go(() => d.setEditing(true))}>{t(copy.editText)}</DropdownMenuItem> : null}
-        {media}
-        {canUnschedule(item) ? <DropdownMenuItem disabled={d.busy} onSelect={go(d.unschedule)}>{t(copy.backToWaiting)}</DropdownMenuItem> : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={d.busy} onSelect={go(() => d.setStep("remove"))} className="text-destructive">{t(copy.removePost)}</DropdownMenuItem>
+        {del("remove")}
       </>
     )
-  else
-    items = (
+    rest = (
+      <>
+        <DropdownMenuItem disabled={d.busy} onSelect={go(() => d.setStep("time"))}>{t(copy.changeTime)}</DropdownMenuItem>
+        {media}
+        {canUnschedule(item) ? <DropdownMenuItem disabled={d.busy} onSelect={go(d.unschedule)}>{t(copy.backToWaiting)}</DropdownMenuItem> : null}
+      </>
+    )
+  } else {
+    // Waiting: nothing is queued yet, so there is no Pause; Delete asks why (the reject reasons).
+    lead = (
+      <>
+        {edit}
+        {del("reject")}
+      </>
+    )
+    rest = (
       <>
         {d.available.length ? <p className="text-muted-foreground px-2 py-1 text-xs">{t(copy.channelsLabel)}</p> : null}
         {d.available.map((ch) => (
@@ -76,22 +96,21 @@ export function PostMenu({ item, d, config, isAr }: { item: QueueItem; d: PostDi
         <DropdownMenuItem disabled={d.busy} onSelect={go(() => d.setStep("time"))}>{t(copy.approveSchedule)}</DropdownMenuItem>
         <DropdownMenuItem disabled={d.busy} onSelect={go(() => d.setStep("send"))}>{t(copy.sendNow)}</DropdownMenuItem>
         <DropdownMenuItem disabled={d.busy} onSelect={go(d.review)}>{t(copy.forReview)}</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={go(() => d.setEditing(true))}>{t(copy.editText)}</DropdownMenuItem>
         {media}
         <DropdownMenuItem onSelect={go(d.changeWithKun)}>{t(copy.changeWithKun)}</DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={d.busy} onSelect={go(() => d.setStep("reject"))} className="text-destructive">{t(copy.reject)}</DropdownMenuItem>
       </>
     )
+  }
   return (
     <DropdownMenu dir={isAr ? "rtl" : "ltr"}>
       <DropdownMenuTrigger aria-label={t(copy.more)} className="text-muted-foreground hover:text-foreground hover:bg-muted grid size-8 shrink-0 cursor-pointer place-items-center rounded-full outline-none">
         <EllipsisIcon className="size-5" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
-        {items}
-        {items ? <DropdownMenuSeparator /> : null}
+        {lead}
+        {lead ? <DropdownMenuSeparator /> : null}
+        {rest}
+        {rest ? <DropdownMenuSeparator /> : null}
         {copyText}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -165,7 +184,7 @@ export function StepPanel({ item, d, isAr }: { item: QueueItem; d: PostDialogSta
         </div>
       </div>,
     )
-  if (timed && d.step === "remove") parts.push(<Confirm key="remove" title={t(copy.removeTitle)} yes={t(copy.removePost)} d={d} onYes={d.remove} isAr={isAr} />)
+  if ((timed || item.state === "failed") && d.step === "remove") parts.push(<Confirm key="remove" title={t(copy.removeTitle)} yes={t(copy.deletePost)} d={d} onYes={d.remove} isAr={isAr} />)
   if (timed && d.mediaChanged)
     parts.push(
       <div key="savemedia">
