@@ -284,6 +284,8 @@ impl Actor {
     }
 
     fn start_turn(&mut self, text: String, piece: Option<u32>) {
+        // Product names the speech model missed ("data bait") are put right before the page and the brain see them.
+        let text = super::namefix::fix(&text);
         if self.reply.is_some() {
             self.cut_off(false);
         }

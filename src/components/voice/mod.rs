@@ -14,6 +14,7 @@ pub mod eval;
 mod flight;
 pub mod hotwords;
 pub mod model;
+mod namefix;
 mod queries;
 pub mod session;
 mod speaker;
