@@ -153,7 +153,7 @@ pub fn formula_path(kun: &Path, dept: &str, id: &str) -> Option<PathBuf> {
 }
 
 /// A department's formulas (see [`formula_files`] for where they are read). Ordered by sub (as the pack lists
-/// them), then by the header's `order`, then by id; the old layout has no subs and no `order`, so it is by id.
+/// them), then by the header's `rank` (its place in the sub), then by id; the old layout has no subs and no `rank`, so it is by id.
 /// Files that do not parse, or whose id is not a valid name, are skipped; a missing folder is an empty list.
 ///
 /// # Errors
@@ -178,7 +178,7 @@ pub fn formulas_in(kun: &Path, dept: &str) -> Result<Vec<FormulaMeta>, PackError
                     stage: Some(text(&h["when"]["stage"])).filter(|s| !s.is_empty()),
                     id,
                 };
-                ((rank, h["order"].as_u64().unwrap_or(u64::MAX)), meta)
+                ((rank, h["rank"].as_u64().or_else(|| h["order"].as_u64()).unwrap_or(u64::MAX)), meta)
             })
         })
         .collect();
