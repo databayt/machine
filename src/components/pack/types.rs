@@ -37,7 +37,7 @@ impl Serialize for PackError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "pack/types.ts")]
 pub struct QuickAction {
-    /// The action's id in the pack (`video.reel.footage`), when it has one: the station log's key.
+    /// The action's id in the pack (`video.edit.reel`), when it has one: the station log's key.
     pub id: Option<String>,
     pub label_ar: String,
     pub label_en: String,
@@ -234,7 +234,7 @@ pub struct PackMeta {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "pack/types.ts")]
 pub struct FormulaMeta {
-    /// The formula id, e.g. `video.film.plan`.
+    /// The formula id, e.g. `video.production.plan`.
     pub id: String,
     pub label_en: String,
     pub label_ar: String,
@@ -242,4 +242,6 @@ pub struct FormulaMeta {
     pub intent: String,
     /// A lucide icon name, when the header names one.
     pub icon: Option<String>,
+    /// `when.stage`: the film stage the formula works, when it works one (the stage rows of the production line).
+    pub stage: Option<String>,
 }

@@ -64,7 +64,7 @@ export const FALLBACK_SETTINGS: SettingsDoc = {
 }
 
 /**
- * The request the fallback composes: only for a NEW film (`video.film.plan`); an open film composes none. The slots
+ * The request the fallback composes: only for a NEW film (`video.production.plan`); an open film composes none. The slots
  * are today's `settingsSlots`, and the sentence is the picked labels.
  */
 export function composeLocal(doc: SettingsDoc, picks: Record<string, string>, film: string | null = null): Composed {
@@ -76,7 +76,7 @@ export function composeLocal(doc: SettingsDoc, picks: Record<string, string>, fi
   }
   const sentence = [`${label("platform")} ${label("ratio")}`, label("length"), label("look"), label("voice")].join(" · ")
   return {
-    formula: film ? null : "video.film.plan",
+    formula: film ? null : "video.production.plan",
     route: null,
     record: film ? null : "film",
     picks: { ...s },

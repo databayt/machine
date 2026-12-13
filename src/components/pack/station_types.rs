@@ -28,7 +28,7 @@ fn lenient_map<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, Strin
 pub struct BoardOption {
     /// `waiting`, `next` or `start`.
     pub role: String,
-    /// The formula id, e.g. `video.film.plan`.
+    /// The formula id, e.g. `video.production.plan`.
     pub id: String,
     pub label_en: String,
     pub label_ar: String,

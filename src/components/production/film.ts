@@ -1,6 +1,7 @@
 // production — what the strip reads, as plain data. Pure: no React, no IPC (node --test src/components/production/film.test.ts).
 // Every parser is tolerant: a field kun adds or drops never throws, it just leaves the part out.
 
+import { isFilmFormula } from "../pack/formula-id.ts"
 import type { FilmSummary } from "./types.ts"
 
 /** The line's 14 stages, in order. */
@@ -184,11 +185,16 @@ export function gateOf(film: Film, stage: string): Gate | null {
 
 // ---- formulas -----------------------------------------------------------------------------------
 
-/** The formula a stage row fills the composer with. */
-export const stageFormula = (name: string): string => `video.stage.${name}`
+/**
+ * The formula a stage row fills the composer with: the one in kun's formula list whose header names this stage
+ * (`when.stage`), with the id exactly as the list gave it. Only with no list (an app outside Tauri, or a list that
+ * could not be read) the old layout's `video.stage.<name>` stands in.
+ */
+export function stageFormula(name: string, list?: readonly { id: string; stage?: string | null }[] | null): string {
+  return list?.find((f) => f.stage === name)?.id ?? `video.stage.${name}`
+}
 
-/** Formulas that work on an existing film: they take the selected film as `project`. `video.film.plan` starts a new one and does not. */
-const FILM_FORMULA = /^video\.(stage|order|gate)\.|^video\.film\.(continue|run)$|^video\.spec\.stage$/
+// Formulas that work on an existing film take the selected film as `project` (`isFilmFormula`); `video.production.plan` starts a new one and does not.
 
 /**
  * The slots a fill gets: the caller's own, plus the selected film as `project` for a formula on an existing film, plus
@@ -201,7 +207,7 @@ export function fillSlots(
 ): Record<string, string> {
   // The film's Format/Style settings go to every video formula; an explicit slot still wins.
   const out = known.video && id.startsWith("video.") ? { ...known.video, ...set } : { ...set }
-  if (known.project && !out.project && FILM_FORMULA.test(id)) out.project = known.project
+  if (known.project && !out.project && isFilmFormula(id)) out.project = known.project
   if (known.source && !out.source) out.source = known.source
   return out
 }

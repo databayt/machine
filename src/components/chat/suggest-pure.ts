@@ -2,6 +2,7 @@
 // Pure: no React, no IPC (node --test src/components/chat/suggest.test.ts).
 import { splitReferences } from "./attach.ts"
 import type { Message } from "./message.ts"
+import { isSpecFormula } from "../pack/formula-id.ts"
 import { readable } from "./private-pure.ts"
 
 /** How many turns it reads, and how much of each. The end of a reply holds the offer or the question, so the end is kept. */
@@ -26,7 +27,7 @@ export function wordsOf(m: Message): string {
 
 /** Whether the turn that just ended may be followed by a suggestion: a real, finished answer with nothing else asking for the person. */
 export function suggestable(m: Message | undefined): boolean {
-  return !!m && m.role === "assistant" && !!m.text.trim() && !m.streaming && !m.error && !m.local && !m.command && !m.result && !m.stage && !m.asked && !m.spec && m.front !== "split" && m.formula !== "video.spec.stage"
+  return !!m && m.role === "assistant" && !!m.text.trim() && !m.streaming && !m.error && !m.local && !m.command && !m.result && !m.stage && !m.asked && !m.spec && m.front !== "split" && !isSpecFormula(m.formula)
 }
 
 /** What the model reads: the last turns, the reply's tools, whether it only planned, and what this person often sends here. */

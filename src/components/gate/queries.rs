@@ -26,20 +26,16 @@ fn subs_of(raw: &serde_json::Value) -> Vec<GateSub> {
         .unwrap_or_default()
 }
 
-/// A department's formulas from `departments/<dept>/formulas/*.md`, ordered by id. Reads each file's header
+/// A department's formulas (either layout of kun, see [`pack::formula_files`]), ordered by id. Reads each file's header
 /// with the pack's own parser ([`pack::formula_header`]); files that do not parse are skipped.
 #[must_use]
 pub fn formulas_of(kun: &std::path::Path, dept: &str) -> Vec<GateFormula> {
     if !pack::valid_name(dept) {
         return Vec::new();
     }
-    let Ok(rd) = std::fs::read_dir(kun.join("departments").join(dept).join("formulas")) else {
-        return Vec::new();
-    };
-    let mut out: Vec<GateFormula> = rd
-        .filter_map(Result::ok)
-        .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
-        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+    let mut out: Vec<GateFormula> = pack::formula_files(kun, dept)
+        .into_iter()
+        .filter_map(|(p, _)| std::fs::read_to_string(p).ok())
         .filter_map(|raw| {
             let header = pack::formula_header(&raw)?;
             let id = header.get("id")?.as_str()?.trim().to_owned();

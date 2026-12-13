@@ -29,6 +29,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { disarm, onSession } from "./limit-store";
 import { limitCopy } from "./limit-config";
 import type { Bag6 } from "./chat-bag";
+import { SPEC_FORMULA } from "../pack/formula-id";
 
 export function useChatSend(s: Bag6) {
   const {
@@ -120,7 +121,7 @@ export function useChatSend(s: Bag6) {
           plan: ranInPlan,
           record: ranInPlan ? (stationRef.current?.record ?? null) : null,
           // A stage discussion's turns never offer Accept: they end with Lock.
-          formula: opts?.formula ?? (stageChat.current && !stageChat.current.fallback ? "video.spec.stage" : undefined),
+          formula: opts?.formula ?? (stageChat.current && !stageChat.current.fallback ? SPEC_FORMULA : undefined),
         },
       ]);
       requestAnimationFrame(() => scrollToBottom());

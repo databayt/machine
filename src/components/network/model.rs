@@ -209,7 +209,7 @@ pub struct Receipt {
     pub summary: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<String>,
-    /// The formula the work was done from (`video.order.blender`), when known.
+    /// The formula the work was done from (`video.edit.blender-order`), when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub formula: Option<String>,
     /// The produce stage the work belongs to, when known.

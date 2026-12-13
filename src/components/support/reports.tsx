@@ -1,8 +1,8 @@
 "use client"
 
 // support — the reports sub: the user reports on GitHub by where the human gate has them (open, accepted, fixing). One row each:
-// repo#number, the title and its age. With a chat starter the buttons start support.report.decide (take, reject) or
-// support.report.fix with the issue link in the request; without one, a button opens the issue.
+// repo#number, the title and its age. With a chat starter the buttons start support.desk.reports (take, reject) or
+// support.desk.fix with the issue link in the request; without one, a button opens the issue.
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 

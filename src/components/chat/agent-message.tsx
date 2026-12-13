@@ -17,6 +17,7 @@ import { hideBlocks } from "./block-pure";
 import { planWorthy } from "../gabriel/pure";
 import { splitNote } from "./activity-pure";
 import type { Bag } from "./chat-bag";
+import { isSpecFormula } from "../pack/formula-id";
 
 export function AgentMessage({
   isAr, lastIdx, busy, retry, editLast, t, sendToKun, stopJob, privChat, ctx, lockError, lockSpec, lang, messages, pack,
@@ -162,7 +163,7 @@ export function AgentMessage({
         asking: !!m.asked,
         failed: !!m.error,
         hasWorkingRoute: !!working,
-        lockInstead: !!m.spec || m.formula === "video.spec.stage",
+        lockInstead: !!m.spec || isSpecFormula(m.formula),
       }) && (
         <button
           type="button"

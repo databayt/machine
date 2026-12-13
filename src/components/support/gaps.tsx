@@ -1,7 +1,7 @@
 "use client"
 
 // support — the knowledge sub's Gaps tab: the questions with no answer, the most asked first. With a chat starter, "Save an answer"
-// starts the support.kb.record formula for the newest case of the group; without one the row only lists.
+// starts the support.knowledge.record formula for the newest case of the group; without one the row only lists.
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 

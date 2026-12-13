@@ -95,7 +95,7 @@ export type Receipt = { id: string, driver: string, model: string, durationMs: n
  */
 summary: string, next?: string | null, 
 /**
- * The formula the work was done from (`video.order.blender`), when known.
+ * The formula the work was done from (`video.edit.blender-order`), when known.
  */
 formula?: string | null, 
 /**

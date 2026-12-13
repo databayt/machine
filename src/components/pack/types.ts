@@ -19,7 +19,7 @@ export type BoardOption = {
  */
 role: string, 
 /**
- * The formula id, e.g. `video.film.plan`.
+ * The formula id, e.g. `video.production.plan`.
  */
 id: string, label_en: string, label_ar: string, 
 /**
@@ -103,7 +103,7 @@ export type Formula = { ar: string, en: string, };
  */
 export type FormulaMeta = { 
 /**
- * The formula id, e.g. `video.film.plan`.
+ * The formula id, e.g. `video.production.plan`.
  */
 id: string, label_en: string, label_ar: string, 
 /**
@@ -113,7 +113,11 @@ intent: string,
 /**
  * A lucide icon name, when the header names one.
  */
-icon: string | null, };
+icon: string | null, 
+/**
+ * `when.stage`: the film stage the formula works, when it works one (the stage rows of the production line).
+ */
+stage: string | null, };
 
 /**
  * The light and what is behind it.
@@ -233,7 +237,7 @@ intro: Words | null, };
  */
 export type QuickAction = { 
 /**
- * The action's id in the pack (`video.reel.footage`), when it has one: the station log's key.
+ * The action's id in the pack (`video.edit.reel`), when it has one: the station log's key.
  */
 id: string | null, label_ar: string, label_en: string, prompt: string, 
 /**

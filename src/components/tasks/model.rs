@@ -120,7 +120,7 @@ pub struct Task {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub film: Option<String>,
-    /// The formula id the issue was filled from, e.g. `video.order.blender`.
+    /// The formula id the issue was filled from, e.g. `video.edit.blender-order`.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

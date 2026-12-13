@@ -84,7 +84,7 @@ export const TRIAGE_CHART: Phase[] = [
       K("Keywords look first", "الكلمات المفتاحية أولاً", ["Plain code, no model. It matches the words against the guides and the knowledge base.", "شيفرة عادية بلا نموذج. تطابق الكلمات مع الأدلة وقاعدة المعرفة."], "support/keywords.rs derive_keywords"),
       Q("Does a guide or a live answer fit?", "هل يناسبها دليل أو جواب حي؟", [
         B("yes", "نعم", [K("The case is a guide", "الحالة دليل", ["No model call. It goes straight to the draft.", "بلا نداء نموذج. وتذهب مباشرة إلى المسودة."], "support/view.ts verdictLabel", "none", "end")]),
-        B("no", "لا", [K("Haiku reads the case", "Haiku يقرأ الحالة", ["The formula support.intake.classify, on masked text, in one call.", "الصيغة support.intake.classify، على نص مقنّع، في نداء واحد."], "kun#341")]),
+        B("no", "لا", [K("Haiku reads the case", "Haiku يقرأ الحالة", ["The formula support.desk.classify, on masked text, in one call.", "الصيغة support.intake.classify، على نص مقنّع، في نداء واحد."], "kun#341")]),
       ]),
     ],
   },

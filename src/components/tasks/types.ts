@@ -122,7 +122,7 @@ assignee?: string,
  */
 film?: string, 
 /**
- * The formula id the issue was filled from, e.g. `video.order.blender`.
+ * The formula id the issue was filled from, e.g. `video.edit.blender-order`.
  */
 formula?: string, 
 /**

@@ -7,7 +7,7 @@ use super::{
     types::PackError,
 };
 
-/// A formula id: `video.film.plan`.
+/// A formula id: `video.production.plan`.
 #[must_use]
 pub fn valid_formula_id(s: &str) -> bool {
     !s.is_empty()

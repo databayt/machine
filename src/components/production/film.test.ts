@@ -67,7 +67,7 @@ test("slugs drop the brand and the version", () => {
 })
 
 test("a stage names its formula and a source joins the slots", () => {
-  assert.equal(stageFormula("visual"), "video.stage.visual")
+  assert.equal(stageFormula("visual"), "video.stage.visual", "no list: the old layout's name")
   assert.deepEqual(withSource({ project: "f" }, "/v/a.mp4"), { project: "f", source: "/v/a.mp4" })
   assert.deepEqual(withSource({ project: "f" }, null), { project: "f" })
 })
@@ -79,6 +79,21 @@ test("a gate sits on the stage it signs off", () => {
   assert.equal(gateOf(f, "visual")?.signed, false)
   assert.equal(gateOf(f, "approval")?.name, "version")
   assert.equal(gateOf(f, "render"), null)
+})
+
+test("a stage's formula is the listed one whose header names the stage, whichever layout kun has", () => {
+  const newer = [{ id: "video.script.brief", stage: "brief" }, { id: "video.edit.visual", stage: "visual" }, { id: "video.production.spec", stage: null }]
+  assert.equal(stageFormula("visual", newer), "video.edit.visual")
+  assert.equal(stageFormula("brief", newer), "video.script.brief")
+  assert.equal(stageFormula("visual", [{ id: "video.stage.visual", stage: "visual" }]), "video.stage.visual")
+  assert.equal(stageFormula("render", newer), "video.stage.render", "a stage the list lacks falls back")
+  assert.equal(stageFormula("visual", []), "video.stage.visual")
+})
+
+test("the film is pinned for film formulas of either layout", () => {
+  for (const id of ["video.production.qa", "video.edit.blender-order", "video.production.look-gate", "video.production.continue", "video.production.spec"])
+    assert.deepEqual(fillSlots(id, {}, { project: "f-1" }), { project: "f-1" }, id)
+  assert.deepEqual(fillSlots("video.production.plan", {}, { project: "f-1" }), {})
 })
 
 test("a fill gets the film for film formulas only, and the attached video when there is one", () => {

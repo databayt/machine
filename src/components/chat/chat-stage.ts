@@ -9,7 +9,8 @@ import { familyOf } from "./model-pure";
 import { filmData, lockStage } from "../production/actions";
 import { specFile } from "./block-pure";
 import { stageFormula } from "../production/pure";
-import { stationLog, stationStage } from "../pack/actions";
+import { formulas, stationLog, stationStage } from "../pack/actions";
+import { SPEC_FORMULA, listedId } from "../pack/formula-id";
 import type { Bag16 } from "./chat-bag";
 
 export function chatStage(s: Bag16) {
@@ -55,11 +56,13 @@ export function chatStage(s: Bag16) {
     setMessages((all) => [...(same ? all : []), turn]);
     requestAnimationFrame(() => scrollToBottom());
   };
-  /** The discussion: the video agent on the read-only route, formula `video.spec.stage` (an older kun: the stage's own formula). */
+  /** The discussion: the video agent on the read-only route, formula `video.production.spec` (an older kun: the stage's own formula). */
   const askStage = async (film: string, stage: string, typed: string | null, fallback = false) => {
     if (busy) return;
-    const id = fallback ? stageFormula(stage) : "video.spec.stage";
     try {
+      // The id goes to kun as kun's own formula list gave it (either layout), never rebuilt here.
+      const list = await formulas(ctx.dept);
+      const id = fallback ? stageFormula(stage, list) : (listedId(list, SPEC_FORMULA) ?? SPEC_FORMULA);
       const f = await fillWith(ctx.dept, id, fallback ? { project: film } : { project: film, stage });
       const prompt = typed ? `${f.prompt}\n\n${typed}` : f.prompt;
       stationRef.current = { id: f.id, record: f.record };

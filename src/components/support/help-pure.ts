@@ -7,7 +7,7 @@ import type { Channel, Gap, Report } from "./types.ts"
 /** Starts a department formula in the chat: the formula id and the request's sentence (the issue link or the case id is in it, never a name). */
 export type StartSupportFormula = (formula: string, sentence: L) => void
 
-export const FORMULA = { decide: "support.report.decide", fix: "support.report.fix", record: "support.kb.record" } as const
+export const FORMULA = { decide: "support.desk.reports", fix: "support.desk.fix", record: "support.knowledge.record" } as const
 
 /** `hogwarts#12`: how a report is named everywhere (its issue link, never a person). */
 export const reportRef = (r: Pick<Report, "repo" | "number">): string => `${r.repo}#${r.number}`

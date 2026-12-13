@@ -84,7 +84,7 @@ test("the fallback carries today's choices on the Film, Format, Style and Stages
 test("composeLocal: a new film plans with today's settings slots, an open film composes nothing", () => {
   const picks = { ratio: "16:9", look: "3D", voice: "none" }
   const c = composeLocal(FALLBACK_SETTINGS, picks)
-  assert.equal(c.formula, "video.film.plan")
+  assert.equal(c.formula, "video.production.plan")
   assert.equal(c.record, "film")
   assert.deepEqual(c.set, settingsSlots({ ...defaultSettings(), ratio: "16:9", look: "3D", voice: "none" }))
   assert.ok(!("new" in c.set))

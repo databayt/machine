@@ -21,6 +21,7 @@ mod lanes;
 mod link;
 mod meta;
 mod paths;
+mod rename;
 mod routes;
 pub mod station;
 mod station_args;
@@ -51,7 +52,8 @@ pub use folder::{
 pub use meta::{departments_in, info_in, meta_in};
 pub use lanes::{LaneSpec, Lanes, parse_lanes, read_lanes};
 pub use routes::{find_route, route_flags, route_flags_for, turn_agent, with_agent, with_override};
-pub use formulas::{data_class, formula_data, formula_header, formulas_in, parse_formula};
+pub use formulas::{data_class, formula_data, formula_files, formula_header, formula_path, formulas_in, parse_formula};
+pub use rename::{canonical, same};
 pub use workspace::{
     Workspace, ensure_workspace_in, ensure_workspace_with, settings_json, workspace,
 };
@@ -69,3 +71,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "formulas_test.rs"]
+mod formulas_tests;

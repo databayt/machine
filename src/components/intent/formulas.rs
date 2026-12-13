@@ -141,12 +141,9 @@ pub fn parse_slots(raw: &str) -> Option<(String, Formula)> {
 /// The slots of every formula of a department, by formula id. A folder that cannot be read gives none.
 #[must_use]
 pub fn formula_slots_in(kun: &Path, dept: &str) -> HashMap<String, Formula> {
-    let Ok(rd) = std::fs::read_dir(kun.join("departments").join(dept).join("formulas")) else {
-        return HashMap::new();
-    };
-    rd.filter_map(Result::ok)
-        .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
-        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+    pack::formula_files(kun, dept)
+        .into_iter()
+        .filter_map(|(p, _)| std::fs::read_to_string(p).ok())
         .filter_map(|raw| parse_slots(&raw))
         .filter(|(id, _)| pack::valid_name(id))
         .collect()

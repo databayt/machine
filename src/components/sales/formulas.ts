@@ -3,9 +3,9 @@ import { type Composed, type L, CRM_RE } from "../gear/pure.ts"
 
 /** The department formulas a school's row can start in the chat, in the menu's order. */
 export const ROW_FORMULAS = [
-  { key: "quote", id: "sales.quote.school" },
-  { key: "proposal", id: "sales.proposal.write" },
-  { key: "qualify", id: "sales.lead.qualify" },
+  { key: "quote", id: "sales.deals.quote" },
+  { key: "proposal", id: "sales.deals.proposal" },
+  { key: "qualify", id: "sales.leads.qualify" },
 ] as const
 export type RowFormulaKey = (typeof ROW_FORMULAS)[number]["key"]
 

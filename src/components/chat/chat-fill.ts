@@ -4,7 +4,8 @@
 import { type Chip, chipFacts, routeChip } from "./keywords";
 import type { Match } from "../pack/types";
 import { copy } from "./config";
-import { fill as fillFormula, matchText, stationLog } from "../pack/actions";
+import { fill as fillFormula, formulas, matchText, stationLog } from "../pack/actions";
+import { listedId } from "../pack/formula-id";
 import { parseRefined } from "./refine";
 import { refine } from "./actions";
 import { refineFocus, stationFocus } from "./focus";
@@ -34,8 +35,10 @@ export function chatFill(s: Bag13) {
   };
 
   /** One fill through the station, with the selected film and the attached video handed over as slots; remembers it. */
-  const fillWith = async (dept: string, id: string, set: Record<string, string> = {}) => {
+  const fillWith = async (dept: string, wanted: string, set: Record<string, string> = {}) => {
     tapRef.current = Date.now();
+    // An id the app wrote itself (a row's Quote, a fallback request) goes to kun as kun's own list gives it, old layout or new.
+    const id = listedId(await formulas(dept), wanted) ?? wanted;
     const slots = slotsFor(id, set);
     const f = await fillFormula(dept, id, ctx.repo || null, slots, stationFocus(focusRef.current));
     lastFill.current = { id: f.id, set: slots, prompt: f.prompt };
