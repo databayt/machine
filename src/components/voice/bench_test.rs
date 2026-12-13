@@ -197,7 +197,7 @@ fn voice_bench_stream() {
         }
         let stopped = Instant::now();
         h.stop();
-        let deadline = Instant::now() + Duration::from_secs(60);
+        let deadline = Instant::now() + Duration::from_mins(1);
         while closed.lock().unwrap().is_none() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }

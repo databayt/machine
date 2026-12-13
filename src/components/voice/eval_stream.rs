@@ -18,7 +18,7 @@ use crate::voice::{
 };
 
 /// How long a clip may take to close before it counts as failed.
-const DEADLINE: Duration = Duration::from_secs(120);
+const DEADLINE: Duration = Duration::from_mins(2);
 
 /// A streaming decoder: the final model under test, the draft model (`base`, when on disk) and the hotword prompt.
 pub(super) struct Stream {
