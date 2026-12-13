@@ -26,6 +26,7 @@ mod focus;
 mod machine_aware;
 mod notice;
 mod pick;
+mod preview;
 mod opening;
 mod prompt;
 mod refine;

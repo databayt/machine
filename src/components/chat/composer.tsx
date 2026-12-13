@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { cn } from "@/lib/utils";
 import { tr } from "./config";
 import { ComposerChip } from "./composer-chip";
 import { copy } from "./config";
@@ -12,6 +13,8 @@ import { trigger } from "./trigger-config";
 import { CiteButton, CiteChip } from "./cite";
 import { setCite, useCite } from "./cite-store";
 import { ComposerAttachments } from "./composer-attachments";
+import { FileDrop } from "./file-drop";
+import { fromPath } from "./attach";
 import { ComposerEnd } from "./composer-end";
 import { ComposerField } from "./composer-field";
 import { ComposerOffers } from "./composer-offers";
@@ -96,12 +99,22 @@ export function Composer(props: ComposerProps) {
   const { onChange, onKeyDown } = composerKeys(env, w, o, pickSlash, submit);
   const { slashOpen, noteShown, slashItems, slashAt, menu } = mn;
   const { pickerOpen, listId } = fl;
+  /** With something attached, the words take their own line under it and the buttons the line below. */
+  const stacked = at.attached.length > 0;
+  const takeFiles = (paths: string[]) => {
+    const files = paths.map(fromPath);
+    at.add(files);
+    const video = files.find((f) => f.kind === "video");
+    if (video) onAttachVideo?.(video.ref);
+    ed.ref.current?.focus();
+  };
 
   return (
     <>
       {menuPlacement === "flow" && <CiteButton isAr={isAr} />}
       {props.queue && <QueueRows queue={props.queue} busy={busy} isAr={isAr} />}
       <div className="relative">
+        <FileDrop box={ed.formRef} isAr={isAr} onFiles={takeFiles} />
         {/* The composed sentence is not drawn over the box (Abdout, 2026-12-02): Tab still fills it, silently. */}
         {/* Routing is silent: a route chip (the agent the text would go to) is never shown, only Tab-able skill and formula chips. */}
         <ComposerOffers chipShown={mk.chipShown} focusOffer={mk.focusOffer} busy={busy} isAr={isAr} t={t} onAcceptChip={(c) => void w.acceptChip(c)} onFocusHere={onFocusHere} />
@@ -135,9 +148,10 @@ export function Composer(props: ComposerProps) {
               {at.notice}
             </p>
           )}
-          <div className="flex w-full items-end gap-1">
+          <div className={cn("flex w-full items-end gap-1", stacked && "flex-wrap")}>
             <PlusMenu isAr={isAr} t={t} at={at} plusRows={plusRows} slashEntries={slashEntries} onPickFormula={onPickFormula} onOpenSource={onOpenSource} runAction={w.runAction} />
 
+            <div className={stacked ? "order-first w-full px-2" : "contents"}>
             <ComposerField
               t={t}
               text={text}
@@ -159,6 +173,8 @@ export function Composer(props: ComposerProps) {
               optionsId={fl.optionsId}
               optionAtShown={sh.optionAtShown}
             />
+            </div>
+            {stacked && <span className="flex-1" />}
 
             <ComposerEnd
               lang={lang}
