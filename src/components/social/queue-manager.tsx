@@ -3,14 +3,14 @@
 // social — "config queue": the footer repo's posts as rows in a dialog as wide as the chat input (43rem = max-w-3xl minus lg:px-10;
 // as tall as the opened post and the Edit post panel: min(46rem, 100vh - 8rem)). Bare: no header, no footer, no ticks, no close icon (Escape or a click outside closes it). Each row is
 // two lines of words and a thumbnail; a click opens the post's editor (post-dialog: text, media, date, pause / resume).
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 import { Dialog } from "@/components/ui/dialog"
 import { tr } from "@/components/chat/config"
 
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
-import { MorphContent } from "./morph-content"
+import { MorphContent, type Origin } from "./morph-content"
 import { indexAtPoint, NO_FILTER, readsRtl } from "./queue-manager-pure"
 import { movable, QueueRow, type RowHands } from "./queue-row"
 import type { QueueItem } from "./types"
@@ -21,7 +21,7 @@ import type { useQueue } from "./use-queue"
 import type { Social } from "./use-social"
 
 
-export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typeof useQueue>; s: Social; isAr: boolean; brand?: string; onClose: () => void }) {
+export function QueueManager({ q, s, isAr, brand, from, onClose }: { q: ReturnType<typeof useQueue>; s: Social; isAr: boolean; brand?: string; /** The card "config queue" was pressed in: the dialog grows out of it. */ from?: Origin; onClose: () => void }) {
   const t = tr(isAr)
   const m = useQueueManager(q, isAr)
   const [openKey, setOpenKey] = useState<string | null>(null)
@@ -38,7 +38,8 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const want = brand?.toLowerCase()
   const brandKey = want ? (m.all.find((x) => x.brand.toLowerCase() === want)?.brand ?? brand ?? null) : null
   const { setFilter } = m
-  useEffect(() => setFilter({ ...NO_FILTER, brand: brandKey }), [setFilter, brandKey])
+  // Before the first paint: the dialog never shows another brand's rows for a frame.
+  useLayoutEffect(() => setFilter({ ...NO_FILTER, brand: brandKey }), [setFilter, brandKey])
   const hands: RowHands = { open: (x, i = "idle") => (setIntent(i), setOpenKey(x.key)), setTime: m.setTime }
   // Click and hold (220 ms, or a press that moves 6 px) starts a drag on the row itself; the click that ends a drag opens nothing.
   const press = useRef<{ key: string; x: number; y: number; timer: number } | null>(null)
@@ -92,7 +93,7 @@ export function QueueManager({ q, s, isAr, brand, onClose }: { q: ReturnType<typ
   const opened = openKey ? (m.all.find((x) => x.key === openKey) ?? null) : null
   return (
     <Dialog open onOpenChange={(o) => !o && (opened ? !postBusy && setOpenKey(null) : !m.busy && setClosing(true))}>
-      <MorphContent label={t(opened ? copy.openPost : copy.managerTitle)} closing={closing} onClosed={onClose} width={opened ? 390 : 688} contentKey={opened ? `${opened.key}-${intent}` : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
+      <MorphContent label={t(opened ? copy.openPost : copy.managerTitle)} closing={closing} onClosed={onClose} from={from} width={opened ? 390 : (from?.width ?? 688)} contentKey={opened ? `${opened.key}-${intent}` : "list"} dir={(opened ? isAr : rtl) ? "rtl" : "ltr"} onEscapeKeyDown={(e) => e.stopPropagation()}>
         {opened ? (
           <PostBody item={opened} s={s} q={q} isAr={isAr} intent={intent} onClose={() => setOpenKey(null)} onBusy={setPostBusy} />
         ) : (

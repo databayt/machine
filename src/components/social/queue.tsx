@@ -10,6 +10,7 @@ import { tr } from "@/components/chat/config"
 import { ErrorLine, Muted } from "../support/parts"
 import { copy } from "./config"
 import { PostDialog } from "./post-dialog"
+import type { Origin } from "./morph-content"
 import { QueueManager } from "./queue-manager"
 import { QueueSlide } from "./queue-slide"
 import type { QueueItem } from "./types"
@@ -23,7 +24,8 @@ export function QueueView({ s, isAr, brand }: { s: Social; isAr: boolean; /** Th
   const failed = usePending(s, isAr, () => void q.reload())
   const [curKey, setCurKey] = useState<string | null>(null)
   const [openKey, setOpenKey] = useState<string | null>(null)
-  const [manage, setManage] = useState(false)
+  // Open with the card it grows out of: the chat box, which holds the settings.
+  const [manage, setManage] = useState<{ from?: Origin } | null>(null)
   const row = useRef<HTMLUListElement>(null)
   const slides = useRef<(HTMLLIElement | null)[]>([])
   const snapshot = useRef<QueueItem | null>(null)
@@ -107,7 +109,7 @@ export function QueueView({ s, isAr, brand }: { s: Social; isAr: boolean; /** Th
               </button>
             </div>
           ) : null}
-          <button type="button" onClick={() => setManage(true)} className="text-muted-foreground hover:text-foreground w-fit cursor-pointer ps-1 text-xs underline underline-offset-4">
+          <button type="button" onClick={(e) => setManage({ from: e.currentTarget.closest("form")?.getBoundingClientRect() })} className="text-muted-foreground hover:text-foreground w-fit cursor-pointer ps-1 text-xs underline underline-offset-4">
             {t(copy.configQueue)}
           </button>
         </>
@@ -118,7 +120,8 @@ export function QueueView({ s, isAr, brand }: { s: Social; isAr: boolean; /** Th
           s={s}
           isAr={isAr}
           brand={brand}
-          onClose={() => setManage(false)}
+          from={manage.from}
+          onClose={() => setManage(null)}
         />
       ) : null}
       {opened ? <PostDialog item={opened} s={s} q={q} isAr={isAr} onClose={() => setOpenKey(null)} /> : null}
