@@ -1,21 +1,9 @@
 // docs/stations/department/sales-outreach-queue — Outreach's queue as a folder: the four brands, and in each the lanes it messages.
-// A lane is who receives the message; it has its own list and its own opener. To add one, add a row to QUEUE_BRANDS.
+// A lane is who receives the message. Each brand lists its own buyers first, then the four every brand has (sales-outreach-lanes).
 import type { FlowStep, Page, PageCard, Text } from "../../config.ts"
 import { C, S, T } from "../helpers.ts"
 import { ID } from "./sales-id.ts"
-
-export interface Audience {
-  id: string
-  title: Text
-  mark: PageCard["mark"]
-  lead: Text
-  list: Text
-  opener: Text
-  gate: Text
-  state: Text
-  /** The chart's end mark: `gap` partly built, `planned` no list and no opener yet (nothing is sent). */
-  status?: "gap" | "planned"
-}
+import { type Audience, BROKERS, BUSINESSES, HOSTS, planned, role, SCHOOLS, shared, TENANTS } from "./sales-outreach-lanes.ts"
 
 export interface QueueBrandDocs {
   id: "hogwarts" | "mkan" | "kun" | "databayt"
@@ -25,19 +13,6 @@ export interface QueueBrandDocs {
   audiences: Audience[]
 }
 
-const PERSON = T("A person reads it and sends it.", "يقرؤها شخص ويرسلها.")
-
-const funding = (brand: Text): Audience => ({
-  id: "funding",
-  title: T("Funding", "التمويل"),
-  mark: "HandCoins",
-  lead: T(`Sponsors, investors, accelerators and grants for ${brand.en}.`, `الرعاة والمستثمرون والمسرّعات والمنح لـ${brand.ar}.`),
-  list: T(`The funding board in the Databayt CRM: the programmes whose beneficiary is ${brand.en}.`, `لوحة التمويل في CRM داتابيت: البرامج التي المستفيد منها ${brand.ar}.`),
-  opener: T("One per type (sponsor, investor, accelerator, grant), in Arabic and English.", "رسالة لكل نوع (راعٍ، مستثمر، مسرّعة، منحة)، بالعربية والإنجليزية."),
-  gate: T("Ten programmes are drawn at a time across every beneficiary, and one yes covers the ten.", "تُسحب عشرة برامج في كل مرة من كل المستفيدين، وموافقة واحدة تغطي العشرة."),
-  state: T("Built in the Business department. Not in the app's Queue tab yet.", "مبني في قسم الأعمال. وليس بعد في تبويب الطابور بالتطبيق."),
-})
-
 export const QUEUE_BRANDS: QueueBrandDocs[] = [
   {
     id: "hogwarts",
@@ -45,17 +20,14 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
     mark: "Library",
     lead: T("Who the school platform writes to. Schools see the name Balqalam.", "من تراسلهم منصة المدارس. والمدارس ترى اسم بالقلم."),
     audiences: [
-      {
-        id: "schools",
-        title: T("Schools", "المدارس"),
-        mark: "Users",
-        lead: T("Private schools that could run on the platform.", "المدارس الخاصة التي يمكن أن تعمل على المنصة."),
-        list: T("The Hogwarts CRM, drawn from the fit ranking, bottom first.", "CRM هوغورتس، تُسحب من ترتيب الملاءمة، من الأسفل أولاً."),
-        opener: T("The WhatsApp and email openers of the Hogwarts line.", "رسائل الافتتاح في خط هوغورتس، واتساب وبريد."),
-        gate: T("Its wave is approved first, then you send each one.", "تُعتمد موجتها أولاً، ثم ترسل كل واحدة."),
-        state: T("Built. Sending on its own waits for the paired WhatsApp line.", "مبني. والإرسال وحده ينتظر ربط خط واتساب."),
-      },
-      funding(T("Hogwarts", "هوغورتس")),
+      SCHOOLS,
+      planned("groups", T("Groups", "المجموعات"), "Layers", T("Owners who run several schools.", "ملاك يديرون عدة مدارس.")),
+      planned("nurseries", T("Nurseries", "الحضانات"), "Box", T("Nurseries and kindergartens.", "الحضانات ورياض الأطفال.")),
+      planned("institutes", T("Institutes", "المعاهد"), "BookOpen", T("Training and language centres.", "مراكز التدريب واللغات.")),
+      planned("universities", T("Universities", "الجامعات"), "Library", T("Universities and colleges.", "الجامعات والكليات.")),
+      planned("ministries", T("Ministries", "الوزارات"), "ShieldCheck", T("Education ministries and authorities.", "وزارات التعليم وهيئاته.")),
+      planned("charities", T("Charities", "الجمعيات"), "LifeBuoy", T("Organisations that run or fund schools.", "منظمات تدير المدارس أو تموّلها.")),
+      ...shared(T("Hogwarts", "هوغورتس"), { board: true }),
     ],
   },
   {
@@ -64,69 +36,26 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
     mark: "KeyRound",
     lead: T("Who the rental marketplace writes to: both sides of a home, and the people in between.", "من يراسلهم سوق الإيجار: طرفا المنزل، ومن بينهما."),
     audiences: [
-      {
-        id: "hosts",
-        title: T("Hosts", "المضيفون"),
-        mark: "KeyRound",
-        lead: T("Owners whose homes can be listed.", "أصحاب المنازل التي يمكن عرضها."),
-        list: T("The hosts in the Mkan CRM. Most need their number found first.", "المضيفون في CRM مكان. وأكثرهم يلزم إيجاد رقمه أولاً."),
-        opener: T("First touch and handover with a claim link, in Arabic and English.", "المحاولة الأولى والتسليم برابط المطالبة، بالعربية والإنجليزية."),
-        gate: PERSON,
-        state: T("Partly built: drafts are written to an outbox.", "مبني جزئياً: المسودات تُكتب في صندوق صادر."),
-        status: "gap",
-      },
-      {
-        id: "brokers",
-        title: T("Brokers", "الوسطاء"),
-        mark: "Handshake",
-        lead: T("Brokers and agencies who rent homes out. An agency is a kind of broker, not a lane of its own.", "الوسطاء والمكاتب الذين يؤجّرون المنازل. والمكتب نوع من الوسطاء، لا مسار مستقل."),
-        list: T("The broker directory, built from the CRM and the listings.", "دليل الوسطاء، المبني من CRM والإعلانات."),
-        opener: T("What is free, and at what price.", "ما المتاح، وبأي سعر."),
-        gate: T("At most 2 a day, value first.", "رسالتان في اليوم على الأكثر، والفائدة أولاً."),
-        state: T("Partly built: the directory and the price ask exist.", "مبني جزئياً: الدليل وسؤال الأسعار موجودان."),
-        status: "gap",
-      },
-      {
-        id: "tenants",
-        title: T("Tenants", "المستأجرون"),
-        mark: "UserSearch",
-        lead: T("People looking for a home who left a number.", "من يبحثون عن منزل وتركوا رقماً."),
-        list: T("The tenants in the Mkan CRM.", "المستأجرون في CRM مكان."),
-        opener: T("The homes that match what they asked for.", "المنازل المطابقة لما طلبوه."),
-        gate: T("The job asks before it messages anyone.", "المهمة تسأل قبل أن تراسل أحداً."),
-        state: T("Partly built.", "مبني جزئياً."),
-        status: "gap",
-      },
+      HOSTS,
+      BROKERS,
+      TENANTS,
+      planned("hotels", T("Hotels", "الفنادق"), "Package", T("Hotels and furnished apartments.", "الفنادق والشقق المفروشة.")),
+      planned("developers", T("Developers", "المطوّرون"), "Wrench", T("Firms that build homes and hold empty units.", "شركات تبني المنازل ولديها وحدات شاغرة.")),
+      planned("employers", T("Employers", "المؤسسات"), "Briefcase", T("Organisations that house their staff.", "جهات تُسكن موظفيها.")),
+      ...shared(T("Mkan", "مكان")),
     ],
   },
   {
     id: "kun",
     title: T("Kun", "كُن"),
     mark: "terminal",
-    lead: T("Who the code machine writes to. Both lanes are planned: there is no list yet.", "من تراسلهم آلة الكود. المساران مخططان: لا قائمة بعد."),
+    lead: T("Who the code machine writes to. Every lane is planned: there is no list yet.", "من تراسلهم آلة الكود. كل المسارات مخططة: لا قائمة بعد."),
     audiences: [
-      {
-        id: "studios",
-        title: T("Studios", "الاستوديوهات"),
-        mark: "CodeXml",
-        lead: T("Software houses that would build with Kun.", "بيوت البرمجة التي قد تبني بكُن."),
-        list: T("None yet. It will live in the Kun CRM.", "لا توجد بعد. ومكانها CRM كُن."),
-        opener: T("Not written.", "لم تُكتب."),
-        gate: PERSON,
-        state: T("Planned.", "مخطط."),
-        status: "planned",
-      },
-      {
-        id: "sponsors",
-        title: T("Sponsors", "الرعاة"),
-        mark: "Coins",
-        lead: T("Backers of the open-source work.", "داعمو العمل مفتوح المصدر."),
-        list: T("None yet. It will come from GitHub Sponsors and Open Collective.", "لا توجد بعد. ومصدرها GitHub Sponsors وOpen Collective."),
-        opener: T("Not written.", "لم تُكتب."),
-        gate: PERSON,
-        state: T("Planned.", "مخطط."),
-        status: "planned",
-      },
+      planned("studios", T("Studios", "الاستوديوهات"), "CodeXml", T("Software houses that would build with Kun.", "بيوت البرمجة التي قد تبني بكُن.")),
+      planned("developers", T("Developers", "المطوّرون"), "terminal", T("Developers who would use it, or contribute to it.", "مطورون قد يستخدمونه أو يساهمون فيه.")),
+      planned("teams", T("Teams", "الفرق"), "Users", T("Tech teams inside companies.", "فرق التقنية داخل الشركات.")),
+      planned("universities", T("Universities", "الجامعات"), "Library", T("Computing departments that could teach with it.", "أقسام الحاسوب التي قد تدرّس به.")),
+      ...shared(T("Kun", "كُن")),
     ],
   },
   {
@@ -135,28 +64,11 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
     mark: "Globe",
     lead: T("Who the company writes to in its own name.", "من تراسلهم الشركة باسمها."),
     audiences: [
-      {
-        id: "businesses",
-        title: T("Businesses", "الشركات"),
-        mark: "Briefcase",
-        lead: T("Businesses with no website, or a weak one. The sector is a filter, not a lane.", "شركات بلا موقع، أو بموقع ضعيف. والقطاع مرشِّح، لا مسار."),
-        list: T("The website leads, found and checked by the leads script.", "عملاء المواقع، يجدهم ويفحصهم نص العملاء."),
-        opener: T("One finding about their site and one build like it.", "ملاحظة واحدة عن موقعهم ومشروع شبيه."),
-        gate: T("A person approves every first touch.", "يعتمد شخص كل رسالة أولى."),
-        state: T("Built for drafting. The app's menu shows these leads under Kun, not in its Queue tab.", "مبني للمسودات. وقائمة التطبيق تعرض هؤلاء العملاء تحت كُن، لا في تبويب الطابور."),
-      },
-      {
-        id: "partners",
-        title: T("Partners", "الشركاء"),
-        mark: "Share2",
-        lead: T("Firms that could sell or deliver alongside Databayt.", "جهات يمكنها البيع أو التنفيذ مع داتابيت."),
-        list: T("The Partnerships role under Opportunities.", "دور الشراكات ضمن الفرص."),
-        opener: T("Not written.", "لم تُكتب."),
-        gate: PERSON,
-        state: T("Planned as a queue.", "مخطط كطابور."),
-        status: "planned",
-      },
-      funding(T("Databayt", "داتابيت")),
+      BUSINESSES,
+      role("tenders", T("Tenders", "المناقصات"), "FileSignature", T("Public and private bids for software.", "عطاءات البرمجيات العامة والخاصة.")),
+      role("contracts", T("Contracts", "العقود"), "ScrollText", T("Posted work that Databayt can take on.", "أعمال معلنة يمكن لداتابيت تنفيذها.")),
+      role("talent", T("Talent", "المواهب"), "User", T("People who could join the team.", "أشخاص قد ينضمون إلى الفريق.")),
+      ...shared(T("Databayt", "داتابيت"), { board: true, roles: true }),
     ],
   },
 ]

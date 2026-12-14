@@ -326,10 +326,11 @@ test("every page is named in one word, and each running sub-department has Sprin
 test("Outreach's queue lists the four brands in order, each with its lanes", () => {
   const queue = "order-department-sales-outreach-queue"
   const lanes = childrenOf(queue, PAGES).map((b) => [b.title.en, childrenOf(b.id, PAGES).map((p) => p.title.en)])
+  const every = ["Partners", "Sponsors", "Funding", "Press"]
   assert.deepEqual(lanes, [
-    ["Hogwarts", ["Schools", "Funding"]],
-    ["Mkan", ["Hosts", "Brokers", "Tenants"]],
-    ["Kun", ["Studios", "Sponsors"]],
-    ["Databayt", ["Businesses", "Partners", "Funding"]],
+    ["Hogwarts", ["Schools", "Groups", "Nurseries", "Institutes", "Universities", "Ministries", "Charities", ...every]],
+    ["Mkan", ["Hosts", "Brokers", "Tenants", "Hotels", "Developers", "Employers", ...every]],
+    ["Kun", ["Studios", "Developers", "Teams", "Universities", ...every]],
+    ["Databayt", ["Businesses", "Tenders", "Contracts", "Talent", ...every]],
   ])
 })
