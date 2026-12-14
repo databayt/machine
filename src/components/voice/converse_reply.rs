@@ -12,7 +12,10 @@ use std::{
 use base64::Engine as _;
 
 use super::{
-    super::types::{ChatTurn, ConverseEvent, ReplySource},
+    super::{
+        say_names,
+        types::{ChatTurn, ConverseEvent, ReplySource},
+    },
     Actor, Cmd, HISTORY_MAX,
     clock,
     io::{BrainEvent, Speech},
@@ -75,7 +78,8 @@ impl Actor {
                 if stop.load(Ordering::Acquire) {
                     break;
                 }
-                let res = speaker.speak(&sentence, &lang);
+                // Only the voice hears the Arabic spelling of a product name; the page and the history keep the Latin one.
+                let res = speaker.speak(&say_names::for_voice(&sentence, &lang), &lang);
                 if stop.load(Ordering::Acquire) {
                     break;
                 }

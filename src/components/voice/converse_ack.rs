@@ -16,7 +16,7 @@ use super::{
     Actor, Cmd,
     io::{Speaker, Speech},
 };
-use crate::voice::types::ConverseEvent;
+use crate::voice::{say_names, types::ConverseEvent};
 
 /// How long after the turn closed with no audio ready before an ack is said.
 pub(super) const ACK_AFTER: Duration = Duration::from_millis(700);
@@ -63,7 +63,7 @@ impl Ack {
         let _ = std::thread::Builder::new().name("kun-ack-render".into()).spawn(move || {
             for (lang, texts) in CLIPS.iter().filter(|(l, _)| hint.as_deref().is_none_or(|h| h == *l)) {
                 for text in texts {
-                    if let Ok(speech) = speaker.speak(text, lang)
+                    if let Ok(speech) = speaker.speak(&say_names::for_voice(text, lang), lang)
                         && !speech.pcm.is_empty()
                         && let Ok(mut all) = clips.lock()
                     {

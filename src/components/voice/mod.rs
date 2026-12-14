@@ -19,6 +19,7 @@ mod mic_win;
 pub mod model;
 mod namefix;
 mod queries;
+mod say_names;
 pub mod session;
 mod speaker;
 #[cfg(target_os = "macos")]
