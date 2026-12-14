@@ -12,7 +12,7 @@ const L = OUTREACH_LINE_ID
 export const OUTREACH_LINE: Page[] = [
   {
     id: L,
-    title: T("Outreach line", "خط التواصل"),
+    title: T("Outreach", "التواصل"),
     lead: T(
       "A stock of leads is kept full. The line draws from the fit ranking inside a cap and quiet hours, sends an opener, answers replies through a funnel to the payments, writes everything to Twenty, and every ten sends improves the funnel.",
       "يُبقى مخزون العملاء ممتلئاً. ويسحب الخط من ترتيب الملاءمة في حدود سقف وساعات هدوء، ويرسل افتتاحية، ويجيب الردود عبر قمع حتى الدفعات، ويكتب كل شيء في Twenty، وكل عشرة إرسالات تحسّن القمع.",
@@ -46,28 +46,28 @@ export const OUTREACH_LINE: Page[] = [
   {
     id: `${L}-order`,
     parent: L,
-    title: T("Order and stock", "الأمر والمخزون"),
+    title: T("Stock", "المخزون"),
     lead: T("An order comes from you or from the morning clock. The stock of leads is kept above its floor with scraped substitutes.", "يأتي الأمر منك أو من الساعة الصباحية. ويُبقى مخزون العملاء فوق حده ببدائل مسحوبة."),
     blocks: [{ head: T("From an order to a full stock", "من الأمر إلى مخزون ممتلئ"), phases: OUTREACH_CHARTS.order, details: OUTREACH_DETAILS.order }],
   },
   {
     id: `${L}-draw`,
     parent: L,
-    title: T("Draw and line", "السحب والخط"),
+    title: T("Draw", "السحب"),
     lead: T("Leads are drawn from the bottom of the fit ranking, inside a cap and quiet hours, through the one WhatsApp line a person has linked.", "يُسحب العملاء من أسفل ترتيب الملاءمة، في حدود سقف وساعات هدوء، عبر خط واتساب واحد ربطه شخص."),
     blocks: [{ head: T("From the stock to the line", "من المخزون إلى الخط"), phases: OUTREACH_CHARTS.draw, details: OUTREACH_DETAILS.draw }],
   },
   {
     id: `${L}-funnel`,
     parent: L,
-    title: T("Opener and funnel", "الافتتاحية والقمع"),
+    title: T("Funnel", "القمع"),
     lead: T("The opener goes out, a reply meets the agent, and the chat walks the funnel to payments unless a person takes it.", "تخرج الافتتاحية، ويلقى الرد الوكيل، وتسير المحادثة في القمع حتى الدفعات ما لم يتولاها شخص."),
     blocks: [{ head: T("From an opener to a payment", "من افتتاحية إلى دفعة"), phases: OUTREACH_CHARTS.funnel, details: OUTREACH_DETAILS.funnel }],
   },
   {
     id: `${L}-digest`,
     parent: L,
-    title: T("Twenty and digest", "Twenty والملخص"),
+    title: T("Digest", "الملخص"),
     lead: T("Every move is written to the brand's Twenty workspace, and every ten sends a digest gives the funnel its next version.", "كل حركة تُكتب في مساحة Twenty للعلامة، وكل عشرة إرسالات يعطي الملخص القمع نسخته التالية."),
     blocks: [{ head: T("From the record to a better funnel", "من السجل إلى قمع أفضل"), phases: OUTREACH_CHARTS.digest, details: OUTREACH_DETAILS.digest }],
   },

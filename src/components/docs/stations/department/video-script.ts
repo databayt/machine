@@ -42,7 +42,7 @@ export const VIDEO_SCRIPT: Page[] = [
       },
     ],
   },
-  ready(SC, "research", T("Research stage", "مرحلة البحث"), T("For the product research of a film: what the product really does, what the viewer already believes and which claims are safe.", "لبحث المنتج في فيلم: ما يفعله المنتج فعلاً وما يعتقده المشاهد أصلاً وأي الادعاءات آمنة."), {
+  ready(SC, "research", T("Research", "البحث"), T("For the product research of a film: what the product really does, what the viewer already believes and which claims are safe.", "لبحث المنتج في فيلم: ما يفعله المنتج فعلاً وما يعتقده المشاهد أصلاً وأي الادعاءات آمنة."), {
     flow: [
       S("start", "You ask for the research stage of an open film", "تطلب مرحلة البحث لفيلم مفتوح"),
       S("step", "It reads the film's request, the product docs and the real captures", "يقرأ طلب الفيلم ووثائق المنتج واللقطات الحقيقية"),
@@ -58,7 +58,7 @@ export const VIDEO_SCRIPT: Page[] = [
       LOCKED,
     ],
   }),
-  ready(SC, "brief", T("Creative brief", "الملخص الإبداعي"), T("For the brief that the script and every later stage follow.", "لملخص تتبعه كل مرحلة لاحقة بدءاً بالسكربت."), {
+  ready(SC, "brief", T("Brief", "الملخص"), T("For the brief that the script and every later stage follow.", "لملخص تتبعه كل مرحلة لاحقة بدءاً بالسكربت."), {
     flow: [
       S("start", "You ask for the brief stage of an open film", "تطلب مرحلة الملخص لفيلم مفتوح"),
       S("step", "It reads the research and the brand kit", "يقرأ البحث وهوية العلامة"),
@@ -75,7 +75,7 @@ export const VIDEO_SCRIPT: Page[] = [
       LOCKED,
     ],
   }),
-  ready(SC, "write", T("Film script", "سكربت الفيلم"), T("For the script of a film, written from the approved brief and ready for your sign-off.", "لسكربت فيلم يُكتب من الملخص المعتمد، جاهزاً لتوقيعك."), {
+  ready(SC, "write", T("Film", "الفيلم"), T("For the script of a film, written from the approved brief and ready for your sign-off.", "لسكربت فيلم يُكتب من الملخص المعتمد، جاهزاً لتوقيعك."), {
     flow: [
       S("start", "You ask for the script stage of an open film", "تطلب مرحلة السكربت لفيلم مفتوح"),
       S("step", "It reads the brief and the research", "يقرأ الملخص والبحث"),
@@ -94,7 +94,7 @@ export const VIDEO_SCRIPT: Page[] = [
       LOCKED,
     ],
   }),
-  ready(SC, "storyboard", T("Storyboard", "القصة المصورة"), T("For the shot list of a film: every scene with its source, timing and words, made from the approved script.", "لقائمة لقطات الفيلم: كل مشهد بمصدره وتوقيته وكلماته، من السكربت المعتمد."), {
+  ready(SC, "storyboard", T("Storyboard", "اللوحة"), T("For the shot list of a film: every scene with its source, timing and words, made from the approved script.", "لقائمة لقطات الفيلم: كل مشهد بمصدره وتوقيته وكلماته، من السكربت المعتمد."), {
     flow: [
       S("start", "You ask for the storyboard stage of an open film", "تطلب مرحلة القصة المصورة لفيلم مفتوح"),
       S("step", "It checks that the script is signed", "يتحقق أن السكربت موقَّع"),
@@ -112,7 +112,7 @@ export const VIDEO_SCRIPT: Page[] = [
       LOCKED,
     ],
   }),
-  ready(SC, "gate", T("Review the script", "راجع السكربت"), T("For the script gate: you are walked through the script, and the decision is yours.", "لبوابة السكربت: يُعرض عليك السكربت، والقرار قرارك."),  {
+  ready(SC, "gate", T("Review", "المراجعة"), T("For the script gate: you are walked through the script, and the decision is yours.", "لبوابة السكربت: يُعرض عليك السكربت، والقرار قرارك."),  {
     flow: [
       S("start", "You ask to review the script of a film", "تطلب مراجعة سكربت فيلم"),
       S("step", "It checks that the gate really is waiting", "يتحقق أن البوابة فعلاً تنتظر"),
@@ -128,7 +128,7 @@ export const VIDEO_SCRIPT: Page[] = [
       T("If you ask for changes, they go back to the stage that owns them.", "إن طلبت تعديلات عادت إلى المرحلة المسؤولة عنها."),
     ],
   }),
-  ready(SC, "only", T("Video script", "سكربت فيديو"), T("For a script alone, with no film behind it.", "لسكربت وحده، دون فيلم خلفه."), {
+  ready(SC, "only", T("Video", "الفيديو"), T("For a script alone, with no film behind it.", "لسكربت وحده، دون فيلم خلفه."), {
     flow: [
       S("start", "You name the product or the feature", "تسمّي المنتج أو الميزة"),
       S("step", "It picks one feature the product really has", "يختار ميزة واحدة موجودة فعلاً في المنتج"),
@@ -144,7 +144,7 @@ export const VIDEO_SCRIPT: Page[] = [
       T("It creates no film project.", "لا ينشئ مشروع فيلم."),
     ],
   }),
-  ready(SC, "order", T("Script order", "طلب سكربت"), T("For a work order that gives the script of one piece of a film to a teammate.", "لأمر عمل يسند سكربت قطعة من فيلم إلى زميل."), {
+  ready(SC, "order", T("Order", "الطلب"), T("For a work order that gives the script of one piece of a film to a teammate.", "لأمر عمل يسند سكربت قطعة من فيلم إلى زميل."), {
     flow: [
       S("start", "You say which piece and who it is for", "تقول أي قطعة ولمن"),
       S("step", "A ready form is filled in, with links only: brief, shot list, brand kit", "يُملأ نموذج جاهز، بروابط فقط: الملخص وقائمة اللقطات وهوية العلامة"),
@@ -161,7 +161,7 @@ export const VIDEO_SCRIPT: Page[] = [
       SUBMIT,
     ],
   }),
-  ready(SC, "orderboard", T("Storyboard order", "طلب قصة مصورة"), T("For a work order that gives the shot list of a film to a teammate.", "لأمر عمل يسند قائمة لقطات فيلم إلى زميل."), {
+  ready(SC, "orderboard", T("Boards", "اللوحات"), T("For a work order that gives the shot list of a film to a teammate.", "لأمر عمل يسند قائمة لقطات فيلم إلى زميل."), {
     flow: [
       S("start", "You say which piece, or the whole film, and who it is for", "تقول أي قطعة أو الفيلم كله، ولمن"),
       S("step", "A ready form is filled in, with links only: the approved script, brief and the shot-list schema", "يُملأ نموذج جاهز، بروابط فقط: السكربت المعتمد والملخص ومخطط قائمة اللقطات"),
@@ -179,7 +179,7 @@ export const VIDEO_SCRIPT: Page[] = [
       SUBMIT,
     ],
   }),
-  ready(SC, "waiting", T("Scripts waiting", "سكربتات تنتظر"), T("For the films that wait for a script or its sign-off, and how often the gate took a script the first time.", "للأفلام التي تنتظر سكربتاً أو توقيعه، وكم مرة قبلت البوابة السكربت من أول مرة."),  {
+  ready(SC, "waiting", T("Waiting", "الانتظار"), T("For the films that wait for a script or its sign-off, and how often the gate took a script the first time.", "للأفلام التي تنتظر سكربتاً أو توقيعه، وكم مرة قبلت البوابة السكربت من أول مرة."),  {
     flow: [
       S("start", "You ask which films wait for a script", "تسأل أي الأفلام تنتظر سكربتاً"),
       S("step", "It reads the film list and the gates that are waiting", "يقرأ قائمة الأفلام والبوابات المنتظِرة"),

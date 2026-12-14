@@ -51,7 +51,7 @@ export const GABRIEL: Page[] = [
   {
     id: "order-gabriel-front",
     parent: "order-gabriel",
-    title: T("First layer", "الطبقة الأولى"),
+    title: T("Front", "الواجهة"),
     lead: T(
       "Two small models can read your first message before any agent starts: Claude Haiku 5.5 on Kun's server, and a 2B model on this computer.",
       "نموذجان صغيران يستطيعان قراءة رسالتك الأولى قبل أن يبدأ أي وكيل: Claude Haiku 5.5 على خادم كُن، ونموذج 2B على هذا الجهاز.",
@@ -121,7 +121,7 @@ export const GABRIEL: Page[] = [
   {
     id: "order-gabriel-split",
     parent: "order-gabriel",
-    title: T("Split into steps", "قسّمها إلى خطوات"),
+    title: T("Split", "التقسيم"),
     lead: T(
       "An ask that spans several departments becomes a plan: a parent issue and up to 8 steps, shown to you first. Nothing opens until you press Open as issues.",
       "الطلب الذي يمتد على عدة أقسام يصير خطة: قضية أماً وحتى 8 خطوات، تُعرض عليك أولاً. ولا يُفتح شيء حتى تضغط «افتحها كمشكلات».",
@@ -173,7 +173,7 @@ export const GABRIEL: Page[] = [
   {
     id: "order-gabriel-approval",
     parent: "order-gabriel",
-    title: T("The approval rule", "قاعدة الموافقة"),
+    title: T("Approval", "الموافقة"),
     lead: T(
       "Six kinds of action always wait for the owner's yes. The rule is checked three times: when a plan is made, when an ask enters the queue, and while an agent runs.",
       "ست فئات من الإجراءات تنتظر دائماً موافقة المالك. وتُفحص القاعدة ثلاث مرات: حين تُصنع الخطة، وحين يدخل الطلب الطابور، وأثناء عمل الوكيل.",

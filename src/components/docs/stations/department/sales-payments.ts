@@ -39,7 +39,7 @@ export const SALES_PAYMENTS: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعان: hogwarts وmkan.")] },
     ],
   },
-  ready(ID + "-payments", "due", T("Who owes us", "من عليه دفعة"), T("For the instalments due this month and those already late. It only reads.", "للأقساط المستحقة هذا الشهر والمتأخرة. يقرأ فقط."), {
+  ready(ID + "-payments", "due", T("Due", "المستحقات"), T("For the instalments due this month and those already late. It only reads.", "للأقساط المستحقة هذا الشهر والمتأخرة. يقرأ فقط."), {
     flow: [
       S("start", "You ask what is due this month", "تسأل ما المستحق هذا الشهر"),
       S("step", "It reads the instalment schedule and the daily list", "يقرأ جدول الأقساط والقائمة اليومية"),
@@ -57,7 +57,7 @@ export const SALES_PAYMENTS: Page[] = [
       T("Schools show as record numbers only.", "تظهر المدارس بأرقام السجلات فقط."),
     ],
   }),
-  ready(ID + "-payments", "collect", T("Collect a payment", "تحصيل دفعة"), T("For seeing which instalments are late or due soon. It only reads and drafts.", "لمعرفة أي دفعات متأخرة أو قريبة الاستحقاق. يقرأ ويصيغ فقط."), {
+  ready(ID + "-payments", "collect", T("Collect", "التحصيل"), T("For seeing which instalments are late or due soon. It only reads and drafts.", "لمعرفة أي دفعات متأخرة أو قريبة الاستحقاق. يقرأ ويصيغ فقط."), {
     flow: [
       S("start", "You ask who owes us", "تسأل من عليه دفعة"),
       S("step", "It reads each deal's contract and the payments logged", "يقرأ عقد كل صفقة والدفعات المسجّلة"),
@@ -74,7 +74,7 @@ export const SALES_PAYMENTS: Page[] = [
       T("It changes nothing in the CRM and sends nothing.", "لا يغيّر شيئاً في الـ CRM ولا يرسل شيئاً."),
     ],
   }),
-  ready(ID + "-payments", "record", T("Record a payment", "سجّل دفعة"), T("For money that arrived from a school. It writes only after you confirm it.", "لمال وصل من مدرسة. يكتب فقط بعد أن تؤكده."), {
+  ready(ID + "-payments", "record", T("Record", "التسجيل"), T("For money that arrived from a school. It writes only after you confirm it.", "لمال وصل من مدرسة. يكتب فقط بعد أن تؤكده."), {
     flow: [
       S("start", "You give the school's record and the amount in SAR", "تعطي سجل المدرسة والمبلغ بالريال"),
       S("ask", "Did the money arrive? You say so here.", "هل وصل المال؟ تقول ذلك هنا.", undefined, undefined, [

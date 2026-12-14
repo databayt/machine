@@ -23,7 +23,7 @@ export const SUPPORT_INCIDENTS: Page[] = [
       { head: T("How it works", "كيف يعمل"), cards: [C("support-line-subs", "ListTree", "The parts of Support and their tabs.", "أجزاء الدعم وتبويباتها.")] },
     ],
   },
-  ready(ID + "-incidents", "open", T("Open an incident", "افتح حادثة"), T("For when production is broken. A rollback or a change to the live product waits for your yes.", "لحالة تعطل الإنتاج. والتراجع أو أي تغيير في المنتج الحي ينتظر موافقتك."), {
+  ready(ID + "-incidents", "open", T("Open", "الفتح"), T("For when production is broken. A rollback or a change to the live product waits for your yes.", "لحالة تعطل الإنتاج. والتراجع أو أي تغيير في المنتج الحي ينتظر موافقتك."), {
     flow: [
       S("start", "You say what is broken, and in which repo", "تقول ما المعطل، وفي أي مستودع"),
       S("step", "It starts at a severity and confirms it", "يبدأ بدرجة خطورة ويؤكدها"),
@@ -43,7 +43,7 @@ export const SUPPORT_INCIDENTS: Page[] = [
       T("It says plainly what it does not know yet, and promises no recovery time it cannot back.", "يقول بوضوح ما لا يعرفه بعد، ولا يعد بزمن تعافٍ لا يستطيع ضمانه."),
     ],
   }),
-  ready(ID + "-incidents", "sweep", T("Deploy sweep", "فحص النشر"), T("For one look at every product's deploys, uptime and spend. It only reads.", "لنظرة واحدة على نشر كل منتج وتوفره وتكلفته. يقرأ فقط."), {
+  ready(ID + "-incidents", "sweep", T("Sweep", "المسح"), T("For one look at every product's deploys, uptime and spend. It only reads.", "لنظرة واحدة على نشر كل منتج وتوفره وتكلفته. يقرأ فقط."), {
     flow: [
       S("start", "You ask for a sweep", "تطلب فحصاً"),
       S("step", "It checks the deploys, uptime and spend of every product", "يفحص النشر والتوفر والتكلفة لكل منتج"),
@@ -58,7 +58,7 @@ export const SUPPORT_INCIDENTS: Page[] = [
       T("It never opens an incident alone. It asks you first.", "لا يفتح حادثة من تلقاء نفسه. يسألك أولاً."),
     ],
   }),
-  ready(ID + "-incidents", "domain", T("Domain health", "صحة النطاقات"), T("For checking the company domains once. It only reads.", "لفحص نطاقات الشركة مرة واحدة. يقرأ فقط."), {
+  ready(ID + "-incidents", "domain", T("Domains", "النطاقات"), T("For checking the company domains once. It only reads.", "لفحص نطاقات الشركة مرة واحدة. يقرأ فقط."), {
     flow: [
       S("start", "You ask for a domain check", "تطلب فحص النطاقات"),
       S("step", "It checks expiry, auto-renew, DNS and the mail records", "يفحص الانتهاء والتجديد التلقائي وDNS وسجلات البريد"),
@@ -76,14 +76,14 @@ export const SUPPORT_INCIDENTS: Page[] = [
   {
     id: `${ID}-success`,
     parent: ID,
-    title: T("Success", "نجاح العملاء"),
+    title: T("Success", "النجاح"),
     lead: T("Success takes a school that said yes from setup to live use.", "نجاح العملاء يأخذ مدرسة قالت نعم من الإعداد حتى الاستخدام الفعلي."),
     blocks: [
       { head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-success-onboard`, "HeartPulse", "Take a school from yes to live.", "خذ مدرسة من الموافقة إلى التشغيل.")] },
       { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
     ],
   },
-  ready(ID + "-success", "onboard", T("Onboard a school", "أدخل مدرسة جديدة"), T("For a school that said yes and needs to go live and start using the product.", "لمدرسة قالت نعم وتحتاج أن تبدأ التشغيل واستخدام المنتج."), {
+  ready(ID + "-success", "onboard", T("Onboard", "الانضمام"), T("For a school that said yes and needs to go live and start using the product.", "لمدرسة قالت نعم وتحتاج أن تبدأ التشغيل واستخدام المنتج."), {
     flow: [
       S("start", "You give the school's name or its CRM record", "تعطي اسم المدرسة أو سجلها في الـ CRM"),
       S("step", "It reads the school's setup and what past schools needed", "يقرأ إعداد المدرسة وما احتاجته مدارس سابقة"),

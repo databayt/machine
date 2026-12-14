@@ -9,7 +9,7 @@ export const RND: Page[] = [
   {
     id: ID,
     parent: "order-department",
-    title: T("R&D", "البحث والتطوير"),
+    title: T("R&D", "البحث"),
     lead: T("R&D mines patterns, benchmarks the engine, follows upstream releases and converts textbooks.", "البحث والتطوير يستخرج الأنماط ويقيس المحرك ويتابع الإصدارات الأصلية ويحوّل الكتب المدرسية."),
     blocks: [
       {
@@ -46,7 +46,7 @@ export const RND: Page[] = [
     lead: T("Research looks into competitors, markets, patterns and textbooks. R&D opens on this part.", "البحث يدرس المنافسين والأسواق والأنماط والكتب المدرسية. ويفتح البحث والتطوير على هذا الجزء."),
     blocks: [{ head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-research-plan`, "Wrench", "Plan a new research job.", "خطّط لمهمة بحث جديدة.")] }],
   },
-  ready(`${ID}-research`, "plan", T("Plan a job", "خطّط لمهمة"), T("For new research. You get a plan first, and nothing is crawled or written until you agree.", "لبحث جديد. تصلك خطة أولاً، ولا يُجمع ولا يُكتب شيء حتى توافق."), {
+  ready(`${ID}-research`, "plan", T("Plan", "التخطيط"), T("For new research. You get a plan first, and nothing is crawled or written until you agree.", "لبحث جديد. تصلك خطة أولاً، ولا يُجمع ولا يُكتب شيء حتى توافق."), {
     flow: [
       S("start", "You pick the kind: teardown, market, patterns or textbook", "تختار النوع: تفكيك أو سوق أو أنماط أو كتاب مدرسي"),
       S("step", "It reads our memory first, so it skips what we know", "يقرأ ذاكرتنا أولاً، فيتجاوز ما نعرفه"),
@@ -72,7 +72,7 @@ export const RND: Page[] = [
         C(`${ID}-benchmark-sync`, "RefreshCw", "Check the engine against its own run evidence.", "افحص المحرك على ضوء أدلة تشغيله."),
       ] }],
   },
-  ready(`${ID}-benchmark`, "sweep", T("What is new?", "ما الجديد؟"), T("For a sweep of the latest Anthropic and stack releases against the engine.", "لمسح أحدث إصدارات Anthropic والمكوّنات ومقارنتها بالمحرك."), {
+  ready(`${ID}-benchmark`, "sweep", T("News", "الجديد"), T("For a sweep of the latest Anthropic and stack releases against the engine.", "لمسح أحدث إصدارات Anthropic والمكوّنات ومقارنتها بالمحرك."), {
     flow: [
       S("start", "You ask what is new", "تسأل ما الجديد"),
       S("step", "It reads the latest Anthropic and stack releases", "يقرأ أحدث إصدارات Anthropic والمكوّنات"),
@@ -87,7 +87,7 @@ export const RND: Page[] = [
       T("Every item names the release note it came from.", "كل بند يسمّي ملاحظات الإصدار التي أتى منها."),
     ],
   }),
-  ready(`${ID}-benchmark`, "sync", T("Sync the engine", "حدّث المحرك"), T("For checking the engine's health and run evidence, then adopting the safe fixes.", "لفحص صحة المحرك وأدلة تشغيله، ثم اعتماد الإصلاحات الآمنة."), {
+  ready(`${ID}-benchmark`, "sync", T("Sync", "المزامنة"), T("For checking the engine's health and run evidence, then adopting the safe fixes.", "لفحص صحة المحرك وأدلة تشغيله، ثم اعتماد الإصلاحات الآمنة."), {
     flow: [
       S("start", "You ask to sync the engine", "تطلب تحديث المحرك"),
       S("step", "It checks the engine's health and what its runs showed", "يفحص صحة المحرك وما أظهرته تشغيلاته"),
@@ -113,7 +113,7 @@ export const RND: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repo: catalog.", "المستودع: catalog.")] },
     ],
   },
-  ready(`${ID}-curriculum`, "convert", T("Convert the textbooks", "حوّل الكتب المدرسية"), T("For a textbook that needs a verified Markdown twin.", "لكتاب مدرسي يحتاج نسخة Markdown موثَّقة."), {
+  ready(`${ID}-curriculum`, "convert", T("Convert", "التحويل"), T("For a textbook that needs a verified Markdown twin.", "لكتاب مدرسي يحتاج نسخة Markdown موثَّقة."), {
     flow: [
       S("start", "You give the book or the grade", "تعطي الكتاب أو الصف"),
       S("step", "It reads each page exactly as printed", "يقرأ كل صفحة كما هي مطبوعة"),
@@ -162,7 +162,7 @@ export const RND: Page[] = [
       },
     ],
   },
-  ready(`${ID}-product`, "capture", T("Capture a request", "سجّل طلب ميزة"), T("For a new idea or request that should become one issue, counted and not lost.", "لفكرة أو طلب جديد يجب أن يصبح قضية واحدة، تُحسب ولا تضيع."), {
+  ready(`${ID}-product`, "capture", T("Capture", "الالتقاط"), T("For a new idea or request that should become one issue, counted and not lost.", "لفكرة أو طلب جديد يجب أن يصبح قضية واحدة، تُحسب ولا تضيع."), {
     flow: [
       S("start", "You give the request in one sentence: who asked and why", "تعطي الطلب في جملة: من طلبه ولماذا"),
       S("step", "It searches open and closed issues for the same request", "يبحث في القضايا المفتوحة والمغلقة عن الطلب نفسه"),
@@ -181,7 +181,7 @@ export const RND: Page[] = [
       T("It captures only: no spec, no code, no schema. A request with no clear user is asked back, not guessed.", "يسجّل فقط: لا مواصفات ولا شيفرة ولا مخطط. والطلب بلا مستخدم واضح يُسأل عنه ولا يُخمَّن."),
     ],
   }),
-  ready(`${ID}-product`, "spec", T("Write the spec", "اكتب المواصفات"), T("For an approved idea that needs a spec, posted on its issue for your approval.", "لفكرة معتمدة تحتاج مواصفات، تُنشر على قضيتها لتوافق عليها."), {
+  ready(`${ID}-product`, "spec", T("Spec", "المواصفات"), T("For an approved idea that needs a spec, posted on its issue for your approval.", "لفكرة معتمدة تحتاج مواصفات، تُنشر على قضيتها لتوافق عليها."), {
     flow: [
       S("start", "You give the issue of the approved idea", "تعطي قضية الفكرة المعتمدة"),
       S("step", "It reads the idea and lists what is still unclear", "يقرأ الفكرة ويسرد ما لا يزال غير واضح"),
@@ -198,7 +198,7 @@ export const RND: Page[] = [
       T("No person or school is named: this text is public.", "لا يُذكر شخص أو مدرسة: فهذا النص عام."),
     ],
   }),
-  ready(`${ID}-product`, "review", T("Shipped vs asked", "ما شُحن مقابل المطلوب"), T("For the week's two product numbers: features shipped as specified, and requests triaged.", "لرقمَي المنتج في الأسبوع: الميزات المشحونة كما وُصفت، والطلبات المرتَّبة."),  {
+  ready(`${ID}-product`, "review", T("Review", "المراجعة"), T("For the week's two product numbers: features shipped as specified, and requests triaged.", "لرقمَي المنتج في الأسبوع: الميزات المشحونة كما وُصفت، والطلبات المرتَّبة."),  {
     flow: [
       S("start", "You choose the window: 7, 14 or 30 days", "تختار النافذة: ٧ أو ١٤ أو ٣٠ يوماً"),
       S("step", "It lists the features closed in the window and the requests filed", "يسرد الميزات المغلقة في النافذة والطلبات المسجّلة"),

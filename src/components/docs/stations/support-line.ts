@@ -15,7 +15,7 @@ const L = "support-line"
 export const SUPPORT_LINE: Page[] = [
   {
     id: L,
-    title: T("Support line", "خط الدعم"),
+    title: T("Support", "الدعم"),
     lead: T(
       "A school asks for help through one of three doors. The line turns the question into a case, finds the answer or the cause, drafts a reply, holds it for your yes, and writes down what it learned.",
       "تطلب المدرسة المساعدة من أحد ثلاثة أبواب. يحوّل الخط السؤال إلى حالة، ويجد الجواب أو السبب، ويصيغ رداً، ويحجزه لموافقتك، ويدوّن ما تعلّمه.",
@@ -71,7 +71,7 @@ export const SUPPORT_LINE: Page[] = [
   {
     id: `${L}-inbox`,
     parent: L,
-    title: T("Inbox", "صندوق الوارد"),
+    title: T("Inbox", "الوارد"),
     lead: T("A job on the Mac pulls every new item, masks it, reads the voice and the pictures, and opens a case.", "مهمة على الحاسوب تسحب كل عنصر جديد، وتقنّعه، وتقرأ الصوت والصور، وتفتح حالة."),
     blocks: [
       { head: T("From the inbox to a case", "من الصندوق إلى الحالة"), phases: INBOX_CHART, details: INBOX_DETAIL },
@@ -108,7 +108,7 @@ export const SUPPORT_LINE: Page[] = [
   {
     id: `${L}-send`,
     parent: L,
-    title: T("Send gate", "بوابة الإرسال"),
+    title: T("Send", "الإرسال"),
     lead: T("The one step that cannot be undone. A person taps Send, and the Mac pastes into WhatsApp Desktop only when it is safe.", "الخطوة الوحيدة التي لا رجعة فيها. يضغط شخص إرسال، فيلصق الحاسوب في WhatsApp Desktop حين يكون آمناً فقط."),
     blocks: [
       { head: T("From a draft to a sent reply", "من المسودة إلى رد مُرسَل"), phases: SEND_CHART, details: SEND_DETAIL },
@@ -135,7 +135,7 @@ export const SUPPORT_LINE: Page[] = [
   {
     id: `${L}-mcp`,
     parent: L,
-    title: T("Support MCP", "MCP الدعم"),
+    title: T("MCP", "البروتوكول"),
     lead: T("One remote server that every bot asks for the knowledge, with private cases behind a token. A second one on the Mac keeps the code and the full cases.", "خادم بعيد واحد يسأله كل روبوت عن المعرفة، والحالات الخاصة خلف رمز. وخادم ثانٍ على الحاسوب يحتفظ بالشيفرة والحالات كاملة."),
     blocks: [
       { head: T("Who asks, what it offers, who sees what", "من يسأل وماذا يقدم ومن يرى ماذا"), phases: MCP_CHART, details: MCP_DETAIL },
@@ -148,7 +148,7 @@ export const SUPPORT_LINE: Page[] = [
   {
     id: `${L}-subs`,
     parent: L,
-    title: T("Parts of Support", "أجزاء الدعم"),
+    title: T("Parts", "الأجزاء"),
     lead: T("Support in the app has four parts. Each one has its tabs, and each tab is a card here with its reason.", "للدعم في التطبيق أربعة أجزاء. لكل منها تبويباته، وكل تبويب بطاقة هنا مع سببه."),
     blocks: [
       { head: T("The four parts and their tabs", "الأجزاء الأربعة وتبويباتها"), phases: SUBS_CHART, details: SUBS_DETAIL },

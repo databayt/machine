@@ -57,7 +57,7 @@ export const MARKETING_BRAND: Page[] = [
       },
     ],
   },
-  ready(P, "connect", T("Connect a Page", "اربط صفحة فيسبوك"), T("For a brand's Facebook Page that is new, or whose connection is broken.", "لصفحة فيسبوك جديدة لعلامة، أو انقطع ربطها."), {
+  ready(P, "connect", T("Connect", "الربط"), T("For a brand's Facebook Page that is new, or whose connection is broken.", "لصفحة فيسبوك جديدة لعلامة، أو انقطع ربطها."), {
     flow: [
       S("start", "You choose the brand", "تختار العلامة"),
       S("step", "It checks the Page, the token and the permissions", "يفحص الصفحة والتوكن والصلاحيات"),
@@ -75,7 +75,7 @@ export const MARKETING_BRAND: Page[] = [
       T("It posts nothing to test the connection unless you say yes.", "لا ينشر شيئاً لاختبار الربط ما لم توافق."),
     ],
   }),
-  ready(P, "account", T("Brand account", "حساب العلامة"), T("For creating or repairing a brand's account on one platform.", "لإنشاء حساب علامة على منصة واحدة أو إصلاحه."), {
+  ready(P, "account", T("Account", "الحساب"), T("For creating or repairing a brand's account on one platform.", "لإنشاء حساب علامة على منصة واحدة أو إصلاحه."), {
     flow: [
       S("start", "You choose the brand and the platform", "تختار العلامة والمنصة"),
       S("step", "It checks whether the account exists and is in the brand's voice", "يفحص هل الحساب موجود وبنبرة العلامة"),
@@ -99,7 +99,7 @@ export const MARKETING_BRAND: Page[] = [
       T("A password or a key is never printed. They stay in the Keychain.", "لا تُطبع كلمة مرور ولا مفتاح أبداً. تبقى في Keychain."),
     ],
   }),
-  ready(P, "review", T("Channels and tokens", "القنوات والتوكنات"), T("For the brand line of the Friday review: which brands have every channel wired, and which tokens expire within 30 days.", "لسطر الهوية في مراجعة الجمعة: أي العلامات موصولة كل قنواتها، وأي التوكنات تنتهي خلال 30 يوماً."), {
+  ready(P, "review", T("Channels", "القنوات"), T("For the brand line of the Friday review: which brands have every channel wired, and which tokens expire within 30 days.", "لسطر الهوية في مراجعة الجمعة: أي العلامات موصولة كل قنواتها، وأي التوكنات تنتهي خلال 30 يوماً."), {
     flow: [
       S("start", "You ask, or Friday's review asks", "تسأل أنت، أو تسأل مراجعة الجمعة"),
       S("step", "It reads the latest run of the token canary", "يقرأ آخر تشغيل لكاشف التوكنات"),

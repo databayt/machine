@@ -65,7 +65,7 @@ const MACHINES_PAGE: Page = {
 const MACHINE_PAGE: Page = {
   id: "registry-machine",
   parent: "registry",
-  title: T("One machine", "جهاز واحد"),
+  title: T("Machine", "الجهاز"),
   lead: T("One computer's page: what it has, what it is doing, and a way to send it a job.", "صفحة حاسوب واحد: ما فيه، وما يفعله، وطريقة لإرسال مهمة إليه."),
   blocks: [
     {

@@ -20,7 +20,7 @@ const PLUGINS_PAGE: Page = {
 const CONNECT_PAGE: Page = {
   id: "plugins-connect",
   parent: "plugins",
-  title: T("Connect a plugin", "ربط إضافة"),
+  title: T("Connect", "الربط"),
   lead: T("Each plugin is one card. You add it from the card, and the agents can use it from then on.", "كل إضافة بطاقة واحدة. تضيفها من البطاقة، ويستطيع الوكلاء استخدامها من حينها."),
   blocks: [
     {

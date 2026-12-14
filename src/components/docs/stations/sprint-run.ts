@@ -1,7 +1,7 @@
 // docs/stations/sprint-run — "How the work runs itself": one page per sub-department that runs on the sprint chain
 // (sprint maker → issue writer → prompt compiler → issue door), with that sub's own first real run as the case.
 // Written 2026-12-12 from the first live runs (kun#378 for sales → outreach, kun#396 for marketing → social). kun#376.
-import type { Page, Text } from "../config.ts"
+import type { Block, Page, Text } from "../config.ts"
 import { B, S, T } from "./helpers.ts"
 
 /** What happened on a sub's first real run, and what it taught. */
@@ -11,17 +11,46 @@ export interface RunCase {
   taught: Text[]
 }
 
+/** The sub's sprint as kun/departments/sprint.json has it: the goal, the epics with their stories, what done means and what is measured. */
+export interface SprintPlan {
+  number: number
+  dates: Text
+  goal: Text
+  epics: { title: Text; stories: Text }[]
+  done: Text[]
+  metrics: Text[]
+}
+
+export const STANDARD_PROMPT: Block = {
+  head: T("A standard prompt", "الأمر القياسي"),
+  items: [
+    T("Five parts, written as a comment on the issue: Task, Context, References, Constraints, Deliverable.", "خمسة أجزاء تُكتب تعليقاً على القضية: المهمة، والسياق، والمراجع، والقيود، والمُخرَج."),
+    T("The constraints carry the department's rules: approved prices only, caps and quiet hours, no contact data, no sends, no deploys.", "القيود تحمل قواعد القسم: الأسعار المعتمدة فقط، والسقف وساعات الهدوء، وبلا بيانات اتصال، وبلا إرسال، وبلا نشر للإنتاج."),
+    T("Green before push: the run stops at the first red test.", "الأخضر قبل الدفع: يتوقف التشغيل عند أول اختبار أحمر."),
+  ],
+}
+
 export const sprintRunId = (parent: string) => `${parent}-sprint`
 
-export const sprintRunPage = (parent: string, sub: Text, first: RunCase): Page => ({
+export const sprintRunPage = (parent: string, sub: Text, plan: SprintPlan, first: RunCase): Page => ({
   id: sprintRunId(parent),
   parent,
-  title: T("How the work runs itself", "كيف يسير العمل وحده"),
+  title: T("Sprint", "السبرنت"),
   lead: T(
     `The ${sub.en} sprint plans, files and builds its own tasks. A talk becomes a sprint, the sprint becomes standard issues, each issue gets a standard prompt, and the issue door runs it. You set the direction and answer what only a person can.`,
     `سبرنت ${sub.ar} يخطط لمهامه ويقيّدها وينفذها وحده. يصير الحديث سبرنت، والسبرنت قضايا قياسية، ولكل قضية أمر قياسي، وباب القضايا يشغّلها. أنت تحدد الاتجاه وتجيب عمّا لا يجيبه إلا شخص.`,
   ),
   blocks: [
+    {
+      head: T(`Sprint ${plan.number}: ${plan.dates.en}`, `السبرنت ${plan.number}: ${plan.dates.ar}`),
+      flow: [
+        S("start", plan.goal.en, plan.goal.ar),
+        ...plan.epics.map((e) => ({ ...S("step", e.title.en, e.title.ar), note: e.stories })),
+        S("end", "Done when the list below is true", "ينتهي حين تصح القائمة أدناه"),
+      ],
+    },
+    { head: T("Done means", "تعريف الإنجاز"), items: plan.done },
+    { head: T("What is measured", "ما يُقاس"), items: plan.metrics },
     {
       head: T("From a talk to a commit", "من الحديث إلى الإيداع"),
       flow: [
@@ -50,14 +79,6 @@ export const sprintRunPage = (parent: string, sub: Text, first: RunCase): Page =
         T("Formula and parent: the ready request it uses and the story it belongs to.", "الوصفة والأصل: الطلب الجاهز الذي تستعمله والقصة التي تنتمي إليها."),
         T("Labels: priority, type, department, sub, sprint, rate, for, and queue + auto.", "الوسوم: الأولوية، والنوع، والقسم، والقسم الفرعي، والسبرنت، والتقييم، والمسؤول، وqueue وauto."),
         T("A hidden fingerprint of the body. Edit the body and it loses auto: it then waits for your yes.", "بصمة مخفية للنص. عدّل النص فتفقد auto وتنتظر موافقتك."),
-      ],
-    },
-    {
-      head: T("A standard prompt", "الأمر القياسي"),
-      items: [
-        T("Five parts, written as a comment on the issue: Task, Context, References, Constraints, Deliverable.", "خمسة أجزاء تُكتب تعليقاً على القضية: المهمة، والسياق، والمراجع، والقيود، والمُخرَج."),
-        T("The constraints carry the department's rules: approved prices only, caps and quiet hours, no contact data, no sends, no deploys.", "القيود تحمل قواعد القسم: الأسعار المعتمدة فقط، والسقف وساعات الهدوء، وبلا بيانات اتصال، وبلا إرسال، وبلا نشر للإنتاج."),
-        T("Green before push: the run stops at the first red test.", "الأخضر قبل الدفع: يتوقف التشغيل عند أول اختبار أحمر."),
       ],
     },
     {

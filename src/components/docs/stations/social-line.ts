@@ -12,7 +12,7 @@ const L = SOCIAL_LINE_ID
 export const SOCIAL_LINE: Page[] = [
   {
     id: L,
-    title: T("Social line", "خط السوشيال"),
+    title: T("Social", "السوشيال"),
     lead: T(
       "An order for a post becomes a master, then a variant for each platform. Two checks approve it, a queue per platform publishes it, each publish readies the next draft, and every ten posts a digest improves the template.",
       "طلب منشور يصير أصلاً ثم نسخة لكل منصة. يعتمدها فحصان، وطابور لكل منصة ينشرها، وكل نشر يجهّز المسودة التالية، وكل عشرة منشورات يحسّن ملخص القالب.",
@@ -47,21 +47,21 @@ export const SOCIAL_LINE: Page[] = [
   {
     id: `${L}-order`,
     parent: L,
-    title: T("Order and master", "الطلب والأصل"),
+    title: T("Order", "الطلب"),
     lead: T("Three doors bring an order. It becomes one master post, Arabic first. Click a card to see why and when it fails.", "ثلاثة أبواب تجلب الطلب. فيصير منشوراً أصلاً واحداً بالعربية أولاً. اضغط بطاقة لترى السبب ومتى تفشل."),
     blocks: [{ head: T("From an order to a master", "من الطلب إلى الأصل"), phases: SOCIAL_CHARTS.order, details: SOCIAL_DETAILS.order }],
   },
   {
     id: `${L}-variants`,
     parent: L,
-    title: T("Variants and gate", "النسخ والبوابة"),
+    title: T("Variants", "النسخ"),
     lead: T("Each platform gets a tweak, a share or nothing. Then two checks decide, with no person's yes.", "كل منصة تأخذ تعديلاً أو مشاركة أو لا شيء. ثم يحسم فحصان دون موافقة شخص."),
     blocks: [{ head: T("From a master to an approved variant", "من الأصل إلى نسخة معتمدة"), phases: SOCIAL_CHARTS.variants, details: SOCIAL_DETAILS.variants }],
   },
   {
     id: `${L}-queue`,
     parent: L,
-    title: T("Queue and drain", "الطابور والتصريف"),
+    title: T("Queue", "الطابور"),
     lead: T("Each platform has a queue. The drain publishes what is due, and each publish readies the next draft.", "لكل منصة طابور. والتصريف ينشر ما حان وقته، وكل نشر يجهّز المسودة التالية."),
     blocks: [{ head: T("From the queue to the substitute", "من الطابور إلى البديل"), phases: SOCIAL_CHARTS.queue, details: SOCIAL_DETAILS.queue }],
   },

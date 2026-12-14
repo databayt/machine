@@ -4,7 +4,7 @@ import { B, ready, S, T } from "../helpers.ts"
 import { ID } from "./sales-id.ts"
 
 export const DEALS_MORE: Page[] = [
-  ready(ID + "-deals", "pitch", T("Pitch a block", "اعرض بلوكاً"), T("For showing one product block to a lead. It drafts the pitch and sends nothing.", "لعرض بلوك من المنتج على عميل محتمل. يصيغ العرض ولا يرسل شيئاً."), {
+  ready(ID + "-deals", "pitch", T("Pitch", "الترويج"), T("For showing one product block to a lead. It drafts the pitch and sends nothing.", "لعرض بلوك من المنتج على عميل محتمل. يصيغ العرض ولا يرسل شيئاً."), {
     flow: [
       S("start", "You name the block, and the lead's record if you have one", "تسمّي البلوك، وسجل العميل إن وُجد"),
       S("step", "It reads the block's own code and docs first", "يقرأ شيفرة البلوك ووثائقه أولاً"),
@@ -23,7 +23,7 @@ export const DEALS_MORE: Page[] = [
       T("Nothing is sent or logged until you say yes.", "لا يُرسل شيء ولا يُسجَّل حتى تقول نعم."),
     ],
   }),
-  ready(ID + "-deals", "trial", T("Check a trial", "افحص التجربة"), T("For a school in its free month, so the trial ends in a decision and not in silence.", "لمدرسة في شهرها المجاني، كي تنتهي التجربة بقرار لا بصمت."), {
+  ready(ID + "-deals", "trial", T("Trial", "التجربة"), T("For a school in its free month, so the trial ends in a decision and not in silence.", "لمدرسة في شهرها المجاني، كي تنتهي التجربة بقرار لا بصمت."), {
     flow: [
       S("start", "You give the CRM record of the school in trial", "تعطي سجل المدرسة التي في التجربة"),
       S("step", "It reads the stage, the trial start and the last touch", "يقرأ المرحلة وبداية التجربة وآخر تواصل"),
@@ -41,7 +41,7 @@ export const DEALS_MORE: Page[] = [
       T("Nothing is sent and no note is written until you say yes.", "لا يُرسل شيء ولا تُكتب ملاحظة حتى تقول نعم."),
     ],
   }),
-  ready(ID + "-deals", "review", T("Deals to close", "صفقات للإغلاق"), T("For the Tuesday pipeline line: every open deal and what it needs. It only reads.", "لسطر خط الصفقات يوم الثلاثاء: كل صفقة مفتوحة وما تحتاجه. يقرأ فقط."), {
+  ready(ID + "-deals", "review", T("Pipeline", "الصفقات"), T("For the Tuesday pipeline line: every open deal and what it needs. It only reads.", "لسطر خط الصفقات يوم الثلاثاء: كل صفقة مفتوحة وما تحتاجه. يقرأ فقط."), {
     flow: [
       S("start", "You ask for the open deals", "تطلب الصفقات المفتوحة"),
       S("step", "It takes every school at demo, trial, pilot or quoted", "يأخذ كل مدرسة في العرض الحي أو التجربة أو التجريب أو عرض السعر"),

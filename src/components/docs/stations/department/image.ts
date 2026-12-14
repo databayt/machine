@@ -40,11 +40,11 @@ export const IMAGE: Page[] = [
   {
     id: `${ID}-graphics`,
     parent: ID,
-    title: T("Graphic design", "التصميم الجرافيكي"),
+    title: T("Graphics", "التصميم"),
     lead: T("Graphic design plans new pictures before any is made. Image opens on this part.", "التصميم الجرافيكي يخطّط للصور الجديدة قبل صنع أي منها. وتفتح الصور على هذا الجزء."),
     blocks: [{ head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-graphics-plan`, "Wrench", "Plan a new set of pictures.", "خطّط لمجموعة صور جديدة.")] }],
   },
-  ready(`${ID}-graphics`, "plan", T("Plan a job", "خطّط لمهمة"), T("For a new set of pictures. You get a plan first, and nothing is made until you agree.", "لمجموعة صور جديدة. تصلك خطة أولاً، ولا يُصنع شيء حتى توافق."), {
+  ready(`${ID}-graphics`, "plan", T("Plan", "التخطيط"), T("For a new set of pictures. You get a plan first, and nothing is made until you agree.", "لمجموعة صور جديدة. تصلك خطة أولاً، ولا يُصنع شيء حتى توافق."), {
     flow: [
       S("start", "You pick the kind of picture", "تختار نوع الصورة"),
       S("step", "It looks for real captures before generating anything", "يبحث عن لقطات حقيقية قبل توليد أي شيء"),
@@ -67,11 +67,11 @@ export const IMAGE: Page[] = [
   {
     id: `${ID}-screenshots`,
     parent: ID,
-    title: T("Screenshots", "لقطات الشاشة"),
+    title: T("Screenshots", "اللقطات"),
     lead: T("Screenshots checks a finished set of images before it goes out.", "لقطات الشاشة تفحص مجموعة صور منتهية قبل أن تخرج."),
     blocks: [{ head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-screenshots-review`, "ScanEye", "Check a set of images.", "افحص مجموعة صور.")] }],
   },
-  ready(`${ID}-screenshots`, "review", T("Review images", "راجع مجموعة صور"), T("For a finished set of images that needs a quality pass.", "لمجموعة صور منتهية تحتاج فحص جودة."), {
+  ready(`${ID}-screenshots`, "review", T("Review", "المراجعة"), T("For a finished set of images that needs a quality pass.", "لمجموعة صور منتهية تحتاج فحص جودة."), {
     flow: [
       S("start", "You give the folder or link of the images", "تعطي مجلد الصور أو رابطها"),
       S("step", "It checks Arabic lettering, direction, brand, personal data and safe edges", "يفحص الحروف العربية والاتجاه والعلامة والبيانات الشخصية والحواف الآمنة"),

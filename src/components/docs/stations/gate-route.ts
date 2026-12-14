@@ -6,7 +6,7 @@ export const GATE_ROUTE: Page[] = [
   {
     id: "order-gate-route",
     parent: "order-gate",
-    title: T("Route and refine", "المسار والتنقيح"),
+    title: T("Route", "المسار"),
     lead: T(
       "With the department known, the gate picks a route, turns a loose text into a brief and writes the prompt. You never pick a route.",
       "بعد معرفة القسم تختار البوابة مساراً، وتحوّل النص الفضفاض إلى موجز، وتكتب الطلب. ولا تختار أنت مساراً.",

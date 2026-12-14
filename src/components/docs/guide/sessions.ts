@@ -22,7 +22,7 @@ const SESSIONS_PAGE: Page = {
 const NEW_CHAT_PAGE: Page = {
   id: "sessions-new-chat",
   parent: "sessions",
-  title: T("New chat", "محادثة جديدة"),
+  title: T("New", "جديدة"),
   lead: T("New chat clears the home box, so the next message starts a fresh session.", "«محادثة جديدة» تفرّغ مربع الشاشة الرئيسية، فتبدأ الرسالة التالية جلسة جديدة."),
   blocks: [
     {
@@ -50,8 +50,7 @@ const NEW_CHAT_PAGE: Page = {
 const CHAT_PAGE: Page = {
   id: "chat",
   parent: "sessions",
-  title: T("Who answers", "الوكلاء والنماذج"),
-    heading: T("Agents and models", "الوكلاء والنماذج"),
+  title: T("Agents", "الوكلاء"),
   lead: T("One chat box, many targets. You pick who answers.", "مربع محادثة واحد وأهداف كثيرة. وأنت تختار من يجيب."),
   blocks: [
     {
@@ -84,7 +83,7 @@ const CHAT_PAGE: Page = {
 const PICK_UP_PAGE: Page = {
   id: "sessions-pick-up",
   parent: "sessions",
-  title: T("Pick up a chat", "استئناف محادثة"),
+  title: T("Resume", "الاستئناف"),
   lead: T("Sessions lists your chats, and a press on Resume reopens one where you left it.", "تعرض الجلسات محادثاتك، و«استئناف» يعيد فتح واحدة من حيث تركتها."),
   blocks: [
     {

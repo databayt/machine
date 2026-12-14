@@ -24,7 +24,7 @@ export const VIDEO_EDIT: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Its skill: edit.", "مهارته: edit.")] },
     ],
   },
-  ready(`${ID}-edit`, "assembly", T("Assembly order", "تجميع في فيلم كرافت"), T("For a work order that asks you to assemble a piece in FilmCraft.", "لأمر عمل يطلب منك تجميع قطعة في FilmCraft."), {
+  ready(`${ID}-edit`, "assembly", T("Assembly", "التجميع"), T("For a work order that asks you to assemble a piece in FilmCraft.", "لأمر عمل يطلب منك تجميع قطعة في FilmCraft."), {
     flow: [
       S("start", "An assembly order arrives on GitHub", "يصلك أمر تجميع على GitHub"),
       S("step", "You lay the voiceover down first: it sets the timing", "تضع التعليق الصوتي أولاً: فهو يضبط التوقيت"),
@@ -43,7 +43,7 @@ export const VIDEO_EDIT: Page[] = [
       ONE_PIECE,
     ],
   }),
-  ready(`${ID}-edit`, "edit", T("Edit stage", "مرحلة المونتاج"), T("For the edit of one version of a film.", "لمونتاج نسخة واحدة من فيلم."), {
+  ready(`${ID}-edit`, "edit", T("Edit", "المونتاج"), T("For the edit of one version of a film.", "لمونتاج نسخة واحدة من فيلم."), {
     flow: [
       S("start", "You name the version", "تسمّي النسخة"),
       S("step", "It gathers the visuals, captures, audio and captions", "يجمع المرئيات واللقطات والصوت والترجمة"),
@@ -55,7 +55,7 @@ export const VIDEO_EDIT: Page[] = [
     needs: [T("The visuals and the audio of the version.", "مرئيات النسخة وصوتها."), T("The signed script.", "السكربت الموقَّع.")],
     rules: [T("Captions are in the version's own language.", "الترجمة بلغة النسخة نفسها."), ONE_STAGE, LOCKED],
   }),
-  ready(`${ID}-edit`, "render", T("Render stage", "مرحلة الإخراج"), T("For the master file of one version.", "لملف النسخة الرئيسية الواحدة."), {
+  ready(`${ID}-edit`, "render", T("Render", "الإخراج"), T("For the master file of one version.", "لملف النسخة الرئيسية الواحدة."), {
     flow: [
       S("start", "You name the version", "تسمّي النسخة"),
       S("step", "It renders the master from the edit", "يُخرج النسخة الرئيسية من المونتاج"),
@@ -71,7 +71,7 @@ export const VIDEO_EDIT: Page[] = [
       LOCKED,
     ],
   }),
-  ready(`${ID}-edit`, "reel", T("Reel from a video", "ريلز من فيديو"), T("For a short reel cut from a video you already have.", "لريلز قصيرة مقصوصة من فيديو لديك."), {
+  ready(`${ID}-edit`, "reel", T("Reel", "الريلز"), T("For a short reel cut from a video you already have.", "لريلز قصيرة مقصوصة من فيديو لديك."), {
     flow: [
       S("start", "You ask for a reel from your latest video", "تطلب ريلز من آخر فيديو لديك"),
       S("step", "It writes out what is said in the video", "يكتب ما يُقال في الفيديو"),
@@ -87,7 +87,7 @@ export const VIDEO_EDIT: Page[] = [
       T("A new reel of the same video replaces the old one.", "الريلز الجديدة من الفيديو نفسه تحل محل القديمة."),
     ],
   }),
-  ready(`${ID}-edit`, "motion", T("Motion order", "طلب رسم متحرك"), T("For a work order that asks for a title card, a counter, a price card or an end card.", "لأمر عمل يطلب بطاقة عنوان أو عدّاداً أو بطاقة سعر أو بطاقة ختام."), {
+  ready(`${ID}-edit`, "motion", T("Motion", "الحركة"), T("For a work order that asks for a title card, a counter, a price card or an end card.", "لأمر عمل يطلب بطاقة عنوان أو عدّاداً أو بطاقة سعر أو بطاقة ختام."), {
     flow: [
       S("start", "A motion order arrives on GitHub", "يصلك أمر رسم متحرك على GitHub"),
       S("step", "You take the words from the script, word for word", "تأخذ الكلام من السكربت حرفاً بحرف"),
@@ -123,7 +123,7 @@ export const VIDEO_EDIT: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Its skills: record and shoot.", "مهارتاه: record وshoot.")] },
     ],
   },
-  ready(`${ID}-capture`, "order", T("Capture order", "طلب تصوير"), T("For a work order that asks you to record a flow of the product.", "لأمر عمل يطلب منك تسجيل مسار من المنتج."), {
+  ready(`${ID}-capture`, "order", T("Order", "الطلب"), T("For a work order that asks you to record a flow of the product.", "لأمر عمل يطلب منك تسجيل مسار من المنتج."), {
     flow: [
       S("start", "A capture order arrives on GitHub", "يصلك أمر تصوير على GitHub"),
       S("step", "You open the demo school, never a real one", "تفتح المدرسة التجريبية، لا مدرسة حقيقية"),
@@ -140,7 +140,7 @@ export const VIDEO_EDIT: Page[] = [
       ONE_PIECE,
     ],
   }),
-  ready(`${ID}-capture`, "assets", T("Assets stage", "مرحلة الأصول"), T("For everything the shot list needs: captures, graphics, stills and sounds.", "لكل ما تحتاجه قائمة اللقطات: لقطات ورسوم وصور وأصوات."), {
+  ready(`${ID}-capture`, "assets", T("Assets", "الأصول"), T("For everything the shot list needs: captures, graphics, stills and sounds.", "لكل ما تحتاجه قائمة اللقطات: لقطات ورسوم وصور وأصوات."), {
     flow: [
       S("start", "You ask for the assets of a film", "تطلب أصول فيلم"),
       S("step", "It reads the shot list and looks in the captures you already have", "يقرأ قائمة اللقطات ويبحث في اللقطات الموجودة لديك"),

@@ -75,7 +75,7 @@ export const SALES_JOBS: Page[] = [
   ...ROLES_MARKET,
   ...ROLES_MONEY,
   ...ROLES_REACH,
-  ready(J, "find", T("Today's matches", "فرص اليوم"), T("For one ranked list to start the day from, across the roles. It only reads.", "لقائمة مرتبة واحدة تبدأ منها اليوم، عبر الأدوار. يقرأ فقط."), {
+  ready(J, "find", T("Matches", "الفرص"), T("For one ranked list to start the day from, across the roles. It only reads.", "لقائمة مرتبة واحدة تبدأ منها اليوم، عبر الأدوار. يقرأ فقط."), {
     flow: [
       S("start", "You ask for today's matches", "تطلب فرص اليوم"),
       S("step", "It reads the open cards of every role", "يقرأ البطاقات المفتوحة لكل دور"),
@@ -89,7 +89,7 @@ export const SALES_JOBS: Page[] = [
       T("It sends nothing and moves no card.", "لا يرسل شيئاً ولا ينقل أي بطاقة."),
     ],
   }),
-  ready(J, "apply", T("Apply for one role", "قدّم لدور واحد"), T("For new chances of one role that wait to be written. Nothing is sent without your yes.", "لفرص دور واحد تنتظر الكتابة. ولا يُرسل شيء دون موافقتك."), {
+  ready(J, "apply", T("Apply", "التقديم"), T("For new chances of one role that wait to be written. Nothing is sent without your yes.", "لفرص دور واحد تنتظر الكتابة. ولا يُرسل شيء دون موافقتك."), {
     flow: [
       S("start", "You pick the role: clients, tenders, grants, investors…", "تختار الدور: العملاء، المناقصات، المنح، المستثمرون…"),
       S("step", "It takes that role's open cards, best fit first", "يأخذ بطاقات ذلك الدور المفتوحة، الأنسب أولاً"),
@@ -103,7 +103,7 @@ export const SALES_JOBS: Page[] = [
       T("Nothing is sent without the owner's yes. A bid is submitted by a person.", "لا يُرسل شيء دون موافقة المالك. ويقدّم العطاء إنسان."),
     ],
   }),
-  ready(J, "followup", T("Did anyone reply?", "هل ردّ أحد؟"), T("For what went out, so no answer sits unread. It only reads.", "لما خرج، كي لا يبقى رد دون قراءة. يقرأ فقط."), {
+  ready(J, "followup", T("Replies", "الردود"), T("For what went out, so no answer sits unread. It only reads.", "لما خرج، كي لا يبقى رد دون قراءة. يقرأ فقط."), {
     flow: [
       S("start", "You ask whether anyone replied", "تسأل هل ردّ أحد"),
       S("step", "It reads the inbox as a dry run", "يقرأ البريد قراءة تجريبية"),

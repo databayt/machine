@@ -9,7 +9,7 @@ export const SUPPORT_DESK: Page[] = [
   {
     id: `${ID}-desk`,
     parent: ID,
-    title: T("Support desk", "مكتب الدعم"),
+    title: T("Desk", "المكتب"),
     lead: T(
       "The desk works one school at a time: it reads the groups and the doors, finds causes, drafts replies, logs each case and takes the user reports. Replies are held until the owner says yes. Support opens on this part.",
       "المكتب يعمل على مدرسة واحدة في كل مرة: يقرأ المجموعات والأبواب، ويجد الأسباب، ويصيغ الردود، ويسجّل كل حالة، ويتولى بلاغات المستخدمين. وتبقى الردود محجوزة حتى يقول المالك نعم. ويفتح الدعم على هذا الجزء.",
@@ -40,7 +40,7 @@ export const SUPPORT_DESK: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعات: hogwarts وmkan.")] },
     ],
   },
-  ready(ID + "-desk", "diagnose", T("Diagnose a case", "شخّص حالة"), T("For finding why one case happens. It never writes to the live product.", "لمعرفة لماذا تحدث حالة واحدة. لا يكتب أبداً في المنتج الحي."), {
+  ready(ID + "-desk", "diagnose", T("Diagnose", "التشخيص"), T("For finding why one case happens. It never writes to the live product.", "لمعرفة لماذا تحدث حالة واحدة. لا يكتب أبداً في المنتج الحي."), {
     flow: [
       S("start", "You give the case number", "تعطي رقم الحالة"),
       S("step", "It reads the case from the ledger", "يقرأ الحالة من الدفتر"),
@@ -61,7 +61,7 @@ export const SUPPORT_DESK: Page[] = [
       T("No names, numbers or PINs in any note. The case number only.", "لا أسماء ولا أرقام ولا PIN في أي ملاحظة. رقم الحالة فقط."),
     ],
   }),
-  ready(ID + "-desk", "reply", T("Draft the replies", "صغ الردود"), T("For the cases waiting for an answer. Every reply is held until you say yes to it.", "للحالات التي تنتظر جواباً. كل رد محجوز حتى تقول نعم له."), {
+  ready(ID + "-desk", "reply", T("Reply", "الرد"), T("For the cases waiting for an answer. Every reply is held until you say yes to it.", "للحالات التي تنتظر جواباً. كل رد محجوز حتى تقول نعم له."), {
     flow: [
       S("start", "You pick the school", "تختار المدرسة"),
       S("step", "It takes the open cases that wait for an answer", "يأخذ الحالات المفتوحة التي تنتظر جواباً"),
@@ -81,7 +81,7 @@ export const SUPPORT_DESK: Page[] = [
       T("No names, numbers, PINs or message text in the repo, an issue or a note.", "لا أسماء ولا أرقام ولا PIN ولا نص رسائل في المستودع أو قضية أو ملاحظة."),
     ],
   }),
-  ready(ID + "-desk", "ledger", T("Log the case", "سجّل الحالة"), T("For writing down what happened on a case, so nothing lives only in the chat.", "لتدوين ما جرى في حالة، فلا يبقى شيء في المحادثة وحدها."), {
+  ready(ID + "-desk", "ledger", T("Log", "التسجيل"), T("For writing down what happened on a case, so nothing lives only in the chat.", "لتدوين ما جرى في حالة، فلا يبقى شيء في المحادثة وحدها."), {
     flow: [
       S("start", "You name the case and what happened", "تسمّي الحالة وما جرى فيها"),
       S("step", "It writes the stage, the date and the outcome in the ledger", "يكتب المرحلة والتاريخ والنتيجة في الدفتر"),
@@ -95,7 +95,7 @@ export const SUPPORT_DESK: Page[] = [
       T("It never marks a reply as sent. A send needs the owner's yes.", "لا يعلّم رداً بأنه أُرسل أبداً. والإرسال يحتاج موافقة المالك."),
     ],
   }),
-  ready(ID + "-desk", "loop", T("Run the loop", "شغّل حلقة الدعم"), T("For one full pass over one school. It stops at the send gate.", "لدورة كاملة على مدرسة واحدة. وتتوقف عند بوابة الإرسال."), {
+  ready(ID + "-desk", "loop", T("Loop", "الحلقة"), T("For one full pass over one school. It stops at the send gate.", "لدورة كاملة على مدرسة واحدة. وتتوقف عند بوابة الإرسال."), {
     flow: [
       S("start", "You pick the school", "تختار المدرسة"),
       S("step", "It reads the groups and sorts the cases, a school that is down first", "يقرأ المجموعات ويفرز الحالات، والمدرسة المتوقفة أولاً"),
@@ -112,7 +112,7 @@ export const SUPPORT_DESK: Page[] = [
       T("No names, numbers, PINs or message text anywhere. A case is its case number.", "لا أسماء ولا أرقام ولا PIN ولا نص رسائل في أي مكان. الحالة هي رقمها."),
     ],
   }),
-  ready(ID + "-desk", "auto", T("Answer without a person", "أجب دون شخص"), T("For deciding whether one reply may be sent without a person. It sends nothing itself. The switch is off today.", "لتقرير هل يجوز إرسال رد واحد دون شخص. لا يرسل شيئاً بنفسه. والمفتاح متوقف اليوم."), {
+  ready(ID + "-desk", "auto", T("Auto", "التلقائي"), T("For deciding whether one reply may be sent without a person. It sends nothing itself. The switch is off today.", "لتقرير هل يجوز إرسال رد واحد دون شخص. لا يرسل شيئاً بنفسه. والمفتاح متوقف اليوم."), {
     flow: [
       S("start", "You name the case", "تسمّي الحالة"),
       S("step", "It reads the switches: enabled, minimum score, knowledge only, chat and quiet hours", "يقرأ المفاتيح: التفعيل والحد الأدنى للدرجة والمعرفة فقط والمحادثة وساعات الهدوء"),
@@ -130,7 +130,7 @@ export const SUPPORT_DESK: Page[] = [
     ],
   }),
 
-  ready(ID + "-desk", "read", T("Read the groups", "اقرأ مجموعات المدرسة"), T("For seeing what is new in a school's WhatsApp groups. It reads and sorts, and sends nothing.", "لمعرفة الجديد في مجموعات واتساب لمدرسة. يقرأ ويفرز ولا يرسل شيئاً."), {
+  ready(ID + "-desk", "read", T("Read", "القراءة"), T("For seeing what is new in a school's WhatsApp groups. It reads and sorts, and sends nothing.", "لمعرفة الجديد في مجموعات واتساب لمدرسة. يقرأ ويفرز ولا يرسل شيئاً."), {
     flow: [
       S("start", "You pick the school", "تختار المدرسة"),
       S("step", "It reads the school's groups since the last run", "يقرأ مجموعات المدرسة منذ آخر مرة"),
@@ -146,7 +146,7 @@ export const SUPPORT_DESK: Page[] = [
       T("No message text, names, numbers or PINs go into the repo, an issue or a note. A case is its case number.", "لا نص رسائل ولا أسماء ولا أرقام ولا PIN في المستودع أو قضية أو ملاحظة. الحالة هي رقمها."),
     ],
   }),
-  ready(ID + "-desk", "health", T("Channel health", "صحة القنوات"), T("For one table of every door of a school and its latest messages. It only reads.", "لجدول واحد لكل أبواب مدرسة وآخر رسائلها. يقرأ فقط."), {
+  ready(ID + "-desk", "health", T("Health", "الصحة"), T("For one table of every door of a school and its latest messages. It only reads.", "لجدول واحد لكل أبواب مدرسة وآخر رسائلها. يقرأ فقط."), {
     flow: [
       S("start", "You pick the school", "تختار المدرسة"),
       S("step", "It reads the health of the groups, the chatbot, the report dialog and the help center", "يقرأ صحة المجموعات والمساعد ونافذة البلاغ ومركز المساعدة"),
@@ -162,7 +162,7 @@ export const SUPPORT_DESK: Page[] = [
     ],
   }),
 
-  ready(ID + "-desk", "decide", T("Open reports", "البلاغات المفتوحة"), T("For deciding on the open user reports. It shows them and changes nothing yet.", "للبتّ في بلاغات المستخدمين المفتوحة. يعرضها ولا يغيّر شيئاً بعد."), {
+  ready(ID + "-desk", "decide", T("Reports", "البلاغات"), T("For deciding on the open user reports. It shows them and changes nothing yet.", "للبتّ في بلاغات المستخدمين المفتوحة. يعرضها ولا يغيّر شيئاً بعد."), {
     flow: [
       S("start", "You ask for the open reports", "تطلب البلاغات المفتوحة"),
       S("step", "It lists them from every repo in one numbered table", "يسردها من كل المستودعات في جدول مرقّم"),
@@ -178,7 +178,7 @@ export const SUPPORT_DESK: Page[] = [
       T("No names or personal data in the table beyond the issue link.", "لا أسماء ولا بيانات شخصية في الجدول سوى رابط القضية."),
     ],
   }),
-  ready(ID + "-desk", "fix", T("Fix the accepted reports", "أصلح البلاغات المقبولة"), T("For fixing the reports you accepted, one by one, and saying what is still being fixed.", "لإصلاح البلاغات التي قبلتها، واحداً واحداً، وبيان ما لا يزال قيد الإصلاح."), {
+  ready(ID + "-desk", "fix", T("Fix", "الإصلاح"), T("For fixing the reports you accepted, one by one, and saying what is still being fixed.", "لإصلاح البلاغات التي قبلتها، واحداً واحداً، وبيان ما لا يزال قيد الإصلاح."), {
     flow: [
       S("start", "You ask to fix the accepted reports", "تطلب إصلاح البلاغات المقبولة"),
       S("step", "It takes only the reports marked accepted or verified", "يأخذ البلاغات المعلَّمة مقبولة أو موثَّقة فقط"),

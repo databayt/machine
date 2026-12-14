@@ -8,7 +8,7 @@ export const SALES_LEADS: Page[] = [
   {
     id: `${ID}-leads`,
     parent: ID,
-    title: T("Leads", "العملاء المحتملون"),
+    title: T("Leads", "المحتملون"),
     lead: T("Leads keeps a scored list of schools worth contacting. It closes the contact gap first, finds new schools only after, and draws the shortlist the next wave is taken from.", "هذا الجزء يحفظ قائمة مرتّبة بالدرجات لمدارس تستحق التواصل. يغلق فجوة التواصل أولاً، ولا يبحث عن مدارس جديدة إلا بعدها، ويسحب القائمة المختصرة التي تؤخذ منها الموجة القادمة."),
     blocks: [
       {
@@ -47,7 +47,7 @@ export const SALES_LEADS: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: kun, hogwarts and mkan.", "المستودعات: kun وhogwarts وmkan.")] },
     ],
   },
-  ready(ID + "-leads", "gap", T("Close the contact gap", "أغلق فجوة التواصل"), T("For the schools in the CRM we cannot reach yet. It reports and proposes, and writes nothing.", "للمدارس التي في الـ CRM ولا نصلها بعد. يقرّر ويقترح ولا يكتب شيئاً."), {
+  ready(ID + "-leads", "gap", T("Gap", "الفجوة"), T("For the schools in the CRM we cannot reach yet. It reports and proposes, and writes nothing.", "للمدارس التي في الـ CRM ولا نصلها بعد. يقرّر ويقترح ولا يكتب شيئاً."), {
     flow: [
       S("start", "You ask for the contact gap", "تطلب فجوة التواصل"),
       S("step", "It reads the census file and states its date", "يقرأ ملف الإحصاء ويذكر تاريخه"),
@@ -68,7 +68,7 @@ export const SALES_LEADS: Page[] = [
       T("Schools show as record numbers only.", "تظهر المدارس بأرقام السجلات فقط."),
     ],
   }),
-  ready(ID + "-leads", "find", T("Find leads", "عملاء جدد"), T("For new schools worth contacting. It only reads the CRM and changes nothing.", "لمدارس جديدة تستحق التواصل. يقرأ الـ CRM فقط ولا يغيّر شيئاً."), {
+  ready(ID + "-leads", "find", T("Find", "البحث"), T("For new schools worth contacting. It only reads the CRM and changes nothing.", "لمدارس جديدة تستحق التواصل. يقرأ الـ CRM فقط ولا يغيّر شيئاً."), {
     flow: [
       S("start", "You ask for new schools to contact", "تطلب مدارس جديدة للتواصل معها"),
       S("step", "It counts the schools we can reach but never messaged", "يعدّ المدارس التي نصل إليها ولم نراسلها قط"),
@@ -85,7 +85,7 @@ export const SALES_LEADS: Page[] = [
       T("Discovery that writes to the CRM waits for your yes.", "أي اكتشاف يكتب في الـ CRM ينتظر موافقتك."),
     ],
   }),
-  ready(ID + "-leads", "qualify", T("Qualify a reply", "أهّل الرد"), T("For a school that has replied. It drafts the answer and sends nothing.", "لمدرسة ردّت علينا. يصيغ الجواب ولا يرسل شيئاً."), {
+  ready(ID + "-leads", "qualify", T("Qualify", "التأهيل"), T("For a school that has replied. It drafts the answer and sends nothing.", "لمدرسة ردّت علينا. يصيغ الجواب ولا يرسل شيئاً."), {
     flow: [
       S("start", "You give the CRM record of the school that replied", "تعطي سجل المدرسة التي ردّت في الـ CRM"),
       S("step", "It reads the reply and the record's history", "يقرأ الرد وتاريخ السجل"),
@@ -101,7 +101,7 @@ export const SALES_LEADS: Page[] = [
       T("No contact details outside the CRM.", "لا بيانات اتصال خارج الـ CRM."),
     ],
   }),
-  ready(ID + "-leads", "score", T("Score a lead", "قيّم عميلاً"), T("For how ready one lead is to be reached. It only reads the CRM.", "لمعرفة مدى جاهزية عميل للتواصل. يقرأ الـ CRM فقط."), {
+  ready(ID + "-leads", "score", T("Score", "التقييم"), T("For how ready one lead is to be reached. It only reads the CRM.", "لمعرفة مدى جاهزية عميل للتواصل. يقرأ الـ CRM فقط."), {
     flow: [
       S("start", "You give the CRM record of the lead", "تعطي سجل العميل في الـ CRM"),
       S("step", "It reads the record's fields, notes and history", "يقرأ حقول السجل وملاحظاته وتاريخه"),
@@ -116,7 +116,7 @@ export const SALES_LEADS: Page[] = [
       T("The score is written to the CRM only after your yes.", "لا تُكتب الدرجة في الـ CRM إلا بعد موافقتك."),
     ],
   }),
-  ready(ID + "-leads", "shortlist", T("Draw the shortlist", "اسحب القائمة المختصرة"), T("For choosing who goes in the next wave. It proposes and moves nobody.", "لاختيار من يدخل الموجة القادمة. يقترح ولا ينقل أحداً."), {
+  ready(ID + "-leads", "shortlist", T("Shortlist", "المختصرة"), T("For choosing who goes in the next wave. It proposes and moves nobody.", "لاختيار من يدخل الموجة القادمة. يقترح ولا ينقل أحداً."), {
     flow: [
       S("start", "You ask for a shortlist, with a size and a segment if you like", "تطلب قائمة مختصرة، بحجم وشريحة إن أردت"),
       S("step", "It takes leads with a verified mobile, no opt-out and no recent touch", "يأخذ العملاء بجوال موثّق ودون رفض ودون تواصل حديث"),
@@ -135,7 +135,7 @@ export const SALES_LEADS: Page[] = [
       T("The shortlist feeds a wave; the wave still needs its own yes.", "القائمة تغذّي موجة، والموجة تحتاج موافقتها."),
     ],
   }),
-  ready(ID + "-leads", "review", T("Leads this week", "العملاء المحتملون هذا الأسبوع"), T("For the leads line of the Sunday review. It only reads.", "لسطر العملاء المحتملين في مراجعة الأحد. يقرأ فقط."), {
+  ready(ID + "-leads", "review", T("Review", "المراجعة"), T("For the leads line of the Sunday review. It only reads.", "لسطر العملاء المحتملين في مراجعة الأحد. يقرأ فقط."), {
     flow: [
       S("start", "You ask how leads did this week", "تسأل كيف كان العملاء المحتملون هذا الأسبوع"),
       S("step", "It counts the shortlisted schools that have a verified mobile or email", "يعدّ المدارس في القائمة المختصرة التي لها جوال أو بريد موثّق"),

@@ -57,7 +57,7 @@ export const TECH: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts, codebase and mkan.", "المستودعات: hogwarts وcodebase وmkan.")] },
     ],
   },
-  ready(`${ID}-web`, "fix", T("Fix a broken page", "أصلح صفحة معطلة"), T("For a page or a flow that is broken on a web product.", "لصفحة أو مسار معطل في منتج ويب."), {
+  ready(`${ID}-web`, "fix", T("Fix", "الإصلاح"), T("For a page or a flow that is broken on a web product.", "لصفحة أو مسار معطل في منتج ويب."), {
     flow: [
       S("start", "You name the page and what fails", "تسمّي الصفحة وما يفشل فيها"),
       S("step", "It makes the problem happen again", "يعيد إحداث المشكلة"),
@@ -70,7 +70,7 @@ export const TECH: Page[] = [
     needs: [T("The page: a link or a path.", "الصفحة: رابط أو مسار."), T("What fails: the error, the steps, who saw it.", "ما يفشل: الخطأ والخطوات ومن رآه."), T("The repo, hogwarts if you do not choose.", "المستودع، وهو hogwarts إن لم تختر.")],
     rules: [T("No fix before the cause is known.", "لا إصلاح قبل معرفة السبب."), T("It does not rewrite the page.", "لا يعيد كتابة الصفحة."), T("Each school's data stays separate.", "تبقى بيانات كل مدرسة منفصلة.")],
   }),
-  ready(`${ID}-web`, "build", T("Build a page", "ابنِ صفحة"), T("For a new page, form or table on a web product.", "لصفحة أو نموذج أو جدول جديد في منتج ويب."), {
+  ready(`${ID}-web`, "build", T("Build", "البناء"), T("For a new page, form or table on a web product.", "لصفحة أو نموذج أو جدول جديد في منتج ويب."), {
     flow: [
       S("start", "You say what the page is for", "تقول ما الغرض من الصفحة"),
       S("ask", "Is there a page to copy the pattern from?", "هل توجد صفحة يُنقل عنها النمط؟", undefined, undefined, [
@@ -100,7 +100,7 @@ export const TECH: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعات: hogwarts وmkan.")] },
     ],
   },
-  ready(`${ID}-mobile`, "fix", T("Fix the mobile app", "أصلح تطبيق الجوال"), T("For an Android or iOS app, or an installed web app, that misbehaves.", "لتطبيق أندرويد أو iOS أو تطبيق ويب مثبّت لا يعمل كما يجب."), {
+  ready(`${ID}-mobile`, "fix", T("Fix", "الإصلاح"), T("For an Android or iOS app, or an installed web app, that misbehaves.", "لتطبيق أندرويد أو iOS أو تطبيق ويب مثبّت لا يعمل كما يجب."), {
     flow: [
       S("start", "You say what fails, and on which device", "تقول ما يفشل، وعلى أي جهاز"),
       S("step", "It makes the problem happen on that platform", "يعيد إحداث المشكلة على تلك المنصة"),
@@ -114,7 +114,7 @@ export const TECH: Page[] = [
     needs: [T("What fails, the device and the app version.", "ما يفشل، والجهاز، وإصدار التطبيق."), T("The platform: Android, iOS or the installed web app.", "المنصة: أندرويد أو iOS أو تطبيق الويب المثبّت.")],
     rules: [T("It tests on the platform you named first.", "يختبر أولاً على المنصة التي سمّيتها."), T("It releases nothing. A new build in a store waits for the owner's yes.", "لا ينشر شيئاً. فالنسخة الجديدة في المتجر تنتظر موافقة المالك.")],
   }),
-  ready(`${ID}-mobile`, "release", T("Release an app", "أصدر تطبيقاً"), T("For when a new build of the mobile app is due.", "حين يحين موعد نسخة جديدة من تطبيق الجوال."), {
+  ready(`${ID}-mobile`, "release", T("Release", "الإصدار"), T("For when a new build of the mobile app is due.", "حين يحين موعد نسخة جديدة من تطبيق الجوال."), {
     flow: [
       S("start", "You name the platform and the version", "تسمّي المنصة والإصدار"),
       S("step", "It raises the version and the build number", "يرفع رقم الإصدار ورقم البناء"),
@@ -129,7 +129,7 @@ export const TECH: Page[] = [
   {
     id: `${ID}-desktop`,
     parent: ID,
-    title: T("Desktop", "تطبيق سطح المكتب"),
+    title: T("Desktop", "المكتبي"),
     lead: T("Desktop takes care of the Kun app on the Mac, Windows and Linux.", "تطبيق سطح المكتب يعتني بتطبيق كن على ماك وويندوز ولينكس."),
     blocks: [
       {
@@ -139,7 +139,7 @@ export const TECH: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repo: machine.", "المستودع: machine.")] },
     ],
   },
-  ready(`${ID}-desktop`, "release", T("Release the Kun app", "أصدر تطبيق كن"), T("For when a new build of the Kun desktop app is due.", "حين يحين موعد نسخة جديدة من تطبيق كن لسطح المكتب."), {
+  ready(`${ID}-desktop`, "release", T("Release", "الإصدار"), T("For when a new build of the Kun desktop app is due.", "حين يحين موعد نسخة جديدة من تطبيق كن لسطح المكتب."), {
     flow: [
       S("start", "You give the version, or just “next”", "تعطي الإصدار، أو «التالي» فقط"),
       S("step", "It runs the Rust tests and the front-end checks", "يشغّل اختبارات Rust وفحوص الواجهة"),
@@ -160,14 +160,14 @@ export const TECH: Page[] = [
   {
     id: `${ID}-infra`,
     parent: ID,
-    title: T("Infrastructure", "البنية التحتية"),
+    title: T("Infrastructure", "البنية"),
     lead: T("Infrastructure keeps the products online: Cloudflare, domains and deploys.", "البنية التحتية تُبقي المنتجات متاحة: Cloudflare والنطاقات والنشر."),
     blocks: [
       { head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-infra-check`, "ShieldCheck", "Is a repo ready to ship?", "هل المستودع جاهز للنشر؟")] },
       { head: T("Where it works", "أين يعمل"), items: [T("Repo: kun.", "المستودع: kun."), T("Its skills: ship, watch, deploy and cloudflare.", "مهاراته: ship وwatch وdeploy وcloudflare.")] },
     ],
   },
-  ready(`${ID}-infra`, "check", T("Is it green?", "هل هو سليم؟"), T("The last check before a repo ships.", "آخر فحص قبل نشر المستودع."), {
+  ready(`${ID}-infra`, "check", T("Check", "الفحص"), T("The last check before a repo ships.", "آخر فحص قبل نشر المستودع."), {
     flow: [
       S("start", "You name the repo", "تسمّي المستودع"),
       S("step", "It checks the types, builds it and runs the tests", "يفحص الأنواع ويبنيه ويشغّل الاختبارات"),
@@ -183,14 +183,14 @@ export const TECH: Page[] = [
   {
     id: `${ID}-quality`,
     parent: ID,
-    title: T("Quality", "ضمان الجودة"),
+    title: T("Quality", "الجودة"),
     lead: T("Quality checks a block or a page before it ships, and says ready or blocked.", "ضمان الجودة يفحص بلوكاً أو صفحة قبل نشرها، ويقول جاهز أو محجوب."),
     blocks: [
       { head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-quality-run`, "BadgeCheck", "A quality pass on a block or a page.", "فحص جودة لبلوك أو صفحة.")] },
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts, codebase and mkan.", "المستودعات: hogwarts وcodebase وmkan.")] },
     ],
   },
-  ready(`${ID}-quality`, "run", T("Run the quality pass", "شغّل فحص الجودة"), T("For a block or a page that needs checking before it ships.", "لبلوك أو صفحة تحتاج فحصاً قبل النشر."), {
+  ready(`${ID}-quality`, "run", T("Quality", "الجودة"), T("For a block or a page that needs checking before it ships.", "لبلوك أو صفحة تحتاج فحصاً قبل النشر."), {
     flow: [
       S("start", "You name the block, or a page path", "تسمّي البلوك أو مسار الصفحة"),
       S("step", "It finds the problems and verifies each one", "يجد المشاكل ويتحقق من كل واحدة"),
@@ -206,7 +206,7 @@ export const TECH: Page[] = [
       T("It never touches production data.", "لا يمسّ بيانات الإنتاج أبداً."),
     ],
   }),
-  ready(ID, "plan", T("Plan a job", "خطّط لمهمة"), T("For new work in any part of Tech. You get a plan first, and nothing changes until you agree.", "لعمل جديد في أي جزء من التقنية. تصلك خطة أولاً، ولا يتغير شيء حتى توافق."), {
+  ready(ID, "plan", T("Plan", "التخطيط"), T("For new work in any part of Tech. You get a plan first, and nothing changes until you agree.", "لعمل جديد في أي جزء من التقنية. تصلك خطة أولاً، ولا يتغير شيء حتى توافق."), {
     flow: [
       S("start", "You pick the kind: bug, feature, QA, deploy, speed or security", "تختار النوع: خطأ أو ميزة أو جودة أو نشر أو سرعة أو أمان"),
       S("step", "It reads the repo and changes nothing", "يقرأ المستودع ولا يغيّر شيئاً"),

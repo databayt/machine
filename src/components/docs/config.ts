@@ -111,7 +111,7 @@ export const copy = {
 export const PAGES: Page[] = [
   {
     id: "order",
-    title: { en: "Orderchain", ar: "سلسلة الترتيب" },
+    title: { en: "Orderchain", ar: "السلسلة" },
     lead: {
       en: "Every request takes the same path, whichever door it comes through. The gate places it, Gabriel splits the big ones, a department does the work, and the ledger keeps the proof and makes the gate smarter.",
       ar: "كل طلب يسلك المسار نفسه، من أي باب دخل. البوابة تحدد وجهته، وجبريل يقسّم الكبير منه، والقسم ينجز العمل، والسجل يحفظ الدليل ويزيد البوابة ذكاءً.",

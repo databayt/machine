@@ -49,7 +49,7 @@ export const SALES_DEALS: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repos: hogwarts and mkan.", "المستودعان: hogwarts وmkan.")] },
     ],
   },
-  ready(ID + "-deals", "quote", T("Quote a school", "عرض سعر لمدرسة"), T("For pricing one school. It drafts the quote and sends nothing.", "لتسعير مدرسة واحدة. يصيغ العرض ولا يرسل شيئاً."), {
+  ready(ID + "-deals", "quote", T("Quote", "التسعير"), T("For pricing one school. It drafts the quote and sends nothing.", "لتسعير مدرسة واحدة. يصيغ العرض ولا يرسل شيئاً."), {
     flow: [
       S("start", "You give the school's record, its students and its market", "تعطي سجل المدرسة وعدد طلابها وسوقها"),
       S("step", "It takes the price and terms from the approved pricing only", "يأخذ السعر والشروط من التسعير المعتمد فقط"),
@@ -66,7 +66,7 @@ export const SALES_DEALS: Page[] = [
       T("It is never logged as sent.", "لا يُسجَّل أبداً أنه أُرسل."),
     ],
   }),
-  ready(ID + "-deals", "request", T("Quote a request", "عرض سعر لطلب"), T("For a request that arrived through the website. It drafts a proposal and sends nothing.", "لطلب وصل عبر الموقع. يصيغ عرضاً ولا يرسل شيئاً."), {
+  ready(ID + "-deals", "request", T("Request", "الطلب"), T("For a request that arrived through the website. It drafts a proposal and sends nothing.", "لطلب وصل عبر الموقع. يصيغ عرضاً ولا يرسل شيئاً."), {
     flow: [
       S("start", "You give the CRM record of the request", "تعطي سجل الطلب في الـ CRM"),
       S("step", "It reads what the client asked for", "يقرأ ما طلبه العميل"),
@@ -86,7 +86,7 @@ export const SALES_DEALS: Page[] = [
       T("Nothing is sent until you say yes.", "لا يُرسل شيء حتى تقول نعم."),
     ],
   }),
-  ready(ID + "-deals", "proposal", T("Write a proposal", "اكتب عرضاً"), T("For a full proposal to one school. It is a draft for your review.", "لعرض كامل لمدرسة واحدة. وهو مسودة لمراجعتك."), {
+  ready(ID + "-deals", "proposal", T("Proposal", "العرض"), T("For a full proposal to one school. It is a draft for your review.", "لعرض كامل لمدرسة واحدة. وهو مسودة لمراجعتك."), {
     flow: [
       S("start", "You give the school's record and its number of students", "تعطي سجل المدرسة وعدد طلابها"),
       S("step", "It reads what the school has said about its challenge", "يقرأ ما قالته المدرسة عن تحدّيها"),
@@ -104,7 +104,7 @@ export const SALES_DEALS: Page[] = [
       T("It goes only after your explicit yes.", "لا يخرج إلا بعد موافقتك الصريحة."),
     ],
   }),
-  ready(ID + "-deals", "sprint", T("Close a sprint deal", "أغلق صفقة الدورة"), T("For a sprint task on a deal. It reads and proposes, and changes nothing.", "لمهمة دورة على صفقة. يقرأ ويقترح ولا يغيّر شيئاً."), {
+  ready(ID + "-deals", "sprint", T("Closing", "الإغلاق"), T("For a sprint task on a deal. It reads and proposes, and changes nothing.", "لمهمة دورة على صفقة. يقرأ ويقترح ولا يغيّر شيئاً."), {
     flow: [
       S("start", "You give the record the sprint task carries", "تعطي السجل الذي تحمله مهمة الدورة"),
       S("step", "It reads where the deal stands and the stall clock", "يقرأ أين وصلت الصفقة ومدة توقفها"),
@@ -123,7 +123,7 @@ export const SALES_DEALS: Page[] = [
       T("No contact details outside the CRM.", "لا بيانات اتصال خارج الـ CRM."),
     ],
   }),
-  ready(ID + "-deals", "call", T("Call or visit order", "طلب اتصال أو زيارة"), T("For handing a call or a visit to one school over to one person.", "لإسناد اتصال أو زيارة لمدرسة واحدة إلى شخص."), {
+  ready(ID + "-deals", "call", T("Call", "الاتصال"), T("For handing a call or a visit to one school over to one person.", "لإسناد اتصال أو زيارة لمدرسة واحدة إلى شخص."), {
     flow: [
       S("start", "You order a call or a visit to one school, for one person", "تطلب اتصالاً أو زيارة لمدرسة، لشخص محدد"),
       S("step", "The order names the record, the purpose and the deadline", "يحمل الأمر السجل والغرض والموعد النهائي"),

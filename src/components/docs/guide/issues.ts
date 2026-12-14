@@ -21,7 +21,7 @@ const ISSUES_PAGE: Page = {
 const ISSUE_PAGE: Page = {
   id: "issue",
   parent: "issues",
-  title: T("Take an issue", "خذ مهمة"),
+  title: T("Take", "الأخذ"),
   lead: T("Issues shows the newest issue for your department and repo, one card at a time.", "تعرض المهام أحدث مهمة لقسمك ومستودعك، بطاقة بطاقة."),
   blocks: [
     {
@@ -60,7 +60,7 @@ const ISSUE_PAGE: Page = {
 const REPLY_PAGE: Page = {
   id: "issues-reply",
   parent: "issues",
-  title: T("Reply to an issue", "الرد على مهمة"),
+  title: T("Reply", "الرد"),
   lead: T("Reply writes a comment on the issue on GitHub, in your name.", "«ردّ» يكتب تعليقاً على المهمة في GitHub باسمك."),
   blocks: [
     {

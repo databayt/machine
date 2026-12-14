@@ -27,7 +27,7 @@ export const SUPPORT_KNOWLEDGE: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
     ],
   },
-  ready(ID + "-knowledge", "kb", T("Record the answer", "سجّل الإجابة"), T("For turning a solved case into a knowledge-base entry, so the next one is answered at once.", "لتحويل حالة محلولة إلى مدخل في قاعدة المعرفة، فيُجاب عن التالية فوراً."), {
+  ready(ID + "-knowledge", "kb", T("Record", "التسجيل"), T("For turning a solved case into a knowledge-base entry, so the next one is answered at once.", "لتحويل حالة محلولة إلى مدخل في قاعدة المعرفة، فيُجاب عن التالية فوراً."), {
     flow: [
       S("start", "You name the solved case", "تسمّي الحالة المحلولة"),
       S("step", "It reads what was solved from the ledger", "يقرأ ما حُلّ من الدفتر"),
@@ -43,7 +43,7 @@ export const SUPPORT_KNOWLEDGE: Page[] = [
       T("It promises no date or result the product does not give.", "لا يعد بموعد أو نتيجة لا يقدمها المنتج."),
     ],
   }),
-  ready(ID + "-knowledge", "gap", T("Knowledge gaps", "فجوات المعرفة"), T("For finding the questions the knowledge base cannot answer yet, ranked by how often they came back. It only reads.", "لإيجاد الأسئلة التي لا تجيب عنها قاعدة المعرفة بعد، مرتبة بعدد عودتها. يقرأ فقط."), {
+  ready(ID + "-knowledge", "gap", T("Gaps", "الفجوات"), T("For finding the questions the knowledge base cannot answer yet, ranked by how often they came back. It only reads.", "لإيجاد الأسئلة التي لا تجيب عنها قاعدة المعرفة بعد، مرتبة بعدد عودتها. يقرأ فقط."), {
     flow: [
       S("start", "You pick the school", "تختار المدرسة"),
       S("step", "It lists the cases whose search found no live entry, or only a draft or a stale one", "يسرد الحالات التي لم يجد بحثها مدخلاً حياً، أو وجد مسودة أو قديماً فقط"),
@@ -57,7 +57,7 @@ export const SUPPORT_KNOWLEDGE: Page[] = [
       T("A case is named by its case number only: no names, numbers or message text.", "تُسمّى الحالة برقمها فقط: لا أسماء ولا أرقام ولا نص رسائل."),
     ],
   }),
-  ready(ID + "-knowledge", "video", T("Support video gap", "فجوة فيديو الدعم"), T("For finding which support clip is missing or stale, and briefing the most useful one. It records and publishes nothing.", "لإيجاد أي مقطع دعم ناقص أو قديم، ووصف أنفعها. لا يسجّل ولا ينشر شيئاً."), {
+  ready(ID + "-knowledge", "video", T("Video", "الفيديو"), T("For finding which support clip is missing or stale, and briefing the most useful one. It records and publishes nothing.", "لإيجاد أي مقطع دعم ناقص أو قديم، ووصف أنفعها. لا يسجّل ولا ينشر شيئاً."), {
     flow: [
       S("start", "You pick the school", "تختار المدرسة"),
       S("step", "It compares the help guides and the gaps with the clips on the CDN", "يقارن أدلة المساعدة والفجوات بالمقاطع على CDN"),

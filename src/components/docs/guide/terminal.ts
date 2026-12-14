@@ -27,7 +27,7 @@ const TERMINAL_PAGE: Page = {
 const AGENTS_PAGE: Page = {
   id: "terminal-agents",
   parent: "terminal",
-  title: T("Code agents", "وكلاء البرمجة"),
+  title: T("Agents", "الوكلاء"),
   lead: T("Each code agent is a card. Press one to open it in a terminal.", "كل وكيل برمجة بطاقة. اضغط واحدة لتفتحه في طرفية."),
   blocks: [
     {
@@ -71,7 +71,7 @@ const AGENTS_PAGE: Page = {
 const SEATS_PAGE: Page = {
   id: "terminal-seats",
   parent: "terminal",
-  title: T("Chat seats", "مقاعد المحادثة"),
+  title: T("Seats", "المقاعد"),
   lead: T("Brainstorm on a chat site that opens inside the app, then send the talk to the next step.", "اعصف ذهنياً في موقع محادثة يفتح داخل التطبيق، ثم أرسل الحديث إلى الخطوة التالية."),
   blocks: [
     {

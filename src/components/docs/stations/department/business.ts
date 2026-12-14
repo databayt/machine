@@ -52,7 +52,7 @@ export const BUSINESS: Page[] = [
       },
     ],
   },
-  ready(`${ID}-vision`, "brief", T("What next?", "ماذا بعد؟"), T("For when you need the one next action at company level.", "حين تحتاج الخطوة التالية الواحدة على مستوى الشركة."), {
+  ready(`${ID}-vision`, "brief", T("Brief", "الموجز"), T("For when you need the one next action at company level.", "حين تحتاج الخطوة التالية الواحدة على مستوى الشركة."), {
     flow: [
       S("start", "You ask what to do next", "تسأل ماذا تعمل بعد"),
       S("step", "It reads the state of the company", "يقرأ حالة الشركة"),
@@ -66,7 +66,7 @@ export const BUSINESS: Page[] = [
       T("One action, tied to the number of paying schools.", "خطوة واحدة، مرتبطة بعدد المدارس المشتركة."),
     ],
   }),
-  ready(`${ID}-vision`, "plan", T("Plan a job", "خطّط لمهمة"), T("For new desk work. You get a plan first, and nothing changes until you agree.", "لعمل مكتبي جديد. تصلك خطة أولاً، ولا يتغير شيء حتى توافق."), {
+  ready(`${ID}-vision`, "plan", T("Plan", "التخطيط"), T("For new desk work. You get a plan first, and nothing changes until you agree.", "لعمل مكتبي جديد. تصلك خطة أولاً، ولا يتغير شيء حتى توافق."), {
     flow: [
       S("start", "You pick the kind: week, decision, price or premortem", "تختار النوع: أسبوع أو قرار أو سعر أو تصوّر الفشل"),
       S("step", "It reads what it needs and changes nothing", "يقرأ ما يحتاجه ولا يغيّر شيئاً"),
@@ -82,7 +82,7 @@ export const BUSINESS: Page[] = [
       T("The plan is in the reply, not in a file.", "الخطة في الرد، لا في ملف."),
     ],
   }),
-  ready(`${ID}-vision`, "cost", T("Review the costs", "راجع المصروفات"), T("For a look at the spend across infra, tools and the plan.", "لنظرة على المصروفات في البنية والأدوات والاشتراك."), {
+  ready(`${ID}-vision`, "cost", T("Costs", "المصروفات"), T("For a look at the spend across infra, tools and the plan.", "لنظرة على المصروفات في البنية والأدوات والاشتراك."), {
     flow: [
       S("start", "You choose the week or the month", "تختار الأسبوع أو الشهر"),
       S("step", "It reads the spend on infra, tools and the Anthropic plan", "يقرأ المصروفات على البنية والأدوات واشتراك Anthropic"),
@@ -97,7 +97,7 @@ export const BUSINESS: Page[] = [
       T("Every number names its source.", "كل رقم يسمّي مصدره."),
     ],
   }),
-  ready(`${ID}-vision`, "contract", T("Draft a contract", "اكتب مسودة عقد"), T("For a first draft of a contract with a school, a sales rep or a vendor.", "لمسودة أولى لعقد مع مدرسة أو مندوب مبيعات أو مورّد."), {
+  ready(`${ID}-vision`, "contract", T("Contract", "العقد"), T("For a first draft of a contract with a school, a sales rep or a vendor.", "لمسودة أولى لعقد مع مدرسة أو مندوب مبيعات أو مورّد."), {
     flow: [
       S("start", "You say who the contract is with, and which kind", "تقول مع من العقد، وأي نوع"),
       S("step", "It takes the approved terms and price", "يأخذ الشروط والسعر المعتمدين"),
@@ -126,7 +126,7 @@ export const BUSINESS: Page[] = [
       },
     ],
   },
-  ready(`${ID}-rhythm`, "onboard", T("Onboard a teammate", "أدخل عضواً جديداً"), T("For a new teammate who needs access and a ready machine.", "لعضو جديد يحتاج صلاحيات وجهازاً جاهزاً."), {
+  ready(`${ID}-rhythm`, "onboard", T("Onboard", "الانضمام"), T("For a new teammate who needs access and a ready machine.", "لعضو جديد يحتاج صلاحيات وجهازاً جاهزاً."), {
     flow: [
       S("start", "You give the teammate's login", "تعطي اسم دخول العضو"),
       S("step", "It records the request, and a lead approves it", "يسجّل الطلب، ويعتمده مسؤول"),
@@ -172,7 +172,7 @@ export const BUSINESS: Page[] = [
       },
     ],
   },
-  ready(`${ID}-finance`, "cost", T("Review the costs", "راجع المصروفات"), T("For a look at the spend across infra, tools and the plan, with the one change worth making.", "لنظرة على المصروفات في البنية والأدوات والاشتراك، مع التغيير الواحد الجدير بالعمل."), {
+  ready(`${ID}-finance`, "cost", T("Costs", "المصروفات"), T("For a look at the spend across infra, tools and the plan, with the one change worth making.", "لنظرة على المصروفات في البنية والأدوات والاشتراك، مع التغيير الواحد الجدير بالعمل."), {
     flow: [
       S("start", "You choose the week or the month", "تختار الأسبوع أو الشهر"),
       S("step", "It reads the spend on infra, tools and the Anthropic plan", "يقرأ المصروفات على البنية والأدوات واشتراك Anthropic"),
@@ -187,7 +187,7 @@ export const BUSINESS: Page[] = [
       T("Every number names its source.", "كل رقم يسمّي مصدره."),
     ],
   }),
-  ready(`${ID}-finance`, "usage", T("Read plan usage", "اقرأ استهلاك الخطة"), T("For token and plan usage read against the plan, to see whether it is near its limit.", "لقراءة استهلاك التوكن والخطة مقابل الاشتراك، لمعرفة هل اقترب من حدّه."),  {
+  ready(`${ID}-finance`, "usage", T("Usage", "الاستهلاك"), T("For token and plan usage read against the plan, to see whether it is near its limit.", "لقراءة استهلاك التوكن والخطة مقابل الاشتراك، لمعرفة هل اقترب من حدّه."),  {
     flow: [
       S("start", "You choose the window: 30 or 90 days", "تختار النافذة: ٣٠ أو ٩٠ يوماً"),
       S("step", "It reads the usage of each surface against the plan's windows", "يقرأ استهلاك كل سطح مقابل نوافذ الخطة"),
@@ -203,7 +203,7 @@ export const BUSINESS: Page[] = [
       T("Every row names the script or file it came from.", "كل صف يسمّي السكربت أو الملف الذي أتى منه."),
     ],
   }),
-  ready(`${ID}-finance`, "close", T("Close the month", "أقفل الشهر"), T("For the month's costs, collected cash and runway on one page.", "لوضع تكاليف الشهر والنقد المحصَّل والمدّة المتبقية في صفحة واحدة."), {
+  ready(`${ID}-finance`, "close", T("Close", "الإقفال"), T("For the month's costs, collected cash and runway on one page.", "لوضع تكاليف الشهر والنقد المحصَّل والمدّة المتبقية في صفحة واحدة."), {
     flow: [
       S("start", "You name the month, as year and month", "تسمّي الشهر، سنة وشهراً"),
       S("step", "It reads the cost breakdown, what was collected and the runway file", "يقرأ تفصيل التكاليف وما حُصّل وملف المدّة المتبقية"),

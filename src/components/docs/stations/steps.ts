@@ -49,7 +49,7 @@ export const STEPS: Page[] = [
   {
     id: "order-steps-plan",
     parent: "order-steps",
-    title: T("A plan step", "خطوة خطة"),
+    title: T("Plan", "الخطة"),
     lead: T(
       "Gabriel opens a plan step under a plan issue. It runs when gabriel plan next picks it, one at a time, at most 2 at once.",
       "يفتح جبريل خطوة الخطة تحت قضية الخطة. وتعمل حين يختارها gabriel plan next، واحدة في كل مرة، واثنتان كحد أقصى معاً.",
@@ -99,7 +99,7 @@ export const STEPS: Page[] = [
   {
     id: "order-steps-long",
     parent: "order-steps",
-    title: T("A long-run step", "خطوة تشغيل طويل"),
+    title: T("Long", "المطول"),
     lead: T(
       "A long run works toward a goal one step at a time. Each step is a line on the long issue and, where allowed, an issue of its own.",
       "التشغيل الطويل يمضي نحو هدف خطوة بعد خطوة. وكل خطوة سطر في قضية long، وقضية مستقلة حيث يُسمح.",

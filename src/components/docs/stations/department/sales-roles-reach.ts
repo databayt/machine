@@ -6,7 +6,7 @@ import { role } from "./sales-role.ts"
 export const ROLES_REACH: Page[] = [
   role({
     id: "press",
-    title: T("Press and stage", "الإعلام والمنصّات"),
+    title: T("Press", "الإعلام"),
     lead: T("Press and stage gets Databayt seen: a story told by someone else, a talk, an award, a case study.", "الإعلام والمنصّات يجعل Databayt مرئية: قصة يرويها غيرنا، أو محاضرة، أو جائزة، أو دراسة حالة."),
     start: ["A call for speakers, an award or a story angle appears", "تظهر دعوة متحدثين أو جائزة أو زاوية لقصة"],
     find: ["It reads conference calls, award pages and beats", "يقرأ دعوات المؤتمرات وصفحات الجوائز ومجالات الصحفيين"],
@@ -40,7 +40,7 @@ export const ROLES_REACH: Page[] = [
   }),
   role({
     id: "talent",
-    title: T("Talent scout", "مستقطب المواهب"),
+    title: T("Talent", "المواهب"),
     lead: T("The talent scout finds the people who would build, sell or advise with Databayt, paid or by commission.", "مستقطب المواهب يجد من يبني أو يبيع أو ينصح مع Databayt، بأجر أو بعمولة."),
     start: ["Someone who could help is found", "يُعثر على من يمكنه المساعدة"],
     find: ["It reads contributors, communities and applications", "يقرأ المساهمين والمجتمعات والطلبات"],
@@ -73,7 +73,7 @@ export const ROLES_REACH: Page[] = [
   }),
   role({
     id: "scout",
-    title: T("Opportunity scout", "كشّاف الفرص"),
+    title: T("Scout", "الكشاف"),
     lead: T("The opportunity scout keeps watch for the odd chances no other role covers, and names who should own each one.", "كشّاف الفرص يترقّب الفرص غير المألوفة التي لا يغطيها دور آخر، ويسمّي من يملك كل واحدة."),
     start: ["An odd chance shows up", "تظهر فرصة غير مألوفة"],
     find: ["It reads news, calls and what partners pass on", "يقرأ الأخبار والدعوات وما يمرره الشركاء"],

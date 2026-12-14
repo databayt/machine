@@ -22,7 +22,7 @@ export const VIDEO_PRODUCTION: Page[] = [
       },
     ],
   },
-  ready(`${ID}-production`, "plan", T("Intro film", "فيلم تعريفي"), T("For a new film. You get questions first, then a plan, and nothing is made until you agree.", "لفيلم جديد. تصلك أسئلة أولاً ثم خطة، ولا يُصنع شيء حتى توافق."), {
+  ready(`${ID}-production`, "plan", T("Intro", "التعريفي"), T("For a new film. You get questions first, then a plan, and nothing is made until you agree.", "لفيلم جديد. تصلك أسئلة أولاً ثم خطة، ولا يُصنع شيء حتى توافق."), {
     flow: [
       S("start", "You say what film you want, for which brand", "تقول أي فيلم تريد، ولأي علامة"),
       S("step", "It reads what already exists and changes nothing", "يقرأ ما هو موجود ولا يغيّر شيئاً"),
@@ -46,7 +46,7 @@ export const VIDEO_PRODUCTION: Page[] = [
       FREE,
     ],
   }),
-  ready(`${ID}-production`, "continue", T("Continue a film", "متابعة الإنتاج"), T("For a film that is already under way.", "لفيلم بدأ العمل عليه بالفعل."), {
+  ready(`${ID}-production`, "continue", T("Continue", "المتابعة"), T("For a film that is already under way.", "لفيلم بدأ العمل عليه بالفعل."), {
     flow: [
       S("start", "You ask where the film stands", "تسأل أين وصل الفيلم"),
       S("step", "It reads the film: stages done, and the gate that waits", "يقرأ الفيلم: المراحل المنجزة والبوابة المنتظِرة"),
@@ -61,7 +61,7 @@ export const VIDEO_PRODUCTION: Page[] = [
       T("Once every stage is locked, it hands over to Run the plan.", "متى قُفلت كل المراحل سلّم العمل إلى «تشغيل الخطة المقفلة»."),
     ],
   }),
-  ready(`${ID}-production`, "run", T("Run the plan", "تشغيل الخطة المقفلة"), T("For a film whose plan is locked. It works stage by stage.", "لفيلم قُفلت خطته. وينفّذ مرحلة بعد مرحلة."), {
+  ready(`${ID}-production`, "run", T("Run", "التشغيل"), T("For a film whose plan is locked. It works stage by stage.", "لفيلم قُفلت خطته. وينفّذ مرحلة بعد مرحلة."), {
     flow: [
       S("start", "Every stage of the plan is locked", "كل مراحل الخطة مقفلة"),
       S("step", "It reads the stage's spec first", "يقرأ مواصفات المرحلة أولاً"),
@@ -82,7 +82,7 @@ export const VIDEO_PRODUCTION: Page[] = [
       FREE,
     ],
   }),
-  ready(`${ID}-production`, "fanout", T("All versions", "كل النسخ معاً"), T("For one stage that every version of the film needs.", "لمرحلة واحدة تحتاجها كل نسخ الفيلم."), {
+  ready(`${ID}-production`, "fanout", T("Versions", "النسخ"), T("For one stage that every version of the film needs.", "لمرحلة واحدة تحتاجها كل نسخ الفيلم."), {
     flow: [
       S("start", "You ask for a stage in every version", "تطلب مرحلة في كل النسخ"),
       S("step", "It reads the stage and the list of versions", "يقرأ المرحلة وقائمة النسخ"),
@@ -105,7 +105,7 @@ export const VIDEO_PRODUCTION: Page[] = [
   {
     id: `${ID}-voiceover`,
     parent: ID,
-    title: T("Voiceover", "التعليق الصوتي"),
+    title: T("Voiceover", "التعليق"),
     lead: T("Voiceover is the narration of a film: a recording from a teammate, or the audio stage of the film.", "التعليق الصوتي هو صوت الفيلم: تسجيل من زميل، أو مرحلة الصوت في الفيلم."),
     blocks: [
       {
@@ -117,7 +117,7 @@ export const VIDEO_PRODUCTION: Page[] = [
       },
     ],
   },
-  ready(`${ID}-voiceover`, "order", T("Voiceover order", "طلب تعليق صوتي"), T("For a work order that asks you to record the narration.", "لأمر عمل يطلب منك تسجيل التعليق الصوتي."), {
+  ready(`${ID}-voiceover`, "order", T("Order", "الطلب"), T("For a work order that asks you to record the narration.", "لأمر عمل يطلب منك تسجيل التعليق الصوتي."), {
     flow: [
       S("start", "A voiceover order arrives on GitHub", "يصلك أمر تعليق صوتي على GitHub"),
       S("step", "You read the approved script exactly", "تقرأ السكربت المعتمد حرفياً"),
@@ -134,7 +134,7 @@ export const VIDEO_PRODUCTION: Page[] = [
       ONE_PIECE,
     ],
   }),
-  ready(`${ID}-voiceover`, "audio", T("Audio stage", "مرحلة الصوت"), T("For the audio of one version: narration, music bed and effects.", "لصوت نسخة واحدة: التعليق وموسيقى الخلفية والمؤثرات."), {
+  ready(`${ID}-voiceover`, "audio", T("Audio", "الصوت"), T("For the audio of one version: narration, music bed and effects.", "لصوت نسخة واحدة: التعليق وموسيقى الخلفية والمؤثرات."), {
     flow: [
       S("start", "You name the version", "تسمّي النسخة"),
       S("step", "It reads the script and the market's dialect", "يقرأ السكربت ولهجة السوق"),

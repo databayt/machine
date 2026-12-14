@@ -40,7 +40,7 @@ export const SALES_CHAT: Page[] = [
       { head: T("Where it works", "أين يعمل"), items: [T("Repo: hogwarts.", "المستودع: hogwarts.")] },
     ],
   },
-  ready(ID + "-chat", "waiting", T("Chats waiting", "محادثات تنتظر"), T("For answering each reply before the school goes cold. It only reads.", "لتجيب كل رد قبل أن تبرد المدرسة. يقرأ فقط."), {
+  ready(ID + "-chat", "waiting", T("Waiting", "الانتظار"), T("For answering each reply before the school goes cold. It only reads.", "لتجيب كل رد قبل أن تبرد المدرسة. يقرأ فقط."), {
     flow: [
       S("start", "You ask which chats are waiting", "تسأل أي المحادثات تنتظر"),
       S("step", "It reads the daily list and the live chats", "يقرأ القائمة اليومية والمحادثات الحية"),
@@ -55,7 +55,7 @@ export const SALES_CHAT: Page[] = [
       T("Payment rows go to Payments.", "صفوف الدفعات تذهب إلى التحصيل."),
     ],
   }),
-  ready(ID + "-chat", "reply", T("Log a reply", "سجّل رداً"), T("For a school that answered. Nothing about it should live only in the chat.", "لمدرسة أجابت. لا ينبغي أن يبقى شيء منه في المحادثة وحدها."), {
+  ready(ID + "-chat", "reply", T("Reply", "الرد"), T("For a school that answered. Nothing about it should live only in the chat.", "لمدرسة أجابت. لا ينبغي أن يبقى شيء منه في المحادثة وحدها."), {
     flow: [
       S("start", "You give the school's record and what it said", "تعطي سجل المدرسة وما قالته"),
       S("step", "It shows what it would write, before writing", "يعرض ما سيكتبه قبل أن يكتب"),
@@ -72,7 +72,7 @@ export const SALES_CHAT: Page[] = [
       T("It never answers the school. The answer is a draft for you.", "لا يجيب المدرسة أبداً. الجواب مسودة لك."),
     ],
   }),
-  ready(ID + "-chat", "qualify", T("Qualify a conversation", "أهّل المحادثة"), T("For the whole conversation so far, not one reply. It drafts and sends nothing.", "للمحادثة كلها حتى الآن، لا لرد واحد. يصيغ ولا يرسل شيئاً."), {
+  ready(ID + "-chat", "qualify", T("Qualify", "التأهيل"), T("For the whole conversation so far, not one reply. It drafts and sends nothing.", "للمحادثة كلها حتى الآن، لا لرد واحد. يصيغ ولا يرسل شيئاً."), {
     flow: [
       S("start", "You give the school's CRM record", "تعطي سجل المدرسة في الـ CRM"),
       S("step", "It reads the whole chat and the record", "يقرأ المحادثة كلها والسجل"),
@@ -88,7 +88,7 @@ export const SALES_CHAT: Page[] = [
       T("The gate moves, and the question goes, only after your yes.", "لا تتحرك البوابة ولا يخرج السؤال إلا بعد موافقتك."),
     ],
   }),
-  ready(ID + "-chat", "takeover", T("Take over a chat", "استلم محادثة"), T("For answering a school yourself instead of the agent, and handing it back.", "لتجيب مدرسة بنفسك بدل الوكيل، ثم تعيدها."), {
+  ready(ID + "-chat", "takeover", T("Takeover", "الاستلام"), T("For answering a school yourself instead of the agent, and handing it back.", "لتجيب مدرسة بنفسك بدل الوكيل، ثم تعيدها."), {
     flow: [
       S("start", "You give the school's CRM record and say take over or give back", "تعطي سجل المدرسة وتقول استلم أو أعد"),
       S("step", "It reads the chat and tells you where it stands", "يقرأ المحادثة ويخبرك أين وصلت"),

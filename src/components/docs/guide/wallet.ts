@@ -24,7 +24,7 @@ const WALLET_PAGE: Page = {
 const DID_PAGE: Page = {
   id: "wallet-did",
   parent: "wallet",
-  title: T("What you did", "ما فعلته"),
+  title: T("Work", "العمل"),
   lead: T("Your GitHub contributions, drawn as a year.", "مساهماتك على GitHub مرسومة كسنة."),
   blocks: [
     {
@@ -60,7 +60,7 @@ const DID_PAGE: Page = {
 const SCORED_PAGE: Page = {
   id: "wallet-scored",
   parent: "wallet",
-  title: T("How it is scored", "كيف يُحتسب"),
+  title: T("Scoring", "الاحتساب"),
   lead: T("One formula, with its weights written out for everyone to read.", "معادلة واحدة، وأوزانها مكتوبة ليقرأها الجميع."),
   blocks: [
     {
@@ -95,8 +95,7 @@ const SCORED_PAGE: Page = {
 const OWED_PAGE: Page = {
   id: "wallet-owed",
   parent: "wallet",
-  title: T("Your share", "ما تستحقه"),
-    heading: T("What you are owed", "ما تستحقه"),
+  title: T("Share", "الحصة"),
   lead: T("Your share is your points over everyone's points, times the pool.", "حصتك هي نقاطك على نقاط الجميع، مضروبة في المال."),
   blocks: [
     {
@@ -131,7 +130,7 @@ const OWED_PAGE: Page = {
 const LEDGER_PAGE: Page = {
   id: "wallet-ledger",
   parent: "wallet",
-  title: T("The ledger", "السجلّ"),
+  title: T("Ledger", "السجل"),
   lead: T("Every closed task is a line, chained so that no line can be changed quietly.", "كل مهمة مغلقة سطر، مسلسل بحيث لا يمكن تغيير سطر بصمت."),
   blocks: [
     {

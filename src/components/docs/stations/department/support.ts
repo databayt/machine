@@ -56,7 +56,7 @@ export const SUPPORT: Page[] = [
   ...SUPPORT_INCIDENTS,
 
   // Loose requests
-  ready(ID, "classify", T("Classify a case", "صنّف حالة واردة"), T("For deciding whether an incoming case needs a guide, a change, or both. It only reads.", "لتقرير هل تحتاج حالة واردة دليلاً أو تعديلاً أو كليهما. يقرأ فقط."), {
+  ready(ID, "classify", T("Classify", "التصنيف"), T("For deciding whether an incoming case needs a guide, a change, or both. It only reads.", "لتقرير هل تحتاج حالة واردة دليلاً أو تعديلاً أو كليهما. يقرأ فقط."), {
     flow: [
       S("start", "A case arrives through one of the doors", "تصل حالة من أحد الأبواب"),
       S("step", "It reads the case, with its voice notes, videos and screenshots", "يقرأ الحالة، مع ملاحظاتها الصوتية ومقاطعها ولقطاتها"),

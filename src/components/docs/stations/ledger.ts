@@ -53,7 +53,7 @@ export const LEDGER: Page[] = [
   {
     id: "order-ledger-accept",
     parent: "order-ledger",
-    title: T("Accept and score", "القبول والاحتساب"),
+    title: T("Accept", "القبول"),
     lead: T(
       "Accept closes an issue only when its evidence holds. Score then gives points to the person who did the work, and runs with accept.",
       "لا يغلق القبول قضية إلا حين يثبت دليلها. ثم يمنح الاحتساب نقاطاً لمن أنجز العمل، ويعمل مع القبول.",
@@ -144,7 +144,7 @@ export const LEDGER: Page[] = [
   {
     id: "order-ledger-scorecard",
     parent: "order-ledger",
-    title: T("The scorecard", "لوحة النتائج"),
+    title: T("Scorecard", "النتائج"),
     lead: T(
       "The scorecard reads everything and writes nothing. It is read-only, costs zero tokens, and runs on request.",
       "تقرأ لوحة النتائج كل شيء ولا تكتب شيئاً. وهي للقراءة فقط وبلا رموز، وتعمل عند الطلب.",

@@ -6,7 +6,7 @@ import { role } from "./sales-role.ts"
 export const ROLES_MARKET: Page[] = [
   role({
     id: "clients",
-    title: T("Account executive", "مدير الحسابات"),
+    title: T("Accounts", "الحسابات"),
     lead: T("The account executive reaches the large clients: the ones that buy for many schools at once, or ask for a build.", "مدير الحسابات يصل إلى العملاء الكبار: من يشتري لمدارس كثيرة مرة واحدة، أو يطلب بناء منتج."),
     start: ["A client that buys at scale shows up", "يظهر عميل يشتري على نطاق واسع"],
     find: ["It reads directories, news of new schools and posted requests", "يقرأ الأدلة وأخبار المدارس الجديدة والطلبات المنشورة"],
@@ -42,7 +42,7 @@ export const ROLES_MARKET: Page[] = [
   }),
   role({
     id: "tenders",
-    title: T("Bid manager", "مدير العطاءات"),
+    title: T("Tenders", "العطاءات"),
     lead: T("The bid manager watches the published tenders and calls for proposals, and readies the bid packet. A person submits it.", "مدير العطاءات يراقب المناقصات ودعوات تقديم العروض المنشورة، ويجهّز حزمة العطاء. ويقدّمها إنسان."),
     start: ["A tender or a call for proposals is published", "تُنشر مناقصة أو دعوة لتقديم العروض"],
     find: ["It sweeps procurement portals and tender feeds", "يمسح بوابات المشتريات وقوائم المناقصات"],
@@ -78,7 +78,7 @@ export const ROLES_MARKET: Page[] = [
   }),
   role({
     id: "partners",
-    title: T("Partnerships manager", "مدير الشراكات"),
+    title: T("Partnerships", "الشراكات"),
     lead: T("The partnerships manager finds those who can sell, carry or complete Databayt's products, and opens the first talk.", "مدير الشراكات يجد من يستطيع بيع منتجات Databayt أو حملها أو إكمالها، ويفتح الحديث الأول."),
     start: ["A company that reaches our clients is found", "يُعثر على شركة تصل إلى عملائنا"],
     find: ["It reads partner programmes, member lists and the market", "يقرأ برامج الشركاء وقوائم الأعضاء والسوق"],
@@ -113,7 +113,7 @@ export const ROLES_MARKET: Page[] = [
   }),
   role({
     id: "contracts",
-    title: T("Contracts developer", "مطوّر العقود"),
+    title: T("Contracts", "العقود"),
     lead: T("The contracts developer takes the posted work that pays Databayt as a studio: builds, retainers and consulting.", "مطوّر العقود يأخذ العمل المنشور الذي يدفع لـ Databayt كاستوديو: بناء وعقود صيانة واستشارات."),
     start: ["A project, gig or retainer is posted", "يُنشر مشروع أو مهمة أو عقد صيانة"],
     find: ["The jobs loop sweeps the boards for company work", "حلقة الفرص تمسح اللوحات بحثاً عن عمل للشركة"],

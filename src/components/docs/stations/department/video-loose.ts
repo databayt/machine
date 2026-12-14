@@ -8,7 +8,7 @@ export const VIDEO_LOOSE: Page[] = [
   {
     id: `${ID}-line`,
     parent: ID,
-    title: T("The film line", "خط الفيلم"),
+    title: T("Line", "الخط"),
     lead: T("Every film goes through the same stages, in the same order. At four points it stops and waits for a person.", "كل فيلم يمر بالمراحل نفسها بالترتيب نفسه. وفي أربع نقاط يتوقف وينتظر شخصاً."),
     blocks: [
       {
@@ -89,7 +89,7 @@ export const VIDEO_LOOSE: Page[] = [
   {
     id: `${ID}-orders`,
     parent: ID,
-    title: T("Work orders", "أوامر العمل"),
+    title: T("Orders", "الأوامر"),
     lead: T("A piece of a film that a person must make becomes a work order: a GitHub issue given to a teammate.", "قطعة من فيلم يجب أن يصنعها شخص تصبح أمر عمل: قضية على GitHub تُسند إلى زميل."),
     blocks: [
       {
@@ -132,7 +132,7 @@ export const VIDEO_LOOSE: Page[] = [
       },
     ],
   },
-  ready(ID, "stage", T("Discuss a stage", "ناقش مرحلة"), T("For talking through one stage of a film, or changing what it decides. Nothing is changed until you lock it.", "لمناقشة مرحلة واحدة من فيلم، أو تغيير ما تقرره. ولا يتغير شيء حتى تقفلها."), {
+  ready(ID, "stage", T("Stage", "المرحلة"), T("For talking through one stage of a film, or changing what it decides. Nothing is changed until you lock it.", "لمناقشة مرحلة واحدة من فيلم، أو تغيير ما تقرره. ولا يتغير شيء حتى تقفلها."), {
     flow: [
       S("start", "You name a stage of a film", "تسمّي مرحلة من فيلم"),
       S("step", "It reads what the stage has decided, and its tool", "يقرأ ما قررته المرحلة وأداتها"),
@@ -149,7 +149,7 @@ export const VIDEO_LOOSE: Page[] = [
       T("A paid tool is used only if you set it up on this computer, and nobody is asked to pay.", "لا تُستخدم أداة مدفوعة إلا إن أعددتها على هذا الجهاز، ولا يُطلب من أحد أن يدفع."),
     ],
   }),
-  ready(ID, "tools", T("Tools check", "فحص الأدوات"), T("For checking that the video line is ready on this computer. It does not make a film.", "للتأكد من أن خط الفيديو جاهز على هذا الجهاز. ولا يصنع فيلماً."), {
+  ready(ID, "tools", T("Tools", "الأدوات"), T("For checking that the video line is ready on this computer. It does not make a film.", "للتأكد من أن خط الفيديو جاهز على هذا الجهاز. ولا يصنع فيلماً."), {
     flow: [
       S("start", "You ask if the video tools are ready", "تسأل هل أدوات الفيديو جاهزة"),
       S("step", "It tests this computer: the video tools, the speech model, disk and power", "يختبر هذا الجهاز: أدوات الفيديو ونموذج الكلام والقرص والطاقة"),

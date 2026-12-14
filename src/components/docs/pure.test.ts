@@ -42,14 +42,14 @@ test("the seven stations of the orderchain are complete pages under the chain", 
   }
 })
 
-test("every parent names an existing page, depth stays within 4, and a page follows its parent", () => {
+test("every parent names an existing page, depth stays within 5, and a page follows its parent", () => {
   PAGES.forEach((p, i) => {
     if (p.parent) {
       const at = PAGES.findIndex((q) => q.id === p.parent)
       assert.ok(at >= 0, `${p.id}: parent ${p.parent} does not exist`)
       assert.ok(at < i, `${p.id}: comes before its parent ${p.parent}`)
     }
-    assert.ok(depthOf(p, PAGES) <= 4, `${p.id}: deeper than 4`)
+    assert.ok(depthOf(p, PAGES) <= 5, `${p.id}: deeper than 5`)
   })
   assert.equal(depthOf(PAGES.find((p) => p.id === "order")!, PAGES), 0)
   assert.equal(depthOf(PAGES.find((p) => p.id === "order-gate")!, PAGES), 1)
@@ -209,7 +209,7 @@ test("the first column is folders only, mirroring the app's menu, in order", () 
   assert.ok(childrenOf("order", PAGES).length > 0)
   assert.deepEqual(
     top.map((p) => p.title.en),
-    ["Orderchain", "Support line", "Social line", "Outreach line", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
+    ["Orderchain", "Support", "Social", "Outreach", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
   )
   assert.deepEqual(childrenOf("settings", PAGES).map((p) => p.title.en), ["General", "Model", "Agents", "Config", "Health", "Engine", "Jobs", "Setup"])
   assert.deepEqual(childrenOf("office", PAGES).map((p) => p.id), ["messages", "calendar", "notes", "contacts", "meetings"])
@@ -311,5 +311,13 @@ test("eight departments, each a folder with a folder for each of its parts, as k
   for (const d of depts) {
     const folders = childrenOf(`${root}-${d}`, PAGES).filter((p) => childrenOf(p.id, PAGES).length > 0)
     assert.deepEqual(folders.map((p) => p.id.replace(`${root}-${d}-`, "")).sort(), PARTS[d], `${d}: the docs folders and kun's subs differ`)
+  }
+})
+
+test("every page is named in one word, and each running sub-department has Sprint, Queue, Jobs and Prompts", () => {
+  for (const p of PAGES) for (const t of [p.title.en, p.title.ar, ...(p.heading ? [p.heading.en] : [])]) assert.ok(!/\s/.test(t.trim()), `${p.id}: ${t}`)
+  for (const sub of ["order-department-marketing-social", "order-department-sales-outreach"]) {
+    assert.deepEqual(childrenOf(sub, PAGES).map((p) => p.title.en), ["Sprint", "Queue", "Jobs", "Prompts"])
+    assert.ok(childrenOf(`${sub}-prompts`, PAGES).length > 0, `${sub}: no ready request under Prompts`)
   }
 })

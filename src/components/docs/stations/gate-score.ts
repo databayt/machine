@@ -6,7 +6,7 @@ export const GATE_SCORE: Page[] = [
   {
     id: "order-gate-score",
     parent: "order-gate",
-    title: T("Department score", "نقاط القسم"),
+    title: T("Score", "النقاط"),
     lead: T(
       "The gate corrects your words and scores every department. It picks the top one only when its lead is clear.",
       "تصحّح البوابة كلماتك وتحسب نقاط كل قسم. ولا تختار الأعلى إلا حين يكون تقدمه واضحاً.",

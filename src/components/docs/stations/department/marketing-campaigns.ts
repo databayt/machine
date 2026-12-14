@@ -55,7 +55,7 @@ export const MARKETING_CAMPAIGNS: Page[] = [
       },
     ],
   },
-  ready(P, "kit", T("Team share kit", "حزمة مشاركة"), T("For a short message and an image brief that the team forwards, because our brand pages have few followers.", "لرسالة قصيرة ووصف صورة يعيد الفريق توجيههما، لأن صفحات علاماتنا قليلة المتابعين."), {
+  ready(P, "kit", T("Kit", "الحزمة"), T("For a short message and an image brief that the team forwards, because our brand pages have few followers.", "لرسالة قصيرة ووصف صورة يعيد الفريق توجيههما، لأن صفحات علاماتنا قليلة المتابعين."), {
     flow: [
       S("start", "You say what the message is about", "تقول موضوع الرسالة"),
       S("step", "It names the one person a teammate would send it to", "يسمّي الشخص الذي سيرسلها إليه الزميل"),
@@ -77,7 +77,7 @@ export const MARKETING_CAMPAIGNS: Page[] = [
       T("No real names, faces or data of students or parents. No invented number, price or date.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. ولا رقم ولا سعر ولا تاريخ مختلَق."),
     ],
   }),
-  ready(P, "case", T("Case study", "قصة نجاح"), T("For turning a paying school into a kit to reach schools we have never messaged.", "لتحويل مدرسة مشتركة إلى حزمة نصل بها إلى مدارس لم نراسلها."), {
+  ready(P, "case", T("Story", "القصة"), T("For turning a paying school into a kit to reach schools we have never messaged.", "لتحويل مدرسة مشتركة إلى حزمة نصل بها إلى مدارس لم نراسلها."), {
     flow: [
       S("start", "You pick the paying school and the channel", "تختار المدرسة المشتركة والقناة"),
       S("step", "It takes the facts from memory and production data", "يأخذ الوقائع من الذاكرة وبيانات الإنتاج"),
@@ -98,7 +98,7 @@ export const MARKETING_CAMPAIGNS: Page[] = [
       T("Every piece stays marked draft until the owner records a yes. The kit goes to Sales outreach, which sends it.", "تبقى كل قطعة معلّمة مسودة حتى يسجّل المالك موافقته. وتذهب الحزمة إلى تواصل المبيعات الذي يرسلها."),
     ],
   }),
-  ready(P, "note", T("Press or partner note", "إعلان للصحافة أو الشركاء"), T("For one announcement to the press, a partner or the community.", "لإعلان واحد إلى الصحافة أو شريك أو المجتمع."), {
+  ready(P, "note", T("Note", "الإعلان"), T("For one announcement to the press, a partner or the community.", "لإعلان واحد إلى الصحافة أو شريك أو المجتمع."), {
     flow: [
       S("start", "You say what is announced and to whom", "تقول ما يُعلَن ولمن"),
       S("step", "It checks every claim against the code, docs or records", "يتحقق من كل ادعاء من الشيفرة أو الوثائق أو السجلات"),

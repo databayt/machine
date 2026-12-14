@@ -6,7 +6,7 @@ import { role } from "./sales-role.ts"
 export const ROLES_MONEY: Page[] = [
   role({
     id: "grants",
-    title: T("Grants writer", "كاتب المنح"),
+    title: T("Grants", "المنح"),
     lead: T("The grants writer finds money that asks for no shares, and writes the application. Non-dilutive comes first.", "كاتب المنح يجد مالاً لا يطلب حصصاً، ويكتب الطلب. والتمويل غير المخفِّف للملكية أولاً."),
     start: ["A grant call opens", "تُفتح دعوة منحة"],
     find: ["It sweeps grant calls and foundation pages", "يمسح دعوات المنح وصفحات المؤسسات"],
@@ -42,7 +42,7 @@ export const ROLES_MONEY: Page[] = [
   }),
   role({
     id: "programmes",
-    title: T("Programmes manager", "مدير البرامج"),
+    title: T("Programmes", "البرامج"),
     lead: T("The programmes manager applies to the places that help a young company grow: accelerators, hubs and fellowships.", "مدير البرامج يقدّم إلى الأماكن التي تساعد الشركة الناشئة على النمو: المسرّعات والحاضنات والزمالات."),
     start: ["An intake opens", "يُفتح باب القبول"],
     find: ["It reads programme calendars and intake pages", "يقرأ تقاويم البرامج وصفحات القبول"],
@@ -77,7 +77,7 @@ export const ROLES_MONEY: Page[] = [
   }),
   role({
     id: "investors",
-    title: T("Investor relations", "علاقات المستثمرين"),
+    title: T("Investors", "المستثمرون"),
     lead: T("Investor relations keeps the investor list warm and writes the first note. Business decides whether to raise.", "علاقات المستثمرين تُبقي قائمة المستثمرين دافئة وتكتب الرسالة الأولى. والأعمال تقرر هل نجمع تمويلاً."),
     start: ["An investor fits the stage and the sector", "مستثمر يناسب المرحلة والقطاع"],
     find: ["It reads fund pages, portfolios and deal news", "يقرأ صفحات الصناديق ومحافظها وأخبار الصفقات"],
@@ -112,7 +112,7 @@ export const ROLES_MONEY: Page[] = [
   }),
   role({
     id: "perks",
-    title: T("Perks manager", "مدير المزايا"),
+    title: T("Perks", "المزايا"),
     lead: T("The perks manager claims what platforms give young companies for free: credits, plans and discounts that cut the bill.", "مدير المزايا يطالب بما تمنحه المنصات للشركات الناشئة مجاناً: أرصدة وخطط وخصومات تخفض الفاتورة."),
     start: ["A startup or nonprofit programme is found", "يُعثر على برنامج للشركات الناشئة أو غير الربحية"],
     find: ["It reads platform startup pages", "يقرأ صفحات الشركات الناشئة لدى المنصات"],

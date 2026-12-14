@@ -57,7 +57,7 @@ export const MARKETING_CONTENT: Page[] = [
       },
     ],
   },
-  ready(P, "write", T("Draft a post", "اكتب منشوراً"), T("For one post, on one channel, for one brand.", "لمنشور واحد، على قناة واحدة، لعلامة واحدة."), {
+  ready(P, "write", T("Write", "الكتابة"), T("For one post, on one channel, for one brand.", "لمنشور واحد، على قناة واحدة، لعلامة واحدة."), {
     flow: [
       S("start", "You give the topic, the brand and the channel", "تعطي الموضوع والعلامة والقناة"),
       S("step", "It reads the code and docs behind any claim", "يقرأ الشيفرة والوثائق خلف كل ادعاء"),
@@ -79,7 +79,7 @@ export const MARKETING_CONTENT: Page[] = [
       T("No real names, faces or data of students or parents. No invented number, price or date.", "لا أسماء ولا وجوه ولا بيانات حقيقية للطلاب أو أولياء الأمور. ولا رقم ولا سعر ولا تاريخ مختلَق."),
     ],
   }),
-  ready(P, "feature", T("Post a feature", "منشور عن ميزة"), T("For a post that explains one thing the product does today.", "لمنشور يشرح أمراً واحداً يفعله المنتج اليوم."), {
+  ready(P, "feature", T("Feature", "الميزة"), T("For a post that explains one thing the product does today.", "لمنشور يشرح أمراً واحداً يفعله المنتج اليوم."), {
     flow: [
       S("start", "You name the feature, the brand and the channel", "تسمّي الميزة والعلامة والقناة"),
       S("step", "It reads the feature's code and docs first", "يقرأ شيفرة الميزة ووثائقها أولاً"),
@@ -103,7 +103,7 @@ export const MARKETING_CONTENT: Page[] = [
       T("It stops at a draft. Approval and publishing are separate steps.", "يتوقف عند المسودة. والاعتماد والنشر خطوتان منفصلتان."),
     ],
   }),
-  ready(P, "review", T("Draft quality", "جودة المسودات"), T("For the content line of the Friday review: how many drafts were approved first time, and how many still wait.", "لسطر المحتوى في مراجعة الجمعة: كم مسودة اعتُمدت من أول مرة، وكم ما زالت تنتظر."), {
+  ready(P, "review", T("Quality", "الجودة"), T("For the content line of the Friday review: how many drafts were approved first time, and how many still wait.", "لسطر المحتوى في مراجعة الجمعة: كم مسودة اعتُمدت من أول مرة، وكم ما زالت تنتظر."), {
     flow: [
       S("start", "You ask, or Friday's review asks", "تسأل أنت، أو تسأل مراجعة الجمعة"),
       S("step", "It counts the drafts decided this week from the draft queue", "يعدّ المسودات التي حُسمت هذا الأسبوع من طابور المسودات"),
