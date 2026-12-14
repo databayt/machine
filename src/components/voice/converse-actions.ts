@@ -10,7 +10,6 @@ export interface ConverseStart {
   /** The sub-department and block selected: the brain looks there first, then wider. */
   sub?: string
   block?: string
-  history?: { role: "user" | "assistant"; text: string }[]
   /** The screen's short name (`chat`, `settings/voice`). */
   screen?: string
   /** The messages on screen, oldest first; null or empty when none may go. */
@@ -32,7 +31,6 @@ export async function converseStart(o: ConverseStart, onEvent: (e: ConverseEvent
     repo: o.repo ?? null,
     sub: o.sub ?? null,
     block: o.block ?? null,
-    history: (o.history ?? []).slice(-20),
     screen: o.screen ?? null,
     chat: o.chat ?? null,
     privateChat: o.privateChat ?? true,

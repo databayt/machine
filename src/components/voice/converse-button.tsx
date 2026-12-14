@@ -10,32 +10,17 @@ import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { Converse } from "./converse"
 import { SeatConverse } from "./seat-converse"
-import type { ConverseLine } from "./converse-pure"
 
-/** The spoken conversation, archived per department and repo on this computer: never shown, sent back as context. */
-const KEEP = 60
-const archiveKey = (c?: { dept?: string; repo?: string }) => `kun.converse.${c?.dept ?? "-"}.${c?.repo ?? "-"}`
+/**
+ * Every opening starts fresh (machine#230): no words of an earlier conversation go to kun. Older builds kept them under this
+ * prefix; what they left is deleted.
+ */
+const OLD_ARCHIVE = "kun.converse."
+function dropOldArchive(): void {
+  for (const key of Object.keys(localStorage)) if (key.startsWith(OLD_ARCHIVE)) localStorage.removeItem(key)
+}
+
 type Turn = { role: "user" | "assistant"; text: string }
-function readArchive(key: string): Turn[] {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(key) ?? "[]")
-    return Array.isArray(v) ? (v as Turn[]).filter((t) => t && typeof t.text === "string") : []
-  } catch {
-    return []
-  }
-}
-function archive(key: string, lines: ConverseLine[]) {
-  const turns: Turn[] = lines.map((l) => ({
-    role: l.who === "you" ? "user" : "assistant",
-    text: l.text.trim(),
-  }))
-  if (!turns.length) return
-  try {
-    localStorage.setItem(key, JSON.stringify([...readArchive(key), ...turns].slice(-KEEP)))
-  } catch {
-    /* storage full: the talk still happened */
-  }
-}
 
 interface Props {
   lang: Locale
@@ -56,7 +41,10 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
    */
   const [engine, setEngine] = useState<"chatgpt" | "kun">("kun")
   const [notice, setNotice] = useState<string | undefined>()
-  useEffect(() => setAvailable(isTauri()), [])
+  useEffect(() => {
+    dropOldArchive()
+    setAvailable(isTauri())
+  }, [])
   if (!available) return null
   const label = lang === "ar" ? "محادثة صوتية" : "Voice conversation"
   return (
@@ -89,10 +77,7 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
                 setNotice(`${lang === "ar" ? "صوت كن بدل ChatGPT" : "Kun voice instead of ChatGPT"}: ${why}`)
                 setEngine("kun")
               }}
-              onClose={(lines) => {
-                archive(archiveKey(context), lines)
-                setOpen(false)
-              }}
+              onClose={() => setOpen(false)}
             />
           ) : (
             <Converse
@@ -103,12 +88,8 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
               sub={context?.sub}
               block={context?.block}
               chat={context?.chat}
-              history={readArchive(archiveKey(context)).slice(-20)}
               onHandoff={onHandoff}
-              onClose={(lines) => {
-                archive(archiveKey(context), lines)
-                setOpen(false)
-              }}
+              onClose={() => setOpen(false)}
             />
           ),
           document.body,

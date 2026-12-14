@@ -129,7 +129,7 @@ decode and on every reply, so Arabic spoken on an English page was decoded as En
 ## Commands (plugin `voice`)
 | Command | Args | Returns |
 |---|---|---|
-| `voice_converse_start` | `lang: "ar"\|"en"\|null`, `dept?`, `repo?`, `history?: {role:"user"\|"assistant", text}[]` (≤ 20), `screen?`, `chat?: {role, text}[]\|null`, `privateChat`, `utcOffsetMin`, `onEvent: Channel<ConverseEvent>` | `u32` id. Starting cancels any converse or dictation session before it. See Privacy. |
+| `voice_converse_start` | `lang: "ar"\|"en"\|null`, `dept?`, `repo?`, `screen?`, `chat?: {role, text}[]\|null`, `privateChat`, `utcOffsetMin`, `onEvent: Channel<ConverseEvent>` | `u32` id. Starting cancels any converse or dictation session before it. See Privacy. |
 | `voice_converse_feed` | raw body: LE f32 mono; headers `x-session`, `x-rate` (same as `voice_session_feed`) | `()` |
 | `voice_converse_playback` | `session: u32`, `playing: bool` | `()`: the page says whether reply audio is audible now (barge-in only counts while `true`). |
 | `voice_converse_interrupt` | `session: u32` | `()`: cancel the reply in flight (tap on the orb). |
@@ -153,6 +153,10 @@ decode and on every reply, so Arabic spoken on an English page was decoded as En
 | `notice` | `text` | a hint, not an error (a better voice can be installed) |
 | `error` | `msg` | shown once, the session goes on |
 | `closed` | | after stop |
+
+## Every opening starts fresh (machine#230)
+The history a turn carries is what was said since this opening, and nothing earlier. Nothing of a conversation is kept for the
+next one; the `kun.converse.*` keys older builds kept are deleted when the voice button mounts.
 
 ## Brain: `POST /api/machine/talk` (kun)
 Body `{ text, lang, history: {role,text}[] (≤20), dept?, repo?, sub?, block?, screen?, time?, chat? }`: an unset optional field is left out, never `null` (kun refuses it), machine-token auth like `/api/machine/front`.

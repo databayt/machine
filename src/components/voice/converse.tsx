@@ -42,8 +42,6 @@ export interface ConverseProps {
    * while the conversation is open. No getter: nothing of a chat is sent.
    */
   chat?: () => { role: "user" | "assistant"; text: string }[] | null
-  /** Earlier spoken turns (the archive): the brain starts with them as context. Never shown. */
-  history?: { role: "user" | "assistant"; text: string }[]
   /** Why this is the Kun voice and not ChatGPT's (shown under the status, small). */
   notice?: string
   /** The brain asked for real work: send `text` to the chat for `dept`. */
@@ -52,7 +50,7 @@ export interface ConverseProps {
   onClose: (lines: ConverseLine[]) => void
 }
 
-export function Converse({ lang, dept, repo, sub, block, chat, history, notice, onHandoff, onClose }: ConverseProps) {
+export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff, onClose }: ConverseProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [s, dispatch] = useReducer(reduce, initialState)
@@ -138,7 +136,7 @@ export function Converse({ lang, dept, repo, sub, block, chat, history, notice, 
         sent.current = live.current.chat ? chatSignature(now ?? null) : null
         const screenName = screenOf(window.location.pathname)
         const privateChat = live.current.chat ? now === null : false
-        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, history, screen: screenName, chat: now ?? null, privateChat }, onEvent)
+        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, screen: screenName, chat: now ?? null, privateChat }, onEvent)
         if (dead) {
           void converseStop(id).catch(() => {})
           return
@@ -254,7 +252,7 @@ export function Converse({ lang, dept, repo, sub, block, chat, history, notice, 
             {voiceNote}
           </p>
         )}
-        {/* Voice only: the words are kept (onClose archives them), not shown. A reply with no audio is the exception. */}
+        {/* Voice only: the words are not shown (onClose hands them back). A reply with no audio is the exception. */}
         {unvoiced && (
           <p dir="auto" className="w-full max-w-xl text-balance text-center text-[15px] leading-6 text-foreground">
             {unvoiced}

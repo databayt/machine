@@ -11,7 +11,7 @@ mod notice;
 use super::{
     actions::{SESSIONS, feed_args, prepare},
     converse::{
-        self, CURRENT, ConverseConfig, HISTORY_MAX,
+        self, CURRENT, ConverseConfig,
         io::{Brain, Speaker},
         screen::Look,
     },
@@ -38,7 +38,7 @@ fn brain() -> Arc<dyn Brain> {
 }
 
 /// `voice_converse_start` — begins a live conversation on `on_event`; returns its id. `lang` is `ar` / `en` / `auto`,
-/// `history` the turns so far (the last 20 are kept), `dept`, `repo`, `sub` and `block` scope the hotwords and the brain (narrowest first). Every
+/// `dept`, `repo`, `sub` and `block` scope the hotwords and the brain (narrowest first). Every
 /// department may talk, a private one too (owner, 2026-12-13): the turns go to kun's talk route. What is on screen goes
 /// with them (machine#223): `screen` and the time (from `utc_offset_min`) always, the messages of `chat` only from a chat
 /// that is not private in a department whose data may leave (`validation::chat_may_go`, run again on every push).
@@ -50,7 +50,6 @@ pub(super) async fn voice_converse_start(
     repo: Option<String>,
     sub: Option<String>,
     block: Option<String>,
-    history: Option<Vec<ChatTurn>>,
     screen: Option<String>,
     chat: Option<Vec<ChatTurn>>,
     private_chat: Option<bool>,
@@ -72,9 +71,6 @@ pub(super) async fn voice_converse_start(
     if let Some(chat) = chat {
         look.push_chat(chat, private_chat);
     }
-    let mut history = history.unwrap_or_default();
-    history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
-    history.drain(..history.len().saturating_sub(HISTORY_MAX));
     let sink: converse::ConverseSink = Arc::new(move |e| {
         let _ = on_event.send(e);
     });
@@ -84,7 +80,7 @@ pub(super) async fn voice_converse_start(
         // kun runs as several instances, each slow on its first request: wake them now and while this conversation is open.
         super::talk::keep_awake(id, active.clone());
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
-        (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (history, dept, repo, sub, block, now);
+        (cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (dept, repo, sub, block, now);
         cfg.look = look;
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
