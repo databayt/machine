@@ -10,7 +10,7 @@ use std::{
 use serde_json::{Value, json};
 
 use super::{
-    converse::io::{Brain, BrainEvent, BrainRequest},
+    converse::io::{Brain, BrainEvent, BrainRequest, NowNote},
     types::ReplySource,
 };
 use crate::network::api::HttpApi;
@@ -34,7 +34,10 @@ fn api() -> Result<&'static HttpApi, String> {
 /// Opens the connection to kun and has it build the company brief for this person, department, repo and language
 /// when a conversation starts (kun#449), so the first turn pays for neither a TLS handshake nor a brief. With no
 /// language yet, both are built. Fire and forget: a failure only means it was not warmed.
-pub(super) fn warm(lang: Option<&str>, place: [Option<&str>; 4]) {
+pub(super) fn warm(lang: Option<&str>, place: [Option<&str>; 4], now: &NowNote) {
+    if place[0] == Some("video") {
+        build_now(now.clone());
+    }
     let [dept, repo, sub, block] = place.map(|p| p.map(str::to_owned));
     let langs: Vec<&'static str> = match lang {
         Some("ar") => vec!["ar"],
@@ -48,6 +51,20 @@ pub(super) fn warm(lang: Option<&str>, place: [Option<&str>; 4]) {
             let body = json!({ "lang": lang, "dept": dept, "repo": repo, "sub": sub, "block": block }).to_string();
             let ok = crate::network::api::Api::post(api, "/api/machine/talk/warm", body).await.is_ok();
             tracing::debug!("talk: warmed the {lang} brief in {} ms (ok: {ok})", t.elapsed().as_millis());
+        }
+    });
+}
+
+/// In the Video department: builds the `now` note from the local ledger, once, in the background (kun#449). A Mac with no
+/// ledger, no kun checkout or no films builds nothing, and the turns then carry none.
+fn build_now(now: NowNote) {
+    tauri::async_runtime::spawn(async move {
+        let t = std::time::Instant::now();
+        if let Some(note) = crate::production::now_note().await {
+            tracing::debug!("talk: the video note is ready ({} bytes, {} ms)", note.len(), t.elapsed().as_millis());
+            now.set(note);
+        } else {
+            tracing::debug!("talk: no video note on this computer");
         }
     });
 }
@@ -96,7 +113,12 @@ impl Lines {
 #[must_use]
 pub(super) fn request_body(req: &BrainRequest) -> String {
     let history: Vec<Value> = req.history.iter().map(|t| json!({ "role": t.role, "text": t.text })).collect();
-    json!({ "text": req.text, "lang": req.lang, "history": history, "dept": req.dept, "repo": req.repo, "sub": req.sub, "block": req.block }).to_string()
+    let mut body = json!({ "text": req.text, "lang": req.lang, "history": history, "dept": req.dept, "repo": req.repo, "sub": req.sub, "block": req.block });
+    // Only when the ledger note was ready; without it the body is the same as it always was.
+    if let Some(now) = req.now.as_deref().filter(|n| !n.is_empty()) {
+        body["now"] = json!(now);
+    }
+    body.to_string()
 }
 
 /// The same spoken-style instruction the server uses, for the 2B.

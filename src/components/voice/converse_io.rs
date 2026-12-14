@@ -1,7 +1,7 @@
 //! The two seams of a conversation: the brain that writes the reply and the speaker that voices a sentence. Real
 //! ones are `talk.rs` and `speaker.rs`; tests use fakes, so no model, network or microphone is needed.
 
-use std::sync::{Arc, atomic::AtomicBool};
+use std::sync::{Arc, OnceLock, atomic::AtomicBool};
 
 use crate::voice::types::{ChatTurn, ReplySource};
 
@@ -18,6 +18,22 @@ pub enum BrainEvent {
     Error(String),
 }
 
+/// The `now` note of one conversation (what the video ledger on this Mac says): empty until it is built, set at most once in
+/// the background. A turn reads it without waiting, so a turn made before it is ready carries none.
+#[derive(Debug, Clone, Default)]
+pub struct NowNote(Arc<OnceLock<String>>);
+
+impl NowNote {
+    pub fn set(&self, note: String) {
+        let _ = self.0.set(note);
+    }
+
+    #[must_use]
+    pub fn get(&self) -> Option<String> {
+        self.0.get().cloned()
+    }
+}
+
 /// One turn put to the brain.
 #[derive(Debug, Clone)]
 pub struct BrainRequest {
@@ -31,6 +47,8 @@ pub struct BrainRequest {
     /// The sub-department and block the chat is on: kun searches there first, then wider (kun#449).
     pub sub: Option<String>,
     pub block: Option<String>,
+    /// The ledger note of a Video conversation, when it was ready (kun's `now`).
+    pub now: Option<String>,
     /// Set when the turn is cancelled: stop reading and return.
     pub cancel: Arc<AtomicBool>,
 }

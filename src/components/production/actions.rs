@@ -6,7 +6,7 @@ use tauri::{Runtime, ipc::Invoke};
 use super::{
     assets::{BRANDS, brand_in, exist_in, thumb_of},
     brand::{Brand, parse_brand},
-    config::{GATES_SCRIPT, GATES_TIMEOUT, LIST_TIMEOUT, READY_TIMEOUT, LOCK_TIMEOUT, NETWORK_TIMEOUT, STATUS_TIMEOUT},
+    config::{LIST_TIMEOUT, READY_TIMEOUT, LOCK_TIMEOUT, NETWORK_TIMEOUT, STATUS_TIMEOUT},
     films::{projects_root, status_in},
     list::{FilmSummary, parse_list},
     network::{NETWORK_SCRIPT, TOOLS_SCRIPT, ToolReady, check_graph, parse_tools},
@@ -129,19 +129,10 @@ async fn production_tools() -> Result<Vec<ToolReady>, ProductionError> {
 #[tauri::command]
 async fn production_queue(repo: Option<String>) -> Result<Vec<QueueRow>, ProductionError> {
     let repo = repo.unwrap_or_default();
-    let args = list_args(&repo)?;
-    let films = run_produce(args, LIST_TIMEOUT).await.and_then(|out| {
-        json_of(&out).filter(Value::is_array).map(|raw| parse_list(&raw)).ok_or_else(|| ProductionError::Run("produce printed something that is not a list".to_owned()))
-    });
-    let gates = run_kun_script(GATES_SCRIPT, vec!["gates".to_owned(), "--json".to_owned()], GATES_TIMEOUT).await.ok().and_then(|out| json_of(&out));
-    let films = match films {
-        Ok(f) => f,
-        Err(e) if gates.is_none() => return Err(e),
-        Err(_) => Vec::new(),
-    };
+    let ledger = super::ledger::load(&repo).await?;
     let login = crate::settings::load().map(|s| s.login).unwrap_or_default();
     let kun = pack::kun_dir().ok().map(|d| d.display().to_string());
-    Ok(queue_rows(gates.as_ref(), &films, &repo, &login, kun.as_deref()))
+    Ok(queue_rows(ledger.gates.as_ref(), &ledger.films, &repo, &login, kun.as_deref()))
 }
 
 /// `production_ready` — the machine's readiness for the line (`produce readiness --json`), failures first. A kun without it answers an error.

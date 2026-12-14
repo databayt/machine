@@ -18,3 +18,4 @@ export * from "./contract-team.ts";
 export * from "./contract-pool.ts";
 export * from "./contract-notes.ts";
 export * from "./contract-front.ts";
+export * from "./contract-films.ts";

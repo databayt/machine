@@ -68,6 +68,8 @@ pub struct ConverseConfig {
     pub repo: Option<String>,
     pub sub: Option<String>,
     pub block: Option<String>,
+    /// Filled in the background when the conversation is in Video (`talk::warm`).
+    pub now: io::NowNote,
     /// The speech model's id, for the turn log.
     pub model: Option<String>,
     /// Receives one row per finished turn.
@@ -83,7 +85,7 @@ impl ConverseConfig {
         session.vad.hangover = HANGOVER_FRAMES;
         session.vad.early = EARLY_FRAMES;
         session.hold = Some(Arc::new(hold::HoldLink::default()));
-        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, model: None, log: None, ack: false }
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), model: None, log: None, ack: false }
     }
 }
 
@@ -125,6 +127,7 @@ struct Actor {
     repo: Option<String>,
     sub: Option<String>,
     block: Option<String>,
+    now: io::NowNote,
     history: Vec<ChatTurn>,
     brain: Arc<dyn Brain>,
     speaker: Arc<dyn Speaker>,

@@ -41,6 +41,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         repo: cfg.repo,
         sub: cfg.sub,
         block: cfg.block,
+        now: cfg.now,
         history: cfg.history,
         brain,
         speaker,

@@ -12,6 +12,7 @@ fn req(lang: &str) -> BrainRequest {
         repo: None,
         sub: None,
         block: None,
+        now: None,
         cancel: Arc::new(AtomicBool::new(false)),
     }
 }
@@ -72,4 +73,26 @@ fn the_local_prompt_is_spoken_style_in_the_persons_language() {
 fn the_failure_line_is_in_the_persons_language_first() {
     assert!(failure_text("ar").starts_with("لا"));
     assert!(failure_text("en").starts_with("I cannot"));
+}
+
+#[test]
+fn the_video_note_goes_in_the_body_only_when_it_is_ready() {
+    let mut r = req("en");
+    let plain = request_body(&r);
+    assert!(!plain.contains("\"now\""), "{plain}");
+    r.now = Some("Open film: intro (hogwarts). Next stage: edit.".into());
+    let v: serde_json::Value = serde_json::from_str(&request_body(&r)).unwrap();
+    assert_eq!(v["now"], "Open film: intro (hogwarts). Next stage: edit.");
+    assert_eq!(v["text"], "what is next");
+    r.now = Some(String::new());
+    assert_eq!(request_body(&r), plain);
+}
+
+#[test]
+fn the_note_is_set_once_and_read_without_waiting() {
+    let n = NowNote::default();
+    assert_eq!(n.get(), None);
+    n.set("a".into());
+    n.set("b".into());
+    assert_eq!(n.clone().get().as_deref(), Some("a"));
 }

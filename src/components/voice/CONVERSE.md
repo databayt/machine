@@ -94,6 +94,24 @@ Answers `text/event-stream`: `data: {"type":"delta","text":"…"}`, `data: {"typ
 (then the app falls back to the on-device 2B). Haiku on the front lane's key and monthly cap; replies are
 spoken style: 1–3 short sentences, the person's language, no markdown, no lists.
 
+### The `now` note (Video only)
+Body may also carry `now`: one line of plain English from this Mac's video ledger, for questions like "where is the intro film?":
+`Open film: <title> (<brand>). Next stage: <stage>. Gate waiting: <film>: <gate>, <N> days. … <N> other films open.` The most
+recently updated open film first, then at most three gates waiting (oldest first), then the count of the other open films; a
+part that does not fit is dropped from the end. At most 600 bytes of UTF-8, cut on a character, one line, no paths, no script text.
+
+It is built once, in the background, when a conversation starts in the Video department (the moment `talk::warm` runs):
+`production::now_note()` reads `produce list --json` and `video-jobs.mjs gates --json` (never `produce readiness`) and the result
+is kept in the conversation's `NowNote` (`converse_io.rs`, a `OnceLock`). A turn only reads it: a turn made before it is ready
+carries none, and outside Video, or on a Mac with no ledger, no kun checkout or no films, nothing is built and the body is exactly
+what it was before.
+
+### The film mirror
+The same Mac sends kun a summary of each film (`POST /api/machine/films`, the shape is `contract-films.ts`) so a teammate's voice on
+a Mac with no ledger can answer too. `production::push_mirror()` runs on the heartbeat's tick (`network::pass`), the first one
+being shortly after start, and posts only when the content hash differs from the last accepted push (kept in memory). A Mac with no
+films sends nothing. Failures are debug logs only; a 404 (kun without the route) silences it for an hour.
+
 ## Targets
 End of user speech → first `reply_audio`: ≤ 1.5 s p50. Barge-in → audio stops: ≤ 300 ms.
 

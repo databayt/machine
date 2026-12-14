@@ -60,6 +60,8 @@ pub(super) async fn run_real() -> Result<HealthReport, NetError> {
     if cycle.unread.is_ok() {
         let left = crate::tasks::flush_outbox(&api).await;
         emit("tasks:receipts", serde_json::json!({ "count": left }));
+        // The film mirror rides the same tick, off to the side: it never holds the health report back.
+        tauri::async_runtime::spawn(crate::production::push_mirror());
     }
     *LAST.lock().unwrap_or_else(PoisonError::into_inner) = Some(cycle.report.clone());
     emit(

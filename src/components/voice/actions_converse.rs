@@ -51,7 +51,8 @@ pub(super) async fn voice_converse_start(
     #[cfg(target_os = "macos")]
     super::speaker_av::warm(lang.as_deref());
     // And the connection to kun's talk route, while the person is still speaking.
-    super::talk::warm(lang.as_deref(), [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()]);
+    let now = converse::io::NowNote::default();
+    super::talk::warm(lang.as_deref(), [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()], &now);
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
     history.drain(..history.len().saturating_sub(HISTORY_MAX));
@@ -63,7 +64,7 @@ pub(super) async fn voice_converse_start(
         notice::check(lang.as_deref(), id, active.clone(), tell);
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         cfg.session.interims = ready.interims;
-        (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block) = (history, dept, repo, sub, block);
+        (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (history, dept, repo, sub, block, now);
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
         cfg.log = Some(Arc::new(super::turnlog::append));
