@@ -42,14 +42,14 @@ test("the seven stations of the orderchain are complete pages under the chain", 
   }
 })
 
-test("every parent names an existing page, depth stays within 5, and a page follows its parent", () => {
+test("every parent names an existing page, depth stays within 6, and a page follows its parent", () => {
   PAGES.forEach((p, i) => {
     if (p.parent) {
       const at = PAGES.findIndex((q) => q.id === p.parent)
       assert.ok(at >= 0, `${p.id}: parent ${p.parent} does not exist`)
       assert.ok(at < i, `${p.id}: comes before its parent ${p.parent}`)
     }
-    assert.ok(depthOf(p, PAGES) <= 5, `${p.id}: deeper than 5`)
+    assert.ok(depthOf(p, PAGES) <= 6, `${p.id}: deeper than 6`)
   })
   assert.equal(depthOf(PAGES.find((p) => p.id === "order")!, PAGES), 0)
   assert.equal(depthOf(PAGES.find((p) => p.id === "order-gate")!, PAGES), 1)
@@ -321,4 +321,15 @@ test("every page is named in one word, and each running sub-department has Sprin
     assert.deepEqual(childrenOf(sub, PAGES).map((p) => p.title.en), ["Sprint", "Queue", "Jobs", "Prompts"])
     assert.ok(childrenOf(`${sub}-prompts`, PAGES).length > 0, `${sub}: no ready request under Prompts`)
   }
+})
+
+test("Outreach's queue lists the four brands in order, each with its lanes", () => {
+  const queue = "order-department-sales-outreach-queue"
+  const lanes = childrenOf(queue, PAGES).map((b) => [b.title.en, childrenOf(b.id, PAGES).map((p) => p.title.en)])
+  assert.deepEqual(lanes, [
+    ["Hogwarts", ["Schools", "Funding"]],
+    ["Mkan", ["Hosts", "Brokers", "Tenants"]],
+    ["Kun", ["Studios", "Sponsors"]],
+    ["Databayt", ["Businesses", "Partners", "Funding"]],
+  ])
 })

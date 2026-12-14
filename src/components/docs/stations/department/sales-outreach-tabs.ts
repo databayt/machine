@@ -2,6 +2,7 @@
 // (sales.outreach); the jobs are kun/departments/sales/settings.json with each job's time as this Mac schedules it.
 import type { SubPages } from "../sub-pages.ts"
 import { B, S, T } from "../helpers.ts"
+import { QUEUE_CARDS, QUEUE_PAGES } from "./sales-outreach-queue.ts"
 
 export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages["sprint"]["plan"] } = {
   plan: {
@@ -32,7 +33,7 @@ export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages[
     ],
   },
   queue: {
-    lead: T("The schools that send next, for Hogwarts. Open it from the gear on the home page, under Outreach.", "المدارس التي تُراسَل تالياً، لهوغورتس. تُفتح من ترس الصفحة الرئيسية، تحت التواصل."),
+    lead: T("Who is messaged next, for each brand and each of its lanes. The app's Queue tab shows Hogwarts schools.", "من يُراسَل تالياً، لكل علامة ولكل مسار من مساراتها. وتبويب الطابور في التطبيق يعرض مدارس هوغورتس."),
     flow: [
       S("start", "A school is drawn from the fit ranking", "تُسحب مدرسة من ترتيب الملاءمة"),
       S("ask", "Is its wave approved?", "هل اعتُمدت موجتها؟", undefined, undefined, [
@@ -40,9 +41,11 @@ export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages[
         B("yes", "نعم", [S("end", "You open each chat and send it", "تفتح كل محادثة وترسلها")]),
       ]),
     ],
+    cards: QUEUE_CARDS,
+    pages: QUEUE_PAGES,
     blocks: [
       {
-        head: T("What you see", "ما تراه"),
+        head: T("What you see in the app", "ما تراه في التطبيق"),
         items: [
           T("One school per slide with the message it will get, up to 12 slides.", "مدرسة في كل شريحة مع رسالتها، حتى 12 شريحة."),
           T("Config queue lists them all; a school opens its dialog.", "ضبط الطابور يعرضها كلها؛ والمدرسة تفتح نافذتها."),

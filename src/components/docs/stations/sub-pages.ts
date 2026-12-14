@@ -6,7 +6,8 @@ import { sprintRunId, sprintRunPage, STANDARD_PROMPT, type RunCase, type SprintP
 
 export interface SubPages {
   sprint: { plan: SprintPlan; first: RunCase }
-  queue: { lead: Text; flow: FlowStep[]; blocks: Block[] }
+  /** `pages`: the folders under Queue (Outreach: a brand, then its lanes). */
+  queue: { lead: Text; flow: FlowStep[]; blocks: Block[]; cards?: PageCard[]; pages?: Page[] }
   jobs: { lead: Text; flow: FlowStep[]; blocks: Block[] }
   /** The ready requests: their cards and their pages, in the same order. */
   prompts: { cards: PageCard[]; pages: Page[] }
@@ -29,8 +30,13 @@ export const subPages = (parent: string, sub: Text, of: SubPages): Page[] => {
       parent,
       title: T("Queue", "الطابور"),
       lead: of.queue.lead,
-      blocks: [{ head: T("The way through the queue", "الطريق في الطابور"), flow: of.queue.flow }, ...of.queue.blocks],
+      blocks: [
+        ...(of.queue.cards ? [{ head: T("The brands", "العلامات"), cards: of.queue.cards }] : []),
+        { head: T("The way through the queue", "الطريق في الطابور"), flow: of.queue.flow },
+        ...of.queue.blocks,
+      ],
     },
+    ...(of.queue.pages ?? []),
     {
       id: `${parent}-jobs`,
       parent,
