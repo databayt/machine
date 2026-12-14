@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { START, batchSamples, createSeqQueue, decodePcm16, finalLines, initialState, reduce, rmsOf, type ConverseAction } from "./converse-pure.ts"
+import { ALIVE_RMS, START, batchSamples, createSeqQueue, decodePcm16, finalLines, initialState, reduce, rmsOf, type ConverseAction } from "./converse-pure.ts"
 
 const run = (evs: ConverseAction[]) => evs.reduce(reduce, initialState)
 const S = 1
@@ -57,6 +57,12 @@ test("handoff, silent input, error are recorded", () => {
   assert.equal(s.error, "boom")
   s = reduce(s, { session: S, kind: "level", rms: 0.3 })
   assert.equal(s.silent, false)
+})
+
+test("a quiet room still clears the dead-mic notice, true silence does not", () => {
+  const dead = run([START, { session: S, kind: "silent_input" }])
+  assert.equal(reduce(dead, { session: S, kind: "level", rms: ALIVE_RMS }).silent, true)
+  assert.equal(reduce(dead, { session: S, kind: "level", rms: 0.001 }).silent, false)
 })
 
 test("finalLines drops grey and empty lines", () => {

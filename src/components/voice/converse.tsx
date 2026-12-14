@@ -11,6 +11,7 @@ import type { Locale } from "@/components/local/config"
 import { converseInterrupt, converseMute, converseStart, converseStop } from "./converse-actions"
 import { createSpeaker, startMic, type Mic, type Speaker } from "./converse-audio"
 import { START, finalLines, initialState, reduce, type ConverseEvent, type ConverseLine } from "./converse-pure"
+import { errorNameOf, micFaultOf, micFaultText, micOsOf, type MicFault } from "./mic-pure"
 import { Orb, type OrbMode } from "./orb"
 
 const t = {
@@ -22,7 +23,6 @@ const t = {
   mute: { en: "Mute microphone", ar: "كتم الميكروفون" },
   unmute: { en: "Unmute microphone", ar: "إلغاء كتم الميكروفون" },
   end: { en: "End", ar: "إنهاء" },
-  micFailed: { en: "The microphone could not be opened.", ar: "تعذّر فتح الميكروفون." },
   interrupt: { en: "Interrupt", ar: "مقاطعة" },
 }
 
@@ -126,14 +126,24 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
         session.current = id
         speaker.current = createSpeaker(id, setPlaying)
         try {
-          const m = await startMic(id, (err) => setFault(String(err)))
+          const m = await startMic(
+            id,
+            (err) => setFault(String(err)),
+            (f: MicFault | null) => {
+              const say = (x: MicFault): string => micFaultText(x, micOsOf(navigator.userAgent), isAr ? "ar" : "en")
+              // Recovered: take down only the sentence the mic raised, never another fault that came since.
+              if (f) setFault(say(f))
+              else setFault((cur) => (cur === say("no_sound") || cur === say("missing") ? null : cur))
+            },
+          )
           if (dead) {
             void m.stop().catch(() => {})
             return
           }
           mic.current = m
-        } catch {
-          setFault(t.micFailed[isAr ? "ar" : "en"])
+        } catch (err) {
+          const name = errorNameOf(err)
+          setFault(micFaultText(micFaultOf(name), micOsOf(navigator.userAgent), isAr ? "ar" : "en", name))
         }
         dispatch(START)
         setReady(true)
@@ -169,7 +179,8 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
   const l = isAr ? "ar" : "en"
   const mode: OrbMode = !ready ? "idle" : playing ? "speaking" : s.phase === "thinking" ? "thinking" : s.phase === "listening" || s.phase === "speaking" ? "listening" : "idle"
   const interruptible = playing
-  const status = fault ?? s.error ?? (!ready ? t.starting[l] : s.silent ? t.silent[l] : playing ? t.speaking[l] : s.phase === "thinking" ? t.thinking[l] : t.listening[l])
+  const deadMic = s.silent && !playing
+  const status = fault ?? s.error ?? (!ready ? t.starting[l] : deadMic ? t.silent[l] : playing ? t.speaking[l] : s.phase === "thinking" ? t.thinking[l] : t.listening[l])
 
   const interrupt = () => {
     speaker.current?.stop()
@@ -193,7 +204,8 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
         <Orb mode={mode} level={level} onClick={interruptible ? interrupt : undefined} label={interruptible ? t.interrupt[l] : undefined} />
         <p
           role={fault || s.error ? "alert" : "status"}
-          className={cn("h-5 text-sm", fault || s.error || s.silent ? "text-destructive" : "text-muted-foreground")}
+          dir="auto"
+          className={cn("min-h-5 max-w-md text-balance text-center text-sm", fault || s.error || deadMic ? "text-destructive" : "text-muted-foreground")}
         >
           {status}
         </p>

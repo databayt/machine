@@ -47,6 +47,9 @@ export interface ConverseState {
 
 export const initialState: ConverseState = { phase: "idle", lines: [], turn: 0, level: 0, error: null, silent: false, handoff: null }
 
+/** Rust raises the dead-mic notice only when every sample is below 1e-4 for two seconds: any level above this is a live mic. */
+export const ALIVE_RMS = 0.0003
+
 /** Session started: the mic is open, the loop is waiting for words. */
 export const START = { kind: "start" } as const
 export type ConverseAction = ConverseEvent | typeof START
@@ -63,7 +66,7 @@ export function reduce(s: ConverseState, ev: ConverseAction): ConverseState {
     case "start":
       return { ...initialState, phase: "listening" }
     case "level":
-      return { ...s, level: ev.rms, silent: ev.rms > 0.01 ? false : s.silent }
+      return { ...s, level: ev.rms, silent: ev.rms > ALIVE_RMS ? false : s.silent }
     case "interim": {
       const text = ev.text.trim()
       const base = lastIsInterim(s.lines) ? s.lines.slice(0, -1) : s.lines

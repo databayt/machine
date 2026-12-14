@@ -2,6 +2,7 @@
 // and the microphone (the AudioWorklet tap of live.ts, batched ~100 ms into voice_converse_feed). Not server actions.
 import { conversePlayback, converseFeed } from "./converse-actions"
 import { batchSamples, createSeqQueue, decodePcm16, rmsOf } from "./converse-pure"
+import { MIC_RETRY_MS, NO_SOUND_MS, errorNameOf, isMicRetryable, type MicFault } from "./mic-pure"
 
 export interface Speaker {
   /** Queue a reply chunk (any order within a turn; it plays in seq order). */
@@ -113,26 +114,69 @@ export interface Mic {
   stop: () => Promise<void>
 }
 
-/** Opens the microphone and streams ~100 ms batches of mono f32 to Rust. Rejects when the mic is refused. */
-export async function startMic(session: number, onError?: (e: unknown) => void): Promise<Mic> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  })
-  const ctx = new AudioContext()
-  const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }))
+const CONSTRAINTS: MediaStreamConstraints = {
+  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+}
+
+/** getUserMedia, with one more try after a short wait when the device is busy. The rejection is let through as it is. */
+async function openStream(): Promise<MediaStream> {
   try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
+    return await navigator.mediaDevices.getUserMedia(CONSTRAINTS)
+  } catch (err) {
+    if (!isMicRetryable(errorNameOf(err))) throw err
+    await new Promise((r) => setTimeout(r, MIC_RETRY_MS))
+    return navigator.mediaDevices.getUserMedia(CONSTRAINTS)
   }
-  const source = ctx.createMediaStreamSource(stream)
-  const node = new AudioWorkletNode(ctx, "kun-tap-converse")
-  const rate = ctx.sampleRate
+}
+
+/**
+ * Opens the microphone and streams ~100 ms batches of mono f32 to Rust. Rejects with the browser's own error (read its
+ * `name`) when the mic is refused. `onFault(fault)` says the mic is dead for a reason; `onFault(null)` says it recovered.
+ */
+export async function startMic(session: number, onError?: (e: unknown) => void, onFault?: (fault: MicFault | null) => void): Promise<Mic> {
+  let stream = await openStream()
+  let ctx: AudioContext | null = null
+  try {
+    ctx = new AudioContext()
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {})
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }))
+    try {
+      await ctx.audioWorklet.addModule(url)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop())
+    void ctx?.close().catch(() => {})
+    throw err
+  }
+  const audio = ctx
+  let source = audio.createMediaStreamSource(stream)
+  const node = new AudioWorkletNode(audio, "kun-tap-converse")
+  const rate = audio.sampleRate
   const want = batchSamples(rate)
   let pending: Float32Array[] = []
   let have = 0
   let muted = false
   let live = true
+  let sent = 0
+  let faulted = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let reopened = false
+
+  const raise = (f: MicFault) => {
+    faulted = true
+    onFault?.(f)
+  }
+  // The worklet posts frames even in a silent room: no batch at all means a suspended context or a dead stream.
+  const watch = () => {
+    timer = setTimeout(() => {
+      if (!live || sent > 0) return
+      if (muted) return watch()
+      raise("no_sound")
+    }, NO_SOUND_MS)
+  }
+
   node.port.onmessage = (e: MessageEvent<Float32Array>) => {
     if (!live || muted) return
     pending.push(e.data)
@@ -146,9 +190,38 @@ export async function startMic(session: number, onError?: (e: unknown) => void):
     }
     pending = []
     have = 0
+    sent += 1
+    if (faulted) {
+      faulted = false
+      onFault?.(null)
+    }
     converseFeed(session, out, rate).catch((err) => onError?.(err))
   }
+
+  const onEnded = () => {
+    if (!live || reopened) return
+    reopened = true // once: a second loss is the person's to fix
+    const old = source
+    openStream().then(
+      (next) => {
+        if (!live) return void next.getTracks().forEach((t) => t.stop())
+        stream = next
+        old.disconnect()
+        source = audio.createMediaStreamSource(next)
+        source.connect(node)
+        next.getAudioTracks().forEach((t) => (t.enabled = !muted))
+        if (audio.state === "suspended") void audio.resume().catch(() => {})
+      },
+      () => {
+        if (live) raise("missing")
+      },
+    )
+  }
+  const track = stream.getAudioTracks()[0]
+  track?.addEventListener("ended", onEnded)
+
   source.connect(node)
+  watch()
   return {
     setMuted(m) {
       muted = m
@@ -160,10 +233,13 @@ export async function startMic(session: number, onError?: (e: unknown) => void):
     },
     async stop() {
       live = false
+      clearTimeout(timer)
+      track?.removeEventListener("ended", onEnded)
+      node.port.onmessage = null
       source.disconnect()
       node.disconnect()
       stream.getTracks().forEach((t) => t.stop())
-      await ctx.close().catch(() => {})
+      await audio.close().catch(() => {})
     },
   }
 }

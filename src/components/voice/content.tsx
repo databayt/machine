@@ -7,6 +7,7 @@ import { onVoiceFresh } from "@/lib/fresh"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, transcribe, voiceClean, voiceStatus, voiceWarm } from "./actions"
 import type { Snapshot } from "./hold-pure"
+import { errorNameOf, micFaultOf, micFaultText, micOsOf } from "./mic-pure"
 import { startLiveRecording, type LiveRecording } from "./live"
 import { logTiming, markText, measured } from "./timing"
 import type { ModelEvent, VoiceStatus } from "./types"
@@ -154,10 +155,11 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
       recording.current = rec
       setMode("recording")
       showDraft(draft.current ?? "") // the bar is at the cursor before the first words
-    } catch {
+    } catch (err) {
       mode.current = "idle"
       pending.current = null
-      setError(isAr ? "تعذّر الوصول إلى الميكروفون — اسمح به من إعدادات النظام." : "Cannot reach the microphone — allow it in system settings.")
+      const name = errorNameOf(err)
+      setError(micFaultText(micFaultOf(name), micOsOf(navigator.userAgent), isAr ? "ar" : "en", name))
       return
     }
     const asked = pending.current
