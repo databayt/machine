@@ -1,27 +1,11 @@
 // docs/stations/department/video-production - the Video folder's production and voiceover parts with their ready requests.
 import type { Page } from "../../config.ts"
 import { B, C, Q, ready, S, T } from "../helpers.ts"
+import { productionPages } from "./video-running.ts"
 import { ID, ONE_PIECE, ONE_STAGE, LOCKED, FREE } from "./video-phrases.ts"
 
-export const VIDEO_PRODUCTION: Page[] = [
-  // production
-  {
-    id: `${ID}-production`,
-    parent: ID,
-    title: T("Production", "الإنتاج"),
-    lead: T("Production plans a film, runs it stage by stage and follows where it stands. Video opens on this part.", "الإنتاج يخطط الفيلم وينفذه مرحلة مرحلة ويتابع أين وصل. ويفتح الفيديو على هذا الجزء."),
-    blocks: [
-      {
-        head: T("Ready requests", "طلبات جاهزة"),
-        cards: [
-          C(`${ID}-production-plan`, "Film", "Plan a new film: questions, then a plan.", "خطّط لفيلم جديد: أسئلة ثم خطة."),
-          C(`${ID}-production-continue`, "Play", "Where the film stands, then the next stage.", "أين وصل الفيلم، ثم المرحلة التالية."),
-          C(`${ID}-production-run`, "Play", "Run the locked plan to the next gate.", "شغّل الخطة المقفلة حتى البوابة التالية."),
-          C(`${ID}-production-fanout`, "Workflow", "One stage for every version at once.", "مرحلة واحدة لكل النسخ معاً."),
-        ],
-      },
-    ],
-  },
+/** The four ready requests of a film; they open from Production > Prompts. */
+const PRODUCTION_READY: Page[] = [
   ready(`${ID}-production`, "plan", T("Intro", "التعريفي"), T("For a new film. You get questions first, then a plan, and nothing is made until you agree.", "لفيلم جديد. تصلك أسئلة أولاً ثم خطة، ولا يُصنع شيء حتى توافق."), {
     flow: [
       S("start", "You say what film you want, for which brand", "تقول أي فيلم تريد، ولأي علامة"),
@@ -100,6 +84,10 @@ export const VIDEO_PRODUCTION: Page[] = [
       T("It never approves a gate.", "لا يعتمد بوابة أبداً."),
     ],
   }),
+]
+
+export const VIDEO_PRODUCTION: Page[] = [
+  ...productionPages(PRODUCTION_READY),
 
   // voiceover
   {

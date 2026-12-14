@@ -5,6 +5,7 @@ import { C, T } from "../helpers.ts"
 import { ID } from "./video-phrases.ts"
 import { VIDEO_EDIT } from "./video-edit.ts"
 import { VIDEO_LOOSE } from "./video-loose.ts"
+import { VIDEO_MORE } from "./video-more.ts"
 import { VIDEO_PRODUCTION } from "./video-production.ts"
 import { VIDEO_SCRIPT } from "./video-script.ts"
 
@@ -30,6 +31,11 @@ export const VIDEO: Page[] = [
           C(`${ID}-orders`, "ClipboardCheck", "Work orders for a teammate.", "أوامر عمل لزميل."),
           C(`${ID}-stage`, "MessageSquare", "Talk through one stage of a film.", "ناقش مرحلة واحدة من فيلم."),
           C(`${ID}-tools`, "Wrench", "Are the video tools ready?", "هل أدوات الفيديو جاهزة؟"),
+          C(`${ID}-network`, "Globe", "The whole line as one map.", "الخط كله في خريطة واحدة."),
+          C(`${ID}-toolkit`, "Package", "Every tool: used, staged or kept to read.", "كل أداة: مستعملة أو مُجهَّزة أو للقراءة."),
+          C(`${ID}-cdn`, "Server", "How a finished film reaches the CDN.", "كيف يصل الفيلم المنتهي إلى الشبكة."),
+          C(`${ID}-crm`, "Handshake", "A shipped film in the funnel, a film for a deal.", "فيلم منشور في القمع، وفيلم لصفقة."),
+          C(`${ID}-voice`, "Mic", "What the app's voice knows, and what to say.", "ما يعرفه صوت التطبيق، وماذا تقول."),
         ],
       },
       {
@@ -55,4 +61,5 @@ export const VIDEO: Page[] = [
   ...VIDEO_SCRIPT,
   ...VIDEO_EDIT,
   ...VIDEO_LOOSE,
+  ...VIDEO_MORE,
 ]

@@ -9,14 +9,14 @@ export const VIDEO_EDIT: Page[] = [
     id: `${ID}-edit`,
     parent: ID,
     title: T("Editing", "المونتاج"),
-    lead: T("Editing assembles, captions and renders the film, and cuts reels from real footage.", "المونتاج يجمّع الفيلم ويترجمه ويُخرجه، ويقصّ ريلز من لقطات حقيقية."),
+    lead: T("Editing owns the visual, edit and render stages: it builds the look, assembles and captions the film, renders its masters, and cuts reels from real footage.", "المونتاج يملك مراحل المرئيات والمونتاج والإخراج: يبني الشكل، ويجمّع الفيلم ويترجمه، ويُخرج نسخه الرئيسية، ويقصّ ريلز من لقطات حقيقية."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
         cards: [
           C(`${ID}-edit-assembly`, "Clapperboard", "Assemble a piece in FilmCraft.", "جمّع قطعة في FilmCraft."),
           C(`${ID}-edit-edit`, "Scissors", "Assemble the edit of one version.", "ركّب مونتاج نسخة واحدة."),
-          C(`${ID}-edit-render`, "Clapperboard", "Render the master and check it.", "أخرج النسخة الرئيسية وافحصها."),
+          C(`${ID}-edit-render`, "Clapperboard", "Render the master and check it.", "أخرج الملف الرئيسي وافحصه."),
           C(`${ID}-edit-reel`, "Scissors", "A short reel with Arabic captions.", "ريلز قصيرة بترجمة عربية."),
           C(`${ID}-edit-motion`, "Sparkles", "A title card or an end card.", "بطاقة عنوان أو بطاقة ختام."),
         ],
@@ -55,10 +55,10 @@ export const VIDEO_EDIT: Page[] = [
     needs: [T("The visuals and the audio of the version.", "مرئيات النسخة وصوتها."), T("The signed script.", "السكربت الموقَّع.")],
     rules: [T("Captions are in the version's own language.", "الترجمة بلغة النسخة نفسها."), ONE_STAGE, LOCKED],
   }),
-  ready(`${ID}-edit`, "render", T("Render", "الإخراج"), T("For the master file of one version.", "لملف النسخة الرئيسية الواحدة."), {
+  ready(`${ID}-edit`, "render", T("Render", "الإخراج"), T("For the master file of one version.", "للملف الرئيسي لنسخة واحدة."), {
     flow: [
       S("start", "You name the version", "تسمّي النسخة"),
-      S("step", "It renders the master from the edit", "يُخرج النسخة الرئيسية من المونتاج"),
+      S("step", "It renders the master from the edit", "يُخرج الملف الرئيسي من المونتاج"),
       S("step", "It checks the length, the shape, the sound levels and the captions", "يفحص المدة والشكل ومستويات الصوت والترجمة"),
       S("end", "You get the master and the numbers it was checked against", "تصلك النسخة والأرقام التي فُحصت بها"),
     ],
@@ -111,7 +111,7 @@ export const VIDEO_EDIT: Page[] = [
     id: `${ID}-capture`,
     parent: ID,
     title: T("Capture", "التصوير"),
-    lead: T("Capture records the real product, the only proof of a claim in a film.", "التصوير يسجّل المنتج الحقيقي، وهو الدليل الوحيد على أي ادعاء في الفيلم."),
+    lead: T("Capture owns the assets stage: it records the real product, the only proof of a claim in a film.", "التصوير يملك مرحلة الأصول: يسجّل المنتج الحقيقي، وهو الدليل الوحيد على أي ادعاء في الفيلم."),
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),

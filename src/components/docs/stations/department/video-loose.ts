@@ -44,7 +44,7 @@ export const VIDEO_LOOSE: Page[] = [
             steps: [
               S("step", "It makes the voice, the music and the effects", "يصنع الصوت والموسيقى والمؤثرات"),
               S("step", "It assembles the edit", "يركّب المونتاج"),
-              S("step", "It renders the master of each version", "يُخرج النسخة الرئيسية لكل نسخة"),
+              S("step", "It renders the master of each version", "يُخرج الملف الرئيسي لكل نسخة"),
               S("step", "It checks the master. A fail names the stage to redo", "يفحص النسخة. والفشل يسمّي المرحلة المطلوب إعادتها"),
             ],
           },

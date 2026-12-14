@@ -37,7 +37,7 @@ export const VIDEO_SCRIPT: Page[] = [
         head: T("Always true here", "ما يسري هنا دائماً"),
         items: [
           T("The script gate waits for your yes before any visual, audio, edit or render stage runs. The approve command is yours to run.", "بوابة السكربت تنتظر موافقتك قبل أن تعمل أي مرحلة للصورة أو الصوت أو المونتاج أو الإخراج. وأمر الاعتماد لك أنت."),
-          T("The narration audio is Voiceover, the film's plan and the other gates are Production, and a social post's caption is Marketing.", "الصوت المسجَّل من شأن التعليق الصوتي، وخطة الفيلم والبوابات الأخرى من شأن الإنتاج، ونص المنشور الاجتماعي من شأن التسويق."),
+          T("The narration audio is Voiceover, the film's plan, approval, the CDN and publishing are Production, and a social post's caption is Marketing.", "الصوت المسجَّل من شأن التعليق الصوتي، وخطة الفيلم والاعتماد والرفع والنشر من شأن الإنتاج، ونص المنشور الاجتماعي من شأن التسويق."),
         ],
       },
     ],
