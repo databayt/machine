@@ -13,6 +13,9 @@ name: release
 # self-signed "Kun Release Signing" identity (grants survive updates) but not notarized (no paid
 # certificate): macOS needs Privacy & Security > Open Anyway once, Windows SmartScreen "Run anyway".
 #
+# The `gate` job runs first (gate.yml: size, typecheck, tests, fmt, clippy): a tag on a commit that fails it
+# builds nothing and publishes nothing.
+#
 # The build jobs only upload workflow artifacts. The `publish` job needs all three, creates the
 # release and writes latest.json once, so the platforms can never race on it.
 on:
@@ -29,7 +32,13 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # A release is cut only from a commit that passes the same checks as a pull request. The gate runs here, on
+  # the tagged commit: an earlier run on main is not looked up, because that commit may never have had one.
+  gate:
+    uses: ./.github/workflows/gate.yml
+
   macos:
+    needs: gate
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -91,6 +100,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    needs: gate
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -164,6 +174,7 @@ jobs:
           ./scripts/windows-smoke.ps1 -Setup $setup -OldMsi old/Kun_0.3.5_x64_en-US.msi -Kun 'smoke home/kun' -Out smoke
 
   linux:
+    needs: gate
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

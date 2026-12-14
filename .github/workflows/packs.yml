@@ -1,0 +1,63 @@
+name: packs
+
+# kun's departments drive the gate: the in-repo copy of its packs (src/components/gate/packs.fixture.json) must
+# match kun's main (databayt/kun#344). The copy goes stale when kun moves, not when this repo does, so the
+# comparison is not part of the verdict on a commit: it runs every morning, and when the packs moved it opens
+# one issue (and fails, so the run shows it). The fix is on the Mac: `pnpm kun:sync`, read the diff, commit.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # kun's packs, and the script every databayt issue is opened with.
+      - uses: actions/checkout@v4
+        with:
+          repository: databayt/kun
+          path: .kun
+          sparse-checkout: |
+            departments
+            scripts/issues
+            .claude/issues.json
+          sparse-checkout-cone-mode: false
+      - name: kun's packs match the copy
+        id: compare
+        run: |
+          KUN_DIR=.kun node scripts/gate-fixture.mjs
+          if git diff --quiet -- src/components/gate/packs.fixture.json; then
+            echo "moved=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- src/components/gate/packs.fixture.json
+          fi
+      - name: Open one issue when the packs moved
+        if: steps.compare.outputs.moved == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label packs-drift --json number --jq length)
+          if [ "$open" = "0" ]; then
+            node .kun/scripts/issues/ensure.mjs --repo machine \
+              --title "kun's packs moved: sync the copy" --type chore --priority P2 --for abdout \
+              --label packs-drift --key "packs-drift-$(date -u +%F)" \
+              --body "## Outcome
+          The copy of kun's department packs matches kun's main again.
+
+          ## Acceptance
+          - [ ] On the Mac: \`pnpm kun:sync\`, the diff read, the copy and any changed routing golden committed
+          - [ ] The next run of the packs workflow passes"
+          fi
+          echo "::error::kun's packs moved since the last sync: run pnpm kun:sync on the Mac, read the diff, commit"
+          exit 1

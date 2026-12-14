@@ -1,0 +1,70 @@
+name: gate
+
+# The fast verdict on a commit, the one a pull request must pass and a release runs first:
+#   ui   — file size, typecheck, TypeScript tests
+#   rust — fmt, clippy -D warnings, tests (Linux: the cheapest runner, same code)
+# Called by machine.yml (every pull request and every push to main) and by release.yml (every tag).
+# It holds only checks that a commit can pass or fail by itself. kun's packs moving is packs.yml's job, and the
+# Windows installer is windows.yml's.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Keep in step with `rust-version` in machine/Cargo.toml.
+  RUST_MSRV: "1.95"
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm size
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  rust:
+    runs-on: ubuntu-latest
+    # A branch cancels its older run. On main every push keeps its own verdict: a run that a newer push
+    # cancelled left that commit with none, and a release could be cut from it.
+    concurrency:
+      group: machine-rust-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: machine
+    steps:
+      - uses: actions/checkout@v4
+
+      # What Tauri (webkit2gtk) and whisper.cpp (cmake + libclang for bindgen) need on Linux.
+      - name: Install system dependencies
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake clang libclang-dev pkg-config curl wget file \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_MSRV }}
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "machine -> target"
+
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
