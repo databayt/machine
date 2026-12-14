@@ -116,3 +116,18 @@ fn the_note_is_set_once_and_read_without_waiting() {
     n.set("b".into());
     assert_eq!(n.clone().get().as_deref(), Some("a"));
 }
+
+/// The whole road, by hand: `cargo test --lib voice::talk::tests::live -- --ignored --nocapture`. It asks kun one short
+/// question with this computer's own token, from a chat with nothing selected (the turn that was refused: machine#216).
+#[test]
+#[ignore = "calls kun with this computer's token and spends a little of the voice budget"]
+fn live_a_turn_asked_from_nowhere_is_answered() {
+    let ask = BrainRequest { text: "Say hello in five words.".into(), history: Vec::new(), dept: None, ..req("en") };
+    let mut events = Vec::new();
+    let asked = std::time::Instant::now();
+    TalkBrain.run(&ask, &mut |e| events.push((asked.elapsed().as_millis(), e)));
+    println!("{events:#?}");
+    assert!(events.iter().any(|(_, e)| matches!(e, BrainEvent::Delta(_))), "no words");
+    assert!(matches!(events.last(), Some((_, BrainEvent::Done(ReplySource::Haiku)))), "not answered by kun");
+    assert!(!events.iter().any(|(_, e)| matches!(e, BrainEvent::Error { .. })));
+}
