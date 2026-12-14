@@ -33,7 +33,7 @@ export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages[
     ],
   },
   queue: {
-    lead: T("Who is messaged next, for each brand and each of its lanes. The app's Queue tab shows Hogwarts schools.", "من يُراسَل تالياً، لكل علامة ولكل مسار من مساراتها. وتبويب الطابور في التطبيق يعرض مدارس هوغورتس."),
+    lead: T("Who is messaged next, for each brand and each of its lanes. The app's Queue tab has the same brands and lanes.", "من يُراسَل تالياً، لكل علامة ولكل مسار من مساراتها. وتبويب الطابور في التطبيق فيه العلامات والمسارات نفسها."),
     flow: [
       S("start", "A school is drawn from the fit ranking", "تُسحب مدرسة من ترتيب الملاءمة"),
       S("ask", "Is its wave approved?", "هل اعتُمدت موجتها؟", undefined, undefined, [

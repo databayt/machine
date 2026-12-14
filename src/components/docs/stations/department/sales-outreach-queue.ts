@@ -1,9 +1,9 @@
-// docs/stations/department/sales-outreach-queue — Outreach's queue as a folder: the four brands, and in each the lanes it messages.
-// A lane is who receives the message. Each brand lists its own buyers first, then the four every brand has (sales-outreach-lanes).
+// docs/stations/department/sales-outreach-queue — Outreach's queue as a folder: the four brands, and in each the lanes it messages. The app's Queue tab reads its brands and lanes from here.
+// A lane is who receives the message. Each brand lists its own buyers first, then the five every brand has (sales-outreach-lanes).
 import type { FlowStep, Page, PageCard, Text } from "../../config.ts"
 import { C, S, T } from "../helpers.ts"
 import { ID } from "./sales-id.ts"
-import { type Audience, BROKERS, BUSINESSES, HOSTS, planned, role, SCHOOLS, shared, TENANTS } from "./sales-outreach-lanes.ts"
+import { type Audience, BROKERS, BUSINESSES, HOGWARTS_MARKETERS, HOSTS, planned, role, SCHOOLS, shared, TENANTS } from "./sales-outreach-lanes.ts"
 
 export interface QueueBrandDocs {
   id: "hogwarts" | "mkan" | "kun" | "databayt"
@@ -27,7 +27,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
       planned("universities", T("Universities", "الجامعات"), "Library", T("Universities and colleges.", "الجامعات والكليات.")),
       planned("ministries", T("Ministries", "الوزارات"), "ShieldCheck", T("Education ministries and authorities.", "وزارات التعليم وهيئاته.")),
       planned("charities", T("Charities", "الجمعيات"), "LifeBuoy", T("Organisations that run or fund schools.", "منظمات تدير المدارس أو تموّلها.")),
-      ...shared(T("Hogwarts", "هوغورتس"), { board: true }),
+      ...shared(T("Hogwarts", "هوغورتس"), { board: true, marketers: HOGWARTS_MARKETERS }),
     ],
   },
   {

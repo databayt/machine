@@ -1,61 +1,67 @@
 "use client"
 
-// sales — Outreach > Queue: the loop of one brand, in the Social Queue's pattern. The schools that send next, one per slide; "config queue" opens the whole list (queue-manager.tsx), a slide opens its school
-// (school-dialog.tsx).
-import { useState } from "react"
+// sales — Outreach > Queue: pick a brand, then one of its lanes. The brands and lanes are the Docs tree's own
+// (docs/stations/department/sales-outreach-queue), so the two never differ. A lane with records shows them; one without says where it stands.
+import { useEffect, useState } from "react"
 
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import type { Origin } from "../social/morph-content"
+import { QUEUE_BRANDS } from "../docs/stations/department/sales-outreach-queue"
 import { Muted } from "../support/parts"
-import { queueCopy } from "./config"
-import { slideCopy } from "./config-queue"
+import { CrmBoard } from "./crm-board"
+import { FundingView } from "./funding-view"
+import { MkanView } from "./mkan-view"
 import type { Owner } from "./owners"
-import { QueueManager } from "./queue-manager"
-import { nextSends, previewOf, queueBrandOf, type NextSend } from "./queue-pure"
-import { QueueSlide } from "./queue-slide"
-import { schoolLabel } from "./school"
-import { SchoolDialog } from "./school-dialog"
-import { SlideRow } from "./slide-row"
+import { laneBody, programsOf, queueBrandOf, type QueueBrand } from "./queue-pure"
+import { QueueSchools } from "./queue-schools"
+import type { StartFormula } from "./row-actions"
 import type { SalesState } from "./types"
 
-/** How many schools the tab slides through; the dialog lists all. */
-const SLIDES = 12
+type Props = { state: SalesState; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; /** The repo picked under the card: the queue opens on its brand. */ repo: string; onChange: () => void; onFormula?: StartFormula }
 
-export function QueueView({ state, names, owners, lang, repo, onChange }: { state: SalesState; names: Record<string, string>; owners: Record<string, Owner>; lang: Locale; /** The repo picked under the card: the queue is its brand's. */ repo: string; onChange: () => void }) {
-  const isAr = lang === "ar"
-  const t = tr(isAr)
-  const brand = queueBrandOf(repo)
-  // "config queue" grows out of the card it was pressed in: the chat box, which holds the settings.
-  const [manage, setManage] = useState<{ from?: Origin } | null>(null)
-  const [opened, setOpened] = useState<NextSend | null>(null)
-  // The waves are the Hogwarts line's own files; another brand has none yet.
-  const own = brand === "hogwarts"
-  const waves = own ? state.waves : []
-  const sends = nextSends(waves, Number.MAX_SAFE_INTEGER)
-  const data = { waves, names, owners, isAr, onChange }
+export function QueueView({ state, names, owners, lang, repo, onChange, onFormula }: Props) {
+  const t = tr(lang === "ar")
+  const [pickedBrand, setBrand] = useState<QueueBrand | null>(null)
+  const [pickedLane, setLane] = useState<string | null>(null)
+  // Another repo under the card is another brand: the picks drop.
+  useEffect(() => {
+    setBrand(null)
+    setLane(null)
+  }, [repo])
+  const brand = QUEUE_BRANDS.find((b) => b.id === (pickedBrand ?? queueBrandOf(repo))) ?? QUEUE_BRANDS[0]
+  const lane = brand.audiences.find((a) => a.id === pickedLane) ?? brand.audiences[0]
+  const body = laneBody(brand.id, lane.id)
 
   return (
     <div className="flex flex-col gap-3 font-sans text-sm">
-      {own ? null : <Muted className="text-xs">{t(queueCopy.noLine)}</Muted>}
-      {own && sends.length === 0 ? <Muted>{t(queueCopy.empty)}</Muted> : null}
-      <SlideRow
-        key={brand}
-        items={sends.slice(0, SLIDES)}
-        keyOf={(x) => x.companyId}
-        isAr={isAr}
-        label={t(slideCopy.queue)}
-        link={t(slideCopy.configQueue)}
-        onLink={(from) => setManage({ from })}
-        render={(x, active) => {
-          const preview = previewOf(waves, x)
-          const { name, named } = schoolLabel(x, names, owners, t, preview?.lang)
-          return <QueueSlide name={name} named={named} preview={preview} isAr={isAr} active={active} onOpen={() => setOpened(x)} />
-        }}
-      />
-      {manage ? <QueueManager {...data} sends={sends} from={manage.from} onClose={() => setManage(null)} /> : null}
-      {opened ? <SchoolDialog {...data} send={opened} onClose={() => setOpened(null)} /> : null}
+      <Pills label="brand" items={QUEUE_BRANDS.map((b) => ({ id: b.id, label: t(b.title) }))} picked={brand.id} onPick={(id) => (setBrand(queueBrandOf(id)), setLane(null))} />
+      <Pills label="lane" items={brand.audiences.map((a) => ({ id: a.id, label: t(a.title) }))} picked={lane.id} onPick={setLane} />
+      {body === "schools" ? <QueueSchools state={state} names={names} owners={owners} lang={lang} onChange={onChange} /> : null}
+      {body === "sponsors" || body === "funding" ? <FundingView key={`${brand.id}-${body}`} lang={lang} only={(all) => programsOf(all, brand.id, body)} /> : null}
+      {body === "tenants" ? <CrmBoard repo="mkan" sub="leads" lang={lang} onFormula={onFormula} fixed /> : null}
+      {body === "businesses" ? <CrmBoard repo="kun" sub="leads" lang={lang} onFormula={onFormula} fixed /> : null}
+      {body === "brokers" ? <MkanView feed="brokers" lang={lang} /> : null}
+      {body === "none" ? (
+        <div className="flex flex-col gap-1">
+          <p dir="auto">{t(lane.lead)}</p>
+          <Muted className="text-xs">{t(lane.state)}</Muted>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function Pills({ label, items, picked, onPick }: { label: string; items: { id: string; label: string }[]; picked: string; onPick: (id: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={label}>
+      {items.map((x) => (
+        <Button key={x.id} type="button" role="tab" aria-selected={x.id === picked} size="sm" variant={x.id === picked ? "secondary" : "ghost"} className={cn("h-7 rounded-full px-3 text-xs", x.id === picked ? "text-foreground font-semibold" : "text-muted-foreground font-normal")} onClick={() => onPick(x.id)}>
+          {x.label}
+        </Button>
+      ))}
     </div>
   )
 }

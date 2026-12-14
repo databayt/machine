@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { emptyConfig, type LoopDoc } from "../docs/loop-switches-pure.ts"
-import { DEFAULT_BRAND, brandLoop, canSendNow, funnelVersion, nextSends, previewOf, queueBrandOf, sinceDigest, stockCount } from "./queue-pure.ts"
+import { DEFAULT_BRAND, brandLoop, canSendNow, funnelVersion, laneBody, nextSends, programsOf, previewOf, queueBrandOf, sinceDigest, stockCount } from "./queue-pure.ts"
 import type { LineState, Wave } from "./types.ts"
 
 const row = (companyId: string, sent = false, market = "sd") => ({ companyId, lane: "", segment: "", variantId: "", sent, market })
@@ -67,4 +67,24 @@ test("a send is allowed while the line runs and today's cap is not reached", () 
   assert.equal(canSendNow(line({ paused: true })), false)
   assert.equal(canSendNow(line({ sentToday: 10 })), false)
   assert.equal(canSendNow(null), false)
+})
+
+test("a lane draws the records the app has for it, and nothing otherwise", () => {
+  assert.equal(laneBody("hogwarts", "schools"), "schools")
+  assert.equal(laneBody("databayt", "funding"), "funding")
+  assert.equal(laneBody("mkan", "funding"), "none")
+  assert.equal(laneBody("mkan", "brokers"), "brokers")
+  assert.equal(laneBody("kun", "studios"), "none")
+})
+
+test("sponsors and funding split one brand's programmes by type", () => {
+  const all = [
+    { beneficiary: "HOGWARTS", type: "SPONSOR" },
+    { beneficiary: "HOGWARTS", type: "GRANT" },
+    { beneficiary: "DATABAYT", type: "SPONSOR" },
+    { beneficiary: null, type: "GRANT" },
+  ]
+  assert.deepEqual(programsOf(all, "hogwarts", "sponsors"), [all[0]])
+  assert.deepEqual(programsOf(all, "hogwarts", "funding"), [all[1]])
+  assert.deepEqual(programsOf(all, "databayt", "funding"), [])
 })

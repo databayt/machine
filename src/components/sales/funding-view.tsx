@@ -129,15 +129,16 @@ function Section({ label, count, programs, t, now, onChange, fold }: { label: st
 }
 
 /** The pure screen: a state in, the three sections and the wave's scorecard out. */
-export function FundingBoard({ state, lang, onChange }: { state: FundingState; lang: Locale; onChange: () => void }) {
+export function FundingBoard({ state, lang, onChange, only }: { state: FundingState; lang: Locale; onChange: () => void; /** Narrows the board to one lane's programmes. */ only?: (programs: FundingProgram[]) => FundingProgram[] }) {
   const t = tr(lang === "ar")
   const now = new Date()
-  const s = fundingSections(state.programs)
+  const programs = only ? only(state.programs) : state.programs
+  const s = fundingSections(programs)
   const score = state.scorecard
-  if (state.programs.length === 0) return <Muted>{t(copy.noFunding)}</Muted>
+  if (programs.length === 0) return <Muted>{t(copy.noFunding)}</Muted>
   return (
     <div className="flex flex-col gap-4">
-      {state.wave ? (
+      {state.wave && !only ? (
         <p className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
           <span>
             <Num>{state.wave.id}</Num> · {state.wave.approved ? `${t(copy.waveApproved)} ${state.wave.approved.by}` : t(copy.waveWaiting)}
@@ -154,14 +155,14 @@ export function FundingBoard({ state, lang, onChange }: { state: FundingState; l
   )
 }
 
-export function FundingView({ lang }: { lang: Locale }) {
+export function FundingView({ lang, only }: { lang: Locale; only?: (programs: FundingProgram[]) => FundingProgram[] }) {
   const t = tr(lang === "ar")
   const { state, error, reload } = useFunding()
   if (!state) return error ? <ErrorLine error={`${t(copy.fundingFailed)} ${error}`} /> : <Muted>{t(copy.loading)}</Muted>
   return (
     <>
       {error ? <ErrorLine error={`${t(copy.fundingFailed)} ${error}`} /> : null}
-      <FundingBoard state={state} lang={lang} onChange={() => void reload()} />
+      <FundingBoard state={state} lang={lang} only={only} onChange={() => void reload()} />
     </>
   )
 }

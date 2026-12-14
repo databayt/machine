@@ -91,3 +91,19 @@ export const stockCount = (waves: Wave[]): number => nextSends(waves, Number.MAX
 
 /** Whether a send is allowed right now by the line: not paused and under today's cap (the quiet hours are the line's own clock). */
 export const canSendNow = (line: LineState | null): boolean => !!line && !line.paused && line.sentToday < line.dailyCap
+
+/** What the Queue tab draws for a brand's lane; `none`: the lane has no records in the app yet. */
+export type LaneBody = "schools" | "sponsors" | "funding" | "tenants" | "brokers" | "businesses" | "none"
+
+export function laneBody(brand: QueueBrand, lane: string): LaneBody {
+  // The funding board names only Hogwarts and Databayt (and the founder) as beneficiaries.
+  if (lane === "sponsors" || lane === "funding") return brand === "hogwarts" || brand === "databayt" ? lane : "none"
+  if (brand === "hogwarts" && lane === "schools") return "schools"
+  if (brand === "mkan" && (lane === "tenants" || lane === "brokers")) return lane
+  if (brand === "databayt" && lane === "businesses") return "businesses"
+  return "none"
+}
+
+/** The funding board's programmes that belong to one lane of one brand: sponsors apart from the rest. */
+export const programsOf = <P extends { beneficiary: string | null; type: string }>(programs: P[], brand: QueueBrand, lane: "sponsors" | "funding"): P[] =>
+  programs.filter((p) => p.beneficiary === brand.toUpperCase() && (p.type === "SPONSOR") === (lane === "sponsors"))

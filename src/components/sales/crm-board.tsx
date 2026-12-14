@@ -27,7 +27,7 @@ import { activeWorkspace, workspaceChoices } from "./workspace"
 
 const DEBOUNCE_MS = 300
 
-export function CrmBoard({ repo: gearRepo, sub, lang, onFormula }: { repo: string; sub: string; lang: Locale; onFormula?: StartFormula }) {
+export function CrmBoard({ repo: gearRepo, sub, lang, onFormula, fixed }: { repo: string; sub: string; lang: Locale; onFormula?: StartFormula; /** One workspace only: the Queue's lane already says which. */ fixed?: boolean }) {
   // The gear's repo is the default workspace; the selector below switches to the other CRM (hogwarts | mkan) without leaving the tab.
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => setPicked(null), [gearRepo])
@@ -138,7 +138,7 @@ export function CrmBoard({ repo: gearRepo, sub, lang, onFormula }: { repo: strin
   }
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-1" role="tablist" aria-label="workspace">
+      <div className={fixed ? "hidden" : "flex items-center gap-1"} role="tablist" aria-label="workspace">
         {workspaceChoices(gearRepo).map((w) => (
           <Button key={w} type="button" role="tab" aria-selected={w === repo} size="sm" variant={w === repo ? "secondary" : "ghost"} className="h-7 rounded-full px-3 text-xs" onClick={() => setPicked(w)}>
             {w}

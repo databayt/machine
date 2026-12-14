@@ -52,11 +52,27 @@ const onBoard = (id: "sponsors" | "funding", brand: Text): Pick<Audience, "list"
       ? T("The sponsor opener, in Arabic and English.", "رسالة الرعاة، بالعربية والإنجليزية.")
       : T("One per type (investor, accelerator, grant), in Arabic and English.", "رسالة لكل نوع (مستثمر، مسرّعة، منحة)، بالعربية والإنجليزية."),
   gate: T("Ten programmes are drawn at a time across every beneficiary, and one yes covers the ten.", "تُسحب عشرة برامج في كل مرة من كل المستفيدين، وموافقة واحدة تغطي العشرة."),
-  state: T("Built in the Business department. Not in the app's Queue tab yet.", "مبني في قسم الأعمال. وليس بعد في تبويب الطابور بالتطبيق."),
+  state: T("Built in the Business department, and listed in the app's Queue tab.", "مبني في قسم الأعمال، ومعروض في تبويب الطابور بالتطبيق."),
 })
 
-/** The four lanes every brand has. `board`: the funding board names it; `roles`: Opportunities works them for it. */
-export const shared = (brand: Text, has: { board?: boolean; roles?: boolean } = {}): Audience[] => {
+/** Hogwarts' commission is decided (D-20261202): 30% of what a school pays in its first year. */
+export const HOGWARTS_MARKETERS: Audience = {
+  id: "marketers",
+  title: T("Marketers", "المسوّقون"),
+  mark: "Megaphone",
+  lead: T("People who bring schools and are paid only when a school pays.", "من يأتون بالمدارس ولا يُدفع لهم إلا حين تدفع المدرسة."),
+  list: T("No list yet. They are recruited one at a time.", "لا قائمة بعد. ويُستقطبون واحداً واحداً."),
+  opener: T("30% of what each school they land pays in its first 12 months. Nothing on renewals.", "30% مما تدفعه كل مدرسة يأتون بها في أول 12 شهراً. ولا شيء عن التجديد."),
+  gate: T("The commission agreement is signed before the first school.", "تُوقَّع اتفاقية العمولة قبل أول مدرسة."),
+  state: T("The rate and the agreement are decided. The list and the message are not built.", "النسبة والاتفاقية محسومتان. والقائمة والرسالة لم تُبنيا."),
+  status: "gap",
+}
+
+const marketersFor = (brand: Text): Audience =>
+  planned("marketers", T("Marketers", "المسوّقون"), "Megaphone", T(`People who market ${brand.en} for a commission. The rate is not decided.`, `من يسوّقون لـ${brand.ar} بالعمولة. والنسبة لم تُحدَّد.`))
+
+/** The five lanes every brand has. `board`: the funding board names it; `roles`: Opportunities works them for it. */
+export const shared = (brand: Text, has: { board?: boolean; roles?: boolean; marketers?: Audience } = {}): Audience[] => {
   const partners = { title: T("Partners", "الشركاء"), lead: T(`Firms that could sell or deliver alongside ${brand.en}.`, `جهات يمكنها البيع أو التنفيذ مع ${brand.ar}.`) }
   const sponsors = { title: T("Sponsors", "الرعاة"), lead: T(`Those who could pay to stand behind ${brand.en}.`, `من قد يدفع ليرعى ${brand.ar}.`) }
   const funding = { title: T("Funding", "التمويل"), lead: T(`Investors, accelerators and grants for ${brand.en}.`, `المستثمرون والمسرّعات والمنح لـ${brand.ar}.`) }
@@ -65,10 +81,11 @@ export const shared = (brand: Text, has: { board?: boolean; roles?: boolean } = 
   const money = (id: "sponsors" | "funding", of: { title: Text; lead: Text }, mark: PageCard["mark"]): Audience =>
     has.board ? { id, mark, ...of, ...onBoard(id, brand) } : planned(id, of.title, mark, of.lead)
   return [
+    has.marketers ?? marketersFor(brand),
     make("partners", partners.title, "Share2", partners.lead),
     money("sponsors", sponsors, "Coins"),
     money("funding", funding, "HandCoins"),
-    make("press", press.title, "Megaphone", press.lead),
+    make("press", press.title, "Mic", press.lead),
   ]
 }
 
@@ -127,5 +144,5 @@ export const BUSINESSES: Audience = {
   list: T("The website leads, found and checked by the leads script.", "عملاء المواقع، يجدهم ويفحصهم نص العملاء."),
   opener: T("One finding about their site and one build like it.", "ملاحظة واحدة عن موقعهم ومشروع شبيه."),
   gate: T("A person approves every first touch.", "يعتمد شخص كل رسالة أولى."),
-  state: T("Built for drafting. The app's menu shows these leads under Kun, not in its Queue tab.", "مبني للمسودات. وقائمة التطبيق تعرض هؤلاء العملاء تحت كُن، لا في تبويب الطابور."),
+  state: T("Built for drafting. The app's menu also shows these leads under Kun.", "مبني للمسودات. وقائمة التطبيق تعرض هؤلاء العملاء تحت كُن أيضاً."),
 }
