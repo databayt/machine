@@ -24,7 +24,7 @@ export function PageBox({ lang, task, state, line }: { lang: Locale; task: strin
           </>
         )}
       </p>
-      <div ref={slot} className="h-[420px] w-full overflow-hidden rounded-2xl border bg-background" />
+      <div ref={slot} className="h-[min(420px,38dvh)] w-full overflow-hidden rounded-2xl border bg-background" />
     </div>
   )
 }

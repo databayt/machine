@@ -114,11 +114,12 @@ export const SETUP_PAGE: Page = {
       head: T("Fix everything", "أصلح كل شيء"),
       flow: [
         S("start", "Press Fix everything", "اضغط «أصلح كل شيء»"),
+        S("step", "A chat opens and shows each fix as it happens", "تُفتح محادثة تعرض كل إصلاح أثناء حدوثه"),
         S("step", "It installs what is missing", "يثبّت ما ينقص"),
         S("step", "The doctor fixes the rest", "الطبيب يصلح الباقي"),
         S("step", "An agent fixes what is left", "وكيل يصلح ما تبقّى"),
         S("ask", "Is anything left that only you can do?", "هل بقي ما لا يفعله غيرك؟", undefined, undefined, [
-          B("yes", "نعم", [S("end", "It shows under Your turn, one step at a time", "يظهر تحت «دورك»، خطوة بعد خطوة")]),
+          B("yes", "نعم", [S("end", "It shows under Your turn in that chat, one step at a time, with its pages inside Kun", "يظهر تحت «دورك» في المحادثة، خطوة بعد خطوة، وصفحاته داخل كن")]),
           B("no", "لا", [S("end", "The page says This computer is ready", "تقول الصفحة «هذا الجهاز جاهز»")]),
         ]),
       ],

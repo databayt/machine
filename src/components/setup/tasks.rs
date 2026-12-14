@@ -1,6 +1,6 @@
 use tauri::{AppHandle, Runtime};
 
-use super::{catalog, concierge, model::{self, ReadinessError}, state::{iso_now, recheck_seat}};
+use super::{catalog, concierge, github, model::{self, ReadinessError}, state::{iso_now, recheck_seat}};
 
 /// The step with this id, from kun's catalog on this computer.
 pub(super) fn find_step(id: &str) -> Result<model::Step, ReadinessError> {
@@ -46,7 +46,9 @@ pub(super) fn task_open<R: Runtime>(
             .unwrap_or_default();
         (task, url, adapter)
     } else {
-        (page_task_id(&step.id), step_url(&step).map(str::to_owned), String::new())
+        // Our own site's pages (a step to read) open inside the app too.
+        let own = concierge::open_target(&step).filter(|t| t.starts_with("https://kun.databayt.org/"));
+        (page_task_id(&step.id), step_url(&step).or(own).map(str::to_owned), String::new())
     };
     let url = url.ok_or(ReadinessError::Invalid("this page has no address yet"))?;
     crate::brainstorm::open_task_for(&app, &crate::brainstorm::TaskPage { id: id.clone(), url }, &adapter).map_err(web_err)?;
@@ -77,6 +79,8 @@ pub(super) async fn task_poll<R: Runtime>(app: AppHandle<R>, task: String) -> Re
                     Ok(i) => serde_json::json!({ "text": i.text, "marker": i.marker, "projects": i.projects }),
                     Err(e) => return Ok(TaskStatus::new(TaskState::Error, e)),
                 },
+                // GitHub's page types the code `gh` is waiting on.
+                None if task == github::TASK => github::device_code().map_or_else(|| serde_json::json!({}), |c| serde_json::json!({ "code": c })),
                 None => serde_json::json!({}),
             };
             let after = crate::brainstorm::eval_task(&app, &task, crate::brainstorm::task_step_script(&input)).await.map_err(web_err)?;

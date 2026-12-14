@@ -7,7 +7,8 @@
 //!
 //! Commands: `readiness_state`, `readiness_run`, `readiness_cancel`, `readiness_fix`,
 //! `readiness_ack`, `readiness_bootstrap`, `readiness_bootstrap_line`, `readiness_uninstall`, `heal_with_agent`, `readiness_agents_tools`,
-//! `readiness_doctor`, `readiness_doctor_fix`, `readiness_cards`, `concierge_task_input`. The doctor also runs by itself in the background (`auto_doctor`).
+//! `readiness_doctor`, `readiness_doctor_fix`, `readiness_cards`, `concierge_task_input`, `concierge_github_start`,
+//! `concierge_github_accept`. The doctor also runs by itself in the background (`auto_doctor`).
 //!
 //! The doctor is the gate: the steps flagged `gate` (`core` or `extra`) that apply to this person's
 //! departments. Its level (green, orange, red or unknown) is computed from the latest state
@@ -28,6 +29,7 @@ pub mod concierge;
 mod config;
 mod doctor;
 mod fix;
+mod github;
 mod heal;
 mod lock;
 pub mod model;

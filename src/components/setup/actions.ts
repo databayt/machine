@@ -164,3 +164,15 @@ export async function conciergeTaskInput(stepId: string): Promise<ConfigInput> {
   need()
   return invoke<ConfigInput>("plugin:setup|concierge_task_input", { stepId })
 }
+
+/** Starts `gh`'s web sign-in and resolves with its one-time code; `gh` keeps waiting while the person approves. */
+export async function conciergeGithubStart(): Promise<string> {
+  need()
+  return invoke<string>("plugin:setup|concierge_github_start")
+}
+
+/** Accepts the pending databayt invitation; rejects when there is none. */
+export async function conciergeGithubAccept(): Promise<void> {
+  need()
+  return invoke<void>("plugin:setup|concierge_github_accept")
+}

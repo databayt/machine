@@ -7,6 +7,7 @@ use super::{
     concierge,
     doctor::{gate_now, run_gate},
     fix,
+    github,
     lock,
     model::{self, AgentToolRow, FixOutcome, GateView, Mode, ReadinessError, ReadinessView, RunEvent, RunSummary, UninstallOutcome},
     runs,
@@ -171,6 +172,24 @@ async fn concierge_task_open<R: Runtime>(
     tasks::task_open(app, step, task)
 }
 
+/// `concierge_github_start` — starts gh's web sign-in and returns its one-time code.
+///
+/// # Errors
+/// No `gh` on this computer, or GitHub gave no code.
+#[tauri::command]
+async fn concierge_github_start() -> Result<String, ReadinessError> {
+    github::start().await
+}
+
+/// `concierge_github_accept` — accepts the pending databayt invitation with that sign-in.
+///
+/// # Errors
+/// No `gh`, or no invitation waiting.
+#[tauri::command]
+async fn concierge_github_accept() -> Result<(), ReadinessError> {
+    github::accept_invite().await
+}
+
 /// `concierge_task_poll` — reads the page's state; on `needs-input` makes the adapter's next move; when a key
 /// task is `done`, takes its key once into the credential store (never returned), closes the page and says so.
 ///
@@ -246,6 +265,8 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         readiness_doctor,
         readiness_doctor_fix,
         concierge_task_open,
+        concierge_github_start,
+        concierge_github_accept,
         concierge_task_poll,
         concierge_task_input,
         concierge_task_place,

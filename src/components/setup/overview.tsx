@@ -9,18 +9,18 @@ import { settingsChildren, stageCounts } from "../shell/nav"
 import { getProfile } from "../profile/actions"
 import { useEffect, useRef, useState } from "react"
 import { PageShell, Section } from "../shell/page"
-import Link from "next/link"
+import { useRouter } from "next/navigation"
 
 import { useVisibleInterval } from "@/lib/use-visible-interval"
-import { cn } from "@/lib/utils"
 import { readinessBootstrapLine, readinessState } from "./actions"
-import { copy, doctorCopy, fill, pick, wizard } from "./config"
+import { copy, fill, pick, wizard } from "./config"
 import Concierge from "./concierge"
+import { isRunning } from "./fix-pure"
+import { startFix, stopFix, useFix } from "./fix-store"
 import { SetupHeadSkeleton, SetupSkeleton } from "./loading"
 import { Messages, SetupButton, button, quiet } from "./parts"
-import { levelShort, levelText, readyWords } from "./level"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import type { GateView, StepView } from "./types"
+import { readyWords } from "./level"
+import { DoctorCard } from "./doctor-card"
 import { needsWork, stageList, useReadiness } from "./use-readiness"
 
 /**
@@ -32,6 +32,13 @@ export default function Overview({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
   const r = useReadiness(isAr)
+  const router = useRouter()
+  // "Fix everything" runs outside this page and is watched in the chat.
+  const fixing = isRunning(useFix().phase)
+  const fixInChat = () => {
+    startFix()
+    router.push(`/${lang}/?setup=1`)
+  }
   const { view, steps, removed } = r
   const [engine, setEngine] = useState(false)
   const [waiting, setWaiting] = useState(false)
@@ -135,15 +142,20 @@ export default function Overview({ lang }: { lang: Locale }) {
               <Concierge lang={lang} r={r} />
             </div>
             <div className="flex flex-wrap gap-2 border-t border-border pt-5">
-              <button className={button} disabled={r.busy} onClick={() => r.fixAll()}>
+              <button className={button} disabled={r.busy} onClick={fixInChat}>
                 {t(wizard.fixAll)}
               </button>
-              <button className={quiet} disabled={r.busy} onClick={() => r.checkAll()}>
+              <button className={quiet} disabled={r.busy || fixing} onClick={() => r.checkAll()}>
                 {t(wizard.check)}
               </button>
-              <button className={quiet} disabled={r.busy} onClick={() => r.run("maintain")}>
+              <button className={quiet} disabled={r.busy || fixing} onClick={() => r.run("maintain")}>
                 {t(wizard.update)}
               </button>
+              {fixing && (
+                <button className={quiet} onClick={stopFix}>
+                  {t(wizard.cancel)}
+                </button>
+              )}
               {(r.running === "check" || r.running === "complete" || r.running === "maintain" || r.running === "doctor") && (
                 <button className={quiet} onClick={() => r.cancel()}>
                   {t(wizard.cancel)}
@@ -213,79 +225,8 @@ export default function Overview({ lang }: { lang: Locale }) {
 }
 
 const settingsTitle = { en: "Settings", ar: "الإعدادات" }
-const showMore = { en: "Show more", ar: "اعرض المزيد" }
-/** Missing steps listed in the doctor card itself; more open in a dialog. */
-const PREVIEW = 3
-
 /** The Settings pages shown beside the doctor (the rest stay in the grid below). */
 const TOP = ["general", "model", "agents", "config"]
 
 /** Readiness stages that have their own tab in the sidebar, so no card here. */
 const TABBED = ["repos"]
-
-/** Where a step lives: Plugins owns the app stages, Setup the rest. */
-export function stepHref(lang: string, step: { id: string; stage: string } | undefined, id: string): string {
-  if (step && APP_STAGES.includes(step.stage)) return `/${lang}/plugins/?item=${encodeURIComponent(id)}`
-  const stage = step?.stage
-  return stage ? `/${lang}/setup/?stage=${encodeURIComponent(stage)}&step=${encodeURIComponent(id)}` : `/${lang}/setup/`
-}
-
-/** The doctor's level with its words and dot, then the failing steps (core first, then extras), each linking to its page. */
-function DoctorCard({
-  lang,
-  gate,
-  steps,
-}: {
-  lang: Locale
-  gate: GateView
-  steps: StepView[]
-}) {
-  const isAr = lang === "ar"
-  const t = (k: { en: string; ar: string }) => (isAr ? k.ar : k.en)
-  const [open, setOpen] = useState(false)
-  const n = gate.failing.length
-  // The count alone ("2 extras missing", "Ready"): the verdict words are dropped (Abdout, 2026-12-02).
-  const title = levelShort(gate, isAr)
-  const hint = gate.level === "unknown" ? t(doctorCopy.checkingHint) : gate.level === "green" ? t(doctorCopy.readyHint) : gate.level === "orange" ? t(doctorCopy.orangeHint) : t(doctorCopy.leftHint)
-  const tag = (id: string) => (gate.coreFailing.includes(id) ? t(doctorCopy.core) : t(doctorCopy.extra))
-  const row = (id: string) => {
-    const step = steps.find((s) => s.id === id)
-    return (
-      <li key={id} className="flex items-center justify-between gap-3 py-2">
-        <Link href={stepHref(lang, step, id)} onClick={() => setOpen(false)} className="min-w-0 truncate underline-offset-4 hover:underline">
-          {step ? pick(step.title, isAr, id) : id}
-        </Link>
-        <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-          {step?.status === "human" && <span className="text-amber-600">{t(doctorCopy.needsYou)}</span>}
-          {tag(id)}
-        </span>
-      </li>
-    )
-  }
-  return (
-    <div className="flex h-full flex-col rounded-2xl bg-background p-4" data-gate={gate.level}>
-      <p className={cn("text-xl font-semibold", levelText[gate.level])}>{title}</p>
-      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{hint}</p>
-      {/* The first few missing steps in the card; the rest behind Show more. */}
-      {n > 0 && <ul className="mt-3 divide-y divide-border text-sm">{gate.failing.slice(0, PREVIEW).map(row)}</ul>}
-      {n > PREVIEW && (
-        <div className="mt-auto pt-4">
-          <button className={quiet} onClick={() => setOpen(true)}>
-            {t(showMore)} <span dir="ltr" className="tabular-nums">({n - PREVIEW})</span>
-          </button>
-        </div>
-      )}
-
-      {/* The failing steps (core first, then extras), each linking to its page: the detail behind the card. */}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dir={isAr ? "rtl" : "ltr"}>
-          <DialogTitle className={levelText[gate.level]}>{title}</DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">{hint}</DialogDescription>
-          <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto text-sm">
-            {gate.failing.map(row)}
-          </ul>
-        </DialogContent>
-      </Dialog>
-    </div>
-  )
-}

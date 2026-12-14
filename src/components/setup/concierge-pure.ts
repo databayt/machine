@@ -31,6 +31,7 @@ export type CardAction =
   | { type: "open" }
   | { type: "fix" }
 
+const OWN_SITE = "https://kun.databayt.org/"
 const PERSON: StepKind[] = ["page", "request", "person"]
 const TURN: StepStatus[] = ["fail", "human"]
 
@@ -99,6 +100,8 @@ export function cardAction(step: StepView, lang: string): CardAction {
       const path = deeplinkRoute(a.deeplink, lang)
       return path ? { type: "route", path } : { type: "fix" }
     }
+    // Our own site's pages open inside the app; anything else (a download, an OS pane) opens outside it.
+    if ((a.deeplink ?? a.url)?.startsWith(OWN_SITE)) return { type: "task", task: null, tasks: [] }
     return a.deeplink || a.url ? { type: "open" } : { type: "fix" }
   }
   return { type: "fix" }

@@ -3,34 +3,30 @@
 // setup — "Your turn": ONE step at a time inside the readiness card at the top of Setup, for the next step only this person can finish.
 // A sign-in page opens inside the app, an errand goes to Abdout, an OS prompt or download opens its own pane. The
 // card re-checks its one step by itself, so it ticks and the next card comes without a Done button.
-import { useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import type { Locale } from "@/components/local/config"
 
-import { requestCreate, requestsMine } from "../network/actions"
-import { conciergeOpen, conciergeTaskClose, conciergeTaskInput, conciergeTaskOpen, conciergeTaskPoll, readinessRun } from "./actions"
+import { conciergeOpen, conciergeTaskClose, conciergeTaskInput, conciergeTaskOpen, conciergeTaskPoll, readinessAck, readinessRun } from "./actions"
 import {
   PROBE_EVERY_MS,
-  REQUEST_EVERY_MS,
   buttonLabel,
   cardAction,
   cards,
-  findRequest,
   guideLine,
   nextCard,
-  openRequestFor,
-  reduceRequest,
-  requestIdle,
   requestLine,
   type CardAction,
 } from "./concierge-pure"
 import { isSeatConfigStep } from "../terminal/health"
 import { words, fill } from "./concierge-copy"
-import { pick } from "./config"
+import { fixLabel, pick } from "./config"
+import { AcceptInvite, GithubAccount } from "./github-steps"
 import { PageBox } from "./page-box"
 import { button, quiet } from "./parts"
 import type { Readiness } from "./use-readiness"
+import { useErrand } from "./use-errand"
 import type { StepView } from "./types"
 
 
@@ -160,47 +156,8 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
   }, [task, probe])
 
   // --- an errand to Abdout
-  const [req, dispatch] = useReducer(reduceRequest, requestIdle)
   const want = action.type === "request" ? { type: action.request.type, workspace: action.request.workspace ?? null } : null
-  useEffect(() => {
-    // After a restart the errand may already be out: pick it up instead of asking twice.
-    if (!want) return
-    let live = true
-    requestsMine()
-      .then((list) => {
-        const open = openRequestFor(list, want)
-        if (live && open) dispatch({ t: "seen", request: open })
-      })
-      .catch(() => {})
-    return () => {
-      live = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [want?.type, want?.workspace])
-  const reqId = req.id
-  const reqPhase = req.phase
-  useEffect(() => {
-    if (reqPhase !== "waiting") return
-    const timer = setInterval(() => {
-      requestsMine()
-        .then((list) => {
-          const seen = findRequest(list, reqId)
-          dispatch({ t: "seen", request: seen })
-          if (seen?.status === "done") void probe()
-        })
-        .catch(() => {})
-    }, REQUEST_EVERY_MS)
-    return () => clearInterval(timer)
-  }, [reqPhase, reqId, probe])
-  const ask = async () => {
-    if (!want) return
-    dispatch({ t: "ask" })
-    try {
-      dispatch({ t: "seen", request: await requestCreate(want.type, want.workspace) })
-    } catch (e) {
-      dispatch({ t: "error", message: String(e) })
-    }
-  }
+  const { req, ask, retry } = useErrand(want, probe)
 
   // A seat's config step: the compiled instructions go to the clipboard, the person pastes and saves.
   const seatConfig = isSeatConfigStep(step.id)
@@ -241,24 +198,42 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
   const out = action.type === "request" ? requestLine(req, isAr) : ""
   const asked = action.type === "request" && (req.phase === "asking" || req.phase === "waiting" || req.phase === "done")
   const moreKeys = action.type === "task" && !task && stage > 0 && stage < tasks.length
+  // GitHub's sign-in needs a code first, so its card asks its own question instead of the one button.
+  const github = action.type === "task" && action.tasks.includes("github-device")
+  // A read-and-confirm step is confirmed here, next to the button that opens what to read.
+  const confirm = async () => {
+    try {
+      await readinessAck(step.id)
+      await probe()
+    } catch (e) {
+      setNote(String(e))
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
       <div>
         <p className="font-medium">{title}</p>
-        {line && (
+        {line && !task && (
           <p className="mt-1 text-sm text-muted-foreground" dir="auto">
             {line}
           </p>
         )}
       </div>
+      {github && <GithubAccount isAr={isAr} busy={busy} opened={!!task} open={() => openTask(0)} />}
       {task && <PageBox lang={lang} task={task.id} state={pageState} line={pageLine} />}
       <div className="flex flex-wrap items-center gap-2">
-        {!task && !asked && (
+        {!task && !asked && !github && (
           <button className={button} onClick={() => void go()} disabled={busy}>
             {moreKeys ? t(words.next) : buttonLabel(action, isAr)}
           </button>
         )}
+        {step.fix?.kind === "ack" && (
+          <button className={quiet} onClick={() => void confirm()} disabled={busy}>
+            {t(fixLabel.ack)}
+          </button>
+        )}
+        {want?.type === "github.invite" && <AcceptInvite isAr={isAr} onDone={() => void probe()} />}
         {seatConfig && task && (
           <button className={quiet} onClick={() => void copyInstructions()}>
             {t(words.copyText)}
@@ -270,7 +245,7 @@ function StepCard({ lang, step, r, onLater }: { lang: Locale; step: StepView; r:
           </button>
         )}
         {(req.phase === "refused" || req.phase === "error") && (
-          <button className={button} onClick={() => dispatch({ t: "retry" })}>
+          <button className={button} onClick={retry}>
             {t(words.again)}
           </button>
         )}
