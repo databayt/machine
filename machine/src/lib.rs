@@ -49,6 +49,10 @@ pub fn run() {
     // A quiet relaunch must not take the front from whatever the person is using.
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(health::quiet_start().is_none());
+    // Windows: the app's own page gets the microphone without WebView2's Allow/Block prompt (machine#217). Not set on a
+    // Mac: there the webview already grants its own page, and any handler would turn other requests into prompts.
+    #[cfg(windows)]
+    let builder = builder.on_permission_request(voice::mic::permission);
     register(
         builder
             .plugin(tauri_plugin_updater::Builder::new().build())

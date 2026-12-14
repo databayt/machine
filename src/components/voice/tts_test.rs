@@ -59,3 +59,53 @@ fn names_then_regions_rank_inside_a_quality() {
     let list = vec![v("k", "Karen", "en-US", 1), v("d", "Daniel (English (UK))", "en-GB", 1)];
     assert_eq!(pick_voice(&list, "en").as_deref(), Some("d"));
 }
+
+fn win(name: &str, language: &str, default: bool) -> VoiceInfo {
+    let id = format!(r"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens\MSTTS_V110_{}_{}", language.replace('-', ""), name.replace(' ', ""));
+    win_voice(&id, name, language, default)
+}
+
+#[test]
+fn a_windows_name_loses_its_microsoft_prefix_and_desktop_tail() {
+    assert_eq!(win("Microsoft David", "en-US", false).name, "David");
+    assert_eq!(win("Microsoft Naayf", "ar-SA", false).name, "Naayf");
+    assert_eq!(win("Microsoft David Desktop", "en-US", false).name, "David");
+    assert_eq!(win("Zira", "en-US", false).name, "Zira");
+    assert_eq!(win("Microsoft Hoda", "ar-EG", false).locale, "ar-EG");
+}
+
+#[test]
+fn a_windows_voice_is_ranked_by_default_then_natural_then_the_rest() {
+    assert_eq!(win("Microsoft Zira", "en-US", true).quality, 3);
+    assert_eq!(win("Microsoft Aria Online (Natural)", "en-US", false).quality, 2);
+    assert_eq!(win("Microsoft Mark", "en-US", false).quality, 1);
+}
+
+#[test]
+fn the_default_windows_voice_wins_for_its_language() {
+    let list = vec![win("Microsoft Zira", "en-US", false), win("Microsoft David", "en-US", true), win("Microsoft Mark", "en-US", false)];
+    assert_eq!(pick_voice(&list, "en"), Some(list[1].id.clone()));
+}
+
+#[test]
+fn without_a_default_zira_is_english_and_naayf_is_arabic() {
+    let list = vec![
+        win("Microsoft Mark", "en-US", false),
+        win("Microsoft David", "en-US", false),
+        win("Microsoft Zira", "en-US", false),
+        win("Microsoft Hoda", "ar-EG", false),
+        win("Microsoft Naayf", "ar-SA", false),
+    ];
+    assert_eq!(pick_voice(&list, "en"), Some(list[2].id.clone()));
+    assert_eq!(pick_voice(&list, "ar"), Some(list[4].id.clone()));
+}
+
+#[test]
+fn english_only_gives_no_arabic_voice_and_a_default_arabic_voice_is_never_english() {
+    let english = vec![win("Microsoft David", "en-US", true), win("Microsoft Zira", "en-US", false)];
+    assert_eq!(pick_voice(&english, "ar"), None);
+    let list = vec![win("Microsoft Hoda", "ar-EG", true), win("Microsoft Mark", "en-US", false)];
+    assert_eq!(pick_voice(&list, "en"), Some(list[1].id.clone()));
+    assert_eq!(pick_voice(&list, "ar"), Some(list[0].id.clone()));
+    assert_eq!(pick_voice(&list[..1], "en"), None);
+}

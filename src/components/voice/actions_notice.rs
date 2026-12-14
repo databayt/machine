@@ -1,6 +1,7 @@
-//! The hint at the start of a conversation: when the best voice installed for the language is a compact one, the person
-//! is told how to download a better one (machine#210). The question goes to the speech engine's own thread, so it runs
-//! off the caller and the hint can come a moment after the start.
+//! The hint at the start of a conversation: on a Mac, when the best voice installed for the language is a compact one, the
+//! person is told how to download a better one (machine#210). On Windows, when a language has no installed voice, the person
+//! is told where to add one and that its replies stay text (machine#217). The question goes to the speech engine's own
+//! thread, so it runs off the caller and the hint can come a moment after the start.
 
 use std::sync::{Arc, atomic::AtomicU32};
 
@@ -28,6 +29,25 @@ pub(super) fn notice_text(lang: Option<&str>) -> &'static str {
     }
 }
 
+/// The Windows hint, when a voice is missing: which languages have none, and where to add one (`missing` holds `ar` and
+/// `en`). In the conversation's language (English when it is not known). `None` when nothing is missing.
+#[cfg_attr(not(windows), allow(dead_code))] // only the Windows voice uses it
+#[must_use]
+pub(super) fn win_notice_text(lang: Option<&str>, missing: &[&str]) -> Option<String> {
+    if missing.is_empty() {
+        return None;
+    }
+    if lang == Some("ar") {
+        // An Arabic conversation asks about its own language only (`asked`), so the sentence names one language.
+        let (kind, name) = if missing[0] == "ar" { ("عربي", "العربية") } else { ("إنجليزي", "الإنجليزية") };
+        return Some(format!("لا يوجد صوت {kind} مثبّت على هذا الجهاز، فتبقى الردود {name} نصاً. لإضافته: الإعدادات ← الوقت واللغة ← الكلام ← إدارة الأصوات ← إضافة أصوات ← {name}."));
+    }
+    let names: Vec<&str> = missing.iter().map(|l| if *l == "ar" { "Arabic" } else { "English" }).collect();
+    let (list, either) = (names.join(" and "), names.join(" or "));
+    let (voice, is, one) = if names.len() == 1 { ("voice", "is", "one") } else { ("voices", "are", "them") };
+    Some(format!("No {list} {voice} {is} installed on this computer, so {list} replies stay text. To add {one}: Settings → Time & language → Speech → Manage voices → Add voices → {either}."))
+}
+
 /// The languages whose voice decides: the conversation's own, else both.
 fn asked(lang: Option<&str>) -> Vec<&'static str> {
     match lang {
@@ -52,7 +72,24 @@ pub(super) fn check(lang: Option<&str>, session: u32, active: Arc<AtomicU32>, si
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Looks at the installed voices in the background and sends a `Notice` when a language has none. A language the engine does
+/// not answer for is not counted as missing. The session must still be the current one when the answer comes.
+#[cfg(windows)]
+pub(super) fn check(lang: Option<&str>, session: u32, active: Arc<AtomicU32>, sink: ConverseSink) {
+    use crate::voice::types::ConverseEvent;
+    use std::sync::atomic::Ordering;
+    let (said, langs) = (lang.map(str::to_owned), asked(lang));
+    let _ = std::thread::Builder::new().name("kun-voice-notice".into()).spawn(move || {
+        let missing: Vec<&str> = langs.into_iter().filter(|l| crate::voice::speaker_win::has_voice(l) == Some(false)).collect();
+        if let Some(text) = win_notice_text(said.as_deref(), &missing)
+            && active.load(Ordering::Acquire) == session
+        {
+            sink(ConverseEvent::Notice { session, text });
+        }
+    });
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub(super) fn check(_lang: Option<&str>, _session: u32, _active: Arc<AtomicU32>, _sink: ConverseSink) {
     let _ = asked(None);
 }

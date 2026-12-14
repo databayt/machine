@@ -23,3 +23,41 @@ fn the_text_follows_the_conversation_language() {
     assert!(notice_text(Some("en")).starts_with("For a more natural voice"));
     assert!(notice_text(None).contains("Premium"));
 }
+
+#[test]
+fn nothing_missing_gives_no_windows_notice() {
+    assert_eq!(win_notice_text(Some("ar"), &[]), None);
+    assert_eq!(win_notice_text(None, &[]), None);
+}
+
+#[test]
+fn a_missing_arabic_voice_is_named_in_the_page_language() {
+    assert_eq!(
+        win_notice_text(Some("en"), &["ar"]).as_deref(),
+        Some("No Arabic voice is installed on this computer, so Arabic replies stay text. To add one: Settings → Time & language → Speech → Manage voices → Add voices → Arabic.")
+    );
+    assert_eq!(win_notice_text(None, &["ar"]), win_notice_text(Some("en"), &["ar"]), "English when the language is not known");
+    assert_eq!(
+        win_notice_text(Some("ar"), &["ar"]).as_deref(),
+        Some("لا يوجد صوت عربي مثبّت على هذا الجهاز، فتبقى الردود العربية نصاً. لإضافته: الإعدادات ← الوقت واللغة ← الكلام ← إدارة الأصوات ← إضافة أصوات ← العربية.")
+    );
+}
+
+#[test]
+fn a_missing_english_voice_says_english() {
+    let en = win_notice_text(Some("en"), &["en"]).expect("a notice");
+    assert!(en.starts_with("No English voice is installed") && en.ends_with("Add voices → English."), "{en}");
+    assert_eq!(
+        win_notice_text(Some("ar"), &["en"]).as_deref(),
+        Some("لا يوجد صوت إنجليزي مثبّت على هذا الجهاز، فتبقى الردود الإنجليزية نصاً. لإضافته: الإعدادات ← الوقت واللغة ← الكلام ← إدارة الأصوات ← إضافة أصوات ← الإنجليزية.")
+    );
+}
+
+#[test]
+fn both_languages_are_named_when_both_are_missing() {
+    let en = win_notice_text(Some("en"), &["en", "ar"]).expect("a notice");
+    assert!(en.starts_with("No English and Arabic voices are installed") && en.contains("English and Arabic replies stay text"), "{en}");
+    assert!(en.ends_with("Add voices → English or Arabic."), "{en}");
+    // An Arabic conversation only ever asks about one language: the sentence names the first.
+    assert_eq!(win_notice_text(Some("ar"), &["ar", "en"]), win_notice_text(Some("ar"), &["ar"]));
+}

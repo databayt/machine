@@ -1,6 +1,7 @@
-//! Voices a sentence into PCM. The fallback is the OS voice: macOS `say` writes a 24 kHz WAV that is read back. Windows and
-//! Linux return an error, so the page shows the text and stays quiet. `actions.rs` picks the speaker through `Arc<dyn
-//! Speaker>`: a neural voice is another `Speaker` and one line there; nothing here knows about it.
+//! Voices a sentence into PCM. The fallback is the OS voice: macOS `say` writes a 24 kHz WAV that is read back. Windows
+//! renders in-process with its installed voices (`speaker_win.rs`, which reads its WAV with `parse_wav` here), so `say` is
+//! not used there. Linux returns an error, so the page shows the text and stays quiet. `actions.rs` picks the speaker
+//! through `Arc<dyn Speaker>`: a neural voice is another `Speaker` and one line there; nothing here knows about it.
 
 use super::{
     converse::io::{Speaker, Speech},
@@ -16,7 +17,7 @@ pub(super) const SAY_RATE: u32 = 24_000;
 ///
 /// # Errors
 /// What is wrong with the file.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))] // only the macOS and Windows voices use it
 pub(super) fn parse_wav(bytes: &[u8]) -> Result<Speech, String> {
     if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return Err("not a WAV file".into());
@@ -45,7 +46,7 @@ pub(super) fn parse_wav(bytes: &[u8]) -> Result<Speech, String> {
 }
 
 /// Appends `secs` of silence to a sentence, when it has any sound: the pause between two spoken sentences.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))] // only the macOS and Windows voices use it
 pub(super) fn pad_silence(speech: &mut Speech, secs: f64) {
     if speech.pcm.is_empty() {
         return;
@@ -55,8 +56,9 @@ pub(super) fn pad_silence(speech: &mut Speech, secs: f64) {
     speech.pcm.resize(speech.pcm.len() + extra, 0);
 }
 
-/// The OS voice.
+/// The OS voice. Windows does not build it: its voices render in `speaker_win.rs`.
 #[derive(Default)]
+#[cfg_attr(windows, allow(dead_code))]
 pub(super) struct SaySpeaker {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     voices: std::sync::Mutex<Vec<tts::SayVoice>>,

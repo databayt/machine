@@ -95,7 +95,13 @@ junction = "=2.1.0"
 winreg = "0.56"
 # computer use backend (src/components/computer/windows*.rs): Win32 capture (GDI), SendInput, UI Automation, the clipboard, apps.
 # The version tauri's own stack already resolves (0.62.2), so the lock keeps one copy; only features are added here.
+# Foundation_Collections, Media_Core, Media_SpeechSynthesis and Storage_Streams: the voice renders replies with the installed
+# Windows voices (src/components/voice/speaker_win.rs).
 windows = { version = "=0.62.2", features = [
+    "Foundation_Collections",
+    "Media_Core",
+    "Media_SpeechSynthesis",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
@@ -113,6 +119,8 @@ windows = { version = "=0.62.2", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# the version wry already resolves; the voice resets a remembered microphone Block in the main webview (voice/mic_win.rs).
+webview2-com = "=0.39.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # voice on the Mac decodes on the GPU (Metal); Windows and Linux stay on the CPU. Same optional dep and pin as above (features merge).

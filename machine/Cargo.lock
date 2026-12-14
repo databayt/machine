@@ -3023,6 +3023,7 @@ dependencies = [
  "ts-rs",
  "url",
  "walkdir",
+ "webview2-com",
  "whisper-rs",
  "windows",
  "winreg 0.56.0",

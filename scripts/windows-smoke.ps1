@@ -134,5 +134,29 @@ $left = @(Get-Process -Id $tree -ErrorAction SilentlyContinue)
 $left | ForEach-Object { Write-Host "      left running: $($_.ProcessName) $($_.Id)" }
 Check ($left.Count -eq 0) "nothing it started is left running ($($left.Count))"
 
+# 5. the microphone (machine#217). When its page first loads the app writes Allow for its own page into the WebView2
+# profile, so the webview never shows its own Allow/Block prompt and a remembered Block is reset. This is reported and
+# never failed: the profile file is Chromium's format, not ours.
+try {
+  $prefs = Join-Path $env:LOCALAPPDATA 'org.databayt.machine\EBWebView\Default\Preferences'
+  $rows = @()
+  $kinds = @()
+  if (Test-Path $prefs) {
+    $exceptions = (Get-Content $prefs -Raw | ConvertFrom-Json -AsHashtable).profile.content_settings.exceptions
+    $mic = if ($exceptions) { $exceptions.media_stream_mic } else { $null }
+    if ($mic) { $rows = @($mic.GetEnumerator() | ForEach-Object { "$($_.Key) = $($_.Value.setting)" }) }
+    # Which kinds of permission the profile holds an answer for: tells a write that failed from a key named otherwise.
+    if ($exceptions) { $kinds = @($exceptions.GetEnumerator() | Where-Object { $_.Value.Count -gt 0 } | ForEach-Object { $_.Key }) }
+  }
+  @($rows) + @("kinds with an answer: $($kinds -join ', ')") | Set-Content (Join-Path $Out 'microphone.txt')
+  $rows | ForEach-Object { Write-Host "      microphone: $_" }
+  # 1 is Allow, 2 is Block.
+  if (@($rows | Where-Object { $_ -match 'tauri\.localhost.* = 1$' }).Count -gt 0) {
+    Write-Host "ok    the app's own page is allowed the microphone in the WebView2 profile"
+  } else {
+    Write-Host "::warning::the WebView2 profile holds no microphone Allow for the app's own page ($prefs; microphone rows: $($rows -join '; '); kinds with an answer: $($kinds -join ', '); file there: $(Test-Path $prefs))"
+  }
+} catch { Write-Host "::warning::the WebView2 profile could not be read: $_" }
+
 if ($script:bad.Count) { Write-Host "`n$($script:bad.Count) failed"; exit 1 }
 Write-Host "`nall passed"

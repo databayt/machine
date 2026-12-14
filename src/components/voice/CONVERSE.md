@@ -50,6 +50,17 @@ A cancelled early brain is still one call to kun's talk route (and its monthly c
   not count) and began under 6 s ago is asked together with the previous turn's words. The new `user_final` carries
   `replaces` (the earlier turn); the page drops that turn's lines. Neither half nor the cancelled reply enters the history
   on its own. A reply that has spoken is cut off by barge-in as before.
+- **Windows (machine#217)** (`speaker_win.rs`): replies are spoken with the voices installed on the computer, rendered
+  in-process through the WinRT `SpeechSynthesizer` (no process per sentence, no bundled model, no cloud voice). The voice
+  the person chose in Settings wins for its language, then Zira for English and Naayf for Arabic. As far as we know Windows keeps
+  Narrator's "Natural" voices to itself. A language with no installed voice stays text (a voice of another language
+  never reads it), and a `Notice` says where to add one: Settings, Time & language, Speech, Manage voices. The voice list is
+  re-read at each conversation start, so a voice the person just added works without restarting. A render that takes over
+  8 s fails the sentence and the voice stays off until the engine thread finishes its job.
+- **Microphone on Windows** (`mic.rs`, `mic_win.rs`): the main window's own page (the bundled UI, or the dev server in a dev
+  build) is granted the microphone without WebView2's Allow/Block prompt; every other request, and every other window, is
+  answered as before. WebView2 remembers a Block in its profile and never asks again, so when the app's own page first
+  loads the app writes Allow for its origin, which heals a teammate who pressed Block once.
 
 ## Privacy (machine#194)
 A live conversation leaves the computer. Since 2026-12-13 the owner lets Kun's own loop talk in **every** department

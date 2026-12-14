@@ -20,11 +20,14 @@ use super::{
 };
 
 /// The voice of replies. A neural speaker is one more `Speaker` chosen here; nothing else changes. On the Mac the OS
-/// voices render in-process (machine#202), with `say` behind them.
+/// voices render in-process (machine#202), with `say` behind them. On Windows the installed voices render in-process
+/// (machine#217), and a language with none stays text. Elsewhere `say` answers with an error and the reply stays text.
 fn speaker() -> Arc<dyn Speaker> {
+    #[cfg(windows)]
+    return Arc::new(super::speaker_win::WinSpeaker);
     #[cfg(target_os = "macos")]
     return Arc::new(super::speaker_av::AvSpeaker::default());
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     Arc::new(super::speaker::SaySpeaker::default())
 }
 
@@ -50,6 +53,8 @@ pub(super) async fn voice_converse_start(
     // A voice's first sentence is cold (about 2 s): pay it now, while the person is still speaking.
     #[cfg(target_os = "macos")]
     super::speaker_av::warm(lang.as_deref());
+    #[cfg(windows)]
+    super::speaker_win::warm(lang.as_deref());
     // And the connection to kun's talk route, while the person is still speaking.
     let now = converse::io::NowNote::default();
     super::talk::warm(lang.as_deref(), [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()], &now);

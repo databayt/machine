@@ -122,6 +122,22 @@ jobs:
         working-directory: machine
         run: cargo test --locked
 
+      # The Windows voice, for real (machine#217): the test lists the installed voices and renders one sentence through
+      # the engine. Run again with its output shown, so the log says what it rendered. A runner with no English voice
+      # skips the render, and that is a warning on the run, never a silent pass.
+      - name: The Windows voice renders a sentence
+        working-directory: machine
+        shell: bash
+        run: |
+          cargo test --locked --lib voice::speaker_win -- --nocapture 2>&1 | tee voice-win.log
+          if grep -q 'SKIPPED' voice-win.log; then
+            echo "::warning::The Windows voice test was skipped: no English voice is installed on this runner"
+          fi
+          if ! grep -q 'test result: ok. [1-9]' voice-win.log; then
+            echo "::error::No Windows voice test ran"
+            exit 1
+          fi
+
       # The UI is a static export bundled into the app: `pnpm tauri build` runs `pnpm build` first.
       # pnpm's version comes from package.json "packageManager" — one pin, not two.
       - uses: pnpm/action-setup@v4

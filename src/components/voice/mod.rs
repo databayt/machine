@@ -13,6 +13,9 @@ pub mod engine;
 pub mod eval;
 mod flight;
 pub mod hotwords;
+pub mod mic;
+#[cfg(windows)]
+mod mic_win;
 pub mod model;
 mod namefix;
 mod queries;
@@ -20,6 +23,8 @@ pub mod session;
 mod speaker;
 #[cfg(target_os = "macos")]
 mod speaker_av;
+#[cfg(windows)]
+mod speaker_win;
 mod talk;
 mod transcript;
 pub mod tts;
@@ -42,7 +47,7 @@ use tauri::{
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    Builder::new("voice").invoke_handler(actions::handler()).build()
+    Builder::new("voice").invoke_handler(actions::handler()).on_page_load(|webview, payload| mic::on_page(webview, payload.url())).build()
 }
 
 #[cfg(test)]

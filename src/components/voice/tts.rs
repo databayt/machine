@@ -64,6 +64,17 @@ pub struct VoiceInfo {
     pub quality: i64,
 }
 
+/// One installed Windows voice (`VoiceInformation`) as the picker reads it. Windows gives no quality, so the voice the person
+/// chose in Settings (3) wins for its language, then a `Natural` one (2), then the rest (1); the name loses its `Microsoft `
+/// prefix and ` Desktop` tail (`Microsoft David Desktop` is `David`).
+#[must_use]
+pub fn win_voice(id: &str, display_name: &str, language: &str, is_default: bool) -> VoiceInfo {
+    let name = display_name.strip_prefix("Microsoft ").unwrap_or(display_name);
+    let name = name.strip_suffix(" Desktop").unwrap_or(name);
+    let quality = if is_default { 3 } else if display_name.contains("Natural") { 2 } else { 1 };
+    VoiceInfo { id: id.into(), name: name.trim().into(), locale: language.into(), quality }
+}
+
 /// Voices that are a joke or a synthesizer from the past, never the voice of a reply.
 const NOVELTY: [&str; 27] = [
     "Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles", "Cellos", "Wobble", "Fred", "Good News", "Jester", "Organ", "Superstar", "Trinoids", "Whisper",
@@ -79,7 +90,7 @@ fn base_name(name: &str) -> &str {
 /// region over another. A novelty voice, a voice of another language and a speech-synthesis add-on are never chosen.
 #[must_use]
 pub fn pick_voice(voices: &[VoiceInfo], lang: &str) -> Option<String> {
-    let (names, regions): (&[&str], &[&str]) = if lang == "ar" { (&["Majed", "Maged", "Laila", "Tarik"], &["ar-001", "ar-sa"]) } else { (&["Ava", "Zoe", "Nora", "Samantha", "Daniel"], &["en-us", "en-gb"]) };
+    let (names, regions): (&[&str], &[&str]) = if lang == "ar" { (&["Majed", "Maged", "Laila", "Tarik", "Naayf", "Hoda"], &["ar-001", "ar-sa"]) } else { (&["Ava", "Zoe", "Nora", "Samantha", "Daniel", "Zira", "David", "Mark"], &["en-us", "en-gb"]) };
     let locale = |v: &VoiceInfo| v.locale.replace('_', "-").to_lowercase();
     let usable = |v: &&VoiceInfo| {
         let id = v.id.to_lowercase();
