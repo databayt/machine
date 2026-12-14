@@ -13,6 +13,7 @@ export const chatCopy = {
   stopped: { en: "Stopped.", ar: "أوقفتُ العمل." },
   failed: { en: "It did not finish.", ar: "لم يكتمل." },
   fixedCount: { en: "Fixed: {n}", ar: "أُصلح: {n}" },
+  later: { en: "Anything you finish now is checked when this run ends.", ar: "ما تنجزه الآن يُفحص عند انتهاء التشغيل." },
   stop: { en: "Stop", ar: "أوقف" },
   again: { en: "Fix everything", ar: "أصلح كل شيء" },
   settings: { en: "Settings", ar: "الإعدادات" },
@@ -28,15 +29,16 @@ export const githubCopy = {
   have: { en: "Yes, sign me in", ar: "نعم، سجّل دخولي" },
   none: { en: "No, create one", ar: "لا، أنشئ واحداً" },
   create: {
-    en: "On the page press “Create an account” and finish the sign-up. Then sign in there and the code below is filled for you.",
-    ar: "في الصفحة اضغط «Create an account» وأكمل التسجيل. ثم سجّل الدخول هناك ويُملأ الرمز أدناه عنك.",
+    en: "On the page press “Create an account” and finish the sign-up. Then sign in there and the code below is filled for you. If GitHub shows its home page instead, close the page and open it again.",
+    ar: "في الصفحة اضغط «Create an account» وأكمل التسجيل. ثم سجّل الدخول هناك ويُملأ الرمز أدناه عنك. وإن ظهرت صفحة GitHub الرئيسية فأغلق الصفحة وافتحها من جديد.",
   },
   starting: { en: "Asking GitHub for a code…", ar: "جارٍ طلب رمز من GitHub…" },
   code: { en: "Your one-time code", ar: "رمزك المؤقت" },
   accept: { en: "Accept the invitation", ar: "اقبل الدعوة" },
   accepting: { en: "Accepting…", ar: "جارٍ القبول…" },
   noInvite: {
-    en: "GitHub has no invitation for you yet. Ask Abdout first, then accept it here.",
-    ar: "لا توجد دعوة لك على GitHub بعد. اطلبها من عبدوت أولاً ثم اقبلها هنا.",
+    en: "It could not be accepted from here. Ask Abdout for the invitation if you have none, or accept it on GitHub's page.",
+    ar: "تعذّر قبولها من هنا. اطلب الدعوة من عبدوت إن لم تصلك، أو اقبلها في صفحة GitHub.",
   },
+  invitePage: { en: "Open the invitation page", ar: "افتح صفحة الدعوة" },
 }

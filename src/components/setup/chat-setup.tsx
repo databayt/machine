@@ -12,7 +12,7 @@ import { OpenInMachine } from "../shell/content"
 import { chatCopy } from "./chat-config"
 import Concierge from "./concierge"
 import { pick, wizard } from "./config"
-import { isRunning, tally, type FixPhase } from "./fix-pure"
+import { fixedCount, isRunning, type FixPhase } from "./fix-pure"
 import { startFix, stopFix, useFix } from "./fix-store"
 import { Mark, button, quiet, word } from "./parts"
 import { needsWork } from "./stage-status"
@@ -32,9 +32,10 @@ export default function SetupChat({ lang }: { lang: Locale }): React.JSX.Element
     if (own.inApp) void load().catch(() => null)
   }, [fix.version, own.inApp, load])
 
+  // The run's statuses lie over the view only while it runs: afterwards a later check must be able to tick a card.
   const steps = useMemo(
-    () => own.steps.map((s) => (fix.steps[s.id] ? { ...s, status: fix.steps[s.id]!.status, detail: fix.steps[s.id]!.detail || s.detail } : s)),
-    [own.steps, fix.steps],
+    () => (running ? own.steps.map((s) => (fix.steps[s.id] ? { ...s, status: fix.steps[s.id]!.status, detail: fix.steps[s.id]!.detail || s.detail } : s)) : own.steps),
+    [running, own.steps, fix.steps],
   )
   // While the run holds the lock the card must not start checks of its own.
   const r: Readiness = { ...own, steps, running: running ? "complete" : own.running }
@@ -44,7 +45,8 @@ export default function SetupChat({ lang }: { lang: Locale }): React.JSX.Element
 
   const title = (id: string) => pick(steps.find((s) => s.id === id)?.title, isAr, id)
   const open = steps.filter((s) => !own.removed.includes(s.id) && needsWork(s.status))
-  const { fixed } = tally(fix)
+  const statusNow = (id: string) => steps.find((s) => s.id === id)?.status
+  const fixed = fixedCount(fix, statusNow)
   const percent = Math.round(own.percent ?? 0)
   const ended: Partial<Record<FixPhase, string>> = {
     done: open.length ? t(chatCopy.done).replace("{n}", String(open.length)) : t(chatCopy.doneAll),
@@ -87,14 +89,14 @@ export default function SetupChat({ lang }: { lang: Locale }): React.JSX.Element
             <ul className="flex flex-col gap-1.5 text-sm">
               {fix.listed.map((id) => (
                 <li key={id} className="flex items-baseline gap-2">
-                  <Mark status={fix.steps[id]!.status} />
+                  <Mark status={statusNow(id) ?? fix.steps[id]!.status} />
                   <span className="min-w-0">{title(id)}</span>
-                  <span className="ms-auto shrink-0 text-muted-foreground">{word(fix.steps[id]!.status, isAr)}</span>
+                  <span className="ms-auto shrink-0 text-muted-foreground">{word(statusNow(id) ?? fix.steps[id]!.status, isAr)}</span>
                 </li>
               ))}
             </ul>
           )}
-          {fixed.length > 0 && <p className="text-sm text-muted-foreground">{t(chatCopy.fixedCount).replace("{n}", String(fixed.length))}</p>}
+          {fixed > 0 && <p className="text-sm text-muted-foreground">{t(chatCopy.fixedCount).replace("{n}", String(fixed))}</p>}
 
           {fix.agent && (
             <details open={fix.phase === "agent"} className="text-sm">
@@ -118,12 +120,14 @@ export default function SetupChat({ lang }: { lang: Locale }): React.JSX.Element
       </div>
 
       {/* Docked, never scrolled: a sign-in page is a native view laid over its box and would not follow a scroll. */}
-      <div className="mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
+      <div className="mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] [--page-box:min(420px,42dvh)] lg:px-10 lg:pb-8">
         <div className="rounded-3xl border border-border bg-background p-4 empty:hidden">
           <Concierge lang={lang} r={r} />
         </div>
+        {running && <p className="mt-2 text-sm text-muted-foreground">{t(chatCopy.later)}</p>}
         <div className="mt-3 flex flex-wrap gap-2">
-          {running ? (
+          {/* The repair agent cannot be interrupted from here, so Stop is offered only for the installer. */}
+          {fix.phase === "agent" ? null : running ? (
             <button className={quiet} onClick={stopFix}>
               {t(chatCopy.stop)}
             </button>

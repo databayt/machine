@@ -4,6 +4,7 @@
 // databayt invitation. The sign-in (and a sign-up) happens on GitHub's page inside the app.
 import { useState } from "react"
 
+import { openExternal } from "../brainstorm/actions"
 import { conciergeGithubAccept, conciergeGithubStart } from "./actions"
 import { githubCopy } from "./chat-config"
 import { button, quiet } from "./parts"
@@ -70,7 +71,8 @@ export function GithubAccount({ isAr, busy, opened, open }: { isAr: boolean; bus
 /** Accepts the pending invitation with the GitHub sign-in this computer holds; no page, no email. */
 export function AcceptInvite({ isAr, onDone }: { isAr: boolean; onDone: () => void }): React.JSX.Element {
   const t = (k: Text) => (isAr ? k.ar : k.en)
-  const [phase, setPhase] = useState<"idle" | "busy" | "none">("idle")
+  const [phase, setPhase] = useState<"idle" | "busy" | "failed">("idle")
+  const [reason, setReason] = useState("")
 
   const accept = async () => {
     setPhase("busy")
@@ -78,8 +80,9 @@ export function AcceptInvite({ isAr, onDone }: { isAr: boolean; onDone: () => vo
       await conciergeGithubAccept()
       setPhase("idle")
       onDone()
-    } catch {
-      setPhase("none")
+    } catch (e) {
+      setReason(String(e))
+      setPhase("failed")
     }
   }
 
@@ -88,7 +91,14 @@ export function AcceptInvite({ isAr, onDone }: { isAr: boolean; onDone: () => vo
       <button className={quiet} disabled={phase === "busy"} onClick={() => void accept()}>
         {t(phase === "busy" ? githubCopy.accepting : githubCopy.accept)}
       </button>
-      {phase === "none" && <p className="basis-full text-sm text-muted-foreground">{t(githubCopy.noInvite)}</p>}
+      {phase === "failed" && (
+        <p className="basis-full text-sm text-muted-foreground">
+          {t(githubCopy.noInvite)} <span dir="ltr">({reason})</span>{" "}
+          <button className="underline underline-offset-4" onClick={() => void openExternal("https://github.com/orgs/databayt/invitation")}>
+            {t(githubCopy.invitePage)}
+          </button>
+        </p>
+      )}
     </>
   )
 }

@@ -110,12 +110,17 @@ pub(super) async fn start() -> Result<String, ReadinessError> {
 /// Accepts the pending databayt invitation.
 pub(super) async fn accept_invite() -> Result<(), ReadinessError> {
     let mut cmd = gh()?;
-    cmd.args(["api", "-X", "PATCH", "/user/memberships/orgs/databayt", "-f", "state=active"]).stderr(Stdio::null());
-    let status = tokio::time::timeout(API_WAIT, cmd.status())
+    cmd.args(["api", "-X", "PATCH", "/user/memberships/orgs/databayt", "-f", "state=active"]).stderr(Stdio::piped());
+    let out = tokio::time::timeout(API_WAIT, cmd.output())
         .await
         .map_err(|_| ReadinessError::Other("GitHub took too long".to_owned()))?
         .map_err(|e| ReadinessError::Other(format!("gh could not start: {e}")))?;
-    if status.success() { Ok(()) } else { Err(ReadinessError::Other("there is no invitation to accept yet".to_owned())) }
+    if out.status.success() {
+        return Ok(());
+    }
+    // gh's own first line says why: no invitation, or a sign-in that may not accept one.
+    let why = String::from_utf8_lossy(&out.stderr);
+    Err(ReadinessError::Other(why.lines().next().unwrap_or("GitHub refused").trim().to_owned()))
 }
 
 #[cfg(test)]

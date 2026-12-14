@@ -34,7 +34,8 @@ export default function Overview({ lang }: { lang: Locale }) {
   const r = useReadiness(isAr)
   const router = useRouter()
   // "Fix everything" runs outside this page and is watched in the chat.
-  const fixing = isRunning(useFix().phase)
+  const phase = useFix().phase
+  const fixing = isRunning(phase)
   const fixInChat = () => {
     startFix()
     router.push(`/${lang}/?setup=1`)
@@ -151,7 +152,7 @@ export default function Overview({ lang }: { lang: Locale }) {
               <button className={quiet} disabled={r.busy || fixing} onClick={() => r.run("maintain")}>
                 {t(wizard.update)}
               </button>
-              {fixing && (
+              {fixing && phase !== "agent" && (
                 <button className={quiet} onClick={stopFix}>
                   {t(wizard.cancel)}
                 </button>

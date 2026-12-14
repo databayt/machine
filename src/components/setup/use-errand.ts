@@ -4,7 +4,7 @@
 // until it is done or refused.
 import { useEffect, useReducer } from "react"
 
-import { registerMachine, requestCreate, requestsMine } from "../network/actions"
+import { hasMachineToken, registerMachine, requestCreate, requestsMine } from "../network/actions"
 import { REQUEST_EVERY_MS, findRequest, openRequestFor, reduceRequest, requestIdle, type RequestState } from "./concierge-pure"
 
 export function useErrand(want: { type: string; workspace: string | null } | null, onDone: () => void): { req: RequestState; ask: () => Promise<void>; retry: () => void } {
@@ -47,7 +47,7 @@ export function useErrand(want: { type: string; workspace: string | null } | nul
     dispatch({ t: "ask" })
     try {
       // The invitation goes to the login this computer registers with, which is the GitHub one.
-      if (want.type === "github.invite") await registerMachine().catch(() => null)
+      if (want.type === "github.invite" && !(await hasMachineToken())) await registerMachine().catch(() => null)
       dispatch({ t: "seen", request: await requestCreate(want.type, want.workspace) })
     } catch (e) {
       dispatch({ t: "error", message: String(e) })

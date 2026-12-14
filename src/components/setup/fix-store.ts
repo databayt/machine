@@ -43,7 +43,12 @@ async function chain() {
       else if (e.kind === "error") dispatch({ type: "error", message: e.message })
     })
   }
-  return stopped ? ("stopped" as const) : ("done" as const)
+  if (stopped) return "stopped" as const
+  // The run held the lock, so nothing the person finished meanwhile was checked, nor what the agent changed.
+  v = await readinessState()
+  const open = (v?.steps ?? []).filter((s) => !removed.includes(s.id) && (s.status === "fail" || s.status === "blocked" || s.status === "human")).map((s) => s.id)
+  if (open.length > 0) await readinessRun("check", onEvent, open)
+  return "done" as const
 }
 
 /** Starts the run; a second press while one goes does nothing. */

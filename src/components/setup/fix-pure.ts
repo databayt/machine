@@ -56,8 +56,7 @@ export function fixReduce(s: FixState, e: FixEvent): FixState {
   }
 }
 
-/** The listed steps split into what is now good and what is still open. */
-export function tally(s: FixState): { fixed: string[]; open: string[] } {
-  const fixed = s.listed.filter((id) => isPassing(s.steps[id]!.status))
-  return { fixed, open: s.listed.filter((id) => !fixed.includes(id)) }
+/** How many of the listed steps are good now; `now` is a later check's answer, when there is one. */
+export function fixedCount(s: FixState, now: (id: string) => StepStatus | undefined): number {
+  return s.listed.filter((id) => isPassing(now(id) ?? s.steps[id]!.status)).length
 }
