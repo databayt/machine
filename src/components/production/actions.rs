@@ -6,12 +6,14 @@ use tauri::{Runtime, ipc::Invoke};
 use super::{
     assets::{BRANDS, brand_in, exist_in, thumb_of},
     brand::{Brand, parse_brand},
-    config::{LIST_TIMEOUT, LOCK_TIMEOUT, NETWORK_TIMEOUT, STATUS_TIMEOUT},
+    config::{GATES_SCRIPT, GATES_TIMEOUT, LIST_TIMEOUT, READY_TIMEOUT, LOCK_TIMEOUT, NETWORK_TIMEOUT, STATUS_TIMEOUT},
     films::{projects_root, status_in},
     list::{FilmSummary, parse_list},
     network::{NETWORK_SCRIPT, TOOLS_SCRIPT, ToolReady, check_graph, parse_tools},
     plan::{check_plan, check_spec, lock_args, now_ms, plan_path, spec_path, write_video_file},
     produce::{json_of, list_args, run_kun_script, run_produce, run_produce_with, status_args},
+    queue::{QueueRow, queue_rows},
+    ready::{ReadyRow, parse_readiness},
     types::ProductionError,
 };
 use crate::pack;
@@ -122,6 +124,37 @@ async fn production_tools() -> Result<Vec<ToolReady>, ProductionError> {
         .ok_or_else(|| ProductionError::Run("the video tools printed something that is not a list".to_owned()))
 }
 
+/// `production_queue` — what waits on a person (the gates, oldest first), then the films whose next stage is open, for a repo.
+/// An older kun has no `video-jobs.mjs`: the gates are then left out and the films alone make the queue.
+#[tauri::command]
+async fn production_queue(repo: Option<String>) -> Result<Vec<QueueRow>, ProductionError> {
+    let repo = repo.unwrap_or_default();
+    let args = list_args(&repo)?;
+    let films = run_produce(args, LIST_TIMEOUT).await.and_then(|out| {
+        json_of(&out).filter(Value::is_array).map(|raw| parse_list(&raw)).ok_or_else(|| ProductionError::Run("produce printed something that is not a list".to_owned()))
+    });
+    let gates = run_kun_script(GATES_SCRIPT, vec!["gates".to_owned(), "--json".to_owned()], GATES_TIMEOUT).await.ok().and_then(|out| json_of(&out));
+    let films = match films {
+        Ok(f) => f,
+        Err(e) if gates.is_none() => return Err(e),
+        Err(_) => Vec::new(),
+    };
+    let login = crate::settings::load().map(|s| s.login).unwrap_or_default();
+    let kun = pack::kun_dir().ok().map(|d| d.display().to_string());
+    Ok(queue_rows(gates.as_ref(), &films, &repo, &login, kun.as_deref()))
+}
+
+/// `production_ready` — the machine's readiness for the line (`produce readiness --json`), failures first. A kun without it answers an error.
+#[tauri::command]
+async fn production_ready() -> Result<Vec<ReadyRow>, ProductionError> {
+    let out = run_produce_with(vec!["readiness".to_owned(), "--json".to_owned()], READY_TIMEOUT, true).await?;
+    let rows = json_of(&out).map(|raw| parse_readiness(&raw)).unwrap_or_default();
+    if rows.is_empty() {
+        return Err(ProductionError::Run("produce has no readiness".to_owned()));
+    }
+    Ok(rows)
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
@@ -135,5 +168,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         production_save_plan,
         production_network,
         production_tools,
+        production_queue,
+        production_ready,
     ]
 }

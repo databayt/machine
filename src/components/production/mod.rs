@@ -11,6 +11,9 @@
 //! `production_network()` runs kun's `video-network.mjs --json` (the line as one graph) and `production_tools()` its
 //! `video-tools.mjs list --json` (which paid tools are set up); the Network tab lights the graph from them.
 //!
+//! `production_queue(repo)` answers the Queue tab's rows (the gates waiting on a person from `video-jobs.mjs gates`, then the
+//! films whose next stage is open) and `production_ready()` the Tools tab's checks (`produce readiness --json`).
+//!
 //! `production_exist(paths)` marks missing assets. `production_thumb(path)` returns a small image as a data URL for the Scenes tab: the media
 //! library uses CDN links, and the asset protocol would open a webview scope over the whole disk, so
 //! local thumbnails go through this one checked command instead (image files under the home folder,
@@ -30,6 +33,8 @@ mod list;
 mod network;
 mod plan;
 mod produce;
+mod queue;
+mod ready;
 mod types;
 
 pub use crate::pack::station::{STAGE_KEYS, valid_film_id};
@@ -40,6 +45,8 @@ pub use list::{FilmSummary, parse_list, slug_of};
 pub use network::{ToolReady, check_graph, parse_tools};
 pub use plan::{check_plan, check_spec, lock_args, plan_path, spec_path};
 pub use produce::{json_of, list_args, status_args};
+pub use queue::{QueueRow, gate_rows, queue_rows};
+pub use ready::{ReadyRow, parse_readiness};
 pub use types::ProductionError;
 
 #[must_use]
@@ -56,3 +63,7 @@ mod tests;
 #[cfg(test)]
 #[path = "network_test.rs"]
 mod network_tests;
+
+#[cfg(test)]
+#[path = "queue_test.rs"]
+mod queue_tests;

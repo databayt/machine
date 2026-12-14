@@ -9,11 +9,32 @@ import {
   type L,
   type SettingGroup,
   type SettingsDoc,
+  type Selection,
+  type SettingTab,
   groupsOf,
+  jobsFor,
+  tabsFor,
 } from "../gear/pure.ts"
 export type { Composed, L, SettingGroup, SettingOption, SettingTab, SettingsDoc } from "../gear/pure.ts"
+export type { Selection } from "../gear/pure.ts"
+export { jobsFor, tabsFor } from "../gear/pure.ts"
 export { initialPicks, optionFits, parseCompose, parseSettings, visibleOptions, withoutNew } from "../gear/pure.ts"
 import { SETTING_CHOICES, type VideoSettings, defaultSettings, mergeSettings, settingsSlots } from "./video-settings.ts"
+
+/**
+ * The tab sources the film strip draws. A tab with any other source is hidden: it used to draw the Films list. Keep
+ * the opt-in ones in step with `VIDEO_SOURCES` in pack/station_film.rs (the list this build asks kun for).
+ */
+export const STRIP_SOURCES: readonly string[] = ["ledger", "network", "video-queue", "video-tools", "team-jobs"]
+
+/** The tabs on screen: those whose source the strip draws, then those kun shows for this sub and repo (and a Jobs tab only with a job). */
+export function videoTabs(doc: Pick<SettingsDoc, "tabs" | "jobs">, sel: Selection): SettingTab[] {
+  return tabsFor({ tabs: doc.tabs.filter((t) => t.source === null || STRIP_SOURCES.includes(t.source)), jobs: doc.jobs }, sel)
+}
+
+/** The tab the strip opens on when kun names one (`open`) and it is on screen; null otherwise. */
+export const openTab = (doc: Pick<SettingsDoc, "open">, tabs: readonly SettingTab[]): string | null =>
+  doc.open && tabs.some((t) => t.id === doc.open) ? doc.open : null
 
 /** Where the choices of a NEW film are kept on this computer (an open film has its own). */
 export const pickKey = (film: string | null): string => `kun.video.settings.${film ?? "_new"}`

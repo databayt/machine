@@ -188,6 +188,8 @@ export function useGear(o: GearOptions): Gear {
         onTouch={kit.touch}
         holds={kit.panel}
         refresh={refresh}
+        sub={sub}
+        block={block}
       />
     )
   } else if (shown && tab) {

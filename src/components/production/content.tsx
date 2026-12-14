@@ -3,16 +3,13 @@
 import { useEffect, useRef, useState } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { cn } from "@/lib/utils"
 import { stationCompose, stationSettings } from "../pack/actions"
 import { tr } from "../chat/config"
 import { filmData, listFilms, lockStage, type FilmData } from "./actions"
 import { copy } from "./config"
 import { defaultFilm } from "./film"
-import { FilmList } from "./film-list"
-import { NetworkTab } from "./network"
 import { readSaved, writeSaved } from "./saved"
-import { StageList } from "./stage-list"
+import { TabBody, type TabCtx } from "./tab-body"
 import type { FilmSummary } from "./types"
 import { defaultSettings } from "./video-settings"
 import {
@@ -23,10 +20,12 @@ import {
   type SettingsDoc,
   composeLocal,
   initialPicks,
+  jobsFor,
+  openTab,
   parseCompose,
   parseSettings,
   pickKey,
-  visibleOptions,
+  videoTabs,
   withoutNew,
 } from "./settings-pure"
 
@@ -51,6 +50,8 @@ export function ProductionStrip({
   onTouch,
   holds,
   stageOpen = null,
+  sub = "",
+  block = "",
 }: {
   isAr: boolean
   repo: string
@@ -77,6 +78,9 @@ export function ProductionStrip({
   holds?: React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }
   /** The stage the chat has open (with its film), for the Network tab: a busy run pulses it. */
   stageOpen?: { film: string; stage: string } | null
+  /** The sub-department and block the selects show ("" is All): kun's `when` says which tabs fit them. */
+  sub?: string
+  block?: string
 }) {
   const t = tr(isAr)
   const l = (x: L) => (isAr ? x.ar : x.en)
@@ -88,6 +92,8 @@ export function ProductionStrip({
   const [data, setData] = useState<FilmData | null>(null)
   const [tab, setTab] = useState<string>("stages")
   const tabInit = useRef(false)
+  /** The person picked a tab: kun's `open` tab no longer moves them. */
+  const touched = useRef(false)
   const [reload, setReload] = useState(0)
 
   // The films of the repo: read on mount, when the repo changes and when a run ends.
@@ -164,9 +170,20 @@ export function ProductionStrip({
   useEffect(() => {
     if (tabInit.current || seen.current < 0) return
     tabInit.current = true
-    if (films.length === 0) setTab("film")
+    if (films.length === 0 && !opened.current && !touched.current) setTab("film")
   }, [films])
-  const tabs = doc.tabs
+  // Kun's tabs for this sub, repo and block (a tab whose source this build cannot draw is hidden).
+  const sel = { sub, repo, block }
+  const tabs = videoTabs(doc, sel)
+  const jobs = jobsFor(doc, sel).map((j) => ({ key: j.key, label: j.label, confirm: j.confirm }))
+  // kun's `open` tab, once, when the person has not chosen one yet.
+  const opened = useRef(false)
+  const openName = tabs.length > 0 && !fallback ? openTab(doc, tabs) : null
+  useEffect(() => {
+    if (opened.current || !openName) return
+    opened.current = true
+    if (!touched.current) setTab(openName)
+  }, [openName])
   const shownTab = tabs.some((x) => x.id === tab) ? tab : (tabs[0]?.id ?? "film")
 
   // Every change of the choices composes the request again; its slots (never `new`) go to every later fill.
@@ -204,10 +221,34 @@ export function ProductionStrip({
     lockStage(id, g.stage, { set: { [g.key]: value } }).then(() => setReload((n) => n + 1), local)
   }
 
+  const bodyCtx: TabCtx = {
+    isAr,
+    t,
+    repo,
+    films,
+    id,
+    film,
+    busy,
+    stageOpen,
+    stamp: `${refresh}:${reload}:${busy}`,
+    jobs,
+    picks,
+    onStage,
+    onNew: () => {
+      chosenNew.current = true
+      setId(null)
+    },
+    onPick: (fid) => {
+      chosenNew.current = false
+      setId(fid)
+    },
+    choose,
+  }
+
   return (
     <div dir={isAr ? "rtl" : "ltr"} className="relative leading-5" {...holds}>
       <div role="region" aria-label={t(copy.label)} className="mx-1 mt-2 border-t border-border/60 pb-1 pt-2">
-        <Tabs value={shownTab} onValueChange={setTab} dir={isAr ? "rtl" : "ltr"} className="gap-3">
+        <Tabs value={shownTab} onValueChange={(v) => { touched.current = true; setTab(v) }} dir={isAr ? "rtl" : "ltr"} className="gap-3">
           {/* One row, as in the generic panel: sub, block, then the tabs. It stays put; only the content scrolls. */}
           <div className="flex flex-wrap items-center gap-x-1 gap-y-1 font-sans text-sm">
             {selects}
@@ -219,6 +260,7 @@ export function ProductionStrip({
                   // Keep focus in the box: Radix switches on mousedown and skips a prevented event, so switch here.
                   onMouseDown={(e) => {
                     e.preventDefault()
+                    touched.current = true
                     setTab(x.id)
                   }}
                   className="h-auto flex-none cursor-pointer rounded-none border-0 bg-transparent px-0 py-1 font-sans text-sm font-normal text-muted-foreground/70 shadow-none transition-colors duration-150 hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none"
@@ -231,52 +273,7 @@ export function ProductionStrip({
 
           {tabs.map((x) => (
             <TabsContent key={x.id} value={x.id} className="m-0 max-h-[min(38vh,20rem)] overflow-auto">
-              {x.id === "stages" ? (
-                <StageList film={film} t={t} onStage={onStage} />
-              ) : x.source === "network" ? (
-                <NetworkTab isAr={isAr} repo={repo} t={t} films={films} id={id} film={film} busy={busy} open={stageOpen} onStage={onStage} />
-              ) : x.source ? (
-                <FilmList
-                  films={films}
-                  film={film}
-                  id={id}
-                  t={t}
-                  onNew={() => {
-                    chosenNew.current = true
-                    setId(null)
-                  }}
-                  onPick={(fid) => {
-                    chosenNew.current = false
-                    setId(fid)
-                  }}
-                />
-              ) : (
-                <div className="space-y-2.5 font-sans">
-                  {x.groups.map((g) => (
-                    <div key={g.key} className="flex items-center gap-3">
-                      <span className="w-20 shrink-0 text-xs text-muted-foreground">{l(g.label)}</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {visibleOptions(g, !!id).map((o) => (
-                          <button
-                            key={o.value}
-                            type="button"
-                            aria-pressed={picks[g.key] === o.value}
-                            title={o.hint ? l(o.hint) : undefined}
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => choose(g, o.value)}
-                            className={cn(
-                              "rounded-full px-3 py-1 text-sm transition-colors duration-150",
-                              picks[g.key] === o.value ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            <bdi>{l(o.label)}</bdi>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <TabBody x={x} c={bodyCtx} />
             </TabsContent>
           ))}
         </Tabs>

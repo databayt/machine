@@ -3,7 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import { type Film, parseStatus } from "./film"
 import { type Graph, parseGraph } from "./network-pure"
-import type { Brand, FilmSummary, ToolReady } from "./types"
+import type { Brand, FilmSummary, QueueRow, ReadyRow, ToolReady } from "./types"
 
 /** A film's status with the raw shot list and asset manifest beside it (parsed into scenes by `parseScenes`). */
 export interface FilmData {
@@ -106,5 +106,35 @@ export async function loadReady(): Promise<Record<string, boolean> | null> {
     return Object.fromEntries(rows.map((r) => [r.id, r.ready]))
   } catch {
     return null
+  }
+}
+
+/** The Queue tab's rows (gates waiting on a person, then films whose next stage is open); null when it cannot be read. */
+export async function loadQueue(repo: string | null): Promise<QueueRow[] | null> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<QueueRow[]>("plugin:production|production_queue", { repo: repo || null })
+  } catch {
+    return null
+  }
+}
+
+/** The readiness checks of the line, failures first; none from a kun that has no readiness (or outside the app). */
+export async function loadReadiness(): Promise<ReadyRow[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<ReadyRow[]>("plugin:production|production_ready")
+  } catch {
+    return []
+  }
+}
+
+/** The paid tools and whether each is set up; none when it cannot be read (or outside the app). */
+export async function loadPaidTools(): Promise<ToolReady[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<ToolReady[]>("plugin:production|production_tools")
+  } catch {
+    return []
   }
 }

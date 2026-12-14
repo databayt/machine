@@ -26,6 +26,10 @@ pub(super) fn project_args(project: Option<&str>) -> Result<Vec<String>, PackErr
     }
 }
 
+/// The tab sources this build can draw beyond the ones every kun has, sent as `--sources`: kun offers its opt-in tabs
+/// (Queue, Tools, Jobs of the film strip) only to a caller that names them. One list, so the app and kun agree.
+pub(super) const VIDEO_SOURCES: &str = "video-queue,video-tools,team-jobs";
+
 /// The arguments of `settings`, after the script path. `--all` asks for every tab with its `when` and the `jobs`
 /// list, so a switch of sub or block is answered here with no new process; a kun that does not know the flag
 /// prints the tabs of one sub (or an error), and [`settings`] asks again without it.
@@ -37,14 +41,16 @@ pub fn settings_args(dept: &str, repo: Option<&str>, project: Option<&str>) -> R
     a.extend(common(dept, repo, "")?);
     a.extend(project_args(project)?);
     a.push("--all".to_owned());
+    a.extend(["--sources".to_owned(), VIDEO_SOURCES.to_owned()]);
     a.push("--json".to_owned());
     Ok(a)
 }
 
-/// `settings` as an older kun reads it: no `--all`.
+/// `settings` as an older kun reads it: no `--all`, no `--sources`.
 pub(super) fn settings_args_plain(dept: &str, repo: Option<&str>, project: Option<&str>) -> Result<Vec<String>, PackError> {
     let mut a = settings_args(dept, repo, project)?;
-    a.retain(|x| x != "--all");
+    a.retain(|x| x != "--all" && x != VIDEO_SOURCES);
+    a.retain(|x| x != "--sources");
     Ok(a)
 }
 

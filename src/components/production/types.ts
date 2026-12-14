@@ -16,6 +16,36 @@ export type FilmSummary = { id: string, title: string, brand: string, slug: stri
 updated: string, next: string | null, focus: Array<string>, };
 
 /**
+ * One line of the queue. `kind` is `gate` (a person must approve `stage`) or `next` (`stage` is open for work).
+ */
+export type QueueRow = { film: string, title: string, kind: string, stage: string, 
+/**
+ * Whole days a gate has waited; none for a `next` row.
+ */
+days: number | null, 
+/**
+ * When the gate opened, else the film's last update (ISO).
+ */
+since: string, 
+/**
+ * The approve command to copy, ready to paste from any folder. Gate rows only.
+ */
+command: string | null, 
+/**
+ * The gate's issue, as `owner/repo#N`.
+ */
+issue: string | null, issue_url: string | null, };
+
+/**
+ * One check of the line's tools and machine: `level` is kun's word (`ok`, `warn`, `fail`).
+ */
+export type ReadyRow = { name: string, level: string, critical: boolean, detail: string, 
+/**
+ * The command that fixes it, to copy.
+ */
+fix: string | null, };
+
+/**
  * A paid tool and whether it is set up on this computer.
  */
 export type ToolReady = { id: string, ready: boolean, };
