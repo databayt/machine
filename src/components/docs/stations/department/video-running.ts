@@ -76,7 +76,7 @@ export const productionPages = (ready: Page[]): Page[] => [
       {
         head: T("How it runs", "كيف يعمل"),
         items: [
-          T("The sprint has 14 stories and 27 tasks. Ten tasks are a person's: a signature, a delete, a deploy or a purchase decision.", "في السبرنت 14 قصة و27 مهمة. عشر منها لشخص: توقيع أو حذف أو نشر للإنتاج أو قرار شراء."),
+          T("The sprint has 14 stories and 26 tasks. Ten tasks are a person's: a signature, a delete, a deploy or a purchase decision.", "في السبرنت 14 قصة و26 مهمة. عشر منها لشخص: توقيع أو حذف أو نشر للإنتاج أو قرار شراء."),
           T("It is written in kun (`departments/sprint.json`) and its issues are not filed. Filing puts every task in the engine's automatic queue, and Video is driven by a person.", "هو مكتوب في كُن (departments/sprint.json) وقضاياه غير مقيّدة. تقييدها يضع كل مهمة في طابور المحرك الآلي، والفيديو يقوده شخص."),
           T("Until the owner files it, the work is tracked on the open issues: kun#418, kun#443, kun#449, mkan#136, mkan#138 and mkan#142.", "وحتى يقيّدها المالك، يُتابَع العمل على القضايا المفتوحة: kun#418 وkun#443 وkun#449 وmkan#136 وmkan#138 وmkan#142."),
         ],
@@ -100,7 +100,7 @@ export const productionPages = (ready: Page[]): Page[] => [
           S("ask", "Does a person sign?", "هل يوقّع شخص؟", undefined, undefined, [
             B("no", "لا", [S("end", "It waits; after 48 hours `produce stalled` names it", "ينتظر؛ وبعد 48 ساعة يسمّيه أمر produce stalled")]),
             B("yes", "نعم", [
-              S("step", "The person runs `produce approve <ID> --gate <gate> --by <login>`", "يشغّل الشخص produce approve <ID> --gate <gate> --by <login>"),
+              S("step", "The person runs `produce approve <ID> --gate <gate> --version V001 --by <login>`; the Queue tab has the exact line to copy", "يشغّل الشخص produce approve <ID> --gate <gate> --version V001 --by <login>؛ وفي تبويب الطابور السطر بعينه للنسخ"),
               S("end", "The signature is recorded with the login, and the line goes on", "يُسجَّل التوقيع باسم الدخول، ويمضي الخط"),
             ]),
           ]),
