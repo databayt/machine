@@ -11,7 +11,7 @@ use super::{SupportError, parse::parse_json};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "support/types.ts")]
 #[serde(rename_all = "camelCase")]
-pub struct AutoStatus {
+pub(super) struct AutoStatus {
     pub on: bool,
     pub enabled: bool,
     /// `live` (it sends) or `shadow` (it decides and traces, sends nothing).
@@ -22,7 +22,7 @@ pub struct AutoStatus {
 ///
 /// # Errors
 /// On any word but `on`, `off` or `status`.
-pub fn auto_switch_args(action: &str) -> Result<Vec<String>, SupportError> {
+pub(super) fn auto_switch_args(action: &str) -> Result<Vec<String>, SupportError> {
     if !matches!(action, "on" | "off" | "status") {
         return Err(SupportError::Bad("bad-input".to_owned()));
     }
@@ -32,10 +32,10 @@ pub fn auto_switch_args(action: &str) -> Result<Vec<String>, SupportError> {
 /// The answer line; `None` for anything that is not one. A mode that is not `live` reads as `shadow`, and `live` needs both the
 /// switch and the pack, so a line that says live while either is off is read as shadow (nothing is shown as sending when it is not).
 #[must_use]
-pub fn parse_auto(line: &str) -> Option<AutoStatus> {
+pub(super) fn parse_auto(line: &str) -> Option<AutoStatus> {
     let v = parse_json(line)?;
     let on = v.get("on")?.as_bool()?;
     let enabled = v.get("enabled").and_then(Value::as_bool).unwrap_or(false);
-    let live = on && enabled && v.get("mode").and_then(Value::as_str) == Some("live");
-    Some(AutoStatus { on, enabled, mode: if live { "live" } else { "shadow" }.to_owned() })
+    let sends = on && enabled && v.get("mode").and_then(Value::as_str) == Some("live");
+    Some(AutoStatus { on, enabled, mode: if sends { "live" } else { "shadow" }.to_owned() })
 }

@@ -235,8 +235,8 @@ fn serde_json_like(permissions: &[String]) -> String {
 
 /// whisper.cpp's Metal backend guards newer GPU calls with `@available`. Built for the app's 11.0
 /// minimum, that check calls `___isPlatformVersionAtLeast`, which lives in clang's runtime
-/// (libclang_rt.osx.a). rustc links with -nodefaultlibs, so the release link failed without it
-/// (v0.3.14). The archive is fat (arm64 + x86_64) and only pulled in for undefined symbols.
+/// (`libclang_rt.osx.a`). rustc links with -nodefaultlibs, so the release link failed without it
+/// (v0.3.14). The archive is fat (arm64 + `x86_64`) and only pulled in for undefined symbols.
 fn link_clang_runtime() {
     let out = std::process::Command::new("xcrun")
         .args(["clang", "--print-resource-dir"])

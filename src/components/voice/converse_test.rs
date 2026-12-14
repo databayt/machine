@@ -8,8 +8,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+use base64::Engine as _;
+
 use super::{
-    super::{session::Job, types::VoiceError},
+    super::{
+        session::{Job, Transcriber},
+        types::{ReplySource, VoiceError},
+    },
     io::BrainRequest,
     split::Splitter,
     *,

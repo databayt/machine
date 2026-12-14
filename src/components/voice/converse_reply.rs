@@ -1,0 +1,196 @@
+//! The reply half of the conversation actor: a turn starts, the brain writes, the voice says it, or it is cut off.
+
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Sender, channel},
+    },
+    time::Instant,
+};
+
+use base64::Engine as _;
+
+use super::{
+    super::types::{ChatTurn, ConverseEvent, ReplySource},
+    Actor, Cmd, HISTORY_MAX,
+    clock,
+    io::{BrainEvent, Speech},
+    split,
+};
+
+/// The reply being written and voiced.
+pub(super) struct Reply {
+    pub(super) turn: u32,
+    pub(super) ask: String,
+    pub(super) cancel: Arc<AtomicBool>,
+    pub(super) split: split::Splitter,
+    pub(super) speak_tx: Option<Sender<String>>,
+    pub(super) text: String,
+    pub(super) source: Option<ReplySource>,
+    pub(super) brain_done: bool,
+    pub(super) speak_done: bool,
+    pub(super) errored: bool,
+    pub(super) audio_seq: u32,
+    /// When the turn began (`converse_join.rs`).
+    pub(super) began: Instant,
+}
+
+impl Actor {
+    pub(super) fn start_turn(&mut self, text: &str, piece: Option<u32>) {
+        // Product names the speech model missed ("data bait") are put right before the page and the brain see them.
+        let text = super::super::namefix::fix(text);
+        // A sentence split by a long pause: the first half's silent reply is dropped and the halves are asked together.
+        let (text, replaces) = self.join_split(text);
+        let lang = self.lang_of(&text);
+        // Words the brain already works on (the early final): only when this is exactly what it was asked.
+        let early = self.take_early(&text, &lang);
+        if self.reply.is_some() {
+            self.cut_off(false);
+        }
+        self.turn += 1;
+        let (session, turn) = (self.id, self.turn);
+        let row = self.track.turn(piece, Self::ready_at(early.as_ref()), &lang);
+        self.logged(row);
+        self.emit(ConverseEvent::UserFinal { session, turn, text: text.clone(), lang: lang.clone(), replaces });
+        self.emit(ConverseEvent::Thinking { session, turn });
+        self.arm_ack(turn, &lang, early.is_some());
+        let cancel = early.as_ref().map_or_else(|| Arc::new(AtomicBool::new(false)), Self::cancel_of);
+        if early.is_none() {
+            let req = self.request(text.clone(), lang.clone(), &cancel);
+            let (brain, tx) = (Arc::clone(&self.brain), self.tx.clone());
+            std::thread::spawn(move || {
+                brain.run(&req, &mut |ev| {
+                    let _ = tx.send(Cmd::Brain(turn, ev));
+                });
+                let _ = tx.send(Cmd::BrainEnd(turn));
+            });
+        }
+        let (speak_tx, speak_rx) = channel::<String>();
+        let (speaker, tx, stop) = (Arc::clone(&self.speaker), self.tx.clone(), Arc::clone(&cancel));
+        std::thread::spawn(move || {
+            for sentence in speak_rx {
+                if stop.load(Ordering::Acquire) {
+                    break;
+                }
+                let res = speaker.speak(&sentence, &lang);
+                if stop.load(Ordering::Acquire) {
+                    break;
+                }
+                let _ = tx.send(Cmd::Audio(turn, res));
+            }
+            let _ = tx.send(Cmd::SpeakEnd(turn));
+        });
+        self.reply = Some(Reply {
+            turn,
+            ask: text,
+            cancel,
+            split: split::Splitter::default(),
+            speak_tx: Some(speak_tx),
+            text: String::new(),
+            source: None,
+            brain_done: false,
+            speak_done: false,
+            errored: false,
+            audio_seq: 0,
+            began: Instant::now(),
+        });
+        if let Some(spec) = early {
+            self.adopt(spec, turn);
+        }
+    }
+
+    pub(super) fn on_brain(&mut self, turn: u32, ev: BrainEvent) {
+        self.on_brain_at(turn, ev, Instant::now());
+    }
+
+    /// `at` is when the brain said it: for an early stream that is before the turn began, and `first_token` keeps it.
+    /// A sentence is stamped when it is handed to the voice, which is now.
+    pub(super) fn on_brain_at(&mut self, turn: u32, ev: BrainEvent, at: Instant) {
+        let (session, now) = (self.id, Instant::now());
+        let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
+        match ev {
+            BrainEvent::Delta(text) => {
+                self.track.mark(clock::Stage::FirstToken, at);
+                r.text.push_str(&text);
+                for s in r.split.push(&text) {
+                    if let Some(tx) = &r.speak_tx {
+                        let _ = tx.send(s);
+                        self.track.mark(clock::Stage::FirstSentence, now);
+                    }
+                }
+                self.emit(ConverseEvent::ReplyDelta { session, turn, text });
+            }
+            BrainEvent::Handoff { dept, text } => self.emit(ConverseEvent::HandedOff { session, turn, dept, text }),
+            BrainEvent::Done(source) => r.source = Some(source),
+            BrainEvent::Error(msg) => {
+                if !std::mem::replace(&mut r.errored, true) {
+                    self.emit(ConverseEvent::Error { session, msg });
+                }
+            }
+        }
+    }
+
+    pub(super) fn on_brain_end(&mut self, turn: u32) {
+        let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
+        if let (Some(rest), Some(tx)) = (r.split.finish(), &r.speak_tx) {
+            let _ = tx.send(rest);
+            self.track.mark(clock::Stage::FirstSentence, Instant::now());
+        }
+        r.speak_tx = None;
+        r.brain_done = true;
+        self.maybe_finish(turn);
+    }
+
+    pub(super) fn on_audio(&mut self, turn: u32, res: Result<Speech, String>) {
+        let session = self.id;
+        let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
+        match res {
+            Ok(speech) if !speech.pcm.is_empty() => {
+                let bytes: Vec<u8> = speech.pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
+                let seq = r.audio_seq;
+                r.audio_seq += 1;
+                self.track.audio(Instant::now());
+                let pcm = base64::engine::general_purpose::STANDARD.encode(bytes);
+                self.emit(ConverseEvent::ReplyAudio { session, turn, seq, sample_rate: speech.sample_rate, pcm });
+            }
+            Ok(_) => {}
+            Err(msg) => {
+                if !std::mem::replace(&mut self.said_error, true) {
+                    self.emit(ConverseEvent::Error { session, msg });
+                }
+            }
+        }
+    }
+
+    pub(super) fn maybe_finish(&mut self, turn: u32) {
+        if !self.reply.as_ref().is_some_and(|r| r.turn == turn && r.brain_done && r.speak_done) {
+            return;
+        }
+        let source = self.reply.as_ref().and_then(|r| r.source).unwrap_or(ReplySource::None);
+        self.drop_reply();
+        let row = self.track.reply_done(source);
+        self.logged(row);
+        self.emit(ConverseEvent::ReplyDone { session: self.id, turn, source });
+    }
+
+    /// The reply of the current turn is cut off: tell the page, stop the brain and the voice.
+    pub(super) fn cut_off(&mut self, by_voice: bool) {
+        self.emit(ConverseEvent::BargeIn { session: self.id, turn: self.turn });
+        self.drop_reply();
+        let row = self.track.interrupted(Instant::now(), by_voice);
+        self.logged(row);
+    }
+
+    /// Ends the reply in flight without a word to the page; what was said joins the history.
+    pub(super) fn drop_reply(&mut self) {
+        let Some(r) = self.reply.take() else { return };
+        r.cancel.store(true, Ordering::Release);
+        self.history.push(ChatTurn { role: "user".into(), text: r.ask });
+        if !r.text.trim().is_empty() {
+            self.history.push(ChatTurn { role: "assistant".into(), text: r.text });
+        }
+        let extra = self.history.len().saturating_sub(HISTORY_MAX);
+        self.history.drain(..extra);
+    }
+}

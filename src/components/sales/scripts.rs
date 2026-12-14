@@ -29,7 +29,7 @@ fn funnel_args(hogwarts: &Path, script: &str, rest: &[String]) -> Vec<String> {
 ///
 /// # Errors
 /// When the id is not a variant id, or the text is empty or too long.
-pub fn edit_args(hogwarts: &Path, variant_id: &str, body: &str) -> Result<Vec<String>, SalesError> {
+pub(super) fn edit_args(hogwarts: &Path, variant_id: &str, body: &str) -> Result<Vec<String>, SalesError> {
     let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '@');
     if variant_id.is_empty() || variant_id.len() > 64 || variant_id.starts_with('-') || !variant_id.chars().all(plain) {
         return Err(bad("not a message id"));
@@ -44,7 +44,7 @@ pub fn edit_args(hogwarts: &Path, variant_id: &str, body: &str) -> Result<Vec<St
 ///
 /// # Errors
 /// With the script's own reason when it refused, or when it printed no such line.
-pub fn parse_edit(stdout: &str) -> Result<Edited, SalesError> {
+pub(super) fn parse_edit(stdout: &str) -> Result<Edited, SalesError> {
     let v = last_json_line(stdout).ok_or_else(|| SalesError::Run("the edit printed no answer".to_owned()))?;
     if v.get("ok").and_then(Value::as_bool) != Some(true) {
         return Err(SalesError::Run(text_of(&v, "error")));

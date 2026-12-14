@@ -83,7 +83,7 @@ export const TRIAGE_CHART: Phase[] = [
       K("A new case waits at ingest", "حالة جديدة تنتظر عند الاستقبال", ["Its text is masked and its media read, or given up on.", "نصها مقنّع ووسائطها مقروءة أو تُرك أمرها."], "support/view.ts STAGES", "none", "start"),
       K("Keywords look first", "الكلمات المفتاحية أولاً", ["Plain code, no model. It matches the words against the guides and the knowledge base.", "شيفرة عادية بلا نموذج. تطابق الكلمات مع الأدلة وقاعدة المعرفة."], "support/keywords.rs derive_keywords"),
       Q("Does a guide or a live answer fit?", "هل يناسبها دليل أو جواب حي؟", [
-        B("yes", "نعم", [K("The case is a guide", "الحالة دليل", ["No model call. It goes straight to the draft.", "بلا نداء نموذج. وتذهب مباشرة إلى المسودة."], "support/view.ts verdictLabel", "none", "end")]),
+        B("yes", "نعم", [K("The case is a guide", "الحالة دليل", ["No model call. It goes straight to the draft.", "بلا نداء نموذج. وتذهب مباشرة إلى المسودة."], "support/view-words.ts verdictLabel", "none", "end")]),
         B("no", "لا", [K("Haiku reads the case", "Haiku يقرأ الحالة", ["The formula support.desk.classify, on masked text, in one call.", "الصيغة support.intake.classify، على نص مقنّع، في نداء واحد."], "kun#341")]),
       ]),
     ],
@@ -92,7 +92,7 @@ export const TRIAGE_CHART: Phase[] = [
     head: T("2. The verdict", "2. الحكم"),
     steps: [
       Q("Guide, change or both?", "دليل أم تعديل أم كلاهما؟", [
-        B("guide", "دليل", [K("An answer exists", "الجواب موجود", ["It points to the guide or entry, then goes to the draft.", "يشير إلى الدليل أو المدخل ثم يذهب إلى المسودة."], "support/view.ts verdictLabel")]),
+        B("guide", "دليل", [K("An answer exists", "الجواب موجود", ["It points to the guide or entry, then goes to the draft.", "يشير إلى الدليل أو المدخل ثم يذهب إلى المسودة."], "support/view-words.ts verdictLabel")]),
         B("change", "تعديل", [K("The product needs a change", "المنتج يحتاج تعديلاً", ["A work order with the links only goes to the diagnose stage.", "أمر عمل بالروابط فقط يذهب إلى مرحلة التشخيص."], "kun#341")]),
         B("both", "كلاهما", [K("Answer now and mark the fix", "أجب الآن وعلّم الإصلاح", ["The person gets the guide today, and the product fix is tracked.", "ينال الشخص الدليل اليوم، ويُتابَع إصلاح المنتج."], "kun#341")]),
       ]),
@@ -102,7 +102,7 @@ export const TRIAGE_CHART: Phase[] = [
   {
     head: T("3. What the app shows", "3. ما يعرضه التطبيق"),
     steps: [
-      K("The door and the verdict", "الباب والحكم", ["Each case card says where it came from and what it needs.", "تقول بطاقة كل حالة من أين جاءت وما تحتاجه."], "support/view.ts doorLabel"),
+      K("The door and the verdict", "الباب والحكم", ["Each case card says where it came from and what it needs.", "تقول بطاقة كل حالة من أين جاءت وما تحتاجه."], "support/view-words.ts doorLabel"),
       K("The deadline clock", "ساعة الموعد", ["Tightest deadline first. A case close to it is marked at risk.", "الأقرب موعداً أولاً. والقريبة منه تُعلَّم بأنها في خطر."], "support/view.ts slaOf"),
       K("The cases waiting for you", "الحالات التي تنتظرك", ["The Waiting tab lists only what a person must decide.", "يعرض تبويب الانتظار ما يجب أن يقرره شخص فقط."], "support/cases.tsx Waiting", "none", "end"),
     ],
@@ -127,7 +127,7 @@ export const DIAGNOSE_CHART: Phase[] = [
     head: T("2. A fix with a gate", "2. إصلاح له بوابة"),
     steps: [
       K("A dry run shows the counts", "تشغيل تجريبي يعرض الأعداد", ["How many rows would change, before anything does.", "كم صفاً سيتغير قبل أن يتغير شيء."], "support/send.rs fix_dry"),
-      K("You read the proposal in the app", "تقرأ الاقتراح في التطبيق", ["In plain words, with the names masked. It carries a hash of what you saw.", "بكلمات واضحة وبأسماء مقنّعة. ويحمل رمزاً لما رأيته."], "support/view.ts fixSentence"),
+      K("You read the proposal in the app", "تقرأ الاقتراح في التطبيق", ["In plain words, with the names masked. It carries a hash of what you saw.", "بكلمات واضحة وبأسماء مقنّعة. ويحمل رمزاً لما رأيته."], "support/view-words.ts fixSentence"),
       Q("Do you say apply?", "هل تقول نفّذ؟", [
         B("no", "لا", [K("Nothing changes", "لا يتغير شيء", ["The proposal stays until you decide or cancel it.", "يبقى الاقتراح حتى تقرر أو تلغيه."], "support/send.rs cancel", "none", "end")]),
         B("yes", "نعم", [K("A backup, then the write", "نسخة احتياطية ثم الكتابة", ["Apply needs the hash of the dry run, inside its time window.", "التنفيذ يحتاج رمز التشغيل التجريبي، ضمن مهلته."], "support/send.rs fix_apply")]),

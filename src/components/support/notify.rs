@@ -10,13 +10,13 @@ use serde_json::Value;
 use super::{parse::parse_json, parse_cases, types::Case};
 
 /// The wait reasons that need a person.
-pub const NOTIFY_REASONS: [&str; 3] = ["needs-human", "fix-pending", "brain-failed"];
+pub(super) const NOTIFY_REASONS: [&str; 3] = ["needs-human", "fix-pending", "brain-failed"];
 
 const FILE: &str = "support-notified.json";
 
 /// The cases to announce now: in the `waiting` queue for a reason that needs a person, and not announced before.
 #[must_use]
-pub fn newly_waiting<'a>(cases: &'a [Case], told: &BTreeSet<String>) -> Vec<&'a Case> {
+pub(super) fn newly_waiting<'a>(cases: &'a [Case], told: &BTreeSet<String>) -> Vec<&'a Case> {
     cases
         .iter()
         .filter(|c| c.queue == "waiting" && c.wait_reason.as_deref().is_some_and(|r| NOTIFY_REASONS.contains(&r)) && !told.contains(&c.id))
@@ -25,14 +25,14 @@ pub fn newly_waiting<'a>(cases: &'a [Case], told: &BTreeSet<String>) -> Vec<&'a 
 
 /// The ids kept after a round: those told before or now, minus the cases that left the list (so the file never grows without end).
 #[must_use]
-pub fn kept(cases: &[Case], told: &BTreeSet<String>, now: &[&Case]) -> BTreeSet<String> {
+pub(super) fn kept(cases: &[Case], told: &BTreeSet<String>, now: &[&Case]) -> BTreeSet<String> {
     let alive: BTreeSet<&str> = cases.iter().map(|c| c.id.as_str()).collect();
     told.iter().filter(|id| alive.contains(id.as_str())).cloned().chain(now.iter().map(|c| c.id.clone())).collect()
 }
 
 /// The notified ids; `None` when there is no readable file (the first run).
 #[must_use]
-pub fn load_told(dir: &Path) -> Option<BTreeSet<String>> {
+pub(super) fn load_told(dir: &Path) -> Option<BTreeSet<String>> {
     let v = parse_json(&fs::read_to_string(dir.join(FILE)).ok()?)?;
     Some(v.get("ids")?.as_array()?.iter().filter_map(Value::as_str).map(str::to_owned).collect())
 }
@@ -41,7 +41,7 @@ pub fn load_told(dir: &Path) -> Option<BTreeSet<String>> {
 ///
 /// # Errors
 /// When the folder or the file cannot be written.
-pub fn save_told(dir: &Path, ids: &BTreeSet<String>) -> io::Result<()> {
+pub(super) fn save_told(dir: &Path, ids: &BTreeSet<String>) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     let json = serde_json::to_string_pretty(&serde_json::json!({ "ids": ids })).map_err(io::Error::other)?;
     let tmp = dir.join(format!("{FILE}.tmp"));
@@ -51,7 +51,7 @@ pub fn save_told(dir: &Path, ids: &BTreeSet<String>) -> io::Result<()> {
 
 /// The notification body for a reason: a fixed sentence (Arabic first, English after it).
 #[must_use]
-pub fn body_of(reason: &str) -> &'static str {
+pub(super) fn body_of(reason: &str) -> &'static str {
     match reason {
         "needs-human" => "حالة تحتاج إنسانًا · A case needs a person",
         "fix-pending" => "إصلاح بانتظار موافقتك · A fix waits for you",
@@ -59,14 +59,14 @@ pub fn body_of(reason: &str) -> &'static str {
     }
 }
 
-/// The AppleScript for one notification; both texts are fixed, so nothing a school wrote is ever put in a script.
+/// The `AppleScript` for one notification; both texts are fixed, so nothing a school wrote is ever put in a script.
 #[must_use]
-pub fn script_of(reason: &str) -> String {
+pub(super) fn script_of(reason: &str) -> String {
     format!("display notification \"{}\" with title \"الدعم · Support\"", body_of(reason))
 }
 
 /// One round: reads `cases.json`, announces what is new and remembers it. Never fails the tick: a problem is a log line.
-pub async fn after_tick() {
+pub(super) async fn after_tick() {
     let (Some(home), Ok(dir)) = (dirs::home_dir(), crate::pack::machine_dir()) else { return };
     let Ok(text) = fs::read_to_string(home.join(".claude/state/support/cases.json")) else { return };
     let cases = parse_cases(&text).cases;
@@ -90,7 +90,7 @@ pub async fn after_tick() {
             .kill_on_drop(true)
             .status()
             .await;
-        if status.map(|s| !s.success()).unwrap_or(true) {
+        if !status.is_ok_and(|s| s.success()) {
             tracing::warn!("support: a notification did not show");
         }
     }

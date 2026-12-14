@@ -87,7 +87,7 @@ pub fn refusal_word(stderr: &str) -> &'static str {
 // ---------------------------------------------------------------------------------------------
 
 /// The file kinds `send.mjs --attach` takes.
-pub const ATTACH_EXTS: [&str; 5] = ["mp4", "png", "jpg", "jpeg", "pdf"];
+pub(super) const ATTACH_EXTS: [&str; 5] = ["mp4", "png", "jpg", "jpeg", "pdf"];
 
 /// An attachment's real path: it exists, is a file of an allowed kind, and lies under `~/media/hogwarts/` or
 /// `~/.cache/support/<school>/attach/` (symlinks and `..` are resolved first, so neither can lead out).

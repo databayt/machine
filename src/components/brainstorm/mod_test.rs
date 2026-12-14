@@ -466,7 +466,7 @@ fn only_chatgpt_gets_the_mic() {
 
 #[test]
 fn voice_opening_carries_the_brief_and_one_reply_word() {
-    use super::voice::opening_message;
+    use super::voice_page::opening_message;
     let m = opening_message(Some("Who you are\nKun."), Some("tech"), Some("machine"), "ar");
     assert!(m.starts_with("Who you are\nKun."));
     assert!(m.contains("tech department, working on the machine repository"));
@@ -477,7 +477,7 @@ fn voice_opening_carries_the_brief_and_one_reply_word() {
 
 #[test]
 fn voice_turns_skip_the_brief_exchange_and_state_reads_safely() {
-    use super::voice::{VoiceTurn, parse_state, voice_turns};
+    use super::voice_page::{VoiceTurn, parse_state, voice_turns};
     let t = |r: &str, x: &str| VoiceTurn { role: r.into(), text: x.into() };
     let all = [t("user", "brief"), t("assistant", "جاهز"), t("user", "what is kun?"), t("assistant", "the company OS"), t("assistant", " ")];
     assert_eq!(voice_turns(&all), vec![t("user", "what is kun?"), t("assistant", "the company OS")]);
@@ -493,7 +493,7 @@ fn voice_turns_skip_the_brief_exchange_and_state_reads_safely() {
 
 #[test]
 fn voice_failures_read_as_one_word() {
-    use super::voice::failure_kind;
+    use super::voice_page::failure_kind;
     assert_eq!(failure_kind("page: limit: You've reached your voice limit"), "limit");
     assert_eq!(failure_kind("page: ChatGPT signed you out: open Brainstorm"), "login");
     assert_eq!(failure_kind("page: ChatGPT's voice button was not found"), "button");

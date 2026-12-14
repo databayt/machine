@@ -36,7 +36,7 @@ export const DIAGNOSE_DETAIL: Record<string, StepDetail> = {
   "A dry run shows the counts": d(
     ["Seeing how many rows will change catches a wrong school or a wrong teacher before it costs anything.", "رؤية عدد الصفوف التي ستتغير تلتقط مدرسة خاطئة أو معلماً خاطئاً قبل أن يكلّف شيئاً."],
     ["A dry run that fails or returns unexpected counts blocks the apply, and the reason shows in plain words.", "التشغيل التجريبي الفاشل أو بأعداد غير متوقعة يمنع التنفيذ، ويظهر السبب بكلمات واضحة."],
-    { code: ["support/view.ts fixCountsLine"] },
+    { code: ["support/view-words.ts fixCountsLine"] },
   ),
   "You read the proposal in the app": d(
     ["The person who says yes must see what they say yes to. The hash ties the yes to exactly that proposal.", "من يقول نعم يجب أن يرى ما يقول نعم له. والرمز يربط الموافقة بهذا الاقتراح بعينه."],
@@ -141,7 +141,7 @@ export const SEND_DETAIL: Record<string, StepDetail> = {
   "The send waits": d(
     ["Waiting is safer than sending into a chat where a person is typing.", "الانتظار أسلم من الإرسال في محادثة يكتب فيها شخص."],
     ["The draft stays at the gate. Nothing is lost and nothing is sent.", "تبقى المسودة عند البوابة. فلا يضيع شيء ولا يُرسل شيء."],
-    { code: ["support/view.ts sendReasonText"] },
+    { code: ["support/view-words.ts sendReasonText"] },
   ),
   "You tap Send": d(
     ["The yes is yours. The hash makes it a yes to this exact text, so an edit cannot slip in behind it.", "الموافقة لك. والرمز يجعلها موافقة على هذا النص بعينه، فلا يتسلل تعديل خلفها."],

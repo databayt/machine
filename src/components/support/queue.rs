@@ -16,7 +16,7 @@ pub fn queue_of(raw: Option<&str>, stage: &str) -> String {
 
 /// A one-word reason (`needs-human`, `fix-pending`, ...): lowercase letters, digits and `-`, 1 to 24 characters; anything else is none.
 #[must_use]
-pub fn word_of(raw: Option<&str>) -> Option<String> {
+pub(super) fn word_of(raw: Option<&str>) -> Option<String> {
     let w = raw?.trim();
     ((1..=24).contains(&w.len()) && w.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')).then(|| w.to_owned())
 }

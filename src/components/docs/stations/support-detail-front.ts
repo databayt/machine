@@ -18,7 +18,7 @@ export const DOORS_DETAIL: Record<string, StepDetail> = {
   "The report dialog": d(
     ["Inside the app a person is already signed in, so we know their role and school without asking.", "داخل التطبيق يكون الشخص مسجلاً، فنعرف دوره ومدرسته دون سؤال."],
     ["If the item cannot be saved, the dialog says so and keeps the text. Nothing is lost silently.", "إن تعذّر حفظ العنصر قالت النافذة ذلك وأبقت النص. فلا يضيع شيء بصمت."],
-    { code: ["support/view.ts doorLabel"], issues: ["kun#277"] },
+    { code: ["support/view-words.ts doorLabel"], issues: ["kun#277"] },
   ),
   "The chatbot": d(
     ["Most questions have a guide. The chatbot answers them in a minute and spares everyone the wait.", "لمعظم الأسئلة دليل. يجيب عنها المساعد في دقيقة ويوفّر الانتظار على الجميع."],
@@ -193,7 +193,7 @@ export const TRIAGE_DETAIL: Record<string, StepDetail> = {
   "The door and the verdict": d(
     ["Knowing where a case came from and what it needs tells you what to do before you open it.", "معرفة مصدر الحالة وما تحتاجه تقول لك ما تفعل قبل أن تفتحها."],
     ["A case with no verdict yet shows neither label. It has not been classified.", "الحالة التي بلا حكم بعد لا تظهر عليها أي علامة. لم تُصنَّف."],
-    { code: ["support/view.ts verdictLabel"] },
+    { code: ["support/view-words.ts verdictLabel"] },
   ),
   "The deadline clock": d(
     ["Support is a clock. The tightest deadline first keeps the worst case from being the one that waits.", "الدعم ساعة. والأقرب موعداً أولاً يمنع أن تكون الأسوأ هي المنتظرة."],

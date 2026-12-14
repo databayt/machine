@@ -157,7 +157,7 @@ pub struct Company {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "sales/types.ts")]
 #[serde(rename_all = "camelCase")]
-pub struct Edited {
+pub(super) struct Edited {
     pub variant_id: String,
     pub kept: Vec<String>,
 }

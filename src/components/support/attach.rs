@@ -20,7 +20,7 @@ const MAX_ATTACH: usize = 8;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "support/types.ts")]
 #[serde(rename_all = "camelCase")]
-pub struct Attachment {
+pub(super) struct Attachment {
     /// `video` or `guide`.
     pub kind: String,
     pub slug: String,
@@ -32,7 +32,7 @@ pub struct Attachment {
 
 /// The `attach` list of a verdict; anything that is not a known kind with a plain slug is left out.
 #[must_use]
-pub fn parse_attachments(text: &str) -> Vec<Attachment> {
+pub(super) fn parse_attachments(text: &str) -> Vec<Attachment> {
     let Some(v) = parse_json(text) else { return Vec::new() };
     v.get("attach")
         .and_then(Value::as_array)
@@ -53,7 +53,7 @@ pub fn parse_attachments(text: &str) -> Vec<Attachment> {
 ///
 /// # Errors
 /// `bad-input` for a school or case id that is not a plain name.
-pub fn attachments_in(school: &str, case_id: &str, home: &Path) -> Result<Vec<Attachment>, SupportError> {
+pub(super) fn attachments_in(school: &str, case_id: &str, home: &Path) -> Result<Vec<Attachment>, SupportError> {
     if !valid_id(school) || !valid_id(case_id) {
         return Err(SupportError::Bad("bad-input".to_owned()));
     }

@@ -10,7 +10,7 @@ use ts_rs::TS;
 use super::{SupportError, parse::parse_json, send_parse::plain, valid_id};
 
 /// The stations of the loop, in the order a case passes them.
-pub const STATIONS: [&str; 7] = ["read", "understand", "check", "answer", "send", "followup", "keep"];
+pub(super) const STATIONS: [&str; 7] = ["read", "understand", "check", "answer", "send", "followup", "keep"];
 
 /// The biggest trace file the app reads, in bytes.
 const MAX_BYTES: u64 = 256 * 1024;
@@ -22,7 +22,7 @@ const MAX_LINES: usize = 200;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "support/types.ts")]
 #[serde(rename_all = "camelCase")]
-pub struct TraceLine {
+pub(super) struct TraceLine {
     pub at: String,
     pub station: String,
     pub outcome: String,
@@ -36,14 +36,14 @@ pub struct TraceLine {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[ts(export, export_to = "support/types.ts")]
 #[serde(rename_all = "camelCase")]
-pub struct Rollup {
+pub(super) struct Rollup {
     pub days: u32,
     pub outcomes: Vec<OutcomeCount>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "support/types.ts")]
-pub struct OutcomeCount {
+pub(super) struct OutcomeCount {
     pub outcome: String,
     pub n: u32,
 }
@@ -60,7 +60,7 @@ fn count(v: &Value, key: &str) -> Option<u32> {
 
 /// One line of the file; `None` for anything that is not a station of the loop (a damaged line, an unknown station).
 #[must_use]
-pub fn parse_line(line: &str) -> Option<TraceLine> {
+pub(super) fn parse_line(line: &str) -> Option<TraceLine> {
     let v = parse_json(line.trim())?;
     let station = word(&v, "station").filter(|s| STATIONS.contains(&s.as_str()))?;
     Some(TraceLine {
@@ -76,7 +76,7 @@ pub fn parse_line(line: &str) -> Option<TraceLine> {
 
 /// The lines of a trace file in the order they were written; damaged lines are skipped, the newest [`MAX_LINES`] kept.
 #[must_use]
-pub fn parse_trace(text: &str) -> Vec<TraceLine> {
+pub(super) fn parse_trace(text: &str) -> Vec<TraceLine> {
     let mut lines: Vec<TraceLine> = text.lines().filter_map(parse_line).collect();
     if lines.len() > MAX_LINES {
         lines.drain(..lines.len() - MAX_LINES);
@@ -89,7 +89,7 @@ pub fn parse_trace(text: &str) -> Vec<TraceLine> {
 ///
 /// # Errors
 /// `bad-input` words (as text) for a school or case id that is not a plain name or a path that leaves the cache.
-pub fn trace_in(school: &str, case_id: &str, home: &Path) -> Result<Vec<TraceLine>, SupportError> {
+pub(super) fn trace_in(school: &str, case_id: &str, home: &Path) -> Result<Vec<TraceLine>, SupportError> {
     if !valid_id(school) || !valid_id(case_id) {
         return Err(SupportError::Bad("bad-input".to_owned()));
     }
@@ -108,7 +108,7 @@ pub fn trace_in(school: &str, case_id: &str, home: &Path) -> Result<Vec<TraceLin
 /// The week's answers by outcome, over every school's traces: a line counts when its station is `answer` and it is newer than
 /// `since` (epoch seconds). Only reads files; one that cannot be read counts for nothing.
 #[must_use]
-pub fn rollup_in(home: &Path, since: u64, days: u32) -> Rollup {
+pub(super) fn rollup_in(home: &Path, since: u64, days: u32) -> Rollup {
     let mut by: BTreeMap<String, u32> = BTreeMap::new();
     let root = home.join(".cache/support");
     for school in fs::read_dir(&root).into_iter().flatten().flatten() {
