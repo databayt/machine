@@ -14,8 +14,8 @@ pub enum BrainEvent {
     Handoff { dept: String, text: String },
     /// The reply is complete.
     Done(ReplySource),
-    /// Said once to the person; a `Done` still follows.
-    Error(String),
+    /// Said once to the person; a `Done` still follows. `code` is why the turn failed (`talk_why.rs`), a word for the turn log.
+    Error { code: &'static str, msg: String },
 }
 
 /// The `now` note of one conversation (what the video ledger on this Mac says): empty until it is built, set at most once in

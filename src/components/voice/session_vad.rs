@@ -5,7 +5,7 @@
 /// 25 ms at 16 kHz.
 pub const FRAME: usize = 400;
 /// A signal this quiet on every sample is a dead or muted input, not a quiet room.
-const DEAD: f32 = 1e-4;
+pub const DEAD: f32 = 1e-4;
 /// The floor never rises past this, so a long stretch of speech cannot talk itself below the threshold.
 const FLOOR_MAX: f32 = 0.02;
 /// The floor starts no higher than this, so speech from the first frame still opens a piece.

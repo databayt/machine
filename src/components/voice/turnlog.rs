@@ -148,6 +148,10 @@ pub struct TurnRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub audio_ms: Option<u32>,
+    /// Why a spoken reply failed (`offline`, `cap`, `server`, ...): a short code, never words. Not in `types.ts`: the page never sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub why: Option<String>,
     #[serde(default)]
     pub ms: StageMs,
 }
@@ -169,6 +173,7 @@ pub fn clean(row: TurnRow) -> TurnRow {
         model: short_id(row.model),
         source: short_id(row.source),
         gate: short_id(row.gate),
+        why: short_id(row.why),
         audio_ms: row.audio_ms.map(|x| x.min(MAX_MS)),
         ms: row.ms.capped(),
         ..row

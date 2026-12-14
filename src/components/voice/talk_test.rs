@@ -53,7 +53,8 @@ fn the_request_body_is_the_contract() {
     assert_eq!(v["text"], "what is next");
     assert_eq!(v["lang"], "ar");
     assert_eq!(v["dept"], "tech");
-    assert!(v["repo"].is_null());
+    assert!(v.get("repo").is_none(), "an unset field is left out, never null: {v}");
+    assert!(v.get("sub").is_none() && v.get("block").is_none());
     assert_eq!(v["history"][1], serde_json::json!({ "role": "assistant", "text": "hello" }));
 }
 
@@ -70,9 +71,28 @@ fn the_local_prompt_is_spoken_style_in_the_persons_language() {
 }
 
 #[test]
-fn the_failure_line_is_in_the_persons_language_first() {
-    assert!(failure_text("ar").starts_with("لا"));
-    assert!(failure_text("en").starts_with("I cannot"));
+fn no_place_set_sends_only_text_lang_and_history() {
+    let mut r = req("en");
+    r.dept = None;
+    let v: serde_json::Value = serde_json::from_str(&request_body(&r)).unwrap();
+    let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["history", "lang", "text"]);
+    assert!(!request_body(&r).contains("null"));
+}
+
+#[test]
+fn every_place_set_is_sent_as_text() {
+    let mut r = req("en");
+    (r.repo, r.sub, r.block) = (Some("machine".into()), Some("desktop".into()), Some("voice".into()));
+    let v: serde_json::Value = serde_json::from_str(&request_body(&r)).unwrap();
+    assert_eq!((&v["dept"], &v["repo"], &v["sub"], &v["block"]), (&"tech".into(), &"machine".into(), &"desktop".into(), &"voice".into()));
+}
+
+#[test]
+fn the_warm_body_leaves_unset_places_out_too() {
+    let v = with_place(serde_json::json!({ "lang": "ar" }), [&Some("video".to_owned()), &None, &None, &None]);
+    assert_eq!(v, serde_json::json!({ "lang": "ar", "dept": "video" }));
 }
 
 #[test]

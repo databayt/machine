@@ -259,7 +259,7 @@ fn the_brain_gets_the_history_of_the_conversation() {
 
 #[test]
 fn a_brain_error_is_said_once_and_the_reply_ends_with_source_none() {
-    let r = rig(FakeBrain::new(vec![BrainEvent::Error("down".into()), BrainEvent::Error("again".into()), BrainEvent::Done(ReplySource::None)], false));
+    let r = rig(FakeBrain::new(vec![BrainEvent::Error { code: "offline", msg: "down".into() }, BrainEvent::Error { code: "server", msg: "again".into() }, BrainEvent::Done(ReplySource::None)], false));
     r.feed(&utterance());
     let seen = r.wait("done", |e| done(e, 1));
     let errors = seen.iter().filter(|e| matches!(e, ConverseEvent::Error { .. })).count();
@@ -573,3 +573,99 @@ mod hold_rig;
 #[cfg(test)]
 #[path = "converse_join_rig_test.rs"]
 mod join_rig;
+
+// ───────────── why a turn failed (machine#216) ─────────────
+
+#[test]
+fn a_failed_turn_logs_its_code_and_the_page_still_gets_only_the_message() {
+    let (r, rows) = logging_rig(FakeBrain::new(vec![BrainEvent::Error { code: "cap", msg: "limit reached".into() }, BrainEvent::Done(ReplySource::None)], false));
+    r.feed(&utterance());
+    let seen = r.wait("done", |e| done(e, 1));
+    let got = wait_rows(&rows, 1);
+    r.close();
+    assert_eq!(got[0].why.as_deref(), Some("cap"));
+    assert!(seen.iter().any(|e| matches!(e, ConverseEvent::Error { msg, .. } if msg == "limit reached")), "{seen:?}");
+    assert!(!serde_json::to_string(&got[0]).unwrap().contains("limit reached"), "the message is not logged");
+}
+
+#[test]
+fn only_the_first_code_of_a_turn_is_kept() {
+    let (r, rows) = logging_rig(FakeBrain::new(
+        vec![BrainEvent::Error { code: "offline", msg: "a".into() }, BrainEvent::Error { code: "server", msg: "b".into() }, BrainEvent::Done(ReplySource::None)],
+        false,
+    ));
+    r.feed(&utterance());
+    r.wait("done", |e| done(e, 1));
+    let got = wait_rows(&rows, 1);
+    r.close();
+    assert_eq!(got[0].why.as_deref(), Some("offline"));
+}
+
+#[test]
+fn a_good_turn_has_no_code() {
+    let (r, rows) = logging_rig(FakeBrain::says("Fine."));
+    r.feed(&utterance());
+    r.wait("done", |e| done(e, 1));
+    r.h.playing(true);
+    r.h.playing(false);
+    let got = wait_rows(&rows, 1);
+    r.close();
+    assert_eq!(got[0].why, None);
+}
+
+// ───────────── the dead-mic notice while a reply plays (machine#216) ─────────────
+
+fn levels(r: &Rig) -> usize {
+    r.events.lock().unwrap().iter().filter(|e| matches!(e, ConverseEvent::Level { .. })).count()
+}
+
+fn wait_levels(r: &Rig, n: usize) {
+    let end = Instant::now() + Duration::from_secs(10);
+    while levels(r) < n {
+        assert!(Instant::now() < end, "timed out waiting for {n} levels");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn silent_inputs(e: &[ConverseEvent]) -> usize {
+    e.iter().filter(|x| matches!(x, ConverseEvent::SilentInput { .. })).count()
+}
+
+#[test]
+fn a_dead_mic_while_a_reply_plays_is_told_when_playback_ends() {
+    let r = rig(FakeBrain::says("Sure."));
+    r.h.playing(true);
+    // 3 s of dead input is 120 frames, so 60 levels; the notice came at frame 80, before the last of them
+    r.feed(&vec![0.0; 16_000 * 3]);
+    wait_levels(&r, 60);
+    assert_eq!(silent_inputs(&r.seen()), 0, "held while the reply plays");
+    r.h.playing(false);
+    r.wait("the held notice", |e| silent_inputs(e) == 1);
+    let seen = r.close();
+    assert_eq!(silent_inputs(&seen), 1, "once");
+}
+
+#[test]
+fn a_held_notice_is_dropped_when_the_mic_is_alive_at_the_end_of_playback() {
+    let r = rig(FakeBrain::says("Sure."));
+    r.h.playing(true);
+    r.feed(&vec![0.0; 16_000 * 3]);
+    wait_levels(&r, 60);
+    r.feed(&tone(0.2));
+    let end = Instant::now() + Duration::from_secs(10);
+    while !r.events.lock().unwrap().iter().any(|e| matches!(e, ConverseEvent::Level { rms, .. } if *rms > 0.05)) {
+        assert!(Instant::now() < end, "no live level");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    r.h.playing(false);
+    let seen = r.close();
+    assert_eq!(silent_inputs(&seen), 0, "{seen:?}");
+}
+
+#[test]
+fn a_dead_mic_with_no_reply_playing_is_told_at_once() {
+    let r = rig(FakeBrain::says("Sure."));
+    r.feed(&vec![0.0; 16_000 * 3]);
+    r.wait("the notice", |e| silent_inputs(e) == 1);
+    r.close();
+}

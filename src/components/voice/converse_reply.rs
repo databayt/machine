@@ -123,8 +123,9 @@ impl Actor {
             }
             BrainEvent::Handoff { dept, text } => self.emit(ConverseEvent::HandedOff { session, turn, dept, text }),
             BrainEvent::Done(source) => r.source = Some(source),
-            BrainEvent::Error(msg) => {
+            BrainEvent::Error { code, msg } => {
                 if !std::mem::replace(&mut r.errored, true) {
+                    self.track.fail(code);
                     self.emit(ConverseEvent::Error { session, msg });
                 }
             }

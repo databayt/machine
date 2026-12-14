@@ -25,6 +25,8 @@ mod handle;
 pub mod hold;
 #[path = "converse_join.rs"]
 mod join;
+#[path = "converse_notice.rs"]
+mod notice;
 #[path = "converse_launch.rs"]
 mod launch;
 #[path = "converse_reply.rs"]
@@ -152,6 +154,8 @@ struct Actor {
     track: clock::Tracker,
     log: Option<TurnLog>,
     ack: ack::Ack,
+    /// The dead-mic notice, held while a reply plays (`converse_notice.rs`).
+    mic: notice::Notice,
 }
 
 impl Actor {
@@ -163,6 +167,9 @@ impl Actor {
                     self.playing = on;
                     let row = self.track.playing(on, Instant::now());
                     self.logged(row);
+                    if !on && self.mic.played() {
+                        self.emit(ConverseEvent::SilentInput { session: self.id });
+                    }
                 }
                 Cmd::Mute(on) => {
                     self.muted = on;
@@ -252,10 +259,17 @@ impl Actor {
         let session = self.id;
         let piece = matches!(ev, SessionEvent::Final { .. } | SessionEvent::Error { .. }).then(|| self.tap.next_piece()).flatten();
         match ev {
-            SessionEvent::Level { rms, .. } => self.emit(ConverseEvent::Level { session, rms }),
+            SessionEvent::Level { rms, .. } => {
+                self.mic.level(rms);
+                self.emit(ConverseEvent::Level { session, rms });
+            }
             SessionEvent::Interim { text, .. } if !self.stopping => self.emit(ConverseEvent::Interim { session, text }),
             SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.start_turn(text.trim(), piece),
-            SessionEvent::SilentInput { .. } => self.emit(ConverseEvent::SilentInput { session }),
+            SessionEvent::SilentInput { .. } => {
+                if self.mic.raised(self.playing) {
+                    self.emit(ConverseEvent::SilentInput { session });
+                }
+            }
             SessionEvent::Error { msg, .. } => self.emit(ConverseEvent::Error { session, msg }),
             SessionEvent::Closed { .. } => {
                 self.drop_spec();

@@ -2,7 +2,7 @@
 //! budget (a measure passes when its p90 is within the budget), and the ChatGPT-seat summary that
 //! `scripts/voice-metrics.mjs` prints. Pure: rows in, numbers out.
 
-use std::fmt::Write as _;
+use std::{collections::BTreeMap, fmt::Write as _};
 
 use serde::Serialize;
 
@@ -49,6 +49,8 @@ pub struct SeatSummary {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Report {
     pub modes: Vec<ModeReport>,
+    /// Turns that failed, counted by the code of why (`offline`, `cap`, ...); empty when none did.
+    pub failed: BTreeMap<String, usize>,
     pub seat: SeatSummary,
 }
 
@@ -163,8 +165,17 @@ pub fn report(rows: &[TurnRow], seat: &[SeatSession]) -> Report {
             mode_report(TurnMode::Dictation, rows, DICTATION),
             mode_report(TurnMode::Reply, rows, REPLY),
         ],
+        failed: failed_by_code(rows),
         seat: seat_summary(seat),
     }
+}
+
+fn failed_by_code(rows: &[TurnRow]) -> BTreeMap<String, usize> {
+    let mut by = BTreeMap::new();
+    for why in rows.iter().filter_map(|r| r.why.as_deref()) {
+        *by.entry(why.to_owned()).or_insert(0) += 1;
+    }
+    by
 }
 
 fn show(v: Option<u32>, unit: &str) -> String {
@@ -204,6 +215,10 @@ pub fn render(r: &Report) -> String {
                 show(x.p90, x.unit)
             );
         }
+    }
+    if !r.failed.is_empty() {
+        let by: Vec<String> = r.failed.iter().map(|(why, n)| format!("{why} {n}")).collect();
+        let _ = writeln!(out, "failed turns: {} ({})", r.failed.values().sum::<usize>(), by.join(", "));
     }
     let s = &r.seat;
     let rate = s.success_pct.map_or_else(|| "-".to_owned(), |p| format!("{p}%"));

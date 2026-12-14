@@ -227,7 +227,7 @@ pub async fn call_with(api: &impl Api, mode: FrontMode, req: &Request, limit: Du
     let started = Instant::now();
     let ms = || u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     match tokio::time::timeout(limit, api.post(ENDPOINT, body.to_string())).await {
-        Err(_) => Reply::fail("timeout", ms()),
+        Err(_) | Ok(Err(ApiError::Timeout(_))) => Reply::fail("timeout", ms()),
         Ok(Ok(answer)) => read(&req.op, &answer, ms()),
         Ok(Err(ApiError::NoToken)) => Reply::fail("no_token", ms()),
         Ok(Err(ApiError::Transport(_))) => Reply::fail("offline", ms()),

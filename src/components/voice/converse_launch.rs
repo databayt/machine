@@ -7,7 +7,7 @@ use std::{
 
 use super::{
     super::session::{self, Transcriber, vad},
-    Actor, Cmd, ConverseConfig, ConverseHandle, ConverseSink, ack, clock,
+    Actor, Cmd, ConverseConfig, ConverseHandle, ConverseSink, ack, clock, notice,
     io::{Brain, Speaker},
     tap::{self, LangTap},
 };
@@ -65,6 +65,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         track,
         log: cfg.log,
         ack,
+        mic: notice::Notice::default(),
     };
     std::thread::spawn(move || actor.run(&rx));
     ConverseHandle { tx, session }

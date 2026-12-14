@@ -24,6 +24,9 @@ pub enum ApiError {
     Status { status: u16, body: String },
     #[error("could not reach kun: {0}")]
     Transport(String),
+    /// The request ran out of time (set by `post_stream` only).
+    #[error("kun did not answer in time: {0}")]
+    Timeout(String),
     #[error("kun's answer was not understood: {0}")]
     Decode(String),
 }
@@ -167,7 +170,11 @@ impl HttpApi {
             .body(body)
             .send()
             .await
-            .map_err(|e| ApiError::Transport(e.without_url().to_string()))?;
+            .map_err(|e| {
+                let timed_out = e.is_timeout();
+                let msg = e.without_url().to_string();
+                if timed_out { ApiError::Timeout(msg) } else { ApiError::Transport(msg) }
+            })?;
         if res.status().is_success() {
             return Ok(res);
         }

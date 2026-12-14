@@ -15,19 +15,28 @@ use super::{
 };
 use crate::network::api::HttpApi;
 
+#[path = "talk_why.rs"]
+mod why;
+use why::{Why, failure_text, should_retry};
+#[path = "talk_read.rs"]
+mod read;
+use read::{Reader, Step};
+
 pub(super) const PATH: &str = "/api/machine/talk";
 /// The longest one streamed reply may take.
 const LIMIT: Duration = Duration::from_secs(30);
+/// The wait before the one retry of a turn that failed on the road or the server.
+const RETRY_AFTER: Duration = Duration::from_millis(200);
 
 /// One client for every turn, so its connection to kun stays open between turns: a new client paid a TLS handshake
 /// (about 150 ms) before each reply (machine#197). Built on the first turn; a failed build is tried again next turn.
 static API: OnceLock<HttpApi> = OnceLock::new();
 
-fn api() -> Result<&'static HttpApi, String> {
+fn api() -> Result<&'static HttpApi, Why> {
     if let Some(api) = API.get() {
         return Ok(api);
     }
-    let built = HttpApi::from_process().map_err(|e| e.to_string())?;
+    let built = HttpApi::from_process().map_err(|e| Why::from_api(&e))?;
     Ok(API.get_or_init(|| built))
 }
 
@@ -48,7 +57,7 @@ pub(super) fn warm(lang: Option<&str>, place: [Option<&str>; 4], now: &NowNote) 
         let Ok(api) = api() else { return };
         for lang in langs {
             let t = std::time::Instant::now();
-            let body = json!({ "lang": lang, "dept": dept, "repo": repo, "sub": sub, "block": block }).to_string();
+            let body = with_place(json!({ "lang": lang }), [&dept, &repo, &sub, &block]).to_string();
             let ok = crate::network::api::Api::post(api, "/api/machine/talk/warm", body).await.is_ok();
             tracing::debug!("talk: warmed the {lang} brief in {} ms (ok: {ok})", t.elapsed().as_millis());
         }
@@ -109,11 +118,23 @@ impl Lines {
     }
 }
 
+/// `body` with the place fields (dept, repo, sub, block) that are set. An unset one is left out: kun refuses `null` (machine#216).
+fn with_place(mut body: Value, place: [&Option<String>; 4]) -> Value {
+    if let Some(map) = body.as_object_mut() {
+        for (key, value) in ["dept", "repo", "sub", "block"].into_iter().zip(place) {
+            if let Some(v) = value {
+                map.insert(key.to_owned(), json!(v));
+            }
+        }
+    }
+    body
+}
+
 /// The request body of the contract.
 #[must_use]
 pub(super) fn request_body(req: &BrainRequest) -> String {
     let history: Vec<Value> = req.history.iter().map(|t| json!({ "role": t.role, "text": t.text })).collect();
-    let mut body = json!({ "text": req.text, "lang": req.lang, "history": history, "dept": req.dept, "repo": req.repo, "sub": req.sub, "block": req.block });
+    let mut body = with_place(json!({ "text": req.text, "lang": req.lang, "history": history }), [&req.dept, &req.repo, &req.sub, &req.block]);
     // Only when the ledger note was ready; without it the body is the same as it always was.
     if let Some(now) = req.now.as_deref().filter(|n| !n.is_empty()) {
         body["now"] = json!(now);
@@ -132,76 +153,62 @@ pub(super) fn local_messages(req: &BrainRequest) -> Vec<Value> {
     messages
 }
 
-/// What the person sees when nobody could answer.
-#[must_use]
-pub(super) fn failure_text(lang: &str) -> &'static str {
-    if lang == "ar" { "لا أستطيع الرد الآن · I cannot answer right now" } else { "I cannot answer right now · لا أستطيع الرد الآن" }
-}
-
 pub(super) struct TalkBrain;
 
 impl Brain for TalkBrain {
     fn run(&self, req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) {
         tauri::async_runtime::block_on(async {
             if let Err(why) = remote(req, emit).await {
-                tracing::debug!("talk: the server cannot answer ({why}); trying the 2B");
-                local(req, emit).await;
+                tracing::debug!("talk: the server cannot answer ({}); trying the 2B", why.code());
+                local(req, why, emit).await;
             }
         });
     }
 }
 
-/// The server's stream. `Err` means nothing was said and the 2B may try.
-async fn remote(req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) -> Result<(), String> {
+/// The server's stream, asked a second time after 200 ms when the first failed quickly on the road or the server and
+/// nothing was said. `Err` means nothing was said and the 2B may try; it carries why the last attempt failed.
+async fn remote(req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) -> Result<(), Why> {
+    let asked = std::time::Instant::now();
+    let first = match once(req, emit).await {
+        Err(why) if should_retry(why, req.cancel.load(Ordering::Acquire), asked.elapsed()) => why,
+        other => return other,
+    };
+    tracing::debug!("talk: the first try failed ({}); once more", first.code());
+    tokio::time::sleep(RETRY_AFTER).await;
+    once(req, emit).await
+}
+
+/// One try at the server's stream.
+async fn once(req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) -> Result<(), Why> {
     let sent = std::time::Instant::now();
-    let mut res = api()?.post_stream(PATH, request_body(req), LIMIT).await.map_err(|e| e.to_string())?;
+    let mut res = api()?.post_stream(PATH, request_body(req), LIMIT).await.map_err(|e| Why::from_api(&e))?;
     // The server sends its headers with its first event, so this is the whole server path: auth, budget, model.
     tracing::debug!("talk: first answer from kun after {} ms", sent.elapsed().as_millis());
-    let (mut lines, mut spoke) = (Lines::default(), false);
+    let mut reader = Reader::new(&req.lang);
     loop {
         if req.cancel.load(Ordering::Acquire) {
             return Ok(());
         }
         // A short wait, so a cancel is noticed while the server is quiet.
-        let chunk = match tokio::time::timeout(Duration::from_millis(50), res.chunk()).await {
-            Err(_) => continue,
-            Ok(Ok(Some(bytes))) => bytes,
-            Ok(Ok(None) | Err(_)) => break,
-        };
-        for line in lines.push(&chunk) {
-            match parse_line(&line) {
-                Some(Wire::Delta(text)) => {
-                    spoke = true;
-                    emit(BrainEvent::Delta(text));
-                }
-                Some(Wire::Handoff { dept, text }) => {
-                    spoke = true;
-                    emit(BrainEvent::Handoff { dept, text });
-                }
-                Some(Wire::Done) => {
-                    emit(BrainEvent::Done(ReplySource::Haiku));
-                    return Ok(());
-                }
-                Some(Wire::Error(reason)) if !spoke => return Err(format!("error event: {reason}")),
-                Some(Wire::Error(reason)) => {
-                    emit(BrainEvent::Error(failure_text(&req.lang).to_owned()));
-                    tracing::debug!("talk: the stream failed after words ({reason})");
-                    emit(BrainEvent::Done(ReplySource::Haiku));
-                    return Ok(());
-                }
-                None => {}
-            }
+        match tokio::time::timeout(Duration::from_millis(50), res.chunk()).await {
+            Err(_) => {}
+            Ok(Ok(Some(bytes))) => match reader.push(&bytes, emit) {
+                Step::More => {}
+                Step::Finished => return Ok(()),
+                Step::Failed(why) => return Err(why),
+            },
+            Ok(Ok(None)) => break,
+            // The road broke: before any words that is a failed turn, after them the words stand.
+            Ok(Err(_)) if reader.spoke() => break,
+            Ok(Err(_)) => return Err(Why::Offline),
         }
     }
-    if spoke {
-        emit(BrainEvent::Done(ReplySource::Haiku));
-        Ok(())
-    } else {
-        Err("the stream ended with no words".into())
-    }
+    reader.end(emit)
 }
 
-async fn local(req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) {
+/// The 2B, when the server could not answer for `why`; if it cannot either, the person is told `why`.
+async fn local(req: &BrainRequest, why: Why, emit: &mut dyn FnMut(BrainEvent)) {
     if req.cancel.load(Ordering::Acquire) {
         return;
     }
@@ -210,9 +217,9 @@ async fn local(req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) {
             emit(BrainEvent::Delta(text));
             emit(BrainEvent::Done(ReplySource::Local));
         }
-        Err(why) => {
-            tracing::debug!("talk: the 2B cannot answer ({why})");
-            emit(BrainEvent::Error(failure_text(&req.lang).to_owned()));
+        Err(local_why) => {
+            tracing::debug!("talk: the 2B cannot answer ({local_why})");
+            emit(BrainEvent::Error { code: why.code(), msg: failure_text(&req.lang, why) });
             emit(BrainEvent::Done(ReplySource::None));
         }
     }

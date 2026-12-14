@@ -82,17 +82,34 @@ and chat: each turn (and up to 20 earlier ones) goes to kun's talk route, privat
 | `reply_done` | `turn`, `source: "haiku"\|"local"\|"none"` | no more deltas or audio for this turn |
 | `barge_in` | `turn` | the user spoke over the reply: stop playback now, drop queued audio of `turn` |
 | `handed_off` | `turn`, `dept`, `text` | the brain asked for real work: the page sends `text` to the chat for `dept` |
-| `silent_input` | | 2 s of dead mic |
+| `silent_input` | | 2 s of dead mic. Held while a reply plays: when playback ends it is sent only if the mic is still dead (last level below `1e-4`), else dropped (`converse_notice.rs`) |
 | `notice` | `text` | a hint, not an error (a better voice can be installed) |
 | `error` | `msg` | shown once, the session goes on |
 | `closed` | | after stop |
 
 ## Brain: `POST /api/machine/talk` (kun)
-Body `{ text, lang, history: {role,text}[] (≤20), dept?, repo? }`, machine-token auth like `/api/machine/front`.
+Body `{ text, lang, history: {role,text}[] (≤20), dept?, repo?, sub?, block? }`: an unset optional field is left out, never `null` (kun refuses it), machine-token auth like `/api/machine/front`.
 Answers `text/event-stream`: `data: {"type":"delta","text":"…"}`, `data: {"type":"handoff","dept":"tech","text":"…"}`,
 `data: {"type":"done"}`, or one `data: {"type":"error","reason":"off|cap|billing|model_error|invalid"}`
 (then the app falls back to the on-device 2B). Haiku on the front lane's key and monthly cap; replies are
 spoken style: 1–3 short sentences, the person's language, no markdown, no lists.
+
+### Why a turn failed (machine#216)
+A failed turn has one code (`talk_why.rs`), shown to the person in brackets, carried by the brain's `Error { code, msg }`, and kept
+in the turn log as `why` (a code only, never words; rows without it still parse; the page's `error` event is still `{ msg }`).
+
+| code | cause |
+|---|---|
+| `offline` / `timeout` | the request did not reach kun / ran out of time (a stream read that broke before any words is `offline`) |
+| `no_token` / `unauthorized` | no machine token / HTTP 401 or 403 |
+| `limited` | HTTP 429 |
+| `off` / `cap` / `billing` / `invalid` | the SSE `error` reason of the same name |
+| `server` | any other status, an undecodable answer, `model_error` or an unknown reason, or a stream that failed after words |
+| `empty` | the stream ended with no words |
+
+A first try that fails within 5 s with `offline`, `timeout` or `server`, with nothing said and the turn not cancelled, is tried
+once more after 200 ms; the other codes never are, and a try that used up its time limit is not doubled. When the on-device 2B cannot answer either, the person is told kun's code. The text is
+the sentence in the person's language, then the other, then `(code)`. `--voice-eval --latency` prints the failed turns by code.
 
 ### The `now` note (Video only)
 Body may also carry `now`: one line of plain English from this Mac's video ledger, for questions like "where is the intro film?":

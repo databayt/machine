@@ -12,6 +12,7 @@ fn row(mode: TurnMode, ms: StageMs) -> TurnRow {
         gate: None,
         forced: false,
         audio_ms: None,
+        why: None,
         ms,
     }
 }
@@ -229,4 +230,43 @@ fn words_ready_before_the_end_of_turn_count_as_no_transcript_wait() {
     let r = report(&[converse(500, 350, 900, 1_000)], &[]);
     let m = measure(&r, TurnMode::Converse, "transcript");
     assert_eq!((m.n, m.p50, m.pass), (1, Some(0), Some(true)));
+}
+
+#[test]
+fn a_failed_turn_keeps_its_code_and_an_old_row_still_parses() {
+    let mut failed = converse(400, 500, 900, 1_100);
+    failed.why = Some("offline".into());
+    let line = serde_json::to_string(&failed).unwrap();
+    assert!(line.contains(r#""why":"offline""#), "{line}");
+    assert_eq!(serde_json::from_str::<TurnRow>(&line).unwrap().why.as_deref(), Some("offline"));
+    // a successful turn writes no `why` at all, and a row written before the field existed reads as none
+    let ok = serde_json::to_string(&converse(400, 500, 900, 1_100)).unwrap();
+    assert!(!ok.contains("why"), "{ok}");
+    let old = r#"{"at":"1797154756","mode":"converse","lang":"ar","forced":false,"ms":{"endpoint":400}}"#;
+    assert_eq!(serde_json::from_str::<TurnRow>(old).unwrap().why, None);
+}
+
+#[test]
+fn clean_lets_only_a_short_code_through_as_why() {
+    let mut row = converse(400, 500, 900, 1_100);
+    row.why = Some("I cannot answer right now".into());
+    assert_eq!(clean(row.clone()).why, None);
+    row.why = Some("no_token".into());
+    assert_eq!(clean(row).why.as_deref(), Some("no_token"));
+}
+
+#[test]
+fn the_report_counts_failed_turns_by_code_when_there_are_any() {
+    let mut rows = vec![converse(400, 500, 900, 1_100)];
+    assert!(report(&rows, &[]).failed.is_empty());
+    assert!(!render(&report(&rows, &[])).contains("failed turns"));
+    for why in ["offline", "cap", "offline"] {
+        let mut r = converse(400, 500, 900, 1_100);
+        r.why = Some(why.into());
+        rows.push(r);
+    }
+    let r = report(&rows, &[]);
+    assert_eq!(r.failed.get("offline"), Some(&2));
+    assert_eq!(r.failed.get("cap"), Some(&1));
+    assert!(render(&r).contains("failed turns: 3 (cap 1, offline 2)"), "{}", render(&r));
 }

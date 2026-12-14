@@ -119,6 +119,8 @@ struct Open {
     quiet: Option<Instant>,
     /// When the spoken acknowledgement (`converse_ack.rs`) ends: it is audio, but not the reply's.
     acked: Option<Instant>,
+    /// The code of why the brain failed (`talk_why.rs`), a word and never what was said.
+    why: Option<&'static str>,
 }
 
 /// Owns the lifecycle of the turns of one conversation and returns each finished turn's row. Pure: every time is passed in.
@@ -174,9 +176,16 @@ impl Tracker {
             None => TurnClock::start(at, true),
         };
         clock.mark(Stage::Transcript, at);
-        let open = Open { clock, lang: lang.to_owned(), source: None, cut: false, playing: false, got_audio: false, quiet: None, acked: None };
+        let open = Open { clock, lang: lang.to_owned(), source: None, cut: false, playing: false, got_audio: false, quiet: None, acked: None, why: None };
         self.open = Some(open);
         prev
+    }
+
+    /// The brain failed for `code`: the turn's row keeps it (the first one wins).
+    pub fn fail(&mut self, code: &'static str) {
+        if let Some(o) = self.open.as_mut() {
+            o.why.get_or_insert(code);
+        }
     }
 
     /// `FirstToken` / `FirstSentence` (first mark wins; nothing with no open turn).
@@ -273,6 +282,7 @@ impl Tracker {
             gate: None,
             forced: o.clock.forced(),
             audio_ms: None,
+            why: o.why.map(str::to_owned),
             ms: o.clock.ms(),
         })
     }
