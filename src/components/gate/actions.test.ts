@@ -38,7 +38,7 @@ test("nobody to ask: one call, the whole input as data, the send's id on it", as
 test("the front layer is named, not handed over: its name and how it must be asked", async () => {
   const r = rust(done())
   await runPrepare(base({ front: source({ serial: true, noBrief: true }), private: true, refine: async () => "x" }), r.call, "i")
-  assert.deepEqual([r.wires[0]!.front, r.wires[0]!.private, r.wires[0]!.refine], [{ name: "fake", serial: true, noBrief: true }, true, true])
+  assert.deepEqual([r.wires[0]!.front, r.wires[0]!.private, r.wires[0]!.refine], [{ name: "fake", serial: true, noBrief: true, noIntent: false }, true, true])
 })
 
 test("Rust asks the front layer: the page asks decide and brief together, and calls again with both answers", async () => {
@@ -60,6 +60,17 @@ test("a serial reader is asked one thing at a time, and the brief only when the 
     assert.deepEqual(src.asks.map((a) => a.op), ops, kind)
     assert.equal(r.wires[1]!.replies.front?.brief === null, kind === "answer")
   }
+})
+
+test("Rust wants the intent lane: it is asked in the same step and handed back with the rest", async () => {
+  const src = source({}, { decide: decide("unsure"), brief })
+  const call = src.call
+  const lane: FrontReply = { ok: true, op: "intent", intent: "fix", ms: 2 }
+  src.call = async (a) => (a.op === "intent" ? (src.asks.push(a), lane) : call(a))
+  const r = rust({ kind: "front", ask: { text: "broken", dept: null, scores: {}, wantBrief: true, wantIntent: true } }, done())
+  await runPrepare(base({ front: src }), r.call, "i")
+  assert.equal(r.wires.length, 2)
+  assert.deepEqual(r.wires[1]!.replies.front, { decide: decide("unsure"), brief, intent: lane })
 })
 
 test("a reader that writes no brief is never asked for one, and a reader that throws answers a failure", async () => {

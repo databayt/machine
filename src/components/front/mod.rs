@@ -1,7 +1,7 @@
 //! front — the app's end of kun's chat front layer (`POST /api/machine/front`, Claude Haiku on the company key).
 //!
 //! One command, `front_call`: a new chat's first message goes out (redacted, with the machine token) and a placement,
-//! a split or a rewrite comes back. It never fails the caller: no token, offline, a timeout, bad JSON, any non-200
+//! a split, a rewrite or an intent lane comes back. It never fails the caller: no token, offline, a timeout, bad JSON, any non-200
 //! answer or a reply outside the known lists all come back as `{ ok: false, reason }`, and the chat sends the message
 //! on exactly as it did before this layer existed. The text and the reply are never logged.
 //!
@@ -10,6 +10,7 @@
 //! The 2B on this computer is the second source (`ondevice/`), behind the same seam on the page: `front/flow.ts`. This
 //! command is Haiku only: `local` never reaches it. Under `haiku` the page asks the 2B itself when Haiku is not connected.
 
+mod lane;
 mod report;
 pub mod stage;
 
@@ -89,6 +90,7 @@ pub enum Reply {
     Split { ok: bool, op: &'static str, steps: Vec<Step>, ms: u64 },
     Brief { ok: bool, op: &'static str, brief: Brief, ms: u64 },
     Report { ok: bool, op: &'static str, report: Report, ms: u64 },
+    Intent { ok: bool, op: &'static str, intent: String, ms: u64 },
 }
 
 impl Reply {
@@ -190,6 +192,7 @@ fn read(op: &str, body: &str, ms: u64) -> Reply {
     }
     match op {
         "decide" => decision_of(&v["decision"]).map_or_else(|| Reply::fail("bad_reply", ms), |decision| Reply::Decide { ok: true, op: "decide", decision, ms }),
+        "intent" => lane::intent_of(&v["intent"]).map_or_else(|| Reply::fail("bad_reply", ms), |intent| Reply::Intent { ok: true, op: "intent", intent, ms }),
         "report" => report_of(&v["report"]).map_or_else(|| Reply::fail("bad_reply", ms), |report| Reply::Report { ok: true, op: "report", report, ms }),
         "split" => steps_of(&v["steps"]).map_or_else(|| Reply::fail("bad_reply", ms), |steps| Reply::Split { ok: true, op: "split", steps, ms }),
         _ => brief_of(&v["brief"]).map_or_else(|| Reply::fail("bad_reply", ms), |brief| Reply::Brief { ok: true, op: "brief", brief, ms }),
@@ -204,7 +207,7 @@ pub async fn call_with(api: &impl Api, mode: FrontMode, req: &Request, limit: Du
     if !uses_haiku(mode) {
         return Reply::fail("setting", 0);
     }
-    if !matches!(req.op.as_str(), "decide" | "split" | "brief" | "report") {
+    if !matches!(req.op.as_str(), "decide" | "split" | "brief" | "report" | "intent") {
         return Reply::fail("bad_request", 0);
     }
     let max = if req.op == "split" { SPLIT_TEXT_MAX } else { TEXT_MAX };

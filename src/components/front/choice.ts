@@ -14,8 +14,11 @@
 //          2B at all: it goes on to today's path. A 2B that cannot be used says why, and the choice stays the person's.
 //   both   the 2B first. Haiku is asked when the 2B is unsure, fails or times out, or when the message looks like several
 //          jobs. Whoever decided, a loose text's brief comes from Haiku, after the decision and only when the message runs on
-//          (`delegate` or `unsure`), so a greeting the 2B answers makes no Haiku call at all. A 2B that cannot be used here makes "both" behave as Haiku.
+//          (`delegate` or `unsure`), so a greeting the 2B answers costs no Haiku decision or brief (its intent lane, below, may still be asked). A 2B that cannot be used here makes "both" behave as Haiku.
 //   off    nobody: every message goes straight on.
+//
+// The intent lane (op `intent`, asked when the gate's words leave it unsure) is Haiku's alone, under `haiku` and `both`: beside
+// the decision, with the same breaker, and never the 2B. `local` and `off` never ask it.
 //
 // The 2B is slow and has one slot, so `local` and `both` are `serial`: the flow asks the decision first and the brief (Haiku's,
 // under "both" only) after it, and only when the message runs on. `haikuFirst` is not: decide and brief stay parallel, as for Haiku alone.
@@ -34,6 +37,7 @@ export function localOnly(local: FrontSource): FrontSource {
     name: "local",
     serial: true,
     noBrief: true,
+    noIntent: true,
     async call(ask: FrontAsk): Promise<FrontReply> {
       if (ask.op !== "decide") return fail("no_brief", "local")
       if (ask.several) return fail("several", "local")
@@ -44,7 +48,7 @@ export function localOnly(local: FrontSource): FrontSource {
 
 /** "This computer" when the 2B cannot be used: every call says why, and nothing is sent anywhere else. */
 export function unavailable(why: string): FrontSource {
-  return { name: "local", serial: true, noBrief: true, call: async () => fail(why, "local") }
+  return { name: "local", serial: true, noBrief: true, noIntent: true, call: async () => fail(why, "local") }
 }
 
 /**

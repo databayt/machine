@@ -2,6 +2,9 @@
 //! write the ledger line. The page's `runPrepare` (gate/prepare.ts), in Rust, so one send is one call instead of a round trip
 //! per step. Every failure along the way falls back to the plain text: a send is never lost to the gate.
 //!
+//! The intent lane is read from the words first (`lanes.rs`). When they are unsure and the reader may use Haiku, it is asked
+//! in the same step as the decision; what it names is applied as the words' own lane would be.
+//!
 //! What stays on the page is what holds a timer, a state of its own or a model: the front layer's readers (their hedge and
 //! breaker) and the refine. `run` answers with what must be asked ([`Step::Front`], [`Step::Refine`]); the page asks and calls
 //! again with the same input and the answers so far. Each call reads the text again, which costs nothing, so no state is kept.
@@ -11,7 +14,7 @@ use std::time::Instant;
 use super::{
     enhance::{Extras, enhance, flow_lines},
     facts::{GateFacts, PackFacts, TaskFacts, pack_for},
-    lanes::{IntentLane, LaneTable, apply_route, eligible},
+    lanes::{IntentLane, Lane, LaneTable, apply_route, eligible},
     ledger::{Line, Stages},
     line::{LineExtras, new_line},
     prepare_types::{FrontOut, PrepareInput, Prepared, StagesOut, Step},
@@ -20,7 +23,7 @@ use super::{
     types::GatePack,
 };
 use crate::{
-    front::stage::{Applying, Outcome, Plan, apply, plan},
+    front::stage::{Applying, Outcome, Plan, Replies, apply, plan},
     intent::{
         fold::{Folded, js_round, words_of},
         read::{Gate, TaskSpec},
@@ -57,6 +60,12 @@ fn live_slots(i: &PrepareInput, texts: [&str; 2]) -> Vec<String> {
     let (a, b) = (Folded::new(texts[0]), Folded::new(texts[1]));
     let seen = Seen { raw: &a, corrected: &b };
     i.picks.iter().filter(|p| seen.has(&words_of(&p.value))).map(|p| p.slot.clone()).collect()
+}
+
+/// The lane the reader named, when it answered with one the table has.
+fn named_lane<'a>(table: &'a LaneTable, replies: Option<&Replies>) -> Option<&'a Lane> {
+    let reply = replies?.intent.as_ref().filter(|r| r.ok && r.op == "intent")?;
+    table.by_id(reply.intent.as_deref()?)
 }
 
 /// The send, as far as it can go without the page: done, or what to ask first.
@@ -116,16 +125,20 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
         // The front layer reads what the gate left open, once, and a loose text's brief is asked for in the same wait. The
         // gate's own department and formula stand; anything it cannot use leaves `front` as "run on".
         let source = i.front.as_ref().filter(|_| had_reading && !i.preview);
+        let table = deps.lanes();
         let outcome = match plan(&gate, source, loose_refine) {
             Plan::Done(o) => o,
-            Plan::Ask(ask) => match (&i.replies.front, source) {
-                (Some(replies), Some(source)) => {
+            Plan::Ask(mut ask) => {
+                if let (Some(replies), Some(source)) = (&i.replies.front, source) {
                     let ar = i.lang == "ar" || body.chars().any(|c| ('\u{600}'..='\u{6ff}').contains(&c));
                     let ctx = Applying { gate: &gate, packs: &facts, original: body, has_refs: split.is_some(), ar, source, replies };
                     apply(&ctx, &mut |dept| read(dept, None).map(|r| whole(r.gate)), &mut |dept| !i.private && deps.owns_data(dept))
+                } else {
+                    // Asked beside the decision, so it costs no second wait: only a lane-eligible message the words leave unsure.
+                    ask.want_intent = source.is_some_and(|s| !s.no_intent) && !table.is_empty() && eligible(body, &gate) && table.classify(&gate.corrected, &gate.used_dept).is_none();
+                    return Step::Front { ask };
                 }
-                _ => return Step::Front { ask },
-            },
+            }
         };
         let (placed, mut brief);
         match outcome {
@@ -169,10 +182,9 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 t3 = Instant::now();
                 refine_ms = Some(answer.ms);
             }
-            // The intent lane is read from the person's own words, once the department is settled.
-            let table = deps.lanes();
+            // The intent lane is read from the person's own words, once the department is settled; else what the reader named.
             let own_pack = packs.iter().find(|p| p.info.department == gate.used_dept);
-            let lane = eligible(body, &gate).then(|| table.classify(&gate.corrected, &gate.used_dept)).flatten();
+            let lane = eligible(body, &gate).then(|| table.classify(&gate.corrected, &gate.used_dept).or_else(|| named_lane(&table, i.replies.front.as_ref()))).flatten();
             if let Some(lane) = lane {
                 apply_route(&mut gate, lane, own_pack, i.route_picked);
                 intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack) });

@@ -274,3 +274,21 @@ async fn a_report_label_is_read_and_checked() {
     assert!(!call_with(&off, FrontMode::Local, &req("report", "asdf"), LIMIT).await.is_ok());
     assert_eq!(off.calls(), 0, "the setting is respected");
 }
+
+#[tokio::test]
+async fn an_intent_lane_is_read_and_checked() {
+    for lane in ["fix", "unsure"] {
+        let api = Mock::says(json!({ "ok": true, "op": "intent", "intent": lane, "ms": 3 }));
+        let Reply::Intent { intent, .. } = call_with(&api, FrontMode::Both, &req("intent", "the page is broken"), LIMIT).await else { panic!("{lane}") };
+        assert_eq!((intent.as_str(), api.body()["op"].as_str()), (lane, Some("intent")));
+    }
+    for bad in [json!(""), json!("Fix it now"), json!(3), json!(null), json!("x".repeat(33))] {
+        let api = Mock::says(json!({ "ok": true, "op": "intent", "intent": bad }));
+        assert_eq!(reason(&call_with(&api, FrontMode::Haiku, &req("intent", "hello"), LIMIT).await), "bad_reply", "{bad}");
+    }
+    for mode in [FrontMode::Local, FrontMode::Off] {
+        let api = Mock::says(json!({}));
+        assert_eq!(reason(&call_with(&api, mode, &req("intent", "hello"), LIMIT).await), "setting");
+        assert_eq!(api.calls(), 0);
+    }
+}

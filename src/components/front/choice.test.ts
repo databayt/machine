@@ -511,3 +511,61 @@ test("hedge: none when the 2B is not warm, the message has several jobs, or it i
   assert.equal(w.x.pending, 0, "Haiku answered, the hedge timer was cancelled")
   assert.equal(w.x.ms, HEDGE_MS, "the hedge timer was set")
 })
+
+// --- the intent lane: Haiku's alone, beside the decision --------------------------------------------------------------
+
+const lane: FrontReply = { ok: true, op: "intent", intent: "fix", ms: 3 }
+const laneSpec = (text = OPEN): FrontAskSpec => ({ ...spec(text), wantIntent: true })
+/** Haiku that answers each op with its own reply. */
+function laneHaiku(delayMs = 0, intent: FrontReply = lane): FrontSource & { asks: FrontAsk[]; maxBusy: number } {
+  const src = fake("haiku", { decide: sales(), brief: brief() }, delayMs)
+  const call = src.call
+  src.call = async (a) => {
+    const r = await call(a)
+    return a.op === "intent" ? intent : r
+  }
+  return src
+}
+
+test("intent: asked beside decision and brief, under haiku alone and behind a usable 2B", async () => {
+  for (const state of [{ usable: false, why: "not_installed" } as const, READY]) {
+    const h = laneHaiku(15), l = fake("local", { decide: sales() })
+    const r = await askFront(chooseSource("haiku", h, l, state, makeSkip(clock().now))!, laneSpec())
+    assert.equal(h.maxBusy, 3, "all three in one wait")
+    assert.equal(r.intent?.ok && r.intent.op === "intent" && r.intent.intent, "fix")
+    assert.equal(l.asks.length, 0)
+  }
+})
+
+test("intent: under both it is Haiku's, and starts without waiting for the slow 2B", async () => {
+  const h = laneHaiku(), l = fake("local", { decide: decide({ kind: "answer", reply: "Hi" }) }, 20)
+  const pending = askFront(chooseSource("both", h, l, READY)!, laneSpec())
+  await new Promise((r) => setTimeout(r, 5))
+  assert.deepEqual(h.asks.map((a) => a.op), ["intent"], "asked while the 2B is still deciding")
+  const r = await pending
+  assert.ok(r.intent?.ok)
+  assert.deepEqual(l.asks.map((a) => a.op), ["decide"])
+})
+
+test("intent: this computer alone never asks it, and nothing is asked unless wanted", async () => {
+  const h = laneHaiku(), l = fake("local", { decide: sales() })
+  for (const state of [READY, { usable: false, why: "too_slow" } as const]) {
+    const r = await askFront(chooseSource("local", h, l, state)!, laneSpec())
+    assert.equal(r.intent, undefined)
+  }
+  assert.equal(h.asks.length, 0)
+  assert.ok(l.asks.every((a) => a.op === "decide"))
+  const r = await askFront(h, spec())
+  assert.equal("intent" in r, false)
+})
+
+test("intent: a failure never reaches the 2B; it shares Haiku's breaker", async () => {
+  const skip = makeSkip(clock().now)
+  const h = laneHaiku(0, failed("offline")), l = fake("local", { decide: sales() })
+  const src = haikuFirst(h, l, skip)
+  const r = await src.call({ op: "intent", text: OPEN })
+  assert.deepEqual([r.ok, r.source, skip.active()], [false, "haiku", "offline"])
+  assert.equal(l.asks.length, 0)
+  const again = await src.call({ op: "intent", text: OPEN })
+  assert.deepEqual([!again.ok && again.reason, h.asks.length], ["offline", 1], "not asked again inside the window")
+})

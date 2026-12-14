@@ -29,6 +29,8 @@ pub struct SourceInfo {
     pub serial: bool,
     /// A reader that writes no brief.
     pub no_brief: bool,
+    /// A reader that names no intent lane: this computer's, when Haiku may not be asked.
+    pub no_intent: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -58,16 +60,19 @@ pub struct ReplyIn {
     pub op: String,
     pub decision: Option<DecisionIn>,
     pub brief: Option<BriefIn>,
+    /// The intent lane the reader named, or `unsure`.
+    pub intent: Option<String>,
     /// Who answered, when a reader that combines others names the one that did.
     pub source: Option<String>,
 }
 
-/// The answers of the readers: the decision, and the brief when one was asked for.
+/// The answers of the readers: the decision, and the brief and the intent lane when they were asked for.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Replies {
     pub decide: ReplyIn,
     pub brief: Option<ReplyIn>,
+    pub intent: Option<ReplyIn>,
 }
 
 /// What the front layer did, kept on the run's trace (this computer only, never uploaded).
@@ -98,6 +103,8 @@ pub struct AskSpec {
     pub dept: Option<String>,
     pub scores: Scores,
     pub want_brief: bool,
+    /// Ask for the intent lane too. The caller's to set: the lane table is the gate's, not the front layer's.
+    pub want_intent: bool,
 }
 
 pub enum Plan {
@@ -162,7 +169,7 @@ pub fn plan(g: &Gate, source: Option<&SourceInfo>, want_brief: bool) -> Plan {
     if utf16_len(text) > TEXT_MAX {
         return skip("too_long");
     }
-    Plan::Ask(AskSpec { text: text.to_owned(), dept: g.dept.clone(), scores: g.scores.clone(), want_brief: want_brief && !source.no_brief })
+    Plan::Ask(AskSpec { text: text.to_owned(), dept: g.dept.clone(), scores: g.scores.clone(), want_brief: want_brief && !source.no_brief, want_intent: false })
 }
 
 /// What `apply` needs besides the replies.

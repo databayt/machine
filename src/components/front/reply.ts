@@ -12,6 +12,7 @@ export function sane(v: unknown): FrontReply {
   if (r.op === "decide" && r.decision && typeof r.decision === "object") return { ok: true, op: "decide", decision: r.decision as never, ms }
   if (r.op === "split" && Array.isArray(r.steps)) return { ok: true, op: "split", steps: r.steps as never, ms }
   if (r.op === "brief" && r.brief && typeof r.brief === "object") return { ok: true, op: "brief", brief: r.brief as never, ms }
+  if (r.op === "intent" && typeof r.intent === "string") return { ok: true, op: "intent", intent: r.intent, ms }
   return fail("bad_reply")
 }
 

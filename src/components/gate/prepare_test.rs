@@ -13,7 +13,7 @@ use super::{
 };
 use crate::intent::{
     Reading, Request,
-    read::{Missing, TaskCategory, TaskDepartment, TaskFormula, TaskRepo, TaskSource, TaskSpec},
+    read::{Gate, Missing, TaskCategory, TaskDepartment, TaskFormula, TaskRepo, TaskSource, TaskSpec},
     slots::Outcome,
 };
 
@@ -64,11 +64,13 @@ struct Fake {
     ledger_down: bool,
     /// No table unless a test brings one: every other expectation is the send as it is without lanes.
     lanes: LaneTable,
+    /// Changes what the gate made of the words.
+    tweak: Option<fn(&mut Gate)>,
 }
 
 impl Fake {
     fn new() -> Self {
-        Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false, lanes: LaneTable::default() }
+        Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false, lanes: LaneTable::default(), tweak: None }
     }
     fn refusing(dept: &'static str) -> Self {
         Self { refuse: vec![dept], ..Self::new() }
@@ -90,7 +92,13 @@ impl Deps for Fake {
     }
     fn read(&self, request: &Request) -> Option<Reading> {
         self.reads.borrow_mut().push(request.clone());
-        (!self.refuse.iter().any(|d| *d == "*" || *d == request.selected_dept)).then(|| answer(request))
+        (!self.refuse.iter().any(|d| *d == "*" || *d == request.selected_dept)).then(|| {
+            let mut reading = answer(request);
+            if let Some(tweak) = self.tweak {
+                tweak(&mut reading.gate);
+            }
+            reading
+        })
     }
     fn owns_data(&self, _: &str) -> bool {
         self.owns
@@ -321,7 +329,7 @@ fn the_answer_has_the_shape_the_page_reads() {
     assert_eq!(ask["kind"], "front");
     let mut ask_keys: Vec<&str> = ask["ask"].as_object().unwrap().keys().map(String::as_str).collect();
     ask_keys.sort_unstable();
-    assert_eq!(ask_keys, ["dept", "scores", "text", "wantBrief"]);
+    assert_eq!(ask_keys, ["dept", "scores", "text", "wantBrief", "wantIntent"]);
     let refine = serde_json::to_value(run(&input(&json!({ "raw": "fix", "refine": true })), &Fake::new())).unwrap();
     assert_eq!(refine, json!({ "kind": "refine", "text": "fix", "dept": "tech" }));
     assert_eq!(serde_json::to_value(run(&input(&json!({})), &Fake::new())).unwrap()["kind"], "done");
@@ -333,7 +341,7 @@ fn the_wire_the_page_sends_is_read_whole() {
     let wire = json!({
         "raw": "fix the promt page", "source": "typed", "selectedDept": "tech", "repo": null, "rejected": ["a→b"], "lang": "en", "hidden": ["build"],
         "picks": [{ "slot": "where", "value": "x" }], "mode": "full", "route": "plan", "id": "send-1",
-        "front": { "name": "fake", "serial": true, "noBrief": false }, "private": true, "refine": true, "preview": false,
+        "front": { "name": "fake", "serial": true, "noBrief": false, "noIntent": true }, "private": true, "refine": true, "preview": false,
         "replies": {
             "front": {
                 "decide": { "ok": true, "op": "decide", "decision": { "kind": "delegate", "dept": "sales", "route": null, "reply": "" }, "ms": 5, "source": "local" },
@@ -344,7 +352,7 @@ fn the_wire_the_page_sends_is_read_whole() {
     });
     let i: PrepareInput = serde_json::from_value(wire).expect("the page's wire is read");
     assert_eq!((i.id.as_str(), i.selected_dept.as_str(), i.private, i.refine, i.picks.len(), i.rejected.len()), ("send-1", "tech", true, true, 1, 1));
-    assert!(i.front.as_ref().is_some_and(|f| f.serial && !f.no_brief));
+    assert!(i.front.as_ref().is_some_and(|f| f.serial && !f.no_brief && f.no_intent));
     assert!(i.replies.front.as_ref().is_some_and(|r| r.decide.ok && r.decide.ms == 5 && r.brief.as_ref().is_some_and(|b| !b.ok)));
     assert_eq!(i.replies.refine.map(|r| r.ms), Some(42));
 }
@@ -407,4 +415,70 @@ fn a_route_the_person_picked_stands_and_the_lane_still_says_its_lines() {
     let p = done(run(&input(&json!({ "raw": "fix the broken page", "routePicked": true })), &deps));
     assert_eq!((lane_of(&p), p.route.as_deref()), (Some("fix"), Some("plan")));
     assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
+}
+
+/// The first step of a send with a reader: what it wants asked.
+fn asked(over: &Value, deps: &Fake) -> Option<bool> {
+    let mut base = json!({ "front": { "name": "haiku" } });
+    for (k, v) in over.as_object().unwrap() {
+        base[k] = v.clone();
+    }
+    match run(&input(&base), deps) {
+        Step::Front { ask } => Some(ask.want_intent),
+        Step::Done { .. } => None,
+        other @ Step::Refine { .. } => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_reader_is_asked_for_a_lane_only_when_the_words_leave_it_unsure() {
+    let quarter = json!({ "raw": OPEN });
+    assert_eq!(asked(&quarter, &laned()), Some(true));
+    assert_eq!(asked(&quarter, &Fake::new()), Some(false), "no table");
+    assert_eq!(asked(&json!({ "raw": "fix the broken page" }), &laned()), Some(false), "the words are clear");
+    assert_eq!(asked(&json!({ "raw": OPEN, "front": { "name": "local", "noIntent": true } }), &laned()), Some(false), "this computer only");
+    assert_eq!(asked(&json!({ "raw": OPEN, "front": null }), &laned()), None, "the setting is off");
+    for raw in ["/quarter something", "## Task\nx\n\n## Context\ny"] {
+        assert_ne!(asked(&json!({ "raw": raw }), &laned()), Some(true), "{raw}");
+    }
+    assert_eq!(asked(&json!({ "raw": OPEN, "mode": "record" }), &laned()), None);
+}
+
+#[test]
+fn a_placed_department_still_asks_and_a_matched_formula_has_no_lane_to_ask_for() {
+    let placed = Fake { tweak: Some(|g| (g.dept, g.loose) = (Some("tech".to_owned()), false)), ..laned() };
+    assert_eq!(asked(&json!({ "raw": OPEN }), &placed), Some(true));
+    let formula = Fake { tweak: Some(|g| (g.dept, g.formula, g.loose) = (Some("tech".to_owned()), Some("tech.fix".to_owned()), false)), ..laned() };
+    assert_eq!(asked(&json!({ "raw": OPEN }), &formula), None);
+}
+
+/// A send whose readers have answered: the decision is unsure, and `intent` is what came back for the lane.
+fn answered(raw: &str, intent: &Value) -> Prepared {
+    let front = json!({ "decide": decide(&json!({})), "intent": intent });
+    done(run(&input(&json!({ "raw": raw, "front": { "name": "haiku" }, "replies": { "front": front } })), &laned()))
+}
+
+fn named(id: &str) -> Value {
+    json!({ "ok": true, "op": "intent", "intent": id, "ms": 3 })
+}
+
+#[test]
+fn a_lane_the_reader_named_is_applied_like_one_the_words_gave() {
+    let p = answered(OPEN, &named("fix"));
+    assert_eq!(lane_of(&p), Some("fix"));
+    assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 11);
+    assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
+    assert_eq!((p.route.as_deref(), p.plan), (Some("plan"), true), "a lane never widens a plan-mode run");
+    assert_eq!(p.line.and_then(|l| l.intent).as_deref(), Some("fix"));
+    assert_eq!(lane_of(&answered("fix the broken page", &named("write"))), Some("fix"), "the words win");
+}
+
+#[test]
+fn no_usable_lane_from_the_reader_is_the_send_as_it_was_and_nobody_is_asked_again() {
+    let plain = done(run(&input(&json!({ "raw": OPEN, "front": { "name": "haiku" }, "replies": { "front": { "decide": decide(&json!({})) } } })), &Fake::new()));
+    for intent in [named("unsure"), named("chat"), json!({ "ok": false, "reason": "timeout", "ms": 12000 }), json!(null)] {
+        let p = answered(OPEN, &intent);
+        assert_eq!(lane_of(&p), None, "{intent}");
+        assert_eq!((&p.prompt, &p.route), (&plain.prompt, &plain.route), "{intent}");
+    }
 }

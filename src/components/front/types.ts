@@ -27,6 +27,7 @@ export type FrontReply =
   | { ok: true; op: "decide"; decision: FrontDecision; ms: number; source?: string }
   | { ok: true; op: "split"; steps: FrontStep[]; ms: number; source?: string }
   | { ok: true; op: "brief"; brief: FrontBrief; ms: number; source?: string }
+  | { ok: true; op: "intent"; intent: string; ms: number; source?: string }
 
 /**
  * Who reads a first message. The one seam of the front layer: `haiku` (the Rust command, which posts to kun) and `local`
@@ -43,6 +44,8 @@ export interface FrontSource {
   serial?: boolean
   /** True when this reader writes no brief: a loose text keeps today's refine and no brief is asked for (not a failure). */
   noBrief?: boolean
+  /** True when this reader may not ask Haiku for the intent lane: the lane then comes from the words alone (not a failure). */
+  noIntent?: boolean
   call(ask: FrontAsk): Promise<FrontReply>
 }
 

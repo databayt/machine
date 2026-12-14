@@ -85,7 +85,7 @@ export interface PrepareWire {
   mode: "full" | "record"
   route: string | null
   id: string
-  front: { name: string; serial: boolean; noBrief: boolean } | null
+  front: { name: string; serial: boolean; noBrief: boolean; noIntent: boolean } | null
   private: boolean
   routePicked?: boolean
   refine: boolean
@@ -114,7 +114,7 @@ export async function runPrepare(i: PrepareInput, call: (wire: PrepareWire) => P
     mode: i.mode,
     route: i.route ?? null,
     id,
-    front: front ? { name: front.name, serial: !!front.serial, noBrief: !!front.noBrief } : null,
+    front: front ? { name: front.name, serial: !!front.serial, noBrief: !!front.noBrief, noIntent: !!front.noIntent } : null,
     private: !!i.private,
     refine: !i.preview && !!i.refine,
     preview: !!i.preview,

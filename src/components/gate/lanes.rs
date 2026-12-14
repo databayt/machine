@@ -108,6 +108,12 @@ impl LaneTable {
         self.lanes.is_empty()
     }
 
+    /// The lane of this id: what a reader named, when the words alone did not.
+    #[must_use]
+    pub fn by_id(&self, id: &str) -> Option<&Lane> {
+        self.lanes.iter().find(|l| l.id == id)
+    }
+
     /// The lane the words name clearly, else none (unsure).
     #[must_use]
     pub fn classify(&self, words: &str, dept: &str) -> Option<&Lane> {
