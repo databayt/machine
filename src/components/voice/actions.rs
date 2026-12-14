@@ -289,6 +289,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         actions_converse::voice_converse_interrupt,
         actions_converse::voice_converse_mute,
         actions_converse::voice_converse_stop,
+        actions_converse::voice_converse_chat,
         turnlog::voice_turn_log
     ]
 }

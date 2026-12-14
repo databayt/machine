@@ -35,6 +35,8 @@ mod notice;
 mod launch;
 #[path = "converse_reply.rs"]
 mod reply;
+#[path = "converse_screen.rs"]
+pub mod screen;
 #[path = "converse_io.rs"]
 pub mod io;
 #[path = "converse_split.rs"]
@@ -77,6 +79,8 @@ pub struct ConverseConfig {
     pub block: Option<String>,
     /// Filled in the background when the conversation is in Video (`talk::warm`).
     pub now: io::NowNote,
+    /// The screen, the clock's offset and the chat snapshot (`converse_screen.rs`).
+    pub look: screen::Look,
     /// The speech model's id, for the turn log.
     pub model: Option<String>,
     /// Receives one row per finished turn.
@@ -89,7 +93,7 @@ impl ConverseConfig {
     #[must_use]
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
         let session = session_config(id, active, hint, hot_prompt);
-        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), model: None, log: None, ack: false }
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, log: None, ack: false }
     }
 }
 
@@ -132,6 +136,7 @@ struct Actor {
     sub: Option<String>,
     block: Option<String>,
     now: io::NowNote,
+    look: screen::Look,
     history: Vec<ChatTurn>,
     brain: Arc<dyn Brain>,
     speaker: Arc<dyn Speaker>,

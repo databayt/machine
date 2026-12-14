@@ -25,6 +25,15 @@ pub(super) fn live_verdict(class: Option<DataClass>, private_chat: bool) -> Resu
     }
 }
 
+/// Whether the messages of the chat on screen may go with a live turn (machine#223, the owner's rule of 2026-12-14): the
+/// department's data may leave ([`may_leave`]) AND the page said the chat is not private. An absent answer reads as
+/// private, so a page that forgot to say sends nothing. It runs on every push, never once: a chat can turn private
+/// while a conversation is open. It guards only the `chat` field; the turn itself is not refused (see `voice_converse_start`).
+#[must_use]
+pub(super) fn chat_may_go(class: Option<DataClass>, private_chat: Option<bool>) -> bool {
+    may_leave(class) && private_chat == Some(false)
+}
+
 /// The data class of `dept` in the kun checkout at `kun`; `None` when the name cannot be a department's. A pack that
 /// names no class is own data, as for every other guard.
 #[must_use]
@@ -44,7 +53,8 @@ fn class_of(pick: Option<&str>) -> Option<DataClass> {
     class_in(&kun, &crate::chat::department_for(&resolved.profile, &settings.department, None))
 }
 
-async fn class_for(dept: Option<&str>) -> Option<DataClass> {
+/// The class of the department a conversation was started for; `None` when it cannot be read.
+pub(super) async fn class_for(dept: Option<&str>) -> Option<DataClass> {
     let pick = dept.map(str::trim).filter(|d| !d.is_empty()).map(str::to_owned);
     tokio::task::spawn_blocking(move || class_of(pick.as_deref())).await.ok().flatten()
 }

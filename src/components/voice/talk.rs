@@ -148,6 +148,16 @@ pub(super) fn request_body(req: &BrainRequest) -> String {
     if let Some(now) = req.now.as_deref().filter(|n| !n.is_empty()) {
         body["now"] = json!(now);
     }
+    // The screen and the time ride every turn; the chat only when the rule let it into the snapshot. Unset: left out.
+    if let Some(screen) = &req.screen {
+        body["screen"] = json!(screen);
+    }
+    if let Some(time) = &req.time {
+        body["time"] = json!(time);
+    }
+    if !req.chat.is_empty() {
+        body["chat"] = req.chat.iter().map(|t| json!({ "role": t.role, "text": t.text })).collect();
+    }
     body.to_string()
 }
 

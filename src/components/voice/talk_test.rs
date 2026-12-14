@@ -13,6 +13,9 @@ fn req(lang: &str) -> BrainRequest {
         sub: None,
         block: None,
         now: None,
+        screen: None,
+        time: None,
+        chat: Vec::new(),
         cancel: Arc::new(AtomicBool::new(false)),
     }
 }

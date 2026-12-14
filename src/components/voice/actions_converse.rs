@@ -13,10 +13,12 @@ use super::{
     converse::{
         self, CURRENT, ConverseConfig, HISTORY_MAX,
         io::{Brain, Speaker},
+        screen::Look,
     },
     queries::scope_from,
     talk::TalkBrain,
     types::{ChatTurn, ConverseEvent, VoiceError},
+    validation::class_for,
 };
 
 /// The voice of replies. A neural speaker is one more `Speaker` chosen here; nothing else changes. On the Mac the OS
@@ -37,7 +39,9 @@ fn brain() -> Arc<dyn Brain> {
 
 /// `voice_converse_start` — begins a live conversation on `on_event`; returns its id. `lang` is `ar` / `en` / `auto`,
 /// `history` the turns so far (the last 20 are kept), `dept`, `repo`, `sub` and `block` scope the hotwords and the brain (narrowest first). Every
-/// department may talk, a private one too (owner, 2026-12-13): the turns go to kun's talk route.
+/// department may talk, a private one too (owner, 2026-12-13): the turns go to kun's talk route. What is on screen goes
+/// with them (machine#223): `screen` and the time (from `utc_offset_min`) always, the messages of `chat` only from a chat
+/// that is not private in a department whose data may leave (`validation::chat_may_go`, run again on every push).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // the IPC surface: one named argument per field the UI sends
 pub(super) async fn voice_converse_start(
@@ -47,6 +51,10 @@ pub(super) async fn voice_converse_start(
     sub: Option<String>,
     block: Option<String>,
     history: Option<Vec<ChatTurn>>,
+    screen: Option<String>,
+    chat: Option<Vec<ChatTurn>>,
+    private_chat: Option<bool>,
+    utc_offset_min: Option<i32>,
     on_event: Channel<ConverseEvent>,
 ) -> Result<u32, VoiceError> {
     let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()), false)?;
@@ -59,6 +67,11 @@ pub(super) async fn voice_converse_start(
     // And the connection to kun's talk route and both languages' briefs, for the same reason.
     let now = converse::io::NowNote::default();
     super::talk::warm(None, [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()], &now);
+    // The department's class is read once, here, and kept for the life of the conversation.
+    let look = Look::new(screen, utc_offset_min, class_for(dept.as_deref()).await);
+    if let Some(chat) = chat {
+        look.push_chat(chat, private_chat);
+    }
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
     history.drain(..history.len().saturating_sub(HISTORY_MAX));
@@ -72,6 +85,7 @@ pub(super) async fn voice_converse_start(
         super::talk::keep_awake(id, active.clone());
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (history, dept, repo, sub, block, now);
+        cfg.look = look;
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
         cfg.log = Some(Arc::new(super::turnlog::append));
@@ -116,4 +130,12 @@ pub(super) fn voice_converse_mute(session: u32, muted: bool) {
 #[tauri::command]
 pub(super) fn voice_converse_stop(session: u32) {
     CURRENT.with(session, converse::ConverseHandle::stop);
+}
+
+/// `voice_converse_chat` — the chat on screen changed: replaces the conversation's snapshot of it, or clears it when the
+/// chat is private (or its privacy is not said) or the department's data may not leave. A session that is not the open
+/// conversation is ignored.
+#[tauri::command]
+pub(super) fn voice_converse_chat(session: u32, chat: Vec<ChatTurn>, private_chat: Option<bool>) {
+    CURRENT.with(session, |h| h.chat(chat, private_chat));
 }

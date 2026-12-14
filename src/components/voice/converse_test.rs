@@ -693,3 +693,77 @@ fn a_timing_from_the_brain_reaches_the_row_and_the_page_hears_nothing_of_it() {
 
 #[path = "converse_tongue_test.rs"]
 mod tongue;
+
+// ───────────── what a turn carries, and how names are said (machine#223) ─────────────
+
+#[test]
+fn the_brain_is_told_the_screen_the_time_and_the_chat_that_may_go() {
+    let look = screen::Look::new(Some("settings/voice".into()), Some(120), Some(crate::pack::DataClass::Own));
+    look.push_chat(vec![ChatTurn { role: "user".into(), text: "hi".into() }], Some(false));
+    let brain = FakeBrain::says("Ok.");
+    let r = rig_with(brain.clone(), FakeSpeaker::new(false), |c| c.look = look.clone());
+    r.feed(&utterance());
+    r.wait("reply done", |e| done(e, 1));
+    // The chat turns private while the conversation is open: the next turn carries none.
+    r.h.chat(vec![ChatTurn { role: "user".into(), text: "secret".into() }], Some(true));
+    r.feed(&utterance());
+    r.wait("second reply", |e| done(e, 2));
+    r.close();
+    let seen = brain.seen.lock().unwrap();
+    assert_eq!(seen[0].screen.as_deref(), Some("settings/voice"));
+    assert!(seen[0].time.as_deref().is_some_and(|t| t.ends_with("+02:00")));
+    assert_eq!(seen[0].chat, vec![ChatTurn { role: "user".into(), text: "hi".into() }]);
+    assert_eq!(seen[1].chat, Vec::<ChatTurn>::new());
+    assert_eq!(seen[1].screen.as_deref(), Some("settings/voice"));
+}
+
+#[test]
+fn the_turn_row_has_no_field_for_the_screen_the_time_or_the_chat() {
+    let look = screen::Look::new(Some("secretscreen".into()), Some(120), Some(crate::pack::DataClass::Own));
+    look.push_chat(vec![ChatTurn { role: "user".into(), text: "secretchat".into() }], Some(false));
+    let (r, rows) = {
+        let rows = Arc::new(Mutex::new(Vec::new()));
+        let store = Arc::clone(&rows);
+        let r = rig_with(FakeBrain::says("Ok."), FakeSpeaker::new(false), move |c| {
+            c.look = look;
+            c.log = Some(Arc::new(move |row| store.lock().unwrap().push(row)));
+        });
+        (r, rows)
+    };
+    r.feed(&utterance());
+    r.wait("reply done", |e| done(e, 1));
+    r.h.playing(true);
+    r.h.playing(false);
+    let got = wait_rows(&rows, 1);
+    r.close();
+    let json = serde_json::to_value(&got[0]).unwrap();
+    for key in json.as_object().unwrap().keys() {
+        assert!(!["screen", "time", "chat", "text", "history"].contains(&key.as_str()), "{key}");
+    }
+    let text = json.to_string();
+    assert!(!text.contains("secretscreen") && !text.contains("secretchat") && !text.contains("+02:00"), "{text}");
+}
+
+#[test]
+fn an_arabic_reply_is_voiced_with_arabic_names_and_shown_with_the_latin_one() {
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let store = Arc::clone(&events);
+    let sink: ConverseSink = Arc::new(move |e| store.lock().unwrap().push(e));
+    let mut cfg = ConverseConfig::new(1, Arc::new(AtomicU32::new(1)), Some("ar".into()), String::new());
+    cfg.session.interims = false;
+    let (speaker, brain) = (FakeSpeaker::new(false), FakeBrain::says("افتح hogwarts الآن."));
+    let h = spawn(cfg, FakeTr::new("ar"), brain, speaker.clone(), sink);
+    for c in utterance().chunks(1600) {
+        h.feed(c.to_vec());
+    }
+    let end = Instant::now() + Duration::from_secs(10);
+    while !events.lock().unwrap().iter().any(|e| matches!(e, ConverseEvent::ReplyDone { .. })) {
+        assert!(Instant::now() < end, "no reply");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    h.stop();
+    let shown: String = events.lock().unwrap().iter().filter_map(|e| if let ConverseEvent::ReplyDelta { text, .. } = e { Some(text.clone()) } else { None }).collect();
+    assert!(shown.contains("hogwarts") && !shown.contains("هوغوارتس"), "{shown}");
+    let said = speaker.said.lock().unwrap().clone();
+    assert!(said.iter().any(|(s, lang)| s.contains("هوغوارتس") && !s.contains("hogwarts") && lang == "ar"), "{said:?}");
+}

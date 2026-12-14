@@ -43,6 +43,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         sub: cfg.sub,
         block: cfg.block,
         now: cfg.now,
+        look: cfg.look.clone(),
         history: cfg.history,
         brain,
         speaker,
@@ -69,5 +70,5 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         mic: notice::Notice::default(),
     };
     std::thread::spawn(move || actor.run(&rx));
-    ConverseHandle { tx, session }
+    ConverseHandle { tx, session, look: cfg.look }
 }

@@ -79,3 +79,20 @@ fn both_refusals_speak_arabic_and_english() {
         assert!(said.chars().any(|c| c.is_ascii_alphabetic()), "{said}");
     }
 }
+
+#[test]
+fn the_chat_goes_only_from_own_data_and_a_chat_that_said_it_is_not_private() {
+    for (class, private, want) in [
+        (Some(DataClass::Own), Some(false), true),
+        (Some(DataClass::Own), Some(true), false),
+        (Some(DataClass::Own), None, false),
+        (Some(DataClass::Private), Some(false), false),
+        (Some(DataClass::Private), Some(true), false),
+        (Some(DataClass::Private), None, false),
+        (None, Some(false), false),
+        (None, Some(true), false),
+        (None, None, false),
+    ] {
+        assert_eq!(chat_may_go(class, private), want, "{class:?} {private:?}");
+    }
+}

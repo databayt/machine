@@ -54,6 +54,12 @@ pub struct BrainRequest {
     pub block: Option<String>,
     /// The ledger note of a Video conversation, when it was ready (kun's `now`).
     pub now: Option<String>,
+    /// The short name of the screen the person is on (kun's `screen`), when the page gave one that fits.
+    pub screen: Option<String>,
+    /// The person's local time to the minute with its offset (kun's `time`), made when the request is built.
+    pub time: Option<String>,
+    /// The last messages of the open chat, oldest first, only while the privacy rule lets them go (kun's `chat`).
+    pub chat: Vec<ChatTurn>,
     /// Set when the turn is cancelled: stop reading and return.
     pub cancel: Arc<AtomicBool>,
 }

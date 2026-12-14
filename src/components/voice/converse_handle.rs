@@ -10,6 +10,7 @@ use super::{super::session::SessionHandle, Cmd};
 pub struct ConverseHandle {
     pub(super) tx: Sender<Cmd>,
     pub(super) session: SessionHandle,
+    pub(super) look: super::screen::Look,
 }
 
 impl ConverseHandle {
@@ -23,6 +24,10 @@ impl ConverseHandle {
     }
     pub fn mute(&self, on: bool) {
         let _ = self.tx.send(Cmd::Mute(on));
+    }
+    /// The chat on screen changed: replaces the snapshot when the privacy rule allows, else clears it (`converse_screen.rs`).
+    pub fn chat(&self, chat: Vec<super::super::types::ChatTurn>, private_chat: Option<bool>) {
+        self.look.push_chat(chat, private_chat);
     }
     /// Cancel the reply in flight.
     pub fn interrupt(&self) {

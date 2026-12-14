@@ -152,11 +152,40 @@ decode and on every reply, so Arabic spoken on an English page was decoded as En
 | `closed` | | after stop |
 
 ## Brain: `POST /api/machine/talk` (kun)
-Body `{ text, lang, history: {role,text}[] (≤20), dept?, repo?, sub?, block? }`: an unset optional field is left out, never `null` (kun refuses it), machine-token auth like `/api/machine/front`.
+Body `{ text, lang, history: {role,text}[] (≤20), dept?, repo?, sub?, block?, screen?, time?, chat? }`: an unset optional field is left out, never `null` (kun refuses it), machine-token auth like `/api/machine/front`.
 Answers `text/event-stream`: `data: {"type":"delta","text":"…"}`, `data: {"type":"handoff","dept":"tech","text":"…"}`,
 `data: {"type":"done"}`, or one `data: {"type":"error","reason":"off|cap|billing|model_error|invalid"}`
 (then the app falls back to the on-device 2B). Haiku on the front lane's key and monthly cap; replies are
 spoken style: 1–3 short sentences, the person's language, no markdown, no lists.
+
+### What a request carries about the screen (machine#223)
+Three more optional fields, each LEFT OUT when unset (never `null`); an older kun ignores them and a value that does not fit is dropped by the server, never a refused turn.
+
+| Field | Shape | When |
+|---|---|---|
+| `screen` | `^[A-Za-z0-9._/-]{1,64}$` (`chat`, `settings/voice`) | the page gave one that fits (checked again in Rust) |
+| `time` | the person's local time to the minute with its offset, `2026-12-14T16:45+02:00` | every turn, when the page gave an offset within +-14 hours; made when the request is built |
+| `chat` | `[{role: "user"\|"assistant", text}]`, oldest first | only while the rule below says so |
+
+- **The rule** is one pure function, `validation.rs::chat_may_go(class, private_chat)`: true only when the department's data may leave
+  (`may_leave`, own data) AND the page said `private_chat == Some(false)`. A private department, a class nobody could read and an
+  absent answer are all false. The department's class is read once at the start (`class_for`) and kept; the rule runs on **every**
+  push (the start's chat and each `voice_converse_chat`). A push that fails it clears the snapshot at once, and nothing of the chat
+  goes with later turns until a push passes again. It guards only `chat`: Kun's own conversation is not refused in a private chat
+  or department (the owner's rule of 2026-12-13), and `screen` and `time` always go.
+- **The cap** (`converse_screen.rs::cap_chat`, applied in Rust whatever the page sent): only roles `user` and `assistant`, no blank
+  text, the last 6, each text cut to 600 characters (characters, not bytes).
+- **`time`** is `converse_screen.rs::local_time(unix_secs, offset_min)`, plain arithmetic (days to a civil date): no date crate.
+- **The snapshot** is a `Look` (`converse_screen.rs`) shared by the conversation's actor and the command; `BrainRequest` carries
+  `screen`, `time` and `chat`. The local 2B fallback ignores all three.
+- **Never logged.** Nothing of the chat, the screen or the time reaches a log line or `voice-turns.jsonl` (a test pins the row).
+
+### Product names in an Arabic reply (`say_names.rs`)
+The Arabic system voices read `hogwarts` or `mkan` letter by letter or skip them. When the turn's language is `ar`, the sentence
+handed to the speaker (`converse_reply.rs`, and the acknowledgements in `converse_ack.rs`) has each whole-word Latin name replaced by an
+Arabic spelling of how it sounds. The table is the `SPOKEN` constant in `say_names.rs`, in one place and meant to be tuned by ear.
+It touches only the spoken text: `reply_delta`, the history and everything sent to kun keep the Latin name. A name inside a longer
+word (`kunafa`), a URL or a path (`https://kun.databayt.org`, `~/kun/docs`), an address or an identifier is left as written.
 
 ### The `timing` event
 Once per answered turn, right after the first `delta` or `handoff` (never before it, never after `done`: the app stops
