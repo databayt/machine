@@ -31,4 +31,5 @@ export const KIND: Record<Kind, Copy> = {
   "issue-review": { en: "Waiting for your review", ar: "بانتظار مراجعتك" },
   "report-hold": { en: "A report needs your call", ar: "بلاغ ينتظر قرارك" },
   draft: { en: "A draft waits for your yes", ar: "مسودة تنتظر موافقتك" },
+  "main-red": { en: "Delivery", ar: "التسليم" },
 }

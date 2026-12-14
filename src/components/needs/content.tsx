@@ -18,6 +18,7 @@ import { loadNeeds, type Loaded } from "./actions"
 import { COPY, KIND, REFRESH_MS } from "./config"
 import { NeedsSkeleton } from "./loading"
 import { moveFocus, targetOf, waited, type Row } from "./pure"
+import { redTitle } from "./red"
 import { ReportRow } from "./report-row"
 
 /** The dialog: a shadcn Dialog around the list; the keys listen only while it is open. */
@@ -131,7 +132,7 @@ export function NeedsList({ lang, active, onNavigate }: { lang: Locale; /** Keys
                     <kbd className="text-muted-foreground bg-muted mt-0.5 flex size-5 shrink-0 items-center justify-center rounded text-[11px]">{i < 9 ? i + 1 : ""}</kbd>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate font-medium">
-                        <bdi>{r.kind === "chat-limit" ? r.source.replace("agent:", "") : r.title}</bdi>
+                        <bdi>{r.kind === "chat-limit" ? r.source.replace("agent:", "") : r.kind === "main-red" ? redTitle(r, now, isAr) : r.title}</bdi>
                       </span>
                       <span className="text-muted-foreground truncate text-sm">
                         {t(KIND[r.kind])} · <bdi>{r.source}</bdi>

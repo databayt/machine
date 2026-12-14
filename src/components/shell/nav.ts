@@ -71,7 +71,7 @@ export function splitPath(pathname: string): { lang: string; rest: string } {
 
 type Params = { get(name: string): string | null }
 
-const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/engine": "engine" }
+const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/delivery": "delivery", "/engine": "engine" }
 
 /** Where the address is in the tree. Anything outside the six parents (the chat, a typo) is all null. */
 export function trailOf(pathname: string, params: Params): Trail {
@@ -209,6 +209,7 @@ export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "config", label: copy.configuration, hint: copy.configHint, href: (l) => `/${l}/config/`, app: true },
   { id: "memory", label: { en: "Memory", ar: "الذاكرة" }, hint: { en: "What the company remembers", ar: "ما تتذكره الشركة" }, href: (l) => `/${l}/settings/?view=memory`, app: true },
   { id: "health", label: copy.healthUpdates, hint: copy.healthHint, href: (l) => `/${l}/health/`, app: true },
+  { id: "delivery", label: { en: "Delivery", ar: "التسليم" }, hint: { en: "Is main green, and how the last days shipped", ar: "هل الفرع الرئيسي سليم، وكيف جرى التسليم" }, href: (l) => `/${l}/delivery/`, app: true },
   { id: "engine", label: copy.engine, hint: copy.engineHint, href: (l) => `/${l}/engine/`, app: true, engine: true },
   { id: "jobs", label: copy.jobs, hint: copy.jobsHint, href: (l) => `/${l}/jobs/`, app: true, engine: true },
   { id: "accounts", label: copy.accounts, hint: copy.accountsHint, href: (l) => `/${l}/accounts/`, app: true, engine: true },

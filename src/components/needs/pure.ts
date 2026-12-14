@@ -1,13 +1,13 @@
 // needs — the pure half: what a row is, how rows rank, which key opens which. No React, no IPC, so node can test it.
 import type { Need } from "./types.ts"
 
-export type Kind = "chat-question" | "chat-limit" | "issue-human" | "issue-review" | "report-hold" | "draft"
+export type Kind = "chat-question" | "chat-limit" | "issue-human" | "issue-review" | "report-hold" | "draft" | "main-red"
 
 /** A row of the list: a Rust `Need`, or a social draft the page turned into one. */
 export type Row = Omit<Need, "kind"> & { kind: Kind }
 
 /** Lower is more blocking: a stalled chat or a person-gate stops work now; a review or a draft can wait a day. */
-const BLOCKING: Record<Kind, number> = { "chat-question": 0, "chat-limit": 0, "issue-human": 1, "report-hold": 1, draft: 2, "issue-review": 3 }
+const BLOCKING: Record<Kind, number> = { "chat-question": 0, "chat-limit": 0, "issue-human": 1, "report-hold": 1, draft: 2, "issue-review": 3, "main-red": 1 }
 
 /** Most blocking first, newest first inside a rank, then by id so the order never flickers. */
 export function rank(rows: Row[]): Row[] {
