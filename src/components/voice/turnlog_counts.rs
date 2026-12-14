@@ -25,6 +25,8 @@ pub struct Counts {
     pub placed: usize,
     /// Of those, the turns that started their instance (`n == 1`) and so waited for it.
     pub started: usize,
+    /// Turns answered in a language other than the page's, by pair (`ar on an en page`).
+    pub crossed: BTreeMap<String, usize>,
 }
 
 fn bump(map: &mut BTreeMap<String, usize>, key: Option<&String>) {
@@ -47,6 +49,11 @@ impl Counts {
         for r in rows.iter().filter(|r| r.mode == TurnMode::Converse) {
             c.turns += 1;
             c.early += usize::from(r.early);
+            if let (Some(lang), Some(page)) = (&r.lang, &r.page)
+                && lang != page
+            {
+                *c.crossed.entry(format!("{lang} on an {page} page")).or_insert(0) += 1;
+            }
             if let Some(k) = &r.kun {
                 c.timed += 1;
                 bump(&mut c.brief, k.from.as_ref());
@@ -74,6 +81,10 @@ impl Counts {
                 self.early,
                 self.turns
             );
+        }
+        if !self.crossed.is_empty() {
+            let pairs: Vec<String> = self.crossed.iter().map(|(k, n)| format!("{k}: {n}")).collect();
+            let _ = writeln!(out, "  turns answered in another language than the page's: {}", pairs.join(", "));
         }
         if self.placed > 0 {
             let _ = writeln!(out, "  kun instances: {} of {} turns started the instance that answered them", self.started, self.placed);

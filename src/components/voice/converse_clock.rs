@@ -272,15 +272,12 @@ impl Tracker {
         if let (false, Some(q)) = (o.cut, o.quiet) {
             o.clock.mark(Stage::AudioEnd, q);
         }
-        let source = o.source.map(|s| match s {
-            ReplySource::Haiku => "haiku",
-            ReplySource::Local => "local",
-            ReplySource::None => "none",
-        });
+        let source = o.source.map(ReplySource::code);
         Some(TurnRow {
             at: String::new(),
             mode: TurnMode::Converse,
             lang: Some(o.lang),
+            page: None,
             model: self.model.clone(),
             source: source.map(str::to_owned),
             gate: None,

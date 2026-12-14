@@ -6,6 +6,7 @@ use std::{
 };
 
 use super::{vad::*, *};
+use crate::voice::hotwords::PROMPT_MAX_CHARS;
 
 fn tone(secs: f32) -> Vec<f32> {
     (0..(secs * 16_000.0) as usize).map(|i| 0.3 * (TAU * 440.0 * i as f32 / 16_000.0).sin()).collect()

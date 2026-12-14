@@ -1,6 +1,8 @@
 //! What a decode is asked for and the seam it goes through: tests and the bench plug in a fake `Transcriber`.
 
 use super::VoiceError;
+use crate::voice::hotwords::PROMPT_MAX_CHARS;
+use crate::voice::engine::Tongue;
 
 /// What one decode is asked for.
 #[derive(Debug, Clone)]
@@ -25,4 +27,24 @@ pub trait Transcriber: Send + Sync + 'static {
     /// # Errors
     /// `PartialBusy` for a draft that cannot run now, else any decode failure.
     fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError>;
+
+    /// Whisper's probability of Arabic and of English for `pcm`, without decoding it (a conversation's language check).
+    /// `None` when it cannot say: the session reads that as "heard neither".
+    fn detect(&self, _pcm: &[f32]) -> Option<Tongue> {
+        None
+    }
+}
+
+/// The prompt for a piece: the hotwords, then the tail of the text so far, within `PROMPT_MAX_CHARS`.
+#[must_use]
+pub fn compose_prompt(hot: &str, tail: &str) -> String {
+    let room = PROMPT_MAX_CHARS.saturating_sub(hot.chars().count() + 1);
+    let skip = tail.chars().count().saturating_sub(room);
+    let tail: String = tail.chars().skip(skip).collect();
+    let tail = tail.trim();
+    match (hot.is_empty(), tail.is_empty()) {
+        (_, true) => hot.to_owned(),
+        (true, false) => tail.to_owned(),
+        (false, false) => format!("{hot} {tail}"),
+    }
 }

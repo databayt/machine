@@ -17,6 +17,10 @@ use std::{
 mod ack;
 #[path = "converse_clock.rs"]
 pub mod clock;
+#[path = "converse_conf.rs"]
+mod conf;
+#[path = "converse_lang.rs"]
+mod lang;
 #[path = "converse_early.rs"]
 mod early;
 #[path = "converse_handle.rs"]
@@ -38,6 +42,7 @@ pub mod split;
 #[path = "converse_tap.rs"]
 mod tap;
 
+pub use conf::{listener, session_config};
 pub use handle::{CURRENT, ConverseHandle, Current};
 pub use launch::spawn;
 use reply::Reply;
@@ -83,10 +88,7 @@ pub struct ConverseConfig {
 impl ConverseConfig {
     #[must_use]
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
-        let mut session = SessionConfig::new(id, active, hint, hot_prompt);
-        session.vad.hangover = HANGOVER_FRAMES;
-        session.vad.early = EARLY_FRAMES;
-        session.hold = Some(Arc::new(hold::HoldLink::default()));
+        let session = session_config(id, active, hint, hot_prompt);
         Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), model: None, log: None, ack: false }
     }
 }
@@ -221,7 +223,8 @@ impl Actor {
     }
 
     fn logged(&self, row: Option<TurnRow>) {
-        if let (Some(log), Some(row)) = (&self.log, row) {
+        if let (Some(log), Some(mut row)) = (&self.log, row) {
+            row.page.clone_from(&self.hint);
             log(row);
         }
     }
@@ -281,13 +284,6 @@ impl Actor {
             SessionEvent::Interim { .. } | SessionEvent::Final { .. } | SessionEvent::Endpoint { .. } => {}
         }
     }
-
-    /// The language of a turn: the page's hint, else what the decoder reported, else the script of the text.
-    fn lang_of(&self, text: &str) -> String {
-        let said = self.tap.lang();
-        [self.hint.clone(), said].into_iter().flatten().find(|l| l == "ar" || l == "en").unwrap_or_else(|| script_lang(text).to_owned())
-    }
-
 }
 
 #[cfg(test)]

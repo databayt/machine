@@ -18,7 +18,7 @@ use std::{
     time::Duration,
 };
 
-use super::{converse::hold::HoldLink, hotwords::PROMPT_MAX_CHARS, types::SessionEvent, types::VoiceError};
+use super::{converse::hold::HoldLink, types::SessionEvent, types::VoiceError};
 
 #[path = "session_vad.rs"]
 pub mod vad;
@@ -30,7 +30,11 @@ mod slot;
 #[path = "session_job.rs"]
 mod job;
 
-pub use job::{Job, Transcriber};
+#[path = "session_tongue.rs"]
+mod tongue;
+
+pub use job::{Job, Transcriber, compose_prompt};
+pub use tongue::Listen;
 pub use slot::Slot;
 pub use whisper::WhisperTranscriber;
 
@@ -55,6 +59,8 @@ pub struct SessionConfig {
     pub interim_every: usize,
     /// A first piece this long may fix the language (48 000 = 3 s).
     pub lock_after: usize,
+    /// A conversation's language check (`session_tongue.rs`); `None` is dictation, which never runs one.
+    pub listen: Option<Listen>,
     /// After stop, the last piece gets this long before the last interim stands in for it.
     pub safety: Duration,
 }
@@ -72,6 +78,7 @@ impl SessionConfig {
             hold: None,
             interim_every: 16_000,
             lock_after: 48_000,
+            listen: None,
             safety: Duration::from_secs(8),
         }
     }
@@ -121,23 +128,10 @@ pub fn spawn(cfg: SessionConfig, tr: Arc<dyn Transcriber>, sink: Sink) -> Sessio
         tail: String::new(),
         last_interim: None,
         since_interim: 0,
+        heard: tongue::Heard::default(),
     };
     std::thread::spawn(move || worker.run(&rx));
     SessionHandle { tx, cancelled }
-}
-
-/// The prompt for a piece: the hotwords, then the tail of the text so far, within `PROMPT_MAX_CHARS`.
-#[must_use]
-pub fn compose_prompt(hot: &str, tail: &str) -> String {
-    let room = PROMPT_MAX_CHARS.saturating_sub(hot.chars().count() + 1);
-    let skip = tail.chars().count().saturating_sub(room);
-    let tail: String = tail.chars().skip(skip).collect();
-    let tail = tail.trim();
-    match (hot.is_empty(), tail.is_empty()) {
-        (_, true) => hot.to_owned(),
-        (true, false) => tail.to_owned(),
-        (false, false) => format!("{hot} {tail}"),
-    }
 }
 
 /// How much of the finished text carries into the next piece's prompt.
@@ -155,6 +149,8 @@ struct Worker {
     tail: String,
     last_interim: Option<String>,
     since_interim: usize,
+    /// What the conversation's language check has done so far (`session_tongue.rs`).
+    heard: tongue::Heard,
 }
 
 impl Worker {
@@ -190,26 +186,30 @@ impl Worker {
                     if let Some(link) = &self.cfg.hold {
                         link.set_merged(self.vad.merged());
                     }
+                    self.check_language(&piece);
                     let job = self.job(piece, false);
                     let result = self.tr.transcribe(&job);
                     self.settle(&job, result);
+                    self.heard.detected = false;
                 }
                 vad::Out::Early(early) => self.early(early),
             }
         }
+        self.check_while_speaking();
         if self.cfg.interims && self.since_interim >= self.cfg.interim_every {
             self.interim();
         }
     }
 
     fn job(&self, pcm: Vec<f32>, draft: bool) -> Job {
-        let detect = !draft && self.lang.is_none() && pcm.len() >= self.cfg.lock_after;
+        let detect = self.cfg.listen.is_none() && !draft && self.lang.is_none() && pcm.len() >= self.cfg.lock_after;
         Job { pcm, draft, lang: self.lang.clone(), detect, prompt: compose_prompt(&self.cfg.hot_prompt, &self.tail), early: None }
     }
 
     /// Decodes the open piece early in its pause. The result goes to the transcriber's own cache, not to the page; a
     /// failure costs nothing (the close decodes as before). The interim clock restarts so a draft cannot delay the close.
     fn early(&mut self, early: vad::Early) {
+        self.check_language(&early.piece);
         let job = Job { early: Some(early.loud), ..self.job(early.piece, false) };
         self.since_interim = 0;
         if let Err(e) = self.tr.transcribe(&job) {

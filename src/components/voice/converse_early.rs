@@ -59,7 +59,7 @@ impl Actor {
         if blocked || self.barge.loud() != e.loud {
             return;
         }
-        let lang = self.lang_of(&text);
+        let lang = self.lang_of(&text, Some(&e.lang));
         self.spec_seq += 1;
         let id = self.spec_seq;
         let cancel = Arc::new(AtomicBool::new(false));

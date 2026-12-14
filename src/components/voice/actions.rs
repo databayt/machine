@@ -156,7 +156,7 @@ async fn voice_session_start(
     block: Option<String>,
     on_event: Channel<SessionEvent>,
 ) -> Result<u32, VoiceError> {
-    let ready = prepare(lang.as_deref(), model.as_deref(), &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()))?;
+    let ready = prepare(lang.as_deref(), model.as_deref(), &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()), true)?;
     let sink: session::Sink = std::sync::Arc::new(move |e| {
         let _ = on_event.send(e);
     });
@@ -178,8 +178,9 @@ pub(super) struct Prepared {
 }
 
 /// The models, the hotwords and the language of a new session; loads both models behind the start, so the first piece does
-/// not wait for a cold load.
-pub(super) fn prepare(lang: Option<&str>, model: Option<&str>, scope: &super::queries::OwnedScope) -> Result<Prepared, VoiceError> {
+/// not wait for a cold load. `drafts` is whether the session shows drafts: a conversation does not, so the draft model is
+/// neither loaded nor used.
+pub(super) fn prepare(lang: Option<&str>, model: Option<&str>, scope: &super::queries::OwnedScope, drafts: bool) -> Result<Prepared, VoiceError> {
     if !cfg!(feature = "voice") {
         return Err(VoiceError::NotBuilt);
     }
@@ -189,7 +190,7 @@ pub(super) fn prepare(lang: Option<&str>, model: Option<&str>, scope: &super::qu
         return Err(VoiceError::NoModel);
     }
     let draft = model::model_path(Model::DEFAULT);
-    let draft_model = model::is_ready(&draft, Model::DEFAULT).then_some(draft);
+    let draft_model = (drafts && model::is_ready(&draft, Model::DEFAULT)).then_some(draft);
     let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
     let hot_prompt = hotwords::build_prompt(&hotwords::hotword_list_in(&vocab, &scope.as_scope()));
     let warm: Vec<_> = std::iter::once(final_model.clone()).chain(draft_model.clone()).collect();

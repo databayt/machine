@@ -25,4 +25,13 @@ impl Transcriber for WhisperTranscriber {
         let pcm = pad_for_whisper(job.pcm.clone());
         engine::run_blocking(path, &pcm, job.lang.as_deref(), &job.prompt, job.draft || !job.detect)
     }
+
+    /// On the final model, padded like a decode. A failure is "heard neither".
+    fn detect(&self, pcm: &[f32]) -> Option<engine::Tongue> {
+        let _pass = FLIGHT.final_pass();
+        let _busy = crate::health::busy();
+        engine::detect_blocking(&self.final_model, &pad_for_whisper(pcm.to_vec()))
+            .inspect_err(|e| tracing::debug!("voice language check: {e}"))
+            .ok()
+    }
 }

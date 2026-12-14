@@ -67,7 +67,7 @@ it over.
 The folder is the argument, else `$KUN_VOICE_EVAL`, else `~/.kun/machine/voice-eval/`.
 
 ```
-Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--page ar|en] [--dept ID] [--no-hotwords] [--json] [--out FILE]
+Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session]] [--page ar|en] [--dept ID] [--no-hotwords] [--json] [--out FILE]
 ```
 
 On macOS the binary is inside the app bundle:
@@ -88,7 +88,8 @@ Kun.exe --voice-eval C:\clips --out scorecard.txt
 | Flag | Meaning |
 |---|---|
 | `--models` | Which models to score. Default: every model on disk. A model that is not on disk is skipped and named; nothing downloads. |
-| `--stream` | Score the conversation path (`session.rs`: pauses, interims, finals) instead of one pass per clip. |
+| `--stream` | Score the conversation path instead of one pass per clip: a session built by the conversation's own `converse::session_config` (language check on, drafts off, early decode and hold on), so it measures what ships. `--page en\|ar` therefore measures the language fix. |
+| `--one-session` | With `--stream`: every clip through ONE session, the languages alternating (`ar, en, ar, en, ...`), 1.5 s of silence after each, on the page `--page` (default `en`). It prints one words-wrong figure for the whole stream, the same clips decoded one by one on their own page beside it, and how many final decodes ran in each language against how many clips there were in each. |
 | `--page ar\|en` | Score every clip as if the page were in that language, in place of the language in the clip's name (`mixed` is otherwise the Arabic page). The header says `page forced ar` or `page forced en`. Without it nothing changes. With `--stream` or one pass alike. |
 | `--dept ID` | Hotwords as the app would build them for that department. |
 | `--no-hotwords` | Pass no hotwords: shows what the hotwords are worth. |

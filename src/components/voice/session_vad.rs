@@ -117,6 +117,12 @@ impl Vad {
         self.loud
     }
 
+    /// Quiet frames in a row at the end of the audio so far: 0 while the person is speaking.
+    #[must_use]
+    pub fn quiet(&self) -> usize {
+        self.quiet
+    }
+
     /// Pieces whose hold was spent on a pause that speech then broke (see the field).
     #[must_use]
     pub fn merged(&self) -> u64 {

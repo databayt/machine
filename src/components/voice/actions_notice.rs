@@ -37,8 +37,10 @@ pub(super) fn win_notice_text(lang: Option<&str>, missing: &[&str]) -> Option<St
     if missing.is_empty() {
         return None;
     }
+    if lang == Some("ar") && missing.len() > 1 {
+        return Some("لا يوجد صوت عربي ولا إنجليزي مثبّت على هذا الجهاز، فتبقى الردود العربية والإنجليزية نصاً. لإضافتهما: الإعدادات ← الوقت واللغة ← الكلام ← إدارة الأصوات ← إضافة أصوات ← العربية أو الإنجليزية.".to_owned());
+    }
     if lang == Some("ar") {
-        // An Arabic conversation asks about its own language only (`asked`), so the sentence names one language.
         let (kind, name) = if missing[0] == "ar" { ("عربي", "العربية") } else { ("إنجليزي", "الإنجليزية") };
         return Some(format!("لا يوجد صوت {kind} مثبّت على هذا الجهاز، فتبقى الردود {name} نصاً. لإضافته: الإعدادات ← الوقت واللغة ← الكلام ← إدارة الأصوات ← إضافة أصوات ← {name}."));
     }
@@ -72,13 +74,20 @@ pub(super) fn check(lang: Option<&str>, session: u32, active: Arc<AtomicU32>, si
     });
 }
 
+/// The languages whose voice matters on Windows: both, whatever the page's. A turn may be in either (the session follows
+/// what is spoken), and a reply in a language with no voice stays text, so the person is told at the start.
+#[cfg_attr(not(windows), allow(dead_code))] // only the Windows voice uses it
+fn every_language() -> Vec<&'static str> {
+    asked(None)
+}
+
 /// Looks at the installed voices in the background and sends a `Notice` when a language has none. A language the engine does
 /// not answer for is not counted as missing. The session must still be the current one when the answer comes.
 #[cfg(windows)]
 pub(super) fn check(lang: Option<&str>, session: u32, active: Arc<AtomicU32>, sink: ConverseSink) {
     use crate::voice::types::ConverseEvent;
     use std::sync::atomic::Ordering;
-    let (said, langs) = (lang.map(str::to_owned), asked(lang));
+    let (said, langs) = (lang.map(str::to_owned), every_language());
     let _ = std::thread::Builder::new().name("kun-voice-notice".into()).spawn(move || {
         let missing: Vec<&str> = langs.into_iter().filter(|l| crate::voice::speaker_win::has_voice(l) == Some(false)).collect();
         if let Some(text) = win_notice_text(said.as_deref(), &missing)

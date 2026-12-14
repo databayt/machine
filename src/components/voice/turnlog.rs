@@ -128,6 +128,10 @@ pub struct TurnRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub lang: Option<String>,
+    /// The page's language (`ar` / `en`) when the turn began, omitted when unknown: `lang` may differ from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub page: Option<String>,
     /// The speech model: `base`, `small` or `turbo`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -181,6 +185,7 @@ pub fn clean(row: TurnRow) -> TurnRow {
     TurnRow {
         at: String::new(),
         lang: short_id(row.lang),
+        page: short_id(row.page),
         model: short_id(row.model),
         source: short_id(row.source),
         gate: short_id(row.gate),

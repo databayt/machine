@@ -1,5 +1,5 @@
-//! The tap between a conversation and its listener: it remembers the language the decoder reports for the last final
-//! piece, and numbers the final jobs so the actor can time each turn from its own piece (`converse_clock.rs`). It also
+//! The tap between a conversation and its listener: it remembers the language each final piece was decoded in, and
+//! numbers the final jobs so the actor can time each turn from its own piece (`converse_clock.rs`). It also
 //! keeps the one early decode (`converse_early.rs`): the listener decodes a piece early in its pause, and when the
 //! piece closes with the same audio the tap answers the final job from that result instead of decoding it again.
 
@@ -13,6 +13,7 @@ use std::{
 
 use super::{
     super::{
+        engine::Tongue,
         namefix,
         session::{Job, Transcriber},
         types::VoiceError,
@@ -25,10 +26,21 @@ pub(super) struct Early {
     pub text: String,
     /// The detector's loud-frame count when the piece was taken (`Job::early`).
     pub loud: u64,
+    /// The language THIS decode ran in (not the last final piece's).
+    pub lang: String,
+}
+
+/// The number of a final piece, and the language it was decoded in (`None` for a decode that failed).
+pub(super) struct Piece {
+    pub n: u32,
+    pub lang: Option<String>,
 }
 
 /// A decode's answer: the text and the language.
 type Decoded = (String, String);
+
+/// An early decode kept for the close: its audio, the language it was asked for, and its answer.
+type Cached = (Vec<f32>, Option<String>, Decoded);
 
 pub(super) type OnEarly = Box<dyn Fn(Early) + Send + Sync>;
 
@@ -37,20 +49,19 @@ pub(super) struct LangTap {
     inner: Arc<dyn Transcriber>,
     /// Told when an early decode found words.
     on_early: Option<OnEarly>,
-    /// The latest early decode: its audio and its answer.
-    early: Mutex<Option<(Vec<f32>, Decoded)>>,
-    last: Mutex<Option<String>>,
+    /// The latest early decode: its audio, the language it was asked for, and its answer.
+    early: Mutex<Option<Cached>>,
     /// Final jobs seen so far: the number of the next piece.
     count: AtomicU32,
     /// Numbers of the pieces that will be answered by a `Final` or an `Error` (not the ones that decoded to nothing).
-    heard: Mutex<VecDeque<u32>>,
+    heard: Mutex<VecDeque<Piece>>,
     /// Shared with the session worker: where a hold is asked for, and the detector's merged count is read.
     hold: Option<Arc<HoldLink>>,
 }
 
 impl LangTap {
     pub(super) fn new(inner: Arc<dyn Transcriber>, on_early: Option<OnEarly>) -> Self {
-        Self { inner, on_early, early: Mutex::new(None), last: Mutex::new(None), count: AtomicU32::new(0), heard: Mutex::new(VecDeque::new()), hold: None }
+        Self { inner, on_early, early: Mutex::new(None), count: AtomicU32::new(0), heard: Mutex::new(VecDeque::new()), hold: None }
     }
 
     /// Lets the tap ask the session worker to wait longer for a piece that trails off (`converse_hold.rs`).
@@ -59,26 +70,26 @@ impl LangTap {
         self
     }
 
-    /// The language the decoder reported for the last final piece.
-    pub(super) fn lang(&self) -> Option<String> {
-        self.last.lock().ok().and_then(|l| l.clone())
-    }
-
     /// The number of the piece the next `Final` / `Error` event answers, as the actor's own detector numbers it: a piece
     /// the session held through a break in the speech is one piece here and was two there (`Vad::merged`).
-    pub(super) fn next_piece(&self) -> Option<u32> {
+    pub(super) fn next_piece(&self) -> Option<Piece> {
         self.heard.lock().ok()?.pop_front()
     }
 }
 
 impl Transcriber for LangTap {
+    fn detect(&self, pcm: &[f32]) -> Option<Tongue> {
+        self.inner.detect(pcm)
+    }
+
     fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
         if let Some(loud) = job.early {
             return self.decode_early(job, loud);
         }
-        // The same audio as the early decode: its answer is this job's answer, and the piece is numbered as always.
+        // The same audio in the same language as the early decode: its answer is this job's answer, and the piece is
+        // numbered as always. Other audio or another language decodes again.
         let cached = if job.draft { None } else { self.early.lock().ok().and_then(|mut e| e.take()) };
-        let hit = cached.filter(|(pcm, _)| *pcm == job.pcm).map(|(_, res)| res);
+        let hit = cached.filter(|(pcm, lang, _)| *pcm == job.pcm && *lang == job.lang).map(|(_, _, res)| res);
         let piece = (!job.draft).then(|| self.count.fetch_add(1, Ordering::SeqCst));
         let res = hit.map_or_else(|| self.inner.transcribe(job), Ok);
         // The session answers a final job with `Final` or `Error` unless it decoded to no words: only those are queued.
@@ -87,13 +98,9 @@ impl Transcriber for LangTap {
             && !matches!(&res, Ok((text, _)) if text.is_empty())
             && let Ok(mut heard) = self.heard.lock()
         {
-            heard.push_back(n);
+            heard.push_back(Piece { n, lang: res.as_ref().ok().map(|r| r.1.clone()) });
         }
-        let out = res?;
-        if !job.draft && let Ok(mut last) = self.last.lock() {
-            *last = Some(out.1.clone());
-        }
-        Ok(out)
+        res
     }
 }
 
@@ -104,11 +111,8 @@ impl LangTap {
         if res.0.trim().is_empty() {
             return Ok(res);
         }
-        if let Ok(mut last) = self.last.lock() {
-            *last = Some(res.1.clone());
-        }
         if let Ok(mut early) = self.early.lock() {
-            *early = Some((job.pcm.clone(), res.clone()));
+            *early = Some((job.pcm.clone(), job.lang.clone(), res.clone()));
         }
         // The words stop on a connective or a filler: the person is not done. Wait longer, and start no brain on them.
         if let Some(link) = self.hold.as_ref().filter(|_| trails_off(&namefix::fix(res.0.trim()))) {
@@ -116,7 +120,7 @@ impl LangTap {
             return Ok(res);
         }
         if let Some(on_early) = &self.on_early {
-            on_early(Early { text: res.0.clone(), loud });
+            on_early(Early { text: res.0.clone(), loud, lang: res.1.clone() });
         }
         Ok(res)
     }

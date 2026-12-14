@@ -127,6 +127,10 @@ at: string, mode: TurnMode,
  */
 lang?: string, 
 /**
+ * The page's language (`ar` / `en`) when the turn began, omitted when unknown: `lang` may differ from it.
+ */
+page?: string, 
+/**
  * The speech model: `base`, `small` or `turbo`.
  */
 model?: string, 

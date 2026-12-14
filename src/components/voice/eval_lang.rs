@@ -56,6 +56,9 @@ pub(super) fn check(o: &Opts) -> Result<(), String> {
     if o.cut.is_some() && !o.lang_probe {
         return Err("--cut يحتاج --lang-probe · --cut needs --lang-probe".to_owned());
     }
+    if o.one_session && !o.stream {
+        return Err("--one-session يحتاج --stream · --one-session needs --stream".to_owned());
+    }
     if o.lang_probe && (o.stream || o.page.is_some() || o.latency) {
         return Err("--lang-probe لا يجتمع مع --stream أو --page أو --latency · --lang-probe does not combine with --stream, --page or --latency".to_owned());
     }

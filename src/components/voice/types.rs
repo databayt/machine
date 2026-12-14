@@ -121,6 +121,18 @@ pub enum ReplySource {
     None,
 }
 
+impl ReplySource {
+    /// The code the turn log keeps.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Haiku => "haiku",
+            Self::Local => "local",
+            Self::None => "none",
+        }
+    }
+}
+
 /// What a live conversation (`converse.rs`) tells the page, each tagged with the session id. Contract: `CONVERSE.md`.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]

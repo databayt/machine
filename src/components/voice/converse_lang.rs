@@ -1,0 +1,16 @@
+//! The language of a turn: what the reply is written and spoken in.
+
+use super::{Actor, script_lang};
+
+impl Actor {
+    /// The language the piece was decoded in when it is `ar` or `en`, else the script of its words, else the page's.
+    /// The session decodes in its current language, which may differ from the page's: the reply follows the decoder.
+    pub(super) fn lang_of(&self, text: &str, decoded: Option<&str>) -> String {
+        decoded
+            .filter(|l| matches!(*l, "ar" | "en"))
+            .map(str::to_owned)
+            .or_else(|| text.chars().any(char::is_alphabetic).then(|| script_lang(text).to_owned()))
+            .or_else(|| self.hint.clone().filter(|l| matches!(l.as_str(), "ar" | "en")))
+            .unwrap_or_else(|| "en".to_owned())
+    }
+}

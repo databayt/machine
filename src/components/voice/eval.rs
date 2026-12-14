@@ -11,6 +11,8 @@
 mod clips;
 #[path = "eval_lang.rs"]
 mod lang;
+#[path = "eval_one.rs"]
+mod one;
 #[path = "eval_report.rs"]
 mod report;
 #[path = "eval_run.rs"]

@@ -14,6 +14,7 @@ use super::{
     clips::{self, Found, Skip},
     lang,
     report::{self, ClipScore, Header, Report, Warmup, Who},
+    one,
     stream::Stream,
 };
 use crate::voice::{
@@ -24,7 +25,7 @@ use crate::voice::{
     queries::{kun_home, scope_from},
 };
 
-const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--page ar|en] [--dept ID] [--no-hotwords] [--cpu] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
+const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session]] [--page ar|en] [--dept ID] [--no-hotwords] [--cpu] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
 const NOT_BUILT: &str = "هذا الإصدار بلا الصوت، ابنِه بميزة `voice` · this build has no voice; build with the `voice` feature";
 
 /// What the command line asked for.
@@ -47,6 +48,7 @@ pub(super) struct Opts {
     pub(super) page: Option<&'static str>,
     /// Keep the model off the GPU (a Windows laptop has none here).
     pub(super) cpu: bool,
+    pub(super) one_session: bool,
 }
 
 fn parse_models(list: &str) -> Result<Vec<Model>, String> {
@@ -62,7 +64,7 @@ fn parse_models(list: &str) -> Result<Vec<Model>, String> {
 
 /// The flags after `--voice-eval`.
 pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None, cpu: false };
+    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None, cpu: false, one_session: false };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().cloned().ok_or(format!("ينقص قيمة · {flag} needs a value"));
@@ -72,6 +74,7 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--json" => o.json = true,
             "--latency" => o.latency = true,
             "--cpu" => o.cpu = true,
+            "--one-session" => o.one_session = true,
             "--lang-probe" => o.lang_probe = true,
             "--cut" => o.cut = Some(lang::parse_cut(&value("--cut")?)?),
             "--page" => o.page = Some(lang::parse_page(&value("--page")?)?),
@@ -141,8 +144,8 @@ pub fn main(args: &[String]) -> Option<i32> {
         emit(NOT_BUILT, o.out.as_deref());
         return Some(1);
     }
-    if o.lang_probe {
-        return Some(lang::main(&o));
+    if o.lang_probe || o.one_session {
+        return Some(if o.lang_probe { lang::main(&o) } else { one::main(&o) });
     }
     let result = scorecard(&o);
     engine::evict_all();
@@ -231,8 +234,7 @@ fn run_model(o: &Opts, model: Model, path: PathBuf, ctx: &Ctx<'_>) -> Result<(Ve
     let id = model.id();
     let warm = warm_up(id, &path)?;
     let scores = if o.stream {
-        let draft = Some(model::model_path(Model::DEFAULT)).filter(|p| model::is_ready(p, Model::DEFAULT));
-        let mut stream = Stream::new(path, draft, ctx.words);
+        let mut stream = Stream::new(path, ctx.words);
         score_all(id, ctx, &mut |c, samples, rate| stream.decode(lang::page_hint(o.page, c.tags.lang), samples, rate))
     } else {
         let local = local_engine(engine::load_config(), path);

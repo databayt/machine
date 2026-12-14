@@ -7,6 +7,7 @@ fn row(mode: TurnMode, ms: StageMs) -> TurnRow {
         at: "1797154756".into(),
         mode,
         lang: Some("ar".into()),
+        page: None,
         model: Some("base".into()),
         source: Some("haiku".into()),
         gate: None,
@@ -406,4 +407,30 @@ fn the_turns_that_started_an_instance_are_counted() {
     assert!(line.contains("2 of 3 turns started the instance"), "{line}");
     let at = |s: &str| text.find(s).unwrap();
     assert!(at("Converse:") < at("kun instances") && at("kun instances") < at("Dictation:"), "{text}");
+}
+
+#[test]
+fn the_page_is_kept_as_a_short_id_and_dropped_when_it_is_words() {
+    let mut r = row(TurnMode::Converse, StageMs::default());
+    r.page = Some("en".into());
+    assert_eq!(clean(r.clone()).page.as_deref(), Some("en"));
+    r.page = Some("the page the person was on today".into());
+    assert_eq!(clean(r).page, None);
+    let line = serde_json::to_string(&row(TurnMode::Converse, StageMs::default())).unwrap();
+    assert!(!line.contains("page"), "omitted when unknown: {line}");
+}
+
+#[test]
+fn the_report_counts_the_turns_answered_in_another_language_than_the_page_by_pair() {
+    let on = |lang: &str, page: Option<&str>| {
+        let mut r = row(TurnMode::Converse, StageMs::default());
+        (r.lang, r.page) = (Some(lang.into()), page.map(Into::into));
+        r
+    };
+    let rows = [on("ar", Some("en")), on("ar", Some("en")), on("ar", Some("en")), on("en", Some("ar")), on("ar", Some("ar")), on("en", None)];
+    let c = Counts::of(&rows);
+    assert_eq!((c.crossed.get("ar on an en page"), c.crossed.get("en on an ar page"), c.crossed.len()), (Some(&3), Some(&1), 2));
+    assert!(c.line().contains("ar on an en page: 3") && c.line().contains("en on an ar page: 1"), "{}", c.line());
+    assert!(!Counts::of(&[on("ar", Some("ar"))]).line().contains("another language"));
+    assert!(render(&report(&rows, &[])).contains("ar on an en page: 3"));
 }

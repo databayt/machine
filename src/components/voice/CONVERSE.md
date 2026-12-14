@@ -88,6 +88,41 @@ references (`voiceChat` in `chat/voice-chat-pure.ts`), so a chat loaded without 
 does not cover: client data that reaches a chat only inside a reply (a tool's answer) with no record attached by the person.
 kun strips e-mail addresses, phone numbers and long digit runs from these messages before the model reads them. A voice button with no chat (a screen that is not a chat) sends none.
 
+## Language (machine#221)
+A conversation has a **current language**. It starts as the page's. Before this, the page's language was forced on every
+decode and on every reply, so Arabic spoken on an English page was decoded as English words (126% words wrong against
+26% on the eight bench clips).
+
+- **When it is checked.** While the person is speaking, once the open piece holds 24 000 samples (1.5 s) the listener
+  runs ONE detect-only pass on it (`Transcriber::detect`, whisper's mel, one encoder pass, one decoder step; about 71 ms
+  on Metal and 195 ms on the Mac's CPU, whatever the length, because whisper encodes a 30 s window). It runs on the
+  session worker like a decode, between frames, never in the pause after the person stops: on a Windows laptop it is most
+  of a decode. One check a piece. Drafts are off in a conversation (`interims = false`, and the draft model is neither
+  loaded nor used): the check takes their place on the worker.
+- **The rule** (`session_tongue.rs::decide`). Take the other language's share of `p(ar) + p(en)` (not the top of all 99
+  languages, which named Indonesian for Arabic once, and not the raw probability, which was 0.33 on a clip whose share was
+  0.98). At `SWITCH_AT` = 0.80 or more, switch. Under 0.5 the current language wins and is confirmed. In between, or when
+  neither language was heard (the two add up to under 0.05), nothing changes and nothing is confirmed. Stage A, `base`, 8
+  clips of one speaker: the own language's share was at least 0.980 on the first 1.5 s of every clip and 0.899 on the
+  first second. That is thin evidence, so the threshold sits well under what was seen and the rule leans to staying.
+- **Every decode of a piece** (early and final) is one pass forced to the current language as it stands when the decode
+  starts. A wrong-language decode is also slow (English forced to Arabic took 1 to 2.4 s).
+- **A short piece.** One that closes before 1.5 s is decoded in the current language with no check, once any language has
+  been confirmed in this conversation. Until then it is checked at its close (at its early decode when it has one) if it
+  holds 16 000 samples (1 s); a shorter one inherits. A piece of 1.5 s or more that was never checked while spoken is
+  treated the same way.
+- **The reply follows the decoder.** The language of a turn is the one its piece was decoded in (`ar` or `en`), else the
+  script of its words, else the page's. The early stream asks the brain in the language of its own early decode. The tap
+  keeps an early decode for the close only for the same audio in the same language.
+- **At the start** both languages are made ready: the brief for each (`talk::warm`) and each voice. A voice that is
+  missing fails quietly there. On Windows the start-up notice names every language with no installed voice, whatever the
+  page's, so a turn in the other language is not a surprise: its reply stays text and the turn still ends.
+- **The turn log** row keeps `lang` (the turn's language) and `page` (the page's); `--voice-eval --latency` counts the
+  turns answered in another language than the page's, by pair (`ar on an en page: 3`).
+- **Not handled.** A single short phrase in the other language after a confirmation is decoded in the current language
+  (a piece under 1.5 s is never checked once a language is confirmed); a mixed sentence follows its first 1.5 s. A check
+  at the stop is skipped: the last piece of a closing conversation is dropped anyway.
+
 ## Commands (plugin `voice`)
 | Command | Args | Returns |
 |---|---|---|
@@ -103,7 +138,7 @@ kun strips e-mail addresses, phone numbers and long digit runs from these messag
 | kind | fields | meaning |
 |---|---|---|
 | `level` | `rms: f32` | mic level, ~20/s |
-| `interim` | `text` | grey live words of the user's current piece |
+| `interim` | `text` | grey live words of the user's current piece. Not sent by a conversation any more (drafts are off, see Language); dictation still sends them. |
 | `user_final` | `turn: u32`, `text`, `lang`, `replaces: u32\|null` | the user's turn ended (VAD hangover 500 ms); the brain starts, or, with the early final, already has. `replaces`: an earlier turn this one continues (see "Join a split turn") |
 | `thinking` | `turn` | waiting for the brain's first words |
 | `reply_delta` | `turn`, `text` | reply text as it arrives (append) |

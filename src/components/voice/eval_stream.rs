@@ -1,9 +1,10 @@
-//! The conversation path for the scorecard (`--stream`): a clip is fed to `session::spawn` with the real
-//! `WhisperTranscriber` as fast as it will go, and the concatenated finals are the answer. The time is the wall time from
-//! the first chunk to `Closed`.
+//! The conversation path for the scorecard (`--stream`): a clip is fed to a session built by the conversation's own
+//! `converse::session_config` (detection on, drafts off, early decode and hold on), with the real `WhisperTranscriber`, as
+//! fast as it will go, and the concatenated finals are the answer. So the eval measures what ships. The time is the wall
+//! time from the first chunk to `Closed`.
 
 use std::{
-    path::PathBuf,
+    collections::BTreeMap,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU32, Ordering},
@@ -11,39 +12,62 @@ use std::{
     time::{Duration, Instant},
 };
 
+use std::path::PathBuf;
+
 use crate::voice::{
-    audio, engine, hotwords,
-    session::{self, SessionConfig, Transcriber, WhisperTranscriber},
-    types::SessionEvent,
+    audio, converse, engine, hotwords,
+    session::{self, Job, Transcriber, WhisperTranscriber},
+    types::{SessionEvent, VoiceError},
 };
 
 /// How long a clip may take to close before it counts as failed.
 const DEADLINE: Duration = Duration::from_mins(2);
 
-/// A streaming decoder: the final model under test, the draft model (`base`, when on disk) and the hotword prompt.
+/// Counts the final decodes by the language they ran in (codes and numbers only), and passes everything on.
+struct Count {
+    inner: Arc<dyn Transcriber>,
+    langs: Mutex<BTreeMap<String, usize>>,
+}
+
+impl Transcriber for Count {
+    fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
+        let res = self.inner.transcribe(job);
+        if let Ok((_, lang)) = &res
+            && !job.draft
+            && job.early.is_none()
+            && let Ok(mut n) = self.langs.lock()
+        {
+            *n.entry(lang.clone()).or_insert(0) += 1;
+        }
+        res
+    }
+
+    fn detect(&self, pcm: &[f32]) -> Option<engine::Tongue> {
+        self.inner.detect(pcm)
+    }
+}
+
+/// What one session heard: the text of each final, the wall time, and the final decodes by language.
+pub(super) struct Heard {
+    pub(super) finals: Vec<String>,
+    pub(super) secs: f64,
+    pub(super) langs: BTreeMap<String, usize>,
+}
+
+/// A streaming decoder: the final model under test and the hotword prompt. No draft model: a conversation shows no drafts.
 pub(super) struct Stream {
-    transcriber: Arc<dyn Transcriber>,
-    interims: bool,
+    whisper: Arc<dyn Transcriber>,
     hot_prompt: String,
     next: u32,
 }
 
 impl Stream {
-    /// Loads the draft model too, as the app does; a draft that will not load just means no interims.
-    pub(super) fn new(final_model: PathBuf, draft_model: Option<PathBuf>, words: &[String]) -> Self {
-        let draft_model = draft_model.filter(|p| engine::warm(p).is_ok());
-        let interims = draft_model.is_some();
-        Self {
-            transcriber: Arc::new(WhisperTranscriber { final_model, draft_model }),
-            interims,
-            hot_prompt: hotwords::build_prompt(words),
-            next: 0,
-        }
+    pub(super) fn new(final_model: PathBuf, words: &[String]) -> Self {
+        Self { whisper: Arc::new(WhisperTranscriber { final_model, draft_model: None }), hot_prompt: hotwords::build_prompt(words), next: 0 }
     }
 
-    /// Feeds one clip and waits for the session to close. `Ok((text, seconds))`, or why nothing came out.
-    pub(super) fn decode(&mut self, hint: &str, samples: &[f32], rate: u32) -> Result<(String, f64), String> {
-        let pcm = audio::resample_to_16k(samples, rate).map_err(|e| e.to_string())?;
+    /// Feeds 16 kHz `pcm` to one session on the page language `hint` and waits for it to close.
+    pub(super) fn run(&mut self, hint: &str, pcm: &[f32]) -> Result<Heard, String> {
         self.next += 1;
         let id = self.next;
         let events = Arc::new(Mutex::new(Vec::<SessionEvent>::new()));
@@ -58,10 +82,10 @@ impl Stream {
                 flag.store(true, Ordering::Release);
             }
         });
-        let mut cfg = SessionConfig::new(id, Arc::new(AtomicU32::new(id)), Some(hint.to_owned()), self.hot_prompt.clone());
-        cfg.interims = self.interims;
+        let cfg = converse::session_config(id, Arc::new(AtomicU32::new(id)), Some(hint.to_owned()), self.hot_prompt.clone());
+        let counted = Arc::new(Count { inner: converse::listener(Arc::clone(&self.whisper), &cfg), langs: Mutex::new(BTreeMap::new()) });
         let started = Instant::now();
-        let handle = session::spawn(cfg, Arc::clone(&self.transcriber), sink);
+        let handle = session::spawn(cfg, counted.clone(), sink);
         for chunk in pcm.chunks(1_600) {
             handle.feed(chunk.to_vec());
         }
@@ -75,15 +99,19 @@ impl Stream {
             return Err("انتهت المهلة · the session did not close in two minutes".to_owned());
         }
         let all = events.lock().map_err(|_| "lock poisoned".to_owned())?;
-        let text = all
-            .iter()
-            .filter_map(|e| if let SessionEvent::Final { text, .. } = e { Some(text.as_str()) } else { None })
-            .collect::<Vec<_>>()
-            .join(" ");
-        if text.trim().is_empty() {
+        let finals: Vec<String> = all.iter().filter_map(|e| if let SessionEvent::Final { text, .. } = e { Some(text.clone()) } else { None }).collect();
+        if finals.iter().all(|t| t.trim().is_empty()) {
             let why = all.iter().find_map(|e| if let SessionEvent::Error { msg, .. } = e { Some(msg.clone()) } else { None });
             return Err(why.unwrap_or_else(|| "لم نسمع صوتًا · no speech was heard".to_owned()));
         }
-        Ok((text, secs))
+        let langs = counted.langs.lock().map(|n| n.clone()).unwrap_or_default();
+        Ok(Heard { finals, secs, langs })
+    }
+
+    /// Feeds one clip and waits for the session to close. `Ok((text, seconds))`, or why nothing came out.
+    pub(super) fn decode(&mut self, hint: &str, samples: &[f32], rate: u32) -> Result<(String, f64), String> {
+        let pcm = audio::resample_to_16k(samples, rate).map_err(|e| e.to_string())?;
+        let heard = self.run(hint, &pcm)?;
+        Ok((heard.finals.join(" "), heard.secs))
     }
 }

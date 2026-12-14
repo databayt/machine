@@ -49,15 +49,16 @@ pub(super) async fn voice_converse_start(
     history: Option<Vec<ChatTurn>>,
     on_event: Channel<ConverseEvent>,
 ) -> Result<u32, VoiceError> {
-    let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()))?;
-    // A voice's first sentence is cold (about 2 s): pay it now, while the person is still speaking.
+    let ready = prepare(lang.as_deref(), None, &scope_from(dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()), false)?;
+    // Either language may be spoken whatever the page's: both voices are paid for now (a voice's first sentence is cold,
+    // about 2 s), while the person is still speaking. A language with no voice fails quietly there.
     #[cfg(target_os = "macos")]
-    super::speaker_av::warm(lang.as_deref());
+    super::speaker_av::warm(None);
     #[cfg(windows)]
-    super::speaker_win::warm(lang.as_deref());
-    // And the connection to kun's talk route, while the person is still speaking.
+    super::speaker_win::warm(None);
+    // And the connection to kun's talk route and both languages' briefs, for the same reason.
     let now = converse::io::NowNote::default();
-    super::talk::warm(lang.as_deref(), [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()], &now);
+    super::talk::warm(None, [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()], &now);
     let mut history = history.unwrap_or_default();
     history.retain(|t| (t.role == "user" || t.role == "assistant") && !t.text.trim().is_empty());
     history.drain(..history.len().saturating_sub(HISTORY_MAX));
@@ -70,7 +71,6 @@ pub(super) async fn voice_converse_start(
         // kun runs as several instances, each slow on its first request: wake them now and while this conversation is open.
         super::talk::keep_awake(id, active.clone());
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
-        cfg.session.interims = ready.interims;
         (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (history, dept, repo, sub, block, now);
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());

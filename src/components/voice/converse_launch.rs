@@ -32,7 +32,8 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         let _ = sess_tx.send(Cmd::Sess(e));
     });
     let session = session::spawn(cfg.session.clone(), tap.clone(), session_sink);
-    let ack = if cfg.ack { ack::Ack::start(&speaker, cfg.session.hint.as_deref()) } else { ack::Ack::off() };
+    // Both languages' acknowledgements: a turn may be in either, whatever the page's.
+    let ack = if cfg.ack { ack::Ack::start(&speaker, None) } else { ack::Ack::off() };
     let actor = Actor {
         id: cfg.session.id,
         active: cfg.session.active,

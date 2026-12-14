@@ -690,3 +690,6 @@ fn a_timing_from_the_brain_reaches_the_row_and_the_page_hears_nothing_of_it() {
     let words: String = events.iter().filter_map(|e| if let ConverseEvent::ReplyDelta { text, .. } = e { Some(text.as_str()) } else { None }).collect();
     assert_eq!(words, "Hello there. ", "a timing is no words");
 }
+
+#[path = "converse_tongue_test.rs"]
+mod tongue;

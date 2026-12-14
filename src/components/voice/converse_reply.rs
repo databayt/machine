@@ -17,6 +17,7 @@ use super::{
     clock,
     io::{BrainEvent, Speech},
     split,
+    tap::Piece,
 };
 
 /// The reply being written and voiced.
@@ -37,12 +38,13 @@ pub(super) struct Reply {
 }
 
 impl Actor {
-    pub(super) fn start_turn(&mut self, text: &str, piece: Option<u32>) {
+    pub(super) fn start_turn(&mut self, text: &str, piece: Option<Piece>) {
         // Product names the speech model missed ("data bait") are put right before the page and the brain see them.
         let text = super::super::namefix::fix(text);
         // A sentence split by a long pause: the first half's silent reply is dropped and the halves are asked together.
         let (text, replaces) = self.join_split(text);
-        let lang = self.lang_of(&text);
+        let (decoded, piece) = piece.map_or((None, None), |p| (p.lang, Some(p.n)));
+        let lang = self.lang_of(&text, decoded.as_deref());
         // Words the brain already works on (the early final): only when this is exactly what it was asked.
         let early = self.take_early(&text, &lang);
         if self.reply.is_some() {

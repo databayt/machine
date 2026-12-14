@@ -58,6 +58,16 @@ fn both_languages_are_named_when_both_are_missing() {
     let en = win_notice_text(Some("en"), &["en", "ar"]).expect("a notice");
     assert!(en.starts_with("No English and Arabic voices are installed") && en.contains("English and Arabic replies stay text"), "{en}");
     assert!(en.ends_with("Add voices → English or Arabic."), "{en}");
-    // An Arabic conversation only ever asks about one language: the sentence names the first.
-    assert_eq!(win_notice_text(Some("ar"), &["ar", "en"]), win_notice_text(Some("ar"), &["ar"]));
+    let ar = win_notice_text(Some("ar"), &["en", "ar"]).expect("a notice");
+    assert!(ar.contains("عربي ولا إنجليزي") && ar.contains("العربية والإنجليزية"), "an Arabic page names both too: {ar}");
+}
+
+#[test]
+fn windows_asks_about_both_voices_whatever_the_page_so_a_turn_in_the_other_language_is_not_a_surprise() {
+    // The start-up check on Windows asks `every_language()`, not `asked(page)`: an English page with no Arabic voice is told.
+    assert_eq!(every_language(), ["en", "ar"]);
+    for page in [Some("en"), Some("ar"), None] {
+        let text = win_notice_text(page, &["ar"]).expect("a notice");
+        assert!(text.contains("Arabic") || text.contains("عربي"), "{text}");
+    }
 }
