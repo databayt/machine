@@ -107,8 +107,15 @@ in the turn log as `why` (a code only, never words; rows without it still parse;
 | `server` | any other status, an undecodable answer, `model_error` or an unknown reason, or a stream that failed after words |
 | `empty` | the stream ended with no words |
 
-A first try that fails within 5 s with `offline`, `timeout` or `server`, with nothing said and the turn not cancelled, is tried
-once more after 200 ms; the other codes never are, and a try that used up its time limit is not doubled. When the on-device 2B cannot answer either, the person is told kun's code. The text is
+A first try that fails within 5 s with `offline` or `server`, with nothing said and the turn not cancelled, is tried once more
+after 200 ms; the other codes never are. A `timeout` is retryable by rule, but today it only arises when the 30 s limit is used
+up, and a try that long is not doubled. A stream that stalls after its headers ends as `offline`.
+
+The dead-microphone notice (`converse_notice.rs`) is held while a reply plays: echo cancellation can flatten the input then.
+After playback it is sent only when the input stays below the detector's dead level for ten more levels (half a second); one
+live level drops it, and the page clears a shown notice at that same level (`ALIVE_RMS`).
+
+When the on-device 2B cannot answer either, the person is told kun's code. The text is
 the sentence in the person's language, then the other, then `(code)`. `--voice-eval --latency` prints the failed turns by code.
 
 ### The `now` note (Video only)

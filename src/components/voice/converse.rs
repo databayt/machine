@@ -167,9 +167,7 @@ impl Actor {
                     self.playing = on;
                     let row = self.track.playing(on, Instant::now());
                     self.logged(row);
-                    if !on && self.mic.played() {
-                        self.emit(ConverseEvent::SilentInput { session: self.id });
-                    }
+                    self.mic.playing(on);
                 }
                 Cmd::Mute(on) => {
                     self.muted = on;
@@ -260,8 +258,10 @@ impl Actor {
         let piece = matches!(ev, SessionEvent::Final { .. } | SessionEvent::Error { .. }).then(|| self.tap.next_piece()).flatten();
         match ev {
             SessionEvent::Level { rms, .. } => {
-                self.mic.level(rms);
                 self.emit(ConverseEvent::Level { session, rms });
+                if self.mic.level(rms) {
+                    self.emit(ConverseEvent::SilentInput { session });
+                }
             }
             SessionEvent::Interim { text, .. } if !self.stopping => self.emit(ConverseEvent::Interim { session, text }),
             SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.start_turn(text.trim(), piece),

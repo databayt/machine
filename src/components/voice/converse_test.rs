@@ -640,24 +640,28 @@ fn a_dead_mic_while_a_reply_plays_is_told_when_playback_ends() {
     wait_levels(&r, 60);
     assert_eq!(silent_inputs(&r.seen()), 0, "held while the reply plays");
     r.h.playing(false);
+    // still dead after the reply: half a second of it and the notice goes out
+    r.feed(&vec![0.0; 16_000]);
     r.wait("the held notice", |e| silent_inputs(e) == 1);
     let seen = r.close();
     assert_eq!(silent_inputs(&seen), 1, "once");
 }
 
 #[test]
-fn a_held_notice_is_dropped_when_the_mic_is_alive_at_the_end_of_playback() {
+fn a_held_notice_is_dropped_when_the_mic_is_heard_again_after_playback() {
+    // The input is flat for the whole reply (echo cancelling) and alive right after it: the order a real room gives.
     let r = rig(FakeBrain::says("Sure."));
     r.h.playing(true);
     r.feed(&vec![0.0; 16_000 * 3]);
     wait_levels(&r, 60);
-    r.feed(&tone(0.2));
+    r.h.playing(false);
+    r.feed(&[tone(0.2), vec![0.0; 16_000]].concat());
     let end = Instant::now() + Duration::from_secs(10);
     while !r.events.lock().unwrap().iter().any(|e| matches!(e, ConverseEvent::Level { rms, .. } if *rms > 0.05)) {
         assert!(Instant::now() < end, "no live level");
         std::thread::sleep(Duration::from_millis(5));
     }
-    r.h.playing(false);
+    wait_levels(&r, 60 + 4 + 20);
     let seen = r.close();
     assert_eq!(silent_inputs(&seen), 0, "{seen:?}");
 }

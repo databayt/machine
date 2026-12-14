@@ -109,6 +109,23 @@ fn early_words_start_the_brain_in_the_pause_and_the_page_hears_it_at_the_close()
 }
 
 #[test]
+fn a_failure_of_the_early_brain_is_told_at_the_close_and_its_code_is_logged() {
+    let (r, rows) = logging_rig(FakeBrain::new(vec![BrainEvent::Error { code: "offline", msg: "no road".into() }, BrainEvent::Done(ReplySource::None)], false));
+    r.feed(&speech_then_part_of_the_pause());
+    briefed(&r, 1);
+    std::thread::sleep(Duration::from_millis(150));
+    assert!(!r.seen().iter().any(|e| matches!(e, ConverseEvent::Error { .. })), "nothing of the early brain is out before the close");
+
+    r.feed(&room(1.0));
+    let seen = r.wait("reply done", |e| done(e, 1));
+    let got = wait_rows(&rows, 1);
+    r.close();
+    assert!(seen.iter().any(|e| matches!(e, ConverseEvent::Error { msg, .. } if msg == "no road")), "{seen:?}");
+    assert_eq!(got[0].why.as_deref(), Some("offline"), "the held stream's code reaches the turn log");
+    assert_eq!(r.brain.seen.lock().unwrap().len(), 1, "one brain call for the turn");
+}
+
+#[test]
 fn a_brain_still_talking_at_the_close_goes_on_live() {
     let r = rig(FakeBrain::echoes(true));
     r.feed(&speech_then_part_of_the_pause());

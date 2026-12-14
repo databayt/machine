@@ -61,7 +61,8 @@ test("handoff, silent input, error are recorded", () => {
 
 test("a quiet room still clears the dead-mic notice, true silence does not", () => {
   const dead = run([START, { session: S, kind: "silent_input" }])
-  assert.equal(reduce(dead, { session: S, kind: "level", rms: ALIVE_RMS }).silent, true)
+  assert.equal(reduce(dead, { session: S, kind: "level", rms: ALIVE_RMS / 2 }).silent, true)
+  assert.equal(reduce(dead, { session: S, kind: "level", rms: ALIVE_RMS }).silent, false, "the level Rust stops calling dead")
   assert.equal(reduce(dead, { session: S, kind: "level", rms: 0.001 }).silent, false)
 })
 
