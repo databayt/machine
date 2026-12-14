@@ -4520,6 +4520,26 @@
     "body": "## Task\nState the edit sub's two numbers for {{login}}: the renders waiting, and the masters that passed media QA the first time, each with the one move that would raise it.\n\n## Context\n- Today: {{today}} · repo {{repo}}\n- A render waits when a film's next stage (or a variant's) is visual, edit or render and everything it needs is ready: the signed script, the locked look, the footage and the audio package.\n- A master passes the first time when the `media-qa` agent's first verdict on it is pass; a fail sends the film back to the stage the report names. The ledger records the latest verdict, so a rate beyond it needs each film's `09-quality/qa-report.md`.\n\n## References\n- The film list with each next stage: `node ~/.claude/skills/produce/scripts/produce.mjs list --json`\n- One film's grid of variants and stages: `node ~/.claude/skills/produce/scripts/produce.mjs status <ID> --json`\n- The QA reports: `~/media/_projects/<ID>/09-quality/qa-report.md`\n- The formulas that move a film on: `video.stage.edit`, `video.stage.render`, `video.stage.qa`\n\n## Constraints\n- Take every number from the ledger and the QA reports, and show films by project ID only, because this repo is public.\n- Read only: render nothing and judge no master, because the QA verdict is `media-qa`'s and the approval is a person's.\n- Where a first verdict is not recoverable, report UNMEASURED for the first-time figure, because the latest verdict alone overstates it.\n\n## Deliverable\n- A table: film ID · variant · stage waiting · what it waits for (look, footage, audio) · last QA verdict.\n- Two lines: renders waiting, and masters that passed QA first time out of those checked, with last week's value when it is known.\n- The one move for the week, named by its formula.\n\nDone when: both numbers are stated with the films behind them, or marked UNMEASURED with the reason, and the one move is named."
    },
    {
+    "id": "video.request.deal",
+    "route": "do",
+    "triggers": {
+     "en": [
+      "this school asked for a video",
+      "the deal needs a film",
+      "customer asked for a video about",
+      "request a video for this deal",
+      "prospect wants a video that answers"
+     ],
+     "ar": [
+      "المدرسة طلبت فيديو",
+      "الصفقة تحتاج فيلم",
+      "العميل طلب فيديو عن",
+      "اطلب فيديو لهذه الصفقة"
+     ]
+    },
+    "body": "## Task\nOpen a film request for the deal with {{company}} ({{market}}): a {{film_type}} film for {{brand}} that answers \"{{objection}}\". Open the request, record where it came from, and stop.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees) · production line: {{line}}\n- The deal: {{company}} · market {{market}} · segment or size: {{segment}}\n- CRM record: {{crm_record}}\n- The question the film must answer: {{objection}}\n- Film type: {{film_type}} (use tutorial when the ask is \"how do I...\") · product block: {{subject}}\n- Audience: {{audience}}\n- Stage: 01 request, the first of 14\n\n## References\n- Ledger: `~/.claude/skills/produce/scripts/produce.mjs` (its header lists every command)\n- Markets: {{markets_url}}\n- Brand kit: {{brand_kit_url}}\n- The film reaches sales only through `node scripts/video-funnel.mjs link <film-id> --variant <v>`, after it ships; see content/docs/video/crm.mdx\n\n## Constraints\n- Run `produce list --json --repo {{line}}` first. If an open project already covers this film type and product block, stop and report it; never create a second one.\n- One project per film. Market versions are variants inside it.\n- `produce init` has no field for the CRM source. After it runs, add one `source` object to `01-brief/request.json` and change nothing else in that file: `{ \"kind\": \"crm\", \"system\": \"twenty\", \"record\": \"{{crm_record}}\", \"company\": \"{{company}}\", \"market\": \"{{market}}\", \"segment\": \"{{segment}}\", \"objection\": \"{{objection}}\" }`. Leave `record` as \"none\" when no record was given. Read the CRM, never write to it.\n- Stop after the request stage: no research, script, capture or any heavy stage. Plan the later stages only when a person asks.\n- Do not promise a delivery date or a price anywhere, in the request or in any reply.\n- Claims in the film come only from real captures of the product. No real student, parent or staff data.\n- The department never approves: every gate stays with a person.\n- Append anything that slowed you down to `09-quality/friction.md` in the project.\n\n## Deliverable\n- Run `node ~/.claude/skills/produce/scripts/produce.mjs init --brand {{line}} --category {{film_type}} --subject {{subject}} --lang {{langs}} --markets {{market}} --audience \"{{audience}}\" --objective \"answer: {{objection}} (for {{company}}, {{segment}})\"`.\n- Add the `source` object above to `01-brief/request.json` of the new project folder under ~/media/_projects/.\n- Report the project ID, the predicted CDN URLs (`produce url <ID>`), and the CRM record the film is tied to.\n\nDone when: the project exists once in `produce list`, its `01-brief/request.json` carries the `source` object, no later stage has started, and the reply names the project ID and the CRM record."
+   },
+   {
     "id": "video.script.only",
     "route": "do",
     "triggers": {
@@ -4650,7 +4670,7 @@
       "ارفع إلى السي دي ان"
      ]
     },
-    "body": "## Task\nShip the approved version of one variant to the CDN and verify the public address.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Stage: 13 cdn (per variant)\n\n## References\n- Public address after shipping: {{video_url}}\n- Poster: {{poster_url}} · captions: {{captions_url}}\n- Locked spec: `{{project_dir}}/00-plan/13-cdn.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Only after the version gate is approved for this exact version; `produce status {{project}}` shows it. If it is not, stop.\n- Run `produce ship {{project}} --variant {{variant}} --dry-run` first, then without the flag.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Open the public address and confirm the file plays, the poster loads and the captions load; report the three links and the archive link ({{archive_url}}).\n- `ship` records the stage; do not call `advance` by hand.\n\nDone when: `produce ship` recorded the stage and the public master, poster and captions links open and play, with the archive link reported."
+    "body": "## Task\nShip the approved version of one variant to the CDN and verify the public address.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Stage: 13 cdn (per variant)\n\n## References\n- Public address after shipping: {{video_url}}\n- Poster: {{poster_url}} · captions: {{captions_url}}\n- Locked spec: `{{project_dir}}/00-plan/13-cdn.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Only after the version gate is approved for this exact version; `produce status {{project}}` shows it. If it is not, stop.\n- Run `produce ship {{project}} --variant {{variant}} --dry-run` first, then without the flag. The ship makes the web rendition, uploads the archive (immutable, never rewritten) and the stable keys, and ends with a verify; a failed verify exits non-zero and leaves this stage not done. To check again without uploading: `produce ship {{project}} --verify --variant {{variant}}`.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Open the public address and confirm the file plays, the poster loads and the captions load; report the three links and the archive link ({{archive_url}}).\n- `ship` records the stage, and only when its verify passed (`produce status {{project}} --json` shows `verified`); do not call `advance` by hand.\n\nDone when: `produce ship` recorded the stage with `verified: true` and the public master, poster and captions links open and play, with the archive link reported."
    },
    {
     "id": "video.stage.edit",
@@ -4680,7 +4700,7 @@
       "جهّز حزمة النشر"
      ]
     },
-    "body": "## Task\nPrepare the publishing package of one variant for the destination and stop at the publish gate. Do not post.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}}\n- Video settings: {{settings}}\n- Stage: 14 publish (per variant). Gate: publish\n\n## References\n- Public video: {{video_url}}\n- Poster: {{poster_url}} · captions: {{captions_url}}\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/14-publish.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Nothing is posted without a recorded publish approval naming the destination.\n- Caption, hashtags and link follow the brand kit; the price and currency match the market.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/10-publishing/publishing-record.md`.\n- The caption in the version's language, the hashtags, the link and the schedule suggestion.\n- Stop at the publish gate: give the exact command the person would run: `produce approve {{project}} --gate publish --version {{version}} --destination {{platform}} --by <login>`. Never run it, and never post.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} publish --file <10-publishing/publishing-record.md> --variant {{variant}}`.\n\nDone when: `10-publishing/publishing-record.md` holds the caption, hashtags, link and schedule suggestion for {{variant}}, and nothing has been posted.\nStops at: the person's yes at the publish gate."
+    "body": "## Task\nPrepare the publishing package of one variant for the destination and stop at the publish gate. Do not post.\n\n## Context\n- Repo / brand: {{repo}} / {{brand}} (the name the viewer sees)\n- Project: {{project}} · version {{version}} · variant: {{variant}}\n- Version: {{market_name}} · {{language}} · {{dialect}} dialect\n- Price: {{price}} {{currency}} per student per year\n- Destination: {{platform}} · {{format}}\n- Video settings: {{settings}}\n- Stage: 14 publish (per variant). Gate: publish\n\n## References\n- Public video: {{video_url}}\n- Poster: {{poster_url}} · captions: {{captions_url}}\n- Brand kit: {{brand_kit_url}}\n- Locked spec: `{{project_dir}}/00-plan/14-publish.spec.md` (the decisions for this stage; the whole plan is `{{project_dir}}/00-plan/plan.md`)\n\n## Constraints\n- Nothing is posted without a recorded publish approval naming the destination.\n- Caption, hashtags and link follow the brand kit; the price and currency match the market. Publish only a version whose `produce status {{project}} --json` shows `verified: true`. When the landing link is in `10-publishing/metadata.json` as `landing`, the publish approval writes the tagged link (`taggedUrl`); `produce utm {{project}} --variant {{variant}} --url <landing>` prints it.\n- Work this one stage only, then stop. Append anything that slowed you down to `09-quality/friction.md` in the project.\n- Follow the locked spec. If the file is missing, stop and say so: the line is locked by accepting the plan, or with `produce lock {{project}} --all`.\n\n## Deliverable\n- Deliverable file: `{{project_dir}}/10-publishing/publishing-record.md`.\n- The caption in the version's language, the hashtags, the link and the schedule suggestion.\n- Stop at the publish gate: give the exact command the person would run: `produce approve {{project}} --gate publish --version {{version}} --destination {{platform}} --by <login>`. Never run it, and never post.\n- When the deliverable exists, record it: `node ~/.claude/skills/produce/scripts/produce.mjs advance {{project}} publish --file <10-publishing/publishing-record.md> --variant {{variant}}`.\n\nDone when: `10-publishing/publishing-record.md` holds the caption, hashtags, link and schedule suggestion for {{variant}}, and nothing has been posted.\nStops at: the person's yes at the publish gate."
    },
    {
     "id": "video.stage.qa",
@@ -4857,10 +4877,22 @@
     "name": "production",
     "keywords": {
      "en": [
-      "film production"
+      "film production",
+      "video qa",
+      "approval gate",
+      "look gate",
+      "version gate",
+      "publish gate",
+      "cdn upload"
      ],
      "ar": [
-      "إنتاج فيلم"
+      "إنتاج فيلم",
+      "فحص جودة الفيديو",
+      "بوابة الاعتماد",
+      "بوابة المظهر",
+      "بوابة النسخة",
+      "بوابة النشر",
+      "رفع الفيلم"
      ]
     },
     "formulas": [
@@ -4870,6 +4902,7 @@
      "video.versions.fanout",
      "video.film.stalled",
      "video.stage.request",
+     "video.request.deal",
      "video.gate.look",
      "video.gate.version",
      "video.gate.publish",
@@ -4890,14 +4923,20 @@
       "storyboard",
       "narration script",
       "shot list",
-      "script sign-off"
+      "script sign-off",
+      "creative brief",
+      "script gate",
+      "product research"
      ],
      "ar": [
       "سكربت الفيلم",
       "نص الفيديو",
       "ستوري بورد",
       "سكربت التعليق",
-      "قائمة اللقطات"
+      "قائمة اللقطات",
+      "الملخص الإبداعي",
+      "بوابة السكربت",
+      "بحث المنتج"
      ]
     },
     "formulas": [
@@ -4919,11 +4958,18 @@
     "keywords": {
      "en": [
       "voiceover",
-      "voice over"
+      "voice over",
+      "voice.mjs",
+      "chatterbox",
+      "music bed",
+      "sound effects"
      ],
      "ar": [
       "التعليق الصوتي",
-      "تعليق صوتي"
+      "تعليق صوتي",
+      "موسيقى الخلفية",
+      "المؤثرات الصوتية",
+      "شاتربوكس"
      ]
     },
     "formulas": [
@@ -4943,12 +4989,23 @@
       "filmcraft",
       "montage",
       "captions",
-      "subtitles"
+      "subtitles",
+      "hyperframes",
+      "video-use",
+      "mlx whisper",
+      "render the master",
+      "blender scene",
+      "visual stage"
      ],
      "ar": [
       "المونتاج",
       "مونتاج",
-      "قص الفيديو"
+      "قص الفيديو",
+      "فيلم كرافت",
+      "هايبر فريمز",
+      "إخراج الفيلم",
+      "بلندر",
+      "مرحلة المرئيات"
      ]
     },
     "formulas": [
@@ -4972,12 +5029,14 @@
       "capture",
       "screen recording",
       "record the flow",
-      "footage"
+      "footage",
+      "assets stage"
      ],
      "ar": [
       "التصوير",
       "تسجيل الشاشة",
-      "تصوير المنتج"
+      "تصوير المنتج",
+      "مرحلة الأصول"
      ]
     },
     "formulas": [
