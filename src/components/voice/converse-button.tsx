@@ -84,7 +84,7 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
               lang={lang}
               dept={context?.dept}
               repo={context?.repo}
-              privateChat={closed}
+              privateChat={context?.private === true}
               onFallback={(why) => {
                 setNotice(`${lang === "ar" ? "صوت كن بدل ChatGPT" : "Kun voice instead of ChatGPT"}: ${why}`)
                 setEngine("kun")
