@@ -9,10 +9,10 @@ import { MicIcon, MicOffIcon, XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { downloadModel, voiceStatus } from "./actions"
-import { converseInterrupt, converseMute, converseStart, converseStop } from "./converse-actions"
+import { converseChat, converseInterrupt, converseMute, converseStart, converseStop } from "./converse-actions"
 import { createSpeaker, startMic, type Mic, type Speaker } from "./converse-audio"
 import { ensureModel, fetchLabel, type ModelFetch } from "./converse-model"
-import { START, finalLines, initialState, reduce, type ConverseEvent, type ConverseLine } from "./converse-pure"
+import { START, chatSignature, finalLines, initialState, reduce, screenOf, type ConverseEvent, type ConverseLine } from "./converse-pure"
 import { errorNameOf, micFaultOf, micFaultText, micOsOf, type MicFault } from "./mic-pure"
 import { Orb, type OrbMode } from "./orb"
 
@@ -37,6 +37,11 @@ export interface ConverseProps {
   /** The selected sub-department and block: the narrowest context, searched first. */
   sub?: string
   block?: string
+  /**
+   * The messages of the chat on screen, read at call time (null while the chat is private). Read at the start, then every 3 s
+   * while the conversation is open. No getter: nothing of a chat is sent.
+   */
+  chat?: () => { role: "user" | "assistant"; text: string }[] | null
   /** Earlier spoken turns (the archive): the brain starts with them as context. Never shown. */
   history?: { role: "user" | "assistant"; text: string }[]
   /** Why this is the Kun voice and not ChatGPT's (shown under the status, small). */
@@ -47,7 +52,7 @@ export interface ConverseProps {
   onClose: (lines: ConverseLine[]) => void
 }
 
-export function Converse({ lang, dept, repo, sub, block, history, notice, onHandoff, onClose }: ConverseProps) {
+export function Converse({ lang, dept, repo, sub, block, chat, history, notice, onHandoff, onClose }: ConverseProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [s, dispatch] = useReducer(reduce, initialState)
@@ -68,8 +73,10 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
   const micLevel = useRef(0)
   const linesRef = useRef<ConverseLine[]>([])
   const closed = useRef(false)
-  const live = useRef({ onHandoff, onClose })
-  live.current = { onHandoff, onClose }
+  const live = useRef({ onHandoff, onClose, chat })
+  live.current = { onHandoff, onClose, chat }
+  /** What the chat looked like when it was last handed to Rust (`chatSignature`). */
+  const sent = useRef<string | null>(null)
   micLevel.current = s.level
   linesRef.current = s.lines
 
@@ -127,7 +134,11 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
         const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
         await ensureModel({ status: voiceStatus, download: downloadModel, wait, alive: () => !dead }, setFetching)
         if (dead) return
-        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, history }, onEvent)
+        const now = live.current.chat?.()
+        sent.current = live.current.chat ? chatSignature(now ?? null) : null
+        const screenName = screenOf(window.location.pathname)
+        const privateChat = live.current.chat ? now === null : false
+        const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, history, screen: screenName, chat: now ?? null, privateChat }, onEvent)
         if (dead) {
           void converseStop(id).catch(() => {})
           return
@@ -167,6 +178,24 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
     // The session belongs to the mount; language, dept and repo are read once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available])
+
+  // While the conversation is open the chat on screen is handed to Rust again, when it changed. A failed push is ignored: the next tick tries again.
+  useEffect(() => {
+    if (!available || !ready || !live.current.chat) return
+    const tick = setInterval(() => {
+      const id = session.current
+      const now = live.current.chat?.()
+      if (id === null || now === undefined) return
+      const sig = chatSignature(now)
+      if (sig === sent.current) return
+      void converseChat(id, now ?? [], now === null)
+        .then(() => {
+          sent.current = sig
+        })
+        .catch(() => {})
+    }, 3000)
+    return () => clearInterval(tick)
+  }, [available, ready])
 
   useEffect(() => {
     if (!available) return

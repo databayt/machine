@@ -11,7 +11,15 @@ export interface ConverseStart {
   sub?: string
   block?: string
   history?: { role: "user" | "assistant"; text: string }[]
+  /** The screen's short name (`chat`, `settings/voice`). */
+  screen?: string
+  /** The messages on screen, oldest first; null or empty when none may go. */
+  chat?: ChatLine[] | null
+  /** Whether the chat is private now. Always sent: Rust reads an absent value as private. */
+  privateChat?: boolean
 }
+
+type ChatLine = { role: "user" | "assistant"; text: string }
 
 /** Starts a live conversation; every event arrives on `onEvent`. Resolves with the session id. */
 export async function converseStart(o: ConverseStart, onEvent: (e: ConverseEvent) => void): Promise<number> {
@@ -25,6 +33,10 @@ export async function converseStart(o: ConverseStart, onEvent: (e: ConverseEvent
     sub: o.sub ?? null,
     block: o.block ?? null,
     history: (o.history ?? []).slice(-20),
+    screen: o.screen ?? null,
+    chat: o.chat ?? null,
+    privateChat: o.privateChat ?? true,
+    utcOffsetMin: -new Date().getTimezoneOffset(),
     onEvent: channel,
   })
 }
@@ -52,4 +64,10 @@ export async function converseMute(session: number, muted: boolean): Promise<voi
 
 export async function converseStop(session: number): Promise<void> {
   await invoke("plugin:voice|voice_converse_stop", { session })
+}
+
+/** Replaces the conversation's snapshot of the chat on screen; with `privateChat` true it clears it. */
+export async function converseChat(session: number, chat: ChatLine[], privateChat: boolean): Promise<void> {
+  if (!isTauri()) return
+  await invoke("plugin:voice|voice_converse_chat", { session, chat, privateChat })
 }

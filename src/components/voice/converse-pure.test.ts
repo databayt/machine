@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { ALIVE_RMS, START, batchSamples, createSeqQueue, decodePcm16, finalLines, initialState, reduce, rmsOf, type ConverseAction } from "./converse-pure.ts"
+import { ALIVE_RMS, START, chatSignature, screenOf, batchSamples, createSeqQueue, decodePcm16, finalLines, initialState, reduce, rmsOf, type ConverseAction } from "./converse-pure.ts"
 
 const run = (evs: ConverseAction[]) => evs.reduce(reduce, initialState)
 const S = 1
@@ -131,4 +131,32 @@ test("a user_final that replaces a turn takes its place, with its cancelled repl
     [["you", "one two", 2]],
   )
   assert.equal(s.phase, "thinking")
+})
+
+test("screenOf drops the language and the slashes", () => {
+  assert.equal(screenOf("/en/chat/"), "chat")
+  assert.equal(screenOf("/ar/settings/voice"), "settings/voice")
+  assert.equal(screenOf("/en/"), "home")
+  assert.equal(screenOf("/ar"), "home")
+  assert.equal(screenOf("/"), "home")
+  assert.equal(screenOf("/chat"), "chat")
+})
+
+test("screenOf refuses a name that is not a plain path", () => {
+  assert.equal(screenOf("/en/my chat"), undefined)
+  assert.equal(screenOf("/en/chat?x=1"), undefined)
+  assert.equal(screenOf("/en/" + "a".repeat(65)), undefined)
+  assert.equal(screenOf("/en/" + "a".repeat(64)), "a".repeat(64))
+})
+
+test("chatSignature tells a private chat, a new message and a grown one apart", () => {
+  const a = [{ role: "user", text: "hi" }]
+  assert.equal(chatSignature(null), "private")
+  assert.notEqual(chatSignature(null), chatSignature([]))
+  assert.equal(chatSignature(a), chatSignature([{ role: "user", text: "yo" }]))
+  assert.notEqual(chatSignature(a), chatSignature([...a, { role: "assistant", text: "hello" }]))
+  assert.notEqual(chatSignature(a), chatSignature([{ role: "user", text: "hi there" }]))
+  // A capped tail that slid by one: same count, same last role and length, other text before it.
+  const tail = (first: string) => [{ role: "user", text: first }, { role: "assistant", text: "ok" }]
+  assert.notEqual(chatSignature(tail("one")), chatSignature(tail("three")))
 })

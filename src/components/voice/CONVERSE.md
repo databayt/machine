@@ -71,15 +71,33 @@ and chat: each turn (and up to 20 earlier ones) goes to kun's talk route, privat
 - A private department's dictation stays off the remote speech engine (`stt.vibevoice`): it is decoded
   on this computer whatever `voice.engine` says.
 
+## What the page sends at the start
+With `voice_converse_start` the page also hands over three things about where the person is (machine#223):
+- `screen`: the short name of the screen (`chat`, `settings/voice`; `home` for the front page), from the path with the
+  language dropped (`screenOf`). Absent when the path is not plain.
+- `utcOffsetMin`: minutes east of UTC, `-new Date().getTimezoneOffset()`, so Rust can say the person's local time.
+- `chat` and `privateChat`: the last 12 messages of the chat on screen (each cut to 2,000 characters; Rust keeps the last 6,
+  600 characters each), oldest first, and whether the chat is private. `privateChat` is always sent; absent reads as private.
+
+While the conversation is open the page reads the chat again every 3 seconds and, when it changed (`chatSignature`: private
+or not, the count, the length of all the text, the last message's role and length), sends it with `voice_converse_chat`. A failed push is ignored; the
+next tick tries again. The chat's messages go only from a chat that is not private; a chat that turns private clears them on
+the next tick, and a turn already on its way cannot be recalled. The page reads privacy from the chat's ref at the moment of
+each read, never from a prop, and treats a chat as private also when any message on screen carries a CRM record in its
+references (`voiceChat` in `chat/voice-chat-pure.ts`), so a chat loaded without its flag is still held back. What "private"
+does not cover: client data that reaches a chat only inside a reply (a tool's answer) with no record attached by the person.
+kun strips e-mail addresses, phone numbers and long digit runs from these messages before the model reads them. A voice button with no chat (a screen that is not a chat) sends none.
+
 ## Commands (plugin `voice`)
 | Command | Args | Returns |
 |---|---|---|
-| `voice_converse_start` | `lang: "ar"\|"en"\|null`, `dept?`, `repo?`, `history?: {role:"user"\|"assistant", text}[]` (≤ 20), `onEvent: Channel<ConverseEvent>` | `u32` id. Starting cancels any converse or dictation session before it. See Privacy. |
+| `voice_converse_start` | `lang: "ar"\|"en"\|null`, `dept?`, `repo?`, `history?: {role:"user"\|"assistant", text}[]` (≤ 20), `screen?`, `chat?: {role, text}[]\|null`, `privateChat`, `utcOffsetMin`, `onEvent: Channel<ConverseEvent>` | `u32` id. Starting cancels any converse or dictation session before it. See Privacy. |
 | `voice_converse_feed` | raw body: LE f32 mono; headers `x-session`, `x-rate` (same as `voice_session_feed`) | `()` |
 | `voice_converse_playback` | `session: u32`, `playing: bool` | `()`: the page says whether reply audio is audible now (barge-in only counts while `true`). |
 | `voice_converse_interrupt` | `session: u32` | `()`: cancel the reply in flight (tap on the orb). |
 | `voice_converse_mute` | `session: u32`, `muted: bool` | `()`: muted input is dropped before the VAD. |
 | `voice_converse_stop` | `session: u32` | `()`: ends the session; `Closed` follows. |
+| `voice_converse_chat` | `session: u32`, `chat: {role, text}[]`, `privateChat: bool` | `()`: replaces the conversation's snapshot of the chat on screen; with `privateChat` it clears it. |
 
 ## Events (`ConverseEvent`, serde `tag = "kind"`, `rename_all = "snake_case"`, every event carries `session`)
 | kind | fields | meaning |

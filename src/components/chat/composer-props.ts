@@ -106,7 +106,7 @@ export interface ComposerProps {
   /** Live spelling: the gate dictionary, the known terms (skills, agents, repos, blocks, people) and what the text may name. */
   spell?: SpellKit;
   /** What the chat is about, for the dictation's hotwords and the edits it learns from. */
-  voice?: { dept: string; repo: string; sub: string; block: string; /** A private chat: no live voice (it leaves the computer). */ private?: boolean };
+  voice?: { dept: string; repo: string; sub: string; block: string; /** A private chat: no live voice (it leaves the computer). */ private?: boolean; /** The messages on screen for a live voice conversation, read at call time; null while the chat is private. */ chat?: () => { role: "user" | "assistant"; text: string }[] | null };
   /** The focused block, to tell a detected one from it. */
   block?: string;
   /** A repo or block the text names was tapped ("focus here"): the home switches to it. Never automatic. */

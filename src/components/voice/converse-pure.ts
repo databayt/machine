@@ -198,3 +198,26 @@ export function createSeqQueue<T>(): SeqQueue<T> {
     },
   }
 }
+
+/**
+ * The short name of the screen a pathname is: the language segment (`en`, `ar`) dropped, the rest without its slashes;
+ * `home` for none. Undefined when the name is not a plain path (a space, a query character, over 64 characters).
+ */
+export function screenOf(pathname: string): string | undefined {
+  const parts = pathname.split("/").filter((p) => p !== "")
+  if (parts[0] === "en" || parts[0] === "ar") parts.shift()
+  const name = parts.join("/") || "home"
+  return /^[A-Za-z0-9._/-]{1,64}$/.test(name) ? name : undefined
+}
+
+/**
+ * A small fingerprint of the chat as the page last saw it: private or not, the count, the length of all the text, and
+ * the last message's role and length. Equal fingerprints mean nothing new needs to cross to Rust. The total is there
+ * because the page hands over a capped tail: once the cap is reached the count stops moving.
+ */
+export function chatSignature(chat: readonly { role: string; text: string }[] | null): string {
+  if (chat === null) return "private"
+  const last = chat[chat.length - 1]
+  const total = chat.reduce((n, m) => n + m.text.length, 0)
+  return `${chat.length}:${total}:${last ? `${last.role}:${last.text.length}` : "-"}`
+}

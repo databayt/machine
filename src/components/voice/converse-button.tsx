@@ -40,7 +40,7 @@ function archive(key: string, lines: ConverseLine[]) {
 interface Props {
   lang: Locale
   /** `private`: the chat holds client data. The ChatGPT seat refuses it; Kun's voice still talks. */
-  context?: { dept?: string; repo?: string; sub?: string; block?: string; private?: boolean }
+  context?: { dept?: string; repo?: string; sub?: string; block?: string; private?: boolean; chat?: () => Turn[] | null }
   /** The brain asked for real work: the text goes to the chat as a normal message. */
   onHandoff: (dept: string, text: string) => void
   className?: string
@@ -102,6 +102,7 @@ export function ConverseButton({ lang, context, onHandoff, className }: Props) {
               repo={context?.repo}
               sub={context?.sub}
               block={context?.block}
+              chat={context?.chat}
               history={readArchive(archiveKey(context)).slice(-20)}
               onHandoff={onHandoff}
               onClose={(lines) => {
