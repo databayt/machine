@@ -149,6 +149,18 @@ test("screenOf refuses a name that is not a plain path", () => {
   assert.equal(screenOf("/en/" + "a".repeat(64)), "a".repeat(64))
 })
 
+test("an error stays on screen until words are heard again, not for the rest of the conversation", () => {
+  let s = run([START])
+  s = reduce(s, { session: S, kind: "error", msg: "could not hear that" })
+  assert.equal(s.error, "could not hear that")
+  s = reduce(s, { session: S, kind: "level", rms: 0.2 })
+  assert.equal(s.error, "could not hear that", "sound alone does not clear it")
+  s = reduce(s, { session: S, kind: "user_final", turn: 1, text: "  ", lang: "en" })
+  assert.equal(s.error, "could not hear that", "an empty piece does not clear it")
+  s = reduce(s, { session: S, kind: "user_final", turn: 1, text: "hello", lang: "en" })
+  assert.equal(s.error, null)
+})
+
 test("chatSignature tells a private chat, a new message and a grown one apart", () => {
   const a = [{ role: "user", text: "hi" }]
   assert.equal(chatSignature(null), "private")

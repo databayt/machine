@@ -80,7 +80,8 @@ export function reduce(s: ConverseState, ev: ConverseAction): ConverseState {
       const base = ev.replaces == null ? kept : kept.filter((l) => l.turn !== ev.replaces)
       const text = ev.text.trim()
       const lines = text ? [...base, { who: "you" as const, text, final: true, turn: ev.turn }] : base
-      return { ...s, lines, turn: ev.turn, phase: text ? "thinking" : "listening", silent: false }
+      // Words that were heard end an earlier error's time on screen: it said that something did not work, and this did.
+      return { ...s, lines, turn: ev.turn, phase: text ? "thinking" : "listening", silent: false, error: text ? null : s.error }
     }
     case "thinking":
       return { ...s, phase: "thinking", turn: Math.max(s.turn, ev.turn) }
