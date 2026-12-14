@@ -38,6 +38,8 @@ export interface Block {
   items?: Text[]
   /** Pages as cards, each with a mark, a name (the page's own title) and one line. A click opens the page. */
   cards?: PageCard[]
+  /** One choice of several behind a select: the first is drawn until another is picked, and its blocks follow this one (article.tsx). */
+  picker?: Choice[]
   /** Models as cards, each with what it is set to; one that can be changed opens its control (model-panel.tsx). */
   models?: ModelId[]
   /** A flowchart drawn under the lines (flow.tsx). */
@@ -48,6 +50,13 @@ export interface Block {
   details?: Record<string, StepDetail>
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
+}
+
+export interface Choice {
+  id: string
+  title: Text
+  lead: Text
+  blocks: Block[]
 }
 
 export interface Phase {

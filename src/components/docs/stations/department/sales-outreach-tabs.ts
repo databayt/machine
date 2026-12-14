@@ -2,7 +2,7 @@
 // (sales.outreach); the jobs are kun/departments/sales/settings.json with each job's time as this Mac schedules it.
 import type { SubPages } from "../sub-pages.ts"
 import { B, S, T } from "../helpers.ts"
-import { QUEUE_CARDS, QUEUE_PAGES } from "./sales-outreach-queue.ts"
+import { QUEUE_CHOICES } from "./sales-outreach-queue.ts"
 
 export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages["sprint"]["plan"] } = {
   plan: {
@@ -34,15 +34,7 @@ export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages[
   },
   queue: {
     lead: T("Who is messaged next, for each brand and each of its lanes. The app's Queue tab has the same brands and lanes.", "من يُراسَل تالياً، لكل علامة ولكل مسار من مساراتها. وتبويب الطابور في التطبيق فيه العلامات والمسارات نفسها."),
-    flow: [
-      S("start", "A school is drawn from the fit ranking", "تُسحب مدرسة من ترتيب الملاءمة"),
-      S("ask", "Is its wave approved?", "هل اعتُمدت موجتها؟", undefined, undefined, [
-        B("no", "لا", [S("end", "It waits, and nothing is sent", "تنتظر، ولا يُرسل شيء")]),
-        B("yes", "نعم", [S("end", "You open each chat and send it", "تفتح كل محادثة وترسلها")]),
-      ]),
-    ],
-    cards: QUEUE_CARDS,
-    pages: QUEUE_PAGES,
+    picker: QUEUE_CHOICES,
     blocks: [
       {
         head: T("What you see in the app", "ما تراه في التطبيق"),

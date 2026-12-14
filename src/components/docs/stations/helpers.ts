@@ -1,5 +1,5 @@
 // docs/stations — the small builders every station page uses.
-import type { Block, FlowStep, Page, PageCard, Status, Text, Track } from "../config.ts"
+import type { Block, Choice, FlowStep, Page, PageCard, Status, Text, Track } from "../config.ts"
 import type { ModelId } from "../models.ts"
 
 export const T = (en: string, ar: string): Text => ({ en, ar })
@@ -53,3 +53,6 @@ export const part = (of: { owns: Text[]; not: Text[]; numbers: Text[]; runs: Tex
   { head: T("When it runs", "متى يعمل"), items: of.runs },
   { head: T("In the menu", "في القائمة"), items: of.menu },
 ]
+
+/** Ready requests (or any pages) as the choices of one select. */
+export const choices = (pages: Page[]): Choice[] => pages.map(({ id, title, lead, blocks }) => ({ id, title, lead, blocks }))

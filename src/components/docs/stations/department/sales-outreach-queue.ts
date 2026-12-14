@@ -1,8 +1,7 @@
-// docs/stations/department/sales-outreach-queue — Outreach's queue as a folder: the four brands, and in each the lanes it messages. The app's Queue tab reads its brands and lanes from here.
+// docs/stations/department/sales-outreach-queue — Outreach's queue: the four brands behind one select, and in each the lanes it messages. The app's Queue tab reads its brands and lanes from here.
 // A lane is who receives the message. Each brand lists its own buyers first, then the five every brand has (sales-outreach-lanes).
-import type { FlowStep, Page, PageCard, Text } from "../../config.ts"
-import { C, S, T } from "../helpers.ts"
-import { ID } from "./sales-id.ts"
+import type { Choice, FlowStep, PageCard, Text } from "../../config.ts"
+import { S, T } from "../helpers.ts"
 import { type Audience, BROKERS, BUSINESSES, HOGWARTS_MARKETERS, HOSTS, planned, role, SCHOOLS, shared, TENANTS } from "./sales-outreach-lanes.ts"
 
 export interface QueueBrandDocs {
@@ -80,30 +79,10 @@ const way = (a: Audience): FlowStep[] => [
   a.status === "planned" ? S("end", "Nothing is sent yet", "لا يُرسل شيء بعد", undefined, "planned") : S("end", "It goes out, and the reply comes back to you", "تخرج، ويعود الرد إليك", undefined, a.status),
 ]
 
-const QUEUE = `${ID}-outreach-queue`
-
-export const QUEUE_CARDS: PageCard[] = QUEUE_BRANDS.map((b) => C(`${QUEUE}-${b.id}`, b.mark, b.lead.en, b.lead.ar))
-
-/** The brand folders and their lane pages, each parent before its children. */
-export const QUEUE_PAGES: Page[] = QUEUE_BRANDS.flatMap((brand) => {
-  const folder = `${QUEUE}-${brand.id}`
-  return [
-    {
-      id: folder,
-      parent: QUEUE,
-      title: brand.title,
-      lead: brand.lead,
-      blocks: [{ head: T("Its lanes", "مساراته"), cards: brand.audiences.map((a) => C(`${folder}-${a.id}`, a.mark, a.lead.en, a.lead.ar)) }],
-    },
-    ...brand.audiences.map((a) => ({
-      id: `${folder}-${a.id}`,
-      parent: folder,
-      title: a.title,
-      lead: a.lead,
-      blocks: [
-        { head: T("From the list to the message", "من القائمة إلى الرسالة"), flow: way(a) },
-        { head: T("Where it stands", "أين وصل"), items: [a.state] },
-      ],
-    })),
-  ]
-})
+/** One brand to a choice, one lane to a block: its chart, from the list to the message. */
+export const QUEUE_CHOICES: Choice[] = QUEUE_BRANDS.map((brand) => ({
+  id: brand.id,
+  title: brand.title,
+  lead: brand.lead,
+  blocks: brand.audiences.map((a) => ({ head: a.title, lines: [a.lead, a.state], flow: way(a) })),
+}))

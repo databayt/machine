@@ -2,7 +2,7 @@
 // Written from kun/departments/video (pack.json, settings.json) and kun/content/docs/video (queue, jobs, sprint, gates). The sprint page is
 // written by hand: Video has no sprint filed yet, so it lists the open work and has no "first run" to tell.
 import type { Page } from "../../config.ts"
-import { B, C, part, S, T } from "../helpers.ts"
+import { B, part, S, T, choices } from "../helpers.ts"
 import { subCards } from "../sub-pages.ts"
 import { sprintRunId, STANDARD_PROMPT } from "../sprint-run.ts"
 import { ID } from "./video-phrases.ts"
@@ -171,12 +171,7 @@ export const productionPages = (ready: Page[]): Page[] => [
     blocks: [
       {
         head: T("Ready requests", "طلبات جاهزة"),
-        cards: [
-          C(`${P}-plan`, "Film", "Plan a new film: questions, then a plan.", "خطّط لفيلم جديد: أسئلة ثم خطة."),
-          C(`${P}-continue`, "Play", "Where the film stands, then the next stage.", "أين وصل الفيلم، ثم المرحلة التالية."),
-          C(`${P}-run`, "Play", "Run the locked plan to the next gate.", "شغّل الخطة المقفلة حتى البوابة التالية."),
-          C(`${P}-fanout`, "Workflow", "One stage for every version at once.", "مرحلة واحدة لكل النسخ معاً."),
-        ],
+        picker: choices(ready),
       },
       STANDARD_PROMPT,
       {
@@ -190,5 +185,4 @@ export const productionPages = (ready: Page[]): Page[] => [
       },
     ],
   },
-  ...ready.map((p) => ({ ...p, parent: `${P}-prompts` })),
 ]

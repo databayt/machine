@@ -223,17 +223,6 @@ export const MARKETING_SOCIAL: Page[] = [
     },
     queue: SOCIAL_TABS.queue,
     jobs: SOCIAL_TABS.jobs,
-    prompts: {
-      cards: [
-        C(`${ID}-social-week`, "CalendarDays", "What to publish this week.", "ماذا ننشر هذا الأسبوع."),
-        C(`${ID}-social-run`, "Workflow", "One post, up to the approval gate.", "منشور واحد، حتى بوابة الاعتماد."),
-        C(`${ID}-social-carousel`, "GalleryHorizontal", "A multi-slide carousel for a brand.", "كاروسيل متعدد الشرائح لعلامة."),
-        C(`${ID}-social-approve`, "ClipboardCheck", "Bring waiting drafts to the queue.", "أحضر المسودات المنتظرة إلى الطابور."),
-        C(`${ID}-social-publish`, "Send", "Send the approved posts out.", "أرسل المنشورات المعتمدة."),
-        C(`${ID}-social-measure`, "ChartColumn", "How the latest posts did.", "كيف كان أداء آخر المنشورات."),
-        C(`${ID}-social-refill`, "Layers", "Ready waiting drafts so the stock stays above three weeks.", "جهّز المسودات المنتظرة ليبقى المخزون فوق ثلاثة أسابيع."),
-      ],
-      pages: PAGES,
-    },
+    prompts: PAGES,
   }),
 ]

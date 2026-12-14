@@ -176,16 +176,6 @@ export const SALES_OUTREACH: Page[] = [
     },
     queue: OUTREACH_TABS.queue,
     jobs: OUTREACH_TABS.jobs,
-    prompts: {
-      cards: [
-        C(`${ID}-outreach-followup`, "PhoneCall", "Who to follow up today.", "من نتابع اليوم."),
-        C(`${ID}-outreach-why`, "Gauge", "Why the funnel is slow.", "لماذا يتباطأ القمع."),
-        C(`${ID}-outreach-propose`, "Send", "Draw the next wave for your yes.", "اسحب الموجة القادمة لموافقتك."),
-        C(`${ID}-outreach-wave`, "CheckCheck", "Review and approve the next wave.", "راجع الموجة القادمة واعتمدها."),
-        C(`${ID}-outreach-report`, "ChartColumn", "What the last wave did.", "ماذا فعلت الموجة الأخيرة."),
-        C(`${ID}-outreach-line`, "SlidersHorizontal", "Pause or resume the line, stop a wave, set the cap.", "أوقف الخط أو استأنفه، أوقف موجة، حدّد السقف."),
-      ],
-      pages: PAGES,
-    },
+    prompts: PAGES,
   }),
 ]

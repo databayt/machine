@@ -1,10 +1,11 @@
 "use client"
 
-// sales — Outreach > Queue: pick a brand, then one of its lanes. The brands and lanes are the Docs tree's own
+// sales — Outreach > Queue: the brand behind a select (Hogwarts first), then one of its lanes. The brands and lanes are the Docs tree's own
 // (docs/stations/department/sales-outreach-queue), so the two never differ. A lane with records shows them; one without says where it stands.
 import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { cn } from "@/lib/utils"
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
@@ -37,8 +38,14 @@ export function QueueView({ state, names, owners, lang, repo, onChange, onFormul
 
   return (
     <div className="flex flex-col gap-3 font-sans text-sm">
-      <Pills label="brand" items={QUEUE_BRANDS.map((b) => ({ id: b.id, label: t(b.title) }))} picked={brand.id} onPick={(id) => (setBrand(queueBrandOf(id)), setLane(null))} />
-      <Pills label="lane" items={brand.audiences.map((a) => ({ id: a.id, label: t(a.title) }))} picked={lane.id} onPick={setLane} />
+      <NativeSelect size="sm" aria-label={t({ en: "Brand", ar: "العلامة" })} value={brand.id} onChange={(e) => (setBrand(e.target.value as QueueBrand), setLane(null))}>
+        {QUEUE_BRANDS.map((b) => (
+          <NativeSelectOption key={b.id} value={b.id}>
+            {t(b.title)}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <Pills label={t({ en: "Lane", ar: "المسار" })} items={brand.audiences.map((a) => ({ id: a.id, label: t(a.title) }))} picked={lane.id} onPick={setLane} />
       {body === "schools" ? <QueueSchools state={state} names={names} owners={owners} lang={lang} onChange={onChange} /> : null}
       {body === "sponsors" || body === "funding" ? <FundingView key={`${brand.id}-${body}`} lang={lang} only={(all) => programsOf(all, brand.id, body)} /> : null}
       {body === "tenants" ? <CrmBoard repo="mkan" sub="leads" lang={lang} onFormula={onFormula} fixed /> : null}

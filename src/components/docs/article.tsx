@@ -2,13 +2,14 @@
 
 // docs/article — one page of the guide as the content of the strip, after the Finder's columns: the big title with its description,
 // then one group per block (a heading above its row) and the previous/next links. Left to right, right to left in Arabic, by itself.
-import { useRef } from "react"
+import { useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 
 import { Group, PageCards, Prose } from "./cards"
-import { PAGES, type Page } from "./config"
+import { PAGES, type Block, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import { chatSlots } from "./slots"
 import { ModelCards } from "./model-panel"
@@ -55,6 +56,8 @@ export function Article({
   rest: number
 }) {
   const t = tr(lang === "ar")
+  // What each select shows, by page and block; a page opens on its first choice.
+  const [picked, setPicked] = useState<Record<string, string>>({})
   const nb = neighbours(page, PAGES)
   const nextLabel = nb.kind === "up" ? copy.up : nb.kind === "first" ? copy.first : copy.next
   const links = (
@@ -78,10 +81,10 @@ export function Article({
         <Chain lang={lang} onStation={onPick} foot={links} />
       </Group>,
     )
-  page.blocks.forEach((b, k) => {
+  const draw = (b: Block, key: string) => {
     const items = b.items?.map(t)
     groups.push(
-      <Group key={`b${k}`} head={b.head && t(b.head)}>
+      <Group key={key} head={b.head && t(b.head)}>
         {(b.lines || items || b.track) && (
           <Prose>
             {b.lines?.map((l) => <p key={l.en}>{t(l)}</p>)}
@@ -114,6 +117,26 @@ export function Article({
         )}
       </Group>,
     )
+  }
+  page.blocks.forEach((b, k) => {
+    const key = `${page.id}/${k}`
+    if (!b.picker) return draw(b, key)
+    const choice = b.picker.find((c) => c.id === picked[key]) ?? b.picker[0]
+    groups.push(
+      <Group key={key} head={b.head && t(b.head)}>
+        <div className="flex w-56 shrink-0 flex-col gap-3">
+          <NativeSelect className="w-full" aria-label={b.head && t(b.head)} value={choice.id} onChange={(e) => setPicked({ ...picked, [key]: e.target.value })}>
+            {b.picker.map((c) => (
+              <NativeSelectOption key={c.id} value={c.id}>
+                {t(c.title)}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <p className="text-sm leading-relaxed text-muted-foreground">{t(choice.lead)}</p>
+        </div>
+      </Group>,
+    )
+    choice.blocks.forEach((inner, n) => draw(inner, `${key}/${choice.id}/${n}`))
   })
 
   return (

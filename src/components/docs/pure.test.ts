@@ -15,7 +15,7 @@ test("every guide page has an id, both languages, and something to read", () => 
   for (const p of PAGES) {
     assert.ok(!ids.has(p.id), `duplicate id ${p.id}`)
     ids.add(p.id)
-    for (const t of [p.title, p.lead, ...p.blocks.flatMap((b) => [...(b.head ? [b.head] : []), ...(b.lines ?? []), ...(b.items ?? [])])]) {
+    for (const t of [p.title, p.lead, ...blocksOf(p).flatMap((b) => [...(b.head ? [b.head] : []), ...(b.lines ?? []), ...(b.items ?? [])]), ...blocksOf(p).flatMap((b) => (b.picker ?? []).flatMap((c) => [c.title, c.lead]))]) {
       assert.ok(t.en.trim() && t.ar.trim(), `${p.id}: a text is missing a language`)
       assert.match(t.ar, /[؀-ۿ]/, `${p.id}: the Arabic is not Arabic: ${t.ar}`)
     }
@@ -42,14 +42,14 @@ test("the seven stations of the orderchain are complete pages under the chain", 
   }
 })
 
-test("every parent names an existing page, depth stays within 6, and a page follows its parent", () => {
+test("every parent names an existing page, depth stays within 5, and a page follows its parent", () => {
   PAGES.forEach((p, i) => {
     if (p.parent) {
       const at = PAGES.findIndex((q) => q.id === p.parent)
       assert.ok(at >= 0, `${p.id}: parent ${p.parent} does not exist`)
       assert.ok(at < i, `${p.id}: comes before its parent ${p.parent}`)
     }
-    assert.ok(depthOf(p, PAGES) <= 6, `${p.id}: deeper than 6`)
+    assert.ok(depthOf(p, PAGES) <= 5, `${p.id}: deeper than 5`)
   })
   assert.equal(depthOf(PAGES.find((p) => p.id === "order")!, PAGES), 0)
   assert.equal(depthOf(PAGES.find((p) => p.id === "order-gate")!, PAGES), 1)
@@ -57,6 +57,8 @@ test("every parent names an existing page, depth stays within 6, and a page foll
 })
 
 const SRC = join(import.meta.dirname, "..")
+/** A page's blocks, with what every choice of a select draws: the house rules hold behind a select too. */
+const blocksOf = (p: { blocks: Block[] }): Block[] => p.blocks.flatMap((b) => [b, ...(b.picker ?? []).flatMap((c) => blocksOf(c))])
 /** Every sequence of steps a block draws: its chart, or the parts of a long one. */
 const flowsOf = (b: Block): FlowStep[][] => [...(b.flow ? [b.flow] : []), ...(b.phases ?? []).map((p) => p.steps)]
 /** Every code reference in the guide: flow steps (through their branches) and track rows. */
@@ -68,7 +70,7 @@ function codes(): { page: string; code: string }[] {
       for (const b of s.branches ?? []) walk(page, b.steps)
     }
   }
-  for (const p of PAGES) for (const b of p.blocks) {
+  for (const p of PAGES) for (const b of blocksOf(p)) {
     for (const f of flowsOf(b)) walk(p.id, f)
     for (const r of b.track ?? []) out.push({ page: p.id, code: r.code })
   }
@@ -183,7 +185,7 @@ test("flowcharts and tracking rows have both languages", () => {
       }
     }
   }
-  for (const p of PAGES) for (const b of p.blocks) {
+  for (const p of PAGES) for (const b of blocksOf(p)) {
     for (const f of flowsOf(b)) walk(p.id, f)
     for (const r of b.track ?? []) both(p.id, r.text)
   }
@@ -217,7 +219,7 @@ test("the first column is folders only, mirroring the app's menu, in order", () 
 })
 
 test("a card opens a page that exists, with its line in both languages and a mark that is on disk", () => {
-  for (const p of PAGES) for (const b of p.blocks) for (const c of b.cards ?? []) {
+  for (const p of PAGES) for (const b of blocksOf(p)) for (const c of b.cards ?? []) {
     assert.ok(PAGES.some((q) => q.id === c.page), `${p.id}: no page ${c.page}`)
     assert.ok(c.text.en.trim() && /[؀-ۿ]/.test(c.text.ar), `${p.id}: ${c.page}`)
     if (c.mark.startsWith("/")) assert.ok(existsSync(join(SRC, "../../public", c.mark)), c.mark)
@@ -283,9 +285,12 @@ test("a page opens with its chart (the Chat page with its models), and its lists
   for (const p of PAGES.filter((q) => !q.view)) {
     // Jobs says where they run first, then draws its chart.
     const first = p.blocks[p.id === "order-doors-jobs" ? 1 : 0]
-    if (childrenOf(p.id, PAGES).length === 0) assert.ok(first?.flow || first?.phases || first?.models, `${p.id}: no chart first`)
-    for (const b of p.blocks) assert.ok((b.items?.length ?? 0) <= 7, `${p.id}: ${b.head?.en} has ${b.items?.length} items`)
-    for (const b of p.blocks) for (const x of [...(b.items ?? []), ...(b.lines ?? [])]) assert.ok(x.en.length <= 180, `${p.id}: ${b.head?.en}: a line of ${x.en.length} letters: ${x.en.slice(0, 60)}`)
+    if (childrenOf(p.id, PAGES).length === 0) {
+      const opens = (b?: Block): boolean => !!(b?.flow || b?.phases || b?.models || (b?.picker?.length && b.picker.every((c) => opens(c.blocks[0]))))
+      assert.ok(opens(first), `${p.id}: no chart first`)
+    }
+    for (const b of blocksOf(p)) assert.ok((b.items?.length ?? 0) <= 7, `${p.id}: ${b.head?.en} has ${b.items?.length} items`)
+    for (const b of blocksOf(p)) for (const x of [...(b.items ?? []), ...(b.lines ?? [])]) assert.ok(x.en.length <= 180, `${p.id}: ${b.head?.en}: a line of ${x.en.length} letters: ${x.en.slice(0, 60)}`)
   }
 })
 
@@ -294,7 +299,7 @@ test("every path of a chart starts at a start and ends at an end", () => {
     const last = steps.at(-1)
     return !!last && (last.kind === "end" || last.kind === "fail" || (!!last.branches?.length && last.branches.every((b) => closes(b.steps))))
   }
-  for (const p of PAGES) for (const b of p.blocks) if (b.flow) {
+  for (const p of PAGES) for (const b of blocksOf(p)) if (b.flow) {
     assert.equal(b.flow[0].kind, "start", `${p.id}: ${b.head?.en}`)
     assert.ok(closes(b.flow), `${p.id}: ${b.head?.en} does not end`)
   }
@@ -319,13 +324,18 @@ test("every page is named in one word, and each running sub-department has Sprin
   for (const p of PAGES) assert.ok(!/\s/.test(p.title.en.trim()), `${p.id}: ${p.title.en}`)
   for (const sub of ["order-department-marketing-social", "order-department-sales-outreach", "order-department-video-production"]) {
     assert.deepEqual(childrenOf(sub, PAGES).map((p) => p.title.en), ["Sprint", "Queue", "Jobs", "Prompts"])
-    assert.ok(childrenOf(`${sub}-prompts`, PAGES).length > 0, `${sub}: no ready request under Prompts`)
+    const requests = PAGES.find((p) => p.id === `${sub}-prompts`)!.blocks[0].picker ?? []
+    assert.ok(requests.length > 0, `${sub}: no ready request on Prompts`)
+    for (const c of requests) assert.ok(!/\s/.test(c.title.en.trim()), `${c.id}: ${c.title.en}`)
   }
 })
 
-test("Outreach's queue lists the four brands in order, each with its lanes", () => {
+test("Outreach's queue is one page: the four brands behind a select, Hogwarts first, each with its lanes", () => {
   const queue = "order-department-sales-outreach-queue"
-  const lanes = childrenOf(queue, PAGES).map((b) => [b.title.en, childrenOf(b.id, PAGES).map((p) => p.title.en)])
+  assert.equal(childrenOf(queue, PAGES).length, 0, "Queue is one page")
+  const brands = PAGES.find((p) => p.id === queue)!.blocks[0].picker!
+  const lanes = brands.map((b) => [b.title.en, b.blocks.map((l) => l.head!.en)])
+  for (const [, names] of lanes) for (const n of names) assert.ok(!/\s/.test(n as string), `${n}`)
   const every = ["Marketers", "Partners", "Sponsors", "Funding", "Press"]
   assert.deepEqual(lanes, [
     ["Hogwarts", ["Schools", "Groups", "Nurseries", "Institutes", "Universities", "Ministries", "Charities", ...every]],
