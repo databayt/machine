@@ -126,7 +126,7 @@ export function WaScreen({ lang, name, onBack, backLabel, edit, children }: Prop
 
         <AnimatePresence onExitComplete={() => setHidden(false)}>
           {held && edit ? (
-            <WaEdit lang={lang === "ar" ? "ar" : "en"} held={held} edit={edit} time={time} edited={edited} onSaved={() => setEdited(true)} onClose={() => setHeld(null)}>
+            <WaEdit lang={lang === "ar" ? "ar" : "en"} held={held} edit={edit} time={time} edited={edited} onSaved={() => setEdited(true)} onCover={() => setHidden(false)} onClose={() => setHeld(null)}>
               {children}
             </WaEdit>
           ) : null}

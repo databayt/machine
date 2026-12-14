@@ -27,7 +27,7 @@ export type Editable = {
 /** Where the held bubble was, in the phone's points. */
 export type Held = { top: number; height: number }
 
-type Props = { lang: "ar" | "en"; held: Held; edit: Editable; time: string; edited: boolean; children: ReactNode; onSaved: () => void; onClose: () => void }
+type Props = { lang: "ar" | "en"; held: Held; edit: Editable; time: string; edited: boolean; children: ReactNode; onSaved: () => void; /** The note covers the phone: the message under it may show again. */ onCover: () => void; onClose: () => void }
 
 // The phone's own places: the reactions start under the status bar, the menu ends above the home area.
 const LIFT = 1.026
@@ -39,7 +39,7 @@ const GLASS = "border border-white/70 bg-[rgba(240,240,238,0.84)] shadow-[0_12px
 /** The field grows with its text this far, then scrolls. */
 const FIELD_MAX = 148
 
-export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onClose }: Props) {
+export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCover, onClose }: Props) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(edit.template)
   const [busy, setBusy] = useState(false)
@@ -113,7 +113,14 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
     { label: "Reply", Glyph: Reply },
     { label: "Forward", Glyph: Forward },
     { label: "Copy", Glyph: CopyDocs, run: () => void navigator.clipboard.writeText(message.current?.textContent ?? "").finally(onClose) },
-    { label: "Edit", Glyph: Pencil, run: () => setEditing(true) },
+    {
+      label: "Edit",
+      Glyph: Pencil,
+      run: () => {
+        setEditing(true)
+        if (wide) onCover()
+      },
+    },
     { label: "Ask Meta AI", Glyph: MetaAi },
     { label: "Delete", Glyph: Trash, red: true },
   ]
@@ -124,7 +131,7 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
 
   return (
     <motion.div className="absolute inset-0 z-30" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
-      <motion.div
+      {editing && wide ? null : <motion.div
         aria-hidden
         onClick={editing ? undefined : onClose}
         className={cn("absolute inset-0", editing ? "bg-black/30 backdrop-blur-[14px]" : "bg-black/30")}
@@ -132,7 +139,7 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.22 }}
-      />
+      />}
       {editing && wide ? (
         <WaEditNote time={time} text={text} changed={text.trim() !== edit.template.trim()} busy={busy} onText={setText} onSave={save} onClose={onClose} />
       ) : editing ? (
