@@ -14,10 +14,13 @@ use super::{Transcript, VoiceError};
 
 #[path = "engine_config.rs"]
 mod config;
+#[path = "engine_detect.rs"]
+mod detect;
 #[path = "engine_remote.rs"]
 mod remote;
 
 pub use config::{EngineSetting, VoiceConfig, load_config, load_config_in, save_engine, wants_vibevoice};
+pub use detect::{Tongue, detect_blocking, set_gpu};
 pub use remote::{VibeVoiceRemote, encode_wav, job_params, parse_output};
 
 /// Clips up to this long stay on whisper under `auto`.
@@ -121,7 +124,7 @@ mod whisper {
     static CTX: Mutex<Vec<(PathBuf, Arc<WhisperContext>)>> = Mutex::new(Vec::new());
     const SLOTS: usize = 2;
 
-    fn context(path: &Path) -> Result<Arc<WhisperContext>, VoiceError> {
+    pub(super) fn context(path: &Path) -> Result<Arc<WhisperContext>, VoiceError> {
         let mut guard = CTX.lock().map_err(|_| VoiceError::Whisper("lock poisoned".into()))?;
         if let Some(i) = guard.iter().position(|(p, _)| p == path) {
             let hit = guard.remove(i);
@@ -130,7 +133,9 @@ mod whisper {
             return Ok(ctx);
         }
         let name = path.to_str().ok_or(VoiceError::Invalid("model path"))?;
-        let ctx = WhisperContext::new_with_params(name, WhisperContextParameters::default())
+        let mut params = WhisperContextParameters::default();
+        params.use_gpu(super::detect::gpu_on());
+        let ctx = WhisperContext::new_with_params(name, params)
             .map_err(|e| VoiceError::Whisper(e.to_string()))?;
         let ctx = Arc::new(ctx);
         if guard.len() >= SLOTS {

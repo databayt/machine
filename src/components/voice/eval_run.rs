@@ -24,7 +24,7 @@ use crate::voice::{
     queries::{kun_home, scope_from},
 };
 
-const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--page ar|en] [--dept ID] [--no-hotwords] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
+const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--page ar|en] [--dept ID] [--no-hotwords] [--cpu] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
 const NOT_BUILT: &str = "هذا الإصدار بلا الصوت، ابنِه بميزة `voice` · this build has no voice; build with the `voice` feature";
 
 /// What the command line asked for.
@@ -45,6 +45,8 @@ pub(super) struct Opts {
     pub(super) cut: Option<f64>,
     /// The page language every clip is scored as, in place of the one in its name.
     pub(super) page: Option<&'static str>,
+    /// Keep the model off the GPU (a Windows laptop has none here).
+    pub(super) cpu: bool,
 }
 
 fn parse_models(list: &str) -> Result<Vec<Model>, String> {
@@ -60,7 +62,7 @@ fn parse_models(list: &str) -> Result<Vec<Model>, String> {
 
 /// The flags after `--voice-eval`.
 pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None };
+    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None, cpu: false };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().cloned().ok_or(format!("ينقص قيمة · {flag} needs a value"));
@@ -69,6 +71,7 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--no-hotwords" => o.hotwords = false,
             "--json" => o.json = true,
             "--latency" => o.latency = true,
+            "--cpu" => o.cpu = true,
             "--lang-probe" => o.lang_probe = true,
             "--cut" => o.cut = Some(lang::parse_cut(&value("--cut")?)?),
             "--page" => o.page = Some(lang::parse_page(&value("--page")?)?),
@@ -126,6 +129,9 @@ pub fn main(args: &[String]) -> Option<i32> {
             return Some(2);
         }
     };
+    if o.cpu {
+        engine::set_gpu(false);
+    }
     // The latency arm: the turn log's own report, no clips and no model involved.
     if o.latency {
         emit(&super::super::turnlog::latency_main(window_secs(&o), o.json), o.out.as_deref());
@@ -273,7 +279,7 @@ fn scorecard(o: &Opts) -> Result<Report, String> {
             version: env!("CARGO_PKG_VERSION"),
             os: std::env::consts::OS,
             arch: std::env::consts::ARCH,
-            gpu: if cfg!(target_os = "macos") { "metal" } else { "cpu" },
+            gpu: lang::gpu_label(o.cpu),
             hotwords: o.hotwords,
             hotword_count: words.len(),
             path: if o.stream { "stream" } else { "clip" },

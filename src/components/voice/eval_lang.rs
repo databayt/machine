@@ -1,7 +1,7 @@
 //! `Kun --voice-eval --lang-probe`: how the speech engine behaves when the page's language is wrong. Every clip is decoded
 //! three ways with the eval's hotword prompt (forced `en`, forced `ar`, detected), one pass each, and the decoder's
-//! confidence (`engine::Heard`) is set against what the clip really is. It also holds the `--page` and `--cut` flag
-//! checks. Only numbers and language codes are kept or printed: never the words of a clip or of a decode.
+//! confidence (`engine::Heard`) is set against what the clip really is; a fourth pass only detects the language
+//! (`engine::Tongue`). It also holds the `--page` and `--cut` flag checks; `eval_lang_table.rs` prints. Only numbers and language codes are kept or printed: never the words of a clip or of a decode.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -16,6 +16,26 @@ use super::{
     wer, word_errors,
 };
 use crate::voice::{audio, engine, hotwords};
+
+#[path = "eval_lang_table.rs"]
+mod table;
+use table::{render_json, render_text};
+#[path = "eval_lang_sum.rs"]
+mod sum;
+#[cfg(test)]
+use sum::{median_ms, stats};
+use sum::{Group, Stats, summarize};
+
+/// What `gpu` says in a report header: `off` after `--cpu`, else the platform's own backend.
+pub(super) fn gpu_label(cpu: bool) -> &'static str {
+    if cpu {
+        "off"
+    } else if cfg!(target_os = "macos") {
+        "metal"
+    } else {
+        "cpu"
+    }
+}
 
 /// `--cut`: a positive number of seconds.
 pub(super) fn parse_cut(raw: &str) -> Result<f64, String> {
@@ -70,7 +90,17 @@ pub(super) struct Detect {
     pub(super) wrong_pct: Option<f64>,
 }
 
-/// One clip, three decodes.
+/// The detect-only pass: whisper's probability of each language, the clip's own language's share of the two, and its time.
+#[derive(Debug, Clone, Serialize)]
+pub(super) struct Spot {
+    pub(super) ar: f32,
+    pub(super) en: f32,
+    /// `None` when neither language was heard.
+    pub(super) share: Option<f32>,
+    pub(super) ms: u64,
+}
+
+/// One clip, three decodes and a detect-only pass.
 #[derive(Debug, Clone, Serialize)]
 pub(super) struct ProbeRow {
     pub(super) clip: String,
@@ -82,54 +112,7 @@ pub(super) struct ProbeRow {
     pub(super) en: Leg,
     pub(super) ar: Leg,
     pub(super) detect: Detect,
-}
-
-/// min, median and max of some confidences.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub(super) struct Stats {
-    pub(super) min: f32,
-    pub(super) median: f32,
-    pub(super) max: f32,
-}
-
-pub(super) fn stats(mut v: Vec<f32>) -> Stats {
-    v.sort_by(f32::total_cmp);
-    let n = v.len();
-    let median = match n {
-        0 => 0.0,
-        _ if n % 2 == 1 => v[n / 2],
-        _ => f32::midpoint(v[n / 2 - 1], v[n / 2]),
-    };
-    Stats { min: v.first().copied().unwrap_or(0.0), median, max: v.last().copied().unwrap_or(0.0) }
-}
-
-/// One clip language group: the right-language forced decode against the wrong-language one.
-#[derive(Debug, Clone, Serialize)]
-pub(super) struct Group {
-    /// `ar`, `en` or `mixed`.
-    pub(super) lang: &'static str,
-    pub(super) clips: usize,
-    pub(super) matching: Stats,
-    pub(super) other: Stats,
-    /// Clips where `detect` named the clip's own language.
-    pub(super) detect_right: usize,
-}
-
-pub(super) fn summarize(rows: &[ProbeRow]) -> Vec<Group> {
-    ["ar", "en", "mixed"]
-        .into_iter()
-        .filter_map(|group| {
-            let sel: Vec<&ProbeRow> = rows.iter().filter(|r| r.group == group).collect();
-            let conf = |r: &ProbeRow, own: bool| if (r.own == "en") == own { r.en.conf } else { r.ar.conf };
-            (!sel.is_empty()).then(|| Group {
-                lang: group,
-                clips: sel.len(),
-                matching: stats(sel.iter().map(|r| conf(r, true)).collect()),
-                other: stats(sel.iter().map(|r| conf(r, false)).collect()),
-                detect_right: sel.iter().filter(|r| r.detect.lang == r.own).count(),
-            })
-        })
-        .collect()
+    pub(super) spot: Spot,
 }
 
 /// A clip a decode refused (no words, only the reason).
@@ -154,52 +137,10 @@ pub(super) struct Probe {
     pub(super) hotwords: bool,
     pub(super) hotword_count: usize,
     pub(super) cut_secs: Option<f64>,
+    /// `off` after `--cpu`.
+    pub(super) gpu: &'static str,
     pub(super) models: Vec<ModelProbe>,
     pub(super) models_skipped: Vec<Skip>,
-}
-
-fn pct(w: Option<f64>) -> String {
-    w.map_or_else(|| "-".to_owned(), |p| format!("{p:.1}"))
-}
-
-fn stat_text(s: Stats) -> String {
-    format!("{:.3} / {:.3} / {:.3}", s.min, s.median, s.max)
-}
-
-pub(super) fn render_text(p: &Probe) -> String {
-    let cut = p.cut_secs.map_or_else(String::new, |s| format!(" · first {s} s of each clip"));
-    let hot = if p.hotwords { format!("hotwords on ({})", p.hotword_count) } else { "hotwords off".to_owned() };
-    let mut lines = vec![format!("Kun {} · language probe · {hot}{cut} · {}", p.version, p.folder)];
-    for m in &p.models {
-        lines.push(String::new());
-        lines.push(format!("model {}", m.model));
-        lines.push(format!(
-            "{:<15} {:>5}   {:>15}{:>6}{:>8}   {:>15}{:>6}{:>8}   {:>12}{:>6}{:>6}{:>8}",
-            "clip", "secs", "forced en: conf", "ms", "wrong%", "forced ar: conf", "ms", "wrong%", "detect: lang", "conf", "ms", "wrong%"
-        ));
-        for r in &m.rows {
-            lines.push(format!(
-                "{:<15} {:>5.1}   {:>15.3}{:>6}{:>8}   {:>15.3}{:>6}{:>8}   {:>12}{:>6.3}{:>6}{:>8}",
-                r.clip, r.secs, r.en.conf, r.en.ms, pct(r.en.wrong_pct), r.ar.conf, r.ar.ms, pct(r.ar.wrong_pct),
-                r.detect.lang, r.detect.conf, r.detect.ms, pct(r.detect.wrong_pct)
-            ));
-        }
-        lines.push(String::new());
-        lines.push("confidence, min / median / max, of the forced decode in the clip's own language against the other one:".to_owned());
-        for g in &m.groups {
-            lines.push(format!(
-                "  {:<6} {} clips · own {} · other {} · detect named the own language {} of {}",
-                g.lang, g.clips, stat_text(g.matching), stat_text(g.other), g.detect_right, g.clips
-            ));
-        }
-        lines.extend(m.refused.iter().map(|x| format!("  refused {}: {}", x.clip, x.reason)));
-    }
-    lines.extend(p.models_skipped.iter().map(|s| format!("model skipped {}: {}", s.name, s.reason)));
-    lines.join("\n")
-}
-
-pub(super) fn render_json(p: &Probe) -> String {
-    serde_json::to_string_pretty(p).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
 }
 
 /// One pass, timed. The decode's text is scored by the caller and goes no further.
@@ -232,7 +173,12 @@ fn probe_clip(o: &Opts, c: &Found, path: &Path, prompt: &str) -> Result<ProbeRow
     let (en, ar) = (leg("en")?, leg("ar")?);
     let (h, ms) = decode(path, &pcm, None, prompt)?;
     let detect = Detect { lang: h.lang.clone(), conf: h.conf, ms, wrong_pct: wrong(o, c, &h) };
-    Ok(ProbeRow { clip: c.name.clone(), group: c.tags.lang.as_str(), own: c.tags.lang.hint(), secs, en, ar, detect })
+    let own = c.tags.lang.hint();
+    let started = Instant::now();
+    let tongue = engine::detect_blocking(path, &pcm).map_err(|e| e.to_string())?;
+    let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let spot = Spot { ar: tongue.ar, en: tongue.en, share: tongue.share(own), ms };
+    Ok(ProbeRow { clip: c.name.clone(), group: c.tags.lang.as_str(), own, secs, en, ar, detect, spot })
 }
 
 fn probe_model(o: &Opts, clips: &[Found], id: &str, path: &Path, prompt: &str) -> Result<ModelProbe, String> {
@@ -267,7 +213,7 @@ fn probe_all(o: &Opts) -> Result<Probe, String> {
     if models.is_empty() {
         return Err(run::nothing("لا نموذج اشتغل · no model could run", &models_skipped));
     }
-    Ok(Probe { version: env!("CARGO_PKG_VERSION"), folder: dir.display().to_string(), hotwords: o.hotwords, hotword_count: words.len(), cut_secs: o.cut, models, models_skipped })
+    Ok(Probe { version: env!("CARGO_PKG_VERSION"), folder: dir.display().to_string(), hotwords: o.hotwords, hotword_count: words.len(), cut_secs: o.cut, gpu: gpu_label(o.cpu), models, models_skipped })
 }
 
 /// Runs the probe and prints it; the exit code (0 done, 1 nothing to probe).

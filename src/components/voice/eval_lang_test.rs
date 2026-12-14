@@ -21,7 +21,15 @@ fn row(group: &'static str, en: f32, ar: f32, detected: &str) -> ProbeRow {
         en: leg(en),
         ar: leg(ar),
         detect: Detect { lang: detected.to_owned(), conf: 0.5, ms: 120, wrong_pct: None },
+        spot: Spot { ar: 0.0, en: 0.0, share: Some(0.8), ms: 40 },
     }
+}
+
+/// A row whose detect-only pass gave the clip's own language `share` of `ar + en`, in `ms`.
+fn spot_row(group: &'static str, share: Option<f32>, ms: u64) -> ProbeRow {
+    let mut r = row(group, 0.5, 0.5, "ar");
+    r.spot = Spot { ar: 0.0, en: 0.0, share, ms };
+    r
 }
 
 #[test]
@@ -111,10 +119,12 @@ fn the_table_prints_numbers_and_a_dash_after_a_cut() {
     let mut r = row("ar", 0.3, 0.9, "ar");
     let probe = |r: &ProbeRow, cut| {
         let model = ModelProbe { model: "base".into(), rows: vec![r.clone()], groups: summarize(std::slice::from_ref(r)), refused: vec![] };
-        Probe { version: "0.0.0", folder: "/clips".into(), hotwords: true, hotword_count: 4, cut_secs: cut, models: vec![model], models_skipped: vec![] }
+        Probe { gpu: "off", version: "0.0.0", folder: "/clips".into(), hotwords: true, hotword_count: 4, cut_secs: cut, models: vec![model], models_skipped: vec![] }
     };
     let text = render_text(&probe(&r, None));
     assert!(text.contains("forced en: conf") && text.contains("detect: lang") && text.contains("wrong%"), "{text}");
+    assert!(text.contains("gpu off") && text.contains("detect-only: p(ar)") && text.contains("p(en)") && text.contains("0.800"), "{text}");
+    assert!(text.contains("at least 0.60: 1, 0.75: 1, 0.90: 0 of 1") && text.contains("detect-only 40 against forced decode 100"), "{text}");
     assert!(text.contains("ar-x") && text.contains("0.900") && text.contains("10.0"), "{text}");
     assert!(text.contains("detect named the own language 1 of 1"), "{text}");
     r.en.wrong_pct = None;
@@ -125,4 +135,40 @@ fn the_table_prints_numbers_and_a_dash_after_a_cut() {
     assert_eq!((v["models"][0]["rows"][0]["clip"].as_str(), v["cut_secs"].as_f64()), (Some("ar-x"), Some(1.5)));
     assert!(v["models"][0]["rows"][0]["ar"]["wrong_pct"].is_null());
     assert!(!v.to_string().contains("text"), "no field carries words");
+}
+
+#[test]
+fn the_cpu_flag_parses_and_names_the_gpu_off() {
+    assert!(parse_opts(&strings(&["--cpu"])).unwrap().cpu);
+    assert!(parse_opts(&strings(&["--lang-probe", "--cpu", "--cut", "2"])).unwrap().cpu);
+    assert!(parse_opts(&strings(&["--stream", "--cpu"])).unwrap().cpu);
+    assert!(!parse_opts(&[]).unwrap().cpu);
+    assert_eq!(gpu_label(true), "off");
+    assert_ne!(gpu_label(false), "off");
+}
+
+#[test]
+fn medians_of_times_take_the_middle() {
+    assert_eq!(median_ms(vec![]), 0);
+    assert_eq!(median_ms(vec![90, 10, 50]), 50);
+    assert_eq!(median_ms(vec![10, 20, 31, 90]), 25);
+}
+
+#[test]
+fn the_summary_counts_the_shares_and_sets_the_times_side_by_side() {
+    let rows = vec![
+        spot_row("ar", Some(0.95), 30),
+        spot_row("ar", Some(0.90), 50),
+        spot_row("ar", Some(0.80), 40),
+        spot_row("ar", Some(0.60), 60),
+        spot_row("ar", Some(0.59), 70),
+        spot_row("ar", None, 20),
+        spot_row("en", Some(0.75), 10),
+    ];
+    let g = summarize(&rows);
+    let ar = &g[0];
+    assert_eq!((ar.at60, ar.at75, ar.at90, ar.unheard), (4, 3, 2, 1), "a share of exactly the floor counts; none counts as 0");
+    assert!((ar.share.median - 0.7).abs() < 1e-6 && ar.share.min.abs() < 1e-6 && (ar.share.max - 0.95).abs() < 1e-6, "{:?}", ar.share);
+    assert_eq!((ar.detect_ms, ar.forced_ms), (45, 100), "the forced ms is the clip's own language's decode");
+    assert_eq!((g[1].at60, g[1].at75, g[1].at90, g[1].detect_ms), (1, 1, 0, 10));
 }

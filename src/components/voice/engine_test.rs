@@ -69,3 +69,17 @@ fn params_cap_and_config_defaults() {
     assert_eq!(EngineSetting::parse(" Auto "), Some(EngineSetting::Auto));
     assert_eq!(EngineSetting::parse("x"), None);
 }
+
+fn near(a: Option<f32>, b: f32) -> bool {
+    a.is_some_and(|a| (a - b).abs() < 1e-6)
+}
+
+#[test]
+fn a_tongues_share_is_its_part_of_arabic_plus_english() {
+    let t = Tongue { ar: 0.60, en: 0.20 };
+    assert!(near(t.share("ar"), 0.75) && near(t.share("en"), 0.25));
+    assert_eq!(t.share("fr"), None, "only the two languages have a share");
+    assert_eq!(Tongue { ar: 0.03, en: 0.01 }.share("ar"), None, "heard neither");
+    assert!(near(Tongue { ar: 0.05, en: 0.0 }.share("ar"), 1.0), "exactly 0.05 is heard");
+    assert_eq!(Tongue { ar: 0.0, en: 0.0 }.share("en"), None);
+}
