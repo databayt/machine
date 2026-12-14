@@ -2,7 +2,7 @@
 
 // sales — the message's menu and editor, as iPhone WhatsApp does them: a tap dims the chat, the message rises and grows a
 // little, the reactions open above it and the menu drops over its foot; Edit leaves the message over the input bar (X, the
-// text, the green check) and the keyboard. A wide window types into the message itself instead (wa-edit-inline.tsx). What is
+// text, the green check) and the keyboard. A wide window edits it as an iPhone note instead (wa-edit-note.tsx). What is
 // edited is the template every waiting school shares, so its {school} and {video} blanks show in the field as written.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { CheckIcon, PlusIcon } from "lucide-react"
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { DESKTOP_QUERY } from "../report/config"
 import { useMediaQuery } from "../report/use-media"
 import { WaBubble } from "./wa-bubble"
-import { WaEditInline } from "./wa-edit-inline"
+import { WaEditNote } from "./wa-edit-note"
 import { CopyDocs, Forward, Icon, MetaAi, More, Pencil, Reply, Trash } from "./wa-icons"
 import { WaKeyboard } from "./wa-keyboard"
 
@@ -134,7 +134,7 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
         transition={{ duration: 0.22 }}
       />
       {editing && wide ? (
-        <WaEditInline text={text} busy={busy} onText={setText} onSave={save} onClose={onClose} />
+        <WaEditNote time={time} text={text} changed={text.trim() !== edit.template.trim()} busy={busy} onText={setText} onSave={save} onClose={onClose} />
       ) : editing ? (
         <div className="absolute inset-0 flex flex-col">
           {/* The message as it was, resting on the input bar. */}
