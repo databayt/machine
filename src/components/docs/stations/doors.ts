@@ -47,6 +47,10 @@ const CHAT_PAGE: Page = {
       models: ["refine", "hear", "clean"],
     },
     {
+      head: T("The lanes, as a network", "المسارات على شكل شبكة"),
+      network: "lanes",
+    },
+    {
       head: T("From a message to an answer", "من الرسالة إلى الإجابة"),
       phases: CHAT_CHART,
       details: CHAT_DETAIL,

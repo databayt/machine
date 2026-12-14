@@ -17,6 +17,7 @@ import { DEPARTMENT } from "./stations/department.ts"
 import { DOORS } from "./stations/doors.ts"
 import { GABRIEL } from "./stations/gabriel.ts"
 import { GATE } from "./stations/gate.ts"
+import { LANES_PAGES } from "./stations/lanes.ts"
 import { LEDGER } from "./stations/ledger.ts"
 import { PROMPT } from "./stations/prompt.ts"
 import { STEPS } from "./stations/steps.ts"
@@ -48,6 +49,8 @@ export interface Block {
   phases?: Phase[]
   /** What each card of the chart tells in its dialog, by the card's English text (step-dialog.tsx). A chart without it has no dialogs. */
   details?: Record<string, StepDetail>
+  /** A drawn network (lanes-map.tsx). */
+  network?: "lanes"
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
 }
@@ -131,6 +134,7 @@ export const PAGES: Page[] = [
   // ---- the seven stations of the orderchain (databayt/machine#72): one page each, opened from the chain figure or the index ----
   ...DOORS,
   ...GATE,
+  ...LANES_PAGES,
   ...PROMPT,
   ...GABRIEL,
   ...DEPARTMENT,

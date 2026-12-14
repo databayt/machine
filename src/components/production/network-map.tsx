@@ -82,7 +82,27 @@ const press = (fn: () => void) => ({
 })
 
 /** The map of one brand with every light: pure drawing, no state. */
-export function NetworkMap({ lit, isAr, t, canStage, onStage, onLane }: { lit: Lit; isAr: boolean; t: T; canStage: boolean; onStage: (stage: string) => void; onLane: (lane: string) => void }) {
+export function NetworkMap({
+  lit,
+  isAr,
+  t,
+  canStage,
+  onStage,
+  onLane,
+  heads,
+  toolName,
+}: {
+  lit: Lit
+  isAr: boolean
+  t: T
+  canStage: boolean
+  onStage: (stage: string) => void
+  onLane: (lane: string) => void
+  /** For a map that is not the video line (the guide's lanes): its four column headings. */
+  heads?: [string, string, string, string]
+  /** And its tools' names; such a map says nothing about what is ready on this computer. */
+  toolName?: (id: string) => string
+}) {
   const { pos, height } = layout(lit, isAr)
   const l = (x: { en: string; ar: string }) => (isAr ? x.ar : x.en)
   const at = (id: string) => pos.get(id)!
@@ -95,10 +115,7 @@ export function NetworkMap({ lit, isAr, t, canStage, onStage, onLane }: { lit: L
   return (
     <svg viewBox={`0 0 ${W} ${height}`} className="w-full select-none font-sans" role="group" aria-label={t(copy.network)}>
       <style>{STYLE}</style>
-      {head(COL.brand, t(copy.brand))}
-      {head(COL.lane, t(copy.lane))}
-      {head(COL.stage, t(copy.stage))}
-      {head(COL.tool, t(copy.tool))}
+      {[COL.brand, COL.lane, COL.stage, COL.tool].map((col, i) => head(col, heads?.[i] ?? t([copy.brand, copy.lane, copy.stage, copy.tool][i]!)))}
       {drawn.map((r) => (
         <RoadPath key={`${r.from}>${r.to}`} r={r} pos={pos} isAr={isAr} />
       ))}
@@ -150,13 +167,15 @@ export function NetworkMap({ lit, isAr, t, canStage, onStage, onLane }: { lit: L
         const p = at(`tool:${x.id}`)
         const side = isAr ? 1 : -1
         const status = copy[x.light === "lit" ? "toolLit" : x.light === "amber" ? "toolAmber" : x.light === "dark" ? "toolDark" : "toolOff"]
+        const name = toolName?.(x.id)
+        const said = name ?? `${x.id} — ${t(status)}`
         return (
-          <g key={x.id} aria-label={`${x.id} — ${t(status)}`} className={`${x.light === "amber" ? "text-amber-500" : "text-emerald-500"} ${x.pulse ? "kn-pulse" : x.glow ? "kn-glow" : ""}`} opacity={x.light === "dark" || x.light === "off" ? 0.55 : 1}>
-            <title>{`${x.label} — ${t(status)}`}</title>
+          <g key={x.id} aria-label={said} className={`${x.light === "amber" ? "text-amber-500" : "text-emerald-500"} ${x.pulse ? "kn-pulse" : x.glow ? "kn-glow" : ""}`} opacity={x.light === "dark" || x.light === "off" ? 0.55 : 1}>
+            <title>{name ?? `${x.label} — ${t(status)}`}</title>
             <rect x={p.cx - p.w / 2} y={p.cy - 9} width={p.w} height={18} rx={5} className="fill-background" stroke="currentColor" strokeOpacity={x.glow ? 0.8 : 0.12} strokeDasharray={x.light === "off" ? "3 2" : undefined} />
             <circle cx={p.cx + side * (p.w / 2 - 9)} cy={p.cy} r={3} className={TOOL_FILL[x.light]} />
             <text x={p.cx - side * 5} y={p.cy + 3.5} textAnchor="middle" className="fill-foreground text-[10px]" textDecoration={x.light === "off" ? "line-through" : undefined}>
-              {clip(x.id, 22)}
+              {clip(name ?? x.id, 22)}
             </text>
           </g>
         )

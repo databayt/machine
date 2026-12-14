@@ -286,7 +286,7 @@ test("a page opens with its chart (the Chat page with its models), and its lists
     // Jobs says where they run first, then draws its chart.
     const first = p.blocks[p.id === "order-doors-jobs" ? 1 : 0]
     if (childrenOf(p.id, PAGES).length === 0) {
-      const opens = (b?: Block): boolean => !!(b?.flow || b?.phases || b?.models || (b?.picker?.length && b.picker.every((c) => opens(c.blocks[0]))))
+      const opens = (b?: Block): boolean => !!(b?.flow || b?.phases || b?.models || b?.network || (b?.picker?.length && b.picker.every((c) => opens(c.blocks[0]))))
       assert.ok(opens(first), `${p.id}: no chart first`)
     }
     for (const b of blocksOf(p)) assert.ok((b.items?.length ?? 0) <= 7, `${p.id}: ${b.head?.en} has ${b.items?.length} items`)

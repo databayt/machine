@@ -22,6 +22,7 @@ export const GATE: Page[] = [
           C("order-gate-score", "Scale", "Which department the words point to.", "أي قسم تشير إليه الكلمات."),
           C("order-gate-route", "Route", "The route, the brief and the prompt.", "المسار والموجز والطلب."),
           C("order-gate-record", "ScrollText", "The ledger line and the run's rules.", "سطر السجل وقواعد التشغيل."),
+          C("order-gate-lanes", "Route", "What you want, and how the run is arranged for it.", "ما تريده، وكيف يُرتَّب التشغيل له."),
         ],
       },
       {

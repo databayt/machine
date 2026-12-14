@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Group, PageCards, Prose } from "./cards"
 import { PAGES, type Block, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
+import { LanesMap } from "./lanes-map"
 import { chatSlots } from "./slots"
 import { ModelCards } from "./model-panel"
 import Chain from "./order"
@@ -110,6 +111,7 @@ export function Article({
         )}
         {b.cards && <PageCards cards={b.cards} lang={lang} onPick={onPick} />}
         {b.models && <ModelCards ids={b.models} lang={lang} />}
+        {b.network === "lanes" && <LanesMap lang={lang} />}
         {(b.flow || b.phases) && (
           <div className="h-full shrink-0 overflow-y-auto">
             <Flow flow={b.flow} phases={b.phases} details={b.details} slots={b.details ? chatSlots(lang) : undefined} lang={lang} />
