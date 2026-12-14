@@ -8,7 +8,8 @@ use ts_rs::TS;
 
 use super::list::FilmSummary;
 
-/// One line of the queue. `kind` is `gate` (a person must approve `stage`) or `next` (`stage` is open for work).
+/// One line of the queue. `kind` is `gate` (a person must approve `stage`), `series` (a daily series waits on its standing
+/// approval: one row for all its films, `film` is the series key and no film opens from it) or `next` (`stage` is open for work).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "production/types.ts")]
 pub struct QueueRow {
@@ -65,9 +66,12 @@ pub fn gate_rows(raw: &Value, films: &[FilmSummary], repo: &str, login: &str, ku
                 return None;
             }
             let issue = text(g, "issue");
+            // kun groups the films of a daily series that wait on one standing approval into one row, with its own sentence.
+            let series = g.get("series").and_then(Value::as_bool).unwrap_or(false);
+            let title = if series { text(g, "text") } else { films.iter().find(|f| f.id == film).map(|f| f.title.clone()) };
             Some(QueueRow {
-                title: films.iter().find(|f| f.id == film).map_or_else(|| film.clone(), |f| f.title.clone()),
-                kind: "gate".to_owned(),
+                title: title.unwrap_or_else(|| film.clone()),
+                kind: if series { "series" } else { "gate" }.to_owned(),
                 stage: text(g, "gate").unwrap_or_default(),
                 days: g.get("days").and_then(Value::as_u64).and_then(|d| u32::try_from(d).ok()),
                 since: text(g, "since").unwrap_or_default(),

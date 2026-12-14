@@ -43,9 +43,11 @@ pub(super) fn note(films: &[FilmSummary], rows: &[QueueRow]) -> Option<String> {
         }
         parts.push(p);
     }
-    for r in rows.iter().filter(|r| r.kind == "gate").take(GATES_MAX) {
+    for r in rows.iter().filter(|r| r.kind == "gate" || r.kind == "series").take(GATES_MAX) {
         let days = r.days.map_or(String::new(), |d| format!(", {}", plural(usize::try_from(d).unwrap_or(0), "day", "days")));
-        parts.push(format!("Gate waiting: {}: {}{days}.", clean(&r.title, TITLE_MAX), clean(&r.stage, 30)));
+        // A series row's title is already the whole sentence ("mkan listing series: script not signed … (7 films wait)").
+        let what = if r.kind == "series" { clean(&r.title, 120) } else { format!("{}: {}", clean(&r.title, TITLE_MAX), clean(&r.stage, 30)) };
+        parts.push(format!("Gate waiting: {what}{days}."));
     }
     let others = open.len().saturating_sub(usize::from(newest.is_some()));
     if others > 0 {

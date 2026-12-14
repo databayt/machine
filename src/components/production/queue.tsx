@@ -39,7 +39,7 @@ export function QueueTab({ repo, isAr, t, id, stamp, onPick }: { repo: string; i
     <ul className="flex flex-col divide-y divide-foreground/10 font-sans">
       {rows.map((r) => (
         <li key={`${r.kind}:${r.film}`} className="flex items-center gap-1">
-          <ListButton active={r.film === id} onClick={() => onPick(r.film)} className="items-center gap-2.5 py-1.5">
+          <ListButton active={r.kind !== "series" && r.film === id} onClick={() => r.kind !== "series" && onPick(r.film)} className="items-center gap-2.5 py-1.5">
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
               <span className="truncate text-sm">
                 <bdi dir="ltr">{r.title}</bdi>

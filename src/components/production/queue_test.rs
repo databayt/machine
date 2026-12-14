@@ -110,3 +110,26 @@ fn live_queue_and_readiness() {
     assert!(rows.iter().any(|r| r.film == "hogwarts-intro-long-sd-v001" && r.stage == "script" && r.kind == "gate"));
     assert!(rows.iter().any(|r| r.film == "hogwarts-tutorial-finance-v001" && r.stage == "look"));
 }
+
+/// The row kun's `video-jobs.mjs gates --json` prints for a daily series (databayt/kun#460): one row for every film that
+/// waits on the same standing approval.
+#[test]
+fn a_series_waiting_on_its_standing_approval_is_one_row_that_opens_no_film() {
+    let raw = json!({ "gates": [
+        { "id": "mkan-listing", "series": true, "gate": "script", "since": "2026-12-10T08:00:00.000Z", "days": 4, "hours": 96, "issue": null, "films": 7,
+          "text": "mkan listing series: script not signed for template card-v4 (7 films wait)",
+          "command": "node .claude/skills/produce/scripts/produce.mjs series sign mkan listing --gate script --template card-v4 --by <login>" },
+        { "id": "mkan-listing-k7397-v001", "gate": "version", "since": "2026-12-12T08:00:00.000Z", "days": 2,
+          "command": "node .claude/skills/produce/scripts/produce.mjs approve mkan-listing-k7397-v001 --gate version --version V001 --by <login>" }
+    ] });
+    let rows = gate_rows(&raw, &[], "mkan", "abdout", Some("/Users/me/kun"));
+    assert_eq!(rows.len(), 2);
+    let s = &rows[0];
+    assert_eq!((s.kind.as_str(), s.film.as_str(), s.stage.as_str(), s.days), ("series", "mkan-listing", "script", Some(4)));
+    assert_eq!(s.title, "mkan listing series: script not signed for template card-v4 (7 films wait)");
+    assert_eq!(s.command.as_deref(), Some("cd /Users/me/kun && node .claude/skills/produce/scripts/produce.mjs series sign mkan listing --gate script --template card-v4 --by abdout"));
+    // the film at its own version gate stays a film row
+    assert_eq!((rows[1].kind.as_str(), rows[1].film.as_str()), ("gate", "mkan-listing-k7397-v001"));
+    // another repo's menu does not show it
+    assert!(gate_rows(&raw, &[], "hogwarts", "abdout", None).is_empty());
+}

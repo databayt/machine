@@ -29,9 +29,9 @@ interface Line {
   since: string
 }
 
-/** One line under a row: "script gate · 21 days" for a gate, "next: storyboard · 3 days ago" for a film whose next stage is open. */
+/** One line under a row: "script gate · 21 days" for a gate or a series, "next: storyboard · 3 days ago" for a film whose next stage is open. */
 export function queueLine(r: Line, isAr: boolean, now: number): string {
-  if (r.kind === "gate") {
+  if (r.kind === "gate" || r.kind === "series") {
     const n = r.days ?? ageDays(r.since, now)
     return isAr ? `${copy.gateWord.ar} ${r.stage} · ${dayWords(n, true)}` : `${r.stage} ${copy.gateWord.en} · ${dayWords(n, false)}`
   }

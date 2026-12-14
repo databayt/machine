@@ -26,6 +26,8 @@ test("a gate says its wait, a next row says its age", () => {
   assert.equal(queueLine(gate, true, NOW), "بوابة script · 21 يوماً")
   // A gate without days counts from its start.
   assert.equal(queueLine({ ...gate, days: null }, false, NOW), "script gate · 21 days")
+  // A series row reads like a gate.
+  assert.equal(queueLine({ ...gate, kind: "series", days: 4 }, false, NOW), "script gate · 4 days")
   const next = { kind: "next", stage: "storyboard", days: null, since: "2026-12-11T12:00:00Z" }
   assert.equal(queueLine(next, false, NOW), "next: storyboard · 3 days ago")
   assert.equal(queueLine(next, true, NOW), "التالي: storyboard · منذ 3 أيام")
