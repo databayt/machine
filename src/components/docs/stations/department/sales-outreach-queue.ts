@@ -13,8 +13,8 @@ export interface Audience {
   opener: Text
   gate: Text
   state: Text
-  /** No list and no opener yet: its chart ends with nothing sent. */
-  planned?: boolean
+  /** The chart's end mark: `gap` partly built, `planned` no list and no opener yet (nothing is sent). */
+  status?: "gap" | "planned"
 }
 
 export interface QueueBrandDocs {
@@ -34,7 +34,7 @@ const funding = (brand: Text): Audience => ({
   lead: T(`Sponsors, investors, accelerators and grants for ${brand.en}.`, `الرعاة والمستثمرون والمسرّعات والمنح لـ${brand.ar}.`),
   list: T(`The funding board in the Databayt CRM: the programmes whose beneficiary is ${brand.en}.`, `لوحة التمويل في CRM داتابيت: البرامج التي المستفيد منها ${brand.ar}.`),
   opener: T("One per type (sponsor, investor, accelerator, grant), in Arabic and English.", "رسالة لكل نوع (راعٍ، مستثمر، مسرّعة، منحة)، بالعربية والإنجليزية."),
-  gate: T("Ten programmes are drawn at a time, and one yes covers the ten.", "تُسحب عشرة برامج في كل مرة، وموافقة واحدة تغطي العشرة."),
+  gate: T("Ten programmes are drawn at a time across every beneficiary, and one yes covers the ten.", "تُسحب عشرة برامج في كل مرة من كل المستفيدين، وموافقة واحدة تغطي العشرة."),
   state: T("Built in the Business department. Not in the app's Queue tab yet.", "مبني في قسم الأعمال. وليس بعد في تبويب الطابور بالتطبيق."),
 })
 
@@ -73,6 +73,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
         opener: T("First touch and handover with a claim link, in Arabic and English.", "المحاولة الأولى والتسليم برابط المطالبة، بالعربية والإنجليزية."),
         gate: PERSON,
         state: T("Partly built: drafts are written to an outbox.", "مبني جزئياً: المسودات تُكتب في صندوق صادر."),
+        status: "gap",
       },
       {
         id: "brokers",
@@ -83,6 +84,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
         opener: T("What is free, and at what price.", "ما المتاح، وبأي سعر."),
         gate: T("At most 2 a day, value first.", "رسالتان في اليوم على الأكثر، والفائدة أولاً."),
         state: T("Partly built: the directory and the price ask exist.", "مبني جزئياً: الدليل وسؤال الأسعار موجودان."),
+        status: "gap",
       },
       {
         id: "tenants",
@@ -93,6 +95,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
         opener: T("The homes that match what they asked for.", "المنازل المطابقة لما طلبوه."),
         gate: T("The job asks before it messages anyone.", "المهمة تسأل قبل أن تراسل أحداً."),
         state: T("Partly built.", "مبني جزئياً."),
+        status: "gap",
       },
     ],
   },
@@ -111,7 +114,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
         opener: T("Not written.", "لم تُكتب."),
         gate: PERSON,
         state: T("Planned.", "مخطط."),
-        planned: true,
+        status: "planned",
       },
       {
         id: "sponsors",
@@ -122,7 +125,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
         opener: T("Not written.", "لم تُكتب."),
         gate: PERSON,
         state: T("Planned.", "مخطط."),
-        planned: true,
+        status: "planned",
       },
     ],
   },
@@ -140,7 +143,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
         list: T("The website leads, found and checked by the leads script.", "عملاء المواقع، يجدهم ويفحصهم نص العملاء."),
         opener: T("One finding about their site and one build like it.", "ملاحظة واحدة عن موقعهم ومشروع شبيه."),
         gate: T("A person approves every first touch.", "يعتمد شخص كل رسالة أولى."),
-        state: T("Built for drafting. Not in the app's Queue tab yet.", "مبني للمسودات. وليس بعد في تبويب الطابور بالتطبيق."),
+        state: T("Built for drafting. The app's menu shows these leads under Kun, not in its Queue tab.", "مبني للمسودات. وقائمة التطبيق تعرض هؤلاء العملاء تحت كُن، لا في تبويب الطابور."),
       },
       {
         id: "partners",
@@ -151,7 +154,7 @@ export const QUEUE_BRANDS: QueueBrandDocs[] = [
         opener: T("Not written.", "لم تُكتب."),
         gate: PERSON,
         state: T("Planned as a queue.", "مخطط كطابور."),
-        planned: true,
+        status: "planned",
       },
       funding(T("Databayt", "داتابيت")),
     ],
@@ -162,7 +165,7 @@ const way = (a: Audience): FlowStep[] => [
   { kind: "start", text: a.list },
   { kind: "step", text: a.opener },
   { kind: "step", text: a.gate },
-  a.planned ? S("end", "Nothing is sent yet", "لا يُرسل شيء بعد", undefined, "planned") : S("end", "It goes out, and the reply comes back to you", "تخرج، ويعود الرد إليك"),
+  a.status === "planned" ? S("end", "Nothing is sent yet", "لا يُرسل شيء بعد", undefined, "planned") : S("end", "It goes out, and the reply comes back to you", "تخرج، ويعود الرد إليك", undefined, a.status),
 ]
 
 const QUEUE = `${ID}-outreach-queue`
