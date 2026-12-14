@@ -52,6 +52,9 @@ export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages[
     flow: [
       S("start", "Daily 07:00: the follow-up list", "يومياً 07:00: قائمة المتابعة"),
       S("step", "07:00 to 21:50, every 10 minutes: sync", "من 07:00 إلى 21:50، كل 10 دقائق: المزامنة"),
+      S("step", "Monday 09:30: sponsors and funding, ten programmes drawn for your yes", "الإثنين 09:30: الرعاة والتمويل، تُسحب عشرة برامج لموافقتك"),
+      S("step", "Tuesday 09:30: Databayt's business drafts. Nothing is sent", "الثلاثاء 09:30: مسودات شركات داتابيت. لا يُرسل شيء"),
+      S("step", "Wednesday 09:30: Mkan's host drafts. Nothing is sent", "الأربعاء 09:30: مسودات مضيفي مكان. لا يُرسل شيء"),
       S("step", "Thursday 09:00: the next wave is proposed (asks first)", "الخميس 09:00: تُقترح الموجة التالية (يسأل أولاً)"),
       S("end", "Every 15 minutes: the sprint job checks whether to take the next task", "كل 15 دقيقة: مهمة السبرنت تفحص هل تأخذ المهمة التالية"),
     ],
@@ -61,6 +64,7 @@ export const OUTREACH_TABS: Pick<SubPages, "queue" | "jobs"> & { plan: SubPages[
         items: [
           T("CRM activity and CRM digest.", "نشاط العملاء وملخص العملاء."),
           T("Watch CRM snapshot: it asks first.", "مراقبة لقطة العملاء: تسأل أولاً."),
+          T("Mkan's tenants and brokers already had their own daily jobs, under Leads.", "لمستأجري مكان ووسطائه مهامهم اليومية من قبل، ضمن العملاء المحتملين."),
         ],
       },
     ],
