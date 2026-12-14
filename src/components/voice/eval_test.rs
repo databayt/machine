@@ -296,6 +296,7 @@ fn fixed() -> Report {
             hotwords: true,
             hotword_count: 27,
             path: "clip",
+            page: None,
             folder: "/clips".into(),
             clips: 2,
         },
@@ -331,4 +332,14 @@ fn the_json_is_one_object() {
     assert_eq!(v["rows"][0]["group"], "ar");
     assert_eq!(v["names"][0]["hits"], 2);
     assert_eq!(v["models_skipped"][0]["name"], "turbo");
+}
+
+#[test]
+fn the_header_says_which_page_language_was_forced() {
+    let mut r = fixed();
+    assert!(!render_text(&r).contains("page forced") && render_json(&r).find("\"page\"").is_none(), "unchanged without --page");
+    r.header.page = Some("en");
+    assert!(render_text(&r).contains("path clip · page forced en · /clips"));
+    let v: serde_json::Value = serde_json::from_str(&render_json(&r)).unwrap();
+    assert_eq!(v["header"]["page"], "en");
 }

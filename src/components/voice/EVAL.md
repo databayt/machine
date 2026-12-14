@@ -67,7 +67,7 @@ it over.
 The folder is the argument, else `$KUN_VOICE_EVAL`, else `~/.kun/machine/voice-eval/`.
 
 ```
-Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--dept ID] [--no-hotwords] [--json] [--out FILE]
+Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--page ar|en] [--dept ID] [--no-hotwords] [--json] [--out FILE]
 ```
 
 On macOS the binary is inside the app bundle:
@@ -89,6 +89,7 @@ Kun.exe --voice-eval C:\clips --out scorecard.txt
 |---|---|
 | `--models` | Which models to score. Default: every model on disk. A model that is not on disk is skipped and named; nothing downloads. |
 | `--stream` | Score the conversation path (`session.rs`: pauses, interims, finals) instead of one pass per clip. |
+| `--page ar\|en` | Score every clip as if the page were in that language, in place of the language in the clip's name (`mixed` is otherwise the Arabic page). The header says `page forced ar` or `page forced en`. Without it nothing changes. With `--stream` or one pass alike. |
 | `--dept ID` | Hotwords as the app would build them for that department. |
 | `--no-hotwords` | Pass no hotwords: shows what the hotwords are worth. |
 | `--json` | The same data as one JSON object. |
@@ -97,6 +98,32 @@ Kun.exe --voice-eval C:\clips --out scorecard.txt
 The engine is always the local whisper, whatever `voice.engine` or `KUN_VOICE_ENGINE` says, so a baseline
 never depends on a remote worker. Exit code 0: scored. 1: nothing to score (no clips, or no model on disk).
 2: bad flags.
+
+## The language probe
+
+`Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]` measures what the speech engine
+does when the page's language is wrong (a live conversation forces the page's language on every decode, so Arabic spoken
+on an English page is decoded as English words). Each clip, resampled and padded as in the one-pass scorecard and with
+the same hotword prompt, is decoded three ways, one pass each: forced `en`, forced `ar`, and detecting (no language
+given, no re-run). Only numbers and language codes are printed or kept, never the words of a clip or of a decode.
+
+```
+clip             secs   forced en: conf    ms  wrong%   forced ar: conf    ms  wrong%   detect: lang  conf    ms  wrong%
+```
+
+- **conf** is the decoder's confidence: the mean probability of the text tokens of the decode (special and timestamp
+  tokens are left out; 0 when there are none).
+- **ms** is the time of that decode alone, after the model is loaded.
+- **wrong%** is the scorecard's own words-wrong measure (errors over reference words) against the clip's `.txt`. It is
+  `-` with `--cut`, because the reference no longer matches the audio.
+- **detect: lang** is the language the detecting decode named; its conf and wrong% are those of that decode.
+- **--cut SECONDS** keeps only the first SECONDS of each clip, a stand-in for a short piece of speech.
+
+Under the table, per clip language group (`ar`, `en`, `mixed`): the confidence of the forced decode in the clip's own
+language (`mixed` is dictated on the Arabic page) against the other forced decode, as min / median / max, and how many
+clips `detect` named the clip's own language. The question it answers: does confidence separate a right-language decode
+from a wrong-language one? `--json` carries the same rows and groups. It needs the models on disk like the scorecard
+does, and does not combine with `--stream`, `--page` or `--latency`.
 
 ## The latency report
 

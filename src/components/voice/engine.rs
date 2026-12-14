@@ -86,6 +86,22 @@ impl SttEngine for WhisperLocal {
     }
 }
 
+/// What one decode heard: the cleaned text, the language it ran in, and how sure the decoder was
+/// (the mean probability of its text tokens, 0.0 when it had none).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heard {
+    pub text: String,
+    pub lang: String,
+    pub conf: f32,
+}
+
+#[cfg_attr(not(feature = "voice"), allow(dead_code))]
+impl Heard {
+    fn pair(self) -> (String, String) {
+        (self.text, self.lang)
+    }
+}
+
 #[cfg(feature = "voice")]
 mod whisper {
     use std::{
@@ -95,7 +111,10 @@ mod whisper {
 
     use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
-    use super::super::{VoiceError, clean_transcript, needs_rerun};
+    use super::{
+        super::{VoiceError, clean_transcript, needs_rerun},
+        Heard,
+    };
 
     /// The loaded contexts, least recently used first: two slots, so a draft model and a final model
     /// stay loaded together and stop reloading each other.
@@ -133,7 +152,7 @@ mod whisper {
         }
     }
 
-    fn run(ctx: &WhisperContext, pcm: &[f32], language: Option<&str>, prompt: &str) -> Result<(String, String), VoiceError> {
+    fn run(ctx: &WhisperContext, pcm: &[f32], language: Option<&str>, prompt: &str) -> Result<Heard, VoiceError> {
         let mut state = ctx.create_state().map_err(|e| VoiceError::Whisper(e.to_string()))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(8);
@@ -151,14 +170,27 @@ mod whisper {
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
         state.full(params, pcm).map_err(|e| VoiceError::Whisper(e.to_string()))?;
-        let mut text = String::new();
+        let eot = ctx.token_eot();
+        let (mut text, mut sum, mut n) = (String::new(), 0.0_f32, 0_u32);
         for i in 0..state.full_n_segments() {
             if let Some(seg) = state.get_segment(i) {
                 text.push_str(&seg.to_str_lossy().map_err(|e| VoiceError::Whisper(e.to_string()))?);
+                // Text tokens only: ids at or above the end-of-text id are special or timestamp tokens.
+                for t in (0..seg.n_tokens()).filter_map(|j| seg.get_token(j)).filter(|t| t.token_id() < eot) {
+                    sum += t.token_probability();
+                    n += 1;
+                }
             }
         }
         let lang = whisper_rs::get_lang_str(state.full_lang_id_from_state()).unwrap_or("auto").to_string();
-        Ok((clean_transcript(&text), lang))
+        let conf = if n == 0 { 0.0 } else { sum / f32::from(u16::try_from(n).unwrap_or(u16::MAX)) };
+        Ok(Heard { text: clean_transcript(&text), lang, conf })
+    }
+
+    /// One pass, no re-run: forced to `lang` when given, else detected.
+    pub(super) fn probe(path: &Path, pcm: &[f32], lang: Option<&str>, prompt: &str) -> Result<Heard, VoiceError> {
+        let ctx = context(path)?;
+        run(&ctx, pcm, lang, prompt)
     }
 
     /// Blocking: transcribe `pcm` (16 kHz mono). With a hint, a wrong-language detection is re-run forced.
@@ -166,13 +198,13 @@ mod whisper {
         let ctx = context(path)?;
         if partial {
             // A draft: forced to the page's language when it has one, and never run twice.
-            return run(&ctx, pcm, hint, prompt);
+            return run(&ctx, pcm, hint, prompt).map(Heard::pair);
         }
-        let (text, lang) = run(&ctx, pcm, None, prompt)?;
-        if needs_rerun(&lang, hint) {
-            return run(&ctx, pcm, hint, prompt);
+        let first = run(&ctx, pcm, None, prompt)?;
+        if needs_rerun(&first.lang, hint) {
+            return run(&ctx, pcm, hint, prompt).map(Heard::pair);
         }
-        Ok((text, lang))
+        Ok(first.pair())
     }
 }
 
@@ -180,9 +212,13 @@ mod whisper {
 mod whisper {
     use std::path::Path;
 
-    use super::super::VoiceError;
+    use super::{super::VoiceError, Heard};
 
     pub(super) fn transcribe(_: &Path, _: &[f32], _: Option<&str>, _: &str, _: bool) -> Result<(String, String), VoiceError> {
+        Err(VoiceError::NotBuilt)
+    }
+
+    pub(super) fn probe(_: &Path, _: &[f32], _: Option<&str>, _: &str) -> Result<Heard, VoiceError> {
         Err(VoiceError::NotBuilt)
     }
 
@@ -201,6 +237,15 @@ mod whisper {
 /// `NotBuilt`, a model that will not load, or a failed pass.
 pub fn run_blocking(path: &Path, pcm: &[f32], lang: Option<&str>, prompt: &str, partial: bool) -> Result<(String, String), VoiceError> {
     whisper::transcribe(path, pcm, lang, prompt, partial)
+}
+
+/// Blocking: ONE whisper pass over 16 kHz mono `pcm`, with the decoder's confidence. `lang: Some(code)` forces that
+/// language; `None` detects it and reports what it found. No re-run: the eval measures what a single pass does.
+///
+/// # Errors
+/// `NotBuilt`, a model that will not load, or a failed pass.
+pub fn probe_blocking(path: &Path, pcm: &[f32], lang: Option<&str>, prompt: &str) -> Result<Heard, VoiceError> {
+    whisper::probe(path, pcm, lang, prompt)
 }
 
 /// Loads the model at `path` into a context slot.

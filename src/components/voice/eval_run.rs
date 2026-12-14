@@ -12,6 +12,7 @@ use tokio::runtime::Runtime;
 
 use super::{
     clips::{self, Found, Skip},
+    lang,
     report::{self, ClipScore, Header, Report, Warmup, Who},
     stream::Stream,
 };
@@ -23,7 +24,7 @@ use crate::voice::{
     queries::{kun_home, scope_from},
 };
 
-const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--dept ID] [--no-hotwords] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
+const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--page ar|en] [--dept ID] [--no-hotwords] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
 const NOT_BUILT: &str = "هذا الإصدار بلا الصوت، ابنِه بميزة `voice` · this build has no voice; build with the `voice` feature";
 
 /// What the command line asked for.
@@ -40,6 +41,10 @@ pub(super) struct Opts {
     pub(super) days: u32,
     /// The last N hours; wins over `days` when both are given.
     pub(super) hours: Option<u32>,
+    pub(super) lang_probe: bool,
+    pub(super) cut: Option<f64>,
+    /// The page language every clip is scored as, in place of the one in its name.
+    pub(super) page: Option<&'static str>,
 }
 
 fn parse_models(list: &str) -> Result<Vec<Model>, String> {
@@ -55,7 +60,7 @@ fn parse_models(list: &str) -> Result<Vec<Model>, String> {
 
 /// The flags after `--voice-eval`.
 pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None };
+    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().cloned().ok_or(format!("ينقص قيمة · {flag} needs a value"));
@@ -64,6 +69,9 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--no-hotwords" => o.hotwords = false,
             "--json" => o.json = true,
             "--latency" => o.latency = true,
+            "--lang-probe" => o.lang_probe = true,
+            "--cut" => o.cut = Some(lang::parse_cut(&value("--cut")?)?),
+            "--page" => o.page = Some(lang::parse_page(&value("--page")?)?),
             "--models" => o.models = parse_models(&value("--models")?)?,
             "--dept" => o.dept = Some(value("--dept")?),
             "--out" => o.out = Some(PathBuf::from(value("--out")?)),
@@ -74,6 +82,7 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
             _ => return Err("مجلد واحد فقط · one folder only".to_owned()),
         }
     }
+    lang::check(&o)?;
     Ok(o)
 }
 
@@ -94,7 +103,7 @@ fn f32_bytes(samples: &[f32]) -> Vec<u8> {
 }
 
 /// Prints `text` and, with `--out`, writes it to the file too (a Windows release build has no console).
-fn emit(text: &str, out: Option<&Path>) {
+pub(super) fn emit(text: &str, out: Option<&Path>) {
     let _ = writeln!(std::io::stdout(), "{text}");
     if let Some(path) = out
         && let Err(e) = std::fs::write(path, format!("{text}\n"))
@@ -126,6 +135,9 @@ pub fn main(args: &[String]) -> Option<i32> {
         emit(NOT_BUILT, o.out.as_deref());
         return Some(1);
     }
+    if o.lang_probe {
+        return Some(lang::main(&o));
+    }
     let result = scorecard(&o);
     engine::evict_all();
     Some(match result {
@@ -140,7 +152,7 @@ pub fn main(args: &[String]) -> Option<i32> {
     })
 }
 
-fn hotword_list(o: &Opts) -> Vec<String> {
+pub(super) fn hotword_list(o: &Opts) -> Vec<String> {
     if !o.hotwords {
         return Vec::new();
     }
@@ -148,7 +160,7 @@ fn hotword_list(o: &Opts) -> Vec<String> {
     hotwords::hotword_list_in(&vocab, &scope_from(o.dept.as_deref(), None, None, None).as_scope())
 }
 
-fn ready_models(want: &[Model]) -> (Vec<(Model, PathBuf)>, Vec<Skip>) {
+pub(super) fn ready_models(want: &[Model]) -> (Vec<(Model, PathBuf)>, Vec<Skip>) {
     let (mut ready, mut skipped) = (Vec::new(), Vec::new());
     for &m in want {
         let path = model::model_path(m);
@@ -199,7 +211,7 @@ fn decode_clip(local: &engine::WhisperLocal, ctx: &Ctx<'_>, hint: &str, samples:
 }
 
 /// Loads the model cold and runs one silent decode, so neither lands in the clips' numbers.
-fn warm_up(model: &str, path: &Path) -> Result<Warmup, String> {
+pub(super) fn warm_up(model: &str, path: &Path) -> Result<Warmup, String> {
     engine::evict_all();
     let started = Instant::now();
     engine::warm(path).map_err(|e| e.to_string())?;
@@ -215,15 +227,15 @@ fn run_model(o: &Opts, model: Model, path: PathBuf, ctx: &Ctx<'_>) -> Result<(Ve
     let scores = if o.stream {
         let draft = Some(model::model_path(Model::DEFAULT)).filter(|p| model::is_ready(p, Model::DEFAULT));
         let mut stream = Stream::new(path, draft, ctx.words);
-        score_all(id, ctx, &mut |c, samples, rate| stream.decode(c.tags.lang.hint(), samples, rate))
+        score_all(id, ctx, &mut |c, samples, rate| stream.decode(lang::page_hint(o.page, c.tags.lang), samples, rate))
     } else {
         let local = local_engine(engine::load_config(), path);
-        score_all(id, ctx, &mut |c, samples, rate| decode_clip(&local, ctx, c.tags.lang.hint(), samples, rate))
+        score_all(id, ctx, &mut |c, samples, rate| decode_clip(&local, ctx, lang::page_hint(o.page, c.tags.lang), samples, rate))
     };
     Ok((scores, warm))
 }
 
-fn nothing(why: &str, skipped: &[Skip]) -> String {
+pub(super) fn nothing(why: &str, skipped: &[Skip]) -> String {
     let lines = skipped.iter().map(|s| format!("  {}: {}", s.name, s.reason));
     std::iter::once(why.to_owned()).chain(lines).collect::<Vec<_>>().join("\n")
 }
@@ -265,6 +277,7 @@ fn scorecard(o: &Opts) -> Result<Report, String> {
             hotwords: o.hotwords,
             hotword_count: words.len(),
             path: if o.stream { "stream" } else { "clip" },
+            page: o.page,
             folder: dir.display().to_string(),
             clips: found.clips.len(),
         },

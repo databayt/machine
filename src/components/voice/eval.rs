@@ -4,11 +4,13 @@
 //! This file holds the pure scoring, and its definitions are frozen: every later speech change is judged against
 //! them. Both sides are normalised (`normalise`), split on whitespace, and aligned by word-level Levenshtein
 //! distance. WER is pooled over a group: (substitutions + deletions + insertions) divided by reference words.
-//! `eval_clips.rs` reads clips, `eval_run.rs` runs them, `eval_stream.rs` is the conversation path and
+//! `eval_clips.rs` reads clips, `eval_run.rs` runs them, `eval_lang.rs` probes the wrong page language, `eval_stream.rs` is the conversation path and
 //! `eval_report.rs` pools and prints.
 
 #[path = "eval_clips.rs"]
 mod clips;
+#[path = "eval_lang.rs"]
+mod lang;
 #[path = "eval_report.rs"]
 mod report;
 #[path = "eval_run.rs"]
