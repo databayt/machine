@@ -156,8 +156,9 @@ export const VIDEO_MORE: Page[] = [
         head: T("What it knows", "ما يعرفه"),
         items: [
           T("These docs: what a gate or a stage is, which tool is on which ladder, what media-qa checks.", "هذه الوثائق: ما البوابة وما المرحلة، وأي أداة على أي سلّم، وماذا يفحص media-qa."),
-          T("A short note from the ledger with each turn: the open film, its stage, the gates waiting, the tools not ready.", "ملاحظة قصيرة من السجل مع كل دورة: الفيلم المفتوح ومرحلته والبوابات المنتظِرة والأدوات غير الجاهزة."),
+          T("A short note from the ledger with each turn: the film that changed last and its next stage, the gates waiting, and how many other films are open.", "ملاحظة قصيرة من السجل مع كل دورة: آخر فيلم تغيّر ومرحلته التالية، والبوابات المنتظِرة، وعدد الأفلام المفتوحة الأخرى."),
           T("The film mirror: a summary of each film, with no script text and no media. Films waiting on a person come first.", "مرآة الأفلام: ملخص لكل فيلم، بلا نص سكربت ولا وسائط. والأفلام المنتظِرة لشخص أولاً."),
+          T("Both are in the code and not live yet: they work once kun is deployed and an app release carries them.", "كلاهما في الكود وليس في الخدمة بعد: يعملان حين يُنشر kun ويحملهما إصدار من التطبيق."),
         ],
       },
       {

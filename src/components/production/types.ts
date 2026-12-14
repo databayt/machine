@@ -16,7 +16,8 @@ export type FilmSummary = { id: string, title: string, brand: string, slug: stri
 updated: string, next: string | null, focus: Array<string>, };
 
 /**
- * One line of the queue. `kind` is `gate` (a person must approve `stage`) or `next` (`stage` is open for work).
+ * One line of the queue. `kind` is `gate` (a person must approve `stage`), `series` (a daily series waits on its standing
+ * approval: one row for all its films, `film` is the series key and no film opens from it) or `next` (`stage` is open for work).
  */
 export type QueueRow = { film: string, title: string, kind: string, stage: string, 
 /**

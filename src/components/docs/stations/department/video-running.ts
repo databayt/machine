@@ -113,6 +113,7 @@ export const productionPages = (ready: Page[]): Page[] => [
           T("Look: after the visual stage, judged on cheap stills.", "الشكل: بعد مرحلة المرئيات، ويُحكم عليه من صور ثابتة رخيصة."),
           T("Version: one exact revision, only after its QA passed.", "النسخة: مراجعة واحدة بعينها، ولا تكون إلا بعد نجاح فحصها."),
           T("Publish: names the place, and only after the version is on the CDN.", "النشر: يسمّي المكان، ولا يكون إلا بعد أن تصير النسخة على الشبكة."),
+          T("A daily series, such as the mkan listing reels, is one row. Its script, look and publish are signed once for the whole series with `produce series sign`, and the row opens no film.", "السلسلة اليومية، مثل ريلز عقارات مكان، صف واحد. يُوقَّع السكربت والشكل والنشر مرة واحدة للسلسلة كلها بالأمر produce series sign، ولا يفتح الصف فيلماً."),
         ],
       },
       {
