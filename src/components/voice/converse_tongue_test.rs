@@ -186,6 +186,29 @@ fn the_early_decode_answers_the_close_only_for_the_same_audio_in_the_same_langua
     assert_eq!(inner.decodes.load(Ordering::SeqCst), 5, "other audio: decoded again");
 }
 
+/// Decodes early, and fails every final decode.
+struct FailsAtTheClose;
+
+impl Transcriber for FailsAtTheClose {
+    fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
+        if job.early.is_some() { Ok(("most of it".into(), job.lang.clone().unwrap_or_else(|| "en".into()))) } else { Err(VoiceError::Model("no decode".into())) }
+    }
+}
+
+#[test]
+fn a_final_decode_that_fails_falls_back_to_the_early_decode_of_the_piece_in_the_same_language() {
+    let tap = LangTap::new(Arc::new(FailsAtTheClose), None);
+    tap.transcribe(&early_job(&tone(1.0), Some("en"))).unwrap();
+    let got = tap.transcribe(&final_job(&tone(1.5), Some("en"))).expect("the early words stand in");
+    assert_eq!(got, ("most of it".to_owned(), "en".to_owned()));
+    assert_eq!(tap.next_piece().map(|p| (p.n, p.lang)), Some((0, Some("en".to_owned()))), "the piece is numbered and carries its language");
+    // Nothing early for this piece: the failure is the answer.
+    assert!(tap.transcribe(&final_job(&tone(1.2), Some("en"))).is_err());
+    // An early decode in another language is no stand-in.
+    tap.transcribe(&early_job(&tone(1.0), Some("ar"))).unwrap();
+    assert!(tap.transcribe(&final_job(&tone(1.5), Some("en"))).is_err());
+}
+
 #[test]
 fn the_tap_pairs_each_piece_with_the_language_it_was_decoded_in() {
     let tap = LangTap::new(Hears::new(vec![]), None);

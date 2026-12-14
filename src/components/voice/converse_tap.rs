@@ -87,11 +87,22 @@ impl Transcriber for LangTap {
             return self.decode_early(job, loud);
         }
         // The same audio in the same language as the early decode: its answer is this job's answer, and the piece is
-        // numbered as always. Other audio or another language decodes again.
+        // numbered as always. Other audio or another language decodes again; when that decode fails, the early decode of
+        // the same piece in the same language stands in (most of the words, not none: what a draft's words did before a
+        // conversation stopped making drafts).
         let cached = if job.draft { None } else { self.early.lock().ok().and_then(|mut e| e.take()) };
-        let hit = cached.filter(|(pcm, lang, _)| *pcm == job.pcm && *lang == job.lang).map(|(_, _, res)| res);
+        let (hit, spare) = match cached {
+            Some((pcm, lang, res)) if lang == job.lang => {
+                if pcm == job.pcm {
+                    (Some(res), None)
+                } else {
+                    (None, Some(res))
+                }
+            }
+            _ => (None, None),
+        };
         let piece = (!job.draft).then(|| self.count.fetch_add(1, Ordering::SeqCst));
-        let res = hit.map_or_else(|| self.inner.transcribe(job), Ok);
+        let res = hit.map_or_else(|| self.inner.transcribe(job).or_else(|e| spare.ok_or(e)), Ok);
         // The session answers a final job with `Final` or `Error` unless it decoded to no words: only those are queued.
         let merged = self.hold.as_ref().map_or(0, |h| h.merged());
         if let Some(n) = piece.map(|n| n + merged)

@@ -114,6 +114,9 @@ decode and on every reply, so Arabic spoken on an English page was decoded as En
 - **The reply follows the decoder.** The language of a turn is the one its piece was decoded in (`ar` or `en`), else the
   script of its words, else the page's. The early stream asks the brain in the language of its own early decode. The tap
   keeps an early decode for the close only for the same audio in the same language.
+- **A final decode that fails** falls back to the early decode of the same piece in the same language when there is one
+  (most of the words, as a draft's words did before drafts were turned off). With none, the screen shows the error, and
+  the line clears when the next words are heard.
 - **At the start** both languages are made ready: the brief for each (`talk::warm`) and each voice. A voice that is
   missing fails quietly there. On Windows the start-up notice names every language with no installed voice, whatever the
   page's, so a turn in the other language is not a surprise: its reply stays text and the turn still ends.
