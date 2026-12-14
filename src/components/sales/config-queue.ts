@@ -13,6 +13,7 @@ export const slideCopy = {
   cancel: { en: "Cancel", ar: "إلغاء" },
   save: { en: "Save", ar: "حفظ" },
   ok: { en: "OK", ar: "حسنًا" },
+  kept: { en: "Approved lists keep the old text", ar: "القوائم المعتمدة تحتفظ بالنص القديم" },
   loopNumbers: { en: "Loop numbers", ar: "أرقام الحلقة" },
   school: { en: "School", ar: "المدرسة" },
   job: { en: "Job", ar: "المهمة" },

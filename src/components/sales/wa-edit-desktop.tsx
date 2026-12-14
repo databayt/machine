@@ -10,7 +10,7 @@ import { tr } from "@/components/chat/config"
 
 import { slideCopy } from "./config-queue"
 
-export type SaveAlert = { text: string; done: boolean }
+export type SaveAlert = { text: string; done: boolean; /** Saved, but these approved lists kept the old words. */ kept?: string[] }
 
 type Props = { isAr: boolean; name: string; text: string; busy: boolean; alert: SaveAlert | null; onText: (text: string) => void; onSave: () => void; onDismiss: () => void; onClose: () => void }
 
@@ -65,7 +65,7 @@ export function WaEditDesktop({ isAr, name, text, busy, alert, onText, onSave, o
         {alert ? (
           <div role="alert" className="border-border/60 flex items-center justify-center gap-3 border-t px-4 py-3">
             <p dir="auto" className="text-sm">
-              {alert.text}
+              {alert.kept ? `${t(slideCopy.kept)}: ${alert.kept.join(", ")}` : alert.text}
             </p>
             <Button variant="outline" size="sm" onClick={alert.done ? onClose : onDismiss}>
               {t(slideCopy.ok)}

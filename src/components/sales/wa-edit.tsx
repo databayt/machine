@@ -100,7 +100,7 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
       .save(text)
       .then((kept) => {
         onSaved()
-        if (kept.length) setAlert({ text: `Approved lists keep the old text: ${kept.join(", ")}`, done: true })
+        if (kept.length) setAlert({ text: `Approved lists keep the old text: ${kept.join(", ")}`, done: true, kept })
         else onClose()
       })
       .catch((e: unknown) => setAlert({ text: e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String(e.message) : String(e), done: false }))
