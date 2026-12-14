@@ -19,6 +19,9 @@ export const lineCopy = {
   },
   pairScan: { en: "On the phone: WhatsApp Business › Settings › Linked devices › Link a device, then scan.", ar: "على الهاتف: واتساب للأعمال ‹ الإعدادات ‹ الأجهزة المرتبطة ‹ ربط جهاز، ثم امسح الرمز." },
   pairType: { en: "On the phone: Linked devices › Link a device › Link with phone number instead, then type the code.", ar: "على الهاتف: الأجهزة المرتبطة ‹ ربط جهاز ‹ الربط برقم الهاتف، ثم اكتب الرمز." },
+  pairUnread: { en: "Could not check the number.", ar: "تعذّر التحقق من الرقم." },
+  pairEmpty: { en: "No code came back. Wait a moment and try again.", ar: "لم يصل رمز. انتظر قليلًا ثم حاول من جديد." },
+  pairRetry: { en: "Retry", ar: "أعد المحاولة" },
   chatStages: {
     new: { en: "New", ar: "جديدة" },
     warm: { en: "Warm", ar: "دافئة" },

@@ -23,6 +23,8 @@ export function LinePairing({ lang }: { lang: Locale }) {
   const [pair, setPair] = useState<LinePair | null>(null)
   const [number, setNumber] = useState("")
   const [asking, setAsking] = useState(false)
+  const [unread, setUnread] = useState(false)
+  const [empty, setEmpty] = useState(false)
   const run = useAction()
   const step = pair ? pairStep(pair) : null
 
@@ -30,6 +32,7 @@ export function LinePairing({ lang }: { lang: Locale }) {
     // A failed read keeps what is on screen; the line's own error already shows above.
     const next = await linePairState().catch(() => null)
     if (next) setPair((shown) => mergePair(shown, next))
+    setUnread(!next)
   }, [])
 
   useEffect(() => {
@@ -41,11 +44,20 @@ export function LinePairing({ lang }: { lang: Locale }) {
     return () => clearInterval(timer)
   }, [step, read])
 
-  if (!pair) return null
+  if (!pair)
+    return unread ? (
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="text-destructive me-auto text-xs">{t(lineCopy.pairUnread)}</span>
+        <Pill onClick={() => void read()}>{t(lineCopy.pairRetry)}</Pill>
+      </div>
+    ) : null
   const start = () => {
     setAsking(false)
     void run.run(async () => {
-      setPair(await linePair(number.trim() || null))
+      setEmpty(false)
+      const next = await linePair(number.trim() || null)
+      setPair(next)
+      setEmpty(pairStep(next) === "idle")
     })
   }
   return (
@@ -79,6 +91,7 @@ export function LinePairing({ lang }: { lang: Locale }) {
           </Pill>
         </div>
       )}
+      {empty && step === "idle" ? <span className="text-destructive text-xs">{t(lineCopy.pairEmpty)}</span> : null}
       {step === "waiting" && pair.code ? (
         <div className="flex flex-col items-center gap-1">
           <Num className="text-2xl font-medium tracking-widest">{codeText(pair.code)}</Num>
