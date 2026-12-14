@@ -100,8 +100,8 @@ fn the_groups_set_the_own_language_against_the_other() {
     assert_eq!(ar.matching, Stats { min: 0.70, median: 0.80, max: 0.90 }, "an Arabic clip's own decode is the ar one");
     assert_eq!(ar.other, Stats { min: 0.30, median: 0.40, max: 0.50 });
     assert_eq!(ar.detect_right, 2);
-    assert_eq!(g[1].matching.median, 0.95, "an English clip's own decode is the en one");
-    assert_eq!(g[1].other.median, 0.20);
+    assert_eq!(g[1].matching, Stats { min: 0.95, median: 0.95, max: 0.95 }, "an English clip's own decode is the en one");
+    assert_eq!(g[1].other, Stats { min: 0.20, median: 0.20, max: 0.20 });
     assert_eq!((g[2].matching.max, g[2].detect_right), (0.85, 1), "a mixed clip is dictated on the Arabic page");
     assert!(summarize(&[]).is_empty());
 }
