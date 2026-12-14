@@ -8,6 +8,7 @@ use super::{
 };
 
 /// The rate asked of `say`.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
 pub(super) const SAY_RATE: u32 = 24_000;
 
 /// Reads the samples of a 16-bit PCM WAV (the first channel when there are several). A data chunk whose size is unset or too
@@ -15,6 +16,7 @@ pub(super) const SAY_RATE: u32 = 24_000;
 ///
 /// # Errors
 /// What is wrong with the file.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
 pub(super) fn parse_wav(bytes: &[u8]) -> Result<Speech, String> {
     if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return Err("not a WAV file".into());
@@ -43,6 +45,7 @@ pub(super) fn parse_wav(bytes: &[u8]) -> Result<Speech, String> {
 }
 
 /// Appends `secs` of silence to a sentence, when it has any sound: the pause between two spoken sentences.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
 pub(super) fn pad_silence(speech: &mut Speech, secs: f64) {
     if speech.pcm.is_empty() {
         return;

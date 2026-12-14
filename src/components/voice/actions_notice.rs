@@ -4,18 +4,21 @@
 
 use std::sync::{Arc, atomic::AtomicU32};
 
-use crate::voice::{converse::ConverseSink, types::ConverseEvent};
+use crate::voice::converse::ConverseSink;
 
 /// A voice of this quality or better (2 enhanced, 3 premium) needs no hint.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
 const GOOD_ENOUGH: i64 = 2;
 
 /// Whether to show the hint: no language asked about has a voice of enough quality. `None` is no voice at all.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
 #[must_use]
 pub(super) fn wants_notice(best: &[Option<i64>]) -> bool {
     best.iter().all(|q| q.is_none_or(|q| q < GOOD_ENOUGH))
 }
 
 /// The hint, in the conversation's language (English when it is not known).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only the macOS voice uses it
 #[must_use]
 pub(super) fn notice_text(lang: Option<&str>) -> &'static str {
     if lang == Some("ar") {
@@ -38,6 +41,7 @@ fn asked(lang: Option<&str>) -> Vec<&'static str> {
 /// must still be the current one when the answer comes.
 #[cfg(target_os = "macos")]
 pub(super) fn check(lang: Option<&str>, session: u32, active: Arc<AtomicU32>, sink: ConverseSink) {
+    use crate::voice::types::ConverseEvent;
     use std::sync::atomic::Ordering;
     let (said, langs) = (lang.map(str::to_owned), asked(lang));
     let _ = std::thread::Builder::new().name("kun-voice-notice".into()).spawn(move || {
