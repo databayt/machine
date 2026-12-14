@@ -67,6 +67,8 @@ pub(super) async fn voice_converse_start(
     let tell = sink.clone();
     Ok(SESSIONS.start(|id, active| {
         notice::check(lang.as_deref(), id, active.clone(), tell);
+        // kun runs as several instances, each slow on its first request: wake them now and while this conversation is open.
+        super::talk::keep_awake(id, active.clone());
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         cfg.session.interims = ready.interims;
         (cfg.history, cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (history, dept, repo, sub, block, now);

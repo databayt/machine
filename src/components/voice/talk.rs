@@ -24,6 +24,9 @@ mod read;
 use read::{Reader, Step};
 #[path = "talk_timing.rs"]
 mod timing;
+#[path = "talk_wake.rs"]
+mod wake;
+pub(super) use wake::keep as keep_awake;
 
 pub(super) const PATH: &str = "/api/machine/talk";
 /// The longest one streamed reply may take.
