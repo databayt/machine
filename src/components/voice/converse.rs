@@ -23,6 +23,10 @@ mod conf;
 mod lang;
 #[path = "converse_early.rs"]
 mod early;
+#[path = "converse_floor.rs"]
+mod floor;
+#[path = "converse_heard.rs"]
+mod heard;
 #[path = "converse_handle.rs"]
 mod handle;
 #[path = "converse_hold.rs"]
@@ -113,8 +117,10 @@ enum Cmd {
     SpecBrain(u32, BrainEvent, Instant),
     SpecEnd(u32),
     Audio(u32, Result<Speech, String>),
+    /// The wait for the words of closed piece `.0` is over (`converse_floor.rs`).
+    NoWords(u32),
     SpeakEnd(u32),
-    /// The 700 ms after turn `.0` began are up (`converse_ack.rs`).
+    /// The wait after turn `.0` began are up (`converse_ack.rs`).
     AckDue(u32),
 }
 
@@ -161,6 +167,10 @@ struct Actor {
     track: clock::Tracker,
     log: Option<TurnLog>,
     ack: ack::Ack,
+    /// Whether the person has the floor (`converse_floor.rs`).
+    floor: floor::Floor,
+    /// What was heard of the latest reply (`converse_heard.rs`).
+    spoken: heard::Spoken,
     /// The dead-mic notice, held while a reply plays (`converse_notice.rs`).
     mic: notice::Notice,
 }
@@ -172,6 +182,7 @@ impl Actor {
                 Cmd::Pcm(pcm) => self.on_pcm(pcm),
                 Cmd::Playing(on) => {
                     self.playing = on;
+                    self.spoken.playing(on, Instant::now());
                     let row = self.track.playing(on, Instant::now());
                     self.logged(row);
                     self.mic.playing(on);
@@ -180,6 +191,8 @@ impl Actor {
                     self.muted = on;
                     if on {
                         self.drop_spec();
+                        self.floor.answered();
+                        self.release();
                     }
                 }
                 Cmd::Interrupt => {
@@ -207,6 +220,10 @@ impl Actor {
                 Cmd::SpecBrain(id, ev, at) => self.on_spec_event(id, ev, at),
                 Cmd::SpecEnd(id) => self.on_spec_end(id),
                 Cmd::Audio(turn, res) => self.on_audio(turn, res),
+                Cmd::NoWords(piece) => {
+                    self.floor.give_up(piece);
+                    self.release();
+                }
                 Cmd::AckDue(turn) => self.on_ack_due(turn),
                 Cmd::SpeakEnd(turn) => {
                     if let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) {
@@ -239,31 +256,12 @@ impl Actor {
         self.logged(row);
     }
 
-    fn on_pcm(&mut self, pcm: Vec<f32>) {
-        if self.muted || self.stopping {
-            return;
-        }
-        let now = Instant::now();
-        let outs = self.barge.push(&pcm);
-        for out in &outs {
-            if let vad::Out::Piece(p) = out {
-                self.track.piece_closed(now, p.len());
-            }
-        }
-        self.void_spec();
-        let spoke = outs.iter().any(|o| matches!(o, vad::Out::Piece(_))) || self.barge.current().is_some();
-        if !spoke {
-            self.barged = false;
-        } else if self.playing && !self.barged && self.turn > 0 {
-            self.barged = true;
-            self.cut_off(true);
-        }
-        self.session.feed(pcm);
-    }
-
     fn on_session(&mut self, ev: SessionEvent) {
         let session = self.id;
         let piece = matches!(ev, SessionEvent::Final { .. } | SessionEvent::Error { .. }).then(|| self.tap.next_piece()).flatten();
+        if matches!(ev, SessionEvent::Final { .. } | SessionEvent::Error { .. }) {
+            self.floor.answered();
+        }
         match ev {
             SessionEvent::Level { rms, .. } => {
                 self.emit(ConverseEvent::Level { session, rms });

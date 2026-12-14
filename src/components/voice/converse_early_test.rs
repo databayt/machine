@@ -217,6 +217,10 @@ fn a_reply_in_flight_blocks_the_early_brain() {
     let r = rig(FakeBrain::new(vec![BrainEvent::Delta("Well. ".into())], true));
     r.feed(&utterance());
     r.wait("first words", |e| e.iter().any(|x| matches!(x, ConverseEvent::ReplyAudio { .. })));
+    // The page played them: only what was heard stays in the history (`converse_heard.rs`).
+    r.h.playing(true);
+    std::thread::sleep(Duration::from_millis(20));
+    r.h.playing(false);
     // A second question while the first reply is still going: its history is only known once that reply is cut off.
     r.feed(&speech_then_part_of_the_pause());
     std::thread::sleep(Duration::from_millis(200));

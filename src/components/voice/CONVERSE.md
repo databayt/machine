@@ -13,6 +13,12 @@ mic (page) ─feed─▶ VAD session ─UserFinal─▶ brain (kun /api/machine/
      barge-in: a VAD piece opens while the page is playing ─▶ BargeIn, reply cancelled
 ```
 
+## Who has the floor (`converse_floor.rs`, machine#231)
+Kun does not start talking over the person. While their piece is open, or closed with its words not back yet (up to 800 ms),
+no acknowledgement is said and the reply's audio waits. Words cancel that reply (both halves are asked as one, below); a
+noise with no words only delays it. Once a reply is audible, speech over it cuts it, and the history keeps only the
+sentences that had started playing, ending "…" (`converse_heard.rs`).
+
 ## Early final (`converse_early.rs`)
 The pause that ends a turn is 500 ms (`HANGOVER_FRAMES`). Waiting for it, then decoding, then asking the brain puts all three
 in a row. The early final overlaps them:
@@ -39,7 +45,7 @@ A cancelled early brain is still one call to kun's talk route (and its monthly c
 - **First sound sooner** (`converse_split.rs`): the first piece of a reply is cut at its first comma once the open text is
   over 40 characters, if that leaves at least 20 characters; after it the 120-character rule applies.
 - **A sign of listening** (`converse_ack.rs`, off unless `ConverseConfig.ack`): "Mm." / "Okay." (ar: "طيب." / "أيوه.") are
-  rendered when the conversation starts. 700 ms into a turn, with no audio of the reply ready and the turn before not acked,
+  rendered when the conversation starts. 1.5 s into a turn, with no audio of the reply ready and the turn before not acked,
   one is sent as the reply's `reply_audio` with `seq` 0; the reply's own sentences follow from `seq` 1, so the page's
   in-order queue needs no change. The turn log's `first_audio` stays the first real sentence (`Tracker::ack`).
 - **Patience mid-thought** (`converse_hold.rs`): when the early decode ends on a connective or a filler (and, but, so,

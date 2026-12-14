@@ -1,8 +1,8 @@
-//! A sign of listening: when the person has finished and nothing of the reply can be heard yet after 700 ms, Kun says a
+//! A sign of listening: when the person has finished and nothing of the reply can be heard yet after 1.5 s, Kun says a
 //! short "Mm." or "Okay." first. The clips are rendered once, in the background, when the conversation starts.
 //!
 //! The ack goes to the page as the reply's first `reply_audio`: it takes `seq` 0 and the reply's own sentences follow
-//! from `seq` 1, so the page's in-order queue plays it first and gap-free, and nothing about ordering changes. It is not
+//! from `seq` 1, so the page's in-order queue plays it first and gap-free, and nothing about ordering changes. It is not said while the person is talking (`converse_floor.rs`). It is not
 //! `track.audio`: the turn log's `first_audio` stays the first real sentence (`converse_clock.rs`, `Tracker::ack`).
 
 use std::{
@@ -10,28 +10,27 @@ use std::{
     time::{Duration, Instant},
 };
 
-use base64::Engine as _;
-
 use super::{
     Actor, Cmd,
     io::{Speaker, Speech},
 };
-use crate::voice::{say_names, types::ConverseEvent};
+use crate::voice::say_names;
 
-/// How long after the turn closed with no audio ready before an ack is said.
-pub(super) const ACK_AFTER: Duration = Duration::from_millis(700);
+/// How long after the turn closed with no audio ready before an ack is said. A usual reply is ready about 1.1 s after
+/// the close, so only a slow one is acknowledged: at 700 ms the clip held back the reply itself (machine#231).
+pub(super) const ACK_AFTER: Duration = Duration::from_millis(1500);
 
 /// The acknowledgements, per language.
 const CLIPS: [(&str, [&str; 2]); 2] = [("en", ["Mm.", "Okay."]), ("ar", ["طيب.", "أيوه."])];
 
-/// Whether to say an ack: 700 ms have passed since the turn closed, no audio of the reply is ready, the turn before was
+/// Whether to say an ack: 1.5 s have passed since the turn closed, no audio of the reply is ready, the turn before was
 /// not acked, and the turn did not adopt an early stream that already has audio.
 #[must_use]
 pub(super) fn should_ack(closed_at: Instant, now: Instant, first_audio_ready: bool, last_turn_acked: bool, early_adopted: bool) -> bool {
     now.saturating_duration_since(closed_at) >= ACK_AFTER && !first_audio_ready && !last_turn_acked && !early_adopted
 }
 
-/// A turn waiting for its 700 ms.
+/// A turn waiting for its wait.
 struct Armed {
     turn: u32,
     closed_at: Instant,
@@ -103,23 +102,21 @@ impl Actor {
         });
     }
 
-    /// The 700 ms of `turn` are up: say the ack when `should_ack` agrees.
+    /// The wait of `turn` are up: say the ack when `should_ack` agrees.
     pub(super) fn on_ack_due(&mut self, turn: u32) {
+        let talking = self.talking();
         let Some(armed) = self.ack.armed.take().filter(|a| a.turn == turn) else { return };
         let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
-        if self.stopping || !should_ack(armed.closed_at, Instant::now(), r.audio_seq > 0, armed.last_acked, armed.early_adopted && r.audio_seq > 0) {
+        if self.stopping || talking || !should_ack(armed.closed_at, Instant::now(), r.audio_seq > 0 || !r.held.is_empty(), armed.last_acked, armed.early_adopted && r.audio_seq > 0) {
             return;
         }
         let Some(clip) = self.ack.clip(&armed.lang, turn) else { return };
         let seq = r.audio_seq;
         r.audio_seq += 1;
         self.ack.acked = Some(turn);
-        let bytes: Vec<u8> = clip.pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
-        #[allow(clippy::cast_precision_loss)] // a clip is a few thousand samples
-        let secs = clip.pcm.len() as f64 / f64::from(clip.sample_rate.max(1));
-        self.track.ack(Instant::now() + Duration::from_secs_f64(secs));
-        let pcm = base64::engine::general_purpose::STANDARD.encode(bytes);
-        self.emit(ConverseEvent::ReplyAudio { session: self.id, turn, seq, sample_rate: clip.sample_rate, pcm });
+        self.spoken.sent(String::new(), clip.secs());
+        self.track.ack(Instant::now() + Duration::from_secs_f64(clip.secs()));
+        self.emit(super::floor::audio_event(self.id, turn, seq, &clip));
     }
 }
 

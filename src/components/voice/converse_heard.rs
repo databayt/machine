@@ -1,0 +1,62 @@
+//! What the person actually heard of the latest reply (machine#231). The reply is written and voiced faster than it
+//! plays, so when it is cut off the history would otherwise hold words nobody heard, and Kun would go on as if they had.
+
+use std::time::Instant;
+
+use super::super::types::ChatTurn;
+
+/// The latest turn's audio: each clip's sentence (empty for an acknowledgement) and length, and how long it has played.
+#[derive(Default)]
+pub(super) struct Spoken {
+    clips: Vec<(String, f64)>,
+    played: f64,
+    since: Option<Instant>,
+}
+
+impl Spoken {
+    /// A clip left for the page.
+    pub(super) fn sent(&mut self, sentence: String, secs: f64) {
+        self.clips.push((sentence, secs));
+    }
+
+    /// The page says its audio started or stopped.
+    pub(super) fn playing(&mut self, on: bool, at: Instant) {
+        if let Some(since) = self.since.take() {
+            self.played += at.saturating_duration_since(since).as_secs_f64();
+        }
+        self.since = on.then_some(at);
+    }
+
+    /// The reply was cut at `at`: its line in `history` (the last one, when it is Kun's) keeps the sentences that had
+    /// started playing, marked "…" when some did not, and goes when none had. A reply with no audio was read on screen,
+    /// so it stays whole.
+    pub(super) fn cut(&self, at: Instant, history: &mut Vec<ChatTurn>) {
+        if self.clips.is_empty() || history.last().is_none_or(|t| t.role != "assistant") {
+            return;
+        }
+        let played = self.played + self.since.map_or(0.0, |s| at.saturating_duration_since(s).as_secs_f64());
+        let (mut start, mut heard, mut missed) = (0.0, Vec::new(), false);
+        for (sentence, secs) in &self.clips {
+            if !sentence.is_empty() {
+                if start < played {
+                    heard.push(sentence.trim());
+                } else {
+                    missed = true;
+                }
+            }
+            start += secs;
+        }
+        if !missed {
+            return;
+        }
+        if heard.is_empty() {
+            history.pop();
+        } else if let Some(line) = history.last_mut() {
+            line.text = format!("{} …", heard.join(" "));
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "converse_heard_test.rs"]
+mod tests;

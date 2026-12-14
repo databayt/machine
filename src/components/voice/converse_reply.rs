@@ -1,6 +1,7 @@
 //! The reply half of the conversation actor: a turn starts, the brain writes, the voice says it, or it is cut off.
 
 use std::{
+    collections::VecDeque,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -8,8 +9,6 @@ use std::{
     },
     time::Instant,
 };
-
-use base64::Engine as _;
 
 use super::{
     super::{
@@ -36,6 +35,10 @@ pub(super) struct Reply {
     pub(super) speak_done: bool,
     pub(super) errored: bool,
     pub(super) audio_seq: u32,
+    /// Sentences handed to the voice whose audio is not back yet, in order.
+    pub(super) sentences: VecDeque<String>,
+    /// Audio that waits for the person to stop talking (`converse_floor.rs`).
+    pub(super) held: Vec<(String, Speech)>,
     /// When the turn began (`converse_join.rs`).
     pub(super) began: Instant,
 }
@@ -54,6 +57,7 @@ impl Actor {
             self.cut_off(false);
         }
         self.turn += 1;
+        self.spoken = super::heard::Spoken::default();
         let (session, turn) = (self.id, self.turn);
         let row = self.track.turn(piece, Self::ready_at(early.as_ref()), &lang);
         self.logged(row);
@@ -99,6 +103,8 @@ impl Actor {
             speak_done: false,
             errored: false,
             audio_seq: 0,
+            sentences: VecDeque::new(),
+            held: Vec::new(),
             began: Instant::now(),
         });
         if let Some(spec) = early {
@@ -121,6 +127,7 @@ impl Actor {
                 r.text.push_str(&text);
                 for s in r.split.push(&text) {
                     if let Some(tx) = &r.speak_tx {
+                        r.sentences.push_back(s.clone());
                         let _ = tx.send(s);
                         self.track.mark(clock::Stage::FirstSentence, now);
                     }
@@ -142,6 +149,7 @@ impl Actor {
     pub(super) fn on_brain_end(&mut self, turn: u32) {
         let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
         if let (Some(rest), Some(tx)) = (r.split.finish(), &r.speak_tx) {
+            r.sentences.push_back(rest.clone());
             let _ = tx.send(rest);
             self.track.mark(clock::Stage::FirstSentence, Instant::now());
         }
@@ -153,14 +161,13 @@ impl Actor {
     pub(super) fn on_audio(&mut self, turn: u32, res: Result<Speech, String>) {
         let session = self.id;
         let Some(r) = self.reply.as_mut().filter(|r| r.turn == turn) else { return };
+        // Every sentence gets exactly one answer from the voice, in order.
+        let sentence = r.sentences.pop_front().unwrap_or_default();
         match res {
             Ok(speech) if !speech.pcm.is_empty() => {
-                let bytes: Vec<u8> = speech.pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
-                let seq = r.audio_seq;
-                r.audio_seq += 1;
                 self.track.audio(Instant::now());
-                let pcm = base64::engine::general_purpose::STANDARD.encode(bytes);
-                self.emit(ConverseEvent::ReplyAudio { session, turn, seq, sample_rate: speech.sample_rate, pcm });
+                r.held.push((sentence, speech));
+                self.release();
             }
             Ok(_) => {}
             Err(msg) => {
@@ -172,7 +179,7 @@ impl Actor {
     }
 
     pub(super) fn maybe_finish(&mut self, turn: u32) {
-        if !self.reply.as_ref().is_some_and(|r| r.turn == turn && r.brain_done && r.speak_done) {
+        if !self.reply.as_ref().is_some_and(|r| r.turn == turn && r.brain_done && r.speak_done && r.held.is_empty()) {
             return;
         }
         let source = self.reply.as_ref().and_then(|r| r.source).unwrap_or(ReplySource::None);
@@ -186,6 +193,7 @@ impl Actor {
     pub(super) fn cut_off(&mut self, by_voice: bool) {
         self.emit(ConverseEvent::BargeIn { session: self.id, turn: self.turn });
         self.drop_reply();
+        self.spoken.cut(Instant::now(), &mut self.history);
         let row = self.track.interrupted(Instant::now(), by_voice);
         self.logged(row);
     }

@@ -52,10 +52,10 @@ fn run(delay: u64) -> Vec<ConverseEvent> {
 
 #[test]
 fn a_slow_reply_is_preceded_by_the_ack_as_seq_0_and_its_own_sentences_follow() {
-    assert_eq!(audio(&run(1500)), [(1, 0, true), (1, 1, false)]);
+    assert_eq!(audio(&run(2500)), [(1, 0, true), (1, 1, false)]);
 }
 
 #[test]
-fn a_reply_whose_first_sentence_comes_before_700_ms_is_never_acked() {
+fn a_reply_whose_first_sentence_comes_before_the_wait_is_over_is_never_acked() {
     assert_eq!(audio(&run(20)), [(1, 0, false)]);
 }
