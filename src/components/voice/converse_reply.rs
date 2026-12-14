@@ -122,6 +122,7 @@ impl Actor {
                 self.emit(ConverseEvent::ReplyDelta { session, turn, text });
             }
             BrainEvent::Handoff { dept, text } => self.emit(ConverseEvent::HandedOff { session, turn, dept, text }),
+            BrainEvent::Timing(t) => self.track.timing(t),
             BrainEvent::Done(source) => r.source = Some(source),
             BrainEvent::Error { code, msg } => {
                 if !std::mem::replace(&mut r.errored, true) {

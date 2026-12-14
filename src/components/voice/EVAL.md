@@ -100,8 +100,9 @@ never depends on a remote worker. Exit code 0: scored. 1: nothing to score (no c
 
 ## The latency report
 
-`Kun --voice-eval --latency [--days N] [--json]` prints the turn log's report instead (7 days by default). It
-needs no clips and no model. The app writes one line of numbers per voice turn to
+`Kun --voice-eval --latency [--days N | --hours N] [--json]` prints the turn log's report instead (7 days by default;
+`--hours N` shows the last N hours instead, and wins when both are given, so a before and an after can be compared by
+the `v` of their rows). It needs no clips and no model. The app writes one line of numbers per voice turn to
 `~/.kun/machine/voice-turns.jsonl`: stage times in milliseconds, the language, the speech model, where the
 reply came from. Never the words, and the file never leaves the computer (the gate sync reads `prompts.jsonl`
 only). Three kinds of turn:
@@ -118,6 +119,26 @@ to silence 200 ms. A stage passes when its p90 is inside the budget. A turn cut 
 flushed by Stop has no pause to subtract: it is tagged `forced` and left out of the end-of-turn number.
 ChatGPT-seat sessions expose no stages; the report shows their count, success rate and time to live from
 `voice-metrics.jsonl`.
+
+### What a row also holds
+
+Three fields are not in the generated `types.ts` (the page never sets them); all are numbers or short ids, never words, and a row
+from an older app without them still reads:
+
+- `v`: the app version, stamped by the writer on every row of every mode.
+- `early`: written only when `true`: a live reply that came from the early stream (the brain was asked in the pause, before it ended).
+- `kun`: Converse only, when kun's server sent its `timing` event (CONVERSE.md): `auth`, `brief`, `notes`, `ledger`, `model`, `total`
+  (ms, each held to ten minutes), `from` (where the brief came from), `found` (what the knowledge search did), `tin`, `read`, `write`
+  (tokens, each held to 10 000 000). Absent keys are not written. Example row:
+  `{"at":"1797154756","mode":"converse","lang":"en","model":"base","source":"haiku","forced":false,"kun":{"auth":41,"brief":3,"notes":182,"ledger":96,"model":640,"total":905,"from":"memory","found":"hit","tin":3120,"read":0,"write":0},"early":true,"v":"0.3.16","ms":{"endpoint":500,"transcript":300,"first_token":1400}}`
+
+In the Converse block, after `first token`, these lines count only the rows that carry `kun`; none has a budget:
+`kun: sign-in`, `kun: brief`, `kun: knowledge search`, `kun: budget check`, `kun: model's first word`, `kun: whole server`, and
+`road and app`: the wait for the first token (first token minus transcript) less the server's `total`, never below 0. It is the
+road to kun and back plus this app's own work. Below the block, one line of counts:
+`kun counts: brief memory 12, shared 3; notes hit 10, none 5; prompt cache read on 9 of 15 timed turns; early stream answered 7 of 20 turns`
+(brief sources, knowledge search states, timed turns that read the prompt cache, Converse turns the early stream answered). The
+`--json` form carries the same data, the counts under `counts`.
 
 ## Reading the table
 

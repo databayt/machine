@@ -107,6 +107,9 @@ pub fn speech_end(closed: Instant, hangover: Duration, forced: bool) -> Instant 
 const MAX_PENDING: usize = 32;
 
 /// The turn in progress: its clock and what the page and the reply have done so far.
+#[path = "converse_kun.rs"]
+mod kun;
+
 #[derive(Debug)]
 struct Open {
     clock: TurnClock,
@@ -121,6 +124,7 @@ struct Open {
     acked: Option<Instant>,
     /// The code of why the brain failed (`talk_why.rs`), a word and never what was said.
     why: Option<&'static str>,
+    kun: kun::Mark,
 }
 
 /// Owns the lifecycle of the turns of one conversation and returns each finished turn's row. Pure: every time is passed in.
@@ -176,7 +180,7 @@ impl Tracker {
             None => TurnClock::start(at, true),
         };
         clock.mark(Stage::Transcript, at);
-        let open = Open { clock, lang: lang.to_owned(), source: None, cut: false, playing: false, got_audio: false, quiet: None, acked: None, why: None };
+        let open = Open { clock, lang: lang.to_owned(), source: None, cut: false, playing: false, got_audio: false, quiet: None, acked: None, why: None, kun: kun::Mark::default() };
         self.open = Some(open);
         prev
     }
@@ -283,6 +287,9 @@ impl Tracker {
             forced: o.clock.forced(),
             audio_ms: None,
             why: o.why.map(str::to_owned),
+            kun: o.kun.timing,
+            early: o.kun.early,
+            v: None,
             ms: o.clock.ms(),
         })
     }

@@ -8,6 +8,10 @@ use serde::Serialize;
 
 use super::{SeatSession, TurnMode, TurnRow};
 
+#[path = "turnlog_counts.rs"]
+mod counts_impl;
+pub use counts_impl::Counts;
+
 /// One measure: how many turns carried both its ends, p50 and p90, and the budget it is held to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Measure {
@@ -52,6 +56,8 @@ pub struct Report {
     /// Turns that failed, counted by the code of why (`offline`, `cap`, ...); empty when none did.
     pub failed: BTreeMap<String, usize>,
     pub seat: SeatSummary,
+    /// What the Converse rows say about the brain: where the brief came from, notes states, cache reads, early answers.
+    pub counts: Counts,
 }
 
 struct Spec {
@@ -75,11 +81,25 @@ fn times_real(r: &TurnRow) -> Option<u32> {
     (took > 0).then(|| u32::try_from(audio * 100 / took).unwrap_or(u32::MAX))
 }
 
+/// The first token's wait minus the server's own `total`, for rows that carry the server's timing; never below 0.
+fn road_and_app(r: &TurnRow) -> Option<u32> {
+    let wait = r.ms.first_token?.saturating_sub(r.ms.transcript?);
+    Some(wait.saturating_sub(r.kun.as_ref()?.total?))
+}
+
 const CONVERSE: &[Spec] = &[
     ms("end of turn", Some(500), |r| if r.forced { None } else { r.ms.endpoint }),
     // Words ready before the end of turn (the early final) wait 0 ms after it.
     ms("transcript", Some(300), |r| r.ms.transcript.zip(r.ms.endpoint).map(|(t, e)| t.saturating_sub(e))),
     ms("first token", None, |r| span(r.ms.first_token, r.ms.transcript)),
+    ms("kun: sign-in", None, |r| r.kun.as_ref()?.auth),
+    ms("kun: brief", None, |r| r.kun.as_ref()?.brief),
+    ms("kun: knowledge search", None, |r| r.kun.as_ref()?.notes),
+    ms("kun: budget check", None, |r| r.kun.as_ref()?.ledger),
+    ms("kun: model's first word", None, |r| r.kun.as_ref()?.model),
+    ms("kun: whole server", None, |r| r.kun.as_ref()?.total),
+    // What the server did not spend: the road to kun and back, plus this app's own work.
+    ms("road and app", None, road_and_app),
     ms("first sentence", Some(500), |r| span(r.ms.first_sentence, r.ms.transcript)),
     ms("audio ready", None, |r| span(r.ms.audio_ready, r.ms.first_sentence)),
     ms("first audio", Some(200), |r| span(r.ms.first_audio, r.ms.first_sentence)),
@@ -167,6 +187,7 @@ pub fn report(rows: &[TurnRow], seat: &[SeatSession]) -> Report {
         ],
         failed: failed_by_code(rows),
         seat: seat_summary(seat),
+        counts: Counts::of(rows),
     }
 }
 
@@ -214,6 +235,9 @@ pub fn render(r: &Report) -> String {
                 show(x.p50, x.unit),
                 show(x.p90, x.unit)
             );
+        }
+        if m.mode == TurnMode::Converse {
+            out.push_str(&r.counts.line());
         }
     }
     if !r.failed.is_empty() {

@@ -253,3 +253,23 @@ fn the_row_keeps_the_end_of_turn_and_dates_the_early_stages_honestly() {
     assert!(first_sentence >= 500, "the voice got its first sentence at the close or later: {m:?}");
     assert!(m.audio_ready.is_some() && m.first_audio.is_some());
 }
+
+#[test]
+fn an_early_answer_keeps_its_timing_and_the_row_says_early() {
+    use crate::voice::turnlog::KunTiming;
+    let t = KunTiming { total: Some(900), notes: Some(180), found: Some("hit".into()), ..KunTiming::default() };
+    let brain = Arc::new(FakeBrain { script: vec![BrainEvent::Timing(t.clone()), BrainEvent::Done(ReplySource::Haiku)], echo: true, hang: false, seen: Mutex::new(Vec::new()), cancelled: AtomicUsize::new(0) });
+    let (r, rows) = logging_rig(brain);
+    r.feed(&speech_then_part_of_the_pause());
+    briefed(&r, 1);
+    std::thread::sleep(Duration::from_millis(200));
+    r.feed(&room(1.0));
+    r.wait("reply done", |e| done(e, 1));
+    r.h.playing(true);
+    r.h.playing(false);
+    let got = wait_rows(&rows, 1);
+    r.close();
+    assert_eq!(got[0].kun, Some(t));
+    assert!(got[0].early, "{got:?}");
+    assert_eq!(r.brain.seen.lock().unwrap().len(), 1, "the brain was asked once, on the early decode");
+}

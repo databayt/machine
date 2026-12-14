@@ -23,7 +23,7 @@ use crate::voice::{
     queries::{kun_home, scope_from},
 };
 
-const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--dept ID] [--no-hotwords] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N] [--json] [--out FILE]";
+const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream] [--dept ID] [--no-hotwords] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
 const NOT_BUILT: &str = "هذا الإصدار بلا الصوت، ابنِه بميزة `voice` · this build has no voice; build with the `voice` feature";
 
 /// What the command line asked for.
@@ -38,6 +38,8 @@ pub(super) struct Opts {
     pub(super) out: Option<PathBuf>,
     pub(super) latency: bool,
     pub(super) days: u32,
+    /// The last N hours; wins over `days` when both are given.
+    pub(super) hours: Option<u32>,
 }
 
 fn parse_models(list: &str) -> Result<Vec<Model>, String> {
@@ -53,7 +55,7 @@ fn parse_models(list: &str) -> Result<Vec<Model>, String> {
 
 /// The flags after `--voice-eval`.
 pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7 };
+    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().cloned().ok_or(format!("ينقص قيمة · {flag} needs a value"));
@@ -65,6 +67,7 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--models" => o.models = parse_models(&value("--models")?)?,
             "--dept" => o.dept = Some(value("--dept")?),
             "--out" => o.out = Some(PathBuf::from(value("--out")?)),
+            "--hours" => o.hours = Some(value("--hours")?.parse().map_err(|_| "--hours يحتاج عددًا صحيحًا · --hours needs a whole number".to_owned())?),
             "--days" => o.days = value("--days")?.parse().map_err(|_| "--days يحتاج عددًا صحيحًا · --days needs a whole number".to_owned())?,
             flag if flag.starts_with("--") => return Err(format!("خيار غير معروف · unknown option {flag}")),
             dir if o.dir.is_none() => o.dir = Some(dir.to_owned()),
@@ -72,6 +75,11 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
         }
     }
     Ok(o)
+}
+
+/// The latency window in seconds: `--hours` when given, else `--days`.
+pub(super) fn window_secs(o: &Opts) -> u64 {
+    o.hours.map_or_else(|| u64::from(o.days) * 86_400, |h| u64::from(h) * 3_600)
 }
 
 /// The engine the scorecard uses. Always the local whisper, whatever `voice.engine` or `KUN_VOICE_ENGINE` says:
@@ -111,7 +119,7 @@ pub fn main(args: &[String]) -> Option<i32> {
     };
     // The latency arm: the turn log's own report, no clips and no model involved.
     if o.latency {
-        emit(&super::super::turnlog::latency_main(o.days, o.json), o.out.as_deref());
+        emit(&super::super::turnlog::latency_main(window_secs(&o), o.json), o.out.as_deref());
         return Some(0);
     }
     if !cfg!(feature = "voice") {

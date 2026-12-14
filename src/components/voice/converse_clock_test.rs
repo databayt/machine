@@ -254,3 +254,46 @@ fn a_reply_that_follows_the_ack_without_a_pause_is_heard_when_the_ack_ends() {
     let row = t.reply_done(ReplySource::Haiku).expect("row");
     assert_eq!(row.ms.first_audio, Some(1_200));
 }
+
+// ───────────── what kun's server said ─────────────
+
+fn server(total: u32) -> super::super::super::turnlog::KunTiming {
+    super::super::super::turnlog::KunTiming { total: Some(total), ..Default::default() }
+}
+
+#[test]
+fn the_row_keeps_the_first_server_timing_and_the_early_flag() {
+    let base = Instant::now();
+    let mut t = open_turn(base);
+    t.timing(server(900));
+    t.timing(server(5));
+    t.early();
+    let row = t.reply_done(ReplySource::Haiku).unwrap();
+    assert_eq!(row.kun, Some(server(900)));
+    assert!(row.early);
+    assert_eq!(row.v, None, "the writer stamps the version");
+}
+
+#[test]
+fn a_turn_without_them_has_neither_and_an_empty_timing_is_not_kept() {
+    let base = Instant::now();
+    let mut t = open_turn(base);
+    t.timing(super::super::super::turnlog::KunTiming::default());
+    let row = t.reply_done(ReplySource::Haiku).unwrap();
+    assert_eq!((row.kun, row.early), (None, false));
+    let mut none = tracker();
+    none.timing(server(1));
+    none.early();
+    assert!(none.flush().is_none(), "nothing open, nothing recorded");
+}
+
+#[test]
+fn the_next_turn_starts_clean() {
+    let base = Instant::now();
+    let mut t = open_turn(base);
+    t.timing(server(900));
+    t.early();
+    assert!(t.turn(None, base + ms(3_000), "en").is_some());
+    let row = t.reply_done(ReplySource::Haiku).unwrap();
+    assert_eq!((row.kun, row.early), (None, false));
+}

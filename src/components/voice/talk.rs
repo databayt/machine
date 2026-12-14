@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::{
     converse::io::{Brain, BrainEvent, BrainRequest, NowNote},
+    turnlog::KunTiming,
     types::ReplySource,
 };
 use crate::network::api::HttpApi;
@@ -21,6 +22,8 @@ use why::{Why, failure_text, should_retry};
 #[path = "talk_read.rs"]
 mod read;
 use read::{Reader, Step};
+#[path = "talk_timing.rs"]
+mod timing;
 
 pub(super) const PATH: &str = "/api/machine/talk";
 /// The longest one streamed reply may take.
@@ -85,6 +88,8 @@ pub(super) enum Wire {
     Handoff { dept: String, text: String },
     Done,
     Error(String),
+    /// Where the server spent the time (measurement only).
+    Timing(KunTiming),
 }
 
 /// A `data: {...}` line; anything else (comments, `event:` lines, an unknown type) is nothing.
@@ -96,6 +101,7 @@ pub(super) fn parse_line(line: &str) -> Option<Wire> {
     match v["type"].as_str()? {
         "delta" => text("text").map(Wire::Delta),
         "handoff" => Some(Wire::Handoff { dept: text("dept")?, text: text("text")? }),
+        "timing" => timing::parse(&v).map(Wire::Timing),
         "done" => Some(Wire::Done),
         "error" => Some(Wire::Error(text("reason").unwrap_or_default())),
         _ => None,

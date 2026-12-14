@@ -5,7 +5,7 @@ use std::{fs, path::PathBuf};
 use super::{
     clips::{Skip, discover, load_names, parse_wav, resolve_dir, wav_bytes},
     report::{ClipScore, Header, Report, Warmup, Who, names_blocks, refused_list, render_json, render_text, rows},
-    run::{local_engine, parse_opts},
+    run::{local_engine, parse_opts, window_secs},
     *,
 };
 use crate::{
@@ -221,7 +221,14 @@ fn flags_parse_and_bad_ones_are_refused() {
     let d = parse_opts(&[]).unwrap();
     assert_eq!((d.models.len(), d.hotwords, d.latency, d.days), (3, true, false, 7));
     assert_eq!(parse_opts(&strings(&["--latency", "--days", "3"])).unwrap().days, 3);
-    for bad in [&["--nope"][..], &["--models", "huge"], &["--models"], &["a", "b"], &["--days", "x"]] {
+    assert_eq!(d.hours, None);
+    let h = parse_opts(&strings(&["--latency", "--hours", "6"])).unwrap();
+    assert_eq!((h.hours, window_secs(&h)), (Some(6), 21_600));
+    let both = parse_opts(&strings(&["--days", "3", "--hours", "2"])).unwrap();
+    assert_eq!(window_secs(&both), 7_200, "hours win");
+    assert_eq!(window_secs(&parse_opts(&strings(&["--days", "3"])).unwrap()), 259_200);
+    assert_eq!(parse_opts(&strings(&["--hours", "x"])).err().unwrap(), "--hours يحتاج عددًا صحيحًا · --hours needs a whole number");
+    for bad in [&["--nope"][..], &["--models", "huge"], &["--models"], &["a", "b"], &["--days", "x"], &["--hours", "-1"], &["--hours"]] {
         assert!(parse_opts(&strings(bad)).is_err(), "{bad:?}");
     }
     assert_eq!(main(&strings(&["--agent"])), None);

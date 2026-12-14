@@ -46,6 +46,7 @@ impl Reader {
                     self.spoke = true;
                     emit(BrainEvent::Handoff { dept, text });
                 }
+                Some(Wire::Timing(t)) => emit(BrainEvent::Timing(t)),
                 Some(Wire::Done) => {
                     emit(BrainEvent::Done(ReplySource::Haiku));
                     return Step::Finished;

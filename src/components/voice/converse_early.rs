@@ -114,6 +114,7 @@ impl Actor {
     /// The held stream is the turn `turn`: what it said is replayed (its first words keep their own time), and the
     /// rest of the stream goes straight to the turn.
     pub(super) fn adopt(&mut self, spec: Spec, turn: u32) {
+        self.track.early();
         for (at, ev) in spec.held {
             self.on_brain_at(turn, ev, at);
         }

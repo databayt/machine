@@ -58,3 +58,22 @@ fn a_handoff_counts_as_words() {
     r.push(b"data: {\"type\":\"handoff\",\"dept\":\"tech\",\"text\":\"fix\"}\n", &mut |_| {});
     assert!(r.spoke());
 }
+
+#[test]
+fn a_timing_is_passed_on_and_is_not_words() {
+    let mut r = Reader::new("en");
+    let mut events = Vec::new();
+    let line = "data: {\"type\":\"timing\",\"ms\":{\"total\":905},\"brief\":\"memory\"}\n";
+    assert_eq!(r.push(line.as_bytes(), &mut |e| events.push(e)), Step::More);
+    assert!(!r.spoke(), "a timing alone is not a word");
+    assert!(matches!(events.as_slice(), [BrainEvent::Timing(t)] if t.total == Some(905) && t.from.as_deref() == Some("memory")), "{events:?}");
+    assert_eq!(r.end(&mut |_| {}), Err(Why::Empty));
+}
+
+#[test]
+fn a_timing_that_does_not_parse_changes_nothing() {
+    let (events, steps, ended) = run(&["data: {\"type\":\"timing\",\"ms\":\"x\"}\n", "data: {\"type\":\"delta\",\"text\":\"Hi\"}\n"], true);
+    assert_eq!(steps, [Step::More, Step::More]);
+    assert_eq!(events, [BrainEvent::Delta("Hi".into()), BrainEvent::Done(ReplySource::Haiku)]);
+    assert_eq!(ended, Some(Ok(())));
+}

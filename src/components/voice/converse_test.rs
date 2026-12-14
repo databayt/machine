@@ -673,3 +673,20 @@ fn a_dead_mic_with_no_reply_playing_is_told_at_once() {
     r.wait("the notice", |e| silent_inputs(e) == 1);
     r.close();
 }
+
+#[test]
+fn a_timing_from_the_brain_reaches_the_row_and_the_page_hears_nothing_of_it() {
+    use super::super::turnlog::KunTiming;
+    let t = KunTiming { total: Some(905), model: Some(640), from: Some("memory".into()), ..KunTiming::default() };
+    let brain = FakeBrain::new(vec![BrainEvent::Delta("Hello there. ".into()), BrainEvent::Timing(t.clone()), BrainEvent::Done(ReplySource::Haiku)], false);
+    let (r, rows) = logging_rig(brain);
+    r.feed(&utterance());
+    r.wait("reply done", |e| done(e, 1));
+    r.h.playing(true);
+    r.h.playing(false);
+    let got = wait_rows(&rows, 1);
+    let events = r.close();
+    assert_eq!(got[0].kun, Some(t));
+    let words: String = events.iter().filter_map(|e| if let ConverseEvent::ReplyDelta { text, .. } = e { Some(text.as_str()) } else { None }).collect();
+    assert_eq!(words, "Hello there. ", "a timing is no words");
+}

@@ -11,7 +11,6 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use ts_rs::TS;
 
 /// No stage lasts longer than ten minutes: a larger value is a bug or a clock jump.
@@ -152,6 +151,18 @@ pub struct TurnRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(skip)]
     pub why: Option<String>,
+    /// What kun's server reported about the turn (`timing` event): numbers and fixed codes. Not in `types.ts`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub kun: Option<KunTiming>,
+    /// The reply came from the early stream: the brain was asked before the pause ended. Written only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[ts(skip)]
+    pub early: bool,
+    /// The app version, stamped by the writer on every row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub v: Option<String>,
     #[serde(default)]
     pub ms: StageMs,
 }
@@ -174,6 +185,8 @@ pub fn clean(row: TurnRow) -> TurnRow {
         source: short_id(row.source),
         gate: short_id(row.gate),
         why: short_id(row.why),
+        kun: row.kun.map(KunTiming::cleaned),
+        v: None,
         audio_ms: row.audio_ms.map(|x| x.min(MAX_MS)),
         ms: row.ms.capped(),
         ..row
@@ -198,9 +211,12 @@ pub fn append_in(dir: &Path, row: &TurnRow) -> std::io::Result<()> {
 /// voice turn.
 pub fn append(row: TurnRow) {
     let Ok(dir) = crate::pack::machine_dir() else { return };
-    let mut row = clean(row);
-    row.at = unix_now().to_string();
-    let _ = append_in(&dir, &row);
+    let _ = append_in(&dir, &stamped(row));
+}
+
+/// The row as it is written: cleaned, then stamped with the time and the app version whatever the caller sent.
+fn stamped(row: TurnRow) -> TurnRow {
+    TurnRow { at: unix_now().to_string(), v: Some(env!("CARGO_PKG_VERSION").to_owned()), ..clean(row) }
 }
 
 /// `voice_turn_log` — the page's one row per dictation or spoken reply. Async, so the append never runs on the UI thread.
@@ -223,59 +239,22 @@ pub fn read_in(dir: &Path, since_unix: u64) -> Vec<TurnRow> {
         .collect()
 }
 
-/// One ChatGPT-seat session, from a row of `voice-metrics.jsonl`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SeatSession {
-    /// The session went live.
-    pub ok: bool,
-    pub engine: Option<String>,
-    /// Press to briefed, in ms.
-    pub briefed_ms: Option<u32>,
-    /// Press to live, in ms.
-    pub live_ms: Option<u32>,
-    /// Why a failed session failed.
-    pub reason: Option<String>,
-    /// Unix seconds.
-    pub at: u64,
-}
-
-fn seat_from(v: &Value) -> Option<SeatSession> {
-    if v.get("probe").and_then(Value::as_bool).unwrap_or(false) {
-        return None;
-    }
-    let ms = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| u32::try_from(n).unwrap_or(u32::MAX));
-    let text = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
-    let at = v.get("at").and_then(|a| a.as_u64().or_else(|| a.as_str()?.parse().ok())).unwrap_or(0);
-    Some(SeatSession {
-        ok: v.get("ok").and_then(Value::as_bool).unwrap_or(false),
-        engine: text("engine"),
-        briefed_ms: ms("briefed_ms"),
-        live_ms: ms("live_ms"),
-        reason: text("reason"),
-        at,
-    })
-}
-
-/// The seat sessions written at or after `since_unix`, probes and broken lines left out.
-#[must_use]
-pub fn read_seat_in(dir: &Path, since_unix: u64) -> Vec<SeatSession> {
-    lines_of(dir, SEAT_FILE)
-        .iter()
-        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
-        .filter_map(|v| seat_from(&v))
-        .filter(|s| s.at >= since_unix)
-        .collect()
-}
-
+#[path = "turnlog_kun.rs"]
+mod kun_impl;
+use kun_impl::is_false;
+pub use kun_impl::KunTiming;
+#[path = "turnlog_seat.rs"]
+mod seat_impl;
+pub use seat_impl::{SeatSession, read_seat_in};
 #[path = "turnlog_report.rs"]
 mod report_impl;
-pub use report_impl::{Measure, ModeReport, Report, SeatSummary, percentile, render, report};
+pub use report_impl::{Counts, Measure, ModeReport, Report, SeatSummary, percentile, render, report};
 
-/// The report over the last `days` days of both files under the machine folder: rendered text, or its JSON.
+/// The report over the last `window_secs` seconds of both files under the machine folder: rendered text, or its JSON.
 #[must_use]
-pub fn latency_main(days: u32, json: bool) -> String {
+pub fn latency_main(window_secs: u64, json: bool) -> String {
     let Ok(dir) = crate::pack::machine_dir() else { return "no machine folder".to_owned() };
-    let since = unix_now().saturating_sub(u64::from(days) * 86_400);
+    let since = unix_now().saturating_sub(window_secs);
     let r = report(&read_in(&dir, since), &read_seat_in(&dir, since));
     if json { serde_json::to_string_pretty(&r).unwrap_or_default() } else { render(&r) }
 }

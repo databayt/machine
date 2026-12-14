@@ -13,6 +13,9 @@ fn row(mode: TurnMode, ms: StageMs) -> TurnRow {
         forced: false,
         audio_ms: None,
         why: None,
+        kun: None,
+        early: false,
+        v: None,
         ms,
     }
 }
@@ -269,4 +272,119 @@ fn the_report_counts_failed_turns_by_code_when_there_are_any() {
     assert_eq!(r.failed.get("offline"), Some(&2));
     assert_eq!(r.failed.get("cap"), Some(&1));
     assert!(render(&r).contains("failed turns: 3 (cap 1, offline 2)"), "{}", render(&r));
+}
+
+// ───────────── what kun's server said ─────────────
+
+fn timed(first_token: u32, transcript: u32, total: u32) -> TurnRow {
+    let mut r = converse(400, transcript, 900, 1_100);
+    r.ms.first_token = Some(first_token);
+    r.kun = Some(KunTiming { total: Some(total), auth: Some(40), ..KunTiming::default() });
+    r
+}
+
+#[test]
+fn clean_caps_the_server_numbers_and_drops_codes_that_are_not_ids() {
+    let mut r = row(TurnMode::Converse, StageMs::default());
+    r.kun = Some(KunTiming {
+        auth: Some(u32::MAX),
+        total: Some(700_000),
+        model: Some(5),
+        tin: Some(99_999_999),
+        read: Some(3),
+        from: Some("memory".into()),
+        found: Some("the secret plan".into()),
+        ..KunTiming::default()
+    });
+    r.v = Some("sent by the caller".into());
+    let k = clean(r).kun.unwrap();
+    assert_eq!((k.auth, k.total, k.model, k.tin, k.read), (Some(MAX_MS), Some(MAX_MS), Some(5), Some(10_000_000), Some(3)));
+    assert_eq!((k.from.as_deref(), k.found), (Some("memory"), None));
+    assert_eq!(clean(row(TurnMode::Converse, StageMs::default())).v, None, "the writer stamps it");
+}
+
+#[test]
+fn a_row_with_the_server_timing_writes_short_keys_and_early_only_when_true() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut r = timed(1_200, 200, 905);
+    r.kun.as_mut().unwrap().from = Some("memory".into());
+    r.early = true;
+    r.v = Some("0.3.17".into());
+    append_in(dir.path(), &r).unwrap();
+    append_in(dir.path(), &row(TurnMode::Converse, StageMs::default())).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("voice-turns.jsonl")).unwrap();
+    let lines: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!(lines[0]["kun"], json!({"auth": 40, "total": 905, "from": "memory"}));
+    assert_eq!((lines[0]["early"].clone(), lines[0]["v"].clone()), (json!(true), json!("0.3.17")));
+    assert!(lines[1].get("kun").is_none() && lines[1].get("early").is_none() && lines[1].get("v").is_none(), "{}", lines[1]);
+    let back = read_in(dir.path(), 0);
+    assert_eq!(back[0].kun, r.kun);
+    assert!(back[0].early);
+}
+
+#[test]
+fn a_row_from_an_older_app_still_reads() {
+    let old = r#"{"at":"1797154756","mode":"converse","lang":"en","forced":false,"ms":{"endpoint":500}}"#;
+    let r: TurnRow = serde_json::from_str(old).unwrap();
+    assert_eq!((r.kun, r.early, r.v), (None, false, None));
+}
+
+#[test]
+fn the_writer_stamps_the_app_version_and_the_row_carries_no_words() {
+    let mut r = timed(1_200, 200, 905);
+    r.kun.as_mut().unwrap().found = Some("hit".into());
+    r.v = Some("a spoken sentence".into());
+    let s = stamped(r);
+    assert_eq!(s.v.as_deref(), Some(env!("CARGO_PKG_VERSION")));
+    assert!(s.at.parse::<u64>().unwrap() > 0);
+    let json = serde_json::to_string(&s).unwrap();
+    assert!(!json.contains(' '), "only numbers and short ids: {json}");
+}
+
+#[test]
+fn the_report_shows_the_server_steps_and_the_road_and_app() {
+    let mut rows = vec![converse(400, 500, 900, 1_100)];
+    let r = report(&rows, &[]);
+    assert_eq!(measure(&r, TurnMode::Converse, "road and app").n, 0, "no row carries kun");
+    assert!(!render(&r).contains("kun counts"));
+    // first token 1_000 ms after the words, the server took 905: 95 ms of road and app.
+    rows.push(timed(1_500, 500, 905));
+    // The server's total is longer than the wait (clocks differ): saturates at 0.
+    rows.push(timed(600, 500, 905));
+    let r = report(&rows, &[]);
+    let road = measure(&r, TurnMode::Converse, "road and app");
+    assert_eq!((road.n, road.p50, road.p90, road.budget), (2, Some(0), Some(95), None));
+    for name in ["kun: sign-in", "kun: whole server"] {
+        assert_eq!(measure(&r, TurnMode::Converse, name).n, 2, "{name}");
+    }
+    let m = measure(&r, TurnMode::Converse, "kun: sign-in");
+    assert_eq!((m.p50, m.budget, m.pass), (Some(40), None, None));
+    assert_eq!(measure(&r, TurnMode::Converse, "kun: brief").n, 0);
+    let text = render(&r);
+    assert!(text.contains("kun: knowledge search") && text.contains("kun: budget check") && text.contains("kun: model's first word"), "{text}");
+}
+
+#[test]
+fn the_counts_line_sits_under_the_converse_block() {
+    let mut a = timed(1_500, 500, 905);
+    a.kun.as_mut().unwrap().from = Some("memory".into());
+    a.kun.as_mut().unwrap().found = Some("hit".into());
+    a.kun.as_mut().unwrap().read = Some(2_000);
+    a.early = true;
+    let mut b = timed(1_500, 500, 905);
+    b.kun.as_mut().unwrap().from = Some("built".into());
+    b.kun.as_mut().unwrap().found = Some("hit".into());
+    b.kun.as_mut().unwrap().read = Some(0);
+    let rows = [a, b, converse(400, 500, 900, 1_100)];
+    let r = report(&rows, &[]);
+    let c = &r.counts;
+    assert_eq!((c.turns, c.timed, c.cache_read, c.early), (3, 2, 1, 1));
+    assert_eq!((c.brief.get("memory"), c.brief.get("built"), c.notes.get("hit")), (Some(&1), Some(&1), Some(&2)));
+    let text = render(&r);
+    let line = text.lines().find(|l| l.contains("kun counts")).unwrap();
+    assert!(line.contains("brief built 1, memory 1") && line.contains("notes hit 2"), "{line}");
+    assert!(line.contains("cache read on 1 of 2") && line.contains("early stream answered 1 of 3"), "{line}");
+    let at = |s: &str| text.find(s).unwrap();
+    assert!(at("Converse:") < at("kun counts") && at("kun counts") < at("Dictation:"), "{text}");
+    assert!(serde_json::to_string(&r).unwrap().contains("\"cache_read\":1"));
 }

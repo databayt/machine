@@ -105,6 +105,28 @@ Answers `text/event-stream`: `data: {"type":"delta","text":"…"}`, `data: {"typ
 (then the app falls back to the on-device 2B). Haiku on the front lane's key and monthly cap; replies are
 spoken style: 1–3 short sentences, the person's language, no markdown, no lists.
 
+### The `timing` event
+Once per answered turn, right after the first `delta` or `handoff` (never before it, never after `done`: the app stops
+reading at `done`, and a turn cut by a barge-in never gets there). A turn that ends in `error` before any words sends none.
+Numbers and fixed codes only, never a word of what was said:
+
+`data: {"type":"timing","ms":{"auth":41,"brief":3,"notes":182,"ledger":96,"model":640,"total":905},"brief":"memory","notes":"hit","tokens":{"in":3120,"read":0,"write":0}}`
+
+`ms`, whole milliseconds: `auth` is the route's sign-in check; `brief` is the company brief, from asking for it to having it
+(or giving up); `notes` is the knowledge search for this question; `ledger` is the two budget reserves (day and month), which
+run while the model is already asked; `model` runs from calling the model to its first text delta or its handoff; `total` runs
+from the request reaching the route to that first event being handed to the stream.
+`brief` is where the brief came from: `memory` (this instance, fresh), `shared` (the Workers cache, fresh), `stale` (an old one
+was served while a new one builds), `built` (none existed, a build was waited for), `fallback` (the build did not come in time,
+"who you are" stood in), `late` (the brief call failed or passed its limit, the turn ran with none), `none` (no source wired).
+`notes` is `hit` (notes went into the prompt), `none` (nothing found), `late` (failed or too slow) or `off` (no search wired).
+`tokens` come from the model's own usage: `in` (input, not cached), `read` (cache reads), `write` (cache writes), each 0 when absent.
+
+The app (`talk_timing.rs`) is lenient: a missing or mistyped field is left absent (never read as 0), a code that is not one of the
+words above is dropped, an event with nothing usable is ignored, and it never fails a turn. An older kun sends none, and an app up to
+0.3.16 ignores the event type. It is measurement only: it reaches the turn's row in `voice-turns.jsonl` (see EVAL.md) and changes
+nothing a turn does. The on-device 2B sends none. An early (held) stream replays it with its other events.
+
 ### Why a turn failed (machine#216)
 A failed turn has one code (`talk_why.rs`), shown to the person in brackets, carried by the brain's `Error { code, msg }`, and kept
 in the turn log as `why` (a code only, never words; rows without it still parse; the page's `error` event is still `{ msg }`).

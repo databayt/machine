@@ -3,7 +3,10 @@
 
 use std::sync::{Arc, OnceLock, atomic::AtomicBool};
 
-use crate::voice::types::{ChatTurn, ReplySource};
+use crate::voice::{
+    turnlog::KunTiming,
+    types::{ChatTurn, ReplySource},
+};
 
 /// What a brain says while it answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -12,6 +15,8 @@ pub enum BrainEvent {
     Delta(String),
     /// The ask needs real work: the page sends `text` to the chat for `dept`.
     Handoff { dept: String, text: String },
+    /// Where kun's server spent the time before the first word; only the real brain says it. Never spoken, never counted as words.
+    Timing(KunTiming),
     /// The reply is complete.
     Done(ReplySource),
     /// Said once to the person; a `Done` still follows. `code` is why the turn failed (`talk_why.rs`), a word for the turn log.
