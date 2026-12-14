@@ -67,7 +67,7 @@ export const IMAGE: Page[] = [
   {
     id: `${ID}-screenshots`,
     parent: ID,
-    title: T("Screenshots", "اللقطات"),
+    title: T("Screenshots", "لقطات الشاشة"),
     lead: T("Screenshots checks a finished set of images before it goes out.", "لقطات الشاشة تفحص مجموعة صور منتهية قبل أن تخرج."),
     blocks: [{ head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-screenshots-review`, "ScanEye", "Check a set of images.", "افحص مجموعة صور.")] }],
   },

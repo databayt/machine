@@ -129,7 +129,7 @@ export const TECH: Page[] = [
   {
     id: `${ID}-desktop`,
     parent: ID,
-    title: T("Desktop", "المكتبي"),
+    title: T("Desktop", "تطبيق سطح المكتب"),
     lead: T("Desktop takes care of the Kun app on the Mac, Windows and Linux.", "تطبيق سطح المكتب يعتني بتطبيق كن على ماك وويندوز ولينكس."),
     blocks: [
       {
@@ -160,7 +160,7 @@ export const TECH: Page[] = [
   {
     id: `${ID}-infra`,
     parent: ID,
-    title: T("Infrastructure", "البنية"),
+    title: T("Infrastructure", "البنية التحتية"),
     lead: T("Infrastructure keeps the products online: Cloudflare, domains and deploys.", "البنية التحتية تُبقي المنتجات متاحة: Cloudflare والنطاقات والنشر."),
     blocks: [
       { head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-infra-check`, "ShieldCheck", "Is a repo ready to ship?", "هل المستودع جاهز للنشر؟")] },
@@ -183,7 +183,7 @@ export const TECH: Page[] = [
   {
     id: `${ID}-quality`,
     parent: ID,
-    title: T("Quality", "الجودة"),
+    title: T("Quality", "ضمان الجودة"),
     lead: T("Quality checks a block or a page before it ships, and says ready or blocked.", "ضمان الجودة يفحص بلوكاً أو صفحة قبل نشرها، ويقول جاهز أو محجوب."),
     blocks: [
       { head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-quality-run`, "BadgeCheck", "A quality pass on a block or a page.", "فحص جودة لبلوك أو صفحة.")] },

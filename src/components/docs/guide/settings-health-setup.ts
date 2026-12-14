@@ -72,7 +72,7 @@ export const ENGINE_PAGE: Page = {
 export const JOBS_PAGE: Page = {
   id: "settings-jobs",
   parent: "settings",
-  title: T("Jobs", "المهام"),
+  title: T("Jobs", "المهام المجدولة"),
   lead: T("Every scheduled job in one list, worst first, grouped by where it runs.", "كل مهمة مجدولة في قائمة واحدة، الأسوأ أولاً، مجمّعة بحسب مكان تشغيلها."),
   blocks: [
     {

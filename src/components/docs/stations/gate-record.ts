@@ -7,6 +7,7 @@ export const GATE_RECORD: Page[] = [
     id: "order-gate-record",
     parent: "order-gate",
     title: T("Record", "السجل"),
+    heading: T("The run and its record", "التشغيل وسجله"),
     lead: T(
       "Before the run starts, the gate's result is written as one ledger line. After the run, a finish marker and a background upload complete it.",
       "قبل أن يبدأ التشغيل تُكتب نتيجة البوابة سطراً واحداً في السجل. وبعد التشغيل يكمله علامة الانتهاء ورفع في الخلفية.",

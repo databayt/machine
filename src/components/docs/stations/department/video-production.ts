@@ -105,7 +105,7 @@ export const VIDEO_PRODUCTION: Page[] = [
   {
     id: `${ID}-voiceover`,
     parent: ID,
-    title: T("Voiceover", "التعليق"),
+    title: T("Voiceover", "التعليق الصوتي"),
     lead: T("Voiceover is the narration of a film: a recording from a teammate, or the audio stage of the film.", "التعليق الصوتي هو صوت الفيلم: تسجيل من زميل، أو مرحلة الصوت في الفيلم."),
     blocks: [
       {

@@ -44,7 +44,8 @@ export const PROMPT: Page[] = [
   {
     id: "order-prompt-library",
     parent: "order-prompt",
-    title: T("Library", "المكتبة"),
+    title: T("Library", "مكتبة الصيغ"),
+    heading: T("The formula library", "مكتبة الصيغ"),
     lead: T(
       "A formula is a file that holds a department's ready-made prompt for one kind of ask. Their depth is uneven from one department to another.",
       "الصيغة ملف يحمل طلباً جاهزاً لقسم ما لنوع واحد من الطلبات. وعمقها متفاوت من قسم إلى آخر.",
@@ -86,6 +87,7 @@ export const PROMPT: Page[] = [
     id: "order-prompt-fill",
     parent: "order-prompt",
     title: T("Fill", "التعبئة"),
+    heading: T("How a formula is filled", "كيف تُملأ الصيغة"),
     lead: T(
       "A formula reaches the lead in one of two ways: you fill it in the box before you send, or the gate fills it when you send.",
       "تصل الصيغة إلى القائد بطريقتين: تملؤها في المربع قبل الإرسال، أو تملؤها البوابة عند الإرسال.",

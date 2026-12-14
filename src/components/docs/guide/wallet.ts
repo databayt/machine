@@ -96,6 +96,7 @@ const OWED_PAGE: Page = {
   id: "wallet-owed",
   parent: "wallet",
   title: T("Share", "الحصة"),
+    heading: T("What you are owed", "ما تستحقه"),
   lead: T("Your share is your points over everyone's points, times the pool.", "حصتك هي نقاطك على نقاط الجميع، مضروبة في المال."),
   blocks: [
     {

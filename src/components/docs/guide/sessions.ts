@@ -51,6 +51,7 @@ const CHAT_PAGE: Page = {
   id: "chat",
   parent: "sessions",
   title: T("Agents", "الوكلاء"),
+    heading: T("Agents and models", "الوكلاء والنماذج"),
   lead: T("One chat box, many targets. You pick who answers.", "مربع محادثة واحد وأهداف كثيرة. وأنت تختار من يجيب."),
   blocks: [
     {

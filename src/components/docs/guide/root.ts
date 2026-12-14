@@ -20,7 +20,7 @@ const ROOT_PAGE: Page = {
 const CLAUDE_PAGE: Page = {
   id: "root-claude",
   parent: "root",
-  title: T(".claude", "كلود"),
+  title: T(".claude", "مجلد ‎.claude"),
   lead: T("The folder where your agents keep what they read: five folders and three loose files.", "المجلد الذي يحفظ فيه وكلاؤك ما يقرؤونه: خمسة مجلدات وثلاثة ملفات."),
   blocks: [
     {

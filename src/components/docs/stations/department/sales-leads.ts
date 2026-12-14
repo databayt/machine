@@ -8,7 +8,7 @@ export const SALES_LEADS: Page[] = [
   {
     id: `${ID}-leads`,
     parent: ID,
-    title: T("Leads", "المحتملون"),
+    title: T("Leads", "العملاء المحتملون"),
     lead: T("Leads keeps a scored list of schools worth contacting. It closes the contact gap first, finds new schools only after, and draws the shortlist the next wave is taken from.", "هذا الجزء يحفظ قائمة مرتّبة بالدرجات لمدارس تستحق التواصل. يغلق فجوة التواصل أولاً، ولا يبحث عن مدارس جديدة إلا بعدها، ويسحب القائمة المختصرة التي تؤخذ منها الموجة القادمة."),
     blocks: [
       {

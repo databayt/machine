@@ -9,7 +9,7 @@ export const RND: Page[] = [
   {
     id: ID,
     parent: "order-department",
-    title: T("R&D", "البحث"),
+    title: T("R&D", "البحث والتطوير"),
     lead: T("R&D mines patterns, benchmarks the engine, follows upstream releases and converts textbooks.", "البحث والتطوير يستخرج الأنماط ويقيس المحرك ويتابع الإصدارات الأصلية ويحوّل الكتب المدرسية."),
     blocks: [
       {

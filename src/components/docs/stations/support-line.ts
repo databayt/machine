@@ -71,7 +71,7 @@ export const SUPPORT_LINE: Page[] = [
   {
     id: `${L}-inbox`,
     parent: L,
-    title: T("Inbox", "الوارد"),
+    title: T("Inbox", "صندوق الوارد"),
     lead: T("A job on the Mac pulls every new item, masks it, reads the voice and the pictures, and opens a case.", "مهمة على الحاسوب تسحب كل عنصر جديد، وتقنّعه، وتقرأ الصوت والصور، وتفتح حالة."),
     blocks: [
       { head: T("From the inbox to a case", "من الصندوق إلى الحالة"), phases: INBOX_CHART, details: INBOX_DETAIL },
@@ -135,7 +135,7 @@ export const SUPPORT_LINE: Page[] = [
   {
     id: `${L}-mcp`,
     parent: L,
-    title: T("MCP", "البروتوكول"),
+    title: T("MCP", "MCP الدعم"),
     lead: T("One remote server that every bot asks for the knowledge, with private cases behind a token. A second one on the Mac keeps the code and the full cases.", "خادم بعيد واحد يسأله كل روبوت عن المعرفة، والحالات الخاصة خلف رمز. وخادم ثانٍ على الحاسوب يحتفظ بالشيفرة والحالات كاملة."),
     blocks: [
       { head: T("Who asks, what it offers, who sees what", "من يسأل وماذا يقدم ومن يرى ماذا"), phases: MCP_CHART, details: MCP_DETAIL },

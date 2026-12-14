@@ -315,7 +315,8 @@ test("eight departments, each a folder with a folder for each of its parts, as k
 })
 
 test("every page is named in one word, and each running sub-department has Sprint, Queue, Jobs and Prompts", () => {
-  for (const p of PAGES) for (const t of [p.title.en, p.title.ar, ...(p.heading ? [p.heading.en] : [])]) assert.ok(!/\s/.test(t.trim()), `${p.id}: ${t}`)
+  // The English name is the keyword; Arabic takes as many words as it needs, and a banner heading is a sentence, not a name.
+  for (const p of PAGES) assert.ok(!/\s/.test(p.title.en.trim()), `${p.id}: ${p.title.en}`)
   for (const sub of ["order-department-marketing-social", "order-department-sales-outreach"]) {
     assert.deepEqual(childrenOf(sub, PAGES).map((p) => p.title.en), ["Sprint", "Queue", "Jobs", "Prompts"])
     assert.ok(childrenOf(`${sub}-prompts`, PAGES).length > 0, `${sub}: no ready request under Prompts`)

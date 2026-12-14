@@ -76,7 +76,7 @@ export const SUPPORT_INCIDENTS: Page[] = [
   {
     id: `${ID}-success`,
     parent: ID,
-    title: T("Success", "النجاح"),
+    title: T("Success", "نجاح العملاء"),
     lead: T("Success takes a school that said yes from setup to live use.", "نجاح العملاء يأخذ مدرسة قالت نعم من الإعداد حتى الاستخدام الفعلي."),
     blocks: [
       { head: T("Ready requests", "طلبات جاهزة"), cards: [C(`${ID}-success-onboard`, "HeartPulse", "Take a school from yes to live.", "خذ مدرسة من الموافقة إلى التشغيل.")] },

@@ -158,7 +158,7 @@ const NOTES_PAGE: Page = {
 const CONTACTS_PAGE: Page = {
   id: "contacts",
   parent: "office",
-  title: T("Contacts", "جهات"),
+  title: T("Contacts", "جهات الاتصال"),
   lead: T("The company address books, one list per mailbox.", "دفاتر عناوين الشركة، قائمة لكل بريد."),
   blocks: [
     {

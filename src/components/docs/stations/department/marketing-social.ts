@@ -149,7 +149,7 @@ export const MARKETING_SOCIAL: Page[] = [
   {
     id: `${ID}-social`,
     parent: ID,
-    title: T("Social", "السوشيال"),
+    title: T("Social", "السوشيال ميديا"),
     lead: T(
       "Social makes sure every planned post goes out on time and is measured: the week's calendar, a post from topic to the approval gate, carousels, the review of drafts, the stock of scheduled posts, publishing, paid boosts and the numbers. Marketing opens on this part.",
       "السوشيال ميديا تضمن أن يخرج كل منشور مخطط في موعده ويُقاس: تقويم الأسبوع، ومنشوراً من الموضوع حتى بوابة الاعتماد، والكاروسيل، ومراجعة المسودات، ومخزون المنشورات المجدولة، والنشر، والترويج المدفوع، والأرقام. ويفتح التسويق على هذا الجزء.",

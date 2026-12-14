@@ -22,6 +22,7 @@ const MACHINE_PAGE: Page = {
   id: "machine",
   parent: "start",
   title: T("Machine", "الآلة"),
+  heading: T("One desktop runs the whole company", "سطح مكتب واحد يدير الشركة كلها"),
   lead: T(
     "Machine is the app every databayt teammate opens to work: one chat to every agent, one gate in front of every request, and Kun's knowledge behind every answer.",
     "الآلة هي التطبيق الذي يفتحه كل فرد في databayt ليعمل: محادثة واحدة إلى كل وكيل، وبوابة واحدة أمام كل طلب، ومعرفة كن خلف كل إجابة.",
