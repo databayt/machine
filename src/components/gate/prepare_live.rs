@@ -9,9 +9,10 @@ use std::{
 use serde_json::{Value, json};
 
 use super::{
+    lanes::LaneTable,
     ledger::{self, Entry, Line},
     prepare::Deps,
-    queries::{categories_in, packs_now},
+    queries::{categories_in, lanes_in, packs_now},
     state::{DIRTY, KICK, login, machine},
     types::GatePack,
 };
@@ -24,6 +25,7 @@ const TTL: Duration = Duration::from_mins(2);
 
 static PACKS: Mutex<Option<(Instant, Vec<GatePack>)>> = Mutex::new(None);
 static CATEGORIES: Mutex<Option<(Instant, Value)>> = Mutex::new(None);
+static LANES: Mutex<Option<(Instant, LaneTable)>> = Mutex::new(None);
 
 /// A value read at most every [`TTL`]; one that came back empty is read again at once (a file that was not there yet).
 fn kept<T: Clone>(slot: &Mutex<Option<(Instant, T)>>, empty: impl Fn(&T) -> bool, read: impl FnOnce() -> T) -> T {
@@ -49,6 +51,10 @@ impl Deps for Live {
     fn categories(&self) -> Value {
         let none = || json!({ "version": 1, "fallback": null, "categories": [] });
         kept(&CATEGORIES, |v| v["categories"].as_array().is_none_or(Vec::is_empty), || pack::kun_dir().ok().and_then(|k| categories_in(&k).ok()).unwrap_or_else(none))
+    }
+
+    fn lanes(&self) -> LaneTable {
+        kept(&LANES, LaneTable::is_empty, || pack::kun_dir().map(|k| lanes_in(&k)).unwrap_or_default())
     }
 
     fn read(&self, request: &Request) -> Option<Reading> {

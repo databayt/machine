@@ -72,6 +72,12 @@ fn category_lines(category: Option<&CategoryFacts>) -> String {
     join(c.deliverable.iter().map(|d| format!("- {d}")).chain(c.acceptance.iter().map(|a| format!("- Done when: {a}"))))
 }
 
+/// The intent lane's lines as bullets.
+#[must_use]
+pub fn flow_lines(flow: &[String]) -> String {
+    join(flow.iter().map(|f| format!("- {f}")))
+}
+
 /// The References section: the pack's own words, then the attached rows.
 fn refs_section(own: &str, refs: &[String]) -> String {
     join(std::iter::once(own.to_owned()).chain(refs.iter().cloned()))
@@ -115,6 +121,8 @@ pub struct Extras<'a> {
     pub refs: &'a [String],
     /// Slots the person picked and whose words are still in the text: the "Not given" line leaves them out.
     pub picked: &'a [String],
+    /// The intent lane's instruction lines.
+    pub flow: &'a [String],
 }
 
 /// The playbook prompt, on the pack's own formula skeleton. The headings are Arabic when `ar` and the pack has an Arabic formula.
@@ -142,7 +150,7 @@ pub fn enhance(g: &GateFacts, pack: Option<&PackFacts>, ar: bool, x: Extras<'_>)
         context.join("\n"),
         refs_section(&own(2), x.refs),
         with_precedence(constraints, x.refs, ar),
-        join([own(4), category_lines(x.category)]),
+        join([own(4), category_lines(x.category), flow_lines(x.flow)]),
     ];
     assemble(&heads, &sections)
 }

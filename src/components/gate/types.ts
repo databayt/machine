@@ -97,8 +97,28 @@ export interface LedgerLine {
   repoNamed?: string | null
   /** The request was rewritten by refine before it reached the agent. */
   refined?: boolean
+  /** The intent lane of a first message (`ask`, `fix`, ...; not `lane`, the engine's). Local only, never uploaded. */
+  intent?: string | null
   /** Whole milliseconds per step of `prepare()`; absent on older lines. Not `ms`, which is the run's duration. */
   stages?: Stages
+}
+
+/** One intent lane as a department would run it (gate/lanes.rs): its names and what it fills in. */
+export interface LaneChoice {
+  id: string
+  en: string
+  ar: string
+  /** The lane's route when the department's pack has it, and that route's permission mode. */
+  route: string | null
+  mode: string | null
+  model: string | null
+  effort: string | null
+}
+
+/** The lane of a first message, and every lane the person may change it to. */
+export interface IntentLane {
+  id: string
+  choices: LaneChoice[]
 }
 
 /** How long each step of one send took, in whole milliseconds (`refine` only when it ran). */

@@ -28,7 +28,7 @@ function answer(i: PrepareInput): Prepared {
   }
   return {
     gate, prompt: `## Task\n${corrected}\n`, department: null, route: null, plan: false, pack: null, id: "", line: null, refined: false, task,
-    front: { kind: "run", note: null }, stages: { load: 0, gate: 0, enhance: 0, record: 0 }, filled: ["where"],
+    front: { kind: "run", note: null }, stages: { load: 0, gate: 0, enhance: 0, record: 0 }, intentLane: null, filled: ["where"],
   }
 }
 

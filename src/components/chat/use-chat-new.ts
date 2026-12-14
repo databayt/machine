@@ -11,7 +11,7 @@ export function useChatNew(s: Bag7) {
   const {
     busy, starter, cardAt, setMessages, setSession, setResumed, stageChat, stationRef, sourceRef, lastFill,
     sessionDept, sessionCtx, frontSkip, busAnswers, chatDirs, chatRepo, chatPrivate, setPrivChat, busJobs,
-    lastRunLane, setPinned, resume, seatOpen, router, lang, session,
+    lastRunLane, setPinned, resume, seatOpen, router, lang, session, intent,
   } = s;
   const newChat = () => {
     if (busy) return;
@@ -40,6 +40,7 @@ export function useChatNew(s: Bag7) {
     busJobs.current.clear();
     lastRunLane.current = null;
     setPinned(null);
+    intent.set(null);
     if (resume || seatOpen) router.replace(`/${lang}/`);
   };
 

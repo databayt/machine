@@ -1,4 +1,4 @@
-use super::{config::CATEGORIES_MAX, types::{GateError, GateFormula, GatePack, GateSub, Triggers}};
+use super::{config::CATEGORIES_MAX, lanes::LaneTable, types::{GateError, GateFormula, GatePack, GateSub, Triggers}};
 use crate::{pack, profile};
 
 /// The valid subs of a pack's raw JSON; a sub with a bad name is skipped, every other field is optional.
@@ -99,6 +99,20 @@ pub fn categories_in(kun: &std::path::Path) -> Result<serde_json::Value, GateErr
         return Err(GateError::Pack("categories.json needs a categories array".into()));
     }
     Ok(value)
+}
+
+/// Kun's table of intent lanes with its engine lanes. A table that is missing, too big or unreadable is empty: no lanes.
+#[must_use]
+pub(super) fn lanes_in(kun: &std::path::Path) -> LaneTable {
+    let path = kun.join("departments").join("_shared").join("intents.json");
+    if std::fs::metadata(&path).map_or(true, |m| m.len() > CATEGORIES_MAX) {
+        return LaneTable::default();
+    }
+    std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+        .map(|v| LaneTable::parse(&v, &pack::read_lanes(kun)))
+        .unwrap_or_default()
 }
 
 /// The packs of the departments this machine may use, for scoring: every department the profile allows, as the gate reads it.

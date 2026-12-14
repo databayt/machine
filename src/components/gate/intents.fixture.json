@@ -1,0 +1,417 @@
+{
+  "$comment": "Intent lanes (machine#229, kun#475): what kind of request a chat's first message is, and how the run is arranged for it. 'Lane' is the word people see; `engine` names a row of .claude/engine.json lanes (model and effort), and `route` a route id every department pack has (plan, do, quick). Read by the Machine app's gate. A lane fills only what is open: the person's pick, the Settings pin, a profile lock and a formula win, and a lane never grants permission or moves private work. Triggers are whole words or phrases, matched with the gate's folding; `departments` raise a lane only when the words already put it ahead of every other. `flow` lines are added to the run's words. Bump `version` when lines change. Small talk (lane `chat`) is answered by the front layer and runs no agent.",
+  "version": 1,
+  "clear": { "score": 2, "margin": 1 },
+  "lanes": [
+    {
+      "id": "ask",
+      "name": { "en": "Ask", "ar": "سؤال" },
+      "route": "quick",
+      "engine": "research",
+      "departments": [],
+      "triggers": {
+        "en": [
+          "what is open",
+          "what's open",
+          "did the",
+          "has the",
+          "is there",
+          "who has",
+          "who is",
+          "how many",
+          "when is",
+          "when did",
+          "where is",
+          "status",
+          "list the",
+          "show me"
+        ],
+        "ar": [
+          "ما المفتوح",
+          "هل نجح",
+          "هل تم",
+          "من يتولى",
+          "من هو",
+          "كم عدد",
+          "متى",
+          "اين",
+          "وين",
+          "ما حالة",
+          "اعرض",
+          "ورني"
+        ]
+      },
+      "flow": [
+        "Look it up and answer in a few lines, with where it came from. Change nothing."
+      ]
+    },
+    {
+      "id": "explain",
+      "name": { "en": "Explain", "ar": "شرح" },
+      "route": "quick",
+      "engine": "crm",
+      "departments": [],
+      "triggers": {
+        "en": [
+          "explain",
+          "how does",
+          "how do",
+          "how is",
+          "why did",
+          "why does",
+          "why is",
+          "walk me through",
+          "help me understand",
+          "what does",
+          "difference between"
+        ],
+        "ar": [
+          "اشرح",
+          "كيف يعمل",
+          "كيف تعمل",
+          "لماذا",
+          "ليه",
+          "فهمني",
+          "ما معنى",
+          "ما الفرق"
+        ]
+      },
+      "flow": [
+        "Read before answering. Explain in plain words, and draw a diagram when it helps. Change nothing."
+      ]
+    },
+    {
+      "id": "brainstorm",
+      "name": { "en": "Brainstorm", "ar": "عصف ذهني" },
+      "route": "plan",
+      "engine": "judge",
+      "departments": [],
+      "triggers": {
+        "en": [
+          "brainstorm",
+          "what if",
+          "give me options",
+          "ideas",
+          "idea",
+          "should we",
+          "what do you think",
+          "think about",
+          "think with me",
+          "let's think",
+          "i am thinking",
+          "i want you to think",
+          "scenarios",
+          "how about"
+        ],
+        "ar": [
+          "عصف ذهني",
+          "ماذا لو",
+          "لو عملنا",
+          "افكار",
+          "فكرة",
+          "خيارات",
+          "هل ينبغي",
+          "ما رايك",
+          "رايك شنو",
+          "فكر معي",
+          "خلينا نفكر",
+          "سيناريوهات"
+        ]
+      },
+      "flow": [
+        "This is a brainstorm: question the goal first, then give two to four different options with what each costs, and end with one recommendation.",
+        "Where a second view would help, ask another chat model. Change nothing: building starts only after the person accepts."
+      ]
+    },
+    {
+      "id": "plan",
+      "name": { "en": "Plan", "ar": "تخطيط" },
+      "route": "plan",
+      "engine": "judge",
+      "departments": ["business", "ceo"],
+      "triggers": {
+        "en": [
+          "plan",
+          "roadmap",
+          "strategy",
+          "how should we",
+          "break down",
+          "schedule",
+          "quote",
+          "proposal for",
+          "prioritize",
+          "next steps"
+        ],
+        "ar": [
+          "خطط",
+          "خطة",
+          "استراتيجية",
+          "كيف ننجز",
+          "قسم المهمة",
+          "جدول",
+          "سعر",
+          "رتب الاولويات",
+          "الخطوات القادمة"
+        ]
+      },
+      "flow": [
+        "Write the plan with the order of work, what is out of scope and how each part is checked. Change nothing until it is accepted."
+      ]
+    },
+    {
+      "id": "build",
+      "name": { "en": "Build", "ar": "بناء" },
+      "route": "plan",
+      "engine": "work",
+      "departments": ["tech"],
+      "triggers": {
+        "en": [
+          "implement",
+          "build",
+          "add a",
+          "add the",
+          "create",
+          "new page",
+          "new feature",
+          "wire",
+          "refactor",
+          "migrate"
+        ],
+        "ar": [
+          "نفذ",
+          "ابن",
+          "ابني",
+          "اضف",
+          "انشئ",
+          "اعمل صفحة",
+          "ميزة جديدة",
+          "صفحة جديدة",
+          "اعادة هيكلة"
+        ]
+      },
+      "flow": [
+        "This is a feature: read the block and the pattern to mirror, then plan it before writing.",
+        "After the plan is accepted: build, run the checks, show it working, and record it on an issue."
+      ]
+    },
+    {
+      "id": "fix",
+      "name": { "en": "Fix", "ar": "إصلاح" },
+      "route": "do",
+      "engine": "work",
+      "departments": ["tech", "support"],
+      "triggers": {
+        "en": [
+          "fix",
+          "bug",
+          "error",
+          "broken",
+          "not working",
+          "doesn't work",
+          "does not work",
+          "fails",
+          "failing",
+          "crash",
+          "exception",
+          "can't",
+          "cannot",
+          "won't",
+          "not loading"
+        ],
+        "ar": [
+          "اصلح",
+          "صلح",
+          "خطا",
+          "مشكلة",
+          "لا يعمل",
+          "ما شغال",
+          "عطل",
+          "تعطل",
+          "ما قادر",
+          "لا يفتح",
+          "لا يظهر",
+          "ما بيفتح",
+          "لا استطيع"
+        ]
+      },
+      "flow": [
+        "Reproduce it first, find the cause, fix the cause, and prove it is fixed. Say so plainly if it cannot be reproduced."
+      ]
+    },
+    {
+      "id": "check",
+      "name": { "en": "Check", "ar": "مراجعة" },
+      "route": "plan",
+      "engine": "work",
+      "departments": [],
+      "triggers": {
+        "en": [
+          "review",
+          "code review",
+          "qa",
+          "audit",
+          "check the",
+          "check if",
+          "is it ready",
+          "verify",
+          "look over",
+          "test the"
+        ],
+        "ar": [
+          "راجع",
+          "مراجعة",
+          "افحص",
+          "دقق",
+          "تاكد",
+          "هل هو جاهز",
+          "جرب",
+          "اختبر"
+        ]
+      },
+      "flow": [
+        "Review only. List what you found, the most serious first, each verified, with where it is. Change nothing."
+      ]
+    },
+    {
+      "id": "research",
+      "name": { "en": "Research", "ar": "بحث" },
+      "route": "quick",
+      "engine": "research",
+      "departments": ["rnd", "sales"],
+      "triggers": {
+        "en": [
+          "research",
+          "compare",
+          "competitors",
+          "find schools",
+          "find companies",
+          "tenders",
+          "market",
+          "what are others",
+          "look up",
+          "search for",
+          "benchmark"
+        ],
+        "ar": [
+          "ابحث",
+          "قارن",
+          "المنافسين",
+          "مناقصات",
+          "السوق",
+          "ماذا يفعل غيرنا",
+          "دور على"
+        ]
+      },
+      "flow": [
+        "Gather from more than one source, cite each, and end with a short summary of what it means for us. Change nothing."
+      ]
+    },
+    {
+      "id": "write",
+      "name": { "en": "Write", "ar": "كتابة" },
+      "route": "do",
+      "engine": "crm",
+      "departments": ["marketing", "sales", "support"],
+      "triggers": {
+        "en": [
+          "write",
+          "draft",
+          "reply to",
+          "post about",
+          "caption",
+          "email",
+          "letter",
+          "proposal",
+          "announcement",
+          "translate"
+        ],
+        "ar": [
+          "اكتب",
+          "صغ",
+          "مسودة",
+          "رد على",
+          "منشور",
+          "رسالة",
+          "خطاب",
+          "عرض",
+          "اعلان",
+          "ترجم"
+        ]
+      },
+      "flow": [
+        "Write a draft in the reader's language. A person sends it: never send or publish it yourself."
+      ]
+    },
+    {
+      "id": "make",
+      "name": { "en": "Make", "ar": "إنتاج" },
+      "route": "do",
+      "engine": "work",
+      "departments": ["image", "video", "marketing"],
+      "triggers": {
+        "en": [
+          "picture",
+          "image",
+          "photo",
+          "video",
+          "film",
+          "reel",
+          "screenshot",
+          "screenshots",
+          "logo",
+          "poster",
+          "carousel",
+          "animation",
+          "render"
+        ],
+        "ar": [
+          "صورة",
+          "صور",
+          "فيديو",
+          "فيلم",
+          "ريلز",
+          "لقطة شاشة",
+          "شعار",
+          "بوستر",
+          "تصميم"
+        ]
+      },
+      "flow": [
+        "Agree the brief first (audience, format, size, language), then make it. A person approves it before it goes anywhere."
+      ]
+    },
+    {
+      "id": "operate",
+      "name": { "en": "Operate", "ar": "تشغيل" },
+      "route": "do",
+      "engine": "work",
+      "departments": ["tech"],
+      "triggers": {
+        "en": [
+          "deploy",
+          "ship",
+          "ship it",
+          "release",
+          "run the job",
+          "restart",
+          "publish",
+          "push to prod",
+          "roll back",
+          "merge"
+        ],
+        "ar": [
+          "انشر",
+          "اطلق",
+          "اصدر",
+          "شغل المهمة",
+          "اعد التشغيل",
+          "ارفع",
+          "تراجع عن النشر"
+        ]
+      },
+      "flow": [
+        "Say what will change and how to undo it, do a dry run when there is one, wait for a yes before anything goes out, then verify."
+      ]
+    }
+  ]
+}

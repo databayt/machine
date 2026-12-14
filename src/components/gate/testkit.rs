@@ -18,6 +18,13 @@ pub(crate) static PARITY: LazyLock<Value> = LazyLock::new(|| json(include_str!("
 /// The eight real packs, as the page loads them.
 pub(crate) static PACKS: LazyLock<Value> = LazyLock::new(|| json(include_str!("packs.fixture.json")));
 pub(crate) static CATEGORIES: LazyLock<Value> = LazyLock::new(|| json(include_str!("categories.fixture.json")));
+/// Kun's intent lanes (a copy of departments/_shared/intents.json) with the engine lanes they name.
+pub(crate) static LANES: LazyLock<crate::gate::lanes::LaneTable> = LazyLock::new(|| {
+    let engine = crate::pack::parse_lanes(
+        r#"{"lanes":{"research":{"model":"sonnet","effort":"low"},"crm":{"model":"sonnet","effort":"medium"},"judge":{"model":"opus","effort":"high"},"work":{"model":"opus","effort":"medium"}}}"#,
+    );
+    crate::gate::lanes::LaneTable::parse(&json(include_str!("intents.fixture.json")), &engine)
+});
 
 fn case_number(v: &Value) -> usize {
     usize::try_from(v.as_u64().expect("a case number")).expect("a small number")

@@ -3,11 +3,12 @@ use std::cell::RefCell;
 use serde_json::{Value, json};
 
 use super::{
+    lanes::LaneTable,
     ledger::Line,
     prepare::{Deps, run},
     prepare_types::{PrepareInput, Prepared, Step},
     refs::REF_HEAD,
-    testkit::{CATEGORIES, PACKS, gate_of, gate_pack, same},
+    testkit::{CATEGORIES, LANES, PACKS, gate_of, gate_pack, same},
     types::GatePack,
 };
 use crate::intent::{
@@ -61,11 +62,13 @@ struct Fake {
     refuse: Vec<&'static str>,
     owns: bool,
     ledger_down: bool,
+    /// No table unless a test brings one: every other expectation is the send as it is without lanes.
+    lanes: LaneTable,
 }
 
 impl Fake {
     fn new() -> Self {
-        Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false }
+        Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false, lanes: LaneTable::default() }
     }
     fn refusing(dept: &'static str) -> Self {
         Self { refuse: vec![dept], ..Self::new() }
@@ -81,6 +84,9 @@ impl Deps for Fake {
     }
     fn categories(&self) -> Value {
         CATEGORIES.clone()
+    }
+    fn lanes(&self) -> LaneTable {
+        self.lanes.clone()
     }
     fn read(&self, request: &Request) -> Option<Reading> {
         self.reads.borrow_mut().push(request.clone());
@@ -302,7 +308,7 @@ fn the_answer_has_the_shape_the_page_reads() {
     let v = serde_json::to_value(&p).unwrap();
     let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
-    assert_eq!(keys, ["department", "filled", "front", "gate", "id", "line", "pack", "plan", "prompt", "refined", "route", "stages", "task"]);
+    assert_eq!(keys, ["department", "filled", "front", "gate", "id", "intentLane", "line", "pack", "plan", "prompt", "refined", "route", "stages", "task"]);
     assert!(same(&v["front"], &json!({ "kind": "run", "note": null })));
     let mut stage_keys: Vec<&str> = v["stages"].as_object().unwrap().keys().map(String::as_str).collect();
     stage_keys.sort_unstable();
@@ -341,4 +347,64 @@ fn the_wire_the_page_sends_is_read_whole() {
     assert!(i.front.as_ref().is_some_and(|f| f.serial && !f.no_brief));
     assert!(i.replies.front.as_ref().is_some_and(|r| r.decide.ok && r.decide.ms == 5 && r.brief.as_ref().is_some_and(|b| !b.ok)));
     assert_eq!(i.replies.refine.map(|r| r.ms), Some(42));
+}
+
+fn laned() -> Fake {
+    Fake { lanes: LANES.clone(), ..Fake::new() }
+}
+
+fn lane_of(p: &Prepared) -> Option<&str> {
+    p.intent_lane.as_ref().map(|l| l.id.as_str())
+}
+
+#[test]
+fn a_first_message_takes_its_lane_and_the_ledger_keeps_it_on_this_computer_only() {
+    let deps = laned();
+    let p = done(run(&input(&json!({ "raw": "fix the broken page" })), &deps));
+    assert_eq!(lane_of(&p), Some("fix"));
+    assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 11);
+    assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
+    // The run was plan mode, so fix's `do` route does not open it up.
+    assert_eq!((p.route.as_deref(), p.plan), (Some("plan"), true));
+    let line = deps.records.borrow()[0].clone();
+    assert_eq!((line.intent.as_deref(), line.lane.as_deref()), (Some("fix"), Some("judge")));
+    let sent = serde_json::to_string(&crate::gate::sync::upload_of(&line, "abdout")).unwrap();
+    assert!(!sent.contains("intent"), "{sent}");
+}
+
+#[test]
+fn unsure_a_later_message_a_command_and_a_filled_formula_have_no_lane() {
+    let plain = done(run(&input(&json!({ "raw": "something about the quarter" })), &Fake::new()));
+    for over in [
+        json!({ "raw": "something about the quarter" }),
+        json!({ "raw": "fix the broken page", "mode": "record" }),
+        json!({ "raw": "/fix the broken page" }),
+        json!({ "raw": "## Task\nfix the broken page\n\n## Context\n- x" }),
+    ] {
+        let p = done(run(&input(&over), &laned()));
+        assert_eq!(lane_of(&p), None, "{over}");
+        assert!(!p.prompt.contains("Reproduce it first"), "{over}");
+    }
+    let unsure = done(run(&input(&json!({ "raw": "something about the quarter" })), &laned()));
+    assert_eq!((unsure.prompt, unsure.route), (plain.prompt, plain.route));
+}
+
+#[test]
+fn a_brief_that_is_already_a_formula_still_gets_the_lanes_lines() {
+    let brief = "## Task\nFix the page\n\n## Context\n- web";
+    // A two-word message is loose, so it is refined; the refine answers in the formula's headings.
+    let over = json!({ "raw": "broken bug", "refine": true, "replies": { "refine": { "text": brief, "ms": 1 } } });
+    let p = done(run(&input(&over), &laned()));
+    assert_eq!(lane_of(&p), Some("fix"));
+    assert!(p.refined);
+    assert!(p.prompt.starts_with(brief), "{}", p.prompt);
+    assert!(p.prompt.ends_with("Say so plainly if it cannot be reproduced."), "{}", p.prompt);
+}
+
+#[test]
+fn a_route_the_person_picked_stands_and_the_lane_still_says_its_lines() {
+    let deps = laned();
+    let p = done(run(&input(&json!({ "raw": "fix the broken page", "routePicked": true })), &deps));
+    assert_eq!((lane_of(&p), p.route.as_deref()), (Some("fix"), Some("plan")));
+    assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
 }

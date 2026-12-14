@@ -3,6 +3,7 @@
 // chat — under a running chat: the questions card, scroll-down and the composer
 import { ArrowDownIcon } from "lucide-react";
 import { Composer } from "./composer";
+import { LaneChip } from "./lane-chip";
 import { SubmitWork, Wizard } from "./chat-cards";
 import { UsageBar } from "./usage-bar";
 import { copy } from "./config";
@@ -10,12 +11,12 @@ import type { Bag } from "./chat-bag";
 
 export function ChatFooter({
   startView, isAr, t, starter, openQuestions, messages, lastTurn, answerWizard, declineWizard, away, scrollToBottom,
-  composerBase, suggested, keepEnd, contextLine, task, privChat, lang, draft, afterSubmit, askSummary,
+  composerBase, suggested, keepEnd, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
 }: Pick<
   Bag,
   | "startView" | "isAr" | "t" | "starter" | "openQuestions" | "messages" | "lastTurn" | "answerWizard"
   | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "contextLine" | "task"
-  | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary"
+  | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
 >) {
   return (
     <div data-chat-column className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
@@ -58,6 +59,7 @@ export function ChatFooter({
         onMenuFlow={keepEnd}
         menuPlacement="flow"
       />
+      <LaneChip intent={intent} chosen={chosen} setRouteId={setRouteId} isAr={isAr} />
       {contextLine}
       <UsageBar isAr={isAr} />
       {task && !privChat && (

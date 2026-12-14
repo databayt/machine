@@ -9,6 +9,7 @@
 pub mod enhance;
 pub mod facts;
 pub mod formula;
+pub mod lanes;
 pub mod ledger;
 pub mod line;
 pub mod pool;

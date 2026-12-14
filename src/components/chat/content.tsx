@@ -176,6 +176,9 @@ export default function ChatContent(props: ChatProps) {
           draft={s.draft}
           afterSubmit={s.afterSubmit}
           askSummary={s.askSummary}
+          intent={s.intent}
+          chosen={s.chosen}
+          setRouteId={s.setRouteId}
         />
       )}
     </div>

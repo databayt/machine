@@ -1,6 +1,7 @@
 "use client";
 
 // chat — the chat's own state, refs and first hooks: the context, the turn, the start controller, the box and the run's flags
+import { useChatLane } from "./use-chat-lane";
 import type { Board, BoardSprint, PackInfo, Route } from "../pack/types";
 import type { BoardAll } from "./score";
 import type { BusAnswer } from "./bus-pure";
@@ -177,6 +178,7 @@ export function useChatState(props: ChatProps) {
     },
     [],
   );
+  const intent = useChatLane();
   /** Where the next prompt runs, silently: the option's or refine's route, else the pack default. */
   const [routeId, setRouteId] = useState<string | null>(null);
   const fillN = useRef(0);
@@ -260,6 +262,6 @@ export function useChatState(props: ChatProps) {
     filmRef, settingsOpen, setSettingsOpen, refresh, setRefresh, stageChat, rev, lockError, setLockError,
     toggleSettings, onFilm, sourceRef, slotsRef, onSettings, lastFill, tapRef, speakRef, pinned, setPinned,
     sessionDept, sessionCtx, stoppedRef, isArRef, busAnswers, chatDirs, chatRepo, chatPrivate, privChat, setPrivChat,
-    markPrivate, busJobs, imageJob, lastRunLane, frontSkip, editAt,
+    markPrivate, busJobs, imageJob, lastRunLane, frontSkip, editAt, intent,
   };
 }

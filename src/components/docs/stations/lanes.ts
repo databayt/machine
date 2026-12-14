@@ -20,8 +20,8 @@ export const LANES_PAGES: Page[] = [
     parent: "order-gate",
     title: T("Lanes", "المسارات"),
     lead: T(
-      "One box takes very different requests. The chat works out what you want from your choices and your words, then arranges the model, tools and steps for it. This is the design; the last column says what is built.",
-      "مربع واحد يستقبل طلبات شديدة الاختلاف. تعرف المحادثة ما تريد من اختياراتك وكلماتك، ثم ترتّب له النموذج والأدوات والخطوات. هذا هو التصميم، ويبيّن آخر عمود ما بُني منه.",
+      "One box takes very different requests. The chat works out what you want from your choices and your words, then arranges the model, tools and steps for it. The last column says what is built and what is still planned.",
+      "مربع واحد يستقبل طلبات شديدة الاختلاف. تعرف المحادثة ما تريد من اختياراتك وكلماتك، ثم ترتّب له النموذج والأدوات والخطوات. ويبيّن آخر عمود ما بُني وما زال مخططاً.",
     ),
     blocks: [
       { head: T("The network", "الشبكة"), network: "lanes" },
@@ -49,8 +49,9 @@ export const LANES_PAGES: Page[] = [
         track: [
           R("Kinds of request are read from words, only to add what a result must show", "تُقرأ أنواع الطلب من الكلمات، لإضافة ما يجب أن تُظهره النتيجة فقط", "intent/categories.rs sane_categories", "works"),
           R("A small reader places a first message the gate left open", "قارئ صغير يوجّه الرسالة الأولى التي تركتها البوابة مفتوحة", "front/stage.rs apply", "works"),
-          R("One table of lanes, and a reader that names the lane", "جدول واحد للمسارات، وقارئ يسمّي المسار", "kun#475", "planned"),
-          R("The app sorts a request into a lane, shows it and runs it that way", "يضع التطبيق الطلب في مسار ويعرضه ويشغّله على أساسه", "machine#229", "planned"),
+          R("One table of lanes, read from your words on this computer", "جدول واحد للمسارات، يُقرأ من كلماتك على هذا الجهاز", "gate/lanes.rs classify", "works"),
+          R("A model names the lane when the words do not settle it", "نموذج يسمّي المسار حين لا تحسم الكلمات", "kun#475", "planned"),
+          R("The app sorts a request into a lane, shows it and runs it that way", "يضع التطبيق الطلب في مسار ويعرضه ويشغّله على أساسه", "gate/prepare.rs run", "works"),
         ],
       },
     ],

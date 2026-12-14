@@ -9,8 +9,9 @@
 use std::time::Instant;
 
 use super::{
-    enhance::{Extras, enhance},
+    enhance::{Extras, enhance, flow_lines},
     facts::{GateFacts, PackFacts, TaskFacts, pack_for},
+    lanes::{IntentLane, LaneTable, apply_route, eligible},
     ledger::{Line, Stages},
     line::{LineExtras, new_line},
     prepare_types::{FrontOut, PrepareInput, Prepared, StagesOut, Step},
@@ -34,6 +35,8 @@ pub trait Deps {
     fn packs(&self) -> Vec<GatePack>;
     /// The category file (an empty list when it cannot be read).
     fn categories(&self) -> serde_json::Value;
+    /// Kun's intent lanes (empty when the table cannot be read).
+    fn lanes(&self) -> LaneTable;
     /// None when Rust refuses the text.
     fn read(&self, request: &Request) -> Option<Reading>;
     /// Whether a chat in this department may be offered the split card (its data is `own`).
@@ -105,6 +108,7 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
     let (mut route, mut is_plan, mut department) = (None, false, None);
     let mut refine_ms = None;
     let mut front = FrontOut::Run { note: None };
+    let mut intent_lane: Option<IntentLane> = None;
     let mut t3 = Instant::now();
     let task: TaskSpec = if full {
         // Decided before the front layer may place a department: a loose text still gets its refine when no brief came back.
@@ -165,6 +169,15 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 t3 = Instant::now();
                 refine_ms = Some(answer.ms);
             }
+            // The intent lane is read from the person's own words, once the department is settled.
+            let table = deps.lanes();
+            let own_pack = packs.iter().find(|p| p.info.department == gate.used_dept);
+            let lane = eligible(body, &gate).then(|| table.classify(&gate.corrected, &gate.used_dept)).flatten();
+            if let Some(lane) = lane {
+                apply_route(&mut gate, lane, own_pack, i.route_picked);
+                intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack) });
+            }
+            let flow = lane.map(|l| l.flow.as_slice()).unwrap_or_default();
             // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in
             // the pack's own five headings, so a refined brief is already a formula: it goes as it is, the references block after it.
             if let Some(rt) = &refined_text {
@@ -173,12 +186,14 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 settled = settle(again.map_or_else(|| TaskSpec { refined: Some(rt.clone()), ..settled.clone() }, |a| a.task), &gate);
             }
             prompt = if already_formula(&text) {
-                format!("{text}{block}")
+                // A brief that is already a formula goes as it is; the lane's lines follow it.
+                let lines = flow_lines(flow);
+                format!("{text}{block}{}{lines}", if lines.is_empty() { "" } else { "\n\n" })
             } else {
                 let (g, tf) = (GateFacts { corrected: text, ..GateFacts::from(&gate) }, TaskFacts::from(&settled));
                 let rows: Vec<String> = split.as_ref().map(|s| s.rows.clone()).unwrap_or_default();
                 let picked = live_slots(i, [body, &gate.corrected]);
-                enhance(&g, pack, i.lang == "ar", Extras { task: Some(&tf), category: category_of(&settled, &cats).as_ref(), refs: &rows, picked: &picked })
+                enhance(&g, pack, i.lang == "ar", Extras { task: Some(&tf), category: category_of(&settled, &cats).as_ref(), refs: &rows, picked: &picked, flow })
             };
             route.clone_from(&gate.route);
             is_plan = gate.mode.as_deref() == Some("plan");
@@ -200,11 +215,12 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
     let t4 = Instant::now();
     let stages = Stages { load: ms(t0, t1), gate: ms(t1, t2), refine: refine_ms, enhance: ms(t3, t4) };
     let line = new_line(&gate, &LineExtras { id: &i.id, enhanced: &prompt, category: task.category.as_ref().map(|c| c.id.as_str()), assumptions: &task.assumptions, refined, stages: Some(stages.clone()) });
+    let line = Line { intent: intent_lane.as_ref().map(|l| l.id.clone()), ..line };
     // A preview writes nothing: no ledger line, so the id stays empty.
     let line = if i.preview { None } else { deps.record(line) };
     let out = StagesOut { load: stages.load, gate: stages.gate, refine: stages.refine, enhance: stages.enhance, record: ms(t4, Instant::now()) };
     let pack = packs.iter().find(|p| p.info.department == gate.used_dept).cloned();
     Step::Done {
-        prepared: Box::new(Prepared { id: if line.is_some() { i.id.clone() } else { String::new() }, gate, prompt, department, route, plan: is_plan, pack, line, refined, task, front, stages: out, filled }),
+        prepared: Box::new(Prepared { id: if line.is_some() { i.id.clone() } else { String::new() }, gate, prompt, department, route, plan: is_plan, pack, line, refined, task, front, stages: out, intent_lane, filled }),
     }
 }

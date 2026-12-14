@@ -73,6 +73,9 @@ pub struct Line {
     /// Per-stage timing before the send (the run's own time is `ms`); local only, old lines have none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stages: Option<Stages>,
+    /// The intent lane of a first message (`ask`, `fix`, ...; not `lane`, the engine's); local only, never uploaded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intent: Option<String>,
     pub synced: bool,
     /// sha256 of author + "\n" + ts + "\n" + raw.
     pub hash: String,

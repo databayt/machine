@@ -5,7 +5,7 @@
 import { askFront, type FrontAskSpec, type FrontReplies } from "../front/ask.ts"
 import type { FrontOutcome, FrontSource } from "../front/types.ts"
 import type { IntentPick } from "../intent/types.ts"
-import type { Gate, GatePack, GateSource, LedgerLine, Stages, TaskSpec } from "./types.ts"
+import type { Gate, GatePack, GateSource, IntentLane, LedgerLine, Stages, TaskSpec } from "./types.ts"
 
 export interface PrepareInput {
   raw: string
@@ -34,6 +34,8 @@ export interface PrepareInput {
   front?: FrontSource | null
   /** A private chat is never offered the split card. */
   private?: boolean
+  /** The person, or an option they tapped, chose the route: an intent lane leaves it. */
+  routePicked?: boolean
   /** Show what the gate makes of the words and nothing else: nothing is written, asked or refined (the docs' preview). */
   preview?: boolean
 }
@@ -58,6 +60,8 @@ export interface Prepared {
   front: FrontOutcome
   /** Whole milliseconds per step; `refine` only when it ran; `record` is the ledger write (it is not on the ledger line itself). */
   stages: Stages & { record: number }
+  /** The intent lane of a first message; null when unsure or there is no table. */
+  intentLane: IntentLane | null
   /** The details the first reading found filled; null when nothing could be read. */
   filled: string[] | null
 }
@@ -83,6 +87,7 @@ export interface PrepareWire {
   id: string
   front: { name: string; serial: boolean; noBrief: boolean } | null
   private: boolean
+  routePicked?: boolean
   refine: boolean
   preview: boolean
   replies: { front?: FrontReplies; refine?: { text: string | null; ms: number } }
@@ -114,6 +119,7 @@ export async function runPrepare(i: PrepareInput, call: (wire: PrepareWire) => P
     refine: !i.preview && !!i.refine,
     preview: !!i.preview,
     replies: {},
+    ...(i.routePicked ? { routePicked: true } : {}),
   }
   for (let n = 0; n < STEPS; n++) {
     const step = await call(wire)

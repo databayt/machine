@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{ledger::Line, types::GatePack};
+use super::{lanes::IntentLane, ledger::Line, types::GatePack};
 use crate::{
     front::stage::{AskSpec, Note, Replies, SourceInfo},
     intent::{read::{Gate, TaskSpec}, slots::Pick},
@@ -29,6 +29,7 @@ pub struct Answers {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
+#[allow(clippy::struct_excessive_bools)] // one independent fact of the send each, as the page sends them
 pub struct PrepareInput {
     pub raw: String,
     /// `typed` or `voice`.
@@ -51,6 +52,8 @@ pub struct PrepareInput {
     pub private: bool,
     /// The page can run the refine (a model): a loose text asks for it.
     pub refine: bool,
+    /// The person (or an option they tapped) chose the route: an intent lane leaves it.
+    pub route_picked: bool,
     /// Nothing is written, asked or refined: the docs show what the gate makes of a sentence.
     pub preview: bool,
     pub replies: Answers,
@@ -96,6 +99,8 @@ pub struct Prepared {
     pub task: TaskSpec,
     pub front: FrontOut,
     pub stages: StagesOut,
+    /// The intent lane of a first message and the ones it may be changed to; None when unsure or there is no table.
+    pub intent_lane: Option<IntentLane>,
     /// The details the first reading found filled; None when nothing could be read.
     pub filled: Option<Vec<String>>,
 }

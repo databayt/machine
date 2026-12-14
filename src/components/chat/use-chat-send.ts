@@ -37,7 +37,7 @@ export function useChatSend(s: Bag6) {
     runModel, setFormulaModel, setFormulaEffort, busJobs, setJobId, routes, chatDirs, stageChat, scrollToBottom,
     sessionDept, session, frontSkip, patchLast, onEvent, ctx, chatRepo, rejected, isAr, catalog, hidden, focusRef,
     explainRef, setFirstScores, setFirstDept, setPinned, late, stoppedRef, speakRef, sessionCtx, lastRunLane,
-    busAnswers, awareIn, flags, teamRef, task, setEnded, closeGate,
+    busAnswers, awareIn, flags, teamRef, task, setEnded, closeGate, intent, routeId,
   } = s;
   const send = useCallback(
     async (
@@ -172,7 +172,7 @@ export function useChatSend(s: Bag6) {
               hidden: hidden ?? [],
               mode: opts.gate.mode,
               picks: opts.gate.picks,
-              route: route ?? null,
+              route: route ?? null, routePicked: routeId !== null,
               refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
               front: opts.gate.mode === "full" && readTarget() === KUN && !skipFront ? await currentFront() : null,
@@ -185,6 +185,7 @@ export function useChatSend(s: Bag6) {
             if (opts.gate.mode === "full" && explainRef.current.length) trace = traceOptions(trace, explainRef.current);
             keepTrace();
             if (opts.gate.mode === "full") {
+              intent.set(g.intentLane);
               setFirstScores(g.gate.scores ?? null);
               setFirstDept(g.department ?? askDept ?? ctx.dept);
               askRoute = g.route ?? askRoute;
@@ -253,7 +254,7 @@ export function useChatSend(s: Bag6) {
             keepTrace();
           }
         }
-        await ask(bus.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, model, effort, timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
+        await ask(bus.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
         {
@@ -278,7 +279,7 @@ export function useChatSend(s: Bag6) {
         if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText, finalTrace);
       }
     },
-    [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate, markPrivate, starter],
+    [messages, busy, session, task, ctx.repo, ctx.dept, ctx.sub, ctx.block, ctx.blocks, routes, onEvent, patchLast, scrollToBottom, catalog, hidden, isAr, closeGate, markPrivate, starter, routeId],
   );
   // A chat waiting for a usage limit to lift continues by itself (the app's list outlives a restart; see limit-store.ts).
   const latest = useRef({ send, busy, isAr });
