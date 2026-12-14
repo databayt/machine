@@ -8,8 +8,10 @@ import { MicIcon, MicOffIcon, XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
+import { downloadModel, voiceStatus } from "./actions"
 import { converseInterrupt, converseMute, converseStart, converseStop } from "./converse-actions"
 import { createSpeaker, startMic, type Mic, type Speaker } from "./converse-audio"
+import { ensureModel, fetchLabel, type ModelFetch } from "./converse-model"
 import { START, finalLines, initialState, reduce, type ConverseEvent, type ConverseLine } from "./converse-pure"
 import { errorNameOf, micFaultOf, micFaultText, micOsOf, type MicFault } from "./mic-pure"
 import { Orb, type OrbMode } from "./orb"
@@ -19,6 +21,7 @@ const t = {
   thinking: { en: "Thinking", ar: "أفكّر" },
   speaking: { en: "Tap the orb to interrupt", ar: "المس الدائرة للمقاطعة" },
   starting: { en: "Starting…", ar: "جارٍ البدء…" },
+  fetching: { en: "Downloading the speech model", ar: "تنزيل نموذج الصوت" },
   silent: { en: "I can't hear you. Check the microphone.", ar: "لا أسمعك. تحقق من الميكروفون." },
   mute: { en: "Mute microphone", ar: "كتم الميكروفون" },
   unmute: { en: "Unmute microphone", ar: "إلغاء كتم الميكروفون" },
@@ -52,6 +55,8 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [fault, setFault] = useState<string | null>(null)
+  /** The first conversation on a computer downloads the speech model: how far it is. */
+  const [fetching, setFetching] = useState<ModelFetch | null>(null)
   /** A note from the voice engine (a better voice can be installed), shown with the page's own `notice`. */
   const [voiceNote, setVoiceNote] = useState<string | null>(null)
   /** A reply finished with no audio (no voice on this system): only then is its text shown. */
@@ -118,6 +123,10 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
     }
     ;(async () => {
       try {
+        // No speech model yet (a new computer): download it here, with progress, then start.
+        const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+        await ensureModel({ status: voiceStatus, download: downloadModel, wait, alive: () => !dead }, setFetching)
+        if (dead) return
         const id = await converseStart({ lang: isAr ? "ar" : "en", dept, repo, sub, block, history }, onEvent)
         if (dead) {
           void converseStop(id).catch(() => {})
@@ -180,7 +189,7 @@ export function Converse({ lang, dept, repo, sub, block, history, notice, onHand
   const mode: OrbMode = !ready ? "idle" : playing ? "speaking" : s.phase === "thinking" ? "thinking" : s.phase === "listening" || s.phase === "speaking" ? "listening" : "idle"
   const interruptible = playing
   const deadMic = s.silent && !playing
-  const status = fault ?? s.error ?? (!ready ? t.starting[l] : deadMic ? t.silent[l] : playing ? t.speaking[l] : s.phase === "thinking" ? t.thinking[l] : t.listening[l])
+  const status = fault ?? s.error ?? (!ready ? (fetching ? fetchLabel(fetching, t.fetching[l]) : t.starting[l]) : deadMic ? t.silent[l] : playing ? t.speaking[l] : s.phase === "thinking" ? t.thinking[l] : t.listening[l])
 
   const interrupt = () => {
     speaker.current?.stop()
