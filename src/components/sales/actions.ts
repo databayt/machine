@@ -2,7 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { LineChange } from "./line-pure"
-import type { Edited, Approved, ChatMessage, ChatRow, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, LineState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
+import type { Edited, Approved, ChatMessage, ChatRow, Company, CrmAdded, CrmChanged, CrmList, Draft, FundingState, LinePair, LineState, Logged, Me, Opened, SalesState, TeamJobs } from "./types"
 
 export const emptyState: SalesState = {
   today: { asOf: null, rows: [], due: [], byStep: {} },
@@ -181,6 +181,18 @@ export function lineAct(change: LineChange): Promise<LineState> {
   if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
   const c = change as { action: string; wave?: string; cap?: number }
   return invoke<LineState>("plugin:sales|sales_line_act", { action: c.action, wave: c.wave ?? null, cap: c.cap ?? null })
+}
+
+/** Whether a WhatsApp number is linked to the line. */
+export function linePairState(): Promise<LinePair> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<LinePair>("plugin:sales|sales_line_pair_state")
+}
+
+/** Starts linking a number: a QR, or with a number a code to type on that phone. The page has asked for a yes. */
+export function linePair(number: string | null): Promise<LinePair> {
+  if (!isTauri()) return Promise.reject(new Error("not in the machine app"))
+  return invoke<LinePair>("plugin:sales|sales_line_pair", { number })
 }
 
 /** Grants or renews (true) or ends (false) the lease that keeps `sales-line://live` flowing; no payload. */

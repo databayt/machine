@@ -5,6 +5,7 @@ use tauri::{AppHandle, Runtime};
 use super::{
     actions::kun,
     line::{ChatAction, ChatMessage, ChatRow, LineAction, LineState},
+    pair::LinePair,
     remote_line,
     types::SalesError,
     watch,
@@ -22,6 +23,19 @@ pub(super) async fn sales_line() -> Result<LineState, SalesError> {
 #[allow(clippy::needless_pass_by_value)]
 pub(super) async fn sales_line_act(action: String, wave: Option<String>, cap: Option<u32>) -> Result<LineState, SalesError> {
     remote_line::line_act(&kun()?, &LineAction::new(&action, wave.as_deref(), cap)?).await
+}
+
+/// `sales_line_pair_state` — whether a `WhatsApp` number is linked to the line.
+#[tauri::command]
+pub(super) async fn sales_line_pair_state() -> Result<LinePair, SalesError> {
+    remote_line::pair_state(&kun()?).await
+}
+
+/// `sales_line_pair` — starts linking a number: a QR, or with `number` a code to type on that phone. The page asks for a yes first.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)]
+pub(super) async fn sales_line_pair(number: Option<String>) -> Result<LinePair, SalesError> {
+    remote_line::pair(&kun()?, number.as_deref()).await
 }
 
 /// `sales_line_watch` — the same for `sales_line`: `sales-line://live`.

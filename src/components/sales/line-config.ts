@@ -7,6 +7,18 @@ export const lineCopy = {
   failed: { en: "Could not read the sales line.", ar: "تعذّرت قراءة خط المبيعات." },
   line: { en: "Sales line", ar: "خط المبيعات" },
   sentToday: { en: "Sent today", ar: "أُرسل اليوم" },
+  pairTitle: { en: "WhatsApp number", ar: "رقم واتساب" },
+  pairLinked: { en: "Linked", ar: "مربوط" },
+  pairNone: { en: "No number is linked.", ar: "لا رقم مربوطًا." },
+  pairNumber: { en: "Number with country code (empty for a QR)", ar: "الرقم مع رمز الدولة (اتركه فارغًا لرمز QR)" },
+  pairStart: { en: "Link", ar: "اربط" },
+  pairAgain: { en: "New code", ar: "رمز جديد" },
+  pairAsk: {
+    en: "Link this phone to the sales line? Use the company number only, never a personal one. Linking sends nothing.",
+    ar: "ربط هذا الهاتف بخط المبيعات؟ استخدم رقم الشركة فقط، لا رقمًا شخصيًا. الربط لا يرسل شيئًا.",
+  },
+  pairScan: { en: "On the phone: WhatsApp Business › Settings › Linked devices › Link a device, then scan.", ar: "على الهاتف: واتساب للأعمال ‹ الإعدادات ‹ الأجهزة المرتبطة ‹ ربط جهاز، ثم امسح الرمز." },
+  pairType: { en: "On the phone: Linked devices › Link a device › Link with phone number instead, then type the code.", ar: "على الهاتف: الأجهزة المرتبطة ‹ ربط جهاز ‹ الربط برقم الهاتف، ثم اكتب الرمز." },
   chatStages: {
     new: { en: "New", ar: "جديدة" },
     warm: { en: "Warm", ar: "دافئة" },

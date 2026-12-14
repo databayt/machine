@@ -12,6 +12,7 @@ import { Dot, ErrorLine, Muted, Pill } from "../support/parts"
 import { lineCopy } from "./config"
 import { MAX_CAP, parseCap, quietText, toggleOf } from "./line-pure"
 import { useLineAsk } from "./line-ask"
+import { LinePairing } from "./line-pair"
 import { LoopNumbers } from "./loop-numbers"
 import { Num } from "./parts"
 import { useLine } from "./use-line"
@@ -30,6 +31,7 @@ export function LineView({ lang, repo = "hogwarts" }: { lang: Locale; /** The re
   return (
     <div className="flex flex-col gap-3 font-sans text-sm">
       <ErrorLine error={ask.error ?? error} />
+      <LinePairing lang={lang} />
       <div className="flex min-w-0 items-center gap-2">
         <Dot tone={line.paused ? "run" : "ok"} />
         <span className="me-auto font-medium">{t(line.paused ? lineCopy.paused : lineCopy.sending)}</span>

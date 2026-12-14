@@ -1,6 +1,6 @@
 // sales — the pure half of the outreach line and its chats: which changes need a yes, what a typed cap may be, and how a chat row reads.
 // The line's own answers come from Rust already rebuilt field by field (line.rs); nothing here touches the network.
-import type { ChatRow, LineState } from "./types.ts"
+import type { ChatRow, LinePair, LineState } from "./types.ts"
 
 /** The most a daily cap can be set to (kun and Rust refuse more). */
 export const MAX_CAP = 500
@@ -52,3 +52,13 @@ export function sortChats(rows: ChatRow[]): ChatRow[] {
 
 /** Which side a message is on: the school's (`in`) or ours (`out`); anything else reads as ours. */
 export const fromSchool = (direction: string): boolean => direction === "in" || direction === "inbound"
+
+/** Linking: `linked` once the bridge is open; `waiting` while a code or QR is on screen (read the state again soon); else `idle`. */
+export const pairStep = (p: LinePair): "linked" | "waiting" | "idle" => (p.state === "open" ? "linked" : p.code || p.qr ? "waiting" : "idle")
+
+/** A later read of the state has no code or QR of its own: keep the ones on screen until the number is linked. */
+export const mergePair = (shown: LinePair | null, next: LinePair): LinePair =>
+  next.state === "open" || next.code || next.qr || !shown ? next : { ...next, code: shown.code, qr: shown.qr }
+
+/** "ABCD1234" as the phone shows it: "ABCD-1234". */
+export const codeText = (code: string): string => (code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code)

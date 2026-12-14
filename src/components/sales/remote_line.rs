@@ -6,6 +6,7 @@ use serde_json::json;
 use super::{
     SalesError,
     line::{self, ChatAction, ChatMessage, ChatRow, LineAction, LineState},
+    pair::{self, LinePair},
     remote::run,
 };
 use crate::network::api::Api;
@@ -24,6 +25,23 @@ pub(super) async fn line_state(api: &impl Api) -> Result<LineState, SalesError> 
 /// When kun cannot be reached, refuses, or the line is not set up.
 pub(super) async fn line_act(api: &impl Api, action: &LineAction) -> Result<LineState, SalesError> {
     api.post("/api/machine/sales/line", action.body().to_string()).await.map(|t| line::parse_line(&t)).map_err(|e| run(&e))
+}
+
+/// Whether a number is linked.
+///
+/// # Errors
+/// When kun cannot be reached, refuses, or the line is not set up.
+pub(super) async fn pair_state(api: &impl Api) -> Result<LinePair, SalesError> {
+    api.get("/api/machine/sales/line/pair").await.map(|t| pair::parse_pair(&t)).map_err(|e| run(&e))
+}
+
+/// Starts linking a number.
+///
+/// # Errors
+/// When the number is not international digits, or kun cannot be reached or refuses (linking needs engine rights).
+pub(super) async fn pair(api: &impl Api, number: Option<&str>) -> Result<LinePair, SalesError> {
+    let body = pair::pair_body(number)?;
+    api.post("/api/machine/sales/line/pair", body.to_string()).await.map(|t| pair::parse_pair(&t)).map_err(|e| run(&e))
 }
 
 /// The live chats.
