@@ -66,7 +66,7 @@ const QUEUE: Phase[] = [
     head: T("5. A queue for each platform", "5. طابور لكل منصة"),
     steps: [
       K("Each platform has its own queue", "لكل منصة طابورها", ["An approved variant waits in the queue of its platform, in order of date.", "النسخة المعتمدة تنتظر في طابور منصتها، بترتيب التاريخ."], "social/queue-pure.ts mergeQueue", "none", "start"),
-      K("A post can be paused or edited", "يمكن إيقاف المنشور أو تعديله", ["Pause holds it for a set time. An edit changes its text before it goes.", "الإيقاف يحجزه مدة محددة. والتعديل يغيّر نصه قبل أن يخرج."], "social/queue-pure.ts canEditText"),
+      K("A post can be paused or edited", "يمكن إيقاف المنشور أو تعديله", ["Pause holds it until someone resumes it. An edit changes its text before it goes.", "الإيقاف يحجزه حتى يستأنفه أحد. والتعديل يغيّر نصه قبل أن يخرج."], "social/queue-pure.ts canEditText"),
       K("A post can be moved to another date", "يمكن نقل المنشور إلى تاريخ آخر", ["Drag it in the Social queue; a post in its last two minutes cannot move.", "اسحبه في طابور السوشيال؛ والمنشور في آخر دقيقتين لا يتحرك."], "social/queue-pure.ts planMove"),
     ],
   },
