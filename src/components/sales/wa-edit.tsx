@@ -2,8 +2,8 @@
 
 // sales — the message's menu and editor, as iPhone WhatsApp does them: a tap dims the chat, the message rises and grows a
 // little, the reactions open above it and the menu drops over its foot; Edit leaves the message over the input bar (X, the
-// text, the green check) and the keyboard. A wide window edits full screen instead (wa-edit-desktop.tsx). What is edited is the
-// template every waiting school shares, so its {school} and {video} blanks show in the field as written.
+// text, the green check) and the keyboard. A wide window types into the message itself instead (wa-edit-inline.tsx). What is
+// edited is the template every waiting school shares, so its {school} and {video} blanks show in the field as written.
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { CheckIcon, PlusIcon } from "lucide-react"
 import { motion } from "motion/react"
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { DESKTOP_QUERY } from "../report/config"
 import { useMediaQuery } from "../report/use-media"
 import { WaBubble } from "./wa-bubble"
-import { WaEditDesktop, type SaveAlert } from "./wa-edit-desktop"
+import { WaEditInline } from "./wa-edit-inline"
 import { CopyDocs, Forward, Icon, MetaAi, More, Pencil, Reply, Trash } from "./wa-icons"
 import { WaKeyboard } from "./wa-keyboard"
 
@@ -22,9 +22,6 @@ export type Editable = {
   template: string
   /** Resolves with the approved lists left on the old words; rejects with the reason. */
   save: (text: string) => Promise<string[]>
-  /** The app's language and whose message it is, for the full-screen editor. */
-  isAr: boolean
-  name: string
 }
 
 /** Where the held bubble was, in the phone's points. */
@@ -46,10 +43,10 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(edit.template)
   const [busy, setBusy] = useState(false)
-  const [alert, setAlert] = useState<SaveAlert | null>(null)
+  const [alert, setAlert] = useState<{ text: string; done: boolean } | null>(null)
   const message = useRef<HTMLParagraphElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
-  const desktop = useMediaQuery(DESKTOP_QUERY)
+  const wide = useMediaQuery(DESKTOP_QUERY)
 
   // Escape leaves this layer only: heard on the window before the dialog under it can hear it.
   const leave = useEffectEvent((e: KeyboardEvent) => {
@@ -69,7 +66,7 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
     if (!el) return
     el.style.height = "0px"
     el.style.height = `${Math.min(el.scrollHeight, FIELD_MAX)}px`
-  }, [text, editing, desktop])
+  }, [text, editing, wide])
 
   // The cursor waits at the end, as on the phone.
   useEffect(() => {
@@ -78,7 +75,7 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
     el.focus()
     el.setSelectionRange(el.value.length, el.value.length)
     el.scrollTop = el.scrollHeight
-  }, [editing, desktop])
+  }, [editing, wide])
 
   const put = (value: string, from: number, to: number) => {
     const el = field.current
@@ -100,15 +97,12 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
       .save(text)
       .then((kept) => {
         onSaved()
-        if (kept.length) setAlert({ text: `Approved lists keep the old text: ${kept.join(", ")}`, done: true, kept })
+        if (kept.length) setAlert({ text: `Approved lists keep the old text: ${kept.join(", ")}`, done: true })
         else onClose()
       })
       .catch((e: unknown) => setAlert({ text: e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String(e.message) : String(e), done: false }))
       .finally(() => setBusy(false))
   }
-
-  if (editing && desktop)
-    return <WaEditDesktop isAr={edit.isAr} name={edit.name} text={text} busy={busy} alert={alert} onText={setText} onSave={save} onDismiss={() => setAlert(null)} onClose={onClose} />
 
   const bubble = (
     <WaBubble textRef={message} time={time} edited={edited} className="shrink-0">
@@ -139,7 +133,9 @@ export function WaEdit({ lang, held, edit, time, edited, children, onSaved, onCl
         exit={{ opacity: 0 }}
         transition={{ duration: 0.22 }}
       />
-      {editing ? (
+      {editing && wide ? (
+        <WaEditInline text={text} busy={busy} onText={setText} onSave={save} onClose={onClose} />
+      ) : editing ? (
         <div className="absolute inset-0 flex flex-col">
           {/* The message as it was, resting on the input bar. */}
           <div className="no-scrollbar flex min-h-0 flex-1 mt-[50px] flex-col-reverse items-end overflow-y-auto pr-[17px] pb-[8px]">{bubble}</div>

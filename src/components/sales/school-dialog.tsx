@@ -55,8 +55,6 @@ export function SchoolBody({ send: opened, waves, names, owners, isAr, onChange,
         backLabel={t(slideCopy.back)}
         edit={{
           template: preview.body,
-          isAr,
-          name,
           save: async (body) => {
             const done = await editMessage(preview.variantId, body)
             onChange()
