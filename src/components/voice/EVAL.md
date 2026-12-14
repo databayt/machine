@@ -129,7 +129,8 @@ from an older app without them still reads:
 - `early`: written only when `true`: a live reply that came from the early stream (the brain was asked in the pause, before it ended).
 - `kun`: Converse only, when kun's server sent its `timing` event (CONVERSE.md): `auth`, `brief`, `notes`, `ledger`, `model`, `total`
   (ms, each held to ten minutes), `from` (where the brief came from), `found` (what the knowledge search did), `tin`, `read`, `write`
-  (tokens, each held to 10 000 000). Absent keys are not written. Example row:
+  (tokens, each held to 10 000 000), and `n` and `age` (the instance of kun that answered: its count of talk requests with this
+  one, and its age in seconds; `n` 1 is the turn that started the instance and waited for it). Absent keys are not written. Example row:
   `{"at":"1797154756","mode":"converse","lang":"en","model":"base","source":"haiku","forced":false,"kun":{"auth":41,"brief":3,"notes":182,"ledger":96,"model":640,"total":905,"from":"memory","found":"hit","tin":3120,"read":0,"write":0},"early":true,"v":"0.3.16","ms":{"endpoint":500,"transcript":300,"first_token":1400}}`
 
 In the Converse block, after `first token`, these lines count only the rows that carry `kun`; none has a budget:
@@ -137,7 +138,9 @@ In the Converse block, after `first token`, these lines count only the rows that
 `road and app`: the wait for the first token (first token minus transcript) less the server's `total`, never below 0. It is the
 road to kun and back plus this app's own work. Below the block, one line of counts:
 `kun counts: brief memory 12, shared 3; notes hit 10, none 5; prompt cache read on 9 of 15 timed turns; early stream answered 7 of 20 turns`
-(brief sources, knowledge search states, timed turns that read the prompt cache, Converse turns the early stream answered). The
+(brief sources, knowledge search states, timed turns that read the prompt cache, Converse turns the early stream answered). When
+kun named its instances a second line follows: `kun instances: 1 of 15 turns started the instance that answered them`. A turn
+that starts an instance waits about a second longer; the wake a conversation sends (CONVERSE.md) is there to keep this at 0. The
 `--json` form carries the same data, the counts under `counts`.
 
 ## Reading the table

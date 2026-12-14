@@ -121,6 +121,14 @@ was served while a new one builds), `built` (none existed, a build was waited fo
 "who you are" stood in), `late` (the brief call failed or passed its limit, the turn ran with none), `none` (no source wired).
 `notes` is `hit` (notes went into the prompt), `none` (nothing found), `late` (failed or too slow) or `off` (no search wired).
 `tokens` come from the model's own usage: `in` (input, not cached), `read` (cache reads), `write` (cache writes), each 0 when absent.
+`inst` (kun 15 Dec 2026 and later) names the instance of kun's Worker that answered: `n`, its count of talk requests with
+this one, and `age`, the ms since its first. `n` 1 is the turn that started the instance and waited about a second for
+it. The row keeps `n` and `age` in seconds.
+
+**Waking kun.** One person's turns are spread over several instances, and each is slow the first time it is used
+(kun#469). When a conversation starts the app sends two waves of twelve `GET`s to the talk route, and one wave each
+minute while it stays open (`talk_wake.rs`): kun answers 204, the instance is running and knows the token, and no model
+is asked. Measured: no request met a cold instance 30 and 60 seconds after a wake; two of eight did after 120.
 
 The app (`talk_timing.rs`) is lenient: a missing or mistyped field is left absent (never read as 0), a code that is not one of the
 words above is dropped, an event with nothing usable is ignored, and it never fails a turn. An older kun sends none, and an app up to

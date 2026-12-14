@@ -21,6 +21,10 @@ pub struct Counts {
     pub cache_read: usize,
     /// Turns answered by the early stream.
     pub early: usize,
+    /// Timed turns whose server named the instance that answered.
+    pub placed: usize,
+    /// Of those, the turns that started their instance (`n == 1`) and so waited for it.
+    pub started: usize,
 }
 
 fn bump(map: &mut BTreeMap<String, usize>, key: Option<&String>) {
@@ -48,6 +52,8 @@ impl Counts {
                 bump(&mut c.brief, k.from.as_ref());
                 bump(&mut c.notes, k.found.as_ref());
                 c.cache_read += usize::from(k.read.unwrap_or(0) > 0);
+                c.placed += usize::from(k.n.is_some());
+                c.started += usize::from(k.n == Some(1));
             }
         }
         c
@@ -68,6 +74,9 @@ impl Counts {
                 self.early,
                 self.turns
             );
+        }
+        if self.placed > 0 {
+            let _ = writeln!(out, "  kun instances: {} of {} turns started the instance that answered them", self.started, self.placed);
         }
         out
     }

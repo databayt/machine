@@ -387,4 +387,23 @@ fn the_counts_line_sits_under_the_converse_block() {
     let at = |s: &str| text.find(s).unwrap();
     assert!(at("Converse:") < at("kun counts") && at("kun counts") < at("Dictation:"), "{text}");
     assert!(serde_json::to_string(&r).unwrap().contains("\"cache_read\":1"));
+    // No row named its instance: no instances line.
+    assert!(!text.contains("kun instances"), "{text}");
+}
+
+#[test]
+fn the_turns_that_started_an_instance_are_counted() {
+    let with = |n: Option<u32>| {
+        let mut row = timed(1_500, 500, 905);
+        row.kun.as_mut().unwrap().n = n;
+        row
+    };
+    let rows = [with(Some(1)), with(Some(4)), with(Some(1)), with(None)];
+    let r = report(&rows, &[]);
+    assert_eq!((r.counts.timed, r.counts.placed, r.counts.started), (4, 3, 2));
+    let text = render(&r);
+    let line = text.lines().find(|l| l.contains("kun instances")).unwrap();
+    assert!(line.contains("2 of 3 turns started the instance"), "{line}");
+    let at = |s: &str| text.find(s).unwrap();
+    assert!(at("Converse:") < at("kun instances") && at("kun instances") < at("Dictation:"), "{text}");
 }

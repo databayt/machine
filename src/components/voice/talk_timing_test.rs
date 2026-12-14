@@ -44,3 +44,16 @@ fn unknown_extra_fields_are_ignored_and_a_huge_number_saturates() {
     let got = parse(&json!({"type":"timing","ms":{"total":99_999_999_999_u64,"extra":1},"future":{"a":1}})).unwrap();
     assert_eq!(got, KunTiming { total: Some(u32::MAX), ..KunTiming::default() });
 }
+
+#[test]
+fn the_instance_that_answered_is_kept_as_a_count_and_seconds() {
+    let got = t(r#"data: {"type":"timing","ms":{"total":900},"inst":{"n":1,"age":0}}"#).unwrap();
+    assert_eq!((got.n, got.age), (Some(1), Some(0)));
+    let got = t(r#"data: {"type":"timing","ms":{"total":900},"inst":{"n":37,"age":125900}}"#).unwrap();
+    assert_eq!((got.n, got.age), (Some(37), Some(125)));
+    // An older kun says nothing about it.
+    let got = t(r#"data: {"type":"timing","ms":{"total":900}}"#).unwrap();
+    assert_eq!((got.n, got.age), (None, None));
+    // On its own it is still a timing worth keeping.
+    assert!(t(r#"data: {"type":"timing","inst":{"n":2,"age":10}}"#).is_some());
+}

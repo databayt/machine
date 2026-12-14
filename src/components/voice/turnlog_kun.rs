@@ -13,6 +13,8 @@ pub(super) fn is_false(b: &bool) -> bool {
 
 /// The most tokens one count may hold: a larger value is a bug.
 const MAX_TOKENS: u32 = 10_000_000;
+/// The most an instance's request count or age in seconds may hold (about four months of seconds).
+const MAX_COUNT: u32 = 10_000_000;
 
 /// Every field is absent when the server did not say it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +53,13 @@ pub struct KunTiming {
     /// Input tokens written to the prompt cache.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub write: Option<u32>,
+    /// How many talk requests the instance that answered had seen, this one included: 1 is the turn that started it,
+    /// and waited for it (kun#469).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub n: Option<u32>,
+    /// That instance's age in seconds when the turn arrived.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub age: Option<u32>,
 }
 
 impl KunTiming {
@@ -65,6 +74,7 @@ impl KunTiming {
     pub fn cleaned(self) -> Self {
         let ms = |v: Option<u32>| v.map(|x| x.min(MAX_MS));
         let tokens = |v: Option<u32>| v.map(|x| x.min(MAX_TOKENS));
+        let count = |v: Option<u32>| v.map(|x| x.min(MAX_COUNT));
         Self {
             auth: ms(self.auth),
             brief: ms(self.brief),
@@ -77,6 +87,8 @@ impl KunTiming {
             tin: tokens(self.tin),
             read: tokens(self.read),
             write: tokens(self.write),
+            n: count(self.n),
+            age: count(self.age),
         }
     }
 }

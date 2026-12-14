@@ -55,6 +55,12 @@ async fn a_conversation_that_is_not_the_live_one_never_wakes() {
 }
 
 #[test]
+fn a_conversation_opens_with_two_waves_and_keeps_up_with_one() {
+    // Measured: the second wave still met a cold instance or two, the requests after it none.
+    assert_eq!((waves(true), waves(false)), (2, 1));
+}
+
+#[test]
 fn a_wave_is_a_handful_of_requests() {
     // Fewer leaves instances cold (eight did); many more is noise on a team's link.
     assert!((8..=16).contains(&WAVE));

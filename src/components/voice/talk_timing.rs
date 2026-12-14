@@ -36,6 +36,9 @@ pub(super) fn parse(v: &Value) -> Option<KunTiming> {
         tin: number(&v["tokens"]["in"]),
         read: number(&v["tokens"]["read"]),
         write: number(&v["tokens"]["write"]),
+        n: number(&v["inst"]["n"]),
+        // The server says milliseconds; the row keeps seconds, which is all an instance's age is read for.
+        age: number(&v["inst"]["age"]).map(|ms| ms / 1000),
     };
     (!t.is_empty()).then_some(t)
 }
