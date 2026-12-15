@@ -492,3 +492,21 @@ fn the_notes_never_settle_or_show_as_a_verdict() {
     assert!(counting(&l, "nmbd", 31, Some("rpaaaaaaaaaa")).is_empty());
     assert!(!settled_for(&l, "nmbd", 31, Some("rpaaaaaaaaaa"), &cfg()));
 }
+
+#[test]
+fn a_row_reads_for_a_person() {
+    let mut r = remote(7, "bug");
+    r.title = "[bug/other] The names are wrong".into();
+    r.tenant = Some("cmqqh33uo0b8t8od17vsms8c1".into());
+    let mut reviewed = github_issue(9, &["report", "needs-human", "judged", "status:review"]);
+    reviewed.title = "[urgent] keep this".into();
+    let held = Work { repo: r.repo_name().to_owned(), number: 7, stage: "held".into(), by: Some("alice".into()), ..Work::default() };
+    let build = |work: &[Work]| build(&Inputs { remote: std::slice::from_ref(&r), issues: std::slice::from_ref(&reviewed), log: &[], work, since: Some(0) });
+    let rows = build(std::slice::from_ref(&held));
+    let find = |n: u32| &rows.iter().find(|b| b.row.number == Some(n)).unwrap().row;
+    assert_eq!((find(7).title.as_str(), find(7).school.as_deref()), ("The names are wrong", None), "no tag, no database id");
+    assert_eq!(find(7).worker, None, "nobody works on a held one");
+    assert_eq!((find(9).stage.as_str(), find(9).title.as_str()), ("shipped", "[urgent] keep this"), "fixed outside the loop, waiting for acceptance");
+    let fixing = build(&[Work { stage: "fixing".into(), ..held }]);
+    assert_eq!(fixing.iter().find(|b| b.row.number == Some(7)).unwrap().row.worker.as_deref(), Some("alice"));
+}

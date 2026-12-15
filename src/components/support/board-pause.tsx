@@ -24,7 +24,7 @@ export function PauseBar({ board, t, onDone }: { board: Board; t: T; onDone: () 
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label className="flex min-w-0 items-center gap-3 text-sm">
-        <Switch checked={paused !== null} disabled={act.busy} onCheckedChange={flip} aria-label={t(boardCopy.pause)} />
+        <Switch checked={paused === null} disabled={act.busy} onCheckedChange={(runs) => flip(!runs)} aria-label={t(boardCopy.running)} />
         <span className="min-w-0">
           {paused ? (
             <>

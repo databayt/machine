@@ -123,6 +123,16 @@ fn facts<'a>(remote: Option<&Remote>, labels: &[String], line: Option<&'a Line>)
     f
 }
 
+/// The title without the intake's `[bug/other]` in front: the board shows the kind its own way.
+fn bare_title(title: &str) -> &str {
+    title.strip_prefix('[').and_then(|t| t.split_once("] ")).filter(|(tag, _)| tag.contains('/') && !tag.contains(' ')).map_or(title, |(_, rest)| rest)
+}
+
+/// Whether a school's name is only its database id, which says nothing to a reader.
+fn is_id(s: &str) -> bool {
+    s.len() >= 20 && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+}
+
 fn row(remote: Option<&Remote>, issue: Option<&Issue>, log: &[Line], work: &[Work]) -> Built {
     let repo = remote.map(|r| r.repo_name().to_owned()).or_else(|| issue.map(|i| i.repo.clone())).unwrap_or_default();
     let number = remote.and_then(|r| r.issue).or_else(|| issue.map(|i| i.number));
@@ -133,7 +143,8 @@ fn row(remote: Option<&Remote>, issue: Option<&Issue>, log: &[Line], work: &[Wor
     let f = facts(remote, labels, line);
     let accepted = has(labels, "accepted") || has(labels, "auto-taken");
     let status = remote.map_or("open", |r| r.status.as_str());
-    let stage = stage_of(w, f.decided.as_deref(), accepted, status);
+    // Someone fixed it outside the loop and it waits for acceptance: not held, whatever the judge said of it before.
+    let stage = if w.is_none() && has(labels, "status:review") { "shipped" } else { stage_of(w, f.decided.as_deref(), accepted, status) };
     let parsed = issue.map(|i| parse(&i.body));
 
     let (judge_en, judge_ar) = match (remote.map(Remote::reasons), line) {
@@ -154,7 +165,7 @@ fn row(remote: Option<&Remote>, issue: Option<&Issue>, log: &[Line], work: &[Wor
         repo,
         number,
         ref_id,
-        title: remote.map(|r| r.title.clone()).or_else(|| issue.map(|i| i.title.clone())).unwrap_or_default(),
+        title: bare_title(&remote.map(|r| r.title.clone()).or_else(|| issue.map(|i| i.title.clone())).unwrap_or_default()).to_owned(),
         url: remote.and_then(|r| r.url.clone()).filter(|u| u.starts_with("https://github.com/")).or_else(|| issue.map(|i| i.url.clone()).filter(|u| u.starts_with("https://github.com/"))),
         stage: stage.to_owned(),
         priority: remote.map(|r| r.priority.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| label_priority(labels)),
@@ -162,7 +173,7 @@ fn row(remote: Option<&Remote>, issue: Option<&Issue>, log: &[Line], work: &[Wor
         kind: remote.map_or_else(|| if has(labels, "type:bug") { "bug".into() } else { String::new() }, |r| r.kind.clone()),
         proof: remote.map(|r| r.proof.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| "none".into()),
         role: remote.and_then(|r| r.role.clone()).or_else(|| parsed.as_ref().and_then(|p| p.role.clone())),
-        school: remote.and_then(|r| r.tenant.clone()),
+        school: remote.and_then(|r| r.tenant.clone()).filter(|t| !is_id(t)),
         page,
         created_at: created,
         why_en,
@@ -173,7 +184,7 @@ fn row(remote: Option<&Remote>, issue: Option<&Issue>, log: &[Line], work: &[Wor
         suggestion: f.suggestion.filter(|_| stage == "new"),
         decided,
         locked: w.is_some_and(Work::locked),
-        worker: w.and_then(|w| w.by.clone()),
+        worker: w.filter(|w| matches!(w.row_stage(), "investigating" | "fixing")).and_then(|w| w.by.clone()),
     };
     let words = remote.map(|r| r.description.clone()).or_else(|| parsed.map(|p| p.description)).unwrap_or_default();
     let score = f.line.and_then(|l| l.haiku.as_ref().or(l.two_b.as_ref())).map(|a| u32::from(a.confidence)).or_else(|| remote.and_then(Remote::confidence).map(u32::from));
