@@ -7,7 +7,20 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 
-use super::{super::types::ConverseEvent, Actor, Cmd, io::Speech, vad};
+use super::{
+    super::types::{ConverseEvent, SessionEvent},
+    Actor, Cmd,
+    io::Speech,
+    screen::Look,
+    tap::Piece,
+    vad,
+};
+
+#[path = "converse_cuts.rs"]
+mod cuts;
+#[path = "converse_tape.rs"]
+mod tape;
+pub use tape::Notes;
 
 /// How long after a piece closed its words may still come. A noise gets none, and then the reply plays.
 pub(super) const WORDS_WAIT: Duration = Duration::from_millis(800);
@@ -19,9 +32,17 @@ pub(super) struct Floor {
     closed: u32,
     /// The last closed piece's words are not back yet.
     waiting: bool,
+    /// Why each reply was cut, and the recording when the person asked for one.
+    cuts: cuts::Cuts,
+    tape: Option<tape::Tape>,
 }
 
 impl Floor {
+    pub(super) fn new(notes: Notes, look: &Look) -> Self {
+        let tape = notes.tape.map(|dir| tape::Tape::new(dir, look.clone()));
+        Self { cuts: cuts::Cuts::new(notes.cuts), tape, ..Self::default() }
+    }
+
     /// A piece closed: its number.
     pub(super) fn close(&mut self) -> u32 {
         self.closed += 1;
@@ -52,6 +73,9 @@ impl Actor {
         if self.muted || self.stopping {
             return;
         }
+        if let Some(tape) = &mut self.floor.tape {
+            tape.push(&pcm, self.playing);
+        }
         let now = Instant::now();
         let outs = self.barge.push(&pcm);
         for out in &outs {
@@ -70,9 +94,33 @@ impl Actor {
             self.barged = false;
         } else if self.playing && !self.barged && self.turn > 0 {
             self.barged = true;
+            self.note_cut(&outs, now);
             self.cut_off(true);
         }
         self.session.feed(pcm);
+    }
+
+    /// Writes down the sound that is cutting the reply.
+    fn note_cut(&mut self, outs: &[vad::Out], at: Instant) {
+        let closed = outs.iter().find_map(|o| if let vad::Out::Piece(p) = o { Some(p.as_slice()) } else { None });
+        // Pieces are numbered from 0: the open one is the count so far, one that just closed is the one before.
+        let (pcm, piece) = match (self.barge.current(), closed) {
+            (Some(open), _) => (open, self.floor.closed),
+            (None, Some(p)) => (p, self.floor.closed.saturating_sub(1)),
+            (None, None) => return,
+        };
+        self.floor.cuts.cut(&cuts::Sound { pcm, room: self.barge.floor(), after_ms: self.spoken.playing_ms(at), piece });
+        if let Some(tape) = &mut self.floor.tape {
+            tape.cut();
+        }
+    }
+
+    /// The listener answered a piece, with words or an error.
+    pub(super) fn on_answer(&mut self, ev: &SessionEvent, piece: Option<&Piece>) {
+        self.floor.answered();
+        if let (SessionEvent::Final { text, .. }, Some(p)) = (ev, piece) {
+            self.floor.cuts.words(p.n, text, &self.spoken.text());
+        }
     }
 
     /// Sends what waits, when the person is not talking; the reply may then be over.

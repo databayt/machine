@@ -67,7 +67,9 @@ pub(super) async fn voice_converse_start(
     let now = converse::io::NowNote::default();
     super::talk::warm(None, [dept.as_deref(), repo.as_deref(), sub.as_deref(), block.as_deref()], &now);
     // The department's class is read once, here, and kept for the life of the conversation.
-    let look = Look::new(screen, utc_offset_min, class_for(dept.as_deref()).await);
+    let class = class_for(dept.as_deref()).await;
+    let look = Look::new(screen, utc_offset_min, class);
+    let notes = converse::Notes::of(class, private_chat);
     if let Some(chat) = chat {
         look.push_chat(chat, private_chat);
     }
@@ -81,7 +83,7 @@ pub(super) async fn voice_converse_start(
         super::talk::keep_awake(id, active.clone());
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         (cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (dept, repo, sub, block, now);
-        cfg.look = look;
+        (cfg.look, cfg.notes) = (look, notes);
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
         cfg.log = Some(Arc::new(super::turnlog::append));

@@ -19,6 +19,16 @@ impl Spoken {
         self.clips.push((sentence, secs));
     }
 
+    /// Everything sent to the page so far, as one text.
+    pub(super) fn text(&self) -> String {
+        self.clips.iter().map(|c| c.0.as_str()).collect::<Vec<_>>().join(" ")
+    }
+
+    /// How long the audio has been playing without a pause, in milliseconds.
+    pub(super) fn playing_ms(&self, at: Instant) -> u32 {
+        self.since.map_or(0, |s| u32::try_from(at.saturating_duration_since(s).as_millis()).unwrap_or(u32::MAX))
+    }
+
     /// The page says its audio started or stopped.
     pub(super) fn playing(&mut self, on: bool, at: Instant) {
         if let Some(since) = self.since.take() {

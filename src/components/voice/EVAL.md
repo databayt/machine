@@ -62,6 +62,25 @@ is never saved, a chat marked private is never saved, and a department whose pri
 as private. The clips stay on your computer until you copy them somewhere; listen to a clip before you hand
 it over.
 
+## Recording a live conversation
+
+What cuts Kun's replies is measured on real conversations. To record them:
+
+1. `mkdir -p ~/.kun/machine/voice-eval/live && touch ~/.kun/machine/voice-eval/live/RECORD`
+2. Talk to Kun as usual. Each conversation saves `live-<unix seconds>.wav` (what the microphone gave Kun, 16 kHz) and a
+   `.json` beside it: where Kun's voice was audible and where a sound cut the reply, in samples. 20 minutes at most.
+3. Rename each pair to say what it was: `alone-speakers`, `alone-headphones`, `people`.
+4. Delete `RECORD` when done.
+
+The rules of capture mode hold: own-data departments only, never a private chat, and a chat that turns private while you
+talk throws the whole recording away. Other people's voices are in these files: tell them, and delete the files after.
+
+To compare without the browser's automatic gain, record once more from `NEXT_PUBLIC_VOICE_AGC=off pnpm tauri dev`.
+
+Every cut also adds a line to `~/.kun/machine/voice-cuts.jsonl`, recording or not. Numbers only: `sound_ms`, `level` and
+`room` (RMS times 10 000), `after_ms` (how long the reply had been audible), `words` (the sound held words) and `echo`
+(the percent of them Kun had just said: high means Kun heard itself).
+
 ## Running it
 
 The folder is the argument, else `$KUN_VOICE_EVAL`, else `~/.kun/machine/voice-eval/`.

@@ -114,8 +114,11 @@ export interface Mic {
   stop: () => Promise<void>
 }
 
+/** `NEXT_PUBLIC_VOICE_AGC=off pnpm tauri dev`: a run without the browser's automatic gain, to compare recordings (EVAL.md). */
+const AGC = process.env.NEXT_PUBLIC_VOICE_AGC !== "off"
+
 const CONSTRAINTS: MediaStreamConstraints = {
-  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: AGC },
 }
 
 /** getUserMedia, with one more try after a short wait when the device is busy. The rejection is let through as it is. */

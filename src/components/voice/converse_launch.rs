@@ -56,7 +56,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         playing: false,
         muted: false,
         barged: false,
-        floor: super::floor::Floor::default(),
+        floor: super::floor::Floor::new(cfg.notes, &cfg.look),
         spoken: super::heard::Spoken::default(),
         stopping: false,
         done: false,

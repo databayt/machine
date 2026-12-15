@@ -123,6 +123,12 @@ impl Vad {
         self.quiet
     }
 
+    /// The room's level as the detector has it now.
+    #[must_use]
+    pub fn floor(&self) -> f32 {
+        self.floor.unwrap_or(0.0)
+    }
+
     /// Pieces whose hold was spent on a pause that speech then broke (see the field).
     #[must_use]
     pub fn merged(&self) -> u64 {

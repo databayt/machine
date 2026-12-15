@@ -49,6 +49,7 @@ pub mod split;
 mod tap;
 
 pub use conf::{listener, session_config};
+pub use floor::Notes;
 pub use handle::{CURRENT, ConverseHandle, Current};
 pub use launch::spawn;
 use reply::Reply;
@@ -87,6 +88,8 @@ pub struct ConverseConfig {
     pub look: screen::Look,
     /// The speech model's id, for the turn log.
     pub model: Option<String>,
+    /// Where cuts are written down and the conversation recorded.
+    pub notes: floor::Notes,
     /// Receives one row per finished turn.
     pub log: Option<TurnLog>,
     /// Say a short acknowledgement when the reply is slow to start (`converse_ack.rs`).
@@ -97,7 +100,7 @@ impl ConverseConfig {
     #[must_use]
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
         let session = session_config(id, active, hint, hot_prompt);
-        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, log: None, ack: false }
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, notes: floor::Notes::default(), log: None, ack: false }
     }
 }
 
@@ -260,7 +263,7 @@ impl Actor {
         let session = self.id;
         let piece = matches!(ev, SessionEvent::Final { .. } | SessionEvent::Error { .. }).then(|| self.tap.next_piece()).flatten();
         if matches!(ev, SessionEvent::Final { .. } | SessionEvent::Error { .. }) {
-            self.floor.answered();
+            self.on_answer(&ev, piece.as_ref());
         }
         match ev {
             SessionEvent::Level { rms, .. } => {

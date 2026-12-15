@@ -4,7 +4,10 @@
 //! Pure parts are tested in `converse_screen_test.rs`.
 
 use std::{
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -68,6 +71,8 @@ struct Inner {
     /// The department's class, read once when the conversation started and kept for its life.
     class: Option<DataClass>,
     chat: Mutex<Vec<ChatTurn>>,
+    /// The chat was private (or its privacy was not said) at some moment of this conversation.
+    private: AtomicBool,
 }
 
 /// The screen, the clock's offset and the chat snapshot of one conversation. The command that pushes a new chat and the
@@ -87,16 +92,25 @@ impl Look {
     pub fn new(screen: Option<String>, offset_min: Option<i32>, class: Option<DataClass>) -> Self {
         let screen = screen.filter(|s| screen_ok(s));
         let offset_min = offset_min.filter(|o| o.abs() <= OFFSET_MAX);
-        Self(Arc::new(Inner { screen, offset_min, class, chat: Mutex::new(Vec::new()) }))
+        Self(Arc::new(Inner { screen, offset_min, class, chat: Mutex::new(Vec::new()), private: AtomicBool::new(false) }))
     }
 
     /// Replaces the snapshot with `chat` when [`chat_may_go`] says it may, else clears it at once. Called for the start's
     /// chat and for every push after it.
     pub fn push_chat(&self, chat: Vec<ChatTurn>, private_chat: Option<bool>) {
+        if private_chat != Some(false) {
+            self.0.private.store(true, Ordering::Release);
+        }
         let next = if chat_may_go(self.0.class, private_chat) { cap_chat(chat) } else { Vec::new() };
         if let Ok(mut held) = self.0.chat.lock() {
             *held = next;
         }
+    }
+
+    /// Whether the chat was private at any moment so far: a recording of the conversation is then thrown away.
+    #[must_use]
+    pub fn went_private(&self) -> bool {
+        self.0.private.load(Ordering::Acquire)
     }
 
     #[must_use]
