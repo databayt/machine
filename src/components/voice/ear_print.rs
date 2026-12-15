@@ -1,7 +1,8 @@
 //! A voice as numbers: the speaker model (`WeSpeaker` `ResNet34`, trained on `VoxCeleb`; Apache-2.0 code, CC BY 4.0 weights) turns
 //! three seconds of speech into 256 numbers, and the cosine of two of those says how alike the voices are. It runs on the
-//! CPU in `tract`, which is plain Rust, so one build serves both Mac processors and Windows. Nothing calls it yet
-//! (machine#242): what it could tell apart, and the thresholds, are in machine#241.
+//! CPU in `tract`, which is plain Rust, so one build serves both Mac processors and Windows. `ear_who.rs` runs it in the
+//! background to score and learn the owner's voice (machine#242); what it could tell apart, and the thresholds, are in
+//! machine#241.
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -27,6 +28,25 @@ impl Print {
     pub fn like(&self, other: &Self) -> f32 {
         self.0.iter().zip(&other.0).map(|(a, b)| a * b).sum()
     }
+
+    /// The 256 numbers.
+    #[must_use]
+    pub fn as_slice(&self) -> &[f32] {
+        &self.0
+    }
+}
+
+/// Whether the model file is on disk (its sha256 was checked when it was downloaded).
+#[must_use]
+pub fn ready() -> bool {
+    std::fs::metadata(path()).is_ok_and(|m| m.len() == SIZE)
+}
+
+static FETCHING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Fetches the model in the background when it is missing; never waits, and one download at a time.
+pub fn fetch_missing() {
+    super::fetch::missing(ready(), super::fetch::Wanted { what: "speaker model", url: URL, size: SIZE, sha256: SHA256, path: path(), flight: &FETCHING });
 }
 
 type Plan = Arc<RunnableModel<TypedFact, Box<dyn TypedOp>>>;

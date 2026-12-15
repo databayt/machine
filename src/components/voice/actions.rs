@@ -4,7 +4,7 @@ use tauri::{
 };
 
 use super::{
-    actions_converse, audio, engine,
+    actions_converse, actions_who, audio, engine,
     flight::FLIGHT,
     hotwords, model,
     model::{Model, ModelEvent},
@@ -165,6 +165,7 @@ async fn voice_session_start(
     Ok(SESSIONS.start(|id, active| {
         let mut cfg = SessionConfig::new(id, active, ready.hint, ready.hot_prompt);
         cfg.interims = ready.interims;
+        cfg.who = super::actions_who::dictation_feed();
         session::spawn(cfg, ready.transcriber, sink)
     }))
 }
@@ -290,6 +291,9 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         actions_converse::voice_converse_mute,
         actions_converse::voice_converse_stop,
         actions_converse::voice_converse_chat,
-        turnlog::voice_turn_log
+        turnlog::voice_turn_log,
+        actions_who::voice_id_status,
+        actions_who::voice_id_set,
+        actions_who::voice_id_forget
     ]
 }

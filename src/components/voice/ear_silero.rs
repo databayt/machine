@@ -1,10 +1,7 @@
 //! Silero through whisper.cpp (`WhisperVadContext`), on the CPU with one thread (one and two cost the same here): the `Net` of a conversation's gate, its
 //! model file, and the background download. The file is MIT licensed (885 098 bytes).
 
-use std::{
-    path::PathBuf,
-    sync::atomic::{AtomicBool, Ordering},
-};
+use std::{path::PathBuf, sync::atomic::AtomicBool};
 
 use whisper_rs::{WhisperVadContext, WhisperVadContextParams};
 
@@ -71,14 +68,5 @@ static FETCHING: AtomicBool = AtomicBool::new(false);
 
 /// Fetches the model in the background when it is missing; never waits, and one download at a time.
 pub fn fetch_missing() {
-    if ready() || FETCHING.swap(true, Ordering::AcqRel) {
-        return;
-    }
-    tauri::async_runtime::spawn(async {
-        let got = model::fetch(URL, SIZE, SHA256, &path(), |_| {}).await;
-        if let Err(e) = got {
-            tracing::warn!("voice ear: the speech model did not download: {e}");
-        }
-        FETCHING.store(false, Ordering::Release);
-    });
+    super::fetch::missing(ready(), super::fetch::Wanted { what: "speech model", url: URL, size: SIZE, sha256: SHA256, path: path(), flight: &FETCHING });
 }

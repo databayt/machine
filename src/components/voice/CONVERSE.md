@@ -342,3 +342,35 @@ empty chat into a transcript with a new composer.
 
 Limits: closing while a reply is still playing keeps the line as generated; the ChatGPT seat writes no lines; like typed
 messages, the lines are not redrawn after the app restarts, and a talk with no typed message after it is gone.
+
+## Whose voice (machine#242): learning and scoring only
+
+The app learns the owner's voice in the background and writes down how alike each piece of speech is. **It scores. It
+never refuses, delays or changes a turn or a cut.** Refusing comes later, when scores from real conversations set the
+threshold (`PROVISIONAL_THRESHOLD`, 0.48 at 3 s, is named in `ear_learn.rs` and used by nothing).
+
+- **The pieces.** A closed piece of 3 s or more is printed once by one worker thread (`ear_who.rs`) with the speaker model
+  (`ear_print.rs`, 26 MB, downloaded in the background like the speech gate's, and only while learning is on). The 3 s
+  used are the loudest window of the piece: no speech marks travel with it. Shorter pieces are not used. Live pieces
+  come from the actor where a piece closes (`converse_floor.rs`, with the flag that Kun was audible during it) and only
+  from a chat the page says is not private; dictation pieces come from `Worker::settle` of a dictation session only.
+- **Learning** (`ear_learn.rs`, pure). Pieces heard while Kun was silent are candidates (at most 64, the oldest live one
+  leaves first). Average-link clustering joins groups while their cosine is at least 0.4. The owner is the
+  group that dictated: at least 8 pieces from 2 conversations, at least 2 of them dictation, and twice the dictation pieces of
+  everyone else together. How much a voice talks does not count, and with no dictation nobody is the owner: on recordings
+  of 20 real people (`ear_who_real_test.rs`) a rule by size learned the wrong person in 171 of 180 cases where someone else
+  talked more. Then every other candidate is dropped; later pieces
+  join only when at least 0.65 alike the 8 founding prints (never the running mean, so it cannot drift), 24 at most.
+  A dictation counts as one conversation per hold of the key.
+- **The numbers.** `~/.kun/machine/voice-id.json` (mode 0600; a version, the model's sha256, the owner's prints and the
+  candidates; another model starts again; a damaged file is nothing learned). `voice-scores.jsonl` has one line per piece
+  scored once an owner is known: `at, v, secs, score, over_kun, source`. Never the print, the words or the audio, in a
+  file or in the logs. `voice-learn.json` holds the switch (on by default; off stops learning, scoring and the download,
+  and keeps the voice until Forget).
+- **Forget** takes the lock the worker writes under, deletes the file and raises an epoch, so a piece in flight when it
+  was pressed is dropped. The scores file is not deleted: it holds numbers, not a voice.
+- **The page.** Settings has the switch and Forget (`settings/voice-id.tsx`; commands `voice_id_status`, `voice_id_set`,
+  `voice_id_forget` in `actions_who.rs`). The first time the voice is known a conversation shows one `notice`: "I know your
+  voice now. It stays on this computer." If it was learned from dictation, the next conversation says it.
+- **Limits.** The echo of Kun's voice after its audio ends is not excluded from learning. The worker's queue holds 4 pieces
+  and drops the rest. `--voice-eval --who` does not exist yet.

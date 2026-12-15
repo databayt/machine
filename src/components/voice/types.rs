@@ -133,6 +133,18 @@ impl ReplySource {
     }
 }
 
+/// What the app has learned of the owner's voice (`ear_who.rs`): the switch, whether a voice is known, how many
+/// pieces of the voice that dictated there are of the `needed`, and how many dictation pieces are still missing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "voice/types.ts")]
+pub struct VoiceIdStatus {
+    pub on: bool,
+    pub learned: bool,
+    pub pieces: u32,
+    pub needed: u32,
+    pub dictate: u32,
+}
+
 /// What a live conversation (`converse.rs`) tells the page, each tagged with the session id. Contract: `CONVERSE.md`.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]

@@ -10,6 +10,15 @@
 use super::Worker;
 use crate::voice::engine::Tongue;
 
+impl Worker {
+    /// A closed piece of a dictation goes to the voice learner (`ear_who.rs`); a conversation's session has none.
+    pub(super) fn heard_by_who(&self, pcm: &[f32]) {
+        if let Some(who) = &self.cfg.who {
+            who.piece(pcm, false);
+        }
+    }
+}
+
 /// The language check of a conversation: when it runs and how sure it must be to switch.
 #[derive(Debug, Clone, Copy)]
 pub struct Listen {

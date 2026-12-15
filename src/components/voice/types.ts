@@ -152,6 +152,12 @@ forced: boolean,
 audio_ms?: number, ms: StageMs, };
 
 /**
+ * What the app has learned of the owner's voice (`ear_who.rs`): the switch, whether a voice is known, how many
+ * pieces of the voice that dictated there are of the `needed`, and how many dictation pieces are still missing.
+ */
+export type VoiceIdStatus = { on: boolean, learned: boolean, pieces: number, needed: number, dictate: number, };
+
+/**
  * What the UI needs to decide which controls to show.
  */
 export type VoiceStatus = { 

@@ -41,12 +41,14 @@ pub(super) struct Floor {
     /// Numbers of the recent pieces that overlapped Kun's audible voice (`converse_echo.rs`), and whether the open one has.
     over: Vec<u32>,
     touched: bool,
+    /// Where closed pieces go to be scored against the owner's voice (`ear_who.rs`).
+    who: Option<crate::voice::ear::who::Feed>,
 }
 
 impl Floor {
     pub(super) fn new(notes: Notes, look: &Look) -> Self {
         let tape = notes.tape.map(|dir| tape::Tape::new(dir, look.clone()));
-        Self { cuts: cuts::Cuts::new(notes.cuts), tape, ..Self::default() }
+        Self { cuts: cuts::Cuts::new(notes.cuts), tape, who: notes.who, ..Self::default() }
     }
 
     /// A piece closed: its number.
@@ -92,9 +94,14 @@ impl Actor {
         let outs = self.barge.push_marked(&pcm, &marks);
         let closed = outs.iter().any(|o| matches!(o, vad::Out::Piece(_)));
         self.floor.touched |= self.playing && (closed || self.barge.current().is_some());
+        // Whether Kun was audible during the pieces that closed now (`close` takes the flag).
+        let over_kun = self.floor.touched;
         for out in &outs {
             if let vad::Out::Piece(p) = out {
                 self.track.piece_closed(now, p.len());
+                if let Some(who) = self.floor.who.as_ref().filter(|_| !self.look.went_private()) {
+                    who.piece(p, over_kun);
+                }
                 let (n, tx) = (self.floor.close(), self.tx.clone());
                 let _ = std::thread::Builder::new().name("kun-floor-wait".into()).spawn(move || {
                     std::thread::sleep(WORDS_WAIT);

@@ -78,12 +78,13 @@ pub(super) async fn voice_converse_start(
     });
     let tell = sink.clone();
     Ok(SESSIONS.start(|id, active| {
-        notice::check(lang.as_deref(), id, active.clone(), tell);
+        notice::check(lang.as_deref(), id, active.clone(), tell.clone());
         // kun runs as several instances, each slow on its first request: wake them now and while this conversation is open.
         super::talk::keep_awake(id, active.clone());
         let mut cfg = ConverseConfig::new(id, active, ready.hint, ready.hot_prompt);
         (cfg.dept, cfg.repo, cfg.sub, cfg.block, cfg.now) = (dept, repo, sub, block, now);
         (cfg.look, cfg.notes) = (look, notes);
+        cfg.notes.who = super::actions_who::live_feed(private_chat, lang.as_deref(), id, cfg.session.active.clone(), tell);
         // The same pick `prepare` made above (no model named): the id goes in the turn log.
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
         cfg.log = Some(Arc::new(super::turnlog::append));

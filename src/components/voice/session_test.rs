@@ -300,3 +300,35 @@ fn the_prompt_keeps_the_hotwords_and_the_newest_text_within_the_limit() {
     assert_eq!(p.chars().count(), PROMPT_MAX_CHARS);
     assert!(p.starts_with("Names: a. ") && p.ends_with("END"));
 }
+
+/// Counts the 3 s windows the voice learner is asked to print.
+struct Count(Arc<std::sync::atomic::AtomicUsize>);
+
+impl crate::voice::ear::who::Embed for Count {
+    fn embed(&self, _pcm: &[f32]) -> Option<crate::voice::ear::learn::Voice> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        crate::voice::ear::learn::Voice::from_slice(&[1.0, 0.0])
+    }
+}
+
+#[test]
+fn a_dictation_gives_its_long_pieces_to_the_voice_learner_both_at_a_pause_and_at_stop() {
+    use crate::voice::ear::{
+        learn::Source,
+        who::{Config, Found, Who},
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let c = calls.clone();
+    let who = Who::spawn(Config { dir: dir.path().to_owned(), model: "m".into(), on: true, loader: Box::new(move || Found::Ready(Box::new(Count(c.clone())))) });
+    let (mock, got) = (Mock::new(Duration::ZERO), collector());
+    let mut cfg = config(1, Some("en"));
+    cfg.who = Some(who.feed(Source::Dictation, None));
+    let h = spawn(cfg, mock, got.sink.clone());
+    // 4 s then a pause (closed at the pause), 1 s (too short), then 4 s still open at stop (closed by the flush).
+    feed(&h, &[room(0.5), tone(4.0), room(1.0), tone(1.0), room(1.0), tone(4.0)].concat());
+    h.stop();
+    got.wait();
+    who.settle();
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
+}

@@ -63,6 +63,7 @@ pub struct SessionConfig {
     pub listen: Option<Listen>,
     /// After stop, the last piece gets this long before the last interim stands in for it.
     pub safety: Duration,
+    pub who: Option<super::ear::who::Feed>,
 }
 
 impl SessionConfig {
@@ -80,6 +81,7 @@ impl SessionConfig {
             lock_after: 48_000,
             listen: None,
             safety: Duration::from_secs(8),
+            who: None,
         }
     }
 }
@@ -245,6 +247,7 @@ impl Worker {
     fn settle(&mut self, job: &Job, result: Result<(String, String), VoiceError>) {
         let session = self.cfg.id;
         self.since_interim = 0;
+        self.heard_by_who(&job.pcm);
         let interim = self.last_interim.take();
         match result {
             Ok((text, lang)) => {

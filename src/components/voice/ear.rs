@@ -10,6 +10,22 @@
 
 use super::session::vad::{FRAME, Mark};
 
+#[path = "ear_learn.rs"]
+pub mod learn;
+#[path = "ear_voice.rs"]
+pub mod voice;
+#[path = "ear_pick.rs"]
+pub mod pick;
+#[path = "ear_store.rs"]
+pub mod store;
+#[path = "ear_who.rs"]
+pub mod who;
+#[cfg(feature = "voice")]
+#[path = "ear_fetch.rs"]
+pub mod fetch;
+#[cfg(feature = "voice")]
+#[path = "ear_who_model.rs"]
+pub mod who_model;
 #[cfg(feature = "voice")]
 #[path = "ear_fbank.rs"]
 pub mod fbank;

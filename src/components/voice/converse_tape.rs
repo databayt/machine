@@ -97,18 +97,20 @@ pub struct Notes {
     pub(in crate::voice) cuts: Option<PathBuf>,
     /// The folder of the recording (`wanted`).
     pub(in crate::voice) tape: Option<PathBuf>,
+    /// Where closed pieces go to learn and score the owner's voice (`ear_who.rs`); none in tests.
+    pub(in crate::voice) who: Option<crate::voice::ear::who::Feed>,
 }
 
 impl Notes {
     /// Only the cuts, into `dir`.
     #[cfg(test)]
     pub(in crate::voice) fn into(dir: &Path) -> Self {
-        Self { cuts: Some(dir.into()), tape: None }
+        Self { cuts: Some(dir.into()), tape: None, who: None }
     }
 
     /// What a real conversation writes.
     pub(in crate::voice) fn of(class: Option<DataClass>, private_chat: Option<bool>) -> Self {
-        Self { cuts: crate::pack::machine_dir().ok().filter(|d| Path::is_dir(d)), tape: wanted(eval::default_dir(), class, private_chat) }
+        Self { cuts: crate::pack::machine_dir().ok().filter(|d| Path::is_dir(d)), tape: wanted(eval::default_dir(), class, private_chat), who: None }
     }
 }
 
