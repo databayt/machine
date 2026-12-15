@@ -2,16 +2,15 @@
 
 // sales — the message edited as a note, for a wide window: the iPhone Notes page inside the same phone, measured from a
 // screenshot of it (390 × 844). As there, it pushes in from the side, opens at the top, scrolls as one page under glass
-// buttons and carries a list on at Return. Back leaves, the yellow check (there once the words differ) saves. Share, more,
+// buttons and carries a list on at Return (the words are note-editor.tsx). Back leaves, the yellow check (there once the words differ) saves. Share, more,
 // the bottom tools and compose are drawn as on the phone and do nothing. A narrow window keeps WhatsApp's editor.
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { CheckIcon, ChevronLeftIcon, EllipsisIcon, ListChecksIcon, PaperclipIcon, PenLineIcon, ShareIcon, SquarePenIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import { onReturn } from "./note-pure"
-import { useNoteFollow } from "./use-note-follow"
+import { NoteEditor } from "./note-editor"
 import { Battery, BellSlash, Cellular, Wifi } from "./wa-icons"
 
 type Props = { time: string; text: string; changed: boolean; busy: boolean; onText: (text: string) => void; onSave: () => void; onClose: () => void }
@@ -23,9 +22,6 @@ const GLASS = "flex h-[44px] items-center justify-center rounded-full border-[0.
 // What is only drawn lets a click through to the words under it.
 const DRAWN = "pointer-events-none"
 const PRESS = "cursor-pointer outline-none transition-transform duration-150 active:scale-90 focus-visible:ring-2 focus-visible:ring-foreground/30"
-// The sizing copy and the field must wrap alike, so they share every measure. Each paragraph takes its own direction.
-const PAGE = "col-start-1 row-start-1 min-w-0 px-[25px] pt-[153px] pb-[120px] text-[17px] leading-[28px] tracking-[-0.2px] break-words whitespace-pre-wrap [unicode-bidi:plaintext]"
-
 const Tool = ({ className, children }: { className?: string; children: ReactNode }) => (
   <span aria-hidden className={cn("flex items-center justify-center", className)}>
     {children}
@@ -33,54 +29,12 @@ const Tool = ({ className, children }: { className?: string; children: ReactNode
 )
 
 export function WaEditNote({ time, text, changed, busy, onText, onSave, onClose }: Props) {
-  const field = useRef<HTMLTextAreaElement>(null)
   const page = useRef<HTMLDivElement>(null)
-  const copy = useRef<HTMLDivElement>(null)
-  const follow = useNoteFollow(page, copy, field, text)
-
-  // Opens at the top with the cursor before the first word.
-  useEffect(() => {
-    const el = field.current
-    if (!el) return
-    el.focus({ preventScroll: true })
-    el.setSelectionRange(0, 0)
-  }, [])
-
-  const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    // Inside the chat box's React tree: no key of the editor's may reach it.
-    e.stopPropagation()
-    if (e.key !== "Enter" || e.nativeEvent.isComposing) return
-    if (e.metaKey || e.ctrlKey) return onSave()
-    const el = e.currentTarget
-    const edit = e.shiftKey ? null : onReturn(el.value, el.selectionStart, el.selectionEnd)
-    if (!edit) return
-    e.preventDefault()
-    el.setSelectionRange(edit.from, edit.to)
-    // Through the browser's own editing, so undo takes it back.
-    document.execCommand(edit.insert ? "insertText" : "delete", false, edit.insert)
-  }
 
   return (
     <motion.div className="absolute inset-0 bg-white text-[#1a1a1a] shadow-[-12px_0_40px_rgba(0,0,0,0.12)] dark:bg-black dark:text-[#f2f2f2]" initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }} transition={PUSH}>
       <div ref={page} className="no-scrollbar absolute inset-0 overflow-y-auto overscroll-contain">
-        <div className="grid min-h-full">
-          {/* Unseen, it gives the field its height, so the page scrolls and not a box inside it. */}
-          <div ref={copy} aria-hidden dir="auto" className={cn("invisible", PAGE)}>
-            {`${text} `}
-          </div>
-          <textarea
-            ref={field}
-            dir="auto"
-            value={text}
-            maxLength={4000}
-            aria-label="Edit message"
-            onChange={(e) => onText(e.target.value)}
-            onKeyDown={keyDown}
-            onKeyUp={(e) => /^(Arrow|Page|Home|End)/.test(e.key) && follow()}
-            onScroll={(e) => (e.currentTarget.scrollTop = 0)}
-            className={cn("resize-none overflow-hidden bg-transparent text-[#454545] caret-[#e3ac06] outline-none selection:bg-[#f5bd00]/30 dark:text-[#e5e5e5]", PAGE)}
-          />
-        </div>
+        <NoteEditor text={text} page={page} onText={onText} onSave={onSave} />
       </div>
 
       {/* The words soften as they pass under the status bar and the buttons. */}
