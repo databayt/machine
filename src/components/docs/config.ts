@@ -17,6 +17,7 @@ import { DEPARTMENT } from "./stations/department.ts"
 import { DOORS } from "./stations/doors.ts"
 import { GABRIEL } from "./stations/gabriel.ts"
 import { GATE } from "./stations/gate.ts"
+import { FALLBACKS_PAGES } from "./stations/fallbacks.ts"
 import { LANES_PAGES } from "./stations/lanes.ts"
 import { LEDGER } from "./stations/ledger.ts"
 import { PROMPT } from "./stations/prompt.ts"
@@ -135,6 +136,7 @@ export const PAGES: Page[] = [
   ...DOORS,
   ...GATE,
   ...LANES_PAGES,
+  ...FALLBACKS_PAGES,
   ...PROMPT,
   ...GABRIEL,
   ...DEPARTMENT,

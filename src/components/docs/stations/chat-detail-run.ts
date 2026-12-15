@@ -17,7 +17,7 @@ export const CHAT_DETAIL_RUN: Record<string, StepDetail> = {
       "The send is refused with one line, before anything leaves the computer. A private run whose Claude is not available waits and never falls to a free model.",
       "يُرفض الإرسال بسطر واحد قبل أن يخرج شيء من الجهاز. والتشغيل الخاص الذي لا يتوفر Claude له ينتظر ولا ينتقل أبداً إلى نموذج مجاني.",
     ),
-    refs: { code: ["chat/notice.rs private_waits", "chat/private-pure.ts privacyStop"] },
+    refs: { code: ["chat/notice.rs private_waits", "chat/private-pure.ts privacyStop"], page: "order-gate-fallbacks" },
   },
   "It is refused": {
     why: T(
