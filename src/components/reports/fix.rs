@@ -131,6 +131,18 @@ impl Fixer {
     }
 }
 
+/// What the script says goes to `~/.claude/logs/reports-fix-app.log` (started over once it passes 1 MB), so a run that did nothing can
+/// be read afterwards. A log that cannot be opened is no reason not to fix.
+fn log_to() -> Stdio {
+    let Some(dir) = super::config::home().map(|h| h.join(".claude/logs")) else { return Stdio::null() };
+    let path = dir.join("reports-fix-app.log");
+    let big = std::fs::metadata(&path).is_ok_and(|m| m.len() > 1024 * 1024);
+    if std::fs::create_dir_all(&dir).is_err() || (big && std::fs::remove_file(&path).is_err()) {
+        return Stdio::null();
+    }
+    std::fs::OpenOptions::new().create(true).append(true).open(path).map_or_else(|_| Stdio::null(), Stdio::from)
+}
+
 /// Starts `node fix.mjs next` and returns at once. A computer that cannot fix, a missing node or a failed start is not an error: the
 /// report is taken, and a computer that can fix (or a person) starts the fix.
 pub fn start_fix(fixer: &Fixer) {
@@ -141,7 +153,7 @@ pub fn start_fix(fixer: &Fixer) {
     let dirs = crate::driver::search_dirs();
     let Some(node) = crate::driver::find_binary("node", &dirs) else { return };
     let mut cmd = crate::quiet::hidden(Command::new(node));
-    cmd.env("PATH", crate::driver::run_path(&dirs)).args(argv(&script)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(false);
+    cmd.env("PATH", crate::driver::run_path(&dirs)).args(argv(&script)).stdin(Stdio::null()).stdout(log_to()).stderr(log_to()).kill_on_drop(false);
     for (k, v) in fixer.env() {
         cmd.env(k, v);
     }
