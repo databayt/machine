@@ -50,7 +50,7 @@ export const LANES_PAGES: Page[] = [
           R("Kinds of request are read from words, only to add what a result must show", "تُقرأ أنواع الطلب من الكلمات، لإضافة ما يجب أن تُظهره النتيجة فقط", "intent/categories.rs sane_categories", "works"),
           R("A small reader places a first message the gate left open", "قارئ صغير يوجّه الرسالة الأولى التي تركتها البوابة مفتوحة", "front/stage.rs apply", "works"),
           R("One table of lanes, read from your words on this computer", "جدول واحد للمسارات، يُقرأ من كلماتك على هذا الجهاز", "gate/lanes.rs classify", "works"),
-          R("A model names the lane when the words do not settle it", "نموذج يسمّي المسار حين لا تحسم الكلمات", "kun#475", "planned"),
+          R("A model names the lane when the words do not settle it", "نموذج يسمّي المسار حين لا تحسم الكلمات", "gate/prepare.rs named_lane", "works"),
           R("The app sorts a request into a lane, shows it and runs it that way", "يضع التطبيق الطلب في مسار ويعرضه ويشغّله على أساسه", "gate/prepare.rs run", "works"),
         ],
       },
