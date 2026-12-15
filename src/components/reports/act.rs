@@ -120,6 +120,8 @@ pub fn plan_with(verdict: Verdict, cfg: &Config, repo: &str, number: u32, said: 
             if src.from_support {
                 steps.push(Step::Soft(edit_args(repo, number, &[], &DESK_LABELS)));
             }
+            // The loop has it now; the fixer puts the label back when it needs a person after all.
+            steps.push(Step::Soft(edit_args(repo, number, &[], &["needs-human"])));
             steps.push(Step::Fix);
             steps
         }
