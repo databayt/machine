@@ -191,8 +191,9 @@ impl Actor {
 
     /// The reply of the current turn is cut off: tell the page, stop the brain and the voice.
     pub(super) fn cut_off(&mut self, by_voice: bool) {
+        let unsent = self.reply.as_ref().is_some_and(|r| !r.brain_done || !r.sentences.is_empty() || !r.held.is_empty());
         self.drop_reply();
-        let heard = self.spoken.cut(Instant::now(), &mut self.history);
+        let heard = self.spoken.cut(Instant::now(), unsent, &mut self.history);
         self.emit(ConverseEvent::BargeIn { session: self.id, turn: self.turn, heard });
         let row = self.track.interrupted(Instant::now(), by_voice);
         self.logged(row);
