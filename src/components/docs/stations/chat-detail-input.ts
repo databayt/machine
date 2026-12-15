@@ -105,6 +105,17 @@ export const CHAT_DETAIL_INPUT: Record<string, StepDetail> = {
     ),
     refs: { code: ["voice/live-pure.ts agree"], issues: ["machine#83", "machine#130"] },
   },
+  "Tap the waveform to talk": {
+    why: T(
+      "A spoken conversation with Kun, on this computer's microphone and voice. The screen is only the orb, so nothing pulls your eye. Behind it each line is added to the open chat once it is finished: your words when you stop, Kun's reply when it is whole, or only as far as you heard it if you cut in. After you close, the whole talk is there to read, and the next message you type tells Kun what was said. Every opening starts fresh: Kun does not bring up an earlier call.",
+      "محادثة صوتية مع كن بميكروفون هذا الجهاز وصوته. والشاشة دائرة فقط فلا شيء يشتت نظرك. وخلفها تُضاف كل جملة إلى المحادثة المفتوحة متى اكتملت: كلماتك حين تتوقف، وردّ كن حين يكتمل، أو بقدر ما سمعت إن قاطعته. وبعد الإغلاق تجد الحديث كله للقراءة، والرسالة التالية التي تكتبها تُعلم كن بما قيل. وكل فتح يبدأ من جديد: لا يذكّرك كن بمكالمة سابقة.",
+    ),
+    fails: T(
+      "Kun waits while you are still talking and says a short “Mm” only when the answer is slow. If the microphone cannot be reached it says so on the screen. The talk is not redrawn after the app restarts, and a talk with no typed message after it is lost.",
+      "ينتظر كن ما دمت تتكلم، ويقول «مم» قصيرة فقط حين يبطئ الجواب. وإن تعذّر الوصول إلى الميكروفون قال ذلك على الشاشة. ولا يُعاد رسم الحديث بعد إعادة تشغيل التطبيق، والحديث الذي لا تتبعه رسالة مكتوبة يضيع.",
+    ),
+    refs: { code: ["voice/converse-host.tsx ConverseHost", "chat/voice-lines-pure.ts mergeTalk"], issues: ["machine#232"] },
+  },
   "Known names are put right": {
     why: T(
       "A speech model often mishears product words, so the text is checked against the gate's dictionary and your own repos and blocks. This is plain code with no model.",

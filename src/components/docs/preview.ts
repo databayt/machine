@@ -73,6 +73,7 @@ export const STAGE_OF: Record<string, Place> = {
   "Refine rewrites it": "request",
   // 5. Speak and attach
   "Hold Space and speak": "typed",
+  "Tap the waveform to talk": "typed",
   "Known names are put right": "corrected",
   "Hearing mistakes are fixed": "corrected",
   "Press + to attach": "typed",
