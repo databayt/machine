@@ -5,8 +5,10 @@ import type { Kind } from "./pure"
 export const REFRESH_MS = 60_000
 
 export const COPY = {
-  title: { en: "Needs you", ar: "يحتاجك" },
-  empty: { en: "Nothing waits on you.", ar: "لا شيء ينتظرك." },
+  title: { en: "Queue issues", ar: "مهام الطابور" },
+  empty: { en: "The queue is empty.", ar: "الطابور فارغ." },
+  back: { en: "Back", ar: "رجوع" },
+  onGithub: { en: "Open on GitHub", ar: "افتح على GitHub" },
   partial: { en: "Could not read:", ar: "تعذّرت قراءة:" },
   sources: {
     chats: { en: "chats", ar: "المحادثات" },

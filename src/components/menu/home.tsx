@@ -17,6 +17,7 @@ import { longResume, longStart, longStatus, longStop, type LongList } from "../l
 import { longOffer, POLL_MS, runForTask, shouldPoll } from "../long/pure"
 import { matchText, stationPlan } from "../pack/actions"
 import { getProfile, type MachineProfile } from "../profile/actions"
+import { COPY as needsCopy } from "../needs/config"
 import { NeedsDialog } from "../needs/content"
 import { useInMachine } from "../shell/content"
 import { getGeneratedIssues } from "../tasks/actions"
@@ -153,7 +154,7 @@ export function MenuHome({
   const laneName = here.repo ? `${deptTitle} · ${here.repo}` : deptTitle
   const needs = needsCount > 0 && (
     <button type="button" onClick={() => setNeedsOpen(true)} className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
-      {t({ en: "Needs you", ar: "يحتاجك" })} · {needsCount.toLocaleString(isAr ? "ar-u-nu-latn" : "en")}
+      {t(needsCopy.title)} · {needsCount.toLocaleString(isAr ? "ar-u-nu-latn" : "en")}
     </button>
   )
   return (

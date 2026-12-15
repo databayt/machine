@@ -1,4 +1,5 @@
 // needs — the pure half: what a row is, how rows rank, which key opens which. No React, no IPC, so node can test it.
+import { issueAt, type IssueAt } from "../tasks/issue-page-pure.ts"
 import type { Need } from "./types.ts"
 
 export type Kind = "chat-question" | "chat-limit" | "issue-human" | "issue-review" | "report-hold" | "draft" | "main-red"
@@ -52,11 +53,16 @@ export function rowOfDraft(
   return { id: `draft:${d.id}`, kind: "draft", title: text.length > 120 ? `${text.slice(0, 119)}…` : text, source: d.brand, at: Number.isFinite(at) ? Math.floor(at / 1000) : 0 }
 }
 
-/** Where Enter goes: a chat to `/?s=<id>` inside the app, a draft to the home screen, an issue to the browser. */
-export type Target = { kind: "route"; path: string } | { kind: "external"; url: string } | null
+/**
+ * Where Enter goes: a chat to `/?s=<id>` inside the app, a draft to the home screen, an issue to its page in the
+ * dialog, any other address to the browser.
+ */
+export type Target = { kind: "route"; path: string } | { kind: "issue"; at: IssueAt } | { kind: "external"; url: string } | null
 
 export function targetOf(r: Row, lang: string): Target {
   if (r.session) return { kind: "route", path: `/${lang}/?s=${encodeURIComponent(r.session)}` }
+  const at = issueAt(r.url)
+  if (at) return { kind: "issue", at }
   if (r.url) return { kind: "external", url: r.url }
   if (r.kind === "chat-limit" || r.kind === "draft") return { kind: "route", path: `/${lang}/` }
   return null

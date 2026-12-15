@@ -40,6 +40,7 @@ const ISSUE_PAGE: Page = {
       head: T("On the card", "على البطاقة"),
       items: [
         T("Click the title and the chat opens with the issue written in it.", "اضغط على العنوان فتفتح المحادثة والمهمة مكتوبة فيها."),
+        T("Queue issues, at the end of the side column, lists what waits on you. Press an issue and it opens there as on GitHub, with a box to comment.", "«مهام الطابور» في آخر العمود الجانبي تعرض ما ينتظرك. اضغط مهمة فتُفتح هناك كما على GitHub، ومعها مربع للتعليق."),
         T("The issue's labels are on the card, under the title.", "وسوم المهمة على البطاقة، تحت العنوان."),
         T("Once the issue is yours, Take becomes Continue.", "حين تصير المهمة لك يتحول «خذها» إلى «تابع»."),
         T("Under the card, For this issue shows the definition of work done, who does it, linked issues and what is useful here.", "تحت البطاقة، «لهذه المسألة» تعرض تعريف اكتمال العمل ومن ينفّذها والمسائل المرتبطة وما يفيد هنا."),

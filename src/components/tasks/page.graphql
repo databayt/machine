@@ -1,0 +1,35 @@
+query($owner: String!, $repo: String!, $number: Int!) {
+  repository(owner: $owner, name: $repo) {
+    issue(number: $number) {
+      number title url state stateReason createdAt authorAssociation bodyHTML
+      author { ...who }
+      labels(first: 50) { nodes { name color } }
+      assignees(first: 10) { nodes { login avatarUrl(size: 48) } }
+      participants(first: 20) { nodes { login avatarUrl(size: 48) } }
+      issueType { name }
+      milestone { title }
+      parent { ...issue }
+      subIssues(first: 50) { nodes { ...issue } }
+      closedByPullRequestsReferences(first: 10, includeClosedPrs: true) { nodes { ...pull } }
+      timelineItems(last: 100, itemTypes: [ISSUE_COMMENT, LABELED_EVENT, UNLABELED_EVENT, ASSIGNED_EVENT, UNASSIGNED_EVENT, CLOSED_EVENT, REOPENED_EVENT, CROSS_REFERENCED_EVENT, REFERENCED_EVENT, RENAMED_TITLE_EVENT]) {
+        totalCount
+        nodes {
+          __typename
+          ... on IssueComment { createdAt authorAssociation bodyHTML author { ...who } }
+          ... on LabeledEvent { createdAt actor { ...who } label { name color } }
+          ... on UnlabeledEvent { createdAt actor { ...who } label { name color } }
+          ... on AssignedEvent { createdAt actor { ...who } assignee { ... on User { login } } }
+          ... on UnassignedEvent { createdAt actor { ...who } assignee { ... on User { login } } }
+          ... on ClosedEvent { createdAt stateReason actor { ...who } }
+          ... on ReopenedEvent { createdAt actor { ...who } }
+          ... on RenamedTitleEvent { createdAt previousTitle currentTitle actor { ...who } }
+          ... on ReferencedEvent { createdAt actor { ...who } commit { abbreviatedOid messageHeadline url } }
+          ... on CrossReferencedEvent { createdAt actor { ...who } source { ...issue ...pull } }
+        }
+      }
+    }
+  }
+}
+fragment who on Actor { login avatarUrl(size: 48) }
+fragment issue on Issue { number title url state repository { name } }
+fragment pull on PullRequest { number title url state repository { name } }

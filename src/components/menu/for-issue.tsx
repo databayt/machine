@@ -2,7 +2,7 @@
 
 // For this issue — how the issue on the banner gets done. The wide part is the definition of work done, as one
 // paragraph. Beside it, quietly: who does it (a person, Kun now, or a long run), the issues it waits for or opens
-// up, what is useful here, and last "Needs you". All of it is read from the issue, so a flip of the banner draws
+// up, what is useful here, and last "Queue issues". All of it is read from the issue, so a flip of the banner draws
 // the next one whole.
 import { useState } from "react"
 import Link from "next/link"
@@ -42,7 +42,7 @@ export function ForIssue({
   exec: Execution
   /** "Go long" for this issue; absent when kun has nothing to offer. */
   long?: LongControl
-  /** The "Needs you" link, last in the side column; absent when nothing waits. */
+  /** The "Queue issues" link, last in the side column; absent when nothing waits. */
   needs?: React.ReactNode
   onNavigate?: () => void
 }): React.JSX.Element {

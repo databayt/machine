@@ -12,6 +12,8 @@ use super::{
     ghissues,
     model::{Task, TasksView},
     outbox,
+    page,
+    page_types::IssuePage,
     queries::{
         departments_to_search,
         run_facts,
@@ -269,8 +271,14 @@ async fn reply(repo: String, number: u32, body: String) -> Result<(), ghissues::
     ghissues::reply(&repo, number, &body).await
 }
 
+/// `issue_page` — one issue as GitHub's page shows it, its HTML cleaned.
+#[tauri::command]
+async fn issue_page(repo: String, number: u32) -> Result<IssuePage, ghissues::IssueError> {
+    page::read(&repo, number).await
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_watch, receipts_retry, receipts_discard, submit_work, issues, issues_watch, generated_issues, find_issue_by_text, take, reply, assignees, assign]
+    tauri::generate_handler![tasks, start, release, done, post_receipt, receipts_pending, receipts_watch, receipts_retry, receipts_discard, submit_work, issues, issues_watch, generated_issues, find_issue_by_text, issue_page, take, reply, assignees, assign]
 }

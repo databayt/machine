@@ -32,9 +32,10 @@ test("moveFocus: J/K clamp, digits jump, other keys are not ours", () => {
   assert.equal(moveFocus("j", 0, 0), null)
 })
 
-test("targetOf: chat to its session, issue to the browser, limit and draft home", () => {
+test("targetOf: chat to its session, issue to its page, another address to the browser, limit and draft home", () => {
   assert.deepEqual(targetOf(row("c", "chat-question", 1, { session: "s 1" }), "ar"), { kind: "route", path: "/ar/?s=s%201" })
-  assert.deepEqual(targetOf(row("i", "issue-human", 1, { url: "https://github.com/databayt/kun/issues/1" }), "en"), { kind: "external", url: "https://github.com/databayt/kun/issues/1" })
+  assert.deepEqual(targetOf(row("i", "issue-human", 1, { url: "https://github.com/databayt/kun/issues/1" }), "en"), { kind: "issue", at: { repo: "kun", number: 1 } })
+  assert.deepEqual(targetOf(row("m", "main-red", 1, { url: "https://github.com/databayt/kun/actions/runs/1" }), "en"), { kind: "external", url: "https://github.com/databayt/kun/actions/runs/1" })
   assert.deepEqual(targetOf(row("l", "chat-limit", 1), "en"), { kind: "route", path: "/en/" })
   assert.equal(targetOf(row("i", "issue-review", 1), "en"), null)
 })

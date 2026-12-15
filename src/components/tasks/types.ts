@@ -6,6 +6,31 @@
 export type Found = { url: string, title: string, };
 
 /**
+ * An issue as GitHub's page shows it, ready to draw.
+ */
+export type IssuePage = { repo: string, number: number, title: string, url: string, open: boolean, 
+/**
+ * Why it is closed: `COMPLETED`, `NOT_PLANNED`, `DUPLICATE`; empty while open.
+ */
+reason: string, author: PageActor, at: string, association: string, 
+/**
+ * GitHub's own rendering of the body, cleaned.
+ */
+html: string, labels: Array<PageLabel>, assignees: Array<PageActor>, participants: Array<PageActor>, 
+/**
+ * The issue type, when the org set one.
+ */
+category: string | null, milestone: string | null, parent: PageRef | null, children: Array<PageRef>, 
+/**
+ * Pull requests that close it.
+ */
+pulls: Array<PageRef>, items: Array<PageItem>, 
+/**
+ * Older timeline entries that were not read.
+ */
+earlier: number, };
+
+/**
  * The parsed `<!-- kun: repos=…; items=…; after=…; driver=…; formula=…; stage=…; task=…; due=…; crm=… -->` block of an issue.
  */
 export type KunBlock = { repos: Array<string>, items: Array<string>, after: Array<string>, 
@@ -33,6 +58,43 @@ due?: string,
  * The CRM record the issue is about (`crm=`): an id, never contact data.
  */
 crm?: string, };
+
+/**
+ * Who did something on an issue.
+ */
+export type PageActor = { login: string, avatar: string, };
+
+/**
+ * A commit that names the issue.
+ */
+export type PageCommit = { sha: string, message: string, url: string, };
+
+/**
+ * One thing on the issue's timeline. Neighbours of one kind by one person are one item, as on GitHub.
+ */
+export type PageItem = { "kind": "comment", actor: PageActor, at: string, association: string, html: string, } | { "kind": "labels", actor: PageActor, at: string, added: Array<PageLabel>, removed: Array<PageLabel>, } | { "kind": "assigned", actor: PageActor, at: string, added: Array<string>, removed: Array<string>, } | { "kind": "commits", actor: PageActor, at: string, commits: Array<PageCommit>, } | { "kind": "closed", actor: PageActor, at: string, reason: string, } | { "kind": "reopened", actor: PageActor, at: string, } | { "kind": "renamed", actor: PageActor, at: string, from: string, to: string, } | { "kind": "mentioned", actor: PageActor, at: string, source: PageRef, };
+
+/**
+ * A label with its GitHub colour.
+ */
+export type PageLabel = { name: string, 
+/**
+ * `#rrggbb`.
+ */
+color: string, 
+/**
+ * The text on it is dark (the colour is a light one).
+ */
+light: boolean, };
+
+/**
+ * Another issue or pull request.
+ */
+export type PageRef = { repo: string, number: number, title: string, url: string, 
+/**
+ * `OPEN`, `CLOSED` or `MERGED`.
+ */
+state: string, };
 
 /**
  * What the UI shows of a pending receipt.

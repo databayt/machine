@@ -2,7 +2,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core"
 
 import type { IssuesView, Person } from "./issues"
-import type { Found, PendingView, Readiness, SubmitEvent, TasksResponse } from "./types"
+import type { Found, IssuePage, PendingView, Readiness, SubmitEvent, TasksResponse } from "./types"
 
 /** The server's queue and board, plus the local gate verdict for every task id. */
 export type TasksView = TasksResponse & {
@@ -85,6 +85,12 @@ export async function issueAssignees(repo: string): Promise<Person[]> {
 export async function assignIssue(repo: string, number: number, login: string): Promise<Person[]> {
   if (!isTauri()) return []
   return invoke<Person[]>("plugin:tasks|assign", { repo, number, login })
+}
+
+/** One issue as GitHub's page shows it; its HTML is already cleaned. Never kept: image links in it expire. */
+export async function readIssue(repo: string, number: number): Promise<IssuePage> {
+  if (!isTauri()) throw new Error("issues need the machine app")
+  return invoke<IssuePage>("plugin:tasks|issue_page", { repo, number })
 }
 
 /** Comments on the issue. */

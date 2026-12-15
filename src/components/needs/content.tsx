@@ -1,8 +1,10 @@
 "use client"
 
-// The Needs list and its dialog — every open thing that waits on this person. J/K move, 1-9 or Enter open (only
+// Queue issues: the list of every open thing that waits on this person, in a dialog. An issue opens inside the
+// dialog as GitHub's own page (tasks/issue-page.tsx); a chat or a draft goes to its screen. J/K move, 1-9 or Enter open (only
 // while the dialog is open). Refreshes every 60 s while the window shows, and when it gets focus. The entry is a
 // quiet text link on the Issues page (menu/home.tsx); there is no page and no sidebar entry.
+import { ChevronLeftIcon, ExternalLinkIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useRef, useState } from "react"
 
@@ -14,6 +16,8 @@ import { useVisibleInterval } from "@/lib/use-visible-interval"
 import { openExternal } from "../brainstorm/actions"
 import { tr } from "../chat/config"
 import { useInMachine } from "../shell/content"
+import { IssuePage } from "../tasks/issue-page"
+import type { IssueAt } from "../tasks/issue-page-pure"
 import { loadNeeds, type Loaded } from "./actions"
 import { COPY, KIND, REFRESH_MS } from "./config"
 import { NeedsSkeleton } from "./loading"
@@ -21,23 +25,62 @@ import { moveFocus, targetOf, waited, type Row } from "./pure"
 import { redTitle } from "./red"
 import { ReportRow } from "./report-row"
 
-/** The dialog: a shadcn Dialog around the list; the keys listen only while it is open. */
+const bar = "inline-flex items-center gap-1 rounded text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+
+/**
+ * The dialog: the list, or the issue opened from it. The list stays mounted under the issue, so Back finds it where it
+ * was; its keys listen only while it shows. The issue page is as wide as the dialog, 672 px.
+ */
 export function NeedsDialog({ lang, open, onOpenChange }: { lang: Locale; open: boolean; onOpenChange: (open: boolean) => void }) {
-  const t = tr(lang === "ar")
+  const isAr = lang === "ar"
+  const t = tr(isAr)
+  // The issues opened one from another; Back leaves the last.
+  const [trail, setTrail] = useState<IssueAt[]>([])
+  const at = trail.at(-1)
+  const back = () => setTrail((l) => l.slice(0, -1))
+  const change = (o: boolean) => {
+    if (!o) setTrail([])
+    onOpenChange(o)
+  }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-2xl" dir={lang === "ar" ? "rtl" : "ltr"}>
-        <DialogHeader>
-          <DialogTitle>{t(COPY.title)}</DialogTitle>
-          <DialogDescription className="sr-only">{t(COPY.title)}</DialogDescription>
-        </DialogHeader>
-        {open && <NeedsList lang={lang} active onNavigate={() => onOpenChange(false)} />}
+    <Dialog open={open} onOpenChange={change}>
+      <DialogContent
+        className={cn("flex flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl", at ? "h-[88vh]" : "max-h-[80vh]")}
+        dir={isAr ? "rtl" : "ltr"}
+        onEscapeKeyDown={(e) => {
+          if (!at) return
+          e.preventDefault()
+          back()
+        }}
+      >
+        {at && (
+          <>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2.5">
+              <button key={trail.length} type="button" autoFocus onClick={back} className={bar}>
+                <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" /> {t(COPY.back)}
+              </button>
+              <button type="button" onClick={() => void openExternal(`https://github.com/databayt/${at.repo}/issues/${at.number}`)} className={bar}>
+                {t(COPY.onGithub)} <ExternalLinkIcon aria-hidden className="size-3.5" />
+              </button>
+            </div>
+            <div key={`${trail.length}:${at.repo}#${at.number}`} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+              <IssuePage at={at} onOpen={(to) => setTrail((l) => [...l, to])} />
+            </div>
+          </>
+        )}
+        <div className={cn("flex min-h-0 flex-col gap-4 overflow-y-auto p-5", at && "hidden")}>
+          <DialogHeader>
+            <DialogTitle>{t(COPY.title)}</DialogTitle>
+            <DialogDescription className="sr-only">{t(COPY.title)}</DialogDescription>
+          </DialogHeader>
+          {open && <NeedsList lang={lang} active={!at} onNavigate={() => change(false)} onIssue={(to) => setTrail([to])} />}
+        </div>
       </DialogContent>
     </Dialog>
   )
 }
 
-export function NeedsList({ lang, active, onNavigate }: { lang: Locale; /** Keys and refresh run only while true. */ active: boolean; /** A row left for a route (the dialog closes). */ onNavigate?: () => void }) {
+export function NeedsList({ lang, active, onNavigate, onIssue }: { lang: Locale; /** Keys and refresh run only while true. */ active: boolean; /** A row left for a route (the dialog closes). */ onNavigate?: () => void; /** An issue was chosen. */ onIssue: (at: IssueAt) => void }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const router = useRouter()
@@ -77,10 +120,10 @@ export function NeedsList({ lang, active, onNavigate }: { lang: Locale; /** Keys
       if (target.kind === "route") {
         onNavigate?.()
         router.push(target.path)
-      }
+      } else if (target.kind === "issue") onIssue(target.at)
       else void openExternal(target.url)
     },
-    [lang, router, onNavigate],
+    [lang, router, onNavigate, onIssue],
   )
 
   useEffect(() => {
@@ -92,7 +135,11 @@ export function NeedsList({ lang, active, onNavigate }: { lang: Locale; /** Keys
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null
       if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, select, [contenteditable], [data-row-actions]")) return
-      if (e.key === "Enter") return void open(rows[focus])
+      if (e.key === "Enter") {
+        // Ours alone: the same press must not also land on Back, which takes the focus when an issue opens.
+        e.preventDefault()
+        return open(rows[focus])
+      }
       const next = moveFocus(e.key, focus, rows.length)
       if (next === null) return
       e.preventDefault()
@@ -118,11 +165,11 @@ export function NeedsList({ lang, active, onNavigate }: { lang: Locale; /** Keys
             <ul className="bg-muted/30 divide-border/60 divide-y overflow-hidden rounded-2xl">
               {data.rows.map((r, i) =>
                 r.kind === "report-hold" ? (
-                  <li key={r.id}>
+                  <li key={r.id} onFocus={() => setFocus(i)}>
                     <ReportRow row={r} index={i} focused={i === focus} isAr={isAr} t={t} now={now} onOpen={() => (setFocus(i), open(r))} onDone={() => void refresh()} />
                   </li>
                 ) : (
-                <li key={r.id}>
+                <li key={r.id} onFocus={() => setFocus(i)}>
                   <button
                     type="button"
                     onClick={() => (setFocus(i), open(r))}
