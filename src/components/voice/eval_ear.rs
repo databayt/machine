@@ -50,7 +50,7 @@ pub(super) fn replay(pcm: &[f32], playing: &[(usize, usize)], mut ear: Ear) -> C
         at += chunk.len();
         let outs = old.push(chunk);
         cuts.old += usize::from(barge::cuts(&mut b_old, spoke(&old, &outs), on, old.take_peak(), Rule::Old));
-        let marks = ear.push(chunk);
+        let marks = barge::marks_over_kun(ear.push(chunk), on);
         let outs = new.push_marked(chunk, &marks);
         cuts.new += usize::from(barge::cuts(&mut b_new, spoke(&new, &outs), on, new.take_peak(), Rule::New));
     }

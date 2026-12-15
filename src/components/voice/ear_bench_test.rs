@@ -206,3 +206,44 @@ fn ear_bench_a_voice_in_a_loud_room() {
         }
     }
 }
+
+/// Kun audible all the time: how many of the clips cut the reply, at 1x the room (`Speech`) and with the ratio kept
+/// (`Unjudged` in its place). A clip is Kun's own voice leaking back (no cut wanted) or the person's (a cut wanted).
+#[test]
+#[ignore = "needs the speech model and clips on this computer"]
+fn ear_bench_a_voice_over_kun() {
+    use crate::voice::converse::barge::{self, Rule};
+    println!("\nclips of all that cut the reply: before the gate / gate 1x / gate with the ratio while Kun plays");
+    let clips = clips();
+    for (room_kind, room) in [("fan", 0.001_f32), ("fan", 0.004), ("fan", 0.01), ("fan", 0.03), ("breath", 0.01)] {
+        for voice in [0.004_f32, 0.008, 0.015, 0.03, 0.06, 0.12] {
+            let mut hits = [0_usize; 3];
+            for (_, clip) in &clips {
+                let gain = voice / rms(clip);
+                let lead = 5 * 16_000;
+                let mut mix = noise(room_kind, 5.0 + clip.len() as f32 / 16_000.0 + 0.1, room);
+                for (m, c) in mix[lead..].iter_mut().zip(clip) {
+                    *m += c * gain;
+                }
+                for (slot, hit) in hits.iter_mut().enumerate() {
+                    let mut ear = Ear::new(0.006, silero::with_threads(1));
+                    let mut v = Vad::new(VadConfig { early: 0, hangover: 20, ..VadConfig::default() });
+                    let (mut barged, mut cut) = (false, false);
+                    for (i, c) in mix.chunks(1_600).enumerate() {
+                        let mut marks = ear.push(c);
+                        if slot == 0 {
+                            marks.fill(Mark::Unjudged);
+                        }
+                        let marks = barge::marks_over_kun(marks, slot == 2 && i * 1_600 >= lead);
+                        let outs = v.push_marked(c, &marks);
+                        let spoke = v.current().is_some() || outs.iter().any(|o| matches!(o, Out::Piece(_)));
+                        let rule = if slot == 0 { Rule::Old } else { Rule::New };
+                        cut |= barge::cuts(&mut barged, spoke, i * 1_600 >= lead, v.take_peak(), rule);
+                    }
+                    *hit += usize::from(cut);
+                }
+            }
+            println!("{room_kind:<7}{room:<6} voice {voice:<6} {:>2} / {:>2} / {:>2}  of {}", hits[0], hits[1], hits[2], clips.len());
+        }
+    }
+}

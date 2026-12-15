@@ -3,6 +3,19 @@
 //! its words come back `start_turn` cuts the reply, so "stop" works. One pure function, used by the actor and by
 //! `--voice-eval --ear`, so the eval measures what ships.
 
+use crate::voice::session::vad::Mark;
+
+/// The gate's marks for the detectors. While Kun is audible, speech must stand over the room by the detector's ratio again
+/// (`Unjudged`): Kun's voice leaking back from the speakers is speech too, and at the gate's low bar a quiet leak cut the
+/// reply that the ratio refused (`ear_bench_a_voice_over_kun`). Noise stays noise.
+#[must_use]
+pub fn marks_over_kun(mut marks: Vec<Mark>, playing: bool) -> Vec<Mark> {
+    if playing {
+        marks.iter_mut().filter(|m| **m == Mark::Speech).for_each(|m| *m = Mark::Unjudged);
+    }
+    marks
+}
+
 /// Loud frames in a row (gaps up to `vad::RUN_GAP` allowed) that cut a reply being heard: 16 x 25 ms = 400 ms.
 /// A guess from the plan; needs real recordings (`EVAL.md`).
 pub const CUT_FRAMES: usize = 16;

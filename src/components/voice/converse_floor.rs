@@ -88,7 +88,7 @@ impl Actor {
         }
         let now = Instant::now();
         // The one gate: both detectors get these marks (`ear.rs`).
-        let marks = self.ear.push(&pcm);
+        let marks = barge::marks_over_kun(self.ear.push(&pcm), self.playing);
         let outs = self.barge.push_marked(&pcm, &marks);
         let closed = outs.iter().any(|o| matches!(o, vad::Out::Piece(_)));
         self.floor.touched |= self.playing && (closed || self.barge.current().is_some());

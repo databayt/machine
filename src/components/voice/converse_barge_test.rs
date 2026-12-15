@@ -17,3 +17,11 @@ fn nothing_is_cut_while_nothing_plays_and_a_cut_stands_until_the_speech_is_over(
     assert!(!cuts(&mut barged, false, true, 0, Rule::New));
     assert!(cuts(&mut barged, true, true, 99, Rule::New), "the next speech cuts again");
 }
+
+#[test]
+fn over_kun_speech_keeps_the_ratio_and_noise_stays_noise() {
+    use crate::voice::session::vad::Mark;
+    let marks = vec![Mark::Speech, Mark::Noise, Mark::Unjudged];
+    assert_eq!(marks_over_kun(marks.clone(), false), marks);
+    assert_eq!(marks_over_kun(marks, true), [Mark::Unjudged, Mark::Noise, Mark::Unjudged]);
+}

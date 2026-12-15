@@ -24,6 +24,8 @@ The detectors measure loudness, and a key click or a fan is as loud as a word. O
 25 ms frame `Speech`, `Noise` or `Unjudged` (`Vad::push_marked`; dictation keeps `push`). Noise is never loud. Speech is loud
 once it is over the room's level, not three times over it: with the ratio, a soft voice beside an equally loud fan kept 1
 percent of its frames, without it 96. An unjudged frame follows the old rule.
+- **While Kun is audible** speech keeps the ratio (`barge::marks_over_kun`): Kun's own voice from the speakers is speech, and
+  at the low bar a quiet leak cut the reply. The price: a soft voice beside a loud fan has to speak up to interrupt.
 - **Weak spot**: noise louder than a soft voice still hides part of it (38 to 64 percent of its frames heard).
 - **One gate, run once**, in the actor's `on_pcm`. The same marks go to the actor's detector (`barge`) and, through
   `SessionHandle::feed_marked`, to the session's: their `loud()` counts (`converse_early.rs`) and piece numbers (`Vad::merged`,
