@@ -14,7 +14,7 @@ use std::time::Instant;
 use super::{
     enhance::{Extras, enhance, flow_lines},
     facts::{GateFacts, PackFacts, TaskFacts, pack_for},
-    lanes::{IntentLane, Lane, LaneTable, apply_route, eligible},
+    lanes::{IntentLane, Lane, LaneTable, apply_route, eligible, nameable},
     ledger::{Line, Stages},
     line::{LineExtras, new_line},
     prepare_types::{FrontOut, PrepareInput, Prepared, StagesOut, Step},
@@ -184,12 +184,16 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
             }
             // The intent lane is read from the person's own words, once the department is settled; else what the reader named.
             let own_pack = packs.iter().find(|p| p.info.department == gate.used_dept);
-            let lane = eligible(body, &gate).then(|| table.classify(&gate.corrected, &gate.used_dept).or_else(|| named_lane(&table, i.replies.front.as_ref()))).flatten();
+            let lane = nameable(body, &gate).then(|| table.classify(&gate.corrected, &gate.used_dept).or_else(|| named_lane(&table, i.replies.front.as_ref()))).flatten();
+            // A matched formula keeps its own route and steps: its lane is only named (the chip, and the model it leaves open).
+            let arranges = gate.formula.is_none();
             if let Some(lane) = lane {
-                apply_route(&mut gate, lane, own_pack, i.route_picked);
+                if arranges {
+                    apply_route(&mut gate, lane, own_pack, i.route_picked);
+                }
                 intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack) });
             }
-            let flow = lane.map(|l| l.flow.as_slice()).unwrap_or_default();
+            let flow = lane.filter(|_| arranges).map(|l| l.flow.as_slice()).unwrap_or_default();
             // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in
             // the pack's own five headings, so a refined brief is already a formula: it goes as it is, the references block after it.
             if let Some(rt) = &refined_text {

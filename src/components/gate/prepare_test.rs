@@ -417,6 +417,17 @@ fn a_route_the_person_picked_stands_and_the_lane_still_says_its_lines() {
     assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
 }
 
+#[test]
+fn a_matched_formula_names_the_lane_and_keeps_its_own_route_and_steps() {
+    let matched: fn(&mut Gate) = |g| (g.formula, g.route, g.mode) = (Some("tech.web.fix".to_owned()), Some("mine".to_owned()), Some("auto".to_owned()));
+    let over = json!({ "raw": "fix the broken page" });
+    let p = done(run(&input(&over), &Fake { tweak: Some(matched), ..laned() }));
+    let without = done(run(&input(&over), &Fake { tweak: Some(matched), ..Fake::new() }));
+    assert_eq!(lane_of(&p), Some("fix"));
+    assert_eq!((p.route.as_deref(), p.plan), (Some("mine"), false));
+    assert_eq!(p.prompt, without.prompt);
+}
+
 /// The first step of a send with a reader: what it wants asked.
 fn asked(over: &Value, deps: &Fake) -> Option<bool> {
     let mut base = json!({ "front": { "name": "haiku" } });

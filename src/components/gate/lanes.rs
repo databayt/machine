@@ -180,10 +180,16 @@ impl Lane {
     }
 }
 
-/// Whether a first message is one a lane may be read from: not a matched formula, a filled one or a /command.
+/// Whether a first message is the person's own words: not a filled formula or a /command.
+#[must_use]
+pub fn nameable(raw: &str, gate: &Gate) -> bool {
+    !already_formula(raw) && !already_formula(&gate.corrected) && !raw.trim_start().starts_with('/')
+}
+
+/// Whether the lane may also arrange it, and the reader be asked: a matched formula already has its route and steps.
 #[must_use]
 pub fn eligible(raw: &str, gate: &Gate) -> bool {
-    gate.formula.is_none() && !already_formula(raw) && !already_formula(&gate.corrected) && !raw.trim_start().starts_with('/')
+    gate.formula.is_none() && nameable(raw, gate)
 }
 
 /// Moves the gate onto the lane's route, unless the person picked a route or asked to act now, the pack lacks it, or it
