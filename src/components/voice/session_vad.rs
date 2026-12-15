@@ -10,6 +10,9 @@ pub const DEAD: f32 = 1e-4;
 const FLOOR_MAX: f32 = 0.02;
 /// The floor starts no higher than this, so speech from the first frame still opens a piece.
 const FLOOR_START_MAX: f32 = 0.005;
+#[path = "session_run.rs"]
+mod run;
+pub use run::{Mark, RUN_GAP};
 
 #[derive(Debug, Clone, Copy)]
 pub struct VadConfig {
@@ -85,6 +88,7 @@ pub struct Vad {
     /// Pieces whose hold was spent on a pause that speech then broke: a detector with the plain hangover, fed the same
     /// audio, closed one more piece there (a resumed run that is only a blip does not count, it is not a piece there).
     merged: u64,
+    run: run::Run,
 }
 
 impl Vad {
@@ -108,6 +112,7 @@ impl Vad {
             held: false,
             resumed_at: None,
             merged: 0,
+            run: run::Run::default(),
         }
     }
 
@@ -151,14 +156,30 @@ impl Vad {
         if self.limit > 0 { self.limit } else { self.cfg.hangover }
     }
 
+    /// The longest near-continuous run of loud frames since the last call (and still going, if it is): the cut rule's
+    /// measure of speech that goes on.
+    pub fn take_peak(&mut self) -> usize {
+        self.run.take_peak()
+    }
+
     /// Feeds samples (any length); returns what the whole frames in them produced, in order.
     pub fn push(&mut self, samples: &[f32]) -> Vec<Out> {
+        self.feed(samples, &[])
+    }
+
+    /// `push`, with one mark per whole frame the samples complete (`ear.rs`): noise is never loud, speech is at a
+    /// lower level than an unjudged frame. A missing mark is unjudged, so a short slice never silences the microphone.
+    pub fn push_marked(&mut self, samples: &[f32], marks: &[Mark]) -> Vec<Out> {
+        self.feed(samples, marks)
+    }
+
+    fn feed(&mut self, samples: &[f32], marks: &[Mark]) -> Vec<Out> {
         self.carry.extend_from_slice(samples);
         let whole = self.carry.len() / FRAME * FRAME;
         let frames: Vec<f32> = self.carry.drain(..whole).collect();
         let mut out = Vec::new();
-        for frame in frames.as_chunks::<FRAME>().0 {
-            self.frame(frame, &mut out);
+        for (i, frame) in frames.as_chunks::<FRAME>().0.iter().enumerate() {
+            self.frame(frame, marks.get(i).copied().unwrap_or(Mark::Unjudged), &mut out);
         }
         out
     }
@@ -177,7 +198,7 @@ impl Vad {
     }
 
     #[allow(clippy::cast_precision_loss)]
-    fn frame(&mut self, frame: &[f32], out: &mut Vec<Out>) {
+    fn frame(&mut self, frame: &[f32], mark: Mark, out: &mut Vec<Out>) {
         let energy: f32 = frame.iter().map(|s| s * s).sum();
         let rms = (energy / FRAME as f32).sqrt();
         self.level_sq += energy;
@@ -196,11 +217,13 @@ impl Vad {
             (self.dead, self.dead_raised) = (0, false);
         }
         let floor = *self.floor.get_or_insert(rms.min(FLOOR_START_MAX));
-        let loud = rms > (floor * self.cfg.ratio).max(self.cfg.abs_min);
+        // Loud and not speech (a fan, a click) is not loud here, so it lifts the floor like any noise.
+        let loud = rms > mark.bar(floor, self.cfg.ratio, self.cfg.abs_min);
         // Down fast, up slowly; slower still while it is loud, so speech does not lift it but a noisy room does.
         let rate = if rms < floor { 0.5 } else if loud { 0.0002 } else { 0.05 };
         self.floor = Some((floor + (rms - floor) * rate).min(FLOOR_MAX));
         self.loud += u64::from(loud);
+        self.run.frame(loud);
         if self.open {
             self.buf.extend_from_slice(frame);
             if loud {

@@ -19,6 +19,31 @@ no acknowledgement is said and the reply's audio waits. Words cancel that reply 
 noise with no words only delays it. Once a reply is audible, speech over it cuts it, and the history keeps only the
 sentences that had started playing, ending "…" (`converse_heard.rs`).
 
+## Only speech counts (`ear.rs`, machine#240)
+The detectors measure loudness, and a key click or a fan is as loud as a word. One gate in front of both of them marks each
+25 ms frame `Speech`, `Noise` or `Unjudged` (`Vad::push_marked`; dictation keeps `push`). Noise is never loud. Speech is loud
+once it is over the room's level, not three times over it: with the ratio, a soft voice beside an equally loud fan kept 1
+percent of its frames, without it 96. An unjudged frame follows the old rule.
+- **Weak spot**: noise louder than a soft voice still hides part of it (38 to 64 percent of its frames heard).
+- **One gate, run once**, in the actor's `on_pcm`. The same marks go to the actor's detector (`barge`) and, through
+  `SessionHandle::feed_marked`, to the session's: their `loud()` counts (`converse_early.rs`) and piece numbers (`Vad::merged`,
+  the tap's numbering) are compared, so they must see the same frames. A test pins it.
+- **The model** is Silero (`ggml-silero-v6.2.0.bin`, 885 098 bytes, MIT) through whisper-rs `WhisperVadContext`, on the CPU, one
+  thread. It clears its state on every call and reads 512-sample windows, so each push re-reads the last 8192 samples (16
+  windows) ending at the newest frame; a frame is speech when the best window over it is at least 0.5 to start, 0.35 to stay.
+  A push whose loudest frame is under the detector's absolute minimum level never runs it. About 0.8 ms per 100 ms chunk on a
+  Mac (battery, debug test profile).
+- **The file** downloads in the background when `voice_converse_start` finds it missing (`model::fetch`, size and sha256
+  checked) and is picked up within two seconds of landing; the conversation never waits. No file, a failed load, or three
+  failed calls in a row: no frame is judged and loudness decides, as before. whisper.cpp's logs go to `tracing` (the app filter keeps its errors).
+- **A cut over Kun's voice** (`converse_barge.rs`): while Kun is audible, 16 loud frames (400 ms) in a near-continuous run (gaps
+  up to 3 frames, `Vad::take_peak`) instead of 10 in total. Speech shorter than that still becomes a piece, and when its words
+  come back `start_turn` cuts the reply, so "stop" works.
+- **Echo** (`converse_echo.rs`): a final whose piece overlapped Kun's audible voice, of 3 or more words with 80 percent or more
+  of them in what Kun just said and half of its neighbouring pairs in the same order, starts no turn and its early brain is dropped.
+- **Measured** with `--voice-eval --ear` and `--stream` (EVAL.md). Not handled: Kun's voice from the speakers is speech to the
+  gate, so a long enough echo still cuts the reply; only its words are kept from becoming a turn.
+
 ## Early final (`converse_early.rs`)
 The pause that ends a turn is 500 ms (`HANGOVER_FRAMES`). Waiting for it, then decoding, then asking the brain puts all three
 in a row. The early final overlaps them:

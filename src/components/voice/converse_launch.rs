@@ -53,6 +53,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
         session: session.clone(),
         // The same detector as the listener's, minus the early offer: it only needs to hear speech.
         barge: vad::Vad::new(vad::VadConfig { early: 0, ..cfg.session.vad }),
+        ear: cfg.ear.take(),
         playing: false,
         muted: false,
         barged: false,

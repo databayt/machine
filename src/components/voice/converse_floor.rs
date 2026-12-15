@@ -10,6 +10,7 @@ use base64::Engine as _;
 use super::{
     super::types::{ConverseEvent, SessionEvent},
     Actor, Cmd,
+    barge::{self, Rule},
     io::Speech,
     screen::Look,
     tap::Piece,
@@ -18,6 +19,8 @@ use super::{
 
 #[path = "converse_cuts.rs"]
 mod cuts;
+#[path = "converse_echo.rs"]
+mod echo;
 #[path = "converse_tape.rs"]
 mod tape;
 pub use tape::Notes;
@@ -35,6 +38,9 @@ pub(super) struct Floor {
     /// Why each reply was cut, and the recording when the person asked for one.
     cuts: cuts::Cuts,
     tape: Option<tape::Tape>,
+    /// Numbers of the recent pieces that overlapped Kun's audible voice (`converse_echo.rs`), and whether the open one has.
+    over: Vec<u32>,
+    touched: bool,
 }
 
 impl Floor {
@@ -47,6 +53,10 @@ impl Floor {
     pub(super) fn close(&mut self) -> u32 {
         self.closed += 1;
         self.waiting = true;
+        if std::mem::take(&mut self.touched) {
+            self.over.push(self.closed - 1);
+            self.over.drain(..self.over.len().saturating_sub(16));
+        }
         self.closed
     }
 
@@ -77,7 +87,11 @@ impl Actor {
             tape.push(&pcm, self.playing);
         }
         let now = Instant::now();
-        let outs = self.barge.push(&pcm);
+        // The one gate: both detectors get these marks (`ear.rs`).
+        let marks = self.ear.push(&pcm);
+        let outs = self.barge.push_marked(&pcm, &marks);
+        let closed = outs.iter().any(|o| matches!(o, vad::Out::Piece(_)));
+        self.floor.touched |= self.playing && (closed || self.barge.current().is_some());
         for out in &outs {
             if let vad::Out::Piece(p) = out {
                 self.track.piece_closed(now, p.len());
@@ -89,15 +103,13 @@ impl Actor {
             }
         }
         self.void_spec();
-        let spoke = outs.iter().any(|o| matches!(o, vad::Out::Piece(_))) || self.barge.current().is_some();
-        if !spoke {
-            self.barged = false;
-        } else if self.playing && !self.barged && self.turn > 0 {
-            self.barged = true;
+        let spoke = closed || self.barge.current().is_some();
+        let run = self.barge.take_peak();
+        if barge::cuts(&mut self.barged, spoke, self.playing && self.turn > 0, run, Rule::New) {
             self.note_cut(&outs, now);
             self.cut_off(true);
         }
-        self.session.feed(pcm);
+        self.session.feed_marked(pcm, marks);
     }
 
     /// Writes down the sound that is cutting the reply.

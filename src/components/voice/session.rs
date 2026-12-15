@@ -85,7 +85,8 @@ impl SessionConfig {
 }
 
 enum Msg {
-    Pcm(Vec<f32>),
+    /// Samples, and the speech marks of their whole frames (`ear.rs`) when a gate made them.
+    Pcm(Vec<f32>, Option<Vec<vad::Mark>>),
     Stop,
 }
 
@@ -98,7 +99,12 @@ pub struct SessionHandle {
 
 impl SessionHandle {
     pub fn feed(&self, pcm: Vec<f32>) {
-        let _ = self.tx.send(Msg::Pcm(pcm));
+        let _ = self.tx.send(Msg::Pcm(pcm, None));
+    }
+
+    /// `feed`, with one speech mark per whole frame (`Vad::push_marked`): a conversation's, from its one gate.
+    pub fn feed_marked(&self, pcm: Vec<f32>, marks: Vec<vad::Mark>) {
+        let _ = self.tx.send(Msg::Pcm(pcm, Some(marks)));
     }
 
     /// Flush the last piece, then `Closed`.
@@ -160,7 +166,7 @@ impl Worker {
                 return;
             }
             match msg {
-                Msg::Pcm(pcm) => self.on_pcm(&pcm),
+                Msg::Pcm(pcm, marks) => self.on_pcm(&pcm, marks.as_deref()),
                 Msg::Stop => {
                     self.finish();
                     return;
@@ -175,10 +181,11 @@ impl Worker {
         }
     }
 
-    fn on_pcm(&mut self, pcm: &[f32]) {
+    fn on_pcm(&mut self, pcm: &[f32], marks: Option<&[vad::Mark]>) {
         let session = self.cfg.id;
         self.since_interim += pcm.len();
-        for out in self.vad.push(pcm) {
+        let outs = if let Some(m) = marks { self.vad.push_marked(pcm, m) } else { self.vad.push(pcm) };
+        for out in outs {
             match out {
                 vad::Out::Level(rms) => self.emit(SessionEvent::Level { session, rms }),
                 vad::Out::Silent => self.emit(SessionEvent::SilentInput { session }),

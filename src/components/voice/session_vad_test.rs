@@ -82,3 +82,56 @@ fn a_resumed_blip_is_not_a_merge() {
     let _ = quiet_frames_at_close(&mut v, &audio, Some(10));
     assert_eq!(v.merged(), 0);
 }
+
+fn drive(v: &mut Vad, audio: &[f32], marks: Option<Mark>) -> Vec<Out> {
+    audio.chunks(1_600).flat_map(|c| if let Some(m) = marks { v.push_marked(c, &vec![m; c.len() / FRAME]) } else { v.push(c) }).collect()
+}
+
+#[test]
+fn unjudged_marks_change_nothing() {
+    let audio = [room(0.5), tone(1.0), room(1.0), tone(0.5), room(1.0)].concat();
+    let (mut plain, mut marked) = (vad(), vad());
+    let (a, b) = (drive(&mut plain, &audio, None), drive(&mut marked, &audio, Some(Mark::Unjudged)));
+    assert_eq!(a, b);
+    assert_eq!((plain.loud(), plain.floor().to_bits(), plain.merged()), (marked.loud(), marked.floor().to_bits(), marked.merged()));
+    // A missing or short marks slice is unjudged.
+    let mut short = vad();
+    short.push_marked(&audio, &[]);
+    assert_eq!(short.loud(), plain.loud());
+}
+
+#[test]
+fn a_loud_frame_that_is_not_speech_is_not_loud_and_lifts_the_floor_like_noise() {
+    let mut v = vad();
+    let _ = drive(&mut v, &room(0.5), None);
+    let before = v.floor();
+    let outs = drive(&mut v, &tone(0.5), Some(Mark::Noise));
+    assert_eq!(v.loud(), 0);
+    assert!(!outs.iter().any(|o| matches!(o, Out::Piece(_))) && v.current().is_none());
+    assert!(v.floor() > before * 10.0, "the room got louder: {} to {}", before, v.floor());
+}
+
+#[test]
+fn a_run_of_loud_frames_survives_gaps_of_three_and_no_more() {
+    let frames = |loud: usize, quiet: usize| [tone(0.025 * loud as f32), room(0.025 * quiet as f32)].concat();
+    let mut v = vad();
+    let _ = v.push(&[frames(5, 3), frames(5, 3), frames(5, 0)].concat());
+    assert_eq!(v.take_peak(), 15, "gaps of three do not end the run");
+    let _ = v.push(&frames(0, 8));
+    let _ = v.take_peak();
+    let _ = v.push(&[frames(5, 4), frames(5, 0)].concat());
+    assert_eq!(v.take_peak(), 5, "a gap of four does");
+}
+
+#[test]
+fn a_soft_voice_in_a_loud_room_is_heard_once_the_gate_calls_it_speech() {
+    let soft = |secs: f32| tone(secs).into_iter().map(|s| s * 0.15).collect::<Vec<f32>>();
+    let mut after_noise = [vad(), vad()];
+    for v in &mut after_noise {
+        let _ = drive(v, &tone(5.0), Some(Mark::Noise));
+    }
+    let [plain, gated] = &mut after_noise;
+    let _ = drive(plain, &soft(1.0), Some(Mark::Unjudged));
+    let _ = drive(gated, &soft(1.0), Some(Mark::Speech));
+    assert_eq!((plain.loud(), gated.loud()), (0, 40), "under three times the room, over the room");
+}

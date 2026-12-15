@@ -104,9 +104,13 @@ fn append(dir: &Path, row: &CutRow) -> std::io::Result<()> {
     OpenOptions::new().create(true).append(true).open(dir.join(CUTS_FILE))?.write_all(line.as_bytes())
 }
 
+/// The lowercase words of `text`, split on anything that is not a letter or a digit.
+pub(super) fn words(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
+}
+
 /// The percent of the words of `heard` that are in `said`. Case and punctuation do not matter.
 pub(super) fn echo(heard: &str, said: &str) -> u8 {
-    let words = |t: &str| -> Vec<String> { t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect() };
     let (heard, said) = (words(heard), words(said));
     let same = heard.iter().filter(|w| said.contains(w)).count();
     u8::try_from((same * 100).checked_div(heard.len()).unwrap_or(0)).unwrap_or(100)

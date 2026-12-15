@@ -15,6 +15,7 @@ use std::{
 
 #[path = "converse_ack.rs"]
 mod ack;
+#[path = "converse_barge.rs"] pub mod barge;
 #[path = "converse_clock.rs"]
 pub mod clock;
 #[path = "converse_conf.rs"]
@@ -48,7 +49,8 @@ pub mod split;
 #[path = "converse_tap.rs"]
 mod tap;
 
-pub use conf::{listener, session_config};
+pub use conf::{gate, gate_loads, listener, session_config};
+pub use lang::script_lang;
 pub use floor::Notes;
 pub use handle::{CURRENT, ConverseHandle, Current};
 pub use launch::spawn;
@@ -57,6 +59,7 @@ use io::{Brain, BrainEvent, Speaker, Speech};
 use tap::LangTap;
 
 use super::{
+    ear::{Ear, Slot},
     session::{SessionConfig, SessionHandle, vad},
     turnlog::TurnRow,
     types::{ChatTurn, ConverseEvent, SessionEvent},
@@ -94,13 +97,14 @@ pub struct ConverseConfig {
     pub log: Option<TurnLog>,
     /// Say a short acknowledgement when the reply is slow to start (`converse_ack.rs`).
     pub ack: bool,
+    pub ear: Slot,
 }
 
 impl ConverseConfig {
     #[must_use]
     pub fn new(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot_prompt: String) -> Self {
         let session = session_config(id, active, hint, hot_prompt);
-        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, notes: floor::Notes::default(), log: None, ack: false }
+        Self { session, history: Vec::new(), dept: None, repo: None, sub: None, block: None, now: io::NowNote::default(), look: screen::Look::default(), model: None, notes: floor::Notes::default(), log: None, ack: false, ear: Slot::default() }
     }
 }
 
@@ -127,14 +131,6 @@ enum Cmd {
     AckDue(u32),
 }
 
-/// `ar` when most letters are Arabic, else `en`.
-#[must_use]
-pub fn script_lang(text: &str) -> &'static str {
-    let arabic = |c: char| matches!(c, '\u{600}'..='\u{6FF}' | '\u{750}'..='\u{77F}' | '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}');
-    let (ar, all) = text.chars().filter(|c| c.is_alphabetic()).fold((0, 0), |(a, n), c| (a + usize::from(arabic(c)), n + 1));
-    if ar * 2 > all { "ar" } else { "en" }
-}
-
 #[allow(clippy::struct_excessive_bools)] // independent flags of one state machine
 struct Actor {
     id: u32,
@@ -154,6 +150,7 @@ struct Actor {
     tx: Sender<Cmd>,
     session: SessionHandle,
     barge: vad::Vad,
+    ear: Ear,
     playing: bool,
     muted: bool,
     barged: bool,
@@ -273,7 +270,7 @@ impl Actor {
                 }
             }
             SessionEvent::Interim { text, .. } if !self.stopping => self.emit(ConverseEvent::Interim { session, text }),
-            SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.start_turn(text.trim(), piece),
+            SessionEvent::Final { text, .. } if !self.stopping && !text.trim().is_empty() => self.on_final(text.trim(), piece),
             SessionEvent::SilentInput { .. } => {
                 if self.mic.raised(self.playing) {
                     self.emit(ConverseEvent::SilentInput { session });

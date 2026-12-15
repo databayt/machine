@@ -133,6 +133,7 @@ mod whisper {
             return Ok(ctx);
         }
         let name = path.to_str().ok_or(VoiceError::Invalid("model path"))?;
+        super::super::ear::silero::quiet();
         let mut params = WhisperContextParameters::default();
         params.use_gpu(super::detect::gpu_on());
         let ctx = WhisperContext::new_with_params(name, params)

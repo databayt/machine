@@ -12,20 +12,20 @@ use tokio::runtime::Runtime;
 
 use super::{
     clips::{self, Found, Skip},
-    lang,
+    ear, lang,
     report::{self, ClipScore, Header, Report, Warmup, Who},
     one,
     stream::Stream,
 };
 use crate::voice::{
-    audio, engine,
+    audio, converse, engine,
     engine::SttEngine as _,
     hotwords,
     model::{self, Model},
     queries::{kun_home, scope_from},
 };
 
-const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session]] [--page ar|en] [--dept ID] [--no-hotwords] [--cpu] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
+const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session]] [--page ar|en] [--dept ID] [--no-hotwords] [--cpu] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --ear [DIR] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
 const NOT_BUILT: &str = "هذا الإصدار بلا الصوت، ابنِه بميزة `voice` · this build has no voice; build with the `voice` feature";
 
 /// What the command line asked for.
@@ -49,6 +49,8 @@ pub(super) struct Opts {
     /// Keep the model off the GPU (a Windows laptop has none here).
     pub(super) cpu: bool,
     pub(super) one_session: bool,
+    /// `--ear`: replay the live recordings through the speech gate (`eval_ear.rs`).
+    pub(super) ear: bool,
 }
 
 fn parse_models(list: &str) -> Result<Vec<Model>, String> {
@@ -64,7 +66,7 @@ fn parse_models(list: &str) -> Result<Vec<Model>, String> {
 
 /// The flags after `--voice-eval`.
 pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None, cpu: false, one_session: false };
+    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None, cpu: false, one_session: false, ear: false };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().cloned().ok_or(format!("ينقص قيمة · {flag} needs a value"));
@@ -75,6 +77,7 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--latency" => o.latency = true,
             "--cpu" => o.cpu = true,
             "--one-session" => o.one_session = true,
+            "--ear" => o.ear = true,
             "--lang-probe" => o.lang_probe = true,
             "--cut" => o.cut = Some(lang::parse_cut(&value("--cut")?)?),
             "--page" => o.page = Some(lang::parse_page(&value("--page")?)?),
@@ -102,10 +105,6 @@ pub(super) fn window_secs(o: &Opts) -> u64 {
 #[must_use]
 pub(super) fn local_engine(_configured: engine::VoiceConfig, path: PathBuf) -> engine::WhisperLocal {
     engine::WhisperLocal { path, partial: false }
-}
-
-fn f32_bytes(samples: &[f32]) -> Vec<u8> {
-    samples.iter().flat_map(|s| s.to_le_bytes()).collect()
 }
 
 /// Prints `text` and, with `--out`, writes it to the file too (a Windows release build has no console).
@@ -144,8 +143,9 @@ pub fn main(args: &[String]) -> Option<i32> {
         emit(NOT_BUILT, o.out.as_deref());
         return Some(1);
     }
-    if o.lang_probe || o.one_session {
-        return Some(if o.lang_probe { lang::main(&o) } else { one::main(&o) });
+    ear::show_errors_only();
+    if o.lang_probe || o.one_session || o.ear {
+        return Some(if o.ear { ear::main(&o) } else if o.lang_probe { lang::main(&o) } else { one::main(&o) });
     }
     let result = scorecard(&o);
     engine::evict_all();
@@ -214,7 +214,7 @@ fn score_all(model: &str, ctx: &Ctx<'_>, decode: &mut Decode<'_>) -> Vec<ClipSco
 /// The page's path: `audio::prepare`, then `WhisperLocal` through the `SttEngine` trait, as `transcribe` does.
 fn decode_clip(local: &engine::WhisperLocal, ctx: &Ctx<'_>, hint: &str, samples: &[f32], rate: u32) -> Result<(String, f64), String> {
     let started = Instant::now();
-    let pcm = audio::prepare(&f32_bytes(samples), rate).map_err(|e| e.to_string())?;
+    let pcm = audio::prepare(&samples.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>(), rate).map_err(|e| e.to_string())?;
     let out = ctx.rt.block_on(local.transcribe(&pcm, Some(hint), ctx.words)).map_err(|e| e.to_string())?;
     Ok((out.text, started.elapsed().as_secs_f64()))
 }
@@ -284,7 +284,7 @@ fn scorecard(o: &Opts) -> Result<Report, String> {
             gpu: lang::gpu_label(o.cpu),
             hotwords: o.hotwords,
             hotword_count: words.len(),
-            path: if o.stream { "stream" } else { "clip" },
+            path: if !o.stream { "clip" } else if converse::gate_loads() { "stream, ear on" } else { "stream, ear off (no speech model)" },
             page: o.page,
             folder: dir.display().to_string(),
             clips: found.clips.len(),

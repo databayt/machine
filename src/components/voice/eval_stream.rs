@@ -84,10 +84,12 @@ impl Stream {
         });
         let cfg = converse::session_config(id, Arc::new(AtomicU32::new(id)), Some(hint.to_owned()), self.hot_prompt.clone());
         let counted = Arc::new(Count { inner: converse::listener(Arc::clone(&self.whisper), &cfg), langs: Mutex::new(BTreeMap::new()) });
+        // The conversation's own gate: marks made once, fed to the one detector this session has.
+        let mut ear = converse::gate(&cfg.vad);
         let started = Instant::now();
         let handle = session::spawn(cfg, counted.clone(), sink);
         for chunk in pcm.chunks(1_600) {
-            handle.feed(chunk.to_vec());
+            handle.feed_marked(chunk.to_vec(), ear.push(chunk));
         }
         handle.stop();
         while !closed.load(Ordering::Acquire) && started.elapsed() < DEADLINE {

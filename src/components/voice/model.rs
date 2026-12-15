@@ -186,18 +186,41 @@ pub async fn ensure(
     model: Model,
     mut on: impl FnMut(ModelEvent) + Send,
 ) -> Result<PathBuf, VoiceError> {
-    use std::time::Duration;
-
-    use tokio::io::AsyncWriteExt as _;
-
     let dest = model_path(model);
     if is_ready(&dest, model) {
         on(ModelEvent::Ready);
         return Ok(dest);
     }
-    tokio::fs::create_dir_all(models_dir())
-        .await
-        .map_err(|e| VoiceError::Download(e.to_string()))?;
+    fetch(model.url(), model.size(), model.sha256(), &dest, on).await?;
+    Ok(dest)
+}
+
+/// Downloads `url` to `dest` through a `.part` file, checking its size and sha256 before it takes the name. Fetches
+/// again whatever is at `dest` only when its size is wrong.
+///
+/// # Errors
+/// Network failure, wrong size or checksum (the partial file is deleted), disk errors.
+#[cfg(feature = "voice")]
+pub async fn fetch(
+    url: &str,
+    size: u64,
+    sha256: &str,
+    dest: &Path,
+    mut on: impl FnMut(ModelEvent) + Send,
+) -> Result<(), VoiceError> {
+    use std::time::Duration;
+
+    use tokio::io::AsyncWriteExt as _;
+
+    if std::fs::metadata(dest).is_ok_and(|m| m.len() == size) {
+        on(ModelEvent::Ready);
+        return Ok(());
+    }
+    if let Some(dir) = dest.parent() {
+        tokio::fs::create_dir_all(dir)
+            .await
+            .map_err(|e| VoiceError::Download(e.to_string()))?;
+    }
     let part = dest.with_extension("bin.part");
     let fail = |e: String| VoiceError::Download(e);
     let client = reqwest::Client::builder()
@@ -205,12 +228,12 @@ pub async fn ensure(
         .build()
         .map_err(|e| fail(e.to_string()))?;
     let mut resp = client
-        .get(model.url())
+        .get(url)
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
         .map_err(|e| fail(e.to_string()))?;
-    let total = resp.content_length().unwrap_or(model.size());
+    let total = resp.content_length().unwrap_or(size);
     let mut file = tokio::fs::File::create(&part)
         .await
         .map_err(|e| fail(e.to_string()))?;
@@ -248,15 +271,15 @@ pub async fn ensure(
         return Err(e);
     }
     on(ModelEvent::Verifying);
-    if done != model.size() || hex(&hasher.finalize()) != model.sha256() {
+    if done != size || hex(&hasher.finalize()) != sha256 {
         let _ = tokio::fs::remove_file(&part).await;
         return Err(VoiceError::Download(
             "checksum mismatch — the file was discarded".into(),
         ));
     }
-    tokio::fs::rename(&part, &dest)
+    tokio::fs::rename(&part, dest)
         .await
         .map_err(|e| fail(e.to_string()))?;
     on(ModelEvent::Ready);
-    Ok(dest)
+    Ok(())
 }

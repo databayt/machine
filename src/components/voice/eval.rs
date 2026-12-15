@@ -9,6 +9,8 @@
 
 #[path = "eval_clips.rs"]
 mod clips;
+#[path = "eval_ear.rs"]
+mod ear;
 #[path = "eval_lang.rs"]
 mod lang;
 #[path = "eval_one.rs"]

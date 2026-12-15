@@ -88,6 +88,10 @@ pub(super) async fn voice_converse_start(
         cfg.model = super::model::Model::parse(None).ok().map(|m| m.id().to_owned());
         cfg.log = Some(Arc::new(super::turnlog::append));
         cfg.ack = true;
+        // The speech gate: its model downloads in the background when missing and is picked up when it lands (`ear.rs`).
+        #[cfg(feature = "voice")]
+        super::ear::silero::fetch_missing();
+        cfg.ear = super::ear::Slot::of(converse::gate(&cfg.session.vad));
         let handle = converse::spawn(cfg, ready.transcriber, brain(), speaker(), sink);
         CURRENT.set(id, handle.clone());
         handle.session()

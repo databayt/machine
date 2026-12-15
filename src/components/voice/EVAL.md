@@ -107,7 +107,7 @@ Kun.exe --voice-eval C:\clips --out scorecard.txt
 | Flag | Meaning |
 |---|---|
 | `--models` | Which models to score. Default: every model on disk. A model that is not on disk is skipped and named; nothing downloads. |
-| `--stream` | Score the conversation path instead of one pass per clip: a session built by the conversation's own `converse::session_config` (language check on, drafts off, early decode and hold on), so it measures what ships. `--page en\|ar` therefore measures the language fix. |
+| `--stream` | Score the conversation path instead of one pass per clip: a session built by the conversation's own `converse::session_config` (language check on, drafts off, early decode and hold on) behind the conversation's own speech gate (`converse::gate`; the header says `ear on` or `ear off (no speech model)`), so it measures what ships. `--page en\|ar` therefore measures the language fix. |
 | `--one-session` | With `--stream`: every clip through ONE session, the languages alternating (`ar, en, ar, en, ...`), 1.5 s of silence after each, on the page `--page` (default `en`). It prints one words-wrong figure for the whole stream, the same clips decoded one by one on their own page beside it, and how many final decodes ran in each language against how many clips there were in each. |
 | `--page ar\|en` | Score every clip as if the page were in that language, in place of the language in the clip's name (`mixed` is otherwise the Arabic page). The header says `page forced ar` or `page forced en`. Without it nothing changes. With `--stream` or one pass alike. |
 | `--dept ID` | Hotwords as the app would build them for that department. |
@@ -118,6 +118,22 @@ Kun.exe --voice-eval C:\clips --out scorecard.txt
 The engine is always the local whisper, whatever `voice.engine` or `KUN_VOICE_ENGINE` says, so a baseline
 never depends on a remote worker. Exit code 0: scored. 1: nothing to score (no clips, or no model on disk).
 2: bad flags.
+
+## The speech gate (`--ear`, machine#240)
+`Kun --voice-eval --ear [DIR] [--out FILE]` replays `DIR/live/*.wav` with the `.json` beside each (the recording of "Recording a
+live conversation") through the cut rule twice, with the conversation's own detector, gate and rule (`converse_barge.rs`), in
+the page's 100 ms chunks. One line per recording:
+
+`file  minutes  playing  recorded  old rule  new rule`
+
+`playing` is the minutes Kun's voice was audible; `recorded` the cuts the app made then; `old rule` the cuts the rule before
+machine#240 would make (any open piece that counts as speech); `new rule` the cuts of the gate plus a run of 16 loud frames
+(400 ms, gaps up to 3 frames). All three count only while Kun was audible. The header says `ear on` or `ear OFF`: without the
+Silero file (`ggml-silero-v6.2.0.bin` in the models folder, fetched by the app on the first conversation) the new rule hears
+every sound as speech and the table is not a measure of the gate. The measurements behind the constants are
+`cargo test --lib ear_bench -- --ignored --nocapture` (tail length against one pass over a clip, cost per chunk, noise and
+speech pieces before and after). Constants chosen without real recordings, to be confirmed on them: `TAIL` (8192 samples),
+`START` 0.5 / `STAY` 0.35, `CUT_FRAMES` 16, `RUN_GAP` 3, the echo rule (3 words, 80 percent).
 
 ## The language probe
 

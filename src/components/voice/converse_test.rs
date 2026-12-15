@@ -578,6 +578,10 @@ mod join_rig;
 #[path = "converse_floor_rig_test.rs"]
 mod floor_rig;
 
+#[cfg(test)]
+#[path = "converse_ear_rig_test.rs"]
+mod ear_rig;
+
 // ───────────── why a turn failed (machine#216) ─────────────
 
 #[test]

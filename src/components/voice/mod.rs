@@ -9,6 +9,7 @@ mod actions;
 mod actions_converse;
 pub mod audio;
 pub mod converse;
+pub mod ear;
 pub mod engine;
 pub mod eval;
 mod flight;

@@ -4,7 +4,10 @@
 use std::sync::{Arc, atomic::AtomicU32};
 
 use super::{
-    super::session::{Listen, SessionConfig, Transcriber},
+    super::{
+        ear::Ear,
+        session::{Listen, SessionConfig, Transcriber, vad::VadConfig},
+    },
     EARLY_FRAMES, HANGOVER_FRAMES, hold,
     tap::LangTap,
 };
@@ -27,4 +30,26 @@ pub fn session_config(id: u32, active: Arc<AtomicU32>, hint: Option<String>, hot
 #[must_use]
 pub fn listener(inner: Arc<dyn Transcriber>, session: &SessionConfig) -> Arc<dyn Transcriber> {
     Arc::new(LangTap::new(inner, None).with_hold(session.hold.clone()))
+}
+
+/// The speech gate of a conversation, and of the eval's `--stream` and `--ear`: the real model where there is one and
+/// the build has it, else a gate that judges nothing.
+#[must_use]
+pub fn gate(vad: &VadConfig) -> Ear {
+    #[cfg(feature = "voice")]
+    return Ear::new(vad.abs_min, super::super::ear::silero::loader());
+    #[cfg(not(feature = "voice"))]
+    {
+        let _ = vad;
+        Ear::off()
+    }
+}
+
+/// Whether `gate` will find its model file now (the eval says so in its header).
+#[must_use]
+pub fn gate_loads() -> bool {
+    #[cfg(feature = "voice")]
+    return super::super::ear::silero::ready();
+    #[cfg(not(feature = "voice"))]
+    false
 }
