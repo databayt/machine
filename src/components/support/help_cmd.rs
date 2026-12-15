@@ -9,7 +9,7 @@ use super::{
     channels::channels_in,
     gaps::gaps_in,
     guides::{guides_in, videos_in},
-    help_types::{Channel, Gap, HelpGuide, HelpVideo, Report},
+    help_types::{Channel, Gap, HelpGuide, HelpVideo},
     parse::parse_wa_chats,
     reader,
     types::{SupportError, WaChat},
@@ -72,11 +72,4 @@ pub(super) fn support_videos() -> Vec<HelpVideo> {
 #[tauri::command(async)]
 pub(super) fn support_gaps() -> Vec<Gap> {
     dirs::home_dir().map(|h| gaps_in(&h)).unwrap_or_default()
-}
-
-/// `support_reports` — the user reports on GitHub in one state: `open`, `accepted` or `fixing`. Read-only.
-#[tauri::command]
-#[allow(clippy::needless_pass_by_value)]
-pub(super) async fn support_reports(state: String) -> Result<Vec<Report>, SupportError> {
-    super::reports::reports_of(&state).await
 }

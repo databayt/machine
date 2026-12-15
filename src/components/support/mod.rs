@@ -35,7 +35,6 @@ mod send_types;
 mod parse;
 mod queries;
 mod queue;
-mod reports;
 mod run;
 mod trace;
 mod trial;
@@ -56,8 +55,7 @@ pub use queries::{draft_in, formula_in, read_scorecard, read_state, read_state_w
 pub use channels::channels_in;
 pub use gaps::gaps_in;
 pub use guides::{guides_in, videos_in};
-pub use help_types::{Channel, ChannelRow, Gap, HelpGuide, HelpVideo, Report};
-pub use reports::{STATES as REPORT_STATES, parse_reports};
+pub use help_types::{Channel, ChannelRow, Gap, HelpGuide, HelpVideo};
 pub use run::last_json_line;
 pub use trial::{GateCheck, GateKey, gate_checks, to_mark};
 pub use verdict::{ApplyGate, ApplyWhy, PreviewVerdict, apply_gate, preview_verdict};

@@ -92,17 +92,3 @@ fn videos_take_the_h264_mp4_and_only_https() {
     assert_eq!(v[0].seconds, Some(130.2));
     assert!(v[2].poster.is_none(), "a reel has no poster");
 }
-
-const REPORTS: &str = include_str!("fixtures/help/reports.json");
-
-#[test]
-fn reports_split_by_the_human_gate() {
-    let open = parse_reports(REPORTS, "open").expect("open");
-    assert_eq!(open.iter().map(|r| (r.repo.as_str(), r.number, r.lane.as_str())).collect::<Vec<_>>(), [("hogwarts", 12, "team"), ("hogwarts", 7, "legacy")], "a foreign link is dropped, the team lane first");
-    let accepted = parse_reports(REPORTS, "accepted").expect("accepted");
-    assert_eq!(accepted.iter().map(|r| (r.repo.as_str(), r.number)).collect::<Vec<_>>(), [("mkan", 30)], "the repo comes from nameWithOwner too");
-    let fixing = parse_reports(REPORTS, "fixing").expect("fixing");
-    assert_eq!(fixing.iter().map(|r| r.number).collect::<Vec<_>>(), [31, 32]);
-    assert!(parse_reports(REPORTS, "closed").is_err());
-    assert!(parse_reports("not json", "open").expect("empty").is_empty());
-}

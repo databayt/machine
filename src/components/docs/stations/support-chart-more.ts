@@ -47,9 +47,9 @@ export const SUBS_CHART: Phase[] = [
     steps: [
       K("Waiting", "الانتظار", ["The cases that only a person can decide, tightest deadline first.", "الحالات التي لا يقرر فيها إلا شخص، الأقرب موعداً أولاً."], "support/cases.tsx Waiting", "none", "start"),
       K("Open", "المفتوحة", ["Every case not yet closed, with its stage and its deadline.", "كل حالة لم تُغلق، مع مرحلتها وموعدها."], "support/cases.tsx CaseCards"),
-      K("Reports", "البلاغات", ["The user reports across the databayt repos. You take or reject each one.", "بلاغات المستخدمين عبر مستودعات databayt. تقبل كلاً منها أو ترفضها."], "support/reports.tsx ReportsView"),
-      K("Accepted", "المقبولة", ["The reports you said yes to. Only these are worked.", "البلاغات التي وافقت عليها. وهذه وحدها يُعمل عليها."], "support/reports.tsx ReportsView"),
-      K("Fixing", "قيد الإصلاح", ["Accepted reports being fixed now, with their commits.", "البلاغات المقبولة التي تُصلح الآن، مع إيداعاتها."], "support/reports.tsx ReportsView"),
+      K("Reports", "البلاغات", ["The user reports across the databayt repos. You take or reject each one.", "بلاغات المستخدمين عبر مستودعات databayt. تقبل كلاً منها أو ترفضها."], "support/board.tsx ReportBoard"),
+      K("Accepted", "المقبولة", ["The reports you said yes to. Only these are worked.", "البلاغات التي وافقت عليها. وهذه وحدها يُعمل عليها."], "support/board.tsx ReportBoard"),
+      K("Fixing", "قيد الإصلاح", ["Accepted reports being fixed now, with their commits.", "البلاغات المقبولة التي تُصلح الآن، مع إيداعاتها."], "support/board.tsx ReportBoard"),
     ],
   },
   {

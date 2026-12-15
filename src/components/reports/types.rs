@@ -68,6 +68,33 @@ pub struct Line {
     #[serde(default)]
     pub failed: bool,
     pub at: u64,
+    /// The report service's ref, when the report came from it (older lines have none).
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub report_ref: Option<String>,
+    /// `P0`..`P3` as the service gave it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+}
+
+impl Line {
+    /// A line a person's undo wrote: everything before it no longer counts, so the report is judged again.
+    pub const UNDO: &'static str = "undo";
+
+    /// A person overturned a decision the judge had acted on (see `overturn`).
+    pub const OVERTURN: &'static str = "overturn";
+    /// A person resumed the judge after a pause: overturns before it no longer count.
+    pub const RESUME: &'static str = "resume";
+
+    #[must_use]
+    pub fn is_undo(&self) -> bool {
+        self.why == Self::UNDO
+    }
+
+    /// A line that is a note about the judge, not a verdict on a report.
+    #[must_use]
+    pub fn is_marker(&self) -> bool {
+        self.why == Self::OVERTURN || self.why == Self::RESUME
+    }
 }
 
 /// An open `report` issue, as `gh search issues` gives it.
@@ -80,6 +107,7 @@ pub struct Issue {
     pub labels: Vec<String>,
     pub url: String,
     pub updated_at: String,
+    pub created_at: String,
 }
 
 impl Issue {
@@ -98,5 +126,9 @@ pub struct Summary {
     pub taken: usize,
     pub rejected: usize,
     pub supported: usize,
+    /// How many of the judged reports came from the report service.
+    pub service: usize,
+    /// Reports left alone: a person decided first, or no model answered.
+    pub skipped: usize,
     pub errors: Vec<String>,
 }

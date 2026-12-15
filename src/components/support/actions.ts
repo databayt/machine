@@ -4,7 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core"
 import { forget, shared } from "@/lib/once"
 
 import type { Closer, Mark } from "./view"
-import type { Approval, Attachment, AutoStatus, Channel, FixApplied, FixDry, FixView, Gap, GuideSlug, HelpGuide, HelpVideo, Outcome, Report, Rollup, Scorecard, SendPreview, SupportState, TraceLine, WaChat } from "./types"
+import type { Approval, Attachment, AutoStatus, Channel, FixApplied, FixDry, FixView, Gap, GuideSlug, HelpGuide, HelpVideo, Outcome, Rollup, Scorecard, SendPreview, SupportState, TraceLine, WaChat } from "./types"
 
 export const emptyState: SupportState = {
   cases: { updated: null, cases: [] },
@@ -169,14 +169,6 @@ export const supportGuides = () => list<HelpGuide>("support_guides")
 export const supportVideos = () => list<HelpVideo>("support_videos")
 /** The questions the knowledge base has no answer for, biggest group first. */
 export const supportGaps = () => list<Gap>("support_gaps")
-/** The user reports on GitHub in one state; rejects with why when `gh` cannot read them (unlike the lists above, an empty answer must not hide that). */
-export function supportReports(state: ReportState): Promise<Report[]> {
-  if (!isTauri()) return Promise.resolve([])
-  return invoke<Report[]>("plugin:support|support_reports", { state })
-}
-/** The states of the reports tabs. */
-export type ReportState = "open" | "accepted" | "fixing"
-
 /** The stations a case passed (oldest first), read in Rust from the loop's trace file; empty outside the app or on any failure. */
 export async function supportTrace(caseId: string): Promise<TraceLine[]> {
   if (!isTauri()) return []

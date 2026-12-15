@@ -26,6 +26,7 @@ import { Trial } from "./trial"
 import type { Groups } from "./types"
 import { caseById, counts, helpViewOf, noticeText, openCases, viewOf, waitingCases } from "./view"
 import { helpTitles } from "./config-help"
+import { BoardPage } from "./board-page"
 import { SupportPanel } from "./panel"
 import { useSupport } from "./use-support"
 
@@ -47,6 +48,12 @@ export default function Support({ lang }: { lang: Locale }) {
     )
   // The channels, knowledge and reports views read files and GitHub, not the loop's state: they draw without waiting for it.
   const help = helpViewOf(params.get("view"))
+  if (help === "reports" || help === "accepted" || help === "fixing")
+    return (
+      <PageShell title={t(helpTitles[help])} className="max-w-6xl">
+        <BoardPage lang={lang} />
+      </PageShell>
+    )
   if (help)
     return (
       <PageShell title={t(helpTitles[help])} className="max-w-6xl">

@@ -139,17 +139,17 @@ export const SUBS_DETAIL: Record<string, StepDetail> = {
   "Reports": d(
     ["A report is a person telling us something is broken. They are listed so none is forgotten.", "البلاغ شخص يقول لنا إن شيئاً معطل. وتُسرد كلها لئلا يُنسى أحدها."],
     ["Take or reject is a human gate. A rejection closes it as not planned, with a one-line reason.", "القبول أو الرفض بوابة بشرية. والرفض يغلقه بوصفه غير مخطَّط مع سبب في سطر."],
-    { code: ["support/reports.tsx ReportsView"], issues: ["machine#137"], page: "order-department-support-desk" },
+    { code: ["support/board.tsx ReportBoard"], issues: ["machine#137"], page: "order-department-support-desk" },
   ),
   "Accepted": d(
     ["Only an accepted report is worked. This list is what is allowed to be fixed.", "لا يُعمل إلا على بلاغ مقبول. وهذه القائمة ما يُسمح بإصلاحه."],
     ["A report that is not here is not worked, however urgent it looks.", "البلاغ الذي ليس هنا لا يُعمل عليه مهما بدا عاجلاً."],
-    { code: ["support/reports.tsx ReportsView"], issues: ["machine#137"] },
+    { code: ["support/board.tsx ReportBoard"], issues: ["machine#137"] },
   ),
   "Fixing": d(
     ["It shows what is in motion, so you know what is waiting for your yes and what is not.", "تُظهر ما هو قيد العمل، فتعرف ما ينتظر موافقتك وما لا ينتظر."],
     ["A fix that stalls stays here with its commit link, until it is closed with evidence.", "الإصلاح المتعثر يبقى هنا مع رابط إيداعه، حتى يُغلق بدليل."],
-    { code: ["support/reports.tsx ReportsView"], issues: ["machine#137"] },
+    { code: ["support/board.tsx ReportBoard"], issues: ["machine#137"] },
   ),
   "Issues": d(
     ["Outages and breakage live in issues. One list of them in the part saves opening each product.", "الانقطاعات والأعطال تعيش في المسائل. وقائمة واحدة لها في الجزء توفّر فتح كل منتج."],

@@ -14,7 +14,8 @@ import { CaseCards, Refresh, Waiting } from "./cases"
 import { ChannelsView } from "./channels"
 import { GapsView } from "./gaps"
 import { GuidesView } from "./guides"
-import { ReportsView } from "./reports"
+import { ReportBoard } from "./board"
+import { stageOfView } from "./board-pure"
 import { VideosView } from "./videos"
 import type { StartSupportFormula } from "./help-pure"
 import { copy } from "./config"
@@ -47,7 +48,7 @@ function HelpPanel({ view, lang, onFormula }: { view: HelpView; lang: Locale; on
       {view === "videos" && <VideosView lang={lang} />}
       {view === "gaps" && <GapsView lang={lang} onFormula={onFormula} />}
       {(view === "reports" || view === "accepted" || view === "fixing") && (
-        <ReportsView key={view} state={view === "reports" ? "open" : view} lang={lang} onFormula={onFormula} />
+        <ReportBoard key={view} lang={lang} nav={{ stage: view === "reports" ? null : stageOfView(view), item: null }} />
       )}
     </FlatProvider>
   )

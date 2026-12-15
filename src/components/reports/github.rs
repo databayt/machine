@@ -1,17 +1,12 @@
 //! What the judge asks of `gh` and of `node`: argv only, never a shell. Reading goes through the needs feature's one `gh` runner
 //! (hidden window, timeout, no prompts). The writes are built here as plain argv lists so a test can read them.
 
-use std::{process::Stdio, time::Duration};
-
 use serde::Deserialize;
-use tokio::process::Command;
 
 use super::{
     config::OWNER,
     types::Issue,
 };
-
-const NODE_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// # Errors
 /// What `gh` said, or why it could not run.
@@ -26,7 +21,7 @@ fn s(parts: &[&str]) -> Vec<String> {
 /// `gh search issues` for one repo's open `report` issues.
 #[must_use]
 pub fn search_args(repo: &str) -> Vec<String> {
-    s(&["search", "issues", "--repo", &format!("{OWNER}/{repo}"), "--state", "open", "--label", "report", "--limit", "50", "--json", "number,title,body,labels,repository,updatedAt,url"])
+    s(&["search", "issues", "--repo", &format!("{OWNER}/{repo}"), "--state", "open", "--label", "report", "--limit", "50", "--json", "number,title,body,labels,repository,updatedAt,createdAt,url"])
 }
 
 #[derive(Deserialize)]
@@ -41,6 +36,8 @@ struct Raw {
     url: String,
     #[serde(rename = "updatedAt", default)]
     updated_at: String,
+    #[serde(rename = "createdAt", default)]
+    created_at: String,
     repository: RawRepo,
 }
 
@@ -74,6 +71,7 @@ pub fn parse_issues(json: &str, repo: &str) -> Result<Vec<Issue>, String> {
                 labels: r.labels.into_iter().map(|l| l.name).collect(),
                 url: r.url,
                 updated_at: r.updated_at,
+                created_at: r.created_at,
             })
         })
         .collect())
@@ -90,6 +88,52 @@ pub async fn open_reports(repos: &[String]) -> (Vec<Issue>, Vec<String>) {
         }
     }
     (all, errors)
+}
+
+/// `gh issue list` of every issue of a repo, open or closed, with the labels (the service's reports are not found by search).
+#[must_use]
+pub fn labels_args(repo: &str) -> Vec<String> {
+    s(&["issue", "list", "--repo", &format!("{OWNER}/{repo}"), "--state", "all", "--limit", "500", "--json", "number,labels,state"])
+}
+
+/// What GitHub says of one issue: open or not, and its labels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Info {
+    pub open: bool,
+    pub labels: Vec<String>,
+}
+
+/// The answer of [`labels_args`] (or of `gh issue view --json number,labels,state`, one object) by issue number.
+///
+/// # Errors
+/// When `gh` answered something that is not that JSON.
+pub fn parse_infos(json: &str) -> Result<std::collections::HashMap<u32, Info>, String> {
+    #[derive(Deserialize)]
+    struct Row {
+        number: u32,
+        #[serde(default)]
+        state: String,
+        #[serde(default)]
+        labels: Vec<RawLabel>,
+    }
+    let value: serde_json::Value = serde_json::from_str(json).map_err(|e| format!("gh answered something unexpected: {e}"))?;
+    let rows: Vec<Row> = match value {
+        serde_json::Value::Array(_) => serde_json::from_value(value),
+        one => serde_json::from_value(one).map(|r| vec![r]),
+    }
+    .map_err(|e| format!("gh answered something unexpected: {e}"))?;
+    Ok(rows.into_iter().map(|r| (r.number, Info { open: r.state.eq_ignore_ascii_case("open"), labels: r.labels.into_iter().map(|l| l.name).collect() })).collect())
+}
+
+/// `gh issue view` for the state and labels of one issue.
+#[must_use]
+pub fn view_args(repo: &str, number: u32) -> Vec<String> {
+    s(&["issue", "view", &number.to_string(), "--repo", &format!("{OWNER}/{repo}"), "--json", "number,labels,state"])
+}
+
+#[must_use]
+pub fn reopen_args(repo: &str, number: u32) -> Vec<String> {
+    s(&["issue", "reopen", &number.to_string(), "--repo", &format!("{OWNER}/{repo}")])
 }
 
 /// The signed-in `gh` login, when it is a login.
@@ -128,25 +172,4 @@ pub fn comment_args(repo: &str, number: u32, body: &str) -> Vec<String> {
 #[must_use]
 pub fn close_args(repo: &str, number: u32, body: &str) -> Vec<String> {
     s(&["issue", "close", &number.to_string(), "--repo", &format!("{OWNER}/{repo}"), "--reason", "not planned", "--comment", body])
-}
-
-/// Runs `node <script> <args>` and returns its first line. The script's path is the engine's, never from the report.
-///
-/// # Errors
-/// The script's first error line, or why it could not run.
-pub async fn node(script: &std::path::Path, args: &[String]) -> Result<String, String> {
-    let dirs = crate::driver::search_dirs();
-    let bin = crate::driver::find_binary("node", &dirs).ok_or_else(|| "node is not installed".to_owned())?;
-    let mut cmd = crate::quiet::hidden(Command::new(bin));
-    // The scripts read the engine's files; a Finder-launched app starts in `/`, so run from the kun checkout.
-    if let Some(root) = script.ancestors().nth(4).filter(|r| r.is_dir()) {
-        cmd.current_dir(root);
-    }
-    cmd.env("PATH", crate::driver::run_path(&dirs)).kill_on_drop(true).arg(script).args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let out = tokio::time::timeout(NODE_TIMEOUT, cmd.output()).await.map_err(|_| "dispatch took too long".to_owned())?.map_err(|e| format!("node could not start: {e}"))?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).lines().next().unwrap_or_default().trim().to_owned())
-    } else {
-        Err(String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("dispatch failed").trim().to_owned())
-    }
 }

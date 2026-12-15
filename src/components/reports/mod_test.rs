@@ -6,7 +6,8 @@ use super::{
     judge::combine,
     log::{self, settled},
     parse::{facts_of, gibberish, host_in, host_of, model_text, ours, parse, path_of},
-    queries::{is_held, row_of, rows},
+    queries::rows,
+    board::Inputs,
     tick::fresh,
     types::{Answer, Facts, Issue, Label, Line, Verdict},
 };
@@ -138,6 +139,7 @@ fn destructive_is_never_rejected_or_taken() {
 
 #[test]
 fn a_sure_bug_from_a_signed_in_reporter_on_our_page_is_taken() {
+    assert_eq!(verdict(None, Some(ans("bug", 7)), &signed_in()), Verdict::Take, "take means investigate: seven is enough");
     assert_eq!(verdict(Some(ans("bug", 7)), Some(ans("bug", 9)), &signed_in()), Verdict::Take);
     assert_eq!(verdict(None, Some(ans("bug", 9)), &signed_in()), Verdict::Take);
     assert_eq!(verdict(Some(ans("support", 8)), Some(ans("bug", 9)), &signed_in()), Verdict::Take);
@@ -145,7 +147,7 @@ fn a_sure_bug_from_a_signed_in_reporter_on_our_page_is_taken() {
 
 #[test]
 fn a_bug_is_held_unless_every_condition_holds() {
-    assert_eq!(verdict(None, Some(ans("bug", 8)), &signed_in()), Verdict::Hold, "not sure enough");
+    assert_eq!(verdict(None, Some(ans("bug", 6)), &signed_in()), Verdict::Hold, "not sure enough");
     let anon = Facts { anonymous: true, ..signed_in() };
     assert_eq!(verdict(None, Some(ans("bug", 10)), &anon), Verdict::Hold, "anonymous is never taken");
     let foreign = Facts { host: Some("evilbalqalam.com".into()), ..signed_in() };
@@ -208,7 +210,7 @@ fn the_judge_runs_only_with_a_file_that_says_enabled() {
 }
 
 fn line(number: u32, verdict: Verdict, acted: bool) -> Line {
-    Line { number, repo: "hogwarts".into(), two_b: None, haiku: Some(ans("spam", 9)), verdict, why: "w".into(), reason_en: "en".into(), reason_ar: "ar".into(), acted, failed: false, at: 1 }
+    Line { number, repo: "hogwarts".into(), two_b: None, haiku: Some(ans("spam", 9)), verdict, why: "w".into(), reason_en: "en".into(), reason_ar: "ar".into(), acted, failed: false, at: 1, report_ref: None, priority: None }
 }
 
 #[test]
@@ -250,7 +252,7 @@ fn a_logged_issue_is_not_judged_again_until_its_switch_goes_on() {
 // ---- gh --------------------------------------------------------------------------------------------------
 
 fn issue(n: u32, labels: &[&str]) -> Issue {
-    Issue { repo: "hogwarts".into(), number: n, title: "t".into(), body: BODY.into(), labels: labels.iter().map(|l| (*l).to_owned()).collect(), url: format!("https://github.com/databayt/hogwarts/issues/{n}"), updated_at: "2026-12-11T10:00:00Z".into() }
+    Issue { repo: "hogwarts".into(), number: n, title: "t".into(), body: BODY.into(), labels: labels.iter().map(|l| (*l).to_owned()).collect(), url: format!("https://github.com/databayt/hogwarts/issues/{n}"), updated_at: "2026-12-11T10:00:00Z".into(), created_at: "2026-12-10T10:00:00Z".into() }
 }
 
 #[test]
@@ -312,25 +314,23 @@ fn support_labels_and_comments_and_stays_open() {
 }
 
 #[test]
-fn take_labels_comments_and_dispatches_without_the_report_text() {
+fn take_labels_comments_and_starts_the_fix_without_the_report_text() {
     let p = act::plan(Verdict::Take, &cfg(), "hogwarts", 7, &said());
     assert!(gh_steps(&p)[0].contains(&"accepted,auto-taken,type:bug,dept:tech,rate:2,for:abdout".to_owned()));
-    assert_eq!(p.last(), Some(&Step::Dispatch { repo: "hogwarts".into(), number: 7 }));
-    let a = act::dispatch_args(&cfg(), "hogwarts", 7);
-    assert_eq!(a[1..], ["--to", "claude", "--private", "--repo", "hogwarts", "--lane", "build"]);
-    assert!(a[0].contains("databayt/hogwarts#7") && a[0].contains("report.md") && a[0].contains("do NOT push") && a[0].contains("prisma/, auth.ts"));
-    assert!(!a[0].contains("الدخول"));
+    assert_eq!(p.last(), Some(&Step::Fix));
+    let argv = super::fix::argv(std::path::Path::new("/home/x/kun/scripts/reports/fix.mjs"));
+    assert_eq!(argv, ["/home/x/kun/scripts/reports/fix.mjs", "next"], "no argument comes from the report");
 }
 
 #[test]
 fn a_human_take_names_the_person_and_clears_the_hold() {
-    let p = act::plan_take(&cfg(), "hogwarts", 7, "abdout");
+    let p = act::plan_take(&cfg(), "hogwarts", 7, "abdout", false);
     let g = gh_steps(&p);
     assert!(!g[0].iter().any(|a| a.contains("auto-taken") || a == "--remove-label"));
     assert!(g[1].last().unwrap().contains("Accepted by abdout"));
-    // the hold label goes best-effort, and never stands in front of the dispatch
+    // the hold label goes best-effort, and never stands in front of the fix
     assert!(matches!(&p[2], Step::Soft(a) if a.windows(2).any(|w| w == ["--remove-label", "needs-human"])));
-    assert!(matches!(p.last(), Some(Step::Dispatch { .. })));
+    assert!(matches!(p.last(), Some(Step::Fix)));
 }
 
 #[test]
@@ -357,30 +357,33 @@ fn the_buttons_validate_their_input() {
 // ---- the Needs rows --------------------------------------------------------------------------------------
 
 #[test]
-fn held_rows_come_from_labels_or_the_shadow_log() {
+fn held_rows_come_from_labels_the_shadow_log_or_a_work_file() {
     let l = vec![line(2, Verdict::Hold, false), line(3, Verdict::Reject, false)];
-    let issues = vec![issue(1, &["report", "needs-human", "judged"]), issue(2, &["report"]), issue(3, &["report"]), issue(4, &["report", "needs-human", "judged", "accepted"])];
-    let ids: Vec<String> = rows(&issues, &l, &cfg()).into_iter().map(|n| n.id).collect();
-    assert_eq!(ids, vec!["report:hogwarts#1", "report:hogwarts#2"]);
-    assert!(!is_held(&issue(9, &["report"]), None));
+    let issues = vec![issue(1, &["report", "needs-human", "judged"]), issue(2, &["report"]), issue(3, &["report"]), issue(4, &["report", "needs-human", "judged", "accepted"]), issue(5, &["report", "accepted"])];
+    let held = super::work::Work { repo: "hogwarts".into(), number: 5, stage: "failed".into(), why: "the fix failed".into(), ..Default::default() };
+    let ids: Vec<String> = rows(&Inputs { remote: &[], issues: &issues, log: &l, work: &[held] }).into_iter().map(|n| n.id).collect();
+    assert_eq!(ids, vec!["report:hogwarts#1", "report:hogwarts#2", "report:hogwarts#5"]);
     // a person's own decision, written to the log, hides the row before the search catches up
     let mut taken = line(2, Verdict::Take, true);
     taken.why = "human".into();
-    assert!(!is_held(&issue(2, &["report", "needs-human", "judged"]), Some(&taken)));
-    assert!(is_held(&issue(2, &["report", "needs-human", "judged"]), Some(&line(2, Verdict::Hold, true))));
+    let after = rows(&Inputs { remote: &[], issues: &issues[1..2], log: &[taken], work: &[] });
+    assert!(after.is_empty());
 }
 
 #[test]
 fn a_row_carries_the_words_page_role_and_reason() {
-    let r = row_of(&issue(2, &["report"]), Some(&line(2, Verdict::Hold, false)));
+    let issues = [issue(2, &["report"])];
+    let r = rows(&Inputs { remote: &[], issues: &issues, log: &[line(2, Verdict::Hold, false)], work: &[] });
+    let r = &r[0];
     assert_eq!(r.kind, "report-hold");
     assert_eq!(r.detail.as_deref(), Some("لم استطيع الدخول للحصة"));
     assert_eq!((r.page.as_deref(), r.role.as_deref(), r.score), (Some("/ar/students"), Some("ADMIN"), Some(9)));
     assert_eq!(r.reason.as_deref(), Some("en"));
     assert_eq!(r.at, 1_796_983_200);
-    let mut long = issue(3, &["report"]);
+    let mut long = issue(3, &["report", "needs-human", "judged"]);
     long.body = format!("{}\n---\n", "word ".repeat(200));
-    assert!(row_of(&long, None).detail.unwrap().chars().count() <= 240);
+    let longs = [long];
+    assert!(rows(&Inputs { remote: &[], issues: &longs, log: &[], work: &[] })[0].detail.clone().unwrap().chars().count() <= 240);
 }
 
 #[test]

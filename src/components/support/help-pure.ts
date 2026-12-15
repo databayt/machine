@@ -2,15 +2,12 @@
 import type { Copy } from "../chat/config.ts"
 import type { L } from "../gear/pure.ts"
 import { helpCopy } from "./config-help.ts"
-import type { Channel, Gap, Report } from "./types.ts"
+import type { Channel, Gap } from "./types.ts"
 
 /** Starts a department formula in the chat: the formula id and the request's sentence (the issue link or the case id is in it, never a name). */
 export type StartSupportFormula = (formula: string, sentence: L) => void
 
 export const FORMULA = { decide: "support.desk.reports", fix: "support.desk.fix", record: "support.knowledge.record" } as const
-
-/** `hogwarts#12`: how a report is named everywhere (its issue link, never a person). */
-export const reportRef = (r: Pick<Report, "repo" | "number">): string => `${r.repo}#${r.number}`
 
 /** A sentence of the copy with `{ref}` filled in, in both languages. */
 export const sentence = (c: Copy, ref: string): L => ({ en: c.en.replace("{ref}", ref), ar: c.ar.replace("{ref}", ref) })
@@ -43,9 +40,3 @@ export function clock(seconds: number | null): string {
 
 /** `3×` for a question asked three times; nothing for one. */
 export const timesAsked = (g: Pick<Gap, "count">): string => (g.count > 1 ? `${g.count}×` : "")
-
-/** The empty-list sentence of a reports tab. */
-export const emptyReports = (state: "open" | "accepted" | "fixing"): Copy => (state === "open" ? helpCopy.noReports : state === "accepted" ? helpCopy.noAccepted : helpCopy.noFixing)
-
-/** A report lane's name; an unknown lane shows as itself. */
-export const laneName = (lane: string): Copy => (helpCopy.lanes as Record<string, Copy>)[lane] ?? { en: lane, ar: lane }

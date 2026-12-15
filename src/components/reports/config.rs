@@ -15,6 +15,8 @@ pub const LOCAL_SURE: u8 = 7;
 pub struct Config {
     pub enabled: bool,
     pub repos: Vec<String>,
+    /// Repos whose reports the shared report service holds: the judge reads them from the service, not by searching GitHub.
+    pub service_repos: Vec<String>,
     pub tick_minutes: u64,
     pub auto_reject: bool,
     pub auto_take: bool,
@@ -32,12 +34,13 @@ impl Default for Config {
         Self {
             enabled: false,
             repos: Vec::new(),
+            service_repos: Vec::new(),
             tick_minutes: 10,
             auto_reject: false,
             auto_take: false,
             auto_support: false,
             reject_min: 9,
-            take_min: 9,
+            take_min: 7,
             support_min: 7,
             lead: String::new(),
             never_reject_roles: Vec::new(),
@@ -59,14 +62,41 @@ impl Config {
         self.tick_minutes.clamp(1, 240)
     }
 
+    /// Whether the judge watches this repo, through GitHub search or through the report service.
     #[must_use]
     pub fn has_repo(&self, repo: &str) -> bool {
-        self.repos.iter().any(|r| r == repo)
+        self.repos.iter().chain(&self.service_repos).any(|r| r == repo)
     }
 
-    fn sane(self) -> Option<Self> {
-        let names = self.repos.iter().all(|r| valid_name(r));
-        (self.enabled && !self.repos.is_empty() && names && (self.lead.is_empty() || crate::needs::valid_login(&self.lead))).then_some(self)
+    #[must_use]
+    pub fn has_service_repo(&self, repo: &str) -> bool {
+        self.service_repos.iter().any(|r| r == repo)
+    }
+
+    /// Every repo the judge watches, once each.
+    #[must_use]
+    pub fn all_repos(&self) -> Vec<String> {
+        let mut all = self.repos.clone();
+        all.extend(self.service_repos.iter().filter(|r| !self.repos.contains(r)).cloned());
+        all
+    }
+
+    /// The same config with every automatic switch off: what a pause makes of it. Judging goes on and logs as shadow.
+    #[must_use]
+    pub fn paused(&self) -> Self {
+        Self { auto_reject: false, auto_take: false, auto_support: false, ..self.clone() }
+    }
+
+    fn sane(mut self) -> Option<Self> {
+        // The service writes `databayt/<repo>`; the judge works with the bare name.
+        for r in &mut self.service_repos {
+            if let Some((_, name)) = r.rsplit_once('/') {
+                *r = name.to_owned();
+            }
+        }
+        let names = self.repos.iter().chain(&self.service_repos).all(|r| valid_name(r));
+        let any = !self.repos.is_empty() || !self.service_repos.is_empty();
+        (self.enabled && any && names && (self.lead.is_empty() || crate::needs::valid_login(&self.lead))).then_some(self)
     }
 }
 
@@ -76,7 +106,7 @@ pub fn valid_name(s: &str) -> bool {
     (1..=100).contains(&s.len()) && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
 }
 
-fn home() -> Option<PathBuf> {
+pub(super) fn home() -> Option<PathBuf> {
     dirs::home_dir()
 }
 

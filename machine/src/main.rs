@@ -31,5 +31,9 @@ fn main() {
     if let Some(code) = machine_lib::voice::eval::main(&argv) {
         std::process::exit(code);
     }
+    // `Kun --reports-tick`: one report-judge tick with no window and no app (src/components/reports/cli.rs).
+    if let Some(code) = machine_lib::reports::cli::main(&argv) {
+        std::process::exit(code);
+    }
     machine_lib::run();
 }

@@ -3,14 +3,13 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { helpCopy } from "./config-help.ts"
-import { clock, doorName, doorTone, doorWords, doorsOf, emptyReports, reportRef, sentence, timesAsked } from "./help-pure.ts"
+import { clock, doorName, doorTone, doorWords, doorsOf, sentence, timesAsked } from "./help-pure.ts"
 import type { Channel } from "./types.ts"
 
 const door = (d: string, over: Partial<Channel> = {}): Channel => ({ door: d, ok: null, reason: null, lastAt: null, count24h: 0, latest: [], ...over })
 
-test("a report is named by repo and number", () => {
-  assert.equal(reportRef({ repo: "hogwarts", number: 12 }), "hogwarts#12")
-  assert.deepEqual(sentence(helpCopy.sentenceTake, "hogwarts#12"), { en: "Take report hogwarts#12", ar: "اقبل البلاغ hogwarts#12" })
+test("a sentence of the copy has its ref filled in, in both languages", () => {
+  assert.deepEqual(sentence(helpCopy.sentenceRecord, "c-12"), { en: "Record an answer for case c-12", ar: "سجّل إجابة للحالة c-12" })
 })
 
 test("door health: one tone, the state and why", () => {
@@ -38,7 +37,6 @@ test("clock, times asked and the empty lines", () => {
   assert.equal(clock(null), "")
   assert.equal(timesAsked({ count: 1 }), "")
   assert.equal(timesAsked({ count: 3 }), "3×")
-  assert.equal(emptyReports("fixing").en, "Nothing is being fixed.")
 })
 
 test("every string of the help copy has both languages", () => {

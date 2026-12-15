@@ -10,9 +10,9 @@ export const helpTitles = {
   guides: { en: "Guides", ar: "الأدلة" },
   videos: { en: "Videos", ar: "الفيديوهات" },
   gaps: { en: "Gaps", ar: "الفجوات" },
-  reports: { en: "Open reports", ar: "البلاغات المفتوحة" },
-  accepted: { en: "Accepted", ar: "المقبولة" },
-  fixing: { en: "Fixing", ar: "قيد الإصلاح" },
+  reports: { en: "Reports", ar: "البلاغات" },
+  accepted: { en: "Reports: investigating", ar: "البلاغات: قيد التحقيق" },
+  fixing: { en: "Reports: fixing", ar: "البلاغات: قيد الإصلاح" },
 } satisfies Record<string, Copy>
 
 export const helpCopy = {
@@ -50,25 +50,6 @@ export const helpCopy = {
   // gaps
   noGaps: { en: "No question is waiting for an answer.", ar: "لا سؤال بانتظار إجابة." },
   saveAnswer: { en: "Save an answer", ar: "احفظ إجابة" },
-  // reports
-  noReports: { en: "No open reports.", ar: "لا بلاغات مفتوحة." },
-  noAccepted: { en: "No accepted reports.", ar: "لا بلاغات مقبولة." },
-  noFixing: { en: "Nothing is being fixed.", ar: "لا شيء قيد الإصلاح." },
-  take: { en: "Take", ar: "اقبل" },
-  reject: { en: "Reject", ar: "ارفض" },
-  fix: { en: "Fix", ar: "أصلح" },
-  openReport: { en: "Open on GitHub", ar: "افتح على GitHub" },
-  lanes: {
-    accepted: { en: "accepted", ar: "مقبول" },
-    verified: { en: "verified", ar: "موثّق" },
-    team: { en: "team", ar: "الفريق" },
-    "needs-human": { en: "needs a person", ar: "يحتاج قراراً" },
-    "low-confidence": { en: "low confidence", ar: "ثقة منخفضة" },
-    legacy: { en: "report", ar: "بلاغ" },
-  } satisfies Record<string, Copy>,
   // what a row starts in the chat
-  sentenceTake: { en: "Take report {ref}", ar: "اقبل البلاغ {ref}" },
-  sentenceReject: { en: "Reject report {ref}", ar: "ارفض البلاغ {ref}" },
-  sentenceFix: { en: "Fix report {ref}", ar: "أصلح البلاغ {ref}" },
   sentenceRecord: { en: "Record an answer for case {ref}", ar: "سجّل إجابة للحالة {ref}" },
 } satisfies Record<string, Copy | Record<string, Copy>>

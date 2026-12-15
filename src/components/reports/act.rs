@@ -5,8 +5,9 @@
 use std::{collections::HashSet, sync::Mutex};
 
 use super::{
-    config::{Config, kun_script},
-    github::{close_args, comment_args, edit_args, gh, label_args, node},
+    config::Config,
+    fix::start_fix,
+    github::{close_args, comment_args, edit_args, gh, label_args, reopen_args},
     types::{Label, Verdict},
 };
 
@@ -30,8 +31,8 @@ pub enum Step {
     Gh(Vec<String>),
     /// A `gh` call whose failure does not matter (tidying a label that may not be there).
     Soft(Vec<String>),
-    /// Hands the fix to the report agent through kun's dispatch.
-    Dispatch { repo: String, number: u32 },
+    /// Starts kun's `fix.mjs next` detached; it has its own lock and picks the report itself.
+    Fix,
 }
 
 /// What the models said, for the comment.
@@ -58,45 +59,104 @@ fn lead_label(cfg: &Config) -> Option<String> {
     Some(cfg.lead.as_str()).filter(|l| !l.is_empty()).map(|l| format!("for:{l}"))
 }
 
-fn comment(head_en: &str, head_ar: &str, said: &Said) -> String {
+fn comment(head_en: &str, head_ar: &str, said: &Said, quiet: bool) -> String {
+    if quiet {
+        return format!("{MARKER}\n{head_en}\n{head_ar}");
+    }
     let (en, ar) = said.reasons();
     format!("{MARKER}\n{head_en}\n{head_ar}\n\nEN: {en}\nAR: {ar}\n\n<sub>{}</sub>", said.classes())
 }
 
-/// The plan for one automatic verdict. A hold routes to a person; the others act only when their switch is on (the caller checks).
+/// Where a report came from, for the public words and the labels of its plan.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Source {
+    /// The issue may be public and the reasons could describe a person's problem: the comment carries the fixed sentence only.
+    pub quiet: bool,
+    /// The service filed it as a support case: a take makes it a bug report (and drops the desk's labels).
+    pub from_support: bool,
+}
+
+/// The labels the service gives a support case; a take hands the case to the bug lane, so they go (best effort).
+const DESK_LABELS: [&str; 4] = ["support", "stage:triage", "lane:human", "type:ops"];
+
+/// The plan for one automatic verdict from GitHub's own search.
 #[must_use]
 pub fn plan(verdict: Verdict, cfg: &Config, repo: &str, number: u32, said: &Said) -> Vec<Step> {
+    plan_with(verdict, cfg, repo, number, said, Source::default())
+}
+
+/// The plan for one automatic verdict. A hold routes to a person; the others act only when their switch is on (the caller checks).
+#[must_use]
+pub fn plan_with(verdict: Verdict, cfg: &Config, repo: &str, number: u32, said: &Said, src: Source) -> Vec<Step> {
     let g = Step::Gh;
+    let quiet = src.quiet || verdict == Verdict::Support;
     match verdict {
         Verdict::Hold => {
             let mut add = vec!["needs-human".to_owned(), "judged".to_owned()];
             add.extend(lead_label(cfg));
-            vec![g(edit_args(repo, number, &add, &[])), g(comment_args(repo, number, &comment("Held for a person.", "بانتظار قرار شخص.", said)))]
+            vec![g(edit_args(repo, number, &add, &[])), g(comment_args(repo, number, &comment("Held for a person.", "بانتظار قرار شخص.", said, quiet)))]
         }
         Verdict::Reject => {
             let (en, ar) = said.reasons();
-            let body = format!("{MARKER}\nRejected automatically: {en}\nرُفض تلقائيًا: {ar}\n\n<sub>{}</sub>", said.classes());
+            let body = if quiet {
+                format!("{MARKER}\nRejected automatically.\nرُفض تلقائيًا.")
+            } else {
+                format!("{MARKER}\nRejected automatically: {en}\nرُفض تلقائيًا: {ar}\n\n<sub>{}</sub>", said.classes())
+            };
             vec![g(edit_args(repo, number, &["auto-rejected".to_owned()], &[])), g(close_args(repo, number, &body))]
         }
         Verdict::Support => {
             let add = vec!["support".to_owned(), "judged".to_owned()];
-            vec![g(edit_args(repo, number, &add, &[])), g(comment_args(repo, number, &comment("Sent to support: not a code defect.", "حُوّل إلى الدعم: ليست عطلاً برمجيًا.", said)))]
+            vec![g(edit_args(repo, number, &add, &[])), g(comment_args(repo, number, &comment("Sent to support: not a code defect.", "حُوّل إلى الدعم: ليست عطلاً برمجيًا.", said, true)))]
         }
         Verdict::Take => {
             let mut add: Vec<String> = ["accepted", "auto-taken", "type:bug", "dept:tech", "rate:2"].map(str::to_owned).to_vec();
+            if src.from_support {
+                add.push("report".to_owned());
+            }
             add.extend(lead_label(cfg));
-            vec![g(edit_args(repo, number, &add, &[])), g(comment_args(repo, number, &comment("Taken automatically: a fix is being prepared.", "قُبل تلقائيًا: يجري إعداد الإصلاح.", said))), Step::Dispatch { repo: repo.to_owned(), number }]
+            let mut steps = vec![g(edit_args(repo, number, &add, &[])), g(comment_args(repo, number, &comment("Taken automatically: it is being investigated.", "قُبل تلقائيًا: قيد التحقيق.", said, quiet)))];
+            if src.from_support {
+                steps.push(Step::Soft(edit_args(repo, number, &[], &DESK_LABELS)));
+            }
+            steps.push(Step::Fix);
+            steps
         }
     }
 }
 
-/// The human's take: the same labels, the comment names the person, and the hold label goes (best effort).
+/// Labels the judge (or a person's take) puts on; an undo takes them off. `support` is the desk's own label on a support case, so
+/// it stays there.
 #[must_use]
-pub fn plan_take(cfg: &Config, repo: &str, number: u32, login: &str) -> Vec<Step> {
+pub fn plan_undo(repo: &str, number: u32, closed: bool, desk_case: bool) -> Vec<Step> {
+    let mut remove = vec!["needs-human", "judged", "accepted", "auto-taken", "auto-rejected"];
+    if !desk_case {
+        remove.push("support");
+    }
+    let mut steps = Vec::new();
+    if closed {
+        steps.push(Step::Gh(reopen_args(repo, number)));
+    }
+    steps.push(Step::Soft(edit_args(repo, number, &[], &remove)));
+    steps
+}
+
+/// The human's take: the same labels, the comment names the person, and the hold label goes (best effort). A support case from the
+/// service becomes a bug report: `report` is added and the desk's labels go.
+#[must_use]
+pub fn plan_take(cfg: &Config, repo: &str, number: u32, login: &str, from_support: bool) -> Vec<Step> {
     let mut add: Vec<String> = ["accepted", "type:bug", "dept:tech", "rate:2"].map(str::to_owned).to_vec();
+    if from_support {
+        add.push("report".to_owned());
+    }
     add.extend(lead_label(cfg));
     let body = format!("{MARKER}\nAccepted by {login}.\nقبلها {login}.");
-    vec![Step::Gh(edit_args(repo, number, &add, &[])), Step::Gh(comment_args(repo, number, &body)), Step::Soft(edit_args(repo, number, &[], &["needs-human"])), Step::Dispatch { repo: repo.to_owned(), number }]
+    let mut steps = vec![Step::Gh(edit_args(repo, number, &add, &[])), Step::Gh(comment_args(repo, number, &body)), Step::Soft(edit_args(repo, number, &[], &["needs-human"]))];
+    if from_support {
+        steps.push(Step::Soft(edit_args(repo, number, &[], &DESK_LABELS)));
+    }
+    steps.push(Step::Fix);
+    steps
 }
 
 /// The human's reject: closed as not planned, the reason in the comment.
@@ -104,22 +164,6 @@ pub fn plan_take(cfg: &Config, repo: &str, number: u32, login: &str) -> Vec<Step
 pub fn plan_reject(repo: &str, number: u32, login: &str, reason: &str) -> Vec<Step> {
     let body = format!("{MARKER}\nRejected by {login}: {reason}");
     vec![Step::Gh(close_args(repo, number, &body)), Step::Soft(edit_args(repo, number, &[], &["needs-human"]))]
-}
-
-/// The brief of the fix run. It names the issue and nothing the reporter wrote.
-#[must_use]
-pub fn brief(cfg: &Config, repo: &str, number: u32) -> String {
-    format!(
-        "Run the report agent pipeline (~/.claude/agents/report.md) on {owner}/{repo}#{number}. Commit locally; do NOT push {repo}. If the diff touches any of these paths ({fence}), stop, comment on the issue, and relabel it needs-human.",
-        owner = super::config::OWNER,
-        fence = cfg.fence_paths.join(", "),
-    )
-}
-
-/// The argv of `send.mjs` for a fix run (the script path is added by the caller).
-#[must_use]
-pub fn dispatch_args(cfg: &Config, repo: &str, number: u32) -> Vec<String> {
-    vec![brief(cfg, repo, number), "--to".into(), "claude".into(), "--private".into(), "--repo".into(), repo.into(), "--lane".into(), "build".into()]
 }
 
 static LABELLED: Mutex<Option<HashSet<String>>> = Mutex::new(None);
@@ -142,7 +186,7 @@ pub async fn ensure_labels(repo: &str, lead: &str) {
 ///
 /// # Errors
 /// The first failing step's reason.
-pub async fn run(steps: &[Step], cfg: &Config) -> Result<(), String> {
+pub async fn run(steps: &[Step]) -> Result<(), String> {
     for step in steps {
         match step {
             Step::Gh(args) => {
@@ -151,10 +195,7 @@ pub async fn run(steps: &[Step], cfg: &Config) -> Result<(), String> {
             Step::Soft(args) => {
                 let _ = gh(args).await;
             }
-            Step::Dispatch { repo, number } => {
-                let script = kun_script(".claude/scripts/dispatch/send.mjs").ok_or("no home folder")?;
-                node(&script, &dispatch_args(cfg, repo, *number)).await?;
-            }
+            Step::Fix => start_fix(),
         }
     }
     Ok(())

@@ -2,7 +2,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 // ---------------------------------------------------------------------------------------------
-// The Support department's five subs: channels, guides, videos, gaps and reports. Read-only, masked.
+// The Support department's five subs: channels, guides, videos and gaps. Read-only, masked.
 // ---------------------------------------------------------------------------------------------
 
 /// One message a door received, as the desk may show it: a chat label and masked text, never a name or a number.
@@ -78,18 +78,4 @@ pub struct Gap {
     pub last_at: Option<String>,
     /// The newest case of the group (what a recorded answer is written for).
     pub case_id: String,
-}
-
-/// An open user report on GitHub.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
-#[ts(export, export_to = "support/types.ts")]
-#[serde(rename_all = "camelCase")]
-pub struct Report {
-    pub repo: String,
-    pub number: u32,
-    pub title: String,
-    pub url: String,
-    pub created_at: Option<String>,
-    /// `accepted`, `verified`, `team`, `needs-human`, `low-confidence` or `legacy`.
-    pub lane: String,
 }

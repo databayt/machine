@@ -405,15 +405,6 @@ warn: boolean, };
 export type ReadStatus = "ok" | "no-access" | "stale" | "error" | "off" | "unknown";
 
 /**
- * An open user report on GitHub.
- */
-export type Report = { repo: string, number: number, title: string, url: string, createdAt: string | null, 
-/**
- * `accepted`, `verified`, `team`, `needs-human`, `low-confidence` or `legacy`.
- */
-lane: string, };
-
-/**
  * The week's answers, counted by outcome (most common first).
  */
 export type Rollup = { days: number, outcomes: Array<OutcomeCount>, };
