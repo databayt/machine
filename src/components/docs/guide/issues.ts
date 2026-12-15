@@ -40,10 +40,9 @@ const ISSUE_PAGE: Page = {
       head: T("On the card", "على البطاقة"),
       items: [
         T("Click the title and the chat opens with the issue written in it.", "اضغط على العنوان فتفتح المحادثة والمهمة مكتوبة فيها."),
+        T("The issue's labels are on the card, under the title.", "وسوم المهمة على البطاقة، تحت العنوان."),
         T("Once the issue is yours, Take becomes Continue.", "حين تصير المهمة لك يتحول «خذها» إلى «تابع»."),
-        T("Under the card, For this issue shows the plan, who does it, linked issues and what is useful here.", "تحت البطاقة، «لهذه المسألة» تعرض الخطة ومن ينفّذها والمسائل المرتبطة وما يفيد هنا."),
-        T("Press a step of the plan and the chat opens for only that step.", "اضغط خطوة من الخطة فتفتح المحادثة لهذه الخطوة وحدها."),
-        T("Split into steps asks Kun to cut a big issue into smaller ones.", "«قسّمها إلى خطوات» يطلب من كن تقطيع مهمة كبيرة إلى أجزاء أصغر."),
+        T("Under the card, For this issue shows the definition of work done, who does it, linked issues and what is useful here.", "تحت البطاقة، «لهذه المسألة» تعرض تعريف اكتمال العمل ومن ينفّذها والمسائل المرتبطة وما يفيد هنا."),
       ],
     },
     {

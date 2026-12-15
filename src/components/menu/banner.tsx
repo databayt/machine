@@ -24,7 +24,7 @@ import { SMOKE_MS, SortingHeadline, toPieces } from "./banner-headline";
 /**
  * The menu's banner: one simple card. A bordered box holds ONE sorting headline — the issue's title
  * (department prefix stripped, `repo#number` muted after it; a click fills the home chat box with a
- * prompt to fix it) — and under it the footer: Open (green) and Take, with the prev/next arrows at
+ * prompt to fix it) — under it the issue's labels, then the footer: Open (green) and Take, with the prev/next arrows at
  * the far end. Take assigns the issue to me and opens the chat with its prompt. Arrows are manual only:
  * there is no auto-flip timer.
  *
@@ -257,6 +257,17 @@ export function Banner({
             <SortingHeadline key={item!.id} pieces={pieces} leaving={leaving} locale={lang} />
           )}
         </div>
+
+        {issue && issue.labels.length > 0 && (
+          <ul aria-label={t(copy.labels)} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pb-4 text-xs text-muted-foreground">
+            {issue.labels.map((l, i) => (
+              <li key={l} className="flex items-center gap-2">
+                {i > 0 && <span aria-hidden className="opacity-40">·</span>}
+                <span dir="auto">{l}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* The footer: GitHub-style buttons, and at the far end the arrows that step by hand. */}
         <div className="flex items-center justify-between gap-3 px-4 pb-4">

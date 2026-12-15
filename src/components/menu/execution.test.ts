@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { BannerIssue } from "../tasks/issues.ts"
-import { execution, linksOf, splitAsk, stepPrompt } from "./execution.ts"
+import { execution, linksOf, paragraph } from "./execution.ts"
 import { parsePlan } from "./plan-pure.ts"
 
 const make = (number: number, body: string, labels: string[] = []): BannerIssue => ({
@@ -24,21 +24,20 @@ const make = (number: number, body: string, labels: string[] = []): BannerIssue 
 const plan = parsePlan({ id: "x.y", steps: [{ text: "generic" }] })
 const accept = "## Outcome\nx\n\n## Acceptance\n- [x] one\n- [ ] two\n\n## Evidence\n- [ ] not a step"
 
-test("the acceptance checklist wins over kun's generic plan, and the next step is the first open one", () => {
+test("the acceptance checklist wins over kun's generic plan", () => {
   const e = execution({ issue: make(1, accept, ["P1", "for:moed"]), all: [], plan })
   assert.equal(e.from, "acceptance")
   assert.deepEqual(e.steps.map((s) => s.text), ["one", "two"])
-  assert.equal(e.next, 1)
   assert.equal(e.owner, "moed")
 })
 
-test("own steps win over acceptance, a long run over both, the plan is last", () => {
-  const body = `## Steps\n- [ ] a\n\n${accept}`
-  assert.equal(execution({ issue: make(1, body), all: [], plan }).from, "issue")
-  assert.equal(execution({ issue: make(1, body), all: [], plan, run: { steps: [{ text: "r", done: true }] } }).from, "run")
+test("acceptance wins over own steps, the plan is last", () => {
+  const steps = "## Steps\n- [ ] a\n\n"
+  assert.equal(execution({ issue: make(1, steps + accept), all: [], plan }).from, "acceptance")
+  assert.equal(execution({ issue: make(1, steps), all: [], plan }).from, "issue")
   assert.equal(execution({ issue: make(1, "text"), all: [], plan }).from, "plan")
   const none = execution({ issue: make(1, "text"), all: [], plan: null })
-  assert.deepEqual([none.from, none.steps, none.next], [null, [], -1])
+  assert.deepEqual([none.from, none.steps], [null, []])
 })
 
 test("links: waits for, parts, opens, parent; never itself", () => {
@@ -51,9 +50,9 @@ test("links: waits for, parts, opens, parent; never itself", () => {
   assert.deepEqual(linksOf(parent, all).map((l) => [l.kind, l.key]), [["part", "hogwarts#11"], ["part", "hogwarts#12"]])
 })
 
-test("prompts: one step, and the split ask without kun's hidden lines", () => {
-  const i = make(1, `${accept}\n<!-- kun: task=t; weight=1 -->`)
-  assert.match(stepPrompt(i, "two"), /hogwarts#1[\s\S]*Only this part: two$/)
-  assert.ok(splitAsk(i).startsWith("Issue 1\n\n## Outcome"))
-  assert.ok(!splitAsk(i).includes("kun:"))
+test("paragraph: every line is a sentence, in both languages", () => {
+  const of = (...lines: string[]) => paragraph(lines.map((text) => ({ text, done: null })))
+  assert.equal(of("Each fix links an entry", "The bench has 30 cases.", "Is it live?"), "Each fix links an entry. The bench has 30 cases. Is it live?")
+  assert.equal(of("الأول؛", "هل اكتمل؟"), "الأول. هل اكتمل؟")
+  assert.equal(of(), "")
 })

@@ -1,31 +1,27 @@
 "use client"
 
-// For this issue — how the issue on the banner gets done. The plan is the wide part: its steps in order, each one
-// a tap away from the chat, and "Split into steps" when they are too big. Beside it, quietly: who does it (a
-// person, Kun now, or a long run), the issues it waits for or opens up, and what is useful here. Everything but
-// the planner's own preview is read from the issue, so a flip of the banner draws the next one whole.
+// For this issue — how the issue on the banner gets done. The wide part is the definition of work done, as one
+// paragraph. Beside it, quietly: who does it (a person, Kun now, or a long run), the issues it waits for or opens
+// up, what is useful here, and last "Needs you". All of it is read from the issue, so a flip of the banner draws
+// the next one whole.
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { CheckIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
-import { copy as splitCopy } from "../gabriel/config"
-import { PlanCard } from "../gabriel/plan-card"
 import { assignIssue, issueAssignees } from "../tasks/actions"
 import type { BannerIssue, Person } from "../tasks/issues"
 import { openExternal } from "../brainstorm/actions"
 import { handOffClick, handOffHome } from "../chat/handoff"
 import { copy, promptHref } from "./config"
-import { splitAsk, stepPrompt, type Execution } from "./execution"
+import { paragraph, type Execution } from "./execution"
 import { collectKit, type KitItem } from "./issue-kit"
 import { issuePrompt } from "./issue-line"
 import { LongBar, type LongControl } from "./long-bar"
 import { dueShort } from "./plan-pure"
 
-const MAX_STEPS = 8
 const MAX_LINKS = 5
 const MAX_HELPS = 4
 const focus = "outline-none focus-visible:underline focus-visible:underline-offset-4"
@@ -37,19 +33,17 @@ export function ForIssue({
   lang,
   issue,
   exec,
-  split,
-  onSplit,
   long,
+  needs,
   onNavigate,
 }: {
   lang: Locale
   issue: BannerIssue
   exec: Execution
-  /** The planner's preview is open for this issue. */
-  split: boolean
-  onSplit: (open: boolean) => void
   /** "Go long" for this issue; absent when kun has nothing to offer. */
   long?: LongControl
+  /** The "Needs you" link, last in the side column; absent when nothing waits. */
+  needs?: React.ReactNode
   onNavigate?: () => void
 }): React.JSX.Element {
   const isAr = lang === "ar"
@@ -59,70 +53,19 @@ export function ForIssue({
     onNavigate?.()
     handOffHome(router, lang, prompt)
   }
-  const shown = exec.steps.slice(0, MAX_STEPS)
-  const more = exec.steps.length - shown.length
   const helps = collectKit({ issue, toolkit: issue.toolkit, workflows: [], keywords: [], max: 12 })
     .filter((k) => k.kind !== "repo" && k.kind !== "readme")
     .slice(0, MAX_HELPS)
 
   return (
-    <section aria-label={t(copy.forIssue)} className="flex min-w-0 flex-col gap-4">
-      {issue.labels.length > 0 && (
-        <ul aria-label={t(copy.labels)} className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", muted)}>
-          {issue.labels.map((l, i) => (
-            <li key={l} className="flex items-center gap-2">
-              {i > 0 && <span aria-hidden className="opacity-40">·</span>}
-              <span dir="auto">{l}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <section aria-label={t(copy.forIssue)} className="min-w-0">
       <div className="grid min-w-0 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
-        <div className="flex min-w-0 flex-col gap-5 self-start rounded-2xl bg-background p-6">
-          <h2 className="text-sm text-muted-foreground">{t(exec.from === "acceptance" && !split ? copy.execDone : copy.execPlan)}</h2>
-          {split ? (
-            <PlanCard
-              ask={splitAsk(issue)}
-              repo={issue.repo}
-              lang={lang}
-              onCancel={() => onSplit(false)}
-              onPick={(s) => go(stepPrompt(issue, s.acceptance ? `${s.title} (done when: ${s.acceptance})` : s.title))}
-            />
+        <div className="flex min-w-0 flex-col gap-3 self-start rounded-2xl bg-background p-6">
+          <h2 className="text-sm text-muted-foreground">{t(exec.from === "acceptance" ? copy.execDone : copy.execPlan)}</h2>
+          {exec.steps.length > 0 ? (
+            <p dir="auto" className="text-base leading-7">{paragraph(exec.steps)}</p>
           ) : (
-            <>
-              {shown.length === 0 && <p className="text-base text-muted-foreground">{t(copy.execNone)}</p>}
-              <ol className="flex flex-col">
-                {shown.map((s, i) => (
-                  <li key={`${i}:${s.text}`} className="relative flex min-w-0 gap-4 pb-5 last:pb-0">
-                    {i < shown.length - 1 && <span aria-hidden className="absolute start-3 top-7 bottom-1 w-px bg-border" />}
-                    <span
-                      className={cn(
-                        "flex size-6 shrink-0 items-center justify-center rounded-full text-xs tabular-nums",
-                        i === exec.next ? "bg-foreground text-background" : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {s.done ? <CheckIcon aria-label={t(copy.stepDone)} className="size-3.5" /> : i + 1}
-                    </span>
-                    <button
-                      type="button"
-                      dir="auto"
-                      onClick={() => go(stepPrompt(issue, s.text))}
-                      className={cn("min-w-0 text-start text-base leading-6", focus, s.done && "text-muted-foreground")}
-                    >
-                      {s.text}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              {more > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  <span dir="ltr">+{more}</span> {t(copy.planMore)}
-                </p>
-              )}
-              <button type="button" className={cn(quietButton, "self-start")} onClick={() => onSplit(true)}>
-                {t(splitCopy.split)}
-              </button>
-            </>
+            <p className="text-base text-muted-foreground">{t(copy.execNone)}</p>
           )}
         </div>
 
@@ -179,6 +122,8 @@ export function ForIssue({
               ))}
             </Side>
           )}
+
+          {needs}
         </div>
       </div>
     </section>
@@ -283,16 +228,14 @@ export function IssuesSkeleton(): React.JSX.Element {
   const bar = "animate-pulse rounded bg-muted motion-reduce:animate-none"
   return (
     <div aria-busy="true" className="flex min-w-0 flex-col gap-10">
-      <div className="flex h-[9.1875rem] flex-col justify-between rounded-md border border-[#54aeff66] bg-background p-4">
+      <div className="flex h-[11.1875rem] flex-col justify-between rounded-md border border-[#54aeff66] bg-background p-4">
         <div className={cn(bar, "h-6 w-2/3")} />
+        <div className={cn(bar, "h-4 w-1/3")} />
         <div className={cn(bar, "h-8 w-32")} />
       </div>
-      <div className="flex flex-col gap-5 rounded-2xl bg-background p-6 lg:me-[20rem] lg:mt-8">
+      <div className="flex flex-col gap-4 rounded-2xl bg-background p-6 lg:me-[20rem]">
         {["w-3/4", "w-2/3", "w-1/2"].map((w) => (
-          <div key={w} className="flex items-center gap-4">
-            <div className={cn(bar, "size-6 rounded-full")} />
-            <div className={cn(bar, "h-4", w)} />
-          </div>
+          <div key={w} className={cn(bar, "h-4", w)} />
         ))}
       </div>
     </div>

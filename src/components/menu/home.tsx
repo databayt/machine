@@ -138,10 +138,8 @@ export function MenuHome({
   }, [issue?.key, dept])
   const plan = issue ? (plans.get(`${dept}:${issue.key}`) ?? null) : null
 
-  const { run, long } = useLong(issue ? `databayt/${issue.key}` : null, active && inApp === true)
-  const exec = useMemo(() => (issue ? execution({ issue, all: issues, plan, run, isAr }) : null), [issue, issues, plan, run, isAr])
-  // The issues whose split preview is open, so flipping away and back finds it again.
-  const [splits, setSplits] = useState<string[]>([])
+  const long = useLong(issue ? `databayt/${issue.key}` : null, active && inApp === true)
+  const exec = useMemo(() => (issue ? execution({ issue, all: issues, plan, isAr }) : null), [issue, issues, plan, isAr])
 
   const [needsOpen, setNeedsOpen] = useState(false)
   const needsCount = useNeedsCount(active && inApp === true, needsOpen)
@@ -153,15 +151,13 @@ export function MenuHome({
   const current = profile.departments.find((d) => d.name === dept)
   const deptTitle = (isAr && current?.title_ar) || current?.title || dept
   const laneName = here.repo ? `${deptTitle} · ${here.repo}` : deptTitle
+  const needs = needsCount > 0 && (
+    <button type="button" onClick={() => setNeedsOpen(true)} className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline">
+      {t({ en: "Needs you", ar: "يحتاجك" })} · {needsCount.toLocaleString(isAr ? "ar-u-nu-latn" : "en")}
+    </button>
+  )
   return (
     <div className="flex min-w-0 flex-col gap-10">
-      {needsCount > 0 && (
-        <div className="-mb-6">
-          <button type="button" onClick={() => setNeedsOpen(true)} className="text-muted-foreground text-sm underline-offset-4 hover:underline">
-            {t({ en: "Needs you", ar: "يحتاجك" })} · {needsCount.toLocaleString(isAr ? "ar-u-nu-latn" : "en")}
-          </button>
-        </div>
-      )}
       <NeedsDialog lang={lang} open={needsOpen} onOpenChange={setNeedsOpen} />
       <Banner
         key={`${here.dept}:${here.repo}`}
@@ -173,17 +169,18 @@ export function MenuHome({
         login={profile.login}
         onNavigate={onNavigate}
       />
-      {issue && exec && (
+      {issue && exec ? (
         <ForIssue
           key={issue.key}
           lang={lang}
           issue={issue}
           exec={exec}
-          split={splits.includes(issue.key)}
-          onSplit={(open) => setSplits((s) => (open ? [...s, issue.key] : s.filter((k) => k !== issue.key)))}
           long={long}
+          needs={needs}
           onNavigate={onNavigate}
         />
+      ) : (
+        needs
       )}
     </div>
   )
@@ -249,5 +246,5 @@ function useLong(taskId: string | null, visible: boolean) {
       },
     }
   }, [list, taskId, run, justStarted, read])
-  return { run, long }
+  return long
 }
