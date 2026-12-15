@@ -24,7 +24,8 @@ export function voiceChat(messages: readonly Message[], isPrivate: boolean): Voi
   if (isPrivate || messages.some((m) => hasCrm(m.text))) return null
   const out: VoiceChatLine[] = []
   for (const m of messages) {
-    if (m.streaming || m.error) continue
+    // Lines of a voice conversation are left out: every opening starts fresh (machine#230).
+    if (m.streaming || m.error || m.voice) continue
     const text = m.text.trim()
     if (!text) continue
     out.push({ role: m.role, text: text.slice(0, VOICE_CHAT_CHARS) })

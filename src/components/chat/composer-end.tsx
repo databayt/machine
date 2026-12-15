@@ -16,7 +16,7 @@ import type { ComposerProps } from "./composer-props";
 type Settings = NonNullable<ComposerProps["settings"]>;
 
 /** The end of the line: live voice, then the one round button: stop, the composed start, the gear, or send. */
-export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText, dictated, textRef, textareaRef, pendingCaret, heardFull, onStop, composedShown, ring, settings, hasText, canQueue, onConverse }: {
+export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText, dictated, textRef, textareaRef, pendingCaret, heardFull, onStop, composedShown, ring, settings, hasText, canQueue }: {
   lang: Locale;
   t: T;
   busy: boolean;
@@ -38,8 +38,6 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
   hasText: boolean;
   /** A message typed while a turn runs is queued: the send arrow stays beside Stop. */
   canQueue: boolean;
-  /** Live voice mode asked for real work: the text is sent as a normal message. */
-  onConverse: (text: string) => void;
 }) {
   /** The caret and text when recording began; the dictation lands there while the box is unchanged. */
   const begun = useRef<{ start: number; end: number; text: string } | null>(null);
@@ -103,7 +101,7 @@ export function ComposerEnd({ lang, t, busy, voice, polish, setDraftNow, setText
         />
       )}
       {/* Always there: a call stays open while its own request runs (a message sent then waits in the queue). */}
-      <ConverseButton lang={lang} context={voice} onHandoff={(_dept, text) => onConverse(text)} />
+      <ConverseButton lang={lang} />
     </span>
 
     {busy ? (

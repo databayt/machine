@@ -6,6 +6,7 @@ import { busView, isMine, validBusResult } from "./bus-result-pure";
 import { command as commandCopy } from "./command-config";
 import { onBusResult } from "../door/actions";
 import { useCallback, useEffect, useRef } from "react";
+import { mergeTalk, type TalkLine } from "./voice-lines-pure";
 import type { Bag10 } from "./chat-bag";
 
 export function useChatResults(s: Bag10) {
@@ -32,6 +33,11 @@ export function useChatResults(s: Bag10) {
     },
     [scrollToBottom],
   );
+  // The words of a voice conversation join the chat as they are said, under the voice screen, streaming run or not.
+  const voiceLines = useCallback((talk: string, lines: TalkLine[]) => {
+    if (emptyRef.current && lines.length && draft.current.trim()) setFill({ text: draft.current, focus: false, n: ++fillN.current });
+    setMessages((all) => mergeTalk(all, talk, lines));
+  }, []);
   useEffect(
     () =>
       onChatResult((r) => {
@@ -65,6 +71,6 @@ export function useChatResults(s: Bag10) {
     for (const r of list) addResult(r);
   }, [busyNow, addResult]);
   return {
-    busyNow, busyRef, emptyRef, addResult,
+    busyNow, busyRef, emptyRef, addResult, voiceLines,
   };
 }

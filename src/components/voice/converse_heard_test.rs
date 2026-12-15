@@ -14,7 +14,9 @@ fn cut_after(ms: u64) -> Vec<String> {
     if ms > 0 {
         spoken.playing(true, at);
     }
-    spoken.cut(at + Duration::from_millis(ms), &mut h);
+    let kept = spoken.cut(at + Duration::from_millis(ms), &mut h);
+    // What the page is told is what the history keeps.
+    assert_eq!(kept.filter(|k| !k.is_empty()), (h.len() == 2 && h[1].text.ends_with('…')).then(|| h[1].text.clone()));
     h.into_iter().map(|t| t.text).collect()
 }
 

@@ -11,7 +11,7 @@ export type ConverseEvent = { session: number } & (
   | { kind: "reply_delta"; turn: number; text: string }
   | { kind: "reply_audio"; turn: number; seq: number; sample_rate: number; pcm: string }
   | { kind: "reply_done"; turn: number; source: "haiku" | "local" | "none" }
-  | { kind: "barge_in"; turn: number }
+  | { kind: "barge_in"; turn: number; heard?: string | null }
   | { kind: "handed_off"; turn: number; dept: string; text: string }
   | { kind: "silent_input" }
   | { kind: "notice"; text: string }
@@ -102,7 +102,8 @@ export function reduce(s: ConverseState, ev: ConverseAction): ConverseState {
       return { ...s, lines, phase: ev.turn >= s.turn && (s.phase === "speaking" || s.phase === "thinking") ? "listening" : s.phase }
     }
     case "barge_in": {
-      const lines = s.lines.map((l) => (l.who === "kun" && l.turn === ev.turn ? { ...l, final: true } : l))
+      // `heard`: what was heard of a reply cut short (empty: none of it).
+      const lines = s.lines.map((l) => (l.who === "kun" && l.turn === ev.turn ? { ...l, text: ev.heard ?? l.text, final: true } : l))
       return { ...s, lines, phase: "listening", turn: Math.max(s.turn, ev.turn) }
     }
     case "handed_off":

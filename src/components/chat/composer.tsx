@@ -195,7 +195,6 @@ export function Composer(props: ComposerProps) {
               settings={settings}
               hasText={sh.hasText}
               canQueue={!!props.queue}
-              onConverse={(text) => props.onSend(text, "voice")}
             />
           </div>
           {settings?.panel && (

@@ -1,6 +1,7 @@
 "use client";
 
 // chat — the run's plumbing: busy, the next-message suggestion, stop, scrolling, the stream's events and the ledger's close
+import { lastRunIndex } from "./voice-lines-pure";
 import type { Event } from "../driver/types";
 import type { GateSource, Outcome } from "../gate/types";
 import type { Message } from "./message";
@@ -48,8 +49,9 @@ export function useChatRun(s: Bag5) {
     stopRaw();
   };
   const last = messages.at(-1);
+  const lastRun = messages[lastRunIndex(messages)];
   /** Messages sent while a turn runs wait here and go one by one when it ends well. */
-  const queue = useChatQueue({ busy, failed: !!last?.error, userStop, stopRaw, draft, fillN, setFill });
+  const queue = useChatQueue({ busy, failed: !!lastRun?.error, userStop, stopRaw, draft, fillN, setFill });
   /** The last real turn: a result an app sent back, or a command and its reply, is not one (Accept, the wizard and the follow-ups belong to the turn before it). */
   const lastIdx = messages.findLastIndex((m) => !m.result && !m.command);
   const lastTurn = lastIdx >= 0 ? messages[lastIdx] : undefined;
@@ -68,11 +70,14 @@ export function useChatRun(s: Bag5) {
   }, [away, scrollToBottom]);
 
   const patchLast = useCallback((f: (m: Message) => Message) => {
-    setMessages((all) => all.map((m, i) => (i === all.length - 1 ? f(m) : m)));
+    setMessages((all) => {
+      const at = lastRunIndex(all);
+      return all.map((m, i) => (i === at ? f(m) : m));
+    });
   }, []);
 
   // A finished reply that carried markers: Rust checks them against the allowlist, the ones that pass become rows (the text is already clean).
-  const pendingRaw = messages.at(-1)?.doRaw;
+  const pendingRaw = lastRun?.doRaw;
   useEffect(() => {
     if (!pendingRaw) return;
     let live = true;

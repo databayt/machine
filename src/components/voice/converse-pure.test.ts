@@ -172,3 +172,12 @@ test("chatSignature tells a private chat, a new message and a grown one apart", 
   const tail = (first: string) => [{ role: "user", text: first }, { role: "assistant", text: "ok" }]
   assert.notEqual(chatSignature(tail("one")), chatSignature(tail("three")))
 })
+
+test("a reply cut short keeps only what was heard of it", () => {
+  let s = reduce(reduce(initialState, START), { kind: "user_final", session: 1, turn: 1, text: "q", lang: "en" })
+  s = reduce(s, { kind: "reply_delta", session: 1, turn: 1, text: "One. Two." })
+  const cut = (heard: string | null) => reduce(s, { kind: "barge_in", session: 1, turn: 1, heard }).lines.at(-1)?.text
+  assert.equal(cut("One. …"), "One. …")
+  assert.equal(cut(""), "")
+  assert.equal(cut(null), "One. Two.")
+})

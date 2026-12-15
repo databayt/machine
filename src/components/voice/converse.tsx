@@ -1,6 +1,6 @@
 "use client"
 
-// voice — live voice mode: a full-window bare screen. The orb, a status line, mute and end; the transcript is archived, not shown.
+// voice — live voice mode: a full-window bare screen. The orb, a status line, mute and end; the words go to the chat behind it, not on screen.
 // Mount it to start talking, unmount (or press end / Esc) to stop. Outside the machine app it renders nothing.
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { isTauri } from "@tauri-apps/api/core"
@@ -46,11 +46,13 @@ export interface ConverseProps {
   notice?: string
   /** The brain asked for real work: send `text` to the chat for `dept`. */
   onHandoff: (dept: string, text: string) => void
-  /** The overlay closed (end, Esc, or the session ended): the final transcript. */
-  onClose: (lines: ConverseLine[]) => void
+  /** The finished lines so far, each time they change, and once more at the end. */
+  onLines: (lines: ConverseLine[]) => void
+  /** The overlay closed (end, Esc, or the session ended). */
+  onClose: () => void
 }
 
-export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff, onClose }: ConverseProps) {
+export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff, onLines, onClose }: ConverseProps) {
   const isAr = lang === "ar"
   const [available, setAvailable] = useState(false)
   const [s, dispatch] = useReducer(reduce, initialState)
@@ -71,8 +73,8 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
   const micLevel = useRef(0)
   const linesRef = useRef<ConverseLine[]>([])
   const closed = useRef(false)
-  const live = useRef({ onHandoff, onClose, chat })
-  live.current = { onHandoff, onClose, chat }
+  const live = useRef({ onHandoff, onLines, onClose, chat })
+  live.current = { onHandoff, onLines, onClose, chat }
   /** What the chat looked like when it was last handed to Rust (`chatSignature`). */
   const sent = useRef<string | null>(null)
   micLevel.current = s.level
@@ -90,7 +92,8 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
     void mic.current?.stop().catch(() => {})
     mic.current = null
     if (id !== null) void converseStop(id).catch(() => {})
-    live.current.onClose(finalLines(linesRef.current))
+    live.current.onLines(finalLines(linesRef.current))
+    live.current.onClose()
   }, [])
 
   useEffect(() => {
@@ -177,6 +180,11 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available])
 
+  // Each finished line reaches the chat as it is said (a reply once it is whole, or cut to what was heard).
+  useEffect(() => {
+    if (!closed.current) live.current.onLines(s.lines.filter((l) => l.final))
+  }, [s.lines])
+
   // While the conversation is open the chat on screen is handed to Rust again, when it changed. A failed push is ignored: the next tick tries again.
   useEffect(() => {
     if (!available || !ready || !live.current.chat) return
@@ -252,7 +260,7 @@ export function Converse({ lang, dept, repo, sub, block, chat, notice, onHandoff
             {voiceNote}
           </p>
         )}
-        {/* Voice only: the words are not shown (onClose hands them back). A reply with no audio is the exception. */}
+        {/* Voice only: the words are not shown here (they go to the chat). A reply with no audio is the exception. */}
         {unvoiced && (
           <p dir="auto" className="w-full max-w-xl text-balance text-center text-[15px] leading-6 text-foreground">
             {unvoiced}

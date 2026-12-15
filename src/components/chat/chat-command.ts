@@ -1,6 +1,7 @@
 "use client";
 
 // chat — the chat commands, the model pick, and Retry
+import { cutBefore } from "./voice-lines-pure";
 import { type ArgEnv, IMAGE_SEATS, type ModelMatch, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, reply as commandReply, landing, matchEffort, matchModel, matchRow, parseCommand, parseImage, splitAsk, statusReply } from "./command-pure";
 import { KUN, type Target, laneOf, readPick, readTarget, setChatPick, writePick, writeTarget } from "./target-pure";
 import type { Message } from "./message";
@@ -27,12 +28,12 @@ export function chatCommand(s: Bag18) {
       // A tool's turn (`/blender …`) runs again as the command, so the tool is loaded again.
       const cmd = parseCommand(u.text, cmdData.snap.toolIds);
       if (cmd && !busy) {
-        setMessages(messages.slice(0, i));
-        void runCommand(cmd, u.text, messages.slice(0, i), u.dirs);
+        setMessages(cutBefore(messages, i));
+        void runCommand(cmd, u.text, cutBefore(messages, i), u.dirs);
         return;
       }
       const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
-      void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs });
+      void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs });
     }
   };
 
@@ -51,7 +52,7 @@ export function chatCommand(s: Bag18) {
     const u = messages[i]!;
     if (u.private) markPrivate();
     const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
-    void send(u.text, messages.slice(0, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs, target: KUN });
+    void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs, target: KUN });
   };
 
   /**

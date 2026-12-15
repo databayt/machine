@@ -30,9 +30,10 @@ impl Spoken {
     /// The reply was cut at `at`: its line in `history` (the last one, when it is Kun's) keeps the sentences that had
     /// started playing, marked "…" when some did not, and goes when none had. A reply with no audio was read on screen,
     /// so it stays whole.
-    pub(super) fn cut(&self, at: Instant, history: &mut Vec<ChatTurn>) {
+    /// Returns what the line keeps (empty when it went), or `None` when it stays as it was.
+    pub(super) fn cut(&self, at: Instant, history: &mut Vec<ChatTurn>) -> Option<String> {
         if self.clips.is_empty() || history.last().is_none_or(|t| t.role != "assistant") {
-            return;
+            return None;
         }
         let played = self.played + self.since.map_or(0.0, |s| at.saturating_duration_since(s).as_secs_f64());
         let (mut start, mut heard, mut missed) = (0.0, Vec::new(), false);
@@ -47,13 +48,15 @@ impl Spoken {
             start += secs;
         }
         if !missed {
-            return;
+            return None;
         }
-        if heard.is_empty() {
+        let kept = if heard.is_empty() { String::new() } else { format!("{} …", heard.join(" ")) };
+        if kept.is_empty() {
             history.pop();
         } else if let Some(line) = history.last_mut() {
-            line.text = format!("{} …", heard.join(" "));
+            line.text.clone_from(&kept);
         }
+        Some(kept)
     }
 }
 

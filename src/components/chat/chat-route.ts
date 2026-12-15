@@ -1,6 +1,7 @@
 "use client";
 
 // chat — sending on the chosen route, and Accept
+import { cutBefore, lastRunIndex } from "./voice-lines-pure";
 import type { GateSource } from "../gate/types";
 import type { IntentPick } from "../intent/types";
 import type { Message } from "./message";
@@ -31,7 +32,7 @@ export function chatRoute(s: Bag15) {
     // Edit: the turn being edited and its answer give way; the run starts from what came before.
     const at = editAt.current;
     editAt.current = null;
-    const base = at !== null && messages[at]?.role === "user" ? messages.slice(0, at) : undefined;
+    const base = at !== null && messages[at]?.role === "user" ? cutBefore(messages, at) : undefined;
     const fresh = isFresh(base ?? messages, session) && !stationRef.current;
     const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const), picks };
     // Delegation by name: a first message that starts "ask Codex to…" moves the target (and the picker) to that agent.
@@ -66,7 +67,7 @@ export function chatRoute(s: Bag15) {
     if (order) stationRef.current = null;
     if (hand === "write") {
       void Promise.resolve(done).then(() =>
-        setMessages((all) => all.map((m, n) => (n === all.length - 1 && m.role === "assistant" && m.text.trim() && !m.error ? { ...m, build: true } : m))),
+        setMessages((all) => all.map((m, n) => (n === lastRunIndex(all) && m.role === "assistant" && m.text.trim() && !m.error ? { ...m, build: true } : m))),
       );
     }
     return done;

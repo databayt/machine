@@ -154,8 +154,8 @@ pub enum ConverseEvent {
     /// No more deltas or audio for this turn.
     ReplyDone { session: u32, turn: u32, source: ReplySource },
     /// The reply of `turn` was cut off (the user spoke over it, a new turn began, or an interrupt): stop playback now
-    /// and drop its queued audio.
-    BargeIn { session: u32, turn: u32 },
+    /// and drop its queued audio. `heard` is what was heard of a reply cut short (empty: none of it); null leaves it whole.
+    BargeIn { session: u32, turn: u32, heard: Option<String> },
     /// The brain asked for real work: the page sends `text` to the chat for `dept`.
     HandedOff { session: u32, turn: u32, dept: String, text: String },
     /// Two seconds of a dead microphone.

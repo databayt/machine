@@ -55,6 +55,8 @@ export interface Message {
   doRaw?: string
   /** A turn written locally, no model: one stage of a film. */
   stage?: StageView | null
+  /** A line said in voice mode (machine#232): which conversation, and its turn and speaker in it. */
+  voice?: { talk: string; key: string }
   /** Never retried, no turn actions. */
   local?: boolean
   /** On the assistant turn: how the run went (gate, route, model, tools, fallbacks, cost), folded closed under it. In memory only: the app keeps no transcript to save it in. */

@@ -30,7 +30,7 @@ impl Actor {
             return (text, None);
         }
         let (turn, ask) = (r.turn, r.ask.clone());
-        self.emit(ConverseEvent::BargeIn { session: self.id, turn });
+        self.emit(ConverseEvent::BargeIn { session: self.id, turn, heard: None });
         if let Some(r) = self.reply.take() {
             r.cancel.store(true, std::sync::atomic::Ordering::Release);
         }
