@@ -18,7 +18,7 @@
 //   off    nobody: every message goes straight on.
 //
 // The intent lane (op `intent`, asked when the gate's words leave it unsure) is Haiku's alone, under `haiku` and `both`: beside
-// the decision, with the same breaker, and never the 2B. `local` and `off` never ask it.
+// the decision; it respects the breaker but never trips it, and never the 2B. `local` and `off` never ask it.
 //
 // The 2B is slow and has one slot, so `local` and `both` are `serial`: the flow asks the decision first and the brief (Haiku's,
 // under "both" only) after it, and only when the message runs on. `haikuFirst` is not: decide and brief stay parallel, as for Haiku alone.
@@ -127,10 +127,10 @@ export interface HaikuFirstOpts {
 export function haikuFirst(haiku: FrontSource, local: FrontSource, skip: Skip = liveSkip, opts: HaikuFirstOpts = {}): FrontSource {
   const timer = opts.timer ?? realTimer
   const now = opts.now ?? Date.now
-  /** Haiku, with the breaker kept: only a NOT_CONNECTED failure trips it. */
+  /** Haiku, with the breaker kept: only a NOT_CONNECTED failure of the decision or the brief trips it, never the lane's. */
   const askHaiku = async (ask: FrontAsk): Promise<FrontReply> => {
     const r = tag(await haiku.call(ask), "haiku")
-    if (!r.ok && NOT_CONNECTED.has(r.reason)) skip.trip(r.reason)
+    if (!r.ok && ask.op !== "intent" && NOT_CONNECTED.has(r.reason)) skip.trip(r.reason)
     return r
   }
   const hedge = (ask: FrontAsk): Promise<FrontReply> =>

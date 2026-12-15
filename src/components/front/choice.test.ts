@@ -559,13 +559,14 @@ test("intent: this computer alone never asks it, and nothing is asked unless wan
   assert.equal("intent" in r, false)
 })
 
-test("intent: a failure never reaches the 2B; it shares Haiku's breaker", async () => {
+test("intent: a failure never reaches the 2B and never trips Haiku's breaker, which it still respects", async () => {
   const skip = makeSkip(clock().now)
-  const h = laneHaiku(0, failed("offline")), l = fake("local", { decide: sales() })
+  const h = laneHaiku(0, failed("status")), l = fake("local", { decide: sales() })
   const src = haikuFirst(h, l, skip)
   const r = await src.call({ op: "intent", text: OPEN })
-  assert.deepEqual([r.ok, r.source, skip.active()], [false, "haiku", "offline"])
+  assert.deepEqual([r.ok, r.source, skip.active()], [false, "haiku", null], "an old server's 400 must not turn Haiku off")
   assert.equal(l.asks.length, 0)
+  skip.trip("offline")
   const again = await src.call({ op: "intent", text: OPEN })
-  assert.deepEqual([!again.ok && again.reason, h.asks.length], ["offline", 1], "not asked again inside the window")
+  assert.deepEqual([!again.ok && again.reason, h.asks.length], ["offline", 1], "not asked inside the window")
 })
