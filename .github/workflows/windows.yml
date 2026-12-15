@@ -73,6 +73,19 @@ jobs:
             exit 1
           fi
 
+      # The speaker model on Windows (machine#242): the same numbers as the reference, and how long one check takes.
+      - name: The speaker model gives the reference print
+        working-directory: machine
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/models"
+          file="$RUNNER_TEMP/models/wespeaker-voxceleb-resnet34.onnx"
+          curl -fsSL --retry 3 -o "$file" https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/wespeaker_en_voxceleb_resnet34.onnx
+          echo "6928c40c3b5c695352998c261cb6f2250c4e52a991e324c0f63c2e10fe7c31f8 *$file" | sha256sum -c -
+          KUN_MODELS_DIR="$RUNNER_TEMP/models" cargo test --locked --lib speaker_model -- --ignored --nocapture 2>&1 | tee speaker-win.log
+          grep -q 'test result: ok. 1 passed' speaker-win.log
+          echo "::notice::$(grep 'SPEAKER MODEL' speaker-win.log)"
+
       # The UI is a static export bundled into the app: `pnpm tauri build` runs `pnpm build` first.
       # pnpm's version comes from package.json "packageManager" — one pin, not two.
       - uses: pnpm/action-setup@v4

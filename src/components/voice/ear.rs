@@ -11,6 +11,12 @@
 use super::session::vad::{FRAME, Mark};
 
 #[cfg(feature = "voice")]
+#[path = "ear_fbank.rs"]
+pub mod fbank;
+#[cfg(feature = "voice")]
+#[path = "ear_print.rs"]
+pub mod print;
+#[cfg(feature = "voice")]
 #[path = "ear_silero.rs"]
 pub mod silero;
 

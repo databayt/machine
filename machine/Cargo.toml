@@ -36,6 +36,10 @@ keyring = "4.2"
 # cmake; a builder without cmake uses `--no-default-features` and gets a "not built" message.
 # tracing_backend: whisper.cpp's logs go to `tracing` (the app filter keeps errors, drops the per-call info lines).
 whisper-rs = { version = "=0.16.0", optional = true, features = ["tracing_backend"] }
+# the speaker model (src/components/voice/ear_print.rs), in plain Rust: ONNX Runtime is ending its Intel Mac builds.
+tract-onnx = { version = "=0.23.10", optional = true }
+# the model's input features; tract already brings this version.
+rustfft = { version = "=6.4.1", optional = true }
 # reqwest: the network feature talks to kun.databayt.org; voice reuses it for model downloads.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json", "multipart"] }
 # streams a file as a request body (work submissions): `stream::unfold` over a reader.
@@ -153,7 +157,7 @@ arboard = { version = "=3.7.0", default-features = false }
 
 [features]
 default = ["voice"]
-voice = ["dep:whisper-rs"]
+voice = ["dep:whisper-rs", "dep:tract-onnx", "dep:rustfft"]
 # dev only, never shipped: `machine --agent-tap <port> <upstream>` records Anthropic-format traffic (src/components/agent/tap).
 agent-tap = []
 
@@ -179,6 +183,31 @@ debug = "line-tables-only"
 
 # Dependencies carry no debug info: backtraces in our own code stay readable, target/ stays small (machine#165)
 [profile.dev.package."*"]
+debug = false
+
+# The speaker model is arithmetic: unoptimised, one check takes 740 ms on a Mac; like this, 160; in a release, about 40.
+[profile.dev.package.tract-linalg]
+opt-level = 3
+debug = false
+
+[profile.dev.package.tract-core]
+opt-level = 3
+debug = false
+
+[profile.dev.package.tract-data]
+opt-level = 3
+debug = false
+
+[profile.dev.package.matrixmultiply]
+opt-level = 3
+debug = false
+
+[profile.dev.package.ndarray]
+opt-level = 3
+debug = false
+
+[profile.dev.package.rustfft]
+opt-level = 3
 debug = false
 
 [profile.release]
