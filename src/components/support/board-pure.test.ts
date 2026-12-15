@@ -3,12 +3,12 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { BoardRow } from "../reports/types.ts"
-import { addressOf, canReject, canTake, canUndo, counts, hasDetail, inStage, pickStage, refName, rowByKey, stageOf, stageOfView, whyOf } from "./board-pure.ts"
+import { addressOf, canReject, canTake, canUndo, counts, fixMissing, hasDetail, inStage, pickStage, refName, rowByKey, stageOf, stageOfView, whyOf } from "./board-pure.ts"
 import { boardCopy } from "./config-board.ts"
 
 const row = (over: Partial<BoardRow> = {}): BoardRow => ({
   key: "rpaaaaaaaaaa", repo: "nmbd", number: 31, ref: "rpaaaaaaaaaa", title: "t", url: null, stage: "new", priority: "P2", reporters: 1, kind: "bug", proof: "none",
-  role: null, school: null, page: null, createdAt: null, whyEn: "", whyAr: "", decidedBy: null, evidence: 0, commit: null, suggestion: null, decided: false, locked: false, ...over,
+  role: null, school: null, page: null, createdAt: null, whyEn: "", whyAr: "", decidedBy: null, evidence: 0, commit: null, suggestion: null, decided: false, locked: false, worker: null, ...over,
 })
 
 test("the older views land on a stage", () => {
@@ -65,4 +65,14 @@ test("every string of the board copy has both languages", () => {
     for (const [k, v] of Object.entries(o as object)) walk(v, `${path}.${k}`)
   }
   walk(boardCopy, "boardCopy")
+})
+
+test("what this computer lacks to make fixes", () => {
+  assert.equal(fixMissing({ fix: null }), null)
+  for (const code of ["macos", "sandbox", "script", "modules"] as const) {
+    assert.equal(fixMissing({ fix: code }), code)
+    assert.ok(boardCopy.missing[code].en.length > 0 && boardCopy.missing[code].ar.length > 0)
+  }
+  assert.equal(fixMissing({ fix: "something else" }), null, "a word the screen does not know says nothing")
+  assert.ok(boardCopy.cannotFix.en.includes("{what}") && boardCopy.cannotFix.ar.includes("{what}"))
 })

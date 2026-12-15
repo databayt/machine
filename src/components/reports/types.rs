@@ -84,6 +84,8 @@ impl Line {
     pub const OVERTURN: &'static str = "overturn";
     /// A person resumed the judge after a pause: overturns before it no longer count.
     pub const RESUME: &'static str = "resume";
+    /// The judge paused itself (or a person's overturn did): the overturns so far are spent, so a resume from any computer starts clean.
+    pub const PAUSE: &'static str = "pause";
 
     #[must_use]
     pub fn is_undo(&self) -> bool {
@@ -93,7 +95,7 @@ impl Line {
     /// A line that is a note about the judge, not a verdict on a report.
     #[must_use]
     pub fn is_marker(&self) -> bool {
-        self.why == Self::OVERTURN || self.why == Self::RESUME
+        self.why == Self::OVERTURN || self.why == Self::RESUME || self.why == Self::PAUSE
     }
 }
 

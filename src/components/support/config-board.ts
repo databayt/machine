@@ -24,7 +24,16 @@ export const boardCopy = {
   } satisfies Record<string, Copy>,
   loading: { en: "Loading…", ar: "جارٍ التحميل…" },
   failed: { en: "Could not read the reports.", ar: "تعذّرت قراءة البلاغات." },
-  judgeOff: { en: "The judge is off on this computer; only the service's reports are listed.", ar: "الحَكَم متوقف على هذا الجهاز؛ تُعرض بلاغات الخدمة فقط." },
+  judgeOff: { en: "The report loop is off, or this computer's department may not read reports.", ar: "حلقة البلاغات متوقفة، أو أن قسم هذا الجهاز لا يقرأ البلاغات." },
+  // a computer that judges but cannot fix
+  cannotFix: { en: "This computer judges; it cannot fix: {what}", ar: "هذا الجهاز يحكم ولا يستطيع الإصلاح: {what}" },
+  missing: {
+    macos: { en: "fixes run on a Mac", ar: "الإصلاحات تعمل على جهاز Mac" },
+    sandbox: { en: "there is no sandbox-exec", ar: "لا يوجد sandbox-exec" },
+    script: { en: "kun's fix script is not in ~/kun", ar: "سكربت الإصلاح من kun غير موجود في ~/kun" },
+    modules: { en: "no fix repo is cloned with its node_modules", ar: "لا يوجد مستودع إصلاح منسوخ مع node_modules" },
+  } satisfies Record<string, Copy>,
+  workingOn: { en: "being worked on by", ar: "يعمل عليه" },
   take: { en: "Take", ar: "اقبل" },
   reject: { en: "Reject", ar: "ارفض" },
   undo: { en: "Undo", ar: "تراجع" },

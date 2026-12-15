@@ -1,16 +1,21 @@
 //! The service half of a tick: the reports the shared report service holds and nobody decided yet, highest priority first. A report
-//! is judged only when its GitHub issue is open and carries no decided label (a person's yes on `accepted` is final), and only in a
-//! repo the config lists under `service_repos`. The decision is recorded in the service BEFORE GitHub is touched.
+//! is judged only when its GitHub issue is open and carries no decided label (a person's yes on `accepted` is final), only in a
+//! repo the config lists under `service_repos`, and only when it was opened at or after the config's `since`. This computer CLAIMS the
+//! report in the service first (one computer judges it); the decision is recorded in the service BEFORE GitHub is touched, and the
+//! service takes only the first automatic decision, so a report is acted on once.
 
-use std::{collections::HashMap, path::Path};
+use std::collections::HashMap;
 
 use super::{
     act::Source,
-    config::Config,
-    github::{Info, gh, labels_args, parse_infos},
+    config::{self, Config},
+    fix::Fixer,
+    github::Info,
+    hooks::Hooks,
+    live::Live,
     log,
     parse::{Parsed, host_of, model_text},
-    service::{Service, ServiceError},
+    service::ServiceError,
     tick::{DECIDED, PER_TICK, apply, judge_text, new_line, record},
     types::{Facts, Line, Summary, Verdict},
     wire::{Decision, Remote, decision_body, sort_waiting},
@@ -22,7 +27,7 @@ use super::{
 pub fn eligible(r: &Remote, info: Option<&Info>, log: &[Line], cfg: &Config) -> bool {
     let Some(number) = r.issue else { return false };
     let Some(info) = info.filter(|i| i.open) else { return false };
-    if !cfg.has_service_repo(r.repo_name()) || !r.waiting() {
+    if !cfg.has_service_repo(r.repo_name()) || !r.waiting() || !r.created_at.as_deref().is_some_and(|c| config::created_ok(cfg.since_epoch(), c)) {
         return false;
     }
     // The service files a support case with its own `support` label: that says nothing about a verdict.
@@ -56,9 +61,9 @@ fn verdict_word(v: Verdict) -> &'static str {
     }
 }
 
-/// The waiting reports, their GitHub issues looked up once per repo, each judged.
-pub(super) async fn service_round(svc: &Service, cfg: &Config, log_path: &Path, sum: &mut Summary) {
-    let mut waiting = match svc.queue_all(0, true).await {
+/// The waiting reports, their GitHub issues looked up once per repo, each claimed and judged.
+pub(super) async fn service_round<H: Hooks>(hooks: &H, live: &Live, cfg: &Config, fixer: &Fixer, sum: &mut Summary) {
+    let mut waiting = match live.svc.queue_all(0, true).await {
         Ok(w) => w,
         Err(e) => {
             sum.errors.push(e.to_string());
@@ -68,7 +73,8 @@ pub(super) async fn service_round(svc: &Service, cfg: &Config, log_path: &Path, 
     waiting.retain(|r| r.issue.is_some() && cfg.has_service_repo(r.repo_name()));
     sort_waiting(&mut waiting);
     sum.seen += waiting.len();
-    let seen_log = log::read(log_path);
+    let log_path = live.log_path();
+    let seen_log = log::read(&log_path);
     let mut infos: HashMap<String, Result<HashMap<u32, Info>, String>> = HashMap::new();
     let mut judged = 0;
     for r in &waiting {
@@ -77,7 +83,7 @@ pub(super) async fn service_round(svc: &Service, cfg: &Config, log_path: &Path, 
         }
         let repo = r.repo_name().to_owned();
         if !infos.contains_key(&repo) {
-            let got = gh(&labels_args(&repo)).await.and_then(|j| parse_infos(&j));
+            let got = hooks.infos(&repo).await;
             if let Err(e) = &got {
                 sum.errors.push(format!("{repo}: {e}"));
             }
@@ -87,28 +93,37 @@ pub(super) async fn service_round(svc: &Service, cfg: &Config, log_path: &Path, 
         if !eligible(r, info, &seen_log, cfg) {
             continue;
         }
-        if judge_one(svc, cfg, log_path, r, sum).await {
+        // Only the computer that holds the claim judges; a refusal or an error leaves the report for the next tick.
+        let key = format!("judge:{}", r.ref_id);
+        if !matches!(live.svc.claim(&key, &live.login).await, Ok(true)) {
+            continue;
+        }
+        if judge_one(hooks, live, cfg, fixer, r, &key, sum).await {
             judged += 1;
         }
     }
 }
 
 /// One report: judge, record in the service, change GitHub, log. `false` when it was left alone.
-async fn judge_one(svc: &Service, cfg: &Config, log_path: &Path, r: &Remote, sum: &mut Summary) -> bool {
+async fn judge_one<H: Hooks>(hooks: &H, live: &Live, cfg: &Config, fixer: &Fixer, r: &Remote, key: &str, sum: &mut Summary) -> bool {
+    let (svc, log_path) = (&live.svc, live.log_path());
     let number = r.issue.unwrap_or(0);
-    let result = if r.description.trim().is_empty() { None } else { judge_text(&text_of(r), &facts_of_remote(r), cfg).await };
+    let result = if r.description.trim().is_empty() { None } else { judge_text(hooks, &text_of(r), &facts_of_remote(r), cfg).await };
     let Some((said, out)) = result else {
+        // No model answered: the claim goes back, so any computer may try next minute.
         sum.skipped += 1;
+        let _ = svc.release(key, &live.login).await;
         return false;
     };
     // One take per tick; the rest wait for the next one.
     if out.verdict == Verdict::Take && sum.taken >= 1 && cfg.auto_take {
+        let _ = svc.release(key, &live.login).await;
         return false;
     }
-    let mut line = new_line(r.repo_name(), number, &said, &out, Some(r));
+    let mut entry = new_line(r.repo_name(), number, &said, &out, Some(r));
     if log::on(out.verdict, cfg) {
         let (en, ar) = said.reasons();
-        let (kind, conf) = kind_of(&line).unzip();
+        let (kind, conf) = kind_of(&entry).unzip();
         let d = Decision { verdict: verdict_word(out.verdict), by: "auto", kind: kind.as_deref(), confidence: conf, reason_en: &en, reason_ar: &ar };
         let sent = match decision_body(&d) {
             Ok(body) => svc.decide(&r.ref_id, &body).await,
@@ -117,7 +132,7 @@ async fn judge_one(svc: &Service, cfg: &Config, log_path: &Path, r: &Remote, sum
         match sent {
             Ok(()) => {}
             Err(ServiceError::Conflict) => {
-                // A person decided first: leave it, and leave GitHub alone.
+                // Someone decided first (a person, or another computer): leave it, and leave GitHub alone.
                 sum.skipped += 1;
                 return false;
             }
@@ -128,8 +143,8 @@ async fn judge_one(svc: &Service, cfg: &Config, log_path: &Path, r: &Remote, sum
         }
     }
     let src = Source { quiet: r.kind == "support", from_support: r.kind == "support" };
-    apply(cfg, &mut line, &said, src, sum).await;
-    record(log_path, &line, sum);
+    apply(hooks, cfg, fixer, &mut entry, &said, src, sum).await;
+    record(&log_path, &entry, sum);
     sum.service += 1;
     true
 }

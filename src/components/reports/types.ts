@@ -5,13 +5,17 @@
  */
 export type Board = { paused: Pause | null, rows: Array<BoardRow>, 
 /**
- * The judge is not switched on on this computer (no rows come from GitHub; the service may still answer).
+ * The loop is off (or this computer may not read reports): there is nothing to show.
  */
 off: boolean, 
 /**
  * Sources that could not be read, one line each.
  */
-errors: Array<string>, };
+errors: Array<string>, 
+/**
+ * What this computer lacks to make fixes (`macos`, `sandbox`, `script` or `modules`); it judges all the same. `None`: it can fix.
+ */
+fix: string | null, };
 
 /**
  * One report on the board, ready to draw.
@@ -56,7 +60,11 @@ decided: boolean,
 /**
  * The night's batch has it or it shipped: Undo is refused.
  */
-locked: boolean, };
+locked: boolean, 
+/**
+ * The computer (login) working on it, when the service says which.
+ */
+worker: string | null, };
 
 export type DecisionInfo = { verdict: string, by: string | null, kind: string | null, confidence: number | null, reasonEn: string, reasonAr: string, };
 
@@ -82,6 +90,6 @@ export type Pair = {
 key: string, value: string, };
 
 /**
- * Who paused the judge, why, and when (ISO). While the file exists no verdict acts on its own.
+ * Who paused the judge, why, and when (ISO). The service holds it for every machine; while it is set no verdict acts on its own.
  */
 export type Pause = { by: string, why: string, at: string, };

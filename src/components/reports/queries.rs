@@ -48,7 +48,7 @@ pub fn rows(i: &Inputs) -> Vec<Need> {
 /// When a source failed and there is nothing to show.
 pub async fn held() -> Result<Vec<Need>, String> {
     let l = load().await;
-    let out = rows(&Inputs { remote: &l.remote, issues: &l.issues, log: &l.log, work: &l.work });
+    let out = rows(&Inputs { remote: &l.remote, issues: &l.issues, log: &l.log, work: &l.work, since: l.cfg.as_ref().and_then(super::config::Config::since_epoch) });
     if out.is_empty() && !l.errors.is_empty() {
         return Err(l.errors.join("; "));
     }

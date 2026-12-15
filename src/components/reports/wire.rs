@@ -197,3 +197,52 @@ pub fn kind_of_name(name: &str) -> &'static str {
         _ => "file",
     }
 }
+
+/// What `GET /v1/loop` answers, before the pieces are read: the shared config, the shared pause and the work of every machine.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct LoopRaw {
+    pub config: Option<Value>,
+    pub paused: Option<Value>,
+    pub work: Vec<Value>,
+}
+
+/// # Errors
+/// When the text is not the loop's JSON.
+pub fn parse_loop(text: &str) -> Result<LoopRaw, String> {
+    serde_json::from_str(text).map_err(|e| format!("the report service answered something unexpected: {e}"))
+}
+
+/// A login as the service takes it: letters, digits and hyphens, 1 to 39.
+#[must_use]
+pub fn valid_by(s: &str) -> bool {
+    (1..=39).contains(&s.len()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// `judge:<ref>` or `judge:<repo>#<n>`.
+#[must_use]
+pub fn valid_claim_key(k: &str) -> bool {
+    k.starts_with("judge:") && k.len() <= 140 && k.chars().all(|c| c.is_ascii_alphanumeric() || ":._#-".contains(c))
+}
+
+/// How long a claim holds, in seconds.
+pub const CLAIM_TTL: u64 = 600;
+
+/// A time the service wrote: an ISO string, or unix seconds or milliseconds, as an ISO string.
+#[must_use]
+pub fn stamp_of(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => n.as_u64().map(|n| if n > 100_000_000_000 { n / 1000 } else { n }).map(crate::network::iso_from_unix).unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+/// The shared pause, from the loop's `paused` value (`null` is not paused). A pause with no name is read as `kun`.
+#[must_use]
+pub fn pause_of(v: &Value) -> Option<super::state::Pause> {
+    let o = v.as_object()?;
+    let text = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let by = text("by");
+    Some(super::state::Pause { by: if by.is_empty() { "kun".into() } else { by }, why: text("why"), at: o.get("at").map(stamp_of).unwrap_or_default() })
+}

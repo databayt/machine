@@ -1,5 +1,5 @@
-//! The judge stops itself when people keep undoing it: two decisions overturned within seven days pause the loop (`paused.json`,
-//! by `auto`). An overturn is the board's Undo on a verdict the judge made, or a person's take or reject of a report the judge had
+//! The judge stops itself when people keep undoing it: two decisions overturned within seven days pause the loop (a pause kept in the report
+//! service for every machine, by `auto`). An overturn is the board's Undo on a verdict the judge made, or a person's take or reject of a report the judge had
 //! ACTED on the other way. A verdict only logged in shadow changed nothing, so overturning it does not count. The notes are lines
 //! of the verdict log (append only, with a time); a Resume writes its own line and what came before it is not counted again.
 
@@ -7,7 +7,7 @@ use std::{collections::HashSet, path::Path};
 
 use super::{
     log,
-    state::{self, Pause},
+    service::Service,
     types::{Line, Verdict},
 };
 
@@ -41,6 +41,12 @@ pub fn overturn_line(repo: &str, number: u32, report_ref: Option<&str>, at: u64)
     note(Line::OVERTURN, repo, number, report_ref, at)
 }
 
+/// The note that the judge paused: the overturns so far are spent.
+#[must_use]
+pub fn pause_line(at: u64) -> Line {
+    note(Line::PAUSE, "", 0, None, at)
+}
+
 /// The note of a Resume.
 #[must_use]
 pub fn resume_line(at: u64) -> Line {
@@ -54,10 +60,10 @@ pub fn is_overturn(judge: Option<&Line>, person: Verdict) -> bool {
     judge.is_some_and(|l| l.acted && !l.failed && l.why != "human" && l.verdict != Verdict::Hold && l.verdict != person)
 }
 
-/// The reports overturned in the window and since the last resume, each once.
+/// The reports overturned in the window and since the last resume (or the last pause, which spends them), each once.
 #[must_use]
 pub fn count(log: &[Line], now: u64) -> usize {
-    let from = log.iter().rposition(|l| l.why == Line::RESUME).map_or(0, |i| i + 1);
+    let from = log.iter().rposition(|l| l.why == Line::RESUME || l.why == Line::PAUSE).map_or(0, |i| i + 1);
     let since = now.saturating_sub(WINDOW);
     log[from..]
         .iter()
@@ -67,24 +73,35 @@ pub fn count(log: &[Line], now: u64) -> usize {
         .len()
 }
 
-/// Notes the overturn and, when it is the second, pauses the judge. `true` when this call paused it.
+/// Pauses the judge for every machine when two decisions were overturned and it is not paused yet. `true` when this call paused
+/// it. When the service cannot be written nothing is noted, so the next call tries again.
 ///
 /// # Errors
-/// Why the log or the pause file could not be written.
-pub fn record(log_path: &Path, state_dir: &Path, line: &Line) -> Result<bool, String> {
-    log::append(log_path, line)?;
-    if state::pause_read(state_dir).is_some() || count(&log::read(log_path), line.at) < LIMIT {
+/// Why the pause or the log could not be written.
+pub async fn enforce(log_path: &Path, svc: &Service, paused: bool, now: u64) -> Result<bool, String> {
+    if paused || count(&log::read(log_path), now) < LIMIT {
         return Ok(false);
     }
-    state::pause_set(state_dir, &Pause { by: "auto".into(), why: WHY.into(), at: crate::network::iso_from_unix(line.at) })?;
+    svc.pause(true, "auto", WHY).await.map_err(|e| e.to_string())?;
+    log::append(log_path, &pause_line(now))?;
     Ok(true)
 }
 
-/// Resumes the judge: the note first, so the overturns so far are not counted again, then the pause file goes.
+/// Notes the overturn and, when it is the second, pauses the judge. `true` when this call paused it.
 ///
 /// # Errors
-/// Why the log or the pause file could not be written.
-pub fn resume(log_path: &Path, state_dir: &Path, now: u64) -> Result<(), String> {
-    log::append(log_path, &resume_line(now))?;
-    state::pause_clear(state_dir)
+/// Why the log or the pause could not be written (the overturn is noted even then; the next tick pauses).
+pub async fn record(log_path: &Path, svc: &Service, paused: bool, line: &Line) -> Result<bool, String> {
+    log::append(log_path, line)?;
+    enforce(log_path, svc, paused, line.at).await
+}
+
+/// Resumes the judge for every machine: the service first (when it refuses, the overturns still count), then the note, so the
+/// overturns so far are not counted again.
+///
+/// # Errors
+/// Why the service or the log could not be written.
+pub async fn resume(log_path: &Path, svc: &Service, by: &str, now: u64) -> Result<(), String> {
+    svc.pause(false, by, "").await.map_err(|e| e.to_string())?;
+    log::append(log_path, &resume_line(now))
 }

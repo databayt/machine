@@ -2,7 +2,8 @@
 
 use super::{
     act::{self, plan_undo},
-    actions::{check, judge},
+    actions::{check, fixer_of, live},
+    fix::{can_fix, facts_here},
     board::{Inputs, build},
     board_data::load,
     board_types::{Board, Detail},
@@ -10,14 +11,14 @@ use super::{
     github::{gh, login, parse_infos, view_args},
     log, open, overturn,
     service::Service,
-    state::{self, Pause},
+    state,
     types::Line,
     wire::{Decision, decision_body, valid_ref},
-    work::{self, find, read_diff},
+    work::{self, diff_of, find},
 };
 
 async fn service() -> Result<Service, String> {
-    Service::connect().await.ok_or_else(|| "this computer has no report service key".to_owned())
+    Service::connect().await.ok_or_else(|| "this computer has no way to reach the report service".to_owned())
 }
 
 fn state_dir() -> Result<std::path::PathBuf, String> {
@@ -28,8 +29,11 @@ fn state_dir() -> Result<std::path::PathBuf, String> {
 #[tauri::command]
 pub(super) async fn reports_board() -> Board {
     let l = load().await;
-    let rows = build(&Inputs { remote: &l.remote, issues: &l.issues, log: &l.log, work: &l.work }).into_iter().map(|b| b.row).collect();
-    Board { paused: l.paused, rows, off: l.cfg.is_none(), errors: l.errors }
+    let since = l.cfg.as_ref().and_then(super::config::Config::since_epoch);
+    let rows = build(&Inputs { remote: &l.remote, issues: &l.issues, log: &l.log, work: &l.work, since }).into_iter().map(|b| b.row).collect();
+    // A computer that judges but cannot fix says what it lacks; one that can says nothing.
+    let fix = l.cfg.as_ref().and_then(|c| can_fix(&facts_here(c)).err()).map(|m| m.code().to_owned());
+    Board { paused: l.paused, rows, off: l.cfg.is_none(), errors: l.errors, fix }
 }
 
 /// `report_detail` — the words, the metadata, the decision, the evidence list and the fix's diff of one report.
@@ -40,9 +44,11 @@ pub(super) async fn report_detail(report_ref: String) -> Result<Detail, String> 
     let dir = state_dir()?;
     let repo = record["repo"].as_str().unwrap_or_default().rsplit('/').next().unwrap_or_default().to_owned();
     let number = record["issue"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0);
-    let all = work::read_all(&dir);
+    // This computer's work files and, when the service answers, every computer's work: the newest wins.
+    let remote = svc.loop_state().await.map(|raw| work::from_service(&raw.work)).unwrap_or_default();
+    let all = work::merge(work::read_all(&dir), remote);
     let w = find(&all, &repo, number);
-    let diff = w.and_then(|w| w.diff.as_deref()).and_then(|p| read_diff(&dir, p));
+    let diff = w.and_then(|w| diff_of(&dir, w));
     Ok(detail_of(&record, w, diff))
 }
 
@@ -58,19 +64,19 @@ pub(super) async fn report_evidence(report_ref: String, n: u8) -> Result<(), Str
 /// Refused once the night's batch has the fix or it shipped.
 #[tauri::command]
 pub(super) async fn undo_report(repo: String, number: u32, report_ref: String) -> Result<(), String> {
-    let (cfg, log_path) = judge()?;
-    check(&cfg, &repo, number)?;
+    let l = live().await?;
+    check(&l.cfg, &repo, number)?;
     if !valid_ref(&report_ref) {
         return Err("that is not a report".into());
     }
-    let svc = service().await?;
+    let svc = &l.svc;
     let record = svc.report(&report_ref).await.map_err(|e| e.to_string())?;
     let same = record["repo"].as_str().is_some_and(|r| r.rsplit('/').next() == Some(repo.as_str())) && record["issue"].as_u64() == Some(u64::from(number));
     if !same {
         return Err("that report is not that issue".into());
     }
     let dir = state_dir()?;
-    if find(&work::read_all(&dir), &repo, number).is_some_and(work::Work::locked) {
+    if find(&work::merge(work::read_all(&dir), l.work.clone()), &repo, number).is_some_and(work::Work::locked) {
         return Err("the fix is in tonight's batch or shipped: it cannot be undone from here".into());
     }
     let who = login().await?;
@@ -79,11 +85,12 @@ pub(super) async fn undo_report(repo: String, number: u32, report_ref: String) -
     let closed = gh(&view_args(&repo, number)).await.ok().and_then(|j| parse_infos(&j).ok()).and_then(|m| m.get(&number).map(|i| !i.open)).unwrap_or(false);
     let overturns = record["verdict"].is_string() && record["decidedBy"].as_str() == Some("auto");
     let desk = record["kind"].as_str() == Some("support");
-    let ran = act::run(&plan_undo(&repo, number, closed, desk)).await;
+    let ran = act::run(&plan_undo(&repo, number, closed, desk), &fixer_of(&l)).await;
     // The judge looks at it again whatever happened on GitHub: the service has already cleared it.
+    let log_path = l.log_path();
     let _ = log::append(&log_path, &undo_line(&repo, number, &report_ref));
     if overturns {
-        let _ = overturn::record(&log_path, &dir, &overturn::overturn_line(&repo, number, Some(&report_ref), state::now()));
+        let _ = overturn::record(&log_path, svc, l.paused.is_some(), &overturn::overturn_line(&repo, number, Some(&report_ref), state::now())).await;
     }
     ran
 }
@@ -97,15 +104,14 @@ fn undo_line(repo: &str, number: u32, report_ref: &str) -> Line {
     line
 }
 
-/// `pause_reports` — while paused no automatic verdict acts (judging goes on, logged as shadow). Both ways name the person.
+/// `pause_reports` — while paused no automatic verdict acts on any computer (judging goes on, logged as shadow). Both ways name the
+/// person; the pause is kept in the report service.
 #[tauri::command]
 pub(super) async fn pause_reports(on: bool, why: String) -> Result<(), String> {
-    let dir = state_dir()?;
+    let l = live().await?;
     if !on {
-        let (_, log_path) = judge()?;
-        return overturn::resume(&log_path, &dir, state::now());
+        return overturn::resume(&l.log_path(), &l.svc, &l.login, state::now()).await;
     }
     let why = if why.trim().is_empty() { String::new() } else { super::actions::clean_reason(&why)? };
-    let by = login().await.unwrap_or_else(|_| "kun".to_owned());
-    state::pause_set(&dir, &Pause { by, why, at: crate::network::iso_from_unix(state::now()) })
+    l.svc.pause(true, &l.login, &why).await.map_err(|e| e.to_string())
 }

@@ -12,7 +12,7 @@ import type { Locale } from "@/components/local/config"
 
 import { BoardRowView } from "./board-row"
 import { PauseBar } from "./board-pause"
-import { pickStage, counts, inStage, rowByKey, STAGES, type Stage } from "./board-pure"
+import { pickStage, counts, inStage, rowByKey, fixMissing, STAGES, type Stage } from "./board-pure"
 import { boardCopy } from "./config-board"
 import { ReportDetail } from "./detail"
 import { ErrorLine, Muted, Pill, RowList } from "./parts"
@@ -64,6 +64,7 @@ export function ReportBoard({ lang, nav }: { lang: Locale; nav: BoardNav }) {
     <div className="flex min-w-0 flex-col gap-3" dir={isAr ? "rtl" : "ltr"}>
       <PauseBar board={board} t={t} onDone={() => void reload()} />
       {board.off ? <Muted>{t(boardCopy.judgeOff)}</Muted> : null}
+      {!board.off && fixMissing(board) ? <Muted>{t(boardCopy.cannotFix).replace("{what}", t(boardCopy.missing[fixMissing(board) ?? "macos"]))}</Muted> : null}
       <div role="tablist" className="flex flex-wrap gap-1">
         {STAGES.map((s) => (
           <button

@@ -1,5 +1,5 @@
 //! The board: every report as one row with the stage it is in. Pure: the service queue, the open GitHub reports the service does
-//! not know, the judge log and the work files go in; rows ready to draw come out.
+//! not know, the judge log and the work files (this computer's and the service's) go in, minus the reports opened before `since`; rows ready to draw come out.
 //!
 //! A row's stage, first match wins: the work file's (a failed fix shows as held) > a reject > support > a hold > a take, or the
 //! label `accepted` with no work file (investigating) > new. A verdict the judge only logged while its switch is off (shadow) is
@@ -7,6 +7,7 @@
 
 use super::{
     board_types::BoardRow,
+    config,
     log::current,
     parse::{parse, path_of},
     types::{Issue, Line, Verdict},
@@ -22,6 +23,8 @@ pub struct Inputs<'a> {
     pub issues: &'a [Issue],
     pub log: &'a [Line],
     pub work: &'a [Work],
+    /// The loop's cutoff (unix seconds): a report created before it is not shown. No cutoff, no rows.
+    pub since: Option<u64>,
 }
 
 /// A row, and what the Needs screen also shows of a held one.
@@ -170,6 +173,7 @@ fn row(remote: Option<&Remote>, issue: Option<&Issue>, log: &[Line], work: &[Wor
         suggestion: f.suggestion.filter(|_| stage == "new"),
         decided,
         locked: w.is_some_and(Work::locked),
+        worker: w.and_then(|w| w.by.clone()),
     };
     let words = remote.map(|r| r.description.clone()).or_else(|| parsed.map(|p| p.description)).unwrap_or_default();
     let score = f.line.and_then(|l| l.haiku.as_ref().or(l.two_b.as_ref())).map(|a| u32::from(a.confidence)).or_else(|| remote.and_then(Remote::confidence).map(u32::from));
@@ -185,12 +189,14 @@ fn order(b: &BoardRow) -> usize {
 #[must_use]
 pub fn build(i: &Inputs) -> Vec<Built> {
     let known = |repo: &str, n: u32| i.remote.iter().any(|r| r.repo_name() == repo && r.issue == Some(n));
+    let in_time = |created: &str| config::created_ok(i.since, created);
     let mut out: Vec<Built> = i
         .remote
         .iter()
+        .filter(|r| in_time(r.created_at.as_deref().unwrap_or_default()))
         .map(|r| row(Some(r), r.issue.and_then(|n| i.issues.iter().find(|x| x.repo == r.repo_name() && x.number == n)), i.log, i.work))
         .collect();
-    out.extend(i.issues.iter().filter(|x| !known(&x.repo, x.number)).map(|x| row(None, Some(x), i.log, i.work)));
+    out.extend(i.issues.iter().filter(|x| !known(&x.repo, x.number) && in_time(&x.created_at)).map(|x| row(None, Some(x), i.log, i.work)));
     out.sort_by(|a, b| {
         order(&a.row).cmp(&order(&b.row)).then_with(|| priority_rank(&a.row.priority).cmp(&priority_rank(&b.row.priority))).then_with(|| {
             // an unknown age goes last

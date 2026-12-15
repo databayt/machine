@@ -1,11 +1,11 @@
-//! What the board reads: the service's queue of the last 30 days, the open GitHub reports, the judge log and the work files. Each
-//! source that cannot be read is named in `errors` and the rest still show.
+//! What the board reads: the loop (config, pause, every machine's work), the service's queue of the last 30 days, the open GitHub
+//! reports, the judge log and the work files. Each source that cannot be read is named in `errors` and the rest still show.
 
 use super::{
     config::{self, Config},
     github::open_reports,
+    live::{self, Live, Opened},
     log,
-    service::Service,
     state::{self, Pause},
     types::{Issue, Line},
     wire::Remote,
@@ -20,6 +20,7 @@ pub(super) struct Loaded {
     pub remote: Vec<Remote>,
     pub issues: Vec<Issue>,
     pub log: Vec<Line>,
+    /// This computer's work files and the service's work, newest wins.
     pub work: Vec<Work>,
     pub paused: Option<Pause>,
     pub errors: Vec<String>,
@@ -32,20 +33,30 @@ pub(super) async fn load() -> Loaded {
         return out;
     };
     let dir = state::dir_in(&home);
-    out.paused = state::pause_read(&dir);
-    out.work = work::read_all(&dir);
+    let local = work::read_all(&dir);
     out.log = log::read(&config::log_path(&home));
-    out.cfg = config::load().map(|(c, _)| c);
-    if let Some(svc) = Service::connect().await {
-        match svc.queue_all(state::now().saturating_sub(DAYS * 86_400), false).await {
-            Ok(r) => out.remote = r,
-            Err(e) => out.errors.push(e.to_string()),
+    match live::open().await {
+        Opened::On(l) => fill(&mut out, &l, local).await,
+        Opened::Off => out.work = local,
+        Opened::Down(why) => {
+            // The screen keeps what it last knew; nothing is judged from it.
+            out.errors.push(why);
+            out.cfg = live::cached(&dir);
+            out.work = local;
         }
     }
-    if let Some(cfg) = &out.cfg {
-        let (issues, errors) = open_reports(&cfg.all_repos()).await;
-        out.issues = issues;
-        out.errors.extend(errors);
-    }
     out
+}
+
+async fn fill(out: &mut Loaded, l: &Live, local: Vec<Work>) {
+    out.cfg = Some(l.cfg.clone());
+    out.paused.clone_from(&l.paused);
+    out.work = work::merge(local, l.work.clone());
+    match l.svc.queue_all(state::now().saturating_sub(DAYS * 86_400), false).await {
+        Ok(r) => out.remote = r,
+        Err(e) => out.errors.push(e.to_string()),
+    }
+    let (issues, errors) = open_reports(&l.cfg.all_repos()).await;
+    out.issues = issues;
+    out.errors.extend(errors);
 }

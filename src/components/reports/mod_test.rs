@@ -1,7 +1,7 @@
 use super::{
     act::{self, Said, Step},
     actions::{check, clean_reason},
-    config::{Config, load_from},
+    config::Config,
     github::{parse_issues, search_args},
     judge::combine,
     log::{self, settled},
@@ -15,7 +15,8 @@ use super::{
 fn cfg() -> Config {
     Config {
         enabled: true,
-        repos: vec!["hogwarts".into()],
+        github_repos: vec!["hogwarts".into()],
+        since: Some("2026-12-01T00:00:00Z".into()),
         lead: "abdout".into(),
         never_reject_roles: ["ADMIN", "TEACHER"].map(String::from).to_vec(),
         fence_paths: ["prisma/", "auth.ts"].map(String::from).to_vec(),
@@ -193,22 +194,6 @@ fn the_thresholds_come_from_the_config() {
 
 // ---- the config and the log ----------------------------------------------------------------------------
 
-#[test]
-fn the_judge_runs_only_with_a_file_that_says_enabled() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("reports.json");
-    assert!(load_from(&path).is_none(), "no file, no judge");
-    std::fs::write(&path, r#"{"enabled":false,"repos":["hogwarts"]}"#).unwrap();
-    assert!(load_from(&path).is_none());
-    std::fs::write(&path, r#"{"enabled":true,"repos":["hogwarts"],"lead":"abdout","reject_min":9,"never_reject_roles":["ADMIN"]}"#).unwrap();
-    let c = load_from(&path).unwrap();
-    assert!(!c.live() && c.has_repo("hogwarts") && c.tick_minutes == 10);
-    std::fs::write(&path, r#"{"enabled":true,"repos":["a b"]}"#).unwrap();
-    assert!(load_from(&path).is_none(), "a repo name that is not a name");
-    std::fs::write(&path, r#"{"enabled":true,"repos":["x"],"lead":"-x; rm"}"#).unwrap();
-    assert!(load_from(&path).is_none(), "a lead that is not a login");
-}
-
 fn line(number: u32, verdict: Verdict, acted: bool) -> Line {
     Line { number, repo: "hogwarts".into(), two_b: None, haiku: Some(ans("spam", 9)), verdict, why: "w".into(), reason_en: "en".into(), reason_ar: "ar".into(), acted, failed: false, at: 1, report_ref: None, priority: None }
 }
@@ -290,7 +275,7 @@ fn hold_routes_to_the_lead() {
     let p = act::plan(Verdict::Hold, &cfg(), "hogwarts", 7, &said());
     let g = gh_steps(&p);
     assert_eq!(g[0][..4], ["issue", "edit", "7", "--repo"]);
-    assert!(g[0].contains(&"needs-human,judged,for:abdout".to_owned()));
+    assert!(g[0].contains(&"needs-human,judged,dept:tech,for:abdout".to_owned()));
     let body = g[1].last().unwrap();
     assert!(body.starts_with(act::MARKER) && body.contains("No meaning.") && body.contains("بلا معنى."));
 }
@@ -361,19 +346,19 @@ fn held_rows_come_from_labels_the_shadow_log_or_a_work_file() {
     let l = vec![line(2, Verdict::Hold, false), line(3, Verdict::Reject, false)];
     let issues = vec![issue(1, &["report", "needs-human", "judged"]), issue(2, &["report"]), issue(3, &["report"]), issue(4, &["report", "needs-human", "judged", "accepted"]), issue(5, &["report", "accepted"])];
     let held = super::work::Work { repo: "hogwarts".into(), number: 5, stage: "failed".into(), why: "the fix failed".into(), ..Default::default() };
-    let ids: Vec<String> = rows(&Inputs { remote: &[], issues: &issues, log: &l, work: &[held] }).into_iter().map(|n| n.id).collect();
+    let ids: Vec<String> = rows(&Inputs { remote: &[], issues: &issues, log: &l, work: &[held], since: Some(0) }).into_iter().map(|n| n.id).collect();
     assert_eq!(ids, vec!["report:hogwarts#1", "report:hogwarts#2", "report:hogwarts#5"]);
     // a person's own decision, written to the log, hides the row before the search catches up
     let mut taken = line(2, Verdict::Take, true);
     taken.why = "human".into();
-    let after = rows(&Inputs { remote: &[], issues: &issues[1..2], log: &[taken], work: &[] });
+    let after = rows(&Inputs { remote: &[], issues: &issues[1..2], log: &[taken], work: &[], since: Some(0) });
     assert!(after.is_empty());
 }
 
 #[test]
 fn a_row_carries_the_words_page_role_and_reason() {
     let issues = [issue(2, &["report"])];
-    let r = rows(&Inputs { remote: &[], issues: &issues, log: &[line(2, Verdict::Hold, false)], work: &[] });
+    let r = rows(&Inputs { remote: &[], issues: &issues, log: &[line(2, Verdict::Hold, false)], work: &[], since: Some(0) });
     let r = &r[0];
     assert_eq!(r.kind, "report-hold");
     assert_eq!(r.detail.as_deref(), Some("لم استطيع الدخول للحصة"));
@@ -383,7 +368,7 @@ fn a_row_carries_the_words_page_role_and_reason() {
     let mut long = issue(3, &["report", "needs-human", "judged"]);
     long.body = format!("{}\n---\n", "word ".repeat(200));
     let longs = [long];
-    assert!(rows(&Inputs { remote: &[], issues: &longs, log: &[], work: &[] })[0].detail.clone().unwrap().chars().count() <= 240);
+    assert!(rows(&Inputs { remote: &[], issues: &longs, log: &[], work: &[], since: Some(0) })[0].detail.clone().unwrap().chars().count() <= 240);
 }
 
 #[test]

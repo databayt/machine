@@ -56,3 +56,9 @@ export function addressOf(query: string, next: { stage?: Stage; item?: string | 
   else if (next.item) p.set("item", next.item)
   return p.toString()
 }
+
+/** What this computer lacks to make fixes, as a code the copy knows (`macos`, `sandbox`, `script`, `modules`), or null when it can fix. */
+export const fixMissing = (b: Pick<Board, "fix">): "macos" | "sandbox" | "script" | "modules" | null => {
+  const f = b.fix
+  return f === "macos" || f === "sandbox" || f === "script" || f === "modules" ? f : null
+}

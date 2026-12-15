@@ -6,7 +6,7 @@ use std::{collections::HashSet, sync::Mutex};
 
 use super::{
     config::Config,
-    fix::start_fix,
+    fix::{Fixer, start_fix},
     github::{close_args, comment_args, edit_args, gh, label_args, reopen_args},
     types::{Label, Verdict},
 };
@@ -92,7 +92,8 @@ pub fn plan_with(verdict: Verdict, cfg: &Config, repo: &str, number: u32, said: 
     let quiet = src.quiet || verdict == Verdict::Support;
     match verdict {
         Verdict::Hold => {
-            let mut add = vec!["needs-human".to_owned(), "judged".to_owned()];
+            // The department is what lists it in the Issues tab, where the reports of the issue door belong.
+            let mut add = vec!["needs-human".to_owned(), "judged".to_owned(), "dept:tech".to_owned()];
             add.extend(lead_label(cfg));
             vec![g(edit_args(repo, number, &add, &[])), g(comment_args(repo, number, &comment("Held for a person.", "بانتظار قرار شخص.", said, quiet)))]
         }
@@ -186,7 +187,7 @@ pub async fn ensure_labels(repo: &str, lead: &str) {
 ///
 /// # Errors
 /// The first failing step's reason.
-pub async fn run(steps: &[Step]) -> Result<(), String> {
+pub async fn run(steps: &[Step], fixer: &Fixer) -> Result<(), String> {
     for step in steps {
         match step {
             Step::Gh(args) => {
@@ -195,7 +196,7 @@ pub async fn run(steps: &[Step]) -> Result<(), String> {
             Step::Soft(args) => {
                 let _ = gh(args).await;
             }
-            Step::Fix => start_fix(),
+            Step::Fix => start_fix(fixer),
         }
     }
     Ok(())

@@ -5,12 +5,12 @@ use serde_json::json;
 use super::{
     act::{self, Said, Source, Step},
     board::{Inputs, build, stage_of},
-    config::{Config, load_from},
+    config::{Config, created_ok, from_value, parse_instant},
     detail::{detail_of, device_of, meta_of},
     github::{Info, labels_args, parse_infos},
     lock, overturn,
     log::{counting, current, settled_for},
-    state::{self, Pause},
+    state,
     tick_service::{eligible, facts_of_remote, text_of},
     types::{Answer, Issue, Line, Verdict},
     wire::{Decision, Remote, decision_body, evidence_type, kind_of_name, parse_queue, priority_rank, sort_waiting, valid_base, valid_ref},
@@ -23,11 +23,11 @@ const QUEUE: &str = r#"{"now":1796990000,"reports":[
  {"ref":"not-a-ref","title":"junk"}]}"#;
 
 fn remote(n: u32, kind: &str) -> Remote {
-    Remote { ref_id: "rpaaaaaaaaaa".into(), repo: "databayt/nmbd".into(), issue: Some(n), kind: kind.into(), status: "open".into(), priority: "P2".into(), ..Remote::default() }
+    Remote { ref_id: "rpaaaaaaaaaa".into(), repo: "databayt/nmbd".into(), issue: Some(n), kind: kind.into(), status: "open".into(), priority: "P2".into(), created_at: Some("2026-12-10T10:00:00Z".into()), ..Remote::default() }
 }
 
 fn cfg() -> Config {
-    Config { enabled: true, service_repos: vec!["nmbd".into()], lead: "abdout".into(), ..Config::default() }
+    Config { enabled: true, service_repos: vec!["nmbd".into()], lead: "abdout".into(), since: Some("2026-12-01T00:00:00Z".into()), ..Config::default() }
 }
 
 fn info(open: bool, labels: &[&str]) -> Info {
@@ -221,19 +221,42 @@ fn an_undo_takes_the_judges_labels_off_and_reopens_a_closed_issue() {
 // ---- the config, the lock, the pause -------------------------------------------------------------------
 
 #[test]
-fn the_config_reads_service_repos_and_defaults_take_to_seven() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("reports.json");
-    std::fs::write(&path, r#"{"enabled":true,"service_repos":["databayt/nmbd"],"auto_take":true}"#).unwrap();
-    let c = load_from(&path).unwrap();
-    assert!(c.has_service_repo("nmbd") && c.has_repo("nmbd") && !c.has_repo("hogwarts") && c.take_min == 7 && c.reject_min == 9 && c.support_min == 7);
+fn the_config_reads_the_loops_keys_and_defaults_take_to_seven() {
+    let c = from_value(&json!({"enabled": true, "repos": [], "service_repos": ["databayt/nmbd"], "github_repos": ["seek"], "fix_repos": ["nmbd", "../x"], "since": "2026-12-15T00:00:00+02:00", "auto_take": true})).unwrap();
+    assert!(c.has_service_repo("nmbd") && c.has_repo("nmbd") && c.has_repo("seek") && !c.has_service_repo("seek") && !c.has_repo("hogwarts"));
+    assert!(c.take_min == 7 && c.reject_min == 9 && c.support_min == 7);
+    assert_eq!(c.fix_repos, ["nmbd"], "a fix repo that is not a plain name is dropped");
     assert!(!Config::default().enabled && Config::default().service_repos.is_empty());
-    std::fs::write(&path, r#"{"enabled":true,"service_repos":["a b"]}"#).unwrap();
-    assert!(load_from(&path).is_none());
-    std::fs::write(&path, r#"{"enabled":true}"#).unwrap();
-    assert!(load_from(&path).is_none(), "nothing to watch");
+    assert!(from_value(&json!({"enabled": true, "service_repos": ["a b"]})).is_none());
+    assert!(from_value(&json!({"enabled": true})).is_none(), "nothing to watch");
+    assert!(from_value(&json!({"enabled": false, "service_repos": ["nmbd"]})).is_none());
+    assert!(from_value(&json!({"enabled": true, "service_repos": ["nmbd"], "lead": "-x; rm"})).is_none(), "a lead that is not a login");
+    // the old key is ignored: apps up to 0.3.18 read it, this one does not
+    assert!(from_value(&json!({"enabled": true, "repos": ["hogwarts"]})).is_none());
     let p = c.paused();
     assert!(!p.live() && p.service_repos == c.service_repos);
+}
+
+#[test]
+fn an_rfc_3339_instant_is_read_with_zone_and_fraction() {
+    assert_eq!(parse_instant("2026-12-15T00:00:00Z"), parse_instant("2026-12-15T02:00:00+02:00"));
+    assert_eq!(parse_instant("2026-12-15T00:00:00.123Z"), parse_instant("2026-12-15T00:00:00Z"));
+    assert_eq!(parse_instant("2026-12-14T22:00:00-02:00"), parse_instant("2026-12-15T00:00:00Z"));
+    assert_eq!(parse_instant("2026-12-15T00:00:01Z").unwrap() - parse_instant("2026-12-15T00:00:00Z").unwrap(), 1);
+    for bad in ["", "2026-12-15", "2026-12-15T00:00:00", "tomorrow", "2026-12-15 00:00:00Z", "2026-12-15T00:00:00+0200"] {
+        assert!(parse_instant(bad).is_none(), "{bad}");
+    }
+}
+
+#[test]
+fn a_report_is_in_only_from_the_cutoff_on() {
+    let since = parse_instant("2026-12-15T00:00:00+02:00");
+    assert!(!created_ok(since, "2026-12-14T21:59:59Z"), "one second before");
+    assert!(created_ok(since, "2026-12-14T22:00:00Z"), "at the cutoff");
+    assert!(created_ok(since, "2026-12-14T22:00:00.000Z"));
+    assert!(!created_ok(None, "2026-12-14T22:00:00Z"), "no cutoff, nothing is judged");
+    assert!(!created_ok(since, ""), "no time, no judging");
+    assert!(!created_ok(since, "yesterday"));
 }
 
 #[test]
@@ -242,18 +265,6 @@ fn a_pause_turns_the_switches_off_and_settles_shadow_lines() {
     let l = [line("nmbd", 31, Verdict::Take, false)];
     assert!(!settled_for(&l, "nmbd", 31, None, &live), "the switch is on: judge it for real");
     assert!(settled_for(&l, "nmbd", 31, None, &live.paused()), "paused: shadow, nothing to redo until it resumes");
-}
-
-#[test]
-fn the_pause_file_round_trips() {
-    let dir = tempfile::tempdir().unwrap();
-    assert!(state::pause_read(dir.path()).is_none());
-    let p = Pause { by: "abdout".into(), why: "checking".into(), at: "2026-12-15T10:00:00Z".into() };
-    state::pause_set(dir.path(), &p).unwrap();
-    assert_eq!(state::pause_read(dir.path()), Some(p));
-    state::pause_clear(dir.path()).unwrap();
-    state::pause_clear(dir.path()).unwrap();
-    assert!(state::pause_read(dir.path()).is_none());
 }
 
 #[test]
@@ -368,7 +379,7 @@ fn the_board_groups_by_stage_then_priority_then_age() {
     fifth.ref_id = "rpeeeeeeeeee".into();
     let work = [Work { repo: "nmbd".into(), number: 35, stage: "tonight".into(), why: "in the batch".into(), commit: Some("c0ffee".into()), ..Work::default() }];
     let issues = [github_issue(1, &["report", "accepted"]), github_issue(2, &["report"]), github_issue(3, &["report", "needs-human", "judged"])];
-    let built = build(&Inputs { remote: &[first, second, third, fourth, fifth], issues: &issues, log: &[], work: &work });
+    let built = build(&Inputs { remote: &[first, second, third, fourth, fifth], issues: &issues, log: &[], work: &work, since: Some(0) });
     let got: Vec<(&str, &str)> = built.iter().map(|x| (x.row.stage.as_str(), x.row.key.as_str())).collect();
     assert_eq!(
         got,
@@ -386,18 +397,18 @@ fn a_shadow_verdict_is_a_suggestion_and_a_report_the_service_knows_is_one_row() 
     let r = remote(31, "bug");
     let issues = [Issue { repo: "nmbd".into(), ..github_issue(31, &["report"]) }];
     let l = [line("nmbd", 31, Verdict::Take, false)];
-    let built = build(&Inputs { remote: &[r], issues: &issues, log: &l, work: &[] });
+    let built = build(&Inputs { remote: &[r], issues: &issues, log: &l, work: &[], since: Some(0) });
     assert_eq!(built.len(), 1);
     assert_eq!((built[0].row.stage.as_str(), built[0].row.suggestion.as_deref(), built[0].row.decided), ("new", Some("take"), false));
     let held = [line("nmbd", 31, Verdict::Hold, false)];
-    assert_eq!(build(&Inputs { remote: &[remote(31, "bug")], issues: &[], log: &held, work: &[] })[0].row.stage, "held");
+    assert_eq!(build(&Inputs { remote: &[remote(31, "bug")], issues: &[], log: &held, work: &[], since: Some(0) })[0].row.stage, "held");
 }
 
 #[test]
 fn a_person_accepted_report_is_investigating_by_its_label() {
     let r = remote(31, "bug");
     let issues = [Issue { repo: "nmbd".into(), ..github_issue(31, &["report", "accepted"]) }];
-    let built = build(&Inputs { remote: &[r], issues: &issues, log: &[], work: &[] });
+    let built = build(&Inputs { remote: &[r], issues: &issues, log: &[], work: &[], since: Some(0) });
     assert_eq!(built[0].row.stage, "investigating");
 }
 
@@ -439,10 +450,6 @@ fn the_detail_has_the_words_decision_evidence_and_diff() {
 const DAY: u64 = 86_400;
 const T0: u64 = 1_800_000_000;
 
-fn paused(dir: &std::path::Path) -> bool {
-    state::pause_read(dir).is_some()
-}
-
 #[test]
 fn an_overturn_is_a_person_going_against_what_the_judge_acted_on() {
     let acted_reject = line("nmbd", 31, Verdict::Reject, true);
@@ -460,69 +467,28 @@ fn an_overturn_is_a_person_going_against_what_the_judge_acted_on() {
 }
 
 #[test]
-fn one_overturn_does_not_pause_and_two_do() {
-    let dir = tempfile::tempdir().unwrap();
-    let log_path = dir.path().join("judge.jsonl");
-    assert!(!overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 31, Some("rpaaaaaaaaaa"), T0)).unwrap());
-    assert!(!paused(dir.path()));
-    assert!(overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 32, Some("rpbbbbbbbbbb"), T0 + DAY)).unwrap());
-    let p = state::pause_read(dir.path()).unwrap();
-    assert_eq!((p.by.as_str(), p.why.as_str()), ("auto", "A person overturned two decisions in seven days"));
-}
-
-#[test]
-fn two_overturns_of_the_same_report_count_once() {
-    let dir = tempfile::tempdir().unwrap();
-    let log_path = dir.path().join("judge.jsonl");
-    for at in [T0, T0 + 1000] {
-        overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 31, Some("rpaaaaaaaaaa"), at)).unwrap();
-    }
-    assert!(!paused(dir.path()));
-    assert_eq!(overturn::count(&super::log::read(&log_path), T0 + 2000), 1);
-}
-
-#[test]
-fn an_overturn_older_than_seven_days_does_not_count() {
-    let dir = tempfile::tempdir().unwrap();
-    let log_path = dir.path().join("judge.jsonl");
-    overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 31, None, T0)).unwrap();
-    let later = T0 + 7 * DAY + 1;
-    assert!(!overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 32, None, later)).unwrap());
-    assert!(!paused(dir.path()));
-    assert!(overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 33, None, later + 10)).unwrap(), "two inside the window pause");
-}
-
-#[test]
-fn a_shadow_verdict_overturned_never_reaches_the_log() {
-    // is_overturn is what the commands ask before they write a note: shadow lines say no, so nothing is written and nothing pauses
-    let dir = tempfile::tempdir().unwrap();
-    let log_path = dir.path().join("judge.jsonl");
-    for n in [31, 32, 33] {
-        let shadow = line("nmbd", n, Verdict::Reject, false);
-        if overturn::is_overturn(Some(&shadow), Verdict::Take) {
-            overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", n, None, T0)).unwrap();
-        }
-    }
-    assert!(!paused(dir.path()) && super::log::read(&log_path).is_empty());
-}
-
-#[test]
-fn after_a_resume_the_old_overturns_are_not_counted_again() {
-    let dir = tempfile::tempdir().unwrap();
-    let log_path = dir.path().join("judge.jsonl");
-    overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 31, None, T0)).unwrap();
-    overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 32, None, T0 + 10)).unwrap();
-    assert!(paused(dir.path()));
-    overturn::resume(&log_path, dir.path(), T0 + 20).unwrap();
-    assert!(!paused(dir.path()));
-    assert!(!overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 33, None, T0 + 30)).unwrap(), "one more is only the first since the resume");
-    assert!(!paused(dir.path()));
-    assert!(overturn::record(&log_path, dir.path(), &overturn::overturn_line("nmbd", 34, None, T0 + 40)).unwrap());
+fn overturns_count_once_per_report_inside_seven_days_and_since_the_last_resume_or_pause() {
+    let note = |n: u32, r: &str, at: u64| overturn::overturn_line("nmbd", n, Some(r), at);
+    let one = [note(31, "rpaaaaaaaaaa", T0)];
+    assert_eq!(overturn::count(&one, T0 + 1), 1);
+    let same = [note(31, "rpaaaaaaaaaa", T0), note(31, "rpaaaaaaaaaa", T0 + 1000)];
+    assert_eq!(overturn::count(&same, T0 + 2000), 1, "the same report twice is one");
+    let two = [note(31, "rpaaaaaaaaaa", T0), note(32, "rpbbbbbbbbbb", T0 + DAY)];
+    assert_eq!(overturn::count(&two, T0 + DAY), overturn::LIMIT);
+    assert_eq!(overturn::count(&two, T0 + 7 * DAY + 1), 1, "the first is older than seven days");
+    let mut resumed = two.to_vec();
+    resumed.push(overturn::resume_line(T0 + DAY + 10));
+    assert_eq!(overturn::count(&resumed, T0 + DAY + 20), 0, "a resume spends them");
+    resumed.push(note(33, "rpcccccccccc", T0 + DAY + 30));
+    assert_eq!(overturn::count(&resumed, T0 + DAY + 40), 1, "one more is only the first since the resume");
+    let mut paused = two.to_vec();
+    paused.push(overturn::pause_line(T0 + DAY + 10));
+    assert_eq!(overturn::count(&paused, T0 + DAY + 20), 0, "the pause spends them too: a resume from any computer starts clean");
 }
 
 #[test]
 fn the_notes_never_settle_or_show_as_a_verdict() {
-    let l = vec![overturn::overturn_line("nmbd", 31, Some("rpaaaaaaaaaa"), T0), overturn::resume_line(T0)];
+    let l = vec![overturn::overturn_line("nmbd", 31, Some("rpaaaaaaaaaa"), T0), overturn::resume_line(T0), overturn::pause_line(T0)];
     assert!(counting(&l, "nmbd", 31, Some("rpaaaaaaaaaa")).is_empty());
     assert!(!settled_for(&l, "nmbd", 31, Some("rpaaaaaaaaaa"), &cfg()));
 }

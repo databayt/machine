@@ -2,19 +2,23 @@
 //! this reads the new ones, has the 2B on this computer and Haiku on kun's server label each, and applies one pure rule
 //! (`judge::combine`): take, reject, support, or hold for a person.
 //!
-//! It runs only on a computer where `~/kun/.claude/reports.json` exists and says `enabled`, so one app judges and the teammates'
-//! apps never race it. With the `auto_*` switches off (shadow) a verdict goes to the local log only and GitHub is untouched; the
-//! held reports then wait on the Needs screen, where a person takes or rejects them with a button (`actions`).
+//! It runs on EVERY registered computer. What it judges by (the switches, thresholds, repos and the `since` cutoff) and whether it
+//! is paused come from the report service each minute (`GET /v1/loop`); a computer with the judge key talks to the service, any
+//! other goes through kun's proxy with its machine token, and one whose department may not read reports stays quiet. Before it
+//! judges a report it CLAIMS it in the service, so exactly one computer acts on each; a report opened before `since` is never
+//! looked at. With the `auto_*` switches off (shadow) a verdict goes to the local log only and GitHub is untouched; the held
+//! reports then wait on the Needs screen, where a person takes or rejects them with a button (`actions`).
 //!
-//! Two sources feed it: the shared report service (`service_repos`, read every minute with the judge key from the keychain) and
-//! GitHub's own search (`repos`, at most every `tick_minutes`). `Kun --reports-tick` runs the same tick with no app; a lock file
-//! and a pause file (`~/.claude/state/reports/`) keep the two apart and let a person stop the automatic verdicts. The board
-//! (Support, Reports) is built from the service queue, the log and the work files kun's fix scripts write.
+//! Two sources feed it: the report service (`service_repos`) and GitHub's own search (`github_repos`, at most every
+//! `tick_minutes`). `Kun --reports-tick` runs the same tick with no app; a lock file keeps the two apart on one computer. The
+//! board (Support, Reports) is built from the service queue, the loop's work, the log and the work files kun's fix scripts write.
 //!
-//! Layout: `config` the switch · `parse` the issue body · `classify` the two models · `judge` the verdict · `act` the GitHub
-//! plans · `fix` the detached fix run · `tick` and `tick_service` the loop body · `log` the local log · `state` pause, throttle ·
-//! `lock` the cross-process lock · `wire` and `service` the report service · `work` the work files · `board`, `board_types`,
-//! `board_data`, `detail` the board · `board_cmd` and `actions` the commands · `queries` the held rows · `cli` the headless mode.
+//! Layout: `config` the switch · `live` the loop read from the service · `parse` the issue body · `classify` the two models ·
+//! `judge` the verdict · `hooks` the outside world of a tick · `act` the GitHub plans · `fix` the detached fix run and whether this
+//! computer can fix · `tick` and `tick_service` the loop body · `log` the local log · `state` throttles · `lock` the cross-process
+//! lock · `wire`, `service` and `service_loop` the report service · `overturn` the self-pause · `work` the work · `board`,
+//! `board_types`, `board_data`, `detail` the board · `board_cmd` and `actions` the commands · `queries` the held rows · `cli` the
+//! headless mode.
 
 pub mod act;
 mod actions;
@@ -29,6 +33,8 @@ pub mod detail;
 pub mod fix;
 pub mod judge;
 pub mod github;
+pub mod hooks;
+pub mod live;
 pub mod lock;
 pub mod log;
 pub mod notify;
@@ -37,6 +43,7 @@ pub mod overturn;
 pub mod parse;
 pub mod queries;
 pub mod service;
+mod service_loop;
 pub mod state;
 pub mod tick;
 pub mod tick_service;
@@ -68,9 +75,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
                 loop {
                     // Read every round, so switching the judge on or off needs no restart. The service is read each
                     // minute; GitHub's own search keeps to `tick_minutes` inside the tick.
-                    if let Some((cfg, log)) = config::load() {
-                        tick::tick(&cfg, &log).await;
-                    }
+                    tick::tick().await;
                     tokio::time::sleep(EVERY).await;
                 }
             });
@@ -86,3 +91,11 @@ mod tests;
 #[cfg(test)]
 #[path = "board_test.rs"]
 mod board_tests;
+
+#[cfg(test)]
+#[path = "loop_test.rs"]
+mod loop_tests;
+
+#[cfg(test)]
+#[path = "fake_test.rs"]
+mod fake;

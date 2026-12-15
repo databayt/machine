@@ -60,6 +60,11 @@ export function BoardRowView({ r, lang, now, onOpen, onDone }: { r: BoardRow; la
               {t(boardCopy.suggests)} {t(boardCopy.verdicts[r.suggestion as keyof typeof boardCopy.verdicts] ?? boardCopy.verdicts.take)}
             </span>
           ) : null}
+          {r.worker ? (
+            <span className="text-muted-foreground text-xs">
+              {t(boardCopy.workingOn)} <bdi>{r.worker}</bdi>
+            </span>
+          ) : null}
           {r.decidedBy ? (
             <span className="text-muted-foreground text-xs">
               {t(boardCopy.decidedBy)} <bdi>{r.decidedBy === "auto" ? t(boardCopy.auto) : r.decidedBy}</bdi>

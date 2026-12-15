@@ -43,6 +43,8 @@ pub struct BoardRow {
     pub decided: bool,
     /// The night's batch has it or it shipped: Undo is refused.
     pub locked: bool,
+    /// The computer (login) working on it, when the service says which.
+    pub worker: Option<String>,
 }
 
 /// What `reports_board` answers.
@@ -51,10 +53,12 @@ pub struct BoardRow {
 pub struct Board {
     pub paused: Option<Pause>,
     pub rows: Vec<BoardRow>,
-    /// The judge is not switched on on this computer (no rows come from GitHub; the service may still answer).
+    /// The loop is off (or this computer may not read reports): there is nothing to show.
     pub off: bool,
     /// Sources that could not be read, one line each.
     pub errors: Vec<String>,
+    /// What this computer lacks to make fixes (`macos`, `sandbox`, `script` or `modules`); it judges all the same. `None`: it can fix.
+    pub fix: Option<String>,
 }
 
 /// What a report's screen shows besides its row.
