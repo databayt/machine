@@ -305,6 +305,9 @@ The voice screen keeps the orb. Behind it, the open chat gets each line as it is
 turn ends, Kun's reply when it is whole. `barge_in` carries `heard`, so a reply cut short is written as far as it was
 heard, and one nobody heard is left out. A sentence a pause split is replaced by the joined one.
 
+The next typed message to Claude takes the talk along (8 KB at most, newest first), so the agent's session has it; seats,
+other agents and free models are not told.
+
 The lines are messages marked `voice` (`chat/voice-lines-pure.ts`): no retry, never a run's reply, and never sent back to
 a voice conversation. The screen is mounted by `converse-host.tsx` above the composer, because the first line turns an
 empty chat into a transcript with a new composer.

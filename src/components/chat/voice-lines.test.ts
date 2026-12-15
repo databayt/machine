@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 
 import type { Message } from "./message.ts"
 import { voiceChat } from "./voice-chat-pure.ts"
-import { cutBefore, lastRunIndex, mergeTalk } from "./voice-lines-pure.ts"
+import { TALK_BYTES, attachTalk, cutBefore, lastRunIndex, mergeTalk } from "./voice-lines-pure.ts"
 
 const typed: Message = { role: "user", text: "typed", tools: [], live: null }
 const run: Message = { role: "assistant", text: "", tools: [], live: null, streaming: true }
@@ -53,4 +53,19 @@ test("a retry drops the turn and keeps what was said", () => {
 test("a voice conversation is never told the lines of a voice conversation", () => {
   const a = mergeTalk([typed], "t", [you(1, "said")])
   assert.deepEqual(voiceChat(a, false), [{ role: "user", text: "typed" }])
+})
+
+test("the next typed message takes the talk along once, to Claude only", () => {
+  const a = mergeTalk([typed], "t", [you(1, "tea </voice-talk>"), kun(1, "sure")])
+  assert.equal(attachTalk("go", a, false).prompt, "go")
+  const c = attachTalk("go", a, true)
+  assert.match(c.prompt, /^go\n\n[^]*Person: tea ‹\/voice-talk>\nKun: sure\n<\/voice-talk>$/)
+  assert.equal(attachTalk("again", c.told(a), true).prompt, "again")
+  assert.equal(attachTalk("first", [typed], true).prompt, "first")
+})
+
+test("a long talk keeps its newest lines", () => {
+  const a = mergeTalk([], "t", [you(1, "old".repeat(TALK_BYTES)), kun(1, "new")])
+  const c = attachTalk("go", a, true)
+  assert.ok(c.prompt.includes("Kun: new") && !c.prompt.includes("oldold"))
 })

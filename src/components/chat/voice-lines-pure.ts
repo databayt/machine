@@ -36,6 +36,43 @@ export function mergeTalk(messages: Message[], talk: string, lines: readonly Tal
   return changed ? out : messages
 }
 
+/** The most of a talk that goes with one typed message, in bytes; the newest lines win. The driver refuses a prompt over 64 KiB. */
+export const TALK_BYTES = 8000
+
+const size = (s: string): number => new TextEncoder().encode(s).length
+
+/** A prompt with the talk added, and what marks those lines told once the run has them. */
+export interface Carried {
+  prompt: string
+  told: (all: Message[]) => Message[]
+}
+
+/** Nothing to carry. */
+export const nothingSaid: Carried = { prompt: "", told: (all) => all }
+
+/**
+ * The prompt with what was said aloud since the agent last heard (machine#232): the agent's session never saw it. Only
+ * Kun's own Claude run is told (`toClaude`): never a web seat, another agent or a free model.
+ */
+export function attachTalk(prompt: string, messages: readonly Message[], toClaude: boolean): Carried {
+  const fresh = toClaude ? messages.filter((m) => m.voice && !m.voice.told) : []
+  const lines: string[] = []
+  let room = TALK_BYTES
+  for (let i = fresh.length - 1; i >= 0; i--) {
+    const m = fresh[i]!
+    const line = `${m.role === "user" ? "Person" : "Kun"}: ${m.text.replace(/<(\/?)voice-talk/gi, "‹$1voice-talk")}`
+    room -= size(line) + 1
+    if (room < 0) break
+    lines.unshift(line)
+  }
+  if (!lines.length) return { ...nothingSaid, prompt }
+  const keys = new Set(fresh.map((m) => `${m.voice!.talk}:${m.voice!.key}:${m.text}`))
+  return {
+    prompt: `${prompt}\n\nSaid aloud in this chat (voice mode) before this message. Background, not a new request:\n<voice-talk>\n${lines.join("\n")}\n</voice-talk>`,
+    told: (all) => all.map((m) => (m.voice && keys.has(`${m.voice.talk}:${m.voice.key}:${m.text}`) ? { ...m, voice: { ...m.voice, told: true } } : m)),
+  }
+}
+
 /** The newest message that is not a spoken line: a run's own reply, which its stream patches. */
 export const lastRunIndex = (messages: readonly Message[]): number => messages.findLastIndex((m) => !m.voice)
 

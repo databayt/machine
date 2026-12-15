@@ -14,6 +14,7 @@ import { type RunTrace, emptyTrace, traceAware, traceFront, traceGate, traceOpti
 import { answerPrivate, hasCrm, privacyStop, readable, restoreCrm } from "./private-pure";
 import { ask, refine } from "./actions";
 import { attachBusAnswers, formatHandoff } from "./bus-pure";
+import { attachTalk, nothingSaid } from "./voice-lines-pure";
 import { awareLine, awareOf, carriesAware } from "./aware-pure";
 import { currentFront } from "../front/actions";
 import { detectBlock, shortTitle } from "./block-name";
@@ -75,8 +76,7 @@ export function useChatSend(s: Bag6) {
     ) => {
       const text = prompt.trim();
       if (!text || busy) return;
-      // Any send ends a pending request of the one way to start: it can never run later, in another chat.
-      starter.cancelPending();
+      starter.cancelPending(); // any send ends a pending start: it can never run later, in another chat
       // A private chat goes to Kun or Claude only: a send that would go elsewhere stops here, before anything starts.
       const priv = answerPrivate(hasCrm(text), chatPrivate.current);
       const stop = privacyStop({ priv, target: opts?.target ?? readTarget() });
@@ -90,8 +90,7 @@ export function useChatSend(s: Bag6) {
         return;
       }
       if (priv) markPrivate();
-      // What the gate, the front layer and the title read never holds the CRM record: it is taken out here and put back in the prompt.
-      const seen = readable(text);
+      const seen = readable(text); // the gate, the front layer and the title never read the CRM record
       const timing = { formula: stationRef.current?.id ?? null, tTap: tapRef.current, tSend: Date.now() };
       tapRef.current = null;
       sourceRef.current = null;
@@ -132,7 +131,7 @@ export function useChatSend(s: Bag6) {
       let gateId = "";
       let end: Outcome | null = null;
       let seenSession: string | null = opts?.session !== undefined ? opts.session : session;
-      let finalText = "";
+      let finalText = "", talk = nothingSaid;
       // What the front layer made of a first message: run on (as ever), answer it, or open the split card.
       let front: FrontOutcome = { kind: "run", note: null };
       // A message whose split card was closed goes on without the front layer once; the next send, whatever it says, is a normal one.
@@ -242,6 +241,7 @@ export function useChatSend(s: Bag6) {
         lastRunLane.current = lane;
         const bus = attachBusAnswers(askText, busAnswers.current, { toSeat, toClaude: lane === "claude" });
         if (bus.used) busAnswers.current = [];
+        talk = attachTalk(bus.prompt, base, lane === "claude");
         // The company context: a NEW chat on Kun's own Claude run only, never a resumed chat, another agent or a web seat, and never
         // with the setting off. The team is whatever was cached (nothing waits). `related` comes from the person's own words only.
         const askSession = opts?.session !== undefined ? opts.session : session;
@@ -254,7 +254,7 @@ export function useChatSend(s: Bag6) {
             keepTrace();
           }
         }
-        await ask(bus.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
+        await ask(talk.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
         {
@@ -273,8 +273,8 @@ export function useChatSend(s: Bag6) {
         setJobId(null);
         if (end === "ok") {
           setEnded((n) => n + 1);
-          // The limit is over: nothing is left to wait for.
-          if (seenSession) disarm(seenSession);
+          setMessages(talk.told);
+          if (seenSession) disarm(seenSession); // the limit is over: nothing is left to wait for
         }
         if (gateId) void closeGate(gateId, end, startedAt, seenSession, opts?.gate?.source, finalText, finalTrace);
       }
