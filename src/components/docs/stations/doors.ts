@@ -17,7 +17,7 @@ const DOORS_PAGE: Page = {
       head: T("The six doors", "الأبواب الستة"),
       cards: [
         { page: "order-doors-chat", mark: "chat", text: T("The box on the home screen.", "المربع في الشاشة الرئيسية.") },
-        { page: "order-doors-issues", mark: "/logos/github.svg", text: T("A GitHub issue the owner says yes to.", "قضية على GitHub يوافق عليها المالك.") },
+        { page: "order-doors-issues", mark: "/logos/github.svg", text: T("A teammate's ask, a sprint task or a user's report.", "طلب زميل أو مهمة سبرنت أو بلاغ مستخدم.") },
         { page: "order-doors-jobs", mark: "clock", text: T("Work that starts by the clock.", "عمل يبدأ في موعده.") },
         { page: "order-doors-whatsapp", mark: "/logos/whatsapp.svg", text: T("Fixed commands from the owner's phone.", "أوامر ثابتة من هاتف المالك.") },
         { page: "order-doors-slack", mark: "/logos/slack.svg", text: T("A message, answered in its own thread.", "رسالة يأتي الرد عليها في سلسلتها.") },
@@ -109,10 +109,10 @@ const ISSUES_PAGE: Page = {
   id: "order-doors-issues",
   parent: "order-doors",
   title: T("Issues", "القضايا"),
-  lead: T("A teammate writes the request as a GitHub issue. Nothing runs until the owner says yes on it.", "يكتب الزميل الطلب في قضية على GitHub. ولا يعمل شيء حتى يوافق المالك عليها."),
+  lead: T("Work enters as a GitHub issue in three ways. A teammate's ask waits for the owner's yes. A sprint task and a user's report run without it.", "يدخل العمل في قضية على GitHub بثلاث طرق. طلب الزميل ينتظر موافقة المالك، أما مهمة السبرنت وبلاغ المستخدم فيعملان بدونها."),
   blocks: [
     {
-      head: T("From an issue to a run", "من القضية إلى التشغيل"),
+      head: T("A teammate's ask", "طلب زميل"),
       flow: [
         S("start", "An open issue in kun with the queue label", "قضية مفتوحة في kun بوسم queue"),
         S("ask", "Can its author write to the repo?", "هل لكاتبها حق الكتابة في المستودع؟", undefined, undefined, [
@@ -127,11 +127,30 @@ const ISSUES_PAGE: Page = {
       ],
     },
     {
+      head: T("A user's report", "بلاغ مستخدم"),
+      flow: [
+        S("start", "Someone presses Report an issue in a product", "يضغط شخص «الإبلاغ عن مشكلة» في أحد المنتجات"),
+        S("step", "The first Kun app to claim it judges it", "يحكم عليه أول تطبيق Kun يحجزه"),
+        S("ask", "What is it?", "ما هو؟", undefined, undefined, [
+          B("gibberish", "كلام بلا معنى", [S("end", "Rejected, with the reason", "يُرفض مع ذكر السبب")]),
+          B("a question", "سؤال", [S("end", "The support desk answers", "يجيب عنه مكتب الدعم")]),
+          B("not clear, or risky", "غير واضح أو خطر", [S("end", "Held in Needs you for a person", "ينتظر شخصًا في «يحتاجك»")]),
+          B("a bug", "خلل", [S("step", "Taken: it shows in the Issues tab", "يُقبل ويظهر في تبويب القضايا")]),
+        ]),
+        S("ask", "Does a test reproduce the bug?", "هل يعيد اختبارٌ إنتاج الخلل؟", undefined, undefined, [
+          B("no", "لا", [S("end", "Held for a person", "ينتظر شخصًا")]),
+          B("yes", "نعم", [S("step", "Fixed, checked, and released at night", "يُصلح ويُفحص ويُنشر ليلًا")]),
+        ]),
+        S("end", "The issue waits for its review", "تنتظر القضية مراجعتها"),
+      ],
+    },
+    {
       head: T("Limits", "الحدود"),
       items: [
-        T("Five runs a day, 30 minutes each at most.", "خمسة تشغيلات في اليوم، و30 دقيقة لكل منها كحد أقصى."),
-        T("Editing the issue after the question cancels the yes.", "تعديل القضية بعد السؤال يلغي الموافقة."),
-        T("The owner starts the queue himself. It does not run on a timer yet.", "يشغّل المالك الطابور بنفسه. ولا يعمل بموعد بعد."),
+        T("Issues from before 15 December 2026 are out. They stay open and unchanged.", "القضايا الأقدم من 15 ديسمبر 2026 خارج الباب، وتبقى مفتوحة كما هي."),
+        T("Asks: five runs a day. Sprint tasks: twelve. 30 minutes each at most.", "الطلبات: خمسة تشغيلات في اليوم. ومهام السبرنت: اثنا عشر. و30 دقيقة لكل منها كحد أقصى."),
+        T("Editing an ask after the question cancels the yes.", "تعديل الطلب بعد السؤال يلغي الموافقة."),
+        T("Reports: at most three fixes a night. Login, money and the database always wait for a person.", "البلاغات: ثلاثة إصلاحات في الليلة كحد أقصى. أما الدخول والمال وقاعدة البيانات فتنتظر شخصًا دائمًا."),
       ],
     },
   ],
