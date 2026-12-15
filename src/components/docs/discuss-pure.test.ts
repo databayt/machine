@@ -2,8 +2,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import type { FlowStep } from "./config.ts"
-import { discussPrompt, MAX_TEXT, type DiscussSettings } from "./discuss-pure.ts"
+import type { FlowStep, Page } from "./config.ts"
+import { discussPrompt, MAX_TEXT, pagePrompt, type DiscussSettings } from "./discuss-pure.ts"
 import { CHAT_CHART } from "./stations/chat-chart.ts"
 import { CHAT_DETAIL } from "./stations/chat-detail.ts"
 
@@ -52,4 +52,31 @@ test("an empty line opens the discussion on the step, and a long one is cut", ()
   assert.match(discussPrompt(step, part, CHAT_DETAIL[step.text.en], settings, "   "), /nothing yet: open the discussion on this step/)
   const p = discussPrompt(step, part, CHAT_DETAIL[step.text.en], settings, "a".repeat(MAX_TEXT + 500))
   assert.equal(p.split("\n").at(-1)!.length, MAX_TEXT)
+})
+
+const page: Page = {
+  id: "compute-x",
+  title: { en: "Buy", ar: "الشراء" },
+  lead: { en: "What to buy.", ar: "ماذا نشتري." },
+  blocks: [
+    { head: { en: "Options", ar: "خيارات" }, items: [{ en: "A Mac Studio", ar: "ماك ستوديو" }] },
+    { track: [{ text: { en: "Quote asked", ar: "طُلب عرض" }, code: "x", status: "planned" }] },
+    { discuss: true },
+  ],
+}
+
+test("a page prompt carries the page, asks for a recommendation and stays plan only", () => {
+  const p = pagePrompt(page, "  is 36 GB enough?  ")
+  assert.match(p, /Plan only: change nothing yet/)
+  assert.match(p, /"Buy" \(id compute-x/)
+  assert.match(p, /Options:\n- A Mac Studio/)
+  assert.match(p, /- \[planned\] Quote asked/)
+  assert.match(p, /one recommendation and the two strongest reasons/)
+  assert.match(p, /is 36 GB enough\?$/)
+  assert.doesNotMatch(p, /ماك/)
+})
+
+test("a page prompt with no words opens the discussion, and long words are cut", () => {
+  assert.match(pagePrompt(page, ""), /\(nothing yet: open the discussion on this page/)
+  assert.ok(pagePrompt(page, "x".repeat(MAX_TEXT + 500)).endsWith("x".repeat(MAX_TEXT)))
 })

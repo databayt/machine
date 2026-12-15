@@ -17,6 +17,7 @@ import { DEPARTMENT } from "./stations/department.ts"
 import { DOORS } from "./stations/doors.ts"
 import { GABRIEL } from "./stations/gabriel.ts"
 import { GATE } from "./stations/gate.ts"
+import { COMPUTE_PAGES } from "./stations/compute/index.ts"
 import { FALLBACKS_PAGES } from "./stations/fallbacks.ts"
 import { LANES_PAGES } from "./stations/lanes.ts"
 import { LEDGER } from "./stations/ledger.ts"
@@ -54,6 +55,8 @@ export interface Block {
   network?: "lanes"
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
+  /** A Discuss line that starts a plan-only chat about the whole page (slots.tsx `DiscussPage`, discuss-pure.ts `pagePrompt`). */
+  discuss?: boolean
 }
 
 export interface Choice {
@@ -142,6 +145,8 @@ export const PAGES: Page[] = [
   ...DEPARTMENT,
   ...STEPS,
   ...LEDGER,
+  // ---- Compute: power, hardware to buy, a cluster to build, cloud to use, the team's laptops (databayt/machine#235) ----
+  ...COMPUTE_PAGES,
   // ---- the Support line (databayt/machine#137, kun#341): a school's question from a door to the ledger, then the MCP and the five parts ----
   ...SUPPORT_LINE,
   // ---- the Social and Outreach lines (databayt/machine#175, kun#376): the same long-chart pattern, with live controls on their cards ----

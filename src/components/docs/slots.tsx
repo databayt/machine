@@ -9,9 +9,9 @@ import type { Locale } from "@/components/local/config"
 import { handOffHome } from "../chat/handoff"
 import { loadSettings } from "../settings/actions"
 import { useInMachine } from "../shell/content"
-import type { FlowStep, Text } from "./config"
+import type { FlowStep, Page, Text } from "./config"
 import { Discuss } from "./discuss"
-import { DISCUSS_REPO, discussPrompt } from "./discuss-pure"
+import { DISCUSS_REPO, discussPrompt, pagePrompt } from "./discuss-pure"
 import type { StepSlots } from "./flow"
 import { MessageView } from "./message-view"
 import type { StepDetail } from "./stations/chat-detail"
@@ -34,6 +34,25 @@ function DiscussStep({ step, part, detail, lang }: { step: FlowStep; part: Text;
     return true
   }
   return <Discuss lang={lang} onSend={start} disabled={inApp !== true} />
+}
+
+/** Discuss a whole page (the Compute pages): the same plan-only chat, with the page as its context. */
+export function DiscussPage({ page, lang }: { page: Page; lang: Locale }) {
+  const router = useRouter()
+  const inApp = useInMachine()
+  const start = async (text: string) => {
+    handOffHome(router, lang, {
+      prompt: pagePrompt(page, text),
+      sentence: text || (lang === "ar" ? `ناقش: ${page.title.ar}` : `Discuss: ${page.title.en}`),
+      plan: { repo: DISCUSS_REPO },
+    })
+    return true
+  }
+  return (
+    <div className="w-80 shrink-0">
+      <Discuss lang={lang} onSend={start} disabled={inApp !== true} />
+    </div>
+  )
 }
 
 /** `slots` for `<Flow>`: asked only for the card whose dialog is up, so nothing is read before a dialog opens. */

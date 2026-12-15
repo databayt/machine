@@ -12,7 +12,7 @@ import { Group, PageCards, Prose } from "./cards"
 import { PAGES, type Block, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
 import { LanesMap } from "./lanes-map"
-import { chatSlots } from "./slots"
+import { chatSlots, DiscussPage } from "./slots"
 import { ModelCards } from "./model-panel"
 import Chain from "./order"
 import { Strip, useFitWords } from "./strip"
@@ -83,6 +83,7 @@ export function Article({
       </Group>,
     )
   const draw = (b: Block, key: string) => {
+    if (b.discuss) return void groups.push(<Group key={key}><DiscussPage page={page} lang={lang} /></Group>)
     const items = b.items?.map(t)
     groups.push(
       <Group key={key} head={b.head && t(b.head)}>

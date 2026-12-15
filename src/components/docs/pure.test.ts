@@ -132,8 +132,8 @@ test("every card of a chart with details has one in both languages, none is left
 test("the Support line: eight stations in order, then the MCP and the four parts, each page a chart with details", () => {
   const ids = childrenOf("support-line", PAGES).map((p) => p.id)
   assert.deepEqual(ids, ["doors", "inbox", "triage", "diagnose", "draft", "send", "knowledge", "ledger", "mcp", "subs"].map((s) => `support-line-${s}`))
-  // The Support line comes right after the orderchain's stations.
-  assert.equal(PAGES.findIndex((p) => p.id === "support-line"), PAGES.map((p) => p.id.startsWith("order")).lastIndexOf(true) + 1)
+  // The Support line comes right after the orderchain's stations and the Compute folder (databayt/machine#235).
+  assert.equal(PAGES.findIndex((p) => p.id === "support-line"), PAGES.map((p) => p.id.startsWith("order") || p.id === "compute" || p.id.startsWith("compute-")).lastIndexOf(true) + 1)
   for (const id of ids) {
     const page = PAGES.find((p) => p.id === id)!
     const b = page.blocks[0]
@@ -211,7 +211,7 @@ test("the first column is folders only, mirroring the app's menu, in order", () 
   assert.ok(childrenOf("order", PAGES).length > 0)
   assert.deepEqual(
     top.map((p) => p.title.en),
-    ["Orderchain", "Support", "Social", "Outreach", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
+    ["Orderchain", "Compute", "Support", "Social", "Outreach", "Start", "Issues", "Sessions", "Terminal", "Plugins", "Root", "Registry", "Settings", "Office", "Wallet"],
   )
   assert.deepEqual(childrenOf("settings", PAGES).map((p) => p.title.en), ["General", "Model", "Agents", "Config", "Health", "Engine", "Jobs", "Setup"])
   assert.deepEqual(childrenOf("office", PAGES).map((p) => p.id), ["messages", "calendar", "notes", "contacts", "meetings"])

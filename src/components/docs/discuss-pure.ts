@@ -2,7 +2,7 @@
 // It names the step and where it sits, its approach and its code, the settings as they are now, the repo, and that this is a discussion:
 // plan, change nothing yet. Starting the chat is not here (chat/handoff.ts).
 import type { Settings } from "../settings/types.ts"
-import type { FlowStep, Text } from "./config.ts"
+import type { Block, FlowStep, Page, Text } from "./config.ts"
 import type { StepDetail } from "./stations/chat-detail.ts"
 
 /** The settings a discussion names: who reads first, the model policy, the fallback and the three switches. */
@@ -50,4 +50,34 @@ export function discussPrompt(step: FlowStep, part: Text, detail: StepDetail, se
     text.trim().slice(0, MAX_TEXT) || "(nothing yet: open the discussion on this step and ask me what I want to change)",
   ]
   return lines.join("\n")
+}
+
+const flatten = (b: Block): string[] => [
+  ...(b.head ? [`${b.head.en}:`] : []),
+  ...(b.lines ?? []).map((l) => l.en),
+  ...(b.items ?? []).map((i) => `- ${i.en}`),
+  ...(b.track ?? []).map((r) => `- [${r.status}] ${r.text.en}`),
+  ...(b.picker ?? []).flatMap((c) => [`${c.title.en}: ${c.lead.en}`, ...c.blocks.flatMap(flatten)]),
+]
+
+/**
+ * The prompt of a chat about a whole page of the guide (the Compute pages): what the page says, in English, and what the person wants
+ * to talk about. Plan only; it asks for advice and a recommendation, and for what would change it, so the person can decide.
+ */
+export function pagePrompt(page: Page, text: string): string {
+  return [
+    `This is a discussion. Plan only: change nothing yet, make no commit, and do not start the work. Repo: ${DISCUSS_REPO}.`,
+    "",
+    `Page of the in-app guide: "${page.title.en}" (id ${page.id}, src/components/docs/stations/).`,
+    page.lead.en,
+    "",
+    "What the page says now:",
+    ...page.blocks.filter((b) => !b.discuss).flatMap(flatten),
+    "",
+    "Advise and recommend: give one recommendation and the two strongest reasons, say what would change it, and name what I still have to decide.",
+    "Use only numbers the page or the code states; mark anything else as an estimate. Decisions I make belong on the Compute decisions page.",
+    "",
+    "What I want to discuss:",
+    text.trim().slice(0, MAX_TEXT) || "(nothing yet: open the discussion on this page and ask me what I want to decide)",
+  ].join("\n")
 }
