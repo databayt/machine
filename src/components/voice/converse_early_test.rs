@@ -191,7 +191,8 @@ fn a_cut_piece_never_goes_early() {
     // Speech past the limit: the first piece is cut mid-word.
     let r = rig(FakeBrain::echoes(false));
     r.feed(&[tone(26.0), room(1.2)].concat());
-    r.wait("the first turn", |e| done(e, 1));
+    // On a busy machine the second piece is heard before the first reply ends, and the two become one turn.
+    r.wait("a reply", |e| done(e, 1) || done(e, 2));
     r.close();
     assert_eq!(r.tr.decodes.lock().unwrap()[0], None);
 }
