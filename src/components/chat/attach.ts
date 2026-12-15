@@ -27,7 +27,7 @@ export const fromItem = (i: MediaItem, isAr: boolean): Attachment => ({
   thumb: i.thumb || undefined,
 })
 
-const kindOf = (path: string): Attachment["kind"] => {
+export const kindOf = (path: string): Attachment["kind"] => {
   const ext = path.split(".").pop()?.toLowerCase() ?? ""
   if (PICK_EXTENSIONS.image.includes(ext)) return "image"
   if (PICK_EXTENSIONS.video.includes(ext)) return "video"

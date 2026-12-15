@@ -42,11 +42,11 @@ const ICONS: Partial<Record<Attachment["kind"], typeof FileIcon>> = {
 };
 
 /** What is above the box, as chatgpt.com draws it: pictures as square tiles, everything else as a card. */
-export function ComposerAttachments({ items, isAr, t, onRemove }: { items: Attachment[]; isAr: boolean; t: T; onRemove: (a: Attachment) => void }) {
+export function ComposerAttachments({ items, isAr, t, onRemove }: { items: Attachment[]; isAr: boolean; t: T; /** Without it the row is read-only and sits at the end (a sent message). */ onRemove?: (a: Attachment) => void }) {
   return (
-    <ul dir={isAr ? "rtl" : "ltr"} className="flex flex-wrap items-end gap-2 p-1">
+    <ul dir={isAr ? "rtl" : "ltr"} className={cn("flex flex-wrap items-end gap-2", onRemove ? "p-1" : "justify-end")}>
       {items.map((a) => {
-        const removeLabel = `${t(copy.remove)}: ${a.title}`;
+        const removeLabel = onRemove ? `${t(copy.remove)}: ${a.title}` : a.title;
         const type = a.kind === "file" ? fileType(a.ref) : null;
         const Icon = ICONS[a.kind] ?? FileIcon;
         // A picked repo rides every message: it stays a small chip, not a card.
@@ -72,7 +72,7 @@ export function ComposerAttachments({ items, isAr, t, onRemove }: { items: Attac
             {a.kind === "crm" && (
               <LockIcon className="size-3 shrink-0 text-muted-foreground" role="img" aria-label={t(mentionCopy.crmPrivate)} />
             )}
-            <RemoveCorner label={removeLabel} onClick={() => onRemove(a)} />
+            {onRemove && <RemoveCorner label={removeLabel} onClick={() => onRemove(a)} />}
           </li>
         );
         const source = tileSource(a);
@@ -85,7 +85,7 @@ export function ComposerAttachments({ items, isAr, t, onRemove }: { items: Attac
             title={a.title}
             isAr={isAr}
             removeLabel={removeLabel}
-            onRemove={() => onRemove(a)}
+            onRemove={onRemove && (() => onRemove(a))}
             fallback={card}
           />
         );

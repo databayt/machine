@@ -46,8 +46,9 @@ export function AttachmentTile({ source, full, title, isAr, removeLabel, onRemov
   full?: string
   title: string
   isAr: boolean
-  removeLabel: string
-  onRemove: () => void
+  removeLabel?: string
+  /** Without it the tile only opens the picture (a sent message). */
+  onRemove?: () => void
   /** Drawn instead when the file cannot be read as a picture. */
   fallback: React.ReactNode
 }) {
@@ -70,7 +71,7 @@ export function AttachmentTile({ source, full, title, isAr, removeLabel, onRemov
           <img src={small} alt="" className="size-full object-cover" />
         )}
       </button>
-      <RemoveCorner label={removeLabel} onClick={onRemove} />
+      {onRemove && <RemoveCorner label={removeLabel ?? title} onClick={onRemove} />}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           aria-describedby={undefined}

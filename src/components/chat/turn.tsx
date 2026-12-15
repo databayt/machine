@@ -4,6 +4,8 @@ import { Fragment, memo, useState } from "react"
 import { CheckIcon, CopyIcon, PenLineIcon, RefreshCwIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { sentAttachments } from "./attach-view-pure"
+import { ComposerAttachments } from "./composer-attachments"
 import { clampLines } from "./clamp-pure"
 import { copy, tr } from "./config"
 
@@ -14,29 +16,35 @@ import { copy, tr } from "./config"
  */
 export const UserTurn = memo(function UserTurn({ text, first = false, isAr = false }: { text: string; first?: boolean; isAr?: boolean }) {
   const t = tr(isAr)
-  const long = clampLines(text).clamped
+  // What was attached is drawn as chatgpt.com does: pictures as tiles above the bubble, which keeps only the words.
+  const sent = sentAttachments(text)
+  const words = sent ? sent.body : text
+  const long = clampLines(words).clamped
   const [open, setOpen] = useState(!first)
   const folded = long && !open
   return (
-    <li className="flex justify-end">
-      <div className="max-w-[85%] rounded-2xl bg-foreground/5 px-4 py-3 text-[17px] leading-[1.45] text-foreground md:text-base">
-        <p
-          dir="auto"
-          className={cn("whitespace-pre-wrap break-words", folded && "line-clamp-3 [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]")}
-        >
-          {text}
-        </p>
-        {long && (
-          <button
-            type="button"
-            onClick={() => setOpen(!open)}
-            aria-expanded={open}
-            className="mt-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+    <li className="flex flex-col items-end gap-2">
+      {sent && <ComposerAttachments items={sent.items} isAr={isAr} t={t} />}
+      {words.trim() && (
+        <div className="max-w-[85%] rounded-2xl bg-foreground/5 px-4 py-3 text-[17px] leading-[1.45] text-foreground md:text-base">
+          <p
+            dir="auto"
+            className={cn("whitespace-pre-wrap break-words", folded && "line-clamp-3 [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]")}
           >
-            {open ? t(copy.showLess) : t(copy.showMore)}
-          </button>
-        )}
-      </div>
+            {words}
+          </p>
+          {long && (
+            <button
+              type="button"
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              className="mt-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {open ? t(copy.showLess) : t(copy.showMore)}
+            </button>
+          )}
+        </div>
+      )}
     </li>
   )
 })
