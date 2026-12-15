@@ -140,6 +140,18 @@ pub(super) fn tally(sum: &mut Summary, line: &Line) {
     }
 }
 
+/// Whether this computer now holds the claim. Another computer holding it is normal and silent; a claim that could not be asked for is
+/// an error the tick reports, else a computer that cannot reach the service would look like a quiet day.
+pub(super) async fn claimed(live: &Live, key: &str, sum: &mut Summary) -> bool {
+    match live.svc.claim(key, &live.login).await {
+        Ok(won) => won,
+        Err(e) => {
+            sum.errors.push(format!("{key}: {e}"));
+            false
+        }
+    }
+}
+
 pub(super) fn record(log_path: &Path, line: &Line, sum: &mut Summary) {
     if let Err(e) = log::append(log_path, line) {
         sum.errors.push(e);
@@ -205,7 +217,7 @@ async fn github_round<H: Hooks>(hooks: &H, live: &Live, cfg: &Config, fixer: &Fi
         }
         let key = format!("judge:{}#{}", issue.repo, issue.number);
         // Only the computer that holds the claim looks at this issue; a refusal or an error leaves it for the next tick.
-        if !matches!(live.svc.claim(&key, &live.login).await, Ok(true)) {
+        if !claimed(live, &key, sum).await {
             continue;
         }
         // The claim was won: someone may have decided it between the search and now.

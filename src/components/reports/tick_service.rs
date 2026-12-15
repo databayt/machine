@@ -16,7 +16,7 @@ use super::{
     log,
     parse::{Parsed, host_of, model_text},
     service::ServiceError,
-    tick::{DECIDED, PER_TICK, apply, judge_text, new_line, record},
+    tick::{DECIDED, PER_TICK, apply, claimed, judge_text, new_line, record},
     types::{Facts, Line, Summary, Verdict},
     wire::{Decision, Remote, decision_body, sort_waiting},
 };
@@ -95,7 +95,7 @@ pub(super) async fn service_round<H: Hooks>(hooks: &H, live: &Live, cfg: &Config
         }
         // Only the computer that holds the claim judges; a refusal or an error leaves the report for the next tick.
         let key = format!("judge:{}", r.ref_id);
-        if !matches!(live.svc.claim(&key, &live.login).await, Ok(true)) {
+        if !claimed(live, &key, sum).await {
             continue;
         }
         if judge_one(hooks, live, cfg, fixer, r, &key, sum).await {
