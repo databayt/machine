@@ -32,7 +32,7 @@ pub enum Verdict {
     Hold,
 }
 
-/// What is known about the reporter and the page, from the issue body (never from a model).
+/// What is known about the reporter, the page and the words, from the issue body (never from a model).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Facts {
     pub team: bool,
@@ -40,6 +40,8 @@ pub struct Facts {
     pub role: Option<String>,
     /// The page's host, lowercase, without port or credentials.
     pub host: Option<String>,
+    /// The words mean nothing by rule (`parse::gibberish`), whatever a model says.
+    pub gibberish: bool,
 }
 
 /// The verdict and the rule that gave it.

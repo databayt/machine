@@ -5,7 +5,7 @@ use super::{
     github::{parse_issues, search_args},
     judge::combine,
     log::{self, settled},
-    parse::{facts_of, host_in, host_of, model_text, ours, parse, path_of},
+    parse::{facts_of, gibberish, host_in, host_of, model_text, ours, parse, path_of},
     queries::{is_held, row_of, rows},
     tick::fresh,
     types::{Answer, Facts, Issue, Label, Line, Verdict},
@@ -27,7 +27,7 @@ fn ans(class: &str, confidence: u8) -> Answer {
 }
 
 fn signed_in() -> Facts {
-    Facts { team: false, anonymous: false, role: Some("STUDENT".into()), host: Some("demo.balqalam.com".into()) }
+    Facts { team: false, anonymous: false, role: Some("STUDENT".into()), host: Some("demo.balqalam.com".into()), gibberish: true }
 }
 
 #[allow(clippy::needless_pass_by_value)]
@@ -47,6 +47,19 @@ fn the_body_is_read() {
     assert_eq!(p.role.as_deref(), Some("ADMIN"));
     assert!(p.team && !p.anonymous);
     assert_eq!(p.score, Some(45));
+}
+
+/// The shared report service's body (databayt/nmbd#33, with a signed-in reporter): a list, and a score block on its own lines.
+const SERVICE_BODY: &str = "In header remove site name\n\n---\n\n## Details\n\n- **Ref**: `rpvawp7wvwz5`\n- **App**: nmbd\n- **Page**: `https://x.balqalam.com/ar`\n- **Reporter**: team · TEACHER (id:cmqqh33x…)\n\n<!-- report-service ref:rpvawp7wvwz5 -->\n<!-- score-block\n{\n  \"score\": 39,\n  \"team\": true\n}\n-->";
+
+#[test]
+fn the_report_services_body_is_read_too() {
+    let p = parse(SERVICE_BODY);
+    assert_eq!(p.description, "In header remove site name");
+    assert_eq!(p.page.as_deref(), Some("https://x.balqalam.com/ar"));
+    assert_eq!(p.role.as_deref(), Some("TEACHER"));
+    assert!(p.team && !p.anonymous);
+    assert_eq!(p.score, Some(39));
 }
 
 #[test]
@@ -90,7 +103,7 @@ fn the_model_text_has_words_path_and_role_and_no_ids() {
 #[test]
 fn spam_with_haiku_nine_is_rejected() {
     assert_eq!(verdict(Some(ans("spam", 8)), Some(ans("spam", 9)), &signed_in()), Verdict::Reject);
-    assert_eq!(verdict(None, Some(ans("spam", 9)), &Facts { anonymous: true, ..Facts::default() }), Verdict::Reject);
+    assert_eq!(verdict(None, Some(ans("spam", 9)), &Facts { anonymous: true, gibberish: true, ..Facts::default() }), Verdict::Reject);
 }
 
 #[test]
@@ -99,6 +112,12 @@ fn spam_is_held_when_it_is_not_sure_or_not_agreed() {
     assert_eq!(verdict(Some(ans("spam", 9)), None, &signed_in()), Verdict::Hold, "the 2B alone never rejects");
     assert_eq!(verdict(Some(ans("bug", 9)), Some(ans("spam", 10)), &signed_in()), Verdict::Hold);
     assert_eq!(verdict(Some(ans("unclear", 9)), Some(ans("spam", 10)), &signed_in()), Verdict::Hold);
+}
+
+#[test]
+fn spam_that_reads_like_words_is_held() {
+    let f = Facts { gibberish: false, ..signed_in() };
+    assert_eq!(combine(None, Some(&ans("spam", 10)), &f, &cfg()).why, "spam_reads_like_words");
 }
 
 #[test]
@@ -367,6 +386,19 @@ fn a_row_carries_the_words_page_role_and_reason() {
 #[test]
 fn the_facts_come_from_the_body_only() {
     let f = facts_of(&parse(BODY));
-    assert!(f.team && !f.anonymous);
+    assert!(!f.team, "the demo school's team mark proves nothing");
+    assert!(!f.anonymous && !f.gibberish);
     assert_eq!(f.host.as_deref(), Some("demo.balqalam.com"));
+    assert!(facts_of(&parse(&BODY.replace("demo.", "alabidae."))).team);
+    assert!(facts_of(&parse(&BODY.replace("ADMIN", "DEVELOPER"))).team);
+}
+
+#[test]
+fn gibberish_is_random_keys_and_test_words_only() {
+    for bad in ["hhhejdcndncldks nv sdhvkdhfkds", "test test", "asdf", "!!! 123", "ههههههه"] {
+        assert!(gibberish(bad), "{bad}");
+    }
+    for fine in ["لم استطيع الدخول للحصة", "exam paper is not visible after creating the exam", "test exam is empty", "PDF html css broken", "error 500", "برفع الواجب هنا لكن مرات ما يظهر"] {
+        assert!(!gibberish(fine), "{fine}");
+    }
 }

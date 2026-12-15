@@ -18,9 +18,10 @@ pub struct Parsed {
     pub score: Option<i64>,
 }
 
-const SCORE_OPEN: &str = "<!-- score-block ";
+const SCORE_OPEN: &str = "<!-- score-block";
 
-/// The text before the first `---` line, the `**Page**` and `**Reporter**` lines, and the score block's JSON.
+/// The text before the first `---` line, the `**Page**` and `**Reporter**` lines, and the score block's JSON. Two writers are
+/// read: hogwarts's own pipeline (`**Page**: …`) and the shared report service (`- **Page**: …`, a list).
 #[must_use]
 pub fn parse(body: &str) -> Parsed {
     let mut p = Parsed { anonymous: true, ..Parsed::default() };
@@ -52,9 +53,9 @@ pub fn parse(body: &str) -> Parsed {
     p
 }
 
-/// `**Name**: value` -> value.
+/// `**Name**: value` or `- **Name**: value` -> value.
 fn field<'a>(line: &'a str, name: &str) -> Option<&'a str> {
-    let rest = line.strip_prefix("**")?.strip_prefix(name)?.strip_prefix("**")?;
+    let rest = line.strip_prefix("- ").unwrap_or(line).strip_prefix("**")?.strip_prefix(name)?.strip_prefix("**")?;
     Some(rest.trim_start().strip_prefix(':')?.trim())
 }
 
@@ -117,10 +118,42 @@ pub fn ours(host: &str) -> bool {
     host_in(host, "balqalam.com") || host_in(host, "databayt.org")
 }
 
-/// The facts the verdict rules need.
+/// The demo schools: anyone may sign in there, so the `team` mark both writers give their users proves nothing about the person.
+const DEMO_HOSTS: [&str; 2] = ["demo.balqalam.com", "demo.databayt.org"];
+
+/// The facts the verdict rules need. `team` is a real teammate: a developer anywhere, or a team mark earned off the demo schools.
 #[must_use]
 pub fn facts_of(p: &Parsed) -> Facts {
-    Facts { team: p.team, anonymous: p.anonymous, role: p.role.clone(), host: p.page.as_deref().and_then(host_of) }
+    let host = p.page.as_deref().and_then(host_of);
+    let demo = host.as_deref().is_some_and(|h| DEMO_HOSTS.contains(&h));
+    let developer = p.role.as_deref() == Some("DEVELOPER");
+    Facts { team: p.team && (developer || !demo), anonymous: p.anonymous, role: p.role.clone(), host, gibberish: gibberish(&p.description) }
+}
+
+const TEST_WORDS: [&str; 8] = ["test", "testing", "asdf", "qwerty", "hello", "hi", "تجربة", "اختبار"];
+
+/// A word of random keys: one letter throughout, or a long Latin word with almost no vowels.
+fn mashed(word: &str) -> bool {
+    let letters: Vec<char> = word.chars().collect();
+    if letters.len() >= 3 && letters.iter().all(|c| *c == letters[0]) {
+        return true;
+    }
+    let vowels = letters.iter().filter(|c| "aeiouy".contains(**c)).count();
+    letters.len() >= 6 && letters.iter().all(char::is_ascii_lowercase) && vowels * 6 < letters.len()
+}
+
+/// Whether the words mean nothing: no letters at all, only test words, or mostly mashed keys. The model's `spam` must agree with
+/// this before anything is rejected, so the rule leans to `false`.
+#[must_use]
+pub fn gibberish(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).collect();
+    if words.iter().all(|w| TEST_WORDS.contains(w)) {
+        return true;
+    }
+    let total: usize = words.iter().map(|w| w.chars().count()).sum();
+    let bad: usize = words.iter().filter(|w| mashed(w)).map(|w| w.chars().count()).sum();
+    bad * 10 >= total * 7
 }
 
 /// The text a model reads: the words, the page's path and the role. Never an id, a name or the full URL.

@@ -19,7 +19,7 @@ fn backs_support(a: &Answer, min: u8) -> bool {
     (is(a, "support") || is(a, "question")) && a.confidence >= min
 }
 
-/// `reject`: spam from every model that answered, Haiku among them and sure, from a reporter who is neither team nor in a role
+/// `reject`: spam from every model that answered, Haiku among them and sure, words that are gibberish by rule too, from a reporter who is neither team nor in a role
 /// that is never rejected. Destructive is never rejected.
 fn rejects(two_b: Option<&Answer>, haiku: Option<&Answer>, facts: &Facts, cfg: &Config) -> Result<(), &'static str> {
     let Some(h) = haiku else { return Err("haiku_missing") };
@@ -28,6 +28,9 @@ fn rejects(two_b: Option<&Answer>, haiku: Option<&Answer>, facts: &Facts, cfg: &
     }
     if h.confidence < cfg.reject_min {
         return Err("spam_unsure");
+    }
+    if !facts.gibberish {
+        return Err("spam_reads_like_words");
     }
     if facts.team {
         return Err("team_reporter");
