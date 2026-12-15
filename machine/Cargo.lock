@@ -2961,7 +2961,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "machine"
-version = "0.3.18"
+version = "0.3.19"
 dependencies = [
  "ammonia",
  "anyhow",
@@ -6754,6 +6754,7 @@ version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2088172d00f936c348d6a72f488dc2660ab3f507263a195df308a3c2383229f6"
 dependencies = [
+ "tracing",
  "whisper-rs-sys",
 ]
 
