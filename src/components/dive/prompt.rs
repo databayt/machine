@@ -4,6 +4,8 @@
 
 use std::fmt::Write as _;
 
+use crate::computer::Item;
+
 /// The planner's whole system prompt.
 pub(super) const SYSTEM: &str = r#"You operate the user's computer by writing short command lines. Each line runs the moment you finish it.
 
@@ -19,6 +21,7 @@ menu "File" > "Save"     choose from the app's menus
 scroll down|up|left|right [1-50] [#N]
 wait MS                  at most 10000
 look                     get a picture of the window next turn
+find "text"              list only the items with that text in their name
 say "text"               tell the user something short
 done "summary"           the whole task is finished
 
@@ -50,21 +53,34 @@ pub(super) struct Scene {
 /// Items without a name that only hold others. They cost tokens and say nothing.
 const EMPTY: [&str; 14] = ["AXGroup", "AXUnknown", "AXSplitGroup", "AXSplitter", "AXScrollBar", "AXLayoutArea", "AXImage", "AXStaticText", "AXValueIndicator", "AXCell", "AXColumn", "group", "pane", "element"];
 
-/// The executor's element list in the planner's form: `[12] AXButton "Save" at (10, 20)` becomes `#12 Button "Save"`.
-pub(super) fn items(listing: &str) -> String {
+/// The most items one turn shows, and the most letters of a name.
+const ITEMS_MAX: usize = 150;
+const NAME_MAX: usize = 100;
+
+fn empty(i: &Item) -> bool {
+    i.name.is_empty() && !i.password && EMPTY.contains(&i.role.as_str())
+}
+
+/// The list the planner reads: `#12 Button "Save"`. What says nothing is cut before the list is, and with `find` only
+/// the names that hold that text are left.
+pub(super) fn items(all: &[Item], find: Option<&str>) -> String {
+    let find = find.map(str::to_lowercase);
+    let wanted: Vec<&Item> = all.iter().filter(|i| !empty(i) && find.as_ref().is_none_or(|f| i.name.to_lowercase().contains(f.as_str()))).collect();
     let mut out = String::new();
-    for l in listing.lines() {
-        let Some((n, rest)) = l.strip_prefix('[').and_then(|l| l.split_once("] ")) else {
-            if l.starts_with("...") {
-                let _ = writeln!(out, "{l}");
-            }
-            continue;
-        };
-        let rest = rest.rfind(" at (").filter(|_| rest.ends_with(')')).map_or(rest, |i| &rest[..i]);
-        if EMPTY.iter().any(|e| rest.strip_prefix(e).is_some_and(|r| r.trim() == "\"\"" || (r.starts_with('/') && r.ends_with(" \"\"")))) {
-            continue;
+    for i in wanted.iter().take(ITEMS_MAX) {
+        // A quote in a name would look like its end.
+        let mut name: String = i.name.chars().take(NAME_MAX).map(|c| if c == '"' { '\'' } else { c }).collect();
+        if i.name.chars().count() > NAME_MAX {
+            name.push('…');
         }
-        let _ = writeln!(out, "#{n} {}", rest.strip_prefix("AX").unwrap_or(rest));
+        let sub = i.subrole.as_deref().map(|s| format!("/{s}")).unwrap_or_default();
+        let _ = writeln!(out, "#{} {}{sub} \"{name}\"{}", i.n, i.role.strip_prefix("AX").unwrap_or(&i.role), if i.password { " (password)" } else { "" });
+    }
+    if wanted.len() > ITEMS_MAX {
+        let _ = writeln!(out, "({} more; write find \"word\" to see the ones you need)", wanted.len() - ITEMS_MAX);
+    }
+    if let (Some(f), true) = (&find, wanted.is_empty()) {
+        let _ = writeln!(out, "(no item has {f:?} in its name)");
     }
     out.truncate(out.trim_end().len());
     out

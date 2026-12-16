@@ -43,7 +43,9 @@ fn only_text_and_the_end_are_read() {
 async fn the_real_planner_answers_in_commands() {
     use crate::dive::{brain::Brain as _, line::Feed, prompt};
     let mut c = super::Claude::start(&prompt::system()).unwrap();
-    tokio::time::sleep(std::time::Duration::from_secs(6)).await;
+    // `KUN_IDLE=290`: does a planner that waited that long still answer.
+    let idle = std::env::var("KUN_IDLE").ok().and_then(|s| s.parse().ok()).unwrap_or(6);
+    tokio::time::sleep(std::time::Duration::from_secs(idle)).await;
     let scenes = [
         (Some("افتح TextEdit واكتب فيه: مرحبا"), prompt::Scene { front: Some("Finder".into()), ..Default::default() }, vec![]),
         (None, prompt::Scene { app: Some("TextEdit".into()), front: None, list: "#0 Window \"Untitled\"\n#1 TextArea \"\"\n#2 Button \"Bold\"".into() }, vec!["open \"TextEdit\": done".to_owned()]),

@@ -32,6 +32,8 @@ pub(super) enum Line {
     Wait(u32),
     /// Ask for a fresh look, with a picture.
     Look,
+    /// Show only the items with this in their name.
+    Find(String),
     Say(String),
     Done(String),
 }
@@ -136,6 +138,7 @@ fn command(text: &str) -> Option<Line> {
         }
         "wait" => Line::Wait(r.word()?.parse().ok().filter(|ms| *ms <= WAIT_MAX)?),
         "look" => Line::Look,
+        "find" => Line::Find(short(r.quoted()?, NAME_MAX)?),
         "say" => Line::Say(short(r.quoted()?, TEXT_MAX)?),
         "done" => Line::Done(if r.end() { String::new() } else { r.quoted()? }),
         _ => return None,

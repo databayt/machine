@@ -155,17 +155,36 @@ async fn look_sends_a_picture_and_a_planner_that_never_acts_is_given_up() {
     assert_eq!(asked.len(), 6);
 }
 
+async fn instant(desk: &TestDesk, line: Line) -> Option<Phase> {
+    Session::new(&desk.hands, &|_| (), "x").instant(&line).await.map(|u| u.phase)
+}
+
 #[tokio::test]
 async fn an_instant_command_runs_in_the_app_in_front_and_follows_the_same_rules() {
     let desk = TestDesk::new(false);
-    let emit = |_: Update| ();
-    let go = |l: Line| async move { Session::new(&desk.hands, &emit, "x").instant(&l).await.phase };
-    assert_eq!(go(Line::Press("cmd+z".into())).await, Phase::Done);
+    assert_eq!(instant(&desk, Line::Press("cmd+z".into())).await, Some(Phase::Done));
     let desk = TestDesk::new(false);
-    let go = |l: Line| async move { (Session::new(&desk.hands, &emit, "x").instant(&l).await.phase, desk.acted()) };
-    assert_eq!(go(Line::Press("cmd+w".into())).await, (Phase::Declined, Vec::new()));
-    let desk = TestDesk::new(false);
+    assert_eq!(instant(&desk, Line::Press("cmd+w".into())).await, Some(Phase::Declined));
+    assert_eq!(desk.acted(), Vec::<String>::new());
     let scroll = Line::Scroll { direction: "down", amount: 10, spot: Spot::Focus };
-    assert_eq!(Session::new(&desk.hands, &emit, "x").instant(&scroll).await.phase, Phase::Done);
+    assert_eq!(instant(&desk, scroll).await, Some(Phase::Done));
     assert_eq!(desk.acted(), ["app_scroll 11 Focused 0 10"]);
+}
+
+#[tokio::test]
+async fn an_app_that_is_not_called_that_goes_to_the_planner() {
+    let desk = TestDesk::new(true);
+    assert_eq!(instant(&desk, Line::Open("تكست اديت".into())).await, None, "not a done that did nothing");
+    assert_eq!(instant(&desk, Line::Open("TextEdit".into())).await, Some(Phase::Done));
+}
+
+#[tokio::test]
+async fn find_shows_the_items_with_that_name() {
+    let desk = TestDesk::new(true);
+    let mut s = Script::of(&["open \"TextEdit\"", "find \"bod\"", "find \"nothing like it\"", "done"]);
+    let asked = Arc::clone(&s.asked);
+    run(&desk, &mut s).await;
+    let asked = asked.lock().unwrap();
+    assert!(asked[2].text.ends_with("#1 TextArea \"Body\"") && asked[2].picture.is_none(), "{}", asked[2].text);
+    assert!(asked[3].text.contains("no item has"), "{}", asked[3].text);
 }

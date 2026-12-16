@@ -15,10 +15,10 @@ use super::{
     act,
     brain::{Brain, Question},
     line::{Feed, LINES_MAX, Line},
-    prompt::{Scene, items, turn},
+    prompt::turn,
     types::{Phase, Update},
 };
-use crate::computer::{Content, ErrorCode, Fail, Hands};
+use crate::computer::{ErrorCode, Fail, Hands};
 
 /// The most looks one request gets.
 const TURNS_MAX: usize = 30;
@@ -45,14 +45,18 @@ enum Step {
 }
 
 pub(super) struct Session<'a> {
-    hands: &'a Hands,
+    pub(super) hands: &'a Hands,
     emit: Emit<'a>,
     task: &'a str,
     /// The app Kun works in.
-    app: Option<String>,
+    pub(super) app: Option<String>,
     allowed: Vec<String>,
+    /// The window of the last look, which the planner's numbers are from.
+    pub(super) window: Option<u64>,
     /// The next look takes a picture.
-    picture: bool,
+    pub(super) picture: bool,
+    /// The next look shows only these items.
+    pub(super) find: Option<String>,
 }
 
 async fn halted(hands: &Hands) {
@@ -63,7 +67,7 @@ async fn halted(hands: &Hands) {
 
 impl<'a> Session<'a> {
     pub(super) const fn new(hands: &'a Hands, emit: Emit<'a>, task: &'a str) -> Self {
-        Self { hands, emit, task, app: None, allowed: Vec::new(), picture: false }
+        Self { hands, emit, task, app: None, allowed: Vec::new(), window: None, picture: false, find: None }
     }
 
     /// Works on the task until it is done, stopped, declined or stuck. The last update is returned and not emitted.
@@ -90,22 +94,19 @@ impl<'a> Session<'a> {
         update(Phase::Failed, "too many steps")
     }
 
-    /// One command that needs no planner, in the app the person has in front.
-    pub(super) async fn instant(mut self, line: &Line) -> Update {
+    /// One command that needs no planner, in the app the person has in front. `None`: it did not work as said, such as
+    /// an app whose name is not quite that, and the planner should try.
+    pub(super) async fn instant(mut self, line: &Line) -> Option<Update> {
         if !matches!(line, Line::Open(_)) {
-            let Some(front) = self.hands.front().await else { return update(Phase::Failed, "no app is in front") };
-            if let Err(step) = self.allow(&front).await {
-                return match step {
-                    Step::End(end) => end,
-                    Step::Next(t) | Step::Again(t) => update(Phase::Failed, t),
-                };
+            let front = self.hands.front().await?;
+            if let Some(Step::End(end)) = self.allow(&front).await.ok()? {
+                return Some(end);
             }
             self.app = Some(front);
         }
-        match self.step(line).await {
-            Ok(Step::End(end)) => end,
-            Ok(_) => update(Phase::Done, act::say(line)),
-            Err(why) => update(Phase::Failed, why),
+        match self.step(line).await.ok()? {
+            Step::End(end) => Some(end),
+            Step::Next(_) | Step::Again(_) => Some(update(Phase::Done, act::say(line))),
         }
     }
 
@@ -202,10 +203,14 @@ impl<'a> Session<'a> {
     async fn step(&mut self, line: &Line) -> Result<Step, String> {
         match line {
             Line::Open(name) => return self.open(name).await,
-            Line::Look if self.app.is_none() => return Err("open an app first".to_owned()),
+            Line::Look | Line::Find(_) if self.app.is_none() => return Err("open an app first".to_owned()),
             Line::Look => {
                 self.picture = true;
                 return Ok(Step::Again("here it is".to_owned()));
+            }
+            Line::Find(t) => {
+                self.find = Some(t.clone());
+                return Ok(Step::Again("here they are".to_owned()));
             }
             Line::Wait(ms) => {
                 sleep(Duration::from_millis(u64::from(*ms))).await;
@@ -214,38 +219,38 @@ impl<'a> Session<'a> {
             _ => {}
         }
         let app = self.app.as_deref().ok_or("open an app first")?;
-        let Some((tool, args)) = act::call(line, app) else { return Err("that is not something to do in an app".to_owned()) };
+        let Some((tool, args)) = act::call(line, app, self.window) else { return Err("that is not something to do in an app".to_owned()) };
         match self.hands.call(tool, args).await {
             Ok(_) => Ok(Step::Next("done".to_owned())),
             Err(f) => over(f),
         }
     }
 
-    /// The person's yes to an app, asked once a request. `Err` is how the step ends.
-    async fn allow(&mut self, name: &str) -> Result<(), Step> {
+    /// The person's yes to an app, asked once a request. `Some`: they said no, or stopped.
+    async fn allow(&mut self, name: &str) -> Result<Option<Step>, String> {
         if self.allowed.iter().any(|a| a == name) {
-            return Ok(());
+            return Ok(None);
         }
         match self.hands.call("request_access", json!({ "apps": [name], "reason": self.task })).await {
             Ok(_) => {
                 self.allowed.push(name.to_owned());
-                Ok(())
+                Ok(None)
             }
-            Err(f) if f.code == ErrorCode::NotGranted => Err(Step::End(update(Phase::Declined, f.message))),
-            Err(f) => Err(over(f).unwrap_or_else(|why| Step::Again(format!("failed: {why}")))),
+            Err(f) if f.code == ErrorCode::NotGranted => Ok(Some(Step::End(update(Phase::Declined, f.message)))),
+            Err(f) => over(f).map(Some),
         }
     }
 
     async fn open(&mut self, name: &str) -> Result<Step, String> {
-        if let Err(step) = self.allow(name).await {
+        if let Some(step) = self.allow(name).await? {
             return Ok(step);
         }
         if let Err(f) = self.hands.call("open_application", json!({ "app": name, "action_summary": format!("open {name}") })).await {
             return over(f);
         }
-        self.app = Some(name.to_owned());
+        (self.app, self.window) = (Some(name.to_owned()), None);
         let until = Instant::now() + OPEN_WAIT;
-        while !self.hands.has_window(name).await {
+        while self.hands.window(name).await.is_none() {
             if self.hands.stopped() || Instant::now() >= until {
                 return Ok(Step::Again("it is open but shows no window yet".to_owned()));
             }
@@ -253,37 +258,6 @@ impl<'a> Session<'a> {
         }
         Ok(Step::Again("done".to_owned()))
     }
-
-    /// The state for the next turn. A picture goes along when the planner asked for one or the list says nothing.
-    async fn look(&mut self) -> (Scene, Option<(String, String)>) {
-        let Some(app) = self.app.clone() else {
-            return (Scene { front: self.hands.front().await, ..Scene::default() }, None);
-        };
-        let mut scene = Scene { app: Some(app.clone()), ..Scene::default() };
-        if !std::mem::take(&mut self.picture) {
-            if let Ok(c) = self.hands.call("app_ax_find", json!({ "app": app })).await {
-                scene.list = items(&text_of(&c));
-            }
-            if scene.list.lines().count() > 1 {
-                return (scene, None);
-            }
-        }
-        match self.hands.call("app_screenshot", json!({ "app": app })).await {
-            Ok(c) => {
-                scene.list = items(&text_of(&c));
-                let picture = c.into_iter().find_map(|c| if let Content::Image { data, mime } = c { Some((data, mime)) } else { None });
-                (scene, picture)
-            }
-            Err(f) => {
-                scene.list = format!("(the window could not be read: {})", f.message);
-                (scene, None)
-            }
-        }
-    }
-}
-
-fn text_of(content: &[Content]) -> String {
-    content.iter().filter_map(|c| if let Content::Text { text } = c { Some(text.as_str()) } else { None }).collect::<Vec<_>>().join("\n")
 }
 
 /// A failed call: the person's no and Stop end the request, the rest the planner may work around.

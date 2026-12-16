@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager as _, Runtime};
 
 use super::{
+    backend::Element,
     exec::Executor,
+    exec_app::one_line,
     protocol::{Content, ErrorCode, Fail, Request, Response},
 };
 use crate::{
@@ -15,6 +17,17 @@ use crate::{
     driver::{DriverKind, PermissionMode},
     model::Brain,
 };
+
+/// One thing in a window, as the planner's list needs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    pub n: u32,
+    pub role: String,
+    pub subrole: Option<String>,
+    /// On one line, whatever the app put in it.
+    pub name: String,
+    pub password: bool,
+}
 
 pub struct Hands {
     exec: Arc<Executor>,
@@ -49,12 +62,22 @@ impl Hands {
         self.exec.be(|b| b.frontmost_app()).await.ok().flatten().filter(|a| !a.is_self).map(|a| a.name)
     }
 
-    /// Whether the app shows a window yet.
-    pub async fn has_window(&self, app: &str) -> bool {
-        match self.call("app_list_windows", json!({ "app": app })).await.as_deref() {
-            Ok([Content::Text { text }, ..]) => serde_json::from_str::<Vec<Value>>(text).is_ok_and(|w| !w.is_empty()),
-            _ => false,
-        }
+    /// The window of an app to work in: its main one, if it shows any.
+    pub async fn window(&self, app: &str) -> Option<u64> {
+        let content = self.call("app_list_windows", json!({ "app": app })).await.ok()?;
+        let Some(Content::Text { text }) = content.first() else { return None };
+        let all: Vec<Value> = serde_json::from_str(text).ok()?;
+        let shown = || all.iter().filter(|w| w["on_screen"] == true);
+        shown().find(|w| w["main"] == true).or_else(|| shown().next()).or(all.first())?["id"].as_u64()
+    }
+
+    /// What the last look at a window found. The numbers are the ones an action takes.
+    #[must_use]
+    pub fn items(&self, window: u64) -> Vec<Item> {
+        self.exec.with(self.run.token(), |s| {
+            let item = |e: &Element| Item { n: e.index, role: e.role.clone(), subrole: e.subrole.clone(), name: one_line(&e.title), password: e.is_password };
+            s.snapshots.get(&window).map(|t| t.iter().map(item).collect()).unwrap_or_default()
+        })
     }
 
     /// Ends this run in the middle of whatever it does.

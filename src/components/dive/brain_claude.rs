@@ -67,9 +67,20 @@ fn read(line: &str) -> Piece {
     }
 }
 
+/// Why a turn gave nothing.
+enum Fault {
+    /// The process is gone or silent: another one may do.
+    Gone(String),
+    /// Claude said why, such as a used-up limit: another one would say the same.
+    Said(String),
+}
+
 pub(super) struct Claude {
     /// Held so that dropping the planner ends the process.
     _child: Child,
+    system: String,
+    /// It has answered, so it knows the task and cannot be replaced.
+    answered: bool,
     stdin: ChildStdin,
     out: Lines<BufReader<ChildStdout>>,
 }
@@ -102,20 +113,21 @@ impl Claude {
             .spawn()
             .map_err(|e| format!("Claude would not start: {e}"))?;
         let (stdin, stdout) = child.stdin.take().zip(child.stdout.take()).ok_or("Claude started without its pipes")?;
-        Ok(Self { _child: child, stdin, out: BufReader::new(stdout).lines() })
+        Ok(Self { _child: child, system: system.to_owned(), answered: false, stdin, out: BufReader::new(stdout).lines() })
     }
 
-    async fn turn(&mut self, q: &Question, out: &UnboundedSender<String>) -> Result<(), String> {
-        let gone = |e: std::io::Error| format!("Claude stopped answering: {e}");
+    async fn turn(&mut self, q: &Question, out: &UnboundedSender<String>) -> Result<(), Fault> {
+        let gone = |e: std::io::Error| Fault::Gone(format!("Claude stopped answering: {e}"));
         self.stdin.write_all(message(q).as_bytes()).await.map_err(gone)?;
         self.stdin.flush().await.map_err(gone)?;
         loop {
-            let line = timeout(QUIET, self.out.next_line()).await.map_err(|_| "Claude took too long to answer")?.map_err(gone)?;
-            match read(&line.ok_or("Claude ended before it answered; it may need you to sign in again")?) {
+            let line = timeout(QUIET, self.out.next_line()).await.map_err(|_| Fault::Gone("Claude took too long to answer".to_owned()))?.map_err(gone)?;
+            match read(&line.ok_or_else(|| Fault::Gone("Claude ended before it answered; it may need you to sign in again".to_owned()))?) {
                 Piece::Text(t) => {
+                    self.answered = true;
                     let _ = out.send(t);
                 }
-                Piece::End(end) => return end,
+                Piece::End(end) => return end.map_err(Fault::Said),
                 Piece::Other => {}
             }
         }
@@ -124,7 +136,17 @@ impl Claude {
 
 impl Brain for Claude {
     fn ask(&mut self, question: Question, out: UnboundedSender<String>) -> Answer<'_> {
-        Box::pin(async move { self.turn(&question, &out).await })
+        Box::pin(async move {
+            let done = match self.turn(&question, &out).await {
+                // It was started ahead and may have died while it waited. Nothing was said yet, so nothing runs twice.
+                Err(Fault::Gone(_)) if !self.answered => {
+                    *self = Self::start(&self.system.clone())?;
+                    self.turn(&question, &out).await
+                }
+                done => done,
+            };
+            done.map_err(|(Fault::Gone(why) | Fault::Said(why))| why)
+        })
     }
 }
 

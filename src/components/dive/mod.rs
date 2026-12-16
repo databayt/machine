@@ -29,6 +29,7 @@ mod brain_claude;
 mod check_macos;
 mod instant;
 mod line;
+mod look;
 #[cfg(target_os = "macos")]
 mod pill_macos;
 mod prompt;
@@ -41,7 +42,7 @@ mod types;
 
 #[cfg(target_os = "macos")]
 pub use check_macos::run as check;
-pub use types::{Phase, Update};
+pub use types::{Notice, Phase};
 
 use tauri::{
     Manager as _, Runtime,

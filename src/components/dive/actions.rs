@@ -1,5 +1,8 @@
 use std::{
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU32, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -10,7 +13,7 @@ use super::{
     instant::{instant, is_stop},
     prompt,
     session::Session,
-    types::{Phase, Update},
+    types::{Notice, Phase, Update},
 };
 use crate::computer::Hands;
 
@@ -27,6 +30,8 @@ const TASK_MAX: usize = 4_000;
 pub(super) struct Dive {
     current: Mutex<Option<Arc<Hands>>>,
     spare: Mutex<Option<(Instant, Claude)>>,
+    /// How many requests there have been.
+    count: AtomicU32,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -63,45 +68,50 @@ pub(super) async fn dive_ready(dive: State<'_, Dive>) -> Result<(), String> {
     Ok(())
 }
 
-/// `dive_ask` — starts a request. It ends the one before. Updates come on `dive://update`.
+/// `dive_ask` — starts a request and ends the one before. Returns its number; news of it comes on `dive://update`.
+/// `None`: the words were only "stop".
 #[tauri::command]
-pub(super) async fn dive_ask<R: Runtime>(app: AppHandle<R>, dive: State<'_, Dive>, text: String) -> Result<(), String> {
+pub(super) async fn dive_ask<R: Runtime>(app: AppHandle<R>, dive: State<'_, Dive>, text: String) -> Result<Option<u32>, String> {
     if !on() {
         return Err("computer use is not switched on in this version".to_owned());
     }
     dive.stop();
     let text = text.trim().to_owned();
     if text.is_empty() || is_stop(&text) {
-        return Ok(());
+        return Ok(None);
     }
     if text.chars().count() > TASK_MAX {
         return Err("that request is too long".to_owned());
     }
     let hands = Arc::new(Hands::new(&app).ok_or("computer use is not running")?);
     *lock(&dive.current) = Some(Arc::clone(&hands));
-    let quick = instant(&text);
-    let planner = if quick.is_none() { Some(dive.planner()?) } else { None };
+    let request = dive.count.fetch_add(1, Ordering::Relaxed) + 1;
     tauri::async_runtime::spawn(async move {
         let emit = |u: Update| {
-            if let Err(e) = app.emit(EVENT, u) {
+            if let Err(e) = app.emit(EVENT, Notice { request, phase: u.phase, text: u.text }) {
                 tracing::debug!("dive: could not emit: {e}");
             }
         };
-        let session = Session::new(&hands, &emit, &text);
-        let end = match (quick, planner) {
-            (Some(line), _) => session.instant(&line).await,
-            (None, Some(mut c)) => session.run(&mut c).await,
-            (None, None) => Update { phase: Phase::Failed, text: String::new() },
+        let dive = app.state::<Dive>();
+        let quick = match instant(&text) {
+            Some(line) => Session::new(&hands, &emit, &text).instant(&line).await,
+            None => None,
+        };
+        let end = match quick {
+            Some(end) => end,
+            None => match dive.planner() {
+                Ok(mut c) => Session::new(&hands, &emit, &text).run(&mut c).await,
+                Err(why) => Update { phase: Phase::Failed, text: why },
+            },
         };
         emit(end);
         // A newer request keeps its place.
-        let dive = app.state::<Dive>();
         let mut current = lock(&dive.current);
         if current.as_ref().is_some_and(|c| Arc::ptr_eq(c, &hands)) {
             *current = None;
         }
     });
-    Ok(())
+    Ok(Some(request))
 }
 
 /// `dive_stop` — ends the request that runs, in the middle of what it does. Returns whether there was one.

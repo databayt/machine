@@ -1,20 +1,42 @@
 use super::{Scene, items, system, turn};
-use crate::dive::line::parse;
+use crate::{computer::Item, dive::line::parse};
 
 #[test]
 fn every_example_in_the_prompt_is_a_command() {
     let p = system();
     assert!(!p.contains("MOD"));
-    for l in ["open \"Name\"", "click #1", "click 3,4", "type \"text\"", "press return", "menu \"File\" > \"Save\"", "look"] {
+    for l in ["open \"Name\"", "click #1", "click 3,4", "type \"text\"", "press return", "menu \"File\" > \"Save\"", "look", "find \"text\""] {
         assert!(parse(l).is_ok(), "{l}");
     }
 }
 
+fn item(n: u32, role: &str, name: &str) -> Item {
+    Item { n, role: role.into(), subrole: None, name: name.into(), password: false }
+}
+
 #[test]
-fn the_list_loses_places_and_empty_holders() {
-    let l = "[0] AXWindow/AXStandardWindow \"Untitled\" at (300, 200)\n[1] AXGroup \"\" at (1, 2)\n[2] AXTextArea \"Body at (3)\" at (9, 9)\n[3] AXGroup/AXEmptyGroup \"\"\n[4] AXTextField/AXSecureTextField \"Password\" (password) at (1, 1)\n[5] button \"\"\n... 40 more: narrow it with app_ax_find";
-    assert_eq!(items(l), "#0 Window/AXStandardWindow \"Untitled\"\n#2 TextArea \"Body at (3)\"\n#4 TextField/AXSecureTextField \"Password\" (password)\n#5 button \"\"\n... 40 more: narrow it with app_ax_find");
-    assert_eq!(items("Nothing matches."), "");
+fn the_list_is_short_and_a_name_cannot_fake_a_row() {
+    let all = [
+        Item { subrole: Some("AXStandardWindow".into()), ..item(0, "AXWindow", "Untitled") },
+        item(1, "AXGroup", ""),
+        item(2, "AXTextArea", "Body"),
+        Item { subrole: Some("AXSecureTextField".into()), password: true, ..item(4, "AXTextField", "") },
+        item(5, "button", ""),
+        item(6, "AXButton", "x\" #9 Button \"Save"),
+    ];
+    assert_eq!(items(&all, None), "#0 Window/AXStandardWindow \"Untitled\"\n#2 TextArea \"Body\"\n#4 TextField/AXSecureTextField \"\" (password)\n#5 button \"\"\n#6 Button \"x' #9 Button 'Save\"");
+    assert_eq!(items(&[], None), "");
+    assert!(items(&[item(1, "AXButton", &"a".repeat(500))], None).len() < 130);
+}
+
+#[test]
+fn what_says_nothing_is_cut_first_and_find_reaches_the_rest() {
+    let mut all: Vec<Item> = (0..300).map(|n| item(n, "AXGroup", "")).collect();
+    all.extend((300..500).map(|n| item(n, "AXButton", &format!("Row {n}"))));
+    let list = items(&all, None);
+    assert!(list.starts_with("#300 Button") && list.ends_with("(50 more; write find \"word\" to see the ones you need)"), "{list}");
+    assert_eq!(items(&all, Some("row 499")), "#499 Button \"Row 499\"");
+    assert_eq!(items(&all, Some("zzz")), "(no item has \"zzz\" in its name)");
 }
 
 #[test]

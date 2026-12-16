@@ -134,7 +134,7 @@ mod windows_uia;
 use std::sync::Arc;
 
 pub use backend::Permissions;
-pub use hands::Hands;
+pub use hands::{Hands, Item};
 #[cfg(target_os = "macos")]
 pub(crate) use config::OWN_EVENT;
 #[cfg(test)]

@@ -12,8 +12,9 @@ fn aim(args: &mut Value, spot: Spot) {
     }
 }
 
-/// The tool and its arguments, for the commands that are one action in one app.
-pub(super) fn call(line: &Line, app: &str) -> Option<(&'static str, Value)> {
+/// The tool and its arguments, for the commands that are one action in one app. The window is the one the planner's
+/// numbers are from.
+pub(super) fn call(line: &Line, app: &str, window: Option<u64>) -> Option<(&'static str, Value)> {
     let (tool, mut args, spot) = match line {
         Line::Click { spot, button, count } => ("app_click", json!({ "button": button, "count": count }), *spot),
         Line::Type { spot, text } => ("app_type", json!({ "text": text }), *spot),
@@ -24,6 +25,9 @@ pub(super) fn call(line: &Line, app: &str) -> Option<(&'static str, Value)> {
     };
     aim(&mut args, spot);
     args["app"] = json!(app);
+    if let Some(w) = window.filter(|_| !matches!(line, Line::Press(_) | Line::Menu(_))) {
+        args["window_id"] = json!(w);
+    }
     args["action_summary"] = json!(say(line));
     Some((tool, args))
 }
@@ -45,6 +49,7 @@ pub(super) fn say(line: &Line) -> String {
         Line::Scroll { direction, .. } => format!("scroll {direction}"),
         Line::Wait(ms) => format!("wait {ms}"),
         Line::Look => "look".to_owned(),
+        Line::Find(t) => format!("find \"{t}\""),
         Line::Say(t) | Line::Done(t) => t.clone(),
     }
 }
