@@ -10,7 +10,8 @@ use super::{
     linux_atspi::Atspi,
     linux_desktop::Entry,
     linux_roles::match_window,
-    linux_x11::X11,
+    linux_x11::{X11, Xw},
+    scale::Pt,
 };
 
 /// The apps on the accessibility bus that have a window, as the rest of the backend names apps.
@@ -48,6 +49,15 @@ pub(super) fn bus_windows(at: &Atspi, entries: &[Entry], app: &str) -> BResult<V
         }
     }
     Ok(out)
+}
+
+/// The window that shows at a point of the screen.
+pub(super) fn top_at(x: &X11, p: Pt) -> Option<Xw> {
+    x.stacking().into_iter().rev().find(|w| w.mapped && !w.minimized && within(w.rect.frame(), p))
+}
+
+fn within(f: [f64; 4], p: Pt) -> bool {
+    p.x >= f[0] && p.y >= f[1] && p.x < f[0] + f[2] && p.y < f[1] + f[3]
 }
 
 /// The accessibility window of an X11 window: same process, then the frame that matches its title and place.

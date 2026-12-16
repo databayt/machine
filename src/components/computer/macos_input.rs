@@ -173,7 +173,12 @@ pub(super) fn drag(sink: Sink, window: Option<u64>, from: Pt, to: Pt) -> BResult
         mouse.send(dragged, Pt { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along }, button, 1)?;
         pause(10);
     }
-    mouse.send(up, to, button, 1)
+    // Stopped half way: put it back where it was, not where it was going.
+    let end = if halt::stopped() { from } else { to };
+    if halt::stopped() {
+        mouse.send(dragged, from, button, 1)?;
+    }
+    mouse.send(up, end, button, 1)
 }
 
 /// Scroll lines at `at`: `dy > 0` scrolls down and `dx > 0` scrolls right, as the executor says (the wheel's own

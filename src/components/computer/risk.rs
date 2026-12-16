@@ -80,14 +80,13 @@ fn sort(e: &Element) -> Sort {
 }
 
 /// A short name on something that is not a button may be the text inside one ("Send" in a "Send" button). A longer
-/// one is content: the subject of a message may well contain "delete".
+/// one is content: the subject of a message may well contain "delete". A button or a link has no such limit, or a
+/// page could hide what it does behind more words.
 const QUIET_WORDS: usize = 3;
-const LINK_WORDS: usize = 5;
 
 fn named(e: &Element) -> Option<Reason> {
     let limit = match sort(e) {
         Sort::Editable => return None,
-        Sort::Pressable if matches!(e.role.as_str(), "AXLink" | "link") => LINK_WORDS,
         Sort::Pressable => usize::MAX,
         Sort::Quiet | Sort::Opaque => QUIET_WORDS,
     };

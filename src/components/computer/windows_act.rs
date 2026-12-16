@@ -22,11 +22,12 @@ use windows::Win32::{
 
 use super::{
     backend::{BResult, BackendError, Button, Element, Target},
+    halt,
     scale::Pt,
     windows_apps::{self, windows_of},
     windows_geom::wheel_delta,
     windows_keys::{self as keys, Key, Piece, VK_MENU},
-    windows_proc::{hwnd, id_of_pid, owner_of, require_drivable},
+    windows_proc::{hwnd, id_of_pid, owner_of, require_drivable, root_at},
     windows_menu, windows_pat as pat,
     windows_uia::{self as uia, Cache, El},
 };
@@ -199,12 +200,14 @@ pub(super) fn drag(window: u64, from: Pt, to: Pt) -> BResult<()> {
     let (target, start) = deepest(h, from);
     let (_, end) = deepest(h, to);
     post(target, 0x0201, MK_LBUTTON, lparam(start.x, start.y));
-    for i in 1..=10 {
+    for i in (1..=10).take_while(|_| !halt::stopped()) {
         let k = f64::from(i) / 10.0;
         let (x, y) = (f64::from(start.x) + f64::from(end.x - start.x) * k, f64::from(start.y) + f64::from(end.y - start.y) * k);
         post(target, WM_MOUSEMOVE, MK_LBUTTON, lparam(x.round() as i32, y.round() as i32));
         sleep(Duration::from_millis(8));
     }
+    // Stopped half way: let go where it began.
+    let end = if halt::stopped() { start } else { end };
     post(target, 0x0202, 0, lparam(end.x, end.y));
     Ok(())
 }
@@ -273,7 +276,13 @@ pub(super) fn focused(app: &str) -> BResult<Option<Element>> {
 pub(super) fn look(cache: &Cache, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
     match target {
         Target::Element(i) => Ok(Some(uia::describe(&cache.get(window.unwrap_or(0), i)?, 0))),
-        Target::Point(p) => Ok(uia::at_point(p).map(|e| uia::describe(&e, 0))),
+        // The hit test reads the top of the screen. A posted click goes to its own window, also a covered one, and the
+        // real pointer presses what is on top: when the two differ nobody knows what is there.
+        Target::Point(p) => {
+            let top = root_at(p);
+            let right = window.map_or_else(|| windows_of(app).iter().any(|w| w.id == top), |w| w == top);
+            Ok(uia::at_point(p).filter(|_| right).map(|e| uia::describe(&e, 0)))
+        }
         Target::Focused => focused(app),
     }
 }

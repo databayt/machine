@@ -23,11 +23,16 @@ fn ok(text: impl Into<String>) -> Step {
     Ok(vec![Content::text(text)])
 }
 
+/// A title as one line: a line break in it would look like a row of the list.
+pub(super) fn one_line(title: &str) -> String {
+    title.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 fn describe(e: &Element, geo: &Geometry) -> String {
     let at = geo.global_to_image(Pt { x: e.frame[0] + e.frame[2] / 2.0, y: e.frame[1] + e.frame[3] / 2.0 });
     let place = at.map_or(String::new(), |p| format!(" at ({}, {})", p.x.round(), p.y.round()));
     let sub = e.subrole.as_deref().map_or(String::new(), |s| format!("/{s}"));
-    format!("[{}] {}{sub} \"{}\"{}{place}", e.index, e.role, e.title, if e.is_password { " (password)" } else { "" })
+    format!("[{}] {}{sub} \"{}\"{}{place}", e.index, e.role, one_line(&e.title), if e.is_password { " (password)" } else { "" })
 }
 
 fn listing(elements: &[&Element], geo: &Geometry) -> String {

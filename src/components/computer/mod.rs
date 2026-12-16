@@ -58,6 +58,8 @@ mod macos_ax;
 #[cfg(target_os = "macos")]
 mod macos_capture;
 #[cfg(target_os = "macos")]
+mod macos_hit;
+#[cfg(target_os = "macos")]
 mod macos_input;
 #[cfg(target_os = "macos")]
 mod macos_keys;
@@ -95,6 +97,7 @@ mod review;
 mod risk;
 mod risk_shell;
 mod risk_words;
+mod risk_words_more;
 mod scale;
 mod server;
 mod tools;

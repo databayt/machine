@@ -149,6 +149,10 @@ pub(super) fn drag(from: Pt, to: Pt) -> BResult<()> {
         send(&[move_event(Pt { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k })])?;
         pause(Duration::from_millis(12));
     }
+    // Stopped half way: put it back where it was, not where it was going.
+    if halt::stopped() {
+        send(&[move_event(from)])?;
+    }
     pause(TAP);
     send(&[mouse(MOUSEEVENTF_LEFTUP, 0, 0, 0)])
 }

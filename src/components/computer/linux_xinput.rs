@@ -160,6 +160,10 @@ pub(super) fn drag(x: &X11, from: Pt, to: Pt) -> BResult<()> {
         pointer_move(x, Pt { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k })?;
         pause(Duration::from_millis(12));
     }
+    // Stopped half way: put it back where it was, not where it was going.
+    if halt::stopped() {
+        pointer_move(x, from)?;
+    }
     pointer_button(x, Button::Left, false)
 }
 

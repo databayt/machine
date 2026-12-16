@@ -18,9 +18,10 @@ fn a_press_is_judged_by_the_name_of_what_is_there() {
         ("AXGroup", "Pay now", asks(Reason::Pay)),
         ("AXButton", "Bold", Verdict::Go),
         ("AXButton", "", asks(Reason::Unknown)),
+        // The page chooses how long a link is, so length is no excuse.
+        ("AXLink", "How to delete a file from your computer", asks(Reason::Delete)),
         // Content that happens to hold the word.
         ("AXStaticText", "Please send me the report tomorrow", Verdict::Go),
-        ("AXLink", "How to delete a file from your computer", Verdict::Go),
         ("AXTextArea", "send delete pay", Verdict::Go),
         ("AXRow", "", Verdict::Go),
         // The window itself: the app shows no elements there.

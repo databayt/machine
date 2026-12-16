@@ -222,7 +222,9 @@ impl Backend for LinuxBackend {
         }
     }
     fn look(&self, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
-        let w = window.map_or_else(|| self.first_window(app), Ok)?;
+        // The real pointer presses what is on top, which may not be this app's.
+        let top = if let (None, Target::Point(p)) = (window, target) { Some(linux_win::top_at(&*self.x11()?, p).filter(|t| self.app_id(t.pid) == app)) } else { None };
+        let Some(w) = top.map_or_else(|| window.map_or_else(|| self.first_window(app), Ok).map(Some), |t| Ok(t.map(|t| u64::from(t.id))))? else { return Ok(None) };
         self.element_for(w, target)?.map(|el| self.at.describe(&el, 0)).transpose()
     }
     fn pointer_position(&self) -> BResult<Pt> {

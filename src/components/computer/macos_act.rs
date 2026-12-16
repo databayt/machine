@@ -7,7 +7,7 @@ use objc2_core_foundation::{CFRetained, CFString};
 
 use super::{
     backend::{BResult, BackendError, Button, Element, Target},
-    macos_apps, macos_ax as ax,
+    macos_apps, macos_ax as ax, macos_hit as hit,
     macos_input::{self as input, Sink},
     macos_keys::parse_chord,
     scale::Pt,
@@ -26,7 +26,7 @@ fn aim(cache: &ax::Cache, window: u64, pid: i32, frame: [f64; 4], target: Target
             let point = ax::center(ax::frame_of(&el));
             Aim { element: Some(el), point }
         }
-        Target::Point(point) => Aim { element: ax::element_at(pid, point), point },
+        Target::Point(point) => Aim { element: hit::element_at(pid, point), point },
         Target::Focused => {
             let el = ax::focused_of(pid);
             let point = el.as_deref().map_or_else(|| ax::center(frame), |e| ax::center(ax::frame_of(e)));
@@ -128,7 +128,9 @@ pub(super) fn look(cache: &ax::Cache, app: &str, window: Option<u64>, target: Ta
     input::require_trusted()?;
     let found = match target {
         Target::Element(i) => Some(cache.get(window.unwrap_or(0), i)?),
-        Target::Point(p) => ax::element_at(macos_apps::pid_of(app)?, p),
+        // The real pointer lands on whatever is on top, which may be another app's window or a system question.
+        Target::Point(p) if window.is_none() => hit::top_element_at(macos_apps::pid_of(app)?, p),
+        Target::Point(p) => hit::element_at(macos_apps::pid_of(app)?, p),
         Target::Focused => ax::focused_of(macos_apps::pid_of(app)?),
     };
     Ok(found.map(|e| ax::describe(&e, 0)))

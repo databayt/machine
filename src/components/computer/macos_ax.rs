@@ -17,7 +17,7 @@ use super::{
 const MAX_NODES: usize = 500;
 const MAX_DEPTH: usize = 16;
 const CACHE_WINDOWS: usize = 16;
-const TIMEOUT_SECS: f32 = 1.5;
+pub(super) const TIMEOUT_SECS: f32 = 1.5;
 /// How far apart (points) two frames of the same window may be.
 const FRAME_TOLERANCE: f64 = 2.5;
 
@@ -273,19 +273,4 @@ pub(super) fn press_menu(pid: i32, path: &[String]) -> BResult<()> {
         current = item;
     }
     Err(BackendError::NotFound("the menu path is empty".to_owned()))
-}
-
-/// An element's point, for an `AXUIElement` hit-test at a position.
-#[must_use]
-pub(super) fn element_at(pid: i32, p: super::scale::Pt) -> Option<CFRetained<AXUIElement>> {
-    let mut out: *const AXUIElement = std::ptr::null();
-    // SAFETY: `out` is a valid out pointer; on success the call hands back a retained element.
-    let err = unsafe { app_element(pid).copy_element_at_position(narrow(p.x), narrow(p.y), NonNull::from(&mut out)) };
-    // SAFETY: a non-null element from a successful call is owned by us.
-    NonNull::new(out.cast_mut()).filter(|_| err == AXError::Success).map(|p| unsafe { CFRetained::from_raw(p) })
-}
-
-#[allow(clippy::cast_possible_truncation, reason = "screen coordinates fit an f32 exactly enough for a hit test")]
-fn narrow(v: f64) -> f32 {
-    v as f32
 }

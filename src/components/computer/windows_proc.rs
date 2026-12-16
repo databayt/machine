@@ -5,11 +5,11 @@
 
 use windows::{
     Win32::{
-        Foundation::{CloseHandle, ERROR_ACCESS_DENIED, HANDLE, HWND},
+        Foundation::{CloseHandle, ERROR_ACCESS_DENIED, HANDLE, HWND, POINT},
         Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation},
         Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW},
         System::Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW},
-        UI::WindowsAndMessaging::GetWindowThreadProcessId,
+        UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetWindowThreadProcessId, WindowFromPoint},
     },
     core::{PCWSTR, PWSTR},
 };
@@ -23,6 +23,14 @@ use super::{
 #[must_use]
 pub(super) fn id_of(h: HWND) -> u64 {
     h.0 as usize as u64
+}
+
+/// The top-level window that shows at a point of the screen (0 when there is none).
+#[must_use]
+#[allow(clippy::cast_possible_truncation, reason = "screen coordinates are small")]
+pub(super) fn root_at(p: super::scale::Pt) -> u64 {
+    // SAFETY: two plain lookups; a point with no window gives a null handle, which both accept.
+    id_of(unsafe { GetAncestor(WindowFromPoint(POINT { x: p.x.round() as i32, y: p.y.round() as i32 }), GA_ROOT) })
 }
 
 /// The handle behind a window id.
