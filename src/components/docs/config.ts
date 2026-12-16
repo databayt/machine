@@ -21,6 +21,7 @@ import { COMPUTE_PAGES } from "./stations/compute/index.ts"
 import { FALLBACKS_PAGES } from "./stations/fallbacks.ts"
 import { LANES_PAGES } from "./stations/lanes.ts"
 import { LEDGER } from "./stations/ledger.ts"
+import { PASSES_PAGES } from "./stations/passes.ts"
 import { PROMPT } from "./stations/prompt.ts"
 import { STEPS } from "./stations/steps.ts"
 import { OUTREACH_LINE } from "./stations/outreach-line.ts"
@@ -51,8 +52,8 @@ export interface Block {
   phases?: Phase[]
   /** What each card of the chart tells in its dialog, by the card's English text (step-dialog.tsx). A chart without it has no dialogs. */
   details?: Record<string, StepDetail>
-  /** A drawn network (lanes-map.tsx). */
-  network?: "lanes"
+  /** A drawn network (lanes-map.tsx, passes-map.tsx). */
+  network?: "lanes" | "passes"
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
   /** A Discuss line that starts a plan-only chat about the whole page (slots.tsx `DiscussPage`, discuss-pure.ts `pagePrompt`). */
@@ -140,6 +141,7 @@ export const PAGES: Page[] = [
   ...GATE,
   ...LANES_PAGES,
   ...FALLBACKS_PAGES,
+  ...PASSES_PAGES,
   ...PROMPT,
   ...GABRIEL,
   ...DEPARTMENT,
