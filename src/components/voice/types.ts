@@ -107,7 +107,11 @@ export type Transcript = { text: string,
 /**
  * ISO code whisper settled on (`ar`, `en`, ...).
  */
-language: string, millis: number, };
+language: string, millis: number, 
+/**
+ * Decoded in the pause before the key was released (`early.rs`).
+ */
+early: boolean, };
 
 /**
  * Which kind of turn a row measures, and so where its clock started.

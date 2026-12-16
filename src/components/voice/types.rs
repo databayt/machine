@@ -76,6 +76,8 @@ pub struct Transcript {
     /// ISO code whisper settled on (`ar`, `en`, ...).
     pub language: String,
     pub millis: u32,
+    /// Decoded in the pause before the key was released (`early.rs`).
+    pub early: bool,
 }
 
 /// What a streaming dictation session tells the page, each tagged with the session id. Events of a

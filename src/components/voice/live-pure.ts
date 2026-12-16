@@ -50,6 +50,9 @@ export function tailSamples(chunks: readonly Float32Array[], sampleRate: number,
   return out
 }
 
+/** Everything captured, as one array. */
+export const allSamples = (chunks: readonly Float32Array[]): Float32Array => tailSamples(chunks, 1, Infinity)
+
 /** Seconds of audio in the chunks. */
 export function secondsOf(chunks: readonly Float32Array[], sampleRate: number): number {
   let total = 0

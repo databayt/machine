@@ -54,6 +54,7 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
   const draft = useRef<string | null>(null)
   const anchor = useRef<HTMLSpanElement>(null)
   const written = useRef(0)
+  const take = useRef("") // the dictation that is recording, for its early text
   const primed = useRef<Promise<LiveRecording> | null>(null) // a microphone opened before the hold is certain
   const keys = useRef<VoiceKeys>({ ready: () => false, open: () => false, written: () => 0, untype: () => {}, begin: async () => {}, finish: async () => {}, cancel: () => false, prime: () => {}, unprime: () => {} })
   useVoiceKeys(anchor, keys)
@@ -114,12 +115,14 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
   function record() {
     performance.mark("voice-press")
     void voiceWarm(smallModel()).catch(() => {}) // the models load while the person is still talking
+    const id = (take.current = crypto.randomUUID())
     return startLiveRecording({
       lang,
       context: context ?? {},
       onDraft: (d) => {
         if (mode.current !== "idle") showDraft(d)
       },
+      onPause: (pcm, rate) => transcribe(pcm, rate, { lang, model: smallModel(), ...context, early: id }),
     })
   }
 
@@ -187,12 +190,12 @@ export function VoiceDictation({ lang, onTranscript, context, onDraft, polish, o
       performance.mark("voice-stopped")
       // One pass over the whole clip, on the more accurate model when it is on disk.
       const small = smallModel()
-      const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context })
+      const result = await transcribe(pcm, sampleRate, { lang, model: small, ...context, take: take.current })
       if (result.text && !discarded.current) {
         const fixed = polish ? polish(result.text) : result.text
         written.current++
         onTranscript(fixed) // the words are in the box now; the cleanup never holds the button
-        markText({ lang: result.language, model: small ?? "base", audioMs: (pcm.length / sampleRate) * 1000, ...opened, stoppedMs: measured("voice-release", "voice-stopped"), decodeMs: result.millis })
+        markText({ lang: result.language, model: small ?? "base", audioMs: (pcm.length / sampleRate) * 1000, ...opened, stoppedMs: measured("voice-release", "voice-stopped"), decodeMs: result.millis, early: result.early })
         // A private department keeps the deterministic text (voiceClean answers null).
         if (context?.dept) void cleanUp(fixed, context.dept)
         else logTiming(false)

@@ -34,6 +34,10 @@ export type TranscribeOptions = {
   block?: string
   /** A live draft: base model, one greedy pass; Rust refuses it at once when another draft is running. */
   partial?: boolean
+  /** A decode of the start of dictation `early` while it still records: kept in Rust for its release (`early.rs`). */
+  early?: string
+  /** The whole clip of dictation `take`: Rust answers with its early text when nothing was said after it. */
+  take?: string
   /** A private chat: the audio stays on this computer and is never saved as an eval clip. */
   private?: boolean
 }
@@ -58,6 +62,8 @@ export async function transcribe(
       ...(o.sub ? { "x-sub": o.sub } : {}),
       ...(o.block ? { "x-block": o.block } : {}),
       ...(o.partial ? { "x-partial": "1" } : {}),
+      ...(o.early ? { "x-early": o.early } : {}),
+      ...(o.take ? { "x-take": o.take } : {}),
       ...(o.private ? { "x-private": "1" } : {}),
     },
   })

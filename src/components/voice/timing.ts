@@ -21,6 +21,8 @@ export interface DictationMeta {
   draftMs?: number
   stoppedMs?: number
   decodeMs?: number
+  /** The words were decoded in the pause before the release. */
+  early?: boolean
 }
 /** A span for the row: absent, never null. */
 export const measured = (from: string, to: string) => span(from, to) ?? undefined

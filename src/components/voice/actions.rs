@@ -4,17 +4,14 @@ use tauri::{
 };
 
 use super::{
-    actions_converse, actions_who, audio, engine,
-    flight::FLIGHT,
-    hotwords, model,
+    actions_converse, actions_hear, actions_who, audio, engine, hotwords, model,
     model::{Model, ModelEvent},
-    queries::{STATUS, header, kun_home, scope_from, scope_of, status_now},
+    queries::{STATUS, header, kun_home, scope_from, status_now},
     converse::CURRENT,
     session::{self, SessionConfig, Slot, WhisperTranscriber},
     transcript::parse_hint,
     tts, turnlog,
-    types::{SessionEvent, Transcript, VoiceError, VoiceStatus},
-    validation,
+    types::{SessionEvent, VoiceError, VoiceStatus},
 };
 
 /// The one dictation session that is current.
@@ -69,76 +66,6 @@ async fn download_model(
         let _ = (model, on_progress);
         Err(VoiceError::NotBuilt)
     }
-}
-
-/// `transcribe` — raw body: little-endian f32 mono samples. Headers: `x-rate` (Hz of the
-/// samples), `x-lang` (`ar` / `en` / `auto`), optional `x-model` (`base` default / `small`),
-/// optional `x-dept` (the department whose phrases become hotwords) and `x-repo`, `x-sub`, `x-block`
-/// (what the chat is about: their names lead the hotwords). `x-partial: 1` is a live draft: it always
-/// runs on the `base` model, one greedy pass, and returns [`VoiceError::PartialBusy`] at once when a
-/// draft or a final pass is already running. `x-warm: 1` transcribes nothing: it loads `x-model` and
-/// the draft model behind the reply, so the first pass of a dictation does not wait for a cold load.
-#[tauri::command]
-async fn transcribe(request: Request<'_>) -> Result<Transcript, VoiceError> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err(VoiceError::Invalid("send raw PCM bytes"));
-    };
-    if header(&request, "x-warm").is_some_and(|v| v.trim() == "1") {
-        warm_behind(Model::parse(header(&request, "x-model"))?);
-        return Ok(Transcript { text: String::new(), language: String::new(), millis: 0 });
-    }
-    let partial = header(&request, "x-partial").is_some_and(|v| v.trim() == "1");
-    let _busy = crate::health::busy();
-    let _pass = if partial { FLIGHT.partial()? } else { FLIGHT.final_pass() };
-    let rate: u32 = header(&request, "x-rate")
-        .and_then(|v| v.parse().ok())
-        .ok_or(VoiceError::Invalid("x-rate header"))?;
-    let hint = parse_hint(header(&request, "x-lang"));
-    let pcm = audio::prepare(bytes, rate)?;
-    let model = if partial { Model::DEFAULT } else { Model::parse(header(&request, "x-model"))? };
-    let path = model::model_path(model);
-    if !cfg!(feature = "voice") {
-        return Err(VoiceError::NotBuilt);
-    }
-    if !model::is_ready(&path, model) {
-        return Err(VoiceError::NoModel);
-    }
-    let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
-    let scope = scope_of(&request);
-    let words = hotwords::hotword_list_in(&vocab, &scope.as_scope());
-    let cfg = engine::load_config();
-    let local = engine::WhisperLocal { path, partial };
-    // A draft never leaves the computer and never waits for a remote worker; a private department's audio never leaves at all.
-    let dept = header(&request, "x-dept").map(str::to_owned);
-    let private_chat = header(&request, "x-private").is_some_and(|v| v.trim() == "1");
-    let remote = if !partial && !private_chat && engine::wants_vibevoice(cfg, pcm.len()) && validation::audio_may_leave(dept.as_deref()).await {
-        engine::VibeVoiceRemote::from_process().ok()
-    } else {
-        None
-    };
-    let heard = engine::with_fallback(remote.as_ref(), &local, &pcm, hint, &words).await?;
-    if !partial {
-        let lang = hint.unwrap_or(&heard.language);
-        validation::capture(&validation::Heard { raw: bytes, rate, lang, dept: dept.as_deref(), private_chat, draft: &heard.text });
-    }
-    Ok(heard)
-}
-
-/// Loads `model` and the draft model, those that are on disk, on a blocking thread.
-fn warm_behind(model: Model) {
-    let paths: Vec<_> = [model, Model::DEFAULT]
-        .into_iter()
-        .map(|m| (model::model_path(m), m))
-        .filter(|(path, m)| model::is_ready(path, *m))
-        .map(|(path, _)| path)
-        .collect();
-    tokio::task::spawn_blocking(move || {
-        for path in paths {
-            if let Err(e) = engine::warm(&path) {
-                tracing::warn!("voice warm-up: {e}");
-            }
-        }
-    });
 }
 
 /// `voice_session_start` — begins a streaming dictation: the page then sends small chunks with
@@ -275,7 +202,7 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
     tauri::generate_handler![
         voice_status,
         download_model,
-        transcribe,
+        actions_hear::transcribe,
         voice_session_start,
         voice_session_feed,
         voice_session_stop,

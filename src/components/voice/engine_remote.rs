@@ -121,7 +121,7 @@ impl VibeVoiceRemote {
                     let raw = client.get(url).send().await.map_err(|e| err(&e))?.text().await.map_err(|e| err(&e))?;
                     let text = parse_output(&raw)?;
                     let language = lang.unwrap_or("auto").to_owned();
-                    return Ok(Transcript { text, language, millis: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX) });
+                    return Ok(Transcript { text, language, millis: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX), early: false });
                 }
                 "failed" | "cancelled" => return Err(err(&format!("job {}", job.status))),
                 _ => {}

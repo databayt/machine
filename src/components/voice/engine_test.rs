@@ -5,7 +5,7 @@ impl SttEngine for Fake {
     fn transcribe<'a>(&'a self, _: &'a [f32], _: Option<&'a str>, _: &'a [String]) -> impl Future<Output = Result<Transcript, VoiceError>> + Send + 'a {
         let r = self.0;
         async move {
-            r.map(|t| Transcript { text: t.into(), language: "en".into(), millis: 1 }).map_err(|()| VoiceError::Model("boom".into()))
+            r.map(|t| Transcript { text: t.into(), language: "en".into(), millis: 1, early: false }).map_err(|()| VoiceError::Model("boom".into()))
         }
     }
 }

@@ -4,8 +4,9 @@
 import { isTauri } from "@tauri-apps/api/core"
 
 import { transcribe, type TranscribeOptions, type VoiceLang } from "./actions"
+import { EARLY_MAX_SECONDS, pauseWatch } from "./early-pure"
 import { setLevel } from "./level"
-import { PARTIAL_EVERY_MS, PARTIAL_FIRST_LOOK_MS, PARTIAL_HURRY_SECONDS, PARTIAL_MIN_SECONDS, PARTIAL_RETRY_MS, PARTIAL_SECONDS, agree, draftLang, draftOf, draftText, levelOf, secondsOf, tailSamples } from "./live-pure"
+import { PARTIAL_EVERY_MS, PARTIAL_FIRST_LOOK_MS, PARTIAL_HURRY_SECONDS, PARTIAL_MIN_SECONDS, PARTIAL_RETRY_MS, PARTIAL_SECONDS, agree, allSamples, draftLang, draftOf, draftText, levelOf, secondsOf, tailSamples } from "./live-pure"
 
 const WORKLET = `class Tap extends AudioWorkletProcessor {
   process(inputs) { const c = inputs[0] && inputs[0][0]; if (c) this.port.postMessage(c.slice(0)); return true }
@@ -23,6 +24,8 @@ export interface LiveOptions {
   context: Pick<TranscribeOptions, "dept" | "repo" | "sub" | "block">
   /** The draft changed (committed words + the unstable tail of the last ≤20 s). */
   onDraft: (text: string) => void
+  /** The person paused: the clip so far, to decode before the release. The next pause waits for this one to settle. */
+  onPause?: (pcm: Float32Array, sampleRate: number) => Promise<unknown>
 }
 
 /** Starts the microphone and the rolling draft. A partial that fails (busy, no model) is ignored; the next one tries again. */
@@ -38,6 +41,9 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
   const source = ctx.createMediaStreamSource(stream)
   const node = new AudioWorkletNode(ctx, "kun-tap-live")
   const chunks: Float32Array[] = []
+  const sampleRate = ctx.sampleRate
+  const pause = pauseWatch(sampleRate)
+  let early = false // an early decode is running
   let squares = 0
   let counted = 0
   setLevel(0)
@@ -46,13 +52,20 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
     chunks.push(e.data)
     for (const v of e.data) squares += v * v
     counted += e.data.length
+    const paused = pause.feed(e.data)
+    if (paused && !early && o.onPause && secondsOf(chunks, sampleRate) <= EARLY_MAX_SECONDS) {
+      early = true
+      pause.offered()
+      void o.onPause(allSamples(chunks), sampleRate).catch(() => {}).finally(() => {
+        early = false
+      })
+    }
     if (counted >= ctx.sampleRate / 20) {
       setLevel(levelOf(squares, counted))
       squares = counted = 0
     }
   }
   source.connect(node)
-  const sampleRate = ctx.sampleRate
 
   let live = true
   let inFlight = false
@@ -112,14 +125,7 @@ export async function startLiveRecording(o: LiveOptions): Promise<LiveRecording>
       node.disconnect()
       stream.getTracks().forEach((t) => t.stop())
       await ctx.close()
-      const total = chunks.reduce((n, c) => n + c.length, 0)
-      const pcm = new Float32Array(total)
-      let at = 0
-      for (const c of chunks) {
-        pcm.set(c, at)
-        at += c.length
-      }
-      return { pcm, sampleRate }
+      return { pcm: allSamples(chunks), sampleRate }
     },
   }
 }

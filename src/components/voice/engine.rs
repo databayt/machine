@@ -84,7 +84,7 @@ impl SttEngine for WhisperLocal {
                 tokio::task::spawn_blocking(move || whisper::transcribe(&path, &pcm, hint.as_deref(), &prompt, partial))
                     .await
                     .map_err(|e| VoiceError::Whisper(e.to_string()))??;
-            Ok(Transcript { text, language, millis: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX) })
+            Ok(Transcript { text, language, millis: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX), early: false })
         }
     }
 }

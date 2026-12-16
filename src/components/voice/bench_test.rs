@@ -220,3 +220,36 @@ fn voice_bench_stream() {
     engine::evict_all();
     println!("{:<12} WER {:.0}%   stop->closed: median {:.0} ms, worst {:.0} ms", "TOTAL", wer(errors, total) * 100.0, stops[stops.len() / 2], stops[stops.len() - 1]);
 }
+
+/// Quiet room, so a clip ends the way a held Space does: the last word, then a moment before the key comes up.
+fn room(ms: usize) -> Vec<f32> {
+    (0..16 * ms).map(|i| if i % 3 == 0 { 0.0006 } else { -0.0003 }).collect()
+}
+
+/// The early text of a dictation (`early.rs`): every 240 ms pause of a clip is offered as the page would. One with speech
+/// after it must be refused; the last one must stand, with the words of the whole clip.
+#[test]
+#[ignore = "needs models and clips on this computer"]
+fn voice_bench_early() {
+    use super::early::only_quiet_after;
+    const PAUSE: usize = 16 * 240;
+    let path = ready_models().into_iter().find(|(m, _)| m.id() == "small").or_else(|| ready_models().into_iter().next()).expect("a model").1;
+    engine::warm(&path).expect("load");
+    let decode = |pcm: &[f32], hint| engine::run_blocking(&path, &pad_for_whisper(pcm.to_vec()), hint, "", false).expect("decode").0;
+    for c in load_clips() {
+        let loud = c.pcm.chunks(480).rposition(|w| super::audio::rms(w) > 0.01).expect("speech");
+        let end = (loud + 1) * 480;
+        let pcm = [&c.pcm[..end.min(c.pcm.len())], &room(600)].concat();
+        let pauses: Vec<usize> = (PAUSE..end).step_by(480).filter(|&at| pcm[at - PAUSE..at].chunks(480).all(|w| super::audio::rms(w) < 0.0025)).collect();
+        let kept = pauses.iter().filter(|&&at| only_quiet_after(&pcm, at, 16_000)).count();
+        assert!(only_quiet_after(&pcm, end + PAUSE, 16_000), "{}: the last pause was refused", c.name);
+        let t = Instant::now();
+        let whole = decode(&pcm, c.hint);
+        let took = ms(t.elapsed());
+        let early = decode(&pcm[..end + PAUSE], c.hint);
+        let (e, n) = word_errors(&whole, &early);
+        println!("{:<12} {} pauses inside, {kept} wrongly kept; whole {took:.0} ms; {e} of {n} words differ", c.name, pauses.len());
+        assert_eq!(kept, 0, "{}: words after a pause would be lost", c.name);
+    }
+    engine::evict_all();
+}

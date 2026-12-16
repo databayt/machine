@@ -7,10 +7,12 @@
 
 mod actions;
 mod actions_converse;
+mod actions_hear;
 mod actions_who;
 pub mod audio;
 pub mod converse;
 pub mod ear;
+mod early;
 pub mod engine;
 pub mod eval;
 mod flight;

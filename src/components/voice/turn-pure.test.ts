@@ -40,3 +40,8 @@ test("dictationRow: the microphone and speech model timings ride along when meas
   const row = dictationRow({ release: 100, text: 900 }, { micMs: 120, stoppedMs: 30, decodeMs: 700 })
   assert.deepEqual(row.ms, { transcript: 800, mic: 120, stopped: 30, decode: 700 })
 })
+
+test("dictationRow: early is written only for words decoded before the release", () => {
+  assert.equal(dictationRow({ release: 0, text: 90 }, { early: true }).early, true)
+  assert.equal("early" in dictationRow({ release: 0, text: 900 }, { early: false }), false)
+})

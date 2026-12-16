@@ -5,7 +5,7 @@
 import type { TurnRow } from "./types.ts"
 
 /** What the page sends: Rust stamps the time, and `forced` is the conversation loop's own. */
-export type TurnRowInput = Omit<TurnRow, "at" | "forced">
+export type TurnRowInput = Omit<TurnRow, "at" | "forced"> & { early?: boolean }
 
 /** Whole milliseconds from `from` to `to`, never negative; undefined when either mark is missing. */
 function offset(from: number, to: number | undefined): number | undefined {
@@ -21,7 +21,7 @@ function defined<T extends object>(o: T): T {
 /** A dictation: the clock starts when the mic is released. `release`, `text`, `cleaned` are `performance.now()` values. */
 export function dictationRow(
   m: { release: number; text: number; cleaned?: number },
-  meta: { lang?: string; model?: string; audioMs?: number; micMs?: number; draftMs?: number; stoppedMs?: number; decodeMs?: number },
+  meta: { lang?: string; model?: string; audioMs?: number; micMs?: number; draftMs?: number; stoppedMs?: number; decodeMs?: number; early?: boolean },
 ): TurnRowInput {
   const audio = meta.audioMs === undefined ? undefined : Math.max(0, Math.round(meta.audioMs))
   return defined({
@@ -29,6 +29,7 @@ export function dictationRow(
     lang: meta.lang,
     model: meta.model,
     audio_ms: audio,
+    early: meta.early || undefined,
     ms: defined({
       transcript: offset(m.release, m.text),
       cleaned: offset(m.release, m.cleaned),
