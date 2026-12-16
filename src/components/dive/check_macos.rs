@@ -1,6 +1,6 @@
 //! `Kun --dive-check`: the questions about this Mac that decide the design, answered on a signed build with a person at
-//! the keyboard. Start it with `open -n -W -a Kun --args --dive-check`: from a terminal macOS would answer for the
-//! terminal's permissions and not for Kun's. It shows one panel, asks for two key presses, moves nothing, types nothing
+//! the keyboard. Start it with `open -g -n -W -a Kun --args --dive-check`: from a terminal macOS would answer for the
+//! terminal's permissions and not for Kun's, and without `-g` Kun itself would be in front. It shows one panel, asks for two key presses, moves nothing, types nothing
 //! and reads no text from the screen. The result goes to `dive-check.txt` in Kun's folder.
 
 use std::{
@@ -93,9 +93,16 @@ fn own_event(heard: &Receiver<Heard>) -> Result<String, String> {
 
 fn checks(mtm: MainThreadMarker, r: &mut Report) {
     let p = desk::permissions();
+    let listens = tap_macos::allowed();
     r.add("Accessibility", yes(p.accessibility, "off for Kun"));
     r.add("Screen Recording", yes(p.screen_recording, "off for Kun"));
-    r.add("Input Monitoring", yes(tap_macos::allowed(), "off for Kun"));
+    r.add("Input Monitoring", yes(listens, "off for Kun"));
+    if !(p.accessibility && p.screen_recording && listens) {
+        desk::ask_permissions();
+        let _ = writeln!(r.text, "\nTurn Kun on for each FAIL in System Settings > Privacy & Security, then run this again. Nothing else was checked.");
+        draw(Duration::from_secs(1));
+        return;
+    }
     let before = desk::front();
     let Some(pill) = Pill::show(mtm, "Kun is checking this Mac…") else {
         r.add("the pill shows", Err("there is no screen".to_owned()));
@@ -103,16 +110,24 @@ fn checks(mtm: MainThreadMarker, r: &mut Report) {
     };
     draw(Duration::from_millis(800));
     let after = desk::front();
-    r.add("the pill does not take the focus", yes(before == after, "the app in front changed"));
-    r.add("Kun's own screenshots leave the pill out", desk::shows_magenta().and_then(|seen| yes(!seen, "it is in the picture")));
+    let focus = match &before {
+        None | Some((_, true)) => Err("Kun was already in front, so this says nothing; start it with open -g".to_owned()),
+        Some(_) => yes(before == after, "the app in front changed"),
+    };
+    r.add("the pill does not take the focus", focus);
+    // Seen once when it is not left out: else a test that cannot see the panel at all would pass.
+    let left_out = desk::shows_magenta(false).and_then(|seen| yes(seen, "the panel is not on the screen, so this says nothing")).and_then(|_| desk::shows_magenta(true)).and_then(|seen| yes(!seen, "it is in the picture"));
+    r.add("Kun's own screenshots leave the pill out", left_out);
     let heard = match tap_macos::listen() {
         Ok(h) => h,
         Err(e) => return r.add("the listener starts", Err(e)),
     };
     r.add("the listener starts", Ok(String::new()));
     r.add("Kun knows its own events", own_event(&heard));
+    pill.say("Hold the right ⌥ key for a second, then let go.");
+    r.add("right ⌥ is heard", wait_for(&[Signal::TalkStart, Signal::TalkEnd], &heard));
     pill.say("Put another app in full screen. If you can still read this, hold the right ⌥ key for a second, then let go.");
-    r.add("the pill is over a full screen, and right ⌥ is heard", wait_for(&[Signal::TalkStart, Signal::TalkEnd], &heard));
+    r.add("the pill is over a full screen, and right ⌥ is heard there", wait_for(&[Signal::TalkStart, Signal::TalkEnd], &heard));
     pill.say("Now press Esc twice, quickly.");
     r.add("Esc twice is heard", wait_for(&[Signal::Stop], &heard));
     pill.say("Done. Thank you.");
@@ -129,7 +144,7 @@ pub fn run() -> i32 {
     app.finishLaunching();
     let mut r = Report::default();
     checks(mtm, &mut r);
-    let _ = writeln!(r.text, "\nNot checked here: the microphone while Kun is hidden, Retina scale, typing into Chrome, a covered window, mixed screens.");
+    let _ = writeln!(r.text, "\nNot checked here, for a second session: the microphone while Kun is hidden, Retina scale, typing into Chrome, a covered window, mixed screens.");
     print!("{}", r.text);
     match crate::pack::machine_dir().map(|d| d.join("dive-check.txt")) {
         Ok(path) => {
