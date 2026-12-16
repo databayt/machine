@@ -221,6 +221,10 @@ impl Backend for LinuxBackend {
             None => Ok(None),
         }
     }
+    fn look(&self, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
+        let w = window.map_or_else(|| self.first_window(app), Ok)?;
+        self.element_for(w, target)?.map(|el| self.at.describe(&el, 0)).transpose()
+    }
     fn pointer_position(&self) -> BResult<Pt> {
         input::pointer_position(&*self.x11()?)
     }

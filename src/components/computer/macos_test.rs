@@ -177,6 +177,7 @@ fn only_the_secure_subrole_is_a_password() {
 }
 
 #[test]
+#[allow(clippy::float_cmp, reason = "whole numbers copied, not computed")]
 fn frames_come_from_position_and_size() {
     assert_eq!(macos_ax::frame_from((10.0, 20.0), (300.0, 40.0)), [10.0, 20.0, 300.0, 40.0]);
     assert_eq!(macos_ax::frame_from((-1440.0, 0.0), (1440.0, 900.0)), [-1440.0, 0.0, 1440.0, 900.0], "a display to the left has a negative x");

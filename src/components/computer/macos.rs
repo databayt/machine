@@ -80,6 +80,9 @@ impl Backend for MacBackend {
     fn focused_element(&self, app: &str) -> BResult<Option<Element>> {
         pool(|| macos_act::focused(app))
     }
+    fn look(&self, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
+        pool(|| macos_act::look(&self.cache, app, window, target))
+    }
     fn pointer_position(&self) -> BResult<Pt> {
         pool(macos_input::pointer_position)
     }

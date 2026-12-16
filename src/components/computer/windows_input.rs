@@ -7,7 +7,7 @@
 #![allow(unsafe_code, reason = "Win32 calls through the windows crate; every block is one call with valid arguments")]
 #![allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap, reason = "pixel coordinates and event fields are small plain numbers")]
 
-use std::{thread::sleep, time::Duration};
+use std::time::Duration;
 
 use windows::Win32::{
     Foundation::POINT,
@@ -22,6 +22,8 @@ use windows::Win32::{
 
 use super::{
     backend::{BResult, BackendError, Button},
+    config::OWN_EVENT,
+    halt::{self, pause},
     scale::Pt,
     windows_geom::{PxRect, normalize, wheel_delta},
     windows_keys::{self as keys, Chord, Key, Piece, Stroke},
@@ -57,11 +59,11 @@ fn require_front_drivable() -> BResult<()> {
 }
 
 fn mouse(flags: MOUSE_EVENT_FLAGS, dx: i32, dy: i32, data: i32) -> INPUT {
-    INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: data as u32, dwFlags: flags, time: 0, dwExtraInfo: 0 } } }
+    INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: data as u32, dwFlags: flags, time: 0, dwExtraInfo: OWN_EVENT as usize } } }
 }
 
 fn key_event(vk: u16, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
-    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 } } }
+    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(vk), wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: OWN_EVENT as usize } } }
 }
 
 fn move_event(p: Pt) -> INPUT {
@@ -121,13 +123,13 @@ pub(super) fn click(at: Pt, button: Button, count: u8, modifiers: &[String]) -> 
     let mods = keys::parse_modifiers(modifiers)?;
     require_front_drivable()?;
     send(&[move_event(at)])?;
-    sleep(TAP);
+    pause(TAP);
     send(&modifiers_down(&mods, true))?;
     for _ in 0..count.max(1) {
         send(&[mouse(button_flags(button, true), 0, 0, 0)])?;
-        sleep(TAP);
+        pause(TAP);
         send(&[mouse(button_flags(button, false), 0, 0, 0)])?;
-        sleep(TAP);
+        pause(TAP);
     }
     let rev: Vec<u16> = mods.iter().rev().copied().collect();
     send(&modifiers_down(&rev, false))
@@ -140,14 +142,14 @@ pub(super) fn click(at: Pt, button: Button, count: u8, modifiers: &[String]) -> 
 pub(super) fn drag(from: Pt, to: Pt) -> BResult<()> {
     require_front_drivable()?;
     send(&[move_event(from)])?;
-    sleep(TAP);
+    pause(TAP);
     send(&[mouse(MOUSEEVENTF_LEFTDOWN, 0, 0, 0)])?;
-    for i in 1..=DRAG_STEPS {
+    for i in (1..=DRAG_STEPS).take_while(|_| !halt::stopped()) {
         let k = f64::from(i) / f64::from(DRAG_STEPS);
         send(&[move_event(Pt { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k })])?;
-        sleep(Duration::from_millis(12));
+        pause(Duration::from_millis(12));
     }
-    sleep(TAP);
+    pause(TAP);
     send(&[mouse(MOUSEEVENTF_LEFTUP, 0, 0, 0)])
 }
 
@@ -203,8 +205,11 @@ pub(super) fn chord(chord: &str, repeat: u32) -> BResult<()> {
     let c = keys::parse_chord(chord)?;
     require_front_drivable()?;
     for _ in 0..repeat.max(1) {
+        if halt::stopped() {
+            return Err(BackendError::Stopped);
+        }
         send(&chord_events(&c))?;
-        sleep(Duration::from_millis(8));
+        pause(Duration::from_millis(8));
     }
     Ok(())
 }
@@ -220,7 +225,7 @@ pub(super) fn hold(chord: &str, millis: u64) -> BResult<()> {
     let downs: Vec<Stroke> = c.mods.iter().map(|m| Stroke { key: Key::Vk(*m), down: true }).chain(std::iter::once(Stroke { key: c.key, down: true })).collect();
     let ups: Vec<Stroke> = std::iter::once(Stroke { key: c.key, down: false }).chain(c.mods.iter().rev().map(|m| Stroke { key: Key::Vk(*m), down: false })).collect();
     send(&downs.into_iter().flat_map(|s| stroke_input(s, layout)).collect::<Vec<_>>())?;
-    sleep(Duration::from_millis(millis));
+    pause(Duration::from_millis(millis));
     send(&ups.into_iter().flat_map(|s| stroke_input(s, layout)).collect::<Vec<_>>())
 }
 
@@ -231,13 +236,16 @@ pub(super) fn hold(chord: &str, millis: u64) -> BResult<()> {
 pub(super) fn type_text(text: &str) -> BResult<()> {
     require_front_drivable()?;
     for piece in keys::pieces(text) {
+        if halt::stopped() {
+            return Err(BackendError::Stopped);
+        }
         let events: Vec<INPUT> = match piece {
             Piece::Units(units) => units.iter().flat_map(|u| [unicode_events(*u, true), unicode_events(*u, false)]).collect(),
             Piece::Return => vec![key_event(VK_RETURN.0, 0, KEYBD_EVENT_FLAGS(0)), key_event(VK_RETURN.0, 0, KEYEVENTF_KEYUP)],
             Piece::Tab => vec![key_event(VK_TAB.0, 0, KEYBD_EVENT_FLAGS(0)), key_event(VK_TAB.0, 0, KEYEVENTF_KEYUP)],
         };
         send(&events)?;
-        sleep(Duration::from_millis(4));
+        pause(Duration::from_millis(4));
     }
     Ok(())
 }

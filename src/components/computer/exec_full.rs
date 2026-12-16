@@ -7,12 +7,13 @@ use image::RgbaImage;
 
 use super::{
     args::Args,
-    backend::{AppInfo, Button, DisplayInfo},
+    backend::{AppInfo, Button, DisplayInfo, Target},
     config::{BATCH_MAX, HOLD_MAX, WAIT_MAX},
     encode::{cropped, encode, resized},
     exec::{Done, Executor, Partial, Step},
     gate,
     protocol::{Content, ErrorCode, Fail},
+    review::{Act, Place},
     scale::{Geometry, Pt, f, fit},
     tools::{self, Tier},
 };
@@ -104,38 +105,54 @@ impl Executor {
                     _ => (Button::Left, 1),
                 };
                 let (at, held) = (self.point(token, args, "coordinate")?, mods(args)?);
-                self.be(move |b| b.click(at, button, count, &held)).await?;
+                self.review(token, &front, Place::Front, &Act::Press { target: Target::Point(at), button }).await?;
+                self.act(token, move |b| b.click(at, button, count, &held)).await?;
                 ok("Clicked.")
             }
             "left_click_drag" => {
                 let to = self.point(token, args, "coordinate")?;
                 let from = if args.has("start_coordinate") { self.point(token, args, "start_coordinate")? } else { self.be(|b| b.pointer_position()).await? };
-                self.be(move |b| b.drag(from, to)).await?;
+                self.review(token, &front, Place::Front, &Act::Drop(to)).await?;
+                self.act(token, move |b| b.drag(from, to)).await?;
                 ok("Dragged.")
             }
             "mouse_move" => {
                 let to = self.point(token, args, "coordinate")?;
-                self.be(move |b| b.pointer_move(to)).await?;
+                self.act(token, move |b| b.pointer_move(to)).await?;
                 ok("Moved.")
             }
             "left_mouse_down" | "left_mouse_up" => {
                 let down = name == "left_mouse_down";
-                self.be(move |b| b.pointer_button(Button::Left, down)).await?;
+                // A press at each end: letting go is where a button fires.
+                let at = self.be(|b| b.pointer_position()).await?;
+                self.review(token, &front, Place::Front, &Act::Press { target: Target::Point(at), button: Button::Left }).await?;
+                self.with(token, |s| s.button_down = down);
+                let done = self.act(token, move |b| b.pointer_button(Button::Left, down)).await;
+                if down && done.is_err() {
+                    self.let_go();
+                }
+                done?;
                 ok(if down { "Button down." } else { "Button up." })
             }
             "type" => {
                 self.guard_typing(&front, true).await?;
                 let text = args.str("text")?.to_owned();
-                self.be(move |b| b.type_text(&text)).await?;
+                self.review(token, &front, Place::Front, &Act::Text { target: Target::Focused, text: text.clone() }).await?;
+                self.act(token, move |b| b.type_text(&text)).await?;
                 ok("Typed.")
             }
             "key" => {
                 let keys = args.str("text")?.to_owned();
                 self.with(token, |s| gate::check_combos(s, &keys))?;
-                let plain = keys.split_whitespace().any(|c| c.chars().count() == 1);
-                self.guard_typing(&front, plain).await?;
                 let repeat = u32::try_from(args.opt_u64("repeat")?.unwrap_or(1).clamp(1, 100)).unwrap_or(1);
-                self.be(move |b| keys.split_whitespace().try_for_each(|c| b.key_chord(c, repeat))).await?;
+                // One at a time, each with every check: `Tab a` may move the focus into a password field, and
+                // `Tab Return` moves it before Return lands.
+                for c in keys.split_whitespace().map(str::to_owned) {
+                    let front = self.guard_input(token).await?;
+                    self.guard_typing(&front, c.chars().count() == 1).await?;
+                    self.review(token, &front, Place::Front, &Act::Key(c.clone())).await?;
+                    self.act(token, move |b| b.key_chord(&c, repeat)).await?;
+                }
                 ok("Pressed.")
             }
             "hold_key" => {
@@ -144,7 +161,8 @@ impl Executor {
                 self.guard_typing(&front, keys.chars().count() == 1).await?;
                 let secs = Duration::try_from_secs_f64(args.f64("duration")?).map_err(|_| Fail::bad("duration must be a number of seconds"))?.min(HOLD_MAX);
                 let millis = u64::try_from(secs.as_millis()).unwrap_or(0);
-                self.be(move |b| b.hold_key(&keys, millis)).await?;
+                self.review(token, &front, Place::Front, &Act::Key(keys.clone())).await?;
+                self.act(token, move |b| b.hold_key(&keys, millis)).await?;
                 ok("Held.")
             }
             _ => {
@@ -158,7 +176,7 @@ impl Executor {
                     "right" => (n, 0),
                     other => return Err(Fail::bad(format!("scroll_direction must be up, down, left or right, not {other}"))),
                 };
-                self.be(move |b| b.scroll(at, dx, dy)).await?;
+                self.act(token, move |b| b.scroll(at, dx, dy)).await?;
                 ok("Scrolled.")
             }
         }

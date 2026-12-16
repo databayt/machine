@@ -266,6 +266,18 @@ pub(super) fn focused(app: &str) -> BResult<Option<Element>> {
     Ok(uia::focused().filter(|e| id_of_pid(uia::pid_of(e)) == app).map(|e| uia::describe(&e, 0)))
 }
 
+/// What a target is right now. A point is a hit test on the screen, so a window in front of the app answers for itself.
+///
+/// # Errors
+/// `NotFound` when the app is not running or the index is not listed.
+pub(super) fn look(cache: &Cache, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
+    match target {
+        Target::Element(i) => Ok(Some(uia::describe(&cache.get(window.unwrap_or(0), i)?, 0))),
+        Target::Point(p) => Ok(uia::at_point(p).map(|e| uia::describe(&e, 0))),
+        Target::Focused => focused(app),
+    }
+}
+
 /// A menu item by path.
 ///
 /// # Errors

@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use super::{
     backend::{AppInfo, Element},
+    halt::Halt,
     protocol::{ErrorCode, Fail},
     scale::Geometry,
     tools::Tier,
@@ -30,12 +31,28 @@ pub(super) struct Session {
     pub(super) window_shots: HashMap<u64, Geometry>,
     /// The latest accessibility snapshot of each window: an `element_index` must be in it.
     pub(super) snapshots: HashMap<u64, Vec<Element>>,
+    /// Raised by Stop, for good: this run does nothing more.
+    pub(super) halt: Halt,
+    /// `left_mouse_down` without its `left_mouse_up`: let go when the run stops or ends.
+    pub(super) button_down: bool,
+    /// The last action and how many times in a row it came.
+    last: Option<(String, u8)>,
 }
 
 impl Session {
     #[must_use]
     pub(super) fn granted(&self, app_id: &str) -> bool {
         self.apps.iter().any(|a| a.id == app_id && !a.is_self)
+    }
+
+    /// Counts an action that came again, and forgets the last one when another comes between (`None`: not counted).
+    pub(super) fn count(&mut self, action: Option<String>) -> u8 {
+        let times = match (&self.last, &action) {
+            (Some((last, n)), Some(now)) if last == now => n.saturating_add(1),
+            _ => 1,
+        };
+        self.last = action.map(|a| (a, times));
+        times
     }
 
     /// Adds the apps to the grant (the same app twice counts once).
@@ -111,7 +128,7 @@ pub(super) fn check_not_password(element: Option<&Element>) -> Result<(), Fail> 
     }
 }
 
-fn norm(part: &str) -> String {
+pub(super) fn norm(part: &str) -> String {
     let p = part.trim().to_lowercase();
     match p.as_str() {
         "command" | "cmd" | "⌘" => "cmd",

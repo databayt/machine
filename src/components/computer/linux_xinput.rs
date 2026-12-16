@@ -6,7 +6,7 @@
 //! apps ignore them. Accessibility actions (`linux_atspi`) are the reliable background route; these are the
 //! fallback for plain keys and the wheel.
 
-use std::{thread::sleep, time::Duration};
+use std::time::Duration;
 
 use x11rb::{
     connection::Connection,
@@ -18,6 +18,7 @@ use x11rb::{
 
 use super::{
     backend::{BResult, BackendError, Button},
+    halt::{self, pause},
     linux_keys::{self as keys, Chord, Piece, XK_RETURN, XK_SHIFT_L, XK_TAB, find_key, spare_key, state_of, wheel_buttons},
     linux_x11::X11,
     scale::Pt,
@@ -60,7 +61,7 @@ fn sync(x: &X11) -> BResult<()> {
 fn bind(x: &X11, code: u8, sym: u32) -> BResult<()> {
     x.conn.change_keyboard_mapping(1, code, 1, &[sym]).map_err(failed)?;
     sync(x)?;
-    sleep(Duration::from_millis(15));
+    pause(Duration::from_millis(15));
     Ok(())
 }
 
@@ -137,9 +138,9 @@ pub(super) fn click(x: &X11, at: Pt, button: Button, count: u8, modifiers: &[Str
     }
     for _ in 0..count.max(1) {
         pointer_button(x, button, true)?;
-        sleep(TAP);
+        pause(TAP);
         pointer_button(x, button, false)?;
-        sleep(TAP);
+        pause(TAP);
     }
     for c in codes.iter().rev() {
         fake(x, KEY_RELEASE_EVENT, *c, None)?;
@@ -154,10 +155,10 @@ pub(super) fn click(x: &X11, at: Pt, button: Button, count: u8, modifiers: &[Str
 pub(super) fn drag(x: &X11, from: Pt, to: Pt) -> BResult<()> {
     pointer_move(x, from)?;
     pointer_button(x, Button::Left, true)?;
-    for i in 1..=DRAG_STEPS {
+    for i in (1..=DRAG_STEPS).take_while(|_| !halt::stopped()) {
         let k = f64::from(i) / f64::from(DRAG_STEPS);
         pointer_move(x, Pt { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k })?;
-        sleep(Duration::from_millis(12));
+        pause(Duration::from_millis(12));
     }
     pointer_button(x, Button::Left, false)
 }
@@ -185,7 +186,7 @@ fn press_chord(x: &X11, c: &Chord, hold_ms: u64) -> BResult<()> {
     }
     fake(x, KEY_PRESS_EVENT, key.code, None)?;
     sync(x)?;
-    sleep(Duration::from_millis(hold_ms));
+    pause(Duration::from_millis(hold_ms));
     fake(x, KEY_RELEASE_EVENT, key.code, None)?;
     for code in shift.iter().chain(mods.iter().rev()) {
         fake(x, KEY_RELEASE_EVENT, *code, None)?;
@@ -204,6 +205,9 @@ fn press_chord(x: &X11, c: &Chord, hold_ms: u64) -> BResult<()> {
 pub(super) fn chord(x: &X11, chord: &str, repeat: u32) -> BResult<()> {
     let c = keys::parse_chord(chord)?;
     for _ in 0..repeat.max(1) {
+        if halt::stopped() {
+            return Err(BackendError::Stopped);
+        }
         press_chord(x, &c, 8)?;
     }
     Ok(())
@@ -223,6 +227,9 @@ pub(super) fn hold(x: &X11, chord: &str, millis: u64) -> BResult<()> {
 /// `Failed` when the server refuses or the layout has no free key for a character.
 pub(super) fn type_text(x: &X11, text: &str) -> BResult<()> {
     for piece in keys::pieces(text) {
+        if halt::stopped() {
+            return Err(BackendError::Stopped);
+        }
         let sym = match piece {
             Piece::Sym(s) => s,
             Piece::Return => XK_RETURN,

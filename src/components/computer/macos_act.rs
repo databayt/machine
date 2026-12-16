@@ -120,6 +120,20 @@ pub(super) fn focused(app: &str) -> BResult<Option<Element>> {
     Ok(ax::focused_of(pid).map(|e| ax::describe(&e, 0)))
 }
 
+/// What a target is right now.
+///
+/// # Errors
+/// `PermissionDenied`, or `NotFound` for a closed app or an index that is not listed.
+pub(super) fn look(cache: &ax::Cache, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
+    input::require_trusted()?;
+    let found = match target {
+        Target::Element(i) => Some(cache.get(window.unwrap_or(0), i)?),
+        Target::Point(p) => ax::element_at(macos_apps::pid_of(app)?, p),
+        Target::Focused => ax::focused_of(macos_apps::pid_of(app)?),
+    };
+    Ok(found.map(|e| ax::describe(&e, 0)))
+}
+
 /// Brings an app to the front.
 ///
 /// # Errors

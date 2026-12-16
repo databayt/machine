@@ -123,6 +123,8 @@ pub(super) enum BackendError {
     NotFound(String),
     #[error("{0}")]
     Failed(String),
+    #[error("stopped")]
+    Stopped,
 }
 
 impl From<BackendError> for Fail {
@@ -134,6 +136,7 @@ impl From<BackendError> for Fail {
             BackendError::Unsupported(_) => ErrorCode::Unsupported,
             BackendError::NotFound(_) => ErrorCode::BadArgs,
             BackendError::Failed(_) => ErrorCode::Failed,
+            BackendError::Stopped => ErrorCode::Stopped,
         };
         Fail::new(code, e.to_string())
     }
@@ -161,6 +164,10 @@ pub(super) trait Backend: Send + Sync {
     fn ax_tree(&self, window: u64) -> BResult<Vec<Element>>;
     /// The element with the keyboard focus in an app, when there is one.
     fn focused_element(&self, app: &str) -> BResult<Option<Element>>;
+
+    /// What a target is right now, read from the app and not from the last snapshot: the element behind a listed
+    /// index, the one under a point, or the one with the focus. `window` is needed for an index.
+    fn look(&self, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>>;
 
     // Full screen: the real pointer and keyboard.
     fn pointer_position(&self) -> BResult<Pt>;

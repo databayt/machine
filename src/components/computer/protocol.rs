@@ -28,6 +28,16 @@ pub enum ErrorCode {
     AxWindowUnresolvable,
     BadArgs,
     UnknownCaller,
+    /// The person pressed Stop (or Esc twice): the run is over.
+    Stopped,
+    /// The person was asked about this action and did not say yes.
+    Declined,
+    /// Kun never does this, whoever asks.
+    Refused,
+    /// The same action too many times in a row.
+    Repeated,
+    /// What the person said yes to is not there any more.
+    ScreenChanged,
     /// The OS call failed for a reason none of the others names.
     Failed,
 }

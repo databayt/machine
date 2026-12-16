@@ -30,11 +30,12 @@ async fn the_clipboard_needs_its_own_grant() {
 }
 
 #[tokio::test]
-async fn stop_takes_full_control_from_every_run_at_once() {
+async fn stop_ends_every_run_at_once() {
     let rig = Rig::new();
     rig.ready().await;
     assert_eq!(rig.exec.stop_all(), 1);
     assert_eq!(code(&rig.click([10, 10]).await), ErrorCode::FullControlRequired);
+    assert_eq!(rig.exec.stop_all(), 0, "it is stopped already");
     let status = rig.exec.status();
     assert_eq!((status.sessions.len(), status.sessions[0].full_control, status.sessions[0].apps.clone()), (1, false, vec!["TextEdit".to_owned()]));
     assert!(status.permissions.accessibility);

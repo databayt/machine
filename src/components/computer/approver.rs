@@ -2,13 +2,15 @@
 
 use std::{future::Future, pin::Pin};
 
-use super::backend::AppInfo;
+use super::{backend::AppInfo, risk::Reason};
 
 /// What the person is asked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Ask {
     Access { apps: Vec<AppInfo>, reason: String, clipboard_read: bool, clipboard_write: bool, system_combos: bool, provider: String },
     FullControl { reason: String, provider: String },
+    /// One action that sends, deletes, pays or cannot be undone. `quote` is the button's name, the text or the keys.
+    Action { app: AppInfo, reason: Reason, quote: String, provider: String },
 }
 
 /// `Ok(())` is a yes; `Err(sentence)` is a no, with the sentence the agent reads.

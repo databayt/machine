@@ -13,7 +13,7 @@ use serde_json::json;
 use super::{
     approver::{Approver, Ask},
     args::Args,
-    backend::{AppInfo, BResult, Backend},
+    backend::{AppInfo, BResult, Backend, Button},
     config::ACTIVITY_MAX,
     gate::{self, Session},
     protocol::{Content, ErrorCode, Fail, Request, Response},
@@ -43,7 +43,7 @@ type Sink = Box<dyn Fn(&Activity) + Send + Sync>;
 pub(super) struct Executor {
     bus: Bus,
     pub(super) backend: Arc<dyn Backend>,
-    approver: Arc<dyn Approver>,
+    pub(super) approver: Arc<dyn Approver>,
     sessions: Mutex<HashMap<String, Session>>,
     log: Mutex<VecDeque<Activity>>,
     sink: Sink,
@@ -83,9 +83,31 @@ impl Executor {
         lock(&self.log).iter().cloned().collect()
     }
 
-    /// Takes full control away from every run (the Stop button). Returns how many had it.
+    /// Stops every run for good (the Stop button, Esc twice): what is going on ends in the middle, nothing more
+    /// happens, and a mouse button a run held is let go. Returns how many were running.
     pub(super) fn stop_all(&self) -> usize {
-        lock(&self.sessions).values_mut().map(|s| std::mem::take(&mut s.full_control)).filter(|had| *had).count()
+        let (mut stopped, mut held) = (0, false);
+        for s in lock(&self.sessions).values_mut().filter(|s| !s.halt.stopped()) {
+            s.halt.stop();
+            s.full_control = false;
+            held |= std::mem::take(&mut s.button_down);
+            stopped += 1;
+        }
+        if held {
+            self.let_go();
+        }
+        stopped
+    }
+
+    /// Releases the left button. Harmless when it is up already.
+    pub(super) fn let_go(&self) {
+        if let Err(e) = self.backend.pointer_button(Button::Left, false) {
+            tracing::warn!("computer: could not release the mouse button: {e}");
+        }
+    }
+
+    pub(super) fn alive(&self, token: &str) -> bool {
+        self.bus.caller(token).is_some()
     }
 
     /// The OS grants and the runs that have asked for access.
@@ -108,7 +130,15 @@ impl Executor {
 
     /// A run that has ended takes its session with it.
     fn sweep(&self) {
-        lock(&self.sessions).retain(|t, _| self.bus.caller(t).is_some());
+        let mut held = false;
+        lock(&self.sessions).retain(|t, s| {
+            let alive = self.alive(t);
+            held |= !alive && s.button_down;
+            alive
+        });
+        if held {
+            self.let_go();
+        }
     }
 
     fn record(&self, provider: &str, tool: &str, summary: &str, error: Option<ErrorCode>) {
@@ -219,7 +249,7 @@ impl Executor {
         match name {
             "open_application" => {
                 let app = self.granted_app(token, args).await?;
-                self.be(move |b| b.open_app(&app)).await?;
+                self.act(token, move |b| b.open_app(&app)).await?;
                 Ok(vec![Content::text("Opened.")])
             }
             "read_clipboard" => {
@@ -233,7 +263,7 @@ impl Executor {
                     return Err(Fail::new(ErrorCode::NotGranted, "clipboard writing was not allowed: ask with request_access(clipboardWrite: true)"));
                 }
                 let text = args.str("text")?.to_owned();
-                self.be(move |b| b.clipboard_write(&text)).await?;
+                self.act(token, move |b| b.clipboard_write(&text)).await?;
                 Ok(vec![Content::text("Copied.")])
             }
         }

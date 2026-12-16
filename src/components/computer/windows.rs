@@ -93,6 +93,9 @@ impl Backend for WinBackend {
     fn focused_element(&self, app: &str) -> BResult<Option<Element>> {
         on_thread(|| windows_act::focused(app))
     }
+    fn look(&self, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
+        on_thread(|| windows_act::look(&self.cache, app, window, target))
+    }
     fn pointer_position(&self) -> BResult<Pt> {
         on_thread(windows_input::pointer_position)
     }

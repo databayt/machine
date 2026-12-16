@@ -16,6 +16,8 @@
 //! Two tiers. Full screen (`screenshot`, `left_click`, `type`, ...): needs the person's separate yes to full
 //! control, and the app in front must be one they allowed before every action, inside batches too. Background
 //! (`app_*`): one allowed app's window, aimed at an element or a point, without the pointer or the focus.
+//! Before every action `review.rs` looks at what is really there: some go on, some wait for the person's yes
+//! (`risk.rs`: send, delete, pay, close, ...), some never happen. Stop ends a run for good (`halt.rs`).
 //! Refused in the gate, not asked of the agent: system shortcuts, password fields, macOS Secure Input, Kun's
 //! own windows.
 //!
@@ -37,7 +39,10 @@ mod exec_app;
 mod exec_full;
 #[cfg(test)]
 mod fake;
+#[cfg(test)]
+mod fake_person;
 mod gate;
+mod halt;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -82,6 +87,10 @@ mod linux_x11;
 mod linux_xinput;
 mod protocol;
 mod proxy;
+mod review;
+mod risk;
+mod risk_shell;
+mod risk_words;
 mod scale;
 mod server;
 mod tools;

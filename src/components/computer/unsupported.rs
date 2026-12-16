@@ -97,6 +97,9 @@ impl Backend for Unsupported {
     fn app_scroll(&self, _: u64, _: Target, _: i32, _: i32) -> BResult<()> {
         no()
     }
+    fn look(&self, _: &str, _: Option<u64>, _: Target) -> BResult<Option<Element>> {
+        no()
+    }
     fn app_drag(&self, _: u64, _: Pt, _: Pt) -> BResult<()> {
         no()
     }

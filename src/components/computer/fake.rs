@@ -1,15 +1,11 @@
-//! A backend with no operating system behind it, for tests: three apps, a 1440 x 900 point display at 2x, a
-//! window with a small element tree, and a log of every call. It can be told to switch the app in front
-//! after N input actions (the batch-stops test) or to report Secure Input.
+//! A backend with no operating system behind it, for tests: three apps, a 1440 x 900 point display at 2x, a window
+//! with a small element tree, and a log of every call. It can be told to change what it shows.
 
-use std::{
-    sync::{Mutex, MutexGuard, PoisonError},
-};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use image::{Rgba, RgbaImage};
 
 use super::{
-    approver::{Approver, Ask, Pending},
     backend::{AppInfo, BResult, Backend, BackendError, Button, Capture, DisplayInfo, Element, Permissions, Target, WindowInfo},
     scale::Pt,
 };
@@ -34,7 +30,13 @@ struct State {
     inputs: usize,
     switch_after: Option<(usize, String)>,
     focused: Option<Element>,
+    tree: Vec<Element>,
+    looks: usize,
+    relabel: Option<(usize, Vec<Element>)>,
+    typing: Option<OnLetter>,
 }
+
+type OnLetter = Arc<dyn Fn(usize) + Send + Sync>;
 
 pub(super) struct Fake(Mutex<State>);
 
@@ -42,8 +44,17 @@ fn app(id: &str, name: &str, pid: u32, is_self: bool) -> AppInfo {
     AppInfo { id: id.to_owned(), name: name.to_owned(), pid, is_self }
 }
 
-fn el(index: u32, role: &str, title: &str, frame: [f64; 4], is_password: bool) -> Element {
+pub(super) fn el(index: u32, role: &str, title: &str, frame: [f64; 4], is_password: bool) -> Element {
     Element { index, role: role.to_owned(), subrole: is_password.then(|| "AXSecureTextField".to_owned()), title: title.to_owned(), frame, is_password, actions: vec!["AXPress".to_owned()] }
+}
+
+fn tree() -> Vec<Element> {
+    vec![
+        el(0, "AXWindow", "Untitled", [100.0, 100.0, 600.0, 400.0], false),
+        el(1, "AXTextArea", "Body", [100.0, 140.0, 600.0, 360.0], false),
+        el(2, "AXButton", "Save", [120.0, 110.0, 60.0, 20.0], false),
+        el(3, "AXTextField", "Password", [120.0, 200.0, 200.0, 20.0], true),
+    ]
 }
 
 impl Default for Fake {
@@ -62,6 +73,10 @@ impl Default for Fake {
             exclude: Vec::new(),
             inputs: 0,
             switch_after: None,
+            tree: tree(),
+            looks: 0,
+            relabel: None,
+            typing: None,
             focused: Some(el(1, "AXTextArea", "Body", [100.0, 140.0, 600.0, 360.0], false)),
         }))
     }
@@ -103,10 +118,6 @@ impl Fake {
         self.st().focused = e;
     }
 
-    fn rec(&self, line: String) {
-        self.st().calls.push(line);
-    }
-
     /// Records an input action, and applies the scripted front switch.
     #[allow(clippy::unnecessary_wraps)] // every backend method returns BResult; the helper stays uniform
     fn input(&self, line: String) -> BResult<()> {
@@ -126,16 +137,18 @@ impl Fake {
         el(3, "AXTextField", "Password", [120.0, 200.0, 200.0, 20.0], true)
     }
 
-    fn tree(window: u64) -> Vec<Element> {
-        vec![
-            el(0, "AXWindow", "Untitled", [100.0, 100.0, 600.0, 400.0], false),
-            el(1, "AXTextArea", "Body", [100.0, 140.0, 600.0, 360.0], false),
-            el(2, "AXButton", "Save", [120.0, 110.0, 60.0, 20.0], false),
-            el(3, "AXTextField", "Password", [120.0, 200.0, 200.0, 20.0], true),
-        ]
-        .into_iter()
-        .filter(|_| window == EDIT_WINDOW || window == SAFARI_WINDOW)
-        .collect()
+    pub(super) fn set_tree(&self, tree: Vec<Element>) {
+        self.st().tree = tree;
+    }
+
+    /// After `n` looks the windows show something else.
+    pub(super) fn change_after_looks(&self, n: usize, tree: Vec<Element>) {
+        self.st().relabel = Some((n, tree));
+    }
+
+    /// `type_text` calls this before each letter, as the OS code reads the stop flag.
+    pub(super) fn on_letter(&self, f: impl Fn(usize) + Send + Sync + 'static) {
+        self.st().typing = Some(Arc::new(f));
     }
 }
 
@@ -173,11 +186,11 @@ impl Backend for Fake {
         Ok(s.apps.iter().find(|a| a.id == s.front).cloned())
     }
     fn open_app(&self, app: &AppInfo) -> BResult<()> {
-        self.rec(format!("open_app {}", app.id));
+        self.st().calls.push(format!("open_app {}", app.id));
         Ok(())
     }
     fn focus_app(&self, app: &AppInfo) -> BResult<()> {
-        self.rec(format!("focus_app {}", app.id));
+        self.st().calls.push(format!("focus_app {}", app.id));
         self.st().front = app.id.clone();
         Ok(())
     }
@@ -189,11 +202,28 @@ impl Backend for Fake {
         Ok((paint(super::scale::px(w.frame[2] * 2.0), super::scale::px(w.frame[3] * 2.0)), w))
     }
     fn ax_tree(&self, window: u64) -> BResult<Vec<Element>> {
-        let t = Self::tree(window);
-        if t.is_empty() { Err(BackendError::AxWindowUnresolvable(format!("no window {window}"))) } else { Ok(t) }
+        let t = self.st().tree.clone();
+        if window != EDIT_WINDOW && window != SAFARI_WINDOW { Err(BackendError::AxWindowUnresolvable(format!("no window {window}"))) } else { Ok(t) }
     }
     fn focused_element(&self, _app: &str) -> BResult<Option<Element>> {
         Ok(self.st().focused.clone())
+    }
+    fn look(&self, app: &str, window: Option<u64>, target: Target) -> BResult<Option<Element>> {
+        let mut s = self.st();
+        s.looks += 1;
+        if let Some((n, list)) = s.relabel.clone()
+            && s.looks > n
+        {
+            s.tree = list;
+        }
+        let front = s.windows.iter().find(|w| w.app == app).map(|w| w.id);
+        let tree = s.tree.clone();
+        let hit = |p: Pt| tree.iter().rev().find(|e| p.x >= e.frame[0] && p.y >= e.frame[1] && p.x <= e.frame[0] + e.frame[2] && p.y <= e.frame[1] + e.frame[3]).cloned();
+        Ok(match target {
+            Target::Element(i) => window.or(front).and_then(|_| tree.iter().find(|e| e.index == i).cloned()),
+            Target::Point(p) => hit(p),
+            Target::Focused => s.focused.clone(),
+        })
     }
     fn pointer_position(&self) -> BResult<Pt> {
         Ok(self.st().pointer)
@@ -222,6 +252,18 @@ impl Backend for Fake {
         self.input(format!("hold_key {chord} {millis}ms"))
     }
     fn type_text(&self, text: &str) -> BResult<()> {
+        let hook = self.st().typing.clone();
+        let mut typed = String::new();
+        for (i, c) in text.chars().enumerate() {
+            if let Some(f) = &hook {
+                f(i);
+            }
+            if super::halt::stopped() {
+                self.input(format!("type {typed}"))?;
+                return Err(BackendError::Stopped);
+            }
+            typed.push(c);
+        }
         self.input(format!("type {text}"))
     }
     fn app_click(&self, window: u64, target: Target, button: Button, count: u8) -> BResult<()> {
@@ -253,24 +295,3 @@ impl Backend for Fake {
         self.st().secure
     }
 }
-
-/// An approver that answers as told and remembers what it was asked.
-pub(super) struct Scripted {
-    pub(super) allow: Mutex<bool>,
-    pub(super) asked: Mutex<Vec<Ask>>,
-}
-
-impl Scripted {
-    pub(super) fn new(allow: bool) -> Self {
-        Self { allow: Mutex::new(allow), asked: Mutex::new(Vec::new()) }
-    }
-}
-
-impl Approver for Scripted {
-    fn decide(&self, ask: Ask) -> Pending<'_> {
-        self.asked.lock().unwrap_or_else(PoisonError::into_inner).push(ask);
-        let allow = *self.allow.lock().unwrap_or_else(PoisonError::into_inner);
-        Box::pin(async move { if allow { Ok(()) } else { Err("the person said no".to_owned()) } })
-    }
-}
-

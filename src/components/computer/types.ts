@@ -47,12 +47,17 @@ is_password: boolean, actions: Array<string>, };
 /**
  * Why the app refused or could not do a call. The names are the wire's and the agent reads them.
  */
-export type ErrorCode = "permission_denied" | "not_granted" | "full_control_required" | "frontmost_not_granted" | "secure_input_active" | "password_field" | "system_combo_blocked" | "unsupported" | "ax_window_unresolvable" | "bad_args" | "unknown_caller" | "failed";
+export type ErrorCode = "permission_denied" | "not_granted" | "full_control_required" | "frontmost_not_granted" | "secure_input_active" | "password_field" | "system_combo_blocked" | "unsupported" | "ax_window_unresolvable" | "bad_args" | "unknown_caller" | "stopped" | "declined" | "refused" | "repeated" | "screen_changed" | "failed";
 
 /**
  * What the app may do on this computer right now, and what the person must still turn on.
  */
 export type Permissions = { accessibility: boolean, screen_recording: boolean, notes: Array<string>, };
+
+/**
+ * Why the person is asked. The page says it in their language.
+ */
+export type Reason = "send" | "delete" | "pay" | "sign_in" | "allow" | "confirm" | "close" | "line_break" | "submit" | "unknown";
 
 /**
  * One run that has asked for access.

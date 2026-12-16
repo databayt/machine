@@ -3,13 +3,15 @@
 //! Accessibility grant, and typing is refused while Secure Input is on.
 #![allow(unsafe_code, reason = "CoreGraphics event calls through the objc2 bindings; the only unsafe call sets a Unicode string")]
 
-use std::{thread::sleep, time::Duration};
+use std::time::Duration;
 
 use objc2_core_foundation::{CFRetained, CGPoint};
 use objc2_core_graphics::{CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGEventType, CGMouseButton, CGScrollEventUnit};
 
 use super::{
     backend::{BResult, BackendError, Button},
+    config::OWN_EVENT,
+    halt,
     macos_apps, macos_ax,
     macos_keys::{Chord, Key, Piece, RETURN, TAB, pieces, wheel},
     scale::Pt,
@@ -25,7 +27,7 @@ pub(super) enum Sink {
 }
 
 fn pause(millis: u64) {
-    sleep(Duration::from_millis(millis));
+    halt::pause(Duration::from_millis(millis));
 }
 
 fn cg(p: Pt) -> CGPoint {
@@ -58,6 +60,7 @@ fn source(sink: Sink) -> BResult<CFRetained<CGEventSource>> {
 }
 
 fn post(sink: Sink, event: &CGEvent) {
+    CGEvent::set_integer_value_field(Some(event), CGEventField::EventSourceUserData, i64::from(OWN_EVENT));
     match sink {
         Sink::Hid => CGEvent::post(CGEventTapLocation::HIDEventTap, Some(event)),
         Sink::Pid(pid) => CGEvent::post_to_pid(pid, Some(event)),
@@ -165,7 +168,7 @@ pub(super) fn drag(sink: Sink, window: Option<u64>, from: Pt, to: Pt) -> BResult
     }
     mouse.send(down, from, button, 1)?;
     pause(30);
-    for step in 1..=DRAG_STEPS {
+    for step in (1..=DRAG_STEPS).take_while(|_| !halt::stopped()) {
         let along = f64::from(step) / f64::from(DRAG_STEPS);
         mouse.send(dragged, Pt { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along }, button, 1)?;
         pause(10);
@@ -217,6 +220,9 @@ pub(super) fn chord(sink: Sink, chord: Chord, repeat: u32) -> BResult<()> {
     require_trusted()?;
     require_not_secure()?;
     for _ in 0..repeat.clamp(1, 100) {
+        if halt::stopped() {
+            return Err(BackendError::Stopped);
+        }
         press(sink, chord, 0)?;
     }
     Ok(())
@@ -256,6 +262,9 @@ pub(super) fn type_text(sink: Sink, text: &str) -> BResult<()> {
     require_trusted()?;
     require_not_secure()?;
     for piece in pieces(text) {
+        if halt::stopped() {
+            return Err(BackendError::Stopped);
+        }
         match piece {
             Piece::Units(u) => {
                 unicode_event(sink, &u, true, 0)?;

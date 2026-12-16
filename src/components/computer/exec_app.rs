@@ -11,6 +11,7 @@ use super::{
     exec::{Done, Executor, Partial, Step},
     gate,
     protocol::{Content, ErrorCode, Fail},
+    review::{Act, Place},
     scale::{Geometry, Pt, f, fit, px, whole},
 };
 
@@ -72,17 +73,22 @@ impl Executor {
             let keys = args.str("text")?.to_owned();
             self.with(token, |s| gate::check_combos(s, &keys))?;
             self.guard_secure().await?;
-            let id = app.id.clone();
-            self.be(move |b| keys.split_whitespace().try_for_each(|c| b.app_key(&id, c))).await?;
+            // One at a time: `Tab Return` moves the focus before Return lands on it.
+            for c in keys.split_whitespace().map(str::to_owned) {
+                self.review(token, &app, Place::App, &Act::Key(c.clone())).await?;
+                let id = app.id.clone();
+                self.act(token, move |b| b.app_key(&id, &c)).await?;
+            }
             return ok("Sent.");
         }
         if name == "app_menu" {
             let (id, path) = (app.id.clone(), args.strings("path")?);
-            self.be(move |b| b.press_menu(&id, &path)).await?;
+            self.review(token, &app, Place::App, &Act::Menu(path.clone())).await?;
+            self.act(token, move |b| b.press_menu(&id, &path)).await?;
             return ok("Chosen.");
         }
         if name == "app_focus" {
-            self.be(move |b| b.focus_app(&app)).await?;
+            self.act(token, move |b| b.focus_app(&app)).await?;
             return ok("In front.");
         }
         let win = self.window(&app, args).await?;
@@ -99,7 +105,8 @@ impl Executor {
                     Some(o) => return Err(Fail::bad(format!("button must be left, right or middle, not {o}"))),
                 };
                 let count = u8::try_from(args.opt_u64("count")?.unwrap_or(1).clamp(1, 3)).unwrap_or(1);
-                self.be(move |b| b.app_click(win.id, target, button, count)).await?;
+                self.review(token, &app, Place::Window(win.id), &Act::Press { target, button }).await?;
+                self.act(token, move |b| b.app_click(win.id, target, button, count)).await?;
                 ok("Clicked.")
             }
             "app_type" => {
@@ -107,7 +114,8 @@ impl Executor {
                 self.guard_secure().await?;
                 self.guard_password(token, &app, &win, target).await?;
                 let text = args.str("text")?.to_owned();
-                self.be(move |b| b.app_type(win.id, target, &text)).await?;
+                self.review(token, &app, Place::Window(win.id), &Act::Text { target, text: text.clone() }).await?;
+                self.act(token, move |b| b.app_type(win.id, target, &text)).await?;
                 ok("Typed.")
             }
             "app_scroll" => {
@@ -120,13 +128,14 @@ impl Executor {
                     "right" => (n, 0),
                     o => return Err(Fail::bad(format!("scroll_direction must be up, down, left or right, not {o}"))),
                 };
-                self.be(move |b| b.app_scroll(win.id, target, dx, dy)).await?;
+                self.act(token, move |b| b.app_scroll(win.id, target, dx, dy)).await?;
                 ok("Scrolled.")
             }
             _ => {
                 let geo = self.window_shot(token, &win)?;
                 let (from, to) = (geo.image_to_global(args.pair("start_coordinate")?)?, geo.image_to_global(args.pair("coordinate")?)?);
-                self.be(move |b| b.app_drag(win.id, from, to)).await?;
+                self.review(token, &app, Place::Window(win.id), &Act::Drop(to)).await?;
+                self.act(token, move |b| b.app_drag(win.id, from, to)).await?;
                 ok("Dragged.")
             }
         }

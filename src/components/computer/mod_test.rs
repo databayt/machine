@@ -4,7 +4,8 @@ use serde_json::{Value, json};
 
 use super::{
     approver::{Approver as _, Ask},
-    fake::{EDIT, EDIT_WINDOW, Fake, KUN, SAFARI, Scripted},
+    fake::{EDIT, EDIT_WINDOW, Fake, KUN, SAFARI},
+    fake_person::Scripted,
     *,
 };
 use crate::{
