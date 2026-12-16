@@ -1,0 +1,48 @@
+//! dive — Kun uses the computer itself: the person asks, Kun looks, thinks, acts and looks again.
+//!
+//! ```text
+//! dive_ask ─▶ instant.rs (one plain command, no planner)
+//!         └─▶ session.rs: look ─▶ brain (a warm Claude, no tools) ─▶ line.rs (a command a line) ─▶ act.rs
+//!                                          └─ computer::Hands ─▶ review.rs: go, ask the person, or never ─▶ the OS
+//! ```
+//!
+//! The design is freefall's (the model writes short command lines and each runs as it arrives), and how it is done in
+//! Rust learned from `DeskDive`; the code is Kun's own. The loop holds no safety rules: it has only [`Hands`], the same
+//! guarded tools an agent's run gets, so nothing the planner writes can go around them.
+//!
+//! A request has no chat that says who may read it, so it counts as private: the person's own signed-in Claude and
+//! nothing else sees the screen.
+//!
+//! Off in every release (`KUN_DIVE=1` for a developer) until the question before a risky action has its own screen.
+//!
+//! Commands: `dive_ready`, `dive_ask`, `dive_stop`. Event: `dive://update`.
+//!
+//! [`Hands`]: crate::computer::Hands
+
+mod act;
+mod actions;
+mod brain;
+mod brain_claude;
+mod instant;
+mod line;
+mod prompt;
+mod session;
+mod types;
+
+pub use types::{Phase, Update};
+
+use tauri::{
+    Manager as _, Runtime,
+    plugin::{Builder, TauriPlugin},
+};
+
+#[must_use]
+pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("dive")
+        .invoke_handler(actions::handler())
+        .setup(|app, _api| {
+            app.manage(actions::Dive::default());
+            Ok(())
+        })
+        .build()
+}

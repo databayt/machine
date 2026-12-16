@@ -37,12 +37,14 @@ mod encode;
 mod exec;
 mod exec_app;
 mod exec_full;
+mod exec_stop;
 #[cfg(test)]
 mod fake;
 #[cfg(test)]
 mod fake_person;
 mod gate;
 mod halt;
+mod hands;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -127,6 +129,9 @@ mod windows_uia;
 use std::sync::Arc;
 
 pub use backend::Permissions;
+pub use hands::Hands;
+#[cfg(test)]
+pub(crate) use hands::TestDesk;
 pub use protocol::{Content, ErrorCode, Fail, Request, Response};
 pub use proxy::{forward, run_stdio};
 pub use types::{Activity, ComputerStatus, SessionView};

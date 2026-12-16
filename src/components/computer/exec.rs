@@ -13,7 +13,7 @@ use serde_json::json;
 use super::{
     approver::{Approver, Ask},
     args::Args,
-    backend::{AppInfo, BResult, Backend, Button},
+    backend::{AppInfo, BResult, Backend},
     config::ACTIVITY_MAX,
     gate::{self, Session},
     protocol::{Content, ErrorCode, Fail, Request, Response},
@@ -41,15 +41,15 @@ pub(super) type Step = Result<Vec<Content>, Fail>;
 type Sink = Box<dyn Fn(&Activity) + Send + Sync>;
 
 pub(super) struct Executor {
-    bus: Bus,
+    pub(super) bus: Bus,
     pub(super) backend: Arc<dyn Backend>,
     pub(super) approver: Arc<dyn Approver>,
-    sessions: Mutex<HashMap<String, Session>>,
+    pub(super) sessions: Mutex<HashMap<String, Session>>,
     log: Mutex<VecDeque<Activity>>,
     sink: Sink,
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(super) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -81,33 +81,6 @@ impl Executor {
     #[must_use]
     pub(super) fn activity(&self) -> Vec<Activity> {
         lock(&self.log).iter().cloned().collect()
-    }
-
-    /// Stops every run for good (the Stop button, Esc twice): what is going on ends in the middle, nothing more
-    /// happens, and a mouse button a run held is let go. Returns how many were running.
-    pub(super) fn stop_all(&self) -> usize {
-        let (mut stopped, mut held) = (0, false);
-        for s in lock(&self.sessions).values_mut().filter(|s| !s.halt.stopped()) {
-            s.halt.stop();
-            s.full_control = false;
-            held |= std::mem::take(&mut s.button_down);
-            stopped += 1;
-        }
-        if held {
-            self.let_go();
-        }
-        stopped
-    }
-
-    /// Releases the left button. Harmless when it is up already.
-    pub(super) fn let_go(&self) {
-        if let Err(e) = self.backend.pointer_button(Button::Left, false) {
-            tracing::warn!("computer: could not release the mouse button: {e}");
-        }
-    }
-
-    pub(super) fn alive(&self, token: &str) -> bool {
-        self.bus.caller(token).is_some()
     }
 
     /// The OS grants and the runs that have asked for access.

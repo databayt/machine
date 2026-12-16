@@ -1,0 +1,133 @@
+//! The first planner: the person's own signed-in Claude, through the Claude Code CLI. One process for one request,
+//! started ahead so the first answer is quick, fed one turn at a time over stdin. It has no tools, no settings, no
+//! hooks, no MCP servers and saves no session: text in, text out.
+//!
+//! It bills nothing beyond the plan: every `ANTHROPIC_*` name of the environment is dropped, so a stray API key or a
+//! free route's address cannot be picked up. That also keeps the screen on the person's own Claude.
+
+use std::process::Stdio;
+
+use serde_json::{Value, json};
+use tokio::{
+    io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Lines},
+    process::{Child, ChildStdin, ChildStdout, Command},
+    sync::mpsc::UnboundedSender,
+    time::{Duration, timeout},
+};
+
+use super::brain::{Answer, Brain, Question};
+use crate::driver::{DriverKind, command_for, find_driver, own_session_markers, run_path, search_dirs};
+
+const MODEL: &str = "sonnet";
+/// The longest silence before the turn is given up.
+const QUIET: Duration = Duration::from_secs(45);
+/// The most characters of an error a person is shown.
+const ERROR_MAX: usize = 300;
+
+/// The argv. Not `plan` mode, where the model describes what it would do and does nothing.
+fn args(system: &str) -> Vec<String> {
+    [
+        "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "default", "--model", MODEL, "--effort", "low",
+        "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "", "--tools", "", "--system-prompt", system,
+    ]
+    .map(str::to_owned)
+    .to_vec()
+}
+
+/// Names that would send the request, or the bill, somewhere else.
+fn stray(name: &str) -> bool {
+    name.starts_with("ANTHROPIC_") || name.starts_with("CLAUDE_CODE_USE_")
+}
+
+fn message(q: &Question) -> String {
+    let mut content = vec![json!({ "type": "text", "text": q.text })];
+    if let Some((data, mime)) = &q.picture {
+        content.push(json!({ "type": "image", "source": { "type": "base64", "media_type": mime, "data": data } }));
+    }
+    let mut line = json!({ "type": "user", "message": { "role": "user", "content": content } }).to_string();
+    line.push('\n');
+    line
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Piece {
+    Text(String),
+    End(Result<(), String>),
+    Other,
+}
+
+/// One line of the CLI's output.
+fn read(line: &str) -> Piece {
+    let Ok(v) = serde_json::from_str::<Value>(line) else { return Piece::Other };
+    match v["type"].as_str() {
+        Some("stream_event") if v["event"]["delta"]["type"] == "text_delta" => v["event"]["delta"]["text"].as_str().map_or(Piece::Other, |t| Piece::Text(t.to_owned())),
+        Some("result") if v["is_error"] == false => Piece::End(Ok(())),
+        Some("result") => Piece::End(Err(v["result"].as_str().unwrap_or("Claude gave an error").chars().take(ERROR_MAX).collect())),
+        _ => Piece::Other,
+    }
+}
+
+pub(super) struct Claude {
+    /// Held so that dropping the planner ends the process.
+    _child: Child,
+    stdin: ChildStdin,
+    out: Lines<BufReader<ChildStdout>>,
+}
+
+impl Claude {
+    /// Starts the process. It waits for the first turn, which is then quick.
+    ///
+    /// # Errors
+    /// A sentence for the person: no Claude on this computer, or it would not start.
+    pub(super) fn start(system: &str) -> Result<Self, String> {
+        let dirs = search_dirs();
+        let found = find_driver(DriverKind::Claude, &dirs).ok_or("Claude Code is not installed on this computer")?;
+        let (program, lead) = command_for(&found);
+        let mut cmd = crate::quiet::hidden(Command::new(program));
+        for key in own_session_markers() {
+            cmd.env_remove(key);
+        }
+        for (key, _) in std::env::vars_os().filter(|(k, _)| k.to_str().is_some_and(stray)) {
+            cmd.env_remove(key);
+        }
+        let mut child = cmd
+            .env("PATH", run_path(&dirs))
+            .args(&lead)
+            .args(args(system))
+            .current_dir(std::env::temp_dir())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .map_err(|e| format!("Claude would not start: {e}"))?;
+        let (stdin, stdout) = child.stdin.take().zip(child.stdout.take()).ok_or("Claude started without its pipes")?;
+        Ok(Self { _child: child, stdin, out: BufReader::new(stdout).lines() })
+    }
+
+    async fn turn(&mut self, q: &Question, out: &UnboundedSender<String>) -> Result<(), String> {
+        let gone = |e: std::io::Error| format!("Claude stopped answering: {e}");
+        self.stdin.write_all(message(q).as_bytes()).await.map_err(gone)?;
+        self.stdin.flush().await.map_err(gone)?;
+        loop {
+            let line = timeout(QUIET, self.out.next_line()).await.map_err(|_| "Claude took too long to answer")?.map_err(gone)?;
+            match read(&line.ok_or("Claude ended before it answered; it may need you to sign in again")?) {
+                Piece::Text(t) => {
+                    let _ = out.send(t);
+                }
+                Piece::End(end) => return end,
+                Piece::Other => {}
+            }
+        }
+    }
+}
+
+impl Brain for Claude {
+    fn ask(&mut self, question: Question, out: UnboundedSender<String>) -> Answer<'_> {
+        Box::pin(async move { self.turn(&question, &out).await })
+    }
+}
+
+#[cfg(test)]
+#[path = "brain_claude_test.rs"]
+mod tests;

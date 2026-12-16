@@ -23,3 +23,15 @@ impl Approver for Scripted {
         Box::pin(async move { if allow { Ok(()) } else { Err("the person said no".to_owned()) } })
     }
 }
+
+/// Lets Kun use any app it asks for, and answers every action with `actions`.
+pub(super) struct OnlyApps {
+    pub(super) actions: bool,
+}
+
+impl Approver for OnlyApps {
+    fn decide(&self, ask: Ask) -> Pending<'_> {
+        let yes = self.actions || matches!(ask, Ask::Access { .. });
+        Box::pin(async move { if yes { Ok(()) } else { Err("the person said no".to_owned()) } })
+    }
+}
