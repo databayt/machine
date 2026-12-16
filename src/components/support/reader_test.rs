@@ -240,6 +240,15 @@ fn reading_needs_macos_the_scripts_and_whatsapp() {
     touch(whatsapp_db(home.path()));
     assert!(available_in(true, kun.path(), home.path()));
     assert!(!available_in(false, kun.path(), home.path()), "not macOS");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = whatsapp_db(home.path()).parent().unwrap().to_path_buf();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o000)).unwrap();
+        let refused = available_in(true, kun.path(), home.path());
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(refused, "a database macOS will not show is still there");
+    }
     fs::remove_file(kun.path().join("scripts/support/loop.mjs")).unwrap();
     assert!(!available_in(true, kun.path(), home.path()), "the kun support scripts are gone");
 }

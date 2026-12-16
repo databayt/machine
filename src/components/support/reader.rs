@@ -83,10 +83,19 @@ pub fn whatsapp_db(home: &Path) -> PathBuf {
     home.join("Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite")
 }
 
+/// Whether the file is there. macOS privacy can refuse even the look, and that file is still there: the tick then runs, the loop
+/// writes `no-access` to `health.json` and the desk says Full Disk Access is needed, instead of skipping without a word.
+fn there(file: &Path) -> bool {
+    match fs::metadata(file) {
+        Ok(m) => m.is_file(),
+        Err(e) => e.kind() == io::ErrorKind::PermissionDenied,
+    }
+}
+
 /// All four must hold: macOS, kun's `scripts/support/loop.mjs`, `~/.claude/bin/job-run.sh` and `WhatsApp`'s `ChatStorage.sqlite`.
 #[must_use]
 pub fn available_in(macos: bool, kun: &Path, home: &Path) -> bool {
-    macos && kun.join("scripts/support/loop.mjs").is_file() && home.join(".claude/bin/job-run.sh").is_file() && whatsapp_db(home).is_file()
+    macos && kun.join("scripts/support/loop.mjs").is_file() && home.join(".claude/bin/job-run.sh").is_file() && there(&whatsapp_db(home))
 }
 
 /// The setting and the computer, right now (read again on every tick, so a change needs no restart).
