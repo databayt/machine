@@ -71,7 +71,7 @@ fn the_long_paths_hold_a_guard() {
     for (file, src) in [
         ("chat/running.rs", include_str!("../chat/running.rs")),
         ("agent/run.rs", include_str!("../agent/run.rs")),
-        ("voice/actions.rs", include_str!("../voice/actions.rs")),
+        ("voice/actions_hear.rs", include_str!("../voice/actions_hear.rs")),
         ("install/process.rs", include_str!("../install/process.rs")),
         ("notes/runner.rs", include_str!("../notes/runner.rs")),
     ] {

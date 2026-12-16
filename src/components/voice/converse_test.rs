@@ -90,6 +90,17 @@ impl FakeBrain {
     }
 }
 
+impl FakeBrain {
+    /// Whether a run saw its cancel. The run counts it on its own thread a moment after the flag goes up.
+    fn was_cancelled(&self) -> bool {
+        let until = std::time::Instant::now() + Duration::from_secs(5);
+        while self.cancelled.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.cancelled.load(Ordering::SeqCst) > 0
+    }
+}
+
 impl Brain for FakeBrain {
     fn run(&self, req: &BrainRequest, emit: &mut dyn FnMut(BrainEvent)) {
         self.seen.lock().unwrap().push(req.clone());
@@ -305,7 +316,7 @@ fn speech_over_a_playing_reply_barges_in_and_cancels_the_brain() {
     let at = |f: fn(&ConverseEvent) -> bool| seen.iter().position(f).unwrap();
     assert!(at(|e| matches!(e, ConverseEvent::BargeIn { .. })) < at(|e| matches!(e, ConverseEvent::UserFinal { turn: 2, .. })), "stop playback before the next turn starts");
     r.close();
-    assert!(r.brain.cancelled.load(Ordering::SeqCst) >= 1, "the first brain stream was cancelled");
+    assert!(r.brain.was_cancelled(), "the first brain stream was cancelled");
 }
 
 #[test]
@@ -340,7 +351,7 @@ fn a_new_turn_over_a_running_reply_cancels_the_old_one() {
     assert_eq!(barges(&seen), [1]);
     assert!(!done(&seen, 1), "a cancelled reply never says done");
     r.close();
-    assert!(r.brain.cancelled.load(Ordering::SeqCst) >= 1);
+    assert!(r.brain.was_cancelled());
 }
 
 #[test]
@@ -353,6 +364,7 @@ fn interrupt_cancels_the_reply_in_flight() {
     assert_eq!(barges(&seen), [1]);
     let seen = r.close();
     assert!(!done(&seen, 1));
+    assert!(r.brain.was_cancelled());
     assert_eq!(r.brain.cancelled.load(Ordering::SeqCst), 1);
 }
 
