@@ -33,6 +33,8 @@ mod approver;
 mod args;
 mod backend;
 mod config;
+#[cfg(target_os = "macos")]
+pub mod desk;
 mod encode;
 mod exec;
 mod exec_app;
@@ -130,6 +132,8 @@ use std::sync::Arc;
 
 pub use backend::Permissions;
 pub use hands::Hands;
+#[cfg(target_os = "macos")]
+pub(crate) use config::OWN_EVENT;
 #[cfg(test)]
 pub(crate) use hands::TestDesk;
 pub use protocol::{Content, ErrorCode, Fail, Request, Response};

@@ -12,7 +12,7 @@ pub(super) const SERVER_NAME: &str = "kun-computer";
 /// Written on every event Kun makes (`CGEvent` user data, Windows `dwExtraInfo`), so the listener that gives way to the
 /// person never takes Kun's own typing for theirs. Any app could copy it: it tells events apart, it proves nothing.
 #[cfg(any(target_os = "macos", windows))]
-pub(super) const OWN_EVENT: i32 = 0x4B55_4E31;
+pub(crate) const OWN_EVENT: i32 = 0x4B55_4E31;
 /// The Tauri event every mutating call is announced on.
 pub(super) const EVENT: &str = "computer://activity";
 /// Activity entries the app keeps.

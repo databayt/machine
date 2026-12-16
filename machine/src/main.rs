@@ -27,6 +27,11 @@ fn main() {
     if let Some(code) = machine_lib::agent::cli::main(&argv) {
         std::process::exit(code);
     }
+    // `Kun --dive-check`: can this Mac do what computer use needs (src/components/dive/check_macos.rs).
+    #[cfg(target_os = "macos")]
+    if argv.first().is_some_and(|a| a == "--dive-check") {
+        std::process::exit(machine_lib::dive::check());
+    }
     // `Kun --voice-eval [DIR]`: the speech scorecard, and `--latency` for the turn log (src/components/voice/EVAL.md).
     if let Some(code) = machine_lib::voice::eval::main(&argv) {
         std::process::exit(code);

@@ -15,6 +15,8 @@
 //!
 //! Off in every release (`KUN_DIVE=1` for a developer) until the question before a risky action has its own screen.
 //!
+//! `Kun --dive-check` (a Mac) asks this computer whether the listener and the pill work: `check_macos.rs`.
+//!
 //! Commands: `dive_ready`, `dive_ask`, `dive_stop`. Event: `dive://update`.
 //!
 //! [`Hands`]: crate::computer::Hands
@@ -23,12 +25,22 @@ mod act;
 mod actions;
 mod brain;
 mod brain_claude;
+#[cfg(target_os = "macos")]
+mod check_macos;
 mod instant;
 mod line;
+#[cfg(target_os = "macos")]
+mod pill_macos;
 mod prompt;
 mod session;
+#[cfg(any(target_os = "macos", test))]
+mod takeover;
+#[cfg(target_os = "macos")]
+mod tap_macos;
 mod types;
 
+#[cfg(target_os = "macos")]
+pub use check_macos::run as check;
 pub use types::{Phase, Update};
 
 use tauri::{
