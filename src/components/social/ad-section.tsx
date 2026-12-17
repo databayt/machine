@@ -12,10 +12,11 @@ import { ErrorLine, Pill } from "../support/parts"
 import { socialAdsOp } from "./actions"
 import { BudgetSteppers } from "./ad-budget"
 import { adProblemText } from "./ads"
-import { budgetProblem, canEditBudget, canSwitch, DEFAULT_LIMITS, defaultBudget, money, sameBudget, type Budget } from "./ads-pure"
+import { budgetProblem, canEditBudget, canSwitch, DEFAULT_LIMITS, defaultBudget, money, sameBudget, startsNow, type Budget } from "./ads-pure"
 import { copy } from "./config"
 import { Chip, Num } from "./parts"
 import { isVideoUrl } from "./pure"
+import { AdMoneyLine } from "./queue-row-ad"
 import type { QueueItem } from "./types"
 import type { AdOp } from "./types"
 
@@ -60,7 +61,7 @@ export function AdSection({ item, reload, isAr }: { item: QueueItem; reload: () 
           <BudgetSteppers budget={budget} limits={limits} isAr={isAr} disabled={act.busy} onChange={setDraft} />
           {!ad ? (
             <Pill variant="default" disabled={act.busy || problem !== null} onClick={() => send({ op: "add", variantId: item.id, dollars: budget.dollars, days: budget.days }, () => setDraft(null))}>
-              {t(copy.adAdd)}
+              {t(startsNow(item) ? copy.adStart : copy.adAdd)}
             </Pill>
           ) : draft && !sameBudget(draft, { dollars: ad.dollars, days: ad.days }) ? (
             <Pill variant="default" disabled={act.busy || problem !== null} onClick={() => send({ op: "budget", id: ad.id, dollars: budget.dollars, days: budget.days }, () => setDraft(null))}>
@@ -69,6 +70,7 @@ export function AdSection({ item, reload, isAr }: { item: QueueItem; reload: () 
           ) : null}
         </div>
       ) : null}
+      {!ad ? <AdMoneyLine item={item} budget={budget} isAr={isAr} /> : null}
       {problem && draft ? <p className="text-destructive text-xs">{adProblemText(problem, limits, isAr)}</p> : null}
       {ad ? (
         confirm ? (

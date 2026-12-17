@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { adChipDim, adChipLabel, adChipShown, budgetProblem, canEditBudget, canStepDays, canStepDollars, canSwitch, count, defaultBudget, fit, limitsOf, money, sameBudget, sortAds, stepDays, stepDollars } from "./ads-pure.ts"
+import { adChipDim, adChipLabel, adChipShown, budgetProblem, canAddAd, canEditBudget, canStepDays, canStepDollars, canSwitch, count, defaultBudget, fit, limitsOf, money, sameBudget, sortAds, startsNow, stepDays, stepDollars } from "./ads-pure.ts"
 import { itemOfVariant } from "./queue-pure.ts"
 import type { AdRow, QueuedVariant } from "./types.ts"
 
@@ -86,4 +86,18 @@ test("a queue row carries its ad and eligibility; an older kun sends neither", (
   assert.deepEqual([itemOfVariant(v).ad, itemOfVariant(v).adEligible], [null, false])
   const withAd = itemOfVariant({ ...v, ad: { id: "a", state: "active", dollars: 6, days: 3, spent: 1 }, adEligible: true })
   assert.deepEqual([withAd.ad?.dollars, withAd.adEligible], [6, true])
+})
+
+test("Add ad is offered on an eligible post with no ad, or one that ended or failed", () => {
+  const ad = (state: AdRow["state"]) => ({ id: "a", state, dollars: 6, days: 3, spent: 0 })
+  assert.equal(canAddAd({ adEligible: true, ad: null }), true)
+  for (const s of ["ended", "failed"] as const) assert.equal(canAddAd({ adEligible: true, ad: ad(s) }), true, s)
+  for (const s of ["planned", "active", "paused"] as const) assert.equal(canAddAd({ adEligible: true, ad: ad(s) }), false, s)
+  assert.equal(canAddAd({ adEligible: false, ad: null }), false)
+  assert.equal(canAddAd({ ad: null }), false, "an older kun says nothing")
+})
+
+test("only a published post's ad starts at once", () => {
+  assert.equal(startsNow({ state: "published" }), true)
+  for (const state of ["scheduled", "paused", "waiting"] as const) assert.equal(startsNow({ state }), false, state)
 })

@@ -40,7 +40,7 @@ export function QueueManager({ q, s, isAr, brand, from, onClose }: { q: ReturnTy
   const { setFilter } = m
   // Before the first paint: the dialog never shows another brand's rows for a frame.
   useLayoutEffect(() => setFilter({ ...NO_FILTER, brand: brandKey }), [setFilter, brandKey])
-  const hands: RowHands = { open: (x, i = "idle") => (setIntent(i), setOpenKey(x.key)), setTime: m.setTime }
+  const hands: RowHands = { open: (x, i = "idle") => (setIntent(i), setOpenKey(x.key)), setTime: m.setTime, reload: q.reload }
   // Click and hold (220 ms, or a press that moves 6 px) starts a drag on the row itself; the click that ends a drag opens nothing.
   const press = useRef<{ key: string; x: number; y: number; timer: number } | null>(null)
   const dragged = useRef(false)

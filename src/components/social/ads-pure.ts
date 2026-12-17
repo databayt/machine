@@ -1,5 +1,5 @@
 // social — the ads' pure half: the budget's bounds and steps, the chip's words, money and counts as text, the order of the list (no React, no IPC, so node can test it).
-import type { AdLimits, AdRow, AdState, QueueAd } from "./types.ts"
+import type { AdLimits, AdRow, AdState, QueueAd, QueueItem } from "./types.ts"
 
 /** kun's bounds until its answer says otherwise (an older kun sends no limits). */
 export const DEFAULT_LIMITS: AdLimits = { minDailyDollars: 1, maxTotalDollars: 50, maxDays: 30 }
@@ -64,6 +64,10 @@ export const adChipDim = (ad: Pick<QueueAd, "state">): boolean => ad.state === "
 
 /** Only an active or paused ad can be switched; a planned one waits for its post. */
 export const canSwitch = (state: AdState): boolean => state === "active" || state === "paused"
+/** Whether "Add ad" is offered: the post may carry one and has none running or waiting (kun replaces an ended or failed ad). */
+export const canAddAd = (x: Pick<QueueItem, "ad" | "adEligible">): boolean => x.adEligible === true && (!x.ad || x.ad.state === "ended" || x.ad.state === "failed")
+/** A published post's ad starts, and spends, as soon as it is added; any other post's ad waits for the post. */
+export const startsNow = (x: Pick<QueueItem, "state">): boolean => x.state === "published"
 /** An ad that is over or failed keeps its numbers and can be removed, not changed. */
 export const canEditBudget = (state: AdState): boolean => state === "planned" || state === "active" || state === "paused"
 
