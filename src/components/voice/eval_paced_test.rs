@@ -76,7 +76,7 @@ fn the_probes_time_each_kind_of_decode_and_keep_the_worst_lag_and_drafts_are_ign
     let above = Probe::wrap(Arc::clone(&below), true);
     above.transcribe(&job(Some(1), false, Duration::from_millis(900))).unwrap();
     above.transcribe(&job(None, false, Duration::from_millis(400))).unwrap();
-    above.transcribe(&job(None, true, Duration::from_secs(60))).unwrap();
+    above.transcribe(&job(None, true, Duration::from_mins(1))).unwrap();
     let d = data();
     assert_eq!((d.early.len() - before.0, d.fin.len() - before.1), (1, 1));
     assert!(d.early.last().is_some_and(|ms| *ms >= 20) && d.lag >= 900 && d.lag < 60_000, "lag {}", d.lag);

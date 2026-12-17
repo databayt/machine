@@ -42,6 +42,7 @@ pub(super) struct Dive {
     pub(super) listening: AtomicBool,
     log: Mutex<VecDeque<super::types::LogLine>>,
     /// The listener and the pill were started.
+    #[cfg_attr(not(all(target_os = "macos", feature = "voice")), allow(dead_code, reason = "only the Mac has a listener so far"))]
     pub(super) started: AtomicBool,
 }
 
