@@ -157,6 +157,8 @@ pub(super) struct Header {
     pub(super) hotwords: bool,
     pub(super) hotword_count: usize,
     pub(super) path: &'static str,
+    /// How a single-pass decode was limited (`engine_limit.rs`): the retry step, the token cap and flash attention.
+    pub(super) arm: String,
     /// The page language `--page` forced, when it did.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) page: Option<&'static str>,
@@ -206,7 +208,7 @@ pub(super) fn render_text(r: &Report) -> String {
     let hot = if h.hotwords { format!("hotwords on ({})", h.hotword_count) } else { "hotwords off".to_owned() };
     let page = h.page.map_or_else(String::new, |p| format!(" · page forced {p}"));
     let mut lines = vec![
-        format!("Kun {} · {} {} · gpu {} · {hot} · path {}{page} · {} · {} clips", h.version, h.os, h.arch, h.gpu, h.path, h.folder, h.clips),
+        format!("Kun {} · {} {} · gpu {} · {hot} · path {}{page} · {} · {} · {} clips", h.version, h.os, h.arch, h.gpu, h.path, h.arm, h.folder, h.clips),
         String::new(),
         format!("{:<7} {:<6} {:>5} {:>6} {:>7} {:>7} {:>12}", "model", "group", "clips", "words", "WER %", "s/clip", "x real time"),
     ];

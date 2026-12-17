@@ -81,6 +81,11 @@ pub(super) struct Heard {
 }
 
 impl Worker {
+    /// Behind the live audio with a language already confirmed: the check is not worth the delay.
+    fn too_late(&self) -> bool {
+        self.heard.confirmed && self.behind() > super::BEHIND_MAX
+    }
+
     /// Runs the check on `pcm` and applies the verdict.
     fn run_check(&mut self, listen: Listen, pcm: &[f32]) {
         self.heard.detected = true;
@@ -97,7 +102,7 @@ impl Worker {
     /// While the person speaks: the open piece reached `detect_after` and has not been checked.
     pub(super) fn check_while_speaking(&mut self) {
         let Some(listen) = self.cfg.listen else { return };
-        if self.heard.detected || self.vad.quiet() > 0 {
+        if self.heard.detected || self.vad.quiet() > 0 || self.too_late() {
             return;
         }
         let Some(piece) = self.vad.current().filter(|p| p.len() >= listen.detect_after).map(<[f32]>::to_vec) else { return };

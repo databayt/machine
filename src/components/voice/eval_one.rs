@@ -51,7 +51,7 @@ pub(super) struct Result1 {
 }
 
 pub(super) fn render_text(version: &str, gpu: &str, hot: usize, r: &[Result1]) -> String {
-    let mut lines = vec![format!("Kun {version} · one session · gpu {gpu} · hotwords on ({hot}) · feed order: ar, en alternating, 1.5 s of silence after each")];
+    let mut lines = vec![format!("Kun {version} · one session · gpu {gpu} · {} · hotwords on ({hot}) · feed order: ar, en alternating, 1.5 s of silence after each", crate::voice::engine::limit_label())];
     for m in r {
         let count = |l: &str| m.order.iter().filter(|o| **o == l).count();
         let ran = |l: &str| m.decoded.get(l).copied().unwrap_or(0);

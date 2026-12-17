@@ -374,3 +374,16 @@ threshold (`PROVISIONAL_THRESHOLD`, 0.48 at 3 s, is named in `ear_learn.rs` and 
   voice now. It stays on this computer." If it was learned from dictation, the next conversation says it.
 - **Limits.** The echo of Kun's voice after its audio ends is not excluded from learning. The worker's queue holds 4 pieces
   and drops the rest. `--voice-eval --who` does not exist yet.
+
+## A slow decode does not hold up the conversation (machine#248)
+One thread listens, checks the language and decodes; while it decodes, new audio waits. So:
+- **Behind, skip what is only a head start.** When the audio chunk being handled is more than 250 ms old (`BEHIND_MAX`,
+  `session.rs`), the early decode is skipped, and so is the language check once the conversation's language is confirmed. The
+  final decode always runs, so no words are lost; the turn only loses its early start.
+- **One decode is bounded.** A single-pass decode (a conversation's pieces and the drafts) retries a doubtful segment once,
+  not five times, and a segment holds at most 12 tokens a second of audio plus 16 (`engine_limit.rs`). The finished hold-Space
+  dictation keeps whisper's own retries.
+- **Measured** with `--voice-eval --stream --paced` on clips of Arabic and English spoken over each other, three rounds: whisper's
+  six tries gave a worst wait of 1.2, 1.0 and 6.4 s; one retry with the cap 0.8, 0.9 and 1.0 s, with no word changed on the clean
+  clips. Waits of over 6 s also came with no retries at all while another process used the GPU, so a busy computer is a cause
+  the limit cannot remove. The turn log's `decode` and `lag` (EVAL.md) say which one a slow live turn met.

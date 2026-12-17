@@ -16,11 +16,14 @@ use super::{Transcript, VoiceError};
 mod config;
 #[path = "engine_detect.rs"]
 mod detect;
+#[path = "engine_limit.rs"]
+mod limit;
 #[path = "engine_remote.rs"]
 mod remote;
 
 pub use config::{EngineSetting, VoiceConfig, load_config, load_config_in, save_engine, wants_vibevoice};
 pub use detect::{Tongue, detect_blocking, set_gpu};
+pub use limit::{Limit, label as limit_label, max_tokens, set as set_limit, set_flash};
 pub use remote::{VibeVoiceRemote, encode_wav, job_params, parse_output};
 
 /// Clips up to this long stay on whisper under `auto`.
@@ -116,7 +119,7 @@ mod whisper {
 
     use super::{
         super::{VoiceError, clean_transcript, needs_rerun},
-        Heard,
+        Heard, Limit,
     };
 
     /// The loaded contexts, least recently used first: two slots, so a draft model and a final model
@@ -136,6 +139,7 @@ mod whisper {
         super::super::ear::silero::quiet();
         let mut params = WhisperContextParameters::default();
         params.use_gpu(super::detect::gpu_on());
+        params.flash_attn(super::limit::flash_on());
         let ctx = WhisperContext::new_with_params(name, params)
             .map_err(|e| VoiceError::Whisper(e.to_string()))?;
         let ctx = Arc::new(ctx);
@@ -158,7 +162,8 @@ mod whisper {
         }
     }
 
-    fn run(ctx: &WhisperContext, pcm: &[f32], language: Option<&str>, prompt: &str) -> Result<Heard, VoiceError> {
+    /// One pass. `limit` is the single-pass road's retry step and token cap; `None` keeps whisper's own defaults.
+    fn run(ctx: &WhisperContext, pcm: &[f32], language: Option<&str>, prompt: &str, limit: Option<Limit>) -> Result<Heard, VoiceError> {
         let mut state = ctx.create_state().map_err(|e| VoiceError::Whisper(e.to_string()))?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
         let threads = std::thread::available_parallelism().map_or(4, std::num::NonZero::get).min(8);
@@ -175,6 +180,9 @@ mod whisper {
         params.set_print_timestamps(false);
         params.set_suppress_blank(true);
         params.set_suppress_nst(true);
+        if let Some(limit) = limit {
+            super::limit::apply(&mut params, limit, pcm.len());
+        }
         state.full(params, pcm).map_err(|e| VoiceError::Whisper(e.to_string()))?;
         let eot = ctx.token_eot();
         let (mut text, mut sum, mut n) = (String::new(), 0.0_f32, 0_u32);
@@ -196,7 +204,7 @@ mod whisper {
     /// One pass, no re-run: forced to `lang` when given, else detected.
     pub(super) fn probe(path: &Path, pcm: &[f32], lang: Option<&str>, prompt: &str) -> Result<Heard, VoiceError> {
         let ctx = context(path)?;
-        run(&ctx, pcm, lang, prompt)
+        run(&ctx, pcm, lang, prompt, None)
     }
 
     /// Blocking: transcribe `pcm` (16 kHz mono). With a hint, a wrong-language detection is re-run forced.
@@ -204,11 +212,11 @@ mod whisper {
         let ctx = context(path)?;
         if partial {
             // A draft: forced to the page's language when it has one, and never run twice.
-            return run(&ctx, pcm, hint, prompt).map(Heard::pair);
+            return run(&ctx, pcm, hint, prompt, Some(super::limit::current())).map(Heard::pair);
         }
-        let first = run(&ctx, pcm, None, prompt)?;
+        let first = run(&ctx, pcm, None, prompt, None)?;
         if needs_rerun(&first.lang, hint) {
-            return run(&ctx, pcm, hint, prompt).map(Heard::pair);
+            return run(&ctx, pcm, hint, prompt, None).map(Heard::pair);
         }
         Ok(first.pair())
     }

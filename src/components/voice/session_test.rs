@@ -358,3 +358,93 @@ fn a_slow_decode_puts_the_next_job_behind_by_about_its_length() {
     assert_eq!(behind.len(), 2);
     assert!(behind[1] >= Duration::from_millis(200), "{behind:?}");
 }
+
+// ───────────── stop the queue growing ─────────────
+
+/// A conversation's decoder: the first early decode takes `stall`, and the language check answers from `tongue`.
+struct Stalls {
+    jobs: Mutex<Vec<Job>>,
+    stall: Duration,
+    stalled: AtomicBool,
+    checks: AtomicU32,
+    tongue: Option<crate::voice::engine::Tongue>,
+}
+
+impl Stalls {
+    fn new(stall: Duration, tongue: Option<crate::voice::engine::Tongue>) -> Arc<Self> {
+        Arc::new(Self { jobs: Mutex::new(Vec::new()), stall, stalled: AtomicBool::new(false), checks: AtomicU32::new(0), tongue })
+    }
+    fn early(&self) -> Vec<Job> {
+        self.jobs.lock().unwrap().iter().filter(|j| j.early.is_some()).cloned().collect()
+    }
+}
+
+impl Transcriber for Stalls {
+    fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
+        let n = {
+            let mut jobs = self.jobs.lock().unwrap();
+            jobs.push(job.clone());
+            jobs.iter().filter(|j| j.early.is_none()).count()
+        };
+        if job.early.is_some() && !self.stalled.swap(true, Ordering::SeqCst) {
+            std::thread::sleep(self.stall);
+        }
+        Ok((format!("piece {n}"), "en".into()))
+    }
+
+    fn detect(&self, _: &[f32]) -> Option<crate::voice::engine::Tongue> {
+        self.checks.fetch_add(1, Ordering::SeqCst);
+        self.tongue
+    }
+}
+
+fn listening(id: u32) -> SessionConfig {
+    crate::voice::converse::session_config(id, Arc::new(AtomicU32::new(id)), Some("en".into()), String::new())
+}
+
+/// Feeds `pcm` as fast as it is given (a replay) or at the speed of speech (the microphone).
+fn feed_at(h: &SessionHandle, pcm: &[f32], real_time: bool) {
+    let start = std::time::Instant::now();
+    for (i, c) in pcm.chunks(1600).enumerate() {
+        if real_time {
+            std::thread::sleep((start + Duration::from_millis(100 * (i as u64 + 1))).saturating_duration_since(std::time::Instant::now()));
+        }
+        h.feed(c.to_vec());
+    }
+}
+
+#[test]
+fn after_a_stall_the_stale_early_decode_is_skipped_every_piece_still_gets_its_final_and_the_lag_closes() {
+    let (tr, got) = (Stalls::new(Duration::from_secs(3), None), collector());
+    let h = spawn(listening(1), tr.clone(), got.sink.clone());
+    // Three pieces, each a second of speech and a pause longer than the close; the first early decode stalls for 3 s.
+    let piece = [tone(1.0), room(1.5)].concat();
+    feed_at(&h, &[room(0.3), piece.clone(), piece.clone(), piece].concat(), true);
+    h.stop();
+    got.wait();
+    let finals: Vec<String> = got.seen().into_iter().filter_map(|e| if let SessionEvent::Final { text, .. } = e { Some(text) } else { None }).collect();
+    assert_eq!(finals, ["piece 1", "piece 2", "piece 3"], "every piece, in order");
+    let early = tr.early();
+    assert_eq!(early.len(), 2, "the second piece's early decode was stale and skipped: {:?}", early.iter().map(|j| j.behind).collect::<Vec<_>>());
+    assert!(early.iter().all(|j| j.behind < Duration::from_millis(300)), "no early decode ran on stale audio");
+    let last = tr.jobs.lock().unwrap().last().cloned().unwrap();
+    assert!(last.behind < Duration::from_millis(250), "the listener caught up: {:?}", last.behind);
+}
+
+/// Two pieces in a burst; the first early decode takes 400 ms, so everything after it is stale.
+fn checks_when_behind(tongue: Option<crate::voice::engine::Tongue>) -> (u32, usize) {
+    let (tr, got) = (Stalls::new(Duration::from_millis(400), tongue), collector());
+    let h = spawn(listening(1), tr.clone(), got.sink.clone());
+    let piece = [tone(1.0), room(1.5)].concat();
+    feed_at(&h, &[room(0.3), piece.clone(), piece].concat(), false);
+    h.stop();
+    got.wait();
+    (tr.checks.load(Ordering::SeqCst), tr.early().len())
+}
+
+#[test]
+fn behind_the_language_is_checked_when_not_confirmed_and_not_when_confirmed() {
+    let en = Some(crate::voice::engine::Tongue { ar: 0.02, en: 0.9 });
+    assert_eq!(checks_when_behind(None), (2, 1), "unconfirmed: both pieces are checked, the stale early decode is not run");
+    assert_eq!(checks_when_behind(en), (1, 1), "confirmed by the first piece: the second is not checked while behind");
+}

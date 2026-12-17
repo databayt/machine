@@ -296,6 +296,7 @@ fn fixed() -> Report {
             hotwords: true,
             hotword_count: 27,
             path: "clip",
+            arm: "retry 0.2 · token cap off · flash off".to_owned(),
             page: None,
             folder: "/clips".into(),
             clips: 2,
@@ -312,7 +313,7 @@ fn fixed() -> Report {
 #[test]
 fn the_table_has_the_numbers() {
     let out = render_text(&fixed());
-    assert!(out.contains("Kun 0.0.0 · macos aarch64 · gpu metal · hotwords on (27) · path clip · /clips · 2 clips"), "{out}");
+    assert!(out.contains("Kun 0.0.0 · macos aarch64 · gpu metal · hotwords on (27) · path clip · retry 0.2 · token cap off · flash off · /clips · 2 clips"), "{out}");
     assert!(out.contains("WER %") && out.contains("x real time"), "{out}");
     let row = |group: &str| out.lines().find(|l| l.starts_with("base") && l.split_whitespace().nth(1) == Some(group)).unwrap_or_default().to_owned();
     assert!(row("ar").contains("25.0"), "{out}");
@@ -339,7 +340,7 @@ fn the_header_says_which_page_language_was_forced() {
     let mut r = fixed();
     assert!(!render_text(&r).contains("page forced") && render_json(&r).find("\"page\"").is_none(), "unchanged without --page");
     r.header.page = Some("en");
-    assert!(render_text(&r).contains("path clip · page forced en · /clips"));
+    assert!(render_text(&r).contains("path clip · page forced en · retry 0.2 · token cap off · flash off · /clips"));
     let v: serde_json::Value = serde_json::from_str(&render_json(&r)).unwrap();
     assert_eq!(v["header"]["page"], "en");
 }

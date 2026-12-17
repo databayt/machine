@@ -7,6 +7,8 @@
 //! `eval_clips.rs` reads clips, `eval_run.rs` runs them, `eval_lang.rs` probes the wrong page language, `eval_stream.rs` is the conversation path and
 //! `eval_report.rs` pools and prints.
 
+#[path = "eval_arm.rs"]
+mod arm;
 #[path = "eval_clips.rs"]
 mod clips;
 #[path = "eval_ear.rs"]

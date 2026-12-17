@@ -127,7 +127,7 @@ pub fn main(args: &[String]) -> Option<i32> {
     if first != "--voice-eval" {
         return None;
     }
-    let Ok(o) = parse_opts(rest).inspect_err(|why| eprintln!("{why}\n{USAGE}")) else { return Some(2) };
+    let Ok(o) = super::arm::strip(rest).and_then(|(rest, arm)| { arm.apply(); parse_opts(&rest) }).inspect_err(|why| eprintln!("{why}\n{USAGE}")) else { return Some(2) };
     if o.cpu {
         engine::set_gpu(false);
     }
@@ -281,6 +281,7 @@ fn scorecard(o: &Opts) -> Result<Report, String> {
             gpu: lang::gpu_label(o.cpu),
             hotwords: o.hotwords,
             hotword_count: words.len(),
+            arm: engine::limit_label(),
             path: if !o.stream { "clip" } else if converse::gate_loads() { "stream, ear on" } else { "stream, ear off (no speech model)" },
             page: o.page,
             folder: dir.display().to_string(),

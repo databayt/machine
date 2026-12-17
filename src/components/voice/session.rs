@@ -113,6 +113,10 @@ pub fn spawn(cfg: SessionConfig, tr: Arc<dyn Transcriber>, sink: Sink) -> Sessio
     SessionHandle::new(tx, cancelled)
 }
 
+/// A message older than this when the worker handles it means the listener is behind the live audio: an early decode is
+/// skipped, and so is a language check once a language is confirmed. A final decode always runs.
+const BEHIND_MAX: Duration = Duration::from_millis(250);
+
 /// How much of the finished text carries into the next piece's prompt.
 const TAIL_KEEP: usize = 200;
 
@@ -186,14 +190,23 @@ impl Worker {
         }
     }
 
+    /// How old the audio message being handled is.
+    fn behind(&self) -> Duration {
+        self.fed.map_or(Duration::ZERO, |t| t.elapsed())
+    }
+
     fn job(&self, pcm: Vec<f32>, draft: bool) -> Job {
         let detect = self.cfg.listen.is_none() && !draft && self.lang.is_none() && pcm.len() >= self.cfg.lock_after;
-        Job { pcm, draft, lang: self.lang.clone(), detect, prompt: compose_prompt(&self.cfg.hot_prompt, &self.tail), early: None, behind: self.fed.map_or(Duration::ZERO, |t| t.elapsed()) }
+        Job { pcm, draft, lang: self.lang.clone(), detect, prompt: compose_prompt(&self.cfg.hot_prompt, &self.tail), early: None, behind: self.behind() }
     }
 
     /// Decodes the open piece early in its pause. The result goes to the transcriber's own cache, not to the page; a
     /// failure costs nothing (the close decodes as before). The interim clock restarts so a draft cannot delay the close.
     fn early(&mut self, early: vad::Early) {
+        // Behind the live audio, a decode that only gets a head start would put the listener further behind: the close decodes.
+        if self.behind() > BEHIND_MAX {
+            return;
+        }
         self.check_language(&early.piece);
         let job = Job { early: Some(early.loud), ..self.job(early.piece, false) };
         self.since_interim = 0;
