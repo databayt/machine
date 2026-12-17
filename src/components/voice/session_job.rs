@@ -1,5 +1,7 @@
 //! What a decode is asked for and the seam it goes through: tests and the bench plug in a fake `Transcriber`.
 
+use std::time::Duration;
+
 use super::VoiceError;
 use crate::voice::hotwords::PROMPT_MAX_CHARS;
 use crate::voice::engine::Tongue;
@@ -20,6 +22,8 @@ pub struct Job {
     /// `loud()` count when it was taken). It is not a piece of its own: the real final job follows with the same audio
     /// (and may be answered from this result), or with other audio when speech resumed.
     pub early: Option<u64>,
+    /// How old the audio that made this job was when the job was made: how far the listener was behind the live audio.
+    pub behind: Duration,
 }
 
 /// Blocking speech-to-text, `(text, language)`.

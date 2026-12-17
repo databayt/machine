@@ -9,6 +9,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicU32, Ordering},
     },
+    time::{Duration, Instant},
 };
 
 use super::{
@@ -20,6 +21,11 @@ use super::{
     },
     hold::{HOLD_FRAMES, HoldLink, trails_off},
 };
+
+/// Whole milliseconds, held to what a `u32` can say.
+fn ms(d: Duration) -> u32 {
+    u32::try_from(d.as_millis()).unwrap_or(u32::MAX)
+}
 
 /// What an early decode found.
 pub(super) struct Early {
@@ -34,6 +40,10 @@ pub(super) struct Early {
 pub(super) struct Piece {
     pub n: u32,
     pub lang: Option<String>,
+    /// How far the listener was behind the live audio when the final job was made, in ms (`Job::behind`).
+    pub lag: u32,
+    /// How long the final decode took, in ms; 0 when the early decode answered the piece.
+    pub decode: u32,
 }
 
 /// A decode's answer: the text and the language.
@@ -102,14 +112,17 @@ impl Transcriber for LangTap {
             _ => (None, None),
         };
         let piece = (!job.draft).then(|| self.count.fetch_add(1, Ordering::SeqCst));
+        let began = Instant::now();
+        let decoded = hit.is_none();
         let res = hit.map_or_else(|| self.inner.transcribe(job).or_else(|e| spare.ok_or(e)), Ok);
+        let decode = if decoded { ms(began.elapsed()) } else { 0 };
         // The session answers a final job with `Final` or `Error` unless it decoded to no words: only those are queued.
         let merged = self.hold.as_ref().map_or(0, |h| h.merged());
         if let Some(n) = piece.map(|n| n + merged)
             && !matches!(&res, Ok((text, _)) if text.is_empty())
             && let Ok(mut heard) = self.heard.lock()
         {
-            heard.push_back(Piece { n, lang: res.as_ref().ok().map(|r| r.1.clone()) });
+            heard.push_back(Piece { n, lang: res.as_ref().ok().map(|r| r.1.clone()), lag: ms(job.behind), decode });
         }
         res
     }

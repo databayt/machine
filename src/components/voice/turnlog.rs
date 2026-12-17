@@ -167,6 +167,11 @@ pub struct TurnRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(skip)]
     pub v: Option<String>,
+    /// Conversation: how far the listener was behind the live audio when the piece's final decode began (ms). Written only
+    /// when known; rows from an older app lack it. Not in `types.ts`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub lag: Option<u32>,
     #[serde(default)]
     pub ms: StageMs,
 }
@@ -192,6 +197,7 @@ pub fn clean(row: TurnRow) -> TurnRow {
         why: short_id(row.why),
         kun: row.kun.map(KunTiming::cleaned),
         v: None,
+        lag: row.lag.map(|x| x.min(MAX_MS)),
         audio_ms: row.audio_ms.map(|x| x.min(MAX_MS)),
         ms: row.ms.capped(),
         ..row

@@ -21,6 +21,9 @@ pub struct Measure {
     pub n: usize,
     pub p50: Option<u32>,
     pub p90: Option<u32>,
+    /// The largest value, kept only for the measures where a single bad turn is the point (`decode`, `listener behind`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<u32>,
     pub budget: Option<u32>,
     /// `p90 <= budget`; `None` without a budget or without data.
     pub pass: Option<bool>,
@@ -65,10 +68,17 @@ struct Spec {
     unit: &'static str,
     budget: Option<u32>,
     of: fn(&TurnRow) -> Option<u32>,
+    /// Report the maximum too.
+    max: bool,
 }
 
 const fn ms(name: &'static str, budget: Option<u32>, of: fn(&TurnRow) -> Option<u32>) -> Spec {
-    Spec { name, unit: "ms", budget, of }
+    Spec { name, unit: "ms", budget, of, max: false }
+}
+
+/// A measure with no budget whose maximum is shown beside p50 and p90.
+const fn ms_max(name: &'static str, of: fn(&TurnRow) -> Option<u32>) -> Spec {
+    Spec { name, unit: "ms", budget: None, of, max: true }
 }
 
 /// `a - b`, when both ends exist and the order is sane.
@@ -91,6 +101,9 @@ const CONVERSE: &[Spec] = &[
     ms("end of turn", Some(500), |r| if r.forced { None } else { r.ms.endpoint }),
     // Words ready before the end of turn (the early final) wait 0 ms after it.
     ms("transcript", Some(300), |r| r.ms.transcript.zip(r.ms.endpoint).map(|(t, e)| t.saturating_sub(e))),
+    // The final decode, and how far the listener was behind the live audio when it began (0 for words the early decode had).
+    ms_max("decode", |r| r.ms.decode),
+    ms_max("listener behind", |r| r.lag),
     ms("first token", None, |r| span(r.ms.first_token, r.ms.transcript)),
     ms("kun: sign-in", None, |r| r.kun.as_ref()?.auth),
     ms("kun: brief", None, |r| r.kun.as_ref()?.brief),
@@ -114,7 +127,7 @@ const DICTATION: &[Spec] = &[
     ms("speech model", None, |r| r.ms.decode),
     ms("transcript", None, |r| r.ms.transcript),
     ms("cleanup", None, |r| span(r.ms.cleaned, r.ms.transcript)),
-    Spec { name: "times real time", unit: "x100", budget: None, of: times_real },
+    Spec { name: "times real time", unit: "x100", budget: None, of: times_real, max: false },
 ];
 
 const REPLY: &[Spec] = &[
@@ -156,6 +169,7 @@ fn mode_report(mode: TurnMode, rows: &[TurnRow], specs: &[Spec]) -> ModeReport {
                 n: v.len(),
                 p50: percentile(&v, 50),
                 p90,
+                max: v.last().copied().filter(|_| s.max),
                 budget: s.budget,
                 pass: s.budget.zip(p90).map(|(b, p)| p <= b),
             }
@@ -227,6 +241,7 @@ pub fn render(r: &Report) -> String {
                 None => "",
             };
             let budget = x.budget.map_or_else(String::new, |b| format!("  budget {}", show(Some(b), x.unit)));
+            let budget = x.max.map_or(budget, |m| format!("  max {}", show(Some(m), x.unit)));
             let _ = writeln!(
                 out,
                 "  {:<26} n={:<4} p50 {:<10} p90 {:<10}{budget} {mark}",

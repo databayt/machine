@@ -332,3 +332,29 @@ fn a_dictation_gives_its_long_pieces_to_the_voice_learner_both_at_a_pause_and_at
     who.settle();
     assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
 }
+
+// ───────────── how far behind the listener is ─────────────
+
+/// Two pieces fed in one burst, the way a replay does; the decoder takes `delay` for each.
+fn behind_of_two_pieces(delay: Duration) -> Vec<Duration> {
+    let (mock, got) = (Mock::new(delay), collector());
+    let h = spawn(config(1, Some("en")), mock.clone(), got.sink.clone());
+    feed(&h, &[room(0.5), tone(1.0), room(1.0), tone(1.0), room(1.0)].concat());
+    h.stop();
+    got.wait();
+    mock.finals().iter().map(|j| j.behind).collect()
+}
+
+#[test]
+fn the_listener_is_not_behind_when_the_decoder_is_fast() {
+    let behind = behind_of_two_pieces(Duration::ZERO);
+    assert_eq!(behind.len(), 2);
+    assert!(behind.iter().all(|b| *b < Duration::from_millis(150)), "{behind:?}");
+}
+
+#[test]
+fn a_slow_decode_puts_the_next_job_behind_by_about_its_length() {
+    let behind = behind_of_two_pieces(Duration::from_millis(300));
+    assert_eq!(behind.len(), 2);
+    assert!(behind[1] >= Duration::from_millis(200), "{behind:?}");
+}

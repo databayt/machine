@@ -49,6 +49,7 @@ impl Actor {
         let text = super::super::namefix::fix(text);
         // A sentence split by a long pause: the first half's silent reply is dropped and the halves are asked together.
         let (text, replaces) = self.join_split(text);
+        let listened = piece.as_ref().map(|p| (p.lag, p.decode));
         let (decoded, piece) = piece.map_or((None, None), |p| (p.lang, Some(p.n)));
         let lang = self.lang_of(&text, decoded.as_deref());
         // Words the brain already works on (the early final): only when this is exactly what it was asked.
@@ -60,6 +61,9 @@ impl Actor {
         self.spoken = super::heard::Spoken::default();
         let (session, turn) = (self.id, self.turn);
         let row = self.track.turn(piece, Self::ready_at(early.as_ref()), &lang);
+        if let Some((lag, decode)) = listened {
+            self.track.listened(lag, decode);
+        }
         self.logged(row);
         self.emit(ConverseEvent::UserFinal { session, turn, text: text.clone(), lang: lang.clone(), replaces });
         self.emit(ConverseEvent::Thinking { session, turn });

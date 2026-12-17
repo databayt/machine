@@ -273,6 +273,7 @@ impl Tracker {
             o.clock.mark(Stage::AudioEnd, q);
         }
         let source = o.source.map(ReplySource::code);
+        let ms = o.kun.stages(o.clock.ms());
         Some(TurnRow {
             at: String::new(),
             mode: TurnMode::Converse,
@@ -287,7 +288,8 @@ impl Tracker {
             kun: o.kun.timing,
             early: o.kun.early,
             v: None,
-            ms: o.clock.ms(),
+            lag: o.kun.lag,
+            ms,
         })
     }
 }

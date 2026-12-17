@@ -17,6 +17,7 @@ fn row(mode: TurnMode, ms: StageMs) -> TurnRow {
         kun: None,
         early: false,
         v: None,
+        lag: None,
         ms,
     }
 }
@@ -433,4 +434,45 @@ fn the_report_counts_the_turns_answered_in_another_language_than_the_page_by_pai
     assert!(c.line().contains("ar on an en page: 3") && c.line().contains("en on an ar page: 1"), "{}", c.line());
     assert!(!Counts::of(&[on("ar", Some("ar"))]).line().contains("another language"));
     assert!(render(&report(&rows, &[])).contains("ar on an en page: 3"));
+}
+
+fn listened(lag: u32, decode: u32) -> TurnRow {
+    let mut r = converse(400, 600, 1_000, 1_150);
+    r.lag = Some(lag);
+    r.ms.decode = Some(decode);
+    r
+}
+
+#[test]
+fn a_row_writes_lag_only_when_known_clamps_it_and_an_old_row_still_reads() {
+    let dir = tempfile::tempdir().unwrap();
+    append_in(dir.path(), &clean(listened(12_500, 4_000_000))).unwrap();
+    append_in(dir.path(), &converse(400, 600, 1_000, 1_150)).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("voice-turns.jsonl")).unwrap();
+    let lines: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    assert_eq!((lines[0]["lag"].clone(), lines[0]["ms"]["decode"].clone()), (json!(12_500), json!(MAX_MS)));
+    assert!(lines[1].get("lag").is_none() && lines[1]["ms"].get("decode").is_none(), "{}", lines[1]);
+    assert_eq!(clean(listened(MAX_MS + 1, 1)).lag, Some(MAX_MS));
+    let old = r#"{"at":"1797154756","mode":"converse","lang":"en","forced":false,"ms":{"endpoint":500}}"#;
+    assert_eq!(serde_json::from_str::<TurnRow>(old).unwrap().lag, None);
+    assert_eq!(read_in(dir.path(), 0)[0].lag, Some(12_500));
+}
+
+#[test]
+fn the_report_shows_decode_and_listener_behind_with_n_p50_p90_and_the_maximum() {
+    let rows: Vec<TurnRow> = [(100, 300), (200, 400), (300, 500), (400, 600), (4_600, 12_500)].iter().map(|(d, l)| listened(*l, *d)).collect();
+    let rows = [rows, vec![converse(400, 600, 1_000, 1_150)]].concat();
+    let r = report(&rows, &[]);
+    let (decode, behind) = (measure(&r, TurnMode::Converse, "decode"), measure(&r, TurnMode::Converse, "listener behind"));
+    assert_eq!((decode.n, decode.p50, decode.p90, decode.max, decode.budget), (5, Some(300), Some(4_600), Some(4_600), None));
+    assert_eq!((behind.n, behind.p50, behind.max), (5, Some(500), Some(12_500)));
+    let text = render(&r);
+    let at = |s: &str| text.find(s).unwrap();
+    assert!(at("transcript") < at("decode") && at("decode") < at("listener behind") && at("listener behind") < at("first token"), "{text}");
+    let line = text.lines().find(|l| l.trim_start().starts_with("listener behind")).unwrap();
+    assert!(line.contains("n=5") && line.contains("p50 500 ms") && line.contains("max 12500 ms"), "{line}");
+    let json = serde_json::to_value(&r).unwrap();
+    assert!(json.to_string().contains("\"max\":12500"));
+    // The measures that have no maximum do not write one.
+    assert!(measure(&r, TurnMode::Converse, "transcript").max.is_none());
 }

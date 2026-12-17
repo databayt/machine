@@ -86,13 +86,13 @@ Every cut also adds a line to `~/.kun/machine/voice-cuts.jsonl`, recording or no
 The folder is the argument, else `$KUN_VOICE_EVAL`, else `~/.kun/machine/voice-eval/`.
 
 ```
-Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session]] [--page ar|en] [--dept ID] [--no-hotwords] [--json] [--out FILE]
+Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session] [--paced]] [--page ar|en] [--dept ID] [--no-hotwords] [--json] [--out FILE]
 ```
 
 On macOS the binary is inside the app bundle:
 
 ```
-/Applications/Kun.app/Contents/MacOS/Kun --voice-eval ~/clips
+/Applications/Kun.app/Contents/MacOS/machine --voice-eval ~/clips
 ```
 
 The speech engine prints its own loading lines on the error stream; add `2>/dev/null`, or use `--out FILE`,
@@ -109,6 +109,7 @@ Kun.exe --voice-eval C:\clips --out scorecard.txt
 | `--models` | Which models to score. Default: every model on disk. A model that is not on disk is skipped and named; nothing downloads. |
 | `--stream` | Score the conversation path instead of one pass per clip: a session built by the conversation's own `converse::session_config` (language check on, drafts off, early decode and hold on) behind the conversation's own speech gate (`converse::gate`; the header says `ear on` or `ear off (no speech model)`), so it measures what ships. `--page en\|ar` therefore measures the language fix. |
 | `--one-session` | With `--stream`: every clip through ONE session, the languages alternating (`ar, en, ar, en, ...`), 1.5 s of silence after each, on the page `--page` (default `en`). It prints one words-wrong figure for the whole stream, the same clips decoded one by one on their own page beside it, and how many final decodes ran in each language against how many clips there were in each. |
+| `--paced` | With `--stream` (alone or with `--one-session`): feed the clips at the speed of speech, 1600-sample (100 ms) chunks on an absolute schedule, so a slow decode makes the listener fall behind as it does live; without it the replay goes as fast as it can and can never show a queue. Same `converse::session_config`, `converse::gate` and `converse::listener` as today. After the clips it prints numbers only: the decodes by kind (early, final, language checks: count, p50, max in ms; a final answered from the early decode is not a decode and is not counted), the worst listener lag (the largest `behind` of any job), and the worst transcript wait. The wait runs from the last loud chunk before the audio that closed the piece (marked loud by the speech gate, by level when the gate is off) to the moment the piece's final job answered, which is when `Final` is sent. The clip's close plus the hangover is not used. With `--json` the same numbers are a `paced` key. It is refused without `--stream`. With several models the numbers pool them: name one. With `--one-session` the one-by-one pass is paced too, so the run takes about twice the audio. |
 | `--page ar\|en` | Score every clip as if the page were in that language, in place of the language in the clip's name (`mixed` is otherwise the Arabic page). The header says `page forced ar` or `page forced en`. Without it nothing changes. With `--stream` or one pass alike. |
 | `--dept ID` | Hotwords as the app would build them for that department. |
 | `--no-hotwords` | Pass no hotwords: shows what the hotwords are worth. |
@@ -196,18 +197,23 @@ ChatGPT-seat sessions expose no stages; the report shows their count, success ra
 
 ### What a row also holds
 
-Three fields are not in the generated `types.ts` (the page never sets them); all are numbers or short ids, never words, and a row
+Four fields are not in the generated `types.ts` (the page never sets them); all are numbers or short ids, never words, and a row
 from an older app without them still reads:
 
 - `v`: the app version, stamped by the writer on every row of every mode.
 - `early`: written only when `true`: a live reply that came from the early stream (the brain was asked in the pause, before it ended).
+- `lag`: Converse only, written only when known: how far the listener was behind the live audio, in ms, when the piece's final
+  decode began (the age of the audio message the session worker was handling when it made the job; ten minutes at most). Rows from
+  an older app lack it. `ms.decode` is also filled for a Converse turn: how long the final decode took, 0 when the early decode had
+  already answered. Numbers only.
 - `kun`: Converse only, when kun's server sent its `timing` event (CONVERSE.md): `auth`, `brief`, `notes`, `ledger`, `model`, `total`
   (ms, each held to ten minutes), `from` (where the brief came from), `found` (what the knowledge search did), `tin`, `read`, `write`
   (tokens, each held to 10 000 000), and `n` and `age` (the instance of kun that answered: its count of talk requests with this
   one, and its age in seconds; `n` 1 is the turn that started the instance and waited for it). Absent keys are not written. Example row:
   `{"at":"1797154756","mode":"converse","lang":"en","model":"base","source":"haiku","forced":false,"kun":{"auth":41,"brief":3,"notes":182,"ledger":96,"model":640,"total":905,"from":"memory","found":"hit","tin":3120,"read":0,"write":0},"early":true,"v":"0.3.16","ms":{"endpoint":500,"transcript":300,"first_token":1400}}`
 
-In the Converse block, after `first token`, these lines count only the rows that carry `kun`; none has a budget:
+In the Converse block, after `transcript`, `decode` and `listener behind` show n, p50, p90 and the maximum (no budget). In the
+Converse block, after `first token`, these lines count only the rows that carry `kun`; none has a budget:
 `kun: sign-in`, `kun: brief`, `kun: knowledge search`, `kun: budget check`, `kun: model's first word`, `kun: whole server`, and
 `road and app`: the wait for the first token (first token minus transcript) less the server's `total`, never below 0. It is the
 road to kun and back plus this app's own work. Below the block, one line of counts:

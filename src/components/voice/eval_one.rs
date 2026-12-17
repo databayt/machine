@@ -88,7 +88,7 @@ fn render_json(version: &str, gpu: &str, r: &[Result1]) -> String {
 fn one_model(o: &Opts, clips: &[Found], id: &str, path: PathBuf, words: &[String]) -> Result<Result1, String> {
     run::warm_up(id, &path)?;
     let page = o.page.unwrap_or("en");
-    let mut stream = Stream::new(path, words);
+    let mut stream = Stream::new(path, words, o.paced);
     let order = alternate(clips);
     let (mut feed, mut refs, mut refused) = (Vec::new(), Vec::new(), Vec::new());
     for c in &order {
@@ -142,7 +142,7 @@ pub(super) fn main(o: &Opts) -> i32 {
     crate::voice::engine::evict_all();
     match result {
         Ok(text) => {
-            run::emit(&text, o.out.as_deref());
+            run::emit(&super::paced::attach(text, o.json), o.out.as_deref());
             0
         }
         Err(message) => {

@@ -51,3 +51,14 @@ fn the_report_prints_numbers_and_codes_only() {
     assert_eq!(v["models"][0]["stream"]["errors"].as_u64(), Some(3));
     assert_eq!(v["models"][0]["decoded"]["ar"].as_u64(), Some(2));
 }
+
+#[test]
+fn paced_needs_a_stream_and_works_with_or_without_one_session() {
+    let strings = |v: &[&str]| v.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    assert!(parse_opts(&strings(&["--paced"])).is_err());
+    assert!(parse_opts(&strings(&["--paced", "--latency"])).is_err());
+    assert!(parse_opts(&strings(&["--stream", "--paced"])).unwrap().paced);
+    let both = parse_opts(&strings(&["--stream", "--one-session", "--paced", "--json"])).unwrap();
+    assert!(both.paced && both.one_session);
+    assert!(!parse_opts(&strings(&["--stream"])).unwrap().paced);
+}

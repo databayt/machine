@@ -13,9 +13,9 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, AtomicU32, Ordering},
-        mpsc::{Receiver, Sender, channel},
+        mpsc::{Receiver, channel},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use super::{converse::hold::HoldLink, types::SessionEvent, types::VoiceError};
@@ -30,9 +30,14 @@ mod slot;
 #[path = "session_job.rs"]
 mod job;
 
+#[path = "session_handle.rs"]
+mod handle;
+
 #[path = "session_tongue.rs"]
 mod tongue;
 
+use handle::Msg;
+pub use handle::SessionHandle;
 pub use job::{Job, Transcriber, compose_prompt};
 pub use tongue::Listen;
 pub use slot::Slot;
@@ -86,41 +91,6 @@ impl SessionConfig {
     }
 }
 
-enum Msg {
-    /// Samples, and the speech marks of their whole frames (`ear.rs`) when a gate made them.
-    Pcm(Vec<f32>, Option<Vec<vad::Mark>>),
-    Stop,
-}
-
-/// The page's end of a running session.
-#[derive(Clone)]
-pub struct SessionHandle {
-    tx: Sender<Msg>,
-    cancelled: Arc<AtomicBool>,
-}
-
-impl SessionHandle {
-    pub fn feed(&self, pcm: Vec<f32>) {
-        let _ = self.tx.send(Msg::Pcm(pcm, None));
-    }
-
-    /// `feed`, with one speech mark per whole frame (`Vad::push_marked`): a conversation's, from its one gate.
-    pub fn feed_marked(&self, pcm: Vec<f32>, marks: Vec<vad::Mark>) {
-        let _ = self.tx.send(Msg::Pcm(pcm, Some(marks)));
-    }
-
-    /// Flush the last piece, then `Closed`.
-    pub fn stop(&self) {
-        let _ = self.tx.send(Msg::Stop);
-    }
-
-    /// Drop everything: queued audio, a decode in flight, every later event.
-    pub fn cancel(&self) {
-        self.cancelled.store(true, Ordering::Release);
-        let _ = self.tx.send(Msg::Stop);
-    }
-}
-
 /// Starts the worker thread of a session.
 pub fn spawn(cfg: SessionConfig, tr: Arc<dyn Transcriber>, sink: Sink) -> SessionHandle {
     let (tx, rx) = channel();
@@ -137,9 +107,10 @@ pub fn spawn(cfg: SessionConfig, tr: Arc<dyn Transcriber>, sink: Sink) -> Sessio
         last_interim: None,
         since_interim: 0,
         heard: tongue::Heard::default(),
+        fed: None,
     };
     std::thread::spawn(move || worker.run(&rx));
-    SessionHandle { tx, cancelled }
+    SessionHandle::new(tx, cancelled)
 }
 
 /// How much of the finished text carries into the next piece's prompt.
@@ -159,6 +130,8 @@ struct Worker {
     since_interim: usize,
     /// What the conversation's language check has done so far (`session_tongue.rs`).
     heard: tongue::Heard,
+    /// When the audio message being handled was fed: a job's `behind` counts from here.
+    fed: Option<Instant>,
 }
 
 impl Worker {
@@ -168,7 +141,10 @@ impl Worker {
                 return;
             }
             match msg {
-                Msg::Pcm(pcm, marks) => self.on_pcm(&pcm, marks.as_deref()),
+                Msg::Pcm(pcm, marks, fed) => {
+                    self.fed = Some(fed);
+                    self.on_pcm(&pcm, marks.as_deref());
+                }
                 Msg::Stop => {
                     self.finish();
                     return;
@@ -212,7 +188,7 @@ impl Worker {
 
     fn job(&self, pcm: Vec<f32>, draft: bool) -> Job {
         let detect = self.cfg.listen.is_none() && !draft && self.lang.is_none() && pcm.len() >= self.cfg.lock_after;
-        Job { pcm, draft, lang: self.lang.clone(), detect, prompt: compose_prompt(&self.cfg.hot_prompt, &self.tail), early: None }
+        Job { pcm, draft, lang: self.lang.clone(), detect, prompt: compose_prompt(&self.cfg.hot_prompt, &self.tail), early: None, behind: self.fed.map_or(Duration::ZERO, |t| t.elapsed()) }
     }
 
     /// Decodes the open piece early in its pause. The result goes to the transcriber's own cache, not to the page; a

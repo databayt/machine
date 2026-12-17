@@ -2,7 +2,7 @@
 //! its own decode, a voice that fails in one language leaves text, and the tap reuses an early decode only for the same
 //! audio in the same language. Fakes only: no model, no clip.
 #![allow(clippy::unnecessary_wraps)]
-use std::collections::VecDeque;
+use std::{collections::VecDeque, time::Duration};
 
 use super::*;
 use crate::voice::engine::Tongue;
@@ -162,7 +162,7 @@ fn a_slow_reply_in_the_other_language_gets_its_acknowledgement_in_that_language(
 // ───────────── the tap ─────────────
 
 fn early_job(pcm: &[f32], lang: Option<&str>) -> Job {
-    Job { pcm: pcm.to_vec(), draft: false, lang: lang.map(str::to_owned), detect: false, prompt: String::new(), early: Some(1) }
+    Job { pcm: pcm.to_vec(), draft: false, lang: lang.map(str::to_owned), detect: false, prompt: String::new(), early: Some(1), behind: Duration::ZERO }
 }
 
 fn final_job(pcm: &[f32], lang: Option<&str>) -> Job {
@@ -216,4 +216,29 @@ fn the_tap_pairs_each_piece_with_the_language_it_was_decoded_in() {
     tap.transcribe(&final_job(&tone(1.1), Some("ar"))).unwrap();
     let pieces: Vec<_> = std::iter::from_fn(|| tap.next_piece()).map(|p| (p.n, p.lang)).collect();
     assert_eq!(pieces, [(0, Some("en".to_owned())), (1, Some("ar".to_owned()))]);
+}
+
+/// Decodes slowly.
+struct Slow;
+
+impl Transcriber for Slow {
+    fn transcribe(&self, job: &Job) -> Result<(String, String), VoiceError> {
+        std::thread::sleep(Duration::from_millis(40));
+        Ok(("words".into(), job.lang.clone().unwrap_or_else(|| "en".into())))
+    }
+}
+
+#[test]
+fn a_piece_carries_how_far_behind_its_job_was_and_how_long_its_final_decode_took() {
+    let tap = LangTap::new(Arc::new(Slow), None);
+    let behind = Job { behind: Duration::from_millis(700), ..final_job(&tone(1.0), Some("en")) };
+    tap.transcribe(&behind).unwrap();
+    let p = tap.next_piece().unwrap();
+    assert_eq!(p.lag, 700);
+    assert!((40..1_000).contains(&p.decode), "{}", p.decode);
+    // The early decode answered the close: nothing was decoded for it.
+    tap.transcribe(&early_job(&tone(1.0), Some("en"))).unwrap();
+    tap.transcribe(&Job { behind: Duration::from_millis(5), ..final_job(&tone(1.0), Some("en")) }).unwrap();
+    let p = tap.next_piece().unwrap();
+    assert_eq!((p.lag, p.decode), (5, 0));
 }

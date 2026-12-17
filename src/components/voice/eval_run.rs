@@ -25,7 +25,7 @@ use crate::voice::{
     queries::{kun_home, scope_from},
 };
 
-const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session]] [--page ar|en] [--dept ID] [--no-hotwords] [--cpu] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --ear [DIR] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
+const USAGE: &str = "الاستخدام · usage: Kun --voice-eval [DIR] [--models base,small,turbo] [--stream [--one-session] [--paced]] [--page ar|en] [--dept ID] [--no-hotwords] [--cpu] [--json] [--out FILE]\n       Kun --voice-eval --lang-probe [DIR] [--models base] [--cut SECONDS] [--json] [--out FILE]\n       Kun --voice-eval --ear [DIR] [--out FILE]\n       Kun --voice-eval --latency [--days N | --hours N] [--json] [--out FILE]";
 const NOT_BUILT: &str = "هذا الإصدار بلا الصوت، ابنِه بميزة `voice` · this build has no voice; build with the `voice` feature";
 
 /// What the command line asked for.
@@ -49,6 +49,8 @@ pub(super) struct Opts {
     /// Keep the model off the GPU (a Windows laptop has none here).
     pub(super) cpu: bool,
     pub(super) one_session: bool,
+    /// `--paced`: with `--stream`, feed at the speed of speech and report lag and decode times (`eval_paced.rs`).
+    pub(super) paced: bool,
     /// `--ear`: replay the live recordings through the speech gate (`eval_ear.rs`).
     pub(super) ear: bool,
 }
@@ -66,7 +68,7 @@ fn parse_models(list: &str) -> Result<Vec<Model>, String> {
 
 /// The flags after `--voice-eval`.
 pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
-    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None, cpu: false, one_session: false, ear: false };
+    let mut o = Opts { dir: None, models: Model::ALL.to_vec(), stream: false, dept: None, hotwords: true, json: false, out: None, latency: false, days: 7, hours: None, lang_probe: false, cut: None, page: None, cpu: false, one_session: false, paced: false, ear: false };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().cloned().ok_or(format!("ينقص قيمة · {flag} needs a value"));
@@ -77,6 +79,7 @@ pub(super) fn parse_opts(args: &[String]) -> Result<Opts, String> {
             "--latency" => o.latency = true,
             "--cpu" => o.cpu = true,
             "--one-session" => o.one_session = true,
+            "--paced" => o.paced = true,
             "--ear" => o.ear = true,
             "--lang-probe" => o.lang_probe = true,
             "--cut" => o.cut = Some(lang::parse_cut(&value("--cut")?)?),
@@ -124,13 +127,7 @@ pub fn main(args: &[String]) -> Option<i32> {
     if first != "--voice-eval" {
         return None;
     }
-    let o = match parse_opts(rest) {
-        Ok(o) => o,
-        Err(why) => {
-            eprintln!("{why}\n{USAGE}");
-            return Some(2);
-        }
-    };
+    let Ok(o) = parse_opts(rest).inspect_err(|why| eprintln!("{why}\n{USAGE}")) else { return Some(2) };
     if o.cpu {
         engine::set_gpu(false);
     }
@@ -151,7 +148,7 @@ pub fn main(args: &[String]) -> Option<i32> {
     engine::evict_all();
     Some(match result {
         Ok(report) => {
-            emit(&if o.json { report::render_json(&report) } else { report::render_text(&report) }, o.out.as_deref());
+            emit(&super::paced::attach(if o.json { report::render_json(&report) } else { report::render_text(&report) }, o.json), o.out.as_deref());
             0
         }
         Err(message) => {
@@ -234,7 +231,7 @@ fn run_model(o: &Opts, model: Model, path: PathBuf, ctx: &Ctx<'_>) -> Result<(Ve
     let id = model.id();
     let warm = warm_up(id, &path)?;
     let scores = if o.stream {
-        let mut stream = Stream::new(path, ctx.words);
+        let mut stream = Stream::new(path, ctx.words, o.paced);
         score_all(id, ctx, &mut |c, samples, rate| stream.decode(lang::page_hint(o.page, c.tags.lang), samples, rate))
     } else {
         let local = local_engine(engine::load_config(), path);

@@ -14,6 +14,7 @@ use std::{
 
 use std::path::PathBuf;
 
+use super::paced::{self, Probe};
 use crate::voice::{
     audio, converse, engine, hotwords,
     session::{self, Job, Transcriber, WhisperTranscriber},
@@ -62,7 +63,10 @@ pub(super) struct Stream {
 }
 
 impl Stream {
-    pub(super) fn new(final_model: PathBuf, words: &[String]) -> Self {
+    pub(super) fn new(final_model: PathBuf, words: &[String], paced: bool) -> Self {
+        if paced {
+            paced::enable();
+        }
         Self { whisper: Arc::new(WhisperTranscriber { final_model, draft_model: None }), hot_prompt: hotwords::build_prompt(words), next: 0 }
     }
 
@@ -83,16 +87,30 @@ impl Stream {
             }
         });
         let cfg = converse::session_config(id, Arc::new(AtomicU32::new(id)), Some(hint.to_owned()), self.hot_prompt.clone());
-        let counted = Arc::new(Count { inner: converse::listener(Arc::clone(&self.whisper), &cfg), langs: Mutex::new(BTreeMap::new()) });
+        let paced = paced::on();
+        let listener = converse::listener(if paced { Probe::wrap(Arc::clone(&self.whisper), false) } else { Arc::clone(&self.whisper) }, &cfg);
+        let listener = if paced { Probe::wrap(listener, true) } else { listener };
+        let counted = Arc::new(Count { inner: listener, langs: Mutex::new(BTreeMap::new()) });
         // The conversation's own gate: marks made once, fed to the one detector this session has.
         let mut ear = converse::gate(&cfg.vad);
         let started = Instant::now();
         let handle = session::spawn(cfg, counted.clone(), sink);
-        for chunk in pcm.chunks(1_600) {
-            handle.feed_marked(chunk.to_vec(), ear.push(chunk));
+        paced::begin();
+        for (i, chunk) in pcm.chunks(paced::CHUNK).enumerate() {
+            let marks = ear.push(chunk);
+            if paced {
+                // The chunk exists once it has been spoken: its end on the clock, whatever the feeder's own pace.
+                let ends = started + Duration::from_millis(100 * (i as u64 + 1));
+                if paced::is_loud(chunk, &marks) {
+                    paced::loud(ends);
+                }
+                paced::sleep_until(ends);
+            }
+            handle.feed_marked(chunk.to_vec(), marks);
         }
         handle.stop();
-        while !closed.load(Ordering::Acquire) && started.elapsed() < DEADLINE {
+        let deadline = DEADLINE + if paced { Duration::from_secs((pcm.len() / 16_000) as u64) } else { Duration::ZERO };
+        while !closed.load(Ordering::Acquire) && started.elapsed() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }
         let secs = started.elapsed().as_secs_f64();

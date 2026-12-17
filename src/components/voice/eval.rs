@@ -15,6 +15,8 @@ mod ear;
 mod lang;
 #[path = "eval_one.rs"]
 mod one;
+#[path = "eval_paced.rs"]
+mod paced;
 #[path = "eval_report.rs"]
 mod report;
 #[path = "eval_run.rs"]
