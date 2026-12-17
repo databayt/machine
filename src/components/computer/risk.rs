@@ -13,7 +13,7 @@ use super::{backend::{Button, Element}, gate::norm, risk_shell::dangerous, risk_
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export, export_to = "computer/types.ts")]
-pub(super) enum Reason {
+pub enum Reason {
     Send,
     Delete,
     Pay,

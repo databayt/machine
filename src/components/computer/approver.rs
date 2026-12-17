@@ -1,4 +1,4 @@
-//! Who says yes. The decision is a person's, made in a dialog inside Kun (a later wave); the gate only asks.
+//! Who says yes. The decision is a person's (`person.rs`); the gate only asks.
 
 use std::{future::Future, pin::Pin};
 
@@ -22,10 +22,12 @@ pub(super) trait Approver: Send + Sync {
     fn decide(&self, ask: Ask) -> Pending<'_>;
 }
 
-/// The approver until the dialog exists: it refuses, and says why.
+/// Refuses everything, and says why.
+#[cfg(test)]
 #[derive(Debug, Default)]
 pub(super) struct DenyAll;
 
+#[cfg(test)]
 impl Approver for DenyAll {
     fn decide(&self, _ask: Ask) -> Pending<'_> {
         Box::pin(async { Err("approval UI not wired yet".to_owned()) })

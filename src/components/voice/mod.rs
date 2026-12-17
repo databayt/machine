@@ -16,6 +16,7 @@ mod early;
 pub mod engine;
 pub mod eval;
 mod flight;
+pub mod hear;
 pub mod hotwords;
 pub mod mic;
 #[cfg(windows)]

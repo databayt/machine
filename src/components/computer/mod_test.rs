@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use super::{
-    approver::{Approver as _, Ask},
+    approver::{Approver as _, Ask, DenyAll},
     fake::{EDIT, EDIT_WINDOW, Fake, KUN, SAFARI},
     fake_person::Scripted,
     *,

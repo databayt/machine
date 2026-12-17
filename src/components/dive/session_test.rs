@@ -188,3 +188,18 @@ async fn find_shows_the_items_with_that_name() {
     assert!(asked[2].text.ends_with("#1 TextArea \"Body\"") && asked[2].picture.is_none(), "{}", asked[2].text);
     assert!(asked[3].text.contains("no item has"), "{}", asked[3].text);
 }
+
+#[tokio::test]
+async fn the_person_goes_first_in_the_app_kun_works_in() {
+    let desk = TestDesk::new(true);
+    let start = std::time::Instant::now();
+    // The person typed a moment before the second turn, in TextEdit, which is in front.
+    let touched = move || Some(start.elapsed().saturating_sub(std::time::Duration::from_secs(1)));
+    let mut s = Script::of(&["open \"TextEdit\"", "type #1 \"x y\"", "done"]);
+    let asked = Arc::clone(&s.asked);
+    let emit = |_: Update| ();
+    Session::new(&desk.hands, &emit, "t").giving_way(&touched).run(&mut s).await;
+    assert!(asked.lock().unwrap()[2].text.contains("the person was using this app"), "{}", asked.lock().unwrap()[2].text);
+    assert!(start.elapsed() >= std::time::Duration::from_millis(1_400), "it waited for quiet");
+    assert_eq!(desk.acted(), ["open_app com.apple.TextEdit"]);
+}

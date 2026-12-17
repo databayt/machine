@@ -13,7 +13,11 @@
 //! A request has no chat that says who may read it, so it counts as private: the person's own signed-in Claude and
 //! nothing else sees the screen.
 //!
-//! Off in every release (`KUN_DIVE=1` for a developer) until the question before a risky action has its own screen.
+//! Hold fn on a Mac and talk (`talk_macos.rs`): the words go to the speech model on this computer and become a
+//! request. The pill (`board.rs`, `words.rs`, `pill_macos.rs`) shows what Kun does and asks before anything that
+//! matters; the person's own keys and clicks go first, and Esc twice stops it.
+//!
+//! Off in every release (`KUN_DIVE=1` for a developer) until it has been tried on real desktops.
 //!
 //! `Kun --dive-check` (a Mac) asks this computer whether the listener and the pill work: `check_macos.rs`.
 //!
@@ -23,6 +27,7 @@
 
 mod act;
 mod actions;
+mod board;
 mod brain;
 mod brain_claude;
 #[cfg(target_os = "macos")]
@@ -30,15 +35,20 @@ mod check_macos;
 mod instant;
 mod line;
 mod look;
+#[cfg(all(target_os = "macos", feature = "voice"))]
+mod mic;
 #[cfg(target_os = "macos")]
 mod pill_macos;
 mod prompt;
 mod session;
 #[cfg(any(target_os = "macos", test))]
 mod takeover;
+#[cfg(all(target_os = "macos", feature = "voice"))]
+mod talk_macos;
 #[cfg(target_os = "macos")]
 mod tap_macos;
 mod types;
+mod words;
 
 #[cfg(target_os = "macos")]
 pub use check_macos::run as check;
@@ -55,6 +65,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(actions::handler())
         .setup(|app, _api| {
             app.manage(actions::Dive::default());
+            #[cfg(all(target_os = "macos", feature = "voice"))]
+            if actions::on() {
+                talk_macos::start(app);
+            }
             Ok(())
         })
         .build()

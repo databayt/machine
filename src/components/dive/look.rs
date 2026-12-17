@@ -1,11 +1,16 @@
 //! What the planner sees at the start of a turn: the items of the window it works in, and a picture when they are not
 //! enough.
 
+use std::time::Duration;
+
 use serde_json::json;
+use tokio::time::sleep;
 
 use super::{
     prompt::{Scene, items},
-    session::Session,
+    line::Line,
+    session::{Session, update},
+    types::Phase,
 };
 use crate::computer::Content;
 
@@ -43,4 +48,22 @@ impl Session<'_> {
             }
         }
     }
+
+    /// When the person typed, clicked or scrolled in the app Kun works in a moment ago, waits until they stop and says
+    /// why the command did not run: what Kun saw may be gone.
+    pub(super) async fn give_way(&self, line: &Line) -> Option<String> {
+        let since = self.touched?;
+        let quiet = |d: Option<Duration>| d.is_none_or(|d| d >= QUIET);
+        if matches!(line, Line::Look | Line::Find(_) | Line::Wait(_) | Line::Say(_) | Line::Done(_)) || quiet(since()) || self.hands.front().await != self.app {
+            return None;
+        }
+        (self.emit)(update(Phase::Acting, String::new()));
+        while !quiet(since()) && !self.hands.stopped() {
+            sleep(Duration::from_millis(100)).await;
+        }
+        Some("the person was using this app, so it did not run; look at the state again".to_owned())
+    }
 }
+
+/// How long the person's hands must rest before Kun goes on.
+const QUIET: Duration = Duration::from_millis(1500);

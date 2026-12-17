@@ -1,7 +1,7 @@
 use std::{
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -9,6 +9,7 @@ use std::{
 use tauri::{AppHandle, Emitter as _, Manager as _, Runtime, State, ipc::Invoke};
 
 use super::{
+    board::{Board, State as Shown},
     brain_claude::Claude,
     instant::{instant, is_stop},
     prompt,
@@ -19,19 +20,24 @@ use crate::computer::Hands;
 
 /// The event every change is announced on.
 pub(super) const EVENT: &str = "dive://update";
-/// Until the question has a screen of its own, this is for a developer's build: `KUN_DIVE=1`.
+/// Until it has been tried on real desktops, this is for a developer's build: `KUN_DIVE=1`.
 const SWITCH: &str = "KUN_DIVE";
 /// A planner started ahead and not used for this long is ended.
 const SPARE_MAX: Duration = Duration::from_mins(5);
 const TASK_MAX: usize = 4_000;
+/// How long the last word stays on the pill.
+const LINGER: Duration = Duration::from_secs(5);
 
-/// The request that runs now, and a planner that waits for the next one.
+/// The request that runs now, a planner that waits for the next one, and the pill.
 #[derive(Default)]
 pub(super) struct Dive {
     current: Mutex<Option<Arc<Hands>>>,
     spare: Mutex<Option<(Instant, Claude)>>,
     /// How many requests there have been.
     count: AtomicU32,
+    pub(super) board: Arc<Board>,
+    /// Kun hears Esc and the person's own keys. Without that nobody could stop it, so it does nothing.
+    pub(super) listening: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -39,7 +45,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Dive {
-    fn stop(&self) -> bool {
+    pub(super) fn stop(&self) -> bool {
         lock(&self.current).take().is_some_and(|h| {
             h.stop();
             true
@@ -52,66 +58,113 @@ impl Dive {
             _ => Claude::start(&prompt::system()),
         }
     }
+
+    /// Starts a planner ahead of the request. Needs the async runtime.
+    pub(super) fn ready(&self) -> Result<(), String> {
+        if lock(&self.spare).as_ref().is_none_or(|(at, _)| at.elapsed() >= SPARE_MAX) {
+            let c = Claude::start(&prompt::system())?;
+            *lock(&self.spare) = Some((Instant::now(), c));
+        }
+        Ok(())
+    }
+
+    /// Shows how a request ended for a few seconds.
+    pub(super) fn ended(&self, phase: Phase, text: String) {
+        let version = self.board.show(Shown::Ended(phase, text));
+        let board = Arc::clone(&self.board);
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(LINGER).await;
+            board.clear(version);
+        });
+    }
 }
 
-fn on() -> bool {
+pub(super) fn on() -> bool {
     std::env::var(SWITCH).is_ok_and(|v| v == "1")
 }
 
-/// `dive_ready` — starts the planner ahead of the request, when the person opens the pill or presses the talk key.
-#[tauri::command]
-pub(super) async fn dive_ready(dive: State<'_, Dive>) -> Result<(), String> {
-    if on() && lock(&dive.spare).as_ref().is_none_or(|(at, _)| at.elapsed() >= SPARE_MAX) {
-        let c = Claude::start(&prompt::system())?;
-        *lock(&dive.spare) = Some((Instant::now(), c));
-    }
-    Ok(())
+pub(super) fn is_arabic(text: &str) -> bool {
+    text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c))
 }
 
-/// `dive_ask` — starts a request and ends the one before. Returns its number; news of it comes on `dive://update`.
-/// `None`: the words were only "stop".
-#[tauri::command]
-pub(super) async fn dive_ask<R: Runtime>(app: AppHandle<R>, dive: State<'_, Dive>, text: String) -> Result<Option<u32>, String> {
+/// A request, typed or spoken: ends the one before and starts this one. Its number, or `None` for "stop".
+///
+/// # Errors
+/// Why it cannot start.
+pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Option<u32>, String> {
     if !on() {
         return Err("computer use is not switched on in this version".to_owned());
     }
+    let dive = app.state::<Dive>();
     dive.stop();
     let text = text.trim().to_owned();
     if text.is_empty() || is_stop(&text) {
+        dive.ended(Phase::Stopped, String::new());
         return Ok(None);
     }
     if text.chars().count() > TASK_MAX {
         return Err("that request is too long".to_owned());
     }
-    let hands = Arc::new(Hands::new(&app).ok_or("computer use is not running")?);
+    if cfg!(target_os = "macos") && !dive.listening.load(Ordering::SeqCst) {
+        return Err("Kun cannot hear Esc, so it could not be stopped: turn on Input Monitoring for Kun in System Settings > Privacy & Security".to_owned());
+    }
+    let hands = Arc::new(Hands::new(app).ok_or("computer use is not running")?);
     *lock(&dive.current) = Some(Arc::clone(&hands));
+    dive.board.speak_arabic(is_arabic(&text));
     let request = dive.count.fetch_add(1, Ordering::Relaxed) + 1;
+    let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        let dive = app.state::<Dive>();
         let emit = |u: Update| {
+            if !matches!(u.phase, Phase::Thinking | Phase::Acting) {
+                return;
+            }
+            dive.board.update(&u);
             if let Err(e) = app.emit(EVENT, Notice { request, phase: u.phase, text: u.text }) {
                 tracing::debug!("dive: could not emit: {e}");
             }
         };
-        let dive = app.state::<Dive>();
+        let board = Arc::clone(&dive.board);
+        let touched = move || board.since_touch();
         let quick = match instant(&text) {
-            Some(line) => Session::new(&hands, &emit, &text).instant(&line).await,
+            Some(line) => Session::new(&hands, &emit, &text).giving_way(&touched).instant(&line).await,
             None => None,
         };
         let end = match quick {
             Some(end) => end,
             None => match dive.planner() {
-                Ok(mut c) => Session::new(&hands, &emit, &text).run(&mut c).await,
+                Ok(mut c) => Session::new(&hands, &emit, &text).giving_way(&touched).run(&mut c).await,
                 Err(why) => Update { phase: Phase::Failed, text: why },
             },
         };
-        emit(end);
-        // A newer request keeps its place.
-        let mut current = lock(&dive.current);
-        if current.as_ref().is_some_and(|c| Arc::ptr_eq(c, &hands)) {
-            *current = None;
+        let _ = app.emit(EVENT, Notice { request, phase: end.phase, text: end.text.clone() });
+        // A newer request keeps its place, and its pill.
+        let mine = {
+            let mut current = lock(&dive.current);
+            let mine = current.as_ref().is_some_and(|c| Arc::ptr_eq(c, &hands));
+            if mine {
+                *current = None;
+            }
+            mine
+        };
+        if mine {
+            dive.ended(end.phase, end.text);
         }
     });
     Ok(Some(request))
+}
+
+/// `dive_ready` — starts the planner ahead of the request, when the person opens the pill or presses the talk key.
+#[tauri::command]
+pub(super) async fn dive_ready(dive: State<'_, Dive>) -> Result<(), String> {
+    if on() { dive.ready() } else { Ok(()) }
+}
+
+/// `dive_ask` — starts a request and ends the one before. Returns its number; news of it comes on `dive://update`.
+/// `None`: the words were only "stop".
+#[tauri::command]
+pub(super) async fn dive_ask<R: Runtime>(app: AppHandle<R>, text: String) -> Result<Option<u32>, String> {
+    request(&app, &text)
 }
 
 /// `dive_stop` — ends the request that runs, in the middle of what it does. Returns whether there was one.

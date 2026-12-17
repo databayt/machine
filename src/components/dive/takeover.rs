@@ -1,5 +1,5 @@
 //! What the person's own keys and mouse mean while Kun works: Esc twice is Stop, any other key or click means "I have
-//! it", and the talk key held alone is a request. Pure: events and the clock go in, signals come out. The numbers follow
+//! it", and the talk key (fn on a Mac) held alone is a request. Pure: events and the clock go in, signals come out. The numbers follow
 //! freefall's `Safety.swift`.
 //!
 //! The listener gives only these few kinds. Which letter was pressed never gets here.
@@ -8,7 +8,8 @@ use std::time::Duration;
 
 /// Two presses of Esc this close are Stop.
 const TWICE: Duration = Duration::from_secs(1);
-/// How long the talk key must be down alone. Shorter, and ⌥ with a letter would start a request.
+/// How long the talk key must be down alone. Shorter, and fn with an arrow, or a tap that changes the keyboard's
+/// language, would start a request.
 const HOLD: Duration = Duration::from_millis(250);
 /// A nudge is fewer moves than this, or a shorter way, in [`MOVE_WINDOW`].
 const MOVES: u32 = 3;
@@ -118,7 +119,7 @@ impl Takeover {
     }
 
     /// When the talk key has been down long enough, if it is waiting.
-    #[cfg(test)]
+    #[cfg_attr(not(feature = "voice"), allow(dead_code, reason = "used by the talk key, which needs voice"))]
     pub(super) fn due(&self) -> Option<Duration> {
         if let Talk::Waiting(since) = self.talk { Some(since + HOLD) } else { None }
     }

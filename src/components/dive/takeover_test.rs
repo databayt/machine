@@ -49,10 +49,10 @@ fn the_talk_key_held_alone_is_a_request() {
     let (down, up) = (Input::Talk { down: true }, Input::Talk { down: false });
     assert_eq!(run(&[(0, down), (900, up)]), [Signal::TalkStart, Signal::TalkEnd]);
     assert_eq!(run(&[(0, down), (200, up), (900, LETTER)]), [Signal::Took], "a tap is nothing");
-    // ⌥ and a letter types a character, whatever comes after.
+    // fn and an arrow is Page Up, whatever comes after.
     assert_eq!(run(&[(0, down), (100, LETTER), (900, up)]), [Signal::Took]);
     assert_eq!(run(&[(0, down), (400, LETTER), (500, LETTER), (900, up)]), [Signal::TalkStart, Signal::TalkCancel, Signal::Took]);
-    assert_eq!(run(&[(0, down), (100, Input::Click), (900, up)]), [Signal::Took], "⌥ click");
+    assert_eq!(run(&[(0, down), (100, Input::Click), (900, up)]), [Signal::Took], "fn click");
     assert_eq!(run(&[(0, down), (400, Input::Scroll), (900, up)]), [Signal::TalkStart, Signal::TalkEnd]);
     assert_eq!(run(&[(0, down), (400, ESC), (500, ESC), (900, up)]), [Signal::TalkStart, Signal::TalkCancel, Signal::Stop]);
 }

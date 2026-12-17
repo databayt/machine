@@ -14,7 +14,8 @@ use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use objc2_foundation::{NSDate, NSRunLoop};
 
 use super::{
-    pill_macos::Pill,
+    pill_macos::{Fill, Pill},
+    words::View,
     takeover::{Signal, Takeover},
     tap_macos::{self, Heard},
 };
@@ -104,10 +105,9 @@ fn checks(mtm: MainThreadMarker, r: &mut Report) {
         return;
     }
     let before = desk::front();
-    let Some(pill) = Pill::show(mtm, "Kun is checking this Mac…") else {
-        r.add("the pill shows", Err("there is no screen".to_owned()));
-        return;
-    };
+    let pill = Pill::new(mtm, Fill::Test, Box::new(|_| ()));
+    let say = |text: &str| pill.draw(Some(&View { text: text.to_owned(), yes: None, no: None, rtl: false }));
+    say("Kun is checking this Mac…");
     draw(Duration::from_millis(800));
     let after = desk::front();
     let focus = match &before {
@@ -124,13 +124,13 @@ fn checks(mtm: MainThreadMarker, r: &mut Report) {
     };
     r.add("the listener starts", Ok(String::new()));
     r.add("Kun knows its own events", own_event(&heard));
-    pill.say("Hold the right ⌥ key for a second, then let go.");
-    r.add("right ⌥ is heard", wait_for(&[Signal::TalkStart, Signal::TalkEnd], &heard));
-    pill.say("Put another app in full screen. If you can still read this, hold the right ⌥ key for a second, then let go.");
-    r.add("the pill is over a full screen, and right ⌥ is heard there", wait_for(&[Signal::TalkStart, Signal::TalkEnd], &heard));
-    pill.say("Now press Esc twice, quickly.");
+    say("Hold the fn key for a second, then let go.");
+    r.add("fn is heard", wait_for(&[Signal::TalkStart, Signal::TalkEnd], &heard));
+    say("Put another app in full screen. If you can still read this, hold fn for a second, then let go.");
+    r.add("the pill is over a full screen, and fn is heard there", wait_for(&[Signal::TalkStart, Signal::TalkEnd], &heard));
+    say("Now press Esc twice, quickly.");
     r.add("Esc twice is heard", wait_for(&[Signal::Stop], &heard));
-    pill.say("Done. Thank you.");
+    say("Done. Thank you.");
     draw(Duration::from_secs(1));
 }
 

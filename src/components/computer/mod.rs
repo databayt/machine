@@ -46,6 +46,7 @@ mod fake;
 mod fake_person;
 mod gate;
 mod halt;
+mod person;
 mod hands;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -135,6 +136,8 @@ use std::sync::Arc;
 
 pub use backend::Permissions;
 pub use hands::{Hands, Item};
+pub use person::{ANSWER_IN, Person, Question};
+pub use risk::Reason;
 #[cfg(target_os = "macos")]
 pub(crate) use config::OWN_EVENT;
 #[cfg(test)]
@@ -143,13 +146,27 @@ pub use protocol::{Content, ErrorCode, Fail, Request, Response};
 pub use proxy::{forward, run_stdio};
 pub use types::{Activity, ComputerStatus, SessionView};
 
-use approver::DenyAll;
+use person::Asked;
 use config::EVENT;
 use exec::Executor;
 use tauri::{
     Emitter as _, Manager as _, Runtime,
     plugin::{Builder, TauriPlugin},
 };
+
+/// Who answers the questions. Until this is called every answer is no.
+pub fn set_person<R: Runtime>(app: &tauri::AppHandle<R>, person: Arc<dyn Person>) {
+    if let Some(a) = app.try_state::<Asked>() {
+        a.set(person);
+    } else {
+        tracing::warn!("computer: no approver to give a person to");
+    }
+}
+
+/// Stops every run for good (Esc twice). Returns how many were running.
+pub fn stop_all<R: Runtime>(app: &tauri::AppHandle<R>) -> usize {
+    app.try_state::<Arc<Executor>>().map_or(0, |e| e.stop_all())
+}
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
@@ -162,7 +179,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
                     tracing::debug!("computer: could not emit an activity: {e}");
                 }
             };
-            let exec = Executor::new(crate::door::bus::global().clone(), unsupported::native(), Arc::new(DenyAll), sink);
+            let asked = Asked::default();
+            app.manage(asked.clone());
+            let exec = Executor::new(crate::door::bus::global().clone(), unsupported::native(), Arc::new(asked), sink);
             app.manage(Arc::clone(&exec));
             tauri::async_runtime::spawn(server::run(exec));
             Ok(())

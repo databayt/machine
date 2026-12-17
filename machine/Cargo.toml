@@ -143,6 +143,9 @@ objc2-screen-capture-kit = "=0.3.2"
 objc2-application-services = "=0.3.2"
 # block2: the completion blocks ScreenCaptureKit and NSWorkspace call back into (already in the lock through objc2).
 block2 = "=0.6.2"
+# cpal: the microphone for the talk key (dive/mic.rs), recorded in Rust so it works while Kun is hidden. 0.18.2 of
+# 2026-08-16; on a Mac it uses the objc2 0.3 family Kun already has.
+cpal = { version = "=0.18.2", optional = true, default-features = false }
 # objc2-avf-audio: AVSpeechSynthesizer for spoken replies, rendered in-process (voice/speaker_av.rs, machine#202). Same 0.3.2 family.
 objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["std", "block2", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
 
@@ -157,7 +160,7 @@ arboard = { version = "=3.7.0", default-features = false }
 
 [features]
 default = ["voice"]
-voice = ["dep:whisper-rs", "dep:tract-onnx", "dep:rustfft"]
+voice = ["dep:whisper-rs", "dep:tract-onnx", "dep:rustfft", "dep:cpal"]
 # dev only, never shipped: `machine --agent-tap <port> <upstream>` records Anthropic-format traffic (src/components/agent/tap).
 agent-tap = []
 

@@ -32,7 +32,7 @@ const SETTLE: Duration = Duration::from_millis(120);
 /// Hears every change. Must be quick.
 pub(super) type Emit<'a> = &'a (dyn Fn(Update) + Send + Sync);
 
-fn update(phase: Phase, text: impl Into<String>) -> Update {
+pub(super) fn update(phase: Phase, text: impl Into<String>) -> Update {
     Update { phase, text: text.into() }
 }
 
@@ -46,7 +46,7 @@ enum Step {
 
 pub(super) struct Session<'a> {
     pub(super) hands: &'a Hands,
-    emit: Emit<'a>,
+    pub(super) emit: Emit<'a>,
     task: &'a str,
     /// The app Kun works in.
     pub(super) app: Option<String>,
@@ -57,6 +57,8 @@ pub(super) struct Session<'a> {
     pub(super) picture: bool,
     /// The next look shows only these items.
     pub(super) find: Option<String>,
+    /// How long since the person last typed, clicked or scrolled.
+    pub(super) touched: Option<&'a (dyn Fn() -> Option<Duration> + Sync)>,
 }
 
 async fn halted(hands: &Hands) {
@@ -67,7 +69,13 @@ async fn halted(hands: &Hands) {
 
 impl<'a> Session<'a> {
     pub(super) const fn new(hands: &'a Hands, emit: Emit<'a>, task: &'a str) -> Self {
-        Self { hands, emit, task, app: None, allowed: Vec::new(), window: None, picture: false, find: None }
+        Self { hands, emit, task, app: None, allowed: Vec::new(), window: None, picture: false, find: None, touched: None }
+    }
+
+    /// Lets the person go first: while they use the app Kun works in, Kun waits.
+    pub(super) const fn giving_way(mut self, touched: &'a (dyn Fn() -> Option<Duration> + Sync)) -> Self {
+        self.touched = Some(touched);
+        self
     }
 
     /// Works on the task until it is done, stopped, declined or stuck. The last update is returned and not emitted.
@@ -180,6 +188,10 @@ impl<'a> Session<'a> {
             _ => {}
         }
         let said = act::say(&line);
+        if let Some(why) = self.give_way(&line).await {
+            results.push(format!("{said}: {why}"));
+            return Ok(false);
+        }
         (self.emit)(update(Phase::Acting, said.clone()));
         match self.step(&line).await {
             Ok(Step::Next(t)) => {

@@ -12,15 +12,18 @@ use std::{
 };
 
 use objc2_core_foundation::{CFMachPort, CFRetained, CFRunLoop, kCFRunLoopCommonModes};
-use objc2_core_graphics::{CGEvent, CGEventField, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType, CGPreflightListenEventAccess};
+use objc2_core_graphics::{CGEvent, CGEventField, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventTapProxy, CGEventType, CGPreflightListenEventAccess, CGRequestListenEventAccess};
 
 use super::takeover::Input;
 use crate::computer::OWN_EVENT;
 
 const ESC: i64 = 53;
-const RIGHT_OPTION: i64 = 61;
-/// The right ⌥ bit of the event's flags (`NX_DEVICERALTKEYMASK`).
-const RIGHT_OPTION_DOWN: u64 = 0x40;
+/// fn (the Globe key).
+const FN: i64 = 63;
+/// The fn bit of the event's flags (`kCGEventFlagMaskSecondaryFn`).
+const FN_DOWN: u64 = 0x0080_0000;
+/// What the Globe key also sends when it is let go; it is not a key the person typed.
+const GLOBE: i64 = 179;
 
 /// An event, and whether Kun made it itself.
 pub(super) type Heard = (Input, bool);
@@ -33,8 +36,9 @@ fn input_of(kind: CGEventType, event: &CGEvent) -> Option<Input> {
     let field = |f| CGEvent::integer_value_field(Some(event), f);
     Some(match kind {
         CGEventType::KeyDown if field(CGEventField::KeyboardEventKeycode) == ESC => Input::Esc { repeat: field(CGEventField::KeyboardEventAutorepeat) != 0 },
+        CGEventType::KeyDown | CGEventType::KeyUp if field(CGEventField::KeyboardEventKeycode) == GLOBE => return None,
         CGEventType::KeyDown => Input::Key { modifier: false },
-        CGEventType::FlagsChanged if field(CGEventField::KeyboardEventKeycode) == RIGHT_OPTION => Input::Talk { down: CGEvent::flags(Some(event)).0 & RIGHT_OPTION_DOWN != 0 },
+        CGEventType::FlagsChanged if field(CGEventField::KeyboardEventKeycode) == FN => Input::Talk { down: CGEvent::flags(Some(event)).0 & FN_DOWN != 0 },
         CGEventType::FlagsChanged => Input::Key { modifier: true },
         CGEventType::LeftMouseDown | CGEventType::RightMouseDown | CGEventType::OtherMouseDown => Input::Click,
         CGEventType::ScrollWheel => Input::Scroll,
@@ -66,6 +70,12 @@ unsafe extern "C-unwind" fn heard(_proxy: CGEventTapProxy, kind: CGEventType, ev
 /// Whether the system lets Kun listen. Asks nothing.
 pub(super) fn allowed() -> bool {
     CGPreflightListenEventAccess()
+}
+
+/// Asks macOS to show its question about Input Monitoring, and puts Kun in that list of System Settings.
+#[cfg_attr(not(feature = "voice"), allow(dead_code, reason = "used by the talk key, which needs voice"))]
+pub(super) fn ask() {
+    let _ = CGRequestListenEventAccess();
 }
 
 /// Starts listening on a thread of its own. The receiver ends when the listener does.
