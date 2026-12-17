@@ -2,8 +2,9 @@
 
 // chat — the transcript: one row per turn
 import { AgentMessage } from "./agent-message";
-import { AgentTurn, AnswerBlock, DeclinedLine, Prose, RequestLine, UserTurn } from "./turn";
+import { AgentTurn, AnswerBlock, DeclinedLine, RequestLine, UserTurn } from "./turn";
 import { Fragment } from "react";
+import { Prose } from "./prose";
 import { StageTurn } from "./chat-cards";
 import { TraceFold } from "./trace";
 import { copy } from "./config";

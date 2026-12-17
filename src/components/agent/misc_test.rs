@@ -54,7 +54,7 @@ fn run_events_map_onto_driver_events() {
     assert_eq!(init, [Event::Init { model: Some("code".into()), tools: vec!["read".into()], mcp: vec![] }]);
     assert_eq!(to_driver(&RunEvent::Text("hi".into())), [Event::Text { text: "hi".into() }]);
     let tool = to_driver(&RunEvent::ToolStart { id: "1".into(), name: "read".into(), input: json!({"path": "src/a.rs"}) });
-    assert_eq!(tool, [Event::Tool { name: "read".into(), summary: Some("src/a.rs".into()) }]);
+    assert_eq!(tool, [Event::Tool { id: Some("1".into()), parent: None, name: "read".into(), summary: Some("src/a.rs".into()) }]);
     let u = to_driver(&RunEvent::Usage(Usage { input_tokens: 10, output_tokens: 3, cache_read_tokens: 5, cache_write_tokens: 0 }));
     assert_eq!(u, [Event::Usage { input_tokens: Some(15), output_tokens: Some(3), cost_usd: None, turns: None, ms: None }]);
     assert_eq!(to_driver(&RunEvent::Thinking("x".into())), Vec::<Event>::new());

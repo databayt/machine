@@ -7,7 +7,7 @@ import { useState } from "react"
 
 import { cn } from "@/lib/utils"
 import { copy, tr } from "./config"
-import { type RunTrace, steps, summaryLine } from "./trace-pure"
+import { type RunTrace, steps, summaryLine, workedLine } from "./trace-pure"
 
 const DOT: Record<string, string> = { fallback: "bg-amber-500/70", error: "bg-destructive/70" }
 
@@ -16,7 +16,8 @@ export function TraceFold({ trace, isAr }: { trace: RunTrace | undefined | null;
   const t = tr(isAr)
   const [open, setOpen] = useState(false)
   if (!trace) return null
-  const line = summaryLine(trace, isAr)
+  const worked = workedLine(trace, isAr)
+  const line = worked ?? summaryLine(trace, isAr)
   const list = open ? steps(trace, isAr) : []
   if (!line && !trace.gate && !trace.route && !trace.tools.length) return null
   return (
@@ -28,7 +29,11 @@ export function TraceFold({ trace, isAr }: { trace: RunTrace | undefined | null;
         aria-label={open ? t(copy.traceHide) : t(copy.traceShow)}
         className="flex max-w-full items-center gap-1 text-start transition-colors hover:text-foreground"
       >
-        <ChevronRightIcon className={cn("size-3.5 shrink-0 transition-transform rtl:-scale-x-100", open && "rotate-90 rtl:-scale-x-100")} aria-hidden />
+        {worked ? (
+          <span aria-hidden dir="ltr" className="w-[2ch] shrink-0 text-center">✻</span>
+        ) : (
+          <ChevronRightIcon className={cn("size-3.5 shrink-0 transition-transform rtl:-scale-x-100", open && "rotate-90 rtl:-scale-x-100")} aria-hidden />
+        )}
         <span dir="auto" className="truncate">{line || t(copy.traceLabel)}</span>
       </button>
       {open && (

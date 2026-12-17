@@ -14,7 +14,6 @@ export const FiledCheck = dynamic(() => import("./filed-check").then((m) => m.Fi
 export const Wizard = dynamic(() => import("./wizard").then((m) => m.Wizard));
 export const RequestCards = dynamic(() => import("../network/request-cards"));
 export const SubmitWork = dynamic(() => import("../tasks/submit-work").then((m) => m.SubmitWork));
-export const ActivityRows = dynamic(() => import("./activity").then((m) => m.ActivityRows));
 export const ClaudeStatus = dynamic(() => import("./activity").then((m) => m.ClaudeStatus));
 /** After the first paint, in idle time: fetch what a first message will need, so it never waits on a chunk. */
 export const warmCards = () => {

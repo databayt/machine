@@ -1,6 +1,7 @@
 // chat — the trace as the page reads it: the closed fold's one line, and the full step list in the order things happened.
 // Pure: no React, no IPC (node --test src/components/chat/trace-pure.test.ts).
 import { FRONT, appliedText, digits, iso, reasonText, seconds, shortModel, sourceName } from "./trace-copy.ts"
+import { formatElapsed } from "./activity-pure.ts"
 import type { RunTrace } from "./trace-fold.ts"
 
 const model = (t: RunTrace) => t.route?.model ?? t.init?.model ?? null
@@ -28,6 +29,21 @@ export function summaryLine(t: RunTrace, isAr: boolean): string {
     const f = t.fallbacks[t.fallbacks.length - 1]!
     parts.push(`${isAr ? "بديل" : "fallback"}: ${f.from}→${f.to}`)
   }
+  if (t.ok === false) parts.push(isAr ? "فشل" : "failed")
+  return parts.join(" · ")
+}
+
+/**
+ * What a finished turn leaves, as Claude Code does: `Worked for 54s · Opus · bypass`. The model is the one that answered.
+ * Null when the run did not say how long it took.
+ */
+export function workedLine(t: RunTrace, isAr: boolean): string | null {
+  if (t.usage?.ms == null) return null
+  const time = formatElapsed(t.usage.ms / 1000, isAr)
+  const m = shortModel(t.init?.model ?? model(t))
+  const parts = [isAr ? `عمل ${time}` : `Worked for ${time}`]
+  if (m) parts.push(iso(m.charAt(0).toUpperCase() + m.slice(1), isAr))
+  if (t.route?.permission) parts.push(iso(t.route.permission, isAr))
   if (t.ok === false) parts.push(isAr ? "فشل" : "failed")
   return parts.join(" · ")
 }

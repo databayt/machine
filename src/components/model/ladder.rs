@@ -141,6 +141,8 @@ pub struct RungGate {
     pub held: Vec<Event>,
     pub committed: bool,
     pub failure: Option<String>,
+    /// The streamed text held so far.
+    pub draft: String,
 }
 
 impl RungGate {
@@ -159,6 +161,13 @@ impl RungGate {
             }
             Event::Text { text } if !text.trim().is_empty() => {}
             Event::Tool { .. } => {}
+            // Pieces wait until there is enough of them to tell an answer from a failure line.
+            Event::Delta { text } => {
+                if driver::may_be_unavailable(&mut self.draft, text) || rung_error_text(&self.draft) {
+                    self.held.push(event);
+                    return Vec::new();
+                }
+            }
             Event::Error { message } => {
                 self.failure = Some(message.clone());
                 self.held.push(event);

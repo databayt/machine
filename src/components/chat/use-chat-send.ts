@@ -20,6 +20,7 @@ import { currentFront } from "../front/actions";
 import { detectBlock, shortTitle } from "./block-name";
 import { localRefs, mergeDirs } from "./mention-pure";
 import { panelChoices } from "../gear/pure";
+import { closeTurn } from "./parts-pure";
 import { plainFailure } from "./ready-pure";
 import { prepare } from "../gate/actions";
 import { refineFocus } from "./focus";
@@ -263,13 +264,7 @@ export function useChatSend(s: Bag6) {
         }
       } finally {
         const finalTrace = trace;
-        patchLast((m) => ({
-          ...m,
-          streaming: false,
-          tools: m.live ? [...m.tools, m.live] : m.tools,
-          live: null,
-          trace: finalTrace,
-        }));
+        patchLast((m) => ({ ...closeTurn(m, end === "ok"), trace: finalTrace }));
         setJobId(null);
         if (end === "ok") {
           setEnded((n) => n + 1);

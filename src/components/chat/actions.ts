@@ -5,7 +5,7 @@ import { shared } from "@/lib/once"
 import { localNext } from "../ondevice/actions"
 import type { DriverKind, Event } from "../driver/types"
 import type { Aware } from "../gabriel/types"
-import type { BlockEntry, DoAction, DoMarkers, RefineFocus, RepoEntry } from "./types"
+import type { BlockEntry, DoAction, DoMarkers, PastTurn, RefineFocus, RepoEntry } from "./types"
 import type { RunStateLike } from "./command-pure"
 import { protectTags } from "./mention-pure"
 import type { Ready } from "./ready-pure"
@@ -127,6 +127,12 @@ export async function doMarkers(text: string): Promise<DoAction[]> {
   } catch {
     return []
   }
+}
+
+/** The newest turns of a saved Claude Code session; empty when this computer has none, outside the app, or in an older app. */
+export async function chatTranscript(session: string): Promise<PastTurn[]> {
+  if (!isTauri()) return []
+  return invoke<PastTurn[]>("plugin:chat|chat_transcript", { session }).catch(() => [])
 }
 
 /** Cancels a running job. False when it was not running. */

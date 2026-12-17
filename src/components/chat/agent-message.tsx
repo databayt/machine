@@ -1,10 +1,12 @@
 "use client";
 
 // chat — one agent turn: its tools, text, error with Retry, cards, trace, Accept
-import { ActivityRows, ClaudeStatus, ContinueIn, FiledCheck, PlanCard, RememberCard, SpecCard, SplitPlanCard } from "./chat-cards";
-import { AgentTurn, Prose, TurnActions } from "./turn";
+import { ClaudeStatus, ContinueIn, FiledCheck, PlanCard, RememberCard, SpecCard, SplitPlanCard } from "./chat-cards";
+import { AgentTurn, TurnActions } from "./turn";
+import { TurnBody } from "./turn-body";
+import { roughTokens } from "./parts-pure";
 import { FILE_AGAIN, showAccept } from "./accept";
-import { InfoIcon, RotateCcwIcon } from "lucide-react";
+import { RotateCcwIcon } from "lucide-react";
 import type { Message } from "./message";
 import { BuildWithClaude } from "./seat-handoff";
 import { DoRows } from "./do-rows";
@@ -13,9 +15,7 @@ import { Pictures } from "./pictures";
 import { TraceFold } from "./trace";
 import { copy } from "./config";
 import { copy as gabrielCopy } from "../gabriel/config";
-import { hideBlocks } from "./block-pure";
 import { planWorthy } from "../gabriel/pure";
-import { splitNote } from "./activity-pure";
 import type { Bag } from "./chat-bag";
 import { isSpecFormula } from "../pack/formula-id";
 
@@ -32,25 +32,9 @@ export function AgentMessage({
 > & { m: Message; i: number }) {
   // Regenerate and Edit sit under the latest real answer only: not while a run is going, not under a local line (a private refusal).
   const latest = i === lastIdx && !busy && !m.local;
-  const note = splitNote(m.streaming ? hideBlocks(m.text) : m.text);
   return (
-    <AgentTurn
-      steps={
-        <ActivityRows done={m.tools} live={m.live} isAr={isAr} />
-      }
-    >
-      {note.note && (
-        <p dir="auto" className="flex items-start gap-2 text-sm text-muted-foreground">
-          <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>{note.note}</span>
-        </p>
-      )}
-      {/* data-cite: text selected here can be quoted in the composer (Cite). */}
-      {note.rest && (
-        <div data-cite>
-          <Prose text={note.rest} />
-        </div>
-      )}
+    <AgentTurn>
+      <TurnBody m={m} isAr={isAr} />
       {!m.streaming && <DoRows actions={m.doActions} lang={lang} isAr={isAr} />}
       {m.files?.length ? <Pictures files={m.files} isAr={isAr} /> : null}
       {m.error && (
@@ -81,7 +65,7 @@ export function AgentMessage({
         </p>
       )}
       {m.limit && !m.streaming && <LimitCard limit={m.limit} session={session} lang={lang} isAr={isAr} active={i === lastIdx && !busy} />}
-      {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} onStop={stopJob} />}
+      {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} tokens={roughTokens(m.parts)} onStop={stopJob} />}
       {m.planBlock && !m.streaming && <PlanCard plan={m.planBlock} isAr={isAr} />}
       {m.remember && !privChat && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}
       {m.spec && !m.streaming && (

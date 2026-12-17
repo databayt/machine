@@ -40,11 +40,19 @@ pub(super) const SUMMARY_MAX: usize = 120;
 /// A shell command is cut shorter: it is the likeliest place for a pasted secret.
 pub(super) const COMMAND_MAX: usize = 80;
 
+/// How much of a tool's result is looked at, and how much of it the UI gets after the redaction. The second cut is far
+/// inside the first, so a secret split by the first one is never shown.
+pub(super) const RESULT_READ: usize = 64 * 1024;
+pub(super) const RESULT_MAX: usize = 4 * 1024;
+
 /// The most stderr kept from an agent that printed nothing on stdout.
 pub(super) const STDERR_KEEP: u64 = 4 * 1024;
 
 /// Longest message that can be one of the CLI's own availability lines (a long body is a real answer).
 pub(super) const UNAVAILABLE_MAX_CHARS: usize = 400;
+
+/// A streamed answer is shown once it is this long (bytes) and does not read as a failure line.
+pub(super) const DRAFT_HOLD: usize = 160;
 
 /// Claude's effort levels (`--effort`); Antigravity takes the same words.
 pub(super) const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];

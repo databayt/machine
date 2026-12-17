@@ -9,6 +9,7 @@ import { ask } from "./actions";
 import { busImage } from "../door/actions";
 import { command as commandCopy, fill as fillText } from "./command-config";
 import { localRefs, mergeDirs } from "./mention-pure";
+import { foldPart } from "./parts-pure";
 import { parseTurn } from "./block-pure";
 import { rememberJob } from "./bus-result-pure";
 import { stopLine } from "./chat-local";
@@ -53,7 +54,7 @@ export function chatBus(s: Bag17) {
         if (e.kind === "text") {
           answer = answer ? `${answer}\n\n${e.text}` : e.text;
           patchLast((m) => ({ ...settle(m), text: answer }));
-        } else if (e.kind === "tool") patchLast((m) => ({ ...settle(m), live: e.name }));
+        } else if (e.kind === "tool" || e.kind === "toolresult") patchLast((m) => ({ ...settle(m), live: e.kind === "tool" ? e.name : null, parts: foldPart(m.parts ?? [], e) }));
         else if (e.kind === "done") {
           ok = e.ok;
           if (e.ok && e.result) answer = e.result;
@@ -71,6 +72,7 @@ export function chatBus(s: Bag17) {
         ...settle(m),
         streaming: false,
         live: null,
+        parts: m.parts && foldPart(m.parts, { kind: "done", session: null, ok: ok && !stopped, result: null }),
         text: stopped ? [text, t(commandCopy.stopped)].filter(Boolean).join("\n\n") : ok && !failure ? `${text}\n\n${fillText(t(commandCopy.askFrom), { name: row.name })}` : text,
         error: failure ?? undefined,
       }));

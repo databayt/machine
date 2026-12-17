@@ -1,4 +1,7 @@
-use super::{Event, config::UNAVAILABLE_MAX_CHARS};
+use super::{
+    Event,
+    config::{DRAFT_HOLD, UNAVAILABLE_MAX_CHARS},
+};
 
 /// Why a Claude run could not start at all: the person's own Claude is unavailable. Only these
 /// cases let the chat fall back to a free route; every other failure stays an ordinary error.
@@ -69,4 +72,10 @@ pub fn classify_failure(events: &[Event]) -> Option<Unavailable> {
         Event::Error { message } => classify_unavailable(message),
         _ => None,
     }
+}
+
+/// Adds `piece` to the streamed `draft` and says whether it may still turn out to be a failure line, so must wait.
+pub(crate) fn may_be_unavailable(draft: &mut String, piece: &str) -> bool {
+    draft.push_str(piece);
+    draft.len() < DRAFT_HOLD || classify_unavailable(draft).is_some()
 }

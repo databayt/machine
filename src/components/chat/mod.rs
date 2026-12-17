@@ -37,6 +37,7 @@ mod seat_brief;
 mod session;
 mod setup;
 mod tool;
+mod transcript;
 mod turn;
 mod types;
 

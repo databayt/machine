@@ -169,10 +169,28 @@ pub enum Event {
     Text {
         text: String,
     },
+    /// A piece of the text block being written; the whole block follows as `Text`, which replaces the pieces.
+    Delta {
+        text: String,
+    },
     Tool {
+        /// The call's id: its `ToolResult` carries the same one. Absent where a driver names none.
+        id: Option<String>,
+        /// The sub-agent call this step belongs to.
+        parent: Option<String>,
         name: String,
         /// A short, credential-redacted argument (path, command head, url…), ≤120 chars.
         summary: Option<String>,
+    },
+    /// What a tool call returned: the head of it, credential-redacted.
+    ToolResult {
+        id: String,
+        ok: bool,
+        preview: String,
+        /// Lines of the whole result (of the file, for a read), so the row can say how many are not shown.
+        lines: u32,
+        /// `preview` is a change: its lines start with `+`, `-` or a space.
+        diff: bool,
     },
     /// Which route one turn took: written by `chat::ask` right before the spawn.
     Route {

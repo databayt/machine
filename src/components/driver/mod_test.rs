@@ -49,9 +49,12 @@ fn claude_stream_normalizes() {
                 text: "Drafting the proposal.".into()
             },
             Event::Tool {
+                id: Some("t1".into()),
+                parent: None,
                 name: "Read".into(),
                 summary: Some("/tmp/kun/pricing.md".into())
             },
+            Event::ToolResult { id: "t1".into(), ok: true, preview: "$6.40 per student per year".into(), lines: 1, diff: false },
             Event::Text {
                 text: "عرض السعر جاهز.".into()
             },
@@ -74,6 +77,8 @@ fn codex_stream_normalizes() {
                 session: "thr_fixture".into()
             },
             Event::Tool {
+                id: None,
+                parent: None,
                 name: "shell".into(),
                 summary: Some("ls".into())
             },
@@ -521,12 +526,12 @@ fn claude_stream_json_carries_init_tool_summaries_and_usage() {
             mcp: vec!["kun".into(), "github".into()],
         }
     );
-    let Event::Tool { name, summary: Some(cmd) } = &got[2] else { panic!("expected a bash tool, got {:?}", got[2]) };
+    let Event::Tool { name, summary: Some(cmd), .. } = &got[2] else { panic!("expected a bash tool, got {:?}", got[2]) };
     assert_eq!(name, "Bash");
     assert!(cmd.chars().count() <= 80, "{cmd}");
     assert!(!cmd.contains("sk-ant"), "credential leaked: {cmd}");
-    assert_eq!(got[3], Event::Tool { name: "Grep".into(), summary: Some("src/components/driver".into()) });
-    assert_eq!(got[4], Event::Tool { name: "WebFetch".into(), summary: Some("https://databayt.org".into()) });
+    assert_eq!(got[3], Event::Tool { id: Some("t2".into()), parent: None, name: "Grep".into(), summary: Some("src/components/driver".into()) });
+    assert_eq!(got[4], Event::Tool { id: Some("t3".into()), parent: None, name: "WebFetch".into(), summary: Some("https://databayt.org".into()) });
     let n = got.len();
     assert_eq!(
         got[n - 2],
@@ -657,7 +662,7 @@ fn claude_and_free_keep_their_flags_as_they_were() {
         let args = args_for(&picked(kind, Some("s-1"), &["--model", "opus", "--effort", "high"])).unwrap();
         assert_eq!(
             args,
-            strs(&["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--model", "opus", "--effort", "high", "--resume", "s-1", "--", "hi"])
+            strs(&["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "auto", "--model", "opus", "--effort", "high", "--resume", "s-1", "--", "hi"])
         );
     }
 }

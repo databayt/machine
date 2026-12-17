@@ -1,11 +1,13 @@
 "use client";
 
 // chat — a resumed session: its title, department and sub-department
+import { chatTranscript } from "./actions";
 import { getSession } from "../sessions/actions";
 import { seatThread } from "../brainstorm/actions";
 import { setChatPick } from "./target-pure";
 import { setThread, turnsToMessages, validThread } from "./seat-thread-pure";
 import { packInfo } from "../pack/actions";
+import { pastMessages } from "./past-pure";
 import { useEffect } from "react";
 import type { Bag5 } from "./chat-bag";
 
@@ -13,6 +15,11 @@ export function useChatResume(s: Bag5) {
   const { inApp, resume, seatOpen, setResumed, setMessages, resumeTitle, sessionCtx, sessionDept, setPinned } = s;
   useEffect(() => {
     if (!inApp || !resume) return;
+    let live = true;
+    // What was said and done comes back first; anything already sent here means the chat has moved on.
+    void chatTranscript(resume).then((turns) => {
+      if (live && turns.length) setMessages((all) => (all.length ? all : pastMessages(turns)));
+    });
     void getSession(resume)
       .then((s) => {
         setResumed(s?.title ?? resumeTitle ?? null);
@@ -27,6 +34,9 @@ export function useChatResume(s: Bag5) {
         }
       })
       .catch(() => setResumed(resumeTitle ?? null));
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the title only names a session the app has no record of
   }, [inApp, resume]);
   // A saved seat conversation (Sessions): its turns come back, this chat goes to that seat, and the next message continues the

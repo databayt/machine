@@ -5,6 +5,7 @@ import type { Remember } from "./remember-pure.ts"
 import type { DoAction } from "./types.ts"
 import type { StageView } from "./stage-pure.ts"
 import type { LimitHit } from "./limit-pure.ts"
+import type { Part } from "./parts-pure.ts"
 import type { RunTrace } from "./trace-pure.ts"
 
 /** One answered question, as the `⎿` block lists it. */
@@ -17,6 +18,8 @@ export interface AnswerLine {
 export interface Message {
   role: "user" | "assistant"
   text: string
+  /** The turn in the order it happened, text and tool calls: what is drawn. `text` and `tools` are the same turn read flat. */
+  parts?: readonly Part[]
   /** Finished tool steps, in order. */
   tools: string[]
   /** The tool running now. */

@@ -11,6 +11,7 @@ import { busStop } from "../door/actions";
 import { copy } from "./config";
 import { gateFinish, speakReplyIfAvailable } from "../gate/actions";
 import { parseTurn } from "./block-pure";
+import { draftText, finishParts, foldPart } from "./parts-pure";
 import { doMarkers } from "./actions";
 import { stripDoMarkers } from "./do-pure";
 import { limitOf } from "./limit-pure";
@@ -26,6 +27,9 @@ import { useChatQueue } from "./use-chat-queue";
 import { useStickToBottom } from "./use-stick-to-bottom";
 import { useSuggest } from "./use-suggest";
 import type { Bag5 } from "./chat-bag";
+
+/** How often a streaming answer is drawn. */
+const DRAW_MS = 60;
 
 export function useChatRun(s: Bag5) {
   const {
@@ -61,7 +65,7 @@ export function useChatRun(s: Bag5) {
     away,
     scrollToBottom,
   } = useStickToBottom(
-    `${messages.length}.${last?.text.length ?? 0}.${last?.tools.length ?? 0}.${last?.live}`,
+    `${messages.length}.${last?.text.length ?? 0}.${last?.tools.length ?? 0}.${last?.live}.${last?.parts?.length ?? 0}.${draftText(last?.parts).length}`,
   );
 
   /** A menu under the box in a chat grows the bottom bar and shrinks the conversation: a reader at the end stays at the end. */
@@ -100,8 +104,24 @@ export function useChatRun(s: Bag5) {
 
   /** When this run's first text arrived (ms, `Date.now()`): the turn log's first token of a spoken reply. */
   const firstText = useRef<number | null>(null);
+  /** Pieces of the block being written, drawn a few times a second: one draw per piece would parse the answer hundreds of times. */
+  const pieces = useRef<{ text: string; timer: ReturnType<typeof setTimeout> | null }>({ text: "", timer: null });
+  const drawPieces = useCallback(() => {
+    const p = pieces.current;
+    if (p.timer) clearTimeout(p.timer);
+    const text = p.text;
+    pieces.current = { text: "", timer: null };
+    if (text) patchLast((m) => ({ ...m, parts: foldPart(m.parts ?? [], { kind: "delta", text }) }));
+  }, [patchLast]);
   const onEvent = useCallback(
     (e: Event) => {
+      if (e.kind === "delta") {
+        firstText.current ??= Date.now();
+        pieces.current.text += e.text;
+        pieces.current.timer ??= setTimeout(drawPieces, DRAW_MS);
+        return;
+      }
+      drawPieces();
       // A tool still running when the next thing arrives has finished.
       const settle = (m: Message): Message =>
         m.live ? { ...m, tools: [...m.tools, m.live], live: null } : m;
@@ -115,11 +135,15 @@ export function useChatRun(s: Bag5) {
           firstText.current ??= Date.now();
           patchLast((m) => ({
             ...settle(m),
+            parts: foldPart(m.parts ?? [], e),
             text: m.text ? `${m.text}\n\n${e.text}` : e.text,
           }));
           break;
         case "tool":
-          patchLast((m) => ({ ...settle(m), live: e.name }));
+          patchLast((m) => ({ ...settle(m), parts: foldPart(m.parts ?? [], e), live: e.name }));
+          break;
+        case "toolresult":
+          patchLast((m) => ({ ...settle(m), parts: foldPart(m.parts ?? [], e) }));
           break;
         case "done":
           if (e.session) {
@@ -132,13 +156,15 @@ export function useChatRun(s: Bag5) {
             const failed = !e.ok && e.result !== "stopped";
             const why = failed ? plainFailure(e.result ?? "", isAr, chatPrivate.current) : null;
             // A finished turn that ends with a block: questions show the wizard, a plan the plan card, a spec the spec card.
-            const raw = m.text || e.result || "";
+            // A run stopped in the middle of a block keeps what was written.
+            const raw = [m.text, draftText(m.parts)].filter(Boolean).join("\n\n") || e.result || "";
             const { prose, questions, plan, spec, remember } = failed
               ? { prose: raw, questions: null, plan: null, spec: null, remember: null }
               : parseTurn(stripDoMarkers(raw));
             return {
               ...settle(m),
               streaming: false,
+              parts: finishParts(foldPart(m.parts ?? [], e), failed ? (x) => x : (x) => parseTurn(stripDoMarkers(x)).prose),
               text: prose,
               // A setup reply ends with markers: they leave the text now; Rust checks them below and the allowed ones become rows.
               doRaw: !failed && raw.includes("[[do:") ? raw : undefined,
@@ -155,12 +181,12 @@ export function useChatRun(s: Bag5) {
         case "error":
           patchLast((m) => {
             const why = plainFailure(e.message, isAr, chatPrivate.current);
-            return { ...settle(m), streaming: false, error: why.text, failKind: why.kind ?? undefined, limit: limitOf(e.message, Date.now()) ?? undefined };
+            return { ...settle(m), streaming: false, parts: foldPart(m.parts ?? [], e), error: why.text, failKind: why.kind ?? undefined, limit: limitOf(e.message, Date.now()) ?? undefined };
           });
           break;
       }
     },
-    [patchLast, isAr, t, rememberStageSession],
+    [patchLast, drawPieces, isAr, t, rememberStageSession],
   );
 
   /**

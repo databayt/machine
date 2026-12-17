@@ -62,6 +62,11 @@ pub(super) fn find_transcript(projects: &Path, id: &str) -> Option<PathBuf> {
         .map(|(_, p)| p)
 }
 
+/// The transcript of session `id` on this computer.
+pub(super) fn transcript_of(id: &str) -> Option<PathBuf> {
+    find_transcript(&projects_dir()?, id)
+}
+
 /// The handoff for the transcript at `path`.
 pub(super) fn handoff_for(path: &Path, budget: usize) -> Result<String, ChatError> {
     let raw = std::fs::read_to_string(path).map_err(|e| ChatError::Carry(e.to_string()))?;

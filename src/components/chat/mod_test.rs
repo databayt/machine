@@ -971,13 +971,35 @@ fn a_rung_gate_owns_the_answer_once_text_was_shown() {
 }
 
 #[test]
+fn a_limit_line_that_arrives_in_pieces_is_never_shown_and_an_answer_is_soon() {
+    let delta = |t: &str| Event::Delta { text: t.into() };
+    let line = "You've hit your session limit · resets 9pm (Africa/Khartoum)";
+    let mut gate = Gate::default();
+    let mut shown = Vec::new();
+    for piece in line.split_inclusive(' ') {
+        shown.extend(gate.push(delta(piece)));
+    }
+    shown.extend(gate.push(text(line)));
+    shown.extend(gate.push(Event::Done { session: None, ok: false, result: Some(line.into()) }));
+    assert_eq!(shown, []);
+    assert!(gate.finish().is_err());
+
+    let long = "The report is ready. ".repeat(10);
+    let mut gate = Gate::default();
+    let mut rung = RungGate::default();
+    let pieces: Vec<&str> = long.split_inclusive(' ').collect();
+    assert_eq!(pieces.iter().flat_map(|p| gate.push(delta(p))).count(), pieces.len(), "nothing held is lost");
+    assert_eq!(pieces.iter().flat_map(|p| rung.push(delta(p))).count(), pieces.len());
+}
+
+#[test]
 fn a_rung_gate_flushes_a_clean_empty_finish_and_commits_on_tools() {
     let mut gate = RungGate::default();
     assert_eq!(gate.push(Event::Started { session: "s".into() }).len(), 0);
     assert_eq!(gate.push(Event::Done { session: Some("s".into()), ok: true, result: Some("ok".into()) }).len(), 0);
     assert_eq!(gate.finish().map(|v| v.len()), Ok(2));
     let mut gate = RungGate::default();
-    assert_eq!(gate.push(Event::Tool { name: "Read".into(), summary: None }).len(), 1);
+    assert_eq!(gate.push(Event::Tool { id: None, parent: None, name: "Read".into(), summary: None }).len(), 1);
     assert!(gate.committed);
 }
 
@@ -1382,7 +1404,7 @@ fn exact_argv_per_agent_with_a_pick_fresh_and_resumed() {
     );
     assert_eq!(
         argv(DriverKind::Claude, Some("s-1"), &o(DriverKind::Claude, "sonnet", "low")).unwrap(),
-        strs(&["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "auto", "--model", "sonnet", "--effort", "low", "--resume", "s-1", "--", "hi"])
+        strs(&["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "auto", "--model", "sonnet", "--effort", "low", "--resume", "s-1", "--", "hi"])
     );
 }
 

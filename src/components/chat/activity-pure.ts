@@ -16,17 +16,6 @@ export function turnWord(list: readonly string[], seed: string): string {
   return playfulWord(list, seed, 0)
 }
 
-/** The finished steps' tool names, each once in first-seen order. */
-export function uniqueTools(names: readonly string[]): string[] {
-  return [...new Set(names)]
-}
-
-/** "Read, Bash, Edit +2" — up to `max` names, the rest counted. */
-export function summarize(names: readonly string[], max = 3): { head: string[]; rest: number } {
-  const u = uniqueTools(names)
-  return { head: u.slice(0, max), rest: Math.max(0, u.length - max) }
-}
-
 /** Claude Code's spinner glyphs, in the order they grow. */
 export const GLYPHS = ["·", "✢", "✳", "✶", "✻", "✽"] as const
 

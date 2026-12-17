@@ -155,6 +155,7 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
                 "--output-format",
                 "stream-json",
                 "--verbose",
+                "--include-partial-messages",
                 "--permission-mode",
                 job.permission_mode.flag(),
             ]

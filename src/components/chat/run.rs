@@ -48,6 +48,8 @@ pub(super) struct Gate {
     held: Vec<Event>,
     committed: bool,
     hit: Option<Unavailable>,
+    /// The streamed text held so far.
+    draft: String,
 }
 
 impl Gate {
@@ -58,6 +60,8 @@ impl Gate {
         }
         match &event {
             Event::Started { .. } | Event::Init { .. } | Event::Usage { .. } => self.held.push(event),
+            // Pieces wait until there is enough of them to tell an answer from a failure line.
+            Event::Delta { text } if driver::may_be_unavailable(&mut self.draft, text) => self.held.push(event),
             Event::Text { text } if driver::classify_unavailable(text).is_some() => self.held.push(event),
             Event::Done { ok: false, result: Some(r), .. } if driver::classify_unavailable(r).is_some() => {
                 self.hit = driver::classify_unavailable(r);

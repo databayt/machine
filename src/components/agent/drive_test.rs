@@ -55,10 +55,11 @@ fn kinds(events: &[Event]) -> Vec<&'static str> {
             Event::Init { .. } => "init",
             Event::Text { .. } => "text",
             Event::Tool { .. } => "tool",
+            Event::ToolResult { .. } => "result",
             Event::Usage { .. } => "usage",
             Event::Done { .. } => "done",
             Event::Error { .. } => "error",
-            Event::Route { .. } | Event::Fallback { .. } => "other",
+            Event::Delta { .. } | Event::Route { .. } | Event::Fallback { .. } => "other",
         })
         .collect()
 }
@@ -84,10 +85,10 @@ async fn a_native_run_emits_the_usual_driver_events() {
     let fake = Arc::new(Fake::new(vec![tool_turn(&[("t1", "bash", json!({"command": "echo hi"}))], 100), text_turn("all done", 200)]));
     let (r, events) = go(&job(dir.path(), "say hi"), &fake, dir.path()).await;
     assert!(r.is_ok());
-    assert_eq!(kinds(&events), ["started", "init", "tool", "text", "usage", "done"], "{events:?}");
+    assert_eq!(kinds(&events), ["started", "init", "tool", "result", "text", "usage", "done"], "{events:?}");
     assert!(matches!(&events[0], Event::Started { session } if !session.is_empty()));
-    assert!(matches!(&events[2], Event::Tool { name, summary } if name == "bash" && summary.as_deref() == Some("echo hi")));
-    assert!(matches!(&events[4], Event::Usage { turns: Some(2), output_tokens: Some(10), .. }));
+    assert!(matches!(&events[2], Event::Tool { name, summary, .. } if name == "bash" && summary.as_deref() == Some("echo hi")));
+    assert!(matches!(&events[5], Event::Usage { turns: Some(2), output_tokens: Some(10), .. }));
     assert!(matches!(events.last(), Some(Event::Done { ok: true, result: Some(t), session: Some(_) }) if t == "all done"));
     assert!(results_seen(&fake)[0].0.contains("hi"));
 }

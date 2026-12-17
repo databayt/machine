@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { GLYPHS, GLYPH_FRAME_MS, SHIMMER_CYCLE_MS, SHIMMER_STEP_MS, formatElapsed, formatTokens, glyphFrame, playfulWord, splitNote, statusDetail, summarize, turnWord } from "./activity-pure.ts"
+import { GLYPHS, GLYPH_FRAME_MS, SHIMMER_CYCLE_MS, SHIMMER_STEP_MS, formatElapsed, formatTokens, glyphFrame, playfulWord, splitNote, statusDetail, turnWord } from "./activity-pure.ts"
 
 test("the glyph climbs the six frames and comes back down", () => {
   const seq = Array.from({ length: 12 }, (_, i) => glyphFrame(i))
@@ -34,11 +34,6 @@ test("the detail omits tokens it does not have", () => {
   assert.equal(statusDetail(12, 1432, true, "esc للإيقاف"), "١٢ث · ↓ ١٫٤ ألف رمز · ⁨esc⁩ للإيقاف")
 })
 
-test("the old helpers still work", () => {
-  assert.equal(playfulWord(["a", "b"], "x", 1) !== "", true)
-  assert.deepEqual(summarize(["Read", "Read", "Bash"]), { head: ["Read", "Bash"], rest: 0 })
-})
-
 test("a leading Note paragraph splits off the answer", () => {
   assert.deepEqual(splitNote("Note: it moved.\n\nHere you go."), { note: "it moved.", rest: "Here you go." })
   assert.deepEqual(splitNote("Note: في المستودع hogwarts \u2014 in repo hogwarts\n\nHi"), { note: "في المستودع hogwarts \u2014 in repo hogwarts", rest: "Hi" })
@@ -62,4 +57,8 @@ test("motion is tuned: 320 ms glyph frames, a 3 s shimmer cycle that a whole ver
   assert.equal(SHIMMER_CYCLE_MS, 3000)
   // the longest verb (about 22 characters) is fully swept well before the cycle restarts
   assert.ok(22 * SHIMMER_STEP_MS < SHIMMER_CYCLE_MS / 1.5)
+})
+
+test("a rotating word is never empty", () => {
+  assert.equal(playfulWord(["a", "b"], "x", 1) !== "", true)
 })

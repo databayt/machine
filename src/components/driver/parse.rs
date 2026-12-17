@@ -14,60 +14,7 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
     };
     let s = |v: &Value| v.as_str().map(str::to_owned);
     match kind {
-        DriverKind::Claude | DriverKind::Free => match v["type"].as_str() {
-            Some("system") if v["subtype"] == "init" => {
-                let names = |key: &str, field: Option<&str>| -> Vec<String> {
-                    v[key]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|x| match field {
-                            Some(f) => s(&x[f]),
-                            None => s(x),
-                        })
-                        .collect()
-                };
-                let mut out: Vec<Event> = s(&v["session_id"])
-                    .map(|session| Event::Started { session })
-                    .into_iter()
-                    .collect();
-                out.push(Event::Init {
-                    model: s(&v["model"]),
-                    tools: names("tools", None),
-                    mcp: names("mcp_servers", Some("name")),
-                });
-                out
-            }
-            Some("assistant") => v["message"]["content"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|part| match part["type"].as_str() {
-                    Some("text") => s(&part["text"]).map(|text| Event::Text { text }),
-                    Some("tool_use") => s(&part["name"]).map(|name| Event::Tool {
-                        name,
-                        summary: tool_summary(&part["input"]),
-                    }),
-                    _ => None,
-                })
-                .collect(),
-            Some("result") => {
-                let mut out = usage_event(
-                    v["usage"]["input_tokens"].as_u64(),
-                    v["usage"]["output_tokens"].as_u64(),
-                    v["total_cost_usd"].as_f64(),
-                    v["num_turns"].as_u64(),
-                    v["duration_ms"].as_u64(),
-                );
-                out.push(Event::Done {
-                    session: s(&v["session_id"]),
-                    ok: v["is_error"] == false,
-                    result: s(&v["result"]),
-                });
-                out
-            }
-            _ => Vec::new(),
-        },
+        DriverKind::Claude | DriverKind::Free => super::parse_claude::events(&v),
         DriverKind::Codex => match v["type"].as_str() {
             Some("thread.started") => s(&v["thread_id"])
                 .map(|session| Event::Started { session })
@@ -79,10 +26,14 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
                     .into_iter()
                     .collect(),
                 Some("command_execution") => vec![Event::Tool {
+                    id: None,
+                    parent: None,
                     name: "shell".into(),
                     summary: tool_summary(&json!({ "command": v["item"]["command"] })),
                 }],
                 Some(other) => vec![Event::Tool {
+                    id: None,
+                    parent: None,
                     name: other.to_owned(),
                     summary: None,
                 }],
@@ -146,6 +97,8 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
                 .collect(),
             Some("tool_use") => s(&v["part"]["tool"])
                 .map(|name| Event::Tool {
+                    id: None,
+                    parent: None,
                     name,
                     summary: tool_summary(&v["part"]["state"]["input"]),
                 })
@@ -165,7 +118,7 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
 }
 
 /// One `usage` event, or none when the driver reported nothing at all.
-fn usage_event(
+pub(super) fn usage_event(
     input_tokens: Option<u64>,
     output_tokens: Option<u64>,
     cost_usd: Option<f64>,
@@ -178,11 +131,15 @@ fn usage_event(
     vec![Event::Usage { input_tokens, output_tokens, cost_usd, turns, ms }]
 }
 
-/// A short, redacted argument of a tool call: the first of `file_path`, `path`, `command` (head),
-/// `url`, `pattern`, `query` that is a non-empty string.
+/// The inputs a tool row may show, the first that is a non-empty string. A list, never "whatever comes first": a form
+/// filler's `value` or `text` can be a password.
+const SHOWN: [&str; 13] =
+    ["file_path", "path", "command", "url", "pattern", "query", "skill", "description", "subagent_type", "subject", "title", "name", "to"];
+
+/// A short, redacted argument of a tool call: the first of [`SHOWN`] it has.
 #[must_use]
 pub fn tool_summary(input: &Value) -> Option<String> {
-    let (key, raw) = ["file_path", "path", "command", "url", "pattern", "query"]
+    let (key, raw) = SHOWN
         .into_iter()
         .find_map(|k| input[k].as_str().filter(|v| !v.trim().is_empty()).map(|v| (k, v)))?;
     let flat = raw.split_whitespace().collect::<Vec<_>>().join(" ");

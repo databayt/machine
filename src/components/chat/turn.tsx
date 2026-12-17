@@ -1,6 +1,6 @@
 "use client"
 
-import { Fragment, memo, useState } from "react"
+import { memo, useState } from "react"
 import { CheckIcon, CopyIcon, PenLineIcon, RefreshCwIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -129,74 +129,8 @@ export function DeclinedLine({ text }: { text: string }) {
 }
 
 /** The agent's turn: no bubble and no avatar — its steps, then plain full-width text. */
-export function AgentTurn({ steps, children }: { steps?: React.ReactNode; children?: React.ReactNode }) {
-  return <li className="min-w-0 scroll-mt-16 space-y-2.5 text-[17px] leading-7 md:text-base">{steps}{children}</li>
-}
-
-/** `**bold**` inside a line; everything else stays text (no HTML is ever parsed). */
-function inline(line: string) {
-  return line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-      <strong key={i} className="font-semibold">
-        {part.slice(2, -2)}
-      </strong>
-    ) : (
-      <Fragment key={i}>{part}</Fragment>
-    )
-  )
-}
-
-type Block = { kind: "p"; lines: string[] } | { kind: "h"; lines: string[] } | { kind: "ul"; items: string[] } | { kind: "ol"; items: string[] }
-
-/** An answer as ChatGPT sets it: paragraphs, bold heads, `-`/`•` bullets and `1.` steps. */
-export function Prose({ text, className }: { text: string; className?: string }) {
-  const blocks: Block[] = []
-  for (const raw of text.split("\n")) {
-    const line = raw.trimEnd()
-    const bullet = /^\s*[-•*]\s+(.*)$/.exec(line)
-    const step = /^\s*\d+[.)]\s+(.*)$/.exec(line)
-    const head = /^#{1,4}\s+(.*)$/.exec(line)
-    const last = blocks.at(-1)
-    if (!line.trim()) blocks.push({ kind: "p", lines: [] })
-    else if (bullet || step) {
-      const kind = bullet ? "ul" : "ol"
-      const item = (bullet ?? step)![1]!
-      if (last && last.kind === kind) last.items.push(item)
-      else blocks.push({ kind, items: [item] })
-    } else if (head) blocks.push({ kind: "h", lines: [head[1]!] })
-    else if (last?.kind === "p") last.lines.push(line)
-    else blocks.push({ kind: "p", lines: [line] })
-  }
-
-  return (
-    <div dir="auto" className={cn("space-y-3 text-start leading-[inherit] text-foreground", className)}>
-      {blocks.map((b, i) =>
-        b.kind === "ul" ? (
-          <ul key={i} className="list-disc space-y-1.5 ps-6 marker:text-foreground">
-            {b.items.map((item, j) => (
-              <li key={j}>{inline(item)}</li>
-            ))}
-          </ul>
-        ) : b.kind === "ol" ? (
-          <ol key={i} className="list-decimal space-y-2 ps-6 marker:text-foreground">
-            {b.items.map((item, j) => (
-              <li key={j} className="ps-1">
-                {inline(item)}
-              </li>
-            ))}
-          </ol>
-        ) : b.kind === "h" ? (
-          <h3 key={i} className="pt-2 text-[1.15em] font-semibold leading-snug">
-            {inline(b.lines[0]!)}
-          </h3>
-        ) : b.lines.length ? (
-          <p key={i} className="whitespace-pre-wrap break-words">
-            {inline(b.lines.join("\n"))}
-          </p>
-        ) : null
-      )}
-    </div>
-  )
+export function AgentTurn({ children }: { children?: React.ReactNode }) {
+  return <li className="min-w-0 scroll-mt-16 space-y-2.5 text-[17px] leading-7 md:text-base">{children}</li>
 }
 
 /** The row under the latest answer: copy, 👍, 👎. The thumbs are local state only. */
