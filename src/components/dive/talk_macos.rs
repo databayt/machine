@@ -25,6 +25,9 @@ const RETRY: Duration = Duration::from_secs(3);
 
 /// Gives the board its pill and starts listening.
 pub(super) fn start<R: Runtime>(app: &AppHandle<R>) {
+    if app.state::<Dive>().started.swap(true, Ordering::SeqCst) {
+        return;
+    }
     let board = Arc::clone(&app.state::<Dive>().board);
     let (h, b) = (app.clone(), Arc::clone(&board));
     board.draw_with(Box::new(move |view| {
@@ -84,7 +87,7 @@ fn follow<R: Runtime>(app: &AppHandle<R>, heard: &std::sync::mpsc::Receiver<Hear
             Err(RecvTimeoutError::Disconnected) => return,
         };
         match signal {
-            Some(Signal::TalkStart) => recording = listen(app, &board),
+            Some(Signal::TalkStart) if actions::on() => recording = listen(app, &board),
             Some(Signal::TalkEnd) => {
                 if let Some(r) = recording.take() {
                     heard_all(app, r.finish());
@@ -100,7 +103,8 @@ fn follow<R: Runtime>(app: &AppHandle<R>, heard: &std::sync::mpsc::Receiver<Hear
             }
             Some(Signal::Took) => board.touch(),
             Some(Signal::Lost) => return,
-            Some(Signal::Moved) | None => {}
+            // A talk key while computer use is off means nothing.
+            Some(Signal::TalkStart | Signal::Moved) | None => {}
         }
     }
 }

@@ -122,6 +122,24 @@ impl Board {
         true
     }
 
+    /// The apps the person allowed, by name.
+    pub(super) fn remembered(&self) -> Vec<String> {
+        let mut apps: Vec<String> = self.lock().allowed.iter().cloned().collect();
+        apps.sort_unstable();
+        apps
+    }
+
+    /// Kun asks again before using `app`, or every app.
+    pub(super) fn forget_apps(&self, app: Option<&str>) {
+        let mut i = self.lock();
+        match app {
+            Some(a) => {
+                i.allowed.remove(a);
+            }
+            None => i.allowed.clear(),
+        }
+    }
+
     /// The person used the keyboard or the mouse.
     pub(super) fn touch(&self) {
         self.lock().touched = Some(Instant::now());

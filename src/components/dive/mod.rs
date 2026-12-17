@@ -17,11 +17,13 @@
 //! request. The pill (`board.rs`, `words.rs`, `pill_macos.rs`) shows what Kun does and asks before anything that
 //! matters; the person's own keys and clicks go first, and Esc twice stops it.
 //!
-//! Off in every release (`KUN_DIVE=1` for a developer) until it has been tried on real desktops.
+//! Off in every release until it has been tried on real desktops: the switch on Settings > Computer (`settings.rs`)
+//! works only in a developer's build or with `KUN_DIVE=1`.
 //!
 //! `Kun --dive-check` (a Mac) asks this computer whether the listener and the pill work: `check_macos.rs`.
 //!
-//! Commands: `dive_ready`, `dive_ask`, `dive_stop`. Event: `dive://update`.
+//! Commands: `dive_ready`, `dive_ask`, `dive_stop`, `dive_status`, `dive_set`, `dive_forget`, `dive_open`. Event:
+//! `dive://update`.
 //!
 //! [`Hands`]: crate::computer::Hands
 
@@ -35,6 +37,7 @@ mod check_macos;
 mod instant;
 mod line;
 mod look;
+mod settings;
 #[cfg(all(target_os = "macos", feature = "voice"))]
 mod mic;
 #[cfg(target_os = "macos")]
@@ -52,7 +55,7 @@ mod words;
 
 #[cfg(target_os = "macos")]
 pub use check_macos::run as check;
-pub use types::{Notice, Phase};
+pub use types::{DiveStatus, Grant, LogLine, Notice, Pane, Phase};
 
 use tauri::{
     Manager as _, Runtime,

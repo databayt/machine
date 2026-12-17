@@ -1,4 +1,5 @@
 use std::{
+    collections::VecDeque,
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, AtomicU32, Ordering},
@@ -14,6 +15,7 @@ use super::{
     instant::{instant, is_stop},
     prompt,
     session::Session,
+    settings,
     types::{Notice, Phase, Update},
 };
 use crate::computer::Hands;
@@ -21,7 +23,7 @@ use crate::computer::Hands;
 /// The event every change is announced on.
 pub(super) const EVENT: &str = "dive://update";
 /// Until it has been tried on real desktops, this is for a developer's build: `KUN_DIVE=1`.
-const SWITCH: &str = "KUN_DIVE";
+pub(super) const SWITCH: &str = "KUN_DIVE";
 /// A planner started ahead and not used for this long is ended.
 const SPARE_MAX: Duration = Duration::from_mins(5);
 const TASK_MAX: usize = 4_000;
@@ -38,6 +40,9 @@ pub(super) struct Dive {
     pub(super) board: Arc<Board>,
     /// Kun hears Esc and the person's own keys. Without that nobody could stop it, so it does nothing.
     pub(super) listening: AtomicBool,
+    log: Mutex<VecDeque<super::types::LogLine>>,
+    /// The listener and the pill were started.
+    pub(super) started: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -45,6 +50,14 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Dive {
+    pub(super) fn log(&self) -> MutexGuard<'_, VecDeque<super::types::LogLine>> {
+        lock(&self.log)
+    }
+
+    fn note(&self, n: &Notice) {
+        settings::record(&mut self.log(), n);
+    }
+
     pub(super) fn stop(&self) -> bool {
         lock(&self.current).take().is_some_and(|h| {
             h.stop();
@@ -79,9 +92,7 @@ impl Dive {
     }
 }
 
-pub(super) fn on() -> bool {
-    std::env::var(SWITCH).is_ok_and(|v| v == "1")
-}
+pub(super) use super::settings::on;
 
 pub(super) fn is_arabic(text: &str) -> bool {
     text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c))
@@ -93,7 +104,7 @@ pub(super) fn is_arabic(text: &str) -> bool {
 /// Why it cannot start.
 pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Option<u32>, String> {
     if !on() {
-        return Err("computer use is not switched on in this version".to_owned());
+        return Err("computer use is off: turn it on in Settings > Computer".to_owned());
     }
     let dive = app.state::<Dive>();
     dive.stop();
@@ -105,7 +116,7 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
     if text.chars().count() > TASK_MAX {
         return Err("that request is too long".to_owned());
     }
-    if cfg!(target_os = "macos") && !dive.listening.load(Ordering::SeqCst) {
+    if settings::needs_ear() && !dive.listening.load(Ordering::SeqCst) {
         return Err("Kun cannot hear Esc, so it could not be stopped: turn on Input Monitoring for Kun in System Settings > Privacy & Security".to_owned());
     }
     let hands = Arc::new(Hands::new(app).ok_or("computer use is not running")?);
@@ -120,7 +131,9 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
                 return;
             }
             dive.board.update(&u);
-            if let Err(e) = app.emit(EVENT, Notice { request, phase: u.phase, text: u.text }) {
+            let n = Notice { request, phase: u.phase, text: u.text };
+            dive.note(&n);
+            if let Err(e) = app.emit(EVENT, n) {
                 tracing::debug!("dive: could not emit: {e}");
             }
         };
@@ -137,7 +150,9 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
                 Err(why) => Update { phase: Phase::Failed, text: why },
             },
         };
-        let _ = app.emit(EVENT, Notice { request, phase: end.phase, text: end.text.clone() });
+        let n = Notice { request, phase: end.phase, text: end.text.clone() };
+        dive.note(&n);
+        let _ = app.emit(EVENT, n);
         // A newer request keeps its place, and its pill.
         let mine = {
             let mut current = lock(&dive.current);
@@ -176,5 +191,5 @@ pub(super) fn dive_stop(dive: State<'_, Dive>) -> bool {
 
 /// This feature's commands, private to the file for the reason `door` gives.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![dive_ready, dive_ask, dive_stop]
+    tauri::generate_handler![dive_ready, dive_ask, dive_stop, settings::dive_status, settings::dive_set, settings::dive_forget, settings::dive_open]
 }

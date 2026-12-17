@@ -62,6 +62,9 @@ fn an_app_is_asked_about_once_but_more_than_the_app_every_time() {
     let (tx, mut rx) = oneshot::channel();
     b.ask(3, apps(true), tx);
     assert!(rx.try_recv().is_err(), "still open");
+    assert_eq!(b.remembered(), ["Notes"]);
+    b.forget_apps(Some("Notes"));
+    assert!(b.remembered().is_empty());
 }
 
 #[test]

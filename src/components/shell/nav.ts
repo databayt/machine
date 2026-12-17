@@ -71,7 +71,7 @@ export function splitPath(pathname: string): { lang: string; rest: string } {
 
 type Params = { get(name: string): string | null }
 
-const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/delivery": "delivery", "/engine": "engine" }
+const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/delivery": "delivery", "/engine": "engine", "/computer": "computer" }
 
 /** Where the address is in the tree. Anything outside the six parents (the chat, a typo) is all null. */
 export function trailOf(pathname: string, params: Params): Trail {
@@ -207,6 +207,7 @@ export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "model", label: copy.model, hint: copy.modelHint, href: (l) => `/${l}/model/`, app: true },
   { id: "agents", label: copy.agents, hint: copy.agentsHint, href: (l) => `/${l}/agents/`, app: true },
   { id: "config", label: copy.configuration, hint: copy.configHint, href: (l) => `/${l}/config/`, app: true },
+  { id: "computer", label: { en: "Computer", ar: "الحاسوب" }, hint: { en: "Kun uses your apps when you ask", ar: "كُن يستخدم تطبيقاتك عندما تطلب" }, href: (l) => `/${l}/computer/`, app: true },
   { id: "memory", label: { en: "Memory", ar: "الذاكرة" }, hint: { en: "What the company remembers", ar: "ما تتذكره الشركة" }, href: (l) => `/${l}/settings/?view=memory`, app: true },
   { id: "health", label: copy.healthUpdates, hint: copy.healthHint, href: (l) => `/${l}/health/`, app: true },
   { id: "delivery", label: { en: "Delivery", ar: "التسليم" }, hint: { en: "Is main green, and how the last days shipped", ar: "هل الفرع الرئيسي سليم، وكيف جرى التسليم" }, href: (l) => `/${l}/delivery/`, app: true },
