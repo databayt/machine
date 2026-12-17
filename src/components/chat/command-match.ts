@@ -22,6 +22,9 @@ export interface RunStateLike {
   driver_locked: boolean
   free_route: string | null
   pinned_model: string | null
+  /** The mode a chat starts in, and whether this profile may run in bypass (absent on an older app). */
+  permission?: string
+  bypass_allowed?: boolean
 }
 
 /** One place a message can run: Kun, a code agent, or a chat-model seat, with what it offers. */

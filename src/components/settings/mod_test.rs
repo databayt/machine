@@ -220,6 +220,7 @@ fn old_files_read_model_policy_and_fallback_as_automatic_and_both_round_trip() {
     let old = r#"{"person":"x","department":"","repo_by_department":{},"driver":"claude","login":"","autoRun":false,"brain":"claude"}"#;
     let s: Settings = serde_json::from_str(old).unwrap();
     assert_eq!((s.model_policy, s.fallback), (ModelPolicy::Auto, FallbackPolicy::Auto));
+    assert_eq!(s.permission, crate::driver::PermissionMode::Bypass, "a file from before the setting runs in bypass");
     assert_eq!(ModelPolicy::Auto.pinned(), None);
     assert_eq!(ModelPolicy::Opus.pinned(), Some("opus"));
     assert_eq!(ModelPolicy::Sonnet.pinned(), Some("sonnet"));

@@ -84,3 +84,14 @@ pub(super) fn tool_config(kun: &Path, dir: &Path, tool: ToolKind) -> Result<Path
     std::fs::write(&file, body + "\n").map_err(|_| missing())?;
     Ok(file)
 }
+
+/// The flags that load `tool`'s server, from a file in the app's own folder. Reads disk off the async thread.
+pub(super) async fn tool_flags(tool: ToolKind) -> Result<Vec<String>, ChatError> {
+    tokio::task::spawn_blocking(move || {
+        let kun = crate::pack::kun_dir()?;
+        let dir = crate::pack::machine_dir()?;
+        tool_config(&kun, &dir, tool).map(|file| vec!["--mcp-config".to_owned(), file.display().to_string()])
+    })
+    .await
+    .unwrap_or_else(|e| Err(ChatError::Pack(crate::pack::PackError::Profile(e.to_string()))))
+}

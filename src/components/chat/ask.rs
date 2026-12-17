@@ -5,10 +5,10 @@ use tokio::sync::oneshot;
 
 use crate::{
     model,
-    driver::{DriverKind, Event, Job},
+    driver::{DriverKind, Event, Job, PermissionMode},
     gabriel::aware::Aware,
     pack::{
-        self, DataClass, PackError,
+        DataClass, PackError,
         station::{self, RunClock},
     },
     profile,
@@ -29,8 +29,7 @@ use super::notice::{
 };
 use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, web_seat};
 use super::prompt::{
-    assemble_prompt, aware_for, memory_for, context_line, handoff_block, hook_installed_here, wants_route_line,
-    with_aware, with_context, with_handoff, with_route_line,
+    Around, add_system, aware_for, compose, context_line, handoff_block, hook_installed_here, memory_for, wants_route_line, with_context,
 };
 use super::repo::{block_path_here, validate_repo};
 use super::opening::opening_blocks;
@@ -39,7 +38,7 @@ use super::run::{RunCtx, RunEnd, ready_routes, run_job, run_rung, should_fall_ba
 use super::running::{build_job, register, session_title, valid_job_id};
 use super::session::{department_for, resumable};
 use super::setup::{RunSetup, SetupInputs};
-use super::tool::{ToolKind, tool_config, tool_refusal, tool_refusal_text};
+use super::tool::{ToolKind, tool_flags, tool_refusal, tool_refusal_text};
 use super::turn::route_event;
 use super::types::{ChatError, RunPick, RunTiming};
 
@@ -69,6 +68,7 @@ pub(super) async fn ask_turn(
     private: Option<bool>,
     aware: Option<Aware>,
     thread: Option<String>,
+    permission: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     // The message cites a CRM record (client data): it can raise the run to private, never lower it.
@@ -129,7 +129,7 @@ pub(super) async fn ask_turn(
     };
     let context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref());
     let seat_context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), None);
-    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged }, sub: sub.clone() };
+    let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged }, sub: sub.clone(), permission: permission.as_deref().and_then(PermissionMode::chosen).unwrap_or(settings.permission) };
     let configured = settings.brain;
     let arabic = is_arabic(&prompt);
     // The awareness and memory blocks: rendered once, only when this run could carry them on the Claude route.
@@ -176,15 +176,8 @@ pub(super) async fn ask_turn(
     setup.extras.extend(crate::peers::awareness_flags(kind, inputs.repo.clone(), session.clone()).await);
     // A tool run loads kun's server for it, from a file in the app's own folder (also in code mode).
     if let Some(tool) = tool {
-        let config = tokio::task::spawn_blocking(move || {
-            let kun = pack::kun_dir()?;
-            let dir = pack::machine_dir()?;
-            tool_config(&kun, &dir, tool)
-        })
-        .await
-        .unwrap_or_else(|e| Err(ChatError::Pack(PackError::Profile(e.to_string()))));
-        match config {
-            Ok(file) => setup.extras.extend(["--mcp-config".to_owned(), file.display().to_string()]),
+        match tool_flags(tool).await {
+            Ok(flags) => setup.extras.extend(flags),
             Err(e) => {
                 let _ = channel.send(Event::Error { message: e.to_string() });
                 return Ok(());
@@ -194,28 +187,34 @@ pub(super) async fn ask_turn(
     clock.setup = Some(station::now_ms());
     let title = session_title(&prompt, title.as_deref());
     // A called Claude must keep the workspace's deny rules, so the bus knows the workspace before anything runs.
-    let workspace = if inputs.resolved.explicit {
-        let profile = inputs.resolved.profile.clone();
-        let ws = tokio::task::spawn_blocking(move || pack::workspace(&profile)).await.map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))??;
-        Some((ws.dir.display().to_string(), ws.settings_file.display().to_string()))
-    } else {
-        None
-    };
+    let workspace = super::setup::workspace_of(&inputs.resolved).await?;
     let ctx = RunCtx { title, department: inputs.department.clone(), repo: inputs.repo.clone(), task: inputs.task_id.clone(), sub: sub.clone(), block: block.clone(), bus: crate::door::bus::CallerCtx { private, locked: inputs.resolved.driver_locked.then_some(inputs.resolved.profile.driver), route: configured, root_job: job_id.clone(), workspace } };
     let (tx, mut rx) = oneshot::channel();
     let _registration = register(&job_id, tx)?;
     let mut seen = session.clone();
+    if let Some(id) = &session {
+        crate::permit::belongs(&job_id, id);
+    }
     let mut notice = sticky.map(|b| still_notice(b, arabic));
     let make_job = |setup: RunSetup| -> Result<Job, ChatError> {
         // A web seat gets the person's words and the one `Context:` line (names only: no local path,
         // no department preface or workspace context leaves the machine).
-        let text = if seat.is_some() {
-            seat_text(&prompt, seat_context.as_deref(), brief.as_deref())
+        let (text, system) = if seat.is_some() {
+            (seat_text(&prompt, seat_context.as_deref(), brief.as_deref()), None)
         } else {
-            let block = aware_for(aware_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed, settings.aware);
-            with_handoff(with_route_line(with_context(with_aware(with_aware(with_aware(assemble_prompt(&prompt, &inputs, session.is_some(), &setup.suffix), memory_for(memory_block.as_deref(), kind, setup.brain, seat.is_some(), !resumed)), block), machine_block.as_deref()), context.as_deref()), &route_line), handoff.as_deref())
+            let around = Around {
+                memory: memory_for(memory_block.as_deref(), kind, setup.brain, false, !resumed),
+                aware: aware_for(aware_block.as_deref(), kind, setup.brain, false, !resumed, settings.aware),
+                machine: machine_block.as_deref(),
+                context: context.as_deref(),
+                route_line: &route_line,
+                handoff: handoff.as_deref(),
+            };
+            compose(&prompt, &inputs, kind, session.is_some(), &setup.suffix, &around)
         };
-        let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), setup.extras, setup.env)?;
+        let mut extras = setup.extras;
+        add_system(&mut extras, system);
+        let mut job = build_job(&job_id, kind, text, setup.cwd, session.clone(), extras, setup.env)?;
         job.seat.clone_from(&seat);
         job.thread = thread.clone().map(|id| crate::brainstorm::ThreadAsk { id, said: prompt.clone() });
         job.timeout_secs = setup.timeout;
@@ -228,7 +227,8 @@ pub(super) async fn ask_turn(
         let text = if alt_seat.is_some() {
             with_context(prompt.clone(), seat_context.as_deref())
         } else {
-            with_route_line(with_context(with_aware(assemble_prompt(&prompt, &inputs, false, &setup.suffix), machine_block.as_deref()), context.as_deref()), &route_line)
+            let around = Around { machine: machine_block.as_deref(), context: context.as_deref(), route_line: &route_line, ..Around::default() };
+            compose(&prompt, &inputs, alt, false, &setup.suffix, &around).0
         };
         let (extras, env) = if alt_seat.is_some() { (Vec::new(), Vec::new()) } else { (setup.extras, setup.env) };
         let mut job = build_job(&job_id, alt, text, setup.cwd, None, extras, env)?;

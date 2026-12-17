@@ -11,6 +11,7 @@ import type { Message } from "./message";
 import { BuildWithClaude } from "./seat-handoff";
 import { DoRows } from "./do-rows";
 import { LimitCard } from "./limit-card";
+import { PermitInTurn } from "../permit/card";
 import { Pictures } from "./pictures";
 import { TraceFold } from "./trace";
 import { copy } from "./config";
@@ -20,12 +21,12 @@ import type { Bag } from "./chat-bag";
 import { isSpecFormula } from "../pack/formula-id";
 
 export function AgentMessage({
-  isAr, lastIdx, busy, retry, editLast, t, sendToKun, stopJob, privChat, ctx, lockError, lockSpec, lang, messages, pack,
+  jobId, isAr, lastIdx, busy, retry, editLast, t, sendToKun, stopJob, privChat, ctx, lockError, lockSpec, lang, messages, pack,
   session, task, splitOk, firstUserText, firstScores, splitOpen, setSplitOpen, firstAnswerIndex, draft, frontSkip,
   setMessages, setFill, fillN, filing, send, working, accept, m, i,
 }: Pick<
   Bag,
-  | "isAr" | "lastIdx" | "busy" | "retry" | "editLast" | "t" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError"
+  | "jobId" | "isAr" | "lastIdx" | "busy" | "retry" | "editLast" | "t" | "sendToKun" | "stopJob" | "privChat" | "ctx" | "lockError"
   | "lockSpec" | "lang" | "messages" | "pack" | "session" | "task" | "splitOk" | "firstUserText" | "firstScores"
   | "splitOpen" | "setSplitOpen" | "firstAnswerIndex" | "draft" | "frontSkip" | "setMessages" | "setFill" | "fillN"
   | "filing" | "send" | "working" | "accept"
@@ -35,6 +36,7 @@ export function AgentMessage({
   return (
     <AgentTurn>
       <TurnBody m={m} isAr={isAr} />
+      {m.streaming && <PermitInTurn job={jobId} isAr={isAr} />}
       {!m.streaming && <DoRows actions={m.doActions} lang={lang} isAr={isAr} />}
       {m.files?.length ? <Pictures files={m.files} isAr={isAr} /> : null}
       {m.error && (

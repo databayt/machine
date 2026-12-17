@@ -112,6 +112,7 @@ export default function ChatContent(props: ChatProps) {
             />
           ) : (
             <ChatTurns
+              jobId={s.jobId}
               messages={s.messages}
               t={s.t}
               isAr={s.isAr}

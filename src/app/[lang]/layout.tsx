@@ -4,6 +4,7 @@ import { i18n, type Locale } from "@/components/local/config"
 import { MachineMenu } from "@/components/menu/content"
 import { InstallBanner } from "@/components/install/banner"
 import { ReportMount } from "@/components/report/mount"
+import { PermitElsewhere } from "@/components/permit/card"
 import { SecretCard } from "@/components/secret/content"
 import { PerfProbe } from "@/components/perf/mount"
 import { HostNotice } from "@/components/host/notice"
@@ -38,6 +39,7 @@ export default async function MachineLayout({
       </Suspense>
       <InstallBanner lang={lang as Locale} />
       <ReportMount lang={lang === "ar" ? "ar" : "en"} />
+      <PermitElsewhere lang={lang === "ar" ? "ar" : "en"} />
       <SecretCard lang={lang === "ar" ? "ar" : "en"} />
     </main>
   )

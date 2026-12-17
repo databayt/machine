@@ -4,6 +4,10 @@ import { takesSuggestion } from "./suggest-pure";
 import { clockFor, nextWord, noteKey } from "./pause-pure";
 import { liveFix, pairKey, undoFix } from "./live-pure";
 import type { SlashEntry } from "./keywords";
+import { onClaudeLane } from "./native-pure";
+import { cycleMode } from "./permission-mode";
+import { modeLine } from "./permission-pure";
+import { readTarget } from "./target-pure";
 import { onEdgeLine, recallStep } from "./recall-pure";
 import type { ComposerEnv } from "./composer-env";
 import type { composerWrite } from "./composer-write";
@@ -54,6 +58,12 @@ export function composerKeys(
     setRefineError(false);
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // shift+tab, as in Claude Code: the next permission mode for this chat. Other agents have none, so there it moves the focus as ever.
+    if (e.key === "Tab" && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && onClaudeLane(readTarget())) {
+      e.preventDefault();
+      void cycleMode().then((m) => env.at.setNotice(modeLine(m, env.props.lang === "ar")));
+      return;
+    }
     const undo = beforeRefine.current;
     if (e.key === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey && undo && text === undo.after) {
       e.preventDefault();

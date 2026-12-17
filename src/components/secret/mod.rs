@@ -21,7 +21,7 @@ mod actions;
 mod config;
 mod gate;
 mod proxy;
-mod server;
+pub(crate) mod server;
 mod store;
 mod tools;
 mod types;

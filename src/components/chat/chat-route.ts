@@ -13,6 +13,8 @@ import { carryLine, carryToClaude } from "./seat-handoff";
 import { handoffIntent, routeBySeat } from "./seat-route-pure";
 import { peekThread } from "./seat-thread-pure";
 import { namedUnready } from "./ready-pure";
+import { leavePlan } from "./permission-mode";
+import { opensWithSlash } from "./permission-pure";
 import { planFile } from "./block-pure";
 import { savePlan } from "../production/actions";
 import { stopLine } from "./chat-local";
@@ -34,7 +36,8 @@ export function chatRoute(s: Bag15) {
     editAt.current = null;
     const base = at !== null && messages[at]?.role === "user" ? cutBefore(messages, at) : undefined;
     const fresh = isFresh(base ?? messages, session) && !stationRef.current;
-    const gate = task || stageChat.current || order ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const), picks };
+    // A `/skill` goes to Claude exactly as typed: the gate corrects and rewrites, so it stays out.
+    const gate = task || stageChat.current || order || opensWithSlash(text) ? undefined : { source, mode: fresh ? ("full" as const) : ("record" as const), picks };
     // Delegation by name: a first message that starts "ask Codex to…" moves the target (and the picker) to that agent.
     // The gate still runs as ever; rows not loaded yet means no mention, never a wait.
     // "Ask Codex to…" naming a target that exists but is not ready: the reason, the words stay in the turn.
@@ -82,6 +85,7 @@ export function chatRoute(s: Bag15) {
       return;
     }
     setRouteId(working.id);
+    await leavePlan();
     // The plan block and the panel's picks go to a file first; the accept message names it. An older Rust has no
     // such command: the message is then today's.
     const picks = gear.composedRef.current?.picks ?? {};

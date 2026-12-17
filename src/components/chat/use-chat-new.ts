@@ -1,6 +1,7 @@
 "use client";
 
 // chat — New chat, and the menu's events that reach the open chat
+import { clearChatMode } from "./permission-mode";
 import { CHAT_DELETED_EVENT, NEW_CHAT_EVENT } from "../menu/config";
 import { clearChatPick } from "./target-pure";
 import { resetThread } from "./seat-thread-pure";
@@ -34,6 +35,7 @@ export function useChatNew(s: Bag7) {
     setPrivChat(false);
     // What `s` in the model picker set for this chat goes with it.
     clearChatPick();
+    clearChatMode();
     // …and the seat conversation: the next seat message opens a new one.
     resetThread();
     // A late result of the chat just left must not land in this one.

@@ -1765,3 +1765,71 @@ fn the_ladder_builds_a_route_rung_with_its_own_brain() {
     }
     assert!(routes > 0, "the ladder has a route rung to check");
 }
+
+fn inputs_for(task: Option<&str>) -> super::setup::SetupInputs {
+    super::setup::SetupInputs {
+        resolved: resolved(DriverKind::Claude, false),
+        department: "tech".into(),
+        kind: DriverKind::Claude,
+        task_id: task.map(str::to_owned),
+        repo: Some("kun".into()),
+        session: None,
+        root: PathBuf::from("/repos"),
+        route: None,
+        mode: None,
+        over: RunOverride::default(),
+        sub: None,
+        permission: PermissionMode::Bypass,
+    }
+}
+
+#[test]
+fn plan_beats_the_chats_mode_and_read_only_code_never_gets_bypass() {
+    use super::setup::permission_for;
+    use PermissionMode::{AcceptEdits, Auto, Bypass, Manual, Plan, ReadOnly};
+    let claude = DriverKind::Claude;
+    assert_eq!(permission_for(Auto, Bypass, claude, CodeAccess::Write), Bypass);
+    assert_eq!(permission_for(Plan, Bypass, claude, CodeAccess::Write), Plan, "a route that plans still plans");
+    assert_eq!(permission_for(ReadOnly, Manual, claude, CodeAccess::Write), ReadOnly);
+    assert_eq!(permission_for(Auto, Bypass, claude, CodeAccess::Read), Auto, "a script through the shell is a write");
+    assert_eq!(permission_for(Auto, AcceptEdits, claude, CodeAccess::Read), AcceptEdits);
+    assert_eq!(permission_for(Auto, Plan, claude, CodeAccess::Write), Plan, "shift+tab to plan");
+    assert_eq!(permission_for(Auto, Bypass, DriverKind::Codex, CodeAccess::Write), Auto, "the modes are Claude Code's");
+    assert_eq!(PermissionMode::chosen("readonly"), None, "read-only is never the person's pick");
+    assert_eq!(Bypass.flag(), "bypassPermissions");
+    assert_eq!(serde_json::to_string(&AcceptEdits).unwrap(), "\"acceptedits\"");
+}
+
+#[test]
+fn a_skill_goes_first_and_unchanged_and_the_context_moves_to_the_system_prompt() {
+    use super::prompt::{Around, add_system, compose, opens_with_slash};
+    for yes in ["/qa admission", "/behalf", "/figma:figma-use x", "/compact\nkeep it"] {
+        assert!(opens_with_slash(yes), "{yes}");
+    }
+    for no in ["/Users/me/a.png", "run /qa", "/ hi", "/1", "//x", " /qa"] {
+        assert!(!opens_with_slash(no), "{no}");
+    }
+    let inputs = inputs_for(None);
+    let around = Around { context: Some("Context: tech › kun"), aware: Some("<aware>team</aware>"), route_line: "", ..Around::default() };
+    let (text, system) = compose("/qa admission", &inputs, DriverKind::Claude, false, "", &around);
+    assert_eq!(text, "/qa admission");
+    let system = system.unwrap();
+    assert!(system.contains("Context: tech › kun") && system.contains("<aware>team</aware>") && system.contains("Working in kun"), "{system}");
+    // Resumed: the history has the context, and Claude Code keeps the system prompt a session began with.
+    assert_eq!(compose("/qa admission", &inputs, DriverKind::Claude, true, "", &around), ("/qa admission".into(), None));
+    // Plain words and other agents are as before.
+    let (plain, none) = compose("fix it", &inputs, DriverKind::Claude, false, "", &around);
+    assert!(none.is_none() && plain.starts_with("Context: tech › kun") && plain.ends_with("fix it"), "{plain}");
+    assert!(compose("/qa x", &inputs, DriverKind::Codex, false, "", &around).1.is_none());
+    // One system prompt: the CLI keeps only the last of two.
+    let mut extras = vec!["--settings".to_owned(), "/s.json".to_owned(), "--append-system-prompt".to_owned(), "Peers: one".to_owned()];
+    add_system(&mut extras, Some("--Context\nline".into()));
+    assert_eq!(extras, ["--settings", "/s.json", "--append-system-prompt", "Context\nline\n\nPeers: one"]);
+    let job = driver::Job { seat: None, thread: None, job_id: "j".into(), driver: DriverKind::Claude, prompt: "/qa".into(), cwd: "/tmp".into(), session: None, timeout_secs: None, extra_args: extras, env: Vec::new(), permission_mode: PermissionMode::Bypass };
+    assert!(driver::validate_extras(&job).is_ok(), "new lines are fine in the system prompt");
+    let mut bad = job.clone();
+    bad.extra_args = vec!["--settings".into(), "a\nb".into()];
+    assert!(driver::validate_extras(&bad).is_err(), "and nowhere else");
+    bad.extra_args = vec!["--append-system-prompt".into(), "x".repeat(driver::PROSE_MAX + 1)];
+    assert!(driver::validate_extras(&bad).is_err());
+}

@@ -105,6 +105,7 @@ fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<Strin
         } else if ctx.bus.private && let Err(e) = sessions::mark_private(&id) {
             tracing::warn!("could not mark session private: {e}");
         }
+        crate::permit::belongs(&ctx.bus.root_job, &id);
         *seen = Some(id);
     }
     if channel.send(event).is_err() {

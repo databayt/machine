@@ -62,6 +62,15 @@ export const copy = {
     en: "What a run does when Claude is unavailable (usage limit, signed out, no subscription).",
     ar: "ما يفعله التشغيل حين لا يتوفر Claude (حد الاستخدام، تسجيل الخروج، لا اشتراك).",
   },
+  permissionTitle: { en: "Permissions", ar: "الصلاحيات" },
+  permissionIntro: {
+    en: "What Claude may do in a chat without asking. Shift+tab in the box changes it for one chat.",
+    ar: "ما يفعله Claude في المحادثة دون سؤال. اضغط shift+tab في المربع لتغييره في محادثة واحدة.",
+  },
+  permissionReadOnly: {
+    en: "What Claude may do in a chat without asking. Your profile reads code and does not change it, so Bypass is not offered.",
+    ar: "ما يفعله Claude في المحادثة دون سؤال. ملفك يقرأ الشيفرة ولا يغيّرها، لذلك لا يظهر خيار «بلا أسئلة».",
+  },
   fallbackAuto: { en: "Automatic", ar: "تلقائي" },
   fallbackAutoNote: {
     en: "Move to a free route that is ready, with a note in the chat. A free provider can read what it sends.",

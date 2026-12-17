@@ -1,6 +1,7 @@
 "use client";
 
 // chat — what the empty home reads: the station's board, the chat's target, the gate's vocabulary and kit, the options log
+import { clearChatMode } from "./permission-mode";
 import type { BoardSprint } from "../pack/types";
 import { EMPTY_LOG, type HomeLog, logKey, parseLog, serializeLog, shownKey } from "./home-log";
 import { clearChatPick, readPick, readTarget } from "./target-pure";
@@ -51,6 +52,7 @@ export function useChatHome(s: Bag3) {
     };
     // A chat opened from Sessions, or the page opened again, is another chat: it starts from the saved pick.
     clearChatPick();
+    clearChatMode();
     sync();
     window.addEventListener("kun:chat-target", sync);
     return () => window.removeEventListener("kun:chat-target", sync);

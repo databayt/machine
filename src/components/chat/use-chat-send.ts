@@ -1,6 +1,8 @@
 "use client";
 
 // chat — send: one turn through the gate, the front layer and the agent, with its trace
+import { chatMode } from "./permission-mode";
+import { opensWithSlash } from "./permission-pure";
 import type { Aware } from "../gabriel/types";
 import type { Event } from "../driver/types";
 import type { Family } from "./model-pure";
@@ -104,7 +106,9 @@ export function useChatSend(s: Bag6) {
       const id = crypto.randomUUID();
       rememberJob(busJobs.current, id);
       setJobId(id);
-      const ranInPlan = routes.find((r) => r.id === route)?.mode === "plan";
+      const slash = opensWithSlash(text);
+      const planning = chatMode() === "plan" && laneOf(opts?.target ?? readTarget()) === "claude";
+      const ranInPlan = planning || routes.find((r) => r.id === route)?.mode === "plan";
       if (opts?.dirs?.length) chatDirs.current = mergeDirs(chatDirs.current, opts.dirs);
       // A web seat cannot open a file on this computer: it sees the path's name only. One line under the turn says so.
       const seatPath = (opts?.target ?? readTarget()).startsWith("seat:") && localRefs(text).length > 0;
@@ -194,13 +198,13 @@ export function useChatSend(s: Bag6) {
                 sessionDept.current = g.department;
                 setPinned({ dept: g.department, routes: g.pack?.routes ?? [], defaultRoute: g.pack?.default_route ?? null });
               }
-              patchLast((m) => ({ ...m, route: askRoute, plan: g.plan, record: g.plan ? (stationRef.current?.record ?? null) : null }));
+              patchLast((m) => ({ ...m, route: askRoute, plan: g.plan || planning, record: g.plan ? (stationRef.current?.record ?? null) : null }));
             }
           } catch {
             // the gate never costs a send: the person's own text goes as typed
           }
         }
-        if (!opts?.askAs && !stageChat.current) askText += panelChoices(late.gear.composedRef.current, isAr);
+        if (!opts?.askAs && !stageChat.current && !slash) askText += panelChoices(late.gear.composedRef.current, isAr);
         // A stopped send did not use what the front layer made of it: its note says so. (Applied after the stop check, never before.)
         const stopped = stoppedRef.current.delete(id);
         if (front.note) {
@@ -240,9 +244,9 @@ export function useChatSend(s: Bag6) {
             ? formatHandoff(base.filter((m) => !m.local && !m.error && m.text.trim()).map((m) => ({ role: m.role, text: m.text }))) || null
             : null;
         lastRunLane.current = lane;
-        const bus = attachBusAnswers(askText, busAnswers.current, { toSeat, toClaude: lane === "claude" });
+        const bus = attachBusAnswers(askText, busAnswers.current, { toSeat: toSeat || slash, toClaude: lane === "claude" });
         if (bus.used) busAnswers.current = [];
-        talk = attachTalk(bus.prompt, base, lane === "claude");
+        talk = attachTalk(bus.prompt, base, lane === "claude" && !slash);
         // The company context: a NEW chat on Kun's own Claude run only, never a resumed chat, another agent or a web seat, and never
         // with the setting off. The team is whatever was cached (nothing waits). `related` comes from the person's own words only.
         const askSession = opts?.session !== undefined ? opts.session : session;
@@ -255,7 +259,7 @@ export function useChatSend(s: Bag6) {
             keepTrace();
           }
         }
-        await ask(talk.prompt, { jobId: id, aware, session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
+        await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
         {

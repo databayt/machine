@@ -31,6 +31,8 @@ use super::{ask, carry, clean, preview, ready, refine, repo_menu, suggest, trans
 /// Settings for this run only, and the data-class guard below reads the department it names. `thread` (1 to 80 of
 /// `[A-Za-z0-9_-]`, else the call rejects) is the home chat's id: only a web seat uses it, as one saved conversation
 /// per thread, and its first ask carries a public-safe brief. Any other target ignores it.
+/// `permission` is the mode the chat was cycled to (`manual` | `acceptedits` | `plan` | `auto` | `bypass`); without one it is
+/// Settings'. A route that plans still plans, and a profile with read-only code never gets `bypass`.
 #[tauri::command]
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the IPC surface: one named argument per field the UI sends; one run, start to end
 async fn ask(
@@ -57,6 +59,7 @@ async fn ask(
     private: Option<bool>,
     aware: Option<Aware>,
     thread: Option<String>,
+    permission: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     ask::ask_turn(
@@ -83,6 +86,7 @@ async fn ask(
         private,
         aware,
         thread,
+        permission,
         channel,
     )
     .await

@@ -17,8 +17,19 @@ fn bad(why: String) -> Response {
     Response { ok: false, content: Vec::new(), error: Some(Fail { code: ErrorCode::BadArgs, message: why }) }
 }
 
+/// Who answers the calls of a socket: `secret`'s gate, and `permit`'s.
+pub(crate) trait Answers: Send + Sync + 'static {
+    fn answers(&self, token: &str, tool: &str, args: &serde_json::Value) -> impl Future<Output = Response> + Send;
+}
+
+impl Answers for Gate {
+    async fn answers(&self, token: &str, tool: &str, args: &serde_json::Value) -> Response {
+        self.call(token, tool, args).await
+    }
+}
+
 /// Answers requests on one connection, one at a time, until it closes.
-pub(super) async fn connection<S: AsyncRead + AsyncWrite + Unpin + Send>(gate: Arc<Gate>, stream: S) {
+pub(super) async fn connection<G: Answers, S: AsyncRead + AsyncWrite + Unpin + Send>(gate: Arc<G>, stream: S) {
     let (read, mut write) = tokio::io::split(stream);
     let mut read = BufReader::new(read);
     let limit = u64::try_from(MAX_LINE).unwrap_or(u64::MAX).saturating_add(1);
@@ -32,7 +43,7 @@ pub(super) async fn connection<S: AsyncRead + AsyncWrite + Unpin + Send>(gate: A
             bad("the call is too large".to_owned())
         } else {
             match serde_json::from_str::<Request>(&line) {
-                Ok(req) => gate.call(&req.token, &req.tool, &req.args).await,
+                Ok(req) => gate.answers(&req.token, &req.tool, &req.args).await,
                 Err(e) => bad(format!("not a call: {e}")),
             }
         };
@@ -73,7 +84,7 @@ pub(super) async fn bind(path: &std::path::Path) -> std::io::Result<tokio::net::
 }
 
 #[cfg(unix)]
-pub(super) async fn serve(gate: Arc<Gate>, path: &std::path::Path) {
+pub(crate) async fn serve<G: Answers>(gate: Arc<G>, path: &std::path::Path) {
     match bind(path).await {
         Ok(listener) => serve_on(gate, listener).await,
         Err(e) => tracing::warn!("secret: not serving: {e}"),
@@ -82,7 +93,7 @@ pub(super) async fn serve(gate: Arc<Gate>, path: &std::path::Path) {
 
 /// The accept loop, on a listener a test made itself.
 #[cfg(unix)]
-pub(super) async fn serve_on(gate: Arc<Gate>, listener: tokio::net::UnixListener) {
+pub(super) async fn serve_on<G: Answers>(gate: Arc<G>, listener: tokio::net::UnixListener) {
     loop {
         match listener.accept().await {
             Ok((stream, _)) => {
@@ -94,7 +105,7 @@ pub(super) async fn serve_on(gate: Arc<Gate>, listener: tokio::net::UnixListener
 }
 
 #[cfg(windows)]
-pub(super) async fn serve(gate: Arc<Gate>, path: &std::path::Path) {
+pub(crate) async fn serve<G: Answers>(gate: Arc<G>, path: &std::path::Path) {
     use tokio::net::windows::named_pipe::ServerOptions;
     let name = path.as_os_str().to_owned();
     let mut server = match ServerOptions::new().first_pipe_instance(true).reject_remote_clients(true).create(&name) {

@@ -3,12 +3,13 @@
 use std::path::PathBuf;
 
 use crate::{
-    driver::{self, DriverKind},
+    driver::{self, DriverKind, PermissionMode},
     pack,
-    profile::Resolved,
+    profile::{CodeAccess, Resolved},
     settings::{self, ModelPolicy},
 };
 
+use super::setup::permission_for;
 use super::types::{ChatError, RunPick, RunState};
 
 /// The seat of a web run: required (and checked) for [`DriverKind::Web`], ignored otherwise.
@@ -93,6 +94,8 @@ pub(super) fn run_state_of(settings: &settings::Settings, resolved: &Resolved) -
         driver_locked: resolved.driver_locked,
         free_route: settings.brain.is_free().then(|| settings.brain.label().to_owned()),
         pinned_model: settings.model_policy.pinned().map(str::to_owned),
+        permission: permission_for(PermissionMode::Auto, settings.permission, DriverKind::Claude, resolved.profile.access.code),
+        bypass_allowed: resolved.profile.access.code != CodeAccess::Read,
     }
 }
 

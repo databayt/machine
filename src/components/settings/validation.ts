@@ -22,6 +22,8 @@ export const settingsSchema = z.object({
   // Settings → Model: pinned model and the fallback policy (settings/mod.rs); edited on the Model page.
   model_policy: z.enum(["auto", "opus", "sonnet"]),
   fallback: z.enum(["auto", "ask", "off"]),
+  // Settings → Model: what a chat may do without asking (settings/types.rs `permission`).
+  permission: z.enum(["auto", "plan", "readonly", "manual", "acceptedits", "bypass"]),
   // The pool opt-in (settings/mod.rs `share`); the Machines page edits it. Same shape as kun's shareSchema.
   share: z.object({
     enabled: z.boolean(),

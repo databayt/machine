@@ -73,7 +73,7 @@ pub fn judge(rec: Option<&RunRecord>, target: &Target, mode: Mode) -> Result<(),
                 return Err(refused(&format!("this computer's profile fixes {}, so only {} may be called", agent_id(locked), agent_id(locked))));
             }
             match (mode, *kind) {
-                (Mode::Work, _) if rec.mode != PermissionMode::Auto => Err(refused("a run in plan mode cannot ask another agent to work")),
+                (Mode::Work, _) if rec.mode.plans() => Err(refused("a run in plan mode cannot ask another agent to work")),
                 (Mode::Review, DriverKind::Hermes) => Err(refused("hermes has no read-only mode: ask it for mode work")),
                 _ => Ok(()),
             }

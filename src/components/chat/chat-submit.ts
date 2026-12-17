@@ -8,6 +8,7 @@ import { type PrivacyStop, answerPrivate, hasCrm, privacyStop, readable, wantsIs
 import { copy } from "./config";
 import { fileRefine } from "../social/send-refine";
 import { getRefineTarget, routeRefine } from "../social/refine-target";
+import { opensWithSlash } from "./permission-pure";
 import { matchText } from "../pack/actions";
 import { readTarget } from "./target-pure";
 import { copy as socialCopy } from "../social/config";
@@ -69,7 +70,7 @@ export function chatSubmit(s: Bag19) {
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).
     const sc = stageChat.current;
     if (sc && !busy && !messages.some((m) => m.role === "assistant" && !m.local)) return void askStage(sc.film, sc.stage, text, sc.fallback);
-    if (!busy && messages.every((m) => m.command) && !stationRef.current) {
+    if (!busy && !opensWithSlash(text) && messages.every((m) => m.command) && !stationRef.current) {
       const m = await matchText(ctx.dept, readable(text).text, ctx.repo || null, stationFocus(focusRef.current));
       if (usableMatch(m)) {
         const sp = splitReferences(text);

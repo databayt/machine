@@ -1,6 +1,6 @@
 use super::{
     DriverError, DriverKind, Job,
-    config::{EXTRA_FLAGS, MAX_EXTRA_ARGS, MAX_PROMPT_BYTES, PROTECTED_ENV},
+    config::{EXTRA_FLAGS, MAX_EXTRA_ARGS, MAX_PROMPT_BYTES, PROSE_FLAG, PROSE_MAX, PROTECTED_ENV},
 };
 
 /// A model id the person or a CLI's own list may name: 1 to 128 characters of `[A-Za-z0-9._:/@#-]`, never
@@ -37,12 +37,13 @@ pub(crate) fn validate_extras(job: &Job) -> Result<(), DriverError> {
     }
     if !job.extra_args.is_empty() {
         let tame = |a: &String| a.len() <= 4096 && !a.chars().any(char::is_control);
+        let prose = |a: &String| a.len() <= PROSE_MAX && !a.chars().any(|c| c.is_control() && c != '\n' && c != '\t');
         if job.driver == DriverKind::Web {
             return Err(DriverError::Invalid("extra args are claude-only"));
         }
         if job.extra_args.len() > MAX_EXTRA_ARGS
             || !job.extra_args.len().is_multiple_of(2)
-            || !job.extra_args.iter().all(tame)
+            || !job.extra_args.as_chunks::<2>().0.iter().all(|[flag, value]| tame(flag) && (tame(value) || (flag == PROSE_FLAG && prose(value))))
         {
             return Err(DriverError::Invalid("extra args"));
         }

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{model::Brain, driver::DriverKind};
+use crate::{model::Brain, driver::{DriverKind, PermissionMode}};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
@@ -39,6 +39,9 @@ pub struct Settings {
     /// What happens when Claude is unavailable: `auto` moves the run to a ready free route, `ask` stops
     /// and says so, `off` is the normal error. Missing in older files, which read as `auto`.
     pub fallback: FallbackPolicy,
+    /// How much a chat's run may do without asking, until the chat changes it (shift+tab). Missing in older files,
+    /// which read as `bypass`. A profile with read-only code never gets `bypass` (`chat::setup`).
+    pub permission: PermissionMode,
     /// Server mode (Settings → General): the screen goes dark after a chosen time while the computer
     /// keeps working. kun's per-OS script reads `server.minutes` and `server.message` from this
     /// very file, so those two keys must keep their names. Missing in older files, which read as off.
@@ -193,6 +196,7 @@ impl Default for Settings {
             share: ShareSettings::default(),
             model_policy: ModelPolicy::Auto,
             fallback: FallbackPolicy::Auto,
+            permission: PermissionMode::Bypass,
             server: ServerSettings::default(),
             front: FrontMode::Haiku,
             local_auto: true,

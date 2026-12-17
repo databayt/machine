@@ -6,7 +6,7 @@ use crate::{
     model::{self, Brain},
     driver::{DriverKind, PermissionMode},
     pack::{self, PackError},
-    profile::{self, OsStore, Resolved},
+    profile::{self, CodeAccess, OsStore, Resolved},
     sessions,
 };
 
@@ -174,6 +174,20 @@ pub(super) struct SetupInputs {
     pub(super) mode: Option<String>,
     pub(super) over: RunOverride,
     pub(super) sub: Option<String>,
+    /// The mode the chat is in (its own, else Settings').
+    pub(super) permission: PermissionMode,
+}
+
+/// The mode a turn really runs in. Pure.
+///
+/// A route that plans or only reads keeps its mode: the chat's choice never widens it. The modes are Claude Code's, so
+/// another agent keeps the route's. A profile with read-only code is never given `bypass`: its deny rules stop the edit
+/// tools, not a script run through the shell.
+pub(super) fn permission_for(route: PermissionMode, chosen: PermissionMode, kind: DriverKind, code: CodeAccess) -> PermissionMode {
+    if kind != DriverKind::Claude || route.plans() {
+        return route;
+    }
+    if chosen == PermissionMode::Bypass && code == CodeAccess::Read { PermissionMode::Auto } else { chosen }
 }
 
 impl SetupInputs {
@@ -195,10 +209,26 @@ impl SetupInputs {
             self.over.for_driver(kind),
             self.sub.clone(),
         );
+        let chosen = self.permission;
         tokio::task::spawn_blocking(move || {
-            prepare_run(&resolved, &department, kind, task_id.as_deref(), repo.as_deref(), CodeWish::On { session: session.as_deref() }, &root, route.as_deref(), mode.as_deref(), brain, &over, sub.as_deref())
+            let mut setup = prepare_run(&resolved, &department, kind, task_id.as_deref(), repo.as_deref(), CodeWish::On { session: session.as_deref() }, &root, route.as_deref(), mode.as_deref(), brain, &over, sub.as_deref())?;
+            setup.permission = permission_for(setup.permission, chosen, kind, resolved.profile.access.code);
+            if setup.permission.asks() {
+                setup.extras.extend(crate::permit::flags().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?);
+            }
+            Ok(setup)
         })
         .await
         .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?
     }
+}
+
+/// The profile workspace's folder and settings file, for a profile that was chosen (the bus hands its deny rules on).
+pub(super) async fn workspace_of(resolved: &Resolved) -> Result<Option<(String, String)>, ChatError> {
+    if !resolved.explicit {
+        return Ok(None);
+    }
+    let profile = resolved.profile.clone();
+    let ws = tokio::task::spawn_blocking(move || pack::workspace(&profile)).await.map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))??;
+    Ok(Some((ws.dir.display().to_string(), ws.settings_file.display().to_string())))
 }

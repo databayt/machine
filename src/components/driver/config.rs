@@ -4,7 +4,10 @@ pub(super) const DEFAULT_TIMEOUT_SECS: u32 = 30 * 60;
 pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
 pub(super) const MAX_EXTRA_ARGS: usize = 32;
 /// The only flags a caller may add, each with one value.
-pub(super) const EXTRA_FLAGS: [&str; 7] = ["--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt"];
+pub(super) const EXTRA_FLAGS: [&str; 8] = ["--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
+/// The one flag whose value is prose: it may run over several lines, up to this many bytes.
+pub(super) const PROSE_FLAG: &str = "--append-system-prompt";
+pub(crate) const PROSE_MAX: usize = 24 * 1024;
 /// Environment names a run may never override.
 pub(super) const PROTECTED_ENV: [&str; 6] = [
     "PATH",

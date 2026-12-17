@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub(super) use super::permission::PermissionMode;
 use serde_json::Value;
 use ts_rs::TS;
 
@@ -88,44 +89,6 @@ pub struct DriverStatus {
     pub kind: DriverKind,
     pub installed: bool,
     pub path: Option<String>,
-}
-
-/// How much an agent may do on its own in a run. `Plan` makes the first answer a plan. `ReadOnly` is what the
-/// chat bus asks of a reviewing agent: it may read and never change anything (Claude and Antigravity plan mode,
-/// Codex `--sandbox read-only`, opencode's plan agent; Hermes has no such mode and refuses it).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "driver/types.ts")]
-#[serde(rename_all = "lowercase")]
-pub enum PermissionMode {
-    #[default]
-    Auto,
-    Plan,
-    ReadOnly,
-}
-
-impl PermissionMode {
-    /// The allow-list for what the UI sends: `"plan"` and `"auto"`; anything else is auto.
-    #[must_use]
-    pub fn parse(raw: Option<&str>) -> Self {
-        match raw {
-            Some("plan") => Self::Plan,
-            _ => Self::Auto,
-        }
-    }
-
-    #[must_use]
-    pub const fn flag(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Plan | Self::ReadOnly => "plan",
-        }
-    }
-
-    /// Whether the run may not change anything.
-    #[must_use]
-    pub const fn read_only(self) -> bool {
-        matches!(self, Self::ReadOnly)
-    }
 }
 
 /// One unit of work: a prompt, where to run it, and which session to resume.

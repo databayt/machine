@@ -45,7 +45,7 @@ impl Drop for Stop {
 pub const fn mode_for(p: PermissionMode) -> Mode {
     match p {
         PermissionMode::Plan | PermissionMode::ReadOnly => Mode::Plan,
-        PermissionMode::Auto => Mode::Auto,
+        PermissionMode::Auto | PermissionMode::Manual | PermissionMode::AcceptEdits | PermissionMode::Bypass => Mode::Auto,
     }
 }
 

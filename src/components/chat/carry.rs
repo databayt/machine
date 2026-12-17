@@ -159,6 +159,7 @@ pub(super) async fn chat_carry(session: String, lane: String) -> Result<Carried,
         private.then_some(true),
         None,
         None,
+        None,
         channel,
     )
     .await?;

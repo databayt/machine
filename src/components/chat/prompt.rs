@@ -154,3 +154,60 @@ pub(super) fn assemble_prompt(prompt: &str, inputs: &SetupInputs, resumed: bool,
     let text = with_preface(text, inputs.repo.as_deref(), &inputs.department, !resumed);
     with_suffix(text, suffix)
 }
+
+/// Everything the app adds around the person's words.
+#[derive(Default)]
+pub(super) struct Around<'a> {
+    pub(super) memory: Option<&'a str>,
+    pub(super) aware: Option<&'a str>,
+    pub(super) machine: Option<&'a str>,
+    pub(super) context: Option<&'a str>,
+    pub(super) route_line: &'a str,
+    pub(super) handoff: Option<&'a str>,
+}
+
+/// Whether a message opens with a `/skill` or a command of Claude Code's own. It is expanded only when it is the very first
+/// thing in the prompt. A path (`/Users/…`) is not one.
+pub(super) fn opens_with_slash(prompt: &str) -> bool {
+    let Some(rest) = prompt.strip_prefix('/') else { return false };
+    let word = rest.split(char::is_whitespace).next().unwrap_or_default();
+    word.starts_with(|c: char| c.is_ascii_alphabetic()) && word.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':'))
+}
+
+/// The prompt of a run, and what goes to the system prompt instead. Claude gets a slash message exactly as it was typed:
+/// what the app adds moves to the system prompt of a new session. A resumed session already has it in its history, and
+/// Claude Code keeps the system prompt a session began with.
+pub(super) fn compose(prompt: &str, inputs: &SetupInputs, kind: DriverKind, resumed: bool, suffix: &str, around: &Around) -> (String, Option<String>) {
+    let wrap = |inner: String| {
+        let text = with_aware(with_aware(with_aware(inner, around.memory), around.aware), around.machine);
+        with_handoff(with_route_line(with_context(text, around.context), around.route_line), around.handoff)
+    };
+    if kind != DriverKind::Claude || !opens_with_slash(prompt) {
+        return (wrap(assemble_prompt(prompt, inputs, resumed, suffix)), None);
+    }
+    if resumed {
+        return (prompt.to_owned(), None);
+    }
+    let system = wrap(assemble_prompt("", inputs, false, suffix));
+    let system = system.trim();
+    (prompt.to_owned(), (!system.is_empty()).then(|| system.to_owned()))
+}
+
+/// Adds `text` to the run's one `--append-system-prompt` (the CLI keeps only the last of two), cut to what the driver takes.
+pub(super) fn add_system(extras: &mut Vec<String>, text: Option<String>) {
+    const FLAG: &str = "--append-system-prompt";
+    let Some(text) = text else { return };
+    let had = extras.iter().position(|f| f == FLAG).map(|i| extras.drain(i..(i + 2).min(extras.len())).nth(1).unwrap_or_default());
+    let mut all = had.map_or(text.clone(), |h| format!("{text}\n\n{h}"));
+    all.retain(|c| !c.is_control() || c == '\n' || c == '\t');
+    let mut end = all.len().min(driver::PROSE_MAX);
+    while !all.is_char_boundary(end) {
+        end -= 1;
+    }
+    all.truncate(end);
+    // A value that starts with a dash reads as a flag.
+    let all = all.trim_start_matches(|c: char| c == '-' || c.is_whitespace()).to_owned();
+    if !all.is_empty() {
+        extras.extend([FLAG.to_owned(), all]);
+    }
+}

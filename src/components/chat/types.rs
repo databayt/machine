@@ -5,7 +5,7 @@ use ts_rs::TS;
 
 use crate::{
     model::BrainError,
-    driver::{DriverError, DriverKind},
+    driver::{DriverError, DriverKind, PermissionMode},
     pack::PackError,
     profile::ProfileError,
     settings::SettingsError,
@@ -94,6 +94,9 @@ pub struct RunState {
     pub free_route: Option<String>,
     /// The Claude model Settings → Model pins (`opus` or `sonnet`); `None` for auto.
     pub pinned_model: Option<String>,
+    /// The mode a chat starts in, and whether this profile may run in `bypass`.
+    pub permission: PermissionMode,
+    pub bypass_allowed: bool,
 }
 
 /// One block of a repo, as kun's index lists it.
