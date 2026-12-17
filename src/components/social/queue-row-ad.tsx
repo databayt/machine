@@ -77,13 +77,14 @@ export function RowAdAdd({ a, isAr }: { a: RowAdState; isAr: boolean }) {
   )
 }
 
-/** What adding the ad does with the money: a published post's ad starts at once, a scheduled one's waits for the post. */
+/** What adding the ad does with the money: a published post's ad starts at once, a scheduled one's waits for the post. kun keeps one ad a post, so a new one erases an ended one's numbers. */
 export function AdMoneyLine({ item, budget, isAr }: { item: QueueItem; budget: Budget; isAr: boolean }) {
   const t = tr(isAr)
   return (
     <p className="text-muted-foreground text-xs">
       {/* The list may read the other way than the app's language: the sentence keeps its own direction, the line follows the list. */}
       <bdi>{t(startsNow(item) ? copy.adSpendsNow : copy.adSpendsLater).replace("{total}", isAr ? `\u2066${money(budget.dollars)}\u2069` : money(budget.dollars))}</bdi>
+      {item.ad?.state === "ended" ? <bdi className="block">{t(copy.adReplaces)}</bdi> : null}
     </p>
   )
 }

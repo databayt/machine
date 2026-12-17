@@ -9,6 +9,7 @@ export const adsCopy = {
   adSwitch: { en: "Ad running", ar: "تشغيل الإعلان" },
   adSpendsNow: { en: "Starts right away and spends up to {total}.", ar: "يبدأ فورًا وينفق حتى {total}." },
   adSpendsLater: { en: "Starts when the post goes out and spends up to {total}.", ar: "يبدأ حين يُنشر المنشور وينفق حتى {total}." },
+  adReplaces: { en: "The last ad's numbers go.", ar: "تُمحى أرقام الإعلان السابق." },
   adSave: { en: "Save", ar: "احفظ" },
   adRemove: { en: "Remove ad", ar: "أزل الإعلان" },
   adRemoveTitle: { en: "Remove this ad?", ar: "إزالة هذا الإعلان؟" },
