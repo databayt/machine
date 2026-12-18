@@ -349,3 +349,60 @@ fn a_run_is_matched_to_its_task_by_parent() {
     assert_eq!(run_for(&runs, ID).map(|r| r.n), Some(10));
     assert!(run_for(&runs, "databayt/hogwarts#502").is_none());
 }
+
+fn typed(goal: &str, private: bool, pay: Option<Pay>) -> TypedGoal {
+    TypedGoal { goal: goal.to_owned(), repo: "kun".to_owned(), private, pay }
+}
+
+#[test]
+fn a_typed_goal_is_one_line_and_never_an_option_or_cut() {
+    assert_eq!(goal_from_words("write\n\tthe  tests\u{0}").as_deref(), Some("write the tests"));
+    assert_eq!(goal_from_words("--to codex now").as_deref(), Some("to codex now"));
+    assert_eq!(goal_from_words("- --private x").as_deref(), Some("private x"));
+    for none in ["", "  \n ", "---"] {
+        assert_eq!(goal_from_words(none), None, "{none:?}");
+    }
+    assert!(goal_from_words(&"ع".repeat(TYPED_MAX)).is_some());
+    assert_eq!(goal_from_words(&"ع".repeat(TYPED_MAX + 1)), None);
+}
+
+#[test]
+fn a_typed_goal_comes_last_and_private_work_never_names_a_free_agent() {
+    let args = |private, pay| goal_args("/k/long.mjs", &typed("stop all", private, pay)).unwrap();
+    assert_eq!(args(false, None), ["/k/long.mjs", "--in", "databayt/kun", "--repo", "kun", "stop all"]);
+    assert_eq!(args(false, Some(Pay::Free)), ["/k/long.mjs", "--in", "databayt/kun", "--repo", "kun", "--to", "fcc", "stop all"]);
+    assert_eq!(args(false, Some(Pay::Paid)), ["/k/long.mjs", "--in", "databayt/kun", "--repo", "kun", "--to", "claude", "stop all"]);
+    for pay in [None, Some(Pay::Free), Some(Pay::Paid)] {
+        assert_eq!(args(true, pay), ["/k/long.mjs", "--in", "databayt/kun", "--repo", "kun", "--private", "stop all"]);
+    }
+    for repo in ["", "../x", "a b", "-x"] {
+        assert!(goal_args("s", &TypedGoal { repo: repo.to_owned(), ..typed("g", false, None) }).is_none(), "{repo:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_typed_goal_is_filed_once() {
+    let kun = kun_with(Some(NEW_SOURCE));
+    let filed = "https://github.com/databayt/kun/issues/901\nstarted on this machine\n";
+    let fake = Fake::with(vec![ok("[]"), ok(filed)]);
+    let out = start_goal_with(&fake, kun.path(), &typed("write the tests", false, None)).await.unwrap();
+    assert_eq!(out.number, 901);
+    assert_eq!(fake.argvs()[1].last().map(String::as_str), Some("write the tests"));
+    // The same goal again, while its run is open: nothing is filed.
+    let open = r#"[{"n":901,"repo":"databayt/kun","title":"long: write the tests"}]"#;
+    let again = Fake::with(vec![ok(open)]);
+    assert!(matches!(start_goal_with(&again, kun.path(), &typed("write the tests", false, None)).await, Err(LongError::SameGoal)));
+    assert_eq!(again.count(), 1);
+    // Private work on Free is refused before anything is asked.
+    let private = Fake::with(vec![]);
+    assert!(matches!(start_goal_with(&private, kun.path(), &typed("x", true, Some(Pay::Free))).await, Err(LongError::PrivateFree)));
+    assert_eq!(private.count(), 0);
+    // A status that cannot be read, or an older kun, files nothing.
+    let down = Fake::with(vec![failed("no network")]);
+    assert!(start_goal_with(&down, kun.path(), &typed("x", false, None)).await.is_err());
+    assert_eq!(down.count(), 1);
+    let old = kun_with(Some(OLD_SOURCE));
+    let none = Fake::with(vec![]);
+    assert!(matches!(start_goal_with(&none, old.path(), &typed("x", false, None)).await, Err(LongError::Older)));
+    assert_eq!(none.count(), 0);
+}

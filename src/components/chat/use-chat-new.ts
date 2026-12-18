@@ -1,6 +1,7 @@
 "use client";
 
 // chat — New chat, and the menu's events that reach the open chat
+import { clearChatLong } from "./chat-long";
 import { clearChatPay } from "./chat-pay";
 import { clearChatMode } from "./permission-mode";
 import { CHAT_DELETED_EVENT, NEW_CHAT_EVENT } from "../menu/config";
@@ -38,6 +39,7 @@ export function useChatNew(s: Bag7) {
     clearChatPick();
     clearChatMode();
     clearChatPay();
+    clearChatLong();
     // …and the seat conversation: the next seat message opens a new one.
     resetThread();
     // A late result of the chat just left must not land in this one.

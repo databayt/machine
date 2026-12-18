@@ -1,6 +1,7 @@
 "use client";
 
 // chat — what the empty home reads: the station's board, the chat's target, the gate's vocabulary and kit, the options log
+import { clearChatLong } from "./chat-long";
 import { clearChatPay } from "./chat-pay";
 import { clearChatMode } from "./permission-mode";
 import type { BoardSprint } from "../pack/types";
@@ -55,6 +56,7 @@ export function useChatHome(s: Bag3) {
     clearChatPick();
     clearChatMode();
     clearChatPay();
+    clearChatLong();
     sync();
     window.addEventListener("kun:chat-target", sync);
     return () => window.removeEventListener("kun:chat-target", sync);

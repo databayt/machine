@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 #[derive(Debug, thiserror::Error)]
@@ -13,6 +13,14 @@ pub enum LongError {
     BadTask,
     #[error("the task has no title to use as the goal")]
     NoGoal,
+    #[error("a long run needs its goal in words, 2,000 characters at most")]
+    BadGoal,
+    #[error("a long run needs a repo that is on this computer")]
+    BadRepo,
+    #[error("private work never goes to a free model: set the plan to yours, or as in Settings")]
+    PrivateFree,
+    #[error("a long run with this goal is already open in that repo")]
+    SameGoal,
     #[error("a long run for this issue already exists")]
     Exists,
     #[error("no long run with that number")]
@@ -78,6 +86,23 @@ impl LongList {
     pub fn unavailable(error: Option<String>) -> Self {
         Self { available: false, runs: Vec::new(), error }
     }
+}
+
+/// Which plan the chat runs on, as its select says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pay {
+    Free,
+    Paid,
+}
+
+/// A goal typed in the chat, checked: one line of words, and a repo of this computer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypedGoal {
+    pub goal: String,
+    pub repo: String,
+    pub private: bool,
+    pub pay: Option<Pay>,
 }
 
 /// A run that was just filed.

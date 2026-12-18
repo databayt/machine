@@ -23,6 +23,11 @@ export async function longStart(taskId: string): Promise<LongStarted> {
   return invoke<LongStarted>(`${P}long_start`, { taskId })
 }
 
+/** A goal typed in the chat, after the person's yes. The private flag and the agent are decided in Rust. */
+export async function longStartGoal(ask: { goal: string; repo: string; department: string; pay: "free" | "paid" | null }): Promise<LongStarted> {
+  return invoke<LongStarted>(`${P}long_start_goal`, ask)
+}
+
 /** Pauses the run after its current step. */
 export async function longStop(n: number): Promise<void> {
   await invoke(`${P}long_stop`, { n })

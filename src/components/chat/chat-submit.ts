@@ -5,7 +5,9 @@ import { type Answered, DECLINED_MESSAGE, answersMessage } from "./ask-pure";
 import type { GateSource } from "../gate/types";
 import { type ParsedCommand, parseCommand, splitAsk } from "./command-pure";
 import { type PrivacyStop, answerPrivate, hasCrm, privacyStop, readable, wantsIssue } from "./private-pure";
+import { chatLong, goalStop, holdGoal } from "./chat-long";
 import { copy } from "./config";
+import { extras } from "./run-extras-config";
 import { fileRefine } from "../social/send-refine";
 import { getRefineTarget, routeRefine } from "../social/refine-target";
 import { opensWithSlash } from "./permission-pure";
@@ -18,10 +20,12 @@ import { stopLine } from "./chat-local";
 import { usableMatch } from "./options";
 import type { Bag19 } from "./chat-bag";
 
+const LONG_STOP = { private: extras.stopPrivate, repo: extras.stopRepo, long: extras.stopLong, empty: extras.stopEmpty };
+
 export function chatSubmit(s: Bag19) {
   const {
     chatPrivate, cmdData, stationRef, starter, t, ctx, isAr, say, setFill, fillN, busy, runCommand, hintState,
-    stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt, queue,
+    stageChat, messages, askStage, focusRef, startRequest, sendRouted, draft, lastTurn, chosen, send, editAt, queue, task, chatRepo,
   } = s;
   /**
    * Enter: in a new chat, a sentence the switch matches fills the box with the formula (the next Enter sends it);
@@ -65,6 +69,16 @@ export function chatSubmit(s: Bag19) {
     // A draft is attached: this message is the change asked of Kun, never the agent's.
     const toKun = routeRefine(text, getRefineTarget(), ctx.dept);
     if (toKun.kind !== "agent" && !busy) return void sendRefine(text, toKun.kind === "refine" ? toKun.body : null);
+    // Long is on: the words are held as a goal, and nothing starts until the person says yes under the box (run-extras.tsx). Before the
+    // formula match, which would start a run by itself.
+    if (chatLong().on && !task && !stageChat.current && !stationRef.current) {
+      const refs = splitReferences(text);
+      const goal = (refs?.body ?? text).trim();
+      const repo = (chatRepo.current ?? ctx.repo) || null;
+      const no = goalStop(goal, repo, answerPrivate(hasCrm(text), chatPrivate.current));
+      if (no || !repo) return say(goal, t(LONG_STOP[no ?? "repo"]));
+      return holdGoal({ goal, repo, dept: ctx.dept, left: !!refs });
+    }
     // What was picked from the options goes with this message; the box is emptied right after, which starts the next one clean.
     const picks = hintState.current.picks;
     // A first typed reply in a stage chat opens that stage's discussion (the agent has not been told the stage yet).

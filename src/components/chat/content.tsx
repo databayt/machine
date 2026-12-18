@@ -90,6 +90,7 @@ export default function ChatContent(props: ChatProps) {
               onSkipSlot={s.onSkipSlot}
               setIntentView={s.setIntentView}
               intentControl={s.intentControl}
+              runExtras={s.runExtras}
               contextLine={s.contextLine}
               task={s.task}
               privChat={s.privChat}
@@ -171,6 +172,7 @@ export default function ChatContent(props: ChatProps) {
           composerBase={s.composerBase}
           suggested={s.suggested}
           keepEnd={s.keepEnd}
+          runExtras={s.runExtras}
           contextLine={s.contextLine}
           task={s.task}
           privChat={s.privChat}

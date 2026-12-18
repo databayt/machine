@@ -1,6 +1,9 @@
 use std::path::Path;
 
-use super::config::GOAL_MAX;
+use super::{
+    config::{GOAL_MAX, TYPED_MAX},
+    types::{Pay, TypedGoal},
+};
 use crate::{
     network::valid_task_id,
     pack::{self, DataClass},
@@ -14,14 +17,27 @@ pub fn source_is_new(source: &str) -> bool {
     source.contains("--parent databayt/") && source.contains("status --json")
 }
 
+/// The words on one line: control characters turned to spaces, whitespace collapsed.
+fn one_line(text: &str) -> String {
+    let spaced: String = text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The goal of a message typed in the chat, on one line. None when nothing is left, or when it is over [`TYPED_MAX`]: a goal
+/// the person wrote is never cut without a word.
+#[must_use]
+pub fn goal_from_words(text: &str) -> Option<String> {
+    let words = one_line(text);
+    // Every dash in front goes, however they are spaced: "- --private x" must not end as an option.
+    let goal = words.trim_start_matches(|c: char| c == '-' || c.is_whitespace()).to_owned();
+    (!goal.is_empty() && goal.chars().count() <= TYPED_MAX).then_some(goal)
+}
+
 /// The goal for a run: the task's own title with control characters turned to spaces, leading dashes dropped (so
 /// kun never reads the goal as an option), whitespace collapsed and the length capped. None when nothing is left.
 #[must_use]
 pub fn goal_from_title(title: &str) -> Option<String> {
-    let spaced: String = title.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-    let words = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
-    let plain = words.trim_start_matches('-').trim();
-    let cut: String = plain.chars().take(GOAL_MAX).collect();
+    let cut: String = one_line(title).trim_start_matches('-').trim().chars().take(GOAL_MAX).collect();
     let goal = cut.trim().to_owned();
     if goal.is_empty() { None } else { Some(goal) }
 }
@@ -65,4 +81,28 @@ pub fn start_args(script: &str, id: &str, goal: &str, private: bool) -> Option<V
     }
     args.push(goal.to_owned());
     Some(args)
+}
+
+/// The arguments after `node` that start a run for a typed goal: as [`start_args`], with no parent. The plan the person picked names the
+/// agent (`fcc` is kun's free pool); with none picked it is kun's choice. Private work names none: kun runs it on Claude only.
+#[must_use]
+pub fn goal_args(script: &str, ask: &TypedGoal) -> Option<Vec<String>> {
+    if !pack::valid_name(&ask.repo) {
+        return None;
+    }
+    let mut args = vec![script.to_owned(), "--in".to_owned(), format!("databayt/{}", ask.repo), "--repo".to_owned(), ask.repo.clone()];
+    if ask.private {
+        args.push("--private".to_owned());
+    } else if let Some(pay) = ask.pay {
+        args.push("--to".to_owned());
+        args.push(if pay == Pay::Free { "fcc" } else { "claude" }.to_owned());
+    }
+    args.push(ask.goal.clone());
+    Some(args)
+}
+
+/// The title kun gives a run for this goal (`long: ` and its first 60 characters): how a run already open for it is found.
+#[must_use]
+pub fn title_of(goal: &str) -> String {
+    format!("long: {}", goal.chars().take(60).collect::<String>())
 }

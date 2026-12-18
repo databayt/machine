@@ -1,0 +1,28 @@
+// chat — the words of the two selects beside the lane (run-extras.tsx), and of the question a long run asks first.
+export const extras = {
+  pay: { en: "Plan", ar: "الاشتراك" },
+  payAuto: { en: "Plan: as in Settings", ar: "الاشتراك: كما في الإعدادات" },
+  paid: { en: "Your plan", ar: "اشتراكك" },
+  free: { en: "Free", ar: "مجاني" },
+  length: { en: "Length", ar: "المدة" },
+  once: { en: "One run", ar: "تشغيل واحد" },
+  long: { en: "Long", ar: "طويل" },
+  whyPrivate: { en: "A client record is here: Claude only, one run.", ar: "هنا سجل عميل: ‏Claude فقط، وتشغيل واحد." },
+  whyRepo: { en: "Long needs a repo. Choose one.", ar: "يحتاج التشغيل الطويل إلى مستودع. اختر واحداً." },
+  askTitle: { en: "Start a long run?", ar: "أنبدأ تشغيلاً طويلاً؟" },
+  ask: {
+    en: "It opens a GitHub issue with these words (in {repo}, or in the private repo when the department is private). Anyone who can see that repo can read them. Then this computer works on it alone for up to 8 hours. Only these words go, not this chat.",
+    ar: "يفتح قضية على GitHub بهذه الكلمات (في {repo}، أو في المستودع الخاص إن كان القسم خاصاً). ويقرؤها كل من يرى ذلك المستودع. ثم يعمل عليها هذا الحاسوب وحده حتى 8 ساعات. تذهب هذه الكلمات وحدها، لا هذه المحادثة.",
+  },
+  byFree: { en: "It runs on free models; a step that fails twice gets one try on your Claude. A private department runs on Claude only.", ar: "يعمل على نماذج مجانية، والخطوة التي تفشل مرتين تأخذ محاولة واحدة على Claude الخاص بك. والقسم الخاص يعمل على Claude وحده." },
+  byPaid: { en: "It runs on your Claude plan.", ar: "يعمل على اشتراك Claude الخاص بك." },
+  left: { en: "What you attached does not go along.", ar: "ما أرفقته لا يذهب معها." },
+  start: { en: "Start", ar: "ابدأ" },
+  starting: { en: "Starting…", ar: "جارٍ البدء…" },
+  notNow: { en: "Not now", ar: "ليس الآن" },
+  started: { en: "The long run started. Its steps are on", ar: "بدأ التشغيل الطويل. خطواته على" },
+  stopPrivate: { en: "This chat holds a client record, so its words never go into an issue. Set Length back to One run.", ar: "تحمل هذه المحادثة سجل عميل، فلا تذهب كلماتها إلى قضية. أعد المدة إلى تشغيل واحد." },
+  stopRepo: { en: "A long run needs a repo. Choose one, then send again.", ar: "يحتاج التشغيل الطويل إلى مستودع. اختر واحداً ثم أرسل من جديد." },
+  stopLong: { en: "The goal is too long for a long run: 2,000 characters at most.", ar: "الهدف أطول مما يقبله التشغيل الطويل: 2000 حرف على الأكثر." },
+  stopEmpty: { en: "A long run needs its goal in words.", ar: "يحتاج التشغيل الطويل إلى هدف مكتوب." },
+} as const;

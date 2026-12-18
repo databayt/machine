@@ -10,5 +10,7 @@ pub const START_TIMEOUT: Duration = Duration::from_mins(1);
 pub const VERB_TIMEOUT: Duration = Duration::from_secs(30);
 /// The goal is cut here; a title is one line, this is generous.
 pub const GOAL_MAX: usize = 200;
+/// The longest goal typed in the chat, in characters. A longer one is refused, never cut (chat/chat-long.ts `GOAL_MAX`).
+pub const TYPED_MAX: usize = 2000;
 /// How many journal lines the log asks for.
 pub(super) const LOG_TAIL: &str = "40";

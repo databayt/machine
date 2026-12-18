@@ -5,6 +5,7 @@ import { Composer } from "./composer";
 import { ContextLine } from "./context";
 import type { MenuPlacement } from "./slash";
 import { ModelPicker } from "./model-picker";
+import { RunExtras } from "./run-extras";
 import { readPick } from "./target-pure";
 import { modelMentions } from "./model-mention-pure";
 import { userPrompts } from "./recall-pure";
@@ -26,7 +27,7 @@ export function chatPanels(s: Bag21) {
     toggleSettings, isAr, startGear, draftComposed, messages, cmdData, target, pickNow, privChat, applyModelPick,
     loadCommandModels, submitText, canSend, stopJob, fill, routes, refineText, ghost, onDraft, probe, acceptChip,
     dismissChip, skillMatches, slashEntries, commandArgs, onCommandOpen, pickFormula, attachVideo, refineChip,
-    liveProps, queue, session,
+    liveProps, queue, session, task, stageChat, say, setFill, fillN,
   } = s;
   const contextLine = (
     <ContextLine
@@ -117,7 +118,11 @@ export function chatPanels(s: Bag21) {
     ...liveProps,
     autoFocus: true,
   };
+  /** Under both boxes: the plan this chat runs on, and Long. Not in a task's chat (it has Go long) or a film stage's. */
+  const runExtras = task || stageChat.current ? null : (
+    <RunExtras isAr={isAr} priv={privChat} repo={ctx.repo || null} say={say} restore={(text) => setFill({ text, focus: true, n: ++fillN.current })} />
+  );
   return {
-    contextLine, settingsProp, firstUserText, firstAnswerIndex, modelPicker, composerBase,
+    runExtras, contextLine, settingsProp, firstUserText, firstAnswerIndex, modelPicker, composerBase,
   };
 }

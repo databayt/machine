@@ -11,11 +11,11 @@ import type { Bag } from "./chat-bag";
 
 export function ChatFooter({
   startView, isAr, t, starter, openQuestions, messages, lastTurn, answerWizard, declineWizard, away, scrollToBottom,
-  composerBase, suggested, keepEnd, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
+  composerBase, suggested, keepEnd, runExtras, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
 }: Pick<
   Bag,
   | "startView" | "isAr" | "t" | "starter" | "openQuestions" | "messages" | "lastTurn" | "answerWizard"
-  | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "contextLine" | "task"
+  | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "runExtras" | "contextLine" | "task"
   | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
 >) {
   return (
@@ -60,6 +60,7 @@ export function ChatFooter({
         menuPlacement="flow"
       />
       <LaneChip intent={intent} chosen={chosen} setRouteId={setRouteId} isAr={isAr} />
+      {runExtras}
       {contextLine}
       <UsageBar isAr={isAr} />
       {task && !privChat && (
