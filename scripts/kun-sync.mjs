@@ -18,6 +18,7 @@ const cargo = (filter, env) => run("cargo", ["test", "--manifest-path", "machine
 const changed = (...paths) => spawnSync("git", ["diff", "--quiet", "--", ...paths], { cwd: root }).status !== 0
 
 run("node", ["scripts/gate-fixture.mjs"])
+process.stdout.write(run("node", ["scripts/net-offers.mjs"]))
 if (!changed("src/components/gate/packs.fixture.json")) {
   console.log("kun-sync: kun's packs match machine's copy; nothing to do")
   process.exit(0)
@@ -35,4 +36,4 @@ const docs = spawnSync("node", ["--test", "src/components/docs/pure.test.ts"], {
 const pages = [...docs.stdout.matchAll(/(\w+): the docs folders and kun's subs differ/g)].map((m) => m[1])
 console.log(pages.length ? `kun-sync: the docs pages to write for the new subs: ${[...new Set(pages)].join(", ")}` : "kun-sync: the docs pages match kun's subs")
 console.log("\nkun-sync: read this diff before committing (nothing is committed):")
-process.stdout.write(run("git", ["diff", "--stat", "--", "src/components/gate", "src/components/intent"]))
+process.stdout.write(run("git", ["diff", "--stat", "--", "src/components/gate", "src/components/intent", "src/components/docs/stations/net-offers.fixture.ts"]))

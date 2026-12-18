@@ -6,8 +6,11 @@ import { test } from "node:test"
 
 import { AGENTS } from "../chat/target-pure.ts"
 import { LANE_RUN, runOf } from "./net-run.ts"
-import { curve, layout, mesh, road } from "./net-layout.ts"
-import { CASE, isPrivate, walk, type Agent, type Case, type Door, type Words } from "./net-pure.ts"
+import { layout, onRoad, road } from "./net-layout.ts"
+import { OFFERS } from "./stations/net-offers.fixture.ts"
+import { actionsAt, tabsAt } from "./net-offers.ts"
+import { isOff, picksAt, type PickId } from "./net-steps.ts"
+import { CASE, isPrivate, settle, walk, type Agent, type Case, type Door, type Words } from "./net-pure.ts"
 import type { FlowStep, Text } from "./config.ts"
 import { MODELS } from "./models.ts"
 import { CHAT_CHART } from "./stations/chat-chart.ts"
@@ -164,14 +167,67 @@ test("the layout: no two nodes overlap, Arabic is the mirror, and the road joins
     assert.ok(b.x >= 0 && b.x + 148 <= en.width && b.y + 30 <= en.height, id)
     assert.equal(ar.boxes.get(id)!.x, en.width - b.x - 148)
   }
-  assert.equal(mesh(NET, en, false).length, NET.length - 1)
-  assert.ok(curve(ar.boxes.get("door:type")!, ar.boxes.get("scene:dept")!, true).startsWith("M"))
   for (const c of CASES) {
-    const w = walk(c.of)
-    const lines = road(NET, w.lit, en, false)
-    const joined = new Set(lines.flatMap((l) => [l.from, l.to]))
-    for (const l of w.lit) assert.ok(joined.has(l.id), `${c.id}: ${l.id} hangs loose`)
+    const { lit } = walk(c.of)
+    const net = onRoad(NET, lit)
+    const at = layout(net, false)
+    const joined = new Set(road(net, at, false).flatMap((l) => [l.from, l.to]))
+    const strong = lit.filter((l) => l.weight >= 0.5).map((l) => l.id)
+    assert.deepEqual([...at.boxes.keys()].sort(), strong.sort(), `${c.id}: only the road is drawn`)
+    for (const id of strong) assert.ok(joined.has(id), `${c.id}: ${id} hangs loose`)
   }
+  assert.deepEqual(layout([], false).boxes.size, 0)
+  assert.ok(layout([], false).width === 0 && layout([], false).height > 0)
+})
+
+test("every choice that counts has its select in a step that is on the road", () => {
+  const ALL: PickId[] = ["words", "lane", "route", "agent", "model", "effort", "pay", "long", "claude", "at", "refine"]
+  for (const raw of every()) {
+    const c = settle(raw)
+    const here = new Set(onRoad(NET, walk(c).lit).flatMap((l) => picksAt(l.id)))
+    // Set to something, or able to change this road: either way it must be in reach, or the map is stuck there.
+    const set: Partial<Record<PickId, boolean>> = { words: c.words !== "open" || !c.first, lane: c.lane !== null, agent: c.agent !== "kun", pay: c.free, long: c.long, claude: c.claude !== "ready" && c.agent === "kun" && !c.free && !c.long }
+    for (const id of ALL) if (set[id] && !isOff(id, c, false)) assert.ok(here.has(id), `${id} out of reach: ${JSON.stringify(c)}`)
+  }
+})
+
+test("every quick action and tab of every department walks to an end", () => {
+  assert.deepEqual(Object.keys(OFFERS).sort(), DEPTS.map((d) => d.id).sort())
+  for (const d of DEPTS) {
+    const subs = [null, ...d.subs.map((s) => s.id)]
+    const text = (t: Text) => assert.ok(t.en.trim() && t.ar.trim(), `${d.id}: ${JSON.stringify(t)}`)
+    const seen = new Set<string>()
+    for (const repo of [null, ...d.repos]) for (const sub of subs) {
+      const at: Case = { ...CASE, dept: d.id, repo, sub, lane: null }
+      for (const a of actionsAt(at)) {
+        seen.add(a.id)
+        text(a.label)
+        assert.ok(!a.route || NODES.has(`route:${a.route}`), `${a.id}: route ${a.route}`)
+        const lit = walk({ ...at, door: "option", action: a.id }).lit
+        const has = (p: string) => lit.some((l) => l.id.startsWith(p))
+        assert.equal(lit[0]!.value, a.label)
+        assert.equal(has("gate:"), a.kind === "fill" || a.kind === "prompt", a.id)
+        assert.equal(has("check:formula") && !has("reader:"), a.kind === "fill", a.id)
+        assert.equal(has("who:"), a.kind === "fill" || a.kind === "prompt", a.id)
+        if (a.route && has("who:")) assert.ok(has(`route:${a.route}`), a.id)
+      }
+      for (const x of tabsAt({ ...at, block: repo ? "x" : null })) {
+        text(x.label)
+        for (const g of x.groups) text(g.label), g.options.forEach((o) => text(o.label)), assert.ok(g.options.some((o) => o.id === g.first), `${d.id}.${x.id}.${g.key}`)
+        assert.ok(walk({ ...at, block: repo ? "x" : null, tab: x.id }).lit.some((l) => l.id === "scene:tabs" && l.value), `${d.id}.${x.id}`)
+      }
+    }
+    // With no sub picked every action of the repo shows, so none is out of reach.
+    assert.equal(seen.size, OFFERS[d.id]!.actions.length, d.id)
+  }
+})
+
+test("what no longer fits the place is let go", () => {
+  const post: Case = { ...CASE, sub: "social", door: "option", action: "marketing.carousel.make", tab: "post", picks: { brand: "Mkan" } }
+  assert.equal(settle(post).action, "marketing.carousel.make")
+  const moved = settle({ ...post, dept: "tech" })
+  assert.deepEqual([moved.action, moved.tab, moved.picks, moved.sub], [null, null, {}, null])
+  assert.equal(settle({ ...post, door: "type" }).action, null)
 })
 
 test("a long run is held before the gate, and only what is typed or spoken can be one", () => {

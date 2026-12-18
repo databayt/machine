@@ -36,6 +36,8 @@ export interface StepDialogProps {
   setting?: Text
   /** A control of the step's own, under that line (a lane's model and effort in the chat network). */
   control?: ReactNode
+  /** The selects that try this step another way (the chat network); shown first when given. */
+  simulate?: ReactNode
   /** The message as it stands at this step; shown under Settings when given. */
   message?: ReactNode
   /** The line that starts a chat about this step; shown last when given. */
@@ -78,7 +80,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function StepDialog({ open, onOpenChange, lang, step, part, detail, card, setting, control, message, discuss }: StepDialogProps) {
+export function StepDialog({ open, onOpenChange, lang, step, part, detail, card, setting, control, simulate, message, discuss }: StepDialogProps) {
   const t = tr(lang === "ar")
   const nav = use(DocsNavContext)
   const model = step.model && step.model !== "none" ? MODELS[step.model] : null
@@ -115,6 +117,7 @@ export function StepDialog({ open, onOpenChange, lang, step, part, detail, card,
             <XIcon style={{ width: 16, height: 16 }} aria-hidden />
           </Close>
 
+          {simulate}
           <Section title={t(copy.approach)}>
             {step.kind === "ask" && detail.does && <Field label={t(copy.does)}>{t(detail.does)}</Field>}
             <Field label={t(copy.why)}>{t(detail.why)}</Field>

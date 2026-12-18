@@ -31,7 +31,7 @@ const copy = {
   app: T("This needs the Machine app: a browser cannot reach the gate or the ledger.", "يحتاج هذا إلى تطبيق الجهاز: المتصفح لا يصل إلى البوابة ولا إلى السجل."),
   empty: T("The real gate reads it on this computer. Nothing is sent, saved or asked of a model.", "تقرؤه البوابة الحقيقية على هذا الجهاز. ولا يُرسل شيء ولا يُحفظ ولا يُسأل نموذج."),
   unsure: T("The words do not settle the lane: a reader would name it when you send. No model was asked here.", "الكلمات لا تحسم المسار: يسمّيه القارئ عند الإرسال. ولم يُسأل أي نموذج هنا."),
-  sure: T("The gate read it just now. Faint nodes are what your words touched less, with their scores.", "قرأتها البوابة الآن. والعقد الباهتة هي ما لمسته كلماتك أقل، مع درجاتها."),
+  sure: T("The gate read it just now. The words beside the map also list what they touched less, with the scores.", "قرأتها البوابة الآن. والكلمات بجانب الخريطة تذكر أيضاً ما لمسته أقل، مع الدرجات."),
   none: T("No run here has left a trace yet. Send a message, then come back.", "لم يترك أي عمل هنا أثراً بعد. أرسل رسالة ثم عد."),
   kept: T("What this run wrote down. What it did not record is listed, not guessed.", "ما سجّله هذا العمل. وما لم يسجّله يُذكر ولا يُخمَّن."),
   failed: T("The ledger could not be read.", "تعذرت قراءة السجل."),
@@ -137,28 +137,24 @@ export function useRuns(on: boolean): Runs {
   return { all: all ?? [], run, pick: setId, note }
 }
 
-export function RunSelect({ lang, lead, runs }: { lang: Locale; lead: React.ReactNode; runs: Runs }) {
+export function RunSelect({ lang, runs }: { lang: Locale; runs: Runs }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const icon = <MessageSquareTextIcon className={ICON} aria-hidden />
+  if (!runs.all.length) return null
   return (
-    <div className="flex max-w-2xl flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
-      {lead}
-      {runs.all.length > 0 && (
-        <MenuSelect
-          isAr={isAr}
-          label={t(copy.run)}
-          icon={icon}
-          options={runs.all.map((r) => ({ key: r.id, label: r.raw.replace(/\s+/g, " ").trim().slice(0, 80), icon }))}
-          value={runs.run?.id ?? null}
-          onChange={(v) => v && runs.pick(v)}
-          allLabel=""
-          allIcon={icon}
-          noAll
-          className="max-w-md"
-          layer={120}
-        />
-      )}
-    </div>
+    <MenuSelect
+      isAr={isAr}
+      label={t(copy.run)}
+      icon={icon}
+      options={runs.all.map((r) => ({ key: r.id, label: r.raw.replace(/\s+/g, " ").trim().slice(0, 80), icon }))}
+      value={runs.run?.id ?? null}
+      onChange={(v) => v && runs.pick(v)}
+      allLabel=""
+      allIcon={icon}
+      noAll
+      className="max-w-full"
+      layer={120}
+    />
   )
 }

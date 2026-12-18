@@ -1,28 +1,27 @@
 "use client"
 
-// docs/net-controls — the selects over the chat network, the home screen's own: the first row says where you are and what you send, the
-// second how it runs. They only try things out on the map; nothing is saved and no real chat changes.
-import { BlocksIcon, BotIcon, CircleGaugeIcon, CoinsIcon, CpuIcon, DoorOpenIcon, FolderGit2Icon, ListIcon, MoonIcon, PlugZapIcon, RouteIcon, ShieldIcon, TextIcon, WaypointsIcon, type LucideIcon } from "lucide-react"
+// docs/net-controls — the column beside the chat network: where you stand (department, repo, sub-department, block), what you tap or open
+// there (quick action, tab and its choices) and how the message comes in. Every other choice is in the dialog of its step
+// (net-simulate.tsx). They only try things out on the map; nothing is saved and no real chat changes.
+import { BlocksIcon, DoorOpenIcon, FolderGit2Icon, ListIcon, PanelTopIcon, PlusIcon, SlidersHorizontalIcon, ZapIcon } from "lucide-react"
+import { useEffect, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 
-import { deptIcon, MenuSelect, subIcon } from "../chat/department-select"
+import { listBlocks } from "../chat/actions"
+import { deptIcon, subIcon } from "../chat/department-select"
 import type { Text } from "./config"
-import type { Case } from "./net-pure"
-import { EFFORT } from "./net-run"
-import { LANES } from "./stations/lanes-table"
+import { actionsAt, choiceOf, tabOf, tabsAt } from "./net-offers"
+import type { Case, Door } from "./net-pure"
+import { nodes, Pick, same, T, type SetCase } from "./net-select"
 import { CASES } from "./stations/net-cases"
-import { NODES } from "./stations/net-layers"
 import { BLOCKS, DEPTS, deptOf } from "./stations/net-scene"
 
-const T = (en: string, ar: string): Text => ({ en, ar })
-const same = (s: string): Text => ({ en: s, ar: s })
 const copy = {
-  mix: T("Your own mix", "تركيبتك"),
-  where: T("Where and what", "أين وماذا"),
-  how: T("How it runs", "كيف يعمل"),
   scenario: T("Scenario", "السيناريو"),
+  mix: T("Your own mix", "تركيبتك"),
+  where: T("Where you are", "أين أنت"),
   dept: T("Department", "القسم"),
   repo: T("Repo", "المستودع"),
   noRepo: T("No repo", "بلا مستودع"),
@@ -30,97 +29,103 @@ const copy = {
   noSub: T("Whole department", "القسم كله"),
   block: T("Block", "البلوك"),
   noBlock: T("No block", "بلا بلوك"),
-  door: T("Door", "الباب"),
-  words: T("The message", "الرسالة"),
-  lane: T("Lane", "المسار"),
-  noLane: T("No lane", "بلا مسار"),
-  route: T("Route", "الطريقة"),
-  autoRoute: T("Route: auto", "الطريقة: تلقائي"),
-  agent: T("Who runs it", "من ينفّذ"),
-  model: T("Model", "النموذج"),
-  autoModel: T("Model: auto", "النموذج: تلقائي"),
-  effort: T("Effort", "الجهد"),
-  autoEffort: T("Effort: auto", "الجهد: تلقائي"),
-  pay: T("Pay", "الدفع"),
-  long: T("Length", "المدة"),
+  action: T("Quick action", "إجراء سريع"),
+  noAction: T("No quick action", "بلا إجراء سريع"),
+  controls: T("Controls and tabs", "أدوات التحكم والتبويبات"),
+  door: T("How it comes in", "كيف تدخل"),
+  add: T("The + menu", "قائمة +"),
+  noAdd: T("Nothing attached", "بلا مرفقات"),
+  file: T("A file or link", "ملف أو رابط"),
   record: T("Client record", "سجل عميل"),
-  claude: T("Claude", "Claude"),
-} as const
+  tab: T("Tab", "التبويب"),
+  noTab: T("No tab open", "لا تبويب مفتوح"),
+}
 
-const WORDS: [string, Text][] = [
-  ["open", T("A clear request", "طلب واضح")],
-  ["placed", T("The gate is sure", "البوابة متأكدة")],
-  ["loose", T("Few words", "كلمات قليلة")],
-  ["several", T("Several jobs", "عدة أعمال")],
-  ["formula", T("A ready request", "طلب جاهز")],
-  ["skill", T("A typed /skill", "مهارة مكتوبة")],
-  ["talk", T("Small talk", "حديث عابر")],
-  ["reply", T("A reply", "رد")],
-]
-const CLAUDE: [string, Text][] = [
-  ["ready", T("Claude is ready", "Claude جاهز")],
-  ["limit", T("Claude at its limit", "Claude بلغ حدّه")],
-  ["mid", T("Limit in the middle", "الحد في المنتصف")],
-  ["nohaiku", T("Haiku is down", "Haiku لا يجيب")],
-]
-const nodes = (layer: string, skip: string[] = []): [string, Text][] => [...NODES.values()].filter((n) => n.id.startsWith(`${layer}:`) && !skip.includes(n.id)).map((n) => [n.id.slice(layer.length + 1), n.label])
-
-type Opt = [string, Text, LucideIcon?]
-
-/** `words`: a typed sentence lights the map, so the gate reads the message and the lane and the scenario is not picked. */
-export function NetControls({ lang, c, scenario, onScenario, set, words: reading, lead }: { lang: Locale; c: Case; scenario: string | null; onScenario: (id: string) => void; set: (patch: Partial<Case>) => void; words: boolean; lead: React.ReactNode }) {
-  const isAr = lang === "ar"
-  const t = tr(isAr)
-  /** One select: `none` is the row for "nothing picked"; without it one option is always on. */
-  const pick = (label: Text, Icon: LucideIcon, options: Opt[], value: string | null, onChange: (v: string | null) => void, more: { none?: Text; unset?: Text; off?: boolean; ltr?: boolean } = {}) => {
-    const icon = (I: LucideIcon = Icon) => <I className="size-4 shrink-0" aria-hidden />
-    const now = options.find((o) => o[0] === value)
-    return (
-      <MenuSelect
-        key={label.en}
-        isAr={isAr}
-        label={t(label)}
-        icon={icon(now?.[2])}
-        options={options.map(([key, text, I]) => ({ key, label: t(text), icon: icon(I), ltr: more.ltr }))}
-        value={value}
-        onChange={onChange}
-        allLabel={t(more.none ?? more.unset ?? label)}
-        allIcon={icon()}
-        noAll={!more.none}
-        disabled={more.off}
-        layer={120}
-      />
+/** A repo's blocks: the real list in the app, a few of them in a browser. */
+function useBlocks(repo: string | null): string[] {
+  const [got, setGot] = useState<{ repo: string; names: string[] } | null>(null)
+  useEffect(() => {
+    if (!repo) return
+    let live = true
+    listBlocks(repo).then(
+      (list) => live && setGot({ repo, names: list.map((b) => b.name) }),
+      () => {},
     )
-  }
+    return () => {
+      live = false
+    }
+  }, [repo])
+  const own = got && got.repo === repo ? got.names : []
+  return own.length ? own : (BLOCKS[repo ?? ""] ?? [])
+}
+
+/** `uses` with `id` in it or out of it. */
+export const using = (c: Case, id: string, on: boolean): string[] => [...c.uses.filter((u) => u !== id), ...(on ? [id] : [])]
+
+interface ControlsProps {
+  lang: Locale
+  c: Case
+  scenario: string | null
+  onScenario: (id: string) => void
+  set: SetCase
+  /** A typed sentence lights the map: the gate reads how it comes in, and no scenario or quick action is picked. */
+  words: boolean
+}
+
+export function NetControls({ lang, c, scenario, onScenario, set, words }: ControlsProps) {
+  const t = tr(lang === "ar")
   const d = deptOf(c.dept)
-  const row = "flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm text-muted-foreground"
-  // What the road no longer asks: a command and live talk end before the lane, a ready request and a /skill take none.
-  const short = c.door === "command" || c.door === "live"
-  const noWords = short || c.door === "stage" || c.door === "option" || c.door === "newtab"
-  const noLane = noWords || c.long || ["formula", "skill", "talk"].includes(c.words)
-  return (
-    <div className="flex w-fit max-w-[min(78rem,calc(100vw-4rem))] flex-col gap-1">
-      <div role="group" aria-label={t(copy.where)} className={row}>
-        {lead}
-        {!reading && pick(copy.scenario, ListIcon, CASES.map((x) => [x.id, x.label]), scenario, (v) => v && onScenario(v), { unset: copy.mix })}
-        {pick(copy.dept, deptIcon(c.dept), DEPTS.map((x) => [x.id, x.title, deptIcon(x.id)]), c.dept, (v) => v && set({ dept: v }))}
-        {pick(copy.repo, FolderGit2Icon, d.repos.map((x) => [x, same(x)]), c.repo, (v) => set({ repo: v, block: null }), { none: copy.noRepo, ltr: true })}
-        {pick(copy.sub, subIcon(""), d.subs.map((x) => [x.id, x.title, subIcon(x.id)]), c.sub, (v) => set({ sub: v }), { none: copy.noSub })}
-        {pick(copy.block, BlocksIcon, (BLOCKS[c.repo ?? ""] ?? []).map((x) => [x, same(x)]), c.block, (v) => set({ block: v }), { none: copy.noBlock, ltr: true, off: !BLOCKS[c.repo ?? ""] })}
-        {pick(copy.door, DoorOpenIcon, nodes("door"), c.door, (v) => v && set({ door: v as Case["door"] }), { off: reading })}
-        {pick(copy.words, TextIcon, WORDS, c.first ? c.words : "reply", (v) => v && set(v === "reply" ? { first: false, words: "open" } : { first: true, words: v as Case["words"] }), { off: noWords || reading })}
-      </div>
-      <div role="group" aria-label={t(copy.how)} className={row}>
-        {pick(copy.lane, RouteIcon, LANES.filter((l) => l.id !== "chat").map((l) => [l.id, l.label]), c.lane, (v) => set({ lane: v, laneRead: false }), { none: copy.noLane, off: noLane || reading })}
-        {pick(copy.route, WaypointsIcon, nodes("route", c.dept === "video" ? [] : ["route:workflow"]), c.route, (v) => set({ route: v as Case["route"] }), { none: copy.autoRoute, off: short })}
-        {pick(copy.agent, BotIcon, [["kun", T("Kun, on Claude", "كُن على Claude")], ...nodes("who", ["who:claude", "who:free"])], c.agent, (v) => v && set({ agent: v as Case["agent"] }), { off: short })}
-        {pick(copy.model, CpuIcon, nodes("model", ["model:own"]), c.model, (v) => set({ model: v as Case["model"] }), { none: copy.autoModel, off: short || c.agent !== "kun" || c.free })}
-        {pick(copy.effort, CircleGaugeIcon, Object.entries(EFFORT).map(([k, v]) => [k, v]), c.effort, (v) => set({ effort: v as Case["effort"] }), { none: copy.autoEffort, off: short || c.agent !== "kun" || c.free })}
-        {pick(copy.pay, CoinsIcon, nodes("pay", ["pay:long"]), c.free ? "free" : "plan", (v) => set({ free: v === "free" }), { off: short || c.agent !== "kun" })}
-        {pick(copy.long, MoonIcon, [["one", T("One run", "مرة واحدة")], ["long", T("Long", "طويل")]], c.long ? "long" : "one", (v) => set({ long: v === "long" }), { off: noWords || c.agent !== "kun" })}
-        {pick(copy.record, ShieldIcon, [["no", T("No client record", "بلا سجل عميل")], ["yes", T("Client record", "سجل عميل")]], c.record ? "yes" : "no", (v) => set({ record: v === "yes" }), { off: short })}
-        {pick(copy.claude, PlugZapIcon, CLAUDE, !c.haiku ? "nohaiku" : c.claude, (v) => v && set(v === "nohaiku" ? { haiku: false, claude: "ready" } : { haiku: true, claude: v as Case["claude"] }))}
-      </div>
+  const blocks = useBlocks(c.repo)
+  const actions = actionsAt(c)
+  const tabs = tabsAt(c)
+  const tab = tabOf(c)
+  const group = (label: Text, children: React.ReactNode) => (
+    <div role="group" aria-label={t(label)} className="flex flex-col items-start gap-0.5">
+      <p className="px-2 pt-2 text-xs font-semibold text-foreground">{t(label)}</p>
+      {children}
     </div>
+  )
+  /** A tab with choices writes the request; a tab that shows a list, or none, leaves the door as it is. */
+  const openTab = (id: string | null) => {
+    const chosen = tabs.find((x) => x.id === id)
+    const door: Door = chosen?.groups.length && !words ? "newtab" : c.door === "newtab" ? "type" : c.door
+    set({ tab: id, picks: {}, door, ...(c.door === "newtab" && door === "type" ? { words: "open" as const } : {}) })
+  }
+  const enter = (door: Door) => set({ door, ...(c.words === "formula" && (c.door === "option" || c.door === "newtab") ? { words: "open" as const } : {}) })
+  return (
+    <>
+      {!words && <Pick lang={lang} label={copy.scenario} icon={ListIcon} options={CASES.map((x) => [x.id, x.label])} value={scenario} onChange={(v) => v && onScenario(v)} unset={copy.mix} />}
+      {group(
+        copy.where,
+        <>
+          <Pick lang={lang} label={copy.dept} icon={deptIcon(c.dept)} options={DEPTS.map((x) => [x.id, x.title, deptIcon(x.id)])} value={c.dept} onChange={(v) => v && set({ dept: v })} />
+          <Pick lang={lang} label={copy.repo} icon={FolderGit2Icon} options={d.repos.map((x) => [x, same(x)])} value={c.repo} onChange={(v) => set({ repo: v, block: null })} none={copy.noRepo} ltr />
+          <Pick lang={lang} label={copy.sub} icon={subIcon("")} options={d.subs.map((x) => [x.id, x.title, subIcon(x.id)])} value={c.sub} onChange={(v) => set({ sub: v })} none={copy.noSub} />
+          <Pick lang={lang} label={copy.block} icon={BlocksIcon} options={blocks.map((x) => [x, same(x)])} value={c.block} onChange={(v) => set({ block: v })} none={copy.noBlock} ltr off={!blocks.length} />
+          {!words && <Pick lang={lang} label={copy.action} icon={ZapIcon} options={actions.map((a) => [a.id, a.label])} value={c.action} onChange={(v) => (v ? set({ action: v, door: "option", lane: null, laneRead: false, route: null }) : enter("type"))} none={copy.noAction} off={!actions.length} />}
+        </>,
+      )}
+      {group(
+        copy.controls,
+        <>
+          <Pick lang={lang} label={copy.door} icon={DoorOpenIcon} options={nodes("door")} value={c.door} onChange={(v) => v && enter(v as Door)} off={words} />
+          <Pick
+            lang={lang}
+            label={copy.add}
+            icon={PlusIcon}
+            options={[["file", copy.file], ["record", copy.record]]}
+            value={c.record ? "record" : c.uses.includes("scene:attach") ? "file" : null}
+            onChange={(v) => set({ record: v === "record", uses: using(c, "scene:attach", v === "file") })}
+            none={copy.noAdd}
+          />
+          <Pick lang={lang} label={copy.tab} icon={PanelTopIcon} options={tabs.map((x) => [x.id, x.label])} value={c.tab} onChange={openTab} none={copy.noTab} off={!tabs.length} />
+          {tab?.groups.map((g) => (
+            <div key={g.key} className="ps-2">
+              <Pick lang={lang} label={g.label} icon={SlidersHorizontalIcon} options={g.options.map((o) => [o.id, o.label])} value={choiceOf(c, g)} onChange={(v) => v && set({ picks: { ...c.picks, [g.key]: v } })} named />
+            </div>
+          ))}
+        </>,
+      )}
+    </>
   )
 }

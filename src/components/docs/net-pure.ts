@@ -3,6 +3,7 @@
 // chat/use-chat-send.ts, gate/prepare.rs, front/stage.rs, chat/ask.rs, chat/fallback.rs), each told once here. No React.
 // (node --test src/components/docs/net-pure.test.ts)
 import type { Text } from "./config.ts"
+import { actionOf, tabOf } from "./net-offers.ts"
 import { after } from "./net-run.ts"
 import { before } from "./net-words.ts"
 import { deptOf } from "./stations/net-scene.ts"
@@ -25,6 +26,11 @@ export interface Case {
   repo: string | null
   sub: string | null
   block: string | null
+  /** The quick action tapped on the home screen, when the door is "option". */
+  action: string | null
+  /** The gear's open tab, and the choices changed in it by their key. */
+  tab: string | null
+  picks: Record<string, string>
   /** A first message, or a reply in a running chat. */
   first: boolean
   words: Words
@@ -51,7 +57,7 @@ export interface Case {
   uses: string[]
 }
 
-export const CASE: Case = { door: "type", dept: "marketing", repo: null, sub: null, block: null, first: true, words: "open", lane: "write", laneRead: false, agent: "kun", route: null, model: null, effort: null, free: false, long: false, record: false, claude: "ready", haiku: true, uses: [] }
+export const CASE: Case = { door: "type", dept: "marketing", repo: null, sub: null, block: null, action: null, tab: null, picks: {}, first: true, words: "open", lane: "write", laneRead: false, agent: "kun", route: null, model: null, effort: null, free: false, long: false, record: false, claude: "ready", haiku: true, uses: [] }
 
 export interface Lit {
   id: string
@@ -74,14 +80,19 @@ export const isPrivate = (c: Case): boolean => c.record || deptOf(c.dept).priv
 export function settle(c: Case): Case {
   const d = deptOf(c.dept)
   const repo = c.repo && d.repos.includes(c.repo) ? c.repo : null
+  const here: Case = { ...c, repo, sub: c.sub && d.subs.some((s) => s.id === c.sub) ? c.sub : null, block: repo ? c.block : null }
+  const action = c.door === "option" ? actionOf(here) : undefined
+  const tab = tabOf(here)
   const ready = c.door === "option" || c.door === "newtab"
+  // An action with only a prompt goes through the gate, as typed words do; the others bring a ready request.
+  const typed = action?.kind === "prompt"
   return {
-    ...c,
-    repo,
-    sub: c.sub && d.subs.some((s) => s.id === c.sub) ? c.sub : null,
-    block: repo ? c.block : null,
+    ...here,
+    action: action?.id ?? null,
+    tab: tab?.id ?? null,
+    picks: tab ? c.picks : {},
     first: ready ? true : c.first,
-    words: ready ? "formula" : c.words,
+    words: !ready ? c.words : typed ? "open" : "formula",
     // A ready request and a stage start their own run: Long holds only what is typed or spoken.
     long: c.long && !ready && c.door !== "stage",
     route: c.route === "workflow" && c.dept !== "video" ? null : c.route,

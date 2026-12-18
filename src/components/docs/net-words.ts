@@ -1,5 +1,6 @@
 // docs/net-words — the first half of a walk (net-pure.ts): from the door to the lane. True when an agent is to start after it.
 import type { Case, Road } from "./net-pure.ts"
+import { actionOf, choiceOf, tabOf } from "./net-offers.ts"
 import { isPrivate } from "./net-pure.ts"
 import { LANES } from "./stations/lanes-table.ts"
 import { deptOf } from "./stations/net-scene.ts"
@@ -21,7 +22,12 @@ function scene(c: Case, r: Road): void {
   const sub = d.subs.find((s) => s.id === c.sub)
   if (sub) r.add("scene:sub", "It narrows the department to one part.", "يضيّق القسم إلى جزء واحد.", { value: sub.title })
   if (c.block) r.add("scene:block", "Its folder is named in the context line.", "يُذكر مجلده في سطر السياق.", { value: same(c.block) })
-  if (c.door === "newtab") r.add("scene:tabs", "Your choices in the tab write the request.", "اختياراتك في التبويب تكتب الطلب.")
+  const tab = tabOf(c)
+  const set = tab?.groups.flatMap((g) => g.options.filter((o) => o.id === choiceOf(c, g))) ?? []
+  const value = set.length ? { en: set.map((o) => o.label.en).join(", "), ar: set.map((o) => o.label.ar).join("، ") } : tab?.label
+  if (c.door === "newtab") r.add("scene:tabs", "Your choices in the tab write the request.", "اختياراتك في التبويب تكتب الطلب.", { value })
+  else if (tab?.groups.length) r.add("scene:tabs", "Its choices fill the details of a ready request.", "اختياراته تملأ تفاصيل الطلب الجاهز.", { value })
+  else if (tab) r.add("scene:tabs", "It shows its list above the box. Opening it sends nothing.", "يعرض قائمته فوق المربع. وفتحه لا يرسل شيئاً.", { value })
   if (c.record) r.add("scene:record", "It turns the whole chat private.", "يجعل المحادثة كلها خاصة.")
   if (c.record || c.uses.includes("scene:attach")) r.add("scene:attach", "It goes along as a reference.", "يذهب مع الرسالة مرجعاً.")
 }
@@ -64,9 +70,15 @@ const VOICE = (c: Case, r: Road): false => {
 }
 
 export function before(c: Case, r: Road): boolean {
-  r.add(`door:${c.door}`, "The message comes in here.", "تدخل الرسالة من هنا.")
+  const action = actionOf(c)
+  r.add(`door:${c.door}`, "The message comes in here.", "تدخل الرسالة من هنا.", { value: action?.label })
   if (c.door === "live") return VOICE(c, r)
   if (c.door !== "command") scene(c, r)
+  if (action?.kind === "open" || action?.kind === "run") {
+    const opens = action.kind === "open"
+    r.add("end:answer", opens ? "It opens a page of the app. No model runs." : "A tool on this computer runs and its result lands in the chat. No model runs.", opens ? "يفتح صفحة في التطبيق. ولا يعمل أي نموذج." : "تعمل أداة على هذا الجهاز وتصل نتيجتها إلى المحادثة. ولا يعمل أي نموذج.")
+    return false
+  }
   writing(c, r)
   // The one stop before anything starts: a client's record on its way to someone else (chat/private-pure.ts privacyStop).
   const away = c.agent !== "kun" && c.door !== "command"

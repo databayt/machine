@@ -1,5 +1,6 @@
 // docs/net-run — the second half of a walk (net-pure.ts): who pays, the route, the model, who runs it, the tools and the ending.
 import type { Agent, Case, Effort, Model, Road, Route } from "./net-pure.ts"
+import { actionOf } from "./net-offers.ts"
 import { isPrivate } from "./net-pure.ts"
 import { LANES } from "./stations/lanes-table.ts"
 
@@ -37,7 +38,7 @@ const laneOf = (r: Road): string | null => r.lit.find((l) => l.id.startsWith("la
 /** The route, the model and the effort a run gets: your pick, then the pin in Settings, then the lane (yours, else kun's), then the route's own. */
 export function runOf(c: Case, lane: string | null): Run {
   const l = lane ? LANE_RUN[lane] : undefined
-  const route = c.route ?? (c.words === "placed" ? undefined : l?.route) ?? "plan"
+  const route = c.route ?? (actionOf(c)?.route as Route | undefined) ?? (c.words === "placed" ? undefined : l?.route) ?? "plan"
   const base = l ?? ROUTE_RUN[route]
   const own = lane ? c.saved?.lanes[lane] : undefined
   return { route, model: c.model ?? c.saved?.pin ?? own?.model ?? base.model, effort: c.effort ?? own?.effort ?? base.effort }
@@ -48,6 +49,7 @@ function arrange(c: Case, r: Road, own: boolean): Run {
   const run = runOf(c, lane)
   const byLane = lane && c.words !== "placed"
   if (c.route) r.add(`route:${run.route}`, "You picked it.", "أنت اخترته.")
+  else if (actionOf(c)?.route) r.add(`route:${run.route}`, "The quick action names it.", "يسمّيها الإجراء السريع.")
   else if (byLane) r.add(`route:${run.route}`, "The lane asks for it.", "يطلبه المسار.")
   else r.add(`route:${run.route}`, "Nothing named another, and a chat starts with a plan.", "لم يُسمَّ غيرها، والمحادثة تبدأ بخطة.")
   if (own) {

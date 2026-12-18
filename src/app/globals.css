@@ -240,10 +240,6 @@
 }
 
 
-/* The road of the chat network (docs/chat-net.tsx): light runs along the lines. */
-@keyframes machine-flow { to { stroke-dashoffset: -28; } }
-.machine-flow { stroke-dasharray: 4 24; animation: machine-flow 1.4s linear infinite; }
-@media (prefers-reduced-motion: reduce) { .machine-flow { animation: none; stroke: none; } }
 
 /* A full-screen layer opening: fades in from a hair smaller. The native webview waits for animationend/200ms. */
 @keyframes machine-pop {

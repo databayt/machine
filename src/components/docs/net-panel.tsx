@@ -38,7 +38,7 @@ export function NetPanel({ lang, walk, say, note, onNode }: { lang: Locale; walk
                   const at = lit.get(n.id)!
                   return (
                     <li key={n.id} className={at.weight < 0.5 ? "opacity-60" : undefined}>
-                      <button type="button" onClick={() => onNode(n.id)} aria-label={`${t(copy.open)}: ${t(n.label)}`} className="font-medium underline-offset-4 hover:underline">
+                      <button type="button" onClick={() => onNode(n.id)} aria-label={`${t(copy.open)}: ${t(n.label)}`} className="text-start font-medium underline-offset-4 hover:underline">
                         {t(n.label)}
                         {at.value && <span className={n.id === "end:stop" ? "" : "text-emerald-700 dark:text-emerald-400"}>{` · ${t(at.value)}`}</span>}
                       </button>
