@@ -169,6 +169,7 @@ async fn go(job: &Job, mut emit: impl FnMut(Event) + Send, resolved: Resolved, d
         cost_usd: None,
         turns: Some(u64::from(outcome.turns)),
         ms: u64::try_from(started.elapsed().as_millis()).ok(),
+        context_pct: None,
     });
     let said = outcome.messages.iter().rev().find(|m| m.role == Role::Assistant && !m.text().trim().is_empty()).map(Message::text);
     match outcome.stop {

@@ -31,11 +31,29 @@ pub(super) fn events(v: &Value) -> Vec<Event> {
                 v["num_turns"].as_u64(),
                 v["duration_ms"].as_u64(),
             );
+            if let Some(Event::Usage { context_pct, .. }) = out.first_mut() {
+                *context_pct = context_of(v);
+            }
             out.push(Event::Done { session: text_of(&v["session_id"]), ok: v["is_error"] == false, result: text_of(&v["result"]) });
             out
         }
         _ => Vec::new(),
     }
+}
+
+/// How full the model's memory is, in percent: the last request of the run against the model's window. None when the CLI
+/// does not say, or when it names several models and it is not clear which one talked. Pure.
+fn context_of(v: &Value) -> Option<u8> {
+    let last = v["usage"]["iterations"].as_array()?.last()?;
+    let used: u64 = ["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"].iter().filter_map(|k| last[*k].as_u64()).sum();
+    let read = v["usage"]["cache_read_input_tokens"].as_u64().unwrap_or(0);
+    // A sub-agent's model is listed too; the one that talked read at least what the whole conversation read.
+    let mut windows = v["modelUsage"].as_object()?.values().filter(|m| m["cacheReadInputTokens"].as_u64().unwrap_or(0) >= read).filter_map(|m| m["contextWindow"].as_u64());
+    let window = windows.next().filter(|w| *w > 0)?;
+    if windows.any(|w| w != window) {
+        return None;
+    }
+    u8::try_from((used * 100 / window).min(100)).ok()
 }
 
 fn init(v: &Value) -> Vec<Event> {

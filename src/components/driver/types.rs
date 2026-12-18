@@ -201,6 +201,8 @@ pub enum Event {
         turns: Option<u64>,
         #[ts(type = "number | null")]
         ms: Option<u64>,
+        /// How full the model's memory is after this run, in percent; only Claude says.
+        context_pct: Option<u8>,
     },
     Done {
         session: Option<String>,

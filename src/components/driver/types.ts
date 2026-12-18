@@ -47,7 +47,11 @@ lines: number,
 /**
  * `preview` is a change: its lines start with `+`, `-` or a space.
  */
-diff: boolean, } | { "kind": "route", driver: string, route: string | null, lane: string | null, model: string | null, effort: string | null, agent: string | null, permission: string | null, data_class: string | null, context: string | null, } | { "kind": "init", model: string | null, tools: Array<string>, mcp: Array<string>, } | { "kind": "fallback", from: string, to: string, reason: string, } | { "kind": "usage", input_tokens: number | null, output_tokens: number | null, cost_usd: number | null, turns: number | null, ms: number | null, } | { "kind": "done", session: string | null, ok: boolean, result: string | null, } | { "kind": "error", message: string, } | { "kind": "blocked", why: BlockedWhy, fixes: Array<BlockedFix>, message: string, 
+diff: boolean, } | { "kind": "route", driver: string, route: string | null, lane: string | null, model: string | null, effort: string | null, agent: string | null, permission: string | null, data_class: string | null, context: string | null, } | { "kind": "init", model: string | null, tools: Array<string>, mcp: Array<string>, } | { "kind": "fallback", from: string, to: string, reason: string, } | { "kind": "usage", input_tokens: number | null, output_tokens: number | null, cost_usd: number | null, turns: number | null, ms: number | null, 
+/**
+ * How full the model's memory is after this run, in percent; only Claude says.
+ */
+context_pct: number | null, } | { "kind": "done", session: string | null, ok: boolean, result: string | null, } | { "kind": "error", message: string, } | { "kind": "blocked", why: BlockedWhy, fixes: Array<BlockedFix>, message: string, 
 /**
  * The web chat to sign in to, when that is what is missing.
  */

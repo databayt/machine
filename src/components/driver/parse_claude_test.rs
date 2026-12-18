@@ -80,3 +80,17 @@ fn a_long_arabic_result_is_cut_on_a_character() {
     assert!(preview.len() <= RESULT_MAX && preview.starts_with("سطر"));
     assert_eq!(lines, 5000);
 }
+
+#[test]
+fn the_context_is_the_last_request_against_the_talking_models_window() {
+    let pct = |models: serde_json::Value| {
+        let v = serde_json::json!({ "type": "result", "is_error": false, "usage": { "input_tokens": 4, "cache_read_input_tokens": 300_000,
+            "iterations": [{ "input_tokens": 2, "cache_creation_input_tokens": 998, "cache_read_input_tokens": 98_000, "output_tokens": 1000 }] }, "modelUsage": models });
+        crate::driver::parse_line(crate::driver::DriverKind::Claude, &v.to_string()).into_iter().find_map(|e| if let Event::Usage { context_pct, .. } = e { Some(context_pct) } else { None }).unwrap()
+    };
+    let model = |read: u64, window: u64| serde_json::json!({ "cacheReadInputTokens": read, "contextWindow": window });
+    assert_eq!(pct(serde_json::json!({ "opus": model(300_000, 200_000) })), Some(50));
+    assert_eq!(pct(serde_json::json!({ "haiku": model(10, 200_000), "opus": model(300_000, 1_000_000) })), Some(10), "a sub-agent's model is not it");
+    assert_eq!(pct(serde_json::json!({ "a": model(400_000, 200_000), "b": model(300_000, 1_000_000) })), None, "either could be it");
+    assert_eq!(pct(serde_json::Value::Null), None);
+}

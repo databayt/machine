@@ -16,6 +16,7 @@ export const limitCopy = {
   laneO: { en: "opencode", ar: "opencode" },
   laneF: { en: "Free", ar: "المجاني" },
   barFive: { en: "5 h", ar: "٥ س" },
+  barContext: { en: "Chat memory", ar: "ذاكرة المحادثة" },
   barWeek: { en: "Week", ar: "الأسبوع" },
   barResets: { en: "resets {time}", ar: "يتجدد {time}" },
 } satisfies Record<string, Copy>

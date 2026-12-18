@@ -15,6 +15,7 @@
 //! Commands: `permit_open`, `permit_answer`, `permit_reply`, `permit_change`. Events: `permit://ask`, `permit://done`.
 
 mod actions;
+mod away;
 mod config;
 mod gate;
 mod proxy;
@@ -23,6 +24,7 @@ mod types;
 
 use std::sync::Arc;
 
+pub(crate) use away::{Why, is_arabic, tell};
 pub(crate) use config::{AFTER_ENV, PROMPT_TOOL};
 pub(crate) use gate::belongs;
 pub use proxy::run_stdio;
@@ -43,10 +45,8 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             let notify = move |n: Notice| {
                 let sent = match n {
                     Notice::Ask(ask) => {
-                        // The run waits for a person: the dock icon says so, and no focus is taken.
-                        if let Some(w) = handle.get_webview_window("main").filter(|w| !w.is_focused().unwrap_or(true)) {
-                            let _ = w.request_user_attention(Some(tauri::UserAttentionType::Informational));
-                        }
+                        let words = ask.plan.clone().or_else(|| ask.questions.as_ref().map(ToString::to_string));
+                        tell(&handle, Why::Asks, is_arabic(&words.unwrap_or_default()));
                         handle.emit(config::EVENT_ASK, ask)
                     }
                     Notice::Done(id) => handle.emit(config::EVENT_DONE, id),

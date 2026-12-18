@@ -75,6 +75,8 @@ export interface TraceUsage {
   costUsd: number | null
   turns: number | null
   ms: number | null
+  /** How full the model's memory is, in percent. */
+  context?: number | null
 }
 
 export interface RunTrace {
@@ -141,6 +143,7 @@ export function traceReduce(trace: RunTrace, event: TraceEvent, at?: number): Ru
         usage: {
           inputTokens: num(event.input_tokens ?? event.inputTokens), outputTokens: num(event.output_tokens ?? event.outputTokens),
           costUsd: num(event.cost_usd ?? event.costUsd), turns: num(event.turns), ms: num(event.ms),
+          ...(num(event.context_pct) === null ? {} : { context: num(event.context_pct) }),
         },
       }
     case "done":

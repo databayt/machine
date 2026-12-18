@@ -57,6 +57,7 @@ pub fn run() {
         builder
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(tauri_plugin_dialog::init())
+            .plugin(tauri_plugin_notification::init())
             .on_page_load(|webview, payload| {
                 // The window is created hidden (no white or blank flash while the page loads): it
                 // appears once the main page has loaded. Child webviews (web seats) have other labels.

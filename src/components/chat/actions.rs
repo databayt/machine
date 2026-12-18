@@ -1,5 +1,5 @@
 use tauri::{
-    Runtime,
+    AppHandle, Runtime,
     ipc::{Channel, Invoke},
 };
 
@@ -36,7 +36,8 @@ use super::{ask, carry, clean, preview, ready, refine, repo_menu, signin, sugges
 /// chat's route: `free` (the first ready free route; a private chat refuses it) or `paid` (Claude); without one, Settings'.
 #[tauri::command]
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)] // the IPC surface: one named argument per field the UI sends; one run, start to end
-async fn ask(
+async fn ask<R: Runtime>(
+    app: AppHandle<R>,
     prompt: String,
     session: Option<String>,
     driver: Option<DriverKind>,
@@ -64,7 +65,8 @@ async fn ask(
     pay: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
-    ask::ask_turn(
+    let arabic = crate::permit::is_arabic(&prompt);
+    let done = ask::ask_turn(
         prompt,
         session,
         driver,
@@ -92,7 +94,9 @@ async fn ask(
         pay,
         channel,
     )
-    .await
+    .await;
+    crate::permit::tell(&app, crate::permit::Why::Answered, arabic);
+    done
 }
 
 /// `run_state` — the agent, route and pin a run would use, so the picker can say when a pick will not apply.

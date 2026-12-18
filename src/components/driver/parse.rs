@@ -131,7 +131,7 @@ pub(super) fn usage_event(
     if input_tokens.is_none() && output_tokens.is_none() && cost_usd.is_none() && turns.is_none() && ms.is_none() {
         return Vec::new();
     }
-    vec![Event::Usage { input_tokens, output_tokens, cost_usd, turns, ms }]
+    vec![Event::Usage { input_tokens, output_tokens, cost_usd, turns, ms, context_pct: None }]
 }
 
 /// The inputs a tool row may show, the first that is a non-empty string. A list, never "whatever comes first": a form

@@ -20,5 +20,5 @@ pub fn to_driver(ev: &RunEvent) -> Vec<Event> {
 }
 
 fn usage(u: &Usage) -> Event {
-    Event::Usage { input_tokens: Some(u.input_tokens + u.cache_read_tokens + u.cache_write_tokens), output_tokens: Some(u.output_tokens), cost_usd: None, turns: None, ms: None }
+    Event::Usage { input_tokens: Some(u.input_tokens + u.cache_read_tokens + u.cache_write_tokens), output_tokens: Some(u.output_tokens), cost_usd: None, turns: None, ms: None, context_pct: None }
 }

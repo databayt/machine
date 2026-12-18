@@ -92,7 +92,8 @@ fn codex_stream_normalizes() {
                 output_tokens: Some(2),
                 cost_usd: None,
                 turns: None,
-                ms: None
+                ms: None,
+                context_pct: None
             },
             Event::Done {
                 session: None,
@@ -543,6 +544,7 @@ fn claude_stream_json_carries_init_tool_summaries_and_usage() {
             cost_usd: Some(0.0421),
             turns: Some(4),
             ms: Some(12345),
+            context_pct: None,
         }
     );
     assert_eq!(got[n - 1], Event::Done { session: Some(session), ok: true, result: Some("Done.".into()) });
@@ -572,7 +574,7 @@ fn opencode_step_finish_reports_usage() {
     let line = r#"{"type":"step_finish","part":{"tokens":{"input":7,"output":3},"cost":0.001}}"#;
     assert_eq!(
         parse_line(DriverKind::Opencode, line),
-        vec![Event::Usage { input_tokens: Some(7), output_tokens: Some(3), cost_usd: Some(0.001), turns: None, ms: None }]
+        vec![Event::Usage { input_tokens: Some(7), output_tokens: Some(3), cost_usd: Some(0.001), turns: None, ms: None, context_pct: None }]
     );
 }
 

@@ -79,7 +79,7 @@ export function ChatFooter({
       </div>
       {longAsk}
       {contextLine}
-      <UsageBar isAr={isAr} />
+      <UsageBar isAr={isAr} context={messages.findLast((m) => m.trace?.usage)?.trace?.usage?.context} />
       {task && !privChat && (
         <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
       )}

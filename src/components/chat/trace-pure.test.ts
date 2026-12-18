@@ -204,3 +204,8 @@ test("a run that ended badly keeps its reason, and an earlier error is the bette
   assert.equal(first.error, "no login")
   assert.equal(traceReduce(emptyTrace(), { kind: "done", session: "s", ok: true, result: "fine" }).error, emptyTrace().error)
 })
+
+test("how full the chat's memory is comes with the usage, and only when the agent says", () => {
+  assert.equal(traceReduce(emptyTrace(), { kind: "usage", context_pct: 42 }).usage?.context, 42)
+  assert.equal(traceReduce(emptyTrace(), { kind: "usage", context_pct: null }).usage?.context, undefined)
+})
