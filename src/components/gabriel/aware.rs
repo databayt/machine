@@ -85,7 +85,7 @@ fn invisible(c: char) -> bool {
 }
 
 /// Free text for one line: invisible and control characters gone, whitespace runs collapsed, at most `max` characters.
-fn line_text(s: &str, max: usize) -> Option<String> {
+pub(super) fn line_text(s: &str, max: usize) -> Option<String> {
     let t = s
         .chars()
         .filter(|c| !invisible(*c))

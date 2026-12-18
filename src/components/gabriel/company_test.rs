@@ -1,4 +1,4 @@
-use super::{fresh_brief, sprint_on};
+use super::{fact_lines, fresh_brief, leads_line, sprint_on};
 use crate::calendar::civil::parse_day;
 
 const DOC: &str = r#"{"sprints":[
@@ -29,4 +29,16 @@ fn the_brief_names_the_sprint_of_today_whatever_the_file_says() {
     assert!(!between.contains("Sprint") && between.contains("Al-Ibda."), "{between}");
     assert_eq!(fresh_brief(old, None, 0), old);
     assert_eq!(fresh_brief(old, Some("{"), 0), old);
+}
+
+#[test]
+fn every_agent_is_told_the_facts_and_the_leads() {
+    let brief = "# Company brief\n\n## The Drive\nCash.\n\n## North Star\nPaying schools: 0 of 1.\n\n## Price\n24 SAR.\nMore.\n";
+    assert_eq!(fact_lines(brief), ["- North Star: Paying schools: 0 of 1.", "- Price: 24 SAR."]);
+    let team = r#"{"departments":["sales","tech","rnd"],"people":[{"name":"Ali","lead_of":["sales"]},{"name":"Osman","lead_of":["tech"]}]}"#;
+    assert_eq!(leads_line(team).unwrap(), "- Department leads: sales: Ali; tech: Osman");
+    let hidden = format!("x\n## Price\n24\u{202E} SAR\u{7} {}", "y".repeat(400));
+    let line = &fact_lines(&hidden)[0];
+    assert!(line.starts_with("- Price: 24 SAR y") && line.ends_with('…') && line.chars().count() <= 230, "{line}");
+    assert!(leads_line("{").is_none() && fact_lines("").is_empty());
 }

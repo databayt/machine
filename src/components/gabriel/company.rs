@@ -38,12 +38,38 @@ pub fn sprint_on(json: &str, today: i64) -> Option<AwareSprint> {
     })
 }
 
-/// The running sprint and the lead of `dept`, as a chat's awareness block; `me` is never named as the lead. Blocking reads.
+/// The brief's parts every agent is told in its first message. A free model often leaves its folder's `CLAUDE.md` unread.
+const FACTS: [&str; 3] = ["North Star", "Pilot", "Price"];
+/// The longest fact, and the longest list of leads, in characters.
+const MAX_FACT: usize = 220;
+const MAX_LEADS: usize = 300;
+
+/// The first line of each of [`FACTS`] in kun's company brief. Pure.
+fn fact_lines(brief: &str) -> Vec<String> {
+    let first = |name: &str| brief.split("\n## ").find_map(|p| p.strip_prefix(name)?.strip_prefix('\n')).and_then(|b| b.lines().find(|l| !l.trim().is_empty()));
+    FACTS.iter().filter_map(|n| Some(format!("- {n}: {}", aware::line_text(first(n)?, MAX_FACT)?))).collect()
+}
+
+/// Every department's lead on one line, from `team.json`. Pure.
+fn leads_line(team: &str) -> Option<String> {
+    let doc: Value = serde_json::from_str(team).ok()?;
+    let depts = doc["departments"].as_array()?.iter().filter_map(Value::as_str);
+    let leads: Vec<String> = depts.filter_map(|d| Some(format!("{d}: {}", aware::leads_of(team, d, "")?))).collect();
+    aware::line_text(&leads.join("; "), MAX_LEADS).map(|l| format!("- Department leads: {l}"))
+}
+
+/// What any agent is told when a chat or a tab opens: the running sprint, the lead of `dept` (`me` is never named as the
+/// lead), then the company's public facts. Blocking reads.
 #[must_use]
 pub fn public_block(dept: &str, me: &str) -> Option<String> {
-    let sprint = std::fs::read_to_string(crate::pack::kun_dir().ok()?.join("departments/sprint.json")).ok().and_then(|j| sprint_on(&j, today()));
+    let kun = crate::pack::kun_dir().ok()?.join("departments");
+    let read = |p: &str| std::fs::read_to_string(kun.join(p)).ok();
+    let sprint = read("sprint.json").and_then(|j| sprint_on(&j, today()));
     let a = Aware { dept: dept.to_owned(), sprint, ..Aware::default() };
-    aware::render(&aware::with_lead(a, aware::lead_from_kun(dept, me)))
+    let head = aware::render(&aware::with_lead(a, aware::lead_from_kun(dept, me)))?;
+    let facts = read("_shared/company.md").map(|b| fact_lines(&b)).unwrap_or_default();
+    let leads = read("team.json").and_then(|t| leads_line(&t));
+    Some(std::iter::once(head).chain(facts).chain(leads).collect::<Vec<_>>().join("\n"))
 }
 
 /// kun's company brief with the sprint of today in it. The file is compiled by hand and goes out of date when a sprint
