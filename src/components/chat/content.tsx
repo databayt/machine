@@ -1,6 +1,7 @@
 "use client";
 
 // chat — the machine's home: one component that calls the chat's parts in the order they ran as a single body (see chat-bag.ts).
+import { useHeld } from "./blocked-held";
 import { ChatFooter } from "./chat-footer";
 import { ChatHome } from "./chat-home";
 import { ChatLoading } from "./loading";
@@ -52,6 +53,7 @@ export default function ChatContent(props: ChatProps) {
   const s9 = grow(s8, useChatGear(s8));
   const s10 = grow(s9, useChatVector(s9));
   const s11 = grow(s10, useChatResults(s10));
+  useHeld(s11);
 
   if (s11.inApp === null) return <ChatLoading />;
   if (!s11.inApp) return <OpenInMachine lang={s11.lang} />;
@@ -164,6 +166,9 @@ export default function ChatContent(props: ChatProps) {
           t={s.t}
           starter={s.starter}
           openQuestions={s.openQuestions}
+          retry={s.retry}
+          sendOn={s.sendOn}
+          busy={s.busy}
           messages={s.messages}
           lastTurn={s.lastTurn}
           answerWizard={s.answerWizard}

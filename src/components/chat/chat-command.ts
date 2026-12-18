@@ -17,7 +17,7 @@ import type { Bag18 } from "./chat-bag";
 
 export function chatCommand(s: Bag18) {
   const {
-    messages, markPrivate, cmdData, busy, setMessages, session, task, stageChat, send, isAr, say, ready, newChat, t,
+    messages, markPrivate, cmdData, busy, setMessages, session, task, stageChat, send, isAr, say, ready, newChat, t, pack,
     runAsk, ctx, setSettingsOpen, runImage, chosen, editAt, setFill, fillN,
   } = s;
   /** Runs the last prompt again, in place of the failed answer. */
@@ -47,13 +47,16 @@ export function chatCommand(s: Bag18) {
   };
 
   /** "Use Kun" beside Retry: the same message again on Kun, with its folders and private flag; the saved target stays as it was. */
-  const sendToKun = () => {
+  const sendToKun = () => sendOn(KUN);
+
+  /** The last message again on `target` (the card's "Run it on Claude" names Claude, whatever agent Settings holds). */
+  const sendOn = (target: Target) => {
     const i = messages.findLastIndex((m) => m.role === "user" && !m.local);
     if (i < 0 || busy) return;
     const u = messages[i]!;
     if (u.private) markPrivate();
     const again = !session && messages.slice(0, i).every((m) => !!m.front) && !u.answers?.length && !u.declined && !u.card && !task && !stageChat.current;
-    void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs, target: KUN });
+    void send(u.text, cutBefore(messages, i), messages[i + 1]?.route ?? null, { answers: u.answers, declined: u.declined, card: u.card }, { ...(again ? { gate: { source: "typed" as const, mode: "full" as const } } : {}), dirs: u.dirs, target });
   };
 
   /**
@@ -116,6 +119,8 @@ export function chatCommand(s: Bag18) {
         return newChat();
       case "free":
         if (messages.some((m) => m.private)) return say(typed, t(commandCopy.freePrivate));
+        // A department whose work is private runs on Claude only: saying yes here would be refused at the next message.
+        if (pack?.data !== "own") return say(typed, t(commandCopy.freeDept));
         setChatPay("free");
         return say(typed, t(commandCopy.freeOn));
       case "paid":
@@ -194,6 +199,6 @@ export function chatCommand(s: Bag18) {
     }
   };
   return {
-    retry, editLast, sendToKun, writeModelMatch, applyModelPick, runCommand,
+    retry, editLast, sendToKun, sendOn, writeModelMatch, applyModelPick, runCommand,
   };
 }

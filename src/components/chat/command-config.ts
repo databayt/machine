@@ -29,6 +29,10 @@ export const command = {
     en: "This chat holds a CRM record, so it stays on Claude: a free provider could read it. Start a new chat to work for free.",
     ar: "هذه المحادثة تحمل سجل عميل، فتبقى على Claude لأن المزوّد المجاني قد يقرؤه. ابدأ محادثة جديدة للعمل مجانًا.",
   },
+  freeDept: {
+    en: "This department's work is private, so it stays on your Claude: a free provider could read it. For free work, switch to a department that is not private.",
+    ar: "عمل هذا القسم خاص، لذلك يبقى على Claude لديك لأن المزوّد المجاني قد يقرؤه. للعمل مجانًا انتقل إلى قسم غير خاص.",
+  },
   paidOn: { en: "This chat now runs on your Claude plan. /free moves it to a free model.", ar: "هذه المحادثة تعمل الآن على اشتراك Claude. اكتب ‎/free‎ للانتقال إلى نموذج مجاني." },
   descNew: { en: "Start a new chat", ar: "ابدأ محادثة جديدة" },
   descHelp: { en: "List the commands", ar: "اعرض الأوامر" },

@@ -169,7 +169,7 @@ pub(super) async fn run_job(
     let outcome = {
         let emit = |event: Event| {
             stamp(clock, &event);
-            for e in gate.push(event) {
+            for e in gate.push(super::blocked::of_seat(event, job.seat.as_deref())) {
                 deliver(e, job.driver, ctx, seen, channel);
             }
         };

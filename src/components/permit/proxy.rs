@@ -11,16 +11,26 @@ use rmcp::{
 use serde_json::{Value, json};
 
 use super::{
-    config::{BUS_ENV, SERVER_NAME, TOOL, socket_path},
+    config::{AFTER_ENV, BUS_ENV, PLAN_TOOL, QUESTION_TOOL, READ_MAX, SERVER_NAME, SHOWN_MAX, TOOL, socket_path},
     rule::trimmed,
 };
 use crate::computer::{Content, Response};
 
 /// What Claude Code reads: the step as it asked for it, or a refusal. Anything that is not a clear yes is a refusal.
-pub(super) fn decision(response: &Response, input: &Value) -> Value {
+/// `after`: the mode an accepted plan goes on in.
+pub(super) fn decision(response: &Response, input: &Value, after: Option<&str>) -> Value {
     let said = response.content.iter().find_map(|c| if let Content::Text { text } = c { serde_json::from_str::<Value>(text).ok() } else { None }).unwrap_or_default();
     if response.ok && said["allow"] == true {
-        return json!({ "behavior": "allow", "updatedInput": input });
+        let mut input = input.clone();
+        if let (Some(fields), Value::Object(answers)) = (input.as_object_mut(), &said["answers"]) {
+            fields.insert("answers".into(), Value::Object(answers.clone()));
+        }
+        let mut yes = json!({ "behavior": "allow", "updatedInput": input });
+        // An accepted plan: the rest of the turn runs in the chat's own mode, else Claude Code asks about every step.
+        if let Some(mode) = after.filter(|_| said["plan"] == true) {
+            yes["updatedPermissions"] = json!([{ "type": "setMode", "mode": mode, "destination": "session" }]);
+        }
+        return yes;
     }
     let why = said["why"].as_str().map(str::to_owned).or_else(|| response.error.as_ref().map(|e| e.message.clone())).unwrap_or_else(|| "Kun did not answer".into());
     json!({ "behavior": "deny", "message": why })
@@ -41,14 +51,17 @@ impl ServerHandler for Proxy {
 
     async fn call_tool(&self, request: CallToolRequestParams, _context: RequestContext<RoleServer>) -> Result<CallToolResponse, McpError> {
         let args = request.arguments.map_or(Value::Null, Value::Object);
-        let (input, cut) = trimmed(&args["input"]);
+        let read = matches!(args["tool_name"].as_str(), Some(QUESTION_TOOL | PLAN_TOOL));
+        let (input, cut) = trimmed(&args["input"], if read { READ_MAX } else { SHOWN_MAX });
         let question = json!({ "tool_name": args["tool_name"], "input": input, "cut": cut });
+        // Only a mode Kun itself can set: the variable unset reads as an empty or unexpanded text.
+        let after = std::env::var(AFTER_ENV).ok().filter(|m| ["auto", "acceptEdits", "bypassPermissions", "manual"].contains(&m.as_str()));
         let token = std::env::var(BUS_ENV).unwrap_or_default();
         let response = match socket_path() {
             Some(path) => crate::secret::forward(&path, &token, &request.name, question).await,
             None => Response { ok: false, content: Vec::new(), error: None },
         };
-        Ok(CallToolResult::success(vec![ContentBlock::text(decision(&response, &args["input"]).to_string())]).into())
+        Ok(CallToolResult::success(vec![ContentBlock::text(decision(&response, &args["input"], after.as_deref()).to_string())]).into())
     }
 }
 

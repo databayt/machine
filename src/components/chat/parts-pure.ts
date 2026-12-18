@@ -55,6 +55,7 @@ export function foldPart(parts: readonly Part[], e: Event): readonly Part[] {
     case "done":
       return settled(parts, e.ok ? "ok" : "off", true)
     case "error":
+    case "blocked":
       return settled(parts, "off", true)
     default:
       return parts
@@ -88,3 +89,6 @@ export function roughTokens(parts: readonly Part[] | undefined): number {
   for (const p of parts ?? []) if (p.kind === "text") chars += p.text.length
   return Math.round(chars / 4)
 }
+
+/** The turn's plan was accepted while it ran, and the turn went on to do it: nothing is left to accept. */
+export const planAccepted = (parts: readonly Part[] | undefined): boolean => !!parts?.some((p) => p.kind === "tool" && p.name === "ExitPlanMode" && p.state === "ok")

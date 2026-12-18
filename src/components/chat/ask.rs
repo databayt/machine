@@ -4,7 +4,7 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use crate::{
-    driver::{DriverKind, Event, Job, PermissionMode},
+    driver::{BlockedWhy, DriverKind, Event, Job, PermissionMode},
     gabriel::aware::Aware,
     pack::{
         DataClass, PackError,
@@ -19,12 +19,12 @@ use super::class::{
     class_formula, private_allowed, raise_class, run_class_in, started_task_is_private,
 };
 use super::code::code_note;
+use super::blocked::{self, last_event, why_of};
 use super::extras::tagged_dirs;
 use super::fallback::{Cause, climb};
 use super::machine_aware;
 use super::notice::{
-    dept_note, fallback_stop, is_arabic, lead_notes, no_route_message, private_refusal,
-    private_waits, still_notice,
+    dept_note, fallback_stop, is_arabic, lead_notes, private_waits, still_notice,
 };
 use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, route_for, web_seat};
 use super::prompt::{
@@ -134,7 +134,7 @@ pub(super) async fn ask_turn(
     let configured = match route_for(pay.as_deref(), settings.brain, session.as_deref(), is_arabic(&prompt)).await {
         Ok(b) => b,
         Err(message) => {
-            let _ = channel.send(Event::Error { message });
+            let _ = channel.send(blocked::event(BlockedWhy::NoFree, false, message));
             return Ok(());
         }
     };
@@ -156,7 +156,7 @@ pub(super) async fn ask_turn(
     let private = class == DataClass::Private;
     let handoff = handoff_block(handoff.as_deref(), session.is_none(), kind, private);
     if private && !private_allowed(kind, configured, seat.is_some()) {
-        let _ = channel.send(Event::Error { message: private_refusal(arabic) });
+        let _ = channel.send(blocked::private_event(arabic));
         return Ok(());
     }
     // A seat thread's first ask carries a public-safe brief; private work never has one.
@@ -166,7 +166,13 @@ pub(super) async fn ask_turn(
     // A session that already fell back stays on its free route while it holds; never when the chat chose its route.
     let sticky = if pay.is_none() && tool.is_none() { sticky_route(kind, configured, settings.fallback, private, session.as_deref()).await } else { None };
     let first = sticky.unwrap_or(configured);
-    let mut setup = inputs.setup(first).await?;
+    let mut setup = match inputs.setup(first).await {
+        Err(ChatError::Brain(e)) if first.is_free() => {
+            let _ = channel.send(blocked::event(BlockedWhy::NoFree, private, e.to_string()));
+            return Ok(());
+        }
+        other => other?,
+    };
     // The other live sessions in this repo, so parallel sessions on one checkout do not collide (peers).
     setup.extras.extend(crate::peers::awareness_flags(kind, inputs.repo.clone(), session.clone()).await);
     // A tool run loads kun's server for it, from a file in the app's own folder (also in code mode).
@@ -255,16 +261,15 @@ pub(super) async fn ask_turn(
         run_job(&job, &mut rx, gated, &ctx, &channel, &mut seen, &mut clock).await
     };
     // Private work waits for Claude: it ends here with one line, and `should_fall_back` says no as well.
-    let waiting = match &end {
-        RunEnd::Unavailable(why) if private => Some(private_waits(why, arabic)),
-        _ => None,
-    };
-    if let Some(message) = waiting {
-        end = RunEnd::Failed(message);
+    if let RunEnd::Unavailable(why) = &end
+        && private
+        && why_of(why).is_none()
+    {
+        end = RunEnd::Failed(private_waits(why, arabic));
     }
     // Attempt 1, once: Claude was unavailable. Never a loop: the fallback run is not gated or retried.
     end = match end {
-        RunEnd::Unavailable(why) if tool.is_none() && should_fall_back(kind, configured, 0, Some(&why), private) => {
+        RunEnd::Unavailable(why) if tool.is_none() && why_of(&why).is_none() && should_fall_back(kind, configured, 0, Some(&why), private) => {
             match fallback_stop(settings.fallback, &why, &ready_routes().await, arabic) {
                 Some(message) => RunEnd::Failed(message),
                 None => climb(&inputs, &make_job, &make_alt_job, &Cause::Unavailable(why), arabic, &mut rx, &ctx, &channel, &mut seen, &mut clock).await,
@@ -282,19 +287,10 @@ pub(super) async fn ask_turn(
     // One `run` line in station-log.jsonl: where the time went between the tap and the end.
     clock.done = Some(station::now_ms());
     station::log_run(&inputs.department, inputs.repo.as_deref(), timing.formula.as_deref(), matches!(end, RunEnd::Finished(Ok(()))), &clock);
-    let last = match end {
-        RunEnd::Finished(Ok(())) => None,
-        RunEnd::Finished(Err(e)) => Some(Event::Error { message: e.to_string() }),
-        RunEnd::Failed(message) => Some(Event::Error { message }),
-        RunEnd::Stopped => Some(Event::Done { session: seen, ok: false, result: Some("stopped".into()) }),
-        RunEnd::Unavailable(why) => Some(Event::Error { message: no_route_message(&why, None, arabic) }),
-        RunEnd::CutOff(_, held) => {
-            deliver_all(held, kind, &ctx, &mut seen, &channel);
-            None
-        }
-    };
-    if let Some(event) = last {
+    if let Some(event) = last_event(&end, kind, private, seen.clone(), arabic) {
         let _ = channel.send(event);
+    } else if let RunEnd::CutOff(_, held) = end {
+        deliver_all(held, kind, &ctx, &mut seen, &channel);
     }
     Ok(())
 }

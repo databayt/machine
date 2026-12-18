@@ -14,6 +14,7 @@ pub mod suggest;
 
 mod actions;
 mod ask;
+mod blocked;
 mod carry;
 pub(crate) mod carry_pure;
 mod class;
@@ -38,6 +39,7 @@ mod seat_brief;
 mod session;
 mod servers;
 mod setup;
+mod signin;
 mod tool;
 mod transcript;
 mod turn;

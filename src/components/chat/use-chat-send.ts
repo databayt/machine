@@ -156,7 +156,7 @@ export function useChatSend(s: Bag6) {
           if (e.session) seenSession = e.session;
           if (e.result && e.ok) finalText = e.result;
           end = e.ok ? "ok" : "fail";
-        } else if (e.kind === "error") end = "fail";
+        } else if (e.kind === "error" || e.kind === "blocked") end = "fail";
         const nextTrace = traceReduce(trace, e, Date.now());
         if (nextTrace !== trace) {
           trace = nextTrace;

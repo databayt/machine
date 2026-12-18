@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 
 import { answer } from "./actions"
 import { COPY } from "./config"
+import { PlanReadCard, QuestionCard } from "./read-card"
 import { drop, useOtherAsks, useTurnAsks } from "./store"
 import type { Answer, Ask } from "./types"
 
@@ -16,13 +17,17 @@ function Card({ ask, isAr }: { ask: Ask; isAr: boolean }) {
   const [busy, setBusy] = React.useState(false)
   const [gone, setGone] = React.useState(false)
 
-  const send = async (value: Answer) => {
+  const deliver = async (go: () => Promise<boolean>) => {
     setBusy(true)
-    const ok = await answer(ask.id, value).catch(() => false)
+    const ok = await go().catch(() => false)
     if (ok) return drop(ask.id)
     setGone(true)
     setTimeout(() => drop(ask.id), 2500)
   }
+  const send = (value: Answer) => deliver(() => answer(ask.id, value))
+
+  if (!gone && ask.questions) return <QuestionCard ask={ask} isAr={isAr} send={deliver} />
+  if (!gone && ask.plan !== null) return <PlanReadCard ask={ask} isAr={isAr} busy={busy} send={deliver} />
 
   return (
     <div role="group" aria-label={t.title} dir={isAr ? "rtl" : "ltr"} className="bg-background flex min-w-0 flex-col gap-3 rounded-2xl border p-4 text-sm">

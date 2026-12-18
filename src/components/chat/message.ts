@@ -1,5 +1,6 @@
 // chat — one turn of the transcript. Pure types: no React, no IPC.
 import type { AskQuestion } from "./ask-pure.ts"
+import type { Blocked } from "./blocked-pure.ts"
 import type { PlanView, SpecView } from "./block-pure.ts"
 import type { Remember } from "./remember-pure.ts"
 import type { DoAction } from "./types.ts"
@@ -28,6 +29,8 @@ export interface Message {
   error?: string
   /** The run failed on a sign-in, a limit or a restriction: "Use Kun" is offered beside Retry. */
   failKind?: "login" | "limit" | "restricted" | "private"
+  /** The message could not run at all: what is missing, drawn as a card where the questions go. */
+  blocked?: Blocked
   /** The run ended on a usage limit: when it lifts (ms; null when the words name no time). The turn offers "Resume at reset". */
   limit?: LimitHit
   /** The route the turn ran on (null: none was named). */

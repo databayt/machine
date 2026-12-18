@@ -58,7 +58,7 @@ fn kinds(events: &[Event]) -> Vec<&'static str> {
             Event::ToolResult { .. } => "result",
             Event::Usage { .. } => "usage",
             Event::Done { .. } => "done",
-            Event::Error { .. } => "error",
+            Event::Error { .. } | Event::Blocked { .. } => "error",
             Event::Delta { .. } | Event::Route { .. } | Event::Fallback { .. } => "other",
         })
         .collect()

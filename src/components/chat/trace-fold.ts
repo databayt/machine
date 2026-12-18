@@ -148,6 +148,7 @@ export function traceReduce(trace: RunTrace, event: TraceEvent, at?: number): Ru
       // A run that ended badly says why in its result; an error event that came first is the better reason.
       return { ...t, session: str(event.session) ?? t.session, ok: false, error: t.error ?? str(event.result)?.slice(0, 500) ?? t.error }
     case "error":
+    case "blocked":
       return { ...t, ok: false, error: str(event.message) ?? "error" }
     default:
       return t

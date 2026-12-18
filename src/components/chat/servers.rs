@@ -7,18 +7,20 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use crate::{door::bus::BUS_ENV, driver::DriverKind};
+use crate::{door::bus::BUS_ENV, driver::{DriverKind, PermissionMode}};
+
+use crate::permit::AFTER_ENV;
 
 use super::types::ChatError;
 
-/// Which of Kun's own servers a run gets. `permit` answers the questions of a mode that asks; `peers` and `secret` go with
+/// Which of Kun's own servers a run gets. `permit` (`answers`) carries Claude's questions, its plans and the steps of a mode that asks; `peers` and `secret` go with
 /// every run on the person's own Claude, never a free route. Pure.
-pub(super) fn own_for(kind: DriverKind, free: bool, asks: bool) -> Vec<&'static str> {
+pub(super) fn own_for(kind: DriverKind, free: bool, answers: bool) -> Vec<&'static str> {
     if kind != DriverKind::Claude {
         return Vec::new();
     }
     let mut own = Vec::new();
-    if asks {
+    if answers {
         own.push("permit");
     }
     if !free {
@@ -34,7 +36,11 @@ pub(super) fn config_body(app: &Path, own: &[&str], catalog: Option<Value>) -> V
         _ => Map::new(),
     };
     for name in own {
-        servers.insert((*name).to_owned(), json!({ "command": app.display().to_string(), "args": ["--mcp", name], "env": { BUS_ENV: format!("${{{BUS_ENV}}}") } }));
+        let mut env = json!({ BUS_ENV: format!("${{{BUS_ENV}}}") });
+        if *name == "permit" {
+            env[AFTER_ENV] = json!(format!("${{{AFTER_ENV}:-}}"));
+        }
+        servers.insert((*name).to_owned(), json!({ "command": app.display().to_string(), "args": ["--mcp", name], "env": env }));
     }
     json!({ "mcpServers": servers })
 }
@@ -49,9 +55,11 @@ pub(super) fn app_path() -> Option<PathBuf> {
 /// # Errors
 /// A mode that asks without the app's own path (nobody could answer, so every step would be refused), or a file that cannot
 /// be written.
-pub(super) fn mcp_extras(kind: DriverKind, free: bool, asks: bool, kun: Option<&Path>, dir: &Path, app: Option<&Path>) -> Result<Vec<String>, ChatError> {
+pub(super) fn mcp_extras(kind: DriverKind, free: bool, mode: PermissionMode, kun: Option<&Path>, dir: &Path, app: Option<&Path>) -> Result<Vec<String>, ChatError> {
     let io = |e: String| ChatError::Pack(crate::pack::PackError::Profile(e));
-    let mut own = own_for(kind, free, asks);
+    // Claude's own questions and plans are answered in every mode; a run that only reads has nobody to ask and nothing to.
+    let asks = mode.asks();
+    let mut own = own_for(kind, free, !mode.read_only());
     if app.is_none() {
         if asks {
             return Err(io("Kun cannot find its own program, so it cannot ask about a step".into()));
@@ -75,7 +83,7 @@ pub(super) fn mcp_extras(kind: DriverKind, free: bool, asks: bool, kun: Option<&
     if free {
         flags.extend([crate::driver::STRICT_MCP.to_owned(), "on".to_owned()]);
     }
-    if asks {
+    if own.contains(&"permit") {
         flags.extend(["--permission-prompt-tool".to_owned(), crate::permit::PROMPT_TOOL.to_owned()]);
     }
     Ok(flags)

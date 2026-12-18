@@ -4,7 +4,7 @@
 import { ClaudeStatus, ContinueIn, FiledCheck, PlanCard, RememberCard, SpecCard, SplitPlanCard } from "./chat-cards";
 import { AgentTurn, TurnActions } from "./turn";
 import { TurnBody } from "./turn-body";
-import { roughTokens } from "./parts-pure";
+import { planAccepted, roughTokens } from "./parts-pure";
 import { FILE_AGAIN, showAccept } from "./accept";
 import { RotateCcwIcon } from "lucide-react";
 import type { Message } from "./message";
@@ -55,7 +55,7 @@ export function AgentMessage({
               {t(copy.retry)}
             </button>
           )}
-          {i === lastIdx && !busy && m.failKind && m.failKind !== "private" && (
+          {i === lastIdx && !busy && !m.blocked && m.failKind && m.failKind !== "private" && (
             <button
               type="button"
               onClick={sendToKun}
@@ -141,7 +141,7 @@ export function AgentMessage({
         />
       )}
       {showAccept({
-        ranInPlan: !!m.plan,
+        ranInPlan: !!m.plan && !planAccepted(m.parts),
         last: i === lastIdx,
         busy,
         streaming: !!m.streaming,

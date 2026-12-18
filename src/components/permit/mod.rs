@@ -1,4 +1,5 @@
-//! permit — Claude Code's "may I?" answered in the chat, for the modes that ask (`manual`, `acceptEdits`).
+//! permit — Claude Code's "may I?" answered in the chat: the steps of the modes that ask (`manual`, `acceptEdits`), and in
+//! every mode Claude's own questions (`AskUserQuestion`) and its finished plans (`ExitPlanMode`).
 //!
 //! ```text
 //! claude -p --permission-prompt-tool mcp__permit__ask
@@ -9,7 +10,9 @@
 //!
 //! No answer is a no: the run ended, the app closed or ten minutes passed. "Always" lasts for this chat only, in memory.
 //!
-//! Commands: `permit_open`, `permit_answer`. Events: `permit://ask`, `permit://done`.
+//! An accepted plan goes on in the same turn, in the mode the chat is in (`KUN_AFTER_PLAN`, set by the app for a run that plans).
+//!
+//! Commands: `permit_open`, `permit_answer`, `permit_reply`, `permit_change`. Events: `permit://ask`, `permit://done`.
 
 mod actions;
 mod config;
@@ -20,7 +23,7 @@ mod types;
 
 use std::sync::Arc;
 
-pub(crate) use config::PROMPT_TOOL;
+pub(crate) use config::{AFTER_ENV, PROMPT_TOOL};
 pub(crate) use gate::belongs;
 pub use proxy::run_stdio;
 pub use types::{Answer, Ask};

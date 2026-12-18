@@ -30,18 +30,18 @@ fn a_claude_run_gets_peers_and_secret_and_permit_only_when_it_asks() {
 fn one_file_one_flag_and_a_free_run_sees_kun_and_nothing_else() {
     let dir = scratch("one");
     let (kun, app) = (dir.join("kun"), Path::new("/x/Kun"));
-    let paid = mcp_extras(DriverKind::Claude, false, true, Some(&kun), &dir, Some(app)).unwrap();
+    let paid = mcp_extras(DriverKind::Claude, false, PermissionMode::Manual, Some(&kun), &dir, Some(app)).unwrap();
     assert_eq!(paid.iter().filter(|f| *f == "--mcp-config").count(), 1);
     assert_eq!(names(&paid[1]), ["peers", "permit", "secret"]);
     assert_eq!(paid[2..], ["--permission-prompt-tool", "mcp__permit__ask"]);
-    let free = mcp_extras(DriverKind::Claude, true, false, Some(&kun), &dir, Some(app)).unwrap();
+    let free = mcp_extras(DriverKind::Claude, true, PermissionMode::ReadOnly, Some(&kun), &dir, Some(app)).unwrap();
     assert_eq!(names(&free[1]), ["kun"]);
     assert_eq!(free[2..], ["--strict-mcp-config", "on"]);
-    let bare = mcp_extras(DriverKind::Claude, true, false, None, &dir, Some(app)).unwrap();
+    let bare = mcp_extras(DriverKind::Claude, true, PermissionMode::ReadOnly, None, &dir, Some(app)).unwrap();
     assert!(names(&bare[1]).is_empty(), "no catalog: nothing, never everything");
-    assert!(mcp_extras(DriverKind::Codex, false, false, Some(&kun), &dir, Some(app)).unwrap().is_empty());
-    assert!(mcp_extras(DriverKind::Claude, false, false, Some(&kun), &dir, None).unwrap().is_empty(), "no program: the run goes without them");
-    assert!(mcp_extras(DriverKind::Claude, false, true, Some(&kun), &dir, None).is_err(), "a mode that asks needs somebody to answer");
+    assert!(mcp_extras(DriverKind::Codex, false, PermissionMode::Auto, Some(&kun), &dir, Some(app)).unwrap().is_empty());
+    assert!(mcp_extras(DriverKind::Claude, false, PermissionMode::Bypass, Some(&kun), &dir, None).unwrap().is_empty(), "no program: the run goes without them");
+    assert!(mcp_extras(DriverKind::Claude, false, PermissionMode::Manual, Some(&kun), &dir, None).is_err(), "a mode that asks needs somebody to answer");
     // The switch reaches the command line alone, and a full run fits the driver's limit.
     let mut extras: Vec<String> = (0..16).flat_map(|i| ["--add-dir".to_owned(), format!("/r/{i}")]).collect();
     extras.extend(["--settings", "/s.json", "--model", "opus", "--effort", "high", "--append-system-prompt", "ctx"].map(String::from));
@@ -55,4 +55,25 @@ fn one_file_one_flag_and_a_free_run_sees_kun_and_nothing_else() {
     bad.extra_args = vec!["--strict-mcp-config".into(), "off".into()];
     assert!(driver::validate_extras(&bad).is_err());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn every_run_that_acts_or_plans_can_ask_the_person() {
+    let dir = scratch("every");
+    for mode in [PermissionMode::Auto, PermissionMode::Bypass, PermissionMode::Plan] {
+        let flags = mcp_extras(DriverKind::Claude, false, mode, None, &dir, Some(Path::new("/x/Kun"))).unwrap();
+        assert!(flags.contains(&"--permission-prompt-tool".to_owned()), "{mode:?}");
+    }
+    let reads = mcp_extras(DriverKind::Claude, false, PermissionMode::ReadOnly, None, &dir, Some(Path::new("/x/Kun"))).unwrap();
+    assert!(!reads.contains(&"--permission-prompt-tool".to_owned()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_accepted_plan_never_gives_a_read_only_profile_bypass() {
+    use crate::{chat::setup::after_plan, profile::CodeAccess};
+    assert_eq!(after_plan(PermissionMode::Bypass, CodeAccess::Write, false), PermissionMode::Bypass);
+    assert_eq!(after_plan(PermissionMode::Bypass, CodeAccess::Read, false), PermissionMode::Auto);
+    assert_eq!(after_plan(PermissionMode::Plan, CodeAccess::Write, false), PermissionMode::Auto);
+    assert_eq!(after_plan(PermissionMode::Auto, CodeAccess::Write, true), PermissionMode::AcceptEdits);
 }

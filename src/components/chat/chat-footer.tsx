@@ -1,7 +1,10 @@
 "use client";
 
 // chat — under a running chat: the questions card, scroll-down and the composer
+import { useState } from "react";
 import { ArrowDownIcon } from "lucide-react";
+import { BlockedCard } from "./blocked-card";
+import type { Message } from "./message";
 import { Composer } from "./composer";
 import { LaneChip } from "./lane-chip";
 import { SubmitWork, Wizard } from "./chat-cards";
@@ -12,12 +15,18 @@ import type { Bag } from "./chat-bag";
 export function ChatFooter({
   startView, isAr, t, starter, openQuestions, messages, lastTurn, answerWizard, declineWizard, away, scrollToBottom,
   composerBase, suggested, keepEnd, runExtras, longAsk, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, intent, chosen, setRouteId,
+  retry, sendOn, busy,
 }: Pick<
   Bag,
+  | "retry" | "sendOn" | "busy"
   | "startView" | "isAr" | "t" | "starter" | "openQuestions" | "messages" | "lastTurn" | "answerWizard"
   | "declineWizard" | "away" | "scrollToBottom" | "composerBase" | "suggested" | "keepEnd" | "runExtras" | "longAsk" | "contextLine" | "task"
   | "privChat" | "lang" | "draft" | "afterSubmit" | "askSummary" | "intent" | "chosen" | "setRouteId"
 >) {
+  const [closed, setClosed] = useState<Message | null>(null);
+  const blocked = !busy && lastTurn?.blocked && !lastTurn.streaming && closed?.blocked !== lastTurn.blocked ? lastTurn.blocked : null;
+  const asked = blocked ? messages.findLast((m) => m.role === "user" && !m.local) : undefined;
+  const heldText = asked && !asked.private && !privChat ? asked.text : null;
   return (
     <div data-chat-column className="relative mx-auto w-full max-w-3xl px-6 pb-[max(env(safe-area-inset-bottom),20px)] lg:px-10 lg:pb-8">
       {startView.phase === "asking" && startView.pending && (
@@ -40,8 +49,13 @@ export function ChatFooter({
           <Wizard key={`${messages.length}.${lastTurn?.text.length}`} questions={openQuestions} isAr={isAr} onSubmit={answerWizard} onCancel={declineWizard} />
         </div>
       )}
+      {blocked && (
+        <div className="pb-1 max-sm:-mx-2">
+          <BlockedCard key={messages.length} blocked={blocked} text={heldText} lang={lang} isAr={isAr} retry={retry} sendOn={sendOn} onClose={() => setClosed(lastTurn!)} />
+        </div>
+      )}
       {/* The composer stays mounted (its draft survives) but out of sight while the card is open. */}
-      <div className={openQuestions || startView.phase === "asking" ? "hidden" : undefined}>
+      <div className={openQuestions || blocked || startView.phase === "asking" ? "hidden" : undefined}>
       {away && (
         <button
           type="button"

@@ -178,6 +178,9 @@ export function useChatRun(s: Bag5) {
             };
           });
           break;
+        case "blocked":
+          patchLast((m) => ({ ...settle(m), streaming: false, parts: foldPart(m.parts ?? [], e), error: e.message, blocked: { why: e.why, fixes: e.fixes, seat: e.seat } }));
+          break;
         case "error":
           patchLast((m) => {
             const why = plainFailure(e.message, isAr, chatPrivate.current);

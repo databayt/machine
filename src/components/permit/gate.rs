@@ -14,9 +14,9 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
 use super::{
-    config::{TIMEOUT, TOOL},
+    config::{PLAN_TOOL, QUESTION_TOOL, READ_TIMEOUT, TIMEOUT, TOOL},
     rule,
-    types::{Answer, Ask},
+    types::{Answer, Ask, Reply},
 };
 use crate::{
     computer::{Content, ErrorCode, Fail, Response},
@@ -56,21 +56,26 @@ pub(super) enum Notice {
 
 struct Waiter {
     ask: Ask,
-    tx: oneshot::Sender<Answer>,
+    tx: oneshot::Sender<Reply>,
 }
 
 pub(super) struct Gate {
     bus: Bus,
     notify: Box<dyn Fn(Notice) + Send + Sync>,
     timeout: Duration,
+    read_timeout: Duration,
     seq: AtomicU64,
     waiting: Mutex<HashMap<String, Waiter>>,
     /// `(chat, what)` the person said "Always" to.
     always: Mutex<HashSet<(String, String)>>,
 }
 
+fn said(what: &Value) -> Response {
+    Response { ok: true, content: vec![Content::Text { text: what.to_string() }], error: None }
+}
+
 fn verdict(allow: bool, why: &str) -> Response {
-    Response { ok: true, content: vec![Content::Text { text: json!({ "allow": allow, "why": why }).to_string() }], error: None }
+    said(&json!({ "allow": allow, "why": why }))
 }
 
 fn failed(code: ErrorCode, why: &str) -> Response {
@@ -79,11 +84,11 @@ fn failed(code: ErrorCode, why: &str) -> Response {
 
 impl Gate {
     pub(super) fn new(bus: Bus, notify: impl Fn(Notice) + Send + Sync + 'static) -> Arc<Self> {
-        Self::with_timeout(bus, notify, TIMEOUT)
+        Self::with_timeout(bus, notify, TIMEOUT, READ_TIMEOUT)
     }
 
-    pub(super) fn with_timeout(bus: Bus, notify: impl Fn(Notice) + Send + Sync + 'static, timeout: Duration) -> Arc<Self> {
-        Arc::new(Self { bus, notify: Box::new(notify), timeout, seq: AtomicU64::new(0), waiting: Mutex::default(), always: Mutex::default() })
+    pub(super) fn with_timeout(bus: Bus, notify: impl Fn(Notice) + Send + Sync + 'static, timeout: Duration, read_timeout: Duration) -> Arc<Self> {
+        Arc::new(Self { bus, notify: Box::new(notify), timeout, read_timeout, seq: AtomicU64::new(0), waiting: Mutex::default(), always: Mutex::default() })
     }
 
     /// One question, from asking to the answer.
@@ -95,18 +100,26 @@ impl Gate {
             return failed(ErrorCode::BadArgs, "not a permission question");
         };
         let input = &args["input"];
-        let always = rule::always(name, input, args["cut"] == true);
+        // A question or a plan is for the person every time: "Always" never covers one.
+        let (questions, plan) = match name {
+            QUESTION_TOOL => (Some(input.clone()), None),
+            PLAN_TOOL => (None, Some(input["plan"].as_str().unwrap_or_default().to_owned())),
+            _ => (None, None),
+        };
+        let read = questions.is_some() || plan.is_some();
+        let always = if read { None } else { rule::always(name, input, args["cut"] == true) };
         let what = always.as_ref().map(|a| format!("{name}\n{a}"));
         if what.as_ref().is_some_and(|w| lock(&self.always).contains(&(chat_of(&info.job_id), w.clone()))) {
             return verdict(true, "");
         }
+        let (is_question, is_plan) = (questions.is_some(), plan.is_some());
         let id = format!("p{}", self.seq.fetch_add(1, Ordering::Relaxed));
-        let ask = Ask { id: id.clone(), job: info.job_id.clone(), tool: name.to_owned(), summary: crate::driver::tool_summary(input), detail: rule::detail(input), always };
+        let ask = Ask { id: id.clone(), job: info.job_id.clone(), tool: name.to_owned(), summary: crate::driver::tool_summary(input), detail: if read { String::new() } else { rule::detail(input) }, always, questions, plan };
         let (tx, rx) = oneshot::channel();
         lock(&self.waiting).insert(id.clone(), Waiter { ask: ask.clone(), tx });
         (self.notify)(Notice::Ask(ask));
         let answer = tokio::select! {
-            r = tokio::time::timeout(self.timeout, rx) => r.ok().and_then(Result::ok),
+            r = tokio::time::timeout(if read { self.timeout.max(self.read_timeout) } else { self.timeout }, rx) => r.ok().and_then(Result::ok),
             // The channel closes when the run's record is dropped.
             _ = gone.changed() => None,
         };
@@ -115,15 +128,21 @@ impl Gate {
             (self.notify)(Notice::Done(id));
         }
         match answer {
-            Some(Answer::Always) => {
+            Some(Reply::Step(Answer::Always)) => {
                 // The session may have begun since the question was asked: file it under the chat as it is now.
                 if let Some(what) = what {
                     lock(&self.always).insert((chat_of(&info.job_id), what));
                 }
                 verdict(true, "")
             }
-            Some(Answer::Allow) => verdict(true, ""),
-            Some(Answer::Deny) => verdict(false, "The person said no to this step in Kun. Do not try it another way; go on without it or ask them."),
+            Some(Reply::Step(Answer::Allow)) if is_plan => said(&json!({ "allow": true, "plan": true })),
+            Some(Reply::Step(Answer::Allow)) => verdict(true, ""),
+            Some(Reply::Answers(answers)) => said(&json!({ "allow": true, "answers": answers })),
+            Some(Reply::Change(note)) => verdict(false, &format!("The person read the plan and wants a change before anything runs: {note}\nRevise the plan and ask again.")),
+            Some(Reply::Step(Answer::Deny)) if is_question => verdict(false, "The person closed the question without answering. Go on with the most sensible default and say which one you took."),
+            Some(Reply::Step(Answer::Deny)) if is_plan => verdict(false, "The person did not accept this plan. Stop here and change nothing."),
+            Some(Reply::Step(Answer::Deny)) => verdict(false, "The person said no to this step in Kun. Do not try it another way; go on without it or ask them."),
+            None if is_plan => verdict(false, "Nobody has accepted the plan yet. Stop here and change nothing; the plan stays in the chat."),
             None => verdict(false, "Nobody answered in Kun, so this step was not allowed."),
         }
     }
@@ -135,10 +154,19 @@ impl Gate {
         all
     }
 
-    /// The person's answer. False when the question is no longer open.
-    pub(super) fn answer(&self, id: &str, answer: Answer) -> bool {
-        let Some(w) = lock(&self.waiting).remove(id) else { return false };
-        let sent = w.tx.send(answer).is_ok();
+    /// The person's answer. False when the question is no longer open, or the answer is not one it takes.
+    pub(super) fn answer(&self, id: &str, reply: Reply) -> bool {
+        let mut waiting = lock(&self.waiting);
+        let fits = waiting.get(id).is_some_and(|w| match &reply {
+            Reply::Step(Answer::Allow) => w.ask.questions.is_none(),
+            Reply::Step(Answer::Always) => w.ask.always.is_some(),
+            Reply::Step(Answer::Deny) => true,
+            Reply::Answers(a) => w.ask.questions.is_some() && !a.is_empty(),
+            Reply::Change(_) => w.ask.plan.is_some(),
+        });
+        let Some(w) = fits.then(|| waiting.remove(id)).flatten() else { return false };
+        drop(waiting);
+        let sent = w.tx.send(reply).is_ok();
         (self.notify)(Notice::Done(id.to_owned()));
         sent
     }

@@ -4,9 +4,12 @@ pub(super) const DEFAULT_TIMEOUT_SECS: u32 = 30 * 60;
 pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
 pub(super) const MAX_EXTRA_ARGS: usize = 48;
 /// The only flags a caller may add, each with one value.
-pub(super) const EXTRA_FLAGS: [&str; 9] = ["--strict-mcp-config", "--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
+pub(super) const EXTRA_FLAGS: [&str; 10] = [ALLOW_BYPASS, "--strict-mcp-config", "--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
 /// A flag with no value: the app passes it as a pair with `on`, and only the flag reaches the command line.
 pub(crate) const STRICT_MCP: &str = "--strict-mcp-config";
+/// A run that plans may go on in bypass once its plan is accepted. It does not start there.
+pub(crate) const ALLOW_BYPASS: &str = "--allow-dangerously-skip-permissions";
+pub(super) const SWITCHES: [&str; 2] = [STRICT_MCP, ALLOW_BYPASS];
 /// The one flag whose value is prose: it may run over several lines, up to this many bytes.
 pub(super) const PROSE_FLAG: &str = "--append-system-prompt";
 pub(crate) const PROSE_MAX: usize = 24 * 1024;

@@ -60,7 +60,7 @@ export function chatBus(s: Bag17) {
           if (e.ok && e.result) answer = e.result;
           if (e.result === "stopped" && !e.ok) stopped = true;
           if (!e.ok && e.result !== "stopped") failure = e.result || fillText(t(commandCopy.askFailed), { name: row.name });
-        } else if (e.kind === "error") failure = e.message;
+        } else if (e.kind === "error" || e.kind === "blocked") failure = e.message;
       });
     } catch (err) {
       failure = String(err instanceof Error ? err.message : err);

@@ -1,6 +1,6 @@
 use super::{
     DriverError, DriverKind, Job,
-    config::{EXTRA_FLAGS, MAX_EXTRA_ARGS, MAX_PROMPT_BYTES, PROSE_FLAG, PROSE_MAX, PROTECTED_ENV, STRICT_MCP},
+    config::{EXTRA_FLAGS, MAX_EXTRA_ARGS, MAX_PROMPT_BYTES, PROSE_FLAG, PROSE_MAX, PROTECTED_ENV, SWITCHES},
 };
 
 /// A model id the person or a CLI's own list may name: 1 to 128 characters of `[A-Za-z0-9._:/@#-]`, never
@@ -43,7 +43,7 @@ pub(crate) fn validate_extras(job: &Job) -> Result<(), DriverError> {
         }
         if job.extra_args.len() > MAX_EXTRA_ARGS
             || !job.extra_args.len().is_multiple_of(2)
-            || !job.extra_args.as_chunks::<2>().0.iter().all(|[flag, value]| tame(flag) && (tame(value) || (flag == PROSE_FLAG && prose(value))) && (flag != STRICT_MCP || value == "on"))
+            || !job.extra_args.as_chunks::<2>().0.iter().all(|[flag, value]| tame(flag) && (tame(value) || (flag == PROSE_FLAG && prose(value))) && (!SWITCHES.contains(&flag.as_str()) || value == "on"))
         {
             return Err(DriverError::Invalid("extra args"));
         }
@@ -165,7 +165,7 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
             .collect();
             for [flag, value] in job.extra_args.as_chunks::<2>().0 {
                 a.push(flag.clone());
-                if flag != STRICT_MCP {
+                if !SWITCHES.contains(&flag.as_str()) {
                     a.push(value.clone());
                 }
             }

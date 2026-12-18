@@ -191,6 +191,12 @@ pub(super) fn permission_for(route: PermissionMode, chosen: PermissionMode, kind
     if chosen == PermissionMode::Bypass && code == CodeAccess::Read { PermissionMode::Auto } else { chosen }
 }
 
+/// The mode a planning turn goes on in once its plan is accepted: the chat's own, or auto when the chat itself is in plan. Pure.
+pub(super) fn after_plan(chosen: PermissionMode, code: CodeAccess, free: bool) -> PermissionMode {
+    let own = if chosen.plans() { PermissionMode::Auto } else { permission_for(PermissionMode::Auto, chosen, DriverKind::Claude, code) };
+    if free && own == PermissionMode::Auto { PermissionMode::AcceptEdits } else { own }
+}
+
 impl SetupInputs {
     pub(super) async fn setup(&self, brain: Brain) -> Result<RunSetup, ChatError> {
         self.setup_as(self.kind, brain).await
@@ -220,7 +226,14 @@ impl SetupInputs {
                 setup.permission = PermissionMode::AcceptEdits;
             }
             let (kun, dir) = (pack::kun_dir().ok(), pack::machine_dir()?);
-            setup.extras.extend(mcp_extras(kind, free, setup.permission.asks(), kun.as_deref(), &dir, app_path().as_deref())?);
+            if kind == DriverKind::Claude && setup.permission == PermissionMode::Plan {
+                let after = after_plan(chosen, resolved.profile.access.code, free);
+                setup.env.push((crate::permit::AFTER_ENV.to_owned(), after.flag().to_owned()));
+                if after == PermissionMode::Bypass {
+                    setup.extras.extend([crate::driver::ALLOW_BYPASS.to_owned(), "on".to_owned()]);
+                }
+            }
+            setup.extras.extend(mcp_extras(kind, free, setup.permission, kun.as_deref(), &dir, app_path().as_deref())?);
             Ok(setup)
         })
         .await

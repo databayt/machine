@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 pub(super) use super::permission::PermissionMode;
+use super::blocked::{BlockedFix, BlockedWhy};
 use serde_json::Value;
 use ts_rs::TS;
 
@@ -198,6 +199,14 @@ pub enum Event {
     },
     Error {
         message: String,
+    },
+    /// The message could not run at all: why, what would fix it (the best first), and the line for a reader with no card.
+    Blocked {
+        why: BlockedWhy,
+        fixes: Vec<BlockedFix>,
+        message: String,
+        /// The web chat to sign in to, when that is what is missing.
+        seat: Option<String>,
     },
 }
 

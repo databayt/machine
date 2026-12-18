@@ -39,7 +39,7 @@ export function filterSessions<
 
 /** A failed run: an `error` event, or `done` with ok false. */
 export function isFailure(event: { kind: string; ok?: boolean }): boolean {
-  return event.kind === "error" || (event.kind === "done" && event.ok === false)
+  return event.kind === "error" || event.kind === "blocked" || (event.kind === "done" && event.ok === false)
 }
 
 /**

@@ -43,7 +43,7 @@ export function useResumeAll(t: (k: Copy) => string, setSessions: (rows: Session
             RESUME_PROMPT,
             { jobId, session: s.id, driver: s.driver, repo: s.repo, department: s.department, title: s.title, taskId: s.task ?? null, sub: s.sub ?? null, block: s.block ?? null },
             (e) => {
-              if (isFailure(e) && !failure) failure = e.kind === "error" ? e.message : e.kind === "done" ? e.result || "failed" : "failed"
+              if (isFailure(e) && !failure) failure = e.kind === "error" || e.kind === "blocked" ? e.message : e.kind === "done" ? e.result || "failed" : "failed"
             },
           )
         } catch (err) {

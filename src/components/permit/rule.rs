@@ -57,11 +57,11 @@ pub(super) fn detail(input: &Value) -> String {
 }
 
 /// The input with every long string cut, and whether one was: what the proxy sends to the app.
-pub(super) fn trimmed(input: &Value) -> (Value, bool) {
+pub(super) fn trimmed(input: &Value, max: usize) -> (Value, bool) {
     match input {
-        Value::String(s) if s.len() > SHOWN_MAX => (Value::String(cut(s, SHOWN_MAX)), true),
+        Value::String(s) if s.len() > max => (Value::String(cut(s, max)), true),
         Value::Array(a) => {
-            let parts: Vec<_> = a.iter().take(50).map(trimmed).collect();
+            let parts: Vec<_> = a.iter().take(50).map(|v| trimmed(v, max)).collect();
             let was = a.len() > 50 || parts.iter().any(|p| p.1);
             (Value::Array(parts.into_iter().map(|p| p.0).collect()), was)
         }
@@ -70,7 +70,7 @@ pub(super) fn trimmed(input: &Value) -> (Value, bool) {
             let map = o
                 .iter()
                 .map(|(k, v)| {
-                    let (v, c) = trimmed(v);
+                    let (v, c) = trimmed(v, max);
                     was |= c;
                     (k.clone(), v)
                 })

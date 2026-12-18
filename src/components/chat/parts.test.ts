@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { Event } from "../driver/types.ts"
-import { type Part, draftText, finishParts, foldPart, roughTokens } from "./parts-pure.ts"
+import { type Part, draftText, finishParts, foldPart, roughTokens, planAccepted } from "./parts-pure.ts"
 import { pastMessages } from "./past-pure.ts"
 import { emptyTrace, workedLine } from "./trace-pure.ts"
 import { type ToolRow, rowsOf } from "./rows-pure.ts"
@@ -90,4 +90,11 @@ test("a finished turn leaves Claude Code's line, with the model that answered", 
   const t = { ...emptyTrace(), init: { model: "claude-opus-5-5", tools: [], mcp: [] }, usage: { inputTokens: 1, outputTokens: 1, costUsd: null, turns: 1, ms: 54_200 } }
   assert.equal(workedLine(t, false), "Worked for 54s · Opus")
   assert.equal(workedLine(emptyTrace(), false), null)
+})
+
+test("a plan accepted inside its turn leaves nothing to accept; one sent back still does", () => {
+  const plan = (ok: boolean) => [{ kind: "tool", id: "t", parent: null, name: "ExitPlanMode", summary: null, state: ok ? "ok" : "fail", preview: "", lines: 0, diff: false } as const]
+  assert.equal(planAccepted(plan(true)), true)
+  assert.equal(planAccepted(plan(false)), false)
+  assert.equal(planAccepted(undefined), false)
 })

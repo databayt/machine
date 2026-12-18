@@ -5,6 +5,7 @@ import { shared } from "@/lib/once"
 import { localNext } from "../ondevice/actions"
 import type { DriverKind, Event } from "../driver/types"
 import type { Aware } from "../gabriel/types"
+import type { SignIn } from "./signin"
 import type { BlockEntry, DoAction, DoMarkers, PastTurn, RefineFocus, RepoEntry } from "./types"
 import type { RunStateLike } from "./command-pure"
 import type { Mode } from "./permission-pure"
@@ -139,6 +140,31 @@ export async function doMarkers(text: string): Promise<DoAction[]> {
 export async function chatTranscript(session: string): Promise<PastTurn[]> {
   if (!isTauri()) return []
   return invoke<PastTurn[]>("plugin:chat|chat_transcript", { session }).catch(() => [])
+}
+
+/** Signs in to Claude Code (`claude auth login`): the browser opens by itself. True when it ended signed in. */
+export async function claudeSignin(onEvent: (e: SignIn) => void): Promise<boolean> {
+  if (!isTauri()) return false
+  let ok = false
+  const channel = new Channel<SignIn>()
+  // The last event and the command's own answer may arrive in either order: the event decides.
+  const ended = new Promise<void>((resolve) => {
+    channel.onmessage = (e) => {
+      if (e.kind === "done") ok = true
+      onEvent(e)
+      if (e.kind === "done" || e.kind === "failed") resolve()
+    }
+  })
+  await invoke("plugin:chat|claude_signin", { channel })
+  await ended
+  return ok
+}
+
+/** The code the sign-in page showed. False when it cannot be one. */
+export const claudeSigninCode = (code: string): Promise<boolean> => invoke<boolean>("plugin:chat|claude_signin_code", { code })
+
+export async function claudeSigninCancel(): Promise<void> {
+  if (isTauri()) await invoke("plugin:chat|claude_signin_cancel").catch(() => {})
 }
 
 /** Cancels a running job. False when it was not running. */

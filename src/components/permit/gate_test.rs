@@ -22,7 +22,7 @@ fn gate(timeout: Duration) -> (Arc<Gate>, Bus, mpsc::Receiver<Notice>) {
     let bus = Bus::default();
     let (tx, rx) = mpsc::channel();
     let tx = Mutex::new(tx);
-    (Gate::with_timeout(bus.clone(), move |n| drop(lock(&tx).send(n)), timeout), bus, rx)
+    (Gate::with_timeout(bus.clone(), move |n| drop(lock(&tx).send(n)), timeout, timeout), bus, rx)
 }
 
 fn bash(command: &str) -> Value {
@@ -30,7 +30,7 @@ fn bash(command: &str) -> Value {
 }
 
 fn allowed(r: &Response) -> bool {
-    decision(r, &json!({}))["behavior"] == "allow"
+    decision(r, &json!({}), None)["behavior"] == "allow"
 }
 
 async fn opened(g: &Gate) -> Ask {
@@ -46,7 +46,7 @@ async fn ask(g: &Arc<Gate>, token: &str, args: Value, with: Option<Answer>) -> R
     let (g2, token) = (Arc::clone(g), token.to_owned());
     let call = tokio::spawn(async move { g2.call(&token, TOOL, &args).await });
     if let Some(a) = with {
-        assert!(g.answer(&opened(g).await.id, a));
+        assert!(g.answer(&opened(g).await.id, Reply::Step(a)));
     }
     call.await.unwrap()
 }
@@ -59,7 +59,7 @@ async fn a_yes_lets_one_step_through_and_anything_else_is_a_no() {
     assert!(!allowed(&ask(&g, run.token(), bash("git push origin"), Some(Answer::Deny)).await), "a yes was for one step");
     assert!(!allowed(&g.call("not-a-token", TOOL, &bash("ls")).await));
     assert!(!allowed(&g.call(run.token(), TOOL, &json!({ "input": {} })).await));
-    assert!(!g.answer("p99", Answer::Allow), "an answer to no question");
+    assert!(!g.answer("p99", Reply::Step(Answer::Allow)), "an answer to no question");
     let (quick, bus, rx) = gate(Duration::from_millis(20));
     let run = started(&bus, "job-b");
     assert!(!allowed(&ask(&quick, run.token(), bash("ls"), None).await), "nobody answered");
@@ -108,13 +108,52 @@ fn the_card_shows_what_changes_and_no_credential() {
     assert_eq!(detail(&json!({ "file_path": "a", "old_string": "x\ny", "new_string": "z" })), "-x\n-y\n+z");
     let shown = detail(&json!({ "command": "ANTHROPIC_API_KEY=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 run" }));
     assert!(!shown.contains("sk-ant"), "{shown}");
-    let (small, cut) = trimmed(&json!({ "content": "ب".repeat(5000), "n": 1 }));
+    let (small, cut) = trimmed(&json!({ "content": "ب".repeat(5000), "n": 1 }), 4000);
     assert!(cut && small["n"] == 1 && small["content"].as_str().unwrap().len() < 4100);
 }
 
 #[test]
 fn an_allowed_step_runs_exactly_as_it_was_asked() {
     let input = json!({ "command": "x".repeat(9000) });
-    assert_eq!(decision(&verdict(true, ""), &input)["updatedInput"], input);
-    assert_eq!(decision(&Response { ok: false, content: Vec::new(), error: None }, &input)["behavior"], "deny");
+    assert_eq!(decision(&verdict(true, ""), &input, None)["updatedInput"], input);
+    assert_eq!(decision(&Response { ok: false, content: Vec::new(), error: None }, &input, None)["behavior"], "deny");
+}
+
+#[tokio::test]
+async fn claudes_own_question_takes_answers_and_the_same_turn_goes_on() {
+    let (g, bus, _rx) = gate(Duration::from_secs(5));
+    let run = started(&bus, "job-q");
+    let input = json!({ "questions": [{ "question": "Tea or coffee?", "header": "Drink", "options": [{ "label": "Tea", "description": "" }, { "label": "Coffee", "description": "" }] }] });
+    let (g2, token, args) = (Arc::clone(&g), run.token().to_owned(), json!({ "tool_name": "AskUserQuestion", "input": input }));
+    let call = tokio::spawn(async move { g2.call(&token, TOOL, &args).await });
+    let open = opened(&g).await;
+    assert!(open.always.is_none() && open.plan.is_none());
+    assert_eq!(open.questions.as_ref().unwrap()["questions"][0]["question"], "Tea or coffee?");
+    assert!(!g.answer(&open.id, Reply::Step(Answer::Allow)), "a question is not a yes or no");
+    assert!(g.answer(&open.id, Reply::Answers([("Tea or coffee?".to_owned(), "Coffee".to_owned())].into())));
+    let back = decision(&call.await.unwrap(), &input, Some("bypassPermissions"));
+    assert_eq!(back["behavior"], "allow");
+    assert_eq!(back["updatedInput"]["answers"]["Tea or coffee?"], "Coffee");
+    assert_eq!(back["updatedInput"]["questions"], input["questions"]);
+    assert!(back["updatedPermissions"].is_null(), "only a plan changes the mode");
+}
+
+#[tokio::test]
+async fn an_accepted_plan_goes_on_in_the_chats_mode_and_a_change_goes_back() {
+    let (g, bus, _rx) = gate(Duration::from_secs(5));
+    let run = started(&bus, "job-p");
+    let plan = json!({ "tool_name": "ExitPlanMode", "input": { "plan": "1. Do it" } });
+    let yes = ask(&g, run.token(), plan.clone(), Some(Answer::Allow)).await;
+    assert_eq!(decision(&yes, &plan["input"], Some("auto"))["updatedPermissions"], json!([{ "type": "setMode", "mode": "auto", "destination": "session" }]));
+    assert!(decision(&yes, &plan["input"], None)["updatedPermissions"].is_null());
+    let no = ask(&g, run.token(), plan.clone(), Some(Answer::Deny)).await;
+    assert_eq!(decision(&no, &plan["input"], Some("auto"))["behavior"], "deny");
+    let (g2, token, args) = (Arc::clone(&g), run.token().to_owned(), plan.clone());
+    let call = tokio::spawn(async move { g2.call(&token, TOOL, &args).await });
+    let open = opened(&g).await;
+    assert_eq!(open.plan.as_deref(), Some("1. Do it"));
+    assert!(!g.answer(&open.id, Reply::Step(Answer::Always)), "never always");
+    assert!(g.answer(&open.id, Reply::Change("smaller".into())));
+    let back = decision(&call.await.unwrap(), &plan["input"], Some("auto"));
+    assert!(back["behavior"] == "deny" && back["message"].as_str().unwrap().contains("smaller"));
 }

@@ -21,4 +21,12 @@ detail: string,
 /**
  * What "Always" would cover, in words; none when it cannot be offered.
  */
-always: string | null, };
+always: string | null, 
+/**
+ * Claude's own questions (`AskUserQuestion`), as it asked them: the card is the question card.
+ */
+questions: unknown, 
+/**
+ * The plan Claude wants a yes for (`ExitPlanMode`), in Markdown.
+ */
+plan: string | null, };
