@@ -11,7 +11,8 @@ use crate::{
 };
 
 use super::code::{CodeWish, code_clone, code_env, code_extras};
-use super::extras::{brain_extras, free_extras, job_extras, task_extras, task_setup};
+use super::servers::{app_path, mcp_extras};
+use super::extras::{brain_extras, job_extras, task_extras, task_setup};
 use super::pick::{RunOverride, model_flags};
 use super::turn::{resolve_turn, turn_route};
 use super::types::ChatError;
@@ -213,16 +214,13 @@ impl SetupInputs {
         tokio::task::spawn_blocking(move || {
             let mut setup = prepare_run(&resolved, &department, kind, task_id.as_deref(), repo.as_deref(), CodeWish::On { session: session.as_deref() }, &root, route.as_deref(), mode.as_deref(), brain, &over, sub.as_deref())?;
             setup.permission = permission_for(setup.permission, chosen, kind, resolved.profile.access.code);
-            if kind == DriverKind::Claude && brain.is_free() {
-                // Auto mode needs a Claude model to judge each step: on a free route the person is asked about edits instead.
-                if setup.permission == PermissionMode::Auto {
-                    setup.permission = PermissionMode::AcceptEdits;
-                }
-                setup.extras.extend(free_extras(pack::kun_dir().ok().as_deref(), &pack::machine_dir()?)?);
+            let free = kind == DriverKind::Claude && brain.is_free();
+            // Auto mode needs a Claude model to judge each step: on a free route the person is asked about edits instead.
+            if free && setup.permission == PermissionMode::Auto {
+                setup.permission = PermissionMode::AcceptEdits;
             }
-            if setup.permission.asks() {
-                setup.extras.extend(crate::permit::flags().map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))?);
-            }
+            let (kun, dir) = (pack::kun_dir().ok(), pack::machine_dir()?);
+            setup.extras.extend(mcp_extras(kind, free, setup.permission.asks(), kun.as_deref(), &dir, app_path().as_deref())?);
             Ok(setup)
         })
         .await

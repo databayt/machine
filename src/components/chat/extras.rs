@@ -134,19 +134,3 @@ pub(crate) fn tagged_dirs(raw: &[String], home: &Path, root: &Path, profile: &pr
     out.iter().map(|d| crate::files::plain(d)).collect()
 }
 
-/// A free route's run loads kun's own server and nothing else (`--strict-mcp-config`): a free provider can read what it is
-/// sent, and the person's other servers (mail, support cases, CRM) must not reach it. Without kun's catalog the list is
-/// empty, never wider. Blocking.
-pub(super) fn free_extras(kun: Option<&Path>, dir: &Path) -> Result<Vec<String>, ChatError> {
-    let servers = kun.and_then(|k| crate::pack::mcp_servers(k, &["kun".to_owned()])).unwrap_or_else(|| serde_json::json!({}));
-    let body = serde_json::json!({ "mcpServers": servers }).to_string();
-    let io = |e: std::io::Error| ChatError::Pack(crate::pack::PackError::Profile(e.to_string()));
-    std::fs::create_dir_all(dir).map_err(io)?;
-    let file = dir.join("mcp-free.json");
-    if std::fs::read_to_string(&file).ok().as_deref() != Some(body.as_str()) {
-        let tmp = dir.join(format!("mcp-free.{}.tmp", std::process::id()));
-        std::fs::write(&tmp, &body).map_err(io)?;
-        std::fs::rename(&tmp, &file).map_err(io)?;
-    }
-    Ok(vec!["--mcp-config".into(), file.display().to_string(), crate::driver::STRICT_MCP.into(), "on".into()])
-}

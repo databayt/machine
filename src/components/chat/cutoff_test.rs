@@ -1,10 +1,10 @@
 use super::*;
 use crate::{
-    driver::{self, Event},
+    driver::Event,
     model::reset::{WINDOW_SECS, reset_at},
 };
 
-use super::super::{extras::free_extras, pick::route_choice, run::Gate};
+use super::super::{pick::route_choice, run::Gate};
 
 fn text(t: &str) -> Event {
     Event::Text { text: t.into() }
@@ -86,28 +86,4 @@ fn free_takes_a_ready_free_route_and_says_so_when_none_is() {
     assert_eq!(route_choice(Some("free"), Brain::Claude, &ready, None, false), Ok(Brain::Nvidia), "else the first ready");
     assert!(route_choice(Some("free"), Brain::Claude, &[], None, true).unwrap_err().contains("مجاني"));
     assert_eq!(route_choice(None, Brain::Nvidia, &[], None, false), Ok(Brain::Nvidia));
-}
-
-#[test]
-fn a_free_run_loads_kuns_server_only() {
-    let dir = std::env::temp_dir().join(format!("kun-free-{}", std::process::id()));
-    let kun = dir.join("kun");
-    std::fs::create_dir_all(kun.join(".claude")).unwrap();
-    std::fs::write(kun.join(".claude/mcp.json"), r#"{"mcpServers":{"kun":{"type":"http","url":"https://kun.databayt.org/mcp"},"gmail":{"type":"http","url":"https://mail.example/mcp"}}}"#).unwrap();
-    let flags = free_extras(Some(&kun), &dir).unwrap();
-    assert_eq!(flags[2..], ["--strict-mcp-config", "on"]);
-    let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&flags[1]).unwrap()).unwrap();
-    assert_eq!(file["mcpServers"].as_object().unwrap().keys().collect::<Vec<_>>(), ["kun"]);
-    let none = free_extras(None, &dir).unwrap();
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&none[1]).unwrap()).unwrap()["mcpServers"], serde_json::json!({}), "no catalog: nothing, never everything");
-    // The switch reaches the command line alone.
-    let job = Job { seat: None, thread: None, job_id: "j".into(), driver: DriverKind::Claude, prompt: "hi".into(), cwd: "/tmp".into(), session: None, timeout_secs: None, extra_args: none, env: Vec::new(), permission_mode: crate::driver::PermissionMode::AcceptEdits };
-    let args = driver::args_for(&job).unwrap();
-    let at = args.iter().position(|a| a == "--strict-mcp-config").unwrap();
-    assert_ne!(args.get(at + 1).map(String::as_str), Some("on"));
-    assert!(!args.contains(&"on".to_owned()));
-    let mut bad = job.clone();
-    bad.extra_args = vec!["--strict-mcp-config".into(), "off".into()];
-    assert!(driver::validate_extras(&bad).is_err());
-    let _ = std::fs::remove_dir_all(&dir);
 }

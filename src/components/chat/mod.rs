@@ -36,6 +36,7 @@ mod run;
 mod running;
 mod seat_brief;
 mod session;
+mod servers;
 mod setup;
 mod tool;
 mod transcript;

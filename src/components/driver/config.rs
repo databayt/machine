@@ -2,7 +2,7 @@ use std::time::Duration;
 
 pub(super) const DEFAULT_TIMEOUT_SECS: u32 = 30 * 60;
 pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
-pub(super) const MAX_EXTRA_ARGS: usize = 32;
+pub(super) const MAX_EXTRA_ARGS: usize = 48;
 /// The only flags a caller may add, each with one value.
 pub(super) const EXTRA_FLAGS: [&str; 9] = ["--strict-mcp-config", "--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
 /// A flag with no value: the app passes it as a pair with `on`, and only the flag reaches the command line.

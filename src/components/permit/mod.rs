@@ -20,7 +20,7 @@ mod types;
 
 use std::sync::Arc;
 
-pub(crate) use config::flags;
+pub(crate) use config::PROMPT_TOOL;
 pub(crate) use gate::belongs;
 pub use proxy::run_stdio;
 pub use types::{Answer, Ask};
