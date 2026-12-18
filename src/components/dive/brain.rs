@@ -17,3 +17,15 @@ pub(super) type Answer<'a> = Pin<Box<dyn Future<Output = Result<(), String>> + S
 pub(super) trait Brain: Send {
     fn ask(&mut self, question: Question, out: UnboundedSender<String>) -> Answer<'_>;
 }
+
+/// Starts the planner the person chose, with its system prompt.
+///
+/// # Errors
+/// A sentence for the person.
+pub(super) async fn start(planner: super::types::Planner) -> Result<Box<dyn Brain>, String> {
+    let system = super::prompt::system();
+    Ok(match planner {
+        super::types::Planner::Claude => Box::new(super::brain_claude::Claude::start(&system)?),
+        super::types::Planner::Chatgpt => Box::new(super::brain_codex::Codex::start(&system).await?),
+    })
+}

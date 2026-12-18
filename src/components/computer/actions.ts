@@ -2,7 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core"
 import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 
-import type { DiveStatus, Notice, Pane } from "../dive/types"
+import type { DiveStatus, Notice, Pane, Planner } from "../dive/types"
 
 /** Null outside the machine app and on any failure. */
 export async function diveStatus(): Promise<DiveStatus | null> {
@@ -16,6 +16,9 @@ export async function diveStatus(): Promise<DiveStatus | null> {
 
 /** Rejects with the reason (not in this build, the switch could not be saved). */
 export const diveSet = (on: boolean): Promise<DiveStatus> => invoke<DiveStatus>("plugin:dive|dive_set", { on })
+
+/** Who plans from the next request on. */
+export const divePlanner = (planner: Planner): Promise<DiveStatus> => invoke<DiveStatus>("plugin:dive|dive_planner", { planner })
 
 /** `app` null forgets every app. */
 export const diveForget = (app: string | null): Promise<DiveStatus> => invoke<DiveStatus>("plugin:dive|dive_forget", { app })

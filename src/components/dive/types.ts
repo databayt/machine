@@ -19,11 +19,11 @@ talk_key: string | null, grants: Array<Grant>,
 /**
  * The apps the person let Kun use since it started, by name.
  */
-apps: Array<string>, 
+apps: Array<string>, planner: Planner, 
 /**
- * `claude`.
+ * The planners installed on this computer.
  */
-planner: string, 
+planners: Array<Planner>, 
 /**
  * Newest first.
  */
@@ -66,3 +66,8 @@ export type Pane = "accessibility" | "screen" | "input" | "microphone";
  * Where a request is.
  */
 export type Phase = "thinking" | "acting" | "done" | "stopped" | "declined" | "failed";
+
+/**
+ * Who plans. Claude is the default; `ChatGPT` only when the person chooses it.
+ */
+export type Planner = "claude" | "chatgpt";

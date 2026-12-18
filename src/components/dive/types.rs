@@ -81,8 +81,19 @@ pub struct DiveStatus {
     pub grants: Vec<Grant>,
     /// The apps the person let Kun use since it started, by name.
     pub apps: Vec<String>,
-    /// `claude`.
-    pub planner: String,
+    pub planner: Planner,
+    /// The planners installed on this computer.
+    pub planners: Vec<Planner>,
     /// Newest first.
     pub log: Vec<LogLine>,
+}
+
+/// Who plans. Claude is the default; `ChatGPT` only when the person chooses it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export, export_to = "dive/types.ts")]
+pub enum Planner {
+    #[default]
+    Claude,
+    Chatgpt,
 }

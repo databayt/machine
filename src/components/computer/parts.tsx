@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
-import type { Grant, LogLine } from "../dive/types"
+import type { Grant, LogLine, Planner } from "../dive/types"
 import { diveAsk, diveOpen, diveStop } from "./actions"
-import { copy, PANES, PHASES } from "./config"
+import { copy, PANES, PHASES, PLANNERS } from "./config"
 import { tone, when } from "./pure"
 
 export function AskBox({ isAr, ready }: { isAr: boolean; ready: boolean }) {
@@ -111,5 +111,27 @@ export function Activity({ isAr, log }: { isAr: boolean; log: LogLine[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+export function Planners({ isAr, chosen, offered, busy, onChoose }: { isAr: boolean; chosen: Planner; offered: Planner[]; busy: boolean; onChoose: (p: Planner) => void }) {
+  const t = tr(isAr)
+  return (
+    <div role="radiogroup" aria-label={t(copy.planner)} className="flex flex-col gap-2">
+      {offered.map((p) => (
+        <button
+          key={p}
+          type="button"
+          role="radio"
+          aria-checked={p === chosen}
+          disabled={busy}
+          onClick={() => p !== chosen && onChoose(p)}
+          className={cn("bg-background flex flex-col gap-1 rounded-xl border px-4 py-2.5 text-start", p === chosen ? "border-foreground" : "border-transparent")}
+        >
+          <span className="text-sm font-medium">{t(PLANNERS[p].name)}</span>
+          <span className="text-muted-foreground text-sm">{t(PLANNERS[p].about)}</span>
+        </button>
+      ))}
+    </div>
   )
 }

@@ -16,26 +16,39 @@ use tauri::{AppHandle, Manager as _, Runtime, State};
 
 use super::{
     actions::{Dive, SWITCH},
-    types::{DiveStatus, Grant, LogLine, Notice, Pane},
+    types::{DiveStatus, Grant, LogLine, Notice, Pane, Planner},
 };
 
 /// How many lines the activity log keeps.
 const LOG_MAX: usize = 50;
 const FILE: &str = "dive.json";
 
-#[derive(Default, Serialize, Deserialize)]
+/// What the person chose on the page. `on: None`: they never touched the switch.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
 struct Saved {
-    on: bool,
+    #[serde(default)]
+    on: Option<bool>,
+    #[serde(default)]
+    planner: Planner,
 }
 
 fn path() -> Option<std::path::PathBuf> {
     crate::pack::machine_dir().ok().map(|d| d.join(FILE))
 }
 
-/// What the person chose with the switch, read once. `None`: they never touched it.
-fn saved() -> &'static Mutex<Option<bool>> {
-    static ON: OnceLock<Mutex<Option<bool>>> = OnceLock::new();
-    ON.get_or_init(|| Mutex::new(path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Saved>(&b).ok()).map(|s| s.on)))
+/// Read once.
+fn saved() -> &'static Mutex<Saved> {
+    static SAVED: OnceLock<Mutex<Saved>> = OnceLock::new();
+    SAVED.get_or_init(|| Mutex::new(path().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()))
+}
+
+fn now() -> Saved {
+    *saved().lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Who plans the next request.
+pub(super) fn planner() -> Planner {
+    now().planner
 }
 
 fn asked_for() -> bool {
@@ -58,18 +71,20 @@ const fn decide(available: bool, asked_for: bool, choice: Option<bool>) -> bool 
 
 /// Computer use is on.
 pub(super) fn on() -> bool {
-    decide(available(), asked_for(), *saved().lock().unwrap_or_else(PoisonError::into_inner))
+    decide(available(), asked_for(), now().on)
 }
 
-fn save(on: bool) -> Result<(), String> {
-    let failed = |e: std::io::Error| format!("could not save the switch: {e}");
+fn save(change: impl FnOnce(&mut Saved)) -> Result<(), String> {
+    let failed = |e: std::io::Error| format!("could not save the choice: {e}");
     let p = path().ok_or("no folder for Kun's settings")?;
-    let body = serde_json::to_vec(&Saved { on }).map_err(|e| e.to_string())?;
+    let mut next = now();
+    change(&mut next);
+    let body = serde_json::to_vec(&next).map_err(|e| e.to_string())?;
     if let Some(dir) = p.parent() {
         std::fs::create_dir_all(dir).map_err(failed)?;
     }
     std::fs::write(p, body).map_err(failed)?;
-    *saved().lock().unwrap_or_else(PoisonError::into_inner) = Some(on);
+    *saved().lock().unwrap_or_else(PoisonError::into_inner) = next;
     Ok(())
 }
 
@@ -114,7 +129,8 @@ pub(super) fn status(dive: &Dive) -> DiveStatus {
         talk_key: cfg!(all(target_os = "macos", feature = "voice")).then(|| "fn".to_owned()),
         grants: grants(),
         apps: dive.board.remembered(),
-        planner: "claude".to_owned(),
+        planner: planner(),
+        planners: installed(),
         log: dive.log().iter().cloned().collect(),
     }
 }
@@ -133,7 +149,7 @@ pub(super) fn dive_set<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<DiveSt
     if !available() {
         return Err("computer use is not in this version yet".to_owned());
     }
-    save(on)?;
+    save(|s| s.on = Some(on))?;
     let dive = app.state::<Dive>();
     if on {
         #[cfg(all(target_os = "macos", feature = "voice"))]
@@ -142,6 +158,26 @@ pub(super) fn dive_set<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<DiveSt
         dive.stop();
         crate::computer::stop_all(&app);
     }
+    Ok(status(&dive))
+}
+
+/// The planners whose CLI is on this computer. Claude is always offered: without it Kun says so when asked.
+fn installed() -> Vec<Planner> {
+    use crate::driver::{DriverKind, find_driver, search_dirs};
+    let dirs = search_dirs();
+    let mut all = vec![Planner::Claude];
+    if find_driver(DriverKind::Codex, &dirs).is_some() {
+        all.push(Planner::Chatgpt);
+    }
+    all
+}
+
+/// `dive_planner` — who plans from the next request on. The planner waiting ahead is dropped.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value, reason = "Tauri hands a command its State by value")]
+pub(super) fn dive_planner(dive: State<'_, Dive>, planner: Planner) -> Result<DiveStatus, String> {
+    save(|s| s.planner = planner)?;
+    dive.drop_spare();
     Ok(status(&dive))
 }
 

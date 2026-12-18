@@ -14,9 +14,9 @@ import { tr } from "../chat/config"
 import type { DiveStatus } from "../dive/types"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell, Section } from "../shell/page"
-import { diveForget, diveSet, diveStatus, onDive } from "./actions"
+import { diveForget, divePlanner, diveSet, diveStatus, onDive } from "./actions"
 import { copy } from "./config"
-import { Activity, Apps, AskBox, Permissions } from "./parts"
+import { Activity, Apps, AskBox, Permissions, Planners } from "./parts"
 
 /** While Kun is on but cannot start yet: the listener comes up a moment after the switch or the permission. */
 const WAIT_MS = 2_000
@@ -108,7 +108,7 @@ export default function ComputerContent({ lang }: { lang: Locale }) {
         <Apps isAr={isAr} apps={status.apps} busy={busy} onForget={(app) => void run(() => diveForget(app))} />
       </Section>
       <Section title={t(copy.planner)}>
-        <p className="text-sm">{t(copy.claude)}</p>
+        <Planners isAr={isAr} chosen={status.planner} offered={status.planners} busy={busy} onChoose={(p) => void run(() => divePlanner(p))} />
       </Section>
       <Section title={t(copy.activity)}>
         <Activity isAr={isAr} log={status.log} />

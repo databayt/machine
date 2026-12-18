@@ -112,7 +112,7 @@ fn follow<R: Runtime>(app: &AppHandle<R>, heard: &std::sync::mpsc::Receiver<Hear
 fn listen<R: Runtime>(app: &AppHandle<R>, board: &Board) -> Option<Recording> {
     let dive_app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = dive_app.state::<Dive>().ready() {
+        if let Err(e) = dive_app.state::<Dive>().ready().await {
             tracing::debug!("dive: no planner ahead: {e}");
         }
     });

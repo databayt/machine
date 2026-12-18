@@ -11,12 +11,11 @@ use tauri::{AppHandle, Emitter as _, Manager as _, Runtime, State, ipc::Invoke};
 
 use super::{
     board::{Board, State as Shown},
-    brain_claude::Claude,
+    brain::{self, Brain},
     instant::{instant, is_stop},
-    prompt,
     session::Session,
     settings,
-    types::{Notice, Phase, Update},
+    types::{Notice, Phase, Planner, Update},
 };
 use crate::computer::Hands;
 
@@ -30,11 +29,14 @@ const TASK_MAX: usize = 4_000;
 /// How long the last word stays on the pill.
 const LINGER: Duration = Duration::from_secs(5);
 
+/// A planner started ahead: when, which, and the planner.
+type Spare = (Instant, Planner, Box<dyn Brain>);
+
 /// The request that runs now, a planner that waits for the next one, and the pill.
 #[derive(Default)]
 pub(super) struct Dive {
     current: Mutex<Option<Arc<Hands>>>,
-    spare: Mutex<Option<(Instant, Claude)>>,
+    spare: Mutex<Option<Spare>>,
     /// How many requests there have been.
     count: AtomicU32,
     pub(super) board: Arc<Board>,
@@ -66,20 +68,30 @@ impl Dive {
         })
     }
 
-    fn planner(&self) -> Result<Claude, String> {
-        match lock(&self.spare).take() {
-            Some((at, c)) if at.elapsed() < SPARE_MAX => Ok(c),
-            _ => Claude::start(&prompt::system()),
+    /// The planner waiting ahead if it is fresh and the one chosen, else a new one.
+    async fn planner(&self) -> Result<Box<dyn Brain>, String> {
+        let want = settings::planner();
+        let spare = lock(&self.spare).take();
+        match spare {
+            Some((at, kind, b)) if at.elapsed() < SPARE_MAX && kind == want => Ok(b),
+            _ => brain::start(want).await,
         }
     }
 
-    /// Starts a planner ahead of the request. Needs the async runtime.
-    pub(super) fn ready(&self) -> Result<(), String> {
-        if lock(&self.spare).as_ref().is_none_or(|(at, _)| at.elapsed() >= SPARE_MAX) {
-            let c = Claude::start(&prompt::system())?;
-            *lock(&self.spare) = Some((Instant::now(), c));
+    /// Starts a planner ahead of the request, so the first answer is quick.
+    pub(super) async fn ready(&self) -> Result<(), String> {
+        let want = settings::planner();
+        if lock(&self.spare).as_ref().is_some_and(|(at, kind, _)| at.elapsed() < SPARE_MAX && *kind == want) {
+            return Ok(());
         }
+        let b = brain::start(want).await?;
+        *lock(&self.spare) = Some((Instant::now(), want, b));
         Ok(())
+    }
+
+    /// Ends the planner waiting ahead.
+    pub(super) fn drop_spare(&self) {
+        lock(&self.spare).take();
     }
 
     /// Shows how a request ended for a few seconds.
@@ -146,8 +158,8 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
         };
         let end = match quick {
             Some(end) => end,
-            None => match dive.planner() {
-                Ok(mut c) => Session::new(&hands, &emit, &text).giving_way(&touched).run(&mut c).await,
+            None => match dive.planner().await {
+                Ok(mut c) => Session::new(&hands, &emit, &text).giving_way(&touched).run(c.as_mut()).await,
                 Err(why) => Update { phase: Phase::Failed, text: why },
             },
         };
@@ -173,7 +185,7 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
 /// `dive_ready` — starts the planner ahead of the request, when the person opens the pill or presses the talk key.
 #[tauri::command]
 pub(super) async fn dive_ready(dive: State<'_, Dive>) -> Result<(), String> {
-    if on() { dive.ready() } else { Ok(()) }
+    if on() { dive.ready().await } else { Ok(()) }
 }
 
 /// `dive_ask` — starts a request and ends the one before. Returns its number; news of it comes on `dive://update`.
@@ -192,5 +204,5 @@ pub(super) fn dive_stop(dive: State<'_, Dive>) -> bool {
 
 /// This feature's commands, private to the file for the reason `door` gives.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![dive_ready, dive_ask, dive_stop, settings::dive_status, settings::dive_set, settings::dive_forget, settings::dive_open]
+    tauri::generate_handler![dive_ready, dive_ask, dive_stop, settings::dive_status, settings::dive_set, settings::dive_planner, settings::dive_forget, settings::dive_open]
 }

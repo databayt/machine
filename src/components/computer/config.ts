@@ -1,6 +1,6 @@
 // computer — every string of Settings > Computer, en + ar. The page draws dive's status (Rust).
 import type { Copy } from "../chat/config"
-import type { Pane, Phase } from "../dive/types"
+import type { Pane, Phase, Planner } from "../dive/types"
 
 export const copy = {
   title: { en: "Computer", ar: "الحاسوب" },
@@ -32,10 +32,6 @@ export const copy = {
   forget: { en: "Forget", ar: "انسَ" },
   forgetAll: { en: "Forget all", ar: "انسَ الكل" },
   planner: { en: "Planner", ar: "المخطِّط" },
-  claude: {
-    en: "Claude, through the plan you are signed in to. What is on your screen goes to it and nowhere else.",
-    ar: "Claude، عبر الخطة التي سجّلت الدخول بها. ما على شاشتك يذهب إليه فقط.",
-  },
   activity: { en: "Activity", ar: "النشاط" },
   activityNone: { en: "Nothing yet.", ar: "لا شيء بعد." },
   unavailable: { en: "Computer use is not in this build.", ar: "استخدام الحاسوب غير موجود في هذا الإصدار." },
@@ -46,6 +42,21 @@ export const PANES: Record<Pane, Copy> = {
   screen: { en: "Screen Recording", ar: "تسجيل الشاشة" },
   input: { en: "Input Monitoring", ar: "مراقبة الإدخال" },
   microphone: { en: "Microphone", ar: "الميكروفون" },
+}
+
+/** Each planner: its name and what choosing it means. */
+export const PLANNERS: Record<Planner, { name: Copy; about: Copy }> = {
+  claude: {
+    name: { en: "Claude", ar: "Claude" },
+    about: { en: "Through the Claude plan you are signed in to. What is on your screen goes to Anthropic and nowhere else.", ar: "عبر خطة Claude التي سجّلت الدخول بها. ما على شاشتك يذهب إلى Anthropic فقط." },
+  },
+  chatgpt: {
+    name: { en: "ChatGPT", ar: "ChatGPT" },
+    about: {
+      en: "Through Codex and the ChatGPT plan you are signed in to. What is on your screen goes to OpenAI. Slower to start, and Codex still calls this experimental.",
+      ar: "عبر Codex وخطة ChatGPT التي سجّلت الدخول بها. ما على شاشتك يذهب إلى OpenAI. أبطأ في البدء، وما زال Codex يصفه بالتجريبي.",
+    },
+  },
 }
 
 export const PHASES: Record<Phase, Copy> = {

@@ -11,7 +11,7 @@
 //! guarded tools an agent's run gets, so nothing the planner writes can go around them.
 //!
 //! A request has no chat that says who may read it, so it counts as private: the person's own signed-in Claude and
-//! nothing else sees the screen.
+//! nothing else sees the screen, unless the person chooses `ChatGPT` as the planner in Settings (`brain_codex.rs`).
 //!
 //! Hold fn on a Mac and talk (`talk_macos.rs`): the words go to the speech model on this computer and become a
 //! request. The pill (`board.rs`, `words.rs`, `pill_macos.rs`) shows what Kun does and asks before anything that
@@ -22,7 +22,8 @@
 //!
 //! `Kun --dive-check` (a Mac) asks this computer whether the listener and the pill work: `check_macos.rs`.
 //!
-//! Commands: `dive_ready`, `dive_ask`, `dive_stop`, `dive_status`, `dive_set`, `dive_forget`, `dive_open`. Event:
+//! Commands: `dive_ready`, `dive_ask`, `dive_stop`, `dive_status`, `dive_set`, `dive_planner`, `dive_forget`,
+//! `dive_open`. Event:
 //! `dive://update`.
 //!
 //! [`Hands`]: crate::computer::Hands
@@ -32,6 +33,7 @@ mod actions;
 mod board;
 mod brain;
 mod brain_claude;
+mod brain_codex;
 #[cfg(target_os = "macos")]
 mod check_macos;
 mod instant;
@@ -55,7 +57,7 @@ mod words;
 
 #[cfg(target_os = "macos")]
 pub use check_macos::run as check;
-pub use types::{DiveStatus, Grant, LogLine, Notice, Pane, Phase};
+pub use types::{DiveStatus, Grant, LogLine, Notice, Pane, Phase, Planner};
 
 use tauri::{
     Manager as _, Runtime,
