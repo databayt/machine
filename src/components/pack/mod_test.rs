@@ -1271,3 +1271,13 @@ fn a_windows_verbatim_script_path_reaches_node_plain() {
     assert_eq!(health::plain_path(r"\\?\UNC\host\share\x.mjs"), r"\\host\share\x.mjs");
     assert_eq!(health::plain_path("/Users/m/kun/.claude/scripts/station.mjs"), "/Users/m/kun/.claude/scripts/station.mjs");
 }
+
+#[test]
+fn a_node_crash_is_told_by_its_error_line_and_version() {
+    let crash = "file:///k/supervise.mjs:29\nimport { existsSync, globSync } from 'node:fs';\n         ^^^^^^^^\nSyntaxError: The requested module 'node:fs' does not provide an export named 'globSync'\n    at ModuleJob._instantiate (node:internal/modules/esm/module_job:213:21)\n\nNode.js v20.20.2\n";
+    assert_eq!(health::crash_line(crash), "SyntaxError: The requested module 'node:fs' does not provide an export named 'globSync' (Node.js v20.20.2)");
+    assert_eq!(health::crash_line("TypeError [ERR_X]: bad\n    at x\n"), "TypeError [ERR_X]: bad");
+    assert_eq!(health::crash_line("usage: station.mjs board\nunknown verb\n"), "unknown verb");
+    assert_eq!(health::crash_line("Node.js v20.20.2\n"), "Node.js v20.20.2");
+    assert_eq!(health::crash_line(" \n"), "no output");
+}

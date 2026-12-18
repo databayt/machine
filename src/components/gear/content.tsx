@@ -9,9 +9,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 
 import type { Locale } from "@/components/local/config"
-import { stationSettings } from "../pack/actions"
+import { stationSettingsOrWhy } from "../pack/actions"
 import { type FillInput, type GearEnough, useEnough } from "./use-enough"
 import { FocusRow, FocusSelects } from "./focus-selects"
+import { GearFailed } from "./failed-view"
 import { GearPanel, SupportPanel } from "./panel"
 import {
   type Composed,
@@ -88,7 +89,10 @@ export interface Gear {
 export function useGear(o: GearOptions): Gear {
   const { dept, repo, lang, busy, refresh, open, onOpenChange, onStage, onFilm, onSettings } = o
   const key = `${dept}|${repo}`
-  const [loaded, setLoaded] = useState<{ key: string; raw: unknown } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; raw: unknown; error: string | null } | null>(null)
+  // Retry reads the settings again; the reason stays on screen until the answer.
+  const [tries, setTries] = useState(0)
+  const [reading, setReading] = useState(false)
   // The tab each dept|repo|sub was left on: a sub or block switch brings its own tab back.
   const [tabMemory, setTabMemory] = useState<Record<string, string>>({})
   const [composed, setComposed] = useState<Composed | null>(null)
@@ -108,11 +112,16 @@ export function useGear(o: GearOptions): Gear {
   useEffect(() => {
     if (!dept) return
     let live = true
-    void stationSettings(dept, repo || null, null).then((raw) => live && setLoaded({ key, raw }))
+    setReading(true)
+    void stationSettingsOrWhy(dept, repo || null, null).then((r) => {
+      if (!live) return
+      setLoaded({ key, ...r })
+      setReading(false)
+    })
     return () => {
       live = false
     }
-  }, [dept, repo, key])
+  }, [dept, repo, key, tries])
 
   // Another department: what the last one composed, and its slots, are not this one's.
   useEffect(
@@ -216,9 +225,14 @@ export function useGear(o: GearOptions): Gear {
     alone = <SupportPanel lang={lang} />
   }
 
-  const full: React.ReactNode = panel ?? (selects || alone ? (
+  // The menu did not load: say why, with Retry. Video never gets here (its strip has its own fallback).
+  const failed = !panel && loaded?.key === key && loaded.error ? (
+    <GearFailed reason={loaded.error} lang={lang} busy={reading} onRetry={() => setTries((n) => n + 1)} />
+  ) : null
+  const full: React.ReactNode = panel ?? (selects || alone || failed ? (
     <>
       {selects ? <FocusRow isAr={lang === "ar"}>{selects}</FocusRow> : null}
+      {failed}
       {alone}
     </>
   ) : null)

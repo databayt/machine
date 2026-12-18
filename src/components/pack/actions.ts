@@ -102,11 +102,18 @@ export async function questions(
  * `current` when `project` is given. The raw JSON, never rejects: any failure (an older kun has no such command) is null.
  */
 export async function stationSettings(department: string, repo: string | null, project: string | null): Promise<unknown> {
-  if (!isTauri()) return null
+  return (await stationSettingsOrWhy(department, repo, project)).raw
+}
+
+/** As `stationSettings`, with the reason when it failed. A department that simply has no settings is not a failure. */
+export async function stationSettingsOrWhy(department: string, repo: string | null, project: string | null): Promise<{ raw: unknown; error: string | null }> {
+  if (!isTauri()) return { raw: null, error: null }
   try {
-    return await shared(`pack:settings:${JSON.stringify([department, repo, project])}`, 2_000, () => invoke<unknown>("plugin:pack|station_settings", { department, repo, project }))
-  } catch {
-    return null
+    const raw = await shared(`pack:settings:${JSON.stringify([department, repo, project])}`, 2_000, () => invoke<unknown>("plugin:pack|station_settings", { department, repo, project }))
+    return { raw, error: null }
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e)
+    return { raw: null, error: error === "no settings" ? null : error }
   }
 }
 

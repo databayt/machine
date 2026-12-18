@@ -179,6 +179,22 @@ pub fn plain_path(p: &str) -> String {
     }
 }
 
+/// The line of a script's stderr that says what went wrong. Node ends a crash with a stack and its own version
+/// (`Node.js v20.20.2`), so the `…Error: …` line is the reason and the version goes after it; without one, the last line.
+#[must_use]
+pub fn crash_line(stderr: &str) -> String {
+    let lines: Vec<&str> = stderr.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let version = lines.last().copied().filter(|l| l.starts_with("Node.js v"));
+    let named = |l: &&&str| l.split_once(':').is_some_and(|(head, _)| head.split(' ').next().is_some_and(|w| w.ends_with("Error")));
+    let reason = lines.iter().find(named).or_else(|| lines.iter().rev().find(|l| Some(**l) != version)).copied();
+    match (reason, version) {
+        (Some(r), Some(v)) => format!("{r} ({v})"),
+        (Some(r), None) => r.to_owned(),
+        (None, Some(v)) => v.to_owned(),
+        (None, None) => "no output".to_owned(),
+    }
+}
+
 /// Runs one validated argv with no shell, `node` found on the GUI-safe search dirs; stdout on success.
 pub(super) async fn run(argv: &[String], timeout: Duration, home: &Path) -> Result<String, String> {
     let dirs = crate::driver::search_dirs();
@@ -202,8 +218,7 @@ pub(super) async fn run(argv: &[String], timeout: Duration, home: &Path) -> Resu
     let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
     if stdout.trim().is_empty() {
         let err = String::from_utf8_lossy(&out.stderr);
-        let line = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no output");
-        return Err(format!("the check failed: {}", line.trim()));
+        return Err(format!("the check failed: {}", crash_line(&err)));
     }
     Ok(stdout)
 }
