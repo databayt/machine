@@ -80,6 +80,8 @@ fn talk_then(who: Option<Feed>, playing_second: bool, between: impl Fn(&Converse
     feed(&h, &long_utterance());
     wait(&events, "the second turn", |e| user_finals(e) == 2);
     h.playing(false);
+    // A stop cuts a reply that is still coming, so the two runs are only alike once it is done.
+    wait(&events, "the second reply", |e| done(e, 2));
     h.stop();
     wait(&events, "the end", |e| e.iter().any(|x| matches!(x, ConverseEvent::Closed { .. })));
     // Levels come from the listening thread, so only their number is the same from one run to the next; the rest keep their order.
