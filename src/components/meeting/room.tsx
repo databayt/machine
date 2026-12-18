@@ -6,7 +6,7 @@
 // tied to the event and opens it.
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { MicIcon, MicOffIcon, MonitorUpIcon, PhoneOffIcon, VideoIcon, VideoOffIcon } from "lucide-react"
+import { CaptionsIcon, MicIcon, MicOffIcon, MonitorUpIcon, PhoneOffIcon, VideoIcon, VideoOffIcon } from "lucide-react"
 import type { Room } from "livekit-client"
 
 import type { Locale } from "@/components/local/config"
@@ -14,13 +14,15 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
-import { notesCreate, notesLinked, notesSync } from "../notes/actions"
 import { notesHref } from "../notes/pure"
 import { meetJoin } from "./actions"
 import { CopyGuestLink } from "./copylink"
 import { copy } from "./config"
-import { gridCols, joinErrorText, noteTitleFor } from "./pure"
+import { eventNote } from "./note"
+import { gridCols, joinErrorText } from "./pure"
 import { Control, sourceOf, Tile, type TileSpec } from "./tiles"
+import { TranscribingBanner, TranscriptPanel } from "./transcript-panel"
+import { useAnnouncers, useTranscribe } from "./use-transcribe"
 
 type Phase = "checking" | "unsupported" | "joining" | "live" | "error"
 
@@ -42,21 +44,22 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
   // Bumped on every room event that changes who is shown or what they send.
   const [, setTick] = useState(0)
   const ending = useRef(false)
+  const tx = useTranscribe(room, { uid, title, lang })
+  const others = useAnnouncers(room)
 
   const finish = useCallback(async () => {
     if (ending.current) return
     ending.current = true
     try {
-      // Everyone in the call lands on the same note: take the event's note if a teammate already
-      // made it (after a sync pulls it in), and make one only when there is none.
-      await notesSync().catch(() => undefined)
-      const [have] = await notesLinked({ mail: null, event: uid }).catch(() => [])
-      const n = have ?? (await notesCreate({ title: noteTitleFor(title, lang), mail: null, event: uid }))
+      // A transcript is saved into the note before the page moves on (the same note, found below).
+      await tx.stop()
+      // Everyone in the call lands on the same note: the event's note, made now only when there is none.
+      const n = await eventNote(uid, title, lang)
       router.push(notesHref(lang, n.path))
     } catch {
       router.push(notesHref(lang))
     }
-  }, [lang, router, title, uid])
+  }, [lang, router, title, tx.stop, uid])
 
   useEffect(() => {
     if (typeof RTCPeerConnection === "undefined" || typeof navigator === "undefined" || !navigator.mediaDevices) {
@@ -146,9 +149,18 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
   const mic = local.isMicrophoneEnabled
   const cam = local.isCameraEnabled
   const sharing = local.isScreenShareEnabled
+  const transcribing = tx.phase === "on" || tx.phase === "starting"
+  const blocked = (!transcribing && others.size > 0) || tx.phase === "starting" || tx.phase === "saving"
+  // The "off" message goes out before the room is left, then the transcript saves while the call ends.
+  const leave = async () => {
+    await tx.silence()
+    void tx.stop()
+    await room.disconnect()
+  }
 
   return (
     <div className={stage}>
+      {(others.size > 0 || tx.phase === "on") && <TranscribingBanner text={t(copy.transcribing)} names={[...others.values()]} />}
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-3 pb-24">
         <div className={cn("grid w-full gap-3", COLS[gridCols(specs.length)])}>
           {specs.map((s) => (
@@ -156,6 +168,7 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
           ))}
         </div>
       </div>
+      {(tx.phase !== "off" || tx.notice !== null) && <TranscriptPanel lines={tx.lines} phase={tx.phase} notice={tx.notice} mayNote={tx.mayNote} t={t} onClose={tx.dismiss} />}
       <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center">
         <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-neutral-800/90 p-2 shadow-lg backdrop-blur">
           <Control label={t(copy.mic)} on={mic} onClick={toggle((v) => local.setMicrophoneEnabled(v), mic)}>
@@ -167,8 +180,11 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
           <Control label={t(copy.share)} on={sharing} onClick={toggle((v) => local.setScreenShareEnabled(v), sharing)} accent>
             <MonitorUpIcon />
           </Control>
+          <Control label={t(transcribing ? copy.transcribeStop : others.size > 0 ? copy.transcribeBusy : copy.transcribe)} on={transcribing} accent disabled={blocked} onClick={() => (transcribing ? void tx.stop() : tx.start())}>
+            <CaptionsIcon />
+          </Control>
           {guestUrl && <CopyGuestLink url={guestUrl} isAr={lang === "ar"} size="icon-lg" className="size-11 rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white" />}
-          <Button size="icon-lg" className="size-11 rounded-full bg-red-600 text-white hover:bg-red-600/90" aria-label={t(copy.leave)} title={t(copy.leave)} onClick={() => void room.disconnect()}>
+          <Button size="icon-lg" className="size-11 rounded-full bg-red-600 text-white hover:bg-red-600/90" aria-label={t(copy.leave)} title={t(copy.leave)} onClick={() => void leave()}>
             <PhoneOffIcon strokeWidth={1.75} />
           </Button>
         </div>

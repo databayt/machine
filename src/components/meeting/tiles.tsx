@@ -18,7 +18,7 @@ export interface TileSpec {
 /** The source of a track, compared as text (the library's enum is only loaded in the browser). */
 export const sourceOf = (p: { source: unknown }): string => String(p.source)
 
-export function Control({ label, on, accent = false, onClick, children }: { label: string; on: boolean; accent?: boolean; onClick: () => void; children: React.ReactNode }) {
+export function Control({ label, on, accent = false, disabled = false, onClick, children }: { label: string; on: boolean; accent?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   // On: a quiet round button; off: the white one that says "this is muted".
   const off = accent ? false : !on
   return (
@@ -32,6 +32,7 @@ export function Control({ label, on, accent = false, onClick, children }: { labe
       aria-label={label}
       aria-pressed={on}
       title={label}
+      disabled={disabled}
       onClick={onClick}
     >
       {children}

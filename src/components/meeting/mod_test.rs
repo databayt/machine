@@ -25,7 +25,9 @@ impl Api for Canned {
 
 fn canned(answer: Result<&str, (u16, &str)>) -> Canned {
     Canned {
-        answer: answer.map(str::to_owned).map_err(|(s, b)| (s, b.to_owned())),
+        answer: answer
+            .map(str::to_owned)
+            .map_err(|(s, b)| (s, b.to_owned())),
         sent: Mutex::new(Vec::new()),
     }
 }
@@ -70,11 +72,17 @@ async fn other_failures_pass_through() {
 async fn a_bad_uid_never_reaches_kun() {
     let api = canned(Ok("{}"));
     for uid in ["", &"x".repeat(256), "a\nb"] {
-        assert!(matches!(join_with(&api, uid).await, Err(MeetError::Invalid(_))), "{uid:?}");
+        assert!(
+            matches!(join_with(&api, uid).await, Err(MeetError::Invalid(_))),
+            "{uid:?}"
+        );
     }
     assert!(api.sent.lock().unwrap().is_empty());
     let long = "é".repeat(255);
-    assert!(!matches!(join_with(&api, &long).await, Err(MeetError::Invalid(_))));
+    assert!(!matches!(
+        join_with(&api, &long).await,
+        Err(MeetError::Invalid(_))
+    ));
 }
 
 #[tokio::test]
@@ -83,16 +91,29 @@ async fn a_ticket_may_carry_a_guest_url_and_may_not() {
         r#"{"url":"wss://m","token":"t","room":"r","expiresAt":"e","guestUrl":"https://kun.databayt.org/en/meet/machine-aa?k=bb"}"#,
     ));
     let t = join_with(&with, "u").await.unwrap();
-    assert_eq!(t.guest_url.as_deref(), Some("https://kun.databayt.org/en/meet/machine-aa?k=bb"));
-    let without = canned(Ok(r#"{"url":"wss://m","token":"t","room":"r","expiresAt":"e"}"#));
+    assert_eq!(
+        t.guest_url.as_deref(),
+        Some("https://kun.databayt.org/en/meet/machine-aa?k=bb")
+    );
+    let without = canned(Ok(
+        r#"{"url":"wss://m","token":"t","room":"r","expiresAt":"e"}"#,
+    ));
     assert_eq!(join_with(&without, "u").await.unwrap().guest_url, None);
 }
 
 #[tokio::test]
 async fn a_link_is_asked_for_by_uid_and_language() {
-    let api = canned(Ok(r#"{"room":"machine-aa","guestUrl":"https://kun.databayt.org/ar/meet/machine-aa?k=bb"}"#));
+    let api = canned(Ok(
+        r#"{"room":"machine-aa","guestUrl":"https://kun.databayt.org/ar/meet/machine-aa?k=bb"}"#,
+    ));
     let l = link_with(&api, "uid-1@kun", "ar").await.unwrap();
-    assert_eq!(l, MeetLink { room: "machine-aa".into(), guest_url: "https://kun.databayt.org/ar/meet/machine-aa?k=bb".into() });
+    assert_eq!(
+        l,
+        MeetLink {
+            room: "machine-aa".into(),
+            guest_url: "https://kun.databayt.org/ar/meet/machine-aa?k=bb".into()
+        }
+    );
     let sent = api.sent.lock().unwrap();
     assert_eq!(sent[0].0, "/api/machine/meet/link");
     assert_eq!(sent[0].1, r#"{"uid":"uid-1@kun","lang":"ar"}"#);
@@ -104,14 +125,20 @@ async fn an_unknown_language_is_english_and_a_bad_uid_never_reaches_kun() {
     link_with(&api, "u", "fr").await.unwrap();
     assert_eq!(api.sent.lock().unwrap()[0].1, r#"{"uid":"u","lang":"en"}"#);
     let none = canned(Ok("{}"));
-    assert!(matches!(link_with(&none, "a\nb", "en").await, Err(MeetError::Invalid(_))));
+    assert!(matches!(
+        link_with(&none, "a\nb", "en").await,
+        Err(MeetError::Invalid(_))
+    ));
     assert!(none.sent.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
 async fn a_link_503_says_meetings_are_not_set_up() {
     let api = canned(Err((503, "{}")));
-    assert!(matches!(link_with(&api, "u", "en").await, Err(MeetError::NotSetUp)));
+    assert!(matches!(
+        link_with(&api, "u", "en").await,
+        Err(MeetError::NotSetUp)
+    ));
 }
 
 /// Live: needs a machine token and kun deployed. `cargo +1.95 test -- --ignored live_link` with `KUN_API` set.
@@ -119,12 +146,21 @@ async fn a_link_503_says_meetings_are_not_set_up() {
 #[ignore = "talks to kun.databayt.org with this machine's token"]
 async fn live_link_has_the_guest_url_shape() {
     let api = HttpApi::from_process().expect("a machine token and KUN_API");
-    let l = link_with(&api, "live-check-0b9f3c1e@databayt.org", "en").await.unwrap();
-    let re_ok = l.guest_url.starts_with("https://kun.databayt.org/en/meet/machine-") && l.guest_url.contains("?k=");
+    let l = link_with(&api, "live-check-0b9f3c1e@databayt.org", "en")
+        .await
+        .unwrap();
+    let re_ok = l
+        .guest_url
+        .starts_with("https://kun.databayt.org/en/meet/machine-")
+        && l.guest_url.contains("?k=");
     assert!(re_ok, "{}", l.guest_url);
     let (path, key) = l.guest_url.split_once("?k=").unwrap();
     let room = path.rsplit('/').next().unwrap();
     assert_eq!(room, l.room);
-    assert!(room.strip_prefix("machine-").is_some_and(|h| h.len() == 24 && h.chars().all(|c| c.is_ascii_hexdigit())), "{room}");
+    assert!(
+        room.strip_prefix("machine-")
+            .is_some_and(|h| h.len() == 24 && h.chars().all(|c| c.is_ascii_hexdigit())),
+        "{room}"
+    );
     assert_eq!(key.len(), 22, "{key}");
 }

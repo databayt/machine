@@ -10,7 +10,19 @@ use tauri::{
 };
 use ts_rs::TS;
 
-use crate::network::api::{Api, ApiError, HttpApi, post_json};
+use crate::{
+    network::api::{Api, ApiError, HttpApi, post_json},
+    voice::VoiceError,
+};
+
+mod actions;
+mod transcript;
+mod transcript_event;
+mod transcript_md;
+mod transcript_save;
+mod transcript_tap;
+mod transcript_types;
+mod transcript_wire;
 
 #[derive(Debug, thiserror::Error)]
 pub enum MeetError {
@@ -20,6 +32,18 @@ pub enum MeetError {
     Invalid(&'static str),
     #[error(transparent)]
     Api(#[from] ApiError),
+    #[error(transparent)]
+    Voice(#[from] VoiceError),
+    #[error("هناك نص يعمل بالفعل · a transcript is already running")]
+    Busy,
+    #[error("لا يوجد نص بهذا الرقم · there is no such transcript")]
+    Unknown,
+    #[error("عدد المتحدثين كبير · a transcript follows 12 voices at most")]
+    TooMany,
+    #[error(
+        "قسم خاص: النص يُعرض ولا يُحفظ · private department: the transcript is shown and not saved"
+    )]
+    Private,
 }
 
 impl Serialize for MeetError {
@@ -68,7 +92,9 @@ struct LinkRequest<'a> {
 fn check_uid(uid: &str) -> Result<(), MeetError> {
     let n = uid.chars().count();
     if !(1..=255).contains(&n) || uid.chars().any(char::is_control) {
-        return Err(MeetError::Invalid("the event id must be 1 to 255 characters"));
+        return Err(MeetError::Invalid(
+            "the event id must be 1 to 255 characters",
+        ));
     }
     Ok(())
 }
@@ -116,7 +142,16 @@ async fn link(uid: String, lang: String) -> Result<MeetLink, MeetError> {
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("meeting")
-        .invoke_handler(tauri::generate_handler![join, link])
+        .invoke_handler(tauri::generate_handler![
+            join,
+            link,
+            actions::transcript_start,
+            actions::transcript_feed,
+            actions::transcript_end_track,
+            actions::transcript_stop,
+            actions::transcript_may_save,
+            actions::transcript_append
+        ])
         .build()
 }
 
