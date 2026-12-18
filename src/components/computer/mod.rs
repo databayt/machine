@@ -57,6 +57,8 @@ mod macos_apps;
 #[cfg(target_os = "macos")]
 mod macos_ax;
 #[cfg(target_os = "macos")]
+mod macos_ax_read;
+#[cfg(target_os = "macos")]
 mod macos_capture;
 #[cfg(target_os = "macos")]
 mod macos_hit;
@@ -136,7 +138,7 @@ use std::sync::Arc;
 
 pub use backend::Permissions;
 pub use hands::{Hands, Item};
-pub use person::{ANSWER_IN, Person, Question};
+pub use person::{ANSWER_IN, NO_ANSWER, Person, Question};
 pub use risk::Reason;
 #[cfg(target_os = "macos")]
 pub(crate) use config::OWN_EVENT;

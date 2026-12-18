@@ -1,10 +1,10 @@
-//! A few plain questions about the desktop for `Kun --dive-check` (`dive/check_macos.rs`). They read no text, keep no
+//! A few plain questions about the desktop for `Kun --dive-check` (`dive/check_macos.rs`) and the start of a request. They read no text, keep no
 //! picture and act on no app.
-#![allow(unsafe_code, reason = "one system call that takes a dictionary")]
+#![allow(unsafe_code, reason = "system calls that take or return a dictionary")]
 
 use objc2_application_services::{AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt};
-use objc2_core_foundation::{CFBoolean, CFDictionary};
-use objc2_core_graphics::{CGRequestListenEventAccess, CGRequestScreenCaptureAccess};
+use objc2_core_foundation::{CFBoolean, CFDictionary, CFNumber, CFRetained, CFString, CFType};
+use objc2_core_graphics::{CGSessionCopyCurrentDictionary, CGRequestListenEventAccess, CGRequestScreenCaptureAccess};
 
 use super::{backend::Permissions, unsupported::native};
 
@@ -24,6 +24,15 @@ pub fn ask_permissions() {
     let _ = unsafe { AXIsProcessTrustedWithOptions(Some(options.as_opaque())) };
     let _ = CGRequestScreenCaptureAccess();
     let _ = CGRequestListenEventAccess();
+}
+
+/// Whether the screen is locked: nobody can see the pill or answer it. The system leaves the key out when it is not.
+#[must_use]
+pub fn locked() -> bool {
+    let Some(session) = CGSessionCopyCurrentDictionary() else { return false };
+    // SAFETY: the system's session dictionary has strings as keys and property-list objects as values.
+    let session = unsafe { CFRetained::cast_unchecked::<CFDictionary<CFString, CFType>>(session) };
+    session.get(&CFString::from_static_str("CGSSessionScreenIsLocked")).is_some_and(|v| v.downcast_ref::<CFBoolean>().map_or_else(|| v.downcast_ref::<CFNumber>().and_then(CFNumber::as_i64) == Some(1), CFBoolean::as_bool))
 }
 
 /// The id of the app in front, and whether that is Kun.

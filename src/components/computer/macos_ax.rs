@@ -11,11 +11,10 @@ use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType, Ty
 use super::{
     backend::{BResult, BackendError, Element},
     macos_apps::{self, Rec},
+    macos_ax_read::walk,
     macos_keys::same_title,
 };
 
-const MAX_NODES: usize = 500;
-const MAX_DEPTH: usize = 16;
 const CACHE_WINDOWS: usize = 16;
 pub(super) const TIMEOUT_SECS: f32 = 1.5;
 /// How far apart (points) two frames of the same window may be.
@@ -92,14 +91,18 @@ fn flag_of(el: &AXUIElement, name: &str) -> Option<bool> {
 }
 
 fn elements_of(el: &AXUIElement, name: &str) -> Vec<CFRetained<AXUIElement>> {
-    let Some(array) = attr(el, name).and_then(|v| v.downcast::<CFArray>().ok()) else { return Vec::new() };
+    elements_in(attr(el, name))
+}
+
+pub(super) fn elements_in(list: Option<CFRetained<CFType>>) -> Vec<CFRetained<AXUIElement>> {
+    let Some(array) = list.and_then(|v| v.downcast::<CFArray>().ok()) else { return Vec::new() };
     // SAFETY: the Accessibility array attributes hold `AXUIElement`s.
     let array: CFRetained<CFArray<AXUIElement>> = unsafe { CFRetained::cast_unchecked(array) };
     array.to_vec()
 }
 
-fn pair_of(el: &AXUIElement, name: &str, kind: AXValueType) -> Option<(f64, f64)> {
-    let value = attr(el, name)?.downcast::<AXValue>().ok()?;
+pub(super) fn pair(value: Option<CFRetained<CFType>>, kind: AXValueType) -> Option<(f64, f64)> {
+    let value = value?.downcast::<AXValue>().ok()?;
     let mut raw = [0.0_f64; 2];
     // SAFETY: `raw` is the size of a `CGPoint` and of a `CGSize`, the two kinds asked for.
     let ok = unsafe { value.value(kind, NonNull::from(&mut raw).cast()) };
@@ -115,7 +118,7 @@ pub(super) fn frame_from(pos: (f64, f64), size: (f64, f64)) -> [f64; 4] {
 /// The frame of an element in global points; all zeros when it has none.
 #[must_use]
 pub(super) fn frame_of(el: &AXUIElement) -> [f64; 4] {
-    match (pair_of(el, "AXPosition", AXValueType::CGPoint), pair_of(el, "AXSize", AXValueType::CGSize)) {
+    match (pair(attr(el, "AXPosition"), AXValueType::CGPoint), pair(attr(el, "AXSize"), AXValueType::CGSize)) {
         (Some(p), Some(s)) => frame_from(p, s),
         _ => [0.0; 4],
     }
@@ -151,34 +154,10 @@ pub(super) fn actions_of(el: &AXUIElement) -> Vec<String> {
     array.iter().map(|s| s.to_string()).collect()
 }
 
-/// One element as the agent sees it. The value of a password field is never read.
-#[must_use]
-pub(super) fn describe(el: &AXUIElement, index: u32) -> Element {
-    let subrole = text_of(el, "AXSubrole");
-    let password = is_password(subrole.as_deref());
-    let mut title = text_of(el, "AXTitle").or_else(|| text_of(el, "AXDescription")).or_else(|| if password { None } else { text_of(el, "AXValue") }).unwrap_or_default();
-    if title.chars().count() > 120 {
-        title = title.chars().take(120).collect();
-    }
-    Element { index, role: text_of(el, "AXRole").unwrap_or_default(), subrole, title, frame: frame_of(el), is_password: password, actions: actions_of(el) }
-}
-
-/// The tree under `root`, depth first, in reading order, at most [`MAX_NODES`] elements [`MAX_DEPTH`] deep.
-#[must_use]
-pub(super) fn walk(root: &AXUIElement) -> (Vec<Element>, Vec<Handle>) {
-    let (mut elements, mut handles) = (Vec::new(), Vec::new());
-    let mut stack = vec![(root.retain(), 0_usize)];
-    while let Some((el, depth)) = stack.pop() {
-        if elements.len() >= MAX_NODES {
-            break;
-        }
-        elements.push(describe(&el, u32::try_from(elements.len()).unwrap_or(u32::MAX)));
-        if depth < MAX_DEPTH {
-            stack.extend(elements_of(&el, "AXChildren").into_iter().rev().map(|k| (k, depth + 1)));
-        }
-        handles.push(Handle(el));
-    }
-    (elements, handles)
+/// How many children an element has, asked alone.
+#[cfg(test)]
+pub(super) fn child_count(el: &AXUIElement) -> usize {
+    elements_of(el, "AXChildren").len()
 }
 
 /// The application element of a process, with a short messaging timeout.

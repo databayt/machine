@@ -156,10 +156,17 @@ impl Executor {
     async fn guard_password(&self, token: &str, app: &AppInfo, win: &WindowInfo, target: Target) -> Result<(), Fail> {
         match target {
             Target::Element(i) => self.with(token, |s| gate::check_element(s, win.id, i).and_then(|e| gate::check_not_password(Some(e)))),
-            Target::Point(p) => self.with(token, |s| {
-                let hit = s.snapshots.get(&win.id).and_then(|t| t.iter().filter(|e| inside(e, p)).find(|e| e.is_password));
-                gate::check_not_password(hit)
-            }),
+            // Both what was listed, where the window stood then, and what is there now.
+            Target::Point(p) => {
+                self.with(token, |s| {
+                    let then = s.snapped_at.get(&win.id).map_or(p, |o| Pt { x: p.x - win.frame[0] + o.x, y: p.y - win.frame[1] + o.y });
+                    let hit = s.snapshots.get(&win.id).and_then(|t| t.iter().filter(|e| inside(e, then)).find(|e| e.is_password));
+                    gate::check_not_password(hit)
+                })?;
+                let (id, w) = (app.id.clone(), win.id);
+                let now = self.be(move |b| b.look(&id, Some(w), target)).await?;
+                gate::check_not_password(now.as_ref())
+            }
             Target::Focused => {
                 let id = app.id.clone();
                 let focused = self.be(move |b| b.focused_element(&id)).await?;
@@ -231,6 +238,7 @@ impl Executor {
         self.with(token, |s| {
             s.window_shots.insert(w, geo);
             s.snapshots.insert(w, tree);
+            s.snapped_at.insert(w, geo.origin);
         });
         Ok(vec![Content::text(format!("{} - {}: {} x {} pixels.\n{rows}{note}", info.app, info.title, geo.image.0, geo.image.1)), content])
     }
@@ -239,14 +247,17 @@ impl Executor {
         let w = win.id;
         let tree = self.be(move |b| b.ax_tree(w)).await?;
         let (role, title) = (args.opt_str("role")?.map(str::to_lowercase), args.opt_str("title_contains")?.map(str::to_lowercase));
-        let geo = self.with(token, |s| s.window_shots.get(&w).copied()).unwrap_or_else(|| Geometry::of_capture(Pt { x: win.frame[0], y: win.frame[1] }, (win.frame[2], win.frame[3]), 1.0));
+        let geo = self.with(token, |s| s.window_shots.get(&w).copied()).and_then(|g| g.follow(win.frame)).unwrap_or_else(|| Geometry::of_capture(Pt { x: win.frame[0], y: win.frame[1] }, (win.frame[2], win.frame[3]), 1.0));
         let hits: Vec<&Element> = tree
             .iter()
             .filter(|e| role.as_ref().is_none_or(|r| e.role.to_lowercase().contains(r.as_str())))
             .filter(|e| title.as_ref().is_none_or(|t| e.title.to_lowercase().contains(t.as_str())))
             .collect();
         let text = if hits.is_empty() { "Nothing matches.".to_owned() } else { listing(&hits, &geo) };
-        self.with(token, |s| s.snapshots.insert(w, tree.clone()));
+        self.with(token, |s| {
+            s.snapped_at.insert(w, Pt { x: win.frame[0], y: win.frame[1] });
+            s.snapshots.insert(w, tree.clone());
+        });
         ok(text)
     }
 

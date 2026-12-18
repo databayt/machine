@@ -1,7 +1,7 @@
 //! The pill's words, in the person's language.
 
 use super::{board::State, types::Phase};
-use crate::computer::{Question, Reason};
+use crate::computer::{NO_ANSWER, Question, Reason};
 
 /// What the pill draws.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +42,8 @@ fn end(phase: Phase, text: &str, ar: bool) -> String {
     let word = match (phase, ar) {
         (Phase::Stopped, false) => return "Stopped.".to_owned(),
         (Phase::Stopped, true) => return "توقفت.".to_owned(),
+        (Phase::Declined, false) if text.ends_with(NO_ANSWER) => return "Nobody answered, so I stopped. Ask again when you are here.".to_owned(),
+        (Phase::Declined, true) if text.ends_with(NO_ANSWER) => return "لم يجب أحد، فتوقفت. اطلب مرة أخرى عندما تكون هنا.".to_owned(),
         (Phase::Declined, false) => return "All right, I did not do it.".to_owned(),
         (Phase::Declined, true) => return "حسنًا، لم أفعل ذلك.".to_owned(),
         (Phase::Failed, false) => "That did not work",

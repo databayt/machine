@@ -19,6 +19,9 @@ use super::{
 /// How long a question waits. No answer is a no.
 pub const ANSWER_IN: Duration = Duration::from_secs(30);
 
+/// How the reason ends when a question ran out, so the pill can tell that from a no.
+pub const NO_ANSWER: &str = "the person did not answer";
+
 /// What the person is asked, in the parts a question is made of.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Question {
@@ -80,7 +83,7 @@ impl Approver for Asked {
             match tokio::time::timeout(ANSWER_IN, rx).await {
                 Ok(Ok(true)) => Ok(()),
                 Ok(_) => Err("the person said no".to_owned()),
-                Err(_) => Err("the person did not answer".to_owned()),
+                Err(_) => Err(NO_ANSWER.to_owned()),
             }
         })
     }

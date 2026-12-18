@@ -134,6 +134,11 @@ pub(super) fn request<R: Runtime>(app: &AppHandle<R>, text: &str) -> Result<Opti
     if settings::needs_ear() && !dive.listening.load(Ordering::SeqCst) {
         return Err("Kun cannot hear Esc, so it could not be stopped: turn on Input Monitoring for Kun in System Settings > Privacy & Security".to_owned());
     }
+    // It would open nothing and wait for a yes nobody can give.
+    #[cfg(target_os = "macos")]
+    if crate::computer::desk::locked() {
+        return Err("the Mac is locked: unlock it and ask again".to_owned());
+    }
     let hands = Arc::new(Hands::new(app).ok_or("computer use is not running")?);
     *lock(&dive.current) = Some(Arc::clone(&hands));
     dive.board.speak_arabic(is_arabic(&text));

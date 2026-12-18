@@ -290,3 +290,24 @@ async fn a_click_in_a_picture_follows_a_moved_window_and_is_refused_after_a_resi
     assert_eq!(code(&rig.call("app_click", click()).await), ErrorCode::ScreenChanged);
     assert_eq!(rig.fake.calls().len(), before);
 }
+
+#[tokio::test]
+async fn a_moved_window_does_not_hide_its_password_field() {
+    let rig = Rig::new();
+    rig.allow(json!({})).await;
+    let shot = rig.call("app_screenshot", json!({ "app": "TextEdit" })).await;
+    let Content::Text { text } = &shot.content[0] else { panic!("{shot:?}") };
+    let row = text.lines().find(|l| l.contains("(password)")).unwrap();
+    let at: Vec<f64> = row.rsplit_once('(').unwrap().1.trim_end_matches(')').split(", ").map(|n| n.parse().unwrap()).collect();
+    let typed = || json!({ "app": "TextEdit", "coordinate": at, "window_id": EDIT_WINDOW, "text": "secret", "action_summary": "x" });
+    assert_eq!(code(&rig.call("app_type", typed()).await), ErrorCode::PasswordField);
+    // Only the window moves: the list still has the field where it was.
+    rig.fake.set_frame(EDIT_WINDOW, [700.0, 500.0, 600.0, 400.0]);
+    assert_eq!(code(&rig.call("app_type", typed()).await), ErrorCode::PasswordField);
+    // The list never had it, and it is there now.
+    rig.fake.set_tree(vec![super::fake::el(1, "AXTextArea", "Body", [700.0, 500.0, 600.0, 400.0], false)]);
+    rig.call("app_ax_find", json!({ "app": "TextEdit" })).await;
+    rig.fake.set_tree(vec![super::fake::el(3, "AXTextField", "Password", [700.0, 500.0, 600.0, 400.0], true)]);
+    assert_eq!(code(&rig.call("app_type", typed()).await), ErrorCode::PasswordField);
+    assert!(!rig.fake.calls().iter().any(|c| c.starts_with("app_type")));
+}

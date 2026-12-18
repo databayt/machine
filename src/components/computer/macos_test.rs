@@ -244,3 +244,41 @@ fn smoke_clipboard_round_trip() {
     assert_eq!(b.clipboard_read().expect("read"), "kun computer test");
     b.clipboard_write(&before).expect("restore");
 }
+
+/// The running apps read twice: attribute by attribute, as it was until 2026-12-18, and in batches. Prints only counts
+/// and times, never what is in an app. Works on a locked screen too.
+#[test]
+#[ignore = "needs Accessibility/Screen Recording grants"]
+fn a_batched_tree_is_the_same_and_quicker() {
+    use super::macos_ax_read::walk;
+    use macos_ax::{app_element, child_count, text_of};
+    let mut compared = 0;
+    for app in MacBackend::default().list_apps().expect("apps").into_iter().take(8) {
+        let root = app_element(i32::try_from(app.pid).expect("a pid"));
+        let _ = walk(&root);
+        let at = std::time::Instant::now();
+        let (new, handles) = walk(&root);
+        let (batched, at) = (at.elapsed(), std::time::Instant::now());
+        let mut other = 0;
+        for (n, h) in new.iter().zip(&handles) {
+            let el = &h.0;
+            let sub = text_of(el, "AXSubrole");
+            let value = || if macos_ax::is_password(sub.as_deref()) { None } else { text_of(el, "AXValue") };
+            let title: String = text_of(el, "AXTitle").or_else(|| text_of(el, "AXDescription")).or_else(value).unwrap_or_default().chars().take(120).collect();
+            let frame = macos_ax::frame_of(el);
+            let _ = (macos_ax::actions_of(el), child_count(el));
+            other += usize::from(n.role != text_of(el, "AXRole").unwrap_or_default() || n.subrole != sub || n.title != title || !macos_ax::frames_match(n.frame, frame));
+        }
+        println!("{} items, batched {batched:?}, one by one {:?}, {other} differ", new.len(), at.elapsed());
+        assert!(other * 20 <= new.len(), "an app may change between the two, but not this much");
+        compared += usize::from(new.len() > 20);
+    }
+    assert!(compared > 0, "{GRANTS}");
+}
+
+/// Prints whether the screen is locked. Run it once locked and once not: no test can lock the screen.
+#[test]
+#[ignore = "its answer depends on the screen"]
+fn the_lock_is_read() {
+    println!("locked: {}", super::desk::locked());
+}

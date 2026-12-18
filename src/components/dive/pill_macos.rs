@@ -3,10 +3,10 @@
 #![allow(unsafe_code, reason = "AppKit calls that need it; each block says why it is sound")]
 #![cfg_attr(not(all(target_os = "macos", feature = "voice")), allow(dead_code, reason = "only the talk key, on a Mac with voice, asks and listens so far"))]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use objc2::{DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::AnyObject, sel};
-use objc2_app_kit::{NSApplication, NSBackingStoreType, NSBox, NSBoxType, NSButton, NSColor, NSEventType, NSFont, NSPanel, NSScreen, NSTextAlignment, NSTextField, NSTitlePosition, NSWindowCollectionBehavior, NSWindowStyleMask};
+use objc2_app_kit::{NSApplication, NSBackingStoreType, NSBox, NSBoxType, NSButton, NSColor, NSEventType, NSFont, NSPanel, NSScreen, NSSound, NSTextAlignment, NSTextField, NSTitlePosition, NSWindowCollectionBehavior, NSWindowStyleMask};
 use objc2_core_graphics::{CGEvent, CGEventField};
 use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize, NSString};
 
@@ -75,6 +75,8 @@ pub(super) struct Pill {
     panel: Retained<NSPanel>,
     body: Retained<NSBox>,
     target: Retained<Target>,
+    /// A question is on it, so its sound was played.
+    asks: Cell<bool>,
     mtm: MainThreadMarker,
 }
 
@@ -99,11 +101,20 @@ impl Pill {
         let colour = if fill == Fill::Test { NSColor::magentaColor() } else { NSColor::colorWithWhite_alpha(0.08, 0.94) };
         body.setFillColor(&colour);
         panel.setContentView(Some(&body));
-        Self { panel, body, target: Target::new(mtm, press), mtm }
+        Self { panel, body, target: Target::new(mtm, press), asks: Cell::new(false), mtm }
     }
 
     /// Shows a view, or takes the pill away. Never takes the focus.
     pub(super) fn draw(&self, view: Option<&View>) {
+        // A question waits 30 seconds and is then a no: the person may be looking elsewhere.
+        let asks = view.is_some_and(|v| v.yes.is_some());
+        if asks
+            && !self.asks.replace(asks)
+            && let Some(sound) = NSSound::soundNamed(&NSString::from_str("Glass"))
+        {
+            sound.play();
+        }
+        self.asks.set(asks);
         let Some(view) = view else {
             self.panel.orderOut(None);
             return;

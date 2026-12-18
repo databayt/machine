@@ -117,7 +117,7 @@ pub(super) fn key(app: &str, chord: &str) -> BResult<()> {
 pub(super) fn focused(app: &str) -> BResult<Option<Element>> {
     input::require_trusted()?;
     let pid = macos_apps::pid_of(app)?;
-    Ok(ax::focused_of(pid).map(|e| ax::describe(&e, 0)))
+    Ok(ax::focused_of(pid).map(|e| super::macos_ax_read::describe(&e, 0)))
 }
 
 /// What a target is right now.
@@ -133,7 +133,7 @@ pub(super) fn look(cache: &ax::Cache, app: &str, window: Option<u64>, target: Ta
         Target::Point(p) => hit::element_at(macos_apps::pid_of(app)?, p),
         Target::Focused => ax::focused_of(macos_apps::pid_of(app)?),
     };
-    Ok(found.map(|e| ax::describe(&e, 0)))
+    Ok(found.map(|e| super::macos_ax_read::describe(&e, 0)))
 }
 
 /// Brings an app to the front.
