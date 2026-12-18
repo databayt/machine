@@ -10,7 +10,7 @@ import type { Copy } from "../chat/config"
 import { loadSettings, saveSettings } from "../settings/actions"
 import { runState } from "../chat/actions"
 import { MODE_NAME, MODE_NOTE, type Mode } from "../chat/permission-pure"
-import type { PermissionMode } from "../driver/types"
+import type { PermissionMode } from "../driver/permission"
 import type { FallbackPolicy, ModelPolicy } from "../settings/types"
 import { copy } from "./config"
 

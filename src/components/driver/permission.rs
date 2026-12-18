@@ -7,7 +7,7 @@ use ts_rs::TS;
 /// chat bus asks of a reviewing agent: it may read and never change anything (Claude and Antigravity plan mode,
 /// Codex `--sandbox read-only`, opencode's plan agent; Hermes has no such mode and refuses it).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[ts(export, export_to = "driver/types.ts")]
+#[ts(export, export_to = "driver/permission.ts")]
 #[serde(rename_all = "lowercase")]
 pub enum PermissionMode {
     #[default]
