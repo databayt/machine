@@ -5,7 +5,7 @@ import { Composer } from "./composer";
 import { ContextLine } from "./context";
 import type { MenuPlacement } from "./slash";
 import { ModelPicker } from "./model-picker";
-import { RunExtras } from "./run-extras";
+import { LongAsk, RunExtras } from "./run-extras";
 import { readPick } from "./target-pure";
 import { modelMentions } from "./model-mention-pure";
 import { userPrompts } from "./recall-pure";
@@ -27,7 +27,7 @@ export function chatPanels(s: Bag21) {
     toggleSettings, isAr, startGear, draftComposed, messages, cmdData, target, pickNow, privChat, applyModelPick,
     loadCommandModels, submitText, canSend, stopJob, fill, routes, refineText, ghost, onDraft, probe, acceptChip,
     dismissChip, skillMatches, slashEntries, commandArgs, onCommandOpen, pickFormula, attachVideo, refineChip,
-    liveProps, queue, session, task, stageChat, say, setFill, fillN,
+    liveProps, queue, session, task, stageChat, say, setFill, fillN, pack,
   } = s;
   const contextLine = (
     <ContextLine
@@ -119,10 +119,12 @@ export function chatPanels(s: Bag21) {
     autoFocus: true,
   };
   /** Under both boxes: the plan this chat runs on, and Long. Not in a task's chat (it has Go long) or a film stage's. */
-  const runExtras = task || stageChat.current ? null : (
-    <RunExtras isAr={isAr} priv={privChat} repo={ctx.repo || null} say={say} restore={(text) => setFill({ text, focus: true, n: ++fillN.current })} />
+  const shown = task || stageChat.current ? null : privChat;
+  const runExtras = shown === null ? null : <RunExtras isAr={isAr} priv={shown} repo={ctx.repo || null} />;
+  const longAsk = shown === null ? null : (
+    <LongAsk isAr={isAr} priv={shown} own={pack?.data === "private"} say={say} restore={(text) => setFill({ text, focus: true, n: ++fillN.current })} />
   );
   return {
-    runExtras, contextLine, settingsProp, firstUserText, firstAnswerIndex, modelPicker, composerBase,
+    runExtras, longAsk, contextLine, settingsProp, firstUserText, firstAnswerIndex, modelPicker, composerBase,
   };
 }

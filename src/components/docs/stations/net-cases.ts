@@ -33,7 +33,7 @@ export const CASES: NetCase[] = [
   one("skill", ["A typed /skill", "مهارة مكتوبة"], ["“/check”, sent as it is", "«/check» كما هي"], { dept: "tech", repo: "kun", lane: null, words: "skill" }),
   one("refused", ["Private, on Codex", "خاص على Codex"], ["“Ask Codex to fix the login”, in Technology", "«اطلب من Codex إصلاح الدخول»، في التقنية"], { dept: "tech", repo: "hogwarts", lane: "fix", agent: "codex" }),
   one("wait", ["Private, at limit", "خاص والحد بلغ"], ["“Fix the login”, in Technology, with no Claude left", "«أصلح الدخول»، في التقنية، ولم يبقَ رصيد"], { dept: "tech", repo: "hogwarts", lane: "fix", claude: "limit" }),
-  one("overnight", ["Long, on free", "طويل على المجاني"], ["A goal that runs overnight in the catalog", "هدف يعمل طوال الليل في الكتالوج"], { dept: "rnd", repo: "catalog", sub: "curriculum", lane: null, long: true }),
+  one("overnight", ["Long, on free", "طويل على المجاني"], ["A goal that runs overnight in the catalog", "هدف يعمل طوال الليل في الكتالوج"], { dept: "rnd", repo: "catalog", sub: "curriculum", lane: null, free: true, long: true }),
   one("longown", ["Long, private", "طويل وخاص"], ["A long goal in Technology: your own Claude runs it", "هدف طويل في التقنية: ينفّذه Claude الخاص بك"], { dept: "tech", repo: "kun", sub: "desktop", lane: null, long: true }),
   one("loose", ["Two words", "كلمتان"], ["“Fix it”", "«أصلحه»"], { dept: "rnd", sub: "product", words: "loose", lane: "fix" }),
   one("offline", ["Haiku is down", "Haiku لا يجيب"], ["“Look into it”, and Haiku cannot answer", "«انظر في الأمر»، ولا يجيب Haiku"], { dept: "rnd", sub: "product", words: "loose", lane: null, haiku: false }),

@@ -314,3 +314,15 @@ fn a_lane_takes_the_three_models_and_never_fable() {
     fs::write(t.path().join("settings.json"), r#"{"lane_models":null}"#).unwrap();
     assert!(load_in(t.path()).unwrap().lane_models.is_empty());
 }
+
+#[test]
+fn every_model_and_effort_a_lane_can_hold_reaches_the_run() {
+    for model in [LaneModelName::Opus, LaneModelName::Sonnet, LaneModelName::Haiku] {
+        for effort in [LaneEffort::Low, LaneEffort::Medium, LaneEffort::High] {
+            // The route's own flags, as a pack gives them, with the lane's laid over.
+            let route = ["--model", "opus", "--effort", "high"].map(str::to_owned).to_vec();
+            let flags = crate::pack::with_override(route, false, Some(model.alias()), Some(effort.alias()));
+            assert_eq!(flags, ["--model", model.alias(), "--effort", effort.alias()]);
+        }
+    }
+}

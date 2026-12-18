@@ -3,7 +3,7 @@
 // docs/chat-net — every road a chat message can take, as a network: twelve layers from the door to the ending, the road of one message in
 // green. The selects over it try any mix (net-controls.tsx), the words beside it tell the road (net-panel.tsx), and a node opens the same
 // dialog as a card of the Chat chart, with the app's own control in it.
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
@@ -104,6 +104,16 @@ export function ChatNet({ lang }: { lang: Locale }) {
   // What Settings holds now counts on the map too, so a scenario shows the model this computer would really use.
   const base = useMemo<Case>(() => ({ ...picked, saved: { pin: live.policy === "auto" ? null : live.policy, lanes: live.lanes } }), [picked, live.policy, live.lanes])
   const [node, setNode] = useState<string | null>(null)
+  // The dialog has no trigger of its own, so the button that opened it is kept: the keyboard goes back there.
+  const opener = useRef<HTMLElement | null>(null)
+  const openNode = (id: string) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setNode(id)
+  }
+  const closeNode = () => {
+    setNode(null)
+    setTimeout(() => opener.current?.focus(), 0)
+  }
   const typed = useSentence(lang, base, light === "words")
   const mine = useRuns(light === "mine")
   const c = light === "words" && typed.preview ? settle(caseOf(typed.preview, base)) : base
@@ -139,12 +149,12 @@ export function ChatNet({ lang }: { lang: Locale }) {
         {light === "words" && <SentenceBox lang={lang} value={typed.text} onChange={typed.setText} />}
       </div>
       <div className="flex min-h-0 flex-1 gap-8">
-        <NetPanel lang={lang} walk={w} say={say} note={note} onNode={setNode} />
+        <NetPanel lang={lang} walk={w} say={say} note={note} onNode={openNode} />
         <div className="h-full shrink-0 overflow-y-auto px-1 pb-2">
-          <NetMap lang={lang} walk={w} onNode={setNode} />
+          <NetMap lang={lang} walk={w} onNode={openNode} />
         </div>
       </div>
-      {node && <NodeDialog key={node} id={node} walk={w} lang={lang} onClose={() => setNode(null)} />}
+      {node && <NodeDialog key={node} id={node} walk={w} lang={lang} onClose={closeNode} />}
     </div>
   )
 }

@@ -86,12 +86,12 @@ function long(c: Case, r: Road, priv: boolean): void {
   if (c.record) return r.stop("A long run writes to an issue, so a chat with a client record cannot start one.", "العمل الطويل يكتب على قضية، فلا تبدؤه محادثة فيها سجل عميل.")
   if (!c.repo) return r.stop("A long run needs a repo. Pick one.", "العمل الطويل يحتاج مستودعاً. اختر واحداً.")
   if (priv && c.free) return r.stop("Private work never goes to a free model.", "العمل الخاص لا يذهب أبداً إلى نموذج مجاني.")
-  if (priv) {
-    r.add("pay:plan", "Private work runs on your own Claude.", "العمل الخاص يعمل على Claude الخاص بك.")
+  if (!c.free) {
+    r.add("pay:plan", priv ? "Private work runs on your own Claude." : "You chose your own plan for it.", priv ? "العمل الخاص يعمل على Claude الخاص بك." : "اخترت له اشتراكك.")
     r.add("model:sonnet", "The build lane of kun's engine runs each step.", "مسار البناء في محرك كُن ينفّذ كل خطوة.", { value: EFFORT.medium })
     r.add("who:claude", "One step at a time, in the repo's folder.", "خطوة بعد أخرى، في مجلد المستودع.")
   } else {
-    r.add("pay:free", "A long run is free unless you choose otherwise.", "العمل الطويل مجاني ما لم تختر غير ذلك.")
+    r.add("pay:free", "Free, which is also what a long run takes when no plan is picked.", "مجاني، وهو أيضاً ما يأخذه العمل الطويل حين لا تختار اشتراكاً.")
     r.add("model:own", "The free pool picks the model.", "تختار المجموعة المجانية النموذج.")
     r.add("who:free", "A step that fails twice gets one try on your own Claude.", "الخطوة التي تفشل مرتين تأخذ محاولة واحدة على Claude الخاص بك.")
   }

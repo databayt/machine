@@ -10,12 +10,12 @@ import type { Bag } from "./chat-bag";
 
 export function ChatHome({
   isAr, resumed, t, warmer, composerBase, prompt, hint, onPickOption, onSkipSlot, setIntentView, intentControl,
-  runExtras, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, settingsOpen, intentList, options, more, turnByKey,
+  runExtras, longAsk, contextLine, task, privChat, lang, draft, afterSubmit, askSummary, settingsOpen, intentList, options, more, turnByKey,
   pickTurn, pickOption, dismissOption, editOption, busy, running, intentView,
 }: Pick<
   Bag,
   | "isAr" | "resumed" | "t" | "warmer" | "composerBase" | "prompt" | "hint" | "onPickOption" | "onSkipSlot"
-  | "setIntentView" | "intentControl" | "runExtras" | "contextLine" | "task" | "privChat" | "lang" | "draft" | "afterSubmit"
+  | "setIntentView" | "intentControl" | "runExtras" | "longAsk" | "contextLine" | "task" | "privChat" | "lang" | "draft" | "afterSubmit"
   | "askSummary" | "settingsOpen" | "intentList" | "options" | "more" | "turnByKey" | "pickTurn" | "pickOption"
   | "dismissOption" | "editOption" | "busy" | "running" | "intentView"
 >) {
@@ -46,6 +46,7 @@ export function ChatHome({
         />
         {contextLine}
         {runExtras}
+        {longAsk}
         {task && !privChat && (
           <SubmitWork lang={lang} task={task} draft={() => draft.current} onDone={afterSubmit} onAskSummary={askSummary} />
         )}

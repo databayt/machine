@@ -8,7 +8,7 @@ use ts_rs::TS;
 /// A lane's model. Never Fable: it bills credits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
-#[ts(export, export_to = "settings/types.ts")]
+#[ts(export, export_to = "settings/lane-models.ts")]
 pub enum LaneModelName {
     Opus,
     Sonnet,
@@ -17,7 +17,7 @@ pub enum LaneModelName {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
-#[ts(export, export_to = "settings/types.ts")]
+#[ts(export, export_to = "settings/lane-models.ts")]
 pub enum LaneEffort {
     Low,
     Medium,
@@ -27,7 +27,7 @@ pub enum LaneEffort {
 /// What is saved for one lane; a null part stays kun's.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(default)]
-#[ts(export, export_to = "settings/types.ts")]
+#[ts(export, export_to = "settings/lane-models.ts")]
 pub struct LaneModel {
     pub model: Option<LaneModelName>,
     pub effort: Option<LaneEffort>,

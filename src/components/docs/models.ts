@@ -2,7 +2,8 @@
 // Pure (node --test src/components/docs/models.test.ts): the live values come in as `Live` (use-models.ts), the controls that change them are
 // the app's own (model-panel.tsx).
 import { AGENTS, KUN, type Pick, type Target } from "../chat/target-pure.ts"
-import type { FallbackPolicy, FrontMode, LaneModel, ModelPolicy } from "../settings/types.ts"
+import type { LaneModel } from "../settings/lane-models.ts"
+import type { FallbackPolicy, FrontMode, ModelPolicy } from "../settings/types.ts"
 import type { Text } from "./config.ts"
 
 /** What the app is set to now. The defaults are the app's own, for a browser and until the settings are read. */

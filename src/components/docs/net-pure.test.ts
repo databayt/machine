@@ -193,3 +193,11 @@ test("what Settings holds counts: your pick, then the fixed model, then the lane
   assert.deepEqual(of({ model: "haiku", effort: "high", saved: { pin: "opus", lanes } }), { route: "do", model: "haiku", effort: "high" })
   assert.deepEqual(of({ lane: "ask", saved: { pin: null, lanes } }), { route: "quick", model: "sonnet", effort: "high" })
 })
+
+test("the plan you pick pays for a long run, as the app passes it on", () => {
+  const long = (free: boolean, dept: string) => ids({ ...CASE, dept, repo: "kun", long: true, free })
+  assert.ok(long(true, "marketing").includes("who:free") && !long(true, "marketing").includes("pay:plan"))
+  assert.ok(long(false, "marketing").includes("who:claude") && !long(false, "marketing").includes("pay:free"))
+  assert.ok(long(false, "tech").includes("who:claude"))
+  assert.ok(long(true, "tech").includes("end:stop"), "private work on Free is refused")
+})

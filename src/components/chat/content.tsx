@@ -91,6 +91,7 @@ export default function ChatContent(props: ChatProps) {
               setIntentView={s.setIntentView}
               intentControl={s.intentControl}
               runExtras={s.runExtras}
+              longAsk={s.longAsk}
               contextLine={s.contextLine}
               task={s.task}
               privChat={s.privChat}
@@ -173,6 +174,7 @@ export default function ChatContent(props: ChatProps) {
           suggested={s.suggested}
           keepEnd={s.keepEnd}
           runExtras={s.runExtras}
+          longAsk={s.longAsk}
           contextLine={s.contextLine}
           task={s.task}
           privChat={s.privChat}

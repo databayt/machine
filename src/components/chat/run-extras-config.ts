@@ -11,10 +11,15 @@ export const extras = {
   whyRepo: { en: "Long needs a repo. Choose one.", ar: "يحتاج التشغيل الطويل إلى مستودع. اختر واحداً." },
   askTitle: { en: "Start a long run?", ar: "أنبدأ تشغيلاً طويلاً؟" },
   ask: {
-    en: "It opens a GitHub issue with these words (in {repo}, or in the private repo when the department is private). Anyone who can see that repo can read them. Then this computer works on it alone for up to 8 hours. Only these words go, not this chat.",
-    ar: "يفتح قضية على GitHub بهذه الكلمات (في {repo}، أو في المستودع الخاص إن كان القسم خاصاً). ويقرؤها كل من يرى ذلك المستودع. ثم يعمل عليها هذا الحاسوب وحده حتى 8 ساعات. تذهب هذه الكلمات وحدها، لا هذه المحادثة.",
+    en: "It opens a GitHub issue with these words in {repo}. Anyone who can see that repo can read them. Then this computer works on it alone for up to 8 hours. Only these words go, not this chat.",
+    ar: "يفتح قضية على GitHub بهذه الكلمات في {repo}. ويقرؤها كل من يرى ذلك المستودع. ثم يعمل عليها هذا الحاسوب وحده حتى 8 ساعات. تذهب هذه الكلمات وحدها، لا هذه المحادثة.",
   },
-  byFree: { en: "It runs on free models; a step that fails twice gets one try on your Claude. A private department runs on Claude only.", ar: "يعمل على نماذج مجانية، والخطوة التي تفشل مرتين تأخذ محاولة واحدة على Claude الخاص بك. والقسم الخاص يعمل على Claude وحده." },
+  askPrivate: {
+    en: "This department is private, so the issue with these words goes to the company's private repo. Then this computer works in {repo} alone for up to 8 hours. Only these words go, not this chat.",
+    ar: "هذا القسم خاص، فتذهب القضية بهذه الكلمات إلى مستودع الشركة الخاص. ثم يعمل هذا الحاسوب وحده في {repo} حتى 8 ساعات. تذهب هذه الكلمات وحدها، لا هذه المحادثة.",
+  },
+  noFree: { en: "This department is private, so it never runs on a free model. Change Free to your plan to start.", ar: "هذا القسم خاص، فلا يعمل أبداً على نموذج مجاني. غيّر «مجاني» إلى اشتراكك لتبدأ." },
+  byFree: { en: "It runs on free models; a step that fails twice gets one try on your Claude.", ar: "يعمل على نماذج مجانية، والخطوة التي تفشل مرتين تأخذ محاولة واحدة على Claude الخاص بك." },
   byPaid: { en: "It runs on your Claude plan.", ar: "يعمل على اشتراك Claude الخاص بك." },
   left: { en: "What you attached does not go along.", ar: "ما أرفقته لا يذهب معها." },
   start: { en: "Start", ar: "ابدأ" },

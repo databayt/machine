@@ -2,6 +2,7 @@
 import type { PermissionMode } from "../driver/permission";
 import type { DriverKind } from "../driver/types";
 import type { Brain } from "../model/types";
+import type { LaneModel } from "./lane-models";
 
 /**
  * What a run does when Claude is unavailable (usage limit, signed out, no subscription).
@@ -12,18 +13,6 @@ export type FallbackPolicy = "auto" | "ask" | "off";
  * Who reads a new chat's first message before it reaches the person's Claude plan (Settings, beside "Send to").
  */
 export type FrontMode = "haiku" | "local" | "both" | "off";
-
-export type LaneEffort = "low" | "medium" | "high";
-
-/**
- * What is saved for one lane; a null part stays kun's.
- */
-export type LaneModel = { model: LaneModelName | null, effort: LaneEffort | null, };
-
-/**
- * A lane's model. Never Fable: it bills credits.
- */
-export type LaneModelName = "opus" | "sonnet" | "haiku";
 
 /**
  * The model Settings pins runs to. Never Fable.

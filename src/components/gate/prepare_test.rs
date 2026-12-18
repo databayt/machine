@@ -512,3 +512,14 @@ fn a_lane_carries_the_model_the_person_saved_for_it() {
     let choice = lane.choices.iter().find(|c| c.id == lane.id).unwrap();
     assert_eq!((lane.id.as_str(), choice.model.as_deref(), choice.effort.as_deref()), ("fix", Some("sonnet"), Some("low")));
 }
+
+#[test]
+fn a_preview_names_the_lane_and_its_scores_as_a_send_would() {
+    // Exactly what Docs sends (docs/preview.ts previewInput): a full first message in preview mode.
+    let sent = |preview: bool| done(run(&input(&json!({ "raw": "fix the broken page", "preview": preview })), &laned()));
+    let (shown, real) = (sent(true), sent(false));
+    assert_eq!(lane_of(&shown), Some("fix"));
+    assert_eq!(shown.lane_scores.len(), 11);
+    assert_eq!((lane_of(&shown), &shown.lane_scores, &shown.route), (lane_of(&real), &real.lane_scores, &real.route));
+    assert!(shown.line.is_none(), "a preview leaves no line");
+}

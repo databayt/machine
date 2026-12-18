@@ -10,7 +10,8 @@ import { MenuSelect } from "../chat/department-select"
 import { intentLanes } from "../gate/actions"
 import type { LaneChoice } from "../gate/types"
 import { loadSettings, saveSettings } from "../settings/actions"
-import type { LaneModel, ModelPolicy } from "../settings/types"
+import type { LaneModel } from "../settings/lane-models"
+import type { ModelPolicy } from "../settings/types"
 import { copy } from "./config"
 
 const MODELS = ["opus", "sonnet", "haiku"] as const
