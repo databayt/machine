@@ -7,6 +7,7 @@
 //! The script runs as argv, never through a shell, with a timeout and `kill_on_drop`; parsing is pure.
 
 pub mod aware;
+pub mod company;
 
 mod actions;
 mod config;

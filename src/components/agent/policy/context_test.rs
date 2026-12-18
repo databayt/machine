@@ -173,3 +173,18 @@ fn a_symlinked_skill_folder_is_found() {
     let found = skills::discover(&tmp("sk-link-cwd"), Some(&home));
     assert_eq!(found.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["linked"]);
 }
+
+#[test]
+fn standing_rules_are_loaded_last_and_rules_for_some_files_are_pointed_at() {
+    let home = tmp("rules-home");
+    let cwd = home.join("app");
+    write(&home.join(".claude/rules/b.md"), "# Work on main");
+    write(&home.join(".claude/rules/a.md"), "---\ntitle: x\n---\n\nMentions paths: in prose");
+    write(&home.join(".claude/rules/rust/rust.md"), "---\npaths: [\"**/*.rs\"]\n---\nRUST ONLY");
+    write(&home.join(".claude/rules/notes.txt"), "NOT A RULE");
+    write(&cwd.join("CLAUDE.md"), "APP RULES");
+    let m = context::memory(&cwd, Some(&home), MEMORY_CAP);
+    let at = |s: &str| m.find(s).unwrap_or_else(|| panic!("{s} missing in {m}"));
+    assert!(at("APP RULES") < at("in prose") && at("in prose") < at("Work on main"), "{m}");
+    assert!(!m.contains("RUST ONLY") && !m.contains("NOT A RULE") && m.contains("(1 more rules under"), "{m}");
+}

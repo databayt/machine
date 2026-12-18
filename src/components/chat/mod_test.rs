@@ -1849,3 +1849,17 @@ fn a_skill_goes_first_and_unchanged_and_the_context_moves_to_the_system_prompt()
     bad.extra_args = vec!["--append-system-prompt".into(), "x".repeat(driver::PROSE_MAX + 1)];
     assert!(driver::validate_extras(&bad).is_err());
 }
+
+#[test]
+fn every_agent_here_gets_the_public_facts_and_only_claude_the_full_block() {
+    use super::opening::AwareBlocks;
+    let b = AwareBlocks { own: Some("full".into()), public: Some("public".into()) };
+    assert_eq!(b.pick(DriverKind::Claude, Brain::Claude, true), Some("full"));
+    assert_eq!(b.pick(DriverKind::Claude, Brain::Nvidia, true), Some("public"));
+    for k in [DriverKind::Codex, DriverKind::Opencode, DriverKind::Agy, DriverKind::Hermes, DriverKind::Free, DriverKind::Native] {
+        assert_eq!(b.pick(k, Brain::Claude, true), Some("public"), "{k:?}");
+        assert_eq!(b.pick(k, Brain::Claude, false), None, "{k:?}");
+    }
+    assert_eq!(b.pick(DriverKind::Web, Brain::Claude, true), None);
+    assert_eq!(AwareBlocks::default().pick(DriverKind::Codex, Brain::Claude, true), None);
+}

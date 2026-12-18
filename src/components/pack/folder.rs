@@ -39,7 +39,7 @@ pub fn brain_rule(kun: &Path) -> String {
 pub fn company_brief(kun: &Path) -> Option<String> {
     fs::read_to_string(kun.join("departments/_shared/company.md"))
         .ok()
-        .map(|t| t.trim().to_owned())
+        .map(|t| crate::gabriel::company::brief_of(kun, t.trim()))
         .filter(|t| !t.is_empty())
 }
 

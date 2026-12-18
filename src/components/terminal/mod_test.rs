@@ -627,18 +627,6 @@ fn only_claude_and_the_persons_own_shell_are_told_about_the_company() {
 }
 
 #[test]
-fn the_sprint_is_the_one_that_runs_today() {
-    use super::brief::sprint_on;
-    let json = r#"{"sprints":[{"number":3,"goal":{"en":"old"},"start":"2026-11-29","end":"2026-12-12"},{"number":4,"goal":{"en":"One film","ar":"x"},"start":"2026-12-13","end":"2026-12-26"}]}"#;
-    let day = |d: &str| crate::calendar::civil::parse_day(d).unwrap();
-    let s = sprint_on(json, day("2026-12-18")).unwrap();
-    assert_eq!((s.number, s.goal.as_str(), s.days_left), (4, "One film", 8));
-    assert_eq!(sprint_on(json, day("2026-12-26")).unwrap().days_left, 0);
-    assert!(sprint_on(json, day("2026-12-27")).is_none());
-    assert!(sprint_on("{", 0).is_none() && sprint_on("{}", 0).is_none());
-}
-
-#[test]
 fn the_brief_is_one_private_file_and_nothing_to_say_is_no_file() {
     use super::brief::{text, write};
     assert_eq!(text(None, None), None);

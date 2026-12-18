@@ -28,7 +28,7 @@ use super::notice::{
 };
 use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, route_for, web_seat};
 use super::prompt::{
-    Around, add_system, aware_for, compose, context_line, handoff_block, memory_for, route_line_for, with_context,
+    Around, add_system, compose, context_line, handoff_block, memory_for, route_line_for, with_context,
 };
 use super::repo::{block_path_here, validate_repo};
 use super::opening::opening_blocks;
@@ -199,7 +199,7 @@ pub(super) async fn ask_turn(
         } else {
             let around = Around {
                 memory: memory_for(memory_block.as_deref(), kind, setup.brain, false, !resumed),
-                aware: aware_for(aware_block.as_deref(), kind, setup.brain, false, !resumed, settings.aware),
+                aware: aware_block.pick(kind, setup.brain, !resumed),
                 machine: machine_block.as_deref(),
                 context: context.as_deref(),
                 route_line: &route_line,
@@ -222,7 +222,7 @@ pub(super) async fn ask_turn(
         let text = if alt_seat.is_some() {
             with_context(prompt.clone(), seat_context.as_deref())
         } else {
-            let around = Around { machine: machine_block.as_deref(), context: context.as_deref(), route_line: &route_line, ..Around::default() };
+            let around = Around { aware: aware_block.pick(alt, setup.brain, true), machine: machine_block.as_deref(), context: context.as_deref(), route_line: &route_line, ..Around::default() };
             compose(&prompt, &inputs, alt, false, &setup.suffix, &around).0
         };
         let (extras, env) = if alt_seat.is_some() { (Vec::new(), Vec::new()) } else { (setup.extras, setup.env) };

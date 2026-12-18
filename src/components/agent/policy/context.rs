@@ -74,8 +74,26 @@ fn cut(text: &str, n: usize) -> (String, bool) {
     if text.chars().count() <= n { (text.to_owned(), false) } else { (text.chars().take(n).collect(), true) }
 }
 
+/// Whether a rule file's front matter names the files it is for (`paths:`), so it is not a standing rule.
+fn scoped(text: &str) -> bool {
+    text.trim_start().strip_prefix("---").and_then(|t| t.split_once("\n---")).is_some_and(|(head, _)| head.lines().any(|l| l.starts_with("paths:")))
+}
+
+/// The rule files under `dir`, by name, one folder deep: `(standing, for some files only)`.
+fn rules(dir: &Path) -> (Vec<PathBuf>, usize) {
+    let list = |d: &Path| -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> = std::fs::read_dir(d).map(|r| r.filter_map(|e| Some(e.ok()?.path())).collect()).unwrap_or_default();
+        v.sort();
+        v
+    };
+    let files = list(dir).into_iter().flat_map(|p| if p.is_dir() { list(&p) } else { vec![p] }).filter(|p| p.extension().is_some_and(|e| e == "md"));
+    let (some, standing): (Vec<PathBuf>, Vec<PathBuf>) = files.partition(|f| std::fs::read_to_string(f).is_ok_and(|t| scoped(&t)));
+    (standing, some.len())
+}
+
 /// The memory files, outermost first: `~/.claude/CLAUDE.md`, then `CLAUDE.md` and `AGENTS.md` of each folder from
-/// the top of `cwd`'s path under the home folder down to `cwd`. Each is wrapped with its path and cut at 20,000
+/// the top of `cwd`'s path under the home folder down to `cwd`, then the standing rules of `~/.claude/rules` (last, so
+/// the project's own files are never the ones left out). A rule for some files only is pointed at, not loaded. Each is wrapped with its path and cut at 20,000
 /// characters; the whole stops at `cap` characters. Empty when there are none.
 #[must_use]
 pub fn memory(cwd: &Path, home: Option<&Path>, cap: usize) -> String {
@@ -88,6 +106,9 @@ pub fn memory(cwd: &Path, home: Option<&Path>, cap: usize) -> String {
     for d in dirs {
         files.extend(["CLAUDE.md", "AGENTS.md"].iter().map(|n| d.join(n)));
     }
+    let rules_dir = home.map(|h| h.join(".claude/rules")).unwrap_or_default();
+    let (standing, some) = rules(&rules_dir);
+    files.extend(standing);
     let (mut out, mut left, mut seen) = (String::new(), cap, Vec::<PathBuf>::new());
     for f in files {
         let real = std::fs::canonicalize(&f).unwrap_or_else(|_| f.clone());
@@ -106,6 +127,9 @@ pub fn memory(cwd: &Path, home: Option<&Path>, cap: usize) -> String {
         let (body, cut_off) = cut(text.trim(), FILE_CAP.min(left));
         left -= body.chars().count();
         let _ = writeln!(out, "<memory path=\"{}\">\n{body}{}\n</memory>", f.display(), if cut_off { "\n[cut: file too long]" } else { "" });
+    }
+    if some > 0 {
+        let _ = writeln!(out, "({some} more rules under {} each hold for some files only: before you change a file, read the ones whose `paths` match it.)", rules_dir.display());
     }
     if out.is_empty() {
         return out;

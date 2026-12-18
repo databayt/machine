@@ -8,12 +8,6 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
-};
-
-use crate::{
-    calendar::civil::parse_day,
-    gabriel::aware::{self, Aware, AwareSprint},
 };
 
 /// The variable the hook reads.
@@ -24,23 +18,6 @@ const CLAUDE_LANE: &str = "c";
 /// Whether this lane may be told: Claude, or a plain shell where the person starts it themselves. Pure.
 pub(super) fn told(lane: &str) -> bool {
     lane == CLAUDE_LANE || lane == "local"
-}
-
-/// The sprint that runs on day `today` (days since 1970) in kun's `departments/sprint.json`; none between sprints. Pure.
-pub(super) fn sprint_on(json: &str, today: i64) -> Option<AwareSprint> {
-    let v: serde_json::Value = serde_json::from_str(json).ok()?;
-    v["sprints"].as_array()?.iter().find_map(|s| {
-        let day = |k: &str| s[k].as_str().and_then(parse_day);
-        let (start, end) = (day("start")?, day("end")?);
-        if !(start..=end).contains(&today) {
-            return None;
-        }
-        Some(AwareSprint {
-            number: u32::try_from(s["number"].as_u64()?).ok()?,
-            goal: s["goal"]["en"].as_str().or_else(|| s["goal"]["ar"].as_str()).unwrap_or_default().to_owned(),
-            days_left: u32::try_from(end - today).ok()?,
-        })
-    })
 }
 
 /// The two blocks as one text; none when both are empty. Pure.
@@ -72,14 +49,7 @@ pub(super) fn prepare(lane: &str) -> Option<PathBuf> {
     }
     let settings = crate::settings::load().ok()?;
     let dept = crate::profile::effective_department(&crate::profile::current().ok()?.profile, &settings.department);
-    let today = i64::try_from(SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs() / 86_400).ok()?;
-    let block = if settings.aware {
-        let sprint = fs::read_to_string(crate::pack::kun_dir().ok()?.join("departments/sprint.json")).ok().and_then(|j| sprint_on(&j, today));
-        let a = Aware { dept: dept.clone(), sprint, ..Aware::default() };
-        aware::render(&aware::with_lead(a, aware::lead_from_kun(&dept, &settings.login)))
-    } else {
-        None
-    };
+    let block = settings.aware.then(|| crate::gabriel::company::public_block(&dept, &settings.login)).flatten();
     let memory = crate::memory::inject::block("", Some(dept.as_str()).filter(|d| !d.is_empty()));
     write(&crate::pack::machine_dir().ok()?.join("brief"), &text(block, memory)?).ok()
 }
