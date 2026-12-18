@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub(super) use super::permission::PermissionMode;
 use super::blocked::{BlockedFix, BlockedWhy};
+use super::edit::Edit;
 use serde_json::Value;
 use ts_rs::TS;
 
@@ -160,6 +161,10 @@ pub enum Event {
         lines: u32,
         /// `preview` is a change: its lines start with `+`, `-` or a space.
         diff: bool,
+        /// What an edit did to its file, for Rust alone (`ending/`): never sent to the page and never saved.
+        #[serde(skip)]
+        #[ts(skip)]
+        edit: Option<Box<Edit>>,
     },
     /// Which route one turn took: written by `chat::ask` right before the spawn.
     Route {

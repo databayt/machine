@@ -18,9 +18,28 @@ async fn ending_close(job: String) -> Option<Ending> {
         return Some(e);
     }
     let (fold, private) = runs().take(&job)?;
-    let ending = tauri::async_runtime::spawn_blocking(move || verify::ending(&fold, &crate::repos::local_dirs(), private)).await.ok().flatten()?;
-    runs().keep(&job, &ending);
+    let ending = tauri::async_runtime::spawn_blocking(move || verify::ending(&fold, &crate::repos::local_dirs(), private).map(|e| (e, fold.edits))).await.ok().flatten()?;
+    let (ending, edits) = ending;
+    runs().keep(&job, &ending, edits);
     Some(ending)
+}
+
+/// `ending_diff` — what run `job` changed in the file at `index` of its card.
+#[tauri::command]
+async fn ending_diff(job: String, index: usize) -> Result<String, EndingError> {
+    let (edits, paths) = runs().edits(&job)?;
+    let path = paths.get(index).ok_or(EndingError::Gone)?;
+    Ok(edits.diff(path))
+}
+
+/// `ending_undo` — puts every file on the card back as it was before run `job`, or none when one of them changed since.
+#[tauri::command]
+async fn ending_undo(job: String) -> Result<(), EndingError> {
+    let (edits, paths) = runs().edits(&job)?;
+    runs().claim_undo(&job)?;
+    let done = tauri::async_runtime::spawn_blocking(move || edits.undo(&paths)).await.unwrap_or_else(|e| Err(failed(&e)));
+    runs().undone(&job, done.is_ok());
+    done
 }
 
 /// `ending_draft` — what filing open item `index` would send, and the issues that may already say it. Nothing is sent.
@@ -49,5 +68,5 @@ async fn ending_file(job: String, index: usize, title: String, repo: String, own
 }
 
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![ending_close, ending_draft, ending_file]
+    tauri::generate_handler![ending_close, ending_diff, ending_undo, ending_draft, ending_file]
 }

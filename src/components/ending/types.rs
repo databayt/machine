@@ -52,11 +52,31 @@ pub struct OpenItem {
     pub from: OpenFrom,
 }
 
+/// One file a run changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "ending/types.ts")]
+pub struct FileChange {
+    pub name: String,
+    pub path: String,
+    #[ts(type = "number")]
+    pub added: usize,
+    #[ts(type = "number")]
+    pub removed: usize,
+    /// The run made it.
+    pub made: bool,
+}
+
 /// How a run ended, ready to draw.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export, export_to = "ending/types.ts")]
 pub struct Ending {
     pub proof: Vec<Proof>,
+    /// The files behind the `files` row.
+    pub files: Vec<FileChange>,
+    /// Whether they can be put back: every edit is known and none of it was committed.
+    pub can_undo: bool,
+    /// They were put back.
+    pub undone: bool,
     pub open: Vec<OpenItem>,
     pub next: Option<String>,
     /// Whether an open item may become an issue: never in a private chat.
@@ -111,6 +131,8 @@ pub enum EndingError {
     Private,
     #[error("this chat's ending is no longer open; ask again to get a new one")]
     Gone,
+    #[error("{0} was changed again after this, so nothing was undone")]
+    Changed(String),
     #[error("{0}")]
     Invalid(&'static str),
     #[error("kun's issue script is not on this computer")]

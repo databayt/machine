@@ -55,7 +55,7 @@ fn claude_stream_normalizes() {
                 summary: Some("/tmp/kun/pricing.md".into()),
                 line: None
             },
-            Event::ToolResult { id: "t1".into(), ok: true, preview: "$6.40 per student per year".into(), lines: 1, diff: false },
+            Event::ToolResult { id: "t1".into(), ok: true, preview: "$6.40 per student per year".into(), lines: 1, diff: false, edit: None },
             Event::Text {
                 text: "عرض السعر جاهز.".into()
             },

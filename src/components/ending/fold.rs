@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{block::{self, Said}, checks, config::{MAX_LINKS, MAX_STEPS}};
+use super::{block::{self, Said}, checks, config::{MAX_LINKS, MAX_STEPS}, undo::Edits};
 use crate::driver::Event;
 
 /// A path that long may have lost its end.
@@ -34,6 +34,7 @@ pub(super) struct Fold {
     answer: String,
     pub(super) windows: Vec<Window>,
     pub(super) files: BTreeSet<String>,
+    pub(super) edits: Edits,
     /// Each check's name and how its last run ended, in the order they were last run.
     pub(super) checks: Vec<(String, bool)>,
     pub(super) links: Vec<String>,
@@ -86,7 +87,11 @@ impl Fold {
                     None => self.window(&Step { from: self.last, ..step }, "", now),
                 }
             }
-            Event::ToolResult { id, ok, preview, .. } => {
+            Event::ToolResult { id, ok, preview, edit, .. } => {
+                if let Some(edit) = edit {
+                    self.files.insert(edit.path.clone());
+                    self.edits.push(edit);
+                }
                 if let Some(step) = self.open.remove(id) {
                     self.finish(&step, *ok, preview, now);
                 }

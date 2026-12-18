@@ -14,6 +14,7 @@ mod fold;
 mod registry;
 mod spoken;
 mod types;
+mod undo;
 mod verify;
 
 pub use registry::note;

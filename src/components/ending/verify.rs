@@ -106,7 +106,9 @@ pub(super) fn ending(fold: &Fold, dirs: &[PathBuf], private: bool) -> Option<End
         .map(|c| Proof { kind: ProofKind::Commit, text: c.subject, repo: Some(c.repo), sha: Some(c.sha.chars().take(7).collect()), count: 1, ok: c.pushed })
         .collect();
     proof.reverse();
-    proof.extend(files_row(&fold.files.iter().filter(|p| kept(p)).collect::<Vec<_>>()));
+    let committed = !proof.is_empty();
+    let paths: Vec<String> = fold.files.iter().filter(|p| kept(p)).cloned().collect();
+    proof.extend(files_row(&paths.iter().collect::<Vec<_>>()));
     let checks = &fold.checks[fold.checks.len().saturating_sub(MAX_CHECKS)..];
     proof.extend(checks.iter().map(|(n, ok)| row(ProofKind::Check, n.clone(), *ok)));
     proof.extend(fold.links.iter().map(|u| row(ProofKind::Link, u.clone(), true)));
@@ -118,5 +120,6 @@ pub(super) fn ending(fold: &Fold, dirs: &[PathBuf], private: bool) -> Option<End
         return None;
     }
     let (say_en, say_ar) = spoken::sentences(&proof, &open, said.next.as_deref());
-    Some(Ending { proof, open, next: said.next, can_file: !private, say_en, say_ar })
+    let files = paths.iter().map(|p| fold.edits.change(p)).collect();
+    Some(Ending { proof, files, can_undo: !committed && fold.edits.can_undo(&paths), undone: false, open, next: said.next, can_file: !private, say_en, say_ar })
 }

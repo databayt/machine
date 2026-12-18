@@ -4,7 +4,7 @@ use super::{
     block, checks, file,
     fold::Fold,
     registry::Runs,
-    types::{EndingError, OpenFrom, OpenItem, Proof, ProofKind},
+    types::{Ending, EndingError, OpenFrom, OpenItem, Proof, ProofKind},
     verify,
 };
 use crate::driver::Event;
@@ -14,7 +14,7 @@ fn tool(id: &str, name: &str, summary: &str) -> Event {
 }
 
 fn result(id: &str, ok: bool, preview: &str) -> Event {
-    Event::ToolResult { id: id.into(), ok, preview: preview.into(), lines: 1, diff: false }
+    Event::ToolResult { id: id.into(), ok, preview: preview.into(), lines: 1, diff: false, edit: None }
 }
 
 fn text(t: &str) -> Event {
@@ -165,7 +165,7 @@ fn a_private_run_files_nothing() {
     let (fold, private) = runs.take("open").unwrap();
     let e = verify::ending(&fold, &[], private).unwrap();
     assert!(e.can_file);
-    runs.keep("open", &e);
+    runs.keep("open", &e, crate::ending::undo::Edits::default());
     assert_eq!(runs.item("open", 0).unwrap(), ("Call the school".to_owned(), Some("kun".to_owned())));
     assert!(matches!(runs.item("open", 1), Err(EndingError::Gone)));
     assert!(matches!(runs.item("none", 0), Err(EndingError::Gone)));
@@ -197,4 +197,37 @@ fn one_sentence_is_enough_to_hear() {
     assert_eq!(ar, "تم: تعديلان محفوظان، والفحوص نجحت، والخطوة التالية: deploy it.");
     let open = [OpenItem { text: "a".into(), from: OpenFrom::Agent }, OpenItem { text: "b".into(), from: OpenFrom::Agent }];
     assert_eq!(super::spoken::sentences(&[], &open, None), ("2 things still open.".to_owned(), "بقي أمران.".to_owned()));
+}
+
+#[test]
+fn an_edit_on_the_wire_reaches_the_card_and_undoes_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("a.txt");
+    std::fs::write(&file, "two\n").unwrap();
+    let path = file.display().to_string();
+    let call = serde_json::json!({ "type": "assistant", "message": { "content": [{ "type": "tool_use", "id": "t", "name": "Edit", "input": { "file_path": path } }] } });
+    let done = serde_json::json!({ "type": "user", "message": { "content": [{ "type": "tool_result", "tool_use_id": "t", "content": "ok" }] },
+        "tool_use_result": { "filePath": path, "structuredPatch": [{ "oldStart": 1, "oldLines": 1, "newStart": 1, "newLines": 1, "lines": ["-one", "+two"] }] } });
+    let mut runs = Runs::default();
+    for line in [call, done] {
+        for e in crate::driver::parse_line(crate::driver::DriverKind::Claude, &line.to_string()) {
+            // The page never sees what Rust keeps for the undo.
+            assert!(!serde_json::to_string(&e).unwrap().contains("hunks"));
+            runs.push("j", false, None, &e, 1);
+        }
+    }
+    let (fold, _) = runs.take("j").unwrap();
+    // Built by hand: `verify` leaves files in a temporary folder out of a card.
+    let paths: Vec<String> = fold.files.iter().cloned().collect();
+    let files = paths.iter().map(|p| fold.edits.change(p)).collect();
+    let ending = Ending { proof: Vec::new(), files, can_undo: fold.edits.can_undo(&paths), undone: false, open: Vec::new(), next: None, can_file: true, say_en: String::new(), say_ar: String::new() };
+    assert_eq!((ending.files.len(), ending.files[0].added, ending.files[0].removed, ending.can_undo), (1, 1, 1, true));
+    runs.keep("j", &ending, fold.edits);
+    let (edits, paths) = runs.edits("j").unwrap();
+    runs.claim_undo("j").unwrap();
+    assert!(runs.claim_undo("j").is_err(), "a second press does nothing");
+    edits.undo(&paths).unwrap();
+    runs.undone("j", true);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "one\n");
+    assert!(runs.ended("j").unwrap().undone);
 }

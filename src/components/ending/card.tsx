@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button"
 
 import { openExternal } from "../brainstorm/actions"
 import { endingClose } from "./actions"
-import { copy, filesLine, shortLink } from "./config"
+import { copy, shortLink } from "./config"
 import { FileForm } from "./file-form"
+import { FilesRow } from "./files-row"
 import type { Ending, Proof } from "./types"
 
 function Part({ name, children }: { name: string; children: React.ReactNode }) {
@@ -48,7 +49,7 @@ export function EndingCard({ job, isAr, onNext }: { job: string; isAr: boolean; 
   const checks = ending.proof.filter((p) => p.kind === "check")
   const done = ending.proof.filter((p) => p.kind !== "check")
   const row = (p: Proof) => {
-    if (p.kind === "files") return <bdi>{filesLine(p.count, p.text, isAr)}</bdi>
+    if (p.kind === "files") return <FilesRow job={job} proof={p} ending={ending} isAr={isAr} />
     if (p.kind === "link") return <Address url={p.text}>{shortLink(p.text)}</Address>
     return (
       <>

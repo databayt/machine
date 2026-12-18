@@ -13,6 +13,12 @@ export async function endingClose(job: string): Promise<Ending | null> {
   }
 }
 
+/** What the run changed in file `index` of its card. */
+export const endingDiff = (job: string, index: number): Promise<string> => invoke<string>("plugin:ending|ending_diff", { job, index })
+
+/** Puts every file on the card back. Rejects with the reason, and then nothing was changed. */
+export const endingUndo = (job: string): Promise<void> => invoke<void>("plugin:ending|ending_undo", { job })
+
 /** What filing open item `index` would send. Nothing is sent. Rejects with the reason. */
 export const endingDraft = (job: string, index: number): Promise<Draft> => invoke<Draft>("plugin:ending|ending_draft", { job, index })
 

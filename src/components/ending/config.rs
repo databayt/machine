@@ -17,5 +17,9 @@ pub(super) const SLACK_MS: u64 = 2_000;
 pub(super) const FILE_TIMEOUT: Duration = Duration::from_mins(1);
 /// Clones looked at in parallel.
 pub(super) const THREADS: usize = 8;
+/// What is kept of a run's edits, to show and undo them.
+pub(super) const KEEP_BYTES: usize = 8 * 1024 * 1024;
+/// The longest diff a card shows, in characters.
+pub(super) const DIFF_MAX: usize = 20_000;
 /// The block an agent may close with.
 pub(super) const BLOCK: &str = "kun-ending";

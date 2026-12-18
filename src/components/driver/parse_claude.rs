@@ -3,6 +3,7 @@
 
 use serde_json::Value;
 
+use super::edit::edit_of;
 use super::{
     Event,
     config::{RESULT_MAX, RESULT_READ},
@@ -78,13 +79,14 @@ pub(crate) fn blocks(v: &Value) -> Vec<Event> {
 fn result(part: &Value, extra: &Value) -> Option<Event> {
     let id = text_of(&part["tool_use_id"])?;
     let ok = part["is_error"] != true;
+    let edit = if ok { edit_of(extra).map(Box::new) } else { None };
     if ok && let Some(patch) = patch_of(extra) {
         let (preview, lines) = head(&patch);
-        return Some(Event::ToolResult { id, ok, preview, lines, diff: true });
+        return Some(Event::ToolResult { id, ok, preview, lines, diff: true, edit });
     }
     // A read says how long the file part is; its text stays with the agent.
     if ok && let Some(n) = extra["file"]["numLines"].as_u64() {
-        return Some(Event::ToolResult { id, ok, preview: String::new(), lines: u32::try_from(n).unwrap_or(u32::MAX), diff: false });
+        return Some(Event::ToolResult { id, ok, preview: String::new(), lines: u32::try_from(n).unwrap_or(u32::MAX), diff: false, edit: None });
     }
     let text = match &part["content"] {
         Value::String(s) => s.clone(),
@@ -101,13 +103,14 @@ fn result(part: &Value, extra: &Value) -> Option<Event> {
         _ => String::new(),
     };
     let text = text.trim().trim_start_matches("<tool_use_error>").trim_end_matches("</tool_use_error>");
-    Some(tool_result(id, ok, text))
+    let (preview, lines) = head(text);
+    Some(Event::ToolResult { id, ok, preview, lines, diff: false, edit })
 }
 
 /// A plain result as its event.
 pub(crate) fn tool_result(id: String, ok: bool, text: &str) -> Event {
     let (preview, lines) = head(text);
-    Event::ToolResult { id, ok, preview, lines, diff: false }
+    Event::ToolResult { id, ok, preview, lines, diff: false, edit: None }
 }
 
 /// The changed lines of an edit, its hunks one after the other.

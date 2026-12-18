@@ -8,7 +8,19 @@ export type Draft = { title: string, body: string, repo: string, repos: Array<st
 /**
  * How a run ended, ready to draw.
  */
-export type Ending = { proof: Array<Proof>, open: Array<OpenItem>, next: string | null, 
+export type Ending = { proof: Array<Proof>, 
+/**
+ * The files behind the `files` row.
+ */
+files: Array<FileChange>, 
+/**
+ * Whether they can be put back: every edit is known and none of it was committed.
+ */
+can_undo: boolean, 
+/**
+ * They were put back.
+ */
+undone: boolean, open: Array<OpenItem>, next: string | null, 
 /**
  * Whether an open item may become an issue: never in a private chat.
  */
@@ -17,6 +29,15 @@ can_file: boolean,
  * The ending in one spoken sentence, English and Arabic.
  */
 say_en: string, say_ar: string, };
+
+/**
+ * One file a run changed.
+ */
+export type FileChange = { name: string, path: string, added: number, removed: number, 
+/**
+ * The run made it.
+ */
+made: boolean, };
 
 /**
  * The issue an open item became.

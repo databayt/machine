@@ -1,8 +1,8 @@
 //! The runs the app has seen, each with what its events showed so far. In memory only: nothing of an ending is saved.
 
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 
-use super::{config::MAX_RUNS, fold::Fold, types::{Ending, EndingError}};
+use super::{config::MAX_RUNS, fold::Fold, types::{Ending, EndingError}, undo::Edits};
 use crate::{driver::Event, pack::station::now_ms};
 
 struct Run {
@@ -11,6 +11,8 @@ struct Run {
     repo: Option<String>,
     fold: Fold,
     ending: Option<Ending>,
+    /// The edits, kept once the fold is taken: to show them and to put them back.
+    edits: Arc<Edits>,
 }
 
 /// The runs, oldest first.
@@ -37,7 +39,7 @@ impl Runs {
             if self.0.len() >= MAX_RUNS {
                 self.0.remove(0);
             }
-            self.0.push(Run { job: job.to_owned(), private, repo: repo.map(str::to_owned), fold: Fold::default(), ending: None });
+            self.0.push(Run { job: job.to_owned(), private, repo: repo.map(str::to_owned), fold: Fold::default(), ending: None, edits: Arc::default() });
             self.0.len() - 1
         });
         self.0[at].private |= private;
@@ -54,9 +56,34 @@ impl Runs {
         self.0.iter().find(|r| r.job == job)?.ending.clone()
     }
 
-    pub(super) fn keep(&mut self, job: &str, ending: &Ending) {
+    pub(super) fn keep(&mut self, job: &str, ending: &Ending, edits: Edits) {
         if let Some(run) = self.0.iter_mut().find(|r| r.job == job) {
             run.ending = Some(ending.clone());
+            run.edits = Arc::new(edits);
+        }
+    }
+
+    /// A run's edits and the paths its card lists.
+    pub(super) fn edits(&self, job: &str) -> Result<(Arc<Edits>, Vec<String>), EndingError> {
+        let run = self.0.iter().find(|r| r.job == job).ok_or(EndingError::Gone)?;
+        let ending = run.ending.as_ref().ok_or(EndingError::Gone)?;
+        Ok((run.edits.clone(), ending.files.iter().map(|f| f.path.clone()).collect()))
+    }
+
+    /// Claims the one undo of a run, so two presses never undo twice. Refused when its card does not offer it.
+    pub(super) fn claim_undo(&mut self, job: &str) -> Result<(), EndingError> {
+        let ending = self.0.iter_mut().find(|r| r.job == job).and_then(|r| r.ending.as_mut()).ok_or(EndingError::Gone)?;
+        if !ending.can_undo {
+            return Err(EndingError::Gone);
+        }
+        ending.can_undo = false;
+        Ok(())
+    }
+
+    pub(super) fn undone(&mut self, job: &str, ok: bool) {
+        if let Some(ending) = self.0.iter_mut().find(|r| r.job == job).and_then(|r| r.ending.as_mut()) {
+            ending.undone = ok;
+            ending.can_undo = !ok;
         }
     }
 

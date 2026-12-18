@@ -16,7 +16,7 @@ fn result_of<'a>(all: &'a [Event], tool: &str, arg: &str) -> (&'a bool, &'a str,
         .unwrap_or_else(|| panic!("no {tool}({arg})"));
     all.iter()
         .find_map(|e| match e {
-            Event::ToolResult { id: r, ok, preview, lines, diff } if r == id => Some((ok, preview.as_str(), *lines, *diff)),
+            Event::ToolResult { id: r, ok, preview, lines, diff, .. } if r == id => Some((ok, preview.as_str(), *lines, *diff)),
             _ => None,
         })
         .unwrap_or_else(|| panic!("no result of {tool}({arg})"))
