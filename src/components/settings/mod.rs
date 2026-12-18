@@ -3,11 +3,13 @@
 
 mod actions;
 mod error;
+mod lane_models;
 mod store;
 mod types;
 mod validation;
 
 pub use error::SettingsError;
+pub use lane_models::{LaneEffort, LaneModel, LaneModelName, LaneModels};
 pub(crate) use store::machine_dir;
 pub use store::{load, load_effective, load_in, save_in};
 pub use types::{

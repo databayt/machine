@@ -19,6 +19,7 @@ use super::{
 use crate::{
     intent::{self, Reading, Request},
     pack::{self, DataClass, station},
+    settings::{self, LaneModels},
 };
 
 const TTL: Duration = Duration::from_mins(2);
@@ -55,6 +56,11 @@ impl Deps for Live {
 
     fn lanes(&self) -> LaneTable {
         kept(&LANES, LaneTable::is_empty, || pack::kun_dir().map(|k| lanes_in(&k)).unwrap_or_default())
+    }
+
+    // Read every time: a lane's model changed in Settings counts from the next new chat, not two minutes later.
+    fn lane_models(&self) -> LaneModels {
+        settings::load().map(|s| s.lane_models).unwrap_or_default()
     }
 
     fn read(&self, request: &Request) -> Option<Reading> {

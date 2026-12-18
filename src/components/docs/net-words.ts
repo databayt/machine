@@ -79,6 +79,8 @@ export function before(c: Case, r: Road): boolean {
   }
   if (away) r.add("check:who", "Someone other than Kun is picked or named.", "اخترت أو سمّيت غير كُن.", { value: { en: c.agent === "seat" ? "a chat site" : "an agent", ar: c.agent === "seat" ? "موقع" : "وكيل" } })
   if (c.door === "stage") return true
+  // Held as a goal under the box (chat/chat-submit.ts): the gate, the reader and the lanes are kun's own long mode's, not the chat's.
+  if (c.long && c.agent === "kun") return true
   if (c.words === "skill") return r.add("check:skill", "It goes exactly as typed: no gate, no reader, no lane.", "تذهب كما كُتبت: لا بوابة ولا قارئ ولا مسار."), true
   if (!c.first) r.add("check:reply", "The chat is running, so nothing is sorted again.", "المحادثة جارية، فلا يُعاد الفرز.")
   else r.add("check:formula", c.words === "formula" ? "It matches a ready request." : "No ready request matches, so the gate reads it.", c.words === "formula" ? "يطابق طلباً جاهزاً." : "لا يطابق طلباً جاهزاً، فتقرؤه البوابة.", { weight: c.words === "formula" ? 1 : 0.4 })

@@ -17,6 +17,7 @@ import { BrainSkeleton } from "./loading"
 import { INSTALL_STEP, KEY_NAME, brainApply, brainMintKey, brainStatus } from "./actions"
 import { copy } from "./config"
 import { Ladder } from "../signin/content"
+import { LaneModels } from "./lane-models"
 import { Policies } from "./policies"
 import { Providers } from "./providers"
 import type { Brain, BrainView, RouteStatus } from "./types"
@@ -83,6 +84,7 @@ export default function BrainContent({ lang }: { lang: Locale }) {
         <>
           <p className="text-muted-foreground max-w-xl text-sm">{t(copy.intro)}</p>
           <Policies t={t} />
+          <LaneModels isAr={lang === "ar"} />
           <Ladder lang={lang} brain={view} />
           {message && <p className="text-destructive text-sm">{message}</p>}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

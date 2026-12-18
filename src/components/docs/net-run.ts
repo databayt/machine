@@ -34,12 +34,13 @@ const OTHERS: Agent[] = ["codex", "agy", "opencode", "hermes"]
 
 const laneOf = (r: Road): string | null => r.lit.find((l) => l.id.startsWith("lane:"))?.id.slice(5) ?? null
 
-/** The route, the model and the effort a run gets: your pick, then the lane, then the route's own. */
+/** The route, the model and the effort a run gets: your pick, then the pin in Settings, then the lane (yours, else kun's), then the route's own. */
 export function runOf(c: Case, lane: string | null): Run {
   const l = lane ? LANE_RUN[lane] : undefined
   const route = c.route ?? (c.words === "placed" ? undefined : l?.route) ?? "plan"
   const base = l ?? ROUTE_RUN[route]
-  return { route, model: c.model ?? base.model, effort: c.effort ?? base.effort }
+  const own = lane ? c.saved?.lanes[lane] : undefined
+  return { route, model: c.model ?? c.saved?.pin ?? own?.model ?? base.model, effort: c.effort ?? own?.effort ?? base.effort }
 }
 
 function arrange(c: Case, r: Road, own: boolean): Run {
@@ -53,7 +54,7 @@ function arrange(c: Case, r: Road, own: boolean): Run {
     r.add("model:own", "Claude's models are not used, so a lane's model does not count here.", "لا تُستخدم نماذج Claude، فلا أثر هنا لنموذج المسار.")
     return run
   }
-  const by = c.model || c.effort ? ["Your pick wins over the lane and the route.", "اختيارك يسبق المسار والطريقة."] : lane ? ["The lane sets the model and the effort.", "يحدد المسار النموذج والجهد."] : ["The route sets the model and the effort.", "تحدد الطريقة النموذج والجهد."]
+  const by = c.model || c.effort ? ["Your pick wins over the lane and the route.", "اختيارك يسبق المسار والطريقة."] : c.saved?.pin ? ["Settings fixes the model for every run.", "تثبّت الإعدادات النموذج لكل عمل."] : lane && c.saved?.lanes[lane] ? ["You saved this for the lane.", "حفظت هذا للمسار."] : lane ? ["The lane sets the model and the effort.", "يحدد المسار النموذج والجهد."] : ["The route sets the model and the effort.", "تحدد الطريقة النموذج والجهد."]
   r.add(`model:${run.model}`, by[0]!, by[1]!, { value: EFFORT[run.effort] })
   return run
 }
@@ -81,7 +82,7 @@ function ledger(c: Case, r: Road): void {
 }
 
 function long(c: Case, r: Road, priv: boolean): void {
-  r.add("pay:long", "It runs without you, step by step, for up to 8 hours.", "يعمل دونك خطوة بخطوة حتى 8 ساعات.")
+  r.add("pay:long", "It asks you first. Then it runs without you, step by step, for up to 8 hours.", "يسألك أولاً. ثم يعمل دونك خطوة بخطوة حتى 8 ساعات.")
   if (c.record) return r.stop("A long run writes to an issue, so a chat with a client record cannot start one.", "العمل الطويل يكتب على قضية، فلا تبدؤه محادثة فيها سجل عميل.")
   if (!c.repo) return r.stop("A long run needs a repo. Pick one.", "العمل الطويل يحتاج مستودعاً. اختر واحداً.")
   if (priv && c.free) return r.stop("Private work never goes to a free model.", "العمل الخاص لا يذهب أبداً إلى نموذج مجاني.")

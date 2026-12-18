@@ -62,6 +62,21 @@ export const copy = {
     en: "What a run does when Claude is unavailable (usage limit, signed out, no subscription).",
     ar: "ما يفعله التشغيل حين لا يتوفر Claude (حد الاستخدام، تسجيل الخروج، لا اشتراك).",
   },
+  laneTitle: { en: "Model and effort per lane", ar: "النموذج والجهد لكل مسار" },
+  laneIntro: {
+    en: "What each kind of request runs with. It counts from the next new chat. A model picked with /model still wins, and so does a ready request that names its own.",
+    ar: "ما يعمل به كل نوع من الطلبات. يسري من المحادثة الجديدة التالية. ويبقى النموذج الذي تختاره عبر ‎/model‎ هو الأول، وكذلك الطلب الجاهز الذي يسمّي نموذجه.",
+  },
+  lanePinned: {
+    en: "Model policy is set to Always {model}, so the models here do not count until it is Automatic. The effort still does.",
+    ar: "سياسة النموذج مضبوطة على {model} دائماً، فلا أثر للنماذج هنا حتى تصير تلقائية. أما الجهد فيبقى أثره.",
+  },
+  laneModel: { en: "Model", ar: "النموذج" },
+  laneEffort: { en: "Effort", ar: "الجهد" },
+  laneDefault: { en: "{value} (usual)", ar: "{value} (المعتاد)" },
+  laneRoute: { en: "The route decides", ar: "تقرره الطريقة" },
+  laneReset: { en: "Reset", ar: "إعادة الضبط" },
+  laneNone: { en: "Kun's lanes could not be read on this computer.", ar: "تعذرت قراءة مسارات كُن على هذا الجهاز." },
   permissionTitle: { en: "Permissions", ar: "الصلاحيات" },
   permissionIntro: {
     en: "What Claude may do in a chat without asking. Shift+tab in the box changes it for one chat.",

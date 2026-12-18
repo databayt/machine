@@ -30,6 +30,7 @@ use crate::{
         slots::Seen,
         Reading, Request,
     },
+    settings::LaneModels,
 };
 
 /// What a send reads and writes: the packs and categories, Rust's reader, the departments' data class and the ledger.
@@ -40,6 +41,8 @@ pub trait Deps {
     fn categories(&self) -> serde_json::Value;
     /// Kun's intent lanes (empty when the table cannot be read).
     fn lanes(&self) -> LaneTable;
+    /// The model and effort the person chose per lane (empty when the settings cannot be read).
+    fn lane_models(&self) -> LaneModels;
     /// None when Rust refuses the text.
     fn read(&self, request: &Request) -> Option<Reading>;
     /// Whether a chat in this department may be offered the split card (its data is `own`).
@@ -195,7 +198,7 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 if arranges {
                     apply_route(&mut gate, lane, own_pack, i.route_picked);
                 }
-                intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack) });
+                intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack, &deps.lane_models()) });
             }
             let flow = lane.filter(|_| arranges).map(|l| l.flow.as_slice()).unwrap_or_default();
             // The line keeps the dictionary-corrected text; the refined brief only shapes what the agent is asked. Refine answers in

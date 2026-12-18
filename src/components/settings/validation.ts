@@ -39,6 +39,8 @@ export const settingsSchema = z.object({
   autoStart: z.boolean(),
   // The 2B downloads by itself on app start (settings/mod.rs `local_auto`); Download and Remove change it in Rust.
   local_auto: z.boolean(),
+  // The model and effort per intent lane (settings/lane_models.rs); edited on the Model page and in the Docs' chat network.
+  lane_models: z.record(z.string(), z.object({ model: z.enum(["opus", "sonnet", "haiku"]).nullable(), effort: z.enum(["low", "medium", "high"]).nullable() })),
   // Server mode (settings/mod.rs `server`); the Server section edits it through its own commands.
   server: z.object({
     enabled: z.boolean(),

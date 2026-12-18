@@ -34,6 +34,8 @@ export interface StepDialogProps {
   card?: string
   /** A line at the head of Settings, in place of "Set by the app" when there is no control. */
   setting?: Text
+  /** A control of the step's own, under that line (a lane's model and effort in the chat network). */
+  control?: ReactNode
   /** The message as it stands at this step; shown under Settings when given. */
   message?: ReactNode
   /** The line that starts a chat about this step; shown last when given. */
@@ -76,7 +78,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function StepDialog({ open, onOpenChange, lang, step, part, detail, card, setting, message, discuss }: StepDialogProps) {
+export function StepDialog({ open, onOpenChange, lang, step, part, detail, card, setting, control, message, discuss }: StepDialogProps) {
   const t = tr(lang === "ar")
   const nav = use(DocsNavContext)
   const model = step.model && step.model !== "none" ? MODELS[step.model] : null
@@ -158,7 +160,8 @@ export function StepDialog({ open, onOpenChange, lang, step, part, detail, card,
 
           <Section title={t(copy.settings)}>
             {setting && <p style={{ ...body, color: "var(--muted-foreground)" }}>{t(setting)}</p>}
-            {model?.control ? (
+            {control}
+            {control ? null : model?.control ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <p style={{ ...body, fontWeight: 500 }}>{t(model.name)}</p>
                 <Panel control={model.control} lang={lang} />

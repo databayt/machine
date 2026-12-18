@@ -97,7 +97,7 @@ export function NetControls({ lang, c, scenario, onScenario, set, words: reading
   // What the road no longer asks: a command and live talk end before the lane, a ready request and a /skill take none.
   const short = c.door === "command" || c.door === "live"
   const noWords = short || c.door === "stage" || c.door === "option" || c.door === "newtab"
-  const noLane = noWords || ["formula", "skill", "talk"].includes(c.words)
+  const noLane = noWords || c.long || ["formula", "skill", "talk"].includes(c.words)
   return (
     <div className="flex w-fit max-w-[min(78rem,calc(100vw-4rem))] flex-col gap-1">
       <div role="group" aria-label={t(copy.where)} className={row}>
@@ -117,7 +117,7 @@ export function NetControls({ lang, c, scenario, onScenario, set, words: reading
         {pick(copy.model, CpuIcon, nodes("model", ["model:own"]), c.model, (v) => set({ model: v as Case["model"] }), { none: copy.autoModel, off: short || c.agent !== "kun" || c.free })}
         {pick(copy.effort, CircleGaugeIcon, Object.entries(EFFORT).map(([k, v]) => [k, v]), c.effort, (v) => set({ effort: v as Case["effort"] }), { none: copy.autoEffort, off: short || c.agent !== "kun" || c.free })}
         {pick(copy.pay, CoinsIcon, nodes("pay", ["pay:long"]), c.free ? "free" : "plan", (v) => set({ free: v === "free" }), { off: short || c.agent !== "kun" })}
-        {pick(copy.long, MoonIcon, [["one", T("One run", "مرة واحدة")], ["long", T("Long", "طويل")]], c.long ? "long" : "one", (v) => set({ long: v === "long" }), { off: short || c.agent !== "kun" })}
+        {pick(copy.long, MoonIcon, [["one", T("One run", "مرة واحدة")], ["long", T("Long", "طويل")]], c.long ? "long" : "one", (v) => set({ long: v === "long" }), { off: noWords || c.agent !== "kun" })}
         {pick(copy.record, ShieldIcon, [["no", T("No client record", "بلا سجل عميل")], ["yes", T("Client record", "سجل عميل")]], c.record ? "yes" : "no", (v) => set({ record: v === "yes" }), { off: short })}
         {pick(copy.claude, PlugZapIcon, CLAUDE, !c.haiku ? "nohaiku" : c.claude, (v) => v && set(v === "nohaiku" ? { haiku: false, claude: "ready" } : { haiku: true, claude: v as Case["claude"] }))}
       </div>

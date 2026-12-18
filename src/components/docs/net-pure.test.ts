@@ -173,3 +173,23 @@ test("the layout: no two nodes overlap, Arabic is the mirror, and the road joins
     for (const l of w.lit) assert.ok(joined.has(l.id), `${c.id}: ${l.id} hangs loose`)
   }
 })
+
+test("a long run is held before the gate, and only what is typed or spoken can be one", () => {
+  for (const c of every()) {
+    const lit = ids(c)
+    if (!lit.includes("pay:long")) continue
+    assert.ok(!lit.some((id) => /^(gate|reader|lane|route):/.test(id)), JSON.stringify(c))
+    assert.ok(!["option", "newtab", "stage", "command", "live"].includes(c.door), c.door)
+  }
+})
+
+test("what Settings holds counts: your pick, then the fixed model, then the lane's own, then kun's", () => {
+  const fix = { ...CASE, dept: "tech", lane: "fix" }
+  const lanes = { fix: { model: "sonnet" as const, effort: "low" as const }, ask: { model: null, effort: "high" as const } }
+  const of = (c: Partial<Case>) => runOf({ ...fix, ...c }, c.lane ?? "fix")
+  assert.deepEqual(of({}), { route: "do", model: "opus", effort: "medium" })
+  assert.deepEqual(of({ saved: { pin: null, lanes } }), { route: "do", model: "sonnet", effort: "low" })
+  assert.deepEqual(of({ saved: { pin: "opus", lanes } }), { route: "do", model: "opus", effort: "low" })
+  assert.deepEqual(of({ model: "haiku", effort: "high", saved: { pin: "opus", lanes } }), { route: "do", model: "haiku", effort: "high" })
+  assert.deepEqual(of({ lane: "ask", saved: { pin: null, lanes } }), { route: "quick", model: "sonnet", effort: "high" })
+})

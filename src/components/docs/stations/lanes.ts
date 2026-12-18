@@ -53,6 +53,8 @@ export const LANES_PAGES: Page[] = [
           R("One table of lanes, read from your words on this computer", "جدول واحد للمسارات، يُقرأ من كلماتك على هذا الجهاز", "gate/lanes.rs classify", "works"),
           R("A model names the lane when the words do not settle it", "نموذج يسمّي المسار حين لا تحسم الكلمات", "gate/prepare.rs named_lane", "works"),
           R("The app sorts a request into a lane, shows it and runs it that way", "يضع التطبيق الطلب في مسار ويعرضه ويشغّله على أساسه", "gate/prepare.rs run", "works"),
+          R("Each lane's model and effort can be set, in Settings and on the network", "يمكن ضبط نموذج كل مسار وجهده من الإعدادات ومن الشبكة", "model/lane-models.tsx LaneModels", "works"),
+          R("Free and Long stand beside the lane, from the first message", "المجاني والطويل بجانب المسار من الرسالة الأولى", "chat/run-extras.tsx RunExtras", "works"),
         ],
       },
     ],

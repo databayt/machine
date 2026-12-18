@@ -2,7 +2,7 @@
 // Pure (node --test src/components/docs/models.test.ts): the live values come in as `Live` (use-models.ts), the controls that change them are
 // the app's own (model-panel.tsx).
 import { AGENTS, KUN, type Pick, type Target } from "../chat/target-pure.ts"
-import type { FallbackPolicy, FrontMode, ModelPolicy } from "../settings/types.ts"
+import type { FallbackPolicy, FrontMode, LaneModel, ModelPolicy } from "../settings/types.ts"
 import type { Text } from "./config.ts"
 
 /** What the app is set to now. The defaults are the app's own, for a browser and until the settings are read. */
@@ -15,8 +15,10 @@ export interface Live {
   aloud: boolean
   /** The 2B (MiniCPM5) is installed and fit on this computer (front/choice.ts `localState`): Haiku then has it behind it. */
   local: boolean
+  /** The model and effort saved per intent lane (Settings → Model). */
+  lanes: Record<string, LaneModel>
 }
-export const DEFAULTS: Live = { front: "haiku", policy: "auto", fallback: "auto", target: KUN, pick: null, aloud: false, local: false }
+export const DEFAULTS: Live = { front: "haiku", policy: "auto", fallback: "auto", target: KUN, pick: null, aloud: false, local: false, lanes: {} }
 
 /** The control that changes it; a model without one is fixed by the app. */
 export type Control = "front" | "target" | "policy" | "fallback" | "aloud"

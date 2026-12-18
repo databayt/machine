@@ -4,9 +4,10 @@ use tauri::{Runtime, ipc::Invoke};
 
 use super::{
     config::{POOL_LIMIT, POOL_MAX},
+    lanes::LaneChoice,
     ledger::{self, Entry, Line},
     pool::PoolEntry,
-    prepare::run,
+    prepare::{Deps, run},
     prepare_live::Live,
     prepare_types::{PrepareInput, Step},
     queries::{categories_in, packs_now},
@@ -15,7 +16,10 @@ use super::{
     types::{GateError, GatePack},
     vocab::{self, Vocab},
 };
-use crate::pack::{self, station};
+use crate::{
+    pack::{self, station},
+    settings::LaneModels,
+};
 
 /// `vocab` — the learned vocabulary (empty defaults when the file is missing).
 #[tauri::command]
@@ -113,8 +117,14 @@ async fn recent_traces() -> Result<Vec<RecentRun>, GateError> {
     off_thread(|| Ok(recent(ledger::read_entries(&ledger::path_in(&machine()?)), RECENT))).await
 }
 
+/// `intent_lanes` — every intent lane with the model and effort kun's table gives it, before any choice of the person's.
+#[tauri::command]
+async fn intent_lanes() -> Result<Vec<LaneChoice>, GateError> {
+    off_thread(|| Ok(Live.lanes().choices(None, &LaneModels::new()))).await
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool, prepare, recent_traces]
+    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool, prepare, recent_traces, intent_lanes]
 }

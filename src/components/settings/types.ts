@@ -13,6 +13,18 @@ export type FallbackPolicy = "auto" | "ask" | "off";
  */
 export type FrontMode = "haiku" | "local" | "both" | "off";
 
+export type LaneEffort = "low" | "medium" | "high";
+
+/**
+ * What is saved for one lane; a null part stays kun's.
+ */
+export type LaneModel = { model: LaneModelName | null, effort: LaneEffort | null, };
+
+/**
+ * A lane's model. Never Fable: it bills credits.
+ */
+export type LaneModelName = "opus" | "sonnet" | "haiku";
+
 /**
  * The model Settings pins runs to. Never Fable.
  */
@@ -110,7 +122,11 @@ askFirst: boolean,
 /**
  * The New tab starts by itself when it has everything (it only counts while `askFirst` is on). Missing in older files, which read as on.
  */
-autoStart: boolean, };
+autoStart: boolean, 
+/**
+ * The model and effort chosen per intent lane (Settings → Model). Missing in older files, which read as kun's own for every lane.
+ */
+lane_models: { [key in string]: LaneModel }, };
 
 /**
  * The pool opt-in. On the wire (heartbeat `share`) it is kun's `shareSchema`, so it is camelCase.

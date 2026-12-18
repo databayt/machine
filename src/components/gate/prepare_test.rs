@@ -11,10 +11,13 @@ use super::{
     testkit::{CATEGORIES, LANES, PACKS, gate_of, gate_pack, same},
     types::GatePack,
 };
-use crate::intent::{
-    Reading, Request,
-    read::{Gate, Missing, TaskCategory, TaskDepartment, TaskFormula, TaskRepo, TaskSource, TaskSpec},
-    slots::Outcome,
+use crate::{
+    intent::{
+        Reading, Request,
+        read::{Gate, Missing, TaskCategory, TaskDepartment, TaskFormula, TaskRepo, TaskSource, TaskSpec},
+        slots::Outcome,
+    },
+    settings::{LaneEffort, LaneModel, LaneModelName, LaneModels},
 };
 
 /// What Rust would answer for a request: the text corrected, the department it was given standing unless the words decide.
@@ -64,13 +67,14 @@ struct Fake {
     ledger_down: bool,
     /// No table unless a test brings one: every other expectation is the send as it is without lanes.
     lanes: LaneTable,
+    lane_models: LaneModels,
     /// Changes what the gate made of the words.
     tweak: Option<fn(&mut Gate)>,
 }
 
 impl Fake {
     fn new() -> Self {
-        Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false, lanes: LaneTable::default(), tweak: None }
+        Self { reads: RefCell::default(), records: RefCell::default(), refuse: Vec::new(), owns: true, ledger_down: false, lanes: LaneTable::default(), lane_models: LaneModels::new(), tweak: None }
     }
     fn refusing(dept: &'static str) -> Self {
         Self { refuse: vec![dept], ..Self::new() }
@@ -89,6 +93,9 @@ impl Deps for Fake {
     }
     fn lanes(&self) -> LaneTable {
         self.lanes.clone()
+    }
+    fn lane_models(&self) -> LaneModels {
+        self.lane_models.clone()
     }
     fn read(&self, request: &Request) -> Option<Reading> {
         self.reads.borrow_mut().push(request.clone());
@@ -494,4 +501,14 @@ fn no_usable_lane_from_the_reader_is_the_send_as_it_was_and_nobody_is_asked_agai
         assert_eq!(lane_of(&p), None, "{intent}");
         assert_eq!((&p.prompt, &p.route), (&plain.prompt, &plain.route), "{intent}");
     }
+}
+
+#[test]
+fn a_lane_carries_the_model_the_person_saved_for_it() {
+    let saved = LaneModels::from([("fix".to_owned(), LaneModel { model: Some(LaneModelName::Sonnet), effort: Some(LaneEffort::Low) })]);
+    let deps = Fake { lane_models: saved, ..laned() };
+    let p = done(run(&input(&json!({ "raw": "fix the broken page" })), &deps));
+    let lane = p.intent_lane.unwrap();
+    let choice = lane.choices.iter().find(|c| c.id == lane.id).unwrap();
+    assert_eq!((lane.id.as_str(), choice.model.as_deref(), choice.effort.as_deref()), ("fix", Some("sonnet"), Some("low")));
 }

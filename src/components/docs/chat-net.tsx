@@ -9,6 +9,7 @@ import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
 import { cn } from "@/lib/utils"
 
+import { LaneModels } from "../model/lane-models"
 import type { FlowStep, Text } from "./config"
 import { MODELS } from "./models"
 import { NetControls } from "./net-controls"
@@ -23,6 +24,7 @@ import { CHAT_DETAIL } from "./stations/chat-detail"
 import { CASES } from "./stations/net-cases"
 import { NET, NODES } from "./stations/net-layers"
 import { StepDialog } from "./step-dialog"
+import { useModels } from "./use-models"
 
 const copy = {
   map: { en: "The chat network", ar: "شبكة المحادثة" },
@@ -97,7 +99,10 @@ function NetMap({ lang, walk: w, onNode }: { lang: Locale; walk: Walk; onNode: (
 export function ChatNet({ lang }: { lang: Locale }) {
   const [light, setLight] = useState<Light>("case")
   const [scenario, setScenario] = useState<string | null>(CASES[0]!.id)
-  const [base, setBase] = useState<Case>(() => settle(CASES[0]!.of))
+  const [picked, setBase] = useState<Case>(() => settle(CASES[0]!.of))
+  const { live } = useModels()
+  // What Settings holds now counts on the map too, so a scenario shows the model this computer would really use.
+  const base = useMemo<Case>(() => ({ ...picked, saved: { pin: live.policy === "auto" ? null : live.policy, lanes: live.lanes } }), [picked, live.policy, live.lanes])
   const [node, setNode] = useState<string | null>(null)
   const typed = useSentence(lang, base, light === "words")
   const mine = useRuns(light === "mine")
@@ -153,6 +158,8 @@ function NodeDialog({ id, walk: w, lang, onClose }: { id: string; walk: Walk; la
   const part: Text = { en: `${layer + 1}. ${NET[layer]!.label.en}`, ar: `${layer + 1}. ${NET[layer]!.label.ar}` }
   // Its own name, words and code; the card gives the why, the failure, the switches and the message.
   const note: Text = on ? { en: `${n.does.en} ${on.why.en}`, ar: `${n.does.ar} ${on.why.ar}` } : n.does
+  const { refresh } = useModels()
+  const lane = id.startsWith("lane:") && id !== "lane:chat" ? id.slice(5) : null
   const step: FlowStep = { kind: "step", text: n.label, note, code: n.code, model: n.model ?? "none" }
   const slots = chatSlots(lang)
   return (
@@ -165,6 +172,7 @@ function NodeDialog({ id, walk: w, lang, onClose }: { id: string; walk: Walk; la
       detail={detail}
       card={n.card}
       setting={n.where ?? (n.model && MODELS[n.model].control ? copy.real : undefined)}
+      control={lane ? <LaneModels isAr={lang === "ar"} only={lane} onSaved={refresh} /> : undefined}
       message={slots(card, part, detail).message}
       discuss={slots(step, part, detail).discuss}
     />

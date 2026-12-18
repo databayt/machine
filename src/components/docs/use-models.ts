@@ -23,7 +23,7 @@ export function useLiveModels(): { live: Live; refresh: () => void } {
     setLive((l) => ({ ...l, ...chat }))
     // The 2B's state is a read that never rejects (null outside the app: not installed).
     Promise.all([loadSettings(), localStatus()])
-      .then(([s, status]) => s && setLive({ ...chat, front: s.front ?? "haiku", policy: s.model_policy, fallback: s.fallback, local: localState(status).usable }))
+      .then(([s, status]) => s && setLive({ ...chat, front: s.front ?? "haiku", policy: s.model_policy, fallback: s.fallback, lanes: s.lane_models as Live["lanes"], local: localState(status).usable }))
       .catch(() => {})
   }, [])
   useEffect(() => {

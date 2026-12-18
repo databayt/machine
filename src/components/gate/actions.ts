@@ -6,7 +6,7 @@ import * as voice from "../voice/actions"
 import { type PrepareInput, type Prepared, type PrepareStep, type PrepareWire, runPrepare } from "./prepare.ts"
 import { EMPTY_VOCAB } from "./pure.ts"
 import { EMPTY_CATEGORIES, saneCategories } from "./task.ts"
-import type { CategoryFile, GatePack, Outcome, PoolEntry, RecentRun, Vocab } from "./types.ts"
+import type { CategoryFile, GatePack, LaneChoice, Outcome, PoolEntry, RecentRun, Vocab } from "./types.ts"
 
 const TTL_MS = 30_000
 let vocabAt = 0
@@ -95,6 +95,12 @@ export async function recordEdit(heard: string, sent: string, dept: string): Pro
 export async function recentTraces(): Promise<RecentRun[]> {
   if (!isTauri()) return []
   return invoke<RecentRun[]>("plugin:gate|recent_traces")
+}
+
+/** Every intent lane with the model and effort kun's table gives it, before any choice saved in Settings. Empty outside the app. */
+export async function intentLanes(): Promise<LaneChoice[]> {
+  if (!isTauri()) return []
+  return invoke<LaneChoice[]>("plugin:gate|intent_lanes")
 }
 
 /** Pool entries that could complete `prefix` (candidates; `pool-pure.ts` ranks them). */

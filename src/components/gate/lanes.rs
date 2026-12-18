@@ -18,6 +18,7 @@ use crate::{
         read::Gate,
     },
     pack::{Lanes, Route},
+    settings::LaneModels,
 };
 
 /// One lane of the table, its triggers folded and its engine lane resolved.
@@ -149,21 +150,22 @@ impl LaneTable {
         self.lanes.get(best).filter(|_| top > 0 && top >= self.clear_score && top - second >= self.clear_margin)
     }
 
-    /// Every lane as this department would run it.
+    /// Every lane as this department would run it; what the person chose for a lane (`own`) stands over kun's model and effort.
     #[must_use]
-    pub fn choices(&self, pack: Option<&GatePack>) -> Vec<LaneChoice> {
+    pub fn choices(&self, pack: Option<&GatePack>, own: &LaneModels) -> Vec<LaneChoice> {
         self.lanes
             .iter()
             .map(|l| {
                 let route = l.route_in(pack);
+                let mine = own.get(&l.id).copied().unwrap_or_default();
                 LaneChoice {
                     id: l.id.clone(),
                     en: l.en.clone(),
                     ar: l.ar.clone(),
                     route: route.map(|r| r.id.clone()),
                     mode: route.map(|r| r.mode.clone()),
-                    model: l.model.clone(),
-                    effort: l.effort.clone(),
+                    model: mine.model.map(|m| m.alias().to_owned()).or_else(|| l.model.clone()),
+                    effort: mine.effort.map(|e| e.alias().to_owned()).or_else(|| l.effort.clone()),
                 }
             })
             .collect()

@@ -45,6 +45,8 @@ export interface Case {
   claude: "ready" | "limit" | "mid"
   /** Haiku can answer. */
   haiku: boolean
+  /** What Settings holds now: a fixed model, and the model and effort saved per lane. Absent: as a new computer. */
+  saved?: { pin: Model | null; lanes: Record<string, { model: Model | null; effort: Effort | null }> }
   /** Other nodes of "While you write" and "Where you are" it uses: write:at, scene:attach … */
   uses: string[]
 }
@@ -80,6 +82,8 @@ export function settle(c: Case): Case {
     block: repo ? c.block : null,
     first: ready ? true : c.first,
     words: ready ? "formula" : c.words,
+    // A ready request and a stage start their own run: Long holds only what is typed or spoken.
+    long: c.long && !ready && c.door !== "stage",
     route: c.route === "workflow" && c.dept !== "video" ? null : c.route,
   }
 }

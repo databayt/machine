@@ -4,7 +4,8 @@ import { T } from "./helpers.ts"
 import { LANES, MAP_TOOLS } from "./lanes-table.ts"
 import { layer, node, type NetLayer } from "./net-types.ts"
 
-const CHIP = { where: T("You change it under the box, once a first message is sent.", "تغيّره تحت المربع بعد إرسال الرسالة الأولى.") }
+const CHIP = { where: T("You change a chat's lane under the box, once a first message is sent.", "تغيّر مسار المحادثة تحت المربع بعد إرسال الرسالة الأولى.") }
+const BESIDE = T("It is under the box, from the first message.", "تجده تحت المربع من الرسالة الأولى.")
 const FOLLOWS = { where: T("It follows the lane or the ready request.", "تتبع المسار أو الطلب الجاهز.") }
 const MODEL = "chat/pick.rs model_flags"
 const PICKS = "The route picks the model"
@@ -28,8 +29,8 @@ export const LAYERS_OUT: NetLayer[] = [
   layer("lane", ["Lane", "المسار"], LANES.map((l) => node(`lane:${l.id}`, [l.label.en, l.label.ar], [l.flow.en, l.flow.ar], l.id === "chat" ? "front/stage.rs apply" : "gate/lanes.rs classify", l.id === "chat" ? "It answers" : PICKS, l.id === "chat" ? { model: "first" } : CHIP))),
   layer("pay", ["Pay and length", "الدفع والمدة"], [
     node("pay:plan", ["Your plan", "اشتراكك"], ["Your own Claude sign-in. The only one for private work.", "تسجيل دخولك في Claude. وهو الوحيد للعمل الخاص."], "chat/pick.rs route_choice", "Is Claude available?", { model: "fallback" }),
-    node("pay:free", ["Free", "مجاني"], ["Costs nothing. A free provider can read what it gets. /free turns it on, /paid off.", "بلا تكلفة. والمزوّد المجاني يقرأ ما يصله. /free يشغّله و/paid يوقفه."], "chat/pick.rs route_choice", "Others take over", { model: "fallback" }),
-    node("pay:long", ["Long", "طويل"], ["Works step by step without you, for up to 8 hours, and records every step on an issue.", "يعمل خطوة بخطوة دونك حتى 8 ساعات، ويسجّل كل خطوة على قضية."], "long/actions.rs long_start", "The work starts", { where: T("It starts from Go long on an issue.", "يبدأ من زر التشغيل الطويل على قضية.") }),
+    node("pay:free", ["Free", "مجاني"], ["Costs nothing. A free provider can read what it gets. /free turns it on, /paid off.", "بلا تكلفة. والمزوّد المجاني يقرأ ما يصله. /free يشغّله و/paid يوقفه."], "chat/pick.rs route_choice", "Others take over", { model: "fallback", where: BESIDE }),
+    node("pay:long", ["Long", "طويل"], ["Works step by step without you, for up to 8 hours, and records every step on an issue.", "يعمل خطوة بخطوة دونك حتى 8 ساعات، ويسجّل كل خطوة على قضية."], "long/actions.rs long_start_goal", "The work starts", { where: BESIDE }),
   ]),
   layer("route", ["Route", "الطريقة"], [
     node("route:plan", ["Plan first", "خطة أولاً"], ["Reads and proposes. Nothing changes until you accept.", "يقرأ ويقترح. ولا يتغير شيء حتى تعتمد."], "gate/lanes.rs apply_route", PICKS, FOLLOWS),

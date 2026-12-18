@@ -292,3 +292,25 @@ fn the_local_model_downloads_by_default_and_older_files_read_as_on() {
     let saved = save_in(t.path(), off).unwrap();
     assert!(!load_in(t.path()).unwrap().local_auto && !saved.local_auto);
 }
+
+#[test]
+fn a_lane_takes_the_three_models_and_never_fable() {
+    let t = tempfile::tempdir().unwrap();
+    fs::write(t.path().join("settings.json"), r#"{"person":"هويدا"}"#).unwrap();
+    assert!(load_in(t.path()).unwrap().lane_models.is_empty(), "a file written before the field existed");
+    // What this build does not know is left out, and the rest of the file still reads.
+    let raw = r#"{"person":"x","lane_models":{"fix":{"model":"sonnet","effort":"low"},"ask":{"effort":"high"},"build":{"model":"fable"},"plan":{"model":"opus","effort":"max"},"../x":{"model":"opus"},"make":{},"write":7}}"#;
+    fs::write(t.path().join("settings.json"), raw).unwrap();
+    let s = load_in(t.path()).unwrap();
+    assert_eq!(s.person, "x");
+    assert_eq!(s.lane_models.keys().collect::<Vec<_>>(), ["ask", "fix"]);
+    assert_eq!(s.lane_models["fix"], LaneModel { model: Some(LaneModelName::Sonnet), effort: Some(LaneEffort::Low) });
+    assert_eq!(s.lane_models["ask"], LaneModel { model: None, effort: Some(LaneEffort::High) });
+    let saved = save_in(t.path(), s).unwrap();
+    assert_eq!(load_in(t.path()).unwrap(), saved);
+    // The page's save is read the same way.
+    let sent: Settings = serde_json::from_value(serde_json::json!({ "lane_models": { "fix": { "model": "fable", "effort": null } } })).unwrap();
+    assert!(sent.lane_models.is_empty());
+    fs::write(t.path().join("settings.json"), r#"{"lane_models":null}"#).unwrap();
+    assert!(load_in(t.path()).unwrap().lane_models.is_empty());
+}

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::lane_models::{LaneModels, known_lane_models};
 use crate::{model::Brain, driver::{DriverKind, PermissionMode}};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -61,6 +62,9 @@ pub struct Settings {
     /// The New tab starts by itself when it has everything (it only counts while `askFirst` is on). Missing in older files, which read as on.
     #[serde(rename = "autoStart")]
     pub auto_start: bool,
+    /// The model and effort chosen per intent lane (Settings → Model). Missing in older files, which read as kun's own for every lane.
+    #[serde(deserialize_with = "known_lane_models")]
+    pub lane_models: LaneModels,
 }
 
 /// The times the screen may stay lit before it goes dark in server mode.
@@ -203,6 +207,7 @@ impl Default for Settings {
             aware: true,
             ask_first: true,
             auto_start: true,
+            lane_models: LaneModels::new(),
         }
     }
 }
