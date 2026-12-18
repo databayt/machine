@@ -7,7 +7,7 @@ import type { Room } from "livekit-client"
 import { copy, type Text } from "./config"
 import { transcriptMaySave } from "./transcript-actions"
 import { TranscribeSession, type SaveOutcome } from "./transcript-session"
-import { TOPIC, applyAnnounce, dropAnnouncer, parseAnnounce, type Announcers } from "./transcript-pure"
+import { TOPIC, applyAnnounce, dropAnnouncer, inTime, parseAnnounce, type Announcers } from "./transcript-pure"
 import type { Line, StopWhy } from "./types"
 
 /** The others in the room who say they are transcribing. */
@@ -88,7 +88,7 @@ export function useTranscribe(room: Room | null, o: { uid: string; title: string
       title,
       lang,
       hooks: {
-        onLine: (l) => setLines((a) => [...a, l]),
+        onLine: (l) => setLines((a) => inTime(a, l)),
         onLimit: (why) => {
           limit.current = why
           void stop()

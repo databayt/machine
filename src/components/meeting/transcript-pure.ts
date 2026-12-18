@@ -117,3 +117,9 @@ export function clockOf(ms: number): string {
 
 /** The name a speaker is listed under: the room's name, else the identity. */
 export const speakerName = (name: string | undefined, identity: string): string => (name ?? "").trim().slice(0, 40) || identity
+
+/** A line put where it was said: two speakers' sentences may finish in another order than they began. */
+export function inTime<T extends { atMs: number }>(lines: readonly T[], line: T): T[] {
+  const i = lines.findLastIndex((l) => l.atMs <= line.atMs) + 1
+  return [...lines.slice(0, i), line, ...lines.slice(i)]
+}

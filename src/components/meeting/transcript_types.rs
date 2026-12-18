@@ -15,7 +15,7 @@ pub(super) struct Line {
     pub text: String,
     /// The language the speech was heard in (`ar`, `en`, ...).
     pub lang: String,
-    /// Milliseconds from the start to the moment the sentence arrived (after its pause and its decode).
+    /// Milliseconds from the start to the moment the person began this sentence.
     pub at_ms: u32,
 }
 

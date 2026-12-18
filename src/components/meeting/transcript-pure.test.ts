@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { Batcher, TOPIC, announceBytes, applyAnnounce, batchSamples, clockOf, diffTaps, dropAnnouncer, headerValue, parseAnnounce, speakerName } from "./transcript-pure.ts"
+import { Batcher, TOPIC, announceBytes, applyAnnounce, batchSamples, clockOf, diffTaps, dropAnnouncer, headerValue, inTime, parseAnnounce, speakerName } from "./transcript-pure.ts"
 
 test("an announcement round-trips and a stranger's message is not one", () => {
   assert.equal(TOPIC, "kun.transcribing")
@@ -59,4 +59,11 @@ test("the clock", () => {
   assert.equal(clockOf(65_400), "01:05")
   assert.equal(clockOf(3_725_000), "1:02:05")
   assert.equal(clockOf(-5), "00:00")
+})
+
+test("a line goes where it was said, and equal times keep their order", () => {
+  const at = (atMs: number, id = "") => ({ atMs, id })
+  assert.deepEqual(inTime([at(1), at(5)], at(3)).map((l) => l.atMs), [1, 3, 5])
+  assert.deepEqual(inTime([at(2, "a")], at(2, "b")).map((l) => l.id), ["a", "b"])
+  assert.deepEqual(inTime([], at(0)), [at(0)])
 })

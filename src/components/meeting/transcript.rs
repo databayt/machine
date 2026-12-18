@@ -202,7 +202,8 @@ impl Transcript {
         let (track, name) = (track.to_owned(), name.to_owned());
         Arc::new(move |ev| match heard(&ev) {
             Heard::Final(text) => {
-                let at_ms = u32::try_from(start.elapsed().as_millis()).unwrap_or(u32::MAX);
+                let began = tap.began().unwrap_or_else(Instant::now);
+                let at_ms = u32::try_from(began.saturating_duration_since(start).as_millis()).unwrap_or(u32::MAX);
                 let lang = tap.last().unwrap_or_else(|| fallback.clone());
                 shared.push(
                     Line {

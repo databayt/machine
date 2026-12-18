@@ -22,7 +22,7 @@ track: string, text: string,
  */
 lang: string, 
 /**
- * Milliseconds from the start to the moment the sentence arrived (after its pause and its decode).
+ * Milliseconds from the start to the moment the person began this sentence.
  */
 atMs: number, };
 
