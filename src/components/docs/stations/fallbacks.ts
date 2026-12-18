@@ -1,7 +1,7 @@
 // docs/stations/fallbacks — where a run goes when it cannot go where it was sent, and the way out of every stop (databayt/machine#233).
 // Marked `planned` or `gap` until built; change a path in the app: change it here.
 import type { Page } from "../config.ts"
-import { B, R, S, T } from "./helpers.ts"
+import { B, C, R, S, T } from "./helpers.ts"
 
 /** The run's paths, from "about to start" to an answer or a stop. */
 const CHART = [
@@ -189,6 +189,10 @@ export const FALLBACKS_PAGES: Page[] = [
           T("Your pick wins. A chat site or Kun's own agent you chose is never replaced by another.", "اختيارك هو الأول. وموقع الدردشة أو وكيل كُن الذي اخترته لا يستبدله غيره."),
           T("A failure in the gate, a reader or the lane never blocks a send.", "فشل البوابة أو قارئ أو المسار لا يمنع الإرسال."),
         ],
+      },
+      {
+        head: T("The free routes", "المسارات المجانية"),
+        cards: [C("token-pool", "Coins", "The token pool: what the free rungs give, and how the chat uses them", "مجمّع الرموز: ما تعطيه الدرجات المجانية وكيف تستخدمها المحادثة")],
       },
       {
         head: T("Where it stands", "أين وصلنا"),

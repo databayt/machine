@@ -76,6 +76,10 @@ const MODEL_PAGE: Page = {
   lead: T("Choose which model runs your agent. Claude on your own sign-in is the default.", "اختر أي نموذج يشغّل وكيلك. كلود بحسابك هو الافتراضي."),
   blocks: [
     {
+      head: T("The free sources", "المصادر المجانية"),
+      cards: [C("token-pool", "Coins", "The token pool: its sources, caps and use", "مجمّع الرموز: مصادره وسقوفه واستخدامه")],
+    },
+    {
       head: T("Change who answers", "غيّر من يجيب"),
       flow: [
         S("start", "You open Model and find a route", "تفتح النموذج وتجد مساراً"),

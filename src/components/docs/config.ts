@@ -19,6 +19,7 @@ import { GABRIEL } from "./stations/gabriel.ts"
 import { GATE } from "./stations/gate.ts"
 import { COMPUTE_PAGES } from "./stations/compute/index.ts"
 import { FALLBACKS_PAGES } from "./stations/fallbacks.ts"
+import { TOKEN_POOL_PAGES } from "./stations/token-pool/index.ts"
 import { LANES_PAGES } from "./stations/lanes.ts"
 import { LEDGER } from "./stations/ledger.ts"
 import { PASSES_PAGES } from "./stations/passes.ts"
@@ -163,6 +164,8 @@ export const PAGES: Page[] = [
   ...ROOT,
   ...REGISTRY,
   ...SETTINGS,
+  // ---- the free token pool, under Settings → Model: its sources, how the home chat reaches it, a week of use and what to fix (databayt/machine#255) ----
+  ...TOKEN_POOL_PAGES,
   ...OFFICE,
   ...WALLET,
 ]
