@@ -1,7 +1,7 @@
 // docs/stations/lanes — how a chat request is sorted by what you want, and what each lane then runs with (databayt/machine#229).
 // Marked `planned` until built; change a step in the app: change it here.
 import type { Page } from "../config.ts"
-import { R, T } from "./helpers.ts"
+import { C, R, T } from "./helpers.ts"
 import { LANES, LAYERS } from "./lanes-table.ts"
 
 /** A day in the company, hour by hour: what gets asked, and the lane it lands on. */
@@ -25,6 +25,7 @@ export const LANES_PAGES: Page[] = [
     ),
     blocks: [
       { head: T("The network", "الشبكة"), network: "lanes" },
+      { head: T("The whole road", "الطريق كله"), cards: [C("order-doors-chat", "Workflow", "The chat network: every layer a message passes, with its models and effort", "شبكة المحادثة: كل طبقة تمر بها الرسالة، مع نماذجها وجهدها")] },
       { head: T("Six layers", "ست طبقات"), items: LAYERS.map((l) => T(`${l.label.en}. ${l.reads.en}`, `${l.label.ar}. ${l.reads.ar}`)) },
       { head: T("A day in the company", "يوم في الشركة"), items: DAY },
       {

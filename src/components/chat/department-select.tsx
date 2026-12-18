@@ -206,6 +206,7 @@ export function MenuSelect({
   disabled,
   noAll,
   className,
+  layer,
 }: {
   isAr: boolean;
   /** The trigger's aria-label. */
@@ -222,6 +223,8 @@ export function MenuSelect({
   noAll?: boolean;
   /** Added to the trigger (the gear row offsets the first one so its icon sits on the row's edge). */
   className?: string;
+  /** The menu's stacking order, where it opens over a full screen or a dialog (Docs). Absent: the popover's own. */
+  layer?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -249,7 +252,7 @@ export function MenuSelect({
           <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         </button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="start" dir={isAr ? "rtl" : "ltr"} className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5">
+      <PopoverContent side="bottom" align="start" dir={isAr ? "rtl" : "ltr"} style={{ zIndex: layer }} className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-1.5">
         {options.length > 8 && (
           <label className="mb-1.5 flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 focus-within:border-foreground/40">
             <SearchIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />

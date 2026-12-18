@@ -6,8 +6,10 @@ import { useRef, useState } from "react"
 
 import { tr } from "@/components/chat/config"
 import type { Locale } from "@/components/local/config"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { ListIcon } from "lucide-react"
 
+import { MenuSelect } from "../chat/department-select"
+import { ChatNet } from "./chat-net"
 import { Group, PageCards, Prose } from "./cards"
 import { PAGES, type Block, type Page } from "./config"
 import { Flow, StatusDot } from "./flow"
@@ -115,6 +117,7 @@ export function Article({
         {b.models && <ModelCards ids={b.models} lang={lang} />}
         {b.network === "lanes" && <LanesMap lang={lang} />}
         {b.network === "passes" && <PassesMap lang={lang} />}
+        {b.network === "chat" && <ChatNet lang={lang} />}
         {(b.flow || b.phases) && (
           <div className="h-full shrink-0 overflow-y-auto">
             <Flow flow={b.flow} phases={b.phases} details={b.details} slots={b.details ? chatSlots(lang) : undefined} lang={lang} />
@@ -130,13 +133,19 @@ export function Article({
     groups.push(
       <Group key={key} head={b.head && t(b.head)}>
         <div className="flex w-56 shrink-0 flex-col gap-3">
-          <NativeSelect className="w-full" aria-label={b.head && t(b.head)} value={choice.id} onChange={(e) => setPicked({ ...picked, [key]: e.target.value })}>
-            {b.picker.map((c) => (
-              <NativeSelectOption key={c.id} value={c.id}>
-                {t(c.title)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <MenuSelect
+            isAr={lang === "ar"}
+            label={t(b.head ?? page.title)}
+            icon={<ListIcon className="size-4 shrink-0" aria-hidden />}
+            options={b.picker.map((c) => ({ key: c.id, label: t(c.title), icon: <ListIcon className="size-4" aria-hidden /> }))}
+            value={choice.id}
+            onChange={(id) => id && setPicked({ ...picked, [key]: id })}
+            allLabel=""
+            allIcon={null}
+            noAll
+            className="w-fit max-w-full"
+            layer={120}
+          />
           <p className="text-sm leading-relaxed text-muted-foreground">{t(choice.lead)}</p>
         </div>
       </Group>,

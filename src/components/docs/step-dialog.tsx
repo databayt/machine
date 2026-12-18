@@ -30,6 +30,10 @@ export interface StepDialogProps {
   /** The name of the part the card is in, such as "7. Understand". */
   part: Text
   detail: StepDetail
+  /** The chart's card whose switches and message follow, when it is not the step itself (the chat network's nodes). */
+  card?: string
+  /** A line at the head of Settings, in place of "Set by the app" when there is no control. */
+  setting?: Text
   /** The message as it stands at this step; shown under Settings when given. */
   message?: ReactNode
   /** The line that starts a chat about this step; shown last when given. */
@@ -72,7 +76,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export function StepDialog({ open, onOpenChange, lang, step, part, detail, message, discuss }: StepDialogProps) {
+export function StepDialog({ open, onOpenChange, lang, step, part, detail, card, setting, message, discuss }: StepDialogProps) {
   const t = tr(lang === "ar")
   const nav = use(DocsNavContext)
   const model = step.model && step.model !== "none" ? MODELS[step.model] : null
@@ -153,13 +157,16 @@ export function StepDialog({ open, onOpenChange, lang, step, part, detail, messa
           </Section>
 
           <Section title={t(copy.settings)}>
+            {setting && <p style={{ ...body, color: "var(--muted-foreground)" }}>{t(setting)}</p>}
             {model?.control ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <p style={{ ...body, fontWeight: 500 }}>{t(model.name)}</p>
                 <Panel control={model.control} lang={lang} />
               </div>
+            ) : switchesOf(card ?? step.text.en).length ? (
+              <p style={body}>{t(copy.below)}</p>
             ) : (
-              <p style={body}>{t(switchesOf(step.text.en).length ? copy.below : copy.fixed)}</p>
+              !setting && <p style={body}>{t(copy.fixed)}</p>
             )}
           </Section>
 

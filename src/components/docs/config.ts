@@ -53,8 +53,8 @@ export interface Block {
   phases?: Phase[]
   /** What each card of the chart tells in its dialog, by the card's English text (step-dialog.tsx). A chart without it has no dialogs. */
   details?: Record<string, StepDetail>
-  /** A drawn network (lanes-map.tsx, passes-map.tsx). */
-  network?: "lanes" | "passes"
+  /** A drawn network (lanes-map.tsx, passes-map.tsx, chat-net.tsx). */
+  network?: "lanes" | "passes" | "chat"
   /** Solution tracking: each row is one behaviour, the code that does it, and whether it works today. */
   track?: Track[]
   /** A Discuss line that starts a plan-only chat about the whole page (slots.tsx `DiscussPage`, discuss-pure.ts `pagePrompt`). */
