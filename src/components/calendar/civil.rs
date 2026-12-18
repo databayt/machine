@@ -31,7 +31,7 @@ pub(super) fn civil_from_days(z: i64) -> (i64, u32, u32) {
 /// The day a `YYYY-MM-DD` text names (only its first ten characters are read); `None` for anything else, a date that does
 /// not exist (`2026-02-30`) included.
 #[must_use]
-pub(super) fn parse_day(text: &str) -> Option<i64> {
+pub(crate) fn parse_day(text: &str) -> Option<i64> {
     let b = text.as_bytes().get(..10)?;
     let digits = |r: std::ops::Range<usize>| -> Option<u32> {
         let part = b.get(r)?;

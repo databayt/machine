@@ -5,6 +5,7 @@ use portable_pty::{CommandBuilder, PtySize, native_pty_system};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::{
+    brief,
     config::{MAX_DIM, MAX_TERMINALS},
     context::handoff_dir,
     plan::{Context, plan},
@@ -67,6 +68,10 @@ pub(super) fn open_session<R: Runtime>(
     command.cwd(&plan.cwd);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
+    command.env_remove(brief::VAR);
+    if let Some(path) = brief::prepare(&plan.lane) {
+        command.env(brief::VAR, crate::files::plain(&path));
+    }
     for key in crate::driver::own_session_markers() {
         command.env_remove(key);
     }

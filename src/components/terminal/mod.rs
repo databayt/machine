@@ -27,6 +27,7 @@
 //! The pure part (`plan`, `shell_quote`, [`Registry`], [`Ring`]) is tested in `mod_test.rs`.
 
 mod actions;
+mod brief;
 mod config;
 mod context;
 mod fix;
