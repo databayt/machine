@@ -269,7 +269,7 @@ export function useChatSend(s: Bag6) {
         patchLast((m) => ({ ...m, streaming: false, error: why.text, failKind: why.kind ?? undefined }));
       } finally {
         const finalTrace = trace;
-        patchLast((m) => ({ ...closeTurn(m, end === "ok"), trace: finalTrace }));
+        patchLast((m) => ({ ...closeTurn(m, end === "ok"), trace: finalTrace, job: id }));
         setJobId(null);
         if (end === "ok") {
           setEnded((n) => n + 1);

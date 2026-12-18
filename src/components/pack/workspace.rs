@@ -129,7 +129,7 @@ fn claude_md(kun: &Path, repos: &Path, work: &Path, profile: &MachineProfile) ->
     if let Some(company) = super::company_brief(kun) {
         let _ = write!(out, "\n---\n\n{company}\n");
     }
-    let _ = write!(out, "\n---\n\n{}\n", super::brain_rule(kun));
+    let _ = write!(out, "\n---\n\n{}\n\n{}\n", super::brain_rule(kun), super::ending_rule(kun));
     out
 }
 

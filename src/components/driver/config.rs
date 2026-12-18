@@ -49,6 +49,8 @@ pub(super) const SESSION_MARKERS: [&str; 13] = [
 pub(super) const SUMMARY_MAX: usize = 120;
 /// A shell command is cut shorter: it is the likeliest place for a pasted secret.
 pub(super) const COMMAND_MAX: usize = 80;
+/// How much of a command line Rust keeps for itself (`Event::Tool::line`).
+pub(super) const LINE_MAX: usize = 16 * 1024;
 
 /// How much of a tool's result is looked at, and how much of it the UI gets after the redaction. The second cut is far
 /// inside the first, so a secret split by the first one is never shown.

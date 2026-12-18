@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::{
     Event,
     config::{RESULT_MAX, RESULT_READ},
-    parse::{tool_summary, usage_event},
+    parse::{tool_line, tool_summary, usage_event},
 };
 
 fn text_of(v: &Value) -> Option<String> {
@@ -62,6 +62,7 @@ pub(crate) fn blocks(v: &Value) -> Vec<Event> {
                 parent: parent.clone(),
                 name,
                 summary: tool_summary(&part["input"]),
+                line: tool_line(&part["input"]),
             }),
             Some("tool_result") if !mine => {
                 // The stream spells it with underscores, the transcript on disk without.

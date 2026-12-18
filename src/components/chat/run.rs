@@ -136,6 +136,7 @@ fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<Strin
         crate::permit::belongs(&ctx.bus.root_job, &id);
         *seen = Some(id);
     }
+    crate::ending::note(&ctx.bus.root_job, ctx.bus.private, ctx.repo.as_deref(), &event);
     if channel.send(event).is_err() {
         tracing::debug!("chat channel closed");
     }

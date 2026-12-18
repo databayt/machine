@@ -3,7 +3,7 @@ use std::{fs, path::{Path, PathBuf}};
 use serde_json::Value;
 
 use super::{
-    config::{ASK_FALLBACK, BRAIN_FALLBACK},
+    config::{ASK_FALLBACK, BRAIN_FALLBACK, ENDING_FALLBACK},
     link,
     meta::read_pack,
     paths::{io_err, kun_dir, machine_dir, valid_name, write_if_changed},
@@ -31,6 +31,13 @@ pub fn brain_rule(kun: &Path) -> String {
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| BRAIN_FALLBACK.to_owned());
     text.replace("<kun>", &kun.display().to_string())
+}
+
+/// How an agent closes a piece of work (`departments/_shared/ending.md`, else [`ENDING_FALLBACK`]).
+#[must_use]
+pub fn ending_rule(kun: &Path) -> String {
+    let text = fs::read_to_string(kun.join("departments/_shared/ending.md")).ok().map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
+    text.unwrap_or_else(|| ENDING_FALLBACK.to_owned())
 }
 
 /// The company brief every department's workspace `CLAUDE.md` may carry: kun's `departments/_shared/company.md`
@@ -98,7 +105,7 @@ pub fn ensure_in(kun: &Path, machine: &Path, dept: &str) -> Result<PathBuf, Pack
     let rules = kun.join("CLAUDE.md");
     let body = prompt.trim_end();
     let ask = ask_protocol(kun);
-    let company = format!("{}\n---\n\n{}\n", company_section(kun), brain_rule(kun));
+    let company = format!("{}\n---\n\n{}\n\n{}\n", company_section(kun), brain_rule(kun), ending_rule(kun));
     write_if_changed(
         &dir.join("CLAUDE.md"),
         &format!(

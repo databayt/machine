@@ -29,7 +29,7 @@ fn an_answer_that_mentions_a_limit_and_goes_on_is_not_cut_off() {
     let mut gate = Gate::default();
     let mut shown = gate.push(text("Working on it."));
     shown.extend(gate.push(text("The docs say: usage limit reached means wait.")));
-    shown.extend(gate.push(Event::Tool { id: None, parent: None, name: "Read".into(), summary: None }));
+    shown.extend(gate.push(Event::Tool { id: None, parent: None, name: "Read".into(), summary: None, line: None }));
     shown.extend(gate.push(Event::Done { session: None, ok: true, result: Some("done".into()) }));
     assert_eq!(shown.len(), 4);
     assert_eq!(gate.cut_off(), None);

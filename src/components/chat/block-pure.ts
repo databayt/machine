@@ -1,5 +1,6 @@
 // chat — the machine-read blocks an agent turn may end with: `kun-questions`, `kun-plan`, `kun-spec`, `kun-remember`.
-// One reader for all four (the block must be the last thing in the turn). Pure: no React, no IPC
+// One reader for all four (the block must be the last thing in the turn). A fifth, `kun-ending`, may stand before or after
+// them: it only leaves the text here, because Rust reads it (`ending/block.rs`). Pure: no React, no IPC
 // (node --test src/components/chat/block.test.ts).
 import { type AskQuestion, parseQuestionsJson } from "./ask-pure.ts"
 import { type Remember, parseRemember } from "./remember-pure.ts"
@@ -8,7 +9,7 @@ import { type Remember, parseRemember } from "./remember-pure.ts"
 export const PLAN_STAGES = ["request", "research", "brief", "script", "storyboard", "assets", "visual", "audio", "edit", "render", "qa", "approval", "cdn", "publish"] as const
 
 const FENCE = "```"
-export const BLOCKS = ["kun-questions", "kun-plan", "kun-spec", "kun-remember"] as const
+export const BLOCKS = ["kun-questions", "kun-plan", "kun-spec", "kun-remember", "kun-ending"] as const
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v)
@@ -95,6 +96,11 @@ export interface TurnBlocks {
 
 /** A finished turn's trailing block, tried as questions, then plan, then spec, then a fact to remember. */
 export function parseTurn(text: string): TurnBlocks {
+  const read = parseBlock(trailingBlock(text, "kun-ending").prose)
+  return { ...read, prose: trailingBlock(read.prose, "kun-ending").prose }
+}
+
+function parseBlock(text: string): TurnBlocks {
   const none = { questions: null, plan: null, spec: null, remember: null }
   const q = trailingBlock(text, "kun-questions")
   if (q.found) return { ...none, prose: q.prose, questions: parseQuestionsJson(q.json) }

@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::{
     DriverKind, Event,
-    config::{COMMAND_MAX, SUMMARY_MAX},
+    config::{COMMAND_MAX, LINE_MAX, SUMMARY_MAX},
 };
 
 /// Turns one line of a driver's JSON stream into zero or more events.
@@ -30,12 +30,14 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
                     parent: None,
                     name: "shell".into(),
                     summary: tool_summary(&json!({ "command": v["item"]["command"] })),
+                    line: tool_line(&v["item"]),
                 }],
                 Some(other) => vec![Event::Tool {
                     id: None,
                     parent: None,
                     name: other.to_owned(),
                     summary: None,
+                    line: None,
                 }],
                 None => Vec::new(),
             },
@@ -101,6 +103,7 @@ pub fn parse_line(kind: DriverKind, line: &str) -> Vec<Event> {
                     parent: None,
                     name,
                     summary: tool_summary(&v["part"]["state"]["input"]),
+                    line: tool_line(&v["part"]["state"]["input"]),
                 })
                 .into_iter()
                 .collect(),
@@ -147,6 +150,12 @@ pub fn tool_summary(input: &Value) -> Option<String> {
     let (clean, _) = crate::gate::redact::redact(&flat);
     let clean = crate::gate::redact::redact_summary(&clean);
     Some(clean.chars().take(if key == "command" { COMMAND_MAX } else { SUMMARY_MAX }).collect())
+}
+
+/// The whole command line of a shell call, as it was run.
+#[must_use]
+pub fn tool_line(input: &Value) -> Option<String> {
+    input["command"].as_str().map(|c| c.chars().take(LINE_MAX).collect())
 }
 
 /// Hermes one-shot output is the final response as plain text with no events, so the whole

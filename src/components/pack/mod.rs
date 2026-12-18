@@ -47,7 +47,7 @@ pub use types::{
 };
 pub use paths::{kun_dir, machine_dir, pack_dirs, pack_dirs_in, valid_name, workspace_root};
 pub use folder::{
-    ask_protocol, brain_rule, company_brief, ensure_in, mcp_env_vars, mcp_servers, workdir,
+    ask_protocol, brain_rule, company_brief, ending_rule, ensure_in, mcp_env_vars, mcp_servers, workdir,
 };
 pub use meta::{departments_in, info_in, meta_in};
 pub use lanes::{LaneSpec, Lanes, parse_lanes, read_lanes};

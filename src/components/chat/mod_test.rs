@@ -1015,7 +1015,7 @@ fn a_rung_gate_flushes_a_clean_empty_finish_and_commits_on_tools() {
     assert_eq!(gate.push(Event::Done { session: Some("s".into()), ok: true, result: Some("ok".into()) }).len(), 0);
     assert_eq!(gate.finish().map(|v| v.len()), Ok(2));
     let mut gate = RungGate::default();
-    assert_eq!(gate.push(Event::Tool { id: None, parent: None, name: "Read".into(), summary: None }).len(), 1);
+    assert_eq!(gate.push(Event::Tool { id: None, parent: None, name: "Read".into(), summary: None, line: None }).len(), 1);
     assert!(gate.committed);
 }
 

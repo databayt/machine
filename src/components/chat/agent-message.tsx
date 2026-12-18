@@ -1,7 +1,7 @@
 "use client";
 
 // chat — one agent turn: its tools, text, error with Retry, cards, trace, Accept
-import { ClaudeStatus, ContinueIn, FiledCheck, PlanCard, RememberCard, SpecCard, SplitPlanCard } from "./chat-cards";
+import { ClaudeStatus, ContinueIn, EndingCard, FiledCheck, PlanCard, RememberCard, SpecCard, SplitPlanCard } from "./chat-cards";
 import { AgentTurn, TurnActions } from "./turn";
 import { TurnBody } from "./turn-body";
 import { planAccepted, roughTokens } from "./parts-pure";
@@ -69,6 +69,9 @@ export function AgentMessage({
       {m.limit && !m.streaming && <LimitCard limit={m.limit} session={session} lang={lang} isAr={isAr} active={i === lastIdx && !busy} />}
       {m.streaming && <ClaudeStatus isAr={isAr} seed={String(i)} tokens={roughTokens(m.parts)} onStop={stopJob} />}
       {m.planBlock && !m.streaming && <PlanCard plan={m.planBlock} isAr={isAr} />}
+      {m.job && !m.streaming && !m.local && !m.blocked && (
+        <EndingCard job={m.job} isAr={isAr} onNext={i === lastIdx && !busy ? (text) => setFill({ text, focus: true, n: ++fillN.current }) : undefined} />
+      )}
       {m.remember && !privChat && !m.streaming && <RememberCard fact={m.remember} isAr={isAr} department={ctx.dept} />}
       {m.spec && !m.streaming && (
         <SpecCard

@@ -55,7 +55,7 @@ async fn ask_inner(b: &dyn Backend, id: &str, prompt: &str, thread: Option<&Thre
     let adapter = read_adapter(&dir, id).ok_or_else(|| WebError::NoAdapter(seat.name.clone()))?;
     let active = thread_run::open(&seat, thread);
     let guard = SeatGuard::take_with(id, Instant::now(), gap_for(active.is_some()))?;
-    emit(Event::Tool { id: None, parent: None, name: format!("{} (web)", seat.name), summary: None });
+    emit(Event::Tool { id: None, parent: None, name: format!("{} (web)", seat.name), summary: None, line: None });
     if !guard.wait.is_zero() {
         tokio::time::sleep(guard.wait).await;
     }

@@ -28,7 +28,7 @@ pub(crate) use locate::{current_path_dirs, find_binary, find_driver, find_node, 
 pub use locate::detect;
 pub use models::{parse_agy_models, parse_codex_models, parse_opencode_models};
 pub(crate) use parse_claude::{blocks as claude_blocks, tool_result};
-pub use parse::{hermes_events, parse_line, tool_summary};
+pub use parse::{hermes_events, parse_line, tool_line, tool_summary};
 pub use run::{run, stderr_error};
 pub use types::{DriverError, DriverKind, DriverModels, DriverStatus, Event, Job, ModelRow};
 pub use blocked::{BlockedFix, BlockedWhy};

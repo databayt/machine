@@ -52,7 +52,8 @@ fn claude_stream_normalizes() {
                 id: Some("t1".into()),
                 parent: None,
                 name: "Read".into(),
-                summary: Some("/tmp/kun/pricing.md".into())
+                summary: Some("/tmp/kun/pricing.md".into()),
+                line: None
             },
             Event::ToolResult { id: "t1".into(), ok: true, preview: "$6.40 per student per year".into(), lines: 1, diff: false },
             Event::Text {
@@ -80,7 +81,8 @@ fn codex_stream_normalizes() {
                 id: None,
                 parent: None,
                 name: "shell".into(),
-                summary: Some("ls".into())
+                summary: Some("ls".into()),
+                line: Some("ls".into())
             },
             Event::Text {
                 text: "Done.".into()
@@ -530,8 +532,8 @@ fn claude_stream_json_carries_init_tool_summaries_and_usage() {
     assert_eq!(name, "Bash");
     assert!(cmd.chars().count() <= 80, "{cmd}");
     assert!(!cmd.contains("sk-ant"), "credential leaked: {cmd}");
-    assert_eq!(got[3], Event::Tool { id: Some("t2".into()), parent: None, name: "Grep".into(), summary: Some("src/components/driver".into()) });
-    assert_eq!(got[4], Event::Tool { id: Some("t3".into()), parent: None, name: "WebFetch".into(), summary: Some("https://databayt.org".into()) });
+    assert_eq!(got[3], Event::Tool { id: Some("t2".into()), parent: None, name: "Grep".into(), summary: Some("src/components/driver".into()), line: None });
+    assert_eq!(got[4], Event::Tool { id: Some("t3".into()), parent: None, name: "WebFetch".into(), summary: Some("https://databayt.org".into()), line: None });
     let n = got.len();
     assert_eq!(
         got[n - 2],

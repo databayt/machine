@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 // Cards and panels that are not on the first paint: each loads when a turn first needs it (and warms in idle time below).
 export const PlanCard = dynamic(() => import("../production/plan-card").then((m) => m.PlanCard));
 export const RememberCard = dynamic(() => import("./remember-card").then((m) => m.RememberCard));
+export const EndingCard = dynamic(() => import("../ending/card").then((m) => m.EndingCard));
 export const SpecCard = dynamic(() => import("./stage-turn").then((m) => m.SpecCard));
 export const StageTurn = dynamic(() => import("./stage-turn").then((m) => m.StageTurn));
 export const ContinueIn = dynamic(() => import("./continue").then((m) => m.ContinueIn));
@@ -21,6 +22,7 @@ export const warmCards = () => {
   void import("./stage-turn");
   void import("./wizard");
   void import("./remember-card");
+  void import("../ending/card");
   void import("./continue");
   void import("./filed-check");
   void import("../production/plan-card");

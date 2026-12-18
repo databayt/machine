@@ -1,7 +1,7 @@
 //! Maps the loop's events onto the chat UI's existing `driver::Event`. Nothing here is added to `driver/`.
 
 use super::{mcp::McpStatus, model::Usage, run::RunEvent};
-use crate::driver::{Event, tool_result, tool_summary};
+use crate::driver::{Event, tool_line, tool_result, tool_summary};
 
 /// The driver events one run event stands for (often none).
 #[must_use]
@@ -12,7 +12,7 @@ pub fn to_driver(ev: &RunEvent) -> Vec<Event> {
             vec![Event::Init { model: Some(model.clone()), tools: tools.clone(), mcp: mcp.iter().map(McpStatus::label).collect() }]
         }
         RunEvent::Text(text) => vec![Event::Text { text: text.clone() }],
-        RunEvent::ToolStart { id, name, input } => vec![Event::Tool { id: Some(id.clone()), parent: None, name: name.clone(), summary: tool_summary(input) }],
+        RunEvent::ToolStart { id, name, input } => vec![Event::Tool { id: Some(id.clone()), parent: None, name: name.clone(), summary: tool_summary(input), line: tool_line(input) }],
         RunEvent::ToolEnd { id, is_error, preview, .. } => vec![tool_result(id.clone(), !is_error, preview)],
         RunEvent::Usage(u) => vec![usage(u)],
         RunEvent::Thinking(_) | RunEvent::Message(_) | RunEvent::Compacted(_) | RunEvent::Retry { .. } => Vec::new(),

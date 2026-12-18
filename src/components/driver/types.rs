@@ -145,6 +145,11 @@ pub enum Event {
         name: String,
         /// A short, credential-redacted argument (path, command head, url…), ≤120 chars.
         summary: Option<String>,
+        /// The whole command line of a shell call, for Rust alone (`ending/`): it may hold a secret, so it is never sent to
+        /// the page and never saved.
+        #[serde(skip)]
+        #[ts(skip)]
+        line: Option<String>,
     },
     /// What a tool call returned: the head of it, credential-redacted.
     ToolResult {

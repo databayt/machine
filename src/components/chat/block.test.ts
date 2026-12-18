@@ -71,3 +71,15 @@ test("the plan file carries the block's parts and the picks; a spec file is the 
   assert.deepEqual(specFile(parseSpec(spec)!), spec)
   assert.deepEqual(specFile(parseSpec({ stage: "audio" })!), { stage: "audio", decisions: {} })
 })
+
+test("an ending block leaves the text, before or after a fact to remember", () => {
+  const ending = fence("kun-ending", { open: ["Ask Ali"], next: "Deploy" })
+  const fact = fence("kun-remember", { title: "T", slug: "a-fact", type: "project", body: "b" })
+  assert.equal(parseTurn(`Done.\n\n${ending}`).prose, "Done.")
+  for (const both of [`Done.\n\n${ending}\n\n${fact}`, `Done.\n\n${fact}\n\n${ending}`]) {
+    const t = parseTurn(both)
+    assert.equal(t.prose, "Done.")
+    assert.equal(t.remember?.slug, "a-fact")
+  }
+  assert.equal(hideBlocks('Done.\n\n```kun-ending\n{"open":['), "Done.")
+})
