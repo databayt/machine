@@ -65,6 +65,13 @@ impl Geometry {
         Self { origin, logical, scale, image: fit(physical) }
     }
 
+    /// The same picture where its window is now; `None` when the window has another size.
+    #[must_use]
+    pub(super) fn follow(self, frame: [f64; 4]) -> Option<Self> {
+        let same = (self.logical.0 - frame[2]).abs() <= 1.0 && (self.logical.1 - frame[3]).abs() <= 1.0;
+        same.then_some(Self { origin: Pt { x: frame[0], y: frame[1] }, ..self })
+    }
+
     /// A picture pixel, as global logical points.
     ///
     /// # Errors

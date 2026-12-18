@@ -50,6 +50,6 @@ pub(super) fn say(line: &Line) -> String {
         Line::Wait(ms) => format!("wait {ms}"),
         Line::Look => "look".to_owned(),
         Line::Find(t) => format!("find \"{t}\""),
-        Line::Say(t) | Line::Done(t) => t.clone(),
+        Line::Say(t) | Line::Done(t) | Line::Fail(t) => t.clone(),
     }
 }

@@ -113,6 +113,10 @@ impl TestDesk {
         self.fake.calls().into_iter().filter(|c| !c.starts_with("capture")).collect()
     }
 
+    pub(crate) fn permissions_off(&self) {
+        self.fake.set_permissions(false, false);
+    }
+
     pub(crate) fn button(&self, name: &str) {
         self.fake.set_tree(vec![super::fake::el(2, "AXButton", name, [120.0, 110.0, 60.0, 20.0], false)]);
     }

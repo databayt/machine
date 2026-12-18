@@ -29,3 +29,7 @@ pub(super) async fn start(planner: super::types::Planner) -> Result<Box<dyn Brai
         super::types::Planner::Chatgpt => Box::new(super::brain_codex::Codex::start(&system).await?),
     })
 }
+
+#[cfg(test)]
+#[path = "brain_test.rs"]
+mod tests;

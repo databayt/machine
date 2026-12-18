@@ -21,6 +21,8 @@ fn every_command_reads() {
     assert_eq!(ok("say \"one moment\""), Line::Say("one moment".into()));
     assert_eq!(ok("done"), Line::Done(String::new()));
     assert_eq!(ok("done \"Typed it.\""), Line::Done("Typed it.".into()));
+    assert_eq!(ok("fail \"no such file\""), Line::Fail("no such file".into()));
+    assert!(parse("fail").is_err(), "a failure says why");
     assert_eq!(parse("  "), Ok(None));
     assert_eq!(parse("```"), Ok(None));
 }

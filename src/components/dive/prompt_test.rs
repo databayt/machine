@@ -1,11 +1,11 @@
-use super::{Scene, items, system, turn};
+use super::{Scene, changes, items, system, turn};
 use crate::{computer::Item, dive::line::parse};
 
 #[test]
 fn every_example_in_the_prompt_is_a_command() {
     let p = system();
     assert!(!p.contains("MOD"));
-    for l in ["open \"Name\"", "click #1", "click 3,4", "type \"text\"", "press return", "menu \"File\" > \"Save\"", "look", "find \"text\""] {
+    for l in ["open \"Name\"", "click #1", "click 3,4", "type \"text\"", "press return", "menu \"File\" > \"Save\"", "look", "find \"text\"", "fail \"why\""] {
         assert!(parse(l).is_ok(), "{l}");
     }
 }
@@ -47,4 +47,20 @@ fn a_turn_says_the_task_once_then_what_happened_and_what_is_there() {
     let s = Scene { app: Some("TextEdit".into()), front: None, list: "#2 TextArea \"\"".into() };
     let next = turn(None, &s, &["open \"TextEdit\": done".into()]);
     assert_eq!(next, "Results:\nopen \"TextEdit\": done\n\nYou are working in: TextEdit\n#2 TextArea \"\"");
+}
+
+#[test]
+fn only_what_changed_is_sent_when_that_is_shorter() {
+    let rows = |from: u32, to: u32| (from..to).map(|n| item(n, "AXButton", &format!("Row {n}"))).collect::<Vec<_>>();
+    let had = items(&rows(0, 40), None);
+    assert_eq!(changes(&had, &had).unwrap(), "(the list is the same as before)");
+    let mut now = rows(0, 39);
+    now[5].name = "Saved".into();
+    now.push(item(50, "AXButton", "New"));
+    let c = changes(&had, &items(&now, None)).unwrap();
+    assert_eq!(c.lines().skip(1).collect::<Vec<_>>(), ["#5 Button \"Saved\"", "#50 Button \"New\"", "gone: #39"]);
+    // Every number below a new item moved: the whole list is the honest answer.
+    let mut shifted = vec![item(0, "AXButton", "First")];
+    shifted.extend(rows(0, 40).into_iter().map(|i| Item { n: i.n + 1, ..i }));
+    assert_eq!(changes(&had, &items(&shifted, None)), None);
 }

@@ -168,8 +168,11 @@ impl Executor {
         }
     }
 
+    /// The last picture of the window, placed where the window is now: a click follows a window that was moved. One
+    /// that was resized drew itself anew, so its picture is refused.
     fn window_shot(&self, token: &str, win: &WindowInfo) -> Result<Geometry, Fail> {
-        self.with(token, |s| s.window_shots.get(&win.id).copied()).ok_or_else(|| Fail::bad("take an app_screenshot of this window first: coordinates are pixels of that picture"))
+        let geo = self.with(token, |s| s.window_shots.get(&win.id).copied()).ok_or_else(|| Fail::bad("take an app_screenshot of this window first: coordinates are pixels of that picture"))?;
+        geo.follow(win.frame).ok_or_else(|| Fail::new(ErrorCode::ScreenChanged, "the window changed its size since the last picture, so nothing was done; take a new picture first"))
     }
 
     /// The window the call is about: `window_id` if given (it must be the app's), else its main window.

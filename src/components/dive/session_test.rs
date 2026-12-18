@@ -203,3 +203,26 @@ async fn the_person_goes_first_in_the_app_kun_works_in() {
     assert!(start.elapsed() >= std::time::Duration::from_millis(1_400), "it waited for quiet");
     assert_eq!(desk.acted(), ["open_app com.apple.TextEdit"]);
 }
+
+#[tokio::test]
+async fn an_unchanged_list_is_not_sent_again_and_a_task_that_cannot_be_done_is_not_done() {
+    let desk = TestDesk::new(true);
+    let mut s = Script::of(&["open \"TextEdit\"", "type #1 \"a\"", "find \"save\"", "wait 1", "fail \"there is no such menu\""]);
+    let asked = Arc::clone(&s.asked);
+    let (end, _) = run(&desk, &mut s).await;
+    assert_eq!(end, Update { phase: Phase::Failed, text: "there is no such menu".into() });
+    let asked = asked.lock().unwrap();
+    assert!(asked[2].text.contains("the same as before") && !asked[2].text.contains("#1 TextArea"), "{}", asked[2].text);
+    assert!(asked[4].text.contains("#1 TextArea"), "whole again after a find: {}", asked[4].text);
+}
+
+#[tokio::test]
+async fn a_permission_only_the_person_can_give_ends_the_request_at_once() {
+    let desk = TestDesk::new(true);
+    desk.permissions_off();
+    let mut s = Script::of(&["open \"TextEdit\"", "done \"opened\""]);
+    let asked = Arc::clone(&s.asked);
+    let (end, _) = run(&desk, &mut s).await;
+    assert!(end.phase == Phase::Failed && end.text.contains("Accessibility"), "{end:?}");
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}

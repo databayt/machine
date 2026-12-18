@@ -7,7 +7,7 @@ use serde_json::json;
 use tokio::time::sleep;
 
 use super::{
-    prompt::{Scene, items},
+    prompt::{Scene, changes, items},
     line::Line,
     session::{Session, update},
     types::Phase,
@@ -15,8 +15,24 @@ use super::{
 use crate::computer::Content;
 
 impl Session<'_> {
-    /// The state for the next turn. A picture goes along when the planner asked for one or the list says nothing.
+    /// The state for the next turn. A list the planner already has is sent as its changes.
     pub(super) async fn look(&mut self) -> (Scene, Option<(String, String)>) {
+        let part = self.find.is_some();
+        let (mut scene, picture) = self.see().await;
+        let had = self.shown.take();
+        // After a list that `find` cut short, or none, the next one is whole again.
+        if let Some(w) = self.window.filter(|_| !part && scene.list.starts_with('#')) {
+            let short = had.filter(|(of, _)| *of == w).and_then(|(_, had)| changes(&had, &scene.list));
+            self.shown = Some((w, scene.list.clone()));
+            if let Some(s) = short {
+                scene.list = s;
+            }
+        }
+        (scene, picture)
+    }
+
+    /// What is there. A picture goes along when the planner asked for one or the list says nothing.
+    async fn see(&mut self) -> (Scene, Option<(String, String)>) {
         let Some(app) = self.app.clone() else {
             return (Scene { front: self.hands.front().await, ..Scene::default() }, None);
         };
@@ -54,7 +70,7 @@ impl Session<'_> {
     pub(super) async fn give_way(&self, line: &Line) -> Option<String> {
         let since = self.touched?;
         let quiet = |d: Option<Duration>| d.is_none_or(|d| d >= QUIET);
-        if matches!(line, Line::Look | Line::Find(_) | Line::Wait(_) | Line::Say(_) | Line::Done(_)) || quiet(since()) || self.hands.front().await != self.app {
+        if matches!(line, Line::Look | Line::Find(_) | Line::Wait(_) | Line::Say(_) | Line::Done(_) | Line::Fail(_)) || quiet(since()) || self.hands.front().await != self.app {
             return None;
         }
         (self.emit)(update(Phase::Acting, String::new()));

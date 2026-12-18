@@ -57,6 +57,8 @@ pub(super) struct Session<'a> {
     pub(super) picture: bool,
     /// The next look shows only these items.
     pub(super) find: Option<String>,
+    /// The whole list the planner has, and its window.
+    pub(super) shown: Option<(u64, String)>,
     /// How long since the person last typed, clicked or scrolled.
     pub(super) touched: Option<&'a (dyn Fn() -> Option<Duration> + Sync)>,
 }
@@ -69,7 +71,7 @@ async fn halted(hands: &Hands) {
 
 impl<'a> Session<'a> {
     pub(super) const fn new(hands: &'a Hands, emit: Emit<'a>, task: &'a str) -> Self {
-        Self { hands, emit, task, app: None, allowed: Vec::new(), window: None, picture: false, find: None, touched: None }
+        Self { hands, emit, task, app: None, allowed: Vec::new(), window: None, picture: false, find: None, shown: None, touched: None }
     }
 
     /// Lets the person go first: while they use the app Kun works in, Kun waits.
@@ -176,11 +178,12 @@ impl<'a> Session<'a> {
                 return Ok(true);
             }
             // A "done" written together with the action it is about was written before anybody saw the result.
-            Line::Done(_) if !results.is_empty() => {
+            Line::Done(_) | Line::Fail(_) if !results.is_empty() => {
                 results.push("Look at the state now. If it shows the task is finished, write done; if not, go on.".to_owned());
                 return Ok(false);
             }
             Line::Done(t) => return Err(update(Phase::Done, t.clone())),
+            Line::Fail(t) => return Err(update(Phase::Failed, t.clone())),
             _ if results.len() >= LINES_MAX => {
                 results.push("Only six commands a turn; the rest did not run.".to_owned());
                 return Ok(false);
@@ -277,6 +280,8 @@ fn over(f: Fail) -> Result<Step, String> {
     match f.code {
         ErrorCode::Stopped => Ok(Step::End(update(Phase::Stopped, ""))),
         ErrorCode::Declined => Ok(Step::End(update(Phase::Declined, f.message))),
+        // Only the person can turn it on, in the system's settings.
+        ErrorCode::PermissionDenied => Ok(Step::End(update(Phase::Failed, f.message))),
         _ => Err(f.message),
     }
 }

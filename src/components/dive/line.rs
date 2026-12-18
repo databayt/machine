@@ -36,6 +36,8 @@ pub(super) enum Line {
     Find(String),
     Say(String),
     Done(String),
+    /// The task cannot be finished, and why.
+    Fail(String),
 }
 
 /// Reads words and quoted strings off a line.
@@ -141,6 +143,7 @@ fn command(text: &str) -> Option<Line> {
         "find" => Line::Find(short(r.quoted()?, NAME_MAX)?),
         "say" => Line::Say(short(r.quoted()?, TEXT_MAX)?),
         "done" => Line::Done(if r.end() { String::new() } else { r.quoted()? }),
+        "fail" => Line::Fail(short(r.quoted()?, TEXT_MAX)?),
         _ => return None,
     };
     r.end().then_some(line)

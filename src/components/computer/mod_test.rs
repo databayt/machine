@@ -274,3 +274,19 @@ async fn every_mutating_call_needs_an_action_summary_and_is_logged() {
     assert_eq!(log[1].error, Some(ErrorCode::BadArgs));
     assert_eq!(rig.seen.lock().unwrap().len(), 2, "the event sink heard both");
 }
+
+#[tokio::test]
+async fn a_click_in_a_picture_follows_a_moved_window_and_is_refused_after_a_resize() {
+    let rig = Rig::new();
+    rig.allow(json!({})).await;
+    assert!(rig.call("app_screenshot", json!({ "app": "TextEdit" })).await.ok);
+    let click = || json!({ "app": "TextEdit", "coordinate": [0, 0], "window_id": EDIT_WINDOW, "action_summary": "x" });
+    rig.fake.set_frame(EDIT_WINDOW, [340.0, 250.0, 600.0, 400.0]);
+    rig.call("app_click", click()).await;
+    let last = rig.fake.calls().last().cloned().unwrap_or_default();
+    assert!(last.contains("340") && last.contains("250"), "{last}");
+    let before = rig.fake.calls().len();
+    rig.fake.set_frame(EDIT_WINDOW, [340.0, 250.0, 900.0, 400.0]);
+    assert_eq!(code(&rig.call("app_click", click()).await), ErrorCode::ScreenChanged);
+    assert_eq!(rig.fake.calls().len(), before);
+}

@@ -1,5 +1,4 @@
-//! A backend with no operating system behind it, for tests: three apps, a 1440 x 900 point display at 2x, a window
-//! with a small element tree, and a log of every call. It can be told to change what it shows.
+//! A desktop for tests: three apps, a 1440 x 900 point display at 2x, a window with a few elements, a log of calls.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -139,6 +138,10 @@ impl Fake {
 
     pub(super) fn set_tree(&self, tree: Vec<Element>) {
         self.st().tree = tree;
+    }
+
+    pub(super) fn set_frame(&self, window: u64, frame: [f64; 4]) {
+        self.st().windows.iter_mut().filter(|w| w.id == window).for_each(|w| w.frame = frame);
     }
 
     /// After `n` looks the windows show something else.
