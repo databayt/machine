@@ -1,5 +1,5 @@
 //! The exam's `department` layer: which department the reader sends each banked prompt to, on the packs alone (empty
-//! vocabulary, no catalog), written as a results file for `kun/.claude/scripts/exam.mjs grade`. Measures; tunes nothing.
+//! vocabulary, no catalog) and what the bank's train questions teach (each asked without its own example), written as a results file for `kun/.claude/scripts/exam.mjs grade`. Measures; tunes nothing.
 //!
 //! `KUN_EXAM_ROOT=<kun root> KUN_EXAM_OUT=<file> cargo test --manifest-path machine/Cargo.toml exam_department -- --ignored --nocapture`
 //! (`pnpm exam` does it). Without both variables the test returns at once.
@@ -43,7 +43,7 @@ fn exam_department() {
     let all = pack::departments_in(root);
     let (packs, _) = load_packs(root, &all);
     let categories = gate::categories_in(root).unwrap_or_else(|_| json!({ "categories": [] }));
-    let engine = Engine::new(&packs, &categories, &[]);
+    let engine = Engine::new(&packs, &categories, &[]).learn_from(root);
     let vocab = engine.fold_vocab(&Vocab::default());
     let qs = banks(root);
     let (mut picked, mut right) = (0, 0);
@@ -52,8 +52,10 @@ fn exam_department() {
         .map(|q| {
             let text = q["prompt"].as_str().unwrap_or_default();
             // The way the labelled tests call the reader: typed, the tech department selected, no repo.
-            let g = engine.run_gate(&vocab, &GateInput { raw: text, source: "typed", selected_dept: "tech", repo: None, hidden: &[] });
             let want = expected(q);
+            // A train question taught the engine, so it is asked as if it had not.
+            let without = want.as_deref().filter(|_| q["split"] == "train");
+            let g = engine.run_gate_without(&vocab, &GateInput { raw: text, source: "typed", selected_dept: "tech", repo: None, hidden: &[] }, without);
             picked += usize::from(g.dept.is_some());
             right += usize::from(g.dept.is_some() && g.dept == want);
             json!({ "id": q["id"], "layer": "department", "expected": want, "got": g.dept, "pass": g.dept == want, "kind": q["kind"], "split": q["split"] })

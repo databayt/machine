@@ -64,6 +64,10 @@ impl Index {
             .and_then(|v| serde_json::from_value(v).ok())
             .unwrap_or_default();
         let engine = Engine::new(&packs, &categories, &items);
+        let engine = match pack::kun_dir() {
+            Ok(kun) => engine.learn_from(&kun),
+            Err(_) => engine,
+        };
         let vocab_file = vocab_path.as_deref().map(vocab::cached).unwrap_or_default();
         let vocab = engine.fold_vocab(&vocab_file);
         let vocab_mtime = mtime(vocab_path.as_ref());

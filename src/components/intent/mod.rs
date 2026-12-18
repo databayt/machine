@@ -25,6 +25,7 @@ mod gating;
 mod index;
 mod inputs;
 mod kinds;
+mod learn;
 mod points;
 mod route;
 mod scoring;

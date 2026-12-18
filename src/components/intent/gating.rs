@@ -1,9 +1,9 @@
 use super::{
     categories::{classify, missing_info},
     engine::Engine,
-    fold::{Folded, correct, js_words},
+    fold::{Folded, correct, js_words, words_of},
     folded::FVocab,
-    points::{HAND_PICKED, PROBE_MIN_WORDS},
+    points::{HAND_PICKED, PICK_MIN_MARGIN, PICK_MIN_SCORE, PROBE_MIN_WORDS},
     route::{asks_to_act, match_formula, pick_route, repo_of},
     shapes::{Gate, GateInput},
     task::{TaskCategory, TaskDepartment, TaskFormula, TaskInput, TaskRepo, TaskSource, TaskSpec},
@@ -13,10 +13,27 @@ impl Engine {
     /// Capture → correct → keywords → score → route. Deterministic; the same input gives the same gate.
     #[must_use]
     pub fn run_gate(&self, v: &FVocab, i: &GateInput<'_>) -> Gate {
+        self.run_gate_without(v, i, None)
+    }
+
+    /// [`Engine::run_gate`] for an exam: `without` is the department of a question the engine has learned from, so it is
+    /// read as if it had never been seen.
+    pub(super) fn run_gate_without(&self, v: &FVocab, i: &GateInput<'_>, without: Option<&str>) -> Gate {
         let corrected = correct(i.raw, &v.dict);
         let f = Folded::new(&corrected.text);
         let addr = self.address_of(&corrected.text);
-        let s = self.score_depts(&f, v, addr);
+        let mut s = self.score_depts(&f, v, addr);
+        // The whole sentence, weighed by what kun's labelled questions teach. Never past an address, nor past what this
+        // person taught: a learned phrase that led here, or a department marked wrong for these words.
+        if addr.is_none()
+            && !s.why.iter().any(|w| w.starts_with("phrase:"))
+            && let Some(d) = self.learned.instead(&words_of(&corrected.text), s.dept.as_deref(), without)
+            && !v.misroutes.iter().any(|m| m.from == d && f.has(&m.words))
+        {
+            s.why = vec!["learned".to_owned()];
+            (s.score, s.margin) = (s.score.max(PICK_MIN_SCORE), s.margin.max(PICK_MIN_MARGIN));
+            s.dept = Some(d.to_owned());
+        }
         let used = s.dept.clone().unwrap_or_else(|| i.selected_dept.to_owned());
         let pack = self.pack(&used);
         let formula = pack.and_then(|p| match_formula(&f, p));

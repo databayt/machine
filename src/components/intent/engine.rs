@@ -8,6 +8,7 @@ use super::{
     fold::{FoldedDict, cmp16, tokenize, words_of},
     folded::{FMisroute, FPack, FPhrase, FVocab},
     inputs::{Pack, SkillItem},
+    learn::Learned,
     points::SKILL_MIN_SCORE,
     route::merge_spans,
     shapes::SkillMatch,
@@ -42,6 +43,7 @@ pub struct Engine {
     /// The dependencies of `pack:<dept>`: the department's own kit.
     kits: HashMap<String, HashSet<String>>,
     pub(super) categories: Categories,
+    pub(super) learned: Learned,
 }
 
 static TRIGGERS_ON: LazyLock<Regex> = LazyLock::new(|| {
@@ -82,7 +84,24 @@ impl Engine {
             let terms = raws.map(|t| (words_of(&t), t)).filter(|(w, _)| !w.is_empty()).map(|(w, t)| (t, w)).collect();
             items.push(FItem { id: i.id.clone(), name: i.name.clone(), terms });
         }
-        Self { packs, known, triggers, catalog: items, kits, categories: sane_categories(categories) }
+        Self { packs, known, triggers, catalog: items, kits, categories: sane_categories(categories), learned: Learned::default() }
+    }
+
+    /// The same engine with what kun's labelled questions teach about the departments it has.
+    #[must_use]
+    pub fn learn_from(mut self, kun: &std::path::Path) -> Self {
+        let mut learned = Learned::new(self.packs.iter().map(|p| p.department.clone()).collect());
+        for p in &self.packs {
+            for k in &p.keywords {
+                learned.add(&k.raw, &p.department);
+            }
+        }
+        for t in &self.triggers {
+            learned.add(&t.w.join(" "), &t.dept);
+        }
+        learned.read_kun(kun);
+        self.learned = learned;
+        self
     }
 
     /// The vocabulary folded against these packs.
