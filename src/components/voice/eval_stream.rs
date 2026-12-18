@@ -67,7 +67,10 @@ impl Stream {
         if paced {
             paced::enable();
         }
-        Self { whisper: Arc::new(WhisperTranscriber { final_model, draft_model: None }), hot_prompt: hotwords::build_prompt(words), next: 0 }
+        // The same decoder the app builds: behind the names' correction and the prompt's fit (`lexicon_tr.rs`).
+        let hot_prompt = hotwords::build_prompt(words);
+        let whisper = crate::voice::lexicon_tr::Fixing::wrap(Arc::new(WhisperTranscriber { final_model, draft_model: None }), crate::voice::lexicon_load::current(), hot_prompt.clone());
+        Self { whisper, hot_prompt, next: 0 }
     }
 
     /// Feeds 16 kHz `pcm` to one session on the page language `hint` and waits for it to close.

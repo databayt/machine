@@ -31,10 +31,10 @@ export function composerSubmit(env: ComposerEnv, w: ReturnType<typeof composerWr
     const tags = mentionOn ? parseTags(sent).filter((x) => isFileTag(x.path) && !isModelTag(x.path, props.mentionModels)) : [];
     const go = (tagged: Attachment[]) => {
       const voiced = dictated.current !== null && sent.includes(dictated.current);
-      // A dictated word the person changed before sending is a lesson: heard -> sent (the gate learns pairs seen twice).
+      // A dictated word the person changed before sending is a lesson: heard -> sent (the gate learns pairs seen twice). Never from a private chat.
       const heard = heardFull.current;
       heardFull.current = null;
-      if (heard && voice?.dept) for (const p of editsOf(heard, sent)) void recordEdit(p.heard, p.sent, voice.dept);
+      if (heard && voice?.dept && !voice.private) for (const p of editsOf(heard, sent)) void recordEdit(p.heard, p.sent, voice.dept);
       dictated.current = null;
       const refs = mergeAttachments([...repoChips, ...attached], tagged);
       // A quote picked in a reply goes first, as `> ` lines; it is spent with this send.

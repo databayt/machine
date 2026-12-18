@@ -6,12 +6,37 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::{
+    lexicon::{Kind, Lexicon},
+    lexicon_common::{Script, fold, is_common, script_of},
+    lexicon_load,
+};
+
 /// The characters of the prompt we allow whisper to carry (about 200 tokens).
 pub const PROMPT_MAX_CHARS: usize = 800;
 /// How many words go in at most.
 pub const MAX_WORDS: usize = 60;
 /// How many of a department's own phrases come first.
 const DEPT_FIRST: usize = 15;
+/// The repo's block names and the sub's keywords that lead the list: more would push the names out.
+const BLOCKS_FIRST: usize = 10;
+const SUB_FIRST: usize = 6;
+/// How many clients lead: all of them (46 on 18 Dec) fill the list alone. The correction (`namefix.rs`) still knows every one.
+const CLIENTS_FIRST: usize = 8;
+/// What whisper's prompt may weigh (its room is 223 tokens and it drops the FRONT of a longer one, databayt/machine#226),
+/// in the estimate of [`est_tokens`], which is an upper bound: this is at most 210 real tokens, the whole prompt, the tail
+/// of earlier speech included (`lexicon_tr.rs` trims the tail to fit).
+pub const TOTAL_EST: usize = 210;
+/// The share of it the names may take; the rest is for the tail of what was said.
+pub const HOT_EST: usize = 100;
+
+/// An upper bound of the tokens of whisper's tokenizer for `s`: 3 ASCII characters or 1.5 other characters a token.
+/// Measured on the base model (machine#226, 14 Dec): 60 hotwords of 470 characters are 135 tokens (here 157), those plus
+/// an English tail of 798 characters 195 (here at least 266), and plus an Arabic tail of 799 characters 307 (here 377).
+#[must_use]
+pub fn est_tokens(s: &str) -> usize {
+    s.chars().map(|c| if c.is_ascii() { 1 } else { 2 }).sum::<usize>().div_ceil(3)
+}
 
 /// Built-in words, used when the vocabulary file is missing.
 pub const DEFAULTS: &[&str] = &[
@@ -87,28 +112,57 @@ pub struct Scope<'a> {
     pub sub_keywords: &'a [String],
 }
 
-/// The ordered, deduplicated word list: the department's phrases, then the file's hotwords,
-/// then the built-in defaults. At most [`MAX_WORDS`].
+/// Whether a word of the vocabulary file earns a place in the prompt: a name of the lexicon, a word that is not ordinary
+/// English (the file's `hotwords` are mostly app, school, test, docs), or one with a digit, a capital inside or a dot (Next.js).
+/// Arabic words of the file are dropped: whisper already writes them, and each costs a token a letter (#226).
+fn worth(w: &str, lex: &Lexicon) -> bool {
+    let key: String = fold(w).chars().filter(|c| *c != ' ').collect();
+    if lex.known.contains(&key) {
+        return true;
+    }
+    let mut letters = w.chars().filter(|c| c.is_alphabetic());
+    if letters.clone().any(|c| script_of(c) != Some(Script::Latin)) {
+        return false;
+    }
+    let inner_capital = letters.by_ref().skip(1).any(char::is_uppercase);
+    inner_capital || w.chars().any(|c| !c.is_alphabetic()) || !is_common(w)
+}
+
+/// [`hotword_list_in`] for a department alone.
 #[must_use]
 pub fn hotword_list(vocab: &Vocab, department: Option<&str>) -> Vec<String> {
     hotword_list_in(vocab, &Scope { department, ..Scope::default() })
 }
 
-/// The ordered, deduplicated word list for one scope: the block itself, the repo's other block names,
-/// the sub's keywords, the department's phrases, the file's hotwords, then the built-in defaults.
-/// At most [`MAX_WORDS`].
+/// [`hotword_list_with`] over the lexicon the files give (`lexicon_load::current`).
 #[must_use]
 pub fn hotword_list_in(vocab: &Vocab, scope: &Scope<'_>) -> Vec<String> {
+    hotword_list_with(vocab, scope, &lexicon_load::current())
+}
+
+/// The ordered, deduplicated word list for one scope: the block itself, the repo's other block names, the sub's keywords,
+/// then the lexicon's products, people and clients, the department's phrases, the file's hotwords that are not ordinary
+/// words, the lexicon's other names, then the built-in defaults. At most [`MAX_WORDS`].
+#[must_use]
+pub fn hotword_list_with(vocab: &Vocab, scope: &Scope<'_>, lex: &Lexicon) -> Vec<String> {
     let dept = scope.department.map(str::trim).filter(|d| !d.is_empty());
     let phrases = dept.into_iter().flat_map(|d| {
         vocab.phrases.iter().filter(move |(pd, _)| pd.eq_ignore_ascii_case(d)).map(|(_, t)| t.clone()).take(DEPT_FIRST)
     });
-    let block = scope.block.map(str::to_owned).into_iter();
-    let ordered = block
-        .chain(scope.repo_blocks.iter().cloned())
-        .chain(scope.sub_keywords.iter().cloned())
+    let names = |kinds: &'static [Kind]| lex.of_kinds(kinds).map(str::to_owned).collect::<Vec<_>>();
+    let ordered = scope
+        .block
+        .map(str::to_owned)
+        .into_iter()
+        .chain(scope.repo_blocks.iter().take(BLOCKS_FIRST).cloned())
+        .chain(scope.sub_keywords.iter().take(SUB_FIRST).cloned())
+        .chain(names(&[Kind::Product]))
+        .chain(names(&[Kind::Person]))
+        .chain(names(&[Kind::Client]).into_iter().take(CLIENTS_FIRST))
         .chain(phrases)
-        .chain(vocab.hotwords.iter().cloned())
+        .chain(vocab.hotwords.iter().filter(|w| worth(w, lex)).cloned())
+        .chain(names(&[Kind::Repo, Kind::Department, Kind::Other]))
+        .chain(names(&[Kind::Client]))
         .chain(DEFAULTS.iter().map(|s| (*s).to_owned()));
     let mut out: Vec<String> = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -162,15 +216,15 @@ pub fn sub_keywords_from_pack(json: &str, sub: &str) -> Vec<String> {
     }
 }
 
-/// A short natural sentence listing the words, within [`PROMPT_MAX_CHARS`]; empty for no words.
+/// A short natural sentence listing the words, within [`PROMPT_MAX_CHARS`] and [`HOT_EST`]; empty for no words. The
+/// words that do not fit are the last ones: the list is in order of importance.
 #[must_use]
 pub fn build_prompt(words: &[String]) -> String {
     let mut out = String::from("Names and terms: ");
-    let base = out.chars().count();
     let mut count = 0;
     for w in words.iter().take(MAX_WORDS) {
         let add = w.chars().count() + 2;
-        if out.chars().count() + add > PROMPT_MAX_CHARS {
+        if out.chars().count() + add > PROMPT_MAX_CHARS || est_tokens(&out) + est_tokens(w) + 1 > HOT_EST {
             break;
         }
         if count > 0 {
@@ -182,89 +236,10 @@ pub fn build_prompt(words: &[String]) -> String {
     if count == 0 {
         return String::new();
     }
-    debug_assert!(out.chars().count() > base);
     out.push('.');
     out
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn defaults_when_no_file() {
-        let words = hotword_list(&Vocab::default(), None);
-        assert!(words.contains(&"hogwarts".to_owned()) && words.contains(&"بالقلم".to_owned()));
-        assert!(words.contains(&"video".to_owned()));
-    }
-
-    #[test]
-    fn department_phrases_come_first_and_dedupe() {
-        let v = parse_vocab(
-            r#"{"hotwords":["Kun","extra"],"phrases":[{"dept":"sales","phrase":"pricing"},{"dept":"video","phrase":"rough cut"},{"department":"sales","text":"Hogwarts"}]}"#,
-        );
-        let w = hotword_list(&v, Some("sales"));
-        assert_eq!(&w[..2], ["pricing", "Hogwarts"]);
-        assert_eq!(w.iter().filter(|x| x.eq_ignore_ascii_case("kun")).count(), 1);
-        assert!(!w[..2].contains(&"rough cut".to_owned()));
-    }
-
-    #[test]
-    fn prompt_is_capped() {
-        let many: Vec<String> = (0..200).map(|i| format!("word-number-{i}-xxxxxxxxxx")).collect();
-        let p = build_prompt(&many);
-        assert!(p.chars().count() <= PROMPT_MAX_CHARS);
-        assert!(p.ends_with('.') && p.starts_with("Names and terms: "));
-        assert_eq!(build_prompt(&[]), "");
-    }
-
-    #[test]
-    fn list_is_capped_and_strips_control_chars() {
-        let v = Vocab { hotwords: (0..100).map(|i| format!("w{i}")).collect(), phrases: vec![] };
-        assert_eq!(hotword_list(&v, None).len(), MAX_WORDS);
-        assert_eq!(clean_word("a\u{0}b\n c"), "ab c");
-    }
-
-    #[test]
-    fn scope_orders_block_repo_blocks_sub_then_department() {
-        let v = parse_vocab(r#"{"hotwords":["extra"],"phrases":[{"dept":"tech","phrase":"deploy it"}]}"#);
-        let blocks = vec!["admission".to_owned(), "finance".to_owned(), "gate".to_owned()];
-        let subs = vec!["web".to_owned(), "الويب".to_owned()];
-        let w = hotword_list_in(&v, &Scope { department: Some("tech"), repo_blocks: &blocks, block: Some("finance"), sub_keywords: &subs });
-        assert_eq!(&w[..7], ["finance", "admission", "gate", "web", "الويب", "deploy it", "extra"]);
-        assert_eq!(w.iter().filter(|x| x.as_str() == "finance").count(), 1);
-        // No scope is the old list.
-        assert_eq!(hotword_list_in(&v, &Scope::default()), hotword_list(&v, None));
-        // Many block names still stop at the cap.
-        let many: Vec<String> = (0..200).map(|i| format!("b{i}")).collect();
-        assert_eq!(hotword_list_in(&v, &Scope { repo_blocks: &many, ..Scope::default() }).len(), MAX_WORDS);
-    }
-
-    #[test]
-    fn blocks_and_sub_keywords_are_read_from_kuns_files() {
-        let index = r#"{"blocks":{"hogwarts":{"finance":{},"admission":{"path":"x"}},"mkan":{}}}"#;
-        assert_eq!(block_names_from_index(index, "hogwarts"), ["admission", "finance"]);
-        assert_eq!(block_names_from_index(index, "souq"), Vec::<String>::new());
-        assert_eq!(block_names_from_index("nope", "hogwarts"), Vec::<String>::new());
-        let pack = r#"{"subs":[{"name":"web","keywords":{"en":["web","nextjs"],"ar":["الويب"]}},{"name":"ops","keywords":["ci","deploy"]}]}"#;
-        assert_eq!(sub_keywords_from_pack(pack, "web"), ["web", "nextjs", "الويب"]);
-        assert_eq!(sub_keywords_from_pack(pack, "ops"), ["ci", "deploy"]);
-        assert_eq!(sub_keywords_from_pack(pack, "none"), Vec::<String>::new());
-        assert_eq!(sub_keywords_from_pack("{", "web"), Vec::<String>::new());
-    }
-
-    #[test]
-    fn plain_ids_are_path_safe() {
-        assert_eq!(plain_id(Some(" web ")), Some("web"));
-        assert_eq!(plain_id(Some("../x")), None);
-        assert_eq!(plain_id(Some("")), None);
-        assert_eq!(plain_id(Some(&"a".repeat(41))), None);
-        assert_eq!(plain_id(None), None);
-    }
-
-    #[test]
-    fn damaged_vocab_is_empty() {
-        assert_eq!(parse_vocab("not json"), Vocab::default());
-        assert_eq!(parse_vocab(r#"{"hotwords":5}"#), Vocab::default());
-    }
-}
+#[path = "hotwords_test.rs"]
+mod tests;

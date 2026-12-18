@@ -7,7 +7,7 @@ use super::{
     early::Early,
     engine::{self, SttEngine},
     flight::FLIGHT,
-    hotwords,
+    hotwords, lexicon_load, namefix,
     model::{self, Model},
     queries::{header, kun_home, scope_of},
     transcript::parse_hint,
@@ -54,7 +54,8 @@ pub(super) async fn transcribe(request: Request<'_>) -> Result<Transcript, Voice
     }
     let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
     let scope = scope_of(&request);
-    let words = hotwords::hotword_list_in(&vocab, &scope.as_scope());
+    let lex = lexicon_load::current();
+    let words = hotwords::hotword_list_with(&vocab, &scope.as_scope(), &lex);
     let cfg = engine::load_config();
     let local = engine::WhisperLocal { path, partial };
     if let Some(id) = header(&request, "x-early") {
@@ -65,7 +66,7 @@ pub(super) async fn transcribe(request: Request<'_>) -> Result<Transcript, Voice
         let answer = EARLY.offer(id, bytes.len() / size_of::<f32>());
         let heard = local.transcribe(&pcm, hint, &words).await?;
         answer.send_replace(Some(heard.clone()));
-        return Ok(heard);
+        return Ok(mend(heard, &lex));
     }
     // A draft never leaves the computer and never waits for a remote worker; a private department's audio never leaves at all.
     let dept = header(&request, "x-dept").map(str::to_owned);
@@ -79,15 +80,26 @@ pub(super) async fn transcribe(request: Request<'_>) -> Result<Transcript, Voice
         Some(id) if remote.is_none() => EARLY.take(id, &audio::decode_pcm(bytes)?, rate).await,
         _ => None,
     };
+    // The worker may be a colleague's computer: the names of people and clients stay on this one.
+    let words = if remote.is_some() { lex.shareable(&words) } else { words };
     let heard = match early {
         Some(t) => t,
         None => engine::with_fallback(remote.as_ref(), &local, &pcm, hint, &words).await?,
     };
+    let heard = mend(heard, &lex);
     if !partial {
         let lang = hint.unwrap_or(&heard.language);
         validation::capture(&validation::Heard { raw: bytes, rate, lang, dept: dept.as_deref(), private_chat, draft: &heard.text });
     }
     Ok(heard)
+}
+
+/// The dictation with the names the lexicon knows put right (the one-shot road's place for it: `lexicon_tr.rs` does the same for sessions).
+fn mend(mut heard: Transcript, lex: &super::lexicon::Lexicon) -> Transcript {
+    if namefix::enabled() {
+        heard.text = namefix::fix_with(&heard.text, lex);
+    }
+    heard
 }
 
 /// Loads `model` and the draft model, those that are on disk, on a blocking thread.

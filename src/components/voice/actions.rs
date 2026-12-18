@@ -4,11 +4,11 @@ use tauri::{
 };
 
 use super::{
-    actions_converse, actions_hear, actions_who, audio, engine, hotwords, model,
+    actions_converse, actions_hear, actions_who, actions_words, audio, engine, hotwords, lexicon_load, lexicon_tr::Fixing, model,
     model::{Model, ModelEvent},
     queries::{STATUS, header, kun_home, scope_from, status_now},
     converse::CURRENT,
-    session::{self, SessionConfig, Slot, WhisperTranscriber},
+    session::{self, SessionConfig, Slot, Transcriber, WhisperTranscriber},
     transcript::parse_hint,
     tts, turnlog,
     types::{SessionEvent, VoiceError, VoiceStatus},
@@ -99,7 +99,8 @@ async fn voice_session_start(
 
 /// What a listening session needs, checked and warmed.
 pub(super) struct Prepared {
-    pub transcriber: std::sync::Arc<WhisperTranscriber>,
+    /// The decoder, behind the correction of names and the fit of the prompt (`lexicon_tr.rs`).
+    pub transcriber: std::sync::Arc<dyn Transcriber>,
     pub hint: Option<String>,
     pub hot_prompt: String,
     pub interims: bool,
@@ -120,7 +121,8 @@ pub(super) fn prepare(lang: Option<&str>, model: Option<&str>, scope: &super::qu
     let draft = model::model_path(Model::DEFAULT);
     let draft_model = (drafts && model::is_ready(&draft, Model::DEFAULT)).then_some(draft);
     let vocab = kun_home().map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
-    let hot_prompt = hotwords::build_prompt(&hotwords::hotword_list_in(&vocab, &scope.as_scope()));
+    let lex = lexicon_load::current();
+    let hot_prompt = hotwords::build_prompt(&hotwords::hotword_list_with(&vocab, &scope.as_scope(), &lex));
     let warm: Vec<_> = std::iter::once(final_model.clone()).chain(draft_model.clone()).collect();
     tokio::task::spawn_blocking(move || {
         for path in warm {
@@ -131,7 +133,7 @@ pub(super) fn prepare(lang: Option<&str>, model: Option<&str>, scope: &super::qu
     });
     Ok(Prepared {
         interims: draft_model.is_some(),
-        transcriber: std::sync::Arc::new(WhisperTranscriber { final_model, draft_model }),
+        transcriber: Fixing::wrap(std::sync::Arc::new(WhisperTranscriber { final_model, draft_model }), lex, hot_prompt.clone()),
         hint: parse_hint(lang).map(str::to_owned),
         hot_prompt,
     })
@@ -221,6 +223,8 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         turnlog::voice_turn_log,
         actions_who::voice_id_status,
         actions_who::voice_id_set,
-        actions_who::voice_id_forget
+        actions_who::voice_id_forget,
+        actions_words::voice_words_learned,
+        actions_words::voice_words_remove
     ]
 }

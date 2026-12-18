@@ -1,5 +1,5 @@
 //! The eval's hidden comparison flags, for choosing how a single-pass decode is limited (`engine_limit.rs`):
-//! `--retry-step 0.2|1.0|0.0`, `--token-cap on|off`, `--flash on|off`. They are taken out of the command line before the
+//! `--retry-step 0.2|1.0|0.0`, `--token-cap on|off`, `--flash on|off`, `--name-fix on|off` (the lexicon's correction of names after a decode; on by default, and the prompt's fit is not part of it). They are taken out of the command line before the
 //! ordinary flags are read, and set through statics the way `--cpu` is. The app never sets them, and without them every
 //! value is the default. The report header names the arm (`engine::limit_label`).
 
@@ -11,6 +11,7 @@ pub(super) struct Arm {
     retry_step: Option<f32>,
     token_cap: Option<bool>,
     flash: Option<bool>,
+    name_fix: Option<bool>,
 }
 
 fn on_off(flag: &str, v: &str) -> Result<bool, String> {
@@ -39,7 +40,7 @@ pub(super) fn strip(args: &[String]) -> Result<(Vec<String>, Arm), String> {
     let (mut rest, mut arm, mut it) = (Vec::new(), Arm::default(), args.iter());
     while let Some(a) = it.next() {
         let flag = a.as_str();
-        if !matches!(flag, "--retry-step" | "--token-cap" | "--flash") {
+        if !matches!(flag, "--retry-step" | "--token-cap" | "--flash" | "--name-fix") {
             rest.push(a.clone());
             continue;
         }
@@ -47,6 +48,7 @@ pub(super) fn strip(args: &[String]) -> Result<(Vec<String>, Arm), String> {
         match flag {
             "--retry-step" => arm.retry_step = Some(step(v)?),
             "--token-cap" => arm.token_cap = Some(on_off(flag, v)?),
+            "--name-fix" => arm.name_fix = Some(on_off(flag, v)?),
             _ => arm.flash = Some(on_off(flag, v)?),
         }
     }
@@ -62,6 +64,9 @@ impl Arm {
         engine::set_limit(Limit { retry_step: self.retry_step.unwrap_or(Limit::DEFAULT.retry_step), tokens: self.token_cap.unwrap_or(Limit::DEFAULT.tokens) });
         if let Some(on) = self.flash {
             engine::set_flash(on);
+        }
+        if let Some(on) = self.name_fix {
+            crate::voice::namefix::set_enabled(on);
         }
     }
 }

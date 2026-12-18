@@ -21,8 +21,10 @@ use super::{
 };
 use crate::voice::{
     VoiceError, engine, hotwords,
+    lexicon::Lexicon,
+    lexicon_load, lexicon_tr,
     model::{self, Model},
-    session::WhisperTranscriber,
+    session::{Transcriber, WhisperTranscriber},
 };
 
 /// The transcript that runs now, with its id.
@@ -48,14 +50,18 @@ fn find(id: u32) -> Option<Arc<Transcript>> {
         .map(|(_, t)| Arc::clone(t))
 }
 
-/// The hotwords of the person's department (the dictation's list, without the repo scope).
-fn hot_prompt() -> String {
+/// The hotwords of the person's department (the dictation's list, without the repo scope), and the lexicon that made them,
+/// which also corrects every line (`lexicon_tr.rs`).
+fn hot_prompt() -> (String, Arc<Lexicon>) {
     let home = match std::env::var_os("KUN_HOME") {
         Some(p) if !p.is_empty() => Some(std::path::PathBuf::from(p)),
         _ => dirs::home_dir().map(|h| h.join(".kun")),
     };
     let vocab = home.map(|d| hotwords::load_vocab(&d)).unwrap_or_default();
-    hotwords::build_prompt(&hotwords::hotword_list(&vocab, department_now().as_deref()))
+    let lex = lexicon_load::current();
+    let department = department_now();
+    let scope = hotwords::Scope { department: department.as_deref(), ..hotwords::Scope::default() };
+    (hotwords::build_prompt(&hotwords::hotword_list_with(&vocab, &scope, &lex)), lex)
 }
 
 /// `transcript_start` — begins a transcript of the room of event `uid`; `lang` is the page's (`ar` or `en`). The page then
@@ -79,7 +85,7 @@ pub(super) async fn transcript_start(
     if current().as_ref().is_some_and(|(_, t)| t.running()) {
         return Err(MeetError::Busy);
     }
-    let hot = tokio::task::spawn_blocking(hot_prompt)
+    let (hot, lex) = tokio::task::spawn_blocking(hot_prompt)
         .await
         .unwrap_or_default();
     let warm = path.clone();
@@ -92,10 +98,14 @@ pub(super) async fn transcript_start(
         let _ = on_event.send(e);
     });
     let setup = Setup {
-        transcriber: Arc::new(WhisperTranscriber {
-            final_model: path,
-            draft_model: None,
-        }),
+        transcriber: lexicon_tr::Fixing::wrap(
+            Arc::new(WhisperTranscriber {
+                final_model: path,
+                draft_model: None,
+            }) as Arc<dyn Transcriber>,
+            lex,
+            hot.clone(),
+        ),
         hot_prompt: hot,
         fallback_lang: if lang == "ar" { "ar" } else { "en" }.to_owned(),
         limits: Limits::default(),

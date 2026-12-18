@@ -13,6 +13,7 @@ import { SettingsFormSkeleton } from "./loading"
 import { LanguageToggle } from "./language"
 import { FrontRow } from "../front/row"
 import { VoiceIdSection } from "./voice-id"
+import { VoiceWordsSection } from "./voice-words"
 import ServerSection from "../server/content"
 import type { Settings } from "./types"
 
@@ -56,6 +57,7 @@ export default function SettingsContent({ lang }: { lang: Locale }) {
           </section>
           <FrontRow isAr={isAr} />
           <VoiceIdSection isAr={isAr} />
+          <VoiceWordsSection isAr={isAr} />
           <DepartmentSection lang={lang} />
           <ServerSection isAr={isAr} />
         </>

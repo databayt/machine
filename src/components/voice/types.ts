@@ -15,6 +15,19 @@ role: string, text: string, };
 export type ConverseEvent = { "kind": "level", session: number, rms: number, } | { "kind": "interim", session: number, text: string, } | { "kind": "user_final", session: number, turn: number, text: string, lang: string, replaces: number | null, } | { "kind": "thinking", session: number, turn: number, } | { "kind": "reply_delta", session: number, turn: number, text: string, } | { "kind": "reply_audio", session: number, turn: number, seq: number, sample_rate: number, pcm: string, } | { "kind": "reply_done", session: number, turn: number, source: ReplySource, } | { "kind": "barge_in", session: number, turn: number, heard: string | null, } | { "kind": "handed_off", session: number, turn: number, dept: string, text: string, } | { "kind": "silent_input", session: number, } | { "kind": "notice", session: number, text: string, } | { "kind": "error", session: number, msg: string, } | { "kind": "closed", session: number, };
 
 /**
+ * One taught pair, as Settings lists it.
+ */
+export type LearnedPair = { 
+/**
+ * What the speech model wrote.
+ */
+heard: string, 
+/**
+ * What the person wanted.
+ */
+written: string, };
+
+/**
  * Progress the UI shows while the model downloads.
  */
 export type ModelEvent = { "kind": "downloading", done_mb: number, total_mb: number, percent: number, } | { "kind": "verifying" } | { "kind": "ready" };

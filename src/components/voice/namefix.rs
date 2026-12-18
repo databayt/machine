@@ -1,116 +1,170 @@
-//! Puts the product names back where the speech model wrote something close: "data bait" → databayt, "Hog warts" →
-//! hogwarts. Whisper takes the names as hotwords but still misses some (2 of 4 on base, 1 of 4 on small, machine#202);
-//! a turn is fixed before the brain reads it, so the reply is about the right product. Pure: `namefix_test.rs`.
+//! Puts the names back where the speech model wrote something close: "data bait" → databayt, "Hog warts" → hogwarts, a
+//! client's name that came out one letter off. Whisper takes the names as hotwords but still misses some (2 of 4 on base,
+//! 1 of 4 on small, machine#202). Pure over a [`Lexicon`] (`lexicon.rs`): `namefix_test.rs`.
 //!
-//! Conservative on purpose. A name is only matched in Latin letters: in Arabic, مكان, سوق, شفاء and كن are everyday
-//! words. Short names (kun, mkan, souq, shifa) are fixed only from a known mishearing, never by distance, because
-//! "can", "soak" and "coon" are words too. Long names (six letters or more) are also matched within one edit, as one
-//! word or two neighbours joined; two edits would turn "database" into databayt.
+//! Conservative on purpose. Whole words only; everything between the words, spacing and punctuation, is kept.
+//! * A word the lexicon already knows (a name, or a form kun lists for one) is never touched, and case alone is never
+//!   changed: the speaker's capital stays.
+//! * A short name (under 6 letters, a person's or a client's under 7) is fixed only from a known mishearing, because "can",
+//!   "soak" and "coon" are words too.
+//! * A longer one is also matched within one edit and the same first letter, as one word or two or three neighbours joined,
+//!   never when the heard word is an ordinary English word or itself a known name. Two edits would turn "database" into databayt.
+//! * Arabic: only exact known mishearings, and one edit for names of 6+ letters whose stem is not an everyday word. مكان,
+//!   سوق, شفاء, كن and their prefixed forms (و ف ب ل ال) are everyday words, so they are never matched by distance.
+//! * A fixed text fixes to itself: running it again changes nothing.
 
-/// Known mishearings, lower case, each to its name. Whole words only.
-const HEARD: &[(&str, &str)] = &[
-    ("data bait", "databayt"),
-    ("data bite", "databayt"),
-    ("data byte", "databayt"),
-    ("databite", "databayt"),
-    ("databyte", "databayt"),
-    ("databait", "databayt"),
-    ("hog warts", "hogwarts"),
-    ("hogwards", "hogwarts"),
-    ("bal qalam", "balqalam"),
-    ("bil qalam", "balqalam"),
-    ("balkalam", "balqalam"),
-    ("m can", "mkan"),
-    ("mcan", "mkan"),
-    ("mekan", "mkan"),
-    ("mecan", "mkan"),
-    ("souk", "souq"),
-    ("shiffa", "shifa"),
-    ("koon", "kun"),
-];
+use std::sync::{
+    Arc, LazyLock, RwLock,
+    atomic::{AtomicBool, Ordering},
+};
 
-/// Names long enough to match by distance.
-const LONG: &[&str] = &["hogwarts", "databayt", "balqalam", "codebase", "shadcn"];
+use super::{
+    lexicon::Lexicon,
+    lexicon_common::{Script, fold, is_common, is_everyday_ar, script_of, within_one},
+};
 
-fn edits(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.chars().enumerate() {
-        let mut prev = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let cur = row[j + 1];
-            row[j + 1] = (prev + usize::from(ca != *cb)).min(row[j] + 1).min(cur + 1);
-            prev = cur;
-        }
-    }
-    row[b.len()]
+static ENABLED: AtomicBool = AtomicBool::new(true);
+static ACTIVE: LazyLock<RwLock<Arc<Lexicon>>> = LazyLock::new(|| RwLock::new(Arc::new(Lexicon::builtin())));
+
+/// Turns the correction off or on for the whole process (the eval's `--name-fix`). The app never turns it off.
+pub(super) fn set_enabled(on: bool) {
+    ENABLED.store(on, Ordering::Release);
 }
 
-/// The long name `word` is close to, if any: same first letter and at most one edit.
-fn near(word: &str) -> Option<&'static str> {
-    if word.chars().count() < 6 || !word.chars().all(|c| c.is_ascii_alphabetic()) {
-        return None;
-    }
-    LONG.iter().copied().find(|name| name.as_bytes()[0] == word.as_bytes()[0] && word != *name && edits(word, name) <= 1)
+#[must_use]
+pub(super) fn enabled() -> bool {
+    ENABLED.load(Ordering::Acquire)
 }
 
-/// One token of the text: a run of ASCII letters (lower-cased for matching) or anything else, kept as it is.
-fn tokens(text: &str) -> Vec<(bool, &str)> {
-    let mut out = Vec::new();
+/// The lexicon the last session started with, for the places that have no session at hand.
+pub(super) fn install(lex: Arc<Lexicon>) {
+    if let Ok(mut slot) = ACTIVE.write() {
+        *slot = lex;
+    }
+}
+
+#[must_use]
+pub(super) fn active() -> Arc<Lexicon> {
+    ACTIVE.read().map(|l| Arc::clone(&l)).unwrap_or_default()
+}
+
+/// The text with near-miss names replaced, from the lexicon of the session in use; unchanged while the correction is off.
+#[must_use]
+pub(super) fn fix(text: &str) -> String {
+    if enabled() { fix_with(text, &active()) } else { text.to_owned() }
+}
+
+/// One token: a run of letters of one script, or anything else.
+fn tokens(text: &str) -> Vec<(Option<Script>, &str)> {
+    let mut out: Vec<(Option<Script>, &str)> = Vec::new();
     let mut start = 0;
-    let mut letters = None;
+    let mut cur: Option<Option<Script>> = None;
     for (i, c) in text.char_indices() {
-        let is = c.is_ascii_alphabetic();
-        match letters {
-            Some(was) if was == is => {}
+        let s = script_of(c);
+        match cur {
+            Some(was) if was == s => {}
             Some(was) => {
                 out.push((was, &text[start..i]));
                 start = i;
-                letters = Some(is);
+                cur = Some(s);
             }
-            None => letters = Some(is),
+            None => cur = Some(s),
         }
     }
-    if let Some(was) = letters {
+    if let Some(was) = cur {
         out.push((was, &text[start..]));
     }
     out
 }
 
-/// The text with near-miss product names replaced. Everything else, spacing and punctuation included, is unchanged.
+enum Found {
+    /// The span is already right.
+    Keep,
+    Text(String),
+}
+
+/// "codebases": the name and an s is the person's plural, not a miss.
+fn is_plural(name: &[char], heard: &[char]) -> bool {
+    heard.strip_prefix(name) == Some(&['s'])
+}
+
+/// What `words` (1 to 3 neighbours of one script, a space between) should become.
+fn look(words: &[&str], script: Script, lex: &Lexicon) -> Option<Found> {
+    let k = words.len();
+    let folded: Vec<String> = words.iter().map(|w| fold(w)).collect();
+    if let Some(w) = lex.heard.get(&folded.join(" ")) {
+        return Some(Found::Text(w.clone()));
+    }
+    let joined: String = folded.concat();
+    let letters: Vec<char> = joined.chars().collect();
+    let original = words.join(" ");
+    for c in lex.cands.iter().filter(|c| c.script == script) {
+        if c.key == letters {
+            if k == 1 || !c.joins || original.to_lowercase() == c.out.to_lowercase() {
+                return Some(Found::Keep);
+            }
+            return Some(Found::Text(c.out.clone()));
+        }
+    }
+    if k == 1 && lex.known.contains(&joined) {
+        return Some(Found::Keep);
+    }
+    if k > 2 || lex.known.contains(&joined) {
+        return None;
+    }
+    let (floor, ordinary) = match script {
+        Script::Latin => (6, k == 1 && is_common(&joined)),
+        Script::Arabic => (5, is_everyday_ar(&joined)),
+    };
+    if letters.len() < floor || ordinary {
+        return None;
+    }
+    lex.cands
+        .iter()
+        .filter(|c| c.script == script && c.near && c.key.first() == letters.first() && within_one(&c.key, &letters) && !is_plural(&c.key, &letters))
+        .map(|c| Found::Text(c.out.clone()))
+        .next()
+}
+
+/// The text with near-miss names replaced by the lexicon's. Everything else is unchanged.
 #[must_use]
-pub(super) fn fix(text: &str) -> String {
+pub(super) fn fix_with(text: &str, lex: &Lexicon) -> String {
     let toks = tokens(text);
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
     while i < toks.len() {
-        let (is_word, tok) = toks[i];
-        if !is_word {
+        let (script, tok) = toks[i];
+        let Some(script) = script else {
             out.push_str(tok);
             i += 1;
             continue;
-        }
-        let one = tok.to_ascii_lowercase();
-        // Two words joined by one space: "data bait", "hog warts".
-        if let (Some((false, " ")), Some((true, next))) = (toks.get(i + 1).copied(), toks.get(i + 2).copied()) {
-            let two = format!("{one} {}", next.to_ascii_lowercase());
-            let joined = format!("{one}{}", next.to_ascii_lowercase());
-            if let Some(name) = HEARD.iter().find(|(h, _)| *h == two).map(|(_, n)| *n).or_else(|| LONG.iter().copied().find(|n| *n == joined)).or_else(|| near(&joined)) {
-                out.push_str(name);
-                i += 3;
+        };
+        // The longest run of words first: "hog warts", "data bait".
+        let mut done = false;
+        for k in (1..=3).rev() {
+            let at = |j: usize| toks.get(i + j);
+            let span_ok = (0..k).all(|j| at(2 * j).is_some_and(|t| t.0 == Some(script)) && (j + 1 == k || at(2 * j + 1).is_some_and(|t| t.1 == " ")));
+            if !span_ok {
                 continue;
             }
+            let words: Vec<&str> = (0..k).map(|j| toks[i + 2 * j].1).collect();
+            match look(&words, script, lex) {
+                Some(Found::Keep) => out.push_str(&words.join(" ")),
+                Some(Found::Text(t)) => out.push_str(&t),
+                None => continue,
+            }
+            i += 2 * k - 1;
+            done = true;
+            break;
         }
-        match HEARD.iter().find(|(h, _)| *h == one).map(|(_, n)| *n).or_else(|| near(&one)) {
-            Some(name) => out.push_str(name),
-            None => out.push_str(tok),
+        if !done {
+            out.push_str(tok);
+            i += 1;
         }
-        i += 1;
     }
     out
 }
 
 #[cfg(test)]
 #[path = "namefix_test.rs"]
-mod tests;
+pub(super) mod tests;

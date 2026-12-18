@@ -72,7 +72,10 @@ pub(super) async fn clean(text: String, department: Option<String>) -> Option<St
             _ => dirs::home_dir()?.join(".kun"),
         };
         let vocab = crate::voice::hotwords::load_vocab(&home);
-        Some(crate::voice::hotwords::hotword_list(&vocab, Some(&dept)))
+        // The same names the speech roads use: products, people and clients lead (voice/lexicon.rs).
+        let lex = crate::voice::lexicon_load::current();
+        let scope = crate::voice::hotwords::Scope { department: Some(&dept), ..Default::default() };
+        Some(crate::voice::hotwords::hotword_list_with(&vocab, &scope, &lex))
     })
     .await
     .ok()??;

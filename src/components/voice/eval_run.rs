@@ -213,7 +213,9 @@ fn decode_clip(local: &engine::WhisperLocal, ctx: &Ctx<'_>, hint: &str, samples:
     let started = Instant::now();
     let pcm = audio::prepare(&samples.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>(), rate).map_err(|e| e.to_string())?;
     let out = ctx.rt.block_on(local.transcribe(&pcm, Some(hint), ctx.words)).map_err(|e| e.to_string())?;
-    Ok((out.text, started.elapsed().as_secs_f64()))
+    // As the `transcribe` command does after its decode: the names the lexicon knows put right (`--name-fix off` skips it).
+    let text = if crate::voice::namefix::enabled() { crate::voice::namefix::fix_with(&out.text, &crate::voice::lexicon_load::current()) } else { out.text };
+    Ok((text, started.elapsed().as_secs_f64()))
 }
 
 /// Loads the model cold and runs one silent decode, so neither lands in the clips' numbers.
