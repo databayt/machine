@@ -69,10 +69,18 @@ pub(super) fn with_handoff(text: String, block: Option<&str>) -> String {
     }
 }
 
-/// Kun's hook is on this computer when both its files are: the one that injects the route line
-/// (`~/.claude/hooks/block-context.sh`) and the index it reads (`~/.claude/kun-index.json`).
+/// Kun's hook works on this computer when its file (`~/.claude/hooks/block-context.sh`, the one that injects the route line)
+/// and the index it reads (`~/.claude/kun-index.json`) are there, and Claude Code's settings start it. The file alone proves
+/// nothing: until 2026-12-18 Windows got the files and no wiring, so neither the hook nor the app added the line.
 pub(super) fn hook_installed(home: &Path) -> bool {
-    home.join(".claude/hooks/block-context.sh").is_file() && home.join(".claude/kun-index.json").is_file()
+    let claude = home.join(".claude");
+    claude.join("hooks/block-context.sh").is_file() && claude.join("kun-index.json").is_file() && std::fs::read_to_string(claude.join("settings.json")).is_ok_and(|s| hook_wired(&s))
+}
+
+/// Whether the settings run `block-context.sh` when the person sends a message. Pure.
+fn hook_wired(settings: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(settings.trim_start_matches('\u{feff}'))
+        .is_ok_and(|v| v.pointer("/hooks/UserPromptSubmit").is_some_and(|h| h.to_string().contains("block-context.sh")))
 }
 
 pub(super) fn hook_installed_here() -> bool {

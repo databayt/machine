@@ -369,6 +369,7 @@ fn run_line_carries_the_clock_as_iso_times() {
         setup: Some(1_763_800_002_700),
         spawn: Some(1_763_800_002_710),
         first_event: Some(1_763_800_006_000),
+        first_word: Some(1_763_800_007_500),
         done: Some(1_763_800_031_999),
     };
     let line = run_line("abdout", "video", Some("hogwarts"), Some("video.film.plan"), true, &c);
@@ -377,6 +378,7 @@ fn run_line_carries_the_clock_as_iso_times() {
     assert_eq!(v["id"], "video.film.plan");
     assert_eq!(v["t_tap"], "2025-11-22T08:26:40.000Z");
     assert_eq!(v["t_send"], "2025-11-22T08:26:42.500Z");
+    assert_eq!(v["t_first_word"], "2025-11-22T08:26:47.500Z");
     assert_eq!(v["t_done"], "2025-11-22T08:27:11.999Z");
     assert_eq!(v["ts"], v["t_done"]);
     assert_eq!(v["ok"], true);

@@ -100,6 +100,8 @@ pub struct RunClock {
     pub spawn: Option<u64>,
     /// The first event came back from the CLI.
     pub first_event: Option<u64>,
+    /// The first words of the answer came back: what the person waits for.
+    pub first_word: Option<u64>,
     /// The run ended.
     pub done: Option<u64>,
 }
@@ -111,7 +113,7 @@ pub fn iso_utc_ms(ms: u64) -> String {
     format!("{}.{:03}Z", base.trim_end_matches('Z'), ms % 1000)
 }
 
-/// One `run` line: the five points the strip's timing needs, plus the two inside Rust (`t_ask`, `t_setup`).
+/// One `run` line: the five points the strip's timing needs, plus the ones inside Rust (`t_ask`, `t_setup`, `t_first_word`).
 #[must_use]
 pub fn run_line(login: &str, dept: &str, repo: Option<&str>, id: Option<&str>, ok: bool, c: &RunClock) -> String {
     let iso = |t: Option<u64>| t.map(iso_utc_ms);
@@ -130,6 +132,7 @@ pub fn run_line(login: &str, dept: &str, repo: Option<&str>, id: Option<&str>, o
         "t_setup": iso(c.setup),
         "t_spawn": iso(c.spawn),
         "t_first_event": iso(c.first_event),
+        "t_first_word": iso(c.first_word),
         "t_done": iso(c.done),
     }))
     .unwrap_or_default()

@@ -833,6 +833,12 @@ fn kuns_hook_is_there_only_with_both_files() {
     std::fs::write(home.path().join(".claude/hooks/block-context.sh"), "#!/bin/sh").unwrap();
     assert!(!hook_installed(home.path()));
     std::fs::write(home.path().join(".claude/kun-index.json"), "{}").unwrap();
+    // The files without the wiring (Windows until 2026-12-18): the app must add the line itself.
+    assert!(!hook_installed(home.path()));
+    let settings = home.path().join(".claude/settings.json");
+    std::fs::write(&settings, r#"{"hooks":{"SessionStart":[{"hooks":[{"command":"bash block-context.sh"}]}]}}"#).unwrap();
+    assert!(!hook_installed(home.path()));
+    std::fs::write(&settings, "\u{feff}{\"hooks\":{\"UserPromptSubmit\":[{\"hooks\":[{\"command\":\"bash ~/.claude/hooks/block-context.sh\"}]}]}}").unwrap();
     assert!(hook_installed(home.path()));
     std::fs::remove_file(home.path().join(".claude/hooks/block-context.sh")).unwrap();
     assert!(!hook_installed(home.path()));

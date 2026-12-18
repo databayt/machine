@@ -263,10 +263,10 @@ export function useChatSend(s: Bag6) {
         await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), pay: chatPay(), session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
-        {
-          const why = plainFailure(String(err instanceof Error ? err.message : err), isArRef.current, chatPrivate.current);
-          patchLast((m) => ({ ...m, streaming: false, error: why.text, failKind: why.kind ?? undefined }));
-        }
+        const raw = String(err instanceof Error ? err.message : err);
+        trace = traceReduce(trace, { kind: "error", message: raw.slice(0, 500) }); // the ledger keeps why, not just "fail"
+        const why = plainFailure(raw, isArRef.current, chatPrivate.current);
+        patchLast((m) => ({ ...m, streaming: false, error: why.text, failKind: why.kind ?? undefined }));
       } finally {
         const finalTrace = trace;
         patchLast((m) => ({ ...closeTurn(m, end === "ok"), trace: finalTrace }));

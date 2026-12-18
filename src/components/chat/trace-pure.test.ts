@@ -195,3 +195,12 @@ test("a stopped send does not credit the front layer", () => {
   // A send that was not stopped keeps its note whole.
   assert.equal(traceFront(emptyTrace(), note, false).front?.applied, "dept video · brief")
 })
+
+test("a run that ended badly keeps its reason, and an earlier error is the better one", () => {
+  const ended = traceReduce(emptyTrace(), { kind: "done", session: null, ok: false, result: "usage limit reached" })
+  assert.equal(ended.ok, false)
+  assert.equal(ended.error, "usage limit reached")
+  const first = traceReduce(traceReduce(emptyTrace(), { kind: "error", message: "no login" }), { kind: "done", session: null, ok: false, result: "exit 1" })
+  assert.equal(first.error, "no login")
+  assert.equal(traceReduce(emptyTrace(), { kind: "done", session: "s", ok: true, result: "fine" }).error, emptyTrace().error)
+})

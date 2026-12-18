@@ -144,7 +144,9 @@ export function traceReduce(trace: RunTrace, event: TraceEvent, at?: number): Ru
         },
       }
     case "done":
-      return { ...t, session: str(event.session) ?? t.session, ok: event.ok === false ? false : true }
+      if (event.ok !== false) return { ...t, session: str(event.session) ?? t.session, ok: true }
+      // A run that ended badly says why in its result; an error event that came first is the better reason.
+      return { ...t, session: str(event.session) ?? t.session, ok: false, error: t.error ?? str(event.result)?.slice(0, 500) ?? t.error }
     case "error":
       return { ...t, ok: false, error: str(event.message) ?? "error" }
     default:

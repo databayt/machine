@@ -141,6 +141,15 @@ fn deliver(event: Event, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<Strin
     }
 }
 
+/// Marks the first sign of life and the first words of the answer, once per ask: a fallback's words count as the answer.
+fn stamp(clock: &mut RunClock, event: &Event) {
+    let now = station::now_ms();
+    clock.first_event.get_or_insert(now);
+    if matches!(event, Event::Delta { text } | Event::Text { text } if !text.trim().is_empty()) {
+        clock.first_word.get_or_insert(now);
+    }
+}
+
 /// Runs `job` once, streaming to the UI. With `gated` the opening events are held (see [`Gate`]) and a
 /// run that fails as "Claude unavailable" ends as [`RunEnd::Unavailable`] with nothing shown.
 pub(super) async fn run_job(
@@ -159,7 +168,7 @@ pub(super) async fn run_job(
     let job = &job;
     let outcome = {
         let emit = |event: Event| {
-            clock.first_event.get_or_insert_with(station::now_ms);
+            stamp(clock, &event);
             for e in gate.push(event) {
                 deliver(e, job.driver, ctx, seen, channel);
             }
@@ -207,7 +216,7 @@ pub(super) async fn run_rung(job: &Job, own_session: bool, rx: &mut oneshot::Rec
     let job = &job;
     let outcome = {
         let emit = |event: Event| {
-            clock.first_event.get_or_insert_with(station::now_ms);
+            stamp(clock, &event);
             let Some(event) = (if own_session { Some(event) } else { sessionless(event) }) else { return };
             for e in gate.push(event) {
                 deliver(e, job.driver, ctx, seen, channel);
