@@ -92,7 +92,10 @@ impl Fold {
                     self.files.insert(edit.path.clone());
                     self.edits.push(edit);
                 }
-                if let Some(step) = self.open.remove(id) {
+                // An edit that names its own file is done here: the row's path is for show, tidied and redacted.
+                if let Some(step) = self.open.remove(id)
+                    && edit.is_none()
+                {
                     self.finish(&step, *ok, preview, now);
                 }
             }

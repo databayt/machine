@@ -202,7 +202,8 @@ fn one_sentence_is_enough_to_hear() {
 #[test]
 fn an_edit_on_the_wire_reaches_the_card_and_undoes_once() {
     let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("a.txt");
+    // Two spaces: the tool row tidies and redacts its path, so only the edit's own path is the real one.
+    let file = dir.path().join("a  b.txt");
     std::fs::write(&file, "two\n").unwrap();
     let path = file.display().to_string();
     let call = serde_json::json!({ "type": "assistant", "message": { "content": [{ "type": "tool_use", "id": "t", "name": "Edit", "input": { "file_path": path } }] } });
