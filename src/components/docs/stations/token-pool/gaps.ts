@@ -34,11 +34,10 @@ export const GAPS: Page = {
     {
       head: T("kun", "مستودع kun"),
       track: [
-        R("The harvest writes gateway down when it lands during a restart: 35 times this week, 12 restarts. Retry before writing it", "الحصاد يكتب «البوابة متوقفة» حين يصادف إعادة تشغيل: 35 مرة هذا الأسبوع و12 إعادة تشغيل. أعِد المحاولة قبل كتابته", "kun#481", "gap"),
-        R("f fails 31% of its calls (Gemini limits, NVIDIA timeouts) and Nous refuses the one hour Hermes key 25 times", "f يفشل في 31% من طلباته (قيود Gemini ومهلات NVIDIA) وNous يرفض مفتاح Hermes ذا الساعة الواحدة 25 مرة", "kun#482", "gap"),
-        R("19 calls asked the gateway for claude-opus-5 and were refused: free runs outside Machine do not map the opus alias", "19 طلباً سألت البوابة عن claude-opus-5 فرُفضت: التشغيلات المجانية خارج Machine لا توجّه اسم opus", "kun#483", "gap"),
+        R("The harvest asks a gateway that is down again for 30 seconds before it writes down, so a restart no longer closes the pool", "الحصاد يعيد سؤال البوابة المتوقفة مدة 30 ثانية قبل أن يكتب «متوقفة»، فلم تعد إعادة التشغيل تغلق المجمّع", "kun#481", "works"),
+        R("A task with a scope and a check runs on the pool in its own copy and comes back as a patch to review", "مهمة لها نطاق وفحص تعمل على المجمّع في نسختها الخاصة وتعود رقعةً للمراجعة", "kun#427", "works"),
+        R("NVIDIA can hold a call for 110 seconds before the class moves on: 81 times in one long f session on 17 Dec", "قد تُبقي NVIDIA الطلب 110 ثوانٍ قبل أن تنتقل الفئة: 81 مرة في جلسة f طويلة واحدة يوم 17 ديسمبر", "kun#482", "gap"),
         R("opencode sessions use 79% of the tokens with no budget a session", "جلسات opencode تستهلك 79% من الرموز بلا ميزانية للجلسة", "kun#484", "gap"),
-        R("pool.mdx's Join table still lists Mistral and Groq as free sources", "جدول الانضمام في pool.mdx ما زال يذكر Mistral وGroq مصدرين مجانيين", "kun#485", "gap"),
       ],
     },
     {

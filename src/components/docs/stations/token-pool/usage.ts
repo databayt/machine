@@ -34,8 +34,8 @@ export const USAGE: Page = {
       head: T("Who used it", "من استخدمه"),
       items: [
         T("opencode (o): 574 calls, 547 answered, 54.0M input tokens. 79% of everything, up to 131 calls in one session.", "opencode (o): 574 طلباً، أُجيب منها 547، و54.0 مليون رمز مدخل. أي 79% من الكل، وحتى 131 طلباً في جلسة واحدة."),
-        T("f, Claude Code on the pool (~/.claude-free): 718 calls, 496 answered (69%, the worst), 10.7M tokens.", "f، أي Claude Code على المجمّع (‎~/.claude-free): 718 طلباً، أُجيب منها 496 (69%، الأسوأ)، و10.7 مليون رمز."),
-        T("Free lane jobs and kun-free-work (~/.claude-free-lean): 895 calls, 827 answered, 3.8M tokens.", "مهام المسار المجاني وkun-free-work (‎~/.claude-free-lean): 895 طلباً، أُجيب منها 827، و3.8 مليون رمز."),
+        T("f, Claude Code on the pool (~/.claude-free): 718 calls, 496 answered, 10.7M tokens. One session on 17 Dec made 201 of the failures.", "f، أي Claude Code على المجمّع (‎~/.claude-free): 718 طلباً، أُجيب منها 496، و10.7 مليون رمز. وجلسة واحدة يوم 17 ديسمبر سبّبت 201 من الإخفاقات."),
+        T("Free lane jobs (~/.claude-free-lean): 895 calls, 827 answered, 3.8M tokens.", "مهام المسار المجاني (‎~/.claude-free-lean): 895 طلباً، أُجيب منها 827، و3.8 مليون رمز."),
         T("Machine's home chat: 0 calls. The only 2 calls from the default Claude folder were a test probe.", "المحادثة الرئيسية في Machine: صفر طلبات. والطلبان الوحيدان من مجلد Claude الافتراضي كانا فحصاً تجريبياً."),
         T("Health and provider tests, with no session: 1,103 calls and no tokens.", "فحوص الصحة والمزوّدين بلا جلسة: 1103 طلبات ولا رموز."),
       ],
@@ -60,7 +60,7 @@ export const USAGE: Page = {
       items: [
         T("Read only: sqlite3 -readonly ~/.omniroute/storage.sqlite \"select coalesce(combo_name, requested_model), count(*), sum(status<400), sum(tokens_in) from call_logs group by 1\"", "للقراءة فقط: sqlite3 -readonly ~/.omniroute/storage.sqlite \"select coalesce(combo_name, requested_model), count(*), sum(status<400), sum(tokens_in) from call_logs group by 1\""),
         T("A session id that starts with ses_ is opencode. Any other id is Claude Code: find its file under ~/.claude-free, ~/.claude-free-lean or ~/.claude in projects/.", "معرّف الجلسة الذي يبدأ بـ ses_ يعود إلى opencode. وأي معرّف آخر يعود إلى Claude Code: ابحث عن ملفه تحت projects/ في ‎~/.claude-free أو ‎~/.claude-free-lean أو ‎~/.claude."),
-        T("lane pool prints the ledger: every source's status, requests and success rate.", "الأمر lane pool يطبع السجل: حالة كل مصدر وطلباته ونسبة نجاحه."),
+        T("lane credit prints what is left today and what free runs bought; lane pool prints every source's status.", "الأمر lane credit يطبع المتبقي اليوم وما أنجزته التشغيلات المجانية، وlane pool يطبع حالة كل مصدر."),
       ],
     },
   ],

@@ -62,6 +62,16 @@ export const HUB: Page = {
       ],
     },
     {
+      head: T("Put it to work", "شغّله"),
+      items: [
+        T("Write the failing test yourself, name the files, and let the pool make it pass. That is where it does best.", "اكتب الاختبار الفاشل بنفسك، وسمِّ الملفات، ودع المجمّع يُنجحه. فهذا أفضل ما يؤديه."),
+        T("From a session: kun-free-work.sh --copy --scope <files> --check \"<test>\" \"<brief>\". You get a patch to read and land.", "من جلسة: kun-free-work.sh --copy --scope <files> --check \"<test>\" \"<brief>\". وتحصل على رقعة تقرؤها وتدمجها."),
+        T("From an issue: kun-dispatch send with the same scope and check. A runner does it and marks the issue status:review.", "من مشكلة: kun-dispatch send بالنطاق والفحص نفسيهما. فينجزها المشغّل ويضع على المشكلة status:review."),
+        T("lane credit shows what is left today, and how many free runs were proven by a check.", "الأمر lane credit يعرض المتبقي اليوم، وكم تشغيلاً مجانياً أثبته فحص."),
+        T("A pool agent never commits. A person reads every patch before it lands.", "وكيل المجمّع لا يدمج شيئاً أبداً. ويقرأ شخص كل رقعة قبل دمجها."),
+      ],
+    },
+    {
       head: T("What may run on it", "ما يجوز تشغيله عليه"),
       lines: [
         T("Free providers may read and keep what they get. Only our own work runs on the pool: code, docs, research, drafts.", "قد يقرأ المزوّدون المجانيون ما يصلهم ويحتفظون به. لذا لا يجري على المجمّع إلا عملنا: الكود والوثائق والبحث والمسودات."),
