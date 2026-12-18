@@ -421,3 +421,35 @@ fn hostile_repo_names_are_refused() {
     // A listed profile is exact and case-sensitive.
     assert!(repo_allowed(&listed, "kun") && !repo_allowed(&listed, "Kun"));
 }
+
+#[test]
+fn write_access_waits_for_the_guard_and_the_owners_computer_does_not() {
+    use super::queries::code_here;
+    assert_eq!(code_here(CodeAccess::Write, true, false), CodeAccess::Read);
+    assert_eq!(code_here(CodeAccess::Write, true, true), CodeAccess::Write);
+    assert_eq!(code_here(CodeAccess::Read, true, true), CodeAccess::Read);
+    assert_eq!(code_here(CodeAccess::Write, false, false), CodeAccess::Write);
+}
+
+#[test]
+fn the_guard_counts_only_when_its_file_is_there_and_it_is_wired_for_this_systems_shell() {
+    use super::queries::guard_installed;
+    let home = tempfile::tempdir().unwrap();
+    let claude = home.path().join(".claude");
+    fs::create_dir_all(claude.join("hooks")).unwrap();
+    let wire = |matcher: &str, extra: &str| {
+        let text = format!(r#"{{{extra}"hooks":{{"PreToolUse":[{{"matcher":"{matcher}","hooks":[{{"command":"bash ~/.claude/hooks/block-destructive-bash.sh"}}]}}]}}}}"#);
+        fs::write(claude.join("settings.json"), text).unwrap();
+    };
+    assert!(!guard_installed(home.path(), false), "no settings");
+    wire("Bash|PowerShell", "");
+    assert!(!guard_installed(home.path(), false), "wired, but no file");
+    fs::write(claude.join("hooks/block-destructive-bash.sh"), "#!/bin/bash").unwrap();
+    assert!(guard_installed(home.path(), false) && guard_installed(home.path(), true));
+    wire("Bash", "");
+    assert!(guard_installed(home.path(), false) && !guard_installed(home.path(), true));
+    wire("Edit", "");
+    assert!(!guard_installed(home.path(), false));
+    wire("*", r#""disableAllHooks":true,"#);
+    assert!(!guard_installed(home.path(), false));
+}

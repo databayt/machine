@@ -68,6 +68,10 @@ pub fn settings_json(repos: &Path, work: &Path, access: &Access) -> String {
             "Bash(git push*)".into(),
             "Bash(git commit*)".into(),
             "Bash(rm *)".into(),
+            // On Windows Claude runs commands through its PowerShell tool, which no Bash rule covers.
+            "PowerShell(git push*)".into(),
+            "PowerShell(git commit*)".into(),
+            "PowerShell(Remove-Item *)".into(),
         ]);
     }
     if access.workspace == WorkspaceAccess::Write {

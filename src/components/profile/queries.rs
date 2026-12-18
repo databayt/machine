@@ -2,7 +2,7 @@ use std::{fs, io, path::Path};
 
 use super::{
     raw::{HomeFile, RawProfile, ReposFile},
-    types::{Access, Department, HomeCard, MachineProfile, ProfileError, RepoTag, Resolved, SkillRef},
+    types::{Access, CodeAccess, Department, HomeCard, MachineProfile, ProfileError, RepoTag, Resolved, SkillRef},
     validation::{valid_id, valid_login, valid_secret_name},
 };
 use crate::{
@@ -198,7 +198,34 @@ pub fn effective_department(profile: &MachineProfile, saved: &str) -> String {
 /// See [`resolve_in`]; also when settings cannot be read.
 pub fn current() -> Result<Resolved, ProfileError> {
     let s = settings::load()?;
-    resolve_in(&pack::kun_dir()?, &s.login, s.driver)
+    let mut r = resolve_in(&pack::kun_dir()?, &s.login, s.driver)?;
+    let guarded = dirs::home_dir().is_some_and(|h| guard_installed(&h, cfg!(windows)));
+    r.profile.access.code = code_here(r.profile.access.code, r.explicit, guarded);
+    Ok(r)
+}
+
+/// What a teammate's profile really gives on this computer: write access (and the bypass mode that comes with it) waits
+/// until the guard against destructive commands runs here. A computer without a profile is the owner's own. Pure.
+pub(super) fn code_here(code: CodeAccess, explicit: bool, guarded: bool) -> CodeAccess {
+    if explicit && !guarded { CodeAccess::Read } else { code }
+}
+
+/// Whether Claude Code starts kun's guard (`block-destructive-bash.sh`) before a shell command on this computer. On Windows
+/// the commands go through the PowerShell tool, so a guard on Bash alone does not count.
+pub(super) fn guard_installed(home: &Path, windows: bool) -> bool {
+    const GUARD: &str = "block-destructive-bash.sh";
+    let claude = home.join(".claude");
+    let Ok(text) = fs::read_to_string(claude.join("settings.json")) else { return false };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')) else { return false };
+    let tools = if windows { &["Bash", "PowerShell"][..] } else { &["Bash"][..] };
+    let covers = |group: &serde_json::Value| {
+        let matcher = group["matcher"].as_str().unwrap_or("*");
+        let all = matches!(matcher, "" | "*") || tools.iter().all(|t| matcher.split('|').any(|m| m.trim() == *t));
+        all && group["hooks"].as_array().is_some_and(|hs| hs.iter().any(|h| h["command"].as_str().is_some_and(|c| c.contains(GUARD))))
+    };
+    v["disableAllHooks"] != true
+        && claude.join("hooks").join(GUARD).is_file()
+        && v["hooks"]["PreToolUse"].as_array().is_some_and(|groups| groups.iter().any(covers))
 }
 
 /// Whether this machine's profile lets a run work in the repo `name`: the name must be a safe one
