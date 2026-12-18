@@ -55,6 +55,13 @@ pub struct LaneChoice {
     pub effort: Option<String>,
 }
 
+/// What the words of a message give one lane.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LaneScore {
+    pub id: String,
+    pub score: usize,
+}
+
 /// The lane of a first message, with every lane the person may change it to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct IntentLane {
@@ -114,26 +121,32 @@ impl LaneTable {
         self.lanes.iter().find(|l| l.id == id)
     }
 
+    /// What the words give each lane, in the table's order: the numbers [`Self::classify`] decides by.
+    #[must_use]
+    pub fn scores(&self, words: &str, dept: &str) -> Vec<LaneScore> {
+        let found = Folded::new(words);
+        let raw: Vec<usize> = self.lanes.iter().map(|l| l.score(&found)).collect();
+        self.lanes
+            .iter()
+            .enumerate()
+            .map(|(n, lane)| {
+                let score = raw[n];
+                // The department only strengthens a lane the words already put ahead: it never decides between equals.
+                let ahead = score > 0 && raw.iter().enumerate().all(|(m, &other)| m == n || other < score);
+                let ours = lane.departments.iter().any(|d| d == dept);
+                LaneScore { id: lane.id.clone(), score: score + usize::from(ahead && ours) }
+            })
+            .collect()
+    }
+
     /// The lane the words name clearly, else none (unsure).
     #[must_use]
     pub fn classify(&self, words: &str, dept: &str) -> Option<&Lane> {
-        let found = Folded::new(words);
-        let raw: Vec<usize> = self.lanes.iter().map(|l| l.score(&found)).collect();
-        let (mut best, mut top, mut second) = (None, 0, 0);
-        for (n, lane) in self.lanes.iter().enumerate() {
-            let mut score = raw[n];
-            // The department only strengthens a lane the words already put ahead: it never decides between equals.
-            let ahead = raw.iter().enumerate().all(|(m, &other)| m == n || other < score);
-            if score > 0 && ahead && lane.departments.iter().any(|d| d == dept) {
-                score += 1;
-            }
-            if score > top {
-                (best, top, second) = (Some(lane), score, top);
-            } else {
-                second = second.max(score);
-            }
-        }
-        best.filter(|_| top >= self.clear_score && top - second >= self.clear_margin)
+        let scores = self.scores(words, dept);
+        // A tie has no margin, so which of the equals stands first does not matter.
+        let (best, top) = scores.iter().enumerate().map(|(n, s)| (n, s.score)).max_by_key(|&(_, score)| score)?;
+        let second = scores.iter().enumerate().filter(|&(n, _)| n != best).map(|(_, s)| s.score).max().unwrap_or(0);
+        self.lanes.get(best).filter(|_| top > 0 && top >= self.clear_score && top - second >= self.clear_margin)
     }
 
     /// Every lane as this department would run it.

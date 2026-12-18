@@ -26,6 +26,7 @@ mod actions;
 mod config;
 mod entries;
 mod queries;
+mod recent;
 mod state;
 mod store;
 mod types;

@@ -10,6 +10,7 @@ use super::{
     prepare_live::Live,
     prepare_types::{PrepareInput, Step},
     queries::{categories_in, packs_now},
+    recent::{RECENT, RecentRun, recent},
     state::{DIRTY, KICK, login, machine, off_thread, with_index},
     types::{GateError, GatePack},
     vocab::{self, Vocab},
@@ -106,8 +107,14 @@ async fn prepare(input: PrepareInput) -> Result<Step, GateError> {
     off_thread(move || Ok(run(&input, &Live))).await
 }
 
+/// `recent_traces` — the last runs that left a trace, newest first, for the chat network in Docs. Read only.
+#[tauri::command]
+async fn recent_traces() -> Result<Vec<RecentRun>, GateError> {
+    off_thread(|| Ok(recent(ledger::read_entries(&ledger::path_in(&machine()?)), RECENT))).await
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool, prepare]
+    tauri::generate_handler![vocab, packs, categories, record, finish, record_reject, record_edit, pool, prepare, recent_traces]
 }

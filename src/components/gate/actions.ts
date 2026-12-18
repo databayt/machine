@@ -6,7 +6,7 @@ import * as voice from "../voice/actions"
 import { type PrepareInput, type Prepared, type PrepareStep, type PrepareWire, runPrepare } from "./prepare.ts"
 import { EMPTY_VOCAB } from "./pure.ts"
 import { EMPTY_CATEGORIES, saneCategories } from "./task.ts"
-import type { CategoryFile, GatePack, Outcome, PoolEntry, Vocab } from "./types.ts"
+import type { CategoryFile, GatePack, Outcome, PoolEntry, RecentRun, Vocab } from "./types.ts"
 
 const TTL_MS = 30_000
 let vocabAt = 0
@@ -89,6 +89,12 @@ export async function recordEdit(heard: string, sent: string, dept: string): Pro
   } catch {
     // the ledger is a record, not part of the typing
   }
+}
+
+/** The last runs with a trace, newest first (Docs' chat network). They stay on this computer. Empty outside the app. */
+export async function recentTraces(): Promise<RecentRun[]> {
+  if (!isTauri()) return []
+  return invoke<RecentRun[]>("plugin:gate|recent_traces")
 }
 
 /** Pool entries that could complete `prefix` (candidates; `pool-pure.ts` ranks them). */

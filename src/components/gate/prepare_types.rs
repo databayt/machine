@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{lanes::IntentLane, ledger::Line, types::GatePack};
+use super::{lanes::{IntentLane, LaneScore}, ledger::Line, types::GatePack};
 use crate::{
     front::stage::{AskSpec, Note, Replies, SourceInfo},
     intent::{read::{Gate, TaskSpec}, slots::Pick},
@@ -101,6 +101,8 @@ pub struct Prepared {
     pub stages: StagesOut,
     /// The intent lane of a first message and the ones it may be changed to; None when unsure or there is no table.
     pub intent_lane: Option<IntentLane>,
+    /// What the person's words gave each lane, the numbers the lane was decided by; empty when they were not scored. It stays here.
+    pub lane_scores: Vec<LaneScore>,
     /// The details the first reading found filled; None when nothing could be read.
     pub filled: Option<Vec<String>>,
 }

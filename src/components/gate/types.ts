@@ -243,3 +243,17 @@ export interface TaskSpec {
   missing: { id: string; label: string }[]
   act: boolean
 }
+
+/** A finished run the ledger kept a trace of (gate/recent.rs): its words, and the trace with its tools by name only. */
+export interface RecentRun {
+  id: string
+  ts: string
+  source: string
+  raw: string
+  /** The intent lane; null when unsure, and on lines older than lanes. */
+  intent: string | null
+  refined: boolean
+  outcome: string
+  /** A `RunTrace` (chat/trace-fold.ts) as it was stored: read it field by field. */
+  trace: unknown
+}

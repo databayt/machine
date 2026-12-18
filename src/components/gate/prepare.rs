@@ -118,6 +118,7 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
     let mut refine_ms = None;
     let mut front = FrontOut::Run { note: None };
     let mut intent_lane: Option<IntentLane> = None;
+    let mut lane_scores = Vec::new();
     let mut t3 = Instant::now();
     let task: TaskSpec = if full {
         // Decided before the front layer may place a department: a loose text still gets its refine when no brief came back.
@@ -154,6 +155,9 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 placed = g.used_dept != gate.used_dept;
                 (gate, brief, front) = (*g, None, FrontOut::Split { note });
             }
+        }
+        if nameable(body, &gate) {
+            lane_scores = table.scores(&gate.corrected, &gate.used_dept);
         }
         // A department the front layer placed has its own formula and sub: the task is read again with it.
         if placed && let Some(again) = read(&gate.used_dept, None) {
@@ -237,6 +241,6 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
     let out = StagesOut { load: stages.load, gate: stages.gate, refine: stages.refine, enhance: stages.enhance, record: ms(t4, Instant::now()) };
     let pack = packs.iter().find(|p| p.info.department == gate.used_dept).cloned();
     Step::Done {
-        prepared: Box::new(Prepared { id: if line.is_some() { i.id.clone() } else { String::new() }, gate, prompt, department, route, plan: is_plan, pack, line, refined, task, front, stages: out, intent_lane, filled }),
+        prepared: Box::new(Prepared { id: if line.is_some() { i.id.clone() } else { String::new() }, gate, prompt, department, route, plan: is_plan, pack, line, refined, task, front, stages: out, intent_lane, lane_scores, filled }),
     }
 }

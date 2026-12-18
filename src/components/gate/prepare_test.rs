@@ -316,7 +316,7 @@ fn the_answer_has_the_shape_the_page_reads() {
     let v = serde_json::to_value(&p).unwrap();
     let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).collect();
     keys.sort_unstable();
-    assert_eq!(keys, ["department", "filled", "front", "gate", "id", "intentLane", "line", "pack", "plan", "prompt", "refined", "route", "stages", "task"]);
+    assert_eq!(keys, ["department", "filled", "front", "gate", "id", "intentLane", "laneScores", "line", "pack", "plan", "prompt", "refined", "route", "stages", "task"]);
     assert!(same(&v["front"], &json!({ "kind": "run", "note": null })));
     let mut stage_keys: Vec<&str> = v["stages"].as_object().unwrap().keys().map(String::as_str).collect();
     stage_keys.sort_unstable();
@@ -371,6 +371,8 @@ fn a_first_message_takes_its_lane_and_the_ledger_keeps_it_on_this_computer_only(
     let p = done(run(&input(&json!({ "raw": "fix the broken page" })), &deps));
     assert_eq!(lane_of(&p), Some("fix"));
     assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 11);
+    let top = p.lane_scores.iter().max_by_key(|s| s.score).unwrap();
+    assert_eq!((p.lane_scores.len(), top.id.as_str()), (11, "fix"), "the page sees what decided it");
     assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
     // The run was plan mode, so fix's `do` route does not open it up.
     assert_eq!((p.route.as_deref(), p.plan), (Some("plan"), true));

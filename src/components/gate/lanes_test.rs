@@ -44,6 +44,25 @@ fn the_labelled_cases_against_the_shipped_table() {
 }
 
 #[test]
+fn the_scores_are_the_numbers_the_lane_is_decided_by() {
+    let cases = parse(CASES);
+    let (mut clear, mut unsure) = (0, 0);
+    for dept in ["", "tech", "sales"] {
+        for c in cases.as_array().unwrap() {
+            let text = c["text"].as_str().unwrap();
+            let scores = LANES.scores(text, dept);
+            assert_eq!(scores.len(), LANES.lanes.len());
+            let mut sorted: Vec<_> = scores.iter().collect();
+            sorted.sort_by_key(|s| std::cmp::Reverse(s.score));
+            let decided = sorted[0].score >= LANES.clear_score && sorted[0].score - sorted[1].score >= LANES.clear_margin;
+            assert_eq!(named(&LANES, text, dept), decided.then_some(sorted[0].id.as_str()), "{text}: {scores:?}");
+            if decided { clear += 1 } else { unsure += 1 }
+        }
+    }
+    assert!(clear > 0 && unsure > 0, "both kinds are among the cases: {clear} clear, {unsure} unsure");
+}
+
+#[test]
 fn a_longer_phrase_weighs_more_and_no_word_counts_twice() {
     let t = table((2, 1), &json!([
         { "id": "operate", "triggers": { "en": ["ship", "ship it"] } },

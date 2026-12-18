@@ -13,6 +13,8 @@ import type { FlowStep, Text } from "./config"
 import { MODELS } from "./models"
 import { NetControls } from "./net-controls"
 import { layout, mesh, road, SIZE } from "./net-layout"
+import { LightSelect, RunSelect, SentenceBox, useRuns, useSentence, type Light } from "./net-light"
+import { caseOf, walkRun, walkSentence } from "./net-live"
 import { NetPanel } from "./net-panel"
 import { settle, walk, type Case, type Walk } from "./net-pure"
 import { chatSlots } from "./slots"
@@ -93,30 +95,46 @@ function NetMap({ lang, walk: w, onNode }: { lang: Locale; walk: Walk; onNode: (
 }
 
 export function ChatNet({ lang }: { lang: Locale }) {
+  const [light, setLight] = useState<Light>("case")
   const [scenario, setScenario] = useState<string | null>(CASES[0]!.id)
-  const [c, setC] = useState<Case>(() => settle(CASES[0]!.of))
+  const [base, setBase] = useState<Case>(() => settle(CASES[0]!.of))
   const [node, setNode] = useState<string | null>(null)
-  const w = useMemo(() => walk(c), [c])
-  const say = CASES.find((x) => x.id === scenario)?.say
+  const typed = useSentence(lang, base, light === "words")
+  const mine = useRuns(light === "mine")
+  const c = light === "words" && typed.preview ? settle(caseOf(typed.preview, base)) : base
+  const w: Walk = useMemo(() => {
+    if (light === "mine") return mine.run ? walkRun(mine.run) : { lit: [], stopped: false }
+    return light === "words" && typed.preview ? walkSentence(typed.preview, base) : walk(base)
+  }, [light, mine.run, typed.preview, base])
+  const say = light === "case" ? CASES.find((x) => x.id === scenario)?.say : undefined
+  const note = light === "mine" ? mine.note : light === "words" ? typed.note : undefined
+  const lead = <LightSelect lang={lang} value={light} onChange={setLight} />
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="sticky start-0 z-10 w-fit">
-        <NetControls
-          lang={lang}
-          c={c}
-          scenario={scenario}
-          onScenario={(id) => {
-            setScenario(id)
-            setC(settle(CASES.find((x) => x.id === id)!.of))
-          }}
-          set={(patch) => {
-            setScenario(null)
-            setC(settle({ ...c, ...patch }))
-          }}
-        />
+      <div className="sticky start-0 z-10 flex w-fit flex-col gap-2">
+        {light === "mine" ? (
+          <RunSelect lang={lang} lead={lead} runs={mine} />
+        ) : (
+          <NetControls
+            lang={lang}
+            lead={lead}
+            words={light === "words"}
+            c={c}
+            scenario={scenario}
+            onScenario={(id) => {
+              setScenario(id)
+              setBase(settle(CASES.find((x) => x.id === id)!.of))
+            }}
+            set={(patch) => {
+              setScenario(null)
+              setBase(settle({ ...base, ...patch }))
+            }}
+          />
+        )}
+        {light === "words" && <SentenceBox lang={lang} value={typed.text} onChange={typed.setText} />}
       </div>
       <div className="flex min-h-0 flex-1 gap-8">
-        <NetPanel lang={lang} walk={w} say={say} onNode={setNode} />
+        <NetPanel lang={lang} walk={w} say={say} note={note} onNode={setNode} />
         <div className="h-full shrink-0 overflow-y-auto px-1 pb-2">
           <NetMap lang={lang} walk={w} onNode={setNode} />
         </div>

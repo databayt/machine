@@ -28,7 +28,7 @@ function answer(i: PrepareInput): Prepared {
   }
   return {
     gate, prompt: `## Task\n${corrected}\n`, department: null, route: null, plan: false, pack: null, id: "", line: null, refined: false, task,
-    front: { kind: "run", note: null }, stages: { load: 0, gate: 0, enhance: 0, record: 0 }, intentLane: null, filled: ["where"],
+    front: { kind: "run", note: null }, stages: { load: 0, gate: 0, enhance: 0, record: 0 }, intentLane: { id: "fix", choices: [] }, laneScores: [{ id: "fix", score: 2 }], filled: ["where"],
   }
 }
 
@@ -47,6 +47,7 @@ test("a preview shows the typed words, the correction, what was understood and t
   assert.deepEqual(p.fixes, [{ from: "promt", to: "prompt" }])
   assert.deepEqual([p.understood?.dept, p.understood?.repo, p.understood?.category, p.understood?.filled], ["tech", "machine", "debugging", ["where"]])
   assert.deepEqual(p.understood?.missing, [{ id: "symptom", label: "what fails and how it shows" }])
+  assert.deepEqual([p.understood?.lane, p.understood?.laneScores, p.understood?.deptScores], ["fix", { fix: 2 }, {}])
   assert.match(p.request, /## Task\nfix the prompt page\n/)
 })
 

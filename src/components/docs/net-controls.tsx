@@ -67,7 +67,8 @@ const nodes = (layer: string, skip: string[] = []): [string, Text][] => [...NODE
 
 type Opt = [string, Text, LucideIcon?]
 
-export function NetControls({ lang, c, scenario, onScenario, set }: { lang: Locale; c: Case; scenario: string | null; onScenario: (id: string) => void; set: (patch: Partial<Case>) => void }) {
+/** `words`: a typed sentence lights the map, so the gate reads the message and the lane and the scenario is not picked. */
+export function NetControls({ lang, c, scenario, onScenario, set, words: reading, lead }: { lang: Locale; c: Case; scenario: string | null; onScenario: (id: string) => void; set: (patch: Partial<Case>) => void; words: boolean; lead: React.ReactNode }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   /** One select: `none` is the row for "nothing picked"; without it one option is always on. */
@@ -100,16 +101,17 @@ export function NetControls({ lang, c, scenario, onScenario, set }: { lang: Loca
   return (
     <div className="flex w-fit max-w-[min(78rem,calc(100vw-4rem))] flex-col gap-1">
       <div role="group" aria-label={t(copy.where)} className={row}>
-        {pick(copy.scenario, ListIcon, CASES.map((x) => [x.id, x.label]), scenario, (v) => v && onScenario(v), { unset: copy.mix })}
+        {lead}
+        {!reading && pick(copy.scenario, ListIcon, CASES.map((x) => [x.id, x.label]), scenario, (v) => v && onScenario(v), { unset: copy.mix })}
         {pick(copy.dept, deptIcon(c.dept), DEPTS.map((x) => [x.id, x.title, deptIcon(x.id)]), c.dept, (v) => v && set({ dept: v }))}
         {pick(copy.repo, FolderGit2Icon, d.repos.map((x) => [x, same(x)]), c.repo, (v) => set({ repo: v, block: null }), { none: copy.noRepo, ltr: true })}
         {pick(copy.sub, subIcon(""), d.subs.map((x) => [x.id, x.title, subIcon(x.id)]), c.sub, (v) => set({ sub: v }), { none: copy.noSub })}
         {pick(copy.block, BlocksIcon, (BLOCKS[c.repo ?? ""] ?? []).map((x) => [x, same(x)]), c.block, (v) => set({ block: v }), { none: copy.noBlock, ltr: true, off: !BLOCKS[c.repo ?? ""] })}
-        {pick(copy.door, DoorOpenIcon, nodes("door"), c.door, (v) => v && set({ door: v as Case["door"] }))}
-        {pick(copy.words, TextIcon, WORDS, c.first ? c.words : "reply", (v) => v && set(v === "reply" ? { first: false, words: "open" } : { first: true, words: v as Case["words"] }), { off: noWords })}
+        {pick(copy.door, DoorOpenIcon, nodes("door"), c.door, (v) => v && set({ door: v as Case["door"] }), { off: reading })}
+        {pick(copy.words, TextIcon, WORDS, c.first ? c.words : "reply", (v) => v && set(v === "reply" ? { first: false, words: "open" } : { first: true, words: v as Case["words"] }), { off: noWords || reading })}
       </div>
       <div role="group" aria-label={t(copy.how)} className={row}>
-        {pick(copy.lane, RouteIcon, LANES.filter((l) => l.id !== "chat").map((l) => [l.id, l.label]), c.lane, (v) => set({ lane: v, laneRead: false }), { none: copy.noLane, off: noLane })}
+        {pick(copy.lane, RouteIcon, LANES.filter((l) => l.id !== "chat").map((l) => [l.id, l.label]), c.lane, (v) => set({ lane: v, laneRead: false }), { none: copy.noLane, off: noLane || reading })}
         {pick(copy.route, WaypointsIcon, nodes("route", c.dept === "video" ? [] : ["route:workflow"]), c.route, (v) => set({ route: v as Case["route"] }), { none: copy.autoRoute, off: short })}
         {pick(copy.agent, BotIcon, [["kun", T("Kun, on Claude", "كُن على Claude")], ...nodes("who", ["who:claude", "who:free"])], c.agent, (v) => v && set({ agent: v as Case["agent"] }), { off: short })}
         {pick(copy.model, CpuIcon, nodes("model", ["model:own"]), c.model, (v) => set({ model: v as Case["model"] }), { none: copy.autoModel, off: short || c.agent !== "kun" || c.free })}

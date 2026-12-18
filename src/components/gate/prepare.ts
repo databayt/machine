@@ -62,6 +62,8 @@ export interface Prepared {
   stages: Stages & { record: number }
   /** The intent lane of a first message; null when unsure or there is no table. */
   intentLane: IntentLane | null
+  /** What the person's words gave each lane (gate/lanes.rs `scores`); empty when they were not scored. Never uploaded. */
+  laneScores: { id: string; score: number }[]
   /** The details the first reading found filled; null when nothing could be read. */
   filled: string[] | null
 }

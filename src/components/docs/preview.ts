@@ -155,6 +155,13 @@ export interface Understood {
   missing: { id: string; label: string }[]
   /** Few or unclear words: a real send would ask for a brief. */
   loose: boolean
+  /** The lane the words name; null when a reader would have to. */
+  lane: string | null
+  /** What the words gave each lane and each department. */
+  laneScores: Record<string, number>
+  deptScores: Record<string, number>
+  /** The hits behind the department, such as `kw:tech`. */
+  why: string[]
 }
 
 export interface Preview {
@@ -194,6 +201,10 @@ export async function runPreview(text: string, env: PreviewEnv, deps: PreviewDep
             filled: p.filled,
             missing: p.task.missing.map((m) => ({ id: m.id, label: m.label })),
             loose: g.loose,
+            lane: p.intentLane?.id ?? null,
+            laneScores: Object.fromEntries((p.laneScores ?? []).map((s) => [s.id, s.score])),
+            deptScores: g.scores ?? {},
+            why: g.why ?? [],
           }
         : null,
       request: p.prompt,
@@ -254,7 +265,7 @@ export function exampleOf(lang: "en" | "ar"): { preview: Preview; rows: AwareRow
       typed,
       corrected,
       fixes: ar ? [{ from: "صفحه", to: "صفحة" }] : [{ from: "pgae", to: "page" }],
-      understood: { picked: "tech", dept: "tech", formula: "tech.debug", sub: "web", route: "plan", repo: "hogwarts", category: "debugging", filled: ["where"], missing: [{ id: "symptom", label: ar ? "ما الذي يفشل وكيف يظهر" : "what fails and how it shows" }], loose: false },
+      understood: { picked: "tech", dept: "tech", formula: "tech.debug", sub: "web", route: "plan", repo: "hogwarts", category: "debugging", filled: ["where"], missing: [{ id: "symptom", label: ar ? "ما الذي يفشل وكيف يظهر" : "what fails and how it shows" }], loose: false, lane: "fix", laneScores: { fix: 2 }, deptScores: { tech: 4 }, why: ["kw:login"] },
       request: ar
         ? `## المهمة\n${corrected}\n\n## السياق\n- المستودع: hogwarts\n- ينقص: ما الذي يفشل وكيف يظهر\n\n## النتيجة\nالسبب والإصلاح.`
         : `## Task\n${corrected}\n\n## Context\n- Repo: hogwarts\n- Missing: what fails and how it shows\n\n## Result\nThe cause and the fix.`,
