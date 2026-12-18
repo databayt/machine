@@ -33,7 +33,11 @@ use super::{
 };
 
 /// The longest one sentence may take to render before the caller gives up. A slow laptop and a cold voice take a few seconds.
+#[cfg(not(test))]
 const RENDER_LIMIT: Duration = Duration::from_secs(8);
+/// The tests ask whether the voice renders, not how fast: a busy CI computer has taken longer than a person would wait.
+#[cfg(test)]
+const RENDER_LIMIT: Duration = Duration::from_secs(60);
 
 /// The pause after every sentence, in seconds, padded on here (the same as on the Mac).
 const SENTENCE_GAP: f64 = 0.12;
