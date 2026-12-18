@@ -2,6 +2,7 @@
 
 // chat — send: one turn through the gate, the front layer and the agent, with its trace
 import { chatMode } from "./permission-mode";
+import { chatPay } from "./chat-pay";
 import { opensWithSlash } from "./permission-pure";
 import type { Aware } from "../gabriel/types";
 import type { Event } from "../driver/types";
@@ -259,7 +260,7 @@ export function useChatSend(s: Bag6) {
             keepTrace();
           }
         }
-        await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
+        await ask(talk.prompt, { jobId: id, aware, permission: chatMode(), pay: chatPay(), session: opts?.session !== undefined ? opts.session : session, title, taskId: task ?? null, repo: (chatRepo.current ?? ctx.repo) || null, route: askRoute, ...intent.fill(model, effort, !stageChat.current && !task && !timing.formula && !opts?.tool), timing, department: askDept, sub: askSub || null, block: askBlock || null, target: opts?.target, handoff, tool: opts?.tool ?? null, dirs: chatDirs.current, private: chatPrivate.current, thread: toSeat ? chatThread() : null }, track);
       } catch (err) {
         end = "fail";
         {

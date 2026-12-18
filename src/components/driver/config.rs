@@ -4,7 +4,9 @@ pub(super) const DEFAULT_TIMEOUT_SECS: u32 = 30 * 60;
 pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
 pub(super) const MAX_EXTRA_ARGS: usize = 32;
 /// The only flags a caller may add, each with one value.
-pub(super) const EXTRA_FLAGS: [&str; 8] = ["--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
+pub(super) const EXTRA_FLAGS: [&str; 9] = ["--strict-mcp-config", "--add-dir", "--settings", "--mcp-config", "--model", "--effort", "--agent", "--append-system-prompt", "--permission-prompt-tool"];
+/// A flag with no value: the app passes it as a pair with `on`, and only the flag reaches the command line.
+pub(crate) const STRICT_MCP: &str = "--strict-mcp-config";
 /// The one flag whose value is prose: it may run over several lines, up to this many bytes.
 pub(super) const PROSE_FLAG: &str = "--append-system-prompt";
 pub(crate) const PROSE_MAX: usize = 24 * 1024;

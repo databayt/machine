@@ -4,7 +4,6 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 
 use crate::{
-    model,
     driver::{DriverKind, Event, Job, PermissionMode},
     gabriel::aware::Aware,
     pack::{
@@ -12,7 +11,7 @@ use crate::{
         station::{self, RunClock},
     },
     profile,
-    route, sessions,
+    sessions,
     settings::{self, FallbackPolicy},
 };
 
@@ -27,14 +26,15 @@ use super::notice::{
     dept_note, fallback_stop, is_arabic, lead_notes, no_route_message, private_refusal,
     private_waits, still_notice,
 };
-use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, web_seat};
+use super::pick::{RunOverride, clean_pick, pick_driver, policy_model, route_for, web_seat};
 use super::prompt::{
-    Around, add_system, aware_for, compose, context_line, handoff_block, hook_installed_here, memory_for, wants_route_line, with_context,
+    Around, add_system, aware_for, compose, context_line, handoff_block, memory_for, route_line_for, with_context,
 };
 use super::repo::{block_path_here, validate_repo};
 use super::opening::opening_blocks;
 use super::seat_brief::{brief_for, seat_text, thread_of};
-use super::run::{RunCtx, RunEnd, ready_routes, run_job, run_rung, should_fall_back};
+use super::cutoff::{carry_on, may_continue, sticky_route};
+use super::run::{RunCtx, RunEnd, deliver_all, ready_routes, run_job, run_rung, should_fall_back};
 use super::running::{build_job, register, session_title, valid_job_id};
 use super::session::{department_for, resumable};
 use super::setup::{RunSetup, SetupInputs};
@@ -69,6 +69,7 @@ pub(super) async fn ask_turn(
     aware: Option<Aware>,
     thread: Option<String>,
     permission: Option<String>,
+    pay: Option<String>,
     channel: Channel<Event>,
 ) -> Result<(), ChatError> {
     // The message cites a CRM record (client data): it can raise the run to private, never lower it.
@@ -130,7 +131,13 @@ pub(super) async fn ask_turn(
     let context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), block_path.as_deref());
     let seat_context = context_line(&department, sub.as_deref(), repo.as_deref(), block.as_deref(), None);
     let inputs = SetupInputs { resolved, department, kind, task_id, repo, session: session.clone(), root, route, mode, over: RunOverride { model, effort, pick, dirs: tagged }, sub: sub.clone(), permission: permission.as_deref().and_then(PermissionMode::chosen).unwrap_or(settings.permission) };
-    let configured = settings.brain;
+    let configured = match route_for(pay.as_deref(), settings.brain, session.as_deref(), is_arabic(&prompt)).await {
+        Ok(b) => b,
+        Err(message) => {
+            let _ = channel.send(Event::Error { message });
+            return Ok(());
+        }
+    };
     let arabic = is_arabic(&prompt);
     // The awareness and memory blocks: rendered once, only when this run could carry them on the Claude route.
     let (aware_block, memory_block) = opening_blocks(aware, kind, seat.is_some(), !resumed, settings.aware, &inputs.department, &inputs.resolved.profile.login, &prompt).await;
@@ -155,21 +162,9 @@ pub(super) async fn ask_turn(
     // A seat thread's first ask carries a public-safe brief; private work never has one.
     let brief = brief_for(thread.as_deref().filter(|_| !private), inputs.repo.as_deref(), &inputs.root, &prompt, seat_context.as_deref()).await;
     // The route line for an agent that has no kun hook, from the person's own words, once per ask.
-    let route_line = if wants_route_line(kind, seat.is_some(), hook_installed_here()) {
-        route::preview(&prompt, &inputs.department, inputs.repo.as_deref()).await.map(|r| r.preface).unwrap_or_default()
-    } else {
-        String::new()
-    };
-    // A session that already fell back stays on its free route (when it is still ready), only when fallback is automatic.
-    // Private work never rides a sticky fallback: it runs on Claude or not at all.
-    let sticky = if !private && tool.is_none() && kind == DriverKind::Claude && !configured.is_free() && settings.fallback == FallbackPolicy::Auto {
-        match session.as_deref().and_then(model::fallback_get) {
-            Some(b) if ready_routes().await.contains(&b) => Some(b),
-            _ => None,
-        }
-    } else {
-        None
-    };
+    let route_line = route_line_for(kind, seat.is_some(), &prompt, &inputs.department, inputs.repo.as_deref()).await;
+    // A session that already fell back stays on its free route while it holds; never when the chat chose its route.
+    let sticky = if pay.is_none() && tool.is_none() { sticky_route(kind, configured, settings.fallback, private, session.as_deref()).await } else { None };
     let first = sticky.unwrap_or(configured);
     let mut setup = inputs.setup(first).await?;
     // The other live sessions in this repo, so parallel sessions on one checkout do not collide (peers).
@@ -278,6 +273,10 @@ pub(super) async fn ask_turn(
         RunEnd::Failed(message) if rung_gated => {
             climb(&inputs, &make_job, &make_alt_job, &Cause::Failed { driver: kind, message }, arabic, &mut rx, &ctx, &channel, &mut seen, &mut clock).await
         }
+        RunEnd::CutOff(why, held) => {
+            let allowed = tool.is_none() && may_continue(kind, configured, settings.fallback, private, seen.as_deref());
+            carry_on(&inputs, &make_job, why, held, allowed, arabic, &mut rx, &ctx, &channel, &mut seen, &mut clock).await
+        }
         other => other,
     };
     // One `run` line in station-log.jsonl: where the time went between the tap and the end.
@@ -289,6 +288,10 @@ pub(super) async fn ask_turn(
         RunEnd::Failed(message) => Some(Event::Error { message }),
         RunEnd::Stopped => Some(Event::Done { session: seen, ok: false, result: Some("stopped".into()) }),
         RunEnd::Unavailable(why) => Some(Event::Error { message: no_route_message(&why, None, arabic) }),
+        RunEnd::CutOff(_, held) => {
+            deliver_all(held, kind, &ctx, &mut seen, &channel);
+            None
+        }
     };
     if let Some(event) = last {
         let _ = channel.send(event);

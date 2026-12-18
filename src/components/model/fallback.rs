@@ -38,17 +38,40 @@ pub fn pool_usable() -> bool {
     pool::usable(loaded.as_ref().map(|(h, _)| h), answers)
 }
 
-/// Sessions that fell back this app run: session id to the free route it is on. Memory only; a new
-/// session always tries Claude first.
-static FALLBACKS: LazyLock<Mutex<HashMap<String, Brain>>> = LazyLock::new(Mutex::default);
+/// Sessions that fell back this app run: session id to the free route it is on, and until when (seconds since 1970; none
+/// is for the rest of the session). Memory only; a new session always tries Claude first.
+/// A session's free route, and until when.
+type Held = (Brain, Option<i64>);
+static FALLBACKS: LazyLock<Mutex<HashMap<String, Held>>> = LazyLock::new(Mutex::default);
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
 
 /// Remembers that `session` runs on `route` for the rest of the session.
 pub fn fallback_set(session: &str, route: Brain) {
-    FALLBACKS.lock().unwrap_or_else(PoisonError::into_inner).insert(session.to_owned(), route);
+    FALLBACKS.lock().unwrap_or_else(PoisonError::into_inner).insert(session.to_owned(), (route, None));
 }
 
-/// The route `session` fell back to, if it did.
+/// Remembers that `session` runs on `route` until `until`; the next turn after that goes back to Claude.
+pub fn fallback_until(session: &str, route: Brain, until: i64) {
+    FALLBACKS.lock().unwrap_or_else(PoisonError::into_inner).insert(session.to_owned(), (route, Some(until)));
+}
+
+/// The route `session` fell back to, while it holds.
 #[must_use]
 pub fn fallback_get(session: &str) -> Option<Brain> {
-    FALLBACKS.lock().unwrap_or_else(PoisonError::into_inner).get(session).copied()
+    let mut all = FALLBACKS.lock().unwrap_or_else(PoisonError::into_inner);
+    match all.get(session).copied() {
+        Some((_, Some(until))) if until <= now_secs() => {
+            all.remove(session);
+            None
+        }
+        other => other.map(|(route, _)| route),
+    }
+}
+
+/// Forgets a session's fallback: the person chose Claude.
+pub fn fallback_clear(session: &str) {
+    FALLBACKS.lock().unwrap_or_else(PoisonError::into_inner).remove(session);
 }

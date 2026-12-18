@@ -38,6 +38,8 @@ pub(super) enum RunEnd {
     Unavailable(Unavailable),
     /// The fallback could not run: one line for the UI.
     Failed(String),
+    /// Claude's limit stopped the run after its answer began; the closing events that say so are held.
+    CutOff(Unavailable, Vec<Event>),
 }
 
 /// Holds a Claude run's opening events until it is clear the run is not just "Claude unavailable":
@@ -48,37 +50,56 @@ pub(super) struct Gate {
     held: Vec<Event>,
     committed: bool,
     hit: Option<Unavailable>,
-    /// The streamed text held so far.
+    /// The streamed text of the message being written.
     draft: String,
+    /// The message being written has shown it is an answer: its pieces go out at once.
+    clear: bool,
 }
 
 impl Gate {
-    /// Takes one event; returns what may be shown now.
+    /// Takes one event; returns what may be shown now. After the answer began, a usage-limit line at the end of the run is
+    /// still held: the run may go on elsewhere ([`Gate::cut_off`]).
     pub(super) fn push(&mut self, event: Event) -> Vec<Event> {
-        if self.committed {
-            return vec![event];
-        }
-        match &event {
-            Event::Started { .. } | Event::Init { .. } | Event::Usage { .. } => self.held.push(event),
+        let hold = match &event {
+            Event::Started { .. } | Event::Init { .. } | Event::Usage { .. } => !self.committed,
             // Pieces wait until there is enough of them to tell an answer from a failure line.
-            Event::Delta { text } if driver::may_be_unavailable(&mut self.draft, text) => self.held.push(event),
-            Event::Text { text } if driver::classify_unavailable(text).is_some() => self.held.push(event),
-            Event::Done { ok: false, result: Some(r), .. } if driver::classify_unavailable(r).is_some() => {
-                self.hit = driver::classify_unavailable(r);
-                self.held.push(event);
+            Event::Delta { text } => !self.clear && driver::may_be_unavailable(&mut self.draft, text),
+            Event::Text { text } => driver::classify_unavailable(text).is_some(),
+            Event::Done { ok: false, result: Some(r), .. } => self.note(r),
+            Event::Error { message } => self.note(message),
+            _ => false,
+        };
+        match &event {
+            Event::Delta { .. } if !hold => self.clear = true,
+            Event::Text { .. } | Event::Tool { .. } => {
+                self.draft.clear();
+                self.clear = false;
             }
-            Event::Error { message } if driver::classify_unavailable(message).is_some() => {
-                self.hit = driver::classify_unavailable(message);
-                self.held.push(event);
-            }
-            _ => {
-                self.committed = true;
-                let mut out = std::mem::take(&mut self.held);
-                out.push(event);
-                return out;
-            }
+            _ => {}
         }
-        Vec::new()
+        if hold {
+            self.held.push(event);
+            return Vec::new();
+        }
+        self.committed = true;
+        self.hit = None;
+        let mut out = std::mem::take(&mut self.held);
+        out.push(event);
+        out
+    }
+
+    fn note(&mut self, text: &str) -> bool {
+        let why = driver::classify_unavailable(text);
+        let hit = why.is_some();
+        if hit {
+            self.hit = why;
+        }
+        hit
+    }
+
+    /// The run hit a usage limit after its answer began: why, with the closing events still held.
+    pub(super) fn cut_off(&mut self) -> Option<Unavailable> {
+        if self.committed { self.hit.take() } else { None }
     }
 
     /// The run is over. `Err(why)` when it failed as unavailable (the held events are dropped);
@@ -88,6 +109,13 @@ impl Gate {
             Some(why) if !self.committed => Err(why),
             _ => Ok(std::mem::take(&mut self.held)),
         }
+    }
+}
+
+/// Sends events a gate held, as they came.
+pub(super) fn deliver_all(events: Vec<Event>, kind: DriverKind, ctx: &RunCtx, seen: &mut Option<String>, channel: &Channel<Event>) {
+    for e in events {
+        deliver(e, kind, ctx, seen, channel);
     }
 }
 
@@ -142,7 +170,9 @@ pub(super) async fn run_job(
         }
     };
     drop(bus_guard);
+    let cut = gate.cut_off().filter(|_| outcome.is_some());
     match gate.finish() {
+        Ok(held) if let Some(why) = cut => return RunEnd::CutOff(why, held),
         Err(why) if outcome.is_some() => return RunEnd::Unavailable(why),
         Err(_) => {}
         Ok(held) => {

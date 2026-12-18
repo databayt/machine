@@ -5,7 +5,7 @@
 import { command as C } from "./command-config.ts"
 import type { Copy } from "./config.ts"
 
-export type CommandName = "model" | "effort" | "agent" | "ask" | "video" | "image" | "blender" | "filmcraft" | "status" | "new" | "help"
+export type CommandName = "model" | "effort" | "agent" | "free" | "paid" | "ask" | "video" | "image" | "blender" | "filmcraft" | "status" | "new" | "help"
 
 export interface CommandDef {
   name: CommandName
@@ -23,6 +23,8 @@ export const COMMANDS: readonly CommandDef[] = [
   { name: "model", arg: "optional", text: false, usage: "/model [name|auto]", desc: C.descModel },
   { name: "effort", arg: "optional", text: false, usage: "/effort [level|auto]", desc: C.descEffort },
   { name: "agent", arg: "optional", text: false, usage: "/agent [name]", desc: C.descAgent },
+  { name: "free", arg: "none", text: false, usage: "/free", desc: C.descFree },
+  { name: "paid", arg: "none", text: false, usage: "/paid", desc: C.descPaid },
   { name: "ask", arg: "required", text: true, usage: "/ask <target> <prompt>", desc: C.descAsk },
   { name: "video", arg: "none", text: false, usage: "/video", desc: C.descVideo },
   { name: "image", arg: "required", text: true, tool: "image", usage: "/image [gemini|chatgpt] [ratio] <description>", desc: C.descImage },

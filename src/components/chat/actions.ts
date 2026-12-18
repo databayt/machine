@@ -8,6 +8,7 @@ import type { Aware } from "../gabriel/types"
 import type { BlockEntry, DoAction, DoMarkers, PastTurn, RefineFocus, RepoEntry } from "./types"
 import type { RunStateLike } from "./command-pure"
 import type { Mode } from "./permission-pure"
+import type { Pay } from "./chat-pay"
 import { protectTags } from "./mention-pure"
 import type { Ready } from "./ready-pure"
 import { askArgs, pickArg, readPick, readTarget, targetOfRun, type RunPick, type Target } from "./target-pure"
@@ -71,12 +72,14 @@ export interface AskOptions {
   aware?: Aware | null
   /** The mode this chat was cycled to; null means Settings'. */
   permission?: Mode | null
+  /** The plan this chat runs on (/free, /paid); null means Settings'. */
+  pay?: Pay | null
 }
 
 /** Runs one prompt, calling `onEvent` for every streamed event. Resolves when the run ends. */
 export async function ask(
   prompt: string,
-  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null, private: isPrivate = null, aware = null, thread = null, permission = null }: AskOptions,
+  { jobId, session = null, driver, seat, taskId = null, repo = null, mode = null, route = null, model = null, effort = null, timing = null, title = null, department = null, sub = null, block = null, target, pick, handoff = null, tool = null, dirs = null, private: isPrivate = null, aware = null, thread = null, permission = null, pay = null }: AskOptions,
   onEvent: (event: Event) => void
 ): Promise<void> {
   if (!isTauri()) throw new Error("not in the machine app")
@@ -94,7 +97,7 @@ export async function ask(
   if (chosen?.model) model = null
   if (chosen?.effort) effort = null
   // The session always goes along: Rust knows which agent started it, and starts fresh on any other.
-  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, private: isPrivate ? true : null, aware, permission, thread: driver === "web" && thread ? thread : null, channel })
+  await invoke("plugin:chat|ask", { prompt, session, driver: driver ?? null, seat: seat ?? null, jobId, taskId, repo, mode, route, model, effort, timing, title, department, sub, block, pick: chosen, handoff, tool, dirs: dirs?.length ? dirs : null, private: isPrivate ? true : null, aware, permission, pay, thread: driver === "web" && thread ? thread : null, channel })
 }
 
 /**

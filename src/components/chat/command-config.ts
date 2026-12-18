@@ -19,6 +19,17 @@ export const command = {
   descBlender: { en: "Give Blender a brief (Claude drives it)", ar: "أعطِ Blender موجزاً (يقوده Claude)" },
   descFilmcraft: { en: "Give FilmCraft a brief (Claude drives it)", ar: "أعطِ FilmCraft موجزاً (يقوده Claude)" },
   descStatus: { en: "Which agents, models and tools are ready", ar: "أي الوكلاء والنماذج والأدوات جاهزة" },
+  descFree: { en: "Run this chat on a free model (OmniRoute)", ar: "شغّل هذه المحادثة على نموذج مجاني (OmniRoute)" },
+  descPaid: { en: "Run this chat on your Claude plan", ar: "شغّل هذه المحادثة على اشتراك Claude" },
+  freeOn: {
+    en: "This chat now runs on a free model through OmniRoute (or another free route that is ready). A free provider can read what it is sent, so only kun's own tools go along. /paid goes back to Claude.",
+    ar: "هذه المحادثة تعمل الآن على نموذج مجاني عبر OmniRoute (أو مسار مجاني آخر جاهز). المزوّد المجاني يستطيع قراءة ما يُرسل إليه، لذلك لا يرافقه إلا أدوات Kun. اكتب ‎/paid‎ للعودة إلى Claude.",
+  },
+  freePrivate: {
+    en: "This chat holds a CRM record, so it stays on Claude: a free provider could read it. Start a new chat to work for free.",
+    ar: "هذه المحادثة تحمل سجل عميل، فتبقى على Claude لأن المزوّد المجاني قد يقرؤه. ابدأ محادثة جديدة للعمل مجانًا.",
+  },
+  paidOn: { en: "This chat now runs on your Claude plan. /free moves it to a free model.", ar: "هذه المحادثة تعمل الآن على اشتراك Claude. اكتب ‎/free‎ للانتقال إلى نموذج مجاني." },
   descNew: { en: "Start a new chat", ar: "ابدأ محادثة جديدة" },
   descHelp: { en: "List the commands", ar: "اعرض الأوامر" },
 

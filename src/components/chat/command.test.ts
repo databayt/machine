@@ -68,7 +68,7 @@ test("/blender and /filmcraft exist only where the app is installed; otherwise t
   assert.equal(parseCommand("/blender a cube", null), null)
   assert.deepEqual(parseCommand("/blender a cube", new Set(["blender"])), { name: "blender", arg: "a cube" })
   assert.equal(parseCommand("/filmcraft cut", new Set(["blender"])), null)
-  assert.deepEqual(availableCommands(null).map((c) => c.name), ["model", "effort", "agent", "ask", "video", "status", "new", "help"])
+  assert.deepEqual(availableCommands(null).map((c) => c.name), ["model", "effort", "agent", "free", "paid", "ask", "video", "status", "new", "help"])
   assert.ok(availableCommands(TOOLS).some((c) => c.name === "filmcraft"))
   assert.equal(hiddenByCommand("video", null), true)
   assert.equal(hiddenByCommand("blender", null), false)

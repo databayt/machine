@@ -24,12 +24,13 @@ mod prepare;
 mod providers_run;
 mod proxy;
 mod queries;
+pub mod reset;
 mod types;
 
 pub use actions::save_provider_key;
 pub use config::{FALLBACK_ORDER, FCC_PORT, OMNIROUTE_PORT};
 pub use env::{apply_fcc_env, edit_env, merge_env, route_env};
-pub use fallback::{fallback_get, fallback_set, pool_usable, ready_fallbacks};
+pub use fallback::{fallback_clear, fallback_get, fallback_set, fallback_until, pool_usable, ready_fallbacks};
 pub use prepare::prepare;
 pub use queries::{apply, view};
 pub use types::{Brain, BrainError, BrainView, Proxy, RouteStatus};

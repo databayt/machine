@@ -1,6 +1,7 @@
 "use client";
 
 // chat — the chat commands, the model pick, and Retry
+import { setChatPay } from "./chat-pay";
 import { cutBefore } from "./voice-lines-pure";
 import { type ArgEnv, IMAGE_SEATS, type ModelMatch, type ParsedCommand, type ReplyEnv, availableCommands, buildChoices, reply as commandReply, landing, matchEffort, matchModel, matchRow, parseCommand, parseImage, splitAsk, statusReply } from "./command-pure";
 import { KUN, type Target, laneOf, readPick, readTarget, setChatPick, writePick, writeTarget } from "./target-pure";
@@ -113,6 +114,13 @@ export function chatCommand(s: Bag18) {
         return say(typed, commandReply.help(isAr, snap.toolIds));
       case "new":
         return newChat();
+      case "free":
+        if (messages.some((m) => m.private)) return say(typed, t(commandCopy.freePrivate));
+        setChatPay("free");
+        return say(typed, t(commandCopy.freeOn));
+      case "paid":
+        setChatPay("paid");
+        return say(typed, t(commandCopy.paidOn));
       case "status":
         return say(
           typed,

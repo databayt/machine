@@ -211,3 +211,11 @@ pub(super) fn add_system(extras: &mut Vec<String>, text: Option<String>) {
         extras.extend([FLAG.to_owned(), all]);
     }
 }
+
+/// The route line for an agent that has no kun hook, from the person's own words, once per ask (empty when not wanted).
+pub(super) async fn route_line_for(kind: DriverKind, has_seat: bool, prompt: &str, department: &str, repo: Option<&str>) -> String {
+    if !wants_route_line(kind, has_seat, hook_installed_here()) {
+        return String::new();
+    }
+    crate::route::preview(prompt, department, repo).await.map(|r| r.preface).unwrap_or_default()
+}

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use crate::{
     driver::{self, DriverKind, PermissionMode},
+    model::Brain,
     pack,
     profile::{CodeAccess, Resolved},
     settings::{self, ModelPolicy},
@@ -104,4 +105,28 @@ pub(super) fn run_state_of(settings: &settings::Settings, resolved: &Resolved) -
 /// Never Fable: the policy only ever names `opus` or `sonnet`, and a formula's Fable pick is dropped later.
 pub(super) fn policy_model(policy: ModelPolicy, formula: Option<String>) -> Option<String> {
     policy.pinned().map(str::to_owned).or(formula)
+}
+
+/// The route a turn runs on: the chat's own choice (`/free`, `/paid`), else Settings'. `free` takes Settings' free route
+/// when it is ready, else the first ready one; `paid` is Claude and ends a session's earlier fallback. `Err` is the line
+/// when no free route is ready.
+pub(super) fn route_choice(pay: Option<&str>, settings: Brain, ready: &[Brain], session: Option<&str>, arabic: bool) -> Result<Brain, String> {
+    match pay {
+        Some("free") => ready.iter().copied().filter(|b| b.is_free()).min_by_key(|b| *b != settings).ok_or_else(|| {
+            if arabic { "لا يوجد مسار مجاني جاهز. افتح الإعدادات ← النموذج لإعداد واحد.".to_owned() } else { "No free route is ready. Open Settings → Model to set one up.".to_owned() }
+        }),
+        Some("paid") => {
+            if let Some(id) = session {
+                crate::model::fallback_clear(id);
+            }
+            Ok(Brain::Claude)
+        }
+        _ => Ok(settings),
+    }
+}
+
+/// [`route_choice`] with the ready routes looked up, only for `/free`.
+pub(super) async fn route_for(pay: Option<&str>, settings: Brain, session: Option<&str>, arabic: bool) -> Result<Brain, String> {
+    let ready = if pay == Some("free") { super::run::ready_routes().await } else { Vec::new() };
+    route_choice(pay, settings, &ready, session, arabic)
 }
