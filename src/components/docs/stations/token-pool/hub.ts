@@ -67,6 +67,8 @@ export const HUB: Page = {
         T("Write the failing test yourself, name the files, and let the pool make it pass. That is where it does best.", "اكتب الاختبار الفاشل بنفسك، وسمِّ الملفات، ودع المجمّع يُنجحه. فهذا أفضل ما يؤديه."),
         T("From a session: kun-free-work.sh --copy --scope <files> --check \"<test>\" \"<brief>\". You get a patch to read and land.", "من جلسة: kun-free-work.sh --copy --scope <files> --check \"<test>\" \"<brief>\". وتحصل على رقعة تقرؤها وتدمجها."),
         T("From an issue: kun-dispatch send with the same scope and check. A runner does it and marks the issue status:review.", "من مشكلة: kun-dispatch send بالنطاق والفحص نفسيهما. فينجزها المشغّل ويضع على المشكلة status:review."),
+        T("By itself: an issue that carries a failing test gets the label pool. One Mac picks up to three a day.", "من تلقاء نفسه: المشكلة التي تحمل اختباراً فاشلاً تأخذ الوسم pool. وجهاز Mac واحد يلتقط حتى ثلاث مشكلات يومياً."),
+        T("kun-dispatch land applies the patch and runs its check. You read it, commit it, then close it with landed.", "الأمر kun-dispatch land يطبّق الرقعة ويشغّل فحصها. تقرؤها وتدمجها، ثم تغلقها بالأمر landed."),
         T("lane credit shows what is left today, and how many free runs were proven by a check.", "الأمر lane credit يعرض المتبقي اليوم، وكم تشغيلاً مجانياً أثبته فحص."),
         T("A pool agent never commits. A person reads every patch before it lands.", "وكيل المجمّع لا يدمج شيئاً أبداً. ويقرأ شخص كل رقعة قبل دمجها."),
       ],
