@@ -1,0 +1,214 @@
+{
+  "100m-offers": {
+    "sha256": "b9998f6bf1dc0c86c2eb5667c9207e3223a828056f9cb97076b1d85d9309fe91",
+    "from": "Open Library"
+  },
+  "7-powers": {
+    "sha256": "f64d5e48cd116daaf1a37596e98192dabd37df5b2077504a1bf8c35f1620f627",
+    "from": "Open Library"
+  },
+  "accelerate": {
+    "sha256": "b3906620466e4d51cb955f2cb8da50cb2402d384c8ff4fdad9f2f9a63f3656fb",
+    "from": "Open Library"
+  },
+  "an-introduction-to-islamic-finance": {
+    "sha256": "5984fa7ed4fcd5162a721a2f5c8ec25f28acf58546f9f51b0cf10b9b0bb6cb97",
+    "from": "Open Library"
+  },
+  "building-a-storybrand": {
+    "sha256": "0849fdd7745f9a449e5e8473675a6e23b053a4ef1af8683a585feff44f5f6904",
+    "from": "Open Library"
+  },
+  "ceo-excellence": {
+    "sha256": "3cc010af4a31b9392255a73ce4a2395380c1bf90dd3cd1cb88132e444d62dc62",
+    "from": "Apple Books"
+  },
+  "competing-against-luck": {
+    "sha256": "12030c4fd948b10c07891b477285d9e29f06f2944202ca367a7203c0e78aba41",
+    "from": "Open Library"
+  },
+  "contagious": {
+    "sha256": "936736cd24bd3812577624b62753f58e0bff7d133a1117554c1ed860634187d6",
+    "from": "Open Library"
+  },
+  "continuous-discovery-habits": {
+    "sha256": "153c5b058b78cfc58d0873234a7746fe3802a3917420c91154a22648d8b6cc2a",
+    "from": "Open Library"
+  },
+  "crossing-the-chasm": {
+    "sha256": "4c482cd87f2e200695b0c9b1adec3493fdb4fc1f515e08a5c40d9960ea9f1030",
+    "from": "Open Library"
+  },
+  "designing-data-intensive-applications": {
+    "sha256": "e551a0bb1725da1d40219634602678eaa37c4d6a2ec242b39f8476435aed13a9",
+    "from": "Open Library"
+  },
+  "dont-make-me-think": {
+    "sha256": "9d41d25ccdf4ff65c5600d2cb21e64a068c2fe2694a6cba594371b6ae754a21d",
+    "from": "Open Library"
+  },
+  "fanatical-prospecting": {
+    "sha256": "c2b45ebd46334513400517d54d7caf0c1db49ad9f9ea24096ade8b5f2922501b",
+    "from": "Open Library"
+  },
+  "founding-sales": {
+    "sha256": "12fc59bfe3867af77aca3114b714675e030f731ed52d3d62a2b96ec51342dd1e",
+    "from": "Apple Books"
+  },
+  "gap-selling": {
+    "sha256": "02a358850739e70e811bf1d9e12ed8880295a159b580767ce1fcedda576c5cb6",
+    "from": "Open Library"
+  },
+  "good-to-great": {
+    "sha256": "40da6e97861f2bf5f9c15a1ba0d6a3db49ab17216e18d00a6f61ce08eb4ef7e0",
+    "from": "Open Library"
+  },
+  "high-output-management": {
+    "sha256": "5578be471ba914b234158bbdfbb7495efc5ade337a855c80e6b2f27883b2441e",
+    "from": "Open Library"
+  },
+  "hooked": {
+    "sha256": "4e367574b2b9ffdead08e54ce1a04ac101a6a3243353040c94db2ea7d41282b8",
+    "from": "Open Library"
+  },
+  "how-brands-grow": {
+    "sha256": "0c4942652d70109646cb9b7567bde4c3b4a5ab10babacaf055a7a48d0a84471c",
+    "from": "Open Library"
+  },
+  "influence": {
+    "sha256": "38092e09bdc43df86bfd6863e63318211c1151aae6349afcb3f91bdd597ff296",
+    "from": "Open Library"
+  },
+  "inspired": {
+    "sha256": "f32ac79dd6a6ede9c89c566ffcb33800821c86372069bc3de427794aee4e215e",
+    "from": "Open Library"
+  },
+  "made-to-stick": {
+    "sha256": "10e4b11a8ec8834aa663c2413585c391e13b56b0dd27efcc58fb26163ccee5af",
+    "from": "Open Library"
+  },
+  "make-it-stick": {
+    "sha256": "c0b66d3cae3ca897a3d88dc0d12d5904ad9db183ee01c9d4f22a7dcab9646380",
+    "from": "Open Library"
+  },
+  "measure-what-matters": {
+    "sha256": "24f6f45bc0196351ec348bb1c6a4d7b46f56326b6e8d3a212df03f7237a512d6",
+    "from": "Open Library"
+  },
+  "never-split-the-difference": {
+    "sha256": "2f4675f76878bceba471e216f02b9c96b64f463f7ee517af2ee178c9606cfb86",
+    "from": "Open Library"
+  },
+  "no-rules-rules": {
+    "sha256": "4794dd27b3e31d68105d8d93370aab4a1aec29719722c45c63d4d6dfa65e2603",
+    "from": "Open Library"
+  },
+  "obviously-awesome": {
+    "sha256": "b3a1b56f1175ba0baf4a24bb9482e22c77088918abb67187cd3f9d516c975042",
+    "from": "Open Library"
+  },
+  "ogilvy-on-advertising": {
+    "sha256": "c4b7bf4f854a6fa27786428ff3290b39e462e75513dcb06ac5c46fefcbe417df",
+    "from": "Open Library"
+  },
+  "positioning": {
+    "sha256": "dc41def5fdd038660ec3c9ff42a5ef7765967c19b27ecee042e636197c2b87b2",
+    "from": "Open Library"
+  },
+  "predictable-revenue": {
+    "sha256": "1215895ab8e55138ba536a4d789ab50e2420293041c5e10834d5f432f9ce9bf3",
+    "from": "Open Library"
+  },
+  "rework": {
+    "sha256": "36c7f523caacb8f49d8b4c38e0f9982838935192b4448a544f417d152994550d",
+    "from": "Open Library"
+  },
+  "spin-selling": {
+    "sha256": "48ddf348a75e793eb4d3c909db5e01f13b45ad3656c3fb00be9ee628bf7997d5",
+    "from": "Open Library"
+  },
+  "the-challenger-sale": {
+    "sha256": "5754ec778638cfea7878e68f4c6a62c4ab2fbf817cc58ff5753c9c77fc012b31",
+    "from": "Open Library"
+  },
+  "the-cold-start-problem": {
+    "sha256": "8ef612057e81edc304cd954586d4248d6bc729d383e08746593059477411182a",
+    "from": "Apple Books"
+  },
+  "the-design-of-everyday-things": {
+    "sha256": "5e8779412a1bf0c27e124d48450191b2b1267aac1a47de579c2025a82eaf00c0",
+    "from": "Open Library"
+  },
+  "the-effective-executive": {
+    "sha256": "9f7b008ccdaa0246f00123a821a7624e5ac80fb8a6214abef7ddef0bdcb7a875",
+    "from": "Open Library"
+  },
+  "the-five-dysfunctions-of-a-team": {
+    "sha256": "c7235a213e718e57c3c74ff0c6cf9af52de5f5de20eeb79461f347a6b0c14528",
+    "from": "Open Library"
+  },
+  "the-hard-thing-about-hard-things": {
+    "sha256": "7f2e9e665c48b294d35e1f3d82a36d81f3db5dea07e09676f8995763899ba537",
+    "from": "Open Library"
+  },
+  "the-innovators-dilemma": {
+    "sha256": "b9d6d9825d6dffbb397ac1ee21fd52a8ec3c543f8384442ebe43a3bd2219a843",
+    "from": "Open Library"
+  },
+  "the-lean-startup": {
+    "sha256": "d179c84685147eac7d75c0c00814886b21bc86da03bc775af79264cfb2f9d23d",
+    "from": "Open Library"
+  },
+  "the-mom-test": {
+    "sha256": "5cf20774c520f73c54600f8b5a51c2ba4609e4172f4fbcb4e5be44e694b597ac",
+    "from": "Open Library"
+  },
+  "the-pragmatic-programmer": {
+    "sha256": "e2440af66418e4922c311ea31a1ed3156034c5add6d32ce1f709c3de381f2ecb",
+    "from": "Open Library"
+  },
+  "the-sales-acceleration-formula": {
+    "sha256": "781d22734fd723a7696ccedf9360f25381912836f47ed02a0bef443857028cd8",
+    "from": "Apple Books"
+  },
+  "thinking-in-bets": {
+    "sha256": "18d7596c3db06e525f9cc960e7ab76087eaea4705316b5f503624493766cda94",
+    "from": "Open Library"
+  },
+  "this-is-marketing": {
+    "sha256": "31b88821f4d0f73e1d75f2c9ce3d62d977898427ba38f9fc4d5ea4d2a06ff858",
+    "from": "Open Library"
+  },
+  "to-sell-is-human": {
+    "sha256": "d6f90983402c81676af33edc3dd96e358256b11435712b70145318d18dd7b620",
+    "from": "Open Library"
+  },
+  "traction": {
+    "sha256": "60630b5a9cad0a54e3bdb88a92e92eef2c44aec6bfb21f5e7fb4e8d6e14d6fa0",
+    "from": "Open Library"
+  },
+  "traction-eos": {
+    "sha256": "54a9adfcec0f4fbc40c1db37617d3705c907ef0d5d07a3521552b0ee7b8bcf7e",
+    "from": "Open Library"
+  },
+  "visible-learning": {
+    "sha256": "c101629e794f33e4676f95f0be475d16dad0e3d23492614501219cc4c3cc8186",
+    "from": "Open Library"
+  },
+  "why-dont-students-like-school": {
+    "sha256": "17013a45f343f9ed60b9ea4b971f191aa740983ec69ab31f7fae95f1df1f272e",
+    "from": "Open Library"
+  },
+  "working-backwards": {
+    "sha256": "618941027464868418f5964e0fcc326b8909389e20381abb299bf6d246186bb2",
+    "from": "Open Library"
+  },
+  "working-in-public": {
+    "sha256": "a2f29502f157a2dd70394e483be2bcd9c997d24fbae5d3aec73a0a19c5e43d30",
+    "from": "Open Library"
+  },
+  "zero-to-one": {
+    "sha256": "b82030c1648e61d0e9c875b1b08c3bd219d14d75b01cfff89c8ffb8d7faae31f",
+    "from": "Open Library"
+  }
+}

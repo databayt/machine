@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { useSearchParams } from "next/navigation"
 
 import type { Locale } from "@/components/local/config"
 import type { OrgRepo, Reference } from "@/lib/contract"
@@ -12,9 +13,11 @@ import { loadRepos } from "../menu/data"
 import { getRoot, orgRepos } from "../repos/actions"
 import { OpenInMachine, useInMachine } from "../shell/content"
 import { PageShell } from "../shell/page"
-import { copy, selectedLine, tr } from "./config"
+import { byGroup, copy, selectedLine, tabOf, tr } from "./config"
+import { Library } from "./library"
 import { RepositoriesSkeleton } from "./loading"
 import { usePickedRepos, type PickedRepo } from "./picked"
+import { TabRow } from "./tabs"
 import { RepoRowItem, RepoTile, type RepoItem } from "./tile"
 import { ViewToggle, useReposView } from "./view"
 
@@ -24,14 +27,15 @@ const ORG = "databayt"
 const clonePath = (root: string, name: string) => `${root}${root.includes("\\") ? "\\" : "/"}${name}`
 
 /**
- * `/repositories/`: the databayt org (live from kun, the built-in list when kun is out of reach) and the
- * outside repos we reference. A click picks a repo as chat context (again to unpick, any number); the
+ * `/repositories/`: the databayt org (live from kun, the built-in list when kun is out of reach), the outside
+ * repos we reference (`?tab=references`) and the books (`?tab=books`, which need neither kun nor the app). A click picks a repo as chat context (again to unpick, any number); the
  * composer carries the picks into every message until they are unpicked. Not cloned here: dimmed folder.
  */
 export default function Repositories({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const inApp = useInMachine()
+  const tab = tabOf(useSearchParams().get("tab"))
   const [view] = useReposView()
   const { picked, toggle, clear } = usePickedRepos()
   const [org, setOrg] = useState<OrgRepo[] | null>(null)
@@ -83,13 +87,22 @@ export default function Repositories({ lang }: { lang: Locale }) {
           private: false,
           dimmed: dimmed(name),
         }))
-    const references: RepoItem[] = refs.map((r) => {
-      const [owner = "", name = r.repo] = r.repo.split("/")
-      return { key: r.repo, owner: `${owner}/`, name, line: t(r.note), url: r.url, private: false, dimmed: false }
-    })
+    const references = byGroup(refs).map((g) => ({
+      name: t(g.name),
+      items: g.items.map((r): RepoItem => {
+        const [owner = "", name = r.repo] = r.repo.split("/")
+        return { key: r.repo, owner: `${owner}/`, name, line: t(r.note), url: r.url, private: false, dimmed: false }
+      }),
+    }))
     return { rows, references }
   }, [org, fallback, refs, local, t])
 
+  if (tab === "books")
+    return (
+      <PageShell title={t(copy.books)} aside={<TabRow lang={lang} tab={tab} />}>
+        <Library lang={lang} />
+      </PageShell>
+    )
   if (inApp === false) return <OpenInMachine lang={lang} />
   // Until the first answer (the org list, or the offline fallback) there is nothing to draw but its outline.
   const first = inApp === null || (org === null && !offline)
@@ -103,7 +116,7 @@ export default function Repositories({ lang }: { lang: Locale }) {
   }
 
   const section = (title: string, list: RepoItem[]) => (
-    <section aria-label={title} className="flex flex-col gap-3">
+    <section key={title} aria-label={title} className="flex flex-col gap-3 pb-6">
       <h2 className="text-muted-foreground text-xs font-medium">{title}</h2>
       {view === "grid" ? (
         <TileGrid flush>
@@ -122,7 +135,12 @@ export default function Repositories({ lang }: { lang: Locale }) {
   )
 
   return (
-    <PageShell title={t(copy.title)} aside={<ViewToggle lang={lang} />}>
+    <PageShell title={t(copy.title)} aside={
+        <>
+          <TabRow lang={lang} tab={tab} />
+          <ViewToggle lang={lang} />
+        </>
+      }>
       {picked.length > 0 && (
         <p className="text-muted-foreground text-xs">
           {selectedLine(isAr, picked.length)} ·{" "}
@@ -132,9 +150,8 @@ export default function Repositories({ lang }: { lang: Locale }) {
         </p>
       )}
       {first && <RepositoriesSkeleton view={view} />}
-      {items.rows.length > 0 && section(t(copy.databayt), items.rows)}
-      {items.rows.length > 0 && items.references.length > 0 && <hr className="border-foreground/10" />}
-      {items.references.length > 0 && section(t(copy.references), items.references)}
+      {tab === "repos" && items.rows.length > 0 && section(t(copy.databayt), items.rows)}
+      {tab === "references" && items.references.map((g) => section(g.name, g.items))}
       {offline && <p className="text-muted-foreground text-xs">{t(copy.offline)}</p>}
     </PageShell>
   )

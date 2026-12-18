@@ -53,7 +53,7 @@ export function RepoTile({ item, on, onToggle }: { item: RepoItem; on: boolean; 
         </span>
         {/* The name on one line and the owner under it (references), each cut with an ellipsis: an
             `owner/name` broken mid-word across two lines read as noise. The full key is the title. */}
-        <span dir="ltr" title={item.key} className="flex w-full flex-col items-center leading-tight">
+        <span dir="ltr" title={item.line ? `${item.key}: ${item.line}` : item.key} className="flex w-full flex-col items-center leading-tight">
           <span className="w-full truncate text-center text-xs font-medium">{item.name}</span>
           {item.owner && (
             <span className="text-muted-foreground w-full truncate text-center text-[11px]">{item.owner.replace(/\/$/, "")}</span>

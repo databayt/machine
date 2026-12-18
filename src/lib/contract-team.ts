@@ -22,6 +22,8 @@ export interface Reference {
   repo: string;
   url: string;
   note: { en: string; ar: string };
+  /** The shelf it stands on; absent from an older kun. A shelf this app does not know is shown last. */
+  group?: string;
 }
 
 /** GET /api/machine/repos — the org repos this login's profile may see, and the outside repos we reference. */
