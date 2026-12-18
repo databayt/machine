@@ -1,9 +1,24 @@
 //! The eval's hidden comparison flags, for choosing how a single-pass decode is limited (`engine_limit.rs`):
-//! `--retry-step 0.2|1.0|0.0`, `--token-cap on|off`, `--flash on|off`, `--name-fix on|off` (the lexicon's correction of names after a decode; on by default, and the prompt's fit is not part of it). They are taken out of the command line before the
+//! `--retry-step 0.2|1.0|0.0`, `--token-cap on|off`, `--flash on|off`, `--name-fix on|off` (the lexicon's correction of names after a decode; on by default, and the prompt's fit is not part of it),
+//! `--heard FILE` (what was said and what was written, clip by clip). They are taken out of the command line before the
 //! ordinary flags are read, and set through statics the way `--cpu` is. The app never sets them, and without them every
 //! value is the default. The report header names the arm (`engine::limit_label`).
 
+use std::{io::Write as _, path::PathBuf, sync::OnceLock};
+
 use crate::voice::engine::{self, Limit};
+
+/// Where `--heard` writes what the model wrote for each clip. It holds the clips' words: keep it out of git.
+static HEARD: OnceLock<PathBuf> = OnceLock::new();
+
+/// Adds one clip to the `--heard` file, when it was asked for: its name, the model, what was said, what was written.
+pub(super) fn note(clip: &str, model: &str, said: &str, wrote: &str) {
+    let Some(file) = HEARD.get() else { return };
+    let done = std::fs::OpenOptions::new().create(true).append(true).open(file).and_then(|mut f| writeln!(f, "{clip} [{model}]\n  - {}\n  + {}", said.trim(), wrote.trim()));
+    if let Err(e) = done {
+        tracing::warn!("--heard: {e}");
+    }
+}
 
 /// What the hidden flags asked for; `None` leaves the default.
 #[derive(Debug, Default, PartialEq)]
@@ -12,6 +27,7 @@ pub(super) struct Arm {
     token_cap: Option<bool>,
     flash: Option<bool>,
     name_fix: Option<bool>,
+    heard: Option<PathBuf>,
 }
 
 fn on_off(flag: &str, v: &str) -> Result<bool, String> {
@@ -40,7 +56,7 @@ pub(super) fn strip(args: &[String]) -> Result<(Vec<String>, Arm), String> {
     let (mut rest, mut arm, mut it) = (Vec::new(), Arm::default(), args.iter());
     while let Some(a) = it.next() {
         let flag = a.as_str();
-        if !matches!(flag, "--retry-step" | "--token-cap" | "--flash" | "--name-fix") {
+        if !matches!(flag, "--retry-step" | "--token-cap" | "--flash" | "--name-fix" | "--heard") {
             rest.push(a.clone());
             continue;
         }
@@ -48,6 +64,7 @@ pub(super) fn strip(args: &[String]) -> Result<(Vec<String>, Arm), String> {
         match flag {
             "--retry-step" => arm.retry_step = Some(step(v)?),
             "--token-cap" => arm.token_cap = Some(on_off(flag, v)?),
+            "--heard" => arm.heard = Some(PathBuf::from(v)),
             "--name-fix" => arm.name_fix = Some(on_off(flag, v)?),
             _ => arm.flash = Some(on_off(flag, v)?),
         }
@@ -64,6 +81,9 @@ impl Arm {
         engine::set_limit(Limit { retry_step: self.retry_step.unwrap_or(Limit::DEFAULT.retry_step), tokens: self.token_cap.unwrap_or(Limit::DEFAULT.tokens) });
         if let Some(on) = self.flash {
             engine::set_flash(on);
+        }
+        if let Some(file) = &self.heard {
+            let _ = HEARD.set(file.clone());
         }
         if let Some(on) = self.name_fix {
             crate::voice::namefix::set_enabled(on);

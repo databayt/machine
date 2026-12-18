@@ -39,6 +39,28 @@ impl Serialize for VoiceError {
     }
 }
 
+/// One sentence of the read-aloud set (`read_aloud.rs`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "voice/types.ts")]
+pub(super) struct ReadLine {
+    pub id: String,
+    pub text: String,
+    /// Written right to left.
+    pub arabic: bool,
+    pub recorded: bool,
+}
+
+/// The read-aloud set as the screen draws it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "voice/types.ts")]
+pub(super) struct ReadSet {
+    pub lines: Vec<ReadLine>,
+    /// Closed for good: nothing records or changes any more.
+    pub locked: bool,
+    /// Where the clips are on this computer.
+    pub folder: String,
+}
+
 /// What the UI needs to decide which controls to show.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "voice/types.ts")]

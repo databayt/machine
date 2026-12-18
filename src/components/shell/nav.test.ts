@@ -83,7 +83,7 @@ test("settings: the view and the four routes are its children", () => {
   assert.deepEqual(trail("/en/settings/"), { parent: "settings", child: null, leaf: null })
   assert.equal(trail("/en/settings/", "view=general").child, "general")
   assert.equal(trail("/en/settings/", "view=other").child, null)
-  for (const r of ["model", "agents", "config", "health", "engine", "computer"]) assert.deepEqual(trail(`/en/${r}/`), { parent: "settings", child: r, leaf: null })
+  for (const r of ["model", "agents", "config", "health", "engine", "computer", "read"]) assert.deepEqual(trail(`/en/${r}/`), { parent: "settings", child: r, leaf: null })
 })
 
 test("accounts: a settings child on the engine, with the open service as its leaf and Back to the list", () => {
@@ -129,8 +129,8 @@ test("tree: gating, and setup's children without the app stages", () => {
   const input = { isAr: false, inApp: false, engine: false, stages, steps: [] }
   const ids = (n: ReturnType<typeof buildTree>, p: string) => n.find((x) => x.id === p)?.children?.map((c) => c.id)
   assert.deepEqual(ids(buildTree(input), "settings"), ["general", "stage:identity", "stage:repos"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "mail", "model", "agents", "config", "computer", "memory", "health", "delivery", "stage:identity", "stage:repos"])
-  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "mail", "model", "agents", "config", "computer", "memory", "health", "delivery", "engine", "jobs", "accounts", "stage:identity", "stage:repos"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true }), "settings"), ["general", "mail", "model", "agents", "config", "computer", "read", "memory", "health", "delivery", "stage:identity", "stage:repos"])
+  assert.deepEqual(ids(buildTree({ ...input, inApp: true, engine: true }), "settings"), ["general", "mail", "model", "agents", "config", "computer", "read", "memory", "health", "delivery", "engine", "jobs", "accounts", "stage:identity", "stage:repos"])
   assert.deepEqual(ids(buildTree(input), "root"), [".claude", "repos"])
   const repos = buildTree(input).find((x) => x.id === "root")?.children?.find((c) => c.id === "repos")
   assert.equal(repos?.href("ar"), "/ar/root/?dir=repos")

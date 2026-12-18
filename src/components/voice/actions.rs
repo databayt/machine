@@ -4,7 +4,7 @@ use tauri::{
 };
 
 use super::{
-    actions_converse, actions_hear, actions_who, actions_words, audio, engine, hotwords, lexicon_load, lexicon_tr::Fixing, model,
+    actions_converse, actions_hear, actions_read, actions_who, actions_words, audio, engine, hotwords, lexicon_load, lexicon_tr::Fixing, model,
     model::{Model, ModelEvent},
     queries::{STATUS, header, kun_home, scope_from, status_now},
     converse::CURRENT,
@@ -225,6 +225,11 @@ pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync 
         actions_who::voice_id_set,
         actions_who::voice_id_forget,
         actions_words::voice_words_learned,
-        actions_words::voice_words_remove
+        actions_words::voice_words_remove,
+        actions_read::voice_read_list,
+        actions_read::voice_read_save,
+        actions_read::voice_read_edit,
+        actions_read::voice_read_clip,
+        actions_read::voice_read_lock
     ]
 }

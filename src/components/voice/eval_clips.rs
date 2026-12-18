@@ -31,25 +31,25 @@ pub enum WavError {
 
 /// A clip that was found but cannot be scored, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(super) struct Skip {
-    pub(super) name: String,
-    pub(super) reason: String,
+pub(in crate::voice) struct Skip {
+    pub(in crate::voice) name: String,
+    pub(in crate::voice) reason: String,
 }
 
 /// One scoreable clip: its WAV, the reference text and the tags of its name.
 #[derive(Debug, Clone)]
-pub(super) struct Found {
-    pub(super) name: String,
-    pub(super) wav: PathBuf,
-    pub(super) reference: String,
-    pub(super) tags: Tags,
+pub(in crate::voice) struct Found {
+    pub(in crate::voice) name: String,
+    pub(in crate::voice) wav: PathBuf,
+    pub(in crate::voice) reference: String,
+    pub(in crate::voice) tags: Tags,
 }
 
 /// What a folder holds.
 #[derive(Debug, Default)]
-pub(super) struct Discovery {
-    pub(super) clips: Vec<Found>,
-    pub(super) skipped: Vec<Skip>,
+pub(in crate::voice) struct Discovery {
+    pub(in crate::voice) clips: Vec<Found>,
+    pub(in crate::voice) skipped: Vec<Skip>,
 }
 
 /// The clip folder: the argument, else the environment (`KUN_VOICE_EVAL`), else the default.
@@ -70,7 +70,7 @@ pub fn default_dir() -> Option<PathBuf> {
 ///
 /// # Errors
 /// If the folder cannot be read.
-pub(super) fn discover(dir: &Path) -> io::Result<Discovery> {
+pub(in crate::voice) fn discover(dir: &Path) -> io::Result<Discovery> {
     let mut wavs: Vec<PathBuf> = fs::read_dir(dir)?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("wav")))
@@ -98,7 +98,7 @@ pub(super) fn discover(dir: &Path) -> io::Result<Discovery> {
 
 /// The names to count: `names.txt` in the folder when it has any, else the default list.
 #[must_use]
-pub(super) fn load_names(dir: &Path) -> Vec<String> {
+pub(in crate::voice) fn load_names(dir: &Path) -> Vec<String> {
     fs::read_to_string(dir.join("names.txt"))
         .ok()
         .map(|t| parse_names(&t))
@@ -166,7 +166,7 @@ pub fn read_wav(path: &Path) -> Result<(Vec<f32>, u32), WavError> {
 /// The bytes of a 16-bit PCM mono WAV.
 #[must_use]
 #[allow(clippy::cast_possible_truncation)]
-pub(super) fn wav_bytes(samples: &[f32], rate: u32) -> Vec<u8> {
+pub fn wav_bytes(samples: &[f32], rate: u32) -> Vec<u8> {
     let samples = &samples[..samples.len().min(1 << 30)];
     let data_len = u32::try_from(samples.len() * 2).unwrap_or(u32::MAX);
     let mut b = Vec::with_capacity(44 + samples.len() * 2);

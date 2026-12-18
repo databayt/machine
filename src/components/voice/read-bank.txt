@@ -1,0 +1,63 @@
+# The sentences of the read-aloud test set: id, a bar, the text. No digits, and no person or school by name: {person} and
+# {school} are filled on the person's own computer from words.json, in the sentence's script. A product is in Latin letters
+# except بالقلم (EVAL.md). No verb or adjective may take a gender from {person}. An id never changes its sentence once people have recorded it: add new ids instead.
+ar-names-read-01|السلام عليكم، ده اجتماع فريق بالقلم الأسبوعي مع {person}.
+ar-names-read-02|المدير في {school} داير عرض سعر من بالقلم قبل نهاية الأسبوع.
+ar-names-read-03|رسل رابط بالقلم لأولياء الأمور الليلة، ونسخة لي {person}.
+ar-names-read-04|الطلاب في {school} ما قادرين يدخلوا الامتحان في بالقلم.
+ar-names-read-05|بالقلم بتوفر على المدرسة وقت كتير في رصد الدرجات.
+ar-names-read-06|رقم مدير {school} عند {person}، وعايزين منه عدد الطلاب.
+ar-names-read-07|كلمت {person} إنو عقد {school} جاهز وباقي التوقيع بس.
+ar-names-read-08|في مشكلة في تسجيل الدخول عند {school} من الصباح.
+ar-names-read-09|عايزين مع {person} فيديو قصير يشرح بالقلم للمعلمين.
+ar-names-read-10|تقرير الحضور بتاع {school} ما ظهر للمعلمة.
+ar-names-read-11|شهر التجربة في بالقلم مجاني، وبعده تدفع المدرسة على أربعة أقساط.
+ar-names-read-12|ورّي {person} منشور بالقلم قبل ما ننشره.
+ar-names-read-13|ولي الأمر من {school} بيسأل عن الرسوم الدراسية.
+ar-names-read-14|الواجب الرفعته المعلمة في بالقلم ما وصل للطلاب.
+ar-read-15|كم مهمة باقية لينا في الخطة الحالية؟
+ar-read-16|ذكرني بكرة الصباح أراجع الفواتير المتأخرة.
+ar-read-17|لخص لي الاجتماع واكتب القرارات في نقاط قصيرة.
+ar-read-18|افتح آخر رسالة وصلتني واقراها لي.
+ar-read-19|ما تنشر أي حاجة قبل ما أوافق عليها بنفسي.
+ar-read-20|شوف ليه الموقع بقى بطيء من أمس بالليل.
+en-names-read-01|Open the Hogwarts dashboard and show {person} the attendance page.
+en-names-read-02|Ask {person} to review the Mkan listing before we publish it.
+en-names-read-03|How many open issues do we have on Hogwarts and on Mkan?
+en-names-read-04|Databayt builds Hogwarts for schools and Mkan for rentals.
+en-names-read-05|Send the proposal to {school} and tell {person} when it is done.
+en-names-read-06|Kun, read me the latest message from {school} about Hogwarts.
+en-names-read-07|Balqalam is the name parents see, and Hogwarts is the name we use.
+en-names-read-08|The payment page on Souq is broken in Arabic, so tell {person}.
+en-names-read-09|Move the Shifa appointment screen after the Mkan release.
+en-names-read-10|Copy the table from the Databayt codebase into Shifa and Souq.
+en-names-read-11|Did {person} finish the Balqalam video for Saudi Arabia?
+en-names-read-12|Deploy Kun after the tests pass, then check the Databayt site.
+en-names-read-13|{school} wants a demo of Balqalam on Sunday morning.
+en-names-read-14|Kun, tell the marketing team to write a post about Mkan.
+en-names-read-15|Compare the Souq checkout with the one in Hogwarts.
+en-read-16|What did we decide in the meeting yesterday?
+en-read-17|Write a short reply and keep it polite.
+en-read-18|Remind me to call the bank before lunch tomorrow.
+en-read-19|Show me what changed since last night and why it failed.
+en-read-20|Summarize this page in three short points.
+mixed-names-read-01|يا kun، افتح hogwarts وشوف صفحة الحضور شغالة ولا لا.
+mixed-names-read-02|اعمل deploy لـ kun بعد ما الـ tests تنجح.
+mixed-names-read-03|عندنا كم issue مفتوحة في mkan وكم في souq؟
+mixed-names-read-04|رسل لـ {person} الـ dashboard بتاع hogwarts.
+mixed-names-read-05|فريق databayt شغال على mkan و hogwarts في نفس الوقت.
+mixed-names-read-06|الـ login بتاع hogwarts في {school} واقع، شوف الـ logs.
+mixed-names-read-07|رسل الـ report بتاع mkan لقسم الـ marketing.
+mixed-names-read-08|محتاجين button من shadcn بدل القديم في souq.
+mixed-names-read-09|الـ checkout في souq ما زي الـ checkout في mkan.
+mixed-names-read-10|راجع الـ appointments في shifa مع {person} قبل العرض.
+mixed-names-read-11|خد الـ component من databayt وما تكتبه من جديد في shifa.
+mixed-names-read-12|يا kun، لخص لي الـ meeting ورسله لـ {person}.
+mixed-names-read-13|الـ invoice بتاع {school} طلع غلط في hogwarts.
+mixed-names-read-14|صفحة databayt الرئيسية وصفحة kun بطيئة في الـ mobile.
+mixed-names-read-15|الـ booking في mkan ما بيوصل لصاحب البيت.
+mixed-names-read-16|انقل الـ issue دي من kun لـ hogwarts.
+mixed-names-read-17|الـ tests في databayt فشلت والـ build وقف.
+mixed-read-18|اعمل commit و push وبعدها راقب الـ deploy.
+mixed-read-19|الـ API بترجع error لما الـ token ينتهي.
+mixed-read-20|اكتب لي email قصير عن الـ update الجديد.

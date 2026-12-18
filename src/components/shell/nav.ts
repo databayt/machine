@@ -71,7 +71,7 @@ export function splitPath(pathname: string): { lang: string; rest: string } {
 
 type Params = { get(name: string): string | null }
 
-const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/delivery": "delivery", "/engine": "engine", "/computer": "computer" }
+const SETTINGS_ROUTES: Record<string, string> = { "/model": "model", "/agents": "agents", "/config": "config", "/health": "health", "/delivery": "delivery", "/engine": "engine", "/computer": "computer", "/read": "read" }
 
 /** Where the address is in the tree. Anything outside the six parents (the chat, a typo) is all null. */
 export function trailOf(pathname: string, params: Params): Trail {
@@ -200,7 +200,7 @@ export interface SettingsChild {
   engine?: boolean
 }
 
-/** Settings' children: the same six everywhere (sidebar, footer, cards). */
+/** Settings' children: the same everywhere (sidebar, footer, cards). */
 export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "general", label: copy.general, hint: copy.generalHint, href: (l) => `/${l}/settings/?view=general` },
   { id: "mail", label: { en: "Mail", ar: "البريد" }, hint: { en: "Accounts, names and signatures", ar: "الحسابات والأسماء والتواقيع" }, href: (l) => `/${l}/settings/?view=mail`, app: true },
@@ -208,6 +208,7 @@ export const SETTINGS_CHILDREN: SettingsChild[] = [
   { id: "agents", label: copy.agents, hint: copy.agentsHint, href: (l) => `/${l}/agents/`, app: true },
   { id: "config", label: copy.configuration, hint: copy.configHint, href: (l) => `/${l}/config/`, app: true },
   { id: "computer", label: { en: "Computer", ar: "الحاسوب" }, hint: { en: "Kun uses your apps when you ask", ar: "كُن يستخدم تطبيقاتك عندما تطلب" }, href: (l) => `/${l}/computer/`, app: true },
+  { id: "read", label: { en: "Read aloud", ar: "القراءة بصوتك" }, hint: { en: "Sixty sentences that test how well Kun hears you", ar: "ستون جملة تختبر سمع كُن لك" }, href: (l) => `/${l}/read/`, app: true },
   { id: "memory", label: { en: "Memory", ar: "الذاكرة" }, hint: { en: "What the company remembers", ar: "ما تتذكره الشركة" }, href: (l) => `/${l}/settings/?view=memory`, app: true },
   { id: "health", label: copy.healthUpdates, hint: copy.healthHint, href: (l) => `/${l}/health/`, app: true },
   { id: "delivery", label: { en: "Delivery", ar: "التسليم" }, hint: { en: "Is main green, and how the last days shipped", ar: "هل الفرع الرئيسي سليم، وكيف جرى التسليم" }, href: (l) => `/${l}/delivery/`, app: true },

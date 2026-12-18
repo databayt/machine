@@ -200,7 +200,7 @@ fn score_all(model: &str, ctx: &Ctx<'_>, decode: &mut Decode<'_>) -> Vec<ClipSco
                 Err(e) => return ClipScore::refused(&who, &c.reference, e.to_string(), 0.0, ctx.names),
             };
             let audio_secs = report::count(samples.len()) / f64::from(rate);
-            match decode(c, &samples, rate) {
+            match decode(c, &samples, rate).inspect(|(text, _)| super::arm::note(&c.name, model, &c.reference, text)) {
                 Ok((text, secs)) => ClipScore::scored(&who, &c.reference, &text, audio_secs, secs, ctx.names),
                 Err(why) => ClipScore::refused(&who, &c.reference, why, audio_secs, ctx.names),
             }

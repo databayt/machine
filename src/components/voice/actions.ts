@@ -115,7 +115,8 @@ export interface Recording {
   stop: () => Promise<{ pcm: Float32Array; sampleRate: number }>
 }
 
-export async function startRecording(): Promise<Recording> {
+/** Opens the microphone as dictation does. `onSound` gets every batch as it arrives (a level bar). */
+export async function startRecording(onSound?: (batch: Float32Array) => void): Promise<Recording> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   })
@@ -129,7 +130,10 @@ export async function startRecording(): Promise<Recording> {
   const source = ctx.createMediaStreamSource(stream)
   const node = new AudioWorkletNode(ctx, "kun-tap")
   const chunks: Float32Array[] = []
-  node.port.onmessage = (e: MessageEvent<Float32Array>) => chunks.push(e.data)
+  node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+    chunks.push(e.data)
+    onSound?.(e.data)
+  }
   source.connect(node)
   return {
     stop: async () => {

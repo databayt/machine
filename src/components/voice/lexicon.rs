@@ -107,6 +107,8 @@ const HEARD: &[(&str, &str)] = &[
     ("souk", "souq"),
     ("shiffa", "shifa"),
     ("koon", "kun"),
+    // No Arabic word is spelled so ("with the pens" is بالأقلام): the one wrong form whisper keeps writing.
+    ("بالقلام", "بالقلم"),
 ];
 
 const BUILTIN: &[(&str, Kind)] = &[

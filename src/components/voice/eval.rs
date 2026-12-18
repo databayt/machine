@@ -26,7 +26,9 @@ mod run;
 #[path = "eval_stream.rs"]
 mod stream;
 
-pub use clips::{WavError, capture_allowed, capture_wanted, default_dir, read_wav, save_capture, write_wav};
+pub use clips::{WavError, capture_allowed, capture_wanted, default_dir, read_wav, save_capture, wav_bytes, write_wav};
+#[cfg(test)]
+pub(super) use clips::{discover, load_names};
 pub use run::main;
 
 use serde::Serialize;

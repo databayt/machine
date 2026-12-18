@@ -8,7 +8,7 @@ fn strings(v: &[&str]) -> Vec<String> {
 fn the_hidden_flags_are_taken_out_and_the_rest_is_left_for_the_ordinary_parser() {
     let (rest, arm) = strip(&strings(&["/clips", "--stream", "--retry-step", "1.0", "--token-cap", "on", "--flash", "off", "--paced"])).unwrap();
     assert_eq!(rest, ["/clips", "--stream", "--paced"]);
-    assert_eq!(arm, Arm { retry_step: Some(1.0), token_cap: Some(true), flash: Some(false), name_fix: None });
+    assert_eq!(arm, Arm { retry_step: Some(1.0), token_cap: Some(true), flash: Some(false), name_fix: None, heard: None });
     let (rest, arm) = strip(&strings(&["--stream"])).unwrap();
     assert_eq!((rest, arm), (strings(&["--stream"]), Arm::default()));
 }

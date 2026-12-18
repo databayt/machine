@@ -133,3 +133,12 @@ fn the_switch_turns_the_correction_off() {
     assert_eq!(fix_with("koon", &Lexicon::builtin()), "kun");
     assert!(enabled());
 }
+
+#[test]
+fn the_wrong_spelling_of_balqalam_is_put_right_and_the_pens_are_not() {
+    let lex = Lexicon::builtin();
+    assert_eq!(fix_with("رابط بالقلام لأولياء الأمور", &lex), "رابط بالقلم لأولياء الأمور");
+    for kept in ["اكتب بالأقلام الملونة", "بالقلم", "الأقلام"] {
+        assert_eq!(fix_with(kept, &lex), kept);
+    }
+}

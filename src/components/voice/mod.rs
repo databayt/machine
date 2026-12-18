@@ -8,6 +8,7 @@
 mod actions;
 mod actions_converse;
 mod actions_hear;
+mod actions_read;
 mod actions_who;
 mod actions_words;
 pub mod audio;
@@ -31,6 +32,7 @@ mod mic_win;
 pub mod model;
 mod namefix;
 mod queries;
+mod read_aloud;
 mod say_names;
 pub mod session;
 mod speaker;

@@ -42,6 +42,28 @@ export type ModelStatus = {
 id: string, mb: number, ready: boolean, default: boolean, };
 
 /**
+ * One sentence of the read-aloud set (`read_aloud.rs`).
+ */
+export type ReadLine = { id: string, text: string, 
+/**
+ * Written right to left.
+ */
+arabic: boolean, recorded: boolean, };
+
+/**
+ * The read-aloud set as the screen draws it.
+ */
+export type ReadSet = { lines: Array<ReadLine>, 
+/**
+ * Closed for good: nothing records or changes any more.
+ */
+locked: boolean, 
+/**
+ * Where the clips are on this computer.
+ */
+folder: string, };
+
+/**
  * Who wrote a spoken reply.
  */
 export type ReplySource = "haiku" | "local" | "none";

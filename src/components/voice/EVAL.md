@@ -46,6 +46,17 @@ Nothing in the clip folder goes in git. These are people's voices.
 The names counted are `hogwarts, mkan, balqalam, بالقلم, kun, souq, shifa, databayt`. A `names.txt` in the clip
 folder, one name per line, replaces that list.
 
+## The read-aloud set
+
+Settings, Read aloud: sixty sentences (`read-bank.txt`), recorded one at a time into `~/.kun/machine/voice-eval/read/`, named
+and referenced by the rules above. Score it with `Kun --voice-eval ~/.kun/machine/voice-eval/read`.
+
+- The first visit freezes the sentences in `set.json`, with people and schools taken from this computer's names list.
+- Recording again replaces the clip. Changing the words also corrects the reference of a clip that is there.
+- `--heard FILE` also writes what was said and what Kun wrote, clip by clip. It holds people's words: keep it out of git.
+- "Close the set" locks it for good. Never train on these clips, and never record them again to raise a score: it is one
+  person reading, so it compares two versions of Kun and is not the accuracy people will see.
+
 ## Capture mode
 
 Real dictation is the best source of clips. To collect them:
