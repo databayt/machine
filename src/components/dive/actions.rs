@@ -58,6 +58,8 @@ impl Dive {
     }
 
     fn note(&self, n: &Notice) {
+        #[cfg(debug_assertions)]
+        super::trial::write(n);
         settings::record(&mut self.log(), n);
     }
 

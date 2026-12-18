@@ -158,6 +158,8 @@ impl Person for Board {
             let _ = answer.send(true);
             return;
         }
+        #[cfg(debug_assertions)]
+        super::trial::write(&super::types::Notice { request: 0, phase: super::types::Phase::Acting, text: format!("the pill asks: {question:?}") });
         // A question that is still open loses its place, which is a no.
         self.change(|i| i.asking = Some(Asking { id, question, answer }));
     }

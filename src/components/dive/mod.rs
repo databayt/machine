@@ -52,6 +52,8 @@ mod takeover;
 mod talk_macos;
 #[cfg(target_os = "macos")]
 mod tap_macos;
+#[cfg(debug_assertions)]
+mod trial;
 mod types;
 mod words;
 
@@ -74,6 +76,8 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             if actions::on() {
                 talk_macos::start(app);
             }
+            #[cfg(debug_assertions)]
+            trial::start(app);
             Ok(())
         })
         .build()

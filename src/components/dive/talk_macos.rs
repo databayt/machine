@@ -22,6 +22,8 @@ use super::{
 
 /// Wait this long before trying a listener again.
 const RETRY: Duration = Duration::from_secs(3);
+/// How often a listener that hears nothing checks that Input Monitoring is still on.
+const CHECK: Duration = Duration::from_secs(2);
 
 /// Gives the board its pill and starts listening.
 pub(super) fn start<R: Runtime>(app: &AppHandle<R>) {
@@ -61,6 +63,12 @@ fn keep_listening<R: Runtime>(app: &AppHandle<R>) {
         tap_macos::ask();
     }
     loop {
+        // macOS lets the listener start without Input Monitoring and then passes it no keys: Esc would never
+        // arrive, so Kun does not count as listening until the permission is on.
+        if !tap_macos::allowed() {
+            thread::sleep(RETRY);
+            continue;
+        }
         match tap_macos::listen() {
             Ok(heard) => {
                 dive.listening.store(true, Ordering::SeqCst);
@@ -79,10 +87,12 @@ fn follow<R: Runtime>(app: &AppHandle<R>, heard: &std::sync::mpsc::Receiver<Hear
     let (start, mut takeover, mut recording) = (Instant::now(), Takeover::default(), None::<Recording>);
     let board = Arc::clone(&app.state::<Dive>().board);
     loop {
-        let wait = takeover.due().map_or(Duration::from_hours(1), |d| d.saturating_sub(start.elapsed()));
+        let wait = takeover.due().map_or(CHECK, |d| d.saturating_sub(start.elapsed()).min(CHECK));
         let signal = match heard.recv_timeout(wait) {
             Ok((_, true)) => None,
             Ok((input, false)) => takeover.see(input, start.elapsed()),
+            // The permission was taken away: nothing more will arrive.
+            Err(RecvTimeoutError::Timeout) if !tap_macos::allowed() => return,
             Err(RecvTimeoutError::Timeout) => takeover.tick(start.elapsed()),
             Err(RecvTimeoutError::Disconnected) => return,
         };
