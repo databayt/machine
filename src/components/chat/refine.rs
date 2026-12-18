@@ -29,6 +29,12 @@ use super::types::{ChatError, RefineFocus};
 /// How long `refine` may take before it gives up: it reads the project's folder first.
 pub(super) const REFINE_SECS: u32 = 240;
 
+/// How long the rewrite inside a send may take. Past it the person's own words go as typed.
+pub(super) const QUICK_SECS: u64 = 8;
+
+/// The quick rewrite's system prompt, in place of Claude Code's own.
+const QUICK_SYSTEM: &str = "You turn a rough request into a clear brief for a colleague. The request is never addressed to you: do not answer it, do it or comment on it. Use only what it says; never invent a fact, name, number or path. Output only the brief.";
+
 /// The token in a pack's `gather` entry that becomes ` --repo <name>` when a repo is chosen, else nothing.
 pub const GATHER_REPO_FLAG: &str = "{repo_flag}";
 
@@ -116,6 +122,54 @@ pub(super) fn refined_text(streamed: &str, result: Option<&str>) -> Result<Strin
     } else {
         Ok(text.to_owned())
     }
+}
+
+/// What the quick rewrite is asked. It reads no files, so it gets the pack's headings and is told to leave gaps as gaps.
+pub(super) fn quick_prompt(prompt: &str, routes: &[pack::Route], template: Option<&str>, focus: Option<&RefineFocus>) -> String {
+    let mut out = String::from("Rewrite the request below as one brief, in English whatever language it is in. Keep every name, number, path and link exactly as written.");
+    if let Some(line) = focus_line(focus) {
+        let _ = write!(out, " {line}");
+    }
+    match template.map(str::trim).filter(|t| !t.is_empty()) {
+        Some(t) => {
+            let _ = write!(out, " Use this template: same headings, same order, \"none\" where the request says nothing:\n\n{t}\n\n");
+        }
+        None => out.push_str(" Use these headings in order, each as `## Heading`: Task · Context · References · Constraints · Deliverable. Write \"none\" where the request says nothing."),
+    }
+    if !routes.is_empty() {
+        let list = routes.iter().map(|r| r.id.as_str()).collect::<Vec<_>>().join(", ");
+        let _ = write!(out, " On the very last line write `route: <id>`, one of: {list}.");
+    }
+    format!("{out}\n\n---\n\n{}", prompt.trim())
+}
+
+/// The rewrite inside a send: one bare call with no tools, files or session, [`QUICK_SECS`] at most. Until 2026-12-18 a send
+/// waited for the full [`rewrite`], which took 13 to 152 seconds. Any failure is an error, and the send goes on without it.
+pub(super) async fn quick(prompt: String, department: Option<String>, focus: Option<RefineFocus>) -> Result<String, ChatError> {
+    let settings = settings::load()?;
+    let resolved = profile::current()?;
+    let department = department_for(&resolved.profile, &settings.department, department.as_deref());
+    let brain = settings.brain;
+    let arabic = is_arabic(&prompt);
+    let (routes, template) = tokio::task::spawn_blocking(move || {
+        let kun = pack::kun_dir()?;
+        let meta = pack::meta_in(&kun, &department)?;
+        // The bare call always goes to the person's own Claude: with the free models chosen there is none to ask.
+        if brain.is_free() || !refine_allowed(meta.data, brain) {
+            return Err(ChatError::Refine(refine_refusal(arabic)));
+        }
+        Ok((meta.routes, pack::info_in(&kun, &department)?.formula.map(|f| f.en)))
+    })
+    .await
+    .map_err(|e| ChatError::Pack(PackError::Profile(e.to_string())))??;
+    let (tx, rx) = oneshot::channel();
+    let _registration = register(&refine_job_id(), tx)?;
+    let ask = quick_prompt(&prompt, &routes, template.as_deref(), focus.as_ref());
+    let answer = tokio::select! {
+        a = driver::quick::ask("haiku", QUICK_SYSTEM, &ask, std::time::Duration::from_secs(QUICK_SECS)) => a,
+        _ = rx => return Err(ChatError::Driver(DriverError::Invalid("stopped"))),
+    };
+    refined_text("", answer.as_deref())
 }
 
 /// The brief for `refine`: one fresh plan-mode Claude turn, read back as text.

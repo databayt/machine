@@ -103,14 +103,18 @@ fn run_state() -> Result<RunState, ChatError> {
 
 /// `refine` — rewrites rough text as a professional brief for the department (and, when the pack has
 /// routes, ends with a `route: <id>` line). One fresh plan-mode Claude turn on sonnet at medium effort,
-/// 240 seconds at most, no session kept.
+/// 240 seconds at most, no session kept. `quick` is the rewrite inside a send: a bare call, 8 seconds at most.
 #[tauri::command]
 async fn refine(
     prompt: String,
     repo: Option<String>,
     department: Option<String>,
     focus: Option<RefineFocus>,
+    quick: Option<bool>,
 ) -> Result<String, ChatError> {
+    if quick == Some(true) {
+        return refine::quick(prompt, department, focus).await;
+    }
     refine::rewrite(prompt, repo, department, focus).await
 }
 

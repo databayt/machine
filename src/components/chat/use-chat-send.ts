@@ -178,7 +178,7 @@ export function useChatSend(s: Bag6) {
               mode: opts.gate.mode,
               picks: opts.gate.picks,
               route: route ?? null, routePicked: routeId !== null,
-              refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current)),
+              refine: (t, d) => refine(t, ctx.repo || null, d, refineFocus(focusRef.current), true),
               // The front layer reads a first message only when it goes to Kun's own run (not a code agent or a chat seat the person picked).
               front: opts.gate.mode === "full" && readTarget() === KUN && !skipFront ? await currentFront() : null,
               private: priv,

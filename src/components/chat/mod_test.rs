@@ -27,7 +27,7 @@ use super::focus::{focus_block_path, focus_line};
 use super::notice::{dept_note, fallback_notice, fallback_stop, is_arabic, lead_notes, no_route_message, private_refusal, private_waits, refine_refusal};
 use super::pick::{RunOverride, clean_pick, model_flags, pick_driver, policy_model, run_state_of};
 use super::prompt::{HANDOFF_MAX_BYTES, aware_for, context_line, handoff_block, hook_installed, task_prompt, wants_route_line, with_aware, with_context, with_handoff, with_preface, with_route_line, with_suffix};
-use super::refine::{REFINE_SECS, refine_job_id, refine_prompt, refined_text};
+use super::refine::{QUICK_SECS, REFINE_SECS, quick_prompt, refine_job_id, refine_prompt, refined_text};
 use super::repo::{blocks_from_index, validate_repo};
 use super::run::{Gate, should_fall_back};
 use super::running::{build_job, cancel, register, session_title, title_from, valid_job_id};
@@ -497,6 +497,16 @@ fn refine_asks_for_a_complete_brief_and_lists_the_routes() {
     assert!(valid_job_id(&refine_job_id()));
     assert_ne!(refine_job_id(), refine_job_id());
     assert_eq!(REFINE_SECS, 240);
+}
+
+#[test]
+fn the_rewrite_inside_a_send_is_short_and_reads_no_files() {
+    let meta = route_meta(ROUTED);
+    let text = quick_prompt("  اعمل فيلم  ", &meta.routes, Some("## Task\n{{task}}"), None);
+    assert!(text.contains("## Task\n{{task}}") && text.contains("`route: <id>`, one of: plan, do.") && text.ends_with("اعمل فيلم"));
+    assert!(!text.contains("gather") && !text.contains("CLAUDE.md"));
+    assert!(quick_prompt("x", &[], None, None).contains("Task · Context · References · Constraints · Deliverable"));
+    assert_eq!(QUICK_SECS, 8);
 }
 
 #[test]

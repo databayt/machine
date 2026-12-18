@@ -226,15 +226,30 @@ fn a_front_layer_that_is_refused_its_rerun_leaves_the_gate_as_it_was() {
     assert_eq!(note.reason.as_deref(), Some("unreadable"));
 }
 
+/// Long enough to rewrite, and no department in the words: the only text a send still has rewritten.
+const ROUGH: &str = "fix that thing from before";
+
+fn rough() -> Fake {
+    Fake { tweak: Some(|g| g.loose = true), ..Fake::new() }
+}
+
+#[test]
+fn a_short_message_is_never_rewritten() {
+    for raw in ["hey", "fix", "fix it"] {
+        let p = done(run(&input(&json!({ "raw": raw, "refine": true })), &Fake::new()));
+        assert!(!p.refined && p.stages.refine.is_none(), "{raw}");
+    }
+}
+
 #[test]
 fn a_loose_text_asks_for_the_refine_and_reads_its_task_again_with_the_rewrite_on_it() {
-    let deps = Fake::new();
-    let ask = run(&input(&json!({ "raw": "fix", "refine": true })), &deps);
+    let deps = rough();
+    let ask = run(&input(&json!({ "raw": ROUGH, "refine": true })), &deps);
     let Step::Refine { text, dept } = ask else { panic!("the refine is asked") };
-    assert_eq!((text.as_str(), dept.as_str()), ("fix", "tech"));
+    assert_eq!((text.as_str(), dept.as_str()), (ROUGH, "tech"));
     let brief = "```\n## Task\nFix the login page\n\n## Context\nx\n\n## References\n\n## Constraints\n\n## Deliverable\n\nroute: plan\n```";
-    let deps = Fake::new();
-    let p = done(run(&input(&json!({ "raw": "fix", "refine": true, "replies": { "refine": { "text": brief, "ms": 42 } } })), &deps));
+    let deps = rough();
+    let p = done(run(&input(&json!({ "raw": ROUGH, "refine": true, "replies": { "refine": { "text": brief, "ms": 42 } } })), &deps));
     assert!(p.refined);
     let reads = deps.reads.borrow();
     let again = reads.last().unwrap();
@@ -243,17 +258,18 @@ fn a_loose_text_asks_for_the_refine_and_reads_its_task_again_with_the_rewrite_on
     assert_eq!(p.task.refined, again.refined);
     assert!(p.task.assumptions.iter().any(|a| a.contains("refine")));
     assert!(p.prompt.starts_with("## Task\nFix the login page"), "{}", p.prompt);
+    assert!(p.prompt.contains(&format!("The person's own words:\n{ROUGH}")), "{}", p.prompt);
     assert_eq!(p.stages.refine, Some(42));
     assert_eq!(p.line.as_ref().and_then(|l| l.stages.as_ref()).and_then(|s| s.refine), Some(42));
 }
 
 #[test]
 fn a_refine_that_failed_leaves_the_text_unrefined_and_still_times_it() {
-    let deps = Fake::new();
-    let p = done(run(&input(&json!({ "raw": "fix", "refine": true, "replies": { "refine": { "text": null, "ms": 7 } } })), &deps));
+    let deps = rough();
+    let p = done(run(&input(&json!({ "raw": ROUGH, "refine": true, "replies": { "refine": { "text": null, "ms": 7 } } })), &deps));
     assert!(!p.refined && p.task.refined.is_none());
     assert_eq!(p.stages.refine, Some(7));
-    assert!(p.prompt.contains("## Task\nfix\n"));
+    assert!(p.prompt.contains(&format!("## Task\n{ROUGH}\n")));
 }
 
 #[test]
@@ -337,8 +353,8 @@ fn the_answer_has_the_shape_the_page_reads() {
     let mut ask_keys: Vec<&str> = ask["ask"].as_object().unwrap().keys().map(String::as_str).collect();
     ask_keys.sort_unstable();
     assert_eq!(ask_keys, ["dept", "scores", "text", "wantBrief", "wantIntent"]);
-    let refine = serde_json::to_value(run(&input(&json!({ "raw": "fix", "refine": true })), &Fake::new())).unwrap();
-    assert_eq!(refine, json!({ "kind": "refine", "text": "fix", "dept": "tech" }));
+    let refine = serde_json::to_value(run(&input(&json!({ "raw": ROUGH, "refine": true })), &rough())).unwrap();
+    assert_eq!(refine, json!({ "kind": "refine", "text": ROUGH, "dept": "tech" }));
     assert_eq!(serde_json::to_value(run(&input(&json!({})), &Fake::new())).unwrap()["kind"], "done");
 }
 
@@ -409,9 +425,9 @@ fn unsure_a_later_message_a_command_and_a_filled_formula_have_no_lane() {
 #[test]
 fn a_brief_that_is_already_a_formula_still_gets_the_lanes_lines() {
     let brief = "## Task\nFix the page\n\n## Context\n- web";
-    // A two-word message is loose, so it is refined; the refine answers in the formula's headings.
-    let over = json!({ "raw": "broken bug", "refine": true, "replies": { "refine": { "text": brief, "ms": 1 } } });
-    let p = done(run(&input(&over), &laned()));
+    // The refine answers in the formula's headings.
+    let over = json!({ "raw": "the broken bug", "refine": true, "replies": { "refine": { "text": brief, "ms": 1 } } });
+    let p = done(run(&input(&over), &Fake { tweak: Some(|g| g.loose = true), ..laned() }));
     assert_eq!(lane_of(&p), Some("fix"));
     assert!(p.refined);
     assert!(p.prompt.starts_with(brief), "{}", p.prompt);

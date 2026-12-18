@@ -103,5 +103,11 @@ pub fn unfilled(src: &str) -> Vec<String> {
 /// Fewer than `PROBE_MIN_WORDS` words, or no department: the text is too loose to route as it is.
 #[must_use]
 pub fn is_loose(corrected: &str, dept: Option<&str>) -> bool {
-    js_words(corrected).count() < PROBE_MIN_WORDS || dept.is_none()
+    is_short(corrected) || dept.is_none()
+}
+
+/// Fewer than `PROBE_MIN_WORDS` words: too little to route by, and nothing a rewrite could add to.
+#[must_use]
+pub fn is_short(text: &str) -> bool {
+    js_words(text).count() < PROBE_MIN_WORDS
 }

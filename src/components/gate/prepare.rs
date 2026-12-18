@@ -18,6 +18,7 @@ use super::{
     ledger::{Line, Stages},
     line::{LineExtras, new_line},
     prepare_types::{FrontOut, PrepareInput, Prepared, StagesOut, Step},
+    formula::is_short,
     refs::{already_formula, parse_refined, row_title, split_references},
     settle::{category_of, plain_gate, plain_task, settle_task},
     types::GatePack,
@@ -169,6 +170,7 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
         let mut settled = settle(task0, &gate);
         t3 = Instant::now();
         if matches!(front, FrontOut::Run { .. }) {
+            // (A short message has nothing to rewrite: with no brief from the front layer it goes as typed, at once.)
             let pack = pack_for(&facts, &gate.used_dept);
             let mut text = gate.corrected.clone();
             let mut refined_text = None;
@@ -178,10 +180,12 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
                 text = b;
                 refined = true;
                 rewritten_by = "front";
-            } else if loose_refine {
+            } else if loose_refine && !is_short(&gate.corrected) {
                 let Some(answer) = &i.replies.refine else { return Step::Refine { text, dept: gate.used_dept } };
                 let ids: Vec<String> = pack.map(|p| p.routes.iter().map(|r| r.id.clone()).collect()).unwrap_or_default();
                 if let Some(out) = answer.text.as_deref().map(|t| parse_refined(t, &ids).0).filter(|o| !o.is_empty()) {
+                    // The person's own words stay under it, as in the front layer's brief: their language and what the rewrite missed.
+                    let out = format!("{out}\n\nThe person's own words:\n{}", gate.corrected);
                     refined_text = Some(out.clone());
                     text = out;
                     refined = true;

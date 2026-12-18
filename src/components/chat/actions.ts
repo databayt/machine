@@ -102,13 +102,13 @@ export async function ask(
 
 /**
  * Rewrites rough text as one professional brief for the department. When the pack has routes the
- * answer ends with a `route: <id>` line. `focus` (sub-department, block, issue, sprint) is told to the model as one line of working context; null leaves the prompt as it was. One fresh sonnet turn that reads the department's context first (240 s at most); nothing is kept.
+ * answer ends with a `route: <id>` line. `focus` (sub-department, block, issue, sprint) is told to the model as one line of working context; null leaves the prompt as it was. One fresh sonnet turn that reads the department's context first (240 s at most); nothing is kept. `quick` is the rewrite inside a send: one bare call, 8 s at most, and a failure means the person's own words go.
  */
-export async function refine(prompt: string, repo: string | null, department: string | null = null, focus: Partial<RefineFocus> | null = null): Promise<string> {
+export async function refine(prompt: string, repo: string | null, department: string | null = null, focus: Partial<RefineFocus> | null = null, quick = false): Promise<string> {
   if (!isTauri()) throw new Error("not in the machine app")
   // Tags travel as placeholders so the rewrite cannot change a path; one it drops is put back at the end.
   const safe = protectTags(prompt)
-  const out = await invoke<string>("plugin:chat|refine", { prompt: safe.text, repo, department, focus })
+  const out = await invoke<string>("plugin:chat|refine", { prompt: safe.text, repo, department, focus, quick })
   return safe.restore(out)
 }
 
