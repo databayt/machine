@@ -15,7 +15,7 @@ use super::{refs::already_formula, types::GatePack};
 use crate::{
     intent::{
         fold::{Folded, words_of},
-        read::Gate,
+        read::{Gate, asks_to_plan},
     },
     pack::{Lanes, Route},
     settings::LaneModels,
@@ -219,6 +219,25 @@ pub fn apply_route(gate: &mut Gate, lane: &Lane, pack: Option<&GatePack>, route_
     gate.mode = Some(route.mode.clone());
     gate.agent = route.agent.clone().or_else(|| pack.and_then(|p| p.info.lead.clone()));
     gate.lane.clone_from(&route.lane);
+}
+
+/// Takes a run out of plan mode unless somebody asked for it: the person picked the route or asked for a plan in words, or the
+/// matched formula names the plan route. Every pack's default route is `plan`, and a plan changes nothing until it is accepted,
+/// so a plain request used to end with no work done.
+pub fn plan_only_if_asked(gate: &mut Gate, pack: Option<&GatePack>, route_picked: bool) {
+    if gate.mode.as_deref() != Some("plan") || route_picked || asks_to_plan(&gate.corrected) {
+        return;
+    }
+    let Some(info) = pack.map(|p| &p.info) else { return };
+    let named = gate.formula.as_deref().and_then(|id| pack?.formulas.iter().find(|f| f.id == id)).and_then(|f| f.route.as_deref());
+    if named.is_some_and(|r| gate.route.as_deref() == Some(r)) {
+        return;
+    }
+    let Some(work) = info.routes.iter().find(|r| r.id == "do" && r.mode != "plan").or_else(|| info.routes.iter().find(|r| r.mode != "plan")) else { return };
+    gate.route = Some(work.id.clone());
+    gate.mode = Some(work.mode.clone());
+    gate.agent = work.agent.clone().or_else(|| info.lead.clone());
+    gate.lane.clone_from(&work.lane);
 }
 
 #[cfg(test)]

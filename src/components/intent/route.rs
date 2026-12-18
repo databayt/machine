@@ -48,6 +48,18 @@ pub fn asks_to_act(text: &str) -> bool {
     PAIRS.iter().any(|p| joined.contains(&format!(" {p} ")))
 }
 
+/// Whether the text asks for a plan ("plan the…", "make a plan", "خطط", "ضع خطة"), so the run starts in plan mode. "The
+/// payment plan is wrong" does not.
+#[must_use]
+pub fn asks_to_plan(text: &str) -> bool {
+    const FIRST: [&str; 5] = ["plan", "planning", "خطط", "خططي", "خطه"];
+    const ASKS: [&str; 12] = ["a plan", "plan first", "plan this", "plan it", "plan how", "with plan", "ضع خطه", "اعمل خطه", "اكتب خطه", "جهز خطه", "اعطني خطه", "خطه اولا"];
+    let w = words_of(text);
+    let start = usize::from(w.first().is_some_and(|x| x == "please"));
+    let joined = format!(" {} ", w.join(" "));
+    w.get(start).is_some_and(|x| FIRST.contains(&x.as_str())) || ASKS.iter().any(|p| joined.contains(&format!(" {p} ")))
+}
+
 /// The pack's default route; `do` (or its first working route) when the text asks to act now.
 pub(super) fn pick_route<'a>(text: &str, pack: Option<&'a FPack>) -> Option<&'a Route> {
     let pack = pack.filter(|p| !p.routes.is_empty())?;

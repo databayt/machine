@@ -63,6 +63,16 @@ export function workingRoute<R extends { id: string; mode: string }>(routes: rea
   return routes.find((r) => r.mode !== "plan") ?? null
 }
 
+/**
+ * The route when nobody picked one. A pack's default is `plan`, but a plan is made only when asked for: plain messages work at
+ * once. While the last turn is a plan nobody accepted, a reply stays in plan mode: it answers or changes the plan.
+ */
+export function openRoute<R extends { id: string; mode: string }>(routes: readonly R[], preferred: string | null | undefined, last?: { plan?: boolean }): R | null {
+  if (last?.plan) return routes.find((r) => r.mode === "plan") ?? routes[0] ?? null
+  const first = routes.find((r) => r.id === preferred)
+  return (first?.mode !== "plan" ? first : undefined) ?? routes.find((r) => r.id === "do" && r.mode !== "plan") ?? workingRoute(routes) ?? routes[0] ?? null
+}
+
 /** A turn that ran in plan mode ends with Accept, while it is the last one and finished cleanly. */
 export function showAccept(opts: {
   ranInPlan: boolean

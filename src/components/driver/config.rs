@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 pub(super) const DEFAULT_TIMEOUT_SECS: u32 = 30 * 60;
+/// A run with no limit of its own ends after this long without a line of output; working, it may take as long as it needs.
+pub(super) const SILENCE: Duration = Duration::from_mins(30);
 pub(crate) const MAX_PROMPT_BYTES: usize = 64 * 1024;
 pub(super) const MAX_EXTRA_ARGS: usize = 48;
 /// The only flags a caller may add, each with one value.

@@ -220,6 +220,8 @@ pub enum DriverError {
     Spawn(&'static str, std::io::Error),
     #[error("timed out after {0}s")]
     Timeout(u32),
+    #[error("stopped: nothing was heard from it for {0} minutes")]
+    Silent(u64),
 }
 
 impl Serialize for DriverError {

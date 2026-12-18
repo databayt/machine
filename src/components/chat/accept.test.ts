@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { ACCEPT_FILM, acceptFilmPlan, ACCEPT_ISSUE, ACCEPT_STEP, acceptMessage, orderMessage, showAccept, turnRoute, workingRoute } from "./accept.ts"
+import { ACCEPT_FILM, acceptFilmPlan, ACCEPT_ISSUE, ACCEPT_STEP, acceptMessage, openRoute, orderMessage, showAccept, turnRoute, workingRoute } from "./accept.ts"
 
 test("a film plan creates the production, its film issue and a work order per piece handed over", () => {
   const m = acceptMessage("film")
@@ -32,6 +32,16 @@ test("the working route is the first one that is not plan mode", () => {
   assert.equal(workingRoute(routes)?.id, "do")
   assert.equal(workingRoute([{ id: "plan", mode: "plan" }]), null)
   assert.equal(workingRoute([]), null)
+})
+
+test("a plain message works at once; a reply to an open plan stays in plan mode", () => {
+  const routes = [{ id: "plan", mode: "plan" }, { id: "do", mode: "auto" }, { id: "quick", mode: "auto" }]
+  assert.equal(openRoute(routes, "plan")?.id, "do")
+  assert.equal(openRoute(routes, "quick")?.id, "quick")
+  assert.equal(openRoute(routes, "plan", { plan: true })?.id, "plan")
+  assert.equal(openRoute(routes, "plan", { plan: false })?.id, "do")
+  assert.equal(openRoute([routes[0]!], "plan")?.id, "plan")
+  assert.equal(openRoute([], null), null)
 })
 
 test("a turn runs on the route asked for, else the one chosen", () => {

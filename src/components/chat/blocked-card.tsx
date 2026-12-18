@@ -59,6 +59,7 @@ export function BlockedCard({ blocked, text, lang, isAr, retry, sendOn, onClose 
       setAgain(true);
     },
     free: () => {
+      fix.cancel();
       setChatPay("free");
       resume();
     },

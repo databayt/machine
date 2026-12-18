@@ -189,7 +189,7 @@ fn full_mode_reads_the_body_once_with_the_references_split_off() {
     // the person's whole words stay on the gate and the task; the corrected body leads the prompt
     assert_eq!((p.gate.raw.as_str(), p.task.original.as_str()), (raw.as_str(), raw.as_str()));
     assert!(p.prompt.contains("## Task\nfix the prompt page\n") && p.prompt.contains("shot.png") && p.prompt.contains("- Missing: what fails and how it shows"));
-    assert_eq!((p.route.as_deref(), p.plan, p.id.as_str()), (Some("plan"), true, "send-1"));
+    assert_eq!((p.route.as_deref(), p.plan, p.id.as_str()), (Some("do"), false, "send-1"));
     assert_eq!(p.line.as_ref().and_then(|l| l.category.as_deref()), Some("debugging"));
     assert_eq!(p.filled, Some(vec!["where".to_owned()]));
 }
@@ -397,12 +397,28 @@ fn a_first_message_takes_its_lane_and_the_ledger_keeps_it_on_this_computer_only(
     let top = p.lane_scores.iter().max_by_key(|s| s.score).unwrap();
     assert_eq!((p.lane_scores.len(), top.id.as_str()), (11, "fix"), "the page sees what decided it");
     assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
-    // The run was plan mode, so fix's `do` route does not open it up.
-    assert_eq!((p.route.as_deref(), p.plan), (Some("plan"), true));
+    // Nobody asked for a plan, so the pack's default plan route gives way to the work.
+    assert_eq!((p.route.as_deref(), p.plan), (Some("do"), false));
     let line = deps.records.borrow()[0].clone();
-    assert_eq!((line.intent.as_deref(), line.lane.as_deref()), (Some("fix"), Some("judge")));
+    assert_eq!((line.intent.as_deref(), line.lane.as_deref()), (Some("fix"), Some("work")));
     let sent = serde_json::to_string(&crate::gate::sync::upload_of(&line, "abdout")).unwrap();
     assert!(!sent.contains("intent"), "{sent}");
+}
+
+#[test]
+fn a_plan_is_made_only_when_the_words_or_the_person_ask_for_it() {
+    let run_of = |raw: &str, picked: bool| {
+        let p = done(run(&input(&json!({ "raw": raw, "routePicked": picked })), &Fake::new()));
+        (p.route.unwrap_or_default(), p.plan)
+    };
+    let (work, plan) = (("do".to_owned(), false), ("plan".to_owned(), true));
+    for raw in ["hi", "fix the header on the home page", "the payment plan page is wrong", "أصلح صفحة الدفع", "راجع خطة الدفع"] {
+        assert_eq!(run_of(raw, false), work, "{raw}");
+        assert_eq!(run_of(raw, true), plan, "the route picked by hand stands: {raw}");
+    }
+    for raw in ["plan the new admission page", "please plan the release", "make a plan for the week", "ضع خطة للأسبوع", "خطط لصفحة القبول"] {
+        assert_eq!(run_of(raw, false), plan, "{raw}");
+    }
 }
 
 #[test]
@@ -504,7 +520,7 @@ fn a_lane_the_reader_named_is_applied_like_one_the_words_gave() {
     assert_eq!(lane_of(&p), Some("fix"));
     assert_eq!(p.intent_lane.as_ref().unwrap().choices.len(), 11);
     assert!(p.prompt.contains("- Reproduce it first"), "{}", p.prompt);
-    assert_eq!((p.route.as_deref(), p.plan), (Some("plan"), true), "a lane never widens a plan-mode run");
+    assert_eq!((p.route.as_deref(), p.plan), (Some("do"), false), "plan mode only when asked for");
     assert_eq!(p.line.and_then(|l| l.intent).as_deref(), Some("fix"));
     assert_eq!(lane_of(&answered("fix the broken page", &named("write"))), Some("fix"), "the words win");
 }

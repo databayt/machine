@@ -14,7 +14,7 @@ use std::time::Instant;
 use super::{
     enhance::{Extras, enhance, flow_lines},
     facts::{GateFacts, PackFacts, TaskFacts, pack_for},
-    lanes::{IntentLane, Lane, LaneTable, apply_route, eligible, nameable},
+    lanes::{IntentLane, Lane, LaneTable, apply_route, eligible, nameable, plan_only_if_asked},
     ledger::{Line, Stages},
     line::{LineExtras, new_line},
     prepare_types::{FrontOut, PrepareInput, Prepared, StagesOut, Step},
@@ -198,9 +198,11 @@ pub fn run(i: &PrepareInput, deps: &impl Deps) -> Step {
             let lane = nameable(body, &gate).then(|| table.classify(&gate.corrected, &gate.used_dept).or_else(|| named_lane(&table, i.replies.front.as_ref()))).flatten();
             // A matched formula keeps its own route and steps: its lane is only named (the chip, and the model it leaves open).
             let arranges = gate.formula.is_none();
+            plan_only_if_asked(&mut gate, own_pack, i.route_picked);
             if let Some(lane) = lane {
                 if arranges {
                     apply_route(&mut gate, lane, own_pack, i.route_picked);
+                    plan_only_if_asked(&mut gate, own_pack, i.route_picked);
                 }
                 intent_lane = Some(IntentLane { id: lane.id.clone(), choices: table.choices(own_pack, &deps.lane_models()) });
             }

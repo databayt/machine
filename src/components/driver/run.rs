@@ -8,7 +8,7 @@ use tokio::{
 use super::{
     DriverError, DriverKind, Event, Job,
     args::{args_for, validate_extras},
-    config::{DEFAULT_TIMEOUT_SECS, MAX_PROMPT_BYTES, STDERR_KEEP},
+    config::{DEFAULT_TIMEOUT_SECS, MAX_PROMPT_BYTES, SILENCE, STDERR_KEEP},
     locate::{command_for, find_driver, own_session_markers, run_path, search_dirs},
     parse::{hermes_events, parse_line},
 };
@@ -106,12 +106,13 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
         })
     });
     let mut lines = BufReader::new(stdout).lines();
-    let secs = job.timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS);
+    // A job that names its limit is cut at it; any other only when it goes silent.
+    let quiet = job.timeout_secs.map_or(SILENCE, |s| Duration::from_secs(u64::from(s) + 1));
     let mut finished = false;
     let read = async {
         let mut plain = String::new();
         let mut any_stdout = false;
-        while let Ok(Some(line)) = lines.next_line().await {
+        while let Some(line) = next_line(&mut lines, quiet).await? {
             any_stdout |= !line.trim().is_empty();
             if job.driver == DriverKind::Hermes {
                 plain.push_str(&line);
@@ -123,7 +124,7 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
                 emit(event);
             }
         }
-        let status = child.wait().await;
+        let status = tokio::time::timeout(quiet, child.wait()).await.map_err(|_| DriverError::Silent(quiet.as_secs() / 60))?;
         let stderr_line = match (any_stdout, stderr_task) {
             // A background child of the agent can hold the pipe open: the wait is short.
             (false, Some(task)) => tokio::time::timeout(Duration::from_secs(2), task).await.ok().and_then(Result::ok).and_then(|t| stderr_error(&t)),
@@ -147,10 +148,17 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
                 result: None,
             });
         }
+        Ok(())
     };
-    tokio::time::timeout(Duration::from_secs(u64::from(secs)), read)
-        .await
-        .map_err(|_| DriverError::Timeout(secs))
+    match job.timeout_secs {
+        Some(secs) => tokio::time::timeout(Duration::from_secs(u64::from(secs)), read).await.map_err(|_| DriverError::Timeout(secs))?,
+        None => read.await,
+    }
+}
+
+/// The next line of a run's output, `None` at its end. An error when nothing came for `quiet`: the run is stuck.
+async fn next_line<R: tokio::io::AsyncBufRead + Unpin>(lines: &mut tokio::io::Lines<R>, quiet: Duration) -> Result<Option<String>, DriverError> {
+    tokio::time::timeout(quiet, lines.next_line()).await.map(|l| l.ok().flatten()).map_err(|_| DriverError::Silent(quiet.as_secs() / 60))
 }
 
 /// A job on a web seat: the page is asked (never raising the window) and its answer arrives as the
@@ -172,4 +180,32 @@ async fn run_web(job: &Job, emit: impl FnMut(Event) + Send) -> Result<(), Driver
     tokio::time::timeout(Duration::from_secs(u64::from(secs)), crate::brainstorm::run_seat_in(seat, &job.prompt, job.thread.as_ref(), emit))
         .await
         .map_err(|_| DriverError::Timeout(secs))
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
+
+    use super::{Duration, DriverError, next_line};
+
+    #[tokio::test]
+    async fn a_run_that_keeps_talking_outlives_the_limit_and_a_silent_one_ends() {
+        let (mut tx, rx) = tokio::io::duplex(64);
+        let mut lines = BufReader::new(rx).lines();
+        let quiet = Duration::from_millis(400);
+        let writer = tokio::spawn(async move {
+            for _ in 0..6 {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                tx.write_all(b"x\n").await.unwrap();
+            }
+            tx
+        });
+        for _ in 0..6 {
+            assert_eq!(next_line(&mut lines, quiet).await.unwrap().as_deref(), Some("x"));
+        }
+        let tx = writer.await.unwrap();
+        assert!(matches!(next_line(&mut lines, quiet).await, Err(DriverError::Silent(_))));
+        drop(tx);
+        assert!(next_line(&mut lines, quiet).await.unwrap().is_none());
+    }
 }

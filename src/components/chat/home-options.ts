@@ -3,7 +3,7 @@
 // chat — the home's option rows and the route the chat is on
 import { type HomeOption, intentRows, mergeHome, optionsFromBoard, optionsFromQuick } from "./options";
 import { topPrompts } from "../gate/pool-pure";
-import { workingRoute } from "./accept";
+import { openRoute, workingRoute } from "./accept";
 import type { Bag11 } from "./chat-bag";
 
 export function homeOptions(s: Bag11) {
@@ -36,13 +36,9 @@ export function homeOptions(s: Bag11) {
   const more: HomeOption[] | null = setupRows.length === 0 && scored && scored.length > 0 && ranked ? ranked : null;
   /** While the box asks for a detail of the message, its options take the place of the rows. */
   const intentList = intentView?.options.length ? intentRows(intentView.slot, intentView.options) : null;
-  const chosen =
-    routes.find((r) => r.id === routeId) ??
-    routes.find((r) => r.id === pack?.default_route) ??
-    routes[0] ??
-    null;
   /** The route that carries work on: the first that is not plan mode. */
   const working = workingRoute(routes);
+  const chosen = routes.find((r) => r.id === routeId) ?? openRoute(routes, pack?.default_route, messages.findLast((m) => m.role === "assistant" && !m.local));
   return {
     empty, boardOptions, quickOptions, poolOptions, options, more, intentList, chosen, working,
   };

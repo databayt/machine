@@ -81,6 +81,15 @@ pub(super) async fn claude_signin(channel: Channel<SignIn>) -> Result<(), ChatEr
     Ok(())
 }
 
+/// One line of `claude auth login`, as the card hears it.
+fn tell(line: &str, channel: &Channel<SignIn>) {
+    if let Some(url) = link_in(line) {
+        let _ = channel.send(SignIn::Link { url });
+    } else if line.contains("doesn't look like") || line.contains("Invalid code") {
+        let _ = channel.send(SignIn::BadCode);
+    }
+}
+
 async fn login(found: &std::path::Path, dirs: &[std::path::PathBuf], codes: &mut mpsc::Receiver<String>, channel: &Channel<SignIn>) -> Option<bool> {
     let (program, lead) = driver::command_for(found);
     let mut cmd = crate::quiet::hidden(Command::new(program));
@@ -106,13 +115,7 @@ async fn login(found: &std::path::Path, dirs: &[std::path::PathBuf], codes: &mut
     loop {
         tokio::select! {
             line = lines.next_line(), if reading => match line {
-                Ok(Some(line)) => {
-                    if let Some(url) = link_in(&line) {
-                        let _ = channel.send(SignIn::Link { url });
-                    } else if line.contains("doesn't look like") || line.contains("Invalid code") {
-                        let _ = channel.send(SignIn::BadCode);
-                    }
-                }
+                Ok(Some(line)) => tell(&line, channel),
                 _ => reading = false,
             },
             code = codes.recv() => match code {
@@ -123,7 +126,13 @@ async fn login(found: &std::path::Path, dirs: &[std::path::PathBuf], codes: &mut
                 // Cancelled, or another sign-in took over: dropping the child ends it.
                 None => return Some(false),
             },
-            status = child.wait() => return Some(status.ok()?.success()),
+            status = child.wait() => {
+                // What it wrote last may still be in the pipe. The wait is short: the browser it opened can hold the pipe open.
+                while let Ok(Ok(Some(line))) = tokio::time::timeout(Duration::from_millis(300), lines.next_line()).await {
+                    tell(&line, channel);
+                }
+                return Some(status.ok()?.success());
+            }
             () = &mut clock => return Some(false),
         }
     }

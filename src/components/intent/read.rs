@@ -19,7 +19,7 @@ pub use super::task::{
     TaskCategory, TaskDepartment, TaskFormula, TaskInput, TaskRepo, TaskSource, TaskSpec,
 };
 pub use super::engine::Engine;
-pub use super::route::{asks_to_act, merge_spans};
+pub use super::route::{asks_to_act, asks_to_plan, merge_spans};
 
 #[cfg(test)]
 #[path = "read_test.rs"]
