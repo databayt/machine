@@ -8,7 +8,7 @@ use tauri_plugin_updater::UpdaterExt;
 
 use super::{
     last_error::{self, Stage},
-    types::UpdaterError,
+    types::{UpdateInfo, UpdaterError},
 };
 
 /// The version installed in the background this run, waiting for a restart.
@@ -20,6 +20,11 @@ pub(super) fn is_staged(version: &str) -> bool {
         .unwrap_or_else(PoisonError::into_inner)
         .as_deref()
         == Some(version)
+}
+
+/// The version staged this run.
+pub(super) fn staged_version() -> Option<String> {
+    STAGED.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 /// True once an update is staged this run (waiting for a restart).
@@ -49,6 +54,14 @@ pub(super) async fn stage<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Strin
     if is_staged(&update.version) {
         return Ok(None);
     }
+    super::status::note(Some(UpdateInfo {
+        staged: false,
+        version: update.version.clone(),
+        current: update.current_version.clone(),
+        notes: update.body.clone(),
+    }));
+    // A newer version can arrive while an older one waits: no relaunch while its files are being replaced.
+    let _busy = super::busy();
     let version = update.version.clone();
     #[cfg(windows)]
     keep(update).await.map_err(|e| fail(&version, Stage::Download, e))?;

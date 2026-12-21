@@ -1,6 +1,8 @@
 //! The updater is only as safe as its config: the endpoint, a real public key, and signed artifacts.
 
-use super::{QuitInstall, at_quit};
+use std::time::{Duration, SystemTime};
+
+use super::{EVERY, QuitInstall, at_quit, due};
 
 fn conf() -> serde_json::Value {
     serde_json::from_str(include_str!("../../../machine/tauri.conf.json")).unwrap()
@@ -45,9 +47,18 @@ fn a_quit_installs_only_a_ready_update_and_only_a_restart_reopens() {
 }
 
 #[test]
+fn the_next_check_is_due_by_the_clock_on_the_wall() {
+    let last = SystemTime::UNIX_EPOCH + Duration::from_hours(100);
+    assert!(!due(last, last + EVERY / 2));
+    assert!(due(last, last + EVERY));
+    assert!(due(last, last - Duration::from_hours(2)), "a clock set back never stops the checks");
+}
+
+#[test]
 fn restart_now_goes_through_the_exit_event_that_installs() {
     let src = include_str!("actions.rs");
     let body = src.split("fn update_restart").nth(1).unwrap();
     let body = &body[..body.find("\n}").unwrap()];
     assert!(body.contains("app.request_restart()"));
+    assert!(body.contains("write_marker(None)"), "it opens where the person was");
 }

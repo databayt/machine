@@ -30,6 +30,7 @@ pub fn answer(stdout: &str) -> Option<String> {
 
 /// Asks, and gives up quietly: no Claude here, a failure and a timeout are all `None`. The process ends with the call.
 pub async fn ask(model: &str, system: &str, prompt: &str, limit: Duration) -> Option<String> {
+    let _busy = crate::health::busy();
     let dirs = search_dirs();
     let (program, lead) = command_for(&find_driver(DriverKind::Claude, &dirs)?);
     let mut cmd = crate::quiet::hidden(Command::new(program));

@@ -44,6 +44,7 @@ pub use super::send_parse::{
 };
 
 async fn run_script(name: &str, args: Vec<String>, timeout: Duration) -> Result<Ran, SupportError> {
+    let _busy = crate::health::busy(); // a reply on its way is never cut by a silent update
     let (kun, home) = env_dirs().map_err(|_| word("not-here"))?;
     let file = script(&kun, &home, name).map_err(|_| word("not-here"))?;
     let node = node().map_err(|_| word("not-here"))?;

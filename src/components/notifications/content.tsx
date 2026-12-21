@@ -17,6 +17,7 @@ import { poolJobs } from "../pool/actions"
 import { readinessState } from "../setup/actions"
 import { useInMachine } from "../shell/content"
 import { AppScreen } from "../template/app-screen"
+import { failedVersion } from "../health/state-pure"
 import { useUpdateCheck } from "../health/use-check"
 import { NotificationsSkeleton } from "./loading"
 import { buildFeed, type Note, type Tone } from "./pure"
@@ -32,7 +33,8 @@ export default function Notifications({ lang }: { lang: Locale }) {
   const isAr = lang === "ar"
   const t = tr(isAr)
   const inApp = useInMachine()
-  const { update } = useUpdateCheck()
+  const { update, status } = useUpdateCheck()
+  const updateFailed = failedVersion(update, status)
   const [feed, setFeed] = useState<Note[] | null>(null)
   const [inboxOff, setInboxOff] = useState(false)
 
@@ -53,7 +55,7 @@ export default function Notifications({ lang }: { lang: Locale }) {
           messages: inbox?.messages ?? [],
           gate: state?.gate ?? null,
           health,
-          update: update ? { version: update.version } : null,
+          updateFailed,
           jobs: jobs?.mine ?? [],
         }),
       )
@@ -61,7 +63,7 @@ export default function Notifications({ lang }: { lang: Locale }) {
     return () => {
       live = false
     }
-  }, [inApp, isAr, update])
+  }, [inApp, isAr, updateFailed])
 
   return (
     <AppScreen lang={lang} title={t(menuCopy.notifications)} className="max-w-3xl gap-4" inApp={inApp} data={feed} error={null} loading={<NotificationsSkeleton />}>

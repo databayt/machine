@@ -88,12 +88,12 @@ pub(super) fn open_session<R: Runtime>(
         // Re-checked under the same lock that inserts: two quick opens cannot both pass.
         let clash = reg.len() >= MAX_TERMINALS || id.as_deref().is_some_and(|i| reg.contains(i));
         if clash {
-            let mut io = Io { master: pty.master, writer, killer };
+            let mut io = Io { master: pty.master, writer, killer, _busy: crate::health::busy() };
             io.kill();
             return Err(TerminalError::TooMany);
         }
         let id = id.unwrap_or_else(|| reg.fresh_id());
-        reg.add(id.clone(), &plan, Some(Io { master: pty.master, writer, killer }));
+        reg.add(id.clone(), &plan, Some(Io { master: pty.master, writer, killer, _busy: crate::health::busy() }));
         reg.link(&id, origin, task);
         id
     };

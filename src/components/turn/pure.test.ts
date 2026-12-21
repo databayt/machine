@@ -13,7 +13,7 @@ const kase = (id: string, dueH: number | null, waitingOn = "human") =>
 const task = (n: number, department: string, over: Record<string, unknown> = {}) =>
   ({ id: `databayt/kun#${n}`, number: n, title: `t${n}`, department, holder: null, assignee: undefined, kun: {}, ...over }) as never
 
-const base: TurnInput = { isAr: false, now: NOW, login: "ali", name: "Ali Hassan", depts: ["support", "sales", "tech"], gate: null, cases: null, sales: null, view: null, update: null, linked: true }
+const base: TurnInput = { isAr: false, now: NOW, login: "ali", name: "Ali Hassan", depts: ["support", "sales", "tech"], gate: null, cases: null, sales: null, view: null, linked: true }
 const wave = (approved: unknown) => ({ today: { asOf: null, rows: [] }, waves: [{ wave: "w7", size: 40, approved }], metrics: {} }) as never
 
 test("an overdue support case comes first, then at risk, then the rest", () => {
@@ -92,17 +92,14 @@ test("greeting: time of day, first name, count; Arabic too", () => {
 test("an overdue open case shows even when the agent still holds it", () => {
   const now = Date.parse("2026-12-03T12:00:00Z")
   const c = { id: "c1", school: "alabidae", issue: null, url: null, title: "mic", topic: "other", stage: "draft", lane: "claude", tier: null, openedAt: null, slaDueAt: "2026-12-02T06:00:00Z", waitingOn: "agent", draftPath: null, updatedAt: null, sendRequested: false, closedBy: null, quality: null } as unknown as Case
-  const r = buildTurn({ isAr: false, now, login: "a", name: "A", depts: ["support"], gate: null, cases: [c], sales: null, view: null, update: null, linked: true })
+  const r = buildTurn({ isAr: false, now, login: "a", name: "A", depts: ["support"], gate: null, cases: [c], sales: null, view: null, linked: true })
   assert.equal(r.items[0]?.id, "support:c1")
   assert.equal(r.items[0]?.rank, 1)
 })
 
-test("an unlinked machine leads, then the update; a staged update asks only for a restart", () => {
-  const r = buildTurn({ ...base, linked: false, update: { staged: true, version: "0.3.1", current: "0.3.0", notes: null }, cases: [kase("c1", 40)] })
-  assert.deepEqual(r.items.map((x) => x.kind), ["link", "update", "support"])
-  assert.equal(r.items[1].title, "Restart to finish Kun 0.3.1")
-  const install = buildTurn({ ...base, update: { staged: false, version: "0.3.1", current: "0.3.0", notes: null } })
-  assert.equal(install.items[0].title, "Install Kun 0.3.1")
+test("an unlinked machine leads; an app update is never one of the person's items", () => {
+  const r = buildTurn({ ...base, linked: false, cases: [kase("c1", 40)] })
+  assert.deepEqual(r.items.map((x) => x.kind), ["link", "support"])
   assert.equal(buildTurn({ ...base, linked: null }).items.length, 0)
 })
 
@@ -110,14 +107,14 @@ const card = (level: "green" | "orange" | "red" | "unknown", missing = 0) =>
   ({ id: "claude", kind: "lane", level, missing: Array.from({ length: missing }, (_, n) => ({ id: `s${n}`, title: { ar: "", en: "" }, stage: "x" })) }) as never
 
 test("a newcomer (a red card) sees the setup rows instead of the usual items", () => {
-  const r = buildTurn({ ...base, cases: [kase("c1", -30)], cards: [card("red", 2)], department: "support", update: { version: "9.9.9", current: "0.1.0", staged: false } as never })
-  assert.deepEqual(r.items.map((x) => x.id), ["do:run", "do:update-app"])
+  const r = buildTurn({ ...base, cases: [kase("c1", -30)], cards: [card("red", 2)], department: "support" })
+  assert.deepEqual(r.items.map((x) => x.id), ["do:run"])
   assert.ok(r.items.every((x) => x.kind === "do" && x.action))
   assert.equal(r.items[0].title, "Finish setup (2 steps left)")
 })
 
 test("no department makes a newcomer even with green cards; a ready person keeps the usual items", () => {
-  assert.deepEqual(buildTurn({ ...base, cards: [card("green")], department: "" }).items.map((x) => x.id), ["do:open:settings", "do:update-app"])
+  assert.deepEqual(buildTurn({ ...base, cards: [card("green")], department: "" }).items.map((x) => x.id), ["do:open:settings"])
   const ready = buildTurn({ ...base, cards: [card("green")], department: "support", cases: [kase("c1", -30)] })
   assert.deepEqual(ready.items.map((x) => x.id), ["support:c1"])
 })

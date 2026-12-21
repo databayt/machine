@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { tr } from "../chat/config"
+import { useHoldUpdate } from "../health/place"
 import { notesHref } from "../notes/pure"
 import { meetJoin } from "./actions"
 import { CopyGuestLink } from "./copylink"
@@ -46,6 +47,7 @@ export function MeetingRoom({ lang, uid, title }: { lang: Locale; uid: string; t
   const ending = useRef(false)
   const tx = useTranscribe(room, { uid, title, lang })
   const others = useAnnouncers(room)
+  useHoldUpdate(phase === "joining" || phase === "live")
 
   const finish = useCallback(async () => {
     if (ending.current) return

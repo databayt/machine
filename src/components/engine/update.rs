@@ -69,6 +69,7 @@ pub fn restore_skill_mirror(dir: &Path) -> usize {
 /// # Errors
 /// If there is no checkout, git is missing or the pull times out.
 pub async fn pull(dir: &Path) -> Result<UpdateReport, EngineError> {
+    let _busy = crate::health::busy(); // a silent app update waits for the pull
     check_checkout(dir)?;
     // The kun clone's skill mirror is rewritten by setup and would block the fast-forward.
     let mirror = dir.to_owned();

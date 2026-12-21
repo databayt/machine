@@ -3,13 +3,12 @@ import type { Task } from "../tasks/types.ts"
 import type { GateView } from "../setup/types.ts"
 import type { Case } from "../support/types.ts"
 import type { SalesState } from "../sales/types.ts"
-import type { UpdateInfo } from "../health/types.ts"
 import type { CardHealth } from "../setup/types.ts"
 import type { DoAction } from "../chat/types.ts"
 import { newcomerRows } from "../chat/do-pure.ts"
 import { atRiskCases, slaClock, slaOf, waitingCases } from "../support/pure.ts"
 
-export type TurnKind = "setup" | "support" | "sales" | "issue" | "name" | "update" | "link" | "do"
+export type TurnKind = "setup" | "support" | "sales" | "issue" | "name" | "link" | "do"
 
 export interface TurnItem {
   id: string
@@ -21,10 +20,8 @@ export interface TurnItem {
   /** 0 is most urgent; the card colours by it (<= 1 bad, 2 at risk, else quiet). */
   rank: number
   due: string | null
-  /** What the composer is filled with; empty for the name, link and update items. */
+  /** What the composer is filled with; empty for the name and link items. */
   prompt: string
-  /** Update items only: true when the new version is installed and a restart finishes it. */
-  restart?: boolean
   /** `do` items only (a newcomer's setup rows): what a tap runs. */
   action?: DoAction
 }
@@ -40,8 +37,6 @@ export interface TurnInput {
   cases: Case[] | null
   sales: SalesState | null
   view: { mine: Task[]; board: Task[] } | null
-  /** A newer app version (staged = already installed, a restart finishes it); null when current or unknown. */
-  update: UpdateInfo | null
   /** Whether this machine holds a kun token; false means it is not on the team's network. Null while unknown. */
   linked: boolean | null
   /** The readiness cards (red, orange, green); null while unknown. With `department`, they say whether this person is a newcomer. */
@@ -74,7 +69,7 @@ export function buildTurn(i: TurnInput): { greeting: string; items: TurnItem[]; 
   // A newcomer (a red or orange card, or no department yet) sees the setup rows instead of the usual three.
   if (i.department != null && (i.cards != null || i.department.trim() === "")) {
     const rows = newcomerRows(
-      { cards: (i.cards ?? []).map((c) => ({ level: c.level, missing: c.missing.length })), department: i.department, updateAvailable: !!i.update },
+      { cards: (i.cards ?? []).map((c) => ({ level: c.level, missing: c.missing.length })), department: i.department },
       i.isAr,
     )
     if (rows.length > 0)
@@ -110,22 +105,6 @@ export function buildTurn(i: TurnInput): { greeting: string; items: TurnItem[]; 
       rank: 0,
       due: null,
       prompt: "",
-    })
-
-  // Old builds miss every fix; an update leads unless something is on fire.
-  if (i.update)
-    all.push({
-      id: `update:${i.update.version}`,
-      kind: "update",
-      dept: "",
-      title: i.update.staged
-        ? w(`Restart to finish Kun ${i.update.version}`, `أعد التشغيل لإكمال كن ${i.update.version}`)
-        : w(`Install Kun ${i.update.version}`, `ثبّت كن ${i.update.version}`),
-      why: w(`you have ${i.update.current}`, `لديك ${i.update.current}`),
-      rank: 2,
-      due: null,
-      prompt: "",
-      restart: i.update.staged,
     })
 
   if (i.name !== null && i.name.trim() === "")

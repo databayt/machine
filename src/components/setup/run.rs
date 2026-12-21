@@ -96,6 +96,7 @@ pub(super) async fn stream(
     cancel: &Notify,
     emit: &mut (impl FnMut(RunEvent) + Send),
 ) -> Result<RunSummary, ReadinessError> {
+    let _busy = crate::health::busy(); // a silent update waits for the run
     let mut command = crate::quiet::hidden(Command::new(program));
     command.args(args).current_dir(cwd);
     command.env("PATH", provision_path());

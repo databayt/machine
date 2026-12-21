@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 
 import type { Locale } from "@/components/local/config"
+import { useHoldUpdate } from "../health/place"
 import { Converse } from "./converse"
 import { closeConverse, useTalk } from "./converse-open"
 import type { ConverseLine } from "./converse-pure"
@@ -33,6 +34,7 @@ interface Props {
 
 export function ConverseHost({ lang, context, onHandoff, onLines }: Props) {
   const talk = useTalk()
+  useHoldUpdate(!!talk)
   /**
    * Kun's own voice (native Rust loop) by default: it is measured and tuned, and the free ChatGPT seat failed most starts
    * (login, call, voice limit) after waiting up to 12 s. `kun.voice.engine = "chatgpt"` asks for ChatGPT's voice first

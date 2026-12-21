@@ -32,6 +32,7 @@ pub(super) fn inherited_to_remove(job: &Job, inherited: impl Iterator<Item = Str
 /// # Errors
 /// When the driver is missing, the job is invalid, the process cannot start, or it times out.
 pub async fn run(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), DriverError> {
+    let _busy = crate::health::busy(); // a silent update waits for the run
     // A seat records its own state (`web::run_seat`); an agent's run ends in a state here: a sign-in, usage-limit or
     // account error, or an answer, tells the readiness list.
     if job.driver == DriverKind::Web {

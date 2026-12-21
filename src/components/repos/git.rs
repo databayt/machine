@@ -113,6 +113,7 @@ pub(super) async fn run(
     cwd: Option<&Path>,
     on_line: &mut impl FnMut(&str),
 ) -> Result<(), String> {
+    let _busy = crate::health::busy(); // a silent update waits for the clone
     let mut git = crate::quiet::hidden(Command::new("git"));
     git.args(args)
         .env("GIT_TERMINAL_PROMPT", "0")

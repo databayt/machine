@@ -4,6 +4,7 @@ use tauri_plugin_updater::UpdaterExt;
 use super::{
     check::{CHECKED, check_now, with_staged},
     last_error::{self, Stage},
+    place,
     staging::fail,
     status::{self, UpdateStatus},
     types::{UpdateInfo, UpdaterError},
@@ -79,12 +80,24 @@ async fn update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), UpdaterErro
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)]
 fn update_restart<R: Runtime>(app: AppHandle<R>) {
+    super::idle::write_marker(None);
     app.request_restart();
 }
 
+/// `update_page` — the page says where the person is and whether a restart would lose something on it.
+#[tauri::command]
+fn update_page(url: Option<String>, held: bool) {
+    place::set(url, held);
+}
+
+/// `update_back` — the page to open again after a silent update; answered once.
+#[tauri::command]
+fn update_back() -> Option<String> {
+    place::take_back()
+}
 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![update_check, update_status, update_install, update_restart]
+    tauri::generate_handler![update_check, update_status, update_install, update_restart, update_page, update_back]
 }

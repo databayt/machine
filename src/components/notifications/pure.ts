@@ -23,7 +23,8 @@ export interface FeedInput {
   messages: MachineMessage[]
   gate: GateView | null
   health: HealthReport | null
-  update: { version: string } | null
+  /** The version that could not install itself; null while updates work (they need nobody). */
+  updateFailed: string | null
   /** My pool jobs. */
   jobs: { id: string; kind: string; status: string; finishedAt: string | null }[]
 }
@@ -35,8 +36,8 @@ const KIND_WORD = {
   request: { en: "Request", ar: "طلب" },
 } as const
 
-/** The feed, newest first; what needs you (setup, health) leads, then the update, then messages and jobs by time. */
-export function buildFeed({ isAr, messages, gate, health, update, jobs }: FeedInput): Note[] {
+/** The feed, newest first; what needs you (setup, health) leads, then an update that failed, then messages and jobs by time. */
+export function buildFeed({ isAr, messages, gate, health, updateFailed, jobs }: FeedInput): Note[] {
   const w = (en: string, ar: string) => (isAr ? ar : en)
   const top: Note[] = []
   if (gate && (gate.level === "red" || gate.level === "orange")) {
@@ -64,16 +65,16 @@ export function buildFeed({ isAr, messages, gate, health, update, jobs }: FeedIn
         unread: true,
         tone: "warn",
       })
-  if (update)
+  if (updateFailed)
     top.push({
-      id: `update:${update.version}`,
+      id: `update:${updateFailed}`,
       kind: "update",
-      title: w(`Kun ${update.version} is ready`, `كن ${update.version} جاهز`),
-      detail: w("Restart to update", "أعد التشغيل للتحديث"),
+      title: w(`Kun could not update itself to ${updateFailed}`, `تعذّر على كن تحديث نفسه إلى ${updateFailed}`),
+      detail: w("It tries again by itself. Health shows the reason.", "سيحاول مجددًا وحده. السبب في صفحة الصحة."),
       href: "/health/",
       at: null,
       unread: true,
-      tone: "info",
+      tone: "warn",
     })
   const timed: Note[] = []
   for (const m of messages)

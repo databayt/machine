@@ -3,12 +3,11 @@
 // turn — loads what the sources know and hands it to buildTurn. Every source fails to null; the hook never throws.
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { onFresh, onUpdateFresh } from "@/lib/fresh"
+import { onFresh } from "@/lib/fresh"
 import { loadTasks, type TasksView } from "../menu/data"
 import { hasMachineToken } from "../network/actions"
 import { getProfile } from "../profile/actions"
 import { readinessCards, readinessState } from "../setup/actions"
-import { updateCheck } from "../health/actions"
 import type { TurnInput, TurnItem } from "./pure"
 
 export interface Turn {
@@ -44,7 +43,6 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
       cases: null,
       sales: null,
       view: null,
-      update: null,
       linked: null,
       cards: null,
       department: profile.department ?? "",
@@ -57,7 +55,6 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
         show()
       }, () => {})
     void part(readinessState(), (v) => (input.gate = v?.gate ?? null))
-    void part(updateCheck(), (v) => (input.update = v))
     void part(hasMachineToken(), (v) => (input.linked = v))
     void part(readinessCards(), (v) => (input.cards = v))
     if (depts.includes("support")) void part(import("../support/actions").then((m) => m.supportState()), (v) => (input.cases = v?.cases.cases ?? null))
@@ -66,7 +63,7 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
     live.current = { input, show, department: profile.department ?? "" }
   }, [isAr])
 
-  // The last-known tasks and update check draw at once; their fresh values patch the same input.
+  // The last-known tasks draw at once; their fresh value patches the same input.
   useEffect(() => {
     if (!enabled) return
     const offTasks = onFresh<{ department: string; view: TasksView }>("tasks://fresh", (p) => {
@@ -75,16 +72,7 @@ export function useTurn(enabled: boolean, isAr: boolean): Turn | null {
       cur.input.view = p.view
       cur.show()
     })
-    const offUpdate = onUpdateFresh((info) => {
-      const cur = live.current
-      if (!cur) return
-      cur.input.update = info
-      cur.show()
-    })
-    return () => {
-      offTasks()
-      offUpdate()
-    }
+    return offTasks
   }, [enabled])
 
   useEffect(() => {

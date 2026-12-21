@@ -62,6 +62,8 @@ pub(super) struct Io {
     pub(super) master: Box<dyn MasterPty + Send>,
     pub(super) writer: Box<dyn Write + Send>,
     pub(super) killer: Box<dyn ChildKiller + Send + Sync>,
+    /// A live terminal ends with the app, so a silent update waits until it is closed.
+    pub(super) _busy: crate::health::Busy,
 }
 
 impl Io {

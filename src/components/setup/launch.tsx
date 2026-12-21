@@ -2,17 +2,14 @@
 
 // On launch: the chat home (the menu closed) unless the machine is out of order — the doctor's level is
 // red (a core step missing) — then Setup; or kun is not on this computer at all — then Install. The verdict is read from the last state and from the doctor
-// that runs by itself at launch. Also checks for an app update (now and every 24 hours); renders only
-// a small link when an update is waiting.
+// that runs by itself at launch. Renders nothing.
 import { useEffect } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { isTauri } from "@tauri-apps/api/core"
 
 import type { Locale } from "@/components/local/config"
 import type { GateView } from "./types"
 
-import { useUpdateCheck } from "../health/use-check"
 import { launchTarget } from "../install/pure"
 import { readinessState } from "./actions"
 
@@ -20,7 +17,6 @@ const SEEN = "machine.readiness.launch"
 
 export function LaunchGate({ lang }: { lang: Locale }) {
   const router = useRouter()
-  const { update } = useUpdateCheck()
 
   useEffect(() => {
     if (!isTauri() || sessionStorage.getItem(SEEN)) return
@@ -30,8 +26,8 @@ export function LaunchGate({ lang }: { lang: Locale }) {
     let live = true
     const go = (path: "install" | "settings") => {
       if (moved) return
-      // Only from home: a person who already went elsewhere is not pulled away.
-      if (window.location.pathname.replace(/\/+$/, "") !== `/${lang}`) return
+      // Only from home: a person who already went elsewhere, or whose chat an update opened again, is not pulled away.
+      if (window.location.pathname.replace(/\/+$/, "") !== `/${lang}` || new URLSearchParams(window.location.search).has("s")) return
       moved = true
       router.replace(`/${lang}/${path}/`)
     }
@@ -70,13 +66,5 @@ export function LaunchGate({ lang }: { lang: Locale }) {
     }
   }, [lang, router])
 
-  if (!update) return null
-  return (
-    <Link
-      href={`/${lang}/health/`}
-      className="fixed bottom-4 end-4 z-50 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background shadow-lg"
-    >
-      {lang === "ar" ? `تحديث ${update.version} جاهز` : `Update ${update.version} ready`}
-    </Link>
-  )
+  return null
 }

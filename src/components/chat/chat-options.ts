@@ -12,7 +12,6 @@ import { openHref } from "./home-ctx";
 import { runDo } from "./do-run";
 import { recordDismiss, recordPick } from "./home-log";
 import { runQuick, stationLog } from "../pack/actions";
-import { updateInstall, updateRestart } from "../health/actions";
 import type { Bag14 } from "./chat-bag";
 
 export function chatOptions(s: Bag14) {
@@ -23,14 +22,6 @@ export function chatOptions(s: Bag14) {
   /** A "Your turn" row: switch to its department, put the prepared prompt in the box, open the gear. */
   /** A "For you" row: a tap starts its request in its own department; the pencil (`edit`) puts it in the box. */
   const pickTurn = async (item: TurnItem, edit = false) => {
-    if (item.kind === "update") {
-      // Staged (macOS/Linux): only the restart is left. Otherwise download, install and restart now.
-      // A failure is never swallowed: Settings opens with the message (updateError) and Health shows the saved error.
-      await (item.restart ? updateRestart() : updateInstall()).catch((e: unknown) =>
-        router.push(`/${lang}/settings/?updateError=${encodeURIComponent(String(e).slice(0, 200))}`),
-      );
-      return;
-    }
     if (item.kind === "do") {
       // A newcomer's setup row runs on a tap only (the pencil does nothing); what happened, or why it did not, lands in the chat as a result.
       if (edit || !item.action) return;

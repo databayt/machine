@@ -33,16 +33,15 @@ test("newcomer: a red or orange card, or no department", () => {
   assert.equal(newcomer({ cards: [green], department: " " }), true)
 })
 
-test("newcomer rows: finish setup with the steps left, the department, the update", () => {
-  const rows = newcomerRows({ cards: [red, { level: "orange", missing: 1 }, green], department: "", updateAvailable: true }, false)
-  assert.deepEqual(rows.map((r) => r.id), ["do:run", "do:open:settings", "do:update-app"])
+test("newcomer rows: finish setup with the steps left, the department", () => {
+  const rows = newcomerRows({ cards: [red, { level: "orange", missing: 1 }, green], department: "" }, false)
+  assert.deepEqual(rows.map((r) => r.id), ["do:run", "do:open:settings"])
   assert.equal(rows[0]!.title, "Finish setup (3 steps left)")
-  assert.equal(rows[2]!.why, "a new version is ready")
-  const ar = newcomerRows({ cards: [red], department: "support", updateAvailable: false }, true)
-  assert.deepEqual(ar.map((r) => r.id), ["do:run", "do:update-app"])
+  const ar = newcomerRows({ cards: [red], department: "support" }, true)
+  assert.deepEqual(ar.map((r) => r.id), ["do:run"])
   assert.equal(ar[0]!.title, "أكمل الإعداد (تبقى 2 خطوات)")
 })
 
 test("a ready person gets no newcomer rows", () => {
-  assert.deepEqual(newcomerRows({ cards: [green], department: "sales", updateAvailable: true }, false), [])
+  assert.deepEqual(newcomerRows({ cards: [green], department: "sales" }, false), [])
 })

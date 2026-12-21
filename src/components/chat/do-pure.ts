@@ -61,8 +61,6 @@ export interface NewcomerInput {
   /** Each card's level and the steps it waits on. */
   cards: { level: "green" | "orange" | "red" | "unknown"; missing: number }[]
   department: string
-  /** A newer app version exists (from the cached check). */
-  updateAvailable: boolean
 }
 
 /** True when some card is red or orange, or the profile has no department. */
@@ -70,7 +68,7 @@ export function newcomer(i: Pick<NewcomerInput, "cards" | "department">): boolea
   return !i.department.trim() || i.cards.some((c) => c.level === "red" || c.level === "orange")
 }
 
-/** The rows replacing the home's three: finish setup (how many steps are left), pick a department, check for updates. */
+/** The rows replacing the home's three: finish setup (how many steps are left), pick a department. */
 export function newcomerRows(i: NewcomerInput, isAr: boolean): { id: string; action: DoAction; title: string; why: string }[] {
   if (!newcomer(i)) return []
   const w = (en: string, ar: string) => (isAr ? ar : en)
@@ -97,11 +95,5 @@ export function newcomerRows(i: NewcomerInput, isAr: boolean): { id: string; act
       title: w("Pick my department", "اختر قسمي"),
       why: w("Settings, General", "الإعدادات، عام"),
     })
-  rows.push({
-    id: "do:update-app",
-    action: { kind: "update-app" },
-    title: w("Check for updates", "تحقق من التحديثات"),
-    why: i.updateAvailable ? w("a new version is ready", "يوجد إصدار جديد") : "",
-  })
   return rows.slice(0, 3)
 }

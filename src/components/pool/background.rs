@@ -68,6 +68,7 @@ async fn pass() {
 }
 
 async fn run_one(api: &HttpApi, claimed: model::Claimed) {
+    let _busy = crate::health::busy(); // a silent update waits for the job
     let (id, kind) = (claimed.job.id.clone(), claimed.job.kind.clone());
     set_state(|s| {
         s.state = "running".into();

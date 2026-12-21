@@ -7,23 +7,24 @@ export const HEALTH_PAGE: Page = {
   id: "health",
   parent: "settings",
   title: T("Health", "الصحة"),
-  lead: T("Update the app, and run the health check of the machine.", "حدّث التطبيق، وشغّل فحص صحة الجهاز."),
+  lead: T("See the app's version, and run the health check of the machine.", "اعرف إصدار التطبيق، وشغّل فحص صحة الجهاز."),
   blocks: [
     {
-      head: T("Update the app", "حدّث التطبيق"),
+      head: T("How the app updates", "كيف يتحدّث التطبيق"),
       flow: [
-        S("start", "You open Health", "تفتح الصحة"),
-        S("ask", "Is a newer version ready?", "هل يوجد إصدار أحدث؟", undefined, undefined, [
-          B("no", "لا", [S("end", "The page says Up to date", "تقول الصفحة «محدَّث»")]),
-          B("yes", "نعم", [S("step", "Press Install and restart", "اضغط «ثبّت وأعد التشغيل»")]),
+        S("start", "A new version comes out", "يصدر إصدار جديد"),
+        S("step", "Kun downloads it by itself", "ينزّله كن وحده"),
+        S("ask", "Are you working?", "هل تعمل الآن؟", undefined, undefined, [
+          B("yes", "نعم", [S("step", "Kun waits until you step away", "ينتظر كن حتى تبتعد")]),
+          B("no", "لا", [S("step", "Kun installs it", "يثبّته كن")]),
         ]),
-        S("end", "The app opens again in the new version", "يفتح التطبيق من جديد بالإصدار الجديد"),
+        S("end", "Kun is back on the same page, in the new version", "يعود كن إلى الصفحة نفسها بالإصدار الجديد"),
       ],
     },
     {
       head: T("What you do", "ما تفعله"),
       items: [
-        T("Check for updates asks again.", "«ابحث عن تحديثات» يسأل من جديد."),
+        T("For updates: nothing. Try again shows only when one failed.", "للتحديثات: لا شيء. يظهر «حاول مجددًا» فقط عند فشل تحديث."),
         T("Health: press Check now. Each line is a check, marked passed, failed or a warning.", "الصحة: اضغط «افحص الآن». كل سطر فحص، معلَّم بالنجاح أو الفشل أو التحذير."),
       ],
     },
@@ -31,6 +32,7 @@ export const HEALTH_PAGE: Page = {
       head: T("Good to know", "جيد أن تعرف"),
       items: [
         T("The page is titled Health & updates and shows only inside the app.", "عنوان الصفحة «الصحة والتحديثات» وتظهر داخل التطبيق فقط."),
+        T("An open terminal, a call, a running agent or an unsent message holds an update off.", "الطرفية المفتوحة أو المكالمة أو وكيل يعمل أو رسالة لم تُرسل تؤجّل التحديث."),
         T("To install what is missing and fix this computer, use Setup.", "لتثبيت الناقص وإصلاح هذا الجهاز استخدم الإعداد."),
       ],
     },

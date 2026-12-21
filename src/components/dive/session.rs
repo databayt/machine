@@ -82,6 +82,7 @@ impl<'a> Session<'a> {
 
     /// Works on the task until it is done, stopped, declined or stuck. The last update is returned and not emitted.
     pub(super) async fn run(mut self, brain: &mut dyn Brain) -> Update {
+        let _busy = crate::health::busy(); // a silent update waits for the task
         let (mut results, mut fails): (Vec<String>, usize) = (Vec::new(), 0);
         for n in 0..TURNS_MAX {
             let (scene, picture) = self.look().await;

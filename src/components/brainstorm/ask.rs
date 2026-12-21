@@ -135,6 +135,7 @@ pub async fn run_seat(id: &str, prompt: &str, emit: impl FnMut(Event) + Send) {
 
 /// [`run_seat`] for a turn of a home chat's thread: the seat keeps one conversation per thread, saved here.
 pub async fn run_seat_in(id: &str, prompt: &str, thread: Option<&ThreadAsk>, mut emit: impl FnMut(Event) + Send) {
+    let _busy = crate::health::busy(); // a silent update waits for the answer
     match backend() {
         Ok(b) => ask_threaded(b.as_ref(), id, prompt, thread, &mut emit).await,
         Err(e) => emit(ask_error(&e)),

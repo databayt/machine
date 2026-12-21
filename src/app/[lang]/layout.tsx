@@ -7,6 +7,7 @@ import { ReportMount } from "@/components/report/mount"
 import { PermitElsewhere } from "@/components/permit/card"
 import { SecretCard } from "@/components/secret/content"
 import { PerfProbe } from "@/components/perf/mount"
+import { KeepPlace } from "@/components/health/keep-place"
 import { HostNotice } from "@/components/host/notice"
 import { LangDir } from "@/components/shell/lang-dir"
 import { ShellFrame } from "@/components/shell/frame"
@@ -31,6 +32,9 @@ export default async function MachineLayout({
   return (
     <main className="fixed inset-0 overflow-hidden bg-muted text-foreground">
       <PerfProbe />
+      <Suspense fallback={null}>
+        <KeepPlace />
+      </Suspense>
       <HostNotice lang={lang as Locale} />
       <LangDir lang={lang as Locale} />
       <ShellFrame lang={lang as Locale}>{children}</ShellFrame>

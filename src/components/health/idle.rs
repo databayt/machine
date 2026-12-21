@@ -1,13 +1,17 @@
 //! Idle relaunch: a staged update installs by itself when nobody is using the app (databayt/machine#142).
 //!
-//! People who never quit the app would otherwise stay on an old build. Every minute while an update is
-//! staged, [`tick`] asks [`idle_relaunch`]; on a yes it leaves a marker file and restarts through the same
-//! exit event the "Install and restart" button uses (Windows installs quietly there). The new process
-//! reads the marker once and comes back the way the app was left, without taking focus:
+//! Nobody is asked and nothing announces it (databayt/machine#293). Every minute while an update is staged,
+//! [`tick`] looks for a moment when the person is away: no window is in use ([`idle_relaunch`]), or Kun is in
+//! front but nobody has touched the computer ([`left_alone`]; Kun opens in full screen, so on many computers it
+//! never loses focus). Running work ([`super::busy`]) and anything unsaved on the page ([`super::place`]) hold
+//! it off. Then it leaves a marker file and restarts through the exit event "Restart now" uses (Windows
+//! installs quietly there). The new process reads the marker once and opens on the same page:
 //!
-//! - macOS: the window stays hidden (a Dock click shows it, see [`RunEvent::Reopen`]) and the launch does
-//!   not activate the app (`activate_ignoring_other_apps(false)`). Ordering a window in from an inactive
-//!   app is not guaranteed to leave focus alone, so a visible window also comes back hidden.
+//! - Kun was in front and the person left: an ordinary launch, in front again.
+//! - macOS: otherwise the window stays hidden until the person goes to Kun (a Dock click, see
+//!   [`RunEvent::Reopen`], or Cmd-Tab, see [`show_when_active`]) and the launch does not activate the app
+//!   (`activate_ignoring_other_apps(false)`). Ordering a window in from an inactive app is not guaranteed to
+//!   leave focus alone, so a visible window also comes back hidden.
 //! - Windows: a window that was visible comes back minimized in the taskbar (`SW_MINIMIZE` shows a hidden
 //!   window minimized and takes no foreground); one that was hidden stays hidden.
 //! - Linux: visible comes back minimized (iconified before it is mapped), hidden stays hidden.
@@ -26,10 +30,12 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::{busy::is_busy, staging::has_staged};
+use super::{busy::is_busy, place, staging::staged_version, tried};
 
 /// How long no window may have had focus before the app counts as idle.
 pub(super) const UNFOCUSED_FOR: Duration = Duration::from_mins(10);
+/// How long nobody may have touched the computer before a window still in front counts as left.
+pub(super) const UNTOUCHED_FOR: Duration = Duration::from_mins(15);
 /// How often the idle check runs while an update is staged.
 pub(super) const EVERY: Duration = Duration::from_mins(1);
 /// A marker older than this is stale (the restart did not happen) and is ignored.
@@ -54,6 +60,13 @@ pub fn idle_relaunch(staged: bool, unfocused_for: Duration, hidden: bool, busy: 
     staged && !busy && !shutting_down && (hidden || unfocused_for >= UNFOCUSED_FOR)
 }
 
+/// Whether the person left Kun in front and walked away: `idle_secs` since the last key or mouse on the whole
+/// computer. Unknown (Linux) is a no.
+#[must_use]
+pub(super) fn left_alone(focused: bool, idle_secs: Option<f64>) -> bool {
+    focused && idle_secs.is_some_and(|s| s >= UNTOUCHED_FOR.as_secs_f64())
+}
+
 /// The window mode to restore: hidden when no window was open, otherwise minimized.
 #[must_use]
 pub(super) const fn quiet_for(any_open: bool) -> Quiet {
@@ -61,9 +74,13 @@ pub(super) const fn quiet_for(any_open: bool) -> Quiet {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Marker {
-    mode: Quiet,
-    at: u64,
+pub(super) struct Marker {
+    /// `None`: Kun was in front, so it opens in front.
+    pub mode: Option<Quiet>,
+    pub at: u64,
+    /// The page the person was on.
+    #[serde(default)]
+    pub url: Option<String>,
 }
 
 fn marker_path() -> Option<PathBuf> {
@@ -74,16 +91,17 @@ fn secs_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// The mode in a marker's text, when it is fresh at `now`.
+/// A marker's text, when it is fresh at `now`.
 #[must_use]
-pub(super) fn parse_marker(text: &str, now: u64) -> Option<Quiet> {
+pub(super) fn parse_marker(text: &str, now: u64) -> Option<Marker> {
     let m: Marker = serde_json::from_str(text).ok()?;
-    (now.saturating_sub(m.at) < FRESH.as_secs()).then_some(m.mode)
+    (now.saturating_sub(m.at) < FRESH.as_secs()).then_some(m)
 }
 
-fn write_marker(mode: Quiet) {
+/// Remembers how and where the app was left, for the launch that follows a restart.
+pub(super) fn write_marker(mode: Option<Quiet>) {
     let Some(path) = marker_path() else { return };
-    let text = serde_json::to_string(&Marker { mode, at: secs_now() }).unwrap_or_default();
+    let text = serde_json::to_string(&Marker { mode, at: secs_now(), url: place::url() }).unwrap_or_default();
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -105,14 +123,45 @@ pub fn quiet_start() -> Option<Quiet> {
         let path = marker_path()?;
         let text = std::fs::read_to_string(&path).ok()?;
         let _ = std::fs::remove_file(&path);
-        parse_marker(&text, secs_now())
+        let marker = parse_marker(&text, secs_now())?;
+        place::keep_back(marker.url);
+        marker.mode
     })
 }
 
-/// The person asked for the window (a Dock click): later launches of the window are normal.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // called only by the macOS Dock reopen
+/// The person asked for the window (a Dock click, Cmd-Tab): later launches of the window are normal.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // called only on macOS
 pub(super) fn end_quiet() {
     QUIET_OVER.store(true, Ordering::SeqCst);
+}
+
+/// After a quiet launch, shows the window as soon as the person switches to Kun. Cmd-Tab sends no reopen event,
+/// so without this Kun would come to the front with no window.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code, reason = "one Foundation call through the objc2 bindings, with AppKit's own notification name")]
+fn show_when_active<R: Runtime>(app: &AppHandle<R>) {
+    use objc2_app_kit::NSApplicationDidBecomeActiveNotification;
+    use objc2_foundation::{NSNotification, NSNotificationCenter};
+
+    let app = app.clone();
+    let on_active = block2::RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
+        if quiet_start().is_some() {
+            end_quiet();
+            crate::show_main(&app);
+        }
+    });
+    // SAFETY: the name is AppKit's own constant, the block takes the one argument the center passes, and with no
+    // queue it runs on the posting thread, which for this notification is the main one.
+    let observer = unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(NSApplicationDidBecomeActiveNotification),
+            None,
+            None,
+            &on_active,
+        )
+    };
+    // Kept for the life of the app: it does nothing after the first time.
+    std::mem::forget(observer);
 }
 
 /// Puts the main window back the way it was left, without activating it.
@@ -144,6 +193,8 @@ pub(super) fn on_event<R: Runtime>(app: &AppHandle<R>, event: &tauri::RunEvent) 
             SHUTTING_DOWN.store(true, Ordering::SeqCst);
         }
         tauri::RunEvent::Exit => SHUTTING_DOWN.store(true, Ordering::SeqCst),
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Ready if quiet_start().is_some() => show_when_active(app),
         // A Dock click with no window open: the person wants the app, so a quiet start ends here.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { has_visible_windows: false, .. } => {
@@ -167,18 +218,40 @@ fn presence<R: Runtime>(app: &AppHandle<R>) -> (bool, bool, Duration) {
     (focused, open, if focused { Duration::ZERO } else { since })
 }
 
-/// One idle check: relaunches into the staged update when the person is away.
-pub(super) fn tick<R: Runtime>(app: &AppHandle<R>) {
+/// Work, or something on the page, that a restart would cut.
+fn blocked() -> bool {
+    is_busy() || place::held()
+}
+
+/// One idle check: relaunches into the staged update when the person is away. `nth` counts the checks.
+pub(super) async fn tick<R: Runtime>(app: &AppHandle<R>, nth: u64) {
+    let Some(version) = staged_version() else { return };
+    if blocked() || tried::tried(&version) {
+        return;
+    }
     let (focused, open, unfocused_for) = presence(app);
     // Every window hidden or minimized: nothing visible is in use. A minimized window is "open" here only
     // to pick the mode it comes back in, so ask the windows again for the hidden test.
     let all_away = !focused
         && app.webview_windows().values().all(|w| !w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false));
-    if !idle_relaunch(has_staged(), unfocused_for, all_away, is_busy(), SHUTTING_DOWN.load(Ordering::SeqCst)) {
+    let mode = if idle_relaunch(true, unfocused_for, all_away, false, SHUTTING_DOWN.load(Ordering::SeqCst)) {
+        Some(quiet_for(open))
+    } else {
+        // The Windows probe starts a PowerShell: every fifth minute is enough.
+        if !focused || (cfg!(windows) && !nth.is_multiple_of(5)) {
+            return;
+        }
+        let idle = tauri::async_runtime::spawn_blocking(|| crate::network::resources::idle_secs(&crate::network::resources::RealProbe)).await;
+        // The probe takes a moment: work may have started, or the system begun to shut down.
+        if !left_alone(focused, idle.ok().flatten()) || blocked() || SHUTTING_DOWN.load(Ordering::SeqCst) {
+            return;
+        }
+        None
+    };
+    tracing::info!(?mode, unfocused_secs = unfocused_for.as_secs(), "update staged and the person is away: relaunching");
+    if !tried::remember(&version) {
         return;
     }
-    let mode = quiet_for(open);
-    tracing::info!(?mode, unfocused_secs = unfocused_for.as_secs(), "update staged and the app is idle: relaunching");
     write_marker(mode);
     app.request_restart();
 }
