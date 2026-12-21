@@ -2,7 +2,7 @@ use std::sync::mpsc;
 
 use super::{
     super::{
-        proxy::decision,
+        decide::decision,
         rule::{always, detail, trimmed},
     },
     *,

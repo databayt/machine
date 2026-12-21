@@ -163,11 +163,23 @@ pub fn args_for(job: &Job) -> Result<Vec<String>, DriverError> {
             .into_iter()
             .map(String::from)
             .collect();
+            let over_the_pipe = super::pipe::servers_file(job).is_some();
             for [flag, value] in job.extra_args.as_chunks::<2>().0 {
+                if over_the_pipe && flag == super::pipe::MCP_FLAG {
+                    continue;
+                }
                 a.push(flag.clone());
                 if !SWITCHES.contains(&flag.as_str()) {
                     a.push(value.clone());
                 }
+            }
+            if super::pipe::piped(job) {
+                // The message goes in on stdin (see `pipe`).
+                a.extend(["--input-format".to_string(), "stream-json".into()]);
+                if let Some(s) = &job.session {
+                    a.extend(["--resume".to_string(), s.clone()]);
+                }
+                return Ok(a);
             }
             if job.session.is_some() {
                 a.push("--resume".into());

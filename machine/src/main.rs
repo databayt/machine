@@ -22,11 +22,6 @@ fn main() {
     if peers.next().as_deref() == Some("--mcp") && peers.next().as_deref() == Some("peers") {
         machine_lib::peers::run_stdio();
     }
-    // `Kun --mcp permit`: Claude Code's permission questions, answered in the chat (src/components/permit/mod.rs).
-    let mut permit = std::env::args().skip(1);
-    if permit.next().as_deref() == Some("--mcp") && permit.next().as_deref() == Some("permit") {
-        machine_lib::permit::run_stdio();
-    }
     // `Kun --agent "<prompt>"` / `--agent-tap`: the native agent's headless entries (src/components/agent/cli.rs).
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = machine_lib::agent::cli::main(&argv) {

@@ -7,26 +7,14 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 
-use crate::{door::bus::BUS_ENV, driver::{DriverKind, PermissionMode}};
-
-use crate::permit::AFTER_ENV;
+use crate::{door::bus::BUS_ENV, driver::{DriverKind, PIPE, PROMPT_FLAG, PermissionMode}};
 
 use super::types::ChatError;
 
-/// Which of Kun's own servers a run gets. `permit` (`answers`) carries Claude's questions, its plans and the steps of a mode that asks; `peers` and `secret` go with
+/// Which of Kun's own servers a run gets. `peers` and `secret` go with
 /// every run on the person's own Claude, never a free route. Pure.
-pub(super) fn own_for(kind: DriverKind, free: bool, answers: bool) -> Vec<&'static str> {
-    if kind != DriverKind::Claude {
-        return Vec::new();
-    }
-    let mut own = Vec::new();
-    if answers {
-        own.push("permit");
-    }
-    if !free {
-        own.extend(["peers", "secret"]);
-    }
-    own
+pub(super) fn own_for(kind: DriverKind, free: bool) -> Vec<&'static str> {
+    if kind == DriverKind::Claude && !free { vec!["peers", "secret"] } else { Vec::new() }
 }
 
 /// The file's content: the catalog's entries, then Kun's own. The file names the token's variable, never its value. Pure.
@@ -36,10 +24,7 @@ pub(super) fn config_body(app: &Path, own: &[&str], catalog: Option<Value>) -> V
         _ => Map::new(),
     };
     for name in own {
-        let mut env = json!({ BUS_ENV: format!("${{{BUS_ENV}}}") });
-        if *name == "permit" {
-            env[AFTER_ENV] = json!(format!("${{{AFTER_ENV}:-}}"));
-        }
+        let env = json!({ BUS_ENV: format!("${{{BUS_ENV}}}") });
         servers.insert((*name).to_owned(), json!({ "command": app.display().to_string(), "args": ["--mcp", name], "env": env }));
     }
     json!({ "mcpServers": servers })
@@ -50,24 +35,20 @@ pub(super) fn app_path() -> Option<PathBuf> {
     std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok())
 }
 
-/// The flags for a run's servers, writing their file in `dir`. Empty when the run gets none. Blocking.
+/// The flags for a run's servers, writing their file in `dir`, and for who answers its questions. Blocking.
 ///
 /// # Errors
-/// A mode that asks without the app's own path (nobody could answer, so every step would be refused), or a file that cannot
-/// be written.
+/// A file that cannot be written.
 pub(super) fn mcp_extras(kind: DriverKind, free: bool, mode: PermissionMode, kun: Option<&Path>, dir: &Path, app: Option<&Path>) -> Result<Vec<String>, ChatError> {
     let io = |e: String| ChatError::Pack(crate::pack::PackError::Profile(e));
-    // Claude's own questions and plans are answered in every mode; a run that only reads has nobody to ask and nothing to.
-    let asks = mode.asks();
-    let mut own = own_for(kind, free, !mode.read_only());
-    if app.is_none() {
-        if asks {
-            return Err(io("Kun cannot find its own program, so it cannot ask about a step".into()));
-        }
-        own.clear();
-    }
-    if kind != DriverKind::Claude || (own.is_empty() && !free) {
+    if kind != DriverKind::Claude {
         return Ok(Vec::new());
+    }
+    // Claude's own questions and plans are answered in every mode; a run that only reads has nobody to ask and nothing to.
+    let asks = if mode.read_only() { Vec::new() } else { vec![PROMPT_FLAG.to_owned(), PIPE.to_owned()] };
+    let own = if app.is_some() { own_for(kind, free) } else { Vec::new() };
+    if own.is_empty() && !free {
+        return Ok(asks);
     }
     let catalog = if free { kun.and_then(|k| crate::pack::mcp_servers(k, &["kun".to_owned()])) } else { None };
     let body = config_body(app.unwrap_or(Path::new("")), &own, catalog).to_string();
@@ -83,9 +64,7 @@ pub(super) fn mcp_extras(kind: DriverKind, free: bool, mode: PermissionMode, kun
     if free {
         flags.extend([crate::driver::STRICT_MCP.to_owned(), "on".to_owned()]);
     }
-    if own.contains(&"permit") {
-        flags.extend(["--permission-prompt-tool".to_owned(), crate::permit::PROMPT_TOOL.to_owned()]);
-    }
+    flags.extend(asks);
     Ok(flags)
 }
 

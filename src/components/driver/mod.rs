@@ -12,6 +12,7 @@ mod edit;
 mod locate;
 mod models;
 mod parse;
+mod pipe;
 mod permission;
 mod parse_claude;
 /// One small question to Claude beside a chat.
@@ -23,6 +24,7 @@ mod unavailable;
 
 pub use args::{args_for, valid_effort, valid_model_id};
 pub(crate) use args::validate_extras;
+pub(crate) use pipe::{PIPE, PROMPT_FLAG};
 pub(crate) use unavailable::may_be_unavailable;
 pub(crate) use config::{MAX_PROMPT_BYTES, PROSE_MAX, ALLOW_BYPASS, STRICT_MCP};
 pub(crate) use locate::{current_path_dirs, find_binary, find_driver, find_node, own_session_markers, run_path, search_dirs, unix_tool_dirs, command_for, command_for_in};

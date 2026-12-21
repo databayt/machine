@@ -21,7 +21,6 @@ use super::{
 use crate::{
     computer::{Content, ErrorCode, Fail, Response},
     door::bus::Bus,
-    secret::server::Answers,
 };
 
 /// Which chat (its session) a job belongs to: "Always" lasts for the chat, a job for one turn. The newest 200.
@@ -169,12 +168,6 @@ impl Gate {
         let sent = w.tx.send(reply).is_ok();
         (self.notify)(Notice::Done(id.to_owned()));
         sent
-    }
-}
-
-impl Answers for Gate {
-    async fn answers(&self, token: &str, tool: &str, args: &Value) -> Response {
-        self.call(token, tool, args).await
     }
 }
 

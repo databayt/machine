@@ -2,10 +2,9 @@
 //! every mode Claude's own questions (`AskUserQuestion`) and its finished plans (`ExitPlanMode`).
 //!
 //! ```text
-//! claude -p --permission-prompt-tool mcp__permit__ask
-//!   └─ stdio MCP ─▶ `Kun --mcp permit`   (proxy.rs: no decisions)
-//!                      └─ local socket, run token (KUN_BUS_RUN) ─▶ the running app: gate.rs
-//!                             └─ event `permit://ask` ─▶ the card in the running turn (card.tsx) ─▶ permit_answer
+//! claude -p --permission-prompt-tool stdio
+//!   └─ a `control_request` on its stdout ─▶ driver/pipe.rs ─▶ decide.rs, with the run's token (KUN_BUS_RUN) ─▶ gate.rs
+//!        └─ event `permit://ask` ─▶ the card in the running turn (card.tsx) ─▶ permit_answer ─▶ back on its stdin
 //! ```
 //!
 //! No answer is a no: the run ended, the app closed or ten minutes passed. "Always" lasts for this chat only, in memory.
@@ -17,17 +16,16 @@
 mod actions;
 mod away;
 mod config;
+mod decide;
 mod gate;
-mod proxy;
 mod rule;
 mod types;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub(crate) use away::{Why, is_arabic, tell};
-pub(crate) use config::{AFTER_ENV, PROMPT_TOOL};
+pub(crate) use config::AFTER_ENV;
 pub(crate) use gate::belongs;
-pub use proxy::run_stdio;
 pub use types::{Answer, Ask};
 
 use gate::{Gate, Notice};
@@ -35,6 +33,14 @@ use tauri::{
     Emitter as _, Manager as _, Runtime,
     plugin::{Builder, TauriPlugin},
 };
+
+/// The running app's gate, for the runs that ask over their pipe. A process with no window has none: every step is a no.
+static GATE: OnceLock<Arc<Gate>> = OnceLock::new();
+
+/// Asks the person about one step of the run that holds `token`, in the shape Claude Code reads.
+pub(crate) async fn decide(token: &str, tool: &str, input: &serde_json::Value, after: Option<&str>) -> serde_json::Value {
+    decide::ask(GATE.get().map(AsRef::as_ref), token, tool, input, after).await
+}
 
 #[must_use]
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
@@ -56,20 +62,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
                 }
             };
             let gate = Gate::new(crate::door::bus::global().clone(), notify);
-            app.manage(Arc::clone(&gate));
-            tauri::async_runtime::spawn(async move {
-                if let Some(path) = config::socket_path() {
-                    crate::secret::server::serve(gate, &path).await;
-                }
-            });
+            let _ = GATE.set(Arc::clone(&gate));
+            app.manage(gate);
             Ok(())
-        })
-        .on_event(|_app, event| {
-            if matches!(event, tauri::RunEvent::Exit)
-                && let Some(path) = config::socket_path()
-            {
-                let _ = std::fs::remove_file(path);
-            }
         })
         .build()
 }

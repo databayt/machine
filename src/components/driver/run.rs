@@ -11,6 +11,7 @@ use super::{
     config::{DEFAULT_TIMEOUT_SECS, MAX_PROMPT_BYTES, SILENCE, STDERR_KEEP},
     locate::{command_for, find_driver, own_session_markers, run_path, search_dirs},
     parse::{hermes_events, parse_line},
+    pipe::{Pipe, piped},
 };
 
 /// A run that points claude at a proxy (`ANTHROPIC_BASE_URL` in its env) must not inherit another
@@ -85,13 +86,14 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
         .args(&args)
         .current_dir(&job.cwd)
         .envs(job.env.iter().map(|(k, v)| (k, v)))
-        .stdin(Stdio::null())
+        .stdin(if piped(job) { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
         .map_err(|e| DriverError::Spawn(job.driver.binary(), e))?;
 
+    let mut pipe = child.stdin.take().map(|stdin| Pipe::open(stdin, job));
     let stdout = child
         .stdout
         .take()
@@ -120,9 +122,15 @@ async fn run_agent(job: &Job, mut emit: impl FnMut(Event) + Send) -> Result<(), 
                 plain.push('\n');
                 continue;
             }
+            if pipe.as_ref().is_some_and(|p| p.take(&line)) {
+                continue;
+            }
             for event in parse_line(job.driver, &line) {
                 finished |= matches!(event, Event::Done { .. } | Event::Error { .. });
                 emit(event);
+            }
+            if finished {
+                pipe = None; // the answer is complete: without this Claude would wait for a next message
             }
         }
         let status = tokio::time::timeout(quiet, child.wait()).await.map_err(|_| DriverError::Silent(quiet.as_secs() / 60))?;
