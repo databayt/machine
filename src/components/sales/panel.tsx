@@ -13,6 +13,7 @@ import type { StartFormula } from "./row-actions"
 import { FundingView } from "./funding-view"
 import { ChatsView } from "./chats-view"
 import { CrmBoard } from "./crm-board"
+import { DoorsView } from "./doors-view"
 import { FunnelView } from "./funnel-view"
 import { LineView } from "./line-view"
 import { PipelineView } from "./pipeline-view"
@@ -25,9 +26,10 @@ import { QueueView } from "./queue-view"
 type Props = { view: View; lang: Locale; repo?: string; sub?: string; onFormula?: StartFormula; onWave?: () => void }
 
 export function SalesPanel(props: Props) {
-  // The outreach line and the live chats read kun's line routes, not the loop's files: they never load the state.
+  // The outreach line, the live chats and the doors read kun's routes, not the loop's files: they never load the state.
   if (props.view === "line") return <LineView lang={props.lang} repo={props.repo} />
   if (props.view === "chats") return <ChatsView lang={props.lang} />
+  if (props.view === "doors") return <DoorsView lang={props.lang} />
   return <StatePanel {...props} />
 }
 

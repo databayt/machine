@@ -1,0 +1,971 @@
+{
+  "$comment": "One file that says what every sales outreach lane is (kun#548, parent kun#547). The app's queue (machine src/components/docs/stations/department/sales-outreach-queue.ts) and this file must list the same lanes; src/lib/__tests__/sales-lanes.test.ts fails when they differ. Only schools email today. An opener is a draft until a person reads it. No phone numbers or personal emails in this file.",
+  "domainCap": {
+    "coldPerDay": 3,
+    "why": "Every lane of every brand sends from the one company domain, so the three a day are shared, not per lane."
+  },
+  "states": {
+    "active": "sending now",
+    "waiting-for-list": "no list yet, nothing to send to",
+    "waiting-for-person": "a person must approve or send each message",
+    "parked": "set aside on purpose"
+  },
+  "lanes": [
+    {
+      "brand": "hogwarts",
+      "id": "schools",
+      "title": {
+        "en": "Schools",
+        "ar": "المدارس"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "The Hogwarts CRM, drawn from the fit ranking, bottom first",
+        "state": "ready"
+      },
+      "openers": {
+        "repo": "hogwarts",
+        "path": "scripts/funnel/templates/variants.json",
+        "also": "departments/sales/funnel/hogwarts/v1.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 3,
+      "state": "active",
+      "why": "The only lane that emails today: a list, a wave a person approves, and openers that were already sending."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "groups",
+      "title": {
+        "en": "Groups",
+        "ar": "المجموعات"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/groups.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list of school owners with several schools yet."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "nurseries",
+      "title": {
+        "en": "Nurseries",
+        "ar": "الحضانات"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/nurseries.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list of nurseries yet."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "institutes",
+      "title": {
+        "en": "Institutes",
+        "ar": "المعاهد"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/institutes.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list of institutes yet."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "universities",
+      "title": {
+        "en": "Universities",
+        "ar": "الجامعات"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/universities.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list of colleges yet, and the platform is built for schools."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "ministries",
+      "title": {
+        "en": "Ministries",
+        "ar": "الوزارات"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/ministries.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "A person must choose each ministry and approve the message by hand."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "charities",
+      "title": {
+        "en": "Charities",
+        "ar": "الجمعيات"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/charities.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list of charities that run schools yet."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "marketers",
+      "title": {
+        "en": "Marketers",
+        "ar": "المسوّقون"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None. Recruited one at a time.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/marketers.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "partners",
+      "title": {
+        "en": "Partners",
+        "ar": "الشركاء"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/partners.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list of partner firms yet."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "press",
+      "title": {
+        "en": "Press",
+        "ar": "الإعلام"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/hogwarts/press.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no press list yet."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "sponsors",
+      "title": {
+        "en": "Sponsors",
+        "ar": "الرعاة"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "The funding board in the Databayt CRM: programmes whose beneficiary is Hogwarts",
+        "state": "ready"
+      },
+      "openers": {
+        "path": "jobs/funding/templates.json",
+        "note": "one per audience: sponsor, investor, accelerator"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+    },
+    {
+      "brand": "hogwarts",
+      "id": "funding",
+      "title": {
+        "en": "Funding",
+        "ar": "التمويل"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "The funding board in the Databayt CRM: programmes whose beneficiary is Hogwarts",
+        "state": "ready"
+      },
+      "openers": {
+        "path": "jobs/funding/templates.json",
+        "note": "one per audience: sponsor, investor, accelerator"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+    },
+    {
+      "brand": "mkan",
+      "id": "hosts",
+      "title": {
+        "en": "Hosts",
+        "ar": "المضيفون"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "The hosts in the Mkan CRM; most need their number found first",
+        "state": "building"
+      },
+      "openers": {
+        "repo": "mkan",
+        "path": "scripts/crm/gift-handover.ts",
+        "note": "first touch and handover with a claim link; drafts go to an outbox"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "Drafts are written to an outbox and a person reads each one."
+    },
+    {
+      "brand": "mkan",
+      "id": "brokers",
+      "title": {
+        "en": "Brokers",
+        "ar": "الوسطاء"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "The broker directory, built from the CRM and the listings",
+        "state": "building"
+      },
+      "openers": {
+        "repo": "mkan",
+        "path": "scripts/crm",
+        "note": "the price ask; no opener file in kun yet"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 2,
+      "state": "waiting-for-person",
+      "why": "The directory and the price ask exist, and a person sends at most two a day with value first."
+    },
+    {
+      "brand": "mkan",
+      "id": "tenants",
+      "title": {
+        "en": "Tenants",
+        "ar": "المستأجرون"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "The tenants in the Mkan CRM",
+        "state": "building"
+      },
+      "openers": {
+        "repo": "mkan",
+        "path": "scripts/crm",
+        "note": "the homes that match what they asked for; no opener file in kun yet"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "The job asks a person before it messages anyone."
+    },
+    {
+      "brand": "mkan",
+      "id": "hotels",
+      "title": {
+        "en": "Hotels",
+        "ar": "الفنادق"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/hotels.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+    },
+    {
+      "brand": "mkan",
+      "id": "developers",
+      "title": {
+        "en": "Developers",
+        "ar": "المطوّرون"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/developers.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+    },
+    {
+      "brand": "mkan",
+      "id": "employers",
+      "title": {
+        "en": "Employers",
+        "ar": "المؤسسات"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/employers.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+    },
+    {
+      "brand": "mkan",
+      "id": "marketers",
+      "title": {
+        "en": "Marketers",
+        "ar": "المسوّقون"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/marketers.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+    },
+    {
+      "brand": "mkan",
+      "id": "partners",
+      "title": {
+        "en": "Partners",
+        "ar": "الشركاء"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/partners.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+    },
+    {
+      "brand": "mkan",
+      "id": "sponsors",
+      "title": {
+        "en": "Sponsors",
+        "ar": "الرعاة"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/sponsors.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+    },
+    {
+      "brand": "mkan",
+      "id": "funding",
+      "title": {
+        "en": "Funding",
+        "ar": "التمويل"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/funding.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+    },
+    {
+      "brand": "mkan",
+      "id": "press",
+      "title": {
+        "en": "Press",
+        "ar": "الإعلام"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/mkan/press.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet, and the message needs facts we cannot point to yet."
+    },
+    {
+      "brand": "kun",
+      "id": "studios",
+      "title": {
+        "en": "Studios",
+        "ar": "الاستوديوهات"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/studios.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "kun",
+      "id": "developers",
+      "title": {
+        "en": "Developers",
+        "ar": "المطوّرون"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/developers.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "kun",
+      "id": "teams",
+      "title": {
+        "en": "Teams",
+        "ar": "الفرق"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/teams.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "kun",
+      "id": "universities",
+      "title": {
+        "en": "Universities",
+        "ar": "الجامعات"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/universities.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "kun",
+      "id": "marketers",
+      "title": {
+        "en": "Marketers",
+        "ar": "المسوّقون"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/marketers.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+    },
+    {
+      "brand": "kun",
+      "id": "partners",
+      "title": {
+        "en": "Partners",
+        "ar": "الشركاء"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/partners.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "kun",
+      "id": "sponsors",
+      "title": {
+        "en": "Sponsors",
+        "ar": "الرعاة"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/sponsors.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "kun",
+      "id": "funding",
+      "title": {
+        "en": "Funding",
+        "ar": "التمويل"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/funding.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "kun",
+      "id": "press",
+      "title": {
+        "en": "Press",
+        "ar": "الإعلام"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/kun/press.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list yet, and the message needs traction we can prove."
+    },
+    {
+      "brand": "databayt",
+      "id": "businesses",
+      "title": {
+        "en": "Businesses",
+        "ar": "الشركات"
+      },
+      "sender": "sales@databayt.org",
+      "list": {
+        "source": "The website leads, found and checked by the leads script",
+        "state": "ready"
+      },
+      "openers": {
+        "path": "scripts/sales/outreach.md",
+        "note": "one finding about their site and one build like it"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "A person approves every first touch before it goes out."
+    },
+    {
+      "brand": "databayt",
+      "id": "tenders",
+      "title": {
+        "en": "Tenders",
+        "ar": "المناقصات"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "The role's board under Opportunities",
+        "state": "building"
+      },
+      "openers": {
+        "path": "departments/sales/openers/databayt/tenders.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet."
+    },
+    {
+      "brand": "databayt",
+      "id": "contracts",
+      "title": {
+        "en": "Contracts",
+        "ar": "العقود"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "The role's board under Opportunities",
+        "state": "building"
+      },
+      "openers": {
+        "path": "departments/sales/openers/databayt/contracts.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet."
+    },
+    {
+      "brand": "databayt",
+      "id": "talent",
+      "title": {
+        "en": "Talent",
+        "ar": "المواهب"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "The role's board under Opportunities",
+        "state": "building"
+      },
+      "openers": {
+        "path": "departments/sales/openers/databayt/talent.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "The role works under Opportunities and a person sends each one; it is not a queue yet."
+    },
+    {
+      "brand": "databayt",
+      "id": "marketers",
+      "title": {
+        "en": "Marketers",
+        "ar": "المسوّقون"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/databayt/marketers.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "They are recruited one at a time, and the paid terms must be filled in first."
+    },
+    {
+      "brand": "databayt",
+      "id": "partners",
+      "title": {
+        "en": "Partners",
+        "ar": "الشركاء"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/databayt/partners.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet."
+    },
+    {
+      "brand": "databayt",
+      "id": "press",
+      "title": {
+        "en": "Press",
+        "ar": "الإعلام"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "None yet.",
+        "state": "none"
+      },
+      "openers": {
+        "path": "departments/sales/openers/databayt/press.json"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-list",
+      "why": "There is no list for this lane yet."
+    },
+    {
+      "brand": "databayt",
+      "id": "sponsors",
+      "title": {
+        "en": "Sponsors",
+        "ar": "الرعاة"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "The funding board in the Databayt CRM",
+        "state": "ready"
+      },
+      "openers": {
+        "path": "jobs/funding/templates.json",
+        "note": "one per audience: sponsor, investor, accelerator"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+    },
+    {
+      "brand": "databayt",
+      "id": "funding",
+      "title": {
+        "en": "Funding",
+        "ar": "التمويل"
+      },
+      "sender": "hi@databayt.org",
+      "list": {
+        "source": "The funding board in the Databayt CRM",
+        "state": "ready"
+      },
+      "openers": {
+        "path": "jobs/funding/templates.json",
+        "note": "one per audience: sponsor, investor, accelerator"
+      },
+      "followUps": [
+        3,
+        10
+      ],
+      "dailyCap": 0,
+      "state": "waiting-for-person",
+      "why": "Ten programmes are drawn at a time and one yes from a person covers the ten."
+    }
+  ]
+}

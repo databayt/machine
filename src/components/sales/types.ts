@@ -91,6 +91,32 @@ export type CrmStage = { id: string, inSub: boolean,
 why: Why | null, };
 
 /**
+ * One door in one week.
+ */
+export type DoorWeek = { door: string, 
+/**
+ * Monday of the week, `YYYY-MM-DD`.
+ */
+week: string, clicks: number, leads: number, answered: number, notAnswered: number, 
+/**
+ * Leads that reached a trial or beyond.
+ */
+trials: number, paid: number, };
+
+/**
+ * The report. `ready` is false while the ledger does not exist yet (or the route is not deployed): then both lists are empty.
+ */
+export type DoorsState = { ready: boolean, 
+/**
+ * Newest week first; inside a week, the door with most unanswered leads first.
+ */
+weeks: Array<DoorWeek>, 
+/**
+ * Oldest first.
+ */
+open: Array<OpenLead>, };
+
+/**
  * A saved draft, read-only.
  */
 export type Draft = { wave: string, touch: number, text: string, };
@@ -116,6 +142,43 @@ export type FundingWave = { id: string, approved: FundingApproval | null, progra
  * A request waiting for the Mac (`id` is kun's; `by` is a login).
  */
 export type JobRequest = { id: string, key: string, verb: string, by: string, at: string, };
+
+/**
+ * One lane of one brand, ready to draw.
+ */
+export type LaneRow = { brand: string, id: string, 
+/**
+ * `active`, `waiting-for-list`, `waiting-for-person` or `parked`.
+ */
+state: string, 
+/**
+ * The address its messages go out from.
+ */
+sender: string, 
+/**
+ * `ready` or `none`: whether the lane has a list.
+ */
+listState: string, 
+/**
+ * What comes next: `send`, `list`, `approve` or `none`.
+ */
+next: string, 
+/**
+ * Messages a day the lane may send (0 when it does not send yet).
+ */
+dailyCap: number, 
+/**
+ * Whole days since the last progress; `None` when the app has no record.
+ */
+idleDays: number | null, 
+/**
+ * What the last progress was: `drawn`, `approved` or `sent-today`.
+ */
+progress: string | null, 
+/**
+ * No progress for [`STALLED_DAYS`] days or more, and the lane is not parked.
+ */
+stalled: boolean, };
 
 /**
  * The sales line and its math (hogwarts `src/lib/funnel/line.ts` computes it).
@@ -191,6 +254,11 @@ bottlenecks: Array<Bottleneck>,
  * None when the file is older than the line, or the CRM did not answer when it was written.
  */
 line: Line | null, };
+
+/**
+ * A lead nobody has answered: its id, the door it came through and how long it has waited.
+ */
+export type OpenLead = { id: string, door: string, ageMinutes: number, };
 
 /**
  * What opening `WhatsApp` did: whether the wave's text went in, and the wave and touch a "sent" is recorded against.

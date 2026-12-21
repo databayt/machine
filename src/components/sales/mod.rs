@@ -24,11 +24,15 @@ pub mod remote;
 
 mod actions;
 mod config;
+mod doors;
+mod doors_cmd;
 mod edit_cmd;
 mod crm_parse;
 mod crm_types;
 mod figures;
 mod funding_local;
+mod lanes;
+mod lanes_cmd;
 mod line;
 mod line_cmd;
 mod remote_crm;
@@ -44,6 +48,8 @@ mod validation;
 mod waves;
 mod watch;
 
+pub use doors::{DoorWeek, DoorsState, OpenLead};
+pub use lanes::LaneRow;
 pub use line::{ChatAction, ChatMessage, ChatRow, LineAction, LineState, MAX_CAP, mask_phone, parse_chats, parse_line, parse_messages};
 pub use figures::{bar_width, conv_line, interval, pct, rate_line, step_rate};
 pub use scorecard::{Scorecard, scorecard, scored};
@@ -84,3 +90,11 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 #[path = "mod_test.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "doors_test.rs"]
+mod doors_tests;
+
+#[cfg(test)]
+#[path = "lanes_test.rs"]
+mod lanes_tests;

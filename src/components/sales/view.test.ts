@@ -132,3 +132,9 @@ test("a website-chat lead never shows the contact it was stored under", () => {
   assert.equal(schoolName("Fake School", "Website chat"), "Fake School")
 })
 
+
+test("doors is a view, drawn from sales-doors", () => {
+  assert.equal(viewOf("doors"), "doors")
+  assert.equal(viewOfSource("sales-doors"), "doors")
+  assert.equal(sourceOf("doors"), "sales-doors")
+})
