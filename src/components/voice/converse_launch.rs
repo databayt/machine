@@ -13,7 +13,7 @@ use super::{
 };
 
 /// `n` detector frames as a duration.
-fn frames(n: usize) -> Duration {
+pub(super) fn frames(n: usize) -> Duration {
     Duration::from_micros(u64::try_from(n * vad::FRAME).unwrap_or(0) * 1_000_000 / 16_000)
 }
 
@@ -26,7 +26,7 @@ pub fn spawn(cfg: ConverseConfig, tr: Arc<dyn Transcriber>, brain: Arc<dyn Brain
     });
     let tap = Arc::new(LangTap::new(tr, (cfg.session.vad.early > 0).then_some(on_early)).with_hold(cfg.session.hold.clone()));
     let v = cfg.session.vad;
-    let track = clock::Tracker::new(frames(v.hangover), frames(v.min_speech), v.max_piece, cfg.model);
+    let track = clock::Tracker::new(frames(v.hangover), v.max_piece, cfg.model);
     let sess_tx = tx.clone();
     let session_sink: session::Sink = Arc::new(move |e| {
         let _ = sess_tx.send(Cmd::Sess(e));

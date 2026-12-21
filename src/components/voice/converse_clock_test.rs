@@ -90,7 +90,7 @@ fn an_interrupted_turn_has_the_pair_and_no_audio_end() {
 // ───────────── Tracker ─────────────
 
 fn tracker() -> Tracker {
-    Tracker::new(ms(700), ms(250), 400_000, Some("base".into()))
+    Tracker::new(ms(700), 400_000, Some("base".into()))
 }
 
 /// A tracker whose piece 0 closed at base + 1000 ms, with a turn open since base + 1400 ms (speech ended at +300 ms).
@@ -166,17 +166,19 @@ fn a_voice_barge_in_back_dates_the_interrupt_and_has_no_audio_end() {
     let mut t = open_turn(base);
     t.audio(base + ms(2_000));
     t.playing(true, base + ms(2_100));
-    assert!(t.interrupted(base + ms(3_000), true).is_none());
+    assert!(t.interrupted(base + ms(3_000), CutBy::Voice(ms(400))).is_none());
     let row = t.playing(false, base + ms(3_100)).unwrap();
-    assert_eq!((row.ms.interrupt, row.ms.interrupt_stop, row.ms.audio_end), (Some(2_450), Some(2_800), None));
+    assert_eq!((row.ms.interrupt, row.ms.interrupt_stop, row.ms.audio_end), (Some(2_300), Some(2_800), None));
+    assert_eq!(row.cut.as_deref(), Some("voice"));
 }
 
 #[test]
 fn a_tap_while_nothing_plays_returns_the_row_at_once() {
     let base = Instant::now();
     let mut t = open_turn(base);
-    let row = t.interrupted(base + ms(2_000), false).unwrap();
+    let row = t.interrupted(base + ms(2_000), CutBy::Tap).unwrap();
     assert_eq!((row.ms.interrupt, row.ms.interrupt_stop), (Some(1_700), None));
+    assert_eq!(row.cut.as_deref(), Some("tap"));
     assert!(t.flush().is_none());
 }
 

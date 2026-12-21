@@ -55,7 +55,7 @@ impl Actor {
         // Words the brain already works on (the early final): only when this is exactly what it was asked.
         let early = self.take_early(&text, &lang);
         if self.reply.is_some() {
-            self.cut_off(false);
+            self.cut_off(clock::CutBy::Words);
         }
         self.turn += 1;
         self.spoken = super::heard::Spoken::default();
@@ -194,12 +194,12 @@ impl Actor {
     }
 
     /// The reply of the current turn is cut off: tell the page, stop the brain and the voice.
-    pub(super) fn cut_off(&mut self, by_voice: bool) {
+    pub(super) fn cut_off(&mut self, by: clock::CutBy) {
         let unsent = self.reply.as_ref().is_some_and(|r| !r.brain_done || !r.sentences.is_empty() || !r.held.is_empty());
         self.drop_reply();
         let heard = self.spoken.cut(Instant::now(), unsent, &mut self.history);
         self.emit(ConverseEvent::BargeIn { session: self.id, turn: self.turn, heard });
-        let row = self.track.interrupted(Instant::now(), by_voice);
+        let row = self.track.interrupted(Instant::now(), by);
         self.logged(row);
     }
 

@@ -109,6 +109,7 @@ const MAX_PENDING: usize = 32;
 /// The turn in progress: its clock and what the page and the reply have done so far.
 #[path = "converse_kun.rs"]
 mod kun;
+pub use kun::CutBy;
 
 #[derive(Debug)]
 struct Open {
@@ -131,7 +132,6 @@ struct Open {
 #[derive(Debug)]
 pub struct Tracker {
     hangover: Duration,
-    onset: Duration,
     max_piece: usize,
     model: Option<String>,
     pieces: u32,
@@ -140,12 +140,11 @@ pub struct Tracker {
 }
 
 impl Tracker {
-    /// `hangover`: the pause the detector waits out. `onset`: the speech it needs before it reports speech (a voice
-    /// barge-in began this long before it was seen). `max_piece`: samples at which a piece is cut. `model`: the speech
+    /// `hangover`: the pause the detector waits out. `max_piece`: samples at which a piece is cut. `model`: the speech
     /// model's id for the row.
     #[must_use]
-    pub fn new(hangover: Duration, onset: Duration, max_piece: usize, model: Option<String>) -> Self {
-        Self { hangover, onset, max_piece, model, pieces: 0, closed: VecDeque::new(), open: None }
+    pub fn new(hangover: Duration, max_piece: usize, model: Option<String>) -> Self {
+        Self { hangover, max_piece, model, pieces: 0, closed: VecDeque::new(), open: None }
     }
 
     /// The detector closed a piece of `samples` samples at `at`. Numbered 0, 1, 2, ...; forced when `samples >=
@@ -241,16 +240,16 @@ impl Tracker {
         if o.source.is_some() { self.finish() } else { None }
     }
 
-    /// The reply was cut at `at`, by the person's voice (`by_voice`: `Interrupt` is back-dated by the onset) or by a tap
-    /// or a new turn. Nothing audible: the row now; else it waits for `playing(false)`.
-    pub fn interrupted(&mut self, at: Instant, by_voice: bool) -> Option<TurnRow> {
+    /// The reply was cut at `at` (a voice cut is back-dated to where the speech began). Nothing audible: the row now;
+    /// else it waits for `playing(false)`.
+    pub fn interrupted(&mut self, at: Instant, by: CutBy) -> Option<TurnRow> {
         let o = self.open.as_mut()?;
         if o.cut {
             return None;
         }
         o.cut = true;
-        let from = if by_voice { at.checked_sub(self.onset).unwrap_or(at) } else { at };
-        o.clock.mark(Stage::Interrupt, from);
+        o.kun.cut = Some(by);
+        o.clock.mark(Stage::Interrupt, by.began(at));
         if o.playing { None } else { self.finish() }
     }
 
@@ -289,6 +288,7 @@ impl Tracker {
             early: o.kun.early,
             v: None,
             lag: o.kun.lag,
+            cut: o.kun.cut.map(|c| c.code().to_owned()),
             ms,
         })
     }

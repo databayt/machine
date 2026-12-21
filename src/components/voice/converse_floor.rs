@@ -11,6 +11,7 @@ use super::{
     super::types::{ConverseEvent, SessionEvent},
     Actor, Cmd,
     barge::{self, Rule},
+    clock::CutBy,
     io::Speech,
     screen::Look,
     tap::Piece,
@@ -114,7 +115,7 @@ impl Actor {
         let run = self.barge.take_peak();
         if barge::cuts(&mut self.barged, spoke, self.playing && self.turn > 0, run, Rule::New) {
             self.note_cut(&outs, now);
-            self.cut_off(true);
+            self.cut_off(CutBy::Voice(super::launch::frames(run)));
         }
         self.session.feed_marked(pcm, marks);
     }

@@ -27,6 +27,8 @@ pub struct Counts {
     pub started: usize,
     /// Turns answered in a language other than the page's, by pair (`ar on an en page`).
     pub crossed: BTreeMap<String, usize>,
+    /// Replies cut before any of their sound was heard, by what cut them (`?`: a row from before the code existed).
+    pub unheard: BTreeMap<String, usize>,
 }
 
 fn bump(map: &mut BTreeMap<String, usize>, key: Option<&String>) {
@@ -49,6 +51,9 @@ impl Counts {
         for r in rows.iter().filter(|r| r.mode == TurnMode::Converse) {
             c.turns += 1;
             c.early += usize::from(r.early);
+            if r.ms.first_audio.is_none() && r.ms.interrupt.is_some() {
+                *c.unheard.entry(r.cut.clone().unwrap_or_else(|| "?".to_owned())).or_insert(0) += 1;
+            }
             if let (Some(lang), Some(page)) = (&r.lang, &r.page)
                 && lang != page
             {
@@ -81,6 +86,9 @@ impl Counts {
                 self.early,
                 self.turns
             );
+        }
+        if !self.unheard.is_empty() {
+            let _ = writeln!(out, "  replies cut before any sound: {} of {} turns ({})", self.unheard.values().sum::<usize>(), self.turns, list(&self.unheard));
         }
         if !self.crossed.is_empty() {
             let pairs: Vec<String> = self.crossed.iter().map(|(k, n)| format!("{k}: {n}")).collect();

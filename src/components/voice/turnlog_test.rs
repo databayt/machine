@@ -18,6 +18,7 @@ fn row(mode: TurnMode, ms: StageMs) -> TurnRow {
         early: false,
         v: None,
         lag: None,
+        cut: None,
         ms,
     }
 }
@@ -475,4 +476,15 @@ fn the_report_shows_decode_and_listener_behind_with_n_p50_p90_and_the_maximum() 
     assert!(json.to_string().contains("\"max\":12500"));
     // The measures that have no maximum do not write one.
     assert!(measure(&r, TurnMode::Converse, "transcript").max.is_none());
+}
+
+#[test]
+fn replies_cut_before_any_sound_are_counted_by_what_cut_them() {
+    let cut = |heard: Option<u32>, by: Option<&str>| TurnRow {
+        cut: by.map(str::to_owned),
+        ..row(TurnMode::Converse, StageMs { interrupt: Some(900), first_audio: heard, ..StageMs::default() })
+    };
+    let rows = [cut(None, Some("more")), cut(None, Some("more")), cut(None, None), cut(Some(800), Some("voice"))];
+    let line = Counts::of(&rows).line();
+    assert!(line.contains("replies cut before any sound: 3 of 4 turns (? 1, more 2)"), "{line}");
 }

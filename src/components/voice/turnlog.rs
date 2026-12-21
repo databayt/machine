@@ -172,6 +172,10 @@ pub struct TurnRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(skip)]
     pub lag: Option<u32>,
+    /// Conversation: what ended the reply before its end (`voice`, `words`, `more`, `tap`). Not in `types.ts`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(skip)]
+    pub cut: Option<String>,
     #[serde(default)]
     pub ms: StageMs,
 }
@@ -195,6 +199,7 @@ pub fn clean(row: TurnRow) -> TurnRow {
         source: short_id(row.source),
         gate: short_id(row.gate),
         why: short_id(row.why),
+        cut: short_id(row.cut),
         kun: row.kun.map(KunTiming::cleaned),
         v: None,
         lag: row.lag.map(|x| x.min(MAX_MS)),

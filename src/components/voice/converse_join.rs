@@ -8,7 +8,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::Actor;
+use super::{Actor, clock::CutBy};
 use crate::voice::types::ConverseEvent;
 
 /// A reply older than this is a question of its own, however silent it was.
@@ -34,7 +34,7 @@ impl Actor {
         if let Some(r) = self.reply.take() {
             r.cancel.store(true, std::sync::atomic::Ordering::Release);
         }
-        let row = self.track.interrupted(Instant::now(), false);
+        let row = self.track.interrupted(Instant::now(), CutBy::More);
         self.logged(row);
         (format!("{ask} {text}"), Some(turn))
     }

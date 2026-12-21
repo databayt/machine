@@ -1,6 +1,8 @@
 //! What a turn learns about the brain besides its words: kun's `timing` event and whether the early stream answered. Kept
 //! on the open turn and written into its row. Pure, like the clock; a child of `converse_clock.rs` so it sees `Tracker`.
 
+use std::time::{Duration, Instant};
+
 use super::{
     super::super::turnlog::{KunTiming, StageMs},
     Tracker,
@@ -14,6 +16,39 @@ pub(super) struct Mark {
     /// How far the listener was behind the live audio, and how long the final decode took (ms).
     pub(super) lag: Option<u32>,
     pub(super) decode: Option<u32>,
+    pub(super) cut: Option<CutBy>,
+}
+
+/// What ended a reply before its end, a fixed code in the turn's row (`cut`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CutBy {
+    /// Speech over Kun's audible voice; it had gone on for this long when the cut was made (`converse_barge.rs`).
+    Voice(Duration),
+    /// The words of a new turn came back while the reply was in flight.
+    Words,
+    /// The person had not finished: the new words were joined to the ones before (`converse_join.rs`).
+    More,
+    /// A tap on the orb.
+    Tap,
+}
+
+impl CutBy {
+    pub(super) fn code(self) -> &'static str {
+        match self {
+            Self::Voice(_) => "voice",
+            Self::Words => "words",
+            Self::More => "more",
+            Self::Tap => "tap",
+        }
+    }
+
+    /// When the interruption began, for a cut made at `at`.
+    pub(super) fn began(self, at: Instant) -> Instant {
+        match self {
+            Self::Voice(run) => at.checked_sub(run).unwrap_or(at),
+            _ => at,
+        }
+    }
 }
 
 impl Mark {

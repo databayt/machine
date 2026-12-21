@@ -197,7 +197,7 @@ impl Actor {
                 }
                 Cmd::Interrupt => {
                     if self.reply.is_some() {
-                        self.cut_off(false);
+                        self.cut_off(clock::CutBy::Tap);
                     }
                 }
                 Cmd::Stop => {
