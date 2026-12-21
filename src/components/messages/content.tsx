@@ -18,7 +18,7 @@ import type { Locale } from "@/components/local/config"
 import { tr } from "../chat/config"
 import { useDepartment } from "../menu/use-department"
 import { useOffice } from "../office/state"
-import { mailDraft } from "./actions"
+import { mailDraft, mailDraftEdit } from "./actions"
 import { copy } from "./config"
 import { MailList } from "./list"
 import { ListPlaceholder } from "./list-placeholder"
@@ -37,7 +37,7 @@ import {
   type Selection,
   selectionOf,
 } from "./route"
-import { countLine, folderLabel, stampText } from "./words"
+import { countLine, errorText, folderLabel, sentNotice, stampText } from "./words"
 import MailLoading from "./loading"
 import { type Compose, MessagePane } from "./pane"
 import type { DraftKind } from "./reader"
@@ -45,7 +45,7 @@ import { sourcesOf, sumOf } from "./sources"
 import { useMailContext } from "./use-mail-context"
 import { COL } from "./styles"
 import { type FullProps, type SearchProps } from "./toolbar"
-import type { Draft, MailFolder, MailMessage, Thread } from "./types"
+import type { Draft, MailFolder, MailMessage, Replace, Thread } from "./types"
 const INBOX_ONLY: MailFolder[] = [{ name: "INBOX", label: "INBOX", role: "inbox" }]
 
 export default function Messages({ lang }: { lang: Locale }): React.JSX.Element | null {
@@ -110,7 +110,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
   // Which mailbox a new message leaves from: the open one, else the department's own when connected, else the first connected.
   const own = defaultMailbox(dept)
   const sender = address && connected ? address : picked && connectedList.includes(picked) ? picked : connectedList.includes(own) ? own : (connectedList[0] ?? null)
-  const startCompose = (draft: Draft, from: string, reply?: { uid: number; folder: string }) => {
+  const startCompose = (draft: Draft, from: string, reply?: { uid: number; folder: string }, replace?: Replace) => {
     setNotice(null)
     setCompose({
       id: Date.now(),
@@ -118,6 +118,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
       draft,
       inReplyTo: reply?.uid,
       inReplyFolder: reply?.folder,
+      replace,
     })
   }
   const newMessage = () => (sender ? startCompose({ to: "", subject: "", body: "" }, sender) : setConnecting(address ?? defaultMailbox(dept)))
@@ -130,6 +131,17 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
       return
     }
     startCompose(draft, selected.address, kind === "forward" ? undefined : { uid: selected.uid, folder: selected.folder })
+  }
+
+  // A message in Drafts opens in the composer; rust names the server draft, and sending deletes it.
+  const editDraft = async () => {
+    if (!selected) return
+    try {
+      const open = await mailDraftEdit(selected.address, selected.folder, selected.uid)
+      startCompose(open.draft, selected.address, undefined, open.replace)
+    } catch (e) {
+      setNotice(t(errorText(e)))
+    }
   }
 
   const search: SearchProps = {
@@ -217,10 +229,13 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
           full={fullProps}
           onBack={back}
           onCompose={newMessage}
-          onComposeDone={(filed) => {
-            setNotice(filed === undefined ? null : t(filed ? copy.sentOk : copy.notFiled))
+          onComposeDone={(done) => {
+            const drafted = compose?.replace
+            setNotice(done === undefined ? null : t(sentNotice(done, !!drafted)))
             setCompose(null)
             changed()
+            // The draft is gone from the server: the address still names it, and a read of it would fail.
+            if (done && drafted && !done.draftKept && selected?.folder === drafted.folder && selected.uid === drafted.uid) close()
           }}
           onConnected={() => {
             setConnecting(null)
@@ -232,6 +247,7 @@ export default function Messages({ lang }: { lang: Locale }): React.JSX.Element 
           }}
           onChanged={changed}
           onDraft={draftFrom}
+          onEdit={() => void editDraft()}
           onOpen={(uid) => selected && router.push(hrefFor(selection(selected.address, selected.folder, uid)))}
         />
     </>

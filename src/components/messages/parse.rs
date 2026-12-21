@@ -69,7 +69,7 @@ fn date_of(m: &Message<'_>) -> Option<String> {
     m.date().map(mail_parser::DateTime::to_rfc3339)
 }
 
-fn bracket_all(v: &mail_parser::HeaderValue<'_>) -> Vec<String> {
+pub(super) fn bracket_all(v: &mail_parser::HeaderValue<'_>) -> Vec<String> {
     v.as_text_list()
         .map(|l| l.iter().map(|s| bracket(s)).collect())
         .or_else(|| v.as_text().map(|s| vec![bracket(s)]))
@@ -224,7 +224,7 @@ pub struct Origin {
     pub reply_to: Option<String>,
 }
 
-fn bracket(id: &str) -> String {
+pub(super) fn bracket(id: &str) -> String {
     format!("<{}>", id.trim().trim_start_matches('<').trim_end_matches('>'))
 }
 

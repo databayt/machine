@@ -2,7 +2,7 @@
 
 // The list's header: the folder's name and count, the unread filter, and the
 // mailbox and repo pills (the home composer's select).
-import { ListFilter, MailIcon, PanelLeft, SquarePen } from "lucide-react"
+import { ListFilter, MailIcon, MessageCircleQuestion, PanelLeft, SquarePen } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -25,6 +25,8 @@ export function ListHeader({
   countText,
   unreadOnly,
   onUnreadOnly,
+  needs,
+  onNeeds,
   box,
   onBox,
   mail,
@@ -38,6 +40,9 @@ export function ListHeader({
   countText: string | null
   unreadOnly: boolean
   onUnreadOnly: () => void
+  /** The "Needs an answer" filter: absent where the triage has nothing to say (no file, or not the inbox). */
+  needs?: { on: boolean; count: number }
+  onNeeds: () => void
   /** The mailbox pill's value: a `box` id (`hi`), or null for All. */
   box: string | null
   onBox: (box: string | null) => void
@@ -73,6 +78,21 @@ export function ListHeader({
       >
         <ListFilter />
       </Button>
+      {needs && (
+        <Button
+          type="button"
+          size="sm"
+          variant={needs.on ? "secondary" : "ghost"}
+          aria-pressed={needs.on}
+          aria-label={t(copy.needsAnswerOnly)}
+          title={t(copy.needsAnswerOnly)}
+          onClick={onNeeds}
+          className="gap-1 px-2"
+        >
+          <MessageCircleQuestion aria-hidden />
+          <span className="text-xs">{needs.count}</span>
+        </Button>
+      )}
       <Button type="button" size="icon-sm" variant="ghost" aria-label={t(copy.newMessage)} title={t(copy.newMessage)} onClick={onCompose} className="lg:hidden">
         <SquarePen />
       </Button>

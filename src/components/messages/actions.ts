@@ -2,7 +2,7 @@
 // Errors are stable codes (see words.ts errorText). A password goes in, never comes back.
 import { invoke, isTauri } from "@tauri-apps/api/core"
 
-import type { AccountSettings, CachedPage, Draft, DraftKind, FolderCount, FolderRole, MailAccount, MailFolder, MailMessage, MailPage, MailSettings, Merged, Picked, SendOutcome } from "./types"
+import type { AccountSettings, CachedPage, Draft, DraftKind, EditDraft, FolderCount, FolderRole, MailAccount, MailFolder, MailMessage, MailPage, MailSettings, Merged, Picked, Replace, SendOutcome, TriageItem } from "./types"
 
 export async function mailAccounts(): Promise<MailAccount[]> {
   if (!isTauri()) return []
@@ -41,6 +41,21 @@ export async function mailMerge(parts: { address: string; folder: string; page: 
 /** The compose form's start for a reply, a reply to all or a forward. `stamp` is the message's date as the viewer reads it. */
 export async function mailDraft(kind: DraftKind, message: MailMessage, own: string, stamp: string): Promise<Draft> {
   return invoke<Draft>("plugin:messages|draft", { kind, message, own, stamp })
+}
+
+/** A message of a Drafts folder as the composer's start, with the `replace` that names it on the server. It is not marked read. */
+export async function mailDraftEdit(address: string, folder: string, uid: number): Promise<EditDraft> {
+  return invoke<EditDraft>("plugin:messages|draft_edit", { address, folder, uid })
+}
+
+/** What the mail triage file says about the messages; empty outside the app, or where the file is missing. */
+export async function mailTriage(): Promise<TriageItem[]> {
+  if (!isTauri()) return []
+  try {
+    return await invoke<TriageItem[]>("plugin:messages|triage_items")
+  } catch {
+    return []
+  }
 }
 
 /** One message: text, cleaned HTML, attachments; marks it read unless `peek`. Remote images stay blocked unless `allowRemote`. */
@@ -108,6 +123,8 @@ export async function mailSend(args: {
   inReplyFolder?: string
   /** Paths from `mailAttachPick`. */
   attachments?: string[]
+  /** The server draft this message is sent from: rust deletes it after the send, when it is still that draft. */
+  replace?: Replace
 }): Promise<SendOutcome> {
   return invoke<SendOutcome>("plugin:messages|send", {
     address: args.address,
@@ -121,6 +138,7 @@ export async function mailSend(args: {
     inReplyTo: args.inReplyTo ?? null,
     inReplyFolder: args.inReplyFolder ?? null,
     attachments: args.attachments ?? [],
+    replace: args.replace ?? null,
   })
 }
 

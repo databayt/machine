@@ -3,7 +3,9 @@ use tauri_plugin_dialog::DialogExt as _;
 
 use super::{
     cache::{self, CachedPage},
+    draftsend::Replace,
     drafts::{Draft, DraftKind, Quoted, draft_of},
+    editdraft::{self, EditDraft},
     files, lease,
     merge::{Merged, Part, merge_pages},
     service,
@@ -14,6 +16,7 @@ use super::{
     pool,
     settings::{self, AccountSettings, MailSettings},
     smtp::RealSmtp,
+    triage::{self, TriageItem},
 };
 use crate::profile::OsStore;
 
@@ -139,10 +142,10 @@ async fn attach_pick<R: Runtime>(app: AppHandle<R>) -> Result<Vec<Picked>, MailE
 }
 
 /// Sends as the mailbox and files a copy in Sent. `in_reply_to` is a uid in `in_reply_folder`
-/// (INBOX when absent); `attachments` are paths from `attach_pick`.
+/// (INBOX when absent); `attachments` are paths from `attach_pick`; `replace` is the server draft being sent.
 ///
 /// # Errors
-/// `not_connected`, `bad_address`, `empty`, `too_large`, `bad_password`, `send_password`, `unreachable`, `rejected`, `failed`.
+/// `not_connected`, `bad_address`, `empty`, `too_large`, `bad_password`, `send_password`, `unreachable`, `rejected`, `draft_changed`, `failed`.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)] // one argument per field of the form
 async fn send(
@@ -157,12 +160,13 @@ async fn send(
     in_reply_to: Option<u32>,
     in_reply_folder: Option<String>,
     attachments: Vec<String>,
+    replace: Option<Replace>,
 ) -> Result<SendOutcome, MailError> {
     if let Some(f) = &in_reply_folder {
         clean_folder(f)?;
     }
     let from_name = Some(settings::display_name(&address));
-    let req = SendRequest { address, to, cc, bcc: bcc.unwrap_or_default(), reply_to, subject, body, html, from_name, in_reply_to, in_reply_folder, attachments };
+    let req = SendRequest { address, to, cc, bcc: bcc.unwrap_or_default(), reply_to, subject, body, html, from_name, in_reply_to, in_reply_folder, attachments, replace };
     let out = files::load(&req.attachments, &files::PICKED)?;
     service::send(&OsStore, &RealImap, &RealSmtp, &req, &out).await
 }
@@ -237,10 +241,27 @@ fn draft(kind: DraftKind, message: Quoted, own: String, stamp: String) -> Draft 
     draft_of(kind, &message, &own, &stamp)
 }
 
+/// A message of a Drafts folder as the composer's start, with the `replace` that names it on the server (sent back with `send`,
+/// which deletes the draft once the mail is out). The message is not marked read.
+///
+/// # Errors
+/// `not_connected`, `bad_password`, `unreachable`, `failed` (not a Drafts folder, or no such message).
+#[tauri::command]
+async fn draft_edit(address: String, folder: String, uid: u32) -> Result<EditDraft, MailError> {
+    editdraft::open(&OsStore, &RealImap, &address, &folder, uid).await
+}
+
+/// What the mail triage file says about the messages (empty when the computer has none).
+#[tauri::command(async)]
+#[must_use]
+fn triage_items() -> Vec<TriageItem> {
+    triage::load()
+}
+
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
-        accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread, unread_watch, counts, cached, settings_get, settings_set, merge, draft,
+        accounts, connect, disconnect, folders, list, read, set_seen, move_to, delete, download, attach_pick, send, unread, unread_watch, counts, cached, settings_get, settings_set, merge, draft, draft_edit, triage_items,
     ]
 }

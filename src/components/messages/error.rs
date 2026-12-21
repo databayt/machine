@@ -26,6 +26,9 @@ pub enum MailError {
     Store,
     #[error("failed")]
     Failed,
+    /// The draft being sent is no longer the one that was opened (moved, replaced or removed on the server).
+    #[error("draft_changed")]
+    DraftChanged,
 }
 
 impl MailError {
@@ -43,6 +46,7 @@ impl MailError {
             Self::Rejected => "rejected",
             Self::Store => "store",
             Self::Failed => "failed",
+            Self::DraftChanged => "draft_changed",
         }
     }
 }

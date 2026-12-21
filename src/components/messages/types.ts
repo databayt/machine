@@ -62,6 +62,11 @@ cc?: string, };
 export type DraftKind = "reply" | "replyAll" | "forward";
 
 /**
+ * What the composer starts with for a draft, and which server draft it replaces.
+ */
+export type EditDraft = { draft: Draft, replace: Replace, };
+
+/**
  * How many messages a folder holds and how many of them are unread (`STATUS (MESSAGES UNSEEN)`).
  * `name` is the server's folder name, as in `MailFolder.name`.
  */
@@ -178,13 +183,35 @@ export type Picked = { path: string, name: string, size: number,
 sizeText: string, };
 
 /**
+ * The server draft a message is sent from.
+ */
+export type Replace = { 
+/**
+ * The mailbox the draft is in (the message may be sent from another one).
+ */
+address: string, 
+/**
+ * The server's name of the Drafts folder.
+ */
+folder: string, uid: number, 
+/**
+ * `<id@host>` as it was when the draft was opened. Without one nothing can be checked, so nothing is deleted.
+ */
+messageId: string | null, };
+
+/**
  * What `send` tells the page.
  */
 export type SendOutcome = { 
 /**
  * False when the mail left but its copy could not be put in Sent.
  */
-filed: boolean, };
+filed: boolean, 
+/**
+ * True when the mail was sent from a draft and the draft is still on the server (the delete failed, or the draft
+ * could not be told from another message). The mail is out either way.
+ */
+draftKept: boolean, };
 
 /**
  * One conversation. `items` are newest first and `latest` is the first of them.
@@ -194,3 +221,36 @@ export type Thread = {
  * Stable for the list: the newest message's uid.
  */
 key: number, items: Array<MailRow>, latest: MailRow, unread: number, hasAttachments: boolean, };
+
+/**
+ * What the triage says about one message.
+ */
+export type TriageItem = { 
+/**
+ * One of the two company mailboxes, as an address.
+ */
+address: string, 
+/**
+ * `<id@host>`: how a list row finds its triage. Absent only when the file named a uid alone.
+ */
+messageId: string | null, 
+/**
+ * The uid the writer saw; only a hint, since a uid belongs to one folder.
+ */
+uid: number | null, label: string, 
+/**
+ * The writer says it needs an answer and nobody has answered it.
+ */
+needsAnswer: boolean, 
+/**
+ * RFC 3339 text as the writer wrote it; the list orders by the message's own date, this is for the filter's order.
+ */
+receivedAt: string | null, 
+/**
+ * The company's page in the CRM, only for a well-formed company id.
+ */
+crmUrl: string | null, 
+/**
+ * The state of the draft answer (`ready`, `none`, ...), as the writer named it.
+ */
+draft: string | null, };

@@ -16,6 +16,8 @@ mod actions;
 pub mod cache;
 pub mod clean;
 mod drafts;
+mod draftsend;
+mod editdraft;
 pub mod files;
 pub mod imap;
 mod error;
@@ -36,6 +38,7 @@ mod sizes;
 pub mod smtp;
 mod text;
 mod threads;
+mod triage;
 pub mod watch;
 mod wire;
 

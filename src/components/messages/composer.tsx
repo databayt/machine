@@ -22,7 +22,7 @@ import { FormatBar } from "./composer/format-bar"
 import { type FromOption, FromSelect } from "./composer/from-select"
 import { signatureBlock, textToHtml, wantsSignature } from "./composer/signature"
 import { kindOf, TopBar } from "./composer/toolbar"
-import type { Draft, MailAccount, Picked } from "./types"
+import type { Draft, MailAccount, Picked, Replace } from "./types"
 import { refreshMail } from "./unread"
 import { errorText, splitAddresses } from "./words"
 
@@ -43,6 +43,7 @@ export function Composer({
   draft,
   inReplyTo,
   inReplyFolder,
+  replace,
   onClose,
 }: {
   address: string
@@ -50,8 +51,10 @@ export function Composer({
   draft: Draft
   inReplyTo?: number
   inReplyFolder?: string
-  /** `filed` is set after a send; absent when the draft is discarded. */
-  onClose: (filed?: boolean) => void
+  /** The server draft this form was opened from: it is deleted after a send, and its signature is already in its text. */
+  replace?: Replace
+  /** Set after a send; absent when the draft is discarded. */
+  onClose: (done?: { filed: boolean; draftKept: boolean }) => void
 }) {
   const t = tr(isAr)
   const [to, setTo] = useState(draft.to)
@@ -72,6 +75,7 @@ export function Composer({
   const [settings, setSettings] = useState<MailSetting[] | null>(null)
   const [accounts, setAccounts] = useState<MailAccount[]>([])
 
+  // A draft from the server is finished text: a signature is not added to it, and it is not a quoted reply.
   const quoted = draft.body.trim() !== ""
   const initialHtml = useMemo(() => textToHtml(draft.body), [draft.body])
   const kind = kindOf(inReplyTo, draft.subject)
@@ -92,8 +96,8 @@ export function Composer({
   useEffect(() => {
     if (!editor || settings === null) return
     const mine = settings.find((s) => s.address === from)
-    setSignature(editor, wantsSignature(mine, quoted) ? signatureBlock(mine) : "", quoted ? "after-lead" : "end")
-  }, [editor, settings, from, quoted])
+    setSignature(editor, !replace && wantsSignature(mine, quoted) ? signatureBlock(mine) : "", quoted ? "after-lead" : "end")
+  }, [editor, settings, from, quoted, replace])
 
   const options: FromOption[] = useMemo(() => {
     const addrs = new Set<string>([address])
@@ -135,9 +139,10 @@ export function Composer({
         inReplyTo,
         inReplyFolder,
         attachments: files.map((f) => f.path),
+        replace,
       })
       refreshMail()
-      onClose(out.filed)
+      onClose({ filed: out.filed, draftKept: out.draftKept })
     } catch (err) {
       setError(t(errorText(err)))
       setBusy(false)

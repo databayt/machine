@@ -65,6 +65,7 @@ fn request(html: Option<&str>, body: &str, name: Option<&str>) -> SendRequest {
         in_reply_to: None,
         in_reply_folder: None,
         attachments: Vec::new(),
+        replace: None,
     }
 }
 

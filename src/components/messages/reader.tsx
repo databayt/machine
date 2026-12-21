@@ -5,6 +5,7 @@
 // other messages of its conversation. Remote images stay blocked until "Show images". Trash deletes for
 // good only inside Trash.
 import { useEffect, useState } from "react"
+import { Pencil } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 import type { Locale } from "@/components/local/config"
@@ -18,6 +19,7 @@ import { copy } from "./config"
 import { MailReaderSkeleton } from "./loading"
 import { getBody, putBody } from "./memo"
 import { READER } from "./styles"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { folderByRole, roleOf } from "./route"
 import { errorText, folderLabel } from "./words"
@@ -27,7 +29,10 @@ import { InviteCard } from "../calendar/invite"
 import { MessageHeader } from "./message-header"
 import { AttachmentList, ImagesBanner, LinkedNotes, MessageBody } from "./reader-parts"
 import { ThreadList } from "./thread-list"
+import { rowTriage } from "./triage-pure"
+import { TriageLine } from "./triage-view"
 import { refreshMail } from "./unread"
+import { useTriage } from "./use-triage"
 import { notesCreate, notesLinked } from "../notes/actions"
 import { notesHref } from "../notes/pure"
 import type { NoteFile } from "../notes/types"
@@ -50,6 +55,7 @@ export function Reader({
   onClose,
   onChanged,
   onDraft,
+  onEdit,
   onOpen,
 }: {
   address: string
@@ -69,6 +75,8 @@ export function Reader({
   /** Counts and the list changed (read, moved, marked): ask again. */
   onChanged: () => void
   onDraft: (kind: DraftKind, m: MailMessage) => void
+  /** A message in Drafts opens in the composer to be edited and sent. */
+  onEdit: () => void
   onOpen: (uid: number) => void
 }) {
   const isAr = lang === "ar"
@@ -86,6 +94,7 @@ export function Reader({
   const [known, setKnown] = useState<boolean | null>(null)
   const senderAddr = msg?.from.addr.trim() ?? ""
   const role = roleOf(folders, folder)
+  const triage = rowTriage(useTriage(0), address, messageId)
 
   // Another message (or mailbox) starts blocked again; "Show images" re-reads with them allowed.
   useEffect(() => {
@@ -240,6 +249,18 @@ export function Reader({
       ) : (
         <article className={cn("flex min-h-0 flex-1 flex-col", READER.gap, READER.pad)}>
           <MessageHeader msg={msg} lang={lang} meta={[here && folderLabel(here, lang), when].filter(Boolean).join(" · ")} addable={known === false} busy={busy} onAdd={() => void addSender()} />
+
+          {role === "drafts" && (
+            <div className="bg-muted/50 flex shrink-0 items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm">
+              <span className="text-muted-foreground">{t(copy.drafts)}</span>
+              <Button type="button" size="sm" disabled={busy} onClick={onEdit}>
+                <Pencil aria-hidden />
+                {t(copy.editDraft)}
+              </Button>
+            </div>
+          )}
+
+          {triage && <TriageLine item={triage} isAr={isAr} onError={setNotice} />}
 
           {msg.inviteIcs && <InviteCard ics={msg.inviteIcs} address={address} />}
 

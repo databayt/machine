@@ -12,7 +12,7 @@ import { MailReaderSkeleton } from "./loading"
 import { type DraftKind, Reader } from "./reader"
 import { rowKey } from "./route"
 import { type FullProps, Toolbar, type SearchProps } from "./toolbar"
-import type { Draft, MailFolder, MailMessage, Thread } from "./types"
+import type { Draft, MailFolder, MailMessage, Replace, Thread } from "./types"
 
 export interface Compose {
   id: number
@@ -20,6 +20,8 @@ export interface Compose {
   draft: Draft
   inReplyTo?: number
   inReplyFolder?: string
+  /** Set when the form was opened from a message in Drafts: sending deletes that draft. */
+  replace?: Replace
 }
 
 export function MessagePane({
@@ -39,6 +41,7 @@ export function MessagePane({
   onClose,
   onChanged,
   onDraft,
+  onEdit,
   onOpen,
 }: {
   lang: Locale
@@ -53,11 +56,12 @@ export function MessagePane({
   full: FullProps
   onBack: () => void
   onCompose: () => void
-  onComposeDone: (filed?: boolean) => void
+  onComposeDone: (done?: { filed: boolean; draftKept: boolean }) => void
   onConnected: () => void
   onClose: () => void
   onChanged: () => void
   onDraft: (kind: DraftKind, m: MailMessage) => void
+  onEdit: () => void
   onOpen: (uid: number) => void
 }) {
   const isAr = lang === "ar"
@@ -75,6 +79,7 @@ export function MessagePane({
               draft={compose.draft}
               inReplyTo={compose.inReplyTo}
               inReplyFolder={compose.inReplyFolder}
+              replace={compose.replace}
               onClose={onComposeDone}
             />
           </div>
@@ -102,6 +107,7 @@ export function MessagePane({
           onClose={onClose}
           onChanged={onChanged}
           onDraft={onDraft}
+          onEdit={onEdit}
           onOpen={onOpen}
         />
       ) : (

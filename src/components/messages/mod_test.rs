@@ -155,6 +155,7 @@ fn request(to: &[&str], subject: &str, body: &str, reply: Option<u32>) -> SendRe
         in_reply_to: reply,
         in_reply_folder: None,
         attachments: Vec::new(),
+        replace: None,
     }
 }
 

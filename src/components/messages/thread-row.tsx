@@ -13,13 +13,15 @@ import type { Class, Focus } from "./context"
 import type { MailContext } from "./list"
 import { rowKey } from "./route"
 import { ROW } from "./styles"
-import type { MailRow, Thread } from "./types"
+import { TriageChip } from "./triage-view"
+import type { MailRow, Thread, TriageItem } from "./types"
 import { whenShort, who } from "./words"
 
 export function ThreadRow({
   th,
   focus,
   c,
+  triage,
   lang,
   now,
   isSent,
@@ -33,6 +35,8 @@ export function ThreadRow({
   focus?: Focus
   /** Its department and repo, shown only where the list tags rows. */
   c: Class | null
+  /** What the mail triage says about it, when it says anything. */
+  triage?: TriageItem | null
   lang: Locale
   now: number
   isSent: boolean
@@ -55,7 +59,7 @@ export function ThreadRow({
   const on = !!selected && th.items.some((x) => rowKey(x.address, x.folder, x.uid) === rowKey(selected.address, selected.folder, selected.uid))
   const muted = on ? "text-white/80" : "text-muted-foreground"
   const chip = cn("rounded-full px-1.5 text-[11px] leading-5", on ? "bg-white/20" : "bg-muted text-muted-foreground")
-  const hasChips = !!focus || !!c?.dept || !!c?.repo
+  const hasChips = !!focus || !!c?.dept || !!c?.repo || !!triage
   return (
     <li className={ROW.item}>
       <button
@@ -91,6 +95,7 @@ export function ThreadRow({
           )}
           {hasChips && (
             <span className="mt-0.5 flex flex-wrap items-center gap-1">
+              {triage && <TriageChip item={triage} isAr={lang === "ar"} on={on} />}
               {focus?.reasons.map((r) => (
                 <span key={r} className={chip}>
                   {r === "sprint" && focus.issue ? <bdi dir="ltr">{`#${focus.issue.split("#").pop()} · `}</bdi> : null}

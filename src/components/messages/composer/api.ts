@@ -1,7 +1,7 @@
 // composer — the mail commands this screen needs beyond what the page already imports: the per-account settings
 // (display name, signature) and the rich send.
 import * as actions from "../actions"
-import type { SendOutcome } from "../types"
+import type { Replace, SendOutcome } from "../types"
 
 export interface MailSetting {
   address: string
@@ -41,6 +41,7 @@ export interface SendArgs {
   inReplyTo?: number
   inReplyFolder?: string
   attachments: string[]
+  replace?: Replace
 }
 
 export function sendMail(args: SendArgs): Promise<SendOutcome> {

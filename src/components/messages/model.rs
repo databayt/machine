@@ -237,10 +237,14 @@ pub struct Picked {
 
 /// What `send` tells the page.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "messages/types.ts")]
 pub struct SendOutcome {
     /// False when the mail left but its copy could not be put in Sent.
     pub filed: bool,
+    /// True when the mail was sent from a draft and the draft is still on the server (the delete failed, or the draft
+    /// could not be told from another message). The mail is out either way.
+    pub draft_kept: bool,
 }
 
 /// A mailbox's login: held only for the length of one call, never printed.
@@ -280,4 +284,7 @@ pub struct SendRequest {
     pub in_reply_folder: Option<String>,
     /// Paths the picker returned (`attach_pick`); anything else is refused.
     pub attachments: Vec<String>,
+    /// The server draft this message was made from: it is deleted after a successful send, and its thread headers are kept.
+    #[serde(default)]
+    pub replace: Option<super::draftsend::Replace>,
 }

@@ -10,6 +10,8 @@ use lettre::{
 use crate::profile::SecretStore;
 
 use super::{
+    draftsend,
+    editdraft::Held,
     files::OutFile,
     model::{MAX_BODY_BYTES, MAX_RECIPIENTS, MAX_SUBJECT_CHARS, MailError, SendOutcome, SendRequest, clean_folder},
     outhtml,
@@ -46,10 +48,19 @@ fn message_id() -> String {
 ///
 /// # Errors
 /// `bad_address`, `empty`, `too_large`.
-pub fn build(
+pub fn build(from: &str, req: &SendRequest, origin: Option<&parse::Origin>, files: &[OutFile]) -> Result<Message, MailError> {
+    build_in(from, req, origin, None, files)
+}
+
+/// `build`, and the thread headers of a draft being sent (`held`): kept as the draft wrote them, the subject left as typed.
+///
+/// # Errors
+/// `bad_address`, `empty`, `too_large`.
+pub(super) fn build_in(
     from: &str,
     req: &SendRequest,
     origin: Option<&parse::Origin>,
+    held: Option<&Held>,
     files: &[OutFile],
 ) -> Result<Message, MailError> {
     let to = recipients(&req.to)?;
@@ -99,6 +110,18 @@ pub fn build(
             b = b.references(refs.join(" "));
         }
     }
+    if let (None, Some(h)) = (origin, held) {
+        if let Some(id) = &h.in_reply_to {
+            b = b.in_reply_to(id.clone());
+            let mut refs = h.references.clone();
+            if !refs.contains(id) {
+                refs.push(id.clone());
+            }
+            b = b.references(refs.join(" "));
+        } else if !h.references.is_empty() {
+            b = b.references(h.references.join(" "));
+        }
+    }
     let b = b.subject(subject);
     let rich = html.map(|h| MultiPart::alternative_plain_html(text.clone(), h));
     if files.is_empty() {
@@ -124,7 +147,10 @@ pub fn build(
 /// Sends as the mailbox, then files a copy in Sent.
 ///
 /// # Errors
-/// `not_connected`, `bad_address`, `empty`, `too_large`, `bad_password`, `send_password`, `unreachable`, `rejected`.
+/// `not_connected`, `bad_address`, `empty`, `too_large`, `bad_password`, `send_password`, `unreachable`, `rejected`, and
+/// `draft_changed` (before anything is sent) when the draft being sent is no longer on the server as it was opened.
+///
+/// A message sent from a draft deletes that draft afterwards; a failed send leaves it.
 pub async fn send(
     store: &impl SecretStore,
     imap: &impl Imap,
@@ -143,7 +169,12 @@ pub async fn send(
         }
         None => None,
     };
-    let message = build(&c.address, req, origin.as_ref(), files)?;
+    // A draft is read back and checked before it is trusted for its headers; a changed mailbox stops the send here.
+    let held = match &req.replace {
+        Some(r) => draftsend::verify(store, imap, r).await?,
+        None => None,
+    };
+    let message = build_in(&c.address, req, origin.as_ref(), held.as_ref(), files)?;
     let copy = message.formatted();
     smtp.send(&smtp_creds(store, &req.address)?, message).await?;
     // The mail is gone; a failed copy must not look like a failed send.
@@ -152,5 +183,10 @@ pub async fn send(
     if let Some((folder, uid)) = answered {
         let _ = imap.set_answered(&c, &folder, uid).await;
     }
-    Ok(SendOutcome { filed: copied })
+    // Last, and checked again: the mail is out whether or not the draft goes.
+    let draft_kept = match &req.replace {
+        Some(r) => !draftsend::remove(store, imap, r).await,
+        None => false,
+    };
+    Ok(SendOutcome { filed: copied, draft_kept })
 }

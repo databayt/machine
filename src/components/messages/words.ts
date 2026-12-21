@@ -7,6 +7,8 @@ import type { MailFolder, Party } from "./types.ts"
 const moreErrors = {
   // Seen as SMTP 535 while the same password still reads the mailbox: the host has the account's sending shut, not a typo.
   send_password: { en: "This mailbox can't send yet: the mail host refused it. Reading still works.", ar: "لا يمكن الإرسال من هذا البريد بعد: رفضه مزوّد البريد. القراءة تعمل." },
+  // The draft being sent is not the one that was opened: nothing was sent.
+  draft_changed: { en: "This draft changed on the server. Nothing was sent: close it and open it again.", ar: "تغيّرت هذه المسودة على الخادم. لم يُرسل شيء: أغلقها وافتحها من جديد." },
 } satisfies Record<string, Text>
 
 /** The words for an error from rust. Anything unknown is the general failure; a password is never in it. */
@@ -64,4 +66,13 @@ export function folderLabel(f: MailFolder, lang: "ar" | "en"): string {
   const role = f.role === "other" ? null : copy[f.role]
   if (role) return role[lang]
   return f.label.split(/[/.]/).pop() || f.label
+}
+
+/** What the form says after a send. A message sent from a draft also says what became of the draft: the mail is out either way. */
+export function sentNotice(done: { filed: boolean; draftKept: boolean }, fromDraft: boolean): Text {
+  const filed = done.filed ? copy.sentOk : copy.notFiled
+  if (!fromDraft) return filed
+  const draft = done.draftKept ? copy.draftKept : copy.draftGone
+  // "Sent." and "Sent. The draft ..." already say it; only a missing copy in Sent adds its line.
+  return done.filed ? draft : { en: `${copy.notFiled.en} ${draft.en}`, ar: `${copy.notFiled.ar} ${draft.ar}` }
 }

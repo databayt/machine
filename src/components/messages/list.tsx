@@ -25,6 +25,8 @@ import { ListHeader } from "./list-header"
 import { useListData } from "./use-list"
 import { MailListSkeleton } from "./loading"
 import { ThreadRow } from "./thread-row"
+import { needsAnswer, needsCount, threadTriage } from "./triage-pure"
+import { useTriage } from "./use-triage"
 import { classifyThread, type Class, type Ctx, type Focus, needsYou } from "./context"
 import { rowKey } from "./route"
 import { REPO_KEY, remember, remembered } from "./remember"
@@ -102,14 +104,24 @@ export function MailList({
   const repoValue = repo === "all" || !mail || mail.repos.some((r) => r.name === repo) ? repo : "all"
   const filtered = repoValue !== "all"
 
+  // The triage file's "Needs an answer" filter: only in an inbox, and only where the file says anything. It reads as deep as
+  // the repo filter does, so the oldest unanswered messages are not hidden on page two.
+  const triage = useTriage(tick)
+  const [needsOnly, setNeedsOnly] = useState(false)
+  const addresses = useMemo(() => sources.map((s) => s.address), [sources])
+  const needCount = needsCount(triage, addresses)
+  const showNeeds = role === "inbox" && !isSent && triage.size > 0
+  const needsOn = needsOnly && showNeeds
+  const deep = filtered || needsOn
+
   // A new folder, mailbox, search or filter starts at the first page (the page belongs to the base it was set under).
-  const base = `${key}\u0001${query}\u0001${filtered}`
+  const base = `${key}\u0001${query}\u0001${deep}`
   const [paged, setPaged] = useState({ base: "", n: 0 })
   const page = paged.base === base ? paged.n : 0
   const setPage = (n: number) => setPaged({ base, n })
 
   // What shows now, and why there is nothing to show (see use-list).
-  const { data, error } = useListData(sources, query, page, filtered, isAr, tick)
+  const { data, error } = useListData(sources, query, page, deep, isAr, tick)
 
   const all: Thread[] = useMemo(() => data?.threads ?? [], [data])
   useEffect(() => onThreads(all), [all, onThreads])
@@ -128,9 +140,10 @@ export function MailList({
     [all, classes, repoValue],
   )
   const incoming = role === "inbox" || (role === "archive" && filtered)
-  const needs = useMemo(() => (ctx && incoming && !query && !isSent ? needsYou(kept, ctx) : []), [ctx, incoming, query, isSent, kept])
+  const needs = useMemo(() => (ctx && incoming && !query && !isSent && !needsOn ? needsYou(kept, ctx) : []), [ctx, incoming, query, isSent, kept, needsOn])
   const needsKeys = new Set(needs.map((n) => rowKey(n.thread.latest.address, n.thread.latest.folder, n.thread.latest.uid)))
-  const rest = (unreadOnly ? kept.filter((th) => th.unread > 0) : kept).filter((th) => !needsKeys.has(rowKey(th.latest.address, th.latest.folder, th.latest.uid)))
+  const pool = unreadOnly ? kept.filter((th) => th.unread > 0) : kept
+  const rest = (needsOn ? needsAnswer(pool, triage) : pool).filter((th) => !needsKeys.has(rowKey(th.latest.address, th.latest.folder, th.latest.uid)))
   const tags = !filtered && !!ctx && !isSent
 
   // Warm the bodies of messages already read: the one the pointer rests on (120 ms) and the three after the open one.
@@ -156,6 +169,7 @@ export function MailList({
       th={th}
       focus={focus}
       c={tags ? classOf(th) : null}
+      triage={threadTriage(triage, th)}
       lang={lang}
       now={now}
       isSent={isSent}
@@ -176,6 +190,8 @@ export function MailList({
           countText={countText}
           unreadOnly={unreadOnly}
           onUnreadOnly={() => setUnreadOnly((v) => !v)}
+          needs={showNeeds ? { on: needsOn, count: needCount } : undefined}
+          onNeeds={() => setNeedsOnly((v) => !v)}
           box={box}
           onBox={onBox}
           mail={mail}
@@ -203,7 +219,7 @@ export function MailList({
         ) : data === null ? (
           <MailListSkeleton />
         ) : rest.length === 0 && needs.length === 0 ? (
-          <p className="text-muted-foreground px-4 py-3 text-sm">{t(query || filtered ? copy.noResults : copy.empty)}</p>
+          <p className="text-muted-foreground px-4 py-3 text-sm">{t(query || deep ? copy.noResults : copy.empty)}</p>
         ) : (
           <>
             {needs.length > 0 && (
@@ -216,7 +232,7 @@ export function MailList({
           </>
         )}
 
-        {!filtered && (page > 0 || data?.hasMore) && (
+        {!deep && (page > 0 || data?.hasMore) && (
           <div className="flex gap-1 px-3 py-2">
             {page > 0 && (
               <Button variant="ghost" size="sm" onClick={() => setPage(page - 1)}>
