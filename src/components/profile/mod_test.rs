@@ -482,22 +482,26 @@ fn person(kun: &std::path::Path, file: &str, body: &str) {
 }
 
 #[test]
-fn a_computer_signed_in_under_another_github_login_gets_the_persons_profile() {
+fn a_computer_signed_in_under_another_github_login_is_its_person_and_keeps_its_access() {
     let kun = kun();
-    person(kun.path(), "moed", r#"{"login":"moed","github":"MoedCK","departments":["sales"],"repos":["kun"],"access":{"code":"read","engine":false}}"#);
+    person(kun.path(), "moed", r#"{"login":"moed","name":"M","github":"MoedCK","driver":"claude","departments":["sales"],"repos":["kun"],"access":{"code":"read","engine":false},"hidden":["skill:funnel"]}"#);
     let r = resolve_in(kun.path(), "moedck", DriverKind::Codex).unwrap();
-    assert!(r.explicit, "the person's profile applies, not full access");
+    let before = resolve_in(kun.path(), "someone", DriverKind::Codex).unwrap();
     // `login` is the person's (kun answers under it); `github` is the login this computer signed in with.
-    assert_eq!((r.profile.login.as_str(), r.profile.github.as_str()), ("moed", "moedck"));
-    assert_eq!(r.profile.departments.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), ["sales"]);
-    assert!(!r.profile.access.engine);
-    // an exact file still wins over an alias
+    assert_eq!((r.profile.login.as_str(), r.profile.github.as_str(), r.profile.name.as_str()), ("moed", "moedck", "M"));
+    // nothing else changes: the same departments, access, agent and hidden list as before the match
+    assert_eq!((&r.profile.departments, r.profile.access, r.profile.driver, &r.profile.hidden), (&before.profile.departments, Access::FULL, DriverKind::Codex, &before.profile.hidden));
+    assert!(!r.explicit && !r.driver_locked);
+    // and what it stored stays under the login it signed in with
+    assert_eq!(super::account(&r, "K"), "moedck/K");
+    // an exact file is used as it is, under its own login
     let own = resolve_in(kun.path(), "moed", DriverKind::Codex).unwrap();
-    assert_eq!((own.profile.login.as_str(), own.profile.github.as_str()), ("moed", "MoedCK"));
+    assert_eq!((own.profile.login.as_str(), own.profile.github.as_str(), own.explicit), ("moed", "MoedCK", true));
+    assert_eq!(super::account(&own, "K"), "moed/K");
 }
 
 #[test]
-fn an_alias_never_grants_the_engine_or_the_host_and_never_guesses() {
+fn the_engine_mac_two_claims_and_a_misnamed_file_name_nobody() {
     let kun = kun();
     person(kun.path(), "boss", r#"{"login":"boss","github":"boss-gh","departments":["sales"],"access":{"engine":true}}"#);
     person(kun.path(), "host", r#"{"login":"host","github":"host-gh","departments":["sales"],"access":{"host":true}}"#);

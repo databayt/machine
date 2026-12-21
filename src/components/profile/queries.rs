@@ -94,11 +94,11 @@ fn default_os() -> String {
     std::env::consts::OS.to_owned()
 }
 
-/// The text of the one profile in `machines/` whose `github` field is `github` (any case), for a computer signed in under a GitHub
-/// login that has no file of its own (kun#568). Never a file that grants the engine or the host, never when two files claim the login,
-/// and the file must be named after its own `login`.
-fn alias_file(kun: &Path, github: &str) -> Option<String> {
-    let mut found: Vec<String> = Vec::new();
+/// The login and name of the one person in `machines/` whose `github` field is `github` (any case), for a computer signed in under a
+/// GitHub login that has no file of its own (kun#568): kun answers such a computer under the person's login. Never the engine Mac's
+/// person, never when two files claim the login, and the file must be named after its own `login`.
+fn person_of(kun: &Path, github: &str) -> Option<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
     for entry in fs::read_dir(kun.join("machines")).ok()?.flatten() {
         let path = entry.path();
         if path.extension().is_none_or(|e| e != "json") || !path.is_file() {
@@ -106,17 +106,18 @@ fn alias_file(kun: &Path, github: &str) -> Option<String> {
         }
         let Ok(text) = fs::read_to_string(&path) else { continue };
         let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
-        let named = v["login"].as_str().is_some_and(|l| path.file_stem().is_some_and(|s| s == l));
+        let Some(login) = v["login"].as_str().filter(|l| valid_login(l) && path.file_stem().is_some_and(|s| s == *l)) else { continue };
         let power = |k: &str| v["access"][k].as_bool().unwrap_or(false);
-        if named && v["github"].as_str().is_some_and(|g| g.eq_ignore_ascii_case(github)) && !power("engine") && !power("host") {
-            found.push(text);
+        if v["github"].as_str().is_some_and(|g| g.eq_ignore_ascii_case(github)) && !power("engine") && !power("host") {
+            found.push((login.to_owned(), v["name"].as_str().unwrap_or_default().to_owned()));
         }
     }
     (found.len() == 1).then(|| found.remove(0))
 }
 
 /// Loads the profile for `login` from `<kun>/machines/`. No login or no file gives the full-access
-/// default over every department that ships a pack.
+/// default over every department that ships a pack; when another profile names `login` as its `github`, the default carries that
+/// person's login and name and nothing else of theirs, so the computer keeps the access it had.
 ///
 /// # Errors
 /// On an invalid login, or a profile file that exists but is damaged or names unsafe values.
@@ -125,16 +126,17 @@ pub fn resolve_in(
     login: &str,
     fallback_driver: DriverKind,
 ) -> Result<Resolved, ProfileError> {
-    let default = || -> Result<Resolved, ProfileError> {
+    let default = |person: Option<(String, String)>| -> Result<Resolved, ProfileError> {
         let departments = pack::departments_in(kun)
             .iter()
             .map(|d| department(kun, d, &[]))
             .collect::<Result<Vec<_>, _>>()?;
+        let (person, name) = person.unwrap_or_else(|| (login.to_owned(), String::new()));
         Ok(Resolved {
             profile: MachineProfile {
-                login: login.to_owned(),
+                login: person,
                 github: login.to_owned(),
-                name: String::new(),
+                name,
                 os: default_os(),
                 driver: fallback_driver,
                 department: departments.first().map(|d| d.name.clone()).unwrap_or_default(),
@@ -150,25 +152,19 @@ pub fn resolve_in(
         })
     };
     if login.is_empty() {
-        return default();
+        return default(None);
     }
     if !valid_login(login) {
         return Err(ProfileError::BadLogin);
     }
     let corrupt = |why: String| ProfileError::Corrupt(login.to_owned(), why);
-    let (text, aliased) = match fs::read_to_string(kun.join("machines").join(format!("{login}.json"))) {
-        Ok(t) => (t, false),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => match alias_file(kun, login) {
-            Some(t) => (t, true),
-            None => return default(),
-        },
+    let text = match fs::read_to_string(kun.join("machines").join(format!("{login}.json"))) {
+        Ok(t) => t,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return default(person_of(kun, login)),
         Err(e) => return Err(corrupt(e.to_string())),
     };
     let raw: RawProfile = serde_json::from_str(&text).map_err(|e| corrupt(e.to_string()))?;
-    if !aliased && raw.login != login {
-        return Err(corrupt(format!("login field is `{}`", raw.login)));
-    }
-    if aliased && !valid_login(&raw.login) {
+    if raw.login != login {
         return Err(corrupt(format!("login field is `{}`", raw.login)));
     }
     if let Some(bad) = raw
@@ -199,8 +195,7 @@ pub fn resolve_in(
     let a = raw.access;
     Ok(Resolved {
         profile: MachineProfile {
-            // An aliased computer is signed in under its own GitHub login; the profile's `login` stays the person's.
-            github: if aliased { login.to_owned() } else { raw.github.filter(|g| !g.is_empty()).unwrap_or_else(|| raw.login.clone()) },
+            github: raw.github.filter(|g| !g.is_empty()).unwrap_or_else(|| raw.login.clone()),
             login: raw.login,
             name: raw.name,
             os: if raw.os.is_empty() {

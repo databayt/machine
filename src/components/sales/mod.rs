@@ -117,3 +117,7 @@ mod out_tests;
 #[cfg(test)]
 #[path = "words_test.rs"]
 mod words_tests;
+
+#[cfg(test)]
+#[path = "live_test.rs"]
+mod live_tests;

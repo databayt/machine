@@ -4,8 +4,11 @@ use super::{
     types::{ProfileError, Resolved},
 };
 
+/// `<login>/<name>`. A computer with no profile of its own keeps the login it signed in with, also when it answers as a person
+/// ([`super::resolve_in`]): what it stored before stays where it was.
 pub(crate) fn account(resolved: &Resolved, name: &str) -> String {
-    format!("{}/{name}", resolved.profile.login)
+    let p = &resolved.profile;
+    format!("{}/{name}", if resolved.explicit { &p.login } else { &p.github })
 }
 
 fn allowed(resolved: &Resolved, name: &str) -> Result<(), ProfileError> {
