@@ -379,7 +379,7 @@ fn a_run_may_use_only_the_repos_the_profile_lists_unless_it_has_engine_access() 
     .unwrap();
     let load = |login: &str| resolve_in(kun.path(), login, DriverKind::Claude).unwrap().profile;
     let all: Vec<String> = crate::chat::repo_menu::REPOS.iter().map(|r| (*r).to_owned()).collect();
-    assert_eq!(all.len(), 8);
+    assert_eq!(all.len(), 9);
 
     // No login, or no file: the full-access default allows the whole menu.
     let none = load("");

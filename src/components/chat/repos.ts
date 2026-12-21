@@ -1,4 +1,5 @@
 // chat — the repository menu's pure side (node --test src/components/chat/repos.test.ts).
+import type { Copy } from "./config.ts"
 import type { RepoEntry } from "./types.ts"
 
 /** What the menu shows for a repo: its word when the registry has one, else its name. */
@@ -16,4 +17,15 @@ export function filterRepos(entries: readonly RepoEntry[], current: string, quer
   return entries.filter(
     (e) => e.name !== current && (!q || e.name.toLowerCase().includes(q) || (e.word ?? "").toLowerCase().includes(q)),
   )
+}
+
+/** GitHub answers "not found" for a private repo the person cannot open, and git asks for a name it is never given. */
+const NO_ACCESS = /repository .*not found|could not read username|terminal prompts disabled|authentication failed|error: 403|permission denied/i
+
+/** Why picking a repo that is not here failed, in one sentence: no access on GitHub, or the clone itself. */
+export function cloneWhy(error: unknown): Copy {
+  const text = error && typeof error === "object" && "message" in error ? String(error.message) : String(error)
+  return NO_ACCESS.test(text)
+    ? { en: "You do not have access to this repository on GitHub. Ask Abdout.", ar: "ليس لديك إذن لفتح هذا المستودع على GitHub. اطلبه من عبدوت." }
+    : { en: "The repository could not be downloaded. Check the connection and pick it again.", ar: "تعذّر تنزيل المستودع. تحقق من الاتصال ثم اختره مرة أخرى." }
 }

@@ -377,7 +377,7 @@ fn a_repo_limits_the_run_to_that_repo_and_must_be_on_the_menu_and_cloned() {
 #[test]
 fn the_menu_is_the_fixed_databayt_list_with_hogwarts_first() {
     let names: Vec<String> = repo_menu::menu().into_iter().map(|e| e.name).collect();
-    assert_eq!(names, ["hogwarts", "mkan", "codebase", "kun", "machine", "marketing", "crm", "catalog"]);
+    assert_eq!(names, ["hogwarts", "mkan", "codebase", "kun", "machine", "marketing", "crm", "catalog", "bizra"]);
     assert_eq!(names.first().map(String::as_str), Some(repo_menu::FIRST));
     assert!(repo_menu::menu().iter().all(|e| e.word.is_none()));
     assert!(repo_menu::on_menu("crm") && !repo_menu::on_menu("souq"));

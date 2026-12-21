@@ -15,9 +15,9 @@ import { getProfile, type MachineProfile } from "../profile/actions";
 import { loadSettings, saveSettings } from "../settings/actions";
 import type { DeptHealth } from "../pack/health";
 import { listBlocks, repoMenu } from "./actions";
-import { tr } from "./config";
+import { tr, type Copy } from "./config";
 import { DepartmentSelect, row, trigger } from "./department-select";
-import { filterRepos, pickRepo, repoLabel } from "./repos";
+import { cloneWhy, filterRepos, pickRepo, repoLabel } from "./repos";
 import { RepoIcon } from "./repo-logo";
 import type { BlockEntry, RepoEntry } from "./types";
 
@@ -199,6 +199,7 @@ export function ContextLine({
   const [repoOpen, setRepoOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [cloning, setCloning] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Copy | null>(null);
   const departments = profile?.departments ?? [];
   const current = departments.find((d) => d.name === dept);
   if (!current) return null;
@@ -208,8 +209,9 @@ export function ContextLine({
     setRepoOpen(false);
     setQuery("");
     setCloning(local && !local.has(r) ? r : null);
+    setFailed(null);
     onRepo(r)
-      .catch(() => {})
+      .catch((e: unknown) => setFailed(cloneWhy(e)))
       .finally(() => setCloning(null));
   };
   const remote = (r: string) => local !== null && !local.has(r);
@@ -280,7 +282,7 @@ export function ContextLine({
         </PopoverContent>
       </Popover>
       )}
-
+      {failed && <span role="alert" className="min-w-0 text-xs text-destructive">{t(failed)}</span>}
     </div>
   );
 }
