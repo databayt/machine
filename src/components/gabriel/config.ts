@@ -4,7 +4,6 @@ export const copy = {
   planning: { en: "Jibril is planning…", ar: "جبريل يخطّط…" },
   after: { en: "after", ar: "بعد" },
   needsYes: { en: "needs your yes", ar: "تحتاج موافقتك" },
-  open: { en: "Open as issues", ar: "افتحها كمشكلات" },
   opening: { en: "Opening…", ar: "جارٍ الفتح…" },
   cancel: { en: "Cancel", ar: "إلغاء" },
   retry: { en: "Retry", ar: "أعد المحاولة" },
@@ -21,6 +20,8 @@ export const copy = {
     review: { en: "in review", ar: "قيد المراجعة" },
     blocked: { en: "blocked", ar: "متوقفة" },
     ready: { en: "ready", ar: "جاهزة" },
+    failed: { en: "failed", ar: "فشلت" },
+    stopped: { en: "stopped", ar: "أُوقفت" },
   },
 } as const
 

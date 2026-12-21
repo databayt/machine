@@ -4,11 +4,11 @@ use super::{config::MAX_ASK_CHARS, types::GabrielError};
 
 // ── pure: validation ────────────────────────────────────────────────────────
 
-/// The ask, trimmed: 1 to 4000 characters. A bare `next` or `status` is refused: the script would read it as a subcommand.
+/// The ask, trimmed: 1 to 4000 characters. A bare `next`, `status`, `stop` or `sweep` is refused: the script would read it as a subcommand.
 pub(crate) fn clean_ask(raw: &str) -> Result<String, GabrielError> {
     let t = raw.trim();
     let n = t.chars().count();
-    if n == 0 || n > MAX_ASK_CHARS || matches!(t, "next" | "status") {
+    if n == 0 || n > MAX_ASK_CHARS || matches!(t, "next" | "status" | "stop" | "sweep") {
         return Err(GabrielError::BadAsk);
     }
     Ok(t.to_owned())
@@ -55,4 +55,14 @@ pub(crate) fn plan_args(ask: &str, repo: Option<&str>, dry: bool, steps_file: Op
 /// The arguments after the script for `plan status`.
 pub(crate) fn status_args(parent: &str) -> Vec<String> {
     ["plan", "status", "--json", "--", parent].map(String::from).to_vec()
+}
+
+/// The arguments after the script for `plan next`.
+pub(crate) fn next_args(parent: &str) -> Vec<String> {
+    ["plan", "next", "--json", "--", parent].map(String::from).to_vec()
+}
+
+/// The arguments after the script for `plan stop`: the step whose run was ended.
+pub(crate) fn stop_args(step: &str) -> Vec<String> {
+    ["plan", "stop", "--json", "--", step].map(String::from).to_vec()
 }

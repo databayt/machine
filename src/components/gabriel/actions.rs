@@ -7,7 +7,8 @@ use super::{
     parse::{Parsed, parse_opened, parse_status},
     plans::{load_plan, plans_dir, save_plan, write_atomic},
     run::{dry_plan, explain, run_script},
-    types::{GabrielError, PlanOpened, PlanPreview, PlanStatus},
+    runner,
+    types::{GabrielError, PlanOpened, PlanPreview, PlanRun, PlanStatus},
     validation::{clean_ask, plan_args, status_args, valid_parent, valid_plan_id, valid_repo},
 };
 
@@ -63,19 +64,46 @@ async fn gabriel_open(id: String) -> Result<PlanOpened, GabrielError> {
     Ok(opened)
 }
 
+fn parent_of(raw: &str) -> Result<String, GabrielError> {
+    let parent = raw.trim();
+    if valid_parent(parent) { Ok(parent.to_owned()) } else { Err(GabrielError::BadParent) }
+}
+
 /// `gabriel_status` — how far a plan's child issues have got.
 #[tauri::command]
 async fn gabriel_status(parent: String) -> Result<PlanStatus, GabrielError> {
-    let parent = parent.trim().to_owned();
-    if !valid_parent(&parent) {
-        return Err(GabrielError::BadParent);
-    }
+    let parent = parent_of(&parent)?;
     let (stdout, stderr, ok) = run_script(status_args(&parent), STATUS_TIMEOUT).await?;
     explain(parse_status(&stdout), &stdout, &stderr, ok)
+}
+
+/// `gabriel_run` — runs an opened plan's steps, one after another, or one step for each press (`once`). A plan that is already
+/// running goes on as it is.
+#[tauri::command]
+async fn gabriel_run(parent: String, once: bool) -> Result<PlanRun, GabrielError> {
+    let parent = parent_of(&parent)?;
+    // A step commits: a profile that only reads code never starts one.
+    let now = crate::profile::current().map_err(|e| GabrielError::Failed(e.to_string()))?;
+    if now.profile.access.code == crate::profile::CodeAccess::Read {
+        return Err(GabrielError::ReadOnly);
+    }
+    Ok(runner::start(&parent, once))
+}
+
+/// `gabriel_stop` — ends the step that is running; the ones already done stay done.
+#[tauri::command]
+async fn gabriel_stop(parent: String) -> Result<Option<PlanRun>, GabrielError> {
+    Ok(runner::stop(&parent_of(&parent)?).await)
+}
+
+/// `gabriel_run_state` — where a plan's run stands; nothing when this app has not run it.
+#[tauri::command]
+async fn gabriel_run_state(parent: String) -> Result<Option<PlanRun>, GabrielError> {
+    Ok(runner::state_of(&parent_of(&parent)?))
 }
 
 /// This feature's commands. They stay private to the file: Tauri exports a crate-wide macro for any other
 /// visibility, and two features may both have a `list`.
 pub(super) fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![gabriel_plan, gabriel_open, gabriel_status]
+    tauri::generate_handler![gabriel_plan, gabriel_open, gabriel_status, gabriel_run, gabriel_stop, gabriel_run_state]
 }

@@ -25,7 +25,7 @@ Gabriel today is a narrow boundary to kun's planner:
 
 - `answer`: greetings and small talk only. No agent starts.
 - `delegate`: a department and a route (`quick`, `do`, `plan`). The gate's own department and formula always stand; the front layer fills only what the gate left open.
-- `split`: opens the existing split card. Issues open only when a person presses Open as issues. A private department is never offered a split, because its steps become public issues.
+- `split`: opens the existing split card. Issues open only when a person presses Accept and run, or Open issues only. After Accept, `gabriel/runner.rs` calls `plan next` until the plan is done or stops; the chat's mode decides whether each step waits for a press. A private department is never offered a split, because its steps become public issues.
 - `unsure`: the old path.
 
 For a loose text it also writes a brief that keeps the person's own words, which replaces the Sonnet `refine`. Any failure (offline, the 12-second limit, the cap, the setting off) is the old path, so a send is never lost. When a repository is chosen, the split card asks Haiku for the steps; they pass `validateSteps` like the planner's. Without a repository, or if that fails, `gabriel.mjs plan --dry` runs as before. The front layer may read private first messages (decided 2026-12-07); the worker that does private work is unchanged. The setting is one row in Settings → General: Haiku (the default), This computer, Both or Off. The cost is $10 a month for the whole team from the plan's included credits: the server stops at $9.50 and each login has 200 calls a day. Decision and measured numbers: kun `.claude/memory/decisions/2026-12-07-chat-front-layer-haiku.md`. Gabriel still proposes and Machine still validates.

@@ -29,7 +29,7 @@ export const GABRIEL: Page[] = [
             B("one", "واحد", [S("end", "It goes straight to the department, never split", "تذهب مباشرة إلى القسم دون تقسيم")]),
             B("several", "عدة", [S("step", "Gabriel shows a plan: a parent issue and up to 8 steps", "يعرض جبريل خطة: قضية أماً وحتى 8 خطوات")]),
           ]),
-          S("step", "Nothing opens until you press Open as issues", "لا يُفتح شيء حتى تضغط «افتحها كمشكلات»"),
+          S("step", "Nothing opens until you press Accept and run, or Open issues only", "لا يُفتح شيء حتى تضغط «اقبل وشغّل» أو «افتح المشكلات فقط»"),
           S("ask", "Is a step one of the six kinds that need the owner?", "هل الخطوة من الفئات الست التي تحتاج المالك؟", undefined, undefined, [
             B("yes", "نعم", [S("step", "It is held until the owner says yes", "تُحجز حتى يقول المالك نعم")]),
             B("no", "لا", [S("step", "It runs on its own lane", "تعمل على مسارها")]),
@@ -42,7 +42,7 @@ export const GABRIEL: Page[] = [
         items: [
           T("In: a new chat's first message, an ask typed into gabriel plan, or an issue labelled queue.", "يدخل: الرسالة الأولى في محادثة جديدة، أو طلب في gabriel plan، أو قضية موسومة queue."),
           T("Out: a message with more detail, a reply to small talk, a Split into steps card, or issues you chose to open.", "يخرج: رسالة بتفاصيل أكثر، أو رد على حديث عابر، أو بطاقة «قسّمها إلى خطوات»، أو قضايا اخترت فتحها."),
-          T("Plan next runs one step per call. Running steps unattended is the owner's choice, so the maintain tick never does it.", "يشغّل plan next خطوة واحدة في كل استدعاء. وتشغيل الخطوات دون مرافقة قرار المالك، فلا تفعله نبضة الصيانة."),
+          T("Plan next runs one step per call. The app calls it again after each step once you press Accept and run. The maintain tick never does.", "يشغّل plan next خطوة واحدة في كل استدعاء. ويستدعيه التطبيق بعد كل خطوة متى ضغطت «اقبل وشغّل». أما نبضة الصيانة فلا تفعل ذلك."),
           T("To look without opening anything, run gabriel plan --dry with an ask.", "للاطلاع دون فتح شيء، شغّل gabriel plan --dry مع طلب."),
         ],
       },
@@ -123,8 +123,8 @@ export const GABRIEL: Page[] = [
     parent: "order-gabriel",
     title: T("Split", "التقسيم"),
     lead: T(
-      "An ask that spans several departments becomes a plan: a parent issue and up to 8 steps, shown to you first. Nothing opens until you press Open as issues.",
-      "الطلب الذي يمتد على عدة أقسام يصير خطة: قضية أماً وحتى 8 خطوات، تُعرض عليك أولاً. ولا يُفتح شيء حتى تضغط «افتحها كمشكلات».",
+      "An ask that spans several departments becomes a plan: a parent issue and up to 8 steps, shown to you first. Nothing opens until you press Accept and run, or Open issues only.",
+      "الطلب الذي يمتد على عدة أقسام يصير خطة: قضية أماً وحتى 8 خطوات، تُعرض عليك أولاً. ولا يُفتح شيء حتى تضغط «اقبل وشغّل» أو «افتح المشكلات فقط».",
     ),
     blocks: [
       {
@@ -134,7 +134,7 @@ export const GABRIEL: Page[] = [
           S("step", "A preview is made and saved on this computer", "يُعدّ عرض مسبق ويُحفظ على هذا الجهاز", "gabriel/actions.rs gabriel_plan"),
           S("step", "Steps are proposed, then checked by code", "تُقترح الخطوات ثم تفحصها الشيفرة", "front/mod.rs split_steps"),
           S("step", "The card lists each step and which need your yes", "تسرد البطاقة كل خطوة وما يحتاج موافقتك"),
-          S("ask", "Do you press Open as issues?", "هل تضغط «افتحها كمشكلات»؟", "gabriel/actions.ts gabrielOpen", undefined, [
+          S("ask", "Do you accept the plan?", "هل تقبل الخطة؟", "gabriel/actions.ts gabrielOpen", undefined, [
             B("no", "لا", [S("end", "You cancel. Nothing was opened", "تلغي. ولم يُفتح شيء")]),
             B("yes", "نعم", [S("step", "The previewed steps are replayed, with no second model call", "تُعاد الخطوات المعروضة بلا استدعاء نموذج ثانٍ", "gabriel/actions.rs gabriel_open")]),
           ]),
@@ -164,7 +164,9 @@ export const GABRIEL: Page[] = [
         head: T("After it is open", "بعد الفتح"),
         items: [
           T("The card shows each step's state: closed, needs the owner, running, in review, blocked or ready.", "تُظهر البطاقة حالة كل خطوة: مغلقة أو تحتاج المالك أو قيد التنفيذ أو قيد المراجعة أو متوقفة أو جاهزة."),
-          T("Plan next runs the first ready step, and at most 2 run at once on this Mac. A finished step waits for the accept loop.", "يشغّل plan next أول خطوة جاهزة، وتعمل اثنتان كحد أقصى في آن على هذا الحاسوب. وتنتظر الخطوة المنتهية حلقة القبول."),
+          T("Accept and run does the steps one after another, and Stop ends the one that is running. Leaving the chat does not stop it. If you close the app, the running step finishes and no other starts.", "يشغّل «اقبل وشغّل» الخطوات واحدة بعد أخرى، ويُنهي «إيقاف» الخطوة العاملة. ومغادرة المحادثة لا توقفها. وإن أغلقت التطبيق انتهت الخطوة العاملة ولم تبدأ غيرها."),
+          T("The chat's mode is the limit. Plan mode opens the issues only, ask first and accept edits wait for a press before each step, auto and bypass run through.", "وضع المحادثة هو الحد. وضع الخطة يفتح القضايا فقط، والسؤال أولاً وقبول التعديلات ينتظران ضغطة قبل كل خطوة، والتلقائي والتجاوز يكملان حتى النهاية."),
+          T("A finished step is judged at once: its box is ticked, its commit is there and CI is green. If not, the run stops and the card says what is missing.", "يُحكم على الخطوة المنتهية فوراً: خانتها مؤشرة، والتزامها موجود، وفحوص CI ناجحة. وإلا توقف التشغيل وتقول البطاقة ما الناقص."),
           T("A parent closes when all its steps close. Plan sweep does it on every maintain tick.", "يُغلق الأب حين تُغلق كل خطواته. ويفعل plan sweep ذلك في كل نبضة صيانة."),
         ],
       },

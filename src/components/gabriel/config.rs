@@ -8,6 +8,12 @@ pub(super) const OPEN_TIMEOUT: Duration = Duration::from_mins(3);
 
 pub(super) const STATUS_TIMEOUT: Duration = Duration::from_mins(1);
 
+/// One step: an agent's run (half an hour at most in kun) and the wait for CI on its commit.
+pub(super) const STEP_TIMEOUT: Duration = Duration::from_mins(75);
+
+/// A plan has eight steps at most; a loop that goes past this is going round.
+pub(super) const MAX_STEPS_RUN: usize = 12;
+
 pub(super) const MAX_ASK_CHARS: usize = 4000;
 
 /// How much of a failing run's output is shown.

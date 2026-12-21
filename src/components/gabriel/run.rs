@@ -17,12 +17,18 @@ fn script() -> Result<PathBuf, GabrielError> {
     if path.is_file() { Ok(path) } else { Err(GabrielError::NoPlanner(path.display().to_string())) }
 }
 
+/// Node, the planner's script, and the folders programs are looked for in.
+pub(super) fn node_and_script() -> Result<(PathBuf, PathBuf, Vec<PathBuf>), GabrielError> {
+    let dirs = crate::driver::search_dirs();
+    let node = crate::driver::find_binary("node", &dirs).ok_or(GabrielError::NoNode)?;
+    Ok((node, script()?, dirs))
+}
+
 /// Runs `node gabriel.mjs <args>` in the kun folder. Returns stdout and whether it exited 0 (`ok:false`
 /// exits 1 but still prints its JSON, so the caller reads stdout either way).
 pub(super) async fn run_script(args: Vec<String>, limit: Duration) -> Result<(String, String, bool), GabrielError> {
-    let dirs = crate::driver::search_dirs();
-    let node = crate::driver::find_binary("node", &dirs).ok_or(GabrielError::NoNode)?;
-    let script = script()?;
+    let _busy = crate::health::busy(); // a silent update waits for the plan
+    let (node, script, dirs) = node_and_script()?;
     let mut cmd = crate::quiet::hidden(Command::new(node));
     cmd.arg(script)
         .args(args)
@@ -39,7 +45,7 @@ pub(super) async fn run_script(args: Vec<String>, limit: Duration) -> Result<(St
 }
 
 /// A readable reason when the script printed nothing parseable.
-fn detail(stdout: &str, stderr: &str) -> String {
+pub(super) fn detail(stdout: &str, stderr: &str) -> String {
     let text = if stderr.trim().is_empty() { stdout } else { stderr };
     let t = text.trim();
     let skip = t.chars().count().saturating_sub(MAX_DETAIL);

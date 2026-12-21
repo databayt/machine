@@ -77,6 +77,19 @@ export type PlanPreview = { id: string, ask: string, repo: string | null, steps:
 order: Array<number>, errors: Array<string>, };
 
 /**
+ * An accepted plan as it runs.
+ */
+export type PlanRun = { parent: string, state: RunState, step: RunStep | null, 
+/**
+ * What the acceptance of a held step still lacks.
+ */
+missing: Array<string>, 
+/**
+ * The steps the state is about (the ones only the owner can do, or that wait for a verdict).
+ */
+refs: Array<string>, reason: string | null, };
+
+/**
  * How far a plan has got.
  */
 export type PlanStatus = { parent: string, closed: number, total: number, parentClosed: boolean, children: Array<ChildRow>, };
@@ -93,3 +106,13 @@ deps: Array<number>,
  * Set when only the owner can do the step.
  */
 needsOwner: string | null, };
+
+/**
+ * Where an accepted plan's run stands.
+ */
+export type RunState = "running" | "waiting" | "done" | "failed" | "held" | "needs-owner" | "busy" | "blocked" | "stopped";
+
+/**
+ * The step a run is on, or was last on.
+ */
+export type RunStep = { ref: string, title: string, n: number, lane: string, };

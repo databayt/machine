@@ -100,6 +100,60 @@ pub struct PlanStatus {
     pub children: Vec<ChildRow>,
 }
 
+/// Where an accepted plan's run stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "kebab-case")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "kebab-case")]
+pub enum RunState {
+    Running,
+    /// A step is done and the next one waits for a press.
+    Waiting,
+    Done,
+    Failed,
+    /// The step ran, and its acceptance does not hold yet.
+    Held,
+    /// Only the owner can do what is left.
+    NeedsOwner,
+    /// Another run on this computer has the plan's step.
+    Busy,
+    Blocked,
+    Stopped,
+}
+
+/// The step a run is on, or was last on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct RunStep {
+    #[serde(rename = "ref")]
+    #[ts(rename = "ref")]
+    pub reference: String,
+    pub title: String,
+    pub n: u32,
+    pub lane: String,
+}
+
+/// An accepted plan as it runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gabriel/types.ts", rename_all = "camelCase")]
+pub struct PlanRun {
+    pub parent: String,
+    pub state: RunState,
+    pub step: Option<RunStep>,
+    /// What the acceptance of a held step still lacks.
+    pub missing: Vec<String>,
+    /// The steps the state is about (the ones only the owner can do, or that wait for a verdict).
+    pub refs: Vec<String>,
+    pub reason: Option<String>,
+}
+
+impl PlanRun {
+    pub(super) fn of(parent: &str, state: RunState) -> Self {
+        Self { parent: parent.to_owned(), state, step: None, missing: Vec::new(), refs: Vec::new(), reason: None }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum GabrielError {
     #[error("the ask must be 1 to 4000 characters")]
@@ -124,6 +178,8 @@ pub enum GabrielError {
     Failed(String),
     #[error("the planner answered something unreadable: {0}")]
     Parse(String),
+    #[error("your profile reads code and does not change it, so a plan's steps cannot run here")]
+    ReadOnly,
     #[error("could not find the home folder")]
     NoHome,
     #[error("{0}")]

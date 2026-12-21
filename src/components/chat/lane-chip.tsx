@@ -61,9 +61,10 @@ export function LaneChip({ intent, trace, chosen, setRouteId, isAr }: { intent: 
           }}
         />
       )}
-      {who.map((w) => (
+      {who.map((w, i) => (
         <span key={w}>
-          · <bdi>{w}</bdi>
+          {(lane || i > 0) && "· "}
+          <bdi>{w}</bdi>
         </span>
       ))}
       {plans && <span className="text-teal-700 dark:text-teal-400">· {t(STOP_LINE.plan)}</span>}

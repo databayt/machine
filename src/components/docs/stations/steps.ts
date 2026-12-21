@@ -51,8 +51,8 @@ export const STEPS: Page[] = [
     parent: "order-steps",
     title: T("Plan", "الخطة"),
     lead: T(
-      "Gabriel opens a plan step under a plan issue. It runs when gabriel plan next picks it, one at a time, at most 2 at once.",
-      "يفتح جبريل خطوة الخطة تحت قضية الخطة. وتعمل حين يختارها gabriel plan next، واحدة في كل مرة، واثنتان كحد أقصى معاً.",
+      "Gabriel opens a plan step under a plan issue. It runs when gabriel plan next picks it, from the app or the terminal, at most 2 at once.",
+      "يفتح جبريل خطوة الخطة تحت قضية الخطة. وتعمل حين يختارها gabriel plan next، من التطبيق أو الطرفية، واثنتان كحد أقصى معاً.",
     ),
     blocks: [
       {
